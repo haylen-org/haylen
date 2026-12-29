@@ -294,7 +294,7 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
     if (!state->readImage.isValid() || state->readImage.getWidth() != width || state->readImage.getHeight() != height) {
-        state->readImage = state->device.createRenderTarget(width, height, {}, {.announcesLoss = false});
+        state->readImage = state->device.createRenderTarget(width, height, {.filter = Texture::Filter::Nearest}, {.announcesLoss = false});
     }
 
     beginCapture(state->readImage, clearColor);

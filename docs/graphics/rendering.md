@@ -326,9 +326,17 @@ The `filter` of a texture says how a draw reads it at another size than its own:
 
 | Filter | What it does | Use it for |
 | --- | --- | --- |
-| `nearest`, the default | Reads the closest pixel. At a scale that is no whole number, some pixels of the art draw wider than others, and a turned draw shows steps. | Pixel art at whole scales. |
-| `linear` | Blends the pixels around the point. | Art painted in high definition, photos and text. |
+| `nearest` | Reads the closest pixel. At a scale that is no whole number, some pixels of the art draw wider than others, and a turned draw shows steps. | Pixel art at whole scales. |
+| `linear`, the default | Blends the pixels around the point. | Art painted in high definition, photos and text. |
 | `pixelArt` | Keeps every pixel of the art in one flat color and blends two of them only along their border, within one pixel of the screen. So all of them look of one size, with smooth borders. | Pixel art that scales, zooms or turns freely. |
+
+A texture that names no `filter` takes the one of the app, which is `linear`. An app of pixel art names another one once, in the key `graphics.textureFilter` of [`haylen.json`](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins), and every image, tile map, atlas, bitmap font, render target and picture of the UI follows it unless it names its own. In C++, `graphics::Device::setDefaultFilter` sets it. A texture in a format of floats of 32 bits, such as `rgba32Float`, takes `nearest` on every device, since it holds data and many devices sample it only without filtering.
+
+```json
+{
+    "graphics": {"textureFilter": "nearest"}
+}
+```
 
 The filter `pixelArt` works in every 2D draw of a texture, such as sprites, batches, tile maps, nine-slices, particles and the pictures of the UI, and in the lookups `haylen_texture` and `haylen_texture_grad` of a material. The normal map and the part mask of a sprite follow the filter of its texture, each by its own pixels, so a map with more pixels than the sprite keeps all of its detail. It costs a few instructions in each pixel and no extra lookup. A texture drawn smaller than its size draws as with `linear`, and so does one on a mesh of 3D, both without anisotropic filtering. The outer edge of a sprite follows its quad, so art that turns keeps a border of one clear pixel around it. The test `SPR-025` of the test project shows the three filters side by side.
 

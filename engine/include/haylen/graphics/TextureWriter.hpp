@@ -71,7 +71,6 @@ class TextureWriter final {
 
     static void checkOptions(Format format, const Options& options);
     [[nodiscard]] static Colors getColors(const Texture& texture) noexcept;
-    [[nodiscard]] static bool holdsWholeFloats(gpu::Device::PixelFormat format) noexcept;
     static void encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner);
     static void encodeExr(Device& device, core::JobSystem& jobs, const Texture& texture, Device::TextureLayer place, Callback done, const core::Lifetime& owner);
     static void encodeKtx2(Device& device, core::JobSystem& jobs, const Texture& texture, int compression, Callback done, const core::Lifetime& owner);

@@ -14,7 +14,7 @@ Physics has a table of its own with many more details, from fast bodies that pas
 
 | Problem | Solution | Test |
 | --- | --- | --- |
-| Pixel art looks blurry or uneven | The texture filter `'nearest'` with the scaling `'pixelPerfect'`, or a [pixel canvas](../lua-api/graphics2d.md#graphics2dnewpixelcanvaswidth-height-options) | `CAM-016`, `ORI-004` |
+| Pixel art looks blurry or uneven | The texture filter `'nearest'`, which `graphics.textureFilter` of `haylen.json` sets for the whole app, with the scaling `'pixelPerfect'`, or a [pixel canvas](../lua-api/graphics2d.md#graphics2dnewpixelcanvaswidth-height-options) | `CAM-016`, `ORI-004` |
 | Pixel art jitters while the camera moves slowly | The `pixelSnap` of a [camera](graphics.md#cameras-and-parallax), or a pixel canvas, which also scrolls smoothly | `CAM-012`, `CAM-016` |
 | Sprites shimmer when they draw small | The [`mipmaps`](../graphics/rendering.md#textures-and-atlases) of a texture, which the filter `'linear'` turns on | `CAM-004` |
 | Dark lines surround a sprite that is scaled | Nothing to do: a texture with the filter `'linear'` [spreads its colors](../graphics/rendering.md#textures-and-atlases) into its transparent pixels | |

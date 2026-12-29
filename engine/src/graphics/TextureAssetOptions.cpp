@@ -28,7 +28,7 @@ Texture::Options TextureAssetOptions::read(const core::Json& options) {
     }
 
     Texture::Options result;
-    result.filter = readFilter(options, "filter").value_or(result.filter);
+    result.filter = readFilter(options, "filter");
     result.minFilter = readFilter(options, "minFilter");
     result.mipFilter = readFilter(options, "mipFilter");
 
@@ -107,8 +107,16 @@ void TextureAssetOptions::checkAnisotropy(int anisotropy, int most) {
 
 core::Json TextureAssetOptions::write(Texture::Options options) {
     core::Json json = {
-        {"filter", core::EnumNames<Texture::Filter>::name(options.filter)}, {"wrapU", core::EnumNames<Texture::Wrap>::name(options.wrapU)}, {"wrapV", core::EnumNames<Texture::Wrap>::name(options.wrapV)}, {"wrapW", core::EnumNames<Texture::Wrap>::name(options.wrapW)}, {"mipmaps", options.hasMipmaps()}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", core::EnumNames<Texture::BorderColor>::name(options.borderColor)},
+        {"wrapU", core::EnumNames<Texture::Wrap>::name(options.wrapU)}, {"wrapV", core::EnumNames<Texture::Wrap>::name(options.wrapV)}, {"wrapW", core::EnumNames<Texture::Wrap>::name(options.wrapW)}, {"lodBias", core::JsonNumber::fromFloat(options.lodBias)}, {"minLod", core::JsonNumber::fromFloat(options.minLod)}, {"maxLod", core::JsonNumber::fromFloat(options.maxLod)}, {"borderColor", core::EnumNames<Texture::BorderColor>::name(options.borderColor)},
     };
+    if (options.filter) {
+        json["filter"] = core::EnumNames<Texture::Filter>::name(*options.filter);
+    }
+
+    if (options.filter || options.minFilter || options.mipmaps) {
+        json["mipmaps"] = options.hasMipmaps();
+    }
+
     if (options.minFilter) {
         json["minFilter"] = core::EnumNames<Texture::Filter>::name(*options.minFilter);
     }

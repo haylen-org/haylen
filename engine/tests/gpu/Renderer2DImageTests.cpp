@@ -801,7 +801,7 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
         sides.setPixel(1, y, math::Color::black());
     }
 
-    particles2d::EmitterConfig2D swapped{.texture = fixture->engine().getGraphics().createTexture(sides), .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {40.0F, 40.0F}, .direction = 0.3F, .spread = 0.0F, .gravity = {20.0F, 10.0F}, .tangentialAcceleration = {20.0F, 20.0F}, .startSize = {24.0F, 24.0F}, .endSize = {24.0F, 24.0F}, .rotation = {0.4F, 0.4F}, .spin = {1.0F, 1.0F}, .localSpace = true};
+    particles2d::EmitterConfig2D swapped{.texture = fixture->engine().getGraphics().createTexture(sides, {.filter = graphics::Texture::Filter::Nearest}), .rate = 0.0F, .maxParticles = 8, .lifetime = {2.0F, 2.0F}, .speed = {40.0F, 40.0F}, .direction = 0.3F, .spread = 0.0F, .gravity = {20.0F, 10.0F}, .tangentialAcceleration = {20.0F, 20.0F}, .startSize = {24.0F, 24.0F}, .endSize = {24.0F, 24.0F}, .rotation = {0.4F, 0.4F}, .spin = {1.0F, 1.0F}, .localSpace = true};
     particles2d::ParticleEmitter2D mirroredCpu(swapped, 7);
     swapped.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
     particles2d::ParticleEmitter2D mirroredGpu(swapped, 7, plugin.getGpuSimulation());

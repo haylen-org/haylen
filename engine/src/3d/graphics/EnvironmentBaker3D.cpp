@@ -737,7 +737,7 @@ void EnvironmentBaker3D::filterLevel(const Entry& entry, gpu::Device::Image cube
 // The nine harmonics of the radiance of the sky land in a row of nine pixels, each the integral over the faces of a small mip level of the sky.
 void EnvironmentBaker3D::drawHarmonics(Entry& entry) {
     if (!entry.harmonics.isValid()) {
-        entry.harmonics = device.createRenderTarget(9, 1, {}, {.colorFormats = {kFormat}, .announcesLoss = false});
+        entry.harmonics = device.createRenderTarget(9, 1, {.filter = graphics::Texture::Filter::Nearest}, {.colorFormats = {kFormat}, .announcesLoss = false});
     }
 
     gpu::Device& gpu = device.getGpu();

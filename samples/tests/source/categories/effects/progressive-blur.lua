@@ -43,7 +43,7 @@ function ProgressiveBlur:init(entry)
     ProgressiveBlur.super.init(self, entry)
     self.scenery = Scenery()
     self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
-    self.map = graphics.newRenderTarget(ProgressiveBlur.mapSize, ProgressiveBlur.mapSize)
+    self.map = graphics.newRenderTarget(ProgressiveBlur.mapSize, ProgressiveBlur.mapSize, {filter = 'nearest'})
     self.mapCamera = graphics2d.newCamera()
     self.kind = 'radial'
     self.blur, self.sharp = 40, 0.3

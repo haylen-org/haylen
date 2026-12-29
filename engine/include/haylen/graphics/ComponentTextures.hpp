@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "haylen/core/Json.hpp"
@@ -20,11 +21,11 @@ class ComponentTextures final {
     // Loads the texture of the path with the options into `texture` unless it holds a texture of that path already, whatever its options, or empties it for an empty path when it holds a texture of a path.
     static void resolve(assets::Manager& assets, Texture& texture, const std::string& path, const Texture::Options& options);
 
-    // The options of the asset type `texture` that the texture of a filter and a wrap loads with.
-    [[nodiscard]] static core::Json writeOptions(Texture::Filter filter, Texture::Wrap wrap);
+    // The options of the asset type `texture` that the texture of a filter and a wrap loads with, whose filter is the one of the app while it names none.
+    [[nodiscard]] static core::Json writeOptions(std::optional<Texture::Filter> filter, Texture::Wrap wrap);
 
     // Writes the path, filter and wrap that name a texture, the path empty for a texture made in code.
-    static void describe(const Texture& texture, std::string& path, Texture::Filter& filter, Texture::Wrap& wrap);
+    static void describe(const Texture& texture, std::string& path, std::optional<Texture::Filter>& filter, Texture::Wrap& wrap);
 };
 
 } // namespace haylen::graphics

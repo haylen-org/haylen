@@ -69,7 +69,7 @@ Texture::Options TexturesService::toOptions(const TexturesClient::Settings& sett
     // clang-format on
 
     Texture::Options made;
-    made.filter = readFilter(settings.filter, "filter").value_or(Texture::Filter::Nearest);
+    made.filter = readFilter(settings.filter, "filter");
     made.minFilter = readFilter(settings.minFilter, "filter of a smaller draw");
     made.mipFilter = readFilter(settings.mipFilter, "filter between mip levels");
     made.wrapU = core::ContractEnums::convert<Texture::Wrap>(settings.wrapU, "wrap");
@@ -131,7 +131,7 @@ Texture TexturesService::make(const TexturesClient::Options& options) const {
         .levels = levels,
     };
 
-    Texture::Options settings = toOptions(options.settings);
+    Texture::Options settings = getDevice().settleFilter(toOptions(options.settings), data.format);
     if (settings.colorSpace == Texture::ColorSpace::DisplayP3) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A texture made of its pixels holds colors of sRGB or linear values. Decode the file of an image of Display P3, whose colors the engine converts.");
     }

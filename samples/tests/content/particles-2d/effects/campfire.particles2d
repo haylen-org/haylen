@@ -1,5 +1,6 @@
 {
     "texture": "../library/textures/effects.png",
+    "filter": "nearest",
     "frames": [[1820, 0, 192, 192], [1820, 196, 192, 192], [1820, 392, 192, 192], [1820, 588, 192, 192]],
     "frameMode": "loopRandomStart",
     "frameRate": 14,

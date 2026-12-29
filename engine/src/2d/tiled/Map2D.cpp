@@ -75,12 +75,12 @@ std::vector<Map2D::Image> Map2D::getImages() const {
     for (const TilesetReference& reference : tilesets) {
         const Tileset2D& tileset = *reference.tileset;
         if (!tileset.image.empty()) {
-            images.push_back({tileset.image, tileset.transparentColor});
+            images.push_back({.path = tileset.image, .transparentColor = tileset.transparentColor, .tilesTouch = tileset.tileCount > 1 && tileset.spacing == 0});
         }
 
         for (const auto& [id, tile] : tileset.tiles) {
             if (!tile.image.empty()) {
-                images.push_back({tile.image, tileset.transparentColor});
+                images.push_back({.path = tile.image, .transparentColor = tileset.transparentColor});
             }
         }
     }

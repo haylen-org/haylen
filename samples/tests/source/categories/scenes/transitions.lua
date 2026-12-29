@@ -69,7 +69,7 @@ function Transitions:init(entry)
     self.options = {direction = 'left', ease = 'cubicInOut', duration = 0.8, color = '#000000'}
     self.played = 0
     self.scenery = Scenery()
-    self.previewTarget = graphics.newRenderTarget(Transitions.preview.width, Transitions.preview.height)
+    self.previewTarget = graphics.newRenderTarget(Transitions.preview.width, Transitions.preview.height, {filter = 'nearest'})
     self.previewCamera = graphics2d.newCamera()
     local zoom = Transitions.preview.width / Card.world[1]
     self.previewCamera.zoom = {zoom, zoom}

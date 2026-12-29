@@ -59,7 +59,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
 
     for (std::size_t format = 0; format < capabilities.formats.size(); ++format) {
         const auto pixelFormat = static_cast<PixelFormat>(format);
-        const bool wide = pixelFormat == PixelFormat::R32Float || pixelFormat == PixelFormat::Rg32Float || pixelFormat == PixelFormat::Rgba32Float;
+        const bool wide = ImageInfo::holdsWholeFloats(pixelFormat);
         const bool depth = ImageInfo::isDepth(pixelFormat);
         const bool compressed = ImageInfo::isCompressed(pixelFormat);
         const bool color = !depth && !compressed;

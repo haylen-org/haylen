@@ -133,7 +133,7 @@ function SmoothCurves:capture()
     local pixels = viewport.pixelRect()
     local width, height = math.max(1, math.floor(pixels.width + 0.5)), math.max(1, math.floor(pixels.height + 0.5))
     if not self.target or self.target.width ~= width or self.target.height ~= height then
-        self.target = graphics.newRenderTarget(width, height)
+        self.target = graphics.newRenderTarget(width, height, {filter = 'nearest'})
     end
     return self.target
 end

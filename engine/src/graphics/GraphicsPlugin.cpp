@@ -32,12 +32,14 @@
 #include "haylen/graphics/VectorImage.hpp"
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/PackageReader.hpp"
+#include "haylen/io/Path.hpp"
 
 namespace haylen::graphics {
 
 void GraphicsPlugin::define(core::PluginDefinition& definition) {
     definition.setId("haylen.graphics");
     definition.setName("Graphics");
+    definition.readSection(kSection);
     definition.provide(imageDecoders);
     definition.provide(ImageDecodersClient::kName, imageDecodersService.getObject());
     definition.provide(vectorFormats);
@@ -58,6 +60,15 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
 void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
+    const core::AppConfig& config = engine.getConfig();
+    if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
+        const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);
+        reader.requireObject(kSectionKeys);
+        Texture::Filter filter = device.getDefaultFilter();
+        reader.readInto("textureFilter", filter);
+        device.setDefaultFilter(filter);
+    }
+
     imageDecodersService.start(core::Owners(engine.getKernel()));
     vectorFormatsService.start(core::Owners(engine.getKernel()));
     deviceService.start(device, engine.getFrameComposer(), getLifetime());
@@ -129,8 +140,8 @@ void GraphicsPlugin::addTextures(assets::Manager& assets, Device& device) {
         .name = "texture",
         .extensions = {".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif", ".hdr", ".ktx2"},
         .options = listTextureOptions(),
-        .normalize = [](const core::Json& options) {
-            core::Json written = TextureAssetOptions::write(TextureAssetOptions::read(TextureAssetOptions::pick(options)));
+        .normalize = [&device](const core::Json& options) {
+            core::Json written = TextureAssetOptions::write(device.settleFilter(TextureAssetOptions::read(TextureAssetOptions::pick(options))));
             if (!streamsLevels(options)) {
                 return written;
             }

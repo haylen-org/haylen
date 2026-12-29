@@ -62,7 +62,7 @@ class GpuTextureSimulationTest : public test::Renderer3DFixture {
 
     [[nodiscard]] Texture makeTexture(std::span<const float> values) {
         const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(values)};
-        return fixture->engine().getGraphics().createTexture({.width = kSide, .height = kSide, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels});
+        return fixture->engine().getGraphics().createTexture({.width = kSide, .height = kSide, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels}, {.filter = Texture::Filter::Nearest});
     }
 
     [[nodiscard]] std::vector<float> readState(const Texture& texture) {

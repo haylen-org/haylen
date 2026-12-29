@@ -113,10 +113,6 @@ TextureWriter::Colors TextureWriter::getColors(const Texture& texture) noexcept 
     return {.encoded = texture.getColorSpace() == Texture::ColorSpace::Srgb, .premultiplied = texture.getResource()->isPremultiplied()};
 }
 
-bool TextureWriter::holdsWholeFloats(gpu::Device::PixelFormat format) noexcept {
-    return format == gpu::Device::PixelFormat::R32Float || format == gpu::Device::PixelFormat::Rg32Float || format == gpu::Device::PixelFormat::Rgba32Float;
-}
-
 void TextureWriter::encodeImage(Device& device, core::JobSystem& jobs, const Texture& texture, Format format, const Options& options, Callback done, const core::Lifetime& owner) {
     // clang-format off
     device.readTexture(texture, options.place, [&jobs, done = std::move(done), owner, format, quality = options.quality.value_or(Image::kDefaultJpegQuality)](core::Result<Image> image) {
@@ -135,7 +131,7 @@ void TextureWriter::encodeImage(Device& device, core::JobSystem& jobs, const Tex
 void TextureWriter::encodeExr(Device& device, core::JobSystem& jobs, const Texture& texture, Device::TextureLayer place, Callback done, const core::Lifetime& owner) {
     // The device refuses a texture that is not valid before anything reads what it holds.
     const Colors colors = texture.isValid() ? getColors(texture) : Colors{};
-    const ExrWriter::Precision precision = holdsWholeFloats(texture.getFormat()) ? ExrWriter::Precision::Float : ExrWriter::Precision::Half;
+    const ExrWriter::Precision precision = gpu::ImageInfo::holdsWholeFloats(texture.getFormat()) ? ExrWriter::Precision::Float : ExrWriter::Precision::Half;
     // clang-format off
     device.readTextureLight(texture, place, [&jobs, done = std::move(done), owner, colors, precision](core::Result<Device::TargetLight> light) {
         if (!light.isOk()) {
@@ -158,7 +154,7 @@ void TextureWriter::encodeKtx2(Device& device, core::JobSystem& jobs, const Text
 
     const Colors colors = getColors(texture);
     const bool bytes = gpu::ImageInfo::fitsBytes(texture.getFormat());
-    const KtxWriter::Format floats = holdsWholeFloats(texture.getFormat()) ? KtxWriter::Format::rgba32Float() : KtxWriter::Format::rgba16Float();
+    const KtxWriter::Format floats = gpu::ImageInfo::holdsWholeFloats(texture.getFormat()) ? KtxWriter::Format::rgba32Float() : KtxWriter::Format::rgba16Float();
     const KtxWriter::Shape shape{.type = texture.getType(), .width = texture.getWidth(), .height = texture.getHeight(), .layers = texture.getLayers(), .depth = texture.getDepth()};
     const auto file = std::make_shared<Ktx2File>(Ktx2File{.device = device, .jobs = jobs, .texture = texture, .shape = shape, .format = bytes ? KtxWriter::Format::rgba8(colors.encoded) : floats, .bytes = bytes, .colors = colors, .compression = compression, .done = std::move(done), .owner = owner});
     file->levels.resize(static_cast<std::size_t>(texture.getMipLevels()));

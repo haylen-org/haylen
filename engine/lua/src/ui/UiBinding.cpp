@@ -1198,7 +1198,7 @@ int UiBinding::themeMetric(lua_State* L) {
 }
 
 int UiBinding::themeImageFilter(lua_State* L) {
-    lua::Stack::push(L, std::string(haylen::core::EnumNames<haylen::graphics::Texture::Filter>::name(getUi(L).getTheme().getImageFilter())));
+    lua::Stack::push(L, std::string(haylen::core::EnumNames<haylen::graphics::Texture::Filter>::name(getUi(L).getImageFilter())));
     return 1;
 }
 
@@ -1211,7 +1211,7 @@ int UiBinding::setImage(lua_State* L) {
     } else if (const auto* vector = lua::Userdata::test<haylen::graphics::VectorImage>(L, 2)) {
         library.setVector(name, *vector);
     } else if (const auto* image = lua::Userdata::test<haylen::graphics::Image>(L, 2)) {
-        const haylen::graphics::Texture::Filter filter = getUi(L).getTheme().getImageFilter();
+        const haylen::graphics::Texture::Filter filter = getUi(L).getImageFilter();
         library.setTexture(name, lua::Runtime::getEngine(L).getGraphics().createTexture(*image, {.filter = filter}));
     } else {
         library.setTexture(name, lua::Userdata::check<haylen::graphics::Texture>(L, 2));

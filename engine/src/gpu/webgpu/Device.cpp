@@ -204,7 +204,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
 
         const bool exists = format != PixelFormat::Depth32FloatStencil8 || depthStencil32;
         const bool renders = exists && (format != PixelFormat::Rg11B10Float || packedRenders);
-        const bool wideFloat = format == PixelFormat::R32Float || format == PixelFormat::Rg32Float || format == PixelFormat::Rgba32Float;
+        const bool wideFloat = ImageInfo::holdsWholeFloats(format);
         const bool storage = format == PixelFormat::Rgba8 || format == PixelFormat::Rgba16Float || format == PixelFormat::R32Float || format == PixelFormat::Rg32Float || format == PixelFormat::Rgba32Float;
         support.sample = exists;
         support.render = renders;

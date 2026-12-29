@@ -379,7 +379,8 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
     graphics::Device& device = fixture.engine().getGraphics();
     constexpr graphics::Texture::Filter kLinear = graphics::Texture::Filter::Linear;
     EXPECT_TRUE(device.createTexture(graphics::Image(8, 8), {.filter = kLinear}).getOptions().hasMipmaps());
-    EXPECT_FALSE(device.createTexture(graphics::Image(8, 8)).getOptions().hasMipmaps());
+    EXPECT_TRUE(device.createTexture(graphics::Image(8, 8)).getOptions().hasMipmaps());
+    EXPECT_FALSE(device.createTexture(graphics::Image(8, 8), {.filter = graphics::Texture::Filter::Nearest}).getOptions().hasMipmaps());
     EXPECT_FALSE(device.createTexture(graphics::Image(8, 8), {.filter = kLinear, .mipmaps = false}).getOptions().hasMipmaps());
     EXPECT_FALSE(device.createDynamicTexture(graphics::Image(8, 8), {.filter = kLinear}).getOptions().hasMipmaps());
     EXPECT_FALSE(device.createRenderTarget(8, 8, {.filter = kLinear}).getTexture().getOptions().hasMipmaps());

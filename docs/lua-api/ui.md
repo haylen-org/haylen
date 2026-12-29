@@ -3344,7 +3344,7 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `fontFiles` | object | Font names mapped to TrueType or OpenType files in the package assets. The theme brings them, unless the app or the engine has a font family of that name, and they leave with the theme. |
 | `surfaces` | object | [Surfaces](#theme-surfaces) mapped to nine-slice images, or to `null` to go back to flat colors. |
 | `sounds` | object | [Interactions](#theme-sounds) mapped to the sounds they play, or to `null` or `false` to play nothing. |
-| `imageFilter` | string | The texture filter of the pictures components show: `'nearest'`, the default, for pixel art at whole scales, `'pixelArt'` for pixel art at any scale, or `'linear'` for painted art that the screen scales. It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
+| `imageFilter` | string | The texture filter of the pictures components show: `'linear'` for painted art that the screen scales, `'nearest'` for pixel art at whole scales or `'pixelArt'` for pixel art at any scale. Without it the pictures take the filter of the app, `graphics.textureFilter` of [`haylen.json`](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins). It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
 | `scrollPhysics` | string | The [scroll physics](#scroll-physics) of every area that names none: `'platform'`, the default, `'bounce'`, `'stretch'` or `'clamp'`. |
 | `components` | object | Kinds mapped to their [styles](#styles), each with `variants`, which maps the names of variants to their styles, such as `{"button": {"radius": 999, "variants": {"primary": {"elevation": 1}}}}`. A kind that the UI does not know raises `The theme "<name>" styles the component "<kind>", which the UI does not know.`, and a style raises the errors of [styles](#styles) for the property `components.<kind>` of a `theme`. |
 | `classes` | object | Class names mapped to the [styles](#styles) that the nodes with the class in `class` take, over the component styles of the theme and under their own style. The `colors`, `metrics`, `fonts`, `surfaces` and `sounds` of a class reach the nodes inside too. |
@@ -3807,7 +3807,7 @@ A surface image is an object with these keys. Insets of four numbers run clockwi
 | `padding` | insets | `0` | The space in design units between the edge of the image and the content. It adds to the padding of the component. |
 | `tint` | color | `'#FFFFFFFF'` | A color multiplied with the image. |
 | `colorize` | boolean | `false` | Also multiplies the image with the color the component would fill the area with, such as the tone of a progress bar or the accent of a slider. So one light image serves every color. Without it, the image ignores that color. |
-| `filter` | string | `'nearest'` | The texture filter, `'nearest'`, `'linear'` or `'pixelArt'`. |
+| `filter` | string | the filter of the app | The texture filter, `'linear'`, `'nearest'` or `'pixelArt'`. |
 | `fill` | string | `'stretch'` | The value `'stretch'` or `'tile'` for the edges and the center. A tiled edge or center that is not empty must be at least 1 design unit wide and tall at `scale`. |
 
 A surface image raises these errors, where `<surface>` is the key of the surface, such as `surfaces.panel`:
@@ -3872,7 +3872,7 @@ scene.push({
 
 #### ui.themeImageFilter()
 
-Returns the texture filter that the pictures of components load with in the active theme: `'nearest'`, `'linear'` or `'pixelArt'`. The key `imageFilter` of a [theme file](#theme-files) sets it.
+Returns the texture filter that the pictures of components load with in the active theme: `'nearest'`, `'linear'` or `'pixelArt'`. The key `imageFilter` of a [theme file](#theme-files) sets it, and a theme without it takes the filter of the app.
 
 ```lua
 local ui = require('haylen.ui')

@@ -29,7 +29,7 @@ function ImageShapes:init(entry)
     self.pieceCount = 1600
     self.ownColors = true
     self.shape = assets.load(ImageShapes.path, 'imageShape2d', {alphaThreshold = 0.5})
-    self.hero = assets.texture(ImageShapes.path)
+    self.hero = assets.texture(ImageShapes.path, {filter = 'nearest'})
     self.style = {width = ImageShapes.size, height = ImageShapes.size, layer = 1}
     self.shown = true
     self.clock = 0

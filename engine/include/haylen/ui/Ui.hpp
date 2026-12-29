@@ -284,6 +284,9 @@ class Ui final {
         return shownTheme;
     }
 
+    // The filter that the pictures of components load with, the one of the theme or the filter of the app while the theme names none.
+    [[nodiscard]] graphics::Texture::Filter getImageFilter() const noexcept;
+
     // The name of the theme that the UI starts with and draws in the place of one that left.
     static constexpr std::string_view kDefaultTheme = "dark";
 

@@ -128,13 +128,13 @@ TEST(SpriteAtlas2DTest, LoadsThroughAssetsAndSharesItsTexture) {
 
     const auto atlas = assets.load<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/hero.json");
     EXPECT_EQ(atlas->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png"));
-    EXPECT_EQ(assets.load<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/hero.json", {{"filter", "nearest"}}), atlas);
+    EXPECT_EQ(assets.load<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/hero.json", {{"filter", "linear"}}), atlas);
 
-    const haylen::assets::Handle<std::shared_ptr<SpriteAtlas2D>> loading = assets.loadAsync<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/hero.json", {.options = {{"filter", "linear"}}});
+    const haylen::assets::Handle<std::shared_ptr<SpriteAtlas2D>> loading = assets.loadAsync<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/hero.json", {.options = {{"filter", "nearest"}}});
     ASSERT_TRUE(fixture.frameUntil([&loading] { return loading.getState() != haylen::assets::LoadState::Loading; }));
-    const std::shared_ptr<SpriteAtlas2D> smooth = loading.get();
-    EXPECT_NE(smooth, atlas);
-    EXPECT_EQ(smooth->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png", graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Linear})));
+    const std::shared_ptr<SpriteAtlas2D> sharp = loading.get();
+    EXPECT_NE(sharp, atlas);
+    EXPECT_EQ(sharp->getTexture(), assets.load<graphics::Texture>("texture", "ui/hero.png", graphics::TextureAssetOptions::write({.filter = haylen::graphics::Texture::Filter::Nearest})));
 
     const haylen::assets::Handle<std::shared_ptr<SpriteAtlas2D>> missing = assets.loadAsync<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/missing.json");
     ASSERT_TRUE(fixture.frameUntil([&missing] { return missing.getState() != haylen::assets::LoadState::Loading; }));

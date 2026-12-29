@@ -53,7 +53,7 @@ A sprite placed at its node, whose world transform turns, scales and moves it, w
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `texture` | string | `''` | The package path of the texture, empty for a texture that code gave. |
-| `filter`, `wrap` | string | `'nearest'`, `'clamp'` | The filter and the wrap of the texture. |
+| `filter`, `wrap` | string or nil, string | `nil`, `'clamp'` | The filter and the wrap of the texture. A `filter` of `nil` is the filter of the app. |
 | `source` | Vec4 | all of the texture | The `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is `0`. |
 | `position` | Vec2 | `(0, 0)` | The offset of the sprite in its node. |
 | `size` | Vec2 | the size of the source | The size, the size of the source when it is `0`. |
@@ -92,7 +92,7 @@ A nine-slice frame of a size around its pivot, whose pieces turn and scale with 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `texture` | string | `''` | The package path of the texture, empty for a texture that code gave. |
-| `filter`, `wrap` | string | `'nearest'`, `'clamp'` | The filter and the wrap of the texture. |
+| `filter`, `wrap` | string or nil, string | `nil`, `'clamp'` | The filter and the wrap of the texture. A `filter` of `nil` is the filter of the app. |
 | `source` | Vec4 | all of the texture | The part of the texture that the borders cut. |
 | `borders` | Vec4 | `(0, 0, 0, 0)` | The `left`, `top`, `right` and `bottom` borders in texture pixels. |
 | `pieces` | list of Vec4 | `{}` | Nine rectangles of `x`, `y`, `width` and `height`, row by row from the top-left corner, such as the pieces that an atlas packs apart, which take the place of `source` and `borders` when the list is not empty. |

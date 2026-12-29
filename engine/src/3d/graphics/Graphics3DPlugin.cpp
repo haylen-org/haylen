@@ -271,13 +271,13 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     camera = std::make_shared<CameraComponent3D>(engine.getTypes(), [this] { return makeCamera(); });
     behavior = std::make_shared<BehaviorComponent3D>(engine.getTypes(), renderer, behaviorOperations);
     billboards = std::make_shared<BillboardKit3D>(engine.getGraphics(), *shaders);
-    sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets());
+    sprites = std::make_shared<SpriteComponent3D>(engine.getTypes(), mesh, billboards, engine.getAssets(), engine.getGraphics());
     strokes = std::make_shared<StrokeKit3D>(engine.getGraphics(), *shaders);
     waters = std::make_shared<WaterKit3D>(engine.getGraphics(), engine.getFrameComposer(), *shaders);
     volumeKit = std::make_shared<VolumeKit3D>(engine.getGraphics(), *shaders);
     cloudKit = std::make_shared<PointCloudKit3D>(engine.getGraphics(), engine.getJobs(), *shaders, settings.maxPoints);
     lines = std::make_shared<LineComponent3D>(engine.getTypes(), mesh, strokes);
-    points = std::make_shared<PointComponent3D>(engine.getTypes(), mesh, strokes, engine.getAssets());
+    points = std::make_shared<PointComponent3D>(engine.getTypes(), mesh, strokes, engine.getAssets(), engine.getGraphics());
     volumes = std::make_shared<VolumeComponent3D>(engine.getTypes(), mesh, volumeKit, engine.getAssets());
     pointClouds = std::make_shared<PointCloudComponent3D>(engine.getTypes(), mesh, cloudKit);
     fonts = engine.findService<text::FontLibrary>();

@@ -72,7 +72,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
                   "window": {"image": "ui/body.png", "slice": 8}, "close": {"image": "ui/close.png"}, "closeHover": {"image": "ui/closing.png"}}})"},
               // clang-format on
               {"content/themes/broken.json", R"({"name": "broken", "fonts": {"body": {"font": "missing"}}})"},
-              {"content/themes/smooth.json", R"({"name": "smooth", "imageFilter": "linear"})"},
+              {"content/themes/sharp.json", R"({"name": "sharp", "imageFilter": "nearest"})"},
               {"content/i18n/en.json", R"({"menu": {"play": "Play {n}"}})"},
           }) {}
 
@@ -141,19 +141,19 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_EQ(getUi().getContext().getText({.literal = "plain"}), "plain");
 
     mount(R"({"kind": "image", "image": "ui/missing.png"})");
-    ASSERT_TRUE(fixture->frameUntil([&] { return getUi().getImages().findFailure("ui/missing.png", getUi().getTheme().getImageFilter()) != nullptr; }));
+    ASSERT_TRUE(fixture->frameUntil([&] { return getUi().getImages().findFailure("ui/missing.png", getUi().getImageFilter()) != nullptr; }));
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
 TEST_F(ComponentAssetTest, LoadsImagesWithTheFilterOfTheTheme) {
     const auto loaded = [&] { return getUi().getContext().getImage("ui/icon.png", {16.0F, 16.0F}); };
     ASSERT_TRUE(fixture->frameUntil([&] { return loaded().isValid(); }));
-    EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Nearest);
+    EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Linear);
 
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/smooth.json"));
+    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/sharp.json"));
     EXPECT_FALSE(loaded().isValid());
     ASSERT_TRUE(fixture->frameUntil([&] { return loaded().isValid(); }));
-    EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Linear);
+    EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Nearest);
 }
 
 // A picture that the app has no file for yet, such as the cover of a song without one, shows nothing.

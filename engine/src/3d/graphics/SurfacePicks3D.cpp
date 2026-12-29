@@ -172,7 +172,7 @@ void SurfacePicks3D::preparePickImages() {
         return;
     }
 
-    pickTarget = shared.device.createRenderTarget(1, 1, {}, {.announcesLoss = false});
+    pickTarget = shared.device.createRenderTarget(1, 1, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
     pickDepth = shared.device.makeImage({.width = 2, .height = 1, .format = shared.deviceSupport.getStencilDepthFormat().value_or(shared.deviceSupport.getDepthFormat()), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-depth"});
     pickScene = shared.device.makeImage({.width = 1, .height = 1, .format = shared.deviceSupport.getDepthFormat(), .kind = gpu::Device::ImageKind::DepthStencil, .label = "haylen-pick3d-scene"});
 }
@@ -290,7 +290,7 @@ void SurfacePicks3D::renderPick(ViewState3D& view) {
     }
 
     if (!job.texels.isValid()) {
-        job.texels = shared.device.createRenderTarget(2, 1, {}, {.announcesLoss = false});
+        job.texels = shared.device.createRenderTarget(2, 1, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
     }
 
     if (!pickSceneCleared) {

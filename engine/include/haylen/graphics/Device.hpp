@@ -127,6 +127,13 @@ class Device final {
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
 
+    // The filter of every texture and sampler whose options name none, which `graphics.textureFilter` of `haylen.json` sets before the app loads anything, such as `Nearest` for an app of pixel art. The textures made before a change keep theirs.
+    [[nodiscard]] Texture::Filter getDefaultFilter() const noexcept;
+    void setDefaultFilter(Texture::Filter value);
+
+    // Returns the options with the filter that a texture in the format takes: the one that they name, the one of the app, or `Nearest` in a format of floats of 32 bits, which hold data, and in any other one that the device samples only without filtering. Code that prepares an image on a worker thread settles its options here first.
+    [[nodiscard]] Texture::Options settleFilter(Texture::Options options, gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba8) const noexcept;
+
     // Creates a texture of the pixels of an image, with the mipmaps that the options keep. An image of the color space `displayP3` takes the colors that `TextureImage` gives it, converted here on the frame thread, which an image decoded on a worker thread avoids by preparing a `TextureImage` there.
     [[nodiscard]] Texture createTexture(const Image& image, Texture::Options options = {});
 

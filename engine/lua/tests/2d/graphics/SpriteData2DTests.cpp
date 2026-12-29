@@ -13,7 +13,7 @@ TEST(SpriteData2DTest, DrawsBatchesOfSeveralTexturesFromLua) {
     EXPECT_EQ(fixture.lua("local first, second = crowd:get(1), crowd:get(2) return first.texture .. ' ' .. first.data[1] .. ' ' .. first.width .. ' ' .. second.texture .. ' ' .. second.data[2] .. ' ' .. second.width"), "1 3.0 4.0 2 1.0 16.0");
     EXPECT_NE(fixture.lua("crowd:add({texture = 3})").find("A sprite draws from the texture 3 of its batch, which has 2 textures."), std::string::npos);
     EXPECT_NE(fixture.lua("crowd:add({data = {1, 2, 3, 4, 5}})").find("The data of a sprite holds up to 4 numbers, and this one has 5."), std::string::npos);
-    EXPECT_NE(fixture.lua("graphics2d.newSpriteBatch({small, graphics.newTexture(4, 4, {filter = 'linear'})})").find("The textures of a sprite batch share their filter, wrap and mipmaps"), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics2d.newSpriteBatch({small, graphics.newTexture(4, 4, {filter = 'nearest'})})").find("The textures of a sprite batch share their filter, wrap and mipmaps"), std::string::npos);
 
     // clang-format off
     fixture.lua(R"(

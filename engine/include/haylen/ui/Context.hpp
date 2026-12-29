@@ -293,9 +293,6 @@ class Context final {
     [[nodiscard]] std::uint64_t getClassRevision() const noexcept {
         return classRevision;
     }
-    [[nodiscard]] graphics::Texture::Filter getImageFilter() const noexcept {
-        return layers.front().theme->getImageFilter();
-    }
 
     // A node with a theme, named as registered, or a style pushes it around its measuring and drawing, so it and every node inside it read its values. A node that draws also loads the sounds of its style.
     void pushStyle(std::string_view themeName, const Style* style, bool drawing);

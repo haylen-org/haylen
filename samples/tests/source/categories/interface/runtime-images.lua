@@ -11,7 +11,7 @@ local layout = require('categories.interface.layout')
 local RuntimeImages = haylen.class('RuntimeImages', Test)
 
 RuntimeImages.code = [[
-local minimap = graphics.newRenderTarget(480, 320)  -- Twice the size it shows at, so it stays sharp.
+local minimap = graphics.newRenderTarget(480, 320, {filter = 'nearest'})  -- Twice the size it shows at, so it stays sharp.
 graphics2d.beginTarget(minimap, camera, {clear = '#FF1E5FA0'})  -- Every frame, in render: the island, the boat and the chests.
 local portrait = graphics.newImage(160, 160)  portrait:fillGradient({kind = 'radial', stops = {{0, '#FFFFE9A0'}, {1, '#FFF2902A'}}})
 portrait:blit(face, 16, 32, {blend = true})  -- A face cut from its background and outlined with face:outline('#FF1E1B33', 3).
@@ -24,7 +24,7 @@ RuntimeImages.chests = {{-150, -40}, {120, 70}, {30, -100}}
 
 function RuntimeImages:enter()
     self.time = 0
-    self.minimap = graphics.newRenderTarget(480, 320)
+    self.minimap = graphics.newRenderTarget(480, 320, {filter = 'nearest'})
     self.minimapCamera = graphics2d.newCamera()
     self.island = assets.texture('interface/images/island-map.png', {filter = 'linear'})
     self.boat = assets.texture('interface/images/boat-top.png', {filter = 'linear'})

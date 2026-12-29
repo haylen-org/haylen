@@ -281,7 +281,7 @@ function NowPlaying:render()
     local density = viewport.pixelsPerUnit()
     local width, height = math.floor(area.width * density + 0.5), math.floor(area.height * density + 0.5)
     if not self.target or math.abs(width - self.targetWidth) > 1 or math.abs(height - self.targetHeight) > 1 then
-        self.target = graphics.newRenderTarget(width, height)
+        self.target = graphics.newRenderTarget(width, height, {filter = 'nearest'})
         self.targetWidth, self.targetHeight = width, height
         self.camera.x, self.camera.y = 0, 0
         if self.visualizer then

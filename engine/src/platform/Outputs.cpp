@@ -197,7 +197,7 @@ void Outputs::show(Output& output, const gpu::Surface& surface, float pixelDensi
 
     // An output that comes back at its size keeps its target, so the picture that the app drew shows again.
     if (!output.target.isValid() || output.target.getSize() != size) {
-        output.target = graphics.createRenderTarget(surface.size.width, surface.size.height);
+        output.target = graphics.createRenderTarget(surface.size.width, surface.size.height, {.filter = graphics::Texture::Filter::Nearest});
     }
 
     // An output whose window has not reached its place draws into it, which a window system may need before it places the window, and announces nothing until the window got there, so `outputShown` carries the size and the pixel density of the output on its display.

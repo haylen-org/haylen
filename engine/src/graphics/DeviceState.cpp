@@ -258,7 +258,7 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
         resource->depth = own(gpu->importImage(*images.depth));
     }
 
-    const Texture::Options options{.announcesLoss = false};
+    const Texture::Options options{.filter = Texture::Filter::Nearest, .announcesLoss = false};
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);
     texture->image = own(gpu->importImage(images.color));
     texture->sampler = samplers.get(options);

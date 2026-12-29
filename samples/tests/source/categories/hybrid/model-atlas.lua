@@ -50,7 +50,7 @@ graphics2d.draw(buddy.texture, x, y, buddy.sprite)]]
 
 function ModelAtlas:load()
     self.model = assert(assets.loadAsync('animation-3d/buddy.glb', 'model3d', {owner = self}):await())
-    self.tree = assets.texture('sprites/images/tree.png')
+    self.tree = assets.texture('sprites/images/tree.png', {filter = 'nearest'})
 end
 
 function ModelAtlas:enter()

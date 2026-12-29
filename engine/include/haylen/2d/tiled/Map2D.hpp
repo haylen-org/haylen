@@ -73,6 +73,9 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     struct Image {
         std::string path;
         std::optional<math::Color> transparentColor;
+
+        // Whether the image holds tiles that touch each other, whose smaller copies would mix the colors of neighbors.
+        bool tilesTouch = false;
     };
 
     // What one edit changed: the cells of a rectangle of a tile layer, a layer that joined the map or whose objects changed as a whole, or a layer that left it.

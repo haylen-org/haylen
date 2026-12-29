@@ -119,12 +119,13 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     Manager& assets = fixture.engine().getAssets();
 
     const graphics::Texture red = assets.load<graphics::Texture>("texture", "images/red.png");
-    const graphics::Texture smooth = assets.load<graphics::Texture>("texture", "images/red.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear}));
+    const graphics::Texture sharp = assets.load<graphics::Texture>("texture", "images/red.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest}));
     const std::shared_ptr<text::Font> font = assets.load<std::shared_ptr<text::Font>>("font", "fonts/ui.ttf");
     EXPECT_EQ(red.getSize(), math::Vec2(4.0F, 4.0F));
     EXPECT_EQ(assets.load<graphics::Texture>("texture", "images/red.png"), red);
-    EXPECT_NE(smooth, red);
-    EXPECT_EQ(smooth.getOptions().filter, graphics::Texture::Filter::Linear);
+    EXPECT_NE(sharp, red);
+    EXPECT_EQ(red.getOptions().filter, graphics::Texture::Filter::Linear);
+    EXPECT_EQ(sharp.getOptions().filter, graphics::Texture::Filter::Nearest);
     EXPECT_EQ(assets.load<std::shared_ptr<text::Font>>("font", "fonts/ui.ttf"), font);
     EXPECT_EQ(assets.getCachedCount(), 3U);
 
@@ -302,7 +303,7 @@ TEST_F(AssetsManagerTest, EqualOptionsShareOneCachedAsset) {
 
     const graphics::Texture preloaded = assets.load<graphics::Texture>("texture", "images/red.png");
     EXPECT_EQ(assets.load<graphics::Texture>("texture", "images/red.png"), preloaded);
-    EXPECT_EQ(assets.load<graphics::Texture>("texture", "images/red.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest})), preloaded);
+    EXPECT_EQ(assets.load<graphics::Texture>("texture", "images/red.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear})), preloaded);
     EXPECT_EQ(assets.load<graphics::Texture>("texture", "./images/red.png", {{"wrap", "clamp"}}), preloaded);
     const std::shared_ptr<text::Font> font = assets.load<std::shared_ptr<text::Font>>("font", "fonts/ui.ttf");
     EXPECT_EQ(assets.load<std::shared_ptr<text::Font>>("font", "fonts/ui.ttf", core::Json::object()), font);
@@ -437,8 +438,8 @@ TEST_F(AssetsManagerTest, SpreadsUploadsOverFramesWithinTheBudget) {
     assets.setUploadBudget(1.0);
     fixture.engine().handleEvent({.type = platform::Event::Type::Suspended});
     bool uploaded = false;
-    const Handle<graphics::Texture> smoothLoad = assets.loadAsync<graphics::Texture>("texture", "images/red.png", {.options = graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear})});
-    smoothLoad.onDone([&uploaded](const Handle<graphics::Texture>& done) { uploaded = done.get().isValid(); }, {});
+    const Handle<graphics::Texture> sharpLoad = assets.loadAsync<graphics::Texture>("texture", "images/red.png", {.options = graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest})});
+    sharpLoad.onDone([&uploaded](const Handle<graphics::Texture>& done) { uploaded = done.get().isValid(); }, {});
     ASSERT_TRUE(fixture.frameUntil([&] { return assets.getUploadCount() == 1; }));
     fixture.frames(3);
     EXPECT_FALSE(uploaded);

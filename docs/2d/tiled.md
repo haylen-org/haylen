@@ -46,11 +46,20 @@ Every path inside a map is relative to the file that contains it. So a map, its 
 
 ### Tiles painted in high definition
 
-A game can paint its tiles larger than the grid it plays at, so they stay sharp on large screens. Keep the map grid at the size the game plays at. Give the tileset the size of the painted tiles, and set its tile render size to the map grid size in Tiled, which writes `"tilerendersize": "grid"`. Then every tile draws at the size of a cell, with its offset and its collision shapes scaled the same way. Load such a map with the `linear` filter.
+A game can paint its tiles larger than the grid it plays at, so they stay sharp on large screens. Keep the map grid at the size the game plays at. Give the tileset the size of the painted tiles, and set its tile render size to the map grid size in Tiled, which writes `"tilerendersize": "grid"`. Then every tile draws at the size of a cell, with its offset and its collision shapes scaled the same way. Such a map takes the `linear` filter, the default of an app that names none.
 
 The linear filter reads the pixels around each point. So keep a gutter around each tile in the tileset image, made of copies of the edge pixels of the tile. Give the gutter to Tiled as the margin and twice the gutter as the spacing of the tileset. Then a tile never shows its neighbor along its edges.
 
 A map drawn smaller than its tiles reads the mipmaps of the tileset, smaller copies whose pixels each mix a square of 2, 4, 8 or more pixels of the image. A square that reaches past the gutter mixes in the next tile, and its color shows as a thin line along the joints of the map. A gutter of 16 pixels on tiles whose sizes are multiples of 32 keeps every square inside one tile and its gutter until the map draws at a thirty-second of the size of its tiles. The tiles of the Tiled tests of the test project are painted at four times their grid this way.
+
+A tileset without spacing, whose tiles touch each other, therefore keeps no mipmaps, and no tile takes the color of its neighbor at any zoom. Down to about half the size of the tiles nothing else changes. A map that draws much smaller, such as a whole world on a minimap, skips pixels of its tiles, so fine detail turns grainy and shimmers while the camera moves. The option `mipmaps` of the map asks for the smaller copies anyway. Ask for them when the tiles have a gutter that the tileset does not tell with its spacing, or when neighbors end in the same colors, such as ground that blends into ground, so a mixed pixel does not show.
+
+```lua
+local assets = require('haylen.assets')
+local tiled = require('haylen.tiled')
+
+local world = tiled.newMap(assets.load('maps/world.tmj', nil, {mipmaps = true}))
+```
 
 ## Supported features
 
@@ -76,7 +85,7 @@ A map drawn smaller than its tiles reads the mipmaps of the tileset, smaller cop
 
 Maps are assets of [`haylen.assets`](../lua-api/assets.md). The asset type `tiled` handles `.tmj` files and `tiledWorld` handles `.world` files, so `assets.load` finds the type from the extension. The type `tiledRules` loads automapping rules. Rules have no extension of their own, so pass that type by name. Loading a map also loads its external tilesets, its templates and its images.
 
-The options of a map set the texture `filter`, `wrap` and `mipmaps` of all its images, and its `project` file. The filter is `'nearest'` by default, which keeps pixel art sharp at whole scales, and `'pixelArt'` keeps it sharp and even at any zoom. Use `'linear'` for art painted in high definition. The [reference](../lua-api/tiled.md#loading-maps-and-worlds) lists the options.
+The options of a map set the texture `filter`, `wrap` and `mipmaps` of all its images, and its `project` file. Without a filter the images take the one of the app, `'linear'`, for art painted in high definition. The filter `'nearest'` keeps pixel art sharp at whole scales, and `'pixelArt'` keeps it sharp and even at any zoom. The [reference](../lua-api/tiled.md#loading-maps-and-worlds) lists the options.
 
 ```lua
 local assets = require('haylen.assets')

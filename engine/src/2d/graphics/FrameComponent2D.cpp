@@ -6,13 +6,14 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics2d {
 
-FrameComponent2D::FrameComponent2D(core::TypeRegistry& types, assets::Manager& manager) : ComponentType(types.add<Settings>()), assets(manager) {}
+FrameComponent2D::FrameComponent2D(core::TypeRegistry& types, assets::Manager& manager, const graphics::Device& textureDevice) : ComponentType(types.add<Settings>()), assets(manager), device(textureDevice) {}
 
 void FrameComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -46,10 +47,10 @@ std::vector<nodes::ComponentType::Asset> FrameComponent2D::getAssets(const core:
 }
 
 std::unique_ptr<nodes::ComponentPool> FrameComponent2D::createPool(nodes::NodeTree&) const {
-    return std::make_unique<Pool>(*this, assets);
+    return std::make_unique<Pool>(*this);
 }
 
-FrameComponent2D::Pool::Pool(const FrameComponent2D& frameType, assets::Manager& manager) : DrawablePool2D(frameType), assets(manager) {}
+FrameComponent2D::Pool::Pool(const FrameComponent2D& frameType) : DrawablePool2D(frameType), assets(frameType.assets), device(frameType.device) {}
 
 void FrameComponent2D::Pool::add(const nodes::Node&) {
     entries.emplace_back();
@@ -74,7 +75,7 @@ void FrameComponent2D::Pool::apply(std::size_t index) {
         throw std::invalid_argument("The pieces of a frame component are nine rectangles, row by row from the top-left corner.");
     }
 
-    graphics::ComponentTextures::resolve(assets, entry.slice.texture, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::resolve(assets, entry.slice.texture, settings.texture, settings.filter.value_or(device.getDefaultFilter()), settings.wrap);
     cut(entry);
 }
 

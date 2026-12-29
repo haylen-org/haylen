@@ -67,6 +67,6 @@ scene.push(Stage)
 ```
 
 - Playing the animation that already plays keeps its time, so the scene may call `play` in every frame.
-- The filter `'nearest'` keeps pixel art sharp. Art painted in high definition takes `'linear'`.
+- The filter `'nearest'` keeps pixel art sharp. A texture that names none takes `'linear'`, for art painted in high definition.
 
 Read more in the [animation guide](../2d/animation.md), the [reference of `haylen.animation2d`](../lua-api/animation2d.md) and the [reference of `haylen.tween`](../lua-api/tween.md).

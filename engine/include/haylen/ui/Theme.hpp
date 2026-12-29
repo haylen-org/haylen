@@ -641,7 +641,7 @@ class Theme final {
     void makeSurfacesOpaque() noexcept;
 
     // The filter that the pictures of components, such as images, icons and image buttons, load with.
-    [[nodiscard]] graphics::Texture::Filter getImageFilter() const noexcept {
+    [[nodiscard]] std::optional<graphics::Texture::Filter> getImageFilter() const noexcept {
         return imageFilter;
     }
 
@@ -655,7 +655,7 @@ class Theme final {
     // Throws `std::invalid_argument` for a cue without a sound file or a bus, or with a volume or an interval that is negative or not finite.
     void setSound(Sound role, std::optional<Cue> value);
 
-    void setImageFilter(graphics::Texture::Filter value) noexcept {
+    void setImageFilter(std::optional<graphics::Texture::Filter> value) noexcept {
         imageFilter = value;
     }
 
@@ -964,7 +964,7 @@ class Theme final {
     std::map<std::string, std::string, std::less<>> fontFiles;
     std::map<std::string, KindStyles, std::less<>> componentStyles;
     NamedStyles classes;
-    graphics::Texture::Filter imageFilter = graphics::Texture::Filter::Nearest;
+    std::optional<graphics::Texture::Filter> imageFilter{};
     ScrollPhysics scrollPhysics = ScrollPhysics::Platform;
     std::map<std::string, math::Color, std::less<>> palette;
     std::array<float, kLengthCount> lengths = kLengths;

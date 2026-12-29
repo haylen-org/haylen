@@ -39,7 +39,7 @@ gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
 gpu::Device::SamplerDesc SamplerCache::describe(const Texture::Options& options) noexcept {
     return {
         .minification = toFilter(*options.minFilter),
-        .magnification = toFilter(options.filter),
+        .magnification = toFilter(options.getFilter()),
         .mipmap = toFilter(*options.mipFilter),
         .wrapU = options.wrapU,
         .wrapV = options.wrapV,

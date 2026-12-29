@@ -657,7 +657,7 @@
           "name": "Settings",
           "documentation": "How a texture samples and what the engine keeps of it. A struct of zeros is the default of the engine: hard pixels, clamped at the edges.",
           "fields": [
-            {"name": "filter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn at its size or larger, `nearest` for `automatic`."},
+            {"name": "filter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn at its size or larger, the one of the app for `automatic`, which `graphics.textureFilter` of `haylen.json` sets, or `nearest` in a format of floats of 32 bits and in any other one that the device samples only without filtering."},
             {"name": "minFilter", "type": "enum<Filter>", "documentation": "The filter of a texture drawn smaller than its size, the one of `filter` for `automatic`."},
             {"name": "mipFilter", "type": "enum<Filter>", "documentation": "The filter between two mip levels, the one of `filter` for `automatic`."},
             {"name": "wrapU", "type": "enum<gpu.Wrap>", "documentation": "What a lookup reads past the left and the right edge."},

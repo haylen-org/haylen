@@ -123,7 +123,7 @@ void ViewCaptures3D::drawCapture(CaptureJob& job, graphics::FrameSource& source)
     const int height = std::max(1, static_cast<int>(std::lround(tile.part.height * shrink)));
     const math::Vec2 kept = job.target.isValid() ? job.target.getSize() : math::Vec2{};
     if (static_cast<int>(kept.x) != width || static_cast<int>(kept.y) != height) {
-        job.target = shared.device.createRenderTarget(width, height, {}, {.announcesLoss = false});
+        job.target = shared.device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
     }
 
     const math::Vec2 wholeSize{static_cast<float>(job.width), static_cast<float>(job.height)};

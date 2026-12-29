@@ -42,7 +42,7 @@ class GpuTextureDisplayTest : public test::Renderer3DFixture {
 TEST_P(GpuTextureDisplayTest, ShowsTheTexelsWithTheirChannelsAndRange) {
     constexpr std::array<std::uint8_t, 16> kTexels{255, 128, 0, 255, 0, 64, 255, 128, 10, 191, 30, 255, 40, 160, 60, 255};
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(kTexels))};
-    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(graphics::Device::TextureData{.width = 2, .height = 2, .levels = levels});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(graphics::Device::TextureData{.width = 2, .height = 2, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest});
 
     const graphics::Image colors = readPicture(texture, 8, {});
     const graphics::Image green = readPicture(texture, 8, {.channels = graphics::TextureDisplay::Channels::Green, .low = 0.25F, .high = 0.75F});

@@ -94,9 +94,9 @@ The functions `assets.load(path, nil, options)` and `assets.loadAsync(path, nil,
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `filter` | string | `'nearest'` | The texture filter of every image of the map, `'nearest'`, `'linear'` or `'pixelArt'`. |
+| `filter` | string | the filter of the app | The texture filter of every image of the map, `'linear'`, `'nearest'` or `'pixelArt'`. |
 | `wrap` | string | `'clamp'` | The texture wrap of every image of the map on every axis, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`. |
-| `mipmaps` | boolean | `false` | Whether every image of the map keeps smaller copies of itself, as for [`assets.texture`](assets.md#assetstexturepath-options). |
+| `mipmaps` | boolean | `false` with the filter `'nearest'` and for a tileset whose tiles touch each other, otherwise `true` | Whether the images of the map keep smaller copies of themselves, as for [`assets.texture`](assets.md#assetstexturepath-options). The copies of tiles without a [gutter](../2d/tiled.md#tiles-painted-in-high-definition) between them would mix the colors of neighbors. |
 | `project` | string | none | The path of the `.tiled-project` file of the map inside the content folder, as [Tiled projects](#tiled-projects) describes. |
 
 The images of a map share the texture cache with `assets.texture`. The one exception is an image with a transparent color, which gets a private texture with that color keyed out. The function `assets.loadAsync` parses the map and decodes its images on worker threads, and returns a promise.
@@ -602,7 +602,7 @@ Adds a tileset after the tilesets of the map, and returns its first global tile 
 | `name` | string | `''` | The name of the tileset. |
 | `image` | string | none | The package path of the image, loaded through the asset cache like `assets.texture`, with `filter`, `wrap` and `mipmaps`. |
 | `texture` | Texture | none | A texture to use instead of `image`, loaded or made in code. A saved map keeps the path it was loaded from, so a map with a texture made in code cannot be saved. |
-| `filter`, `wrap`, `mipmaps` | string, string, boolean | `'nearest'`, `'clamp'`, `false` | The texture options of `image`. |
+| `filter`, `wrap`, `mipmaps` | string, string, boolean | the filter of the app, `'clamp'`, `false` for `'nearest'` and for a `spacing` of 0, otherwise `true` | The texture options of `image`. |
 | `tileWidth`, `tileHeight` | number | `0` | The size of a tile in pixels, which must be positive. |
 | `margin`, `spacing` | integer | `0` | The pixels around the tiles and between them. |
 | `tileCount` | integer | from the image | The number of tiles, when the tileset uses fewer than the image holds. |

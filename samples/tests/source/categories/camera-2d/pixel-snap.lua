@@ -10,7 +10,7 @@ local Test = require('harness.test')
 local PixelSnap = haylen.class('PixelSnap', Test)
 
 PixelSnap.code = [[
-local island = assets.texture('camera-2d/pixel-island.png')  -- Pixel art keeps the nearest filter.
+local island = assets.texture('camera-2d/pixel-island.png', {filter = 'nearest'})  -- Pixel art names the nearest filter.
 camera.zoom = {4, 4}
 camera.pixelSnap = true  -- Rounds the drawn position to whole view pixels.
 graphics2d.draw(island, 0, 0, {pivotX = 0, pivotY = 0})
@@ -21,7 +21,7 @@ PixelSnap.knights = {{300, 150}, {336, 162}, {372, 146}, {262, 176}, {420, 128}}
 
 -- Returns the island and the knight of pixel art, whose two frames of 16 pixels sit side by side.
 function PixelSnap.art()
-    return assets.texture('camera-2d/pixel-island.png'), assets.texture('camera-2d/knight.png')
+    return assets.texture('camera-2d/pixel-island.png', {filter = 'nearest'}), assets.texture('camera-2d/knight.png', {filter = 'nearest'})
 end
 
 -- Draws the island and its knights, who step in place, into the active canvas, all at whole art pixels.

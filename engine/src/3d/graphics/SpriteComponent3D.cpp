@@ -5,12 +5,13 @@
 #include "3d/graphics/BillboardKit3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
 
-SpriteComponent3D::SpriteComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)), kit(std::move(sharedKit)), assets(manager) {}
+SpriteComponent3D::SpriteComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager, const graphics::Device& textureDevice) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)), kit(std::move(sharedKit)), assets(manager), device(textureDevice) {}
 
 void SpriteComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -67,11 +68,11 @@ std::unique_ptr<nodes::ComponentPool> SpriteComponent3D::createPool(nodes::NodeT
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
 }
 
-SpriteComponent3D::Pool::Pool(const SpriteComponent3D& spriteType, nodes3d::NodeTree3D& owner) : BillboardPool3D(spriteType, spriteType.meshes, owner), kit(spriteType.kit), assets(spriteType.assets) {}
+SpriteComponent3D::Pool::Pool(const SpriteComponent3D& spriteType, nodes3d::NodeTree3D& owner) : BillboardPool3D(spriteType, spriteType.meshes, owner), kit(spriteType.kit), assets(spriteType.assets), device(spriteType.device) {}
 
 void SpriteComponent3D::Pool::refresh(Entry& entry) {
     const Settings& settings = entry.settings;
-    graphics::ComponentTextures::resolve(assets, entry.source, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::resolve(assets, entry.source, settings.texture, settings.filter.value_or(device.getDefaultFilter()), settings.wrap);
     if (!entry.source.isValid()) {
         release(entry);
         entry.drawn.reset();

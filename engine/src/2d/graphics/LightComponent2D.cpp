@@ -118,7 +118,9 @@ void LightComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 void LightComponent2D::Pool::setTexture(std::size_t index, const graphics::Texture& value) {
     Settings& settings = entries[index];
     settings.light.texture = value;
-    graphics::ComponentTextures::describe(value, settings.texture, settings.filter, settings.wrap);
+    std::optional<graphics::Texture::Filter> filter;
+    graphics::ComponentTextures::describe(value, settings.texture, filter, settings.wrap);
+    settings.filter = filter.value_or(graphics::Texture::Filter::Linear);
 }
 
 // A light has no mirrored side, so a mirrored node gives it the size of its scale alone.

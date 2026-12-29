@@ -46,7 +46,7 @@ class Tiled2DPlugin final : public core::Plugin {
 
     // Decodes the keyed images of the tilesets and image layers of a map on a worker thread, names the others as dependencies, and hands the map its textures on the frame thread.
     [[nodiscard]] static std::vector<Map2D::Image> getDrawnImages(const Map2D& map);
-    static void decodeKeyedImages(const Map2D& map, const assets::Manager::Request& request, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images);
+    static void decodeKeyedImages(const Map2D& map, const assets::Manager::Request& request, const graphics::ImageDecoders& decoders, const core::Json& textureJson, std::map<std::string, graphics::TextureImage>& images);
     static void addImageDependencies(const Map2D& map, const core::Json& textureJson, std::vector<assets::Manager::Dependency>& needed);
     static void attachImages(Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson);
 
@@ -55,6 +55,12 @@ class Tiled2DPlugin final : public core::Plugin {
 
     // Returns the options of a map without its `project`, the options its images load with.
     [[nodiscard]] static core::Json getTextureOptions(const core::Json& options);
+
+    // Completes the options that the images of a map load with, and leaves `mipmaps` out while the app names none, since each image then decides it.
+    [[nodiscard]] static core::Json normalizeTextureOptions(const assets::Manager& manager, const core::Json& options);
+
+    // Returns the options that an image of a map loads with. An image whose tiles touch each other keeps no mipmaps unless the app asks for them, so a map drawn smaller than its tiles never shows the color of a neighbor along its joints.
+    [[nodiscard]] static core::Json getImageOptions(const Map2D::Image& image, const core::Json& textureJson);
 
     Maps2DService maps;
     HaylenObject imageDecodersObject{};

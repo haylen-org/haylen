@@ -33,13 +33,15 @@ int AtlasBuilder2DBinding::create(lua_State* L) {
 
 haylen::animation2d::AtlasBuilder2D::Options AtlasBuilder2DBinding::readOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     haylen::animation2d::AtlasBuilder2D::Options options;
-    const int largest = lua::Runtime::getEngine(L).getGraphics().getMaxTextureSize();
+    const haylen::graphics::Device& device = lua::Runtime::getEngine(L).getGraphics();
+    const int largest = device.getMaxTextureSize();
+    options.texture = device.settleFilter(options.texture);
     if (lua_isnoneornil(L, index)) {
         options.maxSize = std::min(options.maxSize, largest);
         return options;
     }
 
-    options.texture = lua::TypeConverter::readTextureOptions(L, index, {kOptionFields, extra});
+    options.texture = lua::TypeConverter::readTextureOptions(L, index, {kOptionFields, extra}, options.texture);
     const lua::Options fields = lua::Options::unchecked(L, index);
     fields.read("padding", options.padding);
     fields.read("extrude", options.extrude);

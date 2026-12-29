@@ -12,7 +12,7 @@ Bitmap.code = [[
 local pixel = assets.font('text/haylen-pixel.fnt', {filter = 'nearest'})
 graphics2d.drawText(pixel, 'PRESS START to play!', x, y, {size = pixel.nativeSize * 3, pixelSnap = true})
 graphics2d.drawText(pixel, 'Shadow', x, y, {size = pixel.nativeSize * 5, shadowOffset = {5, 5}, shadowColor = '#FF141626'})
-local lcd = assets.load('text/lcd-digits.png', 'gridFont', {characters = '0123456789:.-', cellWidth = 12, cellHeight = 20, advance = 13, baseline = 19})
+local lcd = assets.load('text/lcd-digits.png', 'gridFont', {characters = '0123456789:.-', cellWidth = 12, cellHeight = 20, advance = 13, baseline = 19, filter = 'nearest'})
 graphics2d.drawText(lcd, '12:04.5', x, y, {size = 60})]]
 
 Bitmap.line = 'PRESS START to play!'

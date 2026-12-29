@@ -81,6 +81,7 @@ struct DeviceState {
     double sinceLastDecode = 0.0;
     std::shared_ptr<ResourceGraveyard> graveyard = std::make_shared<ResourceGraveyard>();
     SamplerCache samplers;
+    Texture::Filter defaultFilter = Texture::Filter::Linear;
 
     // What brings the objects back on the device that replaces a lost one: their descriptions, the shaders that made programs, the textures, views, render targets and buffers that live, the content that its owners write again, and who follows the device.
     DeviceObjects objects;

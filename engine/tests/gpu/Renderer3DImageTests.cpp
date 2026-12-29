@@ -5888,7 +5888,7 @@ TEST_P(GpuRenderer3DTest, KeepsABrightSaturatedGlowSmoothThroughTheContrast) {
         }
     }
 
-    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(ramp, {.mipmaps = false});
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(ramp, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     const graphics3d::Material3D glow = graphics3d::Material3D::create({.baseColor = math::Color::black(), .roughness = 1.0F, .emissiveColor = math::Color::fromHex(0xFFFFD21EU), .emissiveTexture = texture, .emissiveStrength = 14.0F});
     static_cast<void>(world->add({.mesh = makeWall(true), .materials = {glow}, .transform = getSquare({kSize * 0.5F, kSize * 0.5F}, kSize * 0.5F)}));
     camera.post.toneMapping = "neutral";
@@ -10883,8 +10883,8 @@ TEST_P(GpuRenderer3DTest, KeepsTheGroundOfASkySharpWhileTheCameraMovesUnderTempo
     }
 
     graphics::Device& graphics = fixture->engine().getGraphics();
-    const graphics::Texture pavement = graphics.createTexture(dots, {.mipmaps = false});
-    const graphics::Texture dark = graphics.createTexture(graphics::Image(kSide, kSide, math::Color::black()), {.mipmaps = false});
+    const graphics::Texture pavement = graphics.createTexture(dots, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
+    const graphics::Texture dark = graphics.createTexture(graphics::Image(kSide, kSide, math::Color::black()), {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false});
     lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Faces, .faces = {dark, dark, dark, pavement, dark, dark}, .resolution = kSide};
     options.background.ground = lighting3d::Environment3D::Ground{.radius = 40.0F, .height = 2.0F};
     world->setEnvironment(lighting3d::Environment3D::create(options));

@@ -119,7 +119,7 @@ void AnchorProbes3D::prepareTexels(Slot& slot) {
     }
 
     slot.rows = std::max(needed, slot.rows * 2);
-    slot.texels = device.createRenderTarget(kColumns, slot.rows, {}, {.announcesLoss = false});
+    slot.texels = device.createRenderTarget(kColumns, slot.rows, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
 }
 
 // Each anchor of the camera measures, in its texel, the share of the points around it where the depth of the view sees past it, and a read hands the texels back in a later frame.

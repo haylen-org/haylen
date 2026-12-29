@@ -85,12 +85,12 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     offerEffects(engine);
 
     // An app that leaves out the nodes has no trees, so the types join no registry of component types, and an app without the fonts has no component of text.
-    sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets());
+    sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets(), engine.getGraphics());
     if (engine.findService<text::FontLibrary>() != nullptr) {
         texts = std::make_shared<TextComponent2D>(engine.getTypes(), engine);
     }
 
-    frames = std::make_shared<FrameComponent2D>(engine.getTypes(), engine.getAssets());
+    frames = std::make_shared<FrameComponent2D>(engine.getTypes(), engine.getAssets(), engine.getGraphics());
     skeletons = std::make_shared<SkeletonComponent2D>(engine.getTypes());
     lights = std::make_shared<LightComponent2D>(engine.getTypes(), engine.getAssets());
     occluders = std::make_shared<OccluderComponent2D>(engine.getTypes());

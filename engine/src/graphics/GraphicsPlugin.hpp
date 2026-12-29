@@ -1,5 +1,10 @@
 #pragma once
 
+#include <array>
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "graphics/DeviceService.hpp"
 #include "graphics/FrameSourcesService.hpp"
 #include "graphics/ImageDecodersService.hpp"
@@ -36,6 +41,9 @@ class GraphicsPlugin final : public core::Plugin {
     void uploadExternalTextures(core::Engine& engine, const core::Plugin::StageContext& context);
 
   private:
+    static constexpr std::string_view kSection = "graphics";
+    static constexpr std::array<std::string_view, 1> kSectionKeys{"textureFilter"};
+
     // The table of a color table asset by the extension of its file: a `.cube` file, a `.3dl` file, or an image that holds a strip of tiles.
     [[nodiscard]] static ColorLut decodeColorLut(const assets::Manager::Request& request, const ImageDecoders& decoders);
     [[nodiscard]] static Texture makeColorLutTexture(Device& device, const ColorLut& lut, bool keepContent);

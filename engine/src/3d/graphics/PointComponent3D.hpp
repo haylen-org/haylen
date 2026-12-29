@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -25,6 +26,10 @@ namespace haylen::assets {
 class Manager;
 }
 
+namespace haylen::graphics {
+class Device;
+}
+
 namespace haylen::graphics3d {
 
 class StrokeKit3D;
@@ -32,7 +37,7 @@ class StrokeKit3D;
 // The `points3d` component type of 3D nodes: the `Points3D` of its points in the render world of the world of its tree, at the world transform of its node. A component without points shows nothing.
 class PointComponent3D final : public nodes::ComponentType {
   public:
-    // The values of the points, with the words and the meanings of `PointData3D`, `Points3D::Options` and `DrawOptions3D`. The texture loads by its package path with its filter and wrap.
+    // The values of the points, with the words and the meanings of `PointData3D`, `Points3D::Options` and `DrawOptions3D`. The texture loads by its package path with its filter and wrap, the filter of the app while it names none.
     struct Settings {
         std::vector<math::Vec3> points{};
         std::vector<math::Color> colors{};
@@ -41,7 +46,7 @@ class PointComponent3D final : public nodes::ComponentType {
         float size = Points3D::Options{}.size;
         Points3D::Shape shape = Points3D::Options{}.shape;
         std::string texture{};
-        graphics::Texture::Filter filter = graphics::Texture::Filter::Linear;
+        std::optional<graphics::Texture::Filter> filter{};
         graphics::Texture::Wrap wrap = graphics::Texture::Wrap::Clamp;
         float rotation = 0.0F;
         math::Color color = math::Color::white();
@@ -67,10 +72,11 @@ class PointComponent3D final : public nodes::ComponentType {
       private:
         std::shared_ptr<StrokeKit3D> kit;
         assets::Manager& assets;
+        const graphics::Device& device;
     };
 
     // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes and loads textures through the assets of the engine.
-    PointComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<StrokeKit3D> sharedKit, assets::Manager& manager);
+    PointComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<StrokeKit3D> sharedKit, assets::Manager& manager, const graphics::Device& textureDevice);
 
     // Shows data in a component of this type, which the components that show the same data share, as the points of a model do. Throws as `nodes::ComponentStore::locate` and `PointData3D::validate` do.
     static void setData(const nodes::Component& component, std::shared_ptr<const PointData3D> data);
@@ -100,6 +106,7 @@ class PointComponent3D final : public nodes::ComponentType {
     std::shared_ptr<const MeshComponent3D> meshes;
     std::shared_ptr<StrokeKit3D> kit;
     assets::Manager& assets;
+    const graphics::Device& device;
 };
 
 } // namespace haylen::graphics3d

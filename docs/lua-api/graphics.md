@@ -336,7 +336,7 @@ Makes a `Texture` of `width` by `height` pixels from code. The table `options` i
 | `dynamic` | boolean | `false` | Makes a texture whose pixels change in place with [`texture:update(pixels, options)`](#textureupdatepixels-options), such as a minimap that code draws. |
 | `keepContent` | boolean | `true` | Whether the engine keeps a compressed copy of the pixels in memory, which brings the texture back after the GPU lost it. Turn it off to save the memory, and fill the texture again when [`graphicsRestored`](#events) names it. A dynamic texture keeps no copy. |
 | `announcesLoss` | boolean | `true` | Whether [`graphicsRestored`](#events) names the texture once it came back empty. Turn it off for one that its owner fills again by itself, such as one of a plugin. |
-| `filter` | string | `'nearest'` | The sampling, `'nearest'`, `'linear'` or `'pixelArt'`, which the [rendering guide](../graphics/rendering.md#textures-and-atlases) compares. |
+| `filter` | string | the filter of the app | The sampling, `'linear'`, `'nearest'` or `'pixelArt'`, by default the one that `graphics.textureFilter` of [`haylen.json`](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins) names, or `'linear'`, and `'nearest'` in a format of floats of 32 bits, such as `'rgba32Float'`, and in any other one that the device [does not filter](#textures-that-the-device-does-not-filter), which the [rendering guide](../graphics/rendering.md#textures-and-atlases) compares. |
 | `minFilter` | string | `filter` | The sampling of a texture drawn smaller than its size, `'nearest'` or `'linear'`, while `filter` samples it drawn larger. The name `'pixelArt'` means `'linear'` here and in `mipFilter`. |
 | `mipFilter` | string | `minFilter` | How a texture with mipmaps reads between two of them, `'nearest'` for the closest one or `'linear'` for a blend of both. |
 | `wrap` | string | `'clamp'` | The addressing of every axis, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`, which reads `borderColor` outside the texture where [`graphics.capabilities()`](#graphicscapabilities) has `borderColors`. |
@@ -991,7 +991,7 @@ Makes a `RenderTarget` of `width` by `height` pixels. The table `options` takes 
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `filter` | string | `'nearest'` | The filter of its textures, `'nearest'`, `'linear'` or `'pixelArt'`. |
+| `filter` | string | the filter of the app | The filter of its textures, `'linear'`, `'nearest'` or `'pixelArt'`. |
 | `wrap` | string | `'clamp'` | The wrap of its textures, `'clamp'`, `'repeat'`, `'mirror'` or `'border'`. |
 | `minFilter`, `mipFilter`, `wrapU`, `wrapV`, `wrapW`, `anisotropy`, `lodBias`, `minLod`, `maxLod`, `borderColor`, `colorSpace` | | | The other sampling options of [`graphics.newTexture`](#graphicsnewtexturewidth-height-options), with the same defaults and errors. |
 | `colorFormats` | list of strings | `{'rgba8'}` | The pixel format of each color, from one to four, each a format whose [`graphics.formatSupport`](#graphicsformatsupportformat) has `render` and `filter`, such as `'rgba16Float'` for colors brighter than white. |

@@ -7,6 +7,7 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -14,7 +15,7 @@
 
 namespace haylen::graphics2d {
 
-SpriteComponent2D::SpriteComponent2D(core::TypeRegistry& types, assets::Manager& manager) : ComponentType(types.add<Settings>()), assets(manager) {}
+SpriteComponent2D::SpriteComponent2D(core::TypeRegistry& types, assets::Manager& manager, const graphics::Device& textureDevice) : ComponentType(types.add<Settings>()), assets(manager), device(textureDevice) {}
 
 void SpriteComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -57,10 +58,10 @@ std::vector<nodes::ComponentType::Asset> SpriteComponent2D::getAssets(const core
 
 // The store makes pools only for the trees of the dimensions that the type supports, which is 2D alone.
 std::unique_ptr<nodes::ComponentPool> SpriteComponent2D::createPool(nodes::NodeTree&) const {
-    return std::make_unique<Pool>(*this, assets);
+    return std::make_unique<Pool>(*this);
 }
 
-SpriteComponent2D::Pool::Pool(const SpriteComponent2D& spriteType, assets::Manager& manager) : DrawablePool2D(spriteType), assets(manager) {}
+SpriteComponent2D::Pool::Pool(const SpriteComponent2D& spriteType) : DrawablePool2D(spriteType), assets(spriteType.assets), device(spriteType.device) {}
 
 void SpriteComponent2D::Pool::add(const nodes::Node&) {
     entries.emplace_back();
@@ -79,7 +80,7 @@ void SpriteComponent2D::Pool::apply(std::size_t index) {
     const Settings& settings = entry.settings;
     Sprite2D& sprite = entry.sprite;
     const graphics::Texture shown = sprite.texture;
-    graphics::ComponentTextures::resolve(assets, sprite.texture, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::resolve(assets, sprite.texture, settings.texture, settings.filter.value_or(device.getDefaultFilter()), settings.wrap);
     const math::Rect2D source{settings.source.x, settings.source.y, settings.source.z, settings.source.w};
 
     // An outline belongs to the source of the frame that set it, so another source or texture draws its rectangle.

@@ -95,7 +95,7 @@ core::Json Tiled2DPlugin::readDocument(const assets::Manager::Request& request, 
 }
 
 // Only the images with a color key decode with the map, since their pixels differ from the file, and the others load through the texture cache as dependencies.
-void Tiled2DPlugin::decodeKeyedImages(const Map2D& map, const assets::Manager::Request& request, const graphics::ImageDecoders& decoders, const graphics::Texture::Options& options, std::map<std::string, graphics::TextureImage>& images) {
+void Tiled2DPlugin::decodeKeyedImages(const Map2D& map, const assets::Manager::Request& request, const graphics::ImageDecoders& decoders, const core::Json& textureJson, std::map<std::string, graphics::TextureImage>& images) {
     std::vector<Map2D::Image> keyed = getDrawnImages(map);
     std::erase_if(keyed, [](const Map2D::Image& entry) { return !entry.transparentColor; });
     std::vector<std::string> files;
@@ -106,6 +106,7 @@ void Tiled2DPlugin::decodeKeyedImages(const Map2D& map, const assets::Manager::R
             continue;
         }
 
+        const graphics::Texture::Options options = graphics::TextureAssetOptions::read(getImageOptions(entry, textureJson));
         graphics::Image pixels = decoders.decode(request.package->readAsset(entry.path), graphics::Image::kMaxSide, entry.path);
         applyColorKey(pixels, *entry.transparentColor);
         if (options.blendsPixels()) {
@@ -120,14 +121,13 @@ void Tiled2DPlugin::addImageDependencies(const Map2D& map, const core::Json& tex
     for (const Map2D::Image& entry : getDrawnImages(map)) {
         const bool listed = std::ranges::any_of(needed, [&entry](const assets::Manager::Dependency& dependency) { return dependency.path == entry.path; });
         if (!entry.transparentColor && !listed) {
-            needed.push_back({.type = "texture", .path = entry.path, .options = textureJson});
+            needed.push_back({.type = "texture", .path = entry.path, .options = getImageOptions(entry, textureJson)});
         }
     }
 }
 
 // Images without a color key share the texture cache, which loaded them as dependencies, and keyed images stay private to the map. The skipped images of special tiles have no texture.
 void Tiled2DPlugin::attachImages(Map2D& map, const std::map<std::string, graphics::TextureImage>& keyed, assets::Manager& manager, graphics::Device& device, const core::Json& textureJson) {
-    const graphics::Texture::Options options = graphics::TextureAssetOptions::read(textureJson);
     const std::vector<Map2D::Image> drawn = getDrawnImages(map);
     // clang-format off
     map.attachTextures([&](const std::string& path) {
@@ -136,12 +136,13 @@ void Tiled2DPlugin::attachImages(Map2D& map, const std::map<std::string, graphic
             return graphics::Texture();
         }
 
+        const core::Json options = getImageOptions(*image, textureJson);
         const auto found = keyed.find(path);
         if (found != keyed.end()) {
-            return device.createTexture(found->second, options);
+            return device.createTexture(found->second, graphics::TextureAssetOptions::read(options));
         }
 
-        return manager.load<graphics::Texture>("texture", path, textureJson);
+        return manager.load<graphics::Texture>("texture", path, options);
     });
     // clang-format on
 }
@@ -158,6 +159,24 @@ core::Json Tiled2DPlugin::getTextureOptions(const core::Json& options) {
     return texture;
 }
 
+core::Json Tiled2DPlugin::normalizeTextureOptions(const assets::Manager& manager, const core::Json& options) {
+    core::Json normalized = manager.normalizeOptions("texture", options);
+    if (!options.contains("mipmaps")) {
+        normalized.erase("mipmaps");
+    }
+
+    return normalized;
+}
+
+core::Json Tiled2DPlugin::getImageOptions(const Map2D::Image& image, const core::Json& textureJson) {
+    core::Json options = textureJson;
+    if (image.tilesTouch && !options.contains("mipmaps")) {
+        options["mipmaps"] = false;
+    }
+
+    return options;
+}
+
 void Tiled2DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<Map2D>();
     maps.start(engine);
@@ -168,7 +187,7 @@ void Tiled2DPlugin::start(core::Engine& engine) {
         .extensions = {".tmj"},
         .options = getMapOptions(),
         .normalize = [&manager = engine.getAssets()](const core::Json& options) {
-            core::Json normalized = manager.normalizeOptions("texture", getTextureOptions(options));
+            core::Json normalized = normalizeTextureOptions(manager, getTextureOptions(options));
             if (options.contains("project")) {
                 const core::Json& project = options.at("project");
                 if (!project.is_string() || project.get<std::string>().empty()) {
@@ -183,7 +202,6 @@ void Tiled2DPlugin::start(core::Engine& engine) {
         .decode = [&decoders](assets::Manager::Request& request) {
             const auto reader = [&request](const std::string& path) { return readDocument(request, path); };
             auto decoded = std::make_shared<DecodedMap>();
-            const graphics::Texture::Options options = graphics::TextureAssetOptions::read(getTextureOptions(request.options));
             const core::Json document = core::Json::parse(request.bytes.begin(), request.bytes.end());
             request.expect(MapParser2D::listFiles(document, request.path));
             decoded->map = Map2D::parse(document, request.path, reader);
@@ -192,7 +210,7 @@ void Tiled2DPlugin::start(core::Engine& engine) {
                 decoded->map.applyPropertyTypes(PropertyTypes2D::parse(reader(project), project));
             }
 
-            decodeKeyedImages(decoded->map, request, decoders, options, decoded->keyed);
+            decodeKeyedImages(decoded->map, request, decoders, getTextureOptions(request.options), decoded->keyed);
             return decoded;
         },
         .finalize = [&manager = engine.getAssets(), &device = engine.getGraphics()](std::shared_ptr<DecodedMap> decoded, const assets::Manager::Request& request) {
@@ -208,15 +226,14 @@ void Tiled2DPlugin::start(core::Engine& engine) {
     engine.getAssets().addType<std::shared_ptr<AutoMapper2D>, std::shared_ptr<DecodedRules>, AutoMapper2D>({
         .name = "tiledRules",
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
-        .normalize = [&manager = engine.getAssets()](const core::Json& options) { return manager.normalizeOptions("texture", options); },
+        .normalize = [&manager = engine.getAssets()](const core::Json& options) { return normalizeTextureOptions(manager, options); },
         .decode = [&decoders](assets::Manager::Request& request) {
             const auto readRules = [&request](const std::string& path) { return readText(request, path); };
             const auto readJson = [&request](const std::string& path) { return readDocument(request, path); };
             auto decoded = std::make_shared<DecodedRules>();
             decoded->mapper = std::make_shared<AutoMapper2D>(AutoMapper2D::load(request.path, readRules, readJson));
-            const graphics::Texture::Options options = graphics::TextureAssetOptions::read(request.options);
             for (const AutoMapper2D::RuleMap& ruleMap : decoded->mapper->getRuleMaps()) {
-                decodeKeyedImages(*ruleMap.map, request, decoders, options, decoded->keyed);
+                decodeKeyedImages(*ruleMap.map, request, decoders, request.options, decoded->keyed);
             }
 
             return decoded;

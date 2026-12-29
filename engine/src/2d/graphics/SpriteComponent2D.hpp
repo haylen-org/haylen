@@ -29,15 +29,19 @@ namespace haylen::assets {
 class Manager;
 }
 
+namespace haylen::graphics {
+class Device;
+}
+
 namespace haylen::graphics2d {
 
 // The `sprite2d` component type of 2D nodes: a sprite placed at its node, whose world transform turns, scales and moves it, whose world color multiplies its color and whose layer adds to its own. Neighboring sprites of one texture and order draw as one batch.
 class SpriteComponent2D final : public nodes::ComponentType {
   public:
-    // The values of a sprite. The texture loads by its package path with its filter and wrap, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, the size is the size of the source when it is 0, and the position, rotation and scale place the sprite inside its node.
+    // The values of a sprite. The texture loads by its package path with its filter and wrap, the filter of the app while it names none, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, the size is the size of the source when it is 0, and the position, rotation and scale place the sprite inside its node.
     struct Settings {
         std::string texture{};
-        graphics::Texture::Filter filter = graphics::Texture::Filter::Nearest;
+        std::optional<graphics::Texture::Filter> filter{};
         graphics::Texture::Wrap wrap = graphics::Texture::Wrap::Clamp;
         math::Vec4 source{};
         math::Vec2 position{};
@@ -62,7 +66,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
 
     class Pool final : public DrawablePool2D {
       public:
-        Pool(const SpriteComponent2D& spriteType, assets::Manager& manager);
+        explicit Pool(const SpriteComponent2D& spriteType);
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return entries.size();
@@ -99,6 +103,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
         [[nodiscard]] static math::Rect2D getArea(const math::Transform2D& placed, const math::Rect2D& area) noexcept;
 
         assets::Manager& assets;
+        const graphics::Device& device;
         std::vector<Entry> entries;
 
         // The run of neighboring sprites of one texture and order that draws as one batch.
@@ -108,7 +113,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
     };
 
     // Registers the values of a sprite in the types of the engine, and loads textures through the assets of the engine.
-    SpriteComponent2D(core::TypeRegistry& types, assets::Manager& manager);
+    SpriteComponent2D(core::TypeRegistry& types, assets::Manager& manager, const graphics::Device& textureDevice);
 
     // The sprite of a component of this type, and showing a sprite in it, as the pool does. Throws as `nodes::ComponentStore::locate` does.
     [[nodiscard]] static const Sprite2D& getSprite(const nodes::Component& component);
@@ -133,6 +138,7 @@ class SpriteComponent2D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
     assets::Manager& assets;
+    const graphics::Device& device;
 };
 
 } // namespace haylen::graphics2d

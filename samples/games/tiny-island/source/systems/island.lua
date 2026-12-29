@@ -17,7 +17,7 @@ local groundLayers = {'water', 'foam', 'sand', 'grass', 'path', 'shadow', 'cliff
 -- Builds the island in the physics world of the world `place`.
 function island.new(place)
     local self = setmetatable({}, island)
-    self.map = tiled.newMap(assets.load('maps/island.tmj', nil, art.options))
+    self.map = tiled.newMap(assets.load('maps/island.tmj', nil, {filter = 'linear', mipmaps = true}))
     self.renderer = graphics2d.newTileMapRenderer(self.map)
     self.world = physics2d.world(place, {gravity = {0, 0}, pixelsPerMeter = 64})
     self.collision = self.world:addTileCollision(self.map)

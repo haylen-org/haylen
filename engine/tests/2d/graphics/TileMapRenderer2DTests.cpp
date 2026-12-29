@@ -38,7 +38,8 @@ TEST(TileMapRenderer2DTest, LoadsDrawsAndAnimatesMaps) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     assets::Manager& assets = fixture.engine().getAssets();
     const auto data = assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj");
-    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.load<graphics::Texture>("texture", "maps/images/terrain.png"));
+    EXPECT_EQ(data->tilesets[0].tileset->texture, assets.load<graphics::Texture>("texture", "maps/images/terrain.png", {{"mipmaps", false}})) << "Tiles that touch each other keep no smaller copies, which would mix their colors.";
+    EXPECT_EQ(assets.load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj", {{"mipmaps", true}})->tilesets[0].tileset->texture, assets.load<graphics::Texture>("texture", "maps/images/terrain.png"));
     EXPECT_TRUE(test::TiledHelper::layer(*data, "sky").texture.isValid());
     EXPECT_NE(test::TiledHelper::layer(*data, "sky").texture, assets.load<graphics::Texture>("texture", "maps/backgrounds/sky.png")) << "Keyed images stay private.";
 

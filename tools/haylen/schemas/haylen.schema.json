@@ -234,6 +234,14 @@
                 "hashSeed": {"type": "integer", "minimum": 0, "maximum": 4294967295}
             }
         },
+        "graphics": {
+            "type": "object",
+            "description": "The section of the graphics plugin, which the engine reads before any Lua runs: the filter of every texture that names none.",
+            "additionalProperties": false,
+            "properties": {
+                "textureFilter": {"enum": ["nearest", "linear", "pixelArt"], "description": "The filter that every texture of the app takes unless it names its own: \"linear\", the default, for art painted in high definition, or \"nearest\" or \"pixelArt\" for an app of pixel art."}
+            }
+        },
         "graphics3d": {
             "type": "object",
             "description": "The section of the 3D graphics plugin, which the engine reads before any Lua runs: the features of 3D that the app draws with, so it carries only the variants of the shaders of 3D that they need, the most lights of one view and the camera that every camera of the app starts from.",

@@ -332,6 +332,11 @@ class ImageInfo final {
         return getBlockRowPitch(format, width) * static_cast<std::size_t>(getRowCount(format, height));
     }
 
+    // Tells whether a channel holds a float of 32 bits, whose formats many devices sample only without filtering.
+    [[nodiscard]] static constexpr bool holdsWholeFloats(Device::PixelFormat format) noexcept {
+        return format == Device::PixelFormat::R32Float || format == Device::PixelFormat::Rg32Float || format == Device::PixelFormat::Rgba32Float;
+    }
+
     [[nodiscard]] static constexpr bool isDepth(Device::PixelFormat format) noexcept {
         return format == Device::PixelFormat::Depth16 || format == Device::PixelFormat::Depth32Float || hasStencil(format);
     }

@@ -468,7 +468,7 @@ void ViewPreparations3D::copyLights(RenderWorld3D& into, const RenderWorld3D& wo
 // A preparation draws the world as a view of a capture does, away from the views of the app, into a small target that nobody reads, and the two eyes of a pair both draw there, since only what they compile counts. Its tile names no capture, so its effects leave what they measured for the capture that runs as it is.
 void ViewPreparations3D::drawPreparation(ViewReadiness3D::PreparationJob& job, graphics::FrameSource& source) {
     if (!job.target.isValid()) {
-        job.target = shared.device.createRenderTarget(kPreparedSide, kPreparedSide, {}, {.announcesLoss = false});
+        job.target = shared.device.createRenderTarget(kPreparedSide, kPreparedSide, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
     }
 
     const math::DVec3 moved = ViewState3D::followCamera(*job.world, job.origin, job.camera);

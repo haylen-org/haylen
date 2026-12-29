@@ -69,7 +69,7 @@ void ImpostorCaptures3D::drawImpostors(graphics::FrameSource& source) {
         }
 
         if (!impostorTarget.isValid()) {
-            impostorTarget = shared.device.createRenderTarget(ViewPreparations3D::kPreparedSide, ViewPreparations3D::kPreparedSide, {}, {.announcesLoss = false});
+            impostorTarget = shared.device.createRenderTarget(ViewPreparations3D::kPreparedSide, ViewPreparations3D::kPreparedSide, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
         }
 
         shared.stillParameters = shared.parameters;

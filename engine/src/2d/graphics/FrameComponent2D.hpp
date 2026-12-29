@@ -26,15 +26,19 @@ namespace haylen::assets {
 class Manager;
 }
 
+namespace haylen::graphics {
+class Device;
+}
+
 namespace haylen::graphics2d {
 
 // The `frame2d` component type of 2D nodes: a nine-slice frame of a size around its pivot, whose pieces turn and scale with its node like sprites.
 class FrameComponent2D final : public nodes::ComponentType {
   public:
-    // The values of a frame. The texture loads by its package path with its filter and wrap, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, and the borders that cut it are `left`, `top`, `right` and `bottom`. Nine pieces, each `x`, `y`, `width` and `height` row by row from the top-left corner, take the place of the source and the borders, such as the pieces that an atlas packs apart.
+    // The values of a frame. The texture loads by its package path with its filter and wrap, the filter of the app while it names none, the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0, and the borders that cut it are `left`, `top`, `right` and `bottom`. Nine pieces, each `x`, `y`, `width` and `height` row by row from the top-left corner, take the place of the source and the borders, such as the pieces that an atlas packs apart.
     struct Settings {
         std::string texture{};
-        graphics::Texture::Filter filter = graphics::Texture::Filter::Nearest;
+        std::optional<graphics::Texture::Filter> filter{};
         graphics::Texture::Wrap wrap = graphics::Texture::Wrap::Clamp;
         math::Vec4 source{};
         math::Vec4 borders{};
@@ -57,7 +61,7 @@ class FrameComponent2D final : public nodes::ComponentType {
 
     class Pool final : public DrawablePool2D {
       public:
-        Pool(const FrameComponent2D& frameType, assets::Manager& manager);
+        explicit Pool(const FrameComponent2D& frameType);
 
         [[nodiscard]] std::size_t size() const noexcept override {
             return entries.size();
@@ -88,6 +92,7 @@ class FrameComponent2D final : public nodes::ComponentType {
         [[nodiscard]] static NineSlice2D cutPieces(const graphics::Texture& texture, const Settings& settings);
 
         assets::Manager& assets;
+        const graphics::Device& device;
         std::vector<Entry> entries;
 
         // Reused by the draws, so drawing allocates nothing once they have grown.
@@ -96,7 +101,7 @@ class FrameComponent2D final : public nodes::ComponentType {
     };
 
     // Registers the values of a frame in the types of the engine, and loads textures through the assets of the engine.
-    FrameComponent2D(core::TypeRegistry& types, assets::Manager& manager);
+    FrameComponent2D(core::TypeRegistry& types, assets::Manager& manager, const graphics::Device& textureDevice);
 
     // Cuts a component of this type from a texture, as the pool does. Throws as `nodes::ComponentStore::locate` does.
     static void setTexture(const nodes::Component& component, const graphics::Texture& value);
@@ -121,6 +126,7 @@ class FrameComponent2D final : public nodes::ComponentType {
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::TwoD};
 
     assets::Manager& assets;
+    const graphics::Device& device;
 };
 
 } // namespace haylen::graphics2d

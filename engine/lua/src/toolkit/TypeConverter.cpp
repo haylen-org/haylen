@@ -744,7 +744,7 @@ haylen::graphics::Texture::Options TypeConverter::readTextureOptions(lua_State* 
     // clang-format off
     Table::readFields(L, index, kTextureOptionFields, extraFields, [L, &options, &wraps](std::string_view key) {
         if (key == "filter") {
-            Table::readValue(L, key, options.filter);
+            Table::readValue(L, key, options.filter.emplace());
         } else if (key == "minFilter") {
             Table::readValue(L, key, options.minFilter.emplace());
         } else if (key == "mipFilter") {

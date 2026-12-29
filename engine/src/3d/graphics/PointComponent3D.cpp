@@ -5,12 +5,13 @@
 #include "3d/graphics/StrokeKit3D.hpp"
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/graphics/ComponentTextures.hpp"
+#include "haylen/graphics/Device.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::graphics3d {
 
-PointComponent3D::PointComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<StrokeKit3D> sharedKit, assets::Manager& manager) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)), kit(std::move(sharedKit)), assets(manager) {}
+PointComponent3D::PointComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<StrokeKit3D> sharedKit, assets::Manager& manager, const graphics::Device& textureDevice) : ComponentType(types.add<Settings>()), meshes(std::move(meshType)), kit(std::move(sharedKit)), assets(manager), device(textureDevice) {}
 
 void PointComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     const core::TypeDescriptor::Flags saved{.serialize = true, .inspect = true};
@@ -86,7 +87,7 @@ bool PointComponent3D::holds(const Settings& settings, const PointData3D& data) 
     return settings.points == data.points && settings.colors == data.colors && settings.sizes == data.sizes && settings.rotations == data.rotations;
 }
 
-PointComponent3D::Pool::Pool(const PointComponent3D& pointType, nodes3d::NodeTree3D& owner) : BillboardPool3D(pointType, pointType.meshes, owner), kit(pointType.kit), assets(pointType.assets) {}
+PointComponent3D::Pool::Pool(const PointComponent3D& pointType, nodes3d::NodeTree3D& owner) : BillboardPool3D(pointType, pointType.meshes, owner), kit(pointType.kit), assets(pointType.assets), device(pointType.device) {}
 
 // The points of the values take the place of data from code, and stay as they are while other values change. Values without points leave data from code as it is.
 void PointComponent3D::Pool::refresh(Entry& entry) {
@@ -103,7 +104,7 @@ void PointComponent3D::Pool::refresh(Entry& entry) {
         source.fromValues = false;
     }
 
-    graphics::ComponentTextures::resolve(assets, source.texture, settings.texture, settings.filter, settings.wrap);
+    graphics::ComponentTextures::resolve(assets, source.texture, settings.texture, settings.filter.value_or(device.getDefaultFilter()), settings.wrap);
     if (!source.data) {
         release(entry);
         entry.drawn.reset();

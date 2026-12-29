@@ -40,7 +40,7 @@ VertexAnimation3D VertexAnimation3D::create(graphics::Device& device, const Vert
     auto made = std::make_shared<State>();
     made->mesh = Mesh3D::create(device, data.getMesh(), {.contour = false, .label = label});
     made->mesh.setBounds(data.getBox());
-    made->texture = device.createTexture(image, {.mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear});
+    made->texture = device.createTexture(image, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear});
     made->clips.assign(data.getClips().begin(), data.getClips().end());
     made->materials.assign(data.getMaterials().begin(), data.getMaterials().end());
     made->box = data.getBox();

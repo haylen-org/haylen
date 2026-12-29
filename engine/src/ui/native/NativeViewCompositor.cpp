@@ -298,7 +298,7 @@ void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, c
         const int width = static_cast<int>(area.width);
         const int height = static_cast<int>(area.height);
         if (!overlay.target.isValid() || overlay.target.getWidth() != width || overlay.target.getHeight() != height) {
-            overlay.target = engine.getGraphics().createRenderTarget(width, height, {}, {.announcesLoss = false});
+            overlay.target = engine.getGraphics().createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
         }
     } catch (const core::ContractError& error) {
         overlaysFailed = true;

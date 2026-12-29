@@ -199,13 +199,13 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     videos = std::make_unique<ui::VideoLibrary>(engine);
     text::FontLibrary& library = engine.getService<text::FontLibrary>();
     contextSources = ui::Context::Sources{
-        .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },
-        .imageSizes = [this](std::string_view path) { return images->getSize(path, getTheme().getImageFilter()); },
-        .imageFailures = [this](std::string_view path) { return images->findFailure(path, getTheme().getImageFilter()); },
+        .images = [this](std::string_view path, float scale) { return images->getTexture(path, getImageFilter(), scale); },
+        .imageSizes = [this](std::string_view path) { return images->getSize(path, getImageFilter()); },
+        .imageFailures = [this](std::string_view path) { return images->findFailure(path, getImageFilter()); },
         .fonts = [&library](std::string_view name) { return library.findFamily(name); },
         .languages = [this](std::string_view language) { return languageProviders.find(language); },
         .themes = [this](std::string_view name) { return findTheme(name); },
-        .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->isVector(path) ? std::nullopt : std::optional(images->getTexture(path, options.filter, 1.0F)); },
+        .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->isVector(path) ? std::nullopt : std::optional(images->getTexture(path, options.filter.value_or(owner->getGraphics().getDefaultFilter()), 1.0F)); },
         .sounds = [this](ui::Theme::Sound role, const ui::Theme::Cue& cue) { sounds->play(role, cue, elapsed); },
         .soundFiles = [this](std::string_view path) { sounds->load(path); },
         .pixels = [this](std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) { readPixel(path, x, y, std::move(done), std::move(lifetime)); },
@@ -738,7 +738,7 @@ void Ui::drawCurrent(core::Engine& engine, const core::SceneView* view) {
 
 // A picture whose pixels the app keeps as an `image` asset answers from them at once, and any other picture reads its pixel back from the texture that the UI draws it with at its natural size.
 void Ui::readPixel(std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime) {
-    const math::Vec2 natural = images->getSize(path, getTheme().getImageFilter());
+    const math::Vec2 natural = images->getSize(path, getImageFilter());
     if (x < 0 || y < 0 || static_cast<float>(x) >= natural.x || static_cast<float>(y) >= natural.y) {
         done(std::nullopt, false);
         return;
@@ -751,7 +751,7 @@ void Ui::readPixel(std::string_view path, int x, int y, ui::Context::PixelRead d
         return;
     }
 
-    const graphics::Texture texture = images->getTexture(path, getTheme().getImageFilter(), 1.0F);
+    const graphics::Texture texture = images->getTexture(path, getImageFilter(), 1.0F);
     if (!texture.isValid()) {
         done(std::nullopt, false);
         return;
@@ -1326,6 +1326,10 @@ void Ui::changeTheme(const ui::Theme::Changes& changes) {
     for (const std::unique_ptr<ui::SurfaceRunner>& runner : surfaces) {
         runner->getContext().changeTheme(changes, *components);
     }
+}
+
+graphics::Texture::Filter Ui::getImageFilter() const noexcept {
+    return getTheme().getImageFilter().value_or(owner->getGraphics().getDefaultFilter());
 }
 
 void Ui::setTheme(std::string_view name, const ThemeTransition& transition) {

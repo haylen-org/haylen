@@ -30,7 +30,7 @@ TEST(GraphicsTest, CreatesTexturesAndRenderTargets) {
     EXPECT_EQ(fixture.lua("return hero == require('haylen.assets').texture('images/hero.png') and hero ~= graphics.whiteTexture()"), "true");
     EXPECT_EQ(fixture.lua("local white = graphics.whiteTexture() return white.width .. 'x' .. white.height .. ' ' .. tostring(white == graphics.whiteTexture())"), "1x1 true");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 2, {fill = '#FF0000', filter = 'linear'}) return t.width .. 'x' .. t.height .. ' ' .. t.filter .. ' ' .. t.wrapU"), "4x2 linear clamp");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(1, 1, {wrap = 'mirror'}) return t.filter .. ' ' .. t.wrapV"), "nearest mirror");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(1, 1, {wrap = 'mirror'}) return t.filter .. ' ' .. t.wrapV"), "linear mirror");
     EXPECT_NE(fixture.lua("return graphics.newTexture(2, 2, 5)").find("bad argument #3 to 'newTexture' (table expected, got number)"), std::string::npos);
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(1, 1, {pixels = string.char(255, 0, 0, 255)}) return t.width"), "1");
     EXPECT_NE(fixture.lua("return graphics.newTexture(2, 2, {pixels = 'short'})").find("error: "), std::string::npos);
@@ -127,12 +127,12 @@ TEST(GraphicsTest, SamplesTexturesAsTheirOptionsSay) {
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {wrapV = 'border', borderColor = 'opaqueWhite'}) return t.wrapU .. ' ' .. t.wrapV .. ' ' .. t.borderColor"), "clamp border opaqueWhite");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear'}) return t.anisotropy"), "16");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear', anisotropy = 4}) return t.anisotropy"), "4");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4) return t.anisotropy .. ' ' .. t.lodBias .. ' ' .. t.minLod .. ' ' .. t.maxLod"), "1 0.0 0.0 1000.0");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'nearest'}) return t.anisotropy .. ' ' .. t.lodBias .. ' ' .. t.minLod .. ' ' .. t.maxLod"), "1 0.0 0.0 1000.0");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear', lodBias = -1, minLod = 1, maxLod = 2}) return t.lodBias .. ' ' .. t.minLod .. ' ' .. t.maxLod"), "-1.0 1.0 2.0");
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {filter = 'linear', anisotropy = 32})").find("The texture option \"anisotropy\" takes from 1 to 16 samples on this device, not 32."), std::string::npos);
-    EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {anisotropy = 4})").find("Anisotropic filtering takes the filter \"linear\", also for \"minFilter\" and \"mipFilter\", and mipmaps."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {filter = 'nearest', anisotropy = 4})").find("Anisotropic filtering takes the filter \"linear\", also for \"minFilter\" and \"mipFilter\", and mipmaps."), std::string::npos);
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear'}) return t.minFilter .. ' ' .. t.mipFilter .. ' ' .. t.mipLevels"), "linear linear 3");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {minFilter = 'linear'}) return t.filter .. ' ' .. t.minFilter .. ' ' .. t.mipLevels .. ' ' .. t.anisotropy"), "nearest linear 3 1");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'nearest', minFilter = 'linear'}) return t.filter .. ' ' .. t.minFilter .. ' ' .. t.mipLevels .. ' ' .. t.anisotropy"), "nearest linear 3 1");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'linear', mipFilter = 'nearest'}) return t.minFilter .. ' ' .. t.mipFilter .. ' ' .. t.anisotropy"), "linear nearest 1");
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {minLod = 3, maxLod = 2})").find("The levels of detail of a texture run from \"minLod\" up to \"maxLod\", from 0 on."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {lodBias = 20})").find("The bias of the level of detail of a texture lies within 16"), std::string::npos);
@@ -201,7 +201,7 @@ TEST(GraphicsTest, CreatesTexturesFromTheBytesOfImageFiles) {
     lua_setglobal(fixture.lua(), "png");
     fixture.runLua("graphics = require('haylen.graphics')");
 
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(png) return t.width .. 'x' .. t.height .. ' ' .. t.filter"), "5x3 nearest");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(png) return t.width .. 'x' .. t.height .. ' ' .. t.filter"), "5x3 linear");
     EXPECT_EQ(fixture.lua("local t = graphics.newTexture(png, {dynamic = true, filter = 'linear', wrap = 'repeat'}) t:update(string.rep('\\0', 60)) return t.filter .. ' ' .. t.wrapU"), "linear repeat");
     EXPECT_NE(fixture.lua("graphics.newTexture('not an image')").find("The image is damaged, or it is not a file of an image format that the engine or a plugin decodes"), std::string::npos);
     EXPECT_NE(fixture.lua("graphics.newTexture(png, {fill = '#FF0000'})").find("fill"), std::string::npos);
@@ -243,17 +243,36 @@ TEST(GraphicsTest, UpdatesDynamicTextures) {
     EXPECT_NE(fixture.lua("minimap:update(string.rep('\\0', 8), {area = {0, 0, 1, 1}})").find("Unknown option \"area\"."), std::string::npos);
 }
 
+// A texture that names no filter takes the one of the app, wherever it comes from, and one that names its own keeps it.
+TEST(GraphicsTest, TakesTheFilterOfTheAppForTexturesThatNameNone) {
+    const std::vector<std::uint8_t> bytes = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
+    const std::string image(bytes.begin(), bytes.end());
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "graphics": {"textureFilter": "nearest"}})"}, {"content/images/tile.png", image}});
+    // clang-format off
+    fixture.runLua(R"(
+        graphics = require('haylen.graphics')
+        assets = require('haylen.assets')
+        local tree = require('haylen.nodes2d').tree(require('haylen.nodes').newWorld())
+        sprite = tree:add({name = 'tile'}):addComponent('sprite2d', {texture = 'images/tile.png'})
+        filters = {assets.texture('images/tile.png').filter, graphics.newTexture(4, 4).filter, graphics.newRenderTarget(4, 4).texture.filter, require('haylen.ui').themeImageFilter()}
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return table.concat(filters, ' ') .. ' ' .. tostring(sprite:get('filter'))"), "nearest nearest nearest nearest nil");
+    EXPECT_EQ(fixture.lua("return tostring(assets.texture('images/tile.png') == assets.texture('images/tile.png', {filter = 'nearest'})) .. ' ' .. tostring(assets.texture('images/tile.png').mipmaps)"), "true false");
+    EXPECT_EQ(fixture.lua("return assets.texture('images/tile.png', {filter = 'linear'}).filter .. ' ' .. graphics.newTexture(4, 4, {filter = 'pixelArt'}).filter"), "linear pixelArt");
+}
+
 // A texture takes a kind with its layers or slices, arrays, cubes, cube arrays and volumes keep the mipmaps that the GPU generates from their pixels, and the shape checks against the device before any pixel exists.
 TEST(GraphicsTest, CreatesTexturesOfEveryKind) {
     test::LuaFixture fixture;
     fixture.runLua("graphics = require('haylen.graphics')");
 
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4) return t.kind .. ' ' .. t.layers .. ' ' .. t.depth .. ' ' .. t.mipLevels"), "flat 1 1 1");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {kind = 'array', layers = 3}) return t.kind .. ' ' .. t.layers .. ' ' .. t.depth .. ' ' .. t.mipLevels"), "array 3 1 1");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {filter = 'nearest'}) return t.kind .. ' ' .. t.layers .. ' ' .. t.depth .. ' ' .. t.mipLevels"), "flat 1 1 1");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {kind = 'array', layers = 3, filter = 'nearest'}) return t.kind .. ' ' .. t.layers .. ' ' .. t.depth .. ' ' .. t.mipLevels"), "array 3 1 1");
     EXPECT_EQ(fixture.lua("keptCube = graphics.newTexture(8, 8, {kind = 'cube', filter = 'linear'}) local t = keptCube return t.kind .. ' ' .. t.layers .. ' ' .. t.mipLevels .. ' ' .. tostring(t.mipmaps)"), "cube 6 4 true");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {kind = 'cubeArray', layers = 12}) return t.kind .. ' ' .. t.layers"), "cubeArray 12");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(4, 4, {kind = 'cubeArray', layers = 12, filter = 'nearest'}) return t.kind .. ' ' .. t.layers"), "cubeArray 12");
     EXPECT_EQ(fixture.lua("keptVolume = graphics.newTexture(4, 4, {kind = 'volume', depth = 8, filter = 'linear'}) local t = keptVolume return t.kind .. ' ' .. t.layers .. ' ' .. t.depth .. ' ' .. t.mipLevels"), "volume 1 8 4");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(2, 2, {kind = 'array', layers = 2, pixels = string.rep(string.char(9, 8, 7, 255), 8)}) return t.layers"), "2");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(2, 2, {kind = 'array', layers = 2, filter = 'nearest', pixels = string.rep(string.char(9, 8, 7, 255), 8)}) return t.layers"), "2");
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().mipmapGenerations, 2);
 
@@ -265,7 +284,7 @@ TEST(GraphicsTest, CreatesTexturesOfEveryKind) {
     EXPECT_NE(fixture.lua("return graphics.newTexture(2048, 2048, {kind = 'volume', depth = 2048})").find("A texture of 2048 by 2048 pixels with 2048 layers or slices needs 34359738368 bytes to fill with a color, more than the 1073741824 bytes"), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {layers = 2})").find("A texture of the kind \"flat\" has 1 layer, not 2."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {kind = 'array', depth = 2})").find("Only a texture of the kind \"volume\" has a depth, and one of the kind \"array\" has none."), std::string::npos);
-    EXPECT_NE(fixture.lua("return graphics.newTexture(2, 2, {kind = 'array', layers = 2, pixels = string.rep('\\0', 16)})").find("The mip level 0 of a texture of 2 by 2 pixels of the format \"rgba8\" holds 16 bytes, and it needs 32."), std::string::npos);
+    EXPECT_NE(fixture.lua("return graphics.newTexture(2, 2, {kind = 'array', layers = 2, filter = 'nearest', pixels = string.rep('\\0', 16)})").find("The mip level 0 of a texture of 2 by 2 pixels of the format \"rgba8\" holds 16 bytes, and it needs 32."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {kind = 'volume', depth = 2, format = 'bc7', levels = {string.rep('\\0', 32)}})").find("A texture of the kind \"volume\" holds no blocks of the format \"bc7\", since compressed formats hold flat blocks."), std::string::npos);
     EXPECT_NE(fixture.lua("return graphics.newTexture(4, 4, {kind = 'sphere'})").find("sphere"), std::string::npos);
     EXPECT_EQ(fixture.lua("local c = graphics.capabilities() return tostring(c.cubeArrays) .. ' ' .. tostring(c.imageViews) .. ' ' .. tostring(c.depthLayers) .. ' ' .. tostring(c.colorlessFragmentDepth) .. ' ' .. tostring(c.depthReadsBesideComparisons) .. ' ' .. tostring(c.largeComputePrograms) .. ' ' .. tostring(graphics.formatSupport('rgba8').mipmaps) .. ' ' .. tostring(graphics.formatSupport('bc7').mipmaps)"), "true true true true true true true false");
@@ -373,7 +392,7 @@ TEST(GraphicsTest, EditsImagesAndPacksThemIntoAtlases) {
     EXPECT_NE(fixture.lua("canvas:setPixel(4294967296, 0, '#000000')").find("integer out of range"), std::string::npos);
     EXPECT_EQ(fixture.lua("local copy = tile:clone() copy:fill('#000000') return assets.load('images/tile.png', 'image'):pixel(0, 0):toHex() .. ' ' .. copy:pixel(0, 0):toHex()"), "#FF336699 #FF000000");
     EXPECT_EQ(fixture.lua("tile:fill('#000000') return assets.load('images/tile.png', 'image'):pixel(0, 0):toHex()"), "#FF336699");
-    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(canvas, {filter = 'linear', mipmaps = true}) return t.width .. ' ' .. tostring(t.mipmaps) .. ' ' .. tostring(graphics.newTexture(2, 2).mipmaps) .. ' ' .. tostring(graphics.newTexture(2, 2, {filter = 'linear'}).mipmaps) .. ' ' .. tostring(graphics.newTexture(2, 2, {filter = 'linear', mipmaps = false}).mipmaps) .. ' ' .. tostring(assets.texture('images/tile.png', {filter = 'linear'}).mipmaps)"), "16 true false true false true");
+    EXPECT_EQ(fixture.lua("local t = graphics.newTexture(canvas, {filter = 'linear', mipmaps = true}) return t.width .. ' ' .. tostring(t.mipmaps) .. ' ' .. tostring(graphics.newTexture(2, 2, {filter = 'nearest'}).mipmaps) .. ' ' .. tostring(graphics.newTexture(2, 2, {filter = 'linear'}).mipmaps) .. ' ' .. tostring(graphics.newTexture(2, 2, {filter = 'linear', mipmaps = false}).mipmaps) .. ' ' .. tostring(assets.texture('images/tile.png', {filter = 'linear'}).mipmaps)"), "16 true false true false true");
     EXPECT_EQ(fixture.lua("local builder = animation2d.newAtlasBuilder() builder:add('a', canvas) builder:add('b', tile) local atlas = builder:build({trim = false}) return atlas:frame('a').source.width .. ' ' .. #atlas:frameNames() .. ' ' .. #atlas:subset('b'):frameNames()"), "16.0 2 1");
     EXPECT_EQ(fixture.lua("canvas:bleed() return canvas:pixel(15, 0).a"), "0.0");
 

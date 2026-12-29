@@ -128,7 +128,7 @@ function Model:image(source)
     return source.source
 end
 
--- The sampling of a texture of the file: the filter, the wrap and the mipmaps of its sampler, or the filter linear with mipmaps and the wrap repeat of glTF for a texture without one. A model without the samplers of the file takes the defaults of the engine, the filter nearest and the wrap clamp.
+-- The sampling of a texture of the file: the filter, the wrap and the mipmaps of its sampler, or the filter linear with mipmaps and the wrap repeat of glTF for a texture without one. A model without the samplers of the file takes the filter nearest and the wrap clamp, which show what the samplers add.
 function Model:sampling(source)
     if not self.samplers then
         return {filter = 'nearest', wrap = 'clamp', mipmaps = false}

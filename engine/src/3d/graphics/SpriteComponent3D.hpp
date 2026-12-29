@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -26,6 +27,10 @@ namespace haylen::assets {
 class Manager;
 }
 
+namespace haylen::graphics {
+class Device;
+}
+
 namespace haylen::graphics3d {
 
 class BillboardKit3D;
@@ -33,10 +38,10 @@ class BillboardKit3D;
 // The `sprite3d` component type of 3D nodes: a `Sprite3D` in the render world of the world of its tree at the world transform of its node. A component without a texture shows nothing.
 class SpriteComponent3D final : public nodes::ComponentType {
   public:
-    // The values of a sprite, with the words and the meanings of `Sprite3D::Options` and `Billboard3D`. The texture loads by its package path with its filter and wrap, and the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0.
+    // The values of a sprite, with the words and the meanings of `Sprite3D::Options` and `Billboard3D`. The texture loads by its package path with its filter and wrap, the filter of the app while it names none, and the source is `x`, `y`, `width` and `height` in texture pixels, all of the texture when its size is 0.
     struct Settings {
         std::string texture{};
-        graphics::Texture::Filter filter = graphics::Texture::Filter::Linear;
+        std::optional<graphics::Texture::Filter> filter{};
         graphics::Texture::Wrap wrap = graphics::Texture::Wrap::Clamp;
         math::Vec4 source{};
         math::Vec2 offset{};
@@ -64,10 +69,11 @@ class SpriteComponent3D final : public nodes::ComponentType {
       private:
         std::shared_ptr<BillboardKit3D> kit;
         assets::Manager& assets;
+        const graphics::Device& device;
     };
 
     // Registers the values of the type in the types of the engine. The type finds the render world of a tree through the attachments of the type of meshes and loads textures through the assets of the engine.
-    SpriteComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager);
+    SpriteComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager, const graphics::Device& textureDevice);
 
     // Shows a texture in a component of this type, which saving names by the package path it loaded from. Throws as `nodes::ComponentStore::locate` does.
     static void setTexture(const nodes::Component& component, const graphics::Texture& texture);
@@ -91,6 +97,7 @@ class SpriteComponent3D final : public nodes::ComponentType {
     std::shared_ptr<const MeshComponent3D> meshes;
     std::shared_ptr<BillboardKit3D> kit;
     assets::Manager& assets;
+    const graphics::Device& device;
 };
 
 } // namespace haylen::graphics3d

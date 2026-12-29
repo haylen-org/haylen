@@ -247,7 +247,7 @@ scene.push({
 
 ### Effect files
 
-A `.particles2d` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect2D`](#particleeffect2d). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles2d', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
+A `.particles2d` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect2D`](#particleeffect2d). The file names the `filter` and `wrap` of its textures, the filter of the app and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles2d', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
 
 ```lua
 local assets = require('haylen.assets')

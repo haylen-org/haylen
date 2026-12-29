@@ -106,7 +106,7 @@ TEST_F(ThemeTest, ReadsThemesOnTopOfABase) {
     EXPECT_EQ(loader.paths, (std::vector<std::string>{"ui/badge.png", "ui/button.png", "ui/panel.png", "ui/fill.png"}));
     ASSERT_EQ(loader.options.size(), 4U);
     EXPECT_EQ(loader.options[2].filter, graphics::Texture::Filter::Linear);
-    EXPECT_EQ(loader.options[0].filter, graphics::Texture::Filter::Nearest);
+    EXPECT_FALSE(loader.options[0].filter.has_value());
 }
 
 // A mistake in a theme fails with the sentence that names the file, the key and what the key needs.

@@ -1,5 +1,6 @@
 {
     "texture": "../library/textures/effects.png",
+    "filter": "nearest",
     "frames": [[136, 2300, 64, 64]],
     "rate": 160,
     "prewarm": 2,

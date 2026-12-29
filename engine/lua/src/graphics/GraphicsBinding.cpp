@@ -333,6 +333,7 @@ void GraphicsBinding::pushLayeredTexture(lua_State* L, const haylen::graphics::D
         return;
     }
 
+    options = device.settleFilter(options, data.format);
     options.mipmaps = options.hasMipmaps();
     lua::Stack::push(L, device.createTexture(data, options));
 }
@@ -1003,10 +1004,7 @@ int GraphicsBinding::rasterizeVector(lua_State* L) {
 
     haylen::graphics::Texture::Options options{.filter = haylen::graphics::Texture::Filter::Linear};
     if (!lua_isnoneornil(L, 3)) {
-        options = lua::TypeConverter::readTextureOptions(L, 3, {lua::Promise::kTieOptions});
-        lua_getfield(L, 3, "filter");
-        options.filter = lua_isnil(L, -1) ? haylen::graphics::Texture::Filter::Linear : options.filter;
-        lua_pop(L, 1);
+        options = lua::TypeConverter::readTextureOptions(L, 3, {lua::Promise::kTieOptions}, options);
     }
 
     const lua::Promise promise(engine);

@@ -209,7 +209,7 @@ void Device::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t si
 }
 
 Device::Device(std::unique_ptr<gpu::Device> device, core::JobSystem& jobs) : state(std::make_unique<DeviceState>(std::move(device), jobs)) {
-    state->white = createTexture(Image(1, 1, math::Color::white()));
+    state->white = createTexture(Image(1, 1, math::Color::white()), {.filter = Texture::Filter::Nearest});
 }
 
 Device::~Device() {
@@ -487,9 +487,28 @@ bool Device::advanceCompiles() {
     return followed;
 }
 
+Texture::Filter Device::getDefaultFilter() const noexcept {
+    return state->defaultFilter;
+}
+
+void Device::setDefaultFilter(Texture::Filter value) {
+    checkThread();
+    state->defaultFilter = value;
+}
+
+Texture::Options Device::settleFilter(Texture::Options options, gpu::Device::PixelFormat format) const noexcept {
+    if (!options.filter) {
+        const bool blends = !gpu::ImageInfo::holdsWholeFloats(format) && state->gpu->getCapabilities().getFormat(format).filter;
+        options.filter = blends ? state->defaultFilter : Texture::Filter::Nearest;
+    }
+
+    return options;
+}
+
 // An image of Display P3 reaches the GPU as the half floats of a prepared image, which this converts on the frame thread.
 Texture Device::createTexture(const Image& image, Texture::Options options) {
     checkThread();
+    options = settleFilter(options);
     if (options.colorSpace == Texture::ColorSpace::DisplayP3) {
         return createTexture(TextureImage::prepare(image, options), options);
     }
@@ -515,6 +534,7 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
 // A texture whose one level is its whole chain of mipmaps, such as one of a single pixel, needs no levels from the GPU.
 Texture Device::createTexture(const TextureData& data, Texture::Options options) {
     checkThread();
+    options = settleFilter(options, data.format);
     validateData(data, options);
     const gpu::Device::ImageDesc shape{.type = data.type, .width = data.width, .height = data.height, .layers = DeviceState::getLayers(data), .format = data.format};
     if (options.mipmaps.value_or(false) && data.levels.size() == 1 && gpu::ImageInfo::getMaxMipLevels(shape) > 1) {
@@ -556,6 +576,7 @@ Texture Device::createTexture(const TextureImage& image, Texture::Options option
 // The half floats of a prepared image hold the colors of sRGB of an image of Display P3 or the linear light of an image of high dynamic range, with every mip level they were prepared with, and the levels of a KTX2 file hold its kind of texture in its format, whose color space the options may name.
 // The device chose the format of a KTX2 file, so a file of one level in a format whose mipmaps the GPU does not generate, as no GPU does for compressed blocks, draws with that level alone, which anisotropic filtering has no levels to choose from.
 Texture Device::makeTexture(const TextureImage& image, Texture::Options options) {
+    options = settleFilter(options, image.getFormat());
     if (image.getFormat() == gpu::Device::PixelFormat::Rgba8 && image.getFileLevels().empty()) {
         return createTexture(image.getImage(), options);
     }
@@ -599,7 +620,8 @@ Texture Device::createTexture(const TextureData& shape, math::Color fill, Textur
     const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(std::span(pixels))};
     TextureData data = shape;
     data.levels = levels;
-    options.mipmaps = options.hasMipmaps();
+    options = settleFilter(options, shape.format);
+    options.mipmaps = options.mipmaps.value_or(options.hasMipmaps() && state->gpu->getCapabilities().getFormat(shape.format).mipmaps);
     return createTexture(data, options);
 }
 
@@ -633,6 +655,7 @@ std::vector<std::uint8_t> Device::fillLayers(const TextureData& shape, math::Col
 
 Texture Device::createDynamicTexture(const TextureData& data, Texture::Options options) {
     checkThread();
+    options = settleFilter(options, data.format);
     validateData(data, options);
     if (data.levels.size() != 1) {
         throw std::invalid_argument("A dynamic texture takes the pixels of its first level alone, and the GPU generates the others when it keeps mipmaps.");
@@ -648,6 +671,7 @@ Texture Device::createDynamicTexture(const TextureData& data, Texture::Options o
 // A storage texture keeps the full chain of its mip levels when it asks for mipmaps, since each dispatch writes one level, and its values are linear unless its format decodes sRGB.
 Texture Device::createStorageTexture(const TextureData& shape, Texture::Options options) {
     checkThread();
+    options = settleFilter(options, shape.format);
     validateStorage(shape, options);
     const bool mipmaps = options.mipmaps.value_or(false);
     options.mipmaps = mipmaps;
@@ -918,7 +942,7 @@ const Texture& Device::getWhiteTexture(gpu::Device::TextureType type) {
     Texture& white = state->whites[static_cast<std::size_t>(type)];
     if (!white.isValid()) {
         const bool cube = type == gpu::Device::TextureType::Cube || type == gpu::Device::TextureType::CubeArray;
-        white = createTexture(TextureData{.type = type, .width = 1, .height = 1, .layers = cube ? 6 : 1}, math::Color::white());
+        white = createTexture(TextureData{.type = type, .width = 1, .height = 1, .layers = cube ? 6 : 1}, math::Color::white(), {.filter = Texture::Filter::Nearest});
     }
 
     return white;
@@ -933,7 +957,7 @@ RenderTarget Device::createRenderTarget(int width, int height, Texture::Options 
         validateTargetMipmaps(attachments);
     }
 
-    return state->createRenderTarget(width, height, options, attachments);
+    return state->createRenderTarget(width, height, settleFilter(options, attachments.colorFormats.front()), attachments);
 }
 
 Texture Device::createAttachment(const gpu::Device::ImageDesc& shape, std::string_view label, Texture::Filter filter) {
@@ -1622,8 +1646,9 @@ void Device::finishUploads() {
 }
 
 gpu::Device::Sampler Device::getSampler(const Texture::Options& options) {
-    state->samplers.check(options);
-    return state->samplers.get(options);
+    const Texture::Options settled = settleFilter(options);
+    state->samplers.check(settled);
+    return state->samplers.get(settled);
 }
 
 int Device::getAnisotropy(const Texture& texture) const noexcept {

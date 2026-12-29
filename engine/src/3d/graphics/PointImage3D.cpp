@@ -14,7 +14,7 @@ PointImage3D::PointImage3D(graphics::Device& device, int columns, int rows) : wi
         throw std::runtime_error(std::format("A point cloud needs a texture of {} by {} pixels, but this device holds at most {} along each side. Draw a cloud with fewer points.", width, height, most));
     }
 
-    texture = device.createDynamicTexture(width, height, math::Color::transparent(), {.mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
+    texture = device.createDynamicTexture(width, height, math::Color::transparent(), {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
 }
 
 std::size_t PointImage3D::getPlace(int x, int y) const noexcept {

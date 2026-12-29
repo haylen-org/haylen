@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 590 of the contract.
+The engine follows version 591 of the contract.
 
 ## The context ai
 
@@ -6148,7 +6148,7 @@ How a texture samples and what the engine keeps of it. A struct of zeros is the 
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `filter` | `enum<Filter>` | The filter of a texture drawn at its size or larger, `nearest` for `automatic`. |
+| `filter` | `enum<Filter>` | The filter of a texture drawn at its size or larger, the one of the app for `automatic`, which `graphics.textureFilter` of `haylen.json` sets, or `nearest` in a format of floats of 32 bits and in any other one that the device samples only without filtering. |
 | `minFilter` | `enum<Filter>` | The filter of a texture drawn smaller than its size, the one of `filter` for `automatic`. |
 | `mipFilter` | `enum<Filter>` | The filter between two mip levels, the one of `filter` for `automatic`. |
 | `wrapU` | `enum<gpu.Wrap>` | What a lookup reads past the left and the right edge. |

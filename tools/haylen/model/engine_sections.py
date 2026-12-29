@@ -9,7 +9,7 @@ from haylen.model.resolved_value import ResolvedValue
 class EngineSections:
     """The sections of `haylen.json` that the plugins of the engine read before any Lua runs and those that the tooling reads when it builds the app, which `project inspect` shows key by key with where each value comes from."""
 
-    SECTIONS = ("graphics3d", "physics2d", "physics3d", "textures", "models", "xr")
+    SECTIONS = ("graphics", "graphics3d", "physics2d", "physics3d", "textures", "models", "xr")
     DEFAULT_ORIGIN = "the engine"
     DEFAULT_JUSTIFICATION = "The app leaves the key out, so the engine and the tooling take their default."
 

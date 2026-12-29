@@ -44,7 +44,8 @@ class Texture final {
     };
 
     struct Options {
-        Filter filter = Filter::Nearest;
+        // The filter of a texture drawn at its size or larger. Unset, the texture takes the filter that the app draws with, `Device::getDefaultFilter`, or `Nearest` in a format of floats of 32 bits and in any other one that the device samples only without filtering.
+        std::optional<Filter> filter{};
 
         // The filter of a texture drawn smaller than its size and the blend between its mipmaps. Unset, both follow `filter`, which then stays the filter of a texture drawn larger alone, such as pixel art with hard pixels up close that shrinks smoothly far away.
         std::optional<Filter> minFilter{};
@@ -75,17 +76,22 @@ class Texture final {
         // Whether the event `graphicsRestored` names it once it came back empty from another GPU device that replaced a lost one, so whoever made it fills it again. What the engine and its plugins fill or draw again by themselves turns it off.
         bool announcesLoss = true;
 
+        // The filter that the options name, or `Linear`, the default of an app that names none.
+        [[nodiscard]] constexpr Filter getFilter() const noexcept {
+            return filter.value_or(Filter::Linear);
+        }
+
         [[nodiscard]] constexpr Filter getMinFilter() const noexcept {
-            return minFilter.value_or(filter);
+            return minFilter.value_or(getFilter());
         }
 
         [[nodiscard]] constexpr Filter getMipFilter() const noexcept {
-            return mipFilter.value_or(filter);
+            return mipFilter.value_or(getFilter());
         }
 
         // Tells whether a lookup blends the pixels of a level at any size.
         [[nodiscard]] constexpr bool blendsPixels() const noexcept {
-            return filter != Filter::Nearest || getMinFilter() != Filter::Nearest;
+            return getFilter() != Filter::Nearest || getMinFilter() != Filter::Nearest;
         }
 
         // Tells whether a lookup blends pixels, those of a level or those of two mip levels, which takes a format that the device filters.
@@ -105,7 +111,7 @@ class Texture final {
 
         // Tells whether lookups with the options may take several samples along the longer side of the texture. The filter `PixelArt` blends its pixels across one pixel of the destination by itself and moves the points that it reads, so samples along the way between two of those points would blur what it keeps flat.
         [[nodiscard]] constexpr bool takesAnisotropy() const noexcept {
-            return mipmaps.value_or(false) && filter == Filter::Linear && getMinFilter() != Filter::Nearest && getMipFilter() != Filter::Nearest;
+            return mipmaps.value_or(false) && getFilter() == Filter::Linear && getMinFilter() != Filter::Nearest && getMipFilter() != Filter::Nearest;
         }
 
         // Sets the wrap of every axis.

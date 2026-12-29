@@ -1,5 +1,6 @@
 #include "haylen/graphics/ComponentTextures.hpp"
 
+#include <optional>
 #include <utility>
 
 #include "haylen/assets/Manager.hpp"
@@ -24,11 +25,11 @@ void ComponentTextures::resolve(assets::Manager& assets, Texture& texture, const
     texture = path.empty() ? Texture() : assets.load<Texture>("texture", path, TextureAssetOptions::write(options));
 }
 
-core::Json ComponentTextures::writeOptions(Texture::Filter filter, Texture::Wrap wrap) {
+core::Json ComponentTextures::writeOptions(std::optional<Texture::Filter> filter, Texture::Wrap wrap) {
     return TextureAssetOptions::write({.filter = filter, .wrapU = wrap, .wrapV = wrap});
 }
 
-void ComponentTextures::describe(const Texture& texture, std::string& path, Texture::Filter& filter, Texture::Wrap& wrap) {
+void ComponentTextures::describe(const Texture& texture, std::string& path, std::optional<Texture::Filter>& filter, Texture::Wrap& wrap) {
     const Texture::Options options = texture.getOptions();
     path = std::string(texture.getPath());
     filter = options.filter;

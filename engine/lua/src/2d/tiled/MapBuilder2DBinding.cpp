@@ -121,7 +121,13 @@ int MapBuilder2DBinding::addTileset(lua_State* L) {
 
         tileset->image = lua::Stack::read<std::string>(L, -1);
         lua_pop(L, 1);
-        tileset->texture = lua::Runtime::getEngine(L).getAssets().load<haylen::graphics::Texture>("texture", tileset->image, haylen::graphics::TextureAssetOptions::write(lua::TypeConverter::readTextureOptions(L, 2, {kTilesetFields})));
+        haylen::graphics::Texture::Options options = lua::TypeConverter::readTextureOptions(L, 2, {kTilesetFields});
+        // The smaller copies of an image whose tiles touch each other would mix the colors of neighbors, so it keeps them only when the app asks.
+        if (tileset->spacing == 0 && !options.mipmaps) {
+            options.mipmaps = false;
+        }
+
+        tileset->texture = lua::Runtime::getEngine(L).getAssets().load<haylen::graphics::Texture>("texture", tileset->image, haylen::graphics::TextureAssetOptions::write(options));
     }
 
     lua_pop(L, 1);

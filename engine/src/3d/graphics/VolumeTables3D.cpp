@@ -46,14 +46,14 @@ void VolumeTables3D::sendTransfer(graphics::Device& device) {
     }
 
     const std::array<std::span<const std::byte>, 1> levels{bytes};
-    transferTexture = device.createDynamicTexture({.width = kWidth, .height = kHeight, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels}, {.mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
+    transferTexture = device.createDynamicTexture({.width = kWidth, .height = kHeight, .format = gpu::Device::PixelFormat::Rgba32Float, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
 }
 
 void VolumeTables3D::sendSpaces(graphics::Device& device) {
     const std::span<const std::uint8_t> distances = spaces.getDistances();
     if (!spacesTexture.isValid() || sentCounts != counts) {
         const std::array<std::span<const std::byte>, 1> levels{std::as_bytes(distances)};
-        spacesTexture = device.createDynamicTexture({.type = gpu::Device::TextureType::Volume, .width = counts.width, .height = counts.height, .depth = counts.depth, .format = gpu::Device::PixelFormat::R8, .levels = levels}, {.mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
+        spacesTexture = device.createDynamicTexture({.type = gpu::Device::TextureType::Volume, .width = counts.width, .height = counts.height, .depth = counts.depth, .format = gpu::Device::PixelFormat::R8, .levels = levels}, {.filter = graphics::Texture::Filter::Nearest, .mipmaps = false, .colorSpace = graphics::Texture::ColorSpace::Linear, .announcesLoss = false});
         sentCounts = counts;
         return;
     }
