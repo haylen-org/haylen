@@ -5,6 +5,7 @@
 #include <optional>
 #include <vector>
 
+#include "course/Course.hpp"
 #include "course/CourseData.hpp"
 #include "course/Way.hpp"
 #include "haylen/core/Engine.hpp"
@@ -26,7 +27,7 @@ namespace marble {
 // A course with everything on it. It moves the marble and the fixtures in steps, and tells what the marble met.
 class CourseWorld final {
   public:
-    CourseWorld(haylen::core::Engine& engine, CourseData course);
+    CourseWorld(haylen::core::Engine& engine, std::shared_ptr<const Course> source);
 
     // Moves the world one step of the physics, with the marble steered toward a direction of the world.
     void step(haylen::math::Vec2 direction, float seconds);
@@ -63,7 +64,8 @@ class CourseWorld final {
     void checkPlaces();
     void finish();
 
-    CourseData data;
+    std::shared_ptr<const Course> course;
+    const CourseData& data;
     Way way;
     Stage stage;
     Scenery scenery;

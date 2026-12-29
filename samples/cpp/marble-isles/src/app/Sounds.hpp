@@ -33,8 +33,6 @@ class Sounds final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override;
     void start(haylen::core::Engine& engine) override;
 
-    // Loads the cues, which the app asks for once its content is on the device.
-    void loadCues();
     void play(Cue cue, float volume = 1.0F, float pitch = 1.0F);
 
     // Lets the marble sound as fast as it rolls, from 0 for a marble that lies still or flies to 1.
@@ -46,12 +44,12 @@ class Sounds final : public haylen::core::Plugin {
     static constexpr std::array<std::string_view, 9> kFiles{"press", "coin", "hop", "land", "bump", "checkpoint", "fall", "finish", "star"};
 
     [[nodiscard]] haylen::audio::Mixer& getMixer() const;
-    [[nodiscard]] haylen::audio::Sound load(std::string_view name) const;
+
+    // A sound that the groups of `preload.json` keep loaded, where music streams from its file.
+    [[nodiscard]] haylen::audio::Sound getSound(std::string_view name, bool isMusic = false) const;
 
     HaylenObject audioObject{};
     haylen::core::Engine* app = nullptr;
-    std::array<haylen::audio::Sound, kFiles.size()> cues;
-    haylen::audio::Sound rolling;
     haylen::audio::Mixer::VoiceId rollingVoice = 0;
 };
 

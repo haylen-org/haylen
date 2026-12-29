@@ -7,7 +7,6 @@
 
 #include "course/CourseLook.hpp"
 #include "haylen/core/JsonReader.hpp"
-#include "haylen/io/Package.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -60,7 +59,8 @@ struct CourseData {
     // The places of the plants and the buildings by the name of their model.
     std::map<std::string, std::vector<haylen::math::Mat4>> props;
 
-    [[nodiscard]] static CourseData load(const haylen::io::Package& package, std::string_view name);
+    // Reads the text of a file of a course, whose name is that of the file.
+    [[nodiscard]] static CourseData read(const std::string& text, const std::string& path);
 
   private:
     [[nodiscard]] static Place readPlace(const haylen::core::JsonReader& reader);

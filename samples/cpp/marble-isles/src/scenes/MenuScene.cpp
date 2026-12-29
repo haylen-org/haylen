@@ -3,6 +3,7 @@
 #include <string>
 
 #include "app/Sounds.hpp"
+#include "course/Courses.hpp"
 #include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
@@ -22,11 +23,13 @@ using haylen::ui::NavigationTransition;
 using haylen::ui::Presentation;
 using haylen::ui::Ui;
 
-void MenuScene::load(Engine& engine, haylen::core::SceneLoad&) {
-    backdrop = std::make_unique<Backdrop>(engine, course);
+void MenuScene::load(Engine&, haylen::core::SceneLoad& context) {
+    context.preload("menu");
+    Courses::preload(context, course);
 }
 
 void MenuScene::enter(Engine& engine, const haylen::core::Variant&) {
+    backdrop = std::make_unique<Backdrop>(engine, course);
     engine.getService<Sounds>().playMusic("menu");
 
     Ui& ui = engine.getService<Ui>();
@@ -56,10 +59,7 @@ void MenuScene::openCourses(Engine& engine) {
     const auto page = std::make_shared<CoursesPage>(engine, course);
 
     // clang-format off
-    page->turned.connect([this, &engine](std::size_t next) {
-        course = next;
-        backdrop = std::make_unique<Backdrop>(engine, course);
-    });
+    page->turned.connect([this, &engine](std::size_t next) { turnTo(engine, next); });
     page->chosen.connect([this, &engine](std::string_view id) {
         if (id == "back") {
             pages->pop();
@@ -72,6 +72,12 @@ void MenuScene::openCourses(Engine& engine) {
     // clang-format on
 
     pages->push(page, {.effect = std::string(NavigationTransition::kFade)});
+}
+
+void MenuScene::turnTo(Engine& engine, std::size_t next) {
+    course = next;
+    turning.restart();
+    engine.getService<Courses>().preload(course, [this, &engine] { backdrop = std::make_unique<Backdrop>(engine, course); }, turning.getLifetime());
 }
 
 void MenuScene::update(Engine&, float seconds) {

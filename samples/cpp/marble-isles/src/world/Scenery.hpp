@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "course/CourseData.hpp"
+#include "course/Course.hpp"
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "world/Stage.hpp"
 
@@ -11,7 +11,7 @@ namespace marble {
 // Everything of a course that stands still: the islands, the bridges, the plants and the houses, with the bodies that the marble rolls on.
 class Scenery final {
   public:
-    Scenery(Stage& owner, const CourseData& data);
+    Scenery(Stage& owner, const Course& course);
 
   private:
     // The friction of the ice, on which the marble slides more than it rolls.
@@ -21,10 +21,10 @@ class Scenery final {
     static constexpr float kPathNear = -1.5F;
     static constexpr float kPathFar = 4.0F;
 
-    void showIslands(const CourseData& data);
-    void addBodies(const CourseData& data);
+    void showIslands(const Course& course);
+    void addBodies(const Course& course);
     void plant(const CourseData& data);
-    [[nodiscard]] haylen::graphics3d::Material3D makeGround(const CourseData& data, const CourseLook::Ground& colors, float roughness) const;
+    [[nodiscard]] haylen::graphics3d::Material3D makeGround(const Course& course, const CourseLook::Ground& colors, float roughness) const;
     [[nodiscard]] haylen::graphics3d::Material3D makePlant(float sway) const;
     [[nodiscard]] static bool isTree(std::string_view kind);
 

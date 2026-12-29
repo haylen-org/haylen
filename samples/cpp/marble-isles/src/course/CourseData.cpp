@@ -1,6 +1,6 @@
 #include "course/CourseData.hpp"
 
-#include <format>
+#include <filesystem>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/math/Quat.hpp"
@@ -21,15 +21,14 @@ Vec3 CourseData::Place::getForward() const {
     return Quat::fromAxisAngle(Vec3::up(), yaw).rotate(Vec3::forward());
 }
 
-CourseData CourseData::load(const haylen::io::Package& package, std::string_view name) {
-    const std::string path = std::format("courses/{}.json", name);
-    const Json document = JsonReader::parse(package.readAssetText(path), path);
+CourseData CourseData::read(const std::string& text, const std::string& path) {
+    const Json document = JsonReader::parse(text, path);
     const JsonReader reader(document, path);
 
     const auto readPoint = [](const JsonReader& point) { return point.readVec3(); };
 
     CourseData data;
-    data.name = name;
+    data.name = std::filesystem::path(path).stem().string();
     data.par = reader.at("par").readFloat();
     data.start = readPlace(reader.at("start"));
     data.gate = readPlace(reader.at("gate"));

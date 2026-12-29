@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "scenes/Backdrop.hpp"
@@ -26,9 +27,15 @@ class MenuScene final : public haylen::core::Scene, public std::enable_shared_fr
     void choose(haylen::core::Engine& engine, std::string_view id);
     void openCourses(haylen::core::Engine& engine);
 
+    // Flies over another course once it loaded, and over the one before it until then.
+    void turnTo(haylen::core::Engine& engine, std::size_t next);
+
     std::size_t course = 0;
     bool startsWithCourses = false;
     std::unique_ptr<Backdrop> backdrop;
+
+    // Ends the wait for a course that the player turned past before it loaded.
+    haylen::core::LifetimeSource turning;
     std::shared_ptr<haylen::ui::NavigationStack> pages;
 };
 

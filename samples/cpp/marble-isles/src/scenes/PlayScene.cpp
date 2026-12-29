@@ -7,6 +7,7 @@
 #include "app/Progress.hpp"
 #include "app/Sounds.hpp"
 #include "course/CourseList.hpp"
+#include "course/Courses.hpp"
 #include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/EventBus.hpp"
@@ -34,8 +35,13 @@ using haylen::ui::Ui;
 using Cue = Sounds::Cue;
 using Kind = CourseEvent::Kind;
 
-void PlayScene::load(Engine& owner, haylen::core::SceneLoad&) {
-    world = std::make_unique<CourseWorld>(owner, CourseData::load(owner.getPackage(), CourseList::kNames.at(course)));
+void PlayScene::load(Engine&, haylen::core::SceneLoad& context) {
+    context.preload("run");
+    Courses::preload(context, course);
+}
+
+void PlayScene::build(Engine& owner) {
+    world = std::make_unique<CourseWorld>(owner, owner.getService<Courses>().get(course));
     if (first > 0) {
         world->startAt(first);
     }
@@ -47,6 +53,7 @@ void PlayScene::load(Engine& owner, haylen::core::SceneLoad&) {
 }
 
 void PlayScene::enter(Engine& owner, const haylen::core::Variant&) {
+    build(owner);
     hud = std::make_unique<Hud>(owner, shared_from_this());
     hud->pausePressed.connect([this] { pauseRun(); });
     hud->say(Nodes::text("play.start"), 3.0F);

@@ -1,0 +1,40 @@
+{
+    "groups": {
+        "menu": [
+            "audio/press.ogg",
+            {"path": "audio/menu.ogg", "options": {"stream": true}}
+        ],
+        "run": [
+            "audio/bump.ogg",
+            "audio/checkpoint.ogg",
+            "audio/coin.ogg",
+            "audio/fall.ogg",
+            "audio/finish.ogg",
+            "audio/hop.ogg",
+            "audio/land.ogg",
+            "audio/press.ogg",
+            "audio/roll.ogg",
+            "audio/star.ogg",
+            {"path": "audio/play.ogg", "options": {"stream": true}}
+        ],
+        "world": [
+            "effects/bump.particles3d",
+            "effects/checkpoint.particles3d",
+            "effects/coin.particles3d",
+            "effects/dust.particles3d",
+            "effects/finish.particles3d",
+            "effects/return.particles3d",
+            "effects/wind.particles3d",
+            "models/",
+            "shaders/ground.shader",
+            "shaders/isles-sky.shader",
+            "shaders/marble.shader",
+            "shaders/plant.shader",
+            "shaders/portal.shader"
+        ],
+        "meadow": [{"path": "courses/meadow.json", "type": "course"}],
+        "ridge": [{"path": "courses/ridge.json", "type": "course"}],
+        "garden": [{"path": "courses/garden.json", "type": "course"}],
+        "frost": [{"path": "courses/frost.json", "type": "course"}]
+    }
+}

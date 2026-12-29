@@ -2,8 +2,7 @@
 
 #include <cmath>
 
-#include "course/CourseData.hpp"
-#include "course/CourseList.hpp"
+#include "course/Courses.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/math/Math.hpp"
@@ -13,7 +12,7 @@ namespace marble {
 
 using haylen::math::Vec3;
 
-Backdrop::Backdrop(haylen::core::Engine& owner, std::size_t course) : engine(owner), world(std::make_unique<CourseWorld>(owner, CourseData::load(owner.getPackage(), CourseList::kNames.at(course)))), camera(Lens::makeCamera(owner)) {}
+Backdrop::Backdrop(haylen::core::Engine& owner, std::size_t course) : engine(owner), world(std::make_unique<CourseWorld>(owner, owner.getService<Courses>().get(course))), camera(Lens::makeCamera(owner)) {}
 
 void Backdrop::update(float seconds) {
     time += seconds;

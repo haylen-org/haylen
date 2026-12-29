@@ -51,8 +51,9 @@ The camera turns to where the way leads by itself, so one stick is enough. The c
 | Part | Where | What it shows |
 | --- | --- | --- |
 | The app | `src/app/MarbleApp.cpp` | `Application::create`, the plugins of the app, the actions and the theme. |
-| Services of the app | `src/app/Progress.cpp`, `src/app/Sounds.cpp` | Two plugins that every scene finds with `Engine::getService`, one over the preferences and one over the mixer. |
-| The data of a course | `src/course/` | A JSON file read through `core::JsonReader`, whose errors name the key. |
+| Services of the app | `src/app/Progress.cpp`, `src/app/Sounds.cpp` | Plugins that every scene finds with `Engine::getService`, one over the preferences and one over the mixer. |
+| The loads | `content/preload.json`, `PlayScene::load`, `MenuScene::load` | Groups of assets that a scene loads in the background before it enters, while the white of the transition covers the screen. The menu asks only for its own sounds, and the music streams from its file. |
+| The courses | `src/course/Courses.cpp` | A type of asset of the app. A worker reads the JSON of a course through `core::JsonReader`, whose errors name the key, and builds the shapes that the marble touches. |
 | The world | `src/world/CourseWorld.cpp`, `src/world/Stage.cpp` | A world of nodes with its render world and its physics world, moved in fixed steps and drawn between them. |
 | The marble | `src/world/Marble.cpp` | Steering spins the ball, and the friction of the ground turns the spin into speed. |
 | What moves by itself | `src/world/MovingDeck.cpp`, `Bumper.cpp`, `Fan.cpp`, `Windmill.cpp` | One small class for each, behind the interface `Fixture`: a kinematic body, a contact, a force field and a part of a model that turns. |

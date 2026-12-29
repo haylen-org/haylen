@@ -40,6 +40,8 @@ class PlayScene final : public haylen::core::Scene, public std::enable_shared_fr
     // The speed that rolls at full sound.
     static constexpr float kLoudSpeed = 11.0F;
 
+    // Builds the course that the load brought.
+    void build(haylen::core::Engine& owner);
     void hear(const CourseEvent& event);
     void takeCoin();
     void moveFall(float seconds);

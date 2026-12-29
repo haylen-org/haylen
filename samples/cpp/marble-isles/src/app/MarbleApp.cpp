@@ -6,6 +6,8 @@
 #include "app/Launch.hpp"
 #include "app/Progress.hpp"
 #include "app/Sounds.hpp"
+#include "course/Courses.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/input/ActionMaps.hpp"
@@ -19,18 +21,23 @@
 
 namespace marble {
 
+using haylen::core::Json;
+using haylen::core::JsonReader;
 using haylen::ui::Ui;
 
 void MarbleApp::configurePlugins(haylen::core::PluginSet& set) {
+    set.add(std::make_unique<Courses>());
     set.add(std::make_unique<Progress>());
     set.add(std::make_unique<Sounds>());
 }
 
 void MarbleApp::start(haylen::core::Engine& engine) {
-    static constexpr std::string_view kActions = "input/actions.json";
-    engine.getService<haylen::input::ActionMaps>().getDefault()->load(haylen::core::JsonReader::parse(engine.getPackage().readAssetText(kActions), kActions));
+    engine.getService<haylen::input::ActionMaps>().getDefault()->load(readJson(engine, "input/actions.json"));
 
-    engine.getService<Sounds>().loadCues();
+    // The groups of assets that the scenes load in the background before they enter.
+    const Json groups = readJson(engine, "preload.json");
+    engine.getAssets().defineGroups(JsonReader(groups, "preload.json"));
+
     loadInterface(engine);
     const Launch launch = Launch::read(engine.getLaunchArguments());
     haylen::core::SceneManager& scenes = engine.getService<haylen::core::SceneManager>();
@@ -39,6 +46,10 @@ void MarbleApp::start(haylen::core::Engine& engine) {
     } else {
         scenes.push(std::make_shared<MenuScene>(0, false));
     }
+}
+
+Json MarbleApp::readJson(haylen::core::Engine& engine, std::string_view path) {
+    return JsonReader::parse(engine.getPackage().readAssetText(path), path);
 }
 
 void MarbleApp::loadInterface(haylen::core::Engine& engine) {

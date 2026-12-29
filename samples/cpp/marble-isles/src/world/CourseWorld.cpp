@@ -16,7 +16,7 @@ using haylen::math::Vec3;
 using haylen::physics3d::ContactEvent3D;
 using Kind = CourseEvent::Kind;
 
-CourseWorld::CourseWorld(haylen::core::Engine& engine, CourseData course) : data(std::move(course)), way(data.way), stage(engine), scenery(stage, data), clouds(stage, data), marble(stage, data.start.position + Vec3{0.0F, Marble::kRadius, 0.0F}, data.look), coins(stage, data.coins), gate(stage, data.gate), effects(stage), comeback(data.start) {
+CourseWorld::CourseWorld(haylen::core::Engine& engine, std::shared_ptr<const Course> source) : course(std::move(source)), data(course->data), way(data.way), stage(engine), scenery(stage, *course), clouds(stage, data), marble(stage, data.start.position + Vec3{0.0F, Marble::kRadius, 0.0F}, data.look), coins(stage, data.coins), gate(stage, data.gate), effects(stage), comeback(data.start) {
     Sky::light(stage, data.look);
     addFixtures();
     way.find(data.start.position);
