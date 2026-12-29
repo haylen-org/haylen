@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (18 tasks) | DOING (28 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (121 tasks) | DONE (584 tasks, 30 days) |
+| TODO (18 tasks) | DOING (29 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (121 tasks) | DONE (584 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
@@ -26,13 +26,13 @@
 | — | **[KB-855 · Os bonecos de pano rodam lisos no iPad](#kb-855)**<br>🟠 high · `bug` · 6/10 | — | — | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 |
 | — | **[KB-859 · Uma máscara pequena custa pouco, e não duas passadas pela tela inteira](#kb-859)**<br>🟠 high · `performance` · 6/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 |
 | — | **[KB-863 · Um app do Android ocupa a tela toda por padrão, sem a barra de voltar e início](#kb-863)**<br>🟠 high · `feature` · 4/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
-| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
-| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
-| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| — | — | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| — | **[KB-864 · A interface avisa tudo o que a web, o iOS e o Android avisam](#kb-864)**<br>🟠 high · `feature` · 8/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
+| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
+| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
+| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
 | — | — | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
 | — | — | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
 | — | — | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora da biblioteca de interface](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
@@ -24297,6 +24297,29 @@ O dono quer que o app ocupe a tela inteira por padrão. Hoje a barra de status j
 
 - None
 
+### KB-864
+
+- **Title:** A interface avisa tudo o que a web, o iOS e o Android avisam
+- **Status:** doing
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 8
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+O dono perguntou se faltam outros eventos na interface, para ela ficar completa. Os eventos de hoje são comparados com os da web, do iOS, do Android e das outras engines, e o que falta entra com as mesmas palavras em C++, em Lua e no contrato. Numa primeira leitura faltam: a posição de uma área que rola, a pinça com giro e o deslize em qualquer nó, a mudança de lugar ou de tamanho, o fim de uma animação, a seleção num campo de texto, o toque cancelado, os arquivos soltos sobre um nó e a imagem que carregou ou falhou em todo nó que mostra uma.
+
+#### Acceptance criteria
+
+- [ ] O card tem a tabela da comparação, com o que cada sistema avisa e o nosso nome para ele.
+- [ ] Tudo o que falta de verdade está escrito, e um nó que não escuta não paga nada.
+- [ ] Cada evento tem teste e referência, e uma página do projeto de testes mostra todos.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -24321,7 +24344,7 @@ O dono quer que o app ocupe a tela inteira por padrão. Hoje a barra de status j
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-864. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-865. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
