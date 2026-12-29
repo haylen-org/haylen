@@ -21,11 +21,11 @@ class NativeViewTests : TestProjectCase() {
 
         swipe(second.centerX(), second.centerY(), second.centerX(), first.centerY(), FLICK_MILLISECONDS)
         saveScreenshot("native-views-fling")
-        waitUntil("The fling does not move the cards.") { element(FIRST)?.visibleBounds != first }
+        waitUntil("The fling does not move the cards.") { shownBounds(element(FIRST)) != first }
 
         device.waitForIdle(TIMEOUT)
         swipe(second.centerX(), first.centerY(), second.centerX(), second.centerY(), FLICK_MILLISECONDS)
-        waitUntil("The cards do not come back to their place after the flings.") { element(FIRST)?.visibleBounds == first }
+        waitUntil("The cards do not come back to their place after the flings.") { shownBounds(element(FIRST)) == first }
         expectCheck("The view draws the frames of its stream")
         saveScreenshot("native-views-returned")
     }

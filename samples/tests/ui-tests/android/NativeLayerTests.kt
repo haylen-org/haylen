@@ -70,12 +70,12 @@ class NativeLayerTests : TestProjectCase() {
 
         swipe(title.centerX(), title.centerY() + DRAG, title.centerX(), title.centerY(), FLICK_MILLISECONDS)
         saveScreenshot("native-layers-fling")
-        waitUntil("The view stays while a fling moves the list that holds its node.") { element(ISLAND)?.visibleBounds != island }
+        waitUntil("The view stays while a fling moves the list that holds its node.") { shownBounds(element(ISLAND)) != island }
 
         device.waitForIdle(TIMEOUT)
         swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() + DRAG, FLICK_MILLISECONDS)
         waitUntil("The view and its title do not come back to their place after the flings.") {
-            element(ISLAND)?.visibleBounds == island && element(ISLAND_TITLE)?.visibleBounds == title
+            shownBounds(element(ISLAND)) == island && shownBounds(element(ISLAND_TITLE)) == title
         }
 
         goBack()
