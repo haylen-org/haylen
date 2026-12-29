@@ -108,6 +108,9 @@ class CodeEditor final : public TextEditor {
         }};
     };
 
+    // The most lines of the two documents together that compare as the person types, which more lines do on the task pool.
+    static constexpr std::size_t kInlineCompare = 400;
+
     // The lines after a line that shows that the gutter reads to tell whether it starts a block that folds.
     static constexpr std::size_t kFoldLookahead = 64;
 
@@ -267,8 +270,13 @@ class CodeEditor final : public TextEditor {
     [[nodiscard]] std::optional<Theme::Color> findTokenColor(std::size_t offset) const noexcept;
     void colorTokens(Context& context, const text::RuleHighlighter& rules, std::size_t line, std::size_t begin, std::string_view lineText, std::vector<text::ColorRun>& colors);
 
-    // Compares the text with the document compared and leaves the gaps where the lines that only that document holds show, matches the lines that show with its lines, and keeps and paints what the comparison shows under the lines and in its lane.
+    // Compares the text with the document compared, at once for a few lines and otherwise on the task pool, where one comparison runs at a time and the next one starts once it ended, so typing never waits for it. Until it answers, the hunks before it follow the edits.
     void compare();
+    void startComparison(Context& context);
+    [[nodiscard]] static std::vector<text::LineDiff::Hunk> findHunks(text::LineDiff& differ, const text::Document& document);
+
+    // Leaves the gaps where the lines that only the document compared holds show, matches the lines that show with its lines, and keeps and paints what the comparison shows under the lines and in its lane.
+    void takeHunks(std::vector<text::LineDiff::Hunk> found);
     void matchLines();
     [[nodiscard]] std::pair<std::size_t, std::size_t> findGapLines(std::size_t line) const;
     [[nodiscard]] bool keepCompared(Context& context, const math::Rect2D& lane, math::Vec2 origin);
@@ -384,8 +392,13 @@ class CodeEditor final : public TextEditor {
     std::optional<Comparison> comparison;
     text::Document compared;
     std::optional<text::RuleHighlighter> comparedHighlighter;
-    text::LineDiff diff;
-    std::span<const text::LineDiff::Hunk> hunks;
+    std::shared_ptr<text::LineDiff> differ;
+    std::vector<text::LineDiff::Hunk> hunks;
+
+    // The document that the hunks lead to, nothing until the first comparison answered, whether the text changed since the comparison that runs or ran last started, and whether one runs.
+    std::optional<text::Document> matched;
+    bool compareStale = false;
+    bool comparing = false;
     std::vector<std::ptrdiff_t> shifts;
     std::vector<TextEditorView::Gap> gaps;
     std::vector<LineMatch> lineMatches;

@@ -5,17 +5,22 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <span>
+#include <stdexcept>
 #include <tuple>
 #include <utility>
 
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/JsonValidator.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/text/Selection.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "text/HunkMapper.hpp"
 #include "ui/Popup.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
@@ -245,7 +250,10 @@ void CodeEditor::readCompare(PropertyReader& reader, std::string_view name, Inva
     comparison = std::move(next);
     if (comparison && !sameText) {
         compared = text::Document(comparison->text);
-        diff.setBefore(compared);
+        differ = std::make_shared<text::LineDiff>();
+        differ->setBefore(compared);
+        matched.reset();
+        hunks.clear();
         startHighlighter();
     }
 
@@ -356,6 +364,11 @@ void CodeEditor::noteEdit(const text::ChangeSet& changes) {
 
     matchStale = true;
     miniStale = true;
+    if (matched) {
+        text::HunkMapper::edit(hunks, changes, *matched);
+        matched = getEditing().getDocument();
+    }
+
     compare();
     if (folds.empty()) {
         return;
@@ -387,6 +400,8 @@ void CodeEditor::noteReplaced() {
     folds.clear();
     applyFolds(nullptr);
     startHighlighter();
+    matched.reset();
+    hunks.clear();
     compare();
 }
 
@@ -466,6 +481,7 @@ std::shared_ptr<const text::HighlightRules> CodeEditor::findRules() {
 
 // A long document highlights over several frames, from the lines that an edit touched, and asks for the frames it needs.
 void CodeEditor::prepareLines(Context& context) {
+    startComparison(context);
     matchLines();
     if (comparison) {
         beforeStyle = Typography::getStyle(context, getFont());
@@ -1172,15 +1188,60 @@ Theme::Color CodeEditor::getSeverityColor(LanguageProvider::Severity severity, b
     return Theme::Color::TextMuted;
 }
 
-// Inline, the lines that a hunk removes show in a gap above the lines it adds, and side by side the lines of a hunk face each other and the side with fewer lines leaves a gap below them. The shift of a hunk is how many lines the document compared holds more than the text before the hunk.
 void CodeEditor::compare() {
-    gaps.clear();
-    shifts.clear();
-    hunks = {};
-    if (comparison) {
-        hunks = diff.compare(getEditing().getDocument());
+    const text::Document& document = getEditing().getDocument();
+    compareStale = false;
+    if (!comparison) {
+        matched.reset();
+        takeHunks({});
+        return;
     }
 
+    // The comparison that runs on the task pool holds the lines, so a text that became short meanwhile waits for it too.
+    if (comparing || compared.getLineCount() + document.getLineCount() > kInlineCompare) {
+        compareStale = true;
+        takeHunks(std::move(hunks));
+        return;
+    }
+
+    matched = document;
+    takeHunks(findHunks(*differ, document));
+}
+
+std::vector<text::LineDiff::Hunk> CodeEditor::findHunks(text::LineDiff& differ, const text::Document& document) {
+    const std::span<const text::LineDiff::Hunk> found = differ.compare(document);
+    return {found.begin(), found.end()};
+}
+
+// A comparison of a text that changed while it ran says nothing about the text that shows, whose hunks already follow the edits, so the next one starts in its place.
+void CodeEditor::startComparison(Context& context) {
+    if (!compareStale || comparing) {
+        return;
+    }
+
+    compareStale = false;
+    comparing = true;
+    // clang-format off
+    context.getJobs().run([running = differ, document = getEditing().getDocument()] { return findHunks(*running, document); }, [this, running = differ, document = getEditing().getDocument()](core::Result<std::vector<text::LineDiff::Hunk>> result) {
+        comparing = false;
+        invalidatePaint();
+        if (!result.isOk()) {
+            throw std::runtime_error(std::move(result).getFailure().message);
+        }
+
+        if (comparison && !compareStale && running == differ) {
+            matched = document;
+            takeHunks(std::move(result).getValue());
+        }
+    }, {.owner = getLifetime()});
+    // clang-format on
+}
+
+// Inline, the lines that a hunk removes show in a gap above the lines it adds, and side by side the lines of a hunk face each other and the side with fewer lines leaves a gap below them. The shift of a hunk is how many lines the document compared holds more than the text before the hunk.
+void CodeEditor::takeHunks(std::vector<text::LineDiff::Hunk> found) {
+    hunks = std::move(found);
+    gaps.clear();
+    shifts.clear();
     const bool beside = comparison && comparison->view == CompareView::SideBySide;
     std::ptrdiff_t shift = 0;
     for (const text::LineDiff::Hunk& hunk : hunks) {
@@ -1199,7 +1260,7 @@ void CodeEditor::compare() {
 
 void CodeEditor::matchLines() {
     lineMatches.clear();
-    if (!comparison) {
+    if (!comparison || !matched) {
         return;
     }
 

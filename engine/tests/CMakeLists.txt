@@ -828,6 +828,7 @@ set(HAYLEN_TEST_SOURCES
   text/HighlightRulesTests.cpp
   text/IconsServiceTests.cpp
   text/LanguageSegmentersTests.cpp
+  text/HunkMapperTests.cpp
   text/LineDiffTests.cpp
   text/LayoutCacheTests.cpp
   text/LineHeightTests.cpp

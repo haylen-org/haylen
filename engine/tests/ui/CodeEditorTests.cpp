@@ -299,6 +299,27 @@ TEST_F(CodeEditorTest, ComparesInline) {
     EXPECT_EQ(countShapes(getColor(Theme::Color::SuccessBackground), false), 0U);
 }
 
+// Long documents compare on the task pool, so the frame of a key never waits, and the line that the person types on shows as changed at once.
+TEST_F(CodeEditorTest, ComparesLongDocumentsInTheBackground) {
+    std::string before;
+    std::string value;
+    for (int line = 0; line < 2000; ++line) {
+        before += "before " + std::to_string(line) + "\n";
+        value += "after " + std::to_string(line) + "\n";
+    }
+
+    auto gui = mountEditor({{"value", "kept\n" + value}, {"compare", {{"text", "kept\n" + before}, {"view", "sideBySide"}}}});
+    const auto shown = [this] { return countShapes(getColor(Theme::Color::SuccessBackground), false); };
+    ASSERT_TRUE(getFixture().frameUntil([&] { return shown() > 0; }));
+    run(*gui, "focus");
+    const std::size_t bands = shown();
+    type(U"x");
+    EXPECT_EQ(shown(), bands + 1);
+
+    key(input::Key::Backspace);
+    EXPECT_TRUE(getFixture().frameUntil([&] { return shown() == bands; }));
+}
+
 // Side by side, the document compared shows in a lane before the gutter, each line beside the line it matches, and the lines it holds past a hunk of the text show in a gap of the text.
 TEST_F(CodeEditorTest, ComparesSideBySide) {
     auto gui = mountEditor({{"value", "a\nB\nc"}, {"compare", {{"text", "a\nb\nx\nc"}, {"view", "sideBySide"}}}});

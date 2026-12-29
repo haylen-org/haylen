@@ -1191,6 +1191,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Layout.cpp
   src/text/LayoutBuilder.cpp
   src/text/LayoutCache.cpp
+  src/text/HunkMapper.cpp
   src/text/LineDiff.cpp
   src/text/LineHeights.cpp
   src/text/MarkupParser.cpp
