@@ -98,6 +98,10 @@ class TextHandles final {
     void press(Handle handle, math::Vec2 finger);
     void drag(math::Vec2 finger);
     void release() noexcept;
+
+    // The finger lifts from the handle that it dragged, which the field hears once through `takeLetGo` for a handle of a selection, since its edit menu then comes back.
+    void letGo() noexcept;
+    [[nodiscard]] bool takeLetGo() noexcept;
     [[nodiscard]] std::optional<Handle> getDragged() const noexcept {
         return dragged;
     }
@@ -122,6 +126,7 @@ class TextHandles final {
     math::Vec2 finger;
     bool moved = false;
     bool started = false;
+    bool lifted = false;
 };
 
 } // namespace haylen::ui

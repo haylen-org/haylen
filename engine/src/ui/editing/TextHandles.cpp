@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <numbers>
+#include <utility>
 
 namespace haylen::ui {
 
 void TextHandles::hide() noexcept {
     shown = false;
     count = 0;
+    lifted = false;
     release();
 }
 
@@ -62,6 +64,7 @@ void TextHandles::press(Handle handle, math::Vec2 point) {
     finger = point;
     moved = false;
     started = true;
+    lifted = false;
 }
 
 void TextHandles::drag(math::Vec2 point) {
@@ -77,6 +80,15 @@ void TextHandles::release() noexcept {
     dragged.reset();
     moved = false;
     started = false;
+}
+
+void TextHandles::letGo() noexcept {
+    lifted = dragged == Handle::Start || dragged == Handle::End;
+    release();
+}
+
+bool TextHandles::takeLetGo() noexcept {
+    return std::exchange(lifted, false);
 }
 
 std::optional<TextHandles::Target> TextHandles::takeTarget() noexcept {

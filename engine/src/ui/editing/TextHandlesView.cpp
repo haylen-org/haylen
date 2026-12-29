@@ -75,7 +75,8 @@ void TextHandlesView::follow(TextHandles::Handle handle, PointerRegion& region) 
 
         context.requestFrame();
     } else if (handles.getDragged() == handle) {
-        handles.release();
+        handles.letGo();
+        context.requestFrame();
     }
 
     region.getState().settle();

@@ -559,6 +559,10 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
         return;
     }
 
+    if (handles.takeLetGo() && !editing.getSelection().getMain().empty() && !readOnly) {
+        session.requestEditMenu(std::nullopt);
+    }
+
     const PointerFrame::Button& button = frame.getButton();
     if (!button.down) {
         rectangleAnchor.reset();

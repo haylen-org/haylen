@@ -90,6 +90,7 @@ TEST_F(TextHandlesViewTest, SelectsAWordAndDragsItsEndWithTheLoupe) {
 
     EXPECT_EQ(getHandles().getDragged(), TextHandles::Handle::End);
     EXPECT_TRUE(getHandles().getLoupe(field.expanded(400.0F)));
+    EXPECT_FALSE(getInput().getEditMenu()) << "The menu hides while the selection changes.";
     ui.touch(platform::Event::Type::TouchEnded, 2, knob + math::Vec2{240.0F, 0.0F});
     ui.frames(3);
 
@@ -98,6 +99,11 @@ TEST_F(TextHandlesViewTest, SelectsAWordAndDragsItsEndWithTheLoupe) {
     EXPECT_EQ(getInput().getPublished().back().selectionStart, 0);
     EXPECT_EQ(getInput().getPublished().back().selectionEnd, 11);
     EXPECT_EQ(getHandles().getShapes().size(), 2U);
+
+    // The menu comes back over the longer selection, as the menus of the systems do, without the command that selects what is selected already.
+    ASSERT_TRUE(getInput().getEditMenu());
+    const std::vector<platform::TextInput::EditCommand> rest{platform::TextInput::EditCommand::Cut, platform::TextInput::EditCommand::Copy, platform::TextInput::EditCommand::Paste};
+    EXPECT_EQ(getInput().getEditMenu()->commands, rest);
 }
 
 // A finger held still on a word opens the edit menu of the system over the word, whose cut and select all the field carries out, while its paste stays the paste of the system into the native field.

@@ -375,6 +375,10 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         return;
     }
 
+    if (handles.takeLetGo() && !editing.getSelection().getMain().empty()) {
+        session.requestEditMenu(std::nullopt);
+    }
+
     const PointerFrame::Button& button = frame.getButton();
     const std::optional<math::Vec2> pointer = frame.getPosition();
     const bool began = button.began && pointer && bounds.contains(*pointer);
