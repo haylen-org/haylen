@@ -415,17 +415,15 @@ using haylen::platform::TextInput;
 }
 #endif
 
-// The view of the app takes the keys of a hardware keyboard again once no field edits, since UIKit hands them to the first responder.
+// The view of the app takes the keys of a hardware keyboard again once no field edits, since UIKit hands them to the first responder, and on the Apple TV the buttons of the controllers, which GameController keeps from UIKit only while that view is the first responder.
 - (void)finish {
     [_history finish];
     editing = NO;
     finishing = YES;
     [current resignFirstResponder];
     finishing = NO;
-#if !TARGET_OS_TV
     UIView* host = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController.view;
     [host becomeFirstResponder];
-#endif
 }
 
 - (void)act:(TextInput::Action)action {

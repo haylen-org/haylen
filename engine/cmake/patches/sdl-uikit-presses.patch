@@ -58,13 +58,12 @@ Takes the keys of keyboards on iOS, iPadOS, Mac Catalyst, tvOS and visionOS from
      // tvOS doesn't send these for game controllers, but does for the Siri remote
      controller_opened = (SDL_AppleTVRemoteOpenedAsJoystick > 0);
  #else
-@@ -556,42 +542,88 @@
+@@ -556,42 +542,86 @@
      return SDL_SCANCODE_UNKNOWN;
  }
  
 -- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
-+#if !defined(SDL_PLATFORM_TVOS)
-+// UIKit hands the presses of a keyboard to the first responder, so the view takes them once it is in a window, and a text field that edits holds them until it gives the first responder back.
++// UIKit hands the presses of a keyboard to the first responder, and GameController keeps the buttons of game controllers from UIKit while a view of its view controller is the first responder, so the view takes it once it is in a window, and a text field that edits holds it until it gives it back.
 +- (BOOL)canBecomeFirstResponder
  {
 -    if (!SDL_HasKeyboard()) {
@@ -81,7 +80,6 @@ Takes the keys of keyboards on iOS, iPadOS, Mac Catalyst, tvOS and visionOS from
 +        [self becomeFirstResponder];
 +    }
 +}
-+#endif
 +
 +// Whether a press that goes down belongs to the app: one that reaches the view as the first responder, and on tvOS every press, whose focus hands them to the view. A press that a responder before the view in the responder chain passes on, such as a text field that edits, goes on to UIKit, which matches it with the key commands of that responder, such as the tab and escape of the field.
 +- (BOOL)takesPress
@@ -164,7 +162,7 @@ Takes the keys of keyboards on iOS, iPadOS, Mac Catalyst, tvOS and visionOS from
      }
  }
  
-@@ -603,34 +635,6 @@
+@@ -603,34 +633,6 @@
      }
  }
  
