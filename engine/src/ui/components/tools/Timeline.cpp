@@ -504,7 +504,9 @@ void Timeline::followPress(Context& context, const math::Rect2D& ruler, const ma
             followDrag(context, lanes, press->start, press->position);
         }
 
-        return;
+        if (!press->tapped) {
+            return;
+        }
     }
 
     if (drag && press && press->cancelled) {

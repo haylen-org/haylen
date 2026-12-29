@@ -68,10 +68,10 @@ void TextHandlesView::follow(TextHandles::Handle handle, PointerRegion& region) 
     const std::optional<PointerState::Press>& press = region.getState().getPress();
     if (press && press->isHeld()) {
         if (press->began || handles.getDragged() != handle) {
-            handles.press(handle, press->position);
-        } else {
-            handles.drag(press->position);
+            handles.press(handle, press->began ? press->start : press->position);
         }
+
+        handles.drag(press->position);
 
         context.requestFrame();
     } else if (handles.getDragged() == handle) {

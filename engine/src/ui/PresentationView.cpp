@@ -221,8 +221,15 @@ float PresentationView::getDragDistance(PresentationStyle::Drag drag, math::Vec2
 void PresentationView::followDrag(Presentation& presentation, PresentationStyle::Drag drag, const math::Rect2D& surface) {
     for (const std::shared_ptr<PointerRegion>& region : {presentation.surfaceRegion, presentation.grabberRegion}) {
         const std::optional<PointerState::Press>& press = region->getState().getPress();
-        const bool panning = press && press->isHeld() && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
-        if (!panning) {
+        const bool pans = press && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
+        if (pans && !press->isHeld() && !press->cancelled && presentation.dragging) {
+            presentation.drag(presentation.dragStart + getDragDistance(drag, press->position - press->start));
+            requests.released = presentation.weak_from_this();
+            requests.speed = getDragDistance(drag, press->flick.value_or(backend.getPointer().getVelocity()));
+            return;
+        }
+
+        if (!pans || !press->isHeld()) {
             continue;
         }
 

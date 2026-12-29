@@ -155,7 +155,9 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
 // A flick back the way the drag came leaves the page where it is, as the pagers of phones do.
 int Carousel::getSwipedPages(Context& context, float width) const {
     const float points = context.getBackend().getPointsPerUnit();
-    const float speed = context.getBackend().getPointer().getVelocity().x * points;
+    const std::optional<PointerState::Press>& press = getPointerState().getPress();
+    const math::Vec2 velocity = press && press->flick ? *press->flick : context.getBackend().getPointer().getVelocity();
+    const float speed = velocity.x * points;
     const bool flicked = std::fabs(speed) >= kFlickSpeed && std::fabs(dragged) * points > kFlickDistance;
     if (flicked && (speed < 0.0F) != (dragged < 0.0F)) {
         return 0;

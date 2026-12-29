@@ -8,8 +8,8 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
     using Kind = PointerEvent::Kind;
     switch (event.kind) {
     case Kind::Down: {
-        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .clicks = std::max(1, event.clicks), .fingerLike = event.isFingerLike(), .inScroll = event.inScroll};
-        if (!isPressed()) {
+        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .inputTime = event.inputTime, .part = part, .over = part, .clicks = std::max(1, event.clicks), .fingerLike = event.isFingerLike(), .inScroll = event.inScroll};
+        if (!press || !press->down || press->cancelled) {
             press = pressed;
         } else if (event.device == PointerEvent::Device::Touch && press->device == PointerEvent::Device::Touch && !press->isFrom(event)) {
             partner = pressed;
@@ -34,6 +34,10 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
         if (event.kind == Kind::Up) {
             ended->position = event.position;
             ended->over = part;
+        }
+
+        if (ended->began && event.inputTime > ended->inputTime) {
+            ended->flick = (ended->position - ended->start) / static_cast<float>(event.inputTime - ended->inputTime);
         }
 
         ended->down = false;
@@ -101,13 +105,16 @@ PointerState::Look PointerState::getLook(std::uint32_t part, double now) const n
     return tappedPart == part && now < tapLookEnd ? Look{.pressed = true, .change = tapLookEnd - now} : Look{};
 }
 
-// The finger that stays once the first finger of a pinch lifts holds the owner on its own, still won by the pinch, so it never taps.
+// The finger that stays once the first finger of a pinch lifts holds the owner on its own, still won by the pinch, so it never taps. A press that ended before the owner drew it held the owner in this frame, so it ends in the next one, whose frame shows its tap no second time.
 void PointerState::settle() noexcept {
     if (partner && !partner->down) {
         partner.reset();
     }
 
-    if (press && !press->down) {
+    if (press && !press->down && press->began && !press->cancelled && !partner) {
+        press->tapped = false;
+        press->swiped.reset();
+    } else if (press && !press->down) {
         press = partner;
         partner.reset();
     }

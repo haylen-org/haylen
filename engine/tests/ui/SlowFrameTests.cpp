@@ -1,0 +1,139 @@
+#include <gtest/gtest.h>
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "haylen/core/Json.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/MouseButton.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
+#include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Navigation.hpp"
+#include "haylen/ui/Presentation.hpp"
+#include "haylen/ui/Scaling.hpp"
+#include "support/EngineFixture.hpp"
+#include "support/RecordingScreen.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+// A press, its way and its release that arrive between two frames, as every quick touch does in an app of slow frames, do what they do in frames of their own.
+class SlowFrameTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    using Type = platform::Event::Type;
+
+    static constexpr int kSteps = 4;
+    static constexpr std::uint64_t kStep = 12'000'000;
+
+    // Sends a finger or the mouse from one point to another in points 12 milliseconds apart, with no frame between them, and runs the frames after it.
+    void swipe(math::Vec2 from, math::Vec2 to, bool finger = true) {
+        const std::uint64_t lifted = platform::InputClock::now();
+        if (!finger) {
+            pointer(Type::MouseMove, from);
+            frames(2);
+        }
+
+        for (int step = 0; step <= kSteps + 1; ++step) {
+            const float share = static_cast<float>(step > kSteps ? kSteps : step) / static_cast<float>(kSteps);
+            const bool first = step == 0;
+            const bool last = step > kSteps;
+            platform::Event event;
+            event.time = lifted - static_cast<std::uint64_t>(kSteps + 1 - step) * kStep;
+            const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
+            const math::Vec2 place = viewport.toFramebuffer(from + (to - from) * share + viewport.getVisibleRect().getMin());
+            if (finger) {
+                event.type = first ? Type::TouchBegan : (last ? Type::TouchEnded : Type::TouchMoved);
+                event.touchCount = 1;
+                event.touches[0] = {.id = 1, .position = place, .changed = true};
+            } else {
+                event.type = first ? Type::MouseDown : (last ? Type::MouseUp : Type::MouseMove);
+                event.position = place;
+                event.mouseButton = input::MouseButton::Left;
+            }
+
+            getFixture().handleEvent(event);
+        }
+
+        frames(6);
+    }
+};
+
+TEST_F(SlowFrameTest, ClicksAButtonOnce) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "play", "text": "Play"}, {"kind": "toggle", "id": "music"}]})");
+    for (const bool finger : {true, false}) {
+        SCOPED_TRACE(finger ? "finger" : "mouse");
+        clearEvents();
+        swipe(getBounds(*gui, "play").getCenter(), getBounds(*gui, "play").getCenter(), finger);
+        EXPECT_EQ(countEvents("play:click"), 1U);
+        swipe(getBounds(*gui, "music").getCenter(), getBounds(*gui, "music").getCenter(), finger);
+        EXPECT_EQ(countEvents("music:change"), 1U);
+    }
+}
+
+TEST_F(SlowFrameTest, DragsSlidersToWhereThePointerLetGo) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "slider", "id": "volume", "width": 400, "min": 0, "max": 100}, {"kind": "rangeSlider", "id": "price", "width": 400, "min": 0, "max": 100}]})");
+    for (const bool finger : {true, false}) {
+        SCOPED_TRACE(finger ? "finger" : "mouse");
+        gui->set("volume", {{"value", 0}});
+        frames(1);
+        const math::Rect2D slider = getBounds(*gui, "volume");
+        swipe({slider.x + 100.0F, slider.getCenter().y}, {slider.x + 300.0F, slider.getCenter().y}, finger);
+        EXPECT_NEAR(gui->getProperties("volume")->at("value").get<double>(), 75.0, 4.0);
+
+        // A tap on the track moves the knob there too.
+        swipe({slider.x + 100.0F, slider.getCenter().y}, {slider.x + 100.0F, slider.getCenter().y}, finger);
+        EXPECT_NEAR(gui->getProperties("volume")->at("value").get<double>(), 25.0, 4.0);
+
+        clearEvents();
+        const math::Rect2D range = getBounds(*gui, "price");
+        swipe({range.x + (finger ? 2.0F : 200.0F), range.getCenter().y}, {range.x + (finger ? 200.0F : 100.0F), range.getCenter().y}, finger);
+        EXPECT_GE(countEvents("price:change"), 1U);
+    }
+}
+
+TEST_F(SlowFrameTest, MovesWhatAPressDrags) {
+    auto split = mount(R"({"kind": "splitter", "id": "split", "width": 600, "height": 200, "children": [{"kind": "column", "id": "left"}, {"kind": "column", "id": "right"}]})");
+    const math::Rect2D before = getBounds(*split, "left");
+    const math::Vec2 handle{(before.getRight() + getBounds(*split, "right").x) * 0.5F, before.getCenter().y};
+    swipe(handle, handle + math::Vec2{100.0F, 0.0F}, false);
+    EXPECT_NEAR(getBounds(*split, "left").width, before.width + 100.0F, 1.0F);
+    getUi().unmount(*split);
+
+    auto bag = mount(R"({"kind": "stack", "children": [{"kind": "window", "id": "bag", "title": "Bag", "x": 100, "y": 100, "width": 400, "height": 300}]})");
+    frames(30);
+    clearEvents();
+    const math::Rect2D window = getBounds(*bag, "bag");
+    const math::Vec2 title{window.getCenter().x, window.y + 16.0F};
+    swipe(title, title + math::Vec2{80.0F, 40.0F}, false);
+    EXPECT_NEAR(getBounds(*bag, "bag").x, window.x + 80.0F, 1.0F);
+    EXPECT_NEAR(getBounds(*bag, "bag").y, window.y + 40.0F, 1.0F);
+    EXPECT_EQ(countEvents("bag:move"), 1U);
+}
+
+TEST_F(SlowFrameTest, TurnsAPageAndClosesASheetWithAFlick) {
+    auto gui = mount(R"({"kind": "carousel", "id": "pages", "width": 800, "height": 400, "children": [{"kind": "label", "text": "One"}, {"kind": "label", "text": "Two"}]})");
+    const math::Rect2D pages = getBounds(*gui, "pages");
+    swipe(pages.getCenter() + math::Vec2{100.0F, 100.0F}, pages.getCenter() + math::Vec2{0.0F, 100.0F});
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"page", 2}}));
+
+    getUi().unmount(*gui);
+    getFixture().device().resize({480.0F, 1000.0F});
+    getUi().setScaling({.mode = Scaling::Mode::Physical, .factor = 1.0F});
+    frames(3);
+    std::vector<std::string> log;
+    const std::shared_ptr<Presentation> sheet = getUi().getNavigation().present(std::make_shared<test::RecordingScreen>(getUi(), "queue", log), {.grabber = true});
+    frames(40);
+    const math::Vec2 grabber{getUi().getBackend().getLiftedDisplayRect().getCenter().x, getUi().getBackend().getLiftedSafeRect().y + Presentation::kSheetTop + Presentation::kGrabberBand * 0.5F};
+    const float scale = getUi().getBackend().getScale();
+    swipe(grabber * scale, (grabber + math::Vec2{0.0F, 160.0F}) * scale);
+    frames(40);
+    EXPECT_TRUE(sheet->isDismissed());
+}
+
+} // namespace haylen::ui

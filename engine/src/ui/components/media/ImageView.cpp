@@ -231,14 +231,10 @@ void ImageView::followDrag(const math::Rect2D& bounds) {
         return;
     }
 
-    if (press->began || !grabbed) {
-        grabbed = press->position;
-        return;
-    }
-
+    const math::Vec2 moved = press->position - (press->began ? press->start : grabbed.value_or(press->position));
     const float scale = getScale(bounds);
-    if (scale > 0.0F) {
-        center = center.value_or(natural * 0.5F) - (press->position - *grabbed) / scale;
+    if (scale > 0.0F && !moved.isZero()) {
+        center = center.value_or(natural * 0.5F) - moved / scale;
     }
 
     grabbed = press->position;

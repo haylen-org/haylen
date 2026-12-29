@@ -243,7 +243,7 @@ void Window::drawTitle(Context& context, const math::Rect2D& bar) {
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
     if (drag.isPressed() && press) {
         if (!dragged) {
-            grabbed = position - press->position;
+            grabbed = position - press->start;
         }
 
         dragged = press->position + grabbed;

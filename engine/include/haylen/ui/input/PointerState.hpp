@@ -10,7 +10,7 @@
 
 namespace haylen::ui {
 
-// What a node, or an area of the UI that is no node, knows of the pointers that the GUI layer hands it, which its kind reads while it draws: whether the mouse or a pen hovers it and which of its parts, the press that went down on it, from the frame it went down to the frame it ended, and the second finger of a pinch on it. A part is a piece of the owner that a press presses on its own, such as the arrow of a stepper, named by the id the owner gives it, and 0 names the owner as a whole. The GUI layer applies every event it hands the owner, the owner settles the state once it drew, so a press that went down and ended between two frames still shows its tap once, and the state keeps no storage of its own, so a frame that changes it allocates nothing.
+// What a node, or an area of the UI that is no node, knows of the pointers that the GUI layer hands it, which its kind reads while it draws: whether the mouse or a pen hovers it and which of its parts, the press that went down on it, from the frame it went down to the frame it ended, and the second finger of a pinch on it. A part is a piece of the owner that a press presses on its own, such as the arrow of a stepper, named by the id the owner gives it, and 0 names the owner as a whole. The GUI layer applies every event it hands the owner, the owner settles the state once it drew, so a press that went down and ended between two frames still shows its tap once and holds the owner for one frame, which a slider or a drag follows to where it ended, and the state keeps no storage of its own, so a frame that changes it allocates nothing.
 class PointerState final {
   public:
     // A press in UI units: the pointer that holds it, where it went down and where it is, the part it went down on and the part under it now, whether it went down since the owner last drew, whether it is still down, whether it ended as a tap, whether it was cancelled, such as by a drag that scrolls the area around the owner, the gesture of the arena that the owner won with it, such as a claim or a long press, whether it rested for the time of a long press on the owner since the owner last drew, how many quick presses in one place it ends, and how long the swipe took that it ended as, in seconds.
@@ -21,6 +21,9 @@ class PointerState final {
         math::Vec2 start;
         math::Vec2 position;
         double startTime = 0.0;
+
+        // The moment that the system took the press, in seconds of `platform::InputClock`.
+        double inputTime = 0.0;
         std::uint32_t part = 0;
         std::uint32_t over = 0;
         bool began = true;
@@ -38,8 +41,12 @@ class PointerState final {
         // Whether the press went down inside an area that scrolls, which may still take it.
         bool inScroll = false;
 
+        // The mean speed of a press that went down and ended between two frames, in UI units per second, which the pointer of the UI tells only some frames later.
+        std::optional<math::Vec2> flick{};
+
+        // Whether the pointer holds the owner, also in the first frame of a press that ended before the owner drew it.
         [[nodiscard]] bool isHeld() const noexcept {
-            return down && !cancelled;
+            return (down || began) && !cancelled;
         }
         [[nodiscard]] bool isFrom(const PointerEvent& event) const noexcept {
             return device == event.device && id == event.id;
