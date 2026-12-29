@@ -65,6 +65,7 @@ tween.fromTo(meter, 1, {fill = 0}, {fill = 1}, {ease = 'quadOut'})
 ### How tweens run
 
 - The engine advances tweens once per frame, after timers and before the scene update. A tween with `timeSource = 'fixedStep'` advances with each fixed step of physics instead. The [lifecycle guide](../core/lifecycle.md#start-frames-and-stop) shows the whole frame.
+- The tweens advance before the scenes update. So a tween that `update` starts shows its first value in that frame, the moment it starts, and moves from the next frame on by the whole time between the two.
 - A tween counts scaled time by default, `timeSource = 'scaled'`, so [`haylen.setTimeScale`](haylen.md) slows it down. With `timeSource = 'unscaled'` it counts real time.
 - Its process mode decides whether it plays while the game is paused.
 - A tween first waits for its `delay`. Then it reads its start values, so a delayed tween starts from wherever the fields are at that moment. Only [`tween.from`](#tweenfromtarget-seconds-values-options) sets its values at once.
