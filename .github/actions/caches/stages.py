@@ -19,7 +19,7 @@ from bucket import Bucket
 class ShaderStages:
     """Restores and saves the stages that the shader compiler keeps in the folder "haylen-shader-stages" of the cache of CPM, one set of archives in the bucket of the compiler cache for each set of stages.
 
-    The command "restore <kind> <compiler> <sources> <extent>" restores the set of the hash of the shader sources, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. It takes only sets of the hash of the pin of the compiler, since no compiler takes a stage of another one, which would only fill the folder. The command "save <outcome>" uploads a set once the job made a stage, and otherwise nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
+    The command "restore <kind> <extent>" restores the set of the hash of the shader sources, or else the newest one of the kind, which names the system or the slice of the job and its configuration, since a stage of another one never serves it. It takes only sets of the hash of the pin of the compiler, since no compiler takes a stage of another one, which would only fill the folder. The command "save <outcome>" uploads a set once the job made a stage, and otherwise nothing. A save only creates keys and never replaces an object, and the compiler finds a stage by the code that it compiles from, so no archive gives a build a stage of other code.
 
     The bucket takes an object of 5 GiB at most in one request, while the stages of Windows, whose packages carry the most languages, take more than that compressed. So a set is one archive or several, whose names tell their number and the count of all, and the name of a stage alone decides which of them holds it, so jobs that hold the same stages write the same archives. Each archive holds whole stages and serves without the others.
 
@@ -27,7 +27,7 @@ class ShaderStages:
 
     The compiler keeps each stage as a frame of Zstandard of its own, and the stages of one shader share most of their bytes, so an archive holds them unpacked and compresses them together, and the restore packs each one again. The variants of a shader have about the same size, so an archive orders the stages of each stretch of time by their size, which puts those that share the most next to each other and takes about a third off the archive of a cold job.
 
-    The compiler also keeps each finished shader package, which spares every stage behind it, so a job whose shaders did not change takes the packages alone, a few hundred megabytes instead of tens of gigabytes. Their archives, whose names start with "packages-" and the version of the image of the runner, whose tools compile some stages, hold the packages that a job used for the sources of the key. The extent "packages" of a restore takes them where the bucket holds them, and the extent "stages" never does, for a job whose packages no other job makes. A job that takes the packages alone and makes a stage all the same leaves a mark whose name starts with "stages-needed-", so the next jobs of these sources and this image take the stages.
+    The compiler also keeps each finished shader package, which spares every stage behind it, so a job whose shaders did not change takes the packages alone, a few hundred megabytes instead of tens of gigabytes. Their archives, whose names start with "packages-" and on macOS the version of the image of the runner, whose Xcode compiles the Metal libraries, hold the packages that a job used for the sources of the key. The command "finished <kind>" tells the job, in its output "finished", whether the bucket holds them for its sources. The extent "packages" of a restore takes them where the bucket holds them, and the extent "stages" never does, for a job whose packages no other job makes. A job that takes the packages alone and makes a stage all the same leaves a mark whose name starts with "stages-needed-", so the next jobs of these sources and this image take the stages.
 
     The compiler removes the stages with the oldest date once its folder passes a limit, which the restore hands the builds of the job, and tells nobody. The stages that the job did not use leave first. The script keeps a mark in the folder that is older than every stage, so once the mark is gone and no unused stage is left, a stage that the job used may be gone too, and the save uploads nothing.
     """
@@ -42,8 +42,12 @@ class ShaderStages:
     NEEDED = "stages-needed-"
     # The extent of a restore that takes finished packages alone where the bucket holds them.
     PACKAGES_ALONE = "packages"
-    # The variable of a hosted runner that names the version of its image.
+    # The variable of a hosted runner that names the version of its image, and the image of every system whose packages come from the shader compiler alone.
     IMAGE_VARIABLE = "ImageVersion"
+    ANY_IMAGE = "any"
+    # The pin of the shader compiler, and the files that decide the packages of a kind besides it.
+    PIN = "engine/cmake/haylen-shader-compiler.json"
+    SOURCES = ("engine/shaders/**/*", "engine/tests/**/*.glsl", "engine/tests/**/*.materialgraph", "engine/cmake/haylen-gpu.cmake", "engine/cmake/haylen-shaders.cmake")
     # An entry of the compiler starts with the digest of the compiler, after its length in two bytes, and then the step that made it, whose number for a finished package is the one of `StageCache::Step::Package` in the source of the compiler.
     PACKAGE_STEP = 6
     LENGTH_BYTES = 2
@@ -83,7 +87,7 @@ class ShaderStages:
         self.state = temporary / ShaderStages.STATE
         self.mark = folder / ShaderStages.MARK
         # The name of a set ends at its first dot, so the version takes dashes.
-        self.image = os.environ.get(ShaderStages.IMAGE_VARIABLE, "own").replace(".", "-")
+        self.image = os.environ.get(ShaderStages.IMAGE_VARIABLE, "own").replace(".", "-") if sys.platform == "darwin" else ShaderStages.ANY_IMAGE
 
     @staticmethod
     def main() -> None:
@@ -92,19 +96,52 @@ class ShaderStages:
         # Each line reaches the log of the job as it is printed, so its time tells when its step ended.
         sys.stdout.reconfigure(line_buffering=True)
         try:
-            if len(command) == 5 and command[0] == "restore":
+            if len(command) == 3 and command[0] == "restore":
                 # The disk tells its free size only through a folder that exists.
                 stages.folder.mkdir(parents=True, exist_ok=True)
                 size = stages.limit()
-                stages.restore(f"{command[1]}/{command[2]}", command[3], size, command[4] == ShaderStages.PACKAGES_ALONE)
+                stages.restore(f"{command[1]}/{ShaderStages.digest(ShaderStages.PIN)}", ShaderStages.digest(*ShaderStages.SOURCES), size, command[2] == ShaderStages.PACKAGES_ALONE)
                 with Path(os.environ["GITHUB_ENV"]).open("a", encoding="utf-8") as variables:
                     variables.write(f"{ShaderStages.SIZE_VARIABLE}={size}\n")
+            elif len(command) == 2 and command[0] == "finished":
+                finished = stages.finished(f"{command[1]}/{ShaderStages.digest(ShaderStages.PIN)}", ShaderStages.digest(*ShaderStages.SOURCES))
+                print(f'The bucket {"holds" if finished else "lacks"} the finished shader packages of "{command[1]}" for the sources of this commit.')
+                with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as outputs:
+                    outputs.write(f"finished={'true' if finished else 'false'}\n")
             elif len(command) == 2 and command[0] == "save":
                 stages.save(command[1] == ShaderStages.SUCCEEDED)
             else:
-                sys.exit('Run the script with "restore <kind> <compiler> <sources> <extent>" or with "save <outcome>".')
+                sys.exit('Run the script with "restore <kind> <extent>", "finished <kind>" or "save <outcome>".')
         except Bucket.Error as failure:
             sys.exit(f"::error::{failure}")
+
+    @staticmethod
+    def digest(*patterns: str) -> str:
+        """The hash of the files of the checkout that the patterns name, with their paths, the same on every system."""
+        files = sorted({path.as_posix() for pattern in patterns for path in Path().glob(pattern) if path.is_file()})
+        digest = hashlib.sha256()
+        for file in files:
+            digest.update(f"{file}\0{hashlib.sha256(Path(file).read_bytes()).hexdigest()}\n".encode())
+        return digest.hexdigest()
+
+    @staticmethod
+    def sets_of(objects: Mapping[str, Bucket.Object]) -> dict[str, dict[str, Bucket.Object]]:
+        """The archives of each set among the objects, by the name of the set."""
+        sets: dict[str, dict[str, Bucket.Object]] = {}
+        for key, item in objects.items():
+            if ShaderStages.is_archive(key):
+                sets.setdefault(ShaderStages.set_of(key), {})[key] = item
+        return sets
+
+    def finished_sets(self, start: str, objects: Mapping[str, Bucket.Object]) -> list[str]:
+        """The names of the complete sets of finished packages of the image of the runner, below the start of the keys of its kind and its sources."""
+        return [name for name, keys in ShaderStages.sets_of(objects).items() if name.startswith(f"{start}/{ShaderStages.PACKAGES}{self.image}-") and ShaderStages.is_complete(name, keys)]
+
+    def finished(self, kind: str, sources: str) -> bool:
+        """Whether a job of these sources would take finished packages alone."""
+        start = f"{ShaderStages.PREFIX}/{kind}/{sources}"
+        objects = self.bucket.list(f"{start}/")
+        return bool(self.finished_sets(start, objects)) and f"{start}/{ShaderStages.NEEDED}{self.image}" not in objects
 
     def limit(self) -> int:
         """The size in GiB that the folder of the stages takes at most in this job, half of what the disk has free, since a job that changed every stage holds the restored ones and its own until it saves."""
@@ -113,13 +150,9 @@ class ShaderStages:
     def restore(self, kind: str, sources: str, size: int, packages_alone: bool) -> None:
         print(f"The disk of the stages has {self.free()} bytes free as the job starts, and the folder of the stages takes at most {size} GiB of it.")
         objects = self.bucket.list(f"{ShaderStages.PREFIX}/{kind}/")
-        sets: dict[str, dict[str, Bucket.Object]] = {}
-        for key, item in objects.items():
-            if ShaderStages.is_archive(key):
-                sets.setdefault(ShaderStages.set_of(key), {})[key] = item
-
+        sets = ShaderStages.sets_of(objects)
         start = f"{ShaderStages.PREFIX}/{kind}/{sources}"
-        finished = [name for name in sets if name.startswith(f"{start}/{ShaderStages.PACKAGES}{self.image}-") and ShaderStages.is_complete(name, sets[name])]
+        finished = self.finished_sets(start, objects)
         needed = f"{start}/{ShaderStages.NEEDED}{self.image}" in objects
         if packages_alone and finished and not needed:
             restored = 0

@@ -64,8 +64,9 @@ jobs:
 
   # No job of a push takes the SDKs of Windows and macOS, and the tests build the same sources in Debug there, so only a run started by hand builds them.
   windows-sdk:
-    if: inputs.platform == 'windows' || inputs.platform == 'all'
+    if: ${{ !cancelled() && (inputs.platform == 'windows' || inputs.platform == 'all') }}
     name: Windows SDK
+    needs: windows-shaders
     runs-on: windows-latest
     timeout-minutes: 350
     steps:
@@ -201,10 +202,50 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
+  # The shaders of Windows, of the Debug build of the tests and in a run started by hand also of the SDK. The shader compiler writes the code of every shader language but the Metal libraries on every system, and a changed shader held a Windows runner for hours, so Linux compiles them and hands them over through the bucket. When the bucket already holds the finished packages of these sources, the job ends after it asked.
+  windows-shaders:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
+    name: Windows Shaders
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["Debug", "Release"]' || '["Debug"]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      # The packages of the tests hold the languages of both Direct3D and of the null device, and those of the SDK the languages of every device of Windows in the order in which its build names them.
+      HAYLEN_SHADER_LANGUAGES: ${{ matrix.configuration == 'Release' && 'dxil;hlsl5;spirv;glsl430' || 'dxil;hlsl5;glsl300es' }}
+      KIND: ${{ matrix.configuration == 'Release' && 'windows-release' || 'windows-debug' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Look for the finished packages
+        id: packages
+        uses: ./.github/actions/finished-shaders
+        with:
+          kind: ${{ env.KIND }}
+      - name: Set up the build
+        if: steps.packages.outputs.finished != 'true'
+        uses: ./.github/actions/build-environment
+        with:
+          shaders: ${{ env.KIND }}
+          engine-packages: "true"
+      - name: Shaders
+        id: shaders
+        if: steps.packages.outputs.finished != 'true'
+        timeout-minutes: 320
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --config ${{ matrix.configuration }} --cmake-target haylen-shader-packages
+      - name: Save the stages of the shaders
+        if: ${{ always() && steps.packages.outputs.finished != 'true' }}
+        uses: ./.github/actions/shader-stages
+        with:
+          outcome: ${{ steps.shaders.outcome }}
+
   # Windows draws on both Direct3D alone, and the null device of the engine tests also takes the language of WebGL2, so the job leaves out those of Vulkan and OpenGL, which the jobs of Linux compile from the same sources with the same compiler.
   windows-programs:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
+    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all') }}
     name: Windows Programs
+    needs: windows-shaders
     runs-on: windows-latest
     timeout-minutes: 350
     env:

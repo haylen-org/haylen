@@ -243,7 +243,7 @@ runs:
     - name: Restore the stages of the shaders
       if: env.SCCACHE_ENDPOINT != '' && inputs.shaders != ''
       shell: bash
-      run: python "${{ github.action_path }}/../caches/stages.py" restore "${{ inputs.shaders }}" "${{ hashFiles('engine/cmake/haylen-shader-compiler.json') }}" "${{ hashFiles('engine/shaders/**', 'engine/tests/**/*.glsl', 'engine/tests/**/*.materialgraph', 'engine/cmake/haylen-gpu.cmake', 'engine/cmake/haylen-shaders.cmake') }}" "${{ inputs.own-packages == 'true' && 'stages' || 'packages' }}"
+      run: python "${{ github.action_path }}/../caches/stages.py" restore "${{ inputs.shaders }}" "${{ inputs.own-packages == 'true' && 'stages' || 'packages' }}"
 
     # Apple builds of the engine precompile the shaders of the renderer with the Metal toolchain, a component of Xcode that a runner image may lack.
     - name: Install the Metal toolchain

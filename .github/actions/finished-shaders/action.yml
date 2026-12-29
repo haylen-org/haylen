@@ -1,0 +1,28 @@
+name: Finished shaders
+description: Tells whether the bucket "haylen-ci" holds the finished shader packages of a kind for the sources of this commit, so a job that would only make them ends at once. A pull request from a fork gets no secrets and always makes them.
+
+inputs:
+  kind:
+    description: The kind of the packages, the input "shaders" of the action "build-environment", such as "windows-debug".
+    required: true
+
+outputs:
+  finished:
+    description: Whether the bucket holds them, "true" or "false".
+    value: ${{ steps.look.outputs.finished }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: .python-version
+
+    - name: Look for the packages
+      id: look
+      if: env.SCCACHE_ENDPOINT != ''
+      shell: bash
+      env:
+        CPM_SOURCE_CACHE: ${{ runner.temp }}
+      run: python "${{ github.action_path }}/../caches/stages.py" finished "${{ inputs.kind }}"
