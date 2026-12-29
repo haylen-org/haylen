@@ -53,6 +53,7 @@
     static void captureBack(boolean);
     static byte[] developmentServer();
     static byte[][] launchArguments();
+    static byte[] graphicsApi();
     static boolean isRelaunching(android.app.Activity);
 }
 

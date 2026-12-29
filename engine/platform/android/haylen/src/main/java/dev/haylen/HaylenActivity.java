@@ -50,6 +50,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static final String DEVELOPMENT_SERVER_EXTRA = "dev.haylen.developmentServer";
     // The extra of the launch intent that holds the launch arguments of the app as a list of strings.
     private static final String ARGUMENTS_EXTRA = "dev.haylen.arguments";
+    // The extra of the launch intent that names the graphics API which the window tries first, as `--graphics-api` of the command line of the other platforms does.
+    private static final String GRAPHICS_API_EXTRA = "dev.haylen.graphicsApi";
     // The extra of the variables of the development environment of the plugins, as `NAME=value` texts, which `haylen app run` hands a Debug run.
     private static final String ENVIRONMENT_EXTRA = "dev.haylen.environment";
     private static final String TAG = "haylen";
@@ -75,6 +77,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         private Intent pendingLink;
         // The launch arguments of the intent that started the activity, which the activity reads before the frame thread starts and before a link replaces its intent.
         private volatile String[] launchArguments = new String[0];
+        // The graphics API of the same intent, or nothing.
+        private volatile String graphicsApi;
         // Whether the app keeps the screen on.
         private volatile boolean screenKeptOn;
         // How the system gestures at the edges answer.
@@ -117,6 +121,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         HaylenBridge.attach(this);
         String[] arguments = getIntent().getStringArrayExtra(ARGUMENTS_EXTRA);
         state().launchArguments = arguments == null ? new String[0] : arguments;
+        state().graphicsApi = getIntent().getStringExtra(GRAPHICS_API_EXTRA);
         setDevelopmentEnvironment();
         // The engine of the process loads the native library first, which may run the app already for a hold of a plugin, and the class `GameActivity` attaches the activity to that app here.
         HaylenEngine.load(this);
@@ -544,6 +549,12 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         }
 
         return encoded;
+    }
+
+    // Called from the frame thread of the engine when an app starts, with the graphics API that the intent names, or nothing.
+    static byte[] graphicsApi() {
+        String name = state().graphicsApi;
+        return name == null ? new byte[0] : name.getBytes(StandardCharsets.UTF_8);
     }
 
     // Called from the native side of `GameActivity` on the main thread while the activity is destroyed, which keeps the app that runs when the system makes the activity again at once.

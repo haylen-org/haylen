@@ -20,6 +20,7 @@ Activity::Activity(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     captureBackMethod = jni->findMethod(activity, "captureBack", "(Z)V");
     developmentServerMethod = jni->findMethod(activity, "developmentServer", "()[B");
     launchArgumentsMethod = jni->findMethod(activity, "launchArguments", "()[[B");
+    graphicsApiMethod = jni->findMethod(activity, "graphicsApi", "()[B");
     relaunchingMethod = jni->findMethod(activity, "isRelaunching", "(Landroid/app/Activity;)Z");
 }
 
@@ -189,6 +190,10 @@ std::string Activity::getDevelopmentServer() {
 
 std::vector<std::string> Activity::getLaunchArguments() {
     return jni->callTexts(launchArgumentsMethod).value_or(std::vector<std::string>());
+}
+
+std::string Activity::getGraphicsApi() {
+    return jni->callText(graphicsApiMethod).value_or(std::string());
 }
 
 bool Activity::isRelaunching(jobject activity) {

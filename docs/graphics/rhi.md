@@ -1389,7 +1389,7 @@ A build compiles the device of every API of its platform, which the CMake list `
 Three things change the order. Each one puts its APIs first, and the APIs of the build that it leaves out follow in the default order:
 
 - The key `window.graphicsApis` of `haylen.json`, an array of names such as `["vulkan", "openGl"]`. A name that is not a graphics API stops the app with an error, and a name that the build lacks is skipped, so one list serves every platform.
-- The option `--graphics-api <name>` of the player, which replaces the list of `haylen.json`.
+- The option `--graphics-api <name>` of the player, which replaces the list of `haylen.json`. An Android app takes it from the extra `dev.haylen.graphicsApi` of the intent that launches it, as the [development mode](../tools/distribution.md#development-mode) describes.
 - On the web, the address of the page, such as `?graphicsApi=webGl2`, which the page hands to the runtime as `Module.haylen.graphicsApi`.
 
 ```json

@@ -313,11 +313,16 @@ void Runtime::openApp() {
     quitRequested = false;
     quitOrdered = false;
 
-    // Android starts apps without a command line, so a debuggable app takes the development server from the intent that launched it, and every app takes its launch arguments from that intent.
+    // Android starts apps without a command line, so a debuggable app takes the development server from the intent that launched it, and every app takes its graphics API and its launch arguments from that intent.
     std::vector<std::string> arguments{"haylen"};
     if (std::string server = parts.activity->getDevelopmentServer(); !server.empty()) {
         arguments.emplace_back("--dev-server");
         arguments.push_back(std::move(server));
+    }
+
+    if (std::string graphicsApi = parts.activity->getGraphicsApi(); !graphicsApi.empty()) {
+        arguments.emplace_back("--graphics-api");
+        arguments.push_back(std::move(graphicsApi));
     }
 
     const std::vector<std::string> launchArguments = parts.activity->getLaunchArguments();

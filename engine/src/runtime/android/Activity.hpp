@@ -115,6 +115,9 @@ class Activity final {
     // The launch arguments of the app that the intent of the activity holds in the extra `dev.haylen.arguments`, such as the test that a UI test opens.
     [[nodiscard]] std::vector<std::string> getLaunchArguments();
 
+    // The graphics API that the extra `dev.haylen.graphicsApi` of the intent of the activity names, which the window tries first, or an empty text.
+    [[nodiscard]] std::string getGraphicsApi();
+
     // Whether the system destroys the activity only to make it again at once, such as for a new configuration.
     [[nodiscard]] bool isRelaunching(jobject activity);
 
@@ -128,6 +131,7 @@ class Activity final {
     Jni::Method captureBackMethod;
     Jni::Method developmentServerMethod;
     Jni::Method launchArgumentsMethod;
+    Jni::Method graphicsApiMethod;
     Jni::Method relaunchingMethod;
 
     std::mutex mutex;
