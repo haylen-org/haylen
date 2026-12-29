@@ -122,6 +122,7 @@ void Services::provide(RuntimePlugin& runtime) {
     const auto plugins = std::make_shared<Plugins>(bridge);
     runtime.addCapability(plugins);
     const auto accessibility = std::make_shared<Accessibility>();
+    runtime.addCapability(accessibility);
     const auto nativeViews = std::make_shared<NativeViews>();
     runtime.addCapability(nativeViews);
     runtime.provide(port::Provision::of(nativeViews));

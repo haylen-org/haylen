@@ -26,6 +26,12 @@ void Accessibility::announce(std::string_view text, bool interrupt) {
     [view announce:Strings::toNSString(text) interrupt:interrupt ? YES : NO];
 }
 
+#if !TARGET_OS_OSX
+id<UIFocusEnvironment> Accessibility::getPreferredFocus() const noexcept {
+    return view.pinned != nil ? view : nil;
+}
+#endif
+
 #if TARGET_OS_OSX
 void Accessibility::attachOutput(std::uint32_t output, NSWindow* window, HaylenNativeViewsLayer* views) {
     HaylenAccessibilityView* attached = findOutput(output);

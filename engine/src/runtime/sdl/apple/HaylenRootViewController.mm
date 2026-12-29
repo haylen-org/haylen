@@ -1,15 +1,16 @@
 #import "runtime/sdl/apple/HaylenRootViewController.h"
 
-#if (TARGET_OS_IOS && !TARGET_OS_MACCATALYST) || TARGET_OS_VISION
+#if !TARGET_OS_OSX
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/Process.hpp"
+#import "runtime/apple/Accessibility.hpp"
 #import "runtime/apple/Displays.hpp"
 
 using haylen::platform::BoundaryGuard;
 using haylen::platform::Process;
 using haylen::platform::RuntimeCapabilities;
 
-#if !TARGET_OS_VISION
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 #import "runtime/apple/Cutouts.hpp"
 #import "runtime/apple/Fold.hpp"
 #import "runtime/apple/Orientation.hpp"
@@ -21,13 +22,21 @@ using haylen::platform::Window;
 
 @implementation HaylenRootViewController
 
+// UIKit asks the root of the window where its focus goes, so the element that holds the focus of the GUI takes the focus of UIKit through this answer.
+- (NSArray<id<UIFocusEnvironment>>*)preferredFocusEnvironments {
+    id<UIFocusEnvironment> elements = BoundaryGuard::run(__func__, id<UIFocusEnvironment>(nil), [] { return Process::getCurrent().getCapabilities().get<haylen::platform::apple::Accessibility>().getPreferredFocus(); });
+    return elements != nil ? @[ elements ] : [super preferredFocusEnvironments];
+}
+
+#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+
 // The fold of a foldable iPhone, the cutouts of the screen and the display of the window move with every layout of the window, such as when the device turns or folds, or when the person resizes the window on visionOS.
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         const RuntimeCapabilities& capabilities = Process::getCurrent().getCapabilities();
-#if !TARGET_OS_VISION
+#if TARGET_OS_IOS
         haylen::platform::apple::Fold& fold = capabilities.get<haylen::platform::apple::Fold>();
         fold.attach(self.view);
         fold.refresh(self.view);
@@ -38,7 +47,9 @@ using haylen::platform::Window;
     // clang-format on
 }
 
-#if !TARGET_OS_VISION
+#endif
+
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 
 - (BOOL)prefersStatusBarHidden {
     return BoundaryGuard::run(__func__, NO, [] { return Process::getCurrent().getCapabilities().get<haylen::platform::apple::StatusBar>().get() == Window::StatusBar::Hidden; });

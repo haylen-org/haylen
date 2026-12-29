@@ -271,7 +271,7 @@ using haylen::platform::BoundaryGuard;
     return nil;
 }
 
-// The focus of UIKit moves to the element that holds the focus of the GUI, and leaves the elements once the focus of the GUI is on none of them, unless it already moved on, such as into the host of a native view. A focus system that defers the focus until the person uses a keyboard shows it once the person does.
+// The focus of UIKit moves to the element that holds the focus of the GUI. UIKit takes a request only from an environment around the item that holds its focus, so the root of the window asks, which lies around every item and whose preferred focus is the element. The focus leaves the elements once the focus of the GUI is on none of them, unless it already moved on, such as into the host of a native view. A focus system that defers the focus until the person uses a keyboard shows it once the person does.
 - (void)pin:(HaylenAccessibilityElement*)element {
     if (element == pinned) {
         return;
@@ -284,7 +284,7 @@ using haylen::platform::BoundaryGuard;
     }
 
     if (element != nil) {
-        [system requestFocusUpdateToEnvironment:element];
+        [system requestFocusUpdateToEnvironment:self.window.rootViewController];
     } else if ([self holds:system.focusedItem]) {
         [system requestFocusUpdateToEnvironment:self];
     }
