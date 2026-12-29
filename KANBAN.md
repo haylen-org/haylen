@@ -26526,7 +26526,7 @@ A barra da abertura cai de 100% para 2% num app de desenvolvimento na web, como 
 
 #### Description
 
-Na rodada inteira dos testes de GPU na Radeon, `PlaysFramesWhileAThousandPipelinesCompile` parou com acesso inválido à memória enquanto o aparelho terminava. Aconteceu uma vez na rodada inteira e nenhuma em 48 vezes sozinho. A causa não é conhecida. Uma pista: as compilações que o Direct3D não sabe parar seguem em threads que ninguém espera, e podem tocar no que o aparelho já soltou.
+Na rodada inteira dos testes de GPU na Radeon, `PlaysFramesWhileAThousandPipelinesCompile` parou com acesso inválido à memória enquanto o aparelho terminava. Aconteceu uma vez na rodada inteira e nenhuma em 48 vezes sozinho. A causa: o Windows guarda o código pronto dos shaders em blocos (`ID3DBlob`) que contam os seus donos sem trava. A thread dos quadros e as que preparam os programas dividem o mesmo bloco, a conta sai errada e ele é solto duas vezes. Foi medido com quatro threads. O Direct3D 11 usa o mesmo compilador.
 
 #### Acceptance criteria
 
