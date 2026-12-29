@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `254cc038f546029aa5a74eaef15b0152a1114aef2baca4837d3fbbdc235e64b1`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `4dcba82f7f80d47e13c654d0837c651db89dc14fef8bb933c0df2f28277391f0`.
 #pragma once
 
 #include <array>
@@ -106,7 +106,7 @@ class CloudSavesClient final {
         static constexpr std::uint64_t kType = HAYLEN_STORAGE_CLOUD_SAVES_LISTING_TYPE;
         static constexpr std::string_view kTypeName = "haylen.storage.CloudSaves.Listing";
 
-        std::span<const HaylenString> slots{};
+        std::span<const HaylenStorageSaveSlotsInfo> slots{};
         std::string_view code{};
         std::string_view message{};
         const HaylenStruct* next = nullptr;
@@ -123,7 +123,7 @@ class CloudSavesClient final {
         }
         [[nodiscard]] static Listing fromC(const HaylenStorageCloudSavesListing& value) noexcept {
             Listing result;
-            result.slots = value.slotsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.slots, value.slotsCount);
+            result.slots = value.slotsCount == 0 ? std::span<const HaylenStorageSaveSlotsInfo>() : std::span<const HaylenStorageSaveSlotsInfo>(value.slots, value.slotsCount);
             result.code = haylen::core::ContractValues::fromC(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;

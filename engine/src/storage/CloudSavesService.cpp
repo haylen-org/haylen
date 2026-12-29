@@ -1,7 +1,5 @@
 #include "storage/CloudSavesService.hpp"
 
-#include <algorithm>
-#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -11,7 +9,6 @@
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractFailure.hpp"
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Owners.hpp"
 #include "haylen/storage/SaveBackendClient.hpp"
 #include "haylen/storage/SaveSlotsClient.hpp"
@@ -124,14 +121,11 @@ void CloudSavesService::readRemote(std::string_view backend, std::string_view sl
 void CloudSavesService::list(std::string_view backend, HaylenOwner owner, HaylenCallback answer) {
     // clang-format off
     callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
-        const auto done = [this, pending](const core::Result<std::vector<std::string>>& result) {
+        const auto done = [this, pending](const core::Result<std::vector<SaveSlots::Info>>& result) {
             const auto failure = core::ContractFailure::of(result);
-            std::vector<HaylenString> names;
-            if (result.isOk()) {
-                std::ranges::transform(result.getValue(), std::back_inserter(names), [](const std::string& name) { return core::ContractValues::toC(name); });
-            }
-
-            callbacks.answer(pending, CloudSavesClient::Listing{.slots = names, .code = failure.code, .message = failure.message});
+            std::vector<std::string> summaries;
+            const std::vector<HaylenStorageSaveSlotsInfo> infos = result.isOk() ? SaveSlotsService::describeAll(result.getValue(), summaries) : std::vector<HaylenStorageSaveSlotsInfo>{};
+            callbacks.answer(pending, CloudSavesClient::Listing{.slots = infos, .code = failure.code, .message = failure.message});
         };
         ask([&] { cloud->listRemote(backend, done, alive.getLifetime()); });
     });

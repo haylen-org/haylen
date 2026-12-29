@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/PendingCallbacks.hpp"
 #include "haylen/contract/HaylenContract.h"
@@ -34,6 +35,9 @@ class SaveSlotsService final : public SaveSlotsProvider {
 
     // Returns the info of a slot for the contract, which borrows its texts from the info and from the summary that the caller keeps.
     [[nodiscard]] static SaveSlotsClient::Info describe(const SaveSlots::Info& info, const std::string& summary) noexcept;
+
+    // Describes a list of slots for the contract, whose texts stay in the slots and in `summaries` while it is used.
+    [[nodiscard]] static std::vector<HaylenStorageSaveSlotsInfo> describeAll(const std::vector<SaveSlots::Info>& slots, std::vector<std::string>& summaries);
 
   private:
     SaveSlots* slots = nullptr;

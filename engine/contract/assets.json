@@ -479,12 +479,22 @@
           ]
         },
         {
+          "name": "GroupFailure",
+          "documentation": "An asset of a group that did not load.",
+          "fields": [
+            {"name": "type", "type": "string", "documentation": "The name of the asset type, or an empty text for a group that was unloaded while it loaded."},
+            {"name": "path", "type": "string", "documentation": "The path relative to the content folder, or an empty text for a group that was unloaded while it loaded."},
+            {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `notFound` or `download`."},
+            {"name": "message", "type": "string", "documentation": "The sentence of the failure."}
+          ]
+        },
+        {
           "name": "GroupEvent",
           "documentation": "One event of the preload of a group, which stays valid while the callback runs.",
           "fields": [
             {"name": "kind", "type": "enum<GroupEventKind>", "documentation": "What happened."},
             {"name": "progress", "type": "f32", "documentation": "The share of the group that finished, from 0 to 1. Assets that download first take the first half."},
-            {"name": "failures", "type": "list<string>", "documentation": "For `loaded`, a sentence that starts with the path for each asset that failed. An empty list means that the whole group loaded."}
+            {"name": "failures", "type": "list<struct<GroupFailure>>", "documentation": "For `loaded`, each asset that failed. An empty list means that the whole group loaded."}
           ]
         },
         {

@@ -1,5 +1,7 @@
 #include "haylen/core/SceneLoad.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <numeric>
 #include <stdexcept>
 #include <utility>
@@ -89,8 +91,10 @@ void SceneLoad::preload(std::string_view group, PreloadCompletion completion, co
             if (const std::shared_ptr<SceneLoad> load = weak.lock(); load && !load->isOver()) {
                 load->groups[part] = fraction;
             }
-        }, [deferral, name = std::string(group), completion = std::move(completion)](std::vector<std::string> failures) {
-            const std::optional<core::AppError> failure = describeFailures(name, failures);
+        }, [deferral, name = std::string(group), completion = std::move(completion)](const std::vector<assets::Manager::GroupFailure>& failures) {
+            std::vector<std::string> sentences;
+            std::ranges::transform(failures, std::back_inserter(sentences), &assets::Manager::GroupFailure::describe);
+            const std::optional<core::AppError> failure = describeFailures(name, sentences);
             if (failure) {
                 deferral->fail(*failure);
             } else {

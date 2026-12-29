@@ -713,7 +713,7 @@
           "documentation": "The answer of a listing.",
           "failure": {"code": "code", "message": "message"},
           "fields": [
-            {"name": "slots", "type": "list<string>", "documentation": "The names of the slots that the backend holds, which stay valid while the callback runs."},
+            {"name": "slots", "type": "list<struct<SaveSlots.Info>>", "documentation": "The slots that the backend holds in the order in which it lists them, which stay valid while the callback runs. One that the app cannot read is `damaged`, with its name alone."},
             {"name": "code", "type": "string", "documentation": "The code of the failure that apps compare, such as `failed`, which is empty when the call worked."},
             {"name": "message", "type": "string", "documentation": "Empty when the call worked, or the sentence that says why it failed."}
           ]

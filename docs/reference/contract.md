@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 554 of the contract.
+The engine follows version 555 of the contract.
 
 ## The context ai
 
@@ -1610,6 +1610,17 @@ What a group holds, one file or every file of a folder.
 | `type` | `string` | The name of the asset type, or an empty text for the types of the extensions. |
 | `options` | `variant` | The options of the loads, a map whose keys the type takes, or none for its defaults. |
 
+#### The struct `Assets.GroupFailure` of assets
+
+An asset of a group that did not load.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `type` | `string` | The name of the asset type, or an empty text for a group that was unloaded while it loaded. |
+| `path` | `string` | The path relative to the content folder, or an empty text for a group that was unloaded while it loaded. |
+| `code` | `string` | The code of the failure that apps compare, such as `notFound` or `download`. |
+| `message` | `string` | The sentence of the failure. |
+
 #### The struct `Assets.GroupEvent` of assets
 
 One event of the preload of a group, which stays valid while the callback runs.
@@ -1618,7 +1629,7 @@ One event of the preload of a group, which stays valid while the callback runs.
 | --- | --- | --- |
 | `kind` | `enum<GroupEventKind>` | What happened. |
 | `progress` | `f32` | The share of the group that finished, from 0 to 1. Assets that download first take the first half. |
-| `failures` | `list<string>` | For `loaded`, a sentence that starts with the path for each asset that failed. An empty list means that the whole group loaded. |
+| `failures` | `list<struct<GroupFailure>>` | For `loaded`, each asset that failed. An empty list means that the whole group loaded. |
 
 #### The struct `Assets.Group` of assets
 
@@ -20888,7 +20899,7 @@ The answer of a listing.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `slots` | `list<string>` | The names of the slots that the backend holds, which stay valid while the callback runs. |
+| `slots` | `list<struct<SaveSlots.Info>>` | The slots that the backend holds in the order in which it lists them, which stay valid while the callback runs. One that the app cannot read is `damaged`, with its name alone. |
 | `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when the call worked. |
 | `message` | `string` | Empty when the call worked, or the sentence that says why it failed. |
 

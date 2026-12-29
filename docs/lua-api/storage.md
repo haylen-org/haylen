@@ -787,7 +787,7 @@ end)
 
 #### storage.listRemoteSlotsAsync(backend, options)
 
-Resolves with a list of the names of the slots that the backend holds. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Resolves with a list of the slots that the backend holds, each the table of [`storage.slotInfo`](#storageslotinfoslot), so a load menu shows the saves of the cloud like those of the device. The call downloads each slot for its summary, so ask once and keep the list while the menu shows. A slot that the app cannot read has only its `slot` and `damaged = true`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -800,8 +800,8 @@ async.spawn(function()
         return
     end
 
-    for _, slot in ipairs(slots) do
-        storage.pullSlotAsync('game-services.saves', slot):await()
+    for _, info in ipairs(slots) do
+        storage.pullSlotAsync('game-services.saves', info.slot):await()
     end
 end)
 ```

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -175,15 +176,14 @@ TEST_F(ContractAssetsTest, APluginLoadsAndUnloadsAGroup) {
         shares.push_back(event.progress);
         if (event.kind == AssetsClient::GroupEventKind::Loaded) {
             failures.emplace();
-            for (const HaylenString& failure : event.failures) {
-                failures->emplace_back(core::ContractValues::fromC(failure));
+            for (const HaylenAssetsAssetsGroupFailure& failure : event.failures) {
+                failures->push_back(std::format("{} {} {}", core::ContractValues::fromC(failure.type), core::ContractValues::fromC(failure.path), core::ContractValues::fromC(failure.code)));
             }
         }
     }));
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&failures] { return failures.has_value(); }));
-    ASSERT_EQ(failures->size(), 1U);
-    EXPECT_TRUE(failures->front().starts_with("missing.json: ")) << failures->front();
+    EXPECT_EQ(*failures, std::vector<std::string>{"json missing.json notFound"});
     EXPECT_TRUE(std::ranges::is_sorted(shares));
     EXPECT_EQ(shares.back(), 1.0F);
     EXPECT_TRUE(service.getGroup("level").loaded);

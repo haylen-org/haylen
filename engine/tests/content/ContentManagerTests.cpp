@@ -386,8 +386,8 @@ TEST_F(ContentManagerTest, PreloadsAGroupWhoseAssetsDownload) {
     engine->getAssets().defineGroups(core::JsonReader(manifest, "groups.json"));
 
     std::vector<float> fractions;
-    std::optional<std::vector<std::string>> errors;
-    engine->getAssets().preload("forest", [&fractions](float fraction) { fractions.push_back(fraction); }, [&errors](std::vector<std::string> failed) { errors = std::move(failed); });
+    std::optional<std::vector<assets::Manager::GroupFailure>> errors;
+    engine->getAssets().preload("forest", [&fractions](float fraction) { fractions.push_back(fraction); }, [&errors](const std::vector<assets::Manager::GroupFailure>& failed) { errors = failed; });
     ASSERT_TRUE(frameUntil([&errors] { return errors.has_value(); }));
 
     EXPECT_TRUE(errors->empty());
@@ -410,10 +410,10 @@ TEST_F(ContentManagerTest, BringsTheFilesThatAnAssetNamesWithIt) {
     }
 
     assets.defineGroup("forest", {{.path = "levels/forest.tmj"}});
-    std::optional<std::vector<std::string>> errors;
-    assets.preload("forest", {}, [&errors](std::vector<std::string> failed) { errors = std::move(failed); });
+    std::optional<std::vector<assets::Manager::GroupFailure>> errors;
+    assets.preload("forest", {}, [&errors](const std::vector<assets::Manager::GroupFailure>& failed) { errors = failed; });
     ASSERT_TRUE(frameUntil([&errors] { return errors.has_value(); }));
-    EXPECT_EQ(*errors, std::vector<std::string>{});
+    EXPECT_TRUE(errors->empty());
     EXPECT_TRUE(engine->getContent().isLocal("levels/trees.tsj"));
     EXPECT_TRUE(engine->getContent().isLocal("levels/trees.png"));
     EXPECT_NO_THROW(static_cast<void>(assets.hold("tiled", "levels/forest.tmj")));

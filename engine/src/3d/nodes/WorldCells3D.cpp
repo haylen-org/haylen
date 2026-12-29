@@ -544,12 +544,12 @@ void WorldCells3D::start(Entry& entry, bool far) {
         ++groupHolders[group];
         entry.holdsGroup = true;
         // clang-format off
-        assets.preload(group, {}, [this, &entry](const std::vector<std::string>& failures) {
+        assets.preload(group, {}, [this, &entry](const std::vector<assets::Manager::GroupFailure>& failures) {
             run([this, &entry, &failures] {
                 if (failures.empty()) {
                     build(entry, false);
                 } else {
-                    fail(entry, false, failures.front());
+                    fail(entry, false, failures.front().describe());
                 }
             });
         }, part.build->getLifetime());

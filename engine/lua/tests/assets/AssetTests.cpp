@@ -62,8 +62,8 @@ TEST_F(AssetsManagerTest, PublishesLoadedUnloadedAndReloadedEvents) {
     assets.defineGroup("first", {{.path = "images/blue.png"}});
     assets.defineGroup("second", {{.path = "images/blue.png"}});
     int completions = 0;
-    assets.preload("first", {}, [&completions](std::vector<std::string>) { ++completions; });
-    assets.preload("second", {}, [&completions](std::vector<std::string>) { ++completions; });
+    assets.preload("first", {}, [&completions](const auto&) { ++completions; });
+    assets.preload("second", {}, [&completions](const auto&) { ++completions; });
     ASSERT_TRUE(fixture.frameUntil([&] { return completions == 2; }));
     fixture.frames(1);
     EXPECT_EQ(log.back(), "loaded texture images/blue.png");

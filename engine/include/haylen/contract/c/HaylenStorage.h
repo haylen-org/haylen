@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `6de655305eee09d5763f7ee88d8d703755559675f9a6e79b34252cedc18fe8f3`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `87b9f690263ed1ddd839511d34912764c640e0e100d8a89e8e431d3dcb202d36`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -253,7 +253,7 @@ static const uint64_t HAYLEN_STORAGE_CLOUD_SAVES_RESOLUTION_TYPE = 0x01C99F5EE34
 // The answer of a listing.
 typedef struct HaylenStorageCloudSavesListing {
     HaylenStruct header;
-    const HaylenString* slots;
+    const HaylenStorageSaveSlotsInfo* slots;
     size_t slotsCount;
     HaylenString code;
     HaylenString message;

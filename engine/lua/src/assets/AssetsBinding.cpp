@@ -34,6 +34,7 @@
 #include "haylen/io/MountsClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
@@ -313,6 +314,23 @@ int AssetsBinding::defineGroup(lua_State* L) {
 }
 
 // Starts loading a group and returns a promise that resolves with the list of failures. The optional function receives progress from 0 to 1 while its owner lives, and without an `owner` it takes the default owner, which in development is the module that preloads at its top level. The owner and the cancellation give the call up with its progress, while the group goes on loading for the other preloads that wait for it.
+void AssetsBinding::pushFailures(lua_State* L, const std::vector<haylen::assets::Manager::GroupFailure>& failures) {
+    lua_createtable(L, static_cast<int>(failures.size()), 0);
+    lua_Integer place = 0;
+    for (const haylen::assets::Manager::GroupFailure& failure : failures) {
+        const haylen::core::Failure reason = failure.error.getFailure();
+        lua::CodedError::push(L, reason.code, reason.message, reason.data);
+        if (!failure.path.empty()) {
+            lua::Stack::push(L, failure.path);
+            lua_setfield(L, -2, "path");
+            lua::Stack::push(L, failure.type);
+            lua_setfield(L, -2, "type");
+        }
+
+        lua_rawseti(L, -2, ++place);
+    }
+}
+
 int AssetsBinding::preload(lua_State* L) {
     lua_settop(L, 2);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -337,8 +355,8 @@ int AssetsBinding::preload(lua_State* L) {
     const lua::Promise promise(engine);
     const auto given = std::make_shared<haylen::core::LifetimeSource>();
     // clang-format off
-    engine.getAssets().preload(name, std::move(onProgress), [promise](std::vector<std::string> errors) {
-        promise.resolveWith([errors = std::move(errors)](lua_State* state) { lua::Stack::push(state, errors); });
+    engine.getAssets().preload(name, std::move(onProgress), [promise](const std::vector<haylen::assets::Manager::GroupFailure>& failures) {
+        promise.resolveWith([failures](lua_State* state) { pushFailures(state, failures); });
     }, given->getLifetime());
     // clang-format on
     promise.tie(L, 2, "assets.preloadAsync", [given] { given->end(); });

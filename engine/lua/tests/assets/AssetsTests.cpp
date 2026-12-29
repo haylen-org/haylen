@@ -304,12 +304,12 @@ TEST_F(AssetsTest, PreloadsGroupsWithProgress) {
             local failures = assets.preloadAsync('world', {onProgress = function(fraction) progress[#progress + 1] = fraction end}):await()
             local levelFailures = assets.preloadAsync('level'):await()
             local brokenFailures = assets.preloadAsync('broken'):await()
-            summary = #failures .. ' ' .. #levelFailures .. ' ' .. table.concat(brokenFailures, ' ')
+            summary = #failures .. ' ' .. #levelFailures .. ' ' .. brokenFailures[1].type .. ' ' .. brokenFailures[1].path .. ' ' .. brokenFailures[1].code .. ' ' .. tostring(brokenFailures[1].message)
         end)
     )");
     // clang-format on
     ASSERT_TRUE(waitFor("summary ~= nil"));
-    EXPECT_TRUE(lua("return summary").starts_with("0 0 images/missing.png: ")) << lua("return summary");
+    EXPECT_TRUE(lua("return summary").starts_with("0 0 texture images/missing.png notFound ")) << lua("return summary");
     EXPECT_EQ(lua("return #progress .. ' ' .. progress[#progress]"), "2 1.0");
     EXPECT_EQ(lua("return table.concat(assets.groups(), ',')"), "broken,level,world");
     EXPECT_EQ(lua("return table.concat(assets.groupPaths('level'), ',')"), "data/level.json,fonts/ui.ttf");

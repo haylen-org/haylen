@@ -1739,6 +1739,10 @@ std::vector<std::string> Manager::getGroupPaths(std::string_view group) const {
     return paths;
 }
 
+std::string Manager::GroupFailure::describe() const {
+    return path.empty() ? std::string(error.what()) : path + ": " + error.what();
+}
+
 void Manager::preload(std::string_view name, GroupProgress progress, GroupCompletion completion, core::Lifetime owner) {
     progress = owner.guard(std::move(progress));
     completion = owner.guard(std::move(completion));
@@ -1749,7 +1753,7 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
 
     // A group whose load left assets out loads again, where what it holds answers at once and only what failed is asked for.
     Group& group = found->second;
-    if (group.loaded && group.errors.empty()) {
+    if (group.loaded && group.failures.empty()) {
         // clang-format off
         jobs.postToFrame([progress = std::move(progress), completion = std::move(completion)] {
             if (progress) {
@@ -1797,7 +1801,7 @@ void Manager::startGroup(const std::string& groupName, std::vector<Request> requ
 
     // What the group holds stays until the load ends, so an asset that its earlier entries name too never loads again.
     std::ranges::move(std::exchange(group.held, {}), std::back_inserter(group.leaving));
-    group.errors.clear();
+    group.failures.clear();
     group.loaded = false;
     group.completed = 0;
     group.downloadShare = 0.0F;
@@ -1840,13 +1844,13 @@ void Manager::startGroup(const std::string& groupName, std::vector<Request> requ
         Group& target = groups.at(groupName);
         target.downloaded = 1.0F;
         if (!brought.isOk()) {
-            const std::string& error = brought.getFailure().message;
+            const LoadError error(LoadError::Problem::Download, brought.getFailure().message);
             std::erase_if(requests, [this, &target, &error](const Request& request) {
                 if (isLocal(request.path)) {
                     return false;
                 }
 
-                target.errors.push_back(request.path + ": " + error);
+                target.failures.push_back({.type = request.type, .path = request.path, .error = error});
                 ++target.completed;
                 return true;
             });
@@ -1864,9 +1868,10 @@ void Manager::startGroup(const std::string& groupName, std::vector<Request> requ
 
 void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, std::vector<Request> requests) {
     for (Request& request : requests) {
+        const std::string type = request.type;
         const std::string path = request.path;
         // clang-format off
-        const auto arrive = [this, groupName, generation, path](const Loaded& asset) {
+        const auto arrive = [this, groupName, generation, type, path](const Loaded& asset) {
             Group& target = groups.at(groupName);
             if (target.generation != generation) {
                 return;
@@ -1875,7 +1880,7 @@ void Manager::loadGroup(const std::string& groupName, std::uint64_t generation, 
             if (asset.isOk()) {
                 target.held.push_back(asset.getValue());
             } else {
-                target.errors.push_back(path + ": " + asset.getFailure().what());
+                target.failures.push_back({.type = type, .path = path, .error = asset.getFailure()});
             }
 
             ++target.completed;
@@ -1933,10 +1938,10 @@ void Manager::completeGroup(const std::string& name, std::uint64_t generation) {
     group.leaving.clear();
     group.progressListeners.clear();
     const std::vector<GroupCompletion> listeners = std::exchange(group.completionListeners, {});
-    const std::vector<std::string> errors = group.errors;
+    const std::vector<GroupFailure> failed = group.failures;
     core::FailureList failures;
     for (const GroupCompletion& listener : listeners) {
-        failures.attempt([&] { listener(errors); });
+        failures.attempt([&] { listener(failed); });
     }
 
     failures.raise();
@@ -1952,7 +1957,7 @@ void Manager::unloadGroup(std::string_view name) {
     std::vector<GroupCompletion> waiting = std::exchange(group.completionListeners, {});
     group.held.clear();
     group.leaving.clear();
-    group.errors.clear();
+    group.failures.clear();
     group.progressListeners.clear();
     group.completed = 0;
     group.downloadShare = 0.0F;
@@ -1964,10 +1969,11 @@ void Manager::unloadGroup(std::string_view name) {
     // Preloads that still wait for the group complete on a later frame, with the one failure that the group unloaded first.
     if (!waiting.empty()) {
         // clang-format off
-        jobs.postToFrame([waiting = std::move(waiting), errors = std::vector<std::string>{"The asset group \"" + std::string(name) + "\" was unloaded before it finished loading."}] {
+        const LoadError unloaded(LoadError::Problem::Cancelled, "The asset group \"" + std::string(name) + "\" was unloaded before it finished loading.");
+        jobs.postToFrame([waiting = std::move(waiting), failed = std::vector<GroupFailure>{{.type = {}, .path = {}, .error = unloaded}}] {
             core::FailureList failures;
             for (const GroupCompletion& listener : waiting) {
-                failures.attempt([&] { listener(errors); });
+                failures.attempt([&] { listener(failed); });
             }
 
             failures.raise();

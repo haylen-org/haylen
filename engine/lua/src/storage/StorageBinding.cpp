@@ -659,12 +659,12 @@ int StorageBinding::readRemoteSlotAsync(lua_State* L) {
     return 1;
 }
 
-// Lists the names of the slots that a save backend holds with `listRemoteSlotsAsync(backend[, {owner, cancel}])`.
+// Lists the slots that a save backend holds with `listRemoteSlotsAsync(backend[, {owner, cancel}])`.
 int StorageBinding::listRemoteSlotsAsync(lua_State* L) {
     lua::Promise::checkOptions(L, 2);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     if (promise.begin(L, 2, "storage.listRemoteSlotsAsync")) {
-        getCloudSaves(L).listRemote(lua::Stack::read<std::string_view>(L, 1), answer<std::vector<std::string>>(L, promise, &pushFiles));
+        getCloudSaves(L).listRemote(lua::Stack::read<std::string_view>(L, 1), answer<std::vector<haylen::storage::SaveSlots::Info>>(L, promise, &pushInfoList));
     }
 
     promise.push(L);

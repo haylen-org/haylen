@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `a89e216a21497cf539cef7af314c54ea104917629ebde492febeacc0c415c66f`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `6c56521b25fb4f608f78642a33373ac45297b7c03cedc194969d8e87dd34259f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -93,12 +93,24 @@ typedef struct HaylenAssetsAssetsGroupEntry {
 // The id of the type of `HaylenAssetsAssetsGroupEntry`, the hash of `haylen.assets.Assets.GroupEntry`.
 static const uint64_t HAYLEN_ASSETS_ASSETS_GROUP_ENTRY_TYPE = 0x10E3F6393797E141ULL;
 
+// An asset of a group that did not load.
+typedef struct HaylenAssetsAssetsGroupFailure {
+    HaylenStruct header;
+    HaylenString type;
+    HaylenString path;
+    HaylenString code;
+    HaylenString message;
+} HaylenAssetsAssetsGroupFailure;
+
+// The id of the type of `HaylenAssetsAssetsGroupFailure`, the hash of `haylen.assets.Assets.GroupFailure`.
+static const uint64_t HAYLEN_ASSETS_ASSETS_GROUP_FAILURE_TYPE = 0xF2D9C4CDCFF0D67FULL;
+
 // One event of the preload of a group, which stays valid while the callback runs.
 typedef struct HaylenAssetsAssetsGroupEvent {
     HaylenStruct header;
     uint32_t kind;
     float progress;
-    const HaylenString* failures;
+    const HaylenAssetsAssetsGroupFailure* failures;
     size_t failuresCount;
 } HaylenAssetsAssetsGroupEvent;
 

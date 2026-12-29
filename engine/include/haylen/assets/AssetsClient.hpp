@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `c61abd68fe8f3cc0da7e1d375db2d6e963c57740b8d99e90b81c210a3043ca10`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `2e9eb3039e85c2cf99710430e0dbe080ba13ef9afefb43181f471ba71249fa22`.
 #pragma once
 
 #include <array>
@@ -84,6 +84,38 @@ class AssetsClient final {
         }
     };
 
+    // An asset of a group that did not load.
+    struct GroupFailure {
+        static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_GROUP_FAILURE_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.assets.Assets.GroupFailure";
+
+        std::string_view type{};
+        std::string_view path{};
+        std::string_view code{};
+        std::string_view message{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAssetsAssetsGroupFailure toC(const GroupFailure& value) noexcept {
+            HaylenAssetsAssetsGroupFailure result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.type = haylen::core::ContractValues::toC(value.type);
+            result.path = haylen::core::ContractValues::toC(value.path);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
+            return result;
+        }
+        [[nodiscard]] static GroupFailure fromC(const HaylenAssetsAssetsGroupFailure& value) noexcept {
+            GroupFailure result;
+            result.type = haylen::core::ContractValues::fromC(value.type);
+            result.path = haylen::core::ContractValues::fromC(value.path);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // One event of the preload of a group, which stays valid while the callback runs.
     struct GroupEvent {
         static constexpr std::uint64_t kType = HAYLEN_ASSETS_ASSETS_GROUP_EVENT_TYPE;
@@ -91,7 +123,7 @@ class AssetsClient final {
 
         AssetsClient::GroupEventKind kind{};
         float progress{};
-        std::span<const HaylenString> failures{};
+        std::span<const HaylenAssetsAssetsGroupFailure> failures{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAssetsAssetsGroupEvent toC(const GroupEvent& value) noexcept {
@@ -108,7 +140,7 @@ class AssetsClient final {
             GroupEvent result;
             result.kind = static_cast<AssetsClient::GroupEventKind>(value.kind);
             result.progress = value.progress;
-            result.failures = value.failuresCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.failures, value.failuresCount);
+            result.failures = value.failuresCount == 0 ? std::span<const HaylenAssetsAssetsGroupFailure>() : std::span<const HaylenAssetsAssetsGroupFailure>(value.failures, value.failuresCount);
             result.next = value.header.next;
             return result;
         }

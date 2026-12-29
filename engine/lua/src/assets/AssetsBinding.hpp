@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/assets/Manager.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/lua/modules/AssetsModule.hpp"
 
@@ -52,6 +53,9 @@ class AssetsBinding final {
     static int bytes(lua_State* L);
     static int bytesAsync(lua_State* L);
     static void pushBytes(lua_State* L, const std::vector<std::uint8_t>& data);
+
+    // Pushes the list of the assets that failed, each the table of its failure with its `path` and its `type`.
+    static void pushFailures(lua_State* L, const std::vector<haylen::assets::Manager::GroupFailure>& failures);
     static int fileSize(lua_State* L);
     static int exists(lua_State* L);
     static int locate(lua_State* L);

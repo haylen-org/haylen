@@ -70,16 +70,8 @@ void SaveSlotsService::list(HaylenOwner owner, HaylenCallback answer) {
     callbacks.begin(answer, *owners, owner, [&](HaylenHandle pending) {
         static_cast<void>(slots->listAsync([this, pending](const core::Result<std::vector<SaveSlots::Info>>& result) {
             const auto failure = core::ContractFailure::of(result);
-            const std::vector<SaveSlots::Info> found = result.isOk() ? result.getValue() : std::vector<SaveSlots::Info>{};
             std::vector<std::string> summaries;
-            summaries.reserve(found.size());
-            std::vector<HaylenStorageSaveSlotsInfo> infos;
-            infos.reserve(found.size());
-            for (const SaveSlots::Info& info : found) {
-                summaries.push_back(info.summary.dump());
-                infos.push_back(SaveSlotsClient::Info::toC(describe(info, summaries.back())));
-            }
-
+            const std::vector<HaylenStorageSaveSlotsInfo> infos = result.isOk() ? describeAll(result.getValue(), summaries) : std::vector<HaylenStorageSaveSlotsInfo>{};
             callbacks.answer(pending, SaveSlotsClient::Listing{.slots = infos, .code = failure.code, .message = failure.message});
         }, alive.getLifetime()));
     });
@@ -115,6 +107,18 @@ void SaveSlotsService::importSlot(std::string_view slot, std::span<const std::by
 
 SaveSlots::ImportPolicy SaveSlotsService::readPolicy(SaveSlotsClient::ImportPolicy policy) {
     return core::ContractEnums::convert<SaveSlots::ImportPolicy>(policy, "policy of an import");
+}
+
+std::vector<HaylenStorageSaveSlotsInfo> SaveSlotsService::describeAll(const std::vector<SaveSlots::Info>& slots, std::vector<std::string>& summaries) {
+    summaries.reserve(slots.size());
+    std::vector<HaylenStorageSaveSlotsInfo> infos;
+    infos.reserve(slots.size());
+    for (const SaveSlots::Info& info : slots) {
+        summaries.push_back(info.summary.dump());
+        infos.push_back(SaveSlotsClient::Info::toC(describe(info, summaries.back())));
+    }
+
+    return infos;
 }
 
 SaveSlotsClient::Info SaveSlotsService::describe(const SaveSlots::Info& info, const std::string& summary) noexcept {

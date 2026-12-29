@@ -69,20 +69,20 @@ class CloudSavesTest : public ::testing::Test {
 TEST_F(CloudSavesTest, PushesPullsListsAndRemovesSlotsWithPromises) {
     // clang-format off
     fixture.runLua(R"(
-        storage.writeSlot('island', {day = 4})
+        storage.writeSlot('island', {day = 4}, {summary = {place = 'Beach'}})
         async.spawn(function()
             storage.pushSlotAsync('test.cloud', 'island'):await()
-            local names = storage.listRemoteSlotsAsync('test.cloud'):await()
+            local slots = storage.listRemoteSlotsAsync('test.cloud'):await()
             storage.removeSlot('island')
             local pulled = storage.pullSlotAsync('test.cloud', 'island'):await()
             local missing = storage.pullSlotAsync('test.cloud', 'village'):await()
             storage.removeRemoteSlotAsync('test.cloud', 'island'):await()
-            result = table.concat(names, ',') .. ' ' .. pulled.state .. ' ' .. tostring(missing.cloud) .. ' ' .. storage.readSlot('island').day
+            result = #slots .. ' ' .. slots[1].slot .. ' ' .. slots[1].summary.place .. ' ' .. pulled.state .. ' ' .. tostring(missing.cloud) .. ' ' .. storage.readSlot('island').day
         end)
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return result") != "nil"; }));
-    EXPECT_EQ(fixture.lua("return result"), "island replaced nil 4");
+    EXPECT_EQ(fixture.lua("return result"), "1 island Beach replaced nil 4");
     EXPECT_TRUE(backend.stored.empty());
 }
 

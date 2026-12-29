@@ -11,8 +11,10 @@
 #include "core/VariantJson.hpp"
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/assets/GroupManifest.hpp"
+#include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/Owners.hpp"
 
@@ -150,10 +152,12 @@ void AssetsService::preloadGroup(std::string_view group, HaylenOwner owner, Hayl
     // clang-format off
     preloads.begin(events, owners, owner, [&](HaylenHandle pending) {
         const auto moved = [this, pending](float share) { preloads.tell(pending, AssetsClient::GroupEvent{.kind = Kind::Progress, .progress = share}); };
-        const auto finished = [this, pending](const std::vector<std::string>& failures) {
-            std::vector<HaylenString> sentences;
-            std::ranges::transform(failures, std::back_inserter(sentences), [](const std::string& failure) { return core::ContractValues::toC(failure); });
-            preloads.answer(pending, AssetsClient::GroupEvent{.kind = Kind::Loaded, .progress = 1.0F, .failures = sentences});
+        const auto finished = [this, pending](const std::vector<Manager::GroupFailure>& failures) {
+            std::vector<HaylenAssetsAssetsGroupFailure> told;
+            std::ranges::transform(failures, std::back_inserter(told), [](const Manager::GroupFailure& failure) {
+                return AssetsClient::GroupFailure::toC({.type = failure.type, .path = failure.path, .code = core::EnumNames<LoadError::Problem>::name(failure.error.getProblem()), .message = failure.error.what()});
+            });
+            preloads.answer(pending, AssetsClient::GroupEvent{.kind = Kind::Loaded, .progress = 1.0F, .failures = told});
         };
         callGroup([&] { assets.preload(group, moved, finished, lifetime.getLifetime()); });
     });

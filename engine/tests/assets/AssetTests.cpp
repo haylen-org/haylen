@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -53,6 +54,13 @@ class AssetsManagerTest : public AssetsFixture {
         }
 
         return {};
+    }
+
+    // The sentences of the assets of a group that failed, each after its path.
+    [[nodiscard]] static std::vector<std::string> describe(const std::vector<Manager::GroupFailure>& failures) {
+        std::vector<std::string> sentences;
+        std::ranges::transform(failures, std::back_inserter(sentences), &Manager::GroupFailure::describe);
+        return sentences;
     }
 
     // The reason of the load error that a call throws, or nothing when it throws none.
@@ -450,12 +458,12 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
     std::vector<std::string> errors{"unset"};
     int completions = 0;
     // clang-format off
-    assets.preload("menu", [&](float fraction) { progress.push_back(fraction); }, [&](std::vector<std::string> failures) {
-        errors = failures;
+    assets.preload("menu", [&](float fraction) { progress.push_back(fraction); }, [&](const std::vector<Manager::GroupFailure>& failures) {
+        errors = describe(failures);
         ++completions;
     });
     // clang-format on
-    assets.preload("menu", {}, [&](std::vector<std::string>) { ++completions; });
+    assets.preload("menu", {}, [&](const std::vector<Manager::GroupFailure>&) { ++completions; });
     EXPECT_FALSE(assets.isGroupLoaded("menu"));
     EXPECT_LT(assets.getGroupProgress("menu"), 1.0F);
 
@@ -477,17 +485,17 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
     EXPECT_EQ(assets.releaseUnused(), 0U);
 
     std::vector<std::string> brokenErrors;
-    assets.preload("broken", {}, [&](std::vector<std::string> failures) { brokenErrors = failures; });
+    assets.preload("broken", {}, [&](const std::vector<Manager::GroupFailure>& failures) { brokenErrors = describe(failures); });
     ASSERT_TRUE(fixture.frameUntil([&] { return brokenErrors.size() == 2; }));
 
     // A group whose assets failed loads them again, which fails the same way while their files stay as they are, in the order in which their loads end.
     std::vector<std::string> repeatedErrors;
-    assets.preload("broken", {}, [&](std::vector<std::string> failures) { repeatedErrors = failures; });
+    assets.preload("broken", {}, [&](const std::vector<Manager::GroupFailure>& failures) { repeatedErrors = describe(failures); });
     ASSERT_TRUE(fixture.frameUntil([&] { return !repeatedErrors.empty(); }));
     EXPECT_TRUE(std::ranges::is_permutation(repeatedErrors, brokenErrors)) << ::testing::PrintToString(repeatedErrors);
 
     bool emptyDone = false;
-    assets.preload("empty", {}, [&](std::vector<std::string>) { emptyDone = true; });
+    assets.preload("empty", {}, [&](const std::vector<Manager::GroupFailure>&) { emptyDone = true; });
     ASSERT_TRUE(fixture.frameUntil([&] { return emptyDone; }));
 
     EXPECT_THROW(assets.preload("missing"), std::invalid_argument);
@@ -516,7 +524,7 @@ TEST_F(AssetsManagerTest, ReportsOneProgressForAGroupWhoseAssetsDownloadFirst) {
 
     std::vector<float> reported;
     bool loaded = false;
-    assets.preload("menu", [&reported](float fraction) { reported.push_back(fraction); }, [&loaded](std::vector<std::string>) { loaded = true; });
+    assets.preload("menu", [&reported](float fraction) { reported.push_back(fraction); }, [&loaded](const std::vector<Manager::GroupFailure>&) { loaded = true; });
     ASSERT_TRUE(downloading);
     downloading(0.5F);
     ASSERT_FALSE(reported.empty());
@@ -555,13 +563,13 @@ TEST_F(AssetsManagerTest, LoadsAGroupThatFailedAgain) {
     // clang-format on
 
     std::optional<std::vector<std::string>> errors;
-    assets.preload("level", {}, [&errors](std::vector<std::string> failures) { errors = std::move(failures); });
+    assets.preload("level", {}, [&errors](const std::vector<Manager::GroupFailure>& failures) { errors = describe(failures); });
     ASSERT_TRUE(fixture.frameUntil([&errors] { return errors.has_value(); }));
     EXPECT_EQ(*errors, (std::vector<std::string>{"data/config.json: The network is away."}));
 
     online = true;
     errors.reset();
-    assets.preload("level", {}, [&errors](std::vector<std::string> failures) { errors = std::move(failures); });
+    assets.preload("level", {}, [&errors](const std::vector<Manager::GroupFailure>& failures) { errors = describe(failures); });
     ASSERT_TRUE(fixture.frameUntil([&errors] { return errors.has_value(); }));
     EXPECT_TRUE(errors->empty());
     EXPECT_TRUE(assets.isGroupLoaded("level"));
@@ -639,13 +647,13 @@ TEST_F(AssetsManagerTest, KeepsAGroupAsItWasWhenItsPreloadFails) {
     int staleCompletions = 0;
     for (const std::vector<GroupManifest::Entry>* broken : {&untyped, &misconfigured}) {
         assets.defineGroup("menu", *broken);
-        EXPECT_THROW(assets.preload("menu", [&](float) { ++staleProgress; }, [&](std::vector<std::string>) { ++staleCompletions; }), LoadError);
+        EXPECT_THROW(assets.preload("menu", [&](float) { ++staleProgress; }, [&](const std::vector<Manager::GroupFailure>&) { ++staleCompletions; }), LoadError);
         EXPECT_FALSE(assets.isGroupLoaded("menu"));
 
         assets.defineGroup("menu", {{.path = "images/blue.png"}});
         std::vector<float> progress;
         bool completed = false;
-        assets.preload("menu", [&](float fraction) { progress.push_back(fraction); }, [&](std::vector<std::string>) { completed = true; });
+        assets.preload("menu", [&](float fraction) { progress.push_back(fraction); }, [&](const std::vector<Manager::GroupFailure>&) { completed = true; });
         ASSERT_TRUE(fixture.frameUntil([&] { return completed; }));
         EXPECT_EQ(progress, std::vector<float>{1.0F});
         assets.unloadGroup("menu");
@@ -688,7 +696,7 @@ TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
 
     // A preload that still waits completes with the failure that its group unloaded first.
     std::vector<std::string> failures;
-    assets.preload("menu", {}, [&](std::vector<std::string> errors) { failures = errors; });
+    assets.preload("menu", {}, [&](const std::vector<Manager::GroupFailure>& errors) { failures = describe(errors); });
     assets.unloadGroup("menu");
     ASSERT_TRUE(fixture.frameUntil([&] { return assets.getPendingCount() == 0 && !failures.empty(); }));
     EXPECT_EQ(failures, (std::vector<std::string>{"The asset group \"menu\" was unloaded before it finished loading."}));
@@ -700,7 +708,7 @@ TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
     // An empty group completes on the next frame, and unloading it before then keeps it unloaded.
     assets.defineGroup("empty", {});
     std::vector<std::string> emptyFailures;
-    assets.preload("empty", {}, [&](std::vector<std::string> errors) { emptyFailures = errors; });
+    assets.preload("empty", {}, [&](const std::vector<Manager::GroupFailure>& errors) { emptyFailures = describe(errors); });
     assets.unloadGroup("empty");
     ASSERT_TRUE(fixture.frameUntil([&] { return !emptyFailures.empty(); }));
     fixture.frames(1);

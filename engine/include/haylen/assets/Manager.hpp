@@ -142,8 +142,18 @@ class Manager final {
         std::function<bool(Decoded&, const Request&)> upload{};
     };
 
+    // An asset of a group that did not load, with the reason of its load. The path and the type are empty for a group that was unloaded while it loaded, whose problem is `LoadError::Problem::Cancelled`.
+    struct GroupFailure {
+        std::string type;
+        std::string path;
+        LoadError error;
+
+        // The sentence of the reason after the path.
+        [[nodiscard]] std::string describe() const;
+    };
+
     using GroupProgress = std::function<void(float)>;
-    using GroupCompletion = std::function<void(std::vector<std::string>)>;
+    using GroupCompletion = std::function<void(const std::vector<GroupFailure>&)>;
 
     // The events of the assets, which carry the asset type and the path of the asset. Assets load and go on any thread, so these events reach their listeners at the end of the frame.
     struct AssetLoaded {
@@ -661,7 +671,7 @@ class Manager final {
 
         // What the group held before the load that runs, which leaves once the load ends.
         std::vector<std::shared_ptr<void>> leaving;
-        std::vector<std::string> errors;
+        std::vector<GroupFailure> failures;
         std::vector<GroupProgress> progressListeners;
         std::vector<GroupCompletion> completionListeners;
         std::size_t completed = 0;

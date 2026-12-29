@@ -129,18 +129,26 @@ class CloudSavesTest : public ::testing::Test {
 };
 
 TEST_F(CloudSavesTest, PushesPullsListsAndRemovesTheSlotsOfTheDevice) {
-    getSlots().write("hero", {{"level", 3}});
+    getSlots().write("hero", {{"level", 3}}, {{"place", "Forge"}});
     Outcome<CloudSaves::Synced> pushed;
     getCloudSaves().push("test.cloud", "hero", collect(pushed));
     playUntilAnswered(pushed);
     EXPECT_TRUE(pushed->isOk());
     EXPECT_TRUE(backend.stored.contains("hero"));
 
-    Outcome<std::vector<std::string>> listed;
+    // A slot of the cloud tells what a load menu shows, and one that the app cannot read is damaged.
+    backend.stored["broken"] = {std::byte{'{'}};
+    Outcome<std::vector<SaveSlots::Info>> listed;
     getCloudSaves().listRemote("test.cloud", collect(listed));
     playUntilAnswered(listed);
     ASSERT_TRUE(listed->isOk());
-    EXPECT_EQ(listed->getValue(), std::vector<std::string>{"hero"});
+    ASSERT_EQ(listed->getValue().size(), 2U);
+    EXPECT_EQ(listed->getValue()[0].slot, "broken");
+    EXPECT_TRUE(listed->getValue()[0].damaged);
+    EXPECT_EQ(listed->getValue()[1].slot, "hero");
+    EXPECT_EQ(listed->getValue()[1].summary, (core::Json{{"place", "Forge"}}));
+    EXPECT_EQ(listed->getValue()[1].id, getSlots().getInfo("hero")->id);
+    backend.stored.erase("broken");
 
     // The device loses the slot and pulls it back.
     ASSERT_TRUE(getSlots().remove("hero"));
@@ -190,8 +198,8 @@ TEST_F(CloudSavesTest, APluginMovesTheSlotsThroughTheContract) {
     ASSERT_TRUE(waitFor(1));
     // clang-format off
     cloud.list("test.cloud", 0, core::ContractCallback::make<CloudSavesClient::Listing>([&answers](const CloudSavesClient::Listing& listing) {
-        for (const HaylenString& slot : listing.slots) {
-            answers.emplace_back(core::ContractValues::fromC(slot));
+        for (const HaylenStorageSaveSlotsInfo& slot : listing.slots) {
+            answers.emplace_back(core::ContractValues::fromC(slot.slot));
         }
     }));
     // clang-format on
@@ -239,14 +247,14 @@ TEST_F(CloudSavesTest, AnswersTheFailuresOfTheSlotAndOfTheBackendWithTheirCodeAn
 
     // A backend that gives no sentence leaves its code in the one that the person reads.
     backend.refusing = true;
-    Outcome<std::vector<std::string>> listed;
+    Outcome<std::vector<SaveSlots::Info>> listed;
     getCloudSaves().listRemote("test.cloud", collect(listed));
     playUntilAnswered(listed);
     ASSERT_FALSE(listed->isOk());
     EXPECT_EQ(listed->getFailure().code, "networkOffline");
     EXPECT_EQ(listed->getFailure().message, "The save backend \"test.cloud\" could not list its save slots. A plugin failed with the code \"networkOffline\" and gave no reason.");
 
-    Outcome<std::vector<std::string>> unknown;
+    Outcome<std::vector<SaveSlots::Info>> unknown;
     EXPECT_THROW(getCloudSaves().listRemote("test.missing", collect(unknown)), std::invalid_argument);
     EXPECT_FALSE(unknown.has_value());
 }

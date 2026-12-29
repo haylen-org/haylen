@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -68,8 +69,9 @@ class CloudSaves final {
     // Answers the slot of the backend as it is stored, before any migration, or nothing when the backend lacks it.
     void readRemote(std::string_view backend, std::string slot, UserStorage::Done<std::optional<SaveSlots::Stored>> done, core::Lifetime owner = {});
 
-    // Answers the names of the slots that the backend holds.
-    void listRemote(std::string_view backend, UserStorage::Done<std::vector<std::string>> done, core::Lifetime owner = {});
+    // Answers the slots that the backend holds in the order in which it lists them, as a load menu shows them, which downloads each one for what it tells of itself. One that this app cannot read is `damaged`.
+    void listRemote(std::string_view backend, UserStorage::Done<std::vector<SaveSlots::Info>> done, core::Lifetime owner = {});
+
     // Removes the slot from the backend, keeping the slot of the device.
     void removeRemote(std::string_view backend, std::string slot, UserStorage::Done<void> done, core::Lifetime owner = {});
 
@@ -87,6 +89,25 @@ class CloudSaves final {
         std::string version{};
     };
 
+    // The bytes that a backend gave for a slot.
+    struct Received {
+        bool found = false;
+        std::string bytes;
+        std::string version;
+    };
+
+    // The slots of a backend while their downloads tell what each one is. The place of a slot that left the backend meanwhile stays empty.
+    struct Listing {
+        Backend backend;
+        std::vector<std::string> names;
+        std::vector<std::optional<SaveSlots::Info>> infos;
+        std::size_t asked = 0;
+        std::size_t answered = 0;
+        bool failed = false;
+        UserStorage::Done<std::vector<SaveSlots::Info>> done;
+        core::Lifetime owner{};
+    };
+
     // A push or a resolution on its way through the storage and the backend.
     struct Exchange {
         Backend backend;
@@ -102,6 +123,9 @@ class CloudSaves final {
     // How often an upload tries again after another device stored its copy a moment before.
     static constexpr int kMaxUploads = 3;
 
+    // How many slots of a listing download at once.
+    static constexpr std::size_t kDownloadsAtOnce = 4;
+
     // The code of a backend whose copy is no longer the one that the app compared.
     static constexpr std::string_view kChanged = "conflict";
 
@@ -115,6 +139,12 @@ class CloudSaves final {
 
     // Returns the copy that the player chose while both copies are the ones that the player saw, and nothing otherwise.
     [[nodiscard]] std::optional<SaveCopy> choose(const Exchange& exchange) const;
+
+    // Asks the backend for the bytes of a slot, which are copied, since they live only while the backend answers.
+    void fetch(const Backend& backend, const std::string& slot, const core::Lifetime& owner, UserStorage::Done<Received> done);
+
+    // Downloads the next slot of a listing and notes what it is, and answers the listing after the last one.
+    void describeNext(const std::shared_ptr<Listing>& listing);
 
     // Downloads a slot and reads its copy on the I/O pool, and fails for one that this app cannot read.
     void download(const Backend& backend, const std::string& slot, const core::Lifetime& owner, UserStorage::Done<Download> done);

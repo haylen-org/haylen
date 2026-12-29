@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d0b68c0a6693655034f8fd4e55693ef2839238828a2b5365d53029cbd197c3bf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0447b704c04cd895564356890e5a484278bf7bbec1f089d9aeac588576923530`.
 #pragma once
 
 #include <array>
@@ -7,7 +7,6 @@
 #include <span>
 
 #include "haylen/core/ContractStruct.hpp"
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -149,7 +148,7 @@ class CloudSavesClientBinding final {
 
     static void pushStorageCloudSavesListing(lua_State* L, const haylen::storage::CloudSavesClient::Listing& value) {
         lua_createtable(L, 0, 3);
-        pushStringList(L, value.slots);
+        pushStorageSaveSlotsInfoList(L, value.slots);
         lua_setfield(L, -2, "slots");
         haylen::lua::Stack::push(L, value.code);
         lua_setfield(L, -2, "code");
@@ -197,6 +196,14 @@ class CloudSavesClientBinding final {
         lua_setfield(L, -2, "damaged");
     }
 
+    static void pushStorageSaveSlotsInfoList(lua_State* L, std::span<const HaylenStorageSaveSlotsInfo> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushStorageSaveSlotsInfo(L, haylen::storage::SaveSlotsClient::Info::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
+    }
+
     static void pushStorageSaveSlotsLoaded(lua_State* L, const haylen::storage::SaveSlotsClient::Loaded& value) {
         lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.found);
@@ -207,14 +214,6 @@ class CloudSavesClientBinding final {
         lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
-    }
-
-    static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
-        lua_createtable(L, static_cast<int>(items.size()), 0);
-        for (std::size_t position = 0; position < items.size(); ++position) {
-            haylen::lua::Stack::push(L, haylen::core::ContractValues::fromC(items[position]));
-            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
-        }
     }
 
     [[nodiscard]] static haylen::storage::CloudSavesClient::Resolution readStorageCloudSavesResolution(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8fd9b61f0acecabb024dc41876926f1779f3dfac11f37c7fa19c43655443e009`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `42313f01ed9121662cfb72e6ec893f023758c48eef3a26d1fb7c4b8e0ad1fa0b`.
 #pragma once
 
 #include <cstddef>
@@ -7,7 +7,6 @@
 #include <string>
 #include <string_view>
 
-#include "haylen/core/ContractValues.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -162,7 +161,7 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::storage::CloudSavesClient::Listing result;
-        haylen::lua::ContractValues::readField(L, table, "slots", [&] { result.slots = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "slots", [&] { result.slots = readStorageSaveSlotsInfoList(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
@@ -203,6 +202,19 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
         return result;
     }
 
+    [[nodiscard]] static std::span<const HaylenStorageSaveSlotsInfo> readStorageSaveSlotsInfoList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenStorageSaveSlotsInfo> items = storage.makeItems<HaylenStorageSaveSlotsInfo>(count);
+        const std::span<haylen::storage::SaveSlotsClient::Info> values = storage.makeItems<haylen::storage::SaveSlotsClient::Info>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readStorageSaveSlotsInfo(L, -1, storage); });
+            items[position] = haylen::storage::SaveSlotsClient::Info::toC(values[position]);
+        }
+        return items;
+    }
+
     [[nodiscard]] static haylen::storage::SaveSlotsClient::Loaded readStorageSaveSlotsLoaded(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -212,17 +224,6 @@ class ScriptedCloudSavesProvider final : public haylen::storage::CloudSavesProvi
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
-    }
-
-    [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
-        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
-        const int table = lua_absindex(L, index);
-        const auto count = static_cast<std::size_t>(luaL_len(L, table));
-        const std::span<HaylenString> items = storage.makeItems<HaylenString>(count);
-        for (std::size_t position = 0; position < count; ++position) {
-            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::core::ContractValues::toC(storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1))); });
-        }
-        return items;
     }
 };
 

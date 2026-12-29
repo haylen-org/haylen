@@ -1,13 +1,16 @@
 #include "haylen/storage/CloudSaves.hpp"
 
+#include <algorithm>
 #include <format>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "core/ContractAnswer.hpp"
 #include "haylen/core/ContractFailure.hpp"
@@ -46,19 +49,21 @@ template <typename Reply, typename T, typename Read> void CloudSaves::ask(core::
     // clang-format on
 }
 
-void CloudSaves::download(const Backend& backend, const std::string& slot, const core::Lifetime& owner, UserStorage::Done<Download> done) {
-    // The bytes live only while the backend answers, so they are copied before the I/O pool reads them.
-    struct Received {
-        bool found = false;
-        std::string bytes;
-        std::string version;
-    };
+void CloudSaves::fetch(const Backend& backend, const std::string& slot, const core::Lifetime& owner, UserStorage::Done<Received> done) {
     const std::string refused = std::format("The save backend \"{}\" could not read the save slot \"{}\".", backend.name, slot);
     // clang-format off
     const auto read = [](const SaveBackendClient::Downloaded& reply) -> core::Result<Received> {
         return Received{.found = reply.found, .bytes = std::string(reinterpret_cast<const char*>(reply.bytes.data()), reply.bytes.size()), .version = std::string(reply.version)};
     };
-    UserStorage::Done<Received> received = [&storage = userStorage, &slots = saveSlots, name = backend.name, slot, owner, done = std::move(done)](core::Result<Received> reply) {
+    ask<SaveBackendClient::Downloaded, Received>(jobs, backend, refused, owner, std::move(done), read, [&](HaylenCallback answered) {
+        backend.client.downloadSlot(slot, answered);
+    });
+    // clang-format on
+}
+
+void CloudSaves::download(const Backend& backend, const std::string& slot, const core::Lifetime& owner, UserStorage::Done<Download> done) {
+    // clang-format off
+    fetch(backend, slot, owner, [&storage = userStorage, &slots = saveSlots, name = backend.name, slot, owner, done = std::move(done)](core::Result<Received> reply) {
         if (!reply.isOk()) {
             done(std::move(reply).getFailure());
             return;
@@ -78,9 +83,6 @@ void CloudSaves::download(const Backend& backend, const std::string& slot, const
             SaveSlots::requireKnownVersion(slot, copy->getVersion(), slots.getVersion());
             return Download{.copy = std::move(copy), .version = given.version};
         }, done, UserStorage::Durability::Atomic, owner);
-    };
-    ask<SaveBackendClient::Downloaded, Received>(jobs, backend, refused, owner, std::move(received), read, [&](HaylenCallback answered) {
-        backend.client.downloadSlot(slot, answered);
     });
     // clang-format on
 }
@@ -286,7 +288,7 @@ void CloudSaves::readRemote(std::string_view backend, std::string slot, UserStor
     // clang-format on
 }
 
-void CloudSaves::listRemote(std::string_view backend, UserStorage::Done<std::vector<std::string>> done, core::Lifetime owner) {
+void CloudSaves::listRemote(std::string_view backend, UserStorage::Done<std::vector<SaveSlots::Info>> done, core::Lifetime owner) {
     const Backend found = find(backend);
     const std::string refused = std::format("The save backend \"{}\" could not list its save slots.", found.name);
     // clang-format off
@@ -306,8 +308,79 @@ void CloudSaves::listRemote(std::string_view backend, UserStorage::Done<std::vec
 
         return slots;
     };
+    UserStorage::Done<std::vector<std::string>> listed = [this, found, owner, done = std::move(done)](core::Result<std::vector<std::string>> names) {
+        if (!names.isOk()) {
+            done(std::move(names).getFailure());
+            return;
+        }
+
+        const auto listing = std::make_shared<Listing>(Listing{.backend = found, .names = std::move(names).getValue(), .infos = {}, .done = done, .owner = owner});
+        if (listing->names.empty()) {
+            done(std::vector<SaveSlots::Info>{});
+            return;
+        }
+
+        listing->infos.resize(listing->names.size());
+        for (std::size_t lane = 0; lane < std::min(kDownloadsAtOnce, listing->names.size()); ++lane) {
+            describeNext(listing);
+        }
+    };
+    ask<SaveBackendClient::Listed, std::vector<std::string>>(jobs, found, refused, owner, std::move(listed), read, [&](HaylenCallback answered) { found.client.listSlots(answered); });
     // clang-format on
-    ask<SaveBackendClient::Listed, std::vector<std::string>>(jobs, found, refused, std::move(owner), std::move(done), read, [&](HaylenCallback listed) { found.client.listSlots(listed); });
+}
+
+void CloudSaves::describeNext(const std::shared_ptr<Listing>& listing) {
+    if (listing->failed || listing->asked == listing->names.size()) {
+        return;
+    }
+
+    const std::size_t place = listing->asked++;
+    const std::string& slot = listing->names[place];
+    using Described = std::optional<SaveSlots::Info>;
+    // clang-format off
+    const auto note = [this, listing, place](core::Result<Described> described) {
+        if (listing->failed) {
+            return;
+        }
+
+        if (!described.isOk()) {
+            listing->failed = true;
+            listing->done(std::move(described).getFailure());
+            return;
+        }
+
+        listing->infos[place] = std::move(described).getValue();
+        if (++listing->answered < listing->names.size()) {
+            describeNext(listing);
+            return;
+        }
+
+        std::vector<SaveSlots::Info> slots;
+        for (Described& info : listing->infos) {
+            if (info) {
+                slots.push_back(std::move(*info));
+            }
+        }
+
+        listing->done(std::move(slots));
+    };
+    fetch(listing->backend, slot, listing->owner, [&storage = userStorage, slot, note, owner = listing->owner](core::Result<Received> reply) {
+        if (!reply.isOk()) {
+            note(std::move(reply).getFailure());
+            return;
+        }
+
+        if (!reply.getValue().found) {
+            note(Described{});
+            return;
+        }
+
+        std::ignore = storage.queue([slot, given = std::move(reply).getValue()]() -> Described {
+            const std::optional<SaveCopy> copy = SaveCopy::parse(given.bytes);
+            return copy ? SaveSlots::infoOf(slot, *copy) : SaveSlots::Info{.slot = slot, .id = {}, .damaged = true};
+        }, note, UserStorage::Durability::Atomic, owner);
+    });
+    // clang-format on
 }
 
 void CloudSaves::removeRemote(std::string_view backend, std::string slot, UserStorage::Done<void> done, core::Lifetime owner) {
