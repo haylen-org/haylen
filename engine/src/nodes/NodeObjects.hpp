@@ -28,9 +28,9 @@ class NodeObjects {
     // Returns one node as such an object, which stays valid until the next call and which `lend` leaves alone.
     [[nodiscard]] virtual HaylenInstance show(const Node& node) = 0;
 
-    // Move and read the nodes of the keys of a tree of the dimension as `writeTransforms` and `readTransforms` of that tree do. They throw `core::ContractError` for a key without a node, before they move any node.
+    // Move and read the nodes of the keys of a tree of the dimension as `writeTransforms` and `readWorldTransforms` of that tree do. They throw `core::ContractError` for a key without a node, before they move any node.
     virtual void writeTransforms(NodeTree& tree, std::span<const std::uint64_t> keys, std::span<const float> values) = 0;
-    virtual void readTransforms(NodeTree& tree, std::span<const std::uint64_t> keys, std::span<float> values) = 0;
+    virtual void readWorldTransforms(NodeTree& tree, std::span<const std::uint64_t> keys, std::span<float> values) = 0;
 
     // Draws the node where it stands from now on, instead of on its way there between two fixed steps.
     virtual void resetInterpolation(const Node& node) = 0;

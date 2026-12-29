@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ff2206859438d0fa563f6d335029b9ec85cb0930f668f085a31fe1257719cf85`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `8b81a8163925e7fa7793c60aff12599ba1e382d850a3cacb3e26c2e9953d85bc`.
 #pragma once
 
 #include <cstdint>
@@ -73,7 +73,7 @@ class TreesProvider {
     virtual void findTagged(std::uint64_t tree, std::string_view tag, HaylenSink nodes) = 0;
     [[nodiscard]] virtual HaylenInstance getNode(std::uint64_t tree, std::uint64_t node) = 0;
     virtual void writeTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) = 0;
-    virtual void readTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) = 0;
+    virtual void readWorldTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) = 0;
     virtual void update(std::uint64_t tree) = 0;
     virtual void resetInterpolation(std::uint64_t tree, std::uint64_t node) = 0;
     virtual void addComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, const haylen::core::Variant& options) = 0;
@@ -166,8 +166,8 @@ class TreesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "writeTransforms", {}}, [&] { static_cast<TreesProvider*>(self)->writeTransforms(tree, nodesCount == 0 ? std::span<const uint64_t>() : std::span<const uint64_t>(nodes, nodesCount), values); });
     }
 
-    static HaylenResult readTransformsEntry(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "readTransforms", {}}, [&] { static_cast<TreesProvider*>(self)->readTransforms(tree, nodesCount == 0 ? std::span<const uint64_t>() : std::span<const uint64_t>(nodes, nodesCount), values); });
+    static HaylenResult readWorldTransformsEntry(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "readWorldTransforms", {}}, [&] { static_cast<TreesProvider*>(self)->readWorldTransforms(tree, nodesCount == 0 ? std::span<const uint64_t>() : std::span<const uint64_t>(nodes, nodesCount), values); });
     }
 
     static HaylenResult updateEntry(void* self, uint64_t tree, HaylenError* error) noexcept {
@@ -233,7 +233,7 @@ class TreesProvider {
     }
 
     [[nodiscard]] static const HaylenNodesTreesTable& getTable() noexcept {
-        static constexpr HaylenNodesTreesTable table{.add = &TreesProvider::addEntry, .load = &TreesProvider::loadEntry, .save = &TreesProvider::saveEntry, .clone = &TreesProvider::cloneEntry, .setParent = &TreesProvider::setParentEntry, .destroy = &TreesProvider::destroyEntry, .clear = &TreesProvider::clearEntry, .find = &TreesProvider::findEntry, .getParent = &TreesProvider::getParentEntry, .getChildren = &TreesProvider::getChildrenEntry, .getSize = &TreesProvider::getSizeEntry, .addTag = &TreesProvider::addTagEntry, .removeTag = &TreesProvider::removeTagEntry, .getTags = &TreesProvider::getTagsEntry, .findTagged = &TreesProvider::findTaggedEntry, .getNode = &TreesProvider::getNodeEntry, .writeTransforms = &TreesProvider::writeTransformsEntry, .readTransforms = &TreesProvider::readTransformsEntry, .update = &TreesProvider::updateEntry, .resetInterpolation = &TreesProvider::resetInterpolationEntry, .addComponent = &TreesProvider::addComponentEntry, .removeComponent = &TreesProvider::removeComponentEntry, .getComponents = &TreesProvider::getComponentsEntry, .getComponentProperty = &TreesProvider::getComponentPropertyEntry, .setComponentProperty = &TreesProvider::setComponentPropertyEntry, .setProcessMode = &TreesProvider::setProcessModeEntry, .getProcessMode = &TreesProvider::getProcessModeEntry, .listen = &TreesProvider::listenEntry, .listenComponent = &TreesProvider::listenComponentEntry, .makeSnapshotPart = &TreesProvider::makeSnapshotPartEntry};
+        static constexpr HaylenNodesTreesTable table{.add = &TreesProvider::addEntry, .load = &TreesProvider::loadEntry, .save = &TreesProvider::saveEntry, .clone = &TreesProvider::cloneEntry, .setParent = &TreesProvider::setParentEntry, .destroy = &TreesProvider::destroyEntry, .clear = &TreesProvider::clearEntry, .find = &TreesProvider::findEntry, .getParent = &TreesProvider::getParentEntry, .getChildren = &TreesProvider::getChildrenEntry, .getSize = &TreesProvider::getSizeEntry, .addTag = &TreesProvider::addTagEntry, .removeTag = &TreesProvider::removeTagEntry, .getTags = &TreesProvider::getTagsEntry, .findTagged = &TreesProvider::findTaggedEntry, .getNode = &TreesProvider::getNodeEntry, .writeTransforms = &TreesProvider::writeTransformsEntry, .readWorldTransforms = &TreesProvider::readWorldTransformsEntry, .update = &TreesProvider::updateEntry, .resetInterpolation = &TreesProvider::resetInterpolationEntry, .addComponent = &TreesProvider::addComponentEntry, .removeComponent = &TreesProvider::removeComponentEntry, .getComponents = &TreesProvider::getComponentsEntry, .getComponentProperty = &TreesProvider::getComponentPropertyEntry, .setComponentProperty = &TreesProvider::setComponentPropertyEntry, .setProcessMode = &TreesProvider::setProcessModeEntry, .getProcessMode = &TreesProvider::getProcessModeEntry, .listen = &TreesProvider::listenEntry, .listenComponent = &TreesProvider::listenComponentEntry, .makeSnapshotPart = &TreesProvider::makeSnapshotPartEntry};
         return table;
     }
 };

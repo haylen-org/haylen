@@ -130,13 +130,13 @@ int Nodes2DBinding::treeWriteTransforms(lua_State* L) {
     return 0;
 }
 
-int Nodes2DBinding::treeReadTransforms(lua_State* L) {
+int Nodes2DBinding::treeReadWorldTransforms(lua_State* L) {
     NodeTree2D& tree = checkTree(L, 1);
     const std::span<const Node2D> nodes = NodeList2D::read(L, 2, 1, "This list of nodes belongs to another 2D node tree.");
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
-    tree.readTransforms(nodes, values.subspan(static_cast<std::size_t>(first - 1)));
+    tree.readWorldTransforms(nodes, values.subspan(static_cast<std::size_t>(first - 1)));
     return 0;
 }
 
@@ -154,7 +154,7 @@ void Nodes2DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<NodeTree2D> trees(L);
     NodeBinding::addTreeMembers(trees);
-    trees.function("add", &lua::Binding::native<&add>).function("draw", &lua::Binding::native<&treeDraw>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>).install();
+    trees.function("add", &lua::Binding::native<&add>).function("draw", &lua::Binding::native<&treeDraw>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readWorldTransforms", &lua::Binding::native<&treeReadWorldTransforms>).install();
     NodeList2D::install(L);
 
     lua::ClassBuilder<Node2D> nodes(L);

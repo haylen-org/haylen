@@ -118,13 +118,13 @@ int Nodes3DBinding::treeWriteTransforms(lua_State* L) {
     return 0;
 }
 
-int Nodes3DBinding::treeReadTransforms(lua_State* L) {
+int Nodes3DBinding::treeReadWorldTransforms(lua_State* L) {
     NodeTree3D& tree = checkTree(L, 1);
     const std::span<const Node3D> nodes = NodeList3D::read(L, 2, 1, "This list of nodes belongs to another 3D node tree.");
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 3).getValues();
     const lua_Integer first = luaL_optinteger(L, 4, 1);
     luaL_argcheck(L, first >= 1 && static_cast<std::size_t>(first) <= values.size() + 1, 4, "the first position is outside the buffer");
-    tree.readTransforms(nodes, values.subspan(static_cast<std::size_t>(first - 1)));
+    tree.readWorldTransforms(nodes, values.subspan(static_cast<std::size_t>(first - 1)));
     return 0;
 }
 
@@ -185,7 +185,7 @@ void Nodes3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<NodeTree3D> trees(L);
     NodeBinding::addTreeMembers(trees);
-    trees.function("add", &lua::Binding::native<&add>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readTransforms", &lua::Binding::native<&treeReadTransforms>);
+    trees.function("add", &lua::Binding::native<&add>).function("newNodeList", &lua::Binding::native<&treeNewNodeList>).function("writeTransforms", &lua::Binding::native<&treeWriteTransforms>).function("readWorldTransforms", &lua::Binding::native<&treeReadWorldTransforms>);
     trees.property("origin", &lua::Binding::method<&NodeTree3D::getOrigin>).function("toGlobal", &lua::Binding::method<&NodeTree3D::toGlobal>).function("toLocal", &lua::Binding::method<&NodeTree3D::toLocal>).function("shiftOrigin", &lua::Binding::method<&NodeTree3D::shiftOrigin>).function("followOrigin", &lua::Binding::native<&treeFollowOrigin>).install();
     NodeList3D::install(L);
     WorldCells3DBinding::install(L);

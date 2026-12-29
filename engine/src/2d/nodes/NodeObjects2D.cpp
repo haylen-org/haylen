@@ -38,8 +38,8 @@ void NodeObjects2D::writeTransforms(nodes::NodeTree& tree, std::span<const std::
     static_cast<NodeTree2D&>(tree).writeTransforms(find(tree, keys), values);
 }
 
-void NodeObjects2D::readTransforms(nodes::NodeTree& tree, std::span<const std::uint64_t> keys, std::span<float> values) {
-    static_cast<NodeTree2D&>(tree).readTransforms(find(tree, keys), values);
+void NodeObjects2D::readWorldTransforms(nodes::NodeTree& tree, std::span<const std::uint64_t> keys, std::span<float> values) {
+    static_cast<NodeTree2D&>(tree).readWorldTransforms(find(tree, keys), values);
 }
 
 void NodeObjects2D::resetInterpolation(const nodes::Node& node) {

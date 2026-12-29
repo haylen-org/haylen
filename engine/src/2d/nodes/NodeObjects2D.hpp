@@ -23,7 +23,7 @@ class NodeObjects2D final : public nodes::NodeObjects {
     [[nodiscard]] std::span<const HaylenInstance> lend(std::span<const nodes::Node> nodes) override;
     [[nodiscard]] HaylenInstance show(const nodes::Node& node) override;
     void writeTransforms(nodes::NodeTree& tree, std::span<const std::uint64_t> keys, std::span<const float> values) override;
-    void readTransforms(nodes::NodeTree& tree, std::span<const std::uint64_t> keys, std::span<float> values) override;
+    void readWorldTransforms(nodes::NodeTree& tree, std::span<const std::uint64_t> keys, std::span<float> values) override;
     void resetInterpolation(const nodes::Node& node) override;
 
   private:

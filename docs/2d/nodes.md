@@ -441,7 +441,7 @@ print(coin.x)
 
 ## Moving many nodes at once
 
-Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the `x`, `y` and `rotation` of each node into a [float buffer](../lua-api/collections.md#float-buffers), three values per node, and call `tree:writeTransforms(nodes, buffer)` with a list of the nodes that `tree:newNodeList()` makes and the engine reads in place. The method `tree:readTransforms(nodes, buffer)` copies the world positions and rotations back the same way. Both take the position of the first value in the buffer as a third argument, so one buffer holds several groups.
+Some apps simulate many objects themselves, such as a flock of birds. They can move all the nodes in one call. Write the `x`, `y` and `rotation` of each node into a [float buffer](../lua-api/collections.md#float-buffers), three values per node, and call `tree:writeTransforms(nodes, buffer)` with a list of the nodes that `tree:newNodeList()` makes and the engine reads in place. The method `tree:readWorldTransforms(nodes, buffer)` copies the world positions and rotations back the same way. Both take the position of the first value in the buffer as a third argument, so one buffer holds several groups.
 
 ```lua
 local collections = require('haylen.collections')
@@ -575,12 +575,12 @@ if (trees.find(tree, 0, "Tank/Turret") == turret) {
 }
 ```
 
-A plugin that moves many nodes in a frame, such as a flock, keeps their keys and one [data view](../platform/platform-bridge.md) of floats and moves them with `writeTransforms`. The floats of each node are its place under its parent: `x`, `y` and the rotation in 2D, and the position and the quaternion, seven floats, in 3D. The function `readTransforms` reads where the nodes stand in the world in the same floats. The first call makes its room, and the next ones with as many nodes allocate no memory. The function `update` brings the places in the world up to date at once for a plugin that reads them in the same frame.
+A plugin that moves many nodes in a frame, such as a flock, keeps their keys and one [data view](../platform/platform-bridge.md) of floats and moves them with `writeTransforms`. The floats of each node are its place under its parent: `x`, `y` and the rotation in 2D, and the position and the quaternion, seven floats, in 3D. The function `readWorldTransforms` reads where the nodes stand in the world in the same floats. The first call makes its room, and the next ones with as many nodes allocate no memory. The function `update` brings the places in the world up to date at once for a plugin that reads them in the same frame.
 
 ```cpp
 trees.writeTransforms(tree, birds, places.handle());
 trees.update(tree);
-trees.readTransforms(tree, birds, places.handle());
+trees.readWorldTransforms(tree, birds, places.handle());
 ```
 
 A node that jumps to a new place calls `resetInterpolation`, as [the smooth motion of the fixed step](#smooth-motion-of-the-fixed-step) explains. The function `listen` calls a plugin when a node is destroyed, changes its parent, gains or loses a child or turns on or off.

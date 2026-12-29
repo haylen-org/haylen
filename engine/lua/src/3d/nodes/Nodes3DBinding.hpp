@@ -63,7 +63,7 @@ class Nodes3DBinding final {
     static int add(lua_State* L);
     static int treeNewNodeList(lua_State* L);
     static int treeWriteTransforms(lua_State* L);
-    static int treeReadTransforms(lua_State* L);
+    static int treeReadWorldTransforms(lua_State* L);
     static int treeFollowOrigin(lua_State* L);
 
     template <bool haylen::nodes3d::Inheritance3D::* Part> static int nodeGetInherit(lua_State* L);

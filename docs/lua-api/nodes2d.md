@@ -414,7 +414,7 @@ scene.push({
 
 ### tree:newNodeList(nodes)
 
-Returns a new [`NodeList2D`](#nodelist2d) of the tree, filled with the nodes of the Lua array `nodes` in order, or empty without it. The calls `tree:writeTransforms` and `tree:readTransforms` take such a list, which they read in place, so moving thousands of nodes walks no Lua table and allocates nothing.
+Returns a new [`NodeList2D`](#nodelist2d) of the tree, filled with the nodes of the Lua array `nodes` in order, or empty without it. The calls `tree:writeTransforms` and `tree:readWorldTransforms` take such a list, which they read in place, so moving thousands of nodes walks no Lua table and allocates nothing.
 
 ```lua
 local units = tree:newNodeList()
@@ -429,7 +429,7 @@ Sets the `x`, `y` and `rotation` of each node of the [`NodeList2D`](#nodelist2d)
 - A buffer without three values for each node from `first` raises `The transforms of 2D nodes take three floats for each node: x, y and rotation.`.
 - A `first` outside the buffer raises an error about that argument.
 
-### tree:readTransforms(nodes, buffer, first)
+### tree:readWorldTransforms(nodes, buffer, first)
 
 Copies the world position and rotation of each node of the list into three values of the buffer, in the layout of [`tree:writeTransforms`](#treewritetransformsnodes-buffer-first), with its errors.
 
@@ -450,13 +450,13 @@ for index = 1, 100 do
 end
 tree:writeTransforms(units, places)
 local world = collections.newFloatBuffer(300)
-tree:readTransforms(units, world)
+tree:readWorldTransforms(units, world)
 print(world[298])
 ```
 
 ## NodeList2D
 
-A `NodeList2D`, named `haylen.NodeList2D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+A `NodeList2D`, named `haylen.NodeList2D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readWorldTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
 
 | Member | Meaning |
 | --- | --- |
@@ -670,7 +670,7 @@ scene.push({
 | `A node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
 | `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
 | `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
-| `This list of nodes belongs to another 2D node tree.` | Raised by `tree:writeTransforms` and `tree:readTransforms`, as their section explains. |
+| `This list of nodes belongs to another 2D node tree.` | Raised by `tree:writeTransforms` and `tree:readWorldTransforms`, as their section explains. |
 | `This 2D node belongs to another 2D node tree.` | Raised when a node joins a `NodeList2D`, as its section explains. |
 | `The 2D node was destroyed.` | Raised when a destroyed node joins a `NodeList2D`, as its section explains. |
 | `The transforms of 2D nodes take three floats for each node: x, y and rotation.` | Raised by `tree:writeTransforms`, as its section explains. |

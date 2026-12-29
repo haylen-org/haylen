@@ -36,7 +36,7 @@ class NodeTree3D final : public nodes::NodeTree {
   public:
     static constexpr nodes::Dimension kDimension = nodes::Dimension::ThreeD;
 
-    // The floats of one node in `writeTransforms` and `readTransforms`: the position and the rotation as `x`, `y`, `z` and `w`.
+    // The floats of one node in `writeTransforms` and `readWorldTransforms`: the position and the rotation as `x`, `y`, `z` and `w`.
     static constexpr std::size_t kTransformFloats = 7;
 
     explicit NodeTree3D(Passkey);
@@ -66,7 +66,7 @@ class NodeTree3D final : public nodes::NodeTree {
     void writeTransforms(std::span<const Node3D> nodes, std::span<const float> values);
 
     // Copies the world position and rotation of each node into seven floats of the values.
-    void readTransforms(std::span<const Node3D> nodes, std::span<float> values);
+    void readWorldTransforms(std::span<const Node3D> nodes, std::span<float> values);
 
     // Keeps the origin where it is while it lives, such as while the components of the tree run, so no position that a run read changes under it. The reason completes the sentence of the failure of a shift, such as `its components run`, and the tree and the reason outlive it.
     class HeldOrigin final {

@@ -59,7 +59,7 @@ class Nodes2DBinding final {
     static int treeDraw(lua_State* L);
     static int treeNewNodeList(lua_State* L);
     static int treeWriteTransforms(lua_State* L);
-    static int treeReadTransforms(lua_State* L);
+    static int treeReadWorldTransforms(lua_State* L);
 
     // Turns a tree and the key of one of its nodes into the node, for the selection of the inspector.
     static int pickNode(lua_State* L);

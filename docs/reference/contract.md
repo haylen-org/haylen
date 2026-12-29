@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 574 of the contract.
+The engine follows version 575 of the contract.
 
 ## The context ai
 
@@ -12091,7 +12091,7 @@ In Lua: A script holds the tree and its nodes themselves, with `tree:add`, `tree
 | `findTagged(tree: u64, tag: string, nodes: sink<Entry>)` | Nothing | `frame` | `notFound` | Writes every node of a tree with a tag into the sink, in no particular order. |
 | `getNode(tree: u64, node: u64)` | `instance` | `frame` | `notFound`, `stale` | Returns a node as an object of the registered type `Node2D` or `Node3D`, whose properties `haylen.core.Types` reads and writes and which reaches a script as the node itself. The object stays valid until the next call of the function. |
 | `writeTransforms(tree: u64, nodes: list<u64>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Moves many nodes in one call, which allocates nothing once it held as many. The floats of each node are its place under its parent, `x`, `y` and the rotation in 2D and the position and the quaternion, seven floats, in 3D. It fails before it moves any node. |
-| `readTransforms(tree: u64, nodes: list<u64>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`. |
+| `readWorldTransforms(tree: u64, nodes: list<u64>, values: view)` | Nothing | `frame` | `notFound`, `stale`, `invalid` | Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`. |
 | `update(tree: u64)` | Nothing | `frame` | `notFound` | Brings the places in the world of the nodes that changed up to date at once, which each frame does on its own after the scenes updated late, so what reads them in the same frame, such as an update of a scene, finds where the nodes stand now. |
 | `resetInterpolation(tree: u64, node: u64)` | Nothing | `frame` | `notFound`, `stale` | Draws a node where it stands from now on, instead of on its way there between two fixed steps, for a node that jumped to a new place. |
 | `addComponent(tree: u64, node: u64, type: string, options: variant)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed` | Adds a component to a node. It fails with `notFound` for a type that the engine lacks and with `invalid` for a node that holds a component of the type or of its group, a type of the other dimension and an option that the type refuses. |

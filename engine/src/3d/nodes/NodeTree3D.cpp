@@ -209,7 +209,7 @@ void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const 
     }
 }
 
-void NodeTree3D::readTransforms(std::span<const Node3D> nodes, std::span<float> values) {
+void NodeTree3D::readWorldTransforms(std::span<const Node3D> nodes, std::span<float> values) {
     if (values.size() < nodes.size() * kTransformFloats) {
         throw std::invalid_argument("The transforms of 3D nodes take seven floats for each node.");
     }

@@ -194,7 +194,7 @@ void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const 
     }
 }
 
-void NodeTree2D::readTransforms(std::span<const Node2D> nodes, std::span<float> values) {
+void NodeTree2D::readWorldTransforms(std::span<const Node2D> nodes, std::span<float> values) {
     if (values.size() < nodes.size() * kTransformFloats) {
         throw std::invalid_argument("The transforms of 2D nodes take three floats for each node: x, y and rotation.");
     }

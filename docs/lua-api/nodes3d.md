@@ -176,7 +176,7 @@ scene.push({
 
 ### tree:newNodeList(nodes)
 
-Returns a new [`NodeList3D`](#nodelist3d) of the tree, filled with the nodes of the Lua array `nodes` in order, or empty without it. The calls `tree:writeTransforms` and `tree:readTransforms` take such a list, which they read in place, so moving thousands of nodes walks no Lua table and allocates nothing.
+Returns a new [`NodeList3D`](#nodelist3d) of the tree, filled with the nodes of the Lua array `nodes` in order, or empty without it. The calls `tree:writeTransforms` and `tree:readWorldTransforms` take such a list, which they read in place, so moving thousands of nodes walks no Lua table and allocates nothing.
 
 ```lua
 local flock = tree:newNodeList()
@@ -191,7 +191,7 @@ Sets the local position and rotation of every node of the [`NodeList3D`](#nodeli
 - A buffer without seven values for each node from `first` raises `The transforms of 3D nodes take seven floats for each node.`.
 - A `first` outside the buffer raises an error about that argument.
 
-### tree:readTransforms(nodes, buffer, first)
+### tree:readWorldTransforms(nodes, buffer, first)
 
 Copies the world position and rotation of every node of the list into the buffer, in the layout of [`tree:writeTransforms`](#treewritetransformsnodes-buffer-first), with its errors.
 
@@ -208,7 +208,7 @@ for index = 1, 100 do
     flock:add(tree:add({position = m.vec3(index, 10, 0)}))
 end
 local places = collections.newFloatBuffer(#flock * 7)
-tree:readTransforms(flock, places)
+tree:readWorldTransforms(flock, places)
 for index = 1, #flock do
     places[index * 7 - 5] = places[index * 7 - 5] + math.sin(index) * 0.1
 end
@@ -314,7 +314,7 @@ print(#selected .. ' nodes selected.')
 
 ## NodeList3D
 
-A `NodeList3D`, named `haylen.NodeList3D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
+A `NodeList3D`, named `haylen.NodeList3D` in messages, is an ordered list of nodes of one tree, which [`tree:newNodeList`](#treenewnodelistnodes) makes. The engine reads it in place, so `tree:writeTransforms` and `tree:readWorldTransforms` walk no Lua table and a frame that moves thousands of nodes runs no Lua for each one. A list reads like a Lua array, and `ipairs` walks it.
 
 | Member | Meaning |
 | --- | --- |
@@ -814,7 +814,7 @@ end
 | `A node tree holds at most 16777216 nodes.` | Raised by `tree:add`, as its section explains. |
 | `The node tree has no event "<event>". Its only event is "destroyed".` | Raised by `tree:on`, as its section explains. |
 | `The node was destroyed.` | Raised by `tree:writeTransforms`, as its section explains. |
-| `This list of nodes belongs to another 3D node tree.` | Raised by `tree:writeTransforms` and `tree:readTransforms`, as their section explains. |
+| `This list of nodes belongs to another 3D node tree.` | Raised by `tree:writeTransforms` and `tree:readWorldTransforms`, as their section explains. |
 | `This 3D node belongs to another 3D node tree.` | Raised when a node joins a `NodeList3D`, as its section explains. |
 | `The 3D node was destroyed.` | Raised when a destroyed node joins a `NodeList3D`, as its section explains. |
 | `The offset of the origin of a 3D node tree must be a vector of three finite numbers.` | Raised by `tree:shiftOrigin`. |

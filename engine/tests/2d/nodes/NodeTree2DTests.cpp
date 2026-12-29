@@ -203,7 +203,7 @@ TEST_F(NodeTree2DTest, MovesManyNodesFromBuffersAndUpdatesLargeTreesInParallel) 
     tree->update(&fixture.engine().getJobs());
 
     std::vector<float> world(nodes.size() * NodeTree2D::kTransformFloats);
-    tree->readTransforms(nodes, world);
+    tree->readWorldTransforms(nodes, world);
     EXPECT_FLOAT_EQ(world[0], 2.0F);
     EXPECT_FLOAT_EQ(world[(nodes.size() - 1) * 3], 5999.0F + 2.0F);
     EXPECT_FLOAT_EQ(world[(nodes.size() - 1) * 3 + 1], 3.0F);

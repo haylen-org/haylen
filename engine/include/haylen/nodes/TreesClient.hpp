@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `26577315e3cbc97eb7245efdf187a5b84df02e1f168a10b420c6bb3ce3a12969`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `4d347f57d7be6444e905c63f88d440b1e2286dae9bb5ab37dd1556157d441ebe`.
 #pragma once
 
 #include <cstdint>
@@ -312,10 +312,10 @@ class TreesClient final {
         failure.check(code, kName, "writeTransforms");
     }
 
-    void readTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) const {
+    void readWorldTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->readTransforms(self, tree, nodes.data(), nodes.size(), values, failure.getError());
-        failure.check(code, kName, "readTransforms");
+        const HaylenResult code = table->readWorldTransforms(self, tree, nodes.data(), nodes.size(), values, failure.getError());
+        failure.check(code, kName, "readWorldTransforms");
     }
 
     void update(std::uint64_t tree) const {

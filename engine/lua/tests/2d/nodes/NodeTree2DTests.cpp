@@ -68,7 +68,7 @@ TEST(Nodes2DTest, BuildsSavesAndDestroysTreesFromLua) {
         tree:writeTransforms(list, values)
         tree:update()
         local world = collections.newFloatBuffer(30)
-        tree:readTransforms(list, world)
+        tree:readWorldTransforms(list, world)
         return world[28] .. ' ' .. world[29]
     )"), "10.0 -10.0");
     // clang-format on

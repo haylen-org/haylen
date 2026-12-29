@@ -29,7 +29,7 @@ class NodeTree2D final : public nodes::NodeTree {
   public:
     static constexpr nodes::Dimension kDimension = nodes::Dimension::TwoD;
 
-    // The floats of one node in `writeTransforms` and `readTransforms`: `x`, `y` and the rotation.
+    // The floats of one node in `writeTransforms` and `readWorldTransforms`: `x`, `y` and the rotation.
     static constexpr std::size_t kTransformFloats = 3;
 
     explicit NodeTree2D(Passkey);
@@ -65,7 +65,7 @@ class NodeTree2D final : public nodes::NodeTree {
     void writeTransforms(std::span<const Node2D> nodes, std::span<const float> values);
 
     // Copies the world position and rotation of each node into three floats of the values.
-    void readTransforms(std::span<const Node2D> nodes, std::span<float> values);
+    void readWorldTransforms(std::span<const Node2D> nodes, std::span<float> values);
 
     void beginStep() override;
     void blendSteps(float share) override;

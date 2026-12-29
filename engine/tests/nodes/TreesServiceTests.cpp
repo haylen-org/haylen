@@ -47,7 +47,7 @@ TEST_F(TreesServiceTest, MovesAndReadsManyNodesInOneCallWithoutAllocating) {
     // The first frame of a flock makes the room that the next ones reuse.
     trees.writeTransforms(tree, keys, written.handle());
     trees.update(tree);
-    trees.readTransforms(tree, keys, read.handle());
+    trees.readWorldTransforms(tree, keys, read.handle());
 
     places.set((kNodes - 1) * kFloats + 1, 9.0F);
     std::size_t allocated = 0;
@@ -55,7 +55,7 @@ TEST_F(TreesServiceTest, MovesAndReadsManyNodesInOneCallWithoutAllocating) {
         const test::AllocationTracker tracker;
         trees.writeTransforms(tree, keys, written.handle());
         trees.update(tree);
-        trees.readTransforms(tree, keys, read.handle());
+        trees.readWorldTransforms(tree, keys, read.handle());
         allocated = tracker.getAllocations();
     }
 

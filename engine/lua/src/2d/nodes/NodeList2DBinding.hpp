@@ -8,7 +8,7 @@
 
 namespace haylen::lua::nodes2d {
 
-// Checks the nodes that join a `NodeList2D` of `haylen.nodes2d`, the list that `tree:newNodeList` makes and that `tree:writeTransforms` and `tree:readTransforms` read in place.
+// Checks the nodes that join a `NodeList2D` of `haylen.nodes2d`, the list that `tree:newNodeList` makes and that `tree:writeTransforms` and `tree:readWorldTransforms` read in place.
 class NodeList2DBinding final {
   public:
     // Returns the node at `value`, and raises an error unless it is a live node of the tree at `tree`.

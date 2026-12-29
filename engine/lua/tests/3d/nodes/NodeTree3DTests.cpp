@@ -128,8 +128,8 @@ TEST(Nodes3DTest, MovesManyNodesInOneCall) {
         tree:writeTransforms(list, values, 2)
         tree:update()
         local world = collections.newFloatBuffer(70)
-        tree:readTransforms(list, world)
-        local ok, message = pcall(tree.readTransforms, tree, list, collections.newFloatBuffer(69))
+        tree:readWorldTransforms(list, world)
+        local ok, message = pcall(tree.readWorldTransforms, tree, list, collections.newFloatBuffer(69))
         return world[64] .. ' ' .. world[65] .. ' ' .. world[70] .. ' ' .. tree.updatedCount .. ' ' .. message:match('The transforms.*')
     )"), "10.0 10.0 1.0 11 The transforms of 3D nodes take seven floats for each node.");
     // clang-format on
@@ -154,7 +154,7 @@ TEST(Nodes3DTest, MovesTenThousandNodesInFramesThatAllocateNothing) {
         end
         require('haylen.scene').push({update = function()
             tree:writeTransforms(flock, places)
-            tree:readTransforms(flock, worlds)
+            tree:readWorldTransforms(flock, worlds)
         end})
     )");
     // clang-format on

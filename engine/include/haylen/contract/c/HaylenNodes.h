@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d3415cd3df404d1be1d9ec257ee1378de796d1c3e2debba936629528e963aacb`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `56cd8fcf060c33229cd19ee9c308b996fc0cb309bd76a85bfa89542f7b2ce7d9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -304,7 +304,7 @@ typedef struct HaylenNodesTreesTable {
     // Moves many nodes in one call, which allocates nothing once it held as many. The floats of each node are its place under its parent, `x`, `y` and the rotation in 2D and the position and the quaternion, seven floats, in 3D. It fails before it moves any node.
     HaylenResult (*writeTransforms)(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error);
     // Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`.
-    HaylenResult (*readTransforms)(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error);
+    HaylenResult (*readWorldTransforms)(void* self, uint64_t tree, const uint64_t* nodes, size_t nodesCount, varn_dataview* values, HaylenError* error);
     // Brings the places in the world of the nodes that changed up to date at once, which each frame does on its own after the scenes updated late, so what reads them in the same frame, such as an update of a scene, finds where the nodes stand now.
     HaylenResult (*update)(void* self, uint64_t tree, HaylenError* error);
     // Draws a node where it stands from now on, instead of on its way there between two fixed steps, for a node that jumped to a new place.

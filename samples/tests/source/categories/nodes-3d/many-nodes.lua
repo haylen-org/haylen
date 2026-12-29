@@ -213,7 +213,7 @@ end
 function ManyNodes:placeMeshes()
     self.tree:update()
     self.updated = self.tree.updatedCount
-    self.tree:readTransforms(self.birds, self.worldBuffer)
+    self.tree:readWorldTransforms(self.birds, self.worldBuffer)
     local places, matrices = self.worldBuffer, self.matrices
     for index = 1, #self.birds do
         local x, y, z, qx, qy, qz, qw = places:get((index - 1) * 7 + 1, 7)
@@ -245,9 +245,9 @@ function ManyNodes:callsText()
     local parallel = self.updated >= ManyNodes.parallelCount
     local where = parallel and '[color=#FFFFC93C][b]worker threads[/b][/color]' or 'this thread'
     return table.concat({
-        string.format('tree:writeTransforms(birds)  %5d', #self.birds),
-        string.format('tree:update()                %5d  on %s', self.updated, where),
-        string.format('tree:readTransforms(birds)   %5d', #self.birds),
+        string.format('tree:writeTransforms(birds)      %5d', #self.birds),
+        string.format('tree:update()                    %5d  on %s', self.updated, where),
+        string.format('tree:readWorldTransforms(birds)  %5d', #self.birds),
     }, '\n')
 end
 
@@ -270,7 +270,7 @@ function ManyNodes:source()
         'tree:writeTransforms(birds, locals)',
         'flock.rotation = m.fromAxisAngle(m.up(), math.rad(turn))',
         'tree:update()',
-        'tree:readTransforms(birds, worlds)',
+        'tree:readWorldTransforms(birds, worlds)',
     }
     return table.concat(lines, '\n')
 end

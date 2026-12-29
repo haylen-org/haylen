@@ -417,7 +417,7 @@
           ]
         },
         {
-          "name": "readTransforms",
+          "name": "readWorldTransforms",
           "documentation": "Reads where many nodes stand in the world, with their parents, in one call, which allocates nothing once it held as many. The floats of each node are those of `writeTransforms`.",
           "thread": "frame",
           "errors": ["notFound", "stale", "invalid"],

@@ -56,7 +56,7 @@ class TreesService final : public TreesProvider {
     void findTagged(std::uint64_t tree, std::string_view tag, HaylenSink nodes) override;
     [[nodiscard]] HaylenInstance getNode(std::uint64_t tree, std::uint64_t node) override;
     void writeTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) override;
-    void readTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) override;
+    void readWorldTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) override;
     void update(std::uint64_t tree) override;
     void resetInterpolation(std::uint64_t tree, std::uint64_t node) override;
     void addComponent(std::uint64_t tree, std::uint64_t node, std::string_view type, const core::Variant& options) override;

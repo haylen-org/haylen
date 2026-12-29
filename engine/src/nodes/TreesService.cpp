@@ -129,12 +129,12 @@ void TreesService::writeTransforms(std::uint64_t tree, std::span<const std::uint
     // clang-format on
 }
 
-void TreesService::readTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) {
+void TreesService::readWorldTransforms(std::uint64_t tree, std::span<const std::uint64_t> nodes, varn_dataview* values) {
     const std::shared_ptr<NodeTree> found = NodeKeys::requireTree(plugin, tree);
     // clang-format off
     core::ContractError::asInvalidResult([&] {
         core::FloatBuffer floats(varn::dataview::DataView::share(values));
-        objectsOf(*found).readTransforms(*found, nodes, floats.getValues());
+        objectsOf(*found).readWorldTransforms(*found, nodes, floats.getValues());
     });
     // clang-format on
 }

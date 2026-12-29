@@ -592,7 +592,7 @@ TEST_F(NodeTree3DTest, MovesAndReadsManyNodesInOneCall) {
     tree->writeTransforms(nodes, values);
 
     std::vector<float> read(nodes.size() * NodeTree3D::kTransformFloats);
-    tree->readTransforms(nodes, read);
+    tree->readWorldTransforms(nodes, read);
     EXPECT_FLOAT_EQ(read[0], 1.0F);
     EXPECT_FLOAT_EQ(read[1], 10.0F);
     expectNear(math::Quat{read[3], read[4], read[5], read[6]}, {});
@@ -611,7 +611,7 @@ TEST_F(NodeTree3DTest, MovesAndReadsManyNodesInOneCall) {
     std::fill(moved.begin() + 10, moved.begin() + 14, 0.0F);
     EXPECT_THROW(tree->writeTransforms(nodes, moved), std::invalid_argument);
     EXPECT_FLOAT_EQ(nodes[0].getX(), 1.0F);
-    EXPECT_THROW(tree->readTransforms(nodes, std::span<float>(read).first(13)), std::invalid_argument);
+    EXPECT_THROW(tree->readWorldTransforms(nodes, std::span<float>(read).first(13)), std::invalid_argument);
 }
 
 // Every way into a node refuses a value that no node can hold where it is written, with the node, the property and the value, and changes nothing.

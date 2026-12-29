@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `fa0b522907c2c4ad6a618c1f9deb8da63769cb4c9c96cf1b1757811affa63076`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d4eb0f4aa931a215ecd61d94cf045e7ed68b95317d19f353dada4291c1119624`.
 #pragma once
 
 #include <functional>
@@ -31,7 +31,7 @@ class FakeNodesTrees final : public haylen::nodes::TreesProvider {
         std::function<void(std::uint64_t tree, std::string_view tag, HaylenSink nodes)> findTagged;
         std::function<HaylenInstance(std::uint64_t tree, std::uint64_t node)> getNode;
         std::function<void(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values)> writeTransforms;
-        std::function<void(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values)> readTransforms;
+        std::function<void(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values)> readWorldTransforms;
         std::function<void(std::uint64_t tree)> update;
         std::function<void(std::uint64_t tree, std::uint64_t node)> resetInterpolation;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view type, const haylen::core::Variant& options)> addComponent;
@@ -174,10 +174,10 @@ class FakeNodesTrees final : public haylen::nodes::TreesProvider {
         }
     }
 
-    void readTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) override {
-        calls.emplace_back("readTransforms");
-        if (answers.readTransforms) {
-            answers.readTransforms(tree, nodes, values);
+    void readWorldTransforms(std::uint64_t tree, std::span<const uint64_t> nodes, varn_dataview* values) override {
+        calls.emplace_back("readWorldTransforms");
+        if (answers.readWorldTransforms) {
+            answers.readWorldTransforms(tree, nodes, values);
         }
     }
 
