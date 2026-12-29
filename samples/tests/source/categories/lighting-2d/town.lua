@@ -37,8 +37,8 @@ end
 function Town:init()
     self.scenery = assets.load(Town.atlas, 'spriteAtlas2d', {filter = 'linear'})
     self.props = assets.texture(Town.propTiles, {filter = 'linear'})
-    self.hills = assets.texture('camera-2d/hills.png', {filter = 'linear', wrap = 'repeat'})
-    self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear', wrap = 'repeat'})
+    self.hills = assets.texture('camera-2d/hills.png', {filter = 'linear', wrapU = 'repeat'})
+    self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear', wrapU = 'repeat'})
 
     -- A white sky that fades out toward the horizon, which the color of the hour tints over the color of the horizon.
     local fade = graphics.newImage(4, 256)
@@ -92,13 +92,13 @@ function Town:sky(zenith, horizon, bottom)
     graphics2d.draw(self.fade, area.x, area.y, {width = area.width, height = bottom - area.y, pivotX = 0, pivotY = 0, color = zenith, layer = -19, unshaded = true})
 end
 
--- Repeats a strip of scenery across the canvas with its bottom edge on `bottom` and the height `height`, as one sprite whose source reaches over as many copies of its repeating texture as the canvas needs. The source keeps half a texel inside the top and bottom rows, since the texture repeats and the linear filter would otherwise blend the bottom row of the strip into its top edge.
+-- Repeats a strip of scenery across the canvas with its bottom edge on `bottom` and the height `height`, as one sprite whose source reaches over as many copies of its repeating texture as the canvas needs. The texture repeats across alone, since its smaller copies would otherwise blend the bottom row of the strip into a line along its top edge.
 function Town.strip(texture, bottom, height, layer, color)
     local area = graphics2d.canvasBounds()
     local width = texture.width * height / texture.height
     local left = math.floor(area.x / width) * width
     local span = area:right() - left
-    local source = {0, 0.5, texture.width * span / width, texture.height - 1}
+    local source = {0, 0, texture.width * span / width, texture.height}
     graphics2d.draw(texture, left, bottom - height, {source = source, width = span, height = height, pivotX = 0, pivotY = 0, layer = layer, color = color})
 end
 

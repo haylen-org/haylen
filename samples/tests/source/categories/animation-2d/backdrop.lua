@@ -4,7 +4,7 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local linear = {filter = 'linear'}
-local repeating = {filter = 'linear', wrap = 'repeat'}
+local repeating = {filter = 'linear', wrapU = 'repeat'}
 
 local Backdrop = haylen.class('Backdrop')
 

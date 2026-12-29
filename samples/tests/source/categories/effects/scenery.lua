@@ -23,7 +23,7 @@ Scenery.nightTint = '#FF5C6A9E'
 Scenery.starCount = 70
 
 function Scenery:init()
-    local linear, repeating = {filter = 'linear'}, {filter = 'linear', wrap = 'repeat'}
+    local linear, repeating = {filter = 'linear'}, {filter = 'linear', wrapU = 'repeat'}
     self.clouds = assets.texture('camera-2d/clouds.png', linear)
     self.mountains = assets.texture('camera-2d/mountains.png', repeating)
     self.hills = assets.texture('camera-2d/hills.png', repeating)

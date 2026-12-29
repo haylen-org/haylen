@@ -47,8 +47,8 @@ input.addGlyphSet(function(request) return pictures[request.binding] end, {owner
 
 function OwnInput:enter()
     local linear = {filter = 'linear', mipmaps = true}
-    -- The strips repeat without mipmaps, whose small levels would mix their bottom row into their top edge.
-    local strip = {filter = 'linear', wrap = 'repeat'}
+    -- The strips repeat across alone, since their smaller copies would otherwise mix their bottom row into their top edge.
+    local strip = {filter = 'linear', wrapU = 'repeat'}
     self.clouds, self.mountains = assets.texture('camera-2d/clouds.png', strip), assets.texture('camera-2d/mountains.png', strip)
     self.hills, self.grass = assets.texture('camera-2d/hills.png', strip), assets.texture('camera-2d/ground.png', strip)
     self.tower, self.sail = assets.texture('plugins/windmill-tower.png', linear), assets.texture('plugins/windmill-sail.png', linear)
@@ -177,10 +177,10 @@ function OwnInput:update(dt)
     self:status(string.format('Circles %d, the windmill turns at %.1f radians per second', self.circles, self.speed))
 end
 
--- Repeats a painted strip across the play area with its bottom edge at `bottom`, `shift` units to the left. The source stays one unit inside the top and bottom rows, which the repeat would otherwise blend into each other.
+-- Repeats a painted strip across the play area with its bottom edge at `bottom`, `shift` units to the left.
 function OwnInput.strip(texture, bottom, height, width, layer, shift)
     local scale = texture.height / height
-    graphics2d.draw(texture, 0, bottom - height, {source = {(shift or 0) * scale, scale, width * scale, texture.height - scale * 2}, width = width, height = height, pivotX = 0, pivotY = 0, layer = layer})
+    graphics2d.draw(texture, 0, bottom - height, {source = {(shift or 0) * scale, 0, width * scale, texture.height}, width = width, height = height, pivotX = 0, pivotY = 0, layer = layer})
 end
 
 function OwnInput:draw(area)
