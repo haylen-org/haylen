@@ -15,7 +15,7 @@ class Unused3D:
     MENTION = re.compile(rb"haylen[./]gltf|haylen/3d/|[a-z]3[dD]\b|[\"']3d[\"']")
     # The suffixes of the files whose text may use 3D: scripts, the data of scenes and the native code of every platform.
     TEXT = frozenset({".lua", ".json", ".cs", ".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".mm", ".swift", ".kt", ".java", ".js", ".mjs"})
-    # The code and data that the plugins of 3D add to a Release app, which the download compresses, as `docs/tools/distribution.md` measures.
+    # The code and data that the plugins of 3D add to a Release app of Android, which the download compresses, as `docs/tools/distribution.md` measures.
     PROGRAM_SIZE = 23_500_000
     DOWNLOAD_SIZE = 9_200_000
 
@@ -26,7 +26,7 @@ class Unused3D:
             return []
         removal = ", ".join(f'"{name}"' for name in BuiltInPlugins.ROOTS_3D)
         return [
-            f'The app carries the 3D of Haylen and uses nothing of it, about {Unused3D.PROGRAM_SIZE / 1_000_000:.1f} MB of its program and {Unused3D.DOWNLOAD_SIZE / 1_000_000:.1f} MB of its download in a Release build. Leave it out with "engine": {{"remove": [{removal}]}} in `{app.origin}`.'
+            f'The app carries the 3D of Haylen and uses nothing of it. In a Release build for Android it takes about {Unused3D.PROGRAM_SIZE / 1_000_000:.1f} MB of the app and {Unused3D.DOWNLOAD_SIZE / 1_000_000:.1f} MB of its download, and every other platform carries it too. Leave it out with "engine": {{"remove": [{removal}]}} in `{app.origin}`.'
         ]
 
     @staticmethod

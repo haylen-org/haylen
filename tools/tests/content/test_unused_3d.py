@@ -25,7 +25,7 @@ class Unused3DTest:
     def test_an_app_of_2d_that_carries_3d_hears_what_it_weighs_and_the_lines_that_leave_it_out(self, tmp_path: Path):
         notes = Unused3DTest.notes(tmp_path, {"source/main.lua": "local graphics2d = require('haylen.graphics2d')\ngraphics2d.setClearColor('#3D4F60')\n"}, {"graphics3d": {"features": []}})
         assert len(notes) == 1
-        assert "about 23.5 MB of its program and 9.2 MB of its download" in notes[0]
+        assert "for Android it takes about 23.5 MB of the app and 9.2 MB of its download" in notes[0]
 
         # The lines of the note leave the whole of 3D out.
         engine = json.loads("{" + notes[0][notes[0].index('"engine"') : notes[0].rindex("}") + 1] + "}")
