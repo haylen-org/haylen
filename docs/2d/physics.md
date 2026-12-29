@@ -281,6 +281,8 @@ A display that refreshes 120 or 144 times per second shows several frames for ea
 
 Interpolation fixes this. A world created with `interpolate = true` records the transforms of the last two steps of every body that moved. It then draws each body between them, by the interpolation of the frame that [`haylen.interpolation()`](../lua-api/haylen.md#hayleninterpolation) returns. Read one body with [`body:renderTransform()`](../lua-api/physics2d.md#bodyrendertransform), which returns its blended `x`, `y` and `rotation`. Read thousands of bodies into a float buffer in one call with [`world:readTransforms(bodies, buffer, 1, true)`](../lua-api/physics2d.md#worldreadtransformsbodies-buffer-first-interpolated), whose bodies are a list of the world that [`world:newBodyList`](../lua-api/physics2d.md#worldnewbodylistbodies) makes and the engine reads in place.
 
+Slow motion needs interpolation on every display. The time scale never changes the length of a step, since steps of one length are what makes a simulation repeat exactly. So at a scale of `0.2`, a world of 60 steps per second steps 12 times in a second, and bodies drawn where they are move 12 times in it. With interpolation they glide between those steps.
+
 Interpolated bodies show up to one fixed step behind the simulation, which nobody notices at 60 steps per second. A body that a teleport placed shows where it is, so a respawn never slides across the screen. Interpolation has a small cost. Reading the interpolated transforms of 5000 bodies takes 0.043 milliseconds, against 0.026 without. Recording them also costs a little in each step. So a world that draws only static or slow bodies leaves interpolation off.
 
 ```lua

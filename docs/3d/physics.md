@@ -1036,6 +1036,8 @@ In C++, `physics3d::Senses3D` holds the senses of one world, and each `Sight3D` 
 
 A world steps at the fixed rate of the app, and the screen refreshes at its own rate, so a body drawn where it is jumps a little when frames and steps do not line up. A world made with `interpolate` keeps the transforms of the last two steps of every body that moves, and `body:renderTransform` and `world:readTransforms` with `interpolated` give each body between them by how far the frame is into the next step.
 
+Slow motion needs `interpolate` on every display. The time scale never changes the length of a step, since steps of one length are what makes a simulation repeat exactly. So at a scale of `0.2`, a world of 60 steps per second steps 12 times in a second, and bodies drawn where they are move 12 times in it.
+
 ```lua
 local world = physics3d.world(scene.world(self), {interpolate = true})
 

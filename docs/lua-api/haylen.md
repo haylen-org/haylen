@@ -179,7 +179,9 @@ Sets the speed of app time. A `scale` of `0.5` plays at half speed, `0` freezes 
 
 The scale changes `haylen.delta()`, `haylen.elapsed()`, the `dt` of scene updates, and the timers and tweens that are not `unscaled`. It does not change `haylen.unscaledDelta()`. A frozen app still calls its updates, with a `dt` of zero. To stop only what a pause should stop, use [`haylen.setPaused`](#haylensetpausedpaused) instead.
 
-Fixed updates keep their step length but run less or more often, so a physics world that steps in `fixedUpdate` slows down with the rest of the app. A frame runs at most 240 fixed steps. A scale so large that a frame owes more drops the rest instead of holding the frame up.
+Fixed updates keep their step length but run less or more often, so a physics world that steps in `fixedUpdate` slows down with the rest of the app. A frame runs at most `config.maxFixedSteps` fixed steps. A scale so large that a frame owes more drops the rest instead of holding the frame up.
+
+Slow motion therefore needs interpolation: at a scale of `0.2` the 60 steps of a second become 12, and whatever `fixedUpdate` moves would stand still between them. Set `interpolate` on the [2D nodes](../2d/nodes.md#smooth-motion-of-the-fixed-step), the [3D nodes](../3d/nodes.md#smooth-motion-of-the-fixed-step) and the worlds of [2D physics](../2d/physics.md#smooth-drawing-between-fixed-steps) and [3D physics](../3d/physics.md#smooth-drawing-between-fixed-steps) that slow motion shows, which then move in every frame. A press of the player also waits for the next step, up to 83 milliseconds at that scale, so read the input that has to answer at once in `update`.
 
 ```lua
 local haylen = require('haylen')
