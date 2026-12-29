@@ -85,15 +85,19 @@ class PageShadersTest:
             versions.add(index["bloom3d"]["version"])
         assert len(versions) == 2
 
-    @pytest.mark.parametrize("damage", [lambda package: b"short", lambda package: package[:-1], lambda package: package[:20] + b"x" * 40 + package[60:]])
-    def test_refuses_a_damaged_package(self, tmp_path: Path, damage):
+    @pytest.mark.parametrize(
+        ("past", "damage"),
+        [
+            ({}, lambda package: b"short"),
+            ({}, lambda package: package[:-1]),
+            ({}, lambda package: package[:20] + b"x" * 40 + package[60:]),
+            ({"chunk": 2}, lambda package: package),
+            ({"dictionary": 2}, lambda package: package),
+        ],
+    )
+    def test_refuses_a_damaged_package_and_one_that_names_a_part_past_its_lists(self, tmp_path: Path, past: dict[str, int], damage):
         with pytest.raises(BuildError, match="haylen sdk build --target web"):
-            PageShadersTest.write(tmp_path, {"bloom3d": damage(PageShadersTest.package("bloom3d", "bloom"))})
-
-    @pytest.mark.parametrize("past", [{"chunk": 2}, {"dictionary": 2}])
-    def test_refuses_a_package_that_names_a_part_past_its_lists(self, tmp_path: Path, past: dict[str, int]):
-        with pytest.raises(BuildError, match="haylen sdk build --target web"):
-            PageShadersTest.write(tmp_path, {"bloom3d": PageShadersTest.package("bloom3d", "bloom", **past)})
+            PageShadersTest.write(tmp_path, {"bloom3d": damage(PageShadersTest.package("bloom3d", "bloom", **past))})
 
     def test_every_surface_shader_of_the_engine_downloads_on_its_own(self):
         header = (Repository.ENGINE / "include" / "haylen" / "3d" / "graphics" / "Shaders3D.hpp").read_text(encoding="utf-8")

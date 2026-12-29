@@ -152,20 +152,6 @@ TEST_F(RouterTest, OpensALinkWithTheScreensOfItsParentsInItsTab) {
     EXPECT_THROW(router->open("music://nowhere"), std::invalid_argument);
 }
 
-// A link that opens the app reaches the router through `linkOpened`, and a link that no route matches is told and leaves the app as it is.
-TEST_F(RouterTest, OpensTheLinksThatOpenTheApp) {
-    const std::shared_ptr<NavigationTabs> tabs = createTabs();
-    const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .schemes = {"music"}});
-    std::vector<std::string> missed;
-    static_cast<void>(router->unmatched.connect([&missed](const std::string& url) { missed.push_back(url); }));
-
-    getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://artist/7"});
-    getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://lost/7"});
-    frames(30);
-    EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"7\"");
-    EXPECT_EQ(missed, (std::vector<std::string>{"music://lost/7"}));
-}
-
 // The link that launched the app arrives before the app creates its router, such as while its first scene loads, and the first router that opens links opens it once, after the state it restored.
 TEST_F(RouterTest, OpensTheLinkThatLaunchedTheAppOnceTheRouterStarts) {
     getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://lost/1"});
@@ -249,7 +235,7 @@ TEST_F(RouterTest, SavesAndRestoresTheStateOfTheNavigation) {
     EXPECT_EQ(getNavigation().getPresentations().size(), 1U);
 }
 
-// A link that no route reads, such as one whose query does not read as its type, is told like a link that no route matches, and the links after it still open.
+// A link that opens the app reaches the router through `linkOpened`. One that no route reads, such as one whose query does not read as its type, is told like a link that no route matches, and the links after it still open.
 TEST_F(RouterTest, TellsALinkThatNoRouteReadsAndOpensTheNextOne) {
     const std::shared_ptr<NavigationTabs> tabs = createTabs();
     const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .schemes = {"music"}});
