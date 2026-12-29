@@ -94,14 +94,12 @@ jobs:
       - name: Join the slices
         uses: ./.github/actions/android-sdk
 
-  # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader.
-  android-gpu:
+  # The GPU tests of Android, the test app of the ABI of the emulator, which the jobs `android-gpu` run. The tests build for the virtual device that they run on, so the job creates it too.
+  android-gpu-program:
     if: ${{ inputs.jobs != 'dependent' }}
-    name: Android GPU Tests
+    name: Android GPU Program
     runs-on: ubuntu-latest
-    timeout-minutes: 350
-    env:
-      HAYLEN_TEST_GPU_SOFTWARE: "1"
+    timeout-minutes: 300
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -112,31 +110,113 @@ jobs:
           shaders: android-debug
           ndk: "true"
           android: "true"
-          gradle: android-gpu
       - name: Set up the emulator
         uses: ./.github/actions/android-emulator
         with:
           image: default
           name: haylen-gpu-tests
-      # Each graphics API runs in an emulator of its own, and each step after a failure of the one before it too, so an API that ends the emulator hides neither the results of the other one nor those of the Android libraries.
       - name: Program of the GPU tests
         id: shaders
-        timeout-minutes: 200
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
-      # The command ends a run of the tests after an hour and prints each test as it starts, so a test that never ends is the last one in the log.
-      - name: GPU tests on Vulkan
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api vulkan
-      - name: GPU tests on OpenGL ES
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api openGlEs
+      - name: Hand over the test app
+        uses: ./.github/actions/sdk
+        with:
+          name: android-gpu-program
+          folder: build/engine/android-gpu-tests-x86_64-debug/apk/haylen-gpu-tests.apk
+          upload: "true"
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+        if: ${{ !cancelled() }}
+        with:
+          outcome: ${{ job.status }}
+
+  # The emulator of an x86-64 image runs on the KVM of the runner and draws through SwiftShader. The tests of one graphics API take longer than the hour that a run of them may last, so each API runs in three shards, which together run every test once, each in an emulator of its own.
+  android-gpu:
+    name: Android GPU Tests on ${{ matrix.name }} (${{ matrix.shard }})
+    needs: android-gpu-program
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'dependent' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [vulkan, openGlEs]
+        shard: [1/3, 2/3, 3/3]
+        include:
+          - api: vulkan
+            name: Vulkan
+          - api: openGlEs
+            name: OpenGL ES
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      HAYLEN_TEST_GPU_SOFTWARE: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          android: "true"
+      - name: Take the test app
+        uses: ./.github/actions/sdk
+        with:
+          name: android-gpu-program
+      - name: Set up the emulator
+        uses: ./.github/actions/android-emulator
+        with:
+          image: default
+          name: haylen-gpu-tests
+      - name: GPU tests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --gpu --target android --run-only --graphics-api ${{ matrix.api }} --shard ${{ matrix.shard }}
+      # An emulator that ends without a crash report of its own was ended by the kernel, which only the log of the runner tells.
+      - name: Print the last lines of the kernel log
+        if: failure()
+        run: sudo dmesg | tail -n 60
+      - name: Keep the logs of the emulator
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-gpu-logs-${{ matrix.api }}-${{ strategy.job-index }}
+          path: build/logs/android-*
+          retention-days: 3
+          if-no-files-found: ignore
+      - name: Save the caches
+        uses: ./.github/actions/caches
+        if: ${{ !cancelled() }}
+        with:
+          outcome: ${{ job.status }}
+
+  # The tests of the Android libraries of the engine on the Java of the runner and on the emulator. Their test library compiles the same sources as the GPU tests, so the job starts after them and takes its objects from the compiler cache.
+  android-libraries:
+    name: Android Library Tests
+    needs: android-gpu-program
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'dependent' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          dependencies: android-gpu
+          shaders: android-debug
+          ndk: "true"
+          android: "true"
+          gradle: android-libraries
+      - name: Set up the emulator
+        uses: ./.github/actions/android-emulator
+        with:
+          image: default
+          name: haylen-library-tests
       - name: Tests of the Android libraries
-        if: ${{ !cancelled() && steps.shaders.outcome != 'skipped' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --libraries --target android
       # An emulator that ends without a crash report of its own was ended by the kernel, which only the log of the runner tells.
       - name: Print the last lines of the kernel log
@@ -146,7 +226,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: android-gpu-logs
+          name: android-libraries-logs
           path: build/logs/android-*
           retention-days: 3
           if-no-files-found: ignore

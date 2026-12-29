@@ -17,6 +17,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
+from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_ndk import AndroidNdk
 from haylen.toolchains.android_sdk import AndroidSdk
@@ -24,7 +25,7 @@ from haylen.toolchains.java import Java
 
 
 class AndroidGpuTests:
-    """Builds the GPU tests for the ABI of an Android device as the library of a NativeActivity, since a program that adb starts reaches the Vulkan driver of some devices only from an app. An APK carries the library with the reference images as assets, runs the tests once it starts, writes their output to the log and their results into its files, and quits with their status. The run installs it, prints what the tests print, copies their results and the images of the scenes that differ into the tree and uninstalls it."""
+    """Builds the GPU tests for the ABI of an Android device as the library of a NativeActivity, since a program that adb starts reaches the Vulkan driver of some devices only from an app. An APK carries the library with the reference images as assets, runs the tests once it starts, writes their output to the log and their results into its files, and quits with their status. The run installs it, prints what the tests print, copies their results and the images of the scenes that differ into the tree and uninstalls it. The machine that builds the APK and those that run its shards may be others."""
 
     APP = "com.haylen.app.gputests"
     LOG_TAG = "haylen-gpu-tests"
@@ -33,6 +34,7 @@ class AndroidGpuTests:
     MANIFEST = Repository.ENGINE / "tests" / "gpu" / "android" / "AndroidManifest.xml"
     REFERENCES = Repository.ENGINE / "tests" / "data" / "gpu"
     LIBRARY = "libhaylen-gpu-tests.so"
+    APK = "haylen-gpu-tests.apk"
     # The key only signs the test app of a build tree, so its password keeps nothing secret.
     KEY_PASSWORD = "haylen-gpu-tests"
     KEY_SIZE = 2048
@@ -55,19 +57,33 @@ class AndroidGpuTests:
         """The configure command of the tree of an ABI, which builds the library of the test app alone."""
         return tree.command(configuration, "-G", "Ninja", *AndroidNdk(self.sdk).cmake_options(abi), *EngineTree.ONLY_TESTS)
 
+    def tree(self, configuration: str, abi: str) -> EngineTree:
+        return EngineTree(self.context, f"android-gpu-tests-{abi}-{configuration.lower()}")
+
     def build(self, configuration: str, requested: str | None) -> EngineTree:
-        """Builds the library of the tests for the ABI of the device that they will run on, without starting an emulator."""
+        """Builds the APK of the test app for the ABI of the device that the tests will run on, without starting an emulator."""
         abi = AndroidTestDevice(self.context, self.sdk, requested).abi()
-        tree = EngineTree(self.context, f"android-gpu-tests-{abi}-{configuration.lower()}")
+        tree = self.tree(configuration, abi)
         tree.ensure(self.configure_command(tree, abi, configuration))
         tree.build([DesktopGpuTests.TARGET], configuration)
+        self.package(tree.folder, abi)
         return tree
 
-    def run(self, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
+    def run(self, configuration: str, api: str | None, requested: str | None, shard: SuiteShard | None = None) -> dict[str, object]:
+        self.build(configuration, requested)
+        return self.run_built(configuration, api, requested, shard)
+
+    def run_built(self, configuration: str, api: str | None, requested: str | None, shard: SuiteShard | None = None) -> dict[str, object]:
+        """Runs the test app whose APK a build left in the tree, or that another machine built and handed over."""
         device = AndroidTestDevice(self.context, self.sdk, requested)
         abi = device.abi()
-        tree = self.build(configuration, requested)
-        apk = self.package(tree.folder, abi)
+        tree = self.tree(configuration, abi)
+        apk = tree.folder / "apk" / AndroidGpuTests.APK
+        if not apk.is_file():
+            raise BuildError(
+                f'The GPU tests of Android are not at `{Repository.shown(apk)}`. Build them with "haylen engine test --gpu --target android --build-only", or take that file from the machine that built them.'
+            )
+        environment = {**self.context.environment, **(shard.google_test_variables() if shard else {})}
 
         output = tree.folder / "gpu-test-output"
         Folders.remove(output)
@@ -76,10 +92,11 @@ class AndroidGpuTests:
             self.bridge.install_test_app(serial, AndroidGpuTests.APP, apk)
             self.print_renderer(serial)
             try:
+                tests = f'the shard "{shard.describe()}" of the GPU tests of Android' if shard else "the GPU tests of Android"
                 where = f'on "{api}" on "{serial}"' if api else f'on every device of the build on "{serial}"'
-                self.context.terminal.step(f"Running the GPU tests of Android {where}")
+                self.context.terminal.step(f"Running {tests} {where}")
                 self.context.process.run(self.bridge.command(serial, "logcat", "-b", "crash", "-c"))
-                self.context.process.run(self.launch_command(serial, api, self.context.environment))
+                self.context.process.run(self.launch_command(serial, api, environment))
                 self.follow(serial)
                 self.print_crash(serial)
             finally:
@@ -91,7 +108,7 @@ class AndroidGpuTests:
         if problem:
             raise BuildError(problem)
         self.context.terminal.success("The GPU tests of Android passed.")
-        return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "output": str(output)}
+        return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "shard": shard.describe() if shard else None, "output": str(output)}
 
     def package(self, folder: Path, abi: str, library: str | None = LIBRARY) -> Path:
         """Packages the library of the program of the test app, the GPU tests or a benchmark that draws, without its debug information, which the build strips, the reference images and the shader packages of 3D of the tree into the APK of the test app, aligned and signed with a key that the tree keeps. The manifest names the library of the GPU tests, so the library of another program goes into the APK under that name, and an APK without a library, which installs and never starts, stands for the app of a run that only pushes programs, as Device Farm asks for one."""
@@ -120,7 +137,7 @@ class AndroidGpuTests:
                 [*generate, "-keysize", str(AndroidGpuTests.KEY_SIZE), "-validity", str(AndroidGpuTests.KEY_DAYS), "-dname", "CN=Haylen GPU Tests", "-storepass:env", "HAYLEN_KEY_PASSWORD"],
                 env=environment,
             )
-        signed = apk / "haylen-gpu-tests.apk"
+        signed = apk / AndroidGpuTests.APK
         self.context.process.run([self.sdk.build_tool("apksigner"), "sign", "--ks", key, "--ks-pass", "env:HAYLEN_KEY_PASSWORD", "--out", signed, aligned], env=environment)
         return signed
 

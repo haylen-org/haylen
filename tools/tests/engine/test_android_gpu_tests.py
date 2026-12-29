@@ -11,8 +11,10 @@ import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.core.process import Process
+from haylen.core.repository import Repository
 from haylen.engine.android_gpu_tests import AndroidGpuTests
 from haylen.engine.android_test_device import AndroidTestDevice
+from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.android_sdk import AndroidSdk
 from tests.support.recorded_commands import RecordedCommands
 
@@ -65,6 +67,28 @@ class AndroidGpuTestsTest:
         assert command[10:12] == ["--esa", "environment"]
         assert shlex.split(command[12]) == ["GTEST_FILTER=GpuBlendTest.*:Gpu*Test.Draws*,GTEST_PROBE=a\\,b,HAYLEN_TEST_GRAPHICS_API=vulkan"]
         assert "--esa" not in tests.launch_command("SERIAL", None, {"HOME": "/home/me"})
+
+    def test_a_shard_runs_the_app_that_another_machine_built_and_builds_nothing(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path)
+        monkeypatch.setattr(AndroidTestDevice, "abi", lambda self: "x86_64")
+        monkeypatch.setattr(AndroidTestDevice, "__enter__", lambda self: "SERIAL")
+        monkeypatch.setattr(AndroidTestDevice, "__exit__", lambda self, *failure: None)
+        monkeypatch.setattr(AndroidGpuTests, "copy_results", lambda self, serial, output: None)
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
+        tests = AndroidGpuTests(recorded.context)
+        with pytest.raises(BuildError, match='Build them with "haylen engine test --gpu --target android --build-only"'):
+            tests.run_built("Debug", "vulkan", None, SuiteShard(2, 3))
+        assert not recorded.commands
+
+        apk = tmp_path / "android-gpu-tests-x86_64-debug" / "apk" / AndroidGpuTests.APK
+        apk.parent.mkdir(parents=True)
+        apk.touch()
+        with pytest.raises(BuildError, match="quit before it wrote its results"):
+            tests.run_built("Debug", "vulkan", None, SuiteShard(2, 3))
+        [installed] = [command for command in recorded.commands if "install" in command]
+        assert installed[-1] == str(apk)
+        [started] = [command for command in recorded.commands if "start" in command]
+        assert shlex.split(started[-1]) == ["GTEST_SHARD_INDEX=1,GTEST_TOTAL_SHARDS=3,HAYLEN_TEST_GRAPHICS_API=vulkan"]
 
     @staticmethod
     def packages(listed: str, command: list[str]) -> str:
