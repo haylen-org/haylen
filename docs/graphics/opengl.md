@@ -27,7 +27,9 @@ The context stays current on the frame thread for the whole life of the device. 
 
 When the window goes away, such as an Android app in the background, the platform keeps the context and calls `detachSurface`. A pass into the swapchain then records nothing. `attachSurface` takes the same context back with its new drawable, so no object is lost.
 
-The device keeps the state that it set and sends no call that would repeat it, with two exceptions around the default framebuffer, which has the name `0` in every drawable. Every pass into a window binds it and sends its viewport and its scissor again, since the name does not tell whether the drawable under it changed. And before the device deletes a framebuffer that the context draws into, it binds the default one. OpenGL does that by itself, but the driver of the Adreno 610 on Android 10 only says that it did: from then on the draws into the window vanish without an error, until the context binds the default framebuffer itself.
+The device keeps the state that it set and sends no call that would repeat it, with two exceptions around the default framebuffer, which has the name `0` in every drawable. Every pass into a window binds it and sends its viewport and its scissor again, since the name does not tell whether the drawable under it changed. And before the device deletes a framebuffer that the context draws into, it binds the default one.
+
+The rule for every context is to leave a framebuffer before you delete it. OpenGL binds the default one by itself when a bound framebuffer goes, but the driver of the Adreno 610 on Android 10 only says that it did. It goes on with the deleted framebuffer, so the draws into the window vanish until the context binds the default framebuffer itself. The frames show no error. Only the debug output of the context names the fault: after the device tried a framebuffer of two views, the driver reports `Mismatch between shader number of views and FBO number of views` at every draw into the window.
 
 ## Shaders
 
