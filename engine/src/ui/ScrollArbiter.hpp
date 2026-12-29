@@ -155,6 +155,11 @@ class ScrollArbiter final {
         return held.has_value();
     }
 
+    // Whether the frames still follow a finger that the UI held, which is down or lifted since the last frame read it.
+    [[nodiscard]] bool isFollowingFinger() const noexcept {
+        return held.has_value() || !lifts.empty();
+    }
+
     // Whether the finger that the UI held lifted as a tap before this frame, which then presses what it tapped.
     [[nodiscard]] bool hasHeldTap() const noexcept {
         return heldTap;
@@ -209,6 +214,13 @@ class ScrollArbiter final {
         bool travelled = false;
     };
 
+    // A held finger that lifted after it travelled, with its speeds at that moment, which the next frames read.
+    struct Lift {
+        HeldFinger finger;
+        math::Vec2 velocity;
+        math::Vec2 settledVelocity;
+    };
+
     struct Offer {
         ItemStack::Id area = 0;
         float size = 0.0F;
@@ -252,6 +264,9 @@ class ScrollArbiter final {
     [[nodiscard]] static bool isEmpty(const Wheel& value) noexcept;
 
     void readPress(const PointerFrame& frame);
+
+    // The press of a held finger in this frame, from where the last frame read it.
+    [[nodiscard]] static Press follow(HeldFinger& finger, math::Vec2 velocity) noexcept;
 
     // Forms the chain of the area that took the drag from the areas that offered along its axis, the innermost first.
     void linkDrag();
@@ -302,12 +317,10 @@ class ScrollArbiter final {
     std::vector<Offer> wheelOffers;
     Press press;
     std::optional<HeldFinger> held;
-    bool pendingHeldLift = false;
+    std::vector<Lift> lifts;
     bool pendingHeldTap = false;
     bool heldTap = false;
     VelocityTracker heldTracker;
-    std::optional<math::Vec2> liftVelocity;
-    std::optional<math::Vec2> liftSettledVelocity;
     VelocityTracker trackpad;
     math::Vec2 trackpadTravel;
     double trackpadTime = 0.0;

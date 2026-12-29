@@ -17,9 +17,9 @@ PointerQueue::State PointerQueue::readState(const PointerFrame& frame) noexcept 
 
 PointerQueue::State PointerQueue::findLatest(const PointerFrame& frame) const noexcept {
     State state = readState(frame);
-    for (const PointerFrame::Input& input : entries) {
-        if (input.kind == PointerFrame::Input::Kind::Position || input.kind == PointerFrame::Input::Kind::Handover) {
-            state.position = input.position;
+    for (const std::optional<PointerFrame::Input>& input : entries) {
+        if (input && (input->kind == PointerFrame::Input::Kind::Position || input->kind == PointerFrame::Input::Kind::Handover)) {
+            state.position = input->position;
         }
     }
 
@@ -36,7 +36,7 @@ void PointerQueue::push(const PointerFrame::Input& input, const PointerFrame& fr
 }
 
 bool PointerQueue::hasButton() const noexcept {
-    return std::ranges::any_of(entries, [](const PointerFrame::Input& input) { return input.kind == PointerFrame::Input::Kind::Button; });
+    return std::ranges::any_of(entries, [](const std::optional<PointerFrame::Input>& input) { return input && input->kind == PointerFrame::Input::Kind::Button; });
 }
 
 std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& frame) {
@@ -46,7 +46,12 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
     bool moved = false;
     std::size_t read = 0;
     for (; read < entries.size(); ++read) {
-        const PointerFrame::Input& input = entries[read];
+        if (!entries[read]) {
+            ++read;
+            break;
+        }
+
+        const PointerFrame::Input& input = *entries[read];
         const bool handsOver = input.kind == PointerFrame::Input::Kind::Handover;
         if (input.kind == PointerFrame::Input::Kind::Position || handsOver) {
             if (input.position == latest.position && !handsOver) {

@@ -157,14 +157,17 @@ void ScrollArbiter::replaceFinger(math::Vec2 point, double seconds) noexcept {
 
 bool ScrollArbiter::releaseFinger(double seconds, bool fingerLifted) noexcept {
     const std::optional<HeldFinger> finger = std::exchange(held, std::nullopt);
-    if (finger && fingerLifted) {
-        liftVelocity = heldTracker.getVelocity(seconds);
-        liftSettledVelocity = heldTracker.getSettledVelocity(seconds);
+    if (!finger || !fingerLifted) {
+        return false;
     }
 
-    pendingHeldLift = finger && fingerLifted;
-    pendingHeldTap = pendingHeldLift && !finger->travelled;
-    return pendingHeldTap;
+    if (finger->travelled) {
+        lifts.push_back({.finger = *finger, .velocity = heldTracker.getVelocity(seconds), .settledVelocity = heldTracker.getSettledVelocity(seconds)});
+        return false;
+    }
+
+    pendingHeldTap = true;
+    return true;
 }
 
 void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
@@ -423,33 +426,46 @@ std::optional<ScrollArbiter::Fling> ScrollArbiter::takeFling(ItemStack::Id area)
 }
 
 // A held finger never reaches the pointer of the UI, so the areas read it here in place of the pointer. A press that lifted in this frame keeps where it travelled and how it moved in its last frame, so an area can still take a finger that flicked away.
+// A held finger that lifted first shows the frame the way that no frame read yet, and lifts in the next one, as the pointer of the UI does, so a finger that lands, flicks and lifts between two frames still drags and flings.
 void ScrollArbiter::readPress(const PointerFrame& frame) {
     const Press previous = press;
     dragOrigin += held ? math::Vec2{} : frame.getHandover();
+    if (!lifts.empty()) {
+        Lift& lift = lifts.front();
+        if (lift.finger.began || lift.finger.position != lift.finger.previous) {
+            press = follow(lift.finger, lift.velocity);
+        } else {
+            press = {.start = lift.finger.start, .travel = lift.finger.position - lift.finger.start, .motion = {}, .velocity = lift.velocity, .settledVelocity = lift.settledVelocity, .lifted = true, .touch = true};
+            lifts.erase(lifts.begin());
+        }
+
+        return;
+    }
+
     if (held) {
-        const math::Vec2 velocity = heldTracker.getVelocity();
-        press = {.start = held->start, .travel = held->position - held->start, .motion = held->position - held->previous, .velocity = velocity, .began = std::exchange(held->began, false), .down = true, .touch = true};
-        held->previous = held->position;
+        press = follow(*held, heldTracker.getVelocity());
         return;
     }
 
     const bool down = frame.isDown();
-    const bool let = std::exchange(pendingHeldLift, false) || frame.hasLifted();
-    if (!down && previous.down && let) {
+    if (!down && previous.down && (heldTap || frame.hasLifted())) {
         press = previous;
-        press.velocity = liftVelocity.value_or(frame.getVelocity());
-        press.settledVelocity = liftSettledVelocity.value_or(frame.getSettledVelocity());
+        press.velocity = heldTap ? math::Vec2{} : frame.getVelocity();
+        press.settledVelocity = heldTap ? math::Vec2{} : frame.getSettledVelocity();
         press.began = false;
         press.down = false;
         press.lifted = true;
-        liftVelocity.reset();
-        liftSettledVelocity.reset();
         return;
     }
 
     const math::Vec2 motion = down ? frame.getMotion() : math::Vec2{};
     const math::Vec2 velocity = down ? frame.getVelocity() : math::Vec2{};
     press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .velocity = velocity, .began = frame.hasBegun(), .down = down, .touch = frame.isFingerLike()};
+}
+
+ScrollArbiter::Press ScrollArbiter::follow(HeldFinger& finger, math::Vec2 velocity) noexcept {
+    const math::Vec2 motion = finger.position - std::exchange(finger.previous, finger.position);
+    return {.start = finger.start, .travel = finger.position - finger.start, .motion = motion, .velocity = velocity, .began = std::exchange(finger.began, false), .down = true, .touch = true};
 }
 
 ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered) {

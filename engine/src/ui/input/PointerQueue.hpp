@@ -18,6 +18,11 @@ class PointerQueue final {
     // Adds an input, which drops a position where the pointer already stands.
     void push(const PointerFrame::Input& input, const PointerFrame& frame);
 
+    // Ends the frame that reads the inputs so far, so the next ones wait for the frame after it.
+    void endFrame() {
+        entries.emplace_back(std::nullopt);
+    }
+
     // Takes the inputs of the frame from the front of the queue, without the positions where the pointer already stands, valid until the next take. A button that changes twice, a move after a button, and a press or the button of a finger after a move wait for the next frame.
     std::span<const PointerFrame::Input> take(const PointerFrame& frame);
 
@@ -41,7 +46,8 @@ class PointerQueue final {
     [[nodiscard]] static State readState(const PointerFrame& frame) noexcept;
     [[nodiscard]] State findLatest(const PointerFrame& frame) const noexcept;
 
-    std::vector<PointerFrame::Input> entries;
+    // The inputs, and an empty entry where a frame ends.
+    std::vector<std::optional<PointerFrame::Input>> entries;
     std::vector<PointerFrame::Input> taken;
     PointerEvent::Device latestDevice = PointerEvent::Device::Mouse;
 };

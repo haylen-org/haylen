@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <span>
 #include <string>
@@ -14,11 +15,14 @@
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
@@ -634,6 +638,45 @@ TEST_F(LayoutTest, FlingsAScrollWithAFlickThatLiftsBeforeTheScrollTookIt) {
     touch(platform::Event::Type::TouchEnded, 1, center);
     frames(60);
     EXPECT_LT(getBounds(*gui, "content").y, top - 300.0F);
+}
+
+// A finger that lands, flicks and lifts within one frame flings the scroll as far as on a device that draws every step, also while a field edits.
+TEST_F(LayoutTest, FlingsAScrollWithAFlickWithinOneFrame) {
+    for (const bool edits : {false, true}) {
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 300}, {"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 4000}]}]}]})");
+        if (edits) {
+            gui->command(getUi().getContext(), "name", "focus", core::Json::object());
+            frames(3);
+        }
+
+        const math::Vec2 center = getBounds(*gui, "page").getCenter();
+        const float top = getBounds(*gui, "content").y;
+        // The samples of the finger lie 12 milliseconds apart, as a panel of 83 hertz reports them, and the frame draws after the last one.
+        const std::uint64_t lifted = platform::InputClock::now();
+        // clang-format off
+        const auto send = [&](platform::Event::Type type, int step) {
+            platform::Event event;
+            event.type = type;
+            event.time = lifted - static_cast<std::uint64_t>(5 - step) * 12'000'000U;
+            event.touchCount = 1;
+            const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
+            event.touches[0] = {.id = 1, .position = viewport.toFramebuffer(center + math::Vec2{0.0F, 100.0F - 50.0F * static_cast<float>(std::min(step, 4))} + viewport.getVisibleRect().getMin()), .changed = true};
+            getEngine().handleEvent(event);
+        };
+        // clang-format on
+        send(platform::Event::Type::TouchBegan, 0);
+        for (int step = 1; step <= 4; ++step) {
+            send(platform::Event::Type::TouchMoved, step);
+        }
+
+        send(platform::Event::Type::TouchEnded, 5);
+        frames(4);
+        EXPECT_LT(getBounds(*gui, "content").y, top - 150.0F) << "The content does not follow the finger while a field edits: " << edits;
+        frames(60);
+        EXPECT_LT(getBounds(*gui, "content").y, top - 300.0F) << "The content does not fling while a field edits: " << edits;
+        getUi().unmount(*gui);
+        frames(2);
+    }
 }
 
 // A finger that lands on a scroll that glides stops it where it is and drags it back as far as the finger moves.

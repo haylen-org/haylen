@@ -215,7 +215,7 @@ float Context::takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bo
 
 void Context::focusPress(const PointerState::Press& press, ItemStack::Id item, const math::Rect2D& bounds) {
     const ScrollArbiter& arbiter = getBackend().getScrollArbiter();
-    const bool pressed = press.began && !arbiter.isHoldingFinger();
+    const bool pressed = press.began && !arbiter.isFollowingFinger();
     const bool tapped = arbiter.hasHeldTap() && press.tapped && press.over == press.part;
     if ((pressed || tapped) && focus.isFocusable()) {
         focus.focusPressed(item, bounds);
