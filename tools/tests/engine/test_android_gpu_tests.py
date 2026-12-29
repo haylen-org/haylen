@@ -9,6 +9,7 @@ from typing import BinaryIO
 
 import pytest
 
+from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
 from haylen.core.process import Process
 from haylen.core.repository import Repository
@@ -89,6 +90,17 @@ class AndroidGpuTestsTest:
         assert installed[-1] == str(apk)
         [started] = [command for command in recorded.commands if "start" in command]
         assert shlex.split(started[-1]) == ["GTEST_SHARD_INDEX=1,GTEST_TOTAL_SHARDS=3,HAYLEN_TEST_GRAPHICS_API=vulkan"]
+
+    def test_a_named_target_builds_in_the_tree_of_the_tests_without_the_app(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(Repository, "ENGINE_BUILDS", tmp_path)
+        monkeypatch.setattr(AndroidTestDevice, "abi", lambda self: "x86_64")
+        monkeypatch.setattr(EngineTree, "ensure", lambda self, command: None)
+        monkeypatch.setattr(AndroidGpuTests, "configure_command", lambda self, tree, abi, configuration: [])
+        recorded = RecordedCommands(tmp_path, {"ANDROID_HOME": str(AndroidGpuTestsTest.sdk(tmp_path))})
+        tree = AndroidGpuTests(recorded.context).build("Debug", None, ["haylen-shader-packages"])
+        assert tree.folder == tmp_path / "android-gpu-tests-x86_64-debug"
+        [building] = recorded.commands
+        assert building[building.index("--target") + 1 :][:1] == ["haylen-shader-packages"]
 
     @staticmethod
     def packages(listed: str, command: list[str]) -> str:

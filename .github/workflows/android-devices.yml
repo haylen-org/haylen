@@ -115,14 +115,17 @@ jobs:
         with:
           image: default
           name: haylen-gpu-tests
-      - name: Program of the GPU tests
+      # The shaders compile before any C++, so the largest of them have the memory of the runner alone and their stages are saved whatever comes after them.
+      - name: Shaders
         id: shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
+      - name: Program of the GPU tests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only
       - name: Hand over the test app
         uses: ./.github/actions/sdk
         with:

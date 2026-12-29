@@ -60,13 +60,14 @@ class AndroidGpuTests:
     def tree(self, configuration: str, abi: str) -> EngineTree:
         return EngineTree(self.context, f"android-gpu-tests-{abi}-{configuration.lower()}")
 
-    def build(self, configuration: str, requested: str | None) -> EngineTree:
-        """Builds the APK of the test app for the ABI of the device that the tests will run on, without starting an emulator."""
+    def build(self, configuration: str, requested: str | None, targets: Sequence[str] = ()) -> EngineTree:
+        """Builds the APK of the test app for the ABI of the device that the tests will run on, without starting an emulator, or only the CMake targets that are named, such as the shader packages, without the APK."""
         abi = AndroidTestDevice(self.context, self.sdk, requested).abi()
         tree = self.tree(configuration, abi)
         tree.ensure(self.configure_command(tree, abi, configuration))
-        tree.build([DesktopGpuTests.TARGET], configuration)
-        self.package(tree.folder, abi)
+        tree.build(targets or [DesktopGpuTests.TARGET], configuration)
+        if not targets:
+            self.package(tree.folder, abi)
         return tree
 
     def run(self, configuration: str, api: str | None, requested: str | None, shard: SuiteShard | None = None) -> dict[str, object]:

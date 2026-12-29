@@ -49,7 +49,7 @@ class EngineTestCommand(Command):
         parser.add_argument(
             "--cmake-target",
             action="append",
-            help="A CMake target that the engine tests build before CTest runs them, which repeats. Every target of the tree by default, both test programs, the player of this machine, the GPU tests, the benchmarks and the tools among them.",
+            help='A CMake target that the engine tests build before CTest runs them, which repeats. Every target of the tree by default, both test programs, the player of this machine, the GPU tests, the benchmarks and the tools among them. With "--gpu --target android --build-only", a target of the tree of the GPU tests that builds in place of their app.',
         )
         parser.add_argument(
             "--shard",
@@ -132,15 +132,16 @@ class EngineTestCommand(Command):
                 or arguments.libraries
                 or arguments.dynamic_runtime
                 or arguments.browser != "chrome"
+                or (arguments.cmake_target and target != "android")
             )
             if (target not in AppleGpuTests.SLICES and target not in ("web", "android")) or not arguments.gpu or others or arguments.shard or arguments.run_only:
                 raise UnsupportedTargetError(
-                    'The option "--build-only" builds the engine tests of this machine, or with "--gpu", "--target" and "--config" the GPU tests of an Apple simulator, Mac Catalyst, Android or the web, so it takes no option of the tests that run, besides the "--device" of Android, whose processor the tests build for.'
+                    'The option "--build-only" builds the engine tests of this machine, or with "--gpu", "--target" and "--config" the GPU tests of an Apple simulator, Mac Catalyst, Android or the web, so it takes no option of the tests that run, besides the "--device" of Android, whose processor the tests build for, and its "--cmake-target".'
                 )
             if target == "web":
                 tree = WebGpuTests(context).build(arguments.config)
             elif target == "android":
-                tree = AndroidGpuTests(context).build(arguments.config, arguments.device)
+                tree = AndroidGpuTests(context).build(arguments.config, arguments.device, arguments.cmake_target or [])
             else:
                 tree = AppleGpuTests(context).build(target, arguments.config)
             context.terminal.success(f"Built the GPU tests of {target}.")
