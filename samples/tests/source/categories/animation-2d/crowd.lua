@@ -23,7 +23,7 @@ Crowd.code = [[
 local crowd = animation2d.newAnimatedBatch(atlas.texture, {punch = punch, jab = jab})
 crowd:add({x = x, y = y, animation = 'punch', speed = 0.8, flipHorizontal = true})
 crowd:play(index, 'jab', true)  -- A single jab that ends on its own.
-crowd:on('complete', function(ended) ... end, {owner = self})  -- One list per update.
+crowd:on('complete', function(event) ... end, {owner = self})  -- One "event.sprites" per update.
 crowd:update(dt)  -- Every fighter in one call.
 crowd:draw({layer = 1})  -- One draw call for the whole crowd.]]
 
@@ -87,9 +87,9 @@ function Crowd:build()
         self.order[index] = index
     end
     table.sort(self.order, function(a, b) return self.columnOf[a] < self.columnOf[b] end)
-    self.crowd:on('complete', function(ended)
-        self.jabs = self.jabs + #ended
-        for _, index in ipairs(ended) do
+    self.crowd:on('complete', function(event)
+        self.jabs = self.jabs + #event.sprites
+        for _, index in ipairs(event.sprites) do
             self.crowd:play(index, 'punch')
         end
     end, {owner = self})

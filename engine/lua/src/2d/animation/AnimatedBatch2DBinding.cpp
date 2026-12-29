@@ -228,14 +228,16 @@ int AnimatedBatch2DBinding::step(lua_State* L) {
     return 0;
 }
 
-int AnimatedBatch2DBinding::finished(lua_State* L) {
-    const std::span<const std::size_t> ended = check(L).getAnimator().getFinished();
-    lua_createtable(L, static_cast<int>(ended.size()), 0);
-    for (std::size_t place = 0; place < ended.size(); ++place) {
-        lua_pushinteger(L, static_cast<lua_Integer>(ended[place] + 1));
+void AnimatedBatch2DBinding::pushSprites(lua_State* L, std::span<const std::size_t> sprites) {
+    lua_createtable(L, static_cast<int>(sprites.size()), 0);
+    for (std::size_t place = 0; place < sprites.size(); ++place) {
+        lua_pushinteger(L, static_cast<lua_Integer>(sprites[place] + 1));
         lua_rawseti(L, -2, static_cast<lua_Integer>(place + 1));
     }
+}
 
+int AnimatedBatch2DBinding::finished(lua_State* L) {
+    pushSprites(L, check(L).getAnimator().getFinished());
     return 1;
 }
 
@@ -264,11 +266,9 @@ void AnimatedBatch2DBinding::callEnded(const lua::Owners::Function& function, lu
         return;
     }
 
-    lua_createtable(state, static_cast<int>(ended.size()), 0);
-    for (std::size_t place = 0; place < ended.size(); ++place) {
-        lua_pushinteger(state, static_cast<lua_Integer>(ended[place] + 1));
-        lua_rawseti(state, -2, static_cast<lua_Integer>(place + 1));
-    }
+    lua_createtable(state, 0, 1);
+    pushSprites(state, ended);
+    lua_setfield(state, -2, "sprites");
 
     if (reported) {
         lua::Runtime::protectedCall(state, 1, 0);
@@ -278,7 +278,7 @@ void AnimatedBatch2DBinding::callEnded(const lua::Owners::Function& function, lu
     lua_call(state, 1, 0);
 }
 
-// Listens with `on('complete', function, {owner = owner})`, called with the list of the sprites whose one-shot animation ended in an update. A listener ends with its owner, and without one it takes the default owner, or else the batch itself.
+// Listens with `on('complete', function, {owner = owner})`, called with `{sprites}`, the list of the sprites whose one-shot animation ended in an update. A listener ends with its owner, and without one it takes the default owner, or else the batch itself.
 int AnimatedBatch2DBinding::on(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);

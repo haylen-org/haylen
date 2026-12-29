@@ -622,7 +622,7 @@ Advances every sprite by `ticks` whole steps, 1 by default, times its speed, for
 
 ### batch:on(event, listener, options)
 
-Listens to `'complete'`, which calls the listener once per update with the list of the sprites whose one-shot animation ended in it, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animated batch has no event "<event>". Its only event is "complete".`
+Listens to `'complete'`, which calls the listener once per update with one table, whose `sprites` lists the numbers of the sprites whose one-shot animation ended in it, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animated batch has no event "<event>". Its only event is "complete".`
 
 ### batch:draw(order)
 
@@ -656,8 +656,8 @@ army:remove(500)
 
 scene.push({
     enter = function(self)
-        army:on('complete', function(fallen)
-            for _, index in ipairs(fallen) do
+        army:on('complete', function(event)
+            for _, index in ipairs(event.sprites) do
                 army:set(index, {color = '#80FFFFFF'})
             end
         end, {owner = self})

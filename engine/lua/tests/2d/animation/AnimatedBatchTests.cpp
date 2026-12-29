@@ -32,7 +32,7 @@ TEST(AnimatedBatch2DTest, PlaysCrowdsFromLua) {
             crowd:add({x = index * 20, y = 10, animation = index % 5 == 0 and 'die' or 'walk', speed = 1 + index % 2})
         end
         ended = {}
-        crowd:on('complete', function(list) for _, index in ipairs(list) do ended[#ended + 1] = index end end, {owner = crowd})
+        crowd:on('complete', function(event) for _, index in ipairs(event.sprites) do ended[#ended + 1] = index end end, {owner = crowd})
         crowd:update(0.25)
         local sprite = crowd:get(2)
         return crowd.size .. ' ' .. table.concat(ended, ',') .. ' ' .. sprite.animation .. ' ' .. sprite.frame .. ' ' .. sprite.source.x

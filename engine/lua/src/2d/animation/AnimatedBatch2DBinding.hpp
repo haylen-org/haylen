@@ -68,6 +68,9 @@ class AnimatedBatch2DBinding final {
     static void notifyEnded(const lua::Owners::Function& function, lua_State* main, std::span<const std::size_t> ended);
     static void callEnded(const lua::Owners::Function& function, lua_State* state, std::span<const std::size_t> ended, bool reported);
 
+    // Pushes the list of the numbers that scripts know the sprites by, which count from 1.
+    static void pushSprites(lua_State* L, std::span<const std::size_t> sprites);
+
     static int add(lua_State* L);
     static int set(lua_State* L);
     static int get(lua_State* L);
