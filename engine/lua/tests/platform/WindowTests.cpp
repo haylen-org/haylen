@@ -302,11 +302,13 @@ TEST(WindowTest, ShowsTheColorSpaceThatHaylenJsonAsksFor) {
 
 // The gestures at the edges never show or hide the navigation bar, which only its own setting does.
 TEST(WindowTest, HidesTheNavigationBarUnlessTheAppShowsIt) {
-    test::LuaFixture hidden({{"haylen.json", R"({"window": {"systemGestures": "system"}})"}});
-    hidden.runLua("window = require('haylen.window')");
-    EXPECT_FALSE(hidden.device().isNavigationBarVisible());
-    EXPECT_EQ(hidden.lua("return window.navigationBarVisible()"), "false");
+    test::LuaFixture fixture({{"haylen.json", R"({"window": {"systemGestures": "system"}})"}});
+    fixture.runLua("window = require('haylen.window')");
+    EXPECT_FALSE(fixture.device().isNavigationBarVisible());
+    EXPECT_EQ(fixture.lua("return window.navigationBarVisible()"), "false");
+}
 
+TEST(WindowTest, ShowsTheNavigationBarWhileTheAppAndTheRequestsAskForIt) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"navigationBar": true, "systemGestures": "deferred"}})"}});
     fixture.runLua("window = require('haylen.window')");
     EXPECT_TRUE(fixture.device().isNavigationBarVisible());
