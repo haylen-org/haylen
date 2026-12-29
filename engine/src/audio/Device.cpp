@@ -120,6 +120,7 @@ void Device::update(float deltaSeconds) {
     checkInterruption();
 
     if (opening == nullptr) {
+        retry(deltaSeconds);
         return;
     }
 
@@ -138,15 +139,25 @@ void Device::update(float deltaSeconds) {
     take();
 }
 
-// The system may refuse to start an output that it opened, such as during a call.
+// The system may refuse to start an output that it opened, such as during a call. A lost output that it refuses closes, so it opens again with the next attempt.
 void Device::checkStart() {
-    if (!started) {
+    if (!started || !starting->answered) {
         return;
     }
 
-    if (const ma_result result = *startResult; result != MA_SUCCESS) {
+    if (const ma_result result = starting->result; result != MA_SUCCESS) {
         pause();
+        if (lost) {
+            disconnect();
+            return;
+        }
+
         core::Log::warning("The audio output could not start, so the app runs without sound until it resumes again. {}", describe(toProblem(result)));
+        return;
+    }
+
+    if (std::exchange(lost, false)) {
+        core::Log::info("The audio output is back, and the app plays sound again.");
     }
 }
 
@@ -163,6 +174,37 @@ void Device::checkFailure() {
 
     core::Log::warning("The audio output stopped working, so the app runs without sound until the system allows it again. {}", *reason);
     disconnect();
+}
+
+// A device that lost its speakers and found no others stops by itself, such as a computer whose only headset is unplugged or a phone whose new route opens no stream, and one whose sound server ended still counts as started and only asks for no more frames. A frame that took long, such as after the computer slept, counts as a short one, so the device has the time to ask. The mixer checks once it handled the events of the frame, since an interruption stops the device the same way and says so.
+void Device::checkLoss(float deltaSeconds) {
+    if (!started || !starting->answered || connection->hosted) {
+        return;
+    }
+
+    const std::uint32_t blocks = connection->blocks.load(std::memory_order_relaxed);
+    idle = blocks == playedBlocks ? idle + std::min(deltaSeconds, kIdleFrameSeconds) : 0.0F;
+    playedBlocks = blocks;
+    if (idle < kIdleSeconds && ma_device_get_state(&connection->device) != ma_device_state_stopped) {
+        return;
+    }
+
+    core::Log::warning("The audio output went away, so the app runs without sound until the system offers one again. {}", describe(Problem::NoDevice));
+    disconnect();
+    lost = true;
+    waited = 0.0F;
+}
+
+// The system tells no one that speakers came back to an output that closed, so a lost output asks again.
+void Device::retry(float deltaSeconds) {
+    if (!lost || !running || connection != nullptr) {
+        return;
+    }
+
+    waited += deltaSeconds;
+    if (waited >= kRetrySeconds) {
+        connect(false);
+    }
 }
 
 // The audio output of a host tells the channels of its route, which it may learn only after it opened, such as a page that reads its speakers from the audio context that its first output made, and counts the moves of its route, such as to headphones that the person plugs in. The route of the platform counts the moves that the system output does not report itself, such as headphones that the person plugs into the jack of the same sound card. A move reaches the app as a route change, as those of the system output do, whose handling opens the output again where the mix plays other channels on the new speakers, while the first speakers that the output of a host learns open it again without one, since the app heard no route before them.
@@ -255,6 +297,7 @@ void Device::onData(ma_device* playback, void* output, const void*, ma_uint32 fr
     // clang-format off
     platform::BoundaryGuard::runRealtime(__func__, [&] {
         Connection& target = *static_cast<Connection*>(playback->pUserData);
+        target.blocks.fetch_add(1, std::memory_order_relaxed);
         const Reading reading(target);
         ma_engine* source = target.engine;
         if (source != nullptr) {
@@ -323,6 +366,12 @@ std::optional<Device::Refusal> Device::initialize(Connection& target, const Mixe
 
     if (const ma_result result = ma_context_init(hosted ? &custom : nullptr, hosted ? 1U : 0U, &contextConfig, &target.context); result != MA_SUCCESS) {
         return refuse(result);
+    }
+
+    // The audio library plays into nothing where it finds no sound system, while the mixer keeps time by itself and the app hears that it has no output.
+    if (target.context.backend == ma_backend_null) {
+        ma_context_uninit(&target.context);
+        return refuse(MA_NO_DEVICE);
     }
 
     if (hosted) {
@@ -490,6 +539,7 @@ void Device::connect(bool warn) {
 
 void Device::take() {
     const std::shared_ptr<Connection> done = std::exchange(opening, nullptr);
+    waited = 0.0F;
     if (done->refusal) {
         if (warnRefusal && !warnedWaiting) {
             core::Log::warning("The app could not open the audio output, so it runs without sound until the system allows it. {}", done->refusal->reason);
@@ -532,8 +582,14 @@ void Device::play() {
     connection->taps = taps;
     connection->engine = engine;
     started = true;
-    startResult = std::make_shared<std::atomic<ma_result>>(MA_SUCCESS);
-    thread.post([target = connection, result = startResult] { *result = startOutput(*target); });
+    starting = std::make_shared<Start>();
+    idle = 0.0F;
+    // clang-format off
+    thread.post([target = connection, start = starting] {
+        start->result = startOutput(*target);
+        start->answered = true;
+    });
+    // clang-format on
 }
 
 // The audio thread mixes one block at most between the end of the loan and the end of this wait.

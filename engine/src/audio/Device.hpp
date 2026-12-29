@@ -28,6 +28,13 @@ class Device final {
     // The seconds of frames that an opening waits for the system before the log says that the output does not answer.
     static constexpr float kAnswerSeconds = 3.0F;
 
+    // The seconds between two attempts to open an output that went away.
+    static constexpr float kRetrySeconds = 2.0F;
+
+    // The seconds of frames for which a started device may ask for no sound before it counts as gone, and the most that one frame adds to them.
+    static constexpr float kIdleSeconds = 3.0F;
+    static constexpr float kIdleFrameSeconds = 0.1F;
+
     // The period of the device at low latency, which takes the lead over the default of the platform.
     static constexpr ma_uint32 kLowLatencyPeriodMilliseconds = 5;
 
@@ -85,6 +92,9 @@ class Device final {
 
     // Takes the device of an opening that finished, and counts the seconds an opening waits for the system. The mixer calls it once per frame.
     void update(float deltaSeconds);
+
+    // Leaves the output unavailable when its device stopped by itself or asks for no more sound, so the mixer keeps time, and tries to open it again every `kRetrySeconds`. The mixer calls it once per frame, after it handled the events of the device.
+    void checkLoss(float deltaSeconds);
 
     [[nodiscard]] bool hasDevice() const noexcept {
         return setup.device;
@@ -171,10 +181,19 @@ class Device final {
 
         // The frames since the last one that anyone could hear, which the audio thread counts.
         std::atomic<std::uint64_t> quietFrames = 0;
+
+        // The count of the blocks that the device asked for.
+        std::atomic<std::uint32_t> blocks = 0;
         bool voice = false;
         std::uint32_t routeChannels = 0;
         std::optional<HostedOutput> hosted;
         std::optional<Refusal> refusal;
+    };
+
+    // The start of an output, which the thread of the outputs answers with the result of the system.
+    struct Start {
+        ma_result result = MA_SUCCESS;
+        std::atomic<bool> answered = false;
     };
 
     // Tells that the audio thread reads the engine of the connection while it lives, also when an effect of the mix throws.
@@ -221,6 +240,7 @@ class Device final {
     void disconnect() noexcept;
     void checkStart();
     void checkFailure();
+    void retry(float deltaSeconds);
     void checkRoute();
     void checkInterruption();
     [[nodiscard]] std::uint32_t getRouteChanges() const noexcept;
@@ -234,8 +254,7 @@ class Device final {
     OutputThread thread;
     ma_engine* engine = nullptr;
     TapSet* taps = nullptr;
-    // The answer of the system to the last start of the output, a success until it answers.
-    std::shared_ptr<std::atomic<ma_result>> startResult;
+    std::shared_ptr<Start> starting;
     std::shared_ptr<Connection> opening;
     std::shared_ptr<Connection> connection;
     std::optional<ChannelLayout> reported;
@@ -243,6 +262,13 @@ class Device final {
     // Whether the playback of a host said last that the system holds its sound, also after the app ended the interruption by becoming active again.
     bool held = false;
     float waited = 0.0F;
+
+    // Whether the output stopped by itself after it played, until it opens again.
+    bool lost = false;
+
+    // The count of blocks at the last frame, and the seconds since it moved.
+    std::uint32_t playedBlocks = 0;
+    float idle = 0.0F;
     bool warnRefusal = false;
     bool warnedWaiting = false;
     bool started = false;

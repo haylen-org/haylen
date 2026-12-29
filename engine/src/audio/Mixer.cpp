@@ -1028,6 +1028,7 @@ void Mixer::update(float deltaSeconds) {
         }
     }
 
+    state->output.checkLoss(deltaSeconds);
     state->advance(deltaSeconds);
     state->taps.collect();
     for (const std::unique_ptr<MixerState::Bus>& bus : state->buses) {
