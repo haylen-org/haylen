@@ -34,10 +34,14 @@ EveryEvent.events = {
     {name = 'layout', how = 'Press Grow.'},
     {name = 'transitionEnd', how = 'Press Grow and wait until it rests.'},
     {name = 'selectionChange', how = 'Move the caret in the note.'},
+    {name = 'load', how = 'Press Next picture.'},
+    {name = 'fail', how = 'Press Next picture twice.'},
 }
 
 -- The values of an event that a row shows, in this order, where an event has them.
-EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'property', 'from', 'to', 'anchor', 'head', 'cancelled', 'device'}
+EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'property', 'path', 'code', 'from', 'to', 'anchor', 'head', 'cancelled', 'device'}
+
+EveryEvent.pictures = {'interface/images/landscape.png', 'interface/images/sign.png', 'interface/images/missing.png'}
 
 function EveryEvent:enter()
     self:frame{
@@ -82,7 +86,17 @@ function EveryEvent:things()
         layout.section('A note', {align = 'stretch',
             self:hearing(ui.textArea{id = 'note', value = 'Meet at the harbor.', height = layout.grown(90)}, {'selectionChange'}),
         }),
+        layout.section('A picture', {
+            self:hearing(ui.image{id = 'picture', image = EveryEvent.pictures[1], width = layout.grown(160), height = layout.grown(90), fit = 'contain'}, {'load', 'fail'}),
+            ui.button{text = 'Next picture', onClick = function() self:turnPicture() end},
+        }),
     }
+end
+
+-- The picture shows the next file of its list, of which the app does not have the last.
+function EveryEvent:turnPicture()
+    self.picture = (self.picture or 1) % #EveryEvent.pictures + 1
+    self:set('picture', {image = EveryEvent.pictures[self.picture]})
 end
 
 -- The button takes the other of its two looks, whose width and opacity move there.

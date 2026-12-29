@@ -168,11 +168,31 @@ class Context final {
         bool read = false;
     };
 
+    // Lets a node that records its paint hear of every picture that it asks for while the scope lasts, or nobody for no node.
+    class PictureListening final {
+      public:
+        PictureListening(Context& painting, Component* node) noexcept : context(painting) {
+            context.pictureListener = node;
+        }
+        ~PictureListening() {
+            context.pictureListener = nullptr;
+        }
+
+        PictureListening(const PictureListening&) = delete;
+        PictureListening& operator=(const PictureListening&) = delete;
+
+      private:
+        Context& context;
+    };
+
     // Returns the texture of a UI image path drawn at a scale, in pixels per unit of its natural size, which image files ignore and SVG documents rasterize for, or an empty texture while it is still loading.
     using ImageSource = std::function<graphics::Texture(std::string_view path, float scale)>;
 
     // Returns the natural size of a UI image path, the pixels of an image file or the size an SVG document gives itself, or zero while it is still loading.
     using ImageSizeSource = std::function<math::Vec2(std::string_view path)>;
+
+    // Returns why a UI image path failed to load, or null for one that loads or arrived.
+    using ImageFailureSource = std::function<const core::Failure*(std::string_view path)>;
 
     // Takes the straight color of a pixel of a picture, or nothing when the device could not read it back, and whether it came back from the GPU a frame or more after the read.
     using PixelRead = std::function<void(std::optional<math::Color> color, bool delayed)>;
@@ -222,6 +242,7 @@ class Context final {
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
+        ImageFailureSource imageFailures;
         FontSource fonts;
         LanguageSource languages;
         ThemeSource themes;
@@ -439,6 +460,9 @@ class Context final {
 
     // The natural size of a picture in UI units, zero while it loads and for an empty path.
     [[nodiscard]] math::Vec2 getImageSize(std::string_view path) const;
+
+    // The natural size of a picture of the theme, which no node that listens to its pictures tells as its own.
+    [[nodiscard]] math::Vec2 getThemeImageSize(std::string_view path) const;
 
     // Reads the color of a pixel of a picture, from the pixels on the CPU at once while the app keeps the picture loaded as an `image` asset, and otherwise from the GPU as the UI draws its next frame, which hands the color over a frame or more later as delayed. A pixel outside the picture, or of a picture that still loads, has no color.
     void readPixel(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner) const;
@@ -907,6 +931,7 @@ class Context final {
     NativeViewCompositor* nativeViews = nullptr;
     int ignoringPointer = 0;
     bool posed = false;
+    Component* pictureListener = nullptr;
     Component* drawingNode = nullptr;
     std::vector<NamedItem> namedItems;
     const EventRedirect* redirect = nullptr;

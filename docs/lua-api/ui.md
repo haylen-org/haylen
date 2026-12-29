@@ -2439,7 +2439,8 @@ The view takes the focus as a whole. Accept plays and pauses it, and left and ri
 | --- | --- | --- |
 | `play` | `playing` | The person pressed the button or the picture, the video played to its end or the view stopped drawing. |
 | `seek` | `time` | The person moved the playhead, in seconds. |
-| `fail` | `code`, `message` | The video could not play, with the sentence of the reason. The `code` is `'unsupported'` when the platform has no decoder of its format, such as a Linux system without the plugins of GStreamer for it, and `'failed'` otherwise. |
+| `load` | `path`, `width`, `height` | The video is ready, with its size in pixels. It reports only while the node has a handler for it. |
+| `fail` | `path`, `code`, `message` | The video could not play, with the sentence of the reason. The `code` is `'unsupported'` when the platform has no decoder of its format, such as a Linux system without the plugins of GStreamer for it, and `'failed'` otherwise. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -5263,6 +5264,8 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `layout` | `x`, `y`, `width`, `height` (numbers) | The layout gave the node its first place, or another place or size, as [places, transitions and selections](#places-transitions-and-selections) describe. |
 | `transitionEnd` | `property`, `part` (strings), `cancelled` (boolean) | A transition of the node ended, or something broke it off. |
 | `selectionChange` | `from`, `to`, `anchor`, `head`, `carets` (integers) | The caret or the selection of a text that the node edits moved. |
+| `load` | `path` (string), `width`, `height` (numbers) | A picture or the video that the node shows arrived, as [pictures that load](#pictures-that-load) describe. |
+| `fail` | `path`, `code`, `message` (strings) | A picture or the video that the node shows could not load. |
 
 Positions are in the design coordinates of screen canvases, like `gui:bounds`. The value `device` names what drives the pointer. A pen reports how hard it presses in `pressure`, from `0` to `1`, how far it leans from upright toward the right and toward the bottom of the screen in `tiltX` and `tiltY`, and how far its barrel turns in `rotation`, all in radians, as far as the platform and the pen report them, as [pens](../input/input.md#pens) describe. They stay at `0` for the mouse and a finger. A pen that touches the screen acts as a finger, as [pens in the UI](#pens-in-the-ui) describe. Every node under the pointer that listens reports the pointer events. So a press on a button inside a card reaches both when both listen. A disabled node reports none of them. The pointer events follow the visible part of the node, and stop while a window, a dialog or a popup above it takes the pointer.
 
@@ -5322,6 +5325,27 @@ ui.mount(ui.column{gap = 12,
             if not event.cancelled then print('The ' .. event.property .. ' rests.') end
         end,
     },
+})
+```
+
+#### Pictures that load
+
+Every node that paints a picture tells when it arrived: an `image`, an `avatar`, an `icon`, the icon of a `button`, the pictures of the rows of a `list` or of the slots of a `slotGrid`, an `imageView` and a `videoView` for its video. The event `load` holds the `path` as the node names it, such as `'photos/harbor.png'` or `'@minimap'`, and its natural size. The event `fail` holds the `code` and the `message` of the reason, such as `'missing'` for a file that the app does not have and `'download'` for one that did not come down.
+
+- A node tells each picture once for as long as it shows it. A new picture, such as another `image`, tells itself, also when it was in memory already.
+- A picture that failed loads again by itself after a while, as long as something shows it. So a `load` may follow a `fail` of the same path.
+- The pictures of a theme and the masks of a style belong to the look of the node and tell nothing.
+- A `treeTable` reports a `load` of its own, with the row whose children it asks for.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.stack{width = 320, height = 200,
+    ui.image{id = 'photo', image = 'photos/harbor.png', fit = 'cover',
+        onLoad = function(event) event.gui:set('state', {visible = false}) end,
+        onFail = function(event) event.gui:set('state', {text = event.message}) end,
+    },
+    ui.label{id = 'state', text = 'The photo loads.'},
 })
 ```
 

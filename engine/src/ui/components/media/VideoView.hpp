@@ -56,15 +56,16 @@ class VideoView final : public Component {
         }
     };
 
-    // The video could not play, with the code of `graphics::Video::getErrorCode` and the sentence of the reason.
+    // The video could not play, with its path, the code of `graphics::Video::getErrorCode` and the sentence of the reason.
     struct Failed {
         static constexpr std::string_view kName = "fail";
 
+        std::string path;
         std::string code;
         std::string message;
 
         static void describe(core::TypeBuilder<Failed>& type) {
-            type.name("VideoViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::code>("code").field<&Failed::message>("message");
+            type.name("VideoViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::path>("path").field<&Failed::code>("code").field<&Failed::message>("message");
         }
     };
 
@@ -137,6 +138,9 @@ class VideoView final : public Component {
     // Whether the view let the video play in its last frame, so a video that stands at its end since then just played to it, and one that stood there plays again from the start.
     bool running = false;
     std::string failure;
+
+    // Whether the view told its listeners that the video it shows arrived.
+    bool loadTold = false;
     InteractionState buttonState{};
 };
 

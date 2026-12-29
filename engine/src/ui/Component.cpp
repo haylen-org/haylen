@@ -95,6 +95,12 @@ void Component::setListening(Notice notice, bool value) noexcept {
     if (notice == Notice::Layout && !value) {
         toldLayout.reset();
     }
+
+    // The next paint tells the pictures that arrived before the node listened.
+    if (notice == Notice::Load || notice == Notice::Fail) {
+        pictures.clear();
+        paintDirty = true;
+    }
 }
 
 void Component::describe(KindBuilder<Component>& builder) {
@@ -159,6 +165,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.event<LaidOut>();
     builder.event<TransitionEnded>();
     builder.event<SelectionChanged>();
+    builder.event<Loaded>().event<LoadFailed>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -734,6 +741,11 @@ void Component::recordPaint(Context& context) {
         highlightDirty = true;
     }
 
+    const Context::PictureListening listeningNode(context, isListeningToPictures() ? this : nullptr);
+    if (repainting) {
+        std::ranges::fill(pictures | std::views::transform(&Picture::shown), false);
+    }
+
     PaintStats& stats = context.getPaintStats();
     if (repainting) {
         ++stats.records;
@@ -767,6 +779,46 @@ void Component::recordPaint(Context& context) {
     }
 
     recordFocusRing(context, repainting);
+    if (isListeningToPictures()) {
+        reportPictures(context, repainting);
+    }
+}
+
+void Component::notePicture(std::string_view path, math::Vec2 size, const core::Failure* failure) {
+    auto found = std::ranges::find(pictures, path, &Picture::path);
+    if (found == pictures.end()) {
+        found = pictures.insert(pictures.end(), Picture{.path = std::string(path), .size = {}, .code = {}, .message = {}});
+    }
+
+    found->shown = true;
+    const bool arrived = failure == nullptr && size.x > 0.0F && size.y > 0.0F;
+    const bool changed = arrived ? found->size != size : failure != nullptr && found->message != failure->message;
+    if (!changed) {
+        return;
+    }
+
+    found->size = arrived ? size : math::Vec2{};
+    found->code = arrived ? std::string() : failure->code;
+    found->message = arrived ? std::string() : failure->message;
+    found->untold = true;
+}
+
+void Component::reportPictures(Context& context, bool repainted) {
+    if (repainted) {
+        std::erase_if(pictures, [](const Picture& picture) { return !picture.shown; });
+    }
+
+    for (Picture& picture : pictures) {
+        if (!std::exchange(picture.untold, false)) {
+            continue;
+        }
+
+        if (!picture.message.empty() && isListening(Notice::Fail)) {
+            context.emit(*this, LoadFailed{.path = picture.path, .code = picture.code, .message = picture.message});
+        } else if (picture.message.empty() && isListening(Notice::Load)) {
+            context.emit(*this, Loaded{.path = picture.path, .width = picture.size.x, .height = picture.size.y});
+        }
+    }
 }
 
 // The ring lies in UI coordinates while the node draws and records in the coordinates of its layout, so a ring that only scrolls with its node records nothing, while a node that records its paint again records its ring too, which follows the theme.

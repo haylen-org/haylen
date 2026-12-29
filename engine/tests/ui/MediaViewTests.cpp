@@ -261,6 +261,47 @@ TEST_F(MediaViewTest, KeepsTheTrackOfMediaFromLeftToRight) {
     EXPECT_GT(findLastEvent("seek").value.at("time").get<double>(), 0.9);
 }
 
+// Every node that shows a picture tells once that it arrived, with its size, or why it did not, however often the node paints it, and a view of a video does the same.
+TEST_F(MediaViewTest, TellsWhichPicturesArrivedAndWhichFailed) {
+    useDecoder();
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "image", "id": "cover", "image": "art/wide.png"},
+        {"kind": "avatar", "id": "face", "image": "art/none.png"},
+        {"kind": "list", "id": "songs", "items": [{"id": "one", "text": "One", "image": "art/glass.png"}, {"id": "two", "text": "Two", "image": "art/none.png"}]},
+        {"kind": "videoView", "id": "view", "video": "videos/clip.mp4"}
+    ]})");
+    // clang-format on
+    for (const std::string_view id : {"cover", "face", "songs", "view"}) {
+        gui->listen(id, Component::Notice::Load, true);
+        gui->listen(id, Component::Notice::Fail, true);
+    }
+
+    ASSERT_TRUE(getFixture().frameUntil([this] { return countEvents("view:load") == 1 && countEvents("songs:load") == 1 && countEvents("songs:fail") == 1; }));
+    gui->set("cover", {{"tint", "#FF0000"}});
+    frames(5);
+    EXPECT_EQ(countEvents("cover:load"), 1U);
+    EXPECT_EQ(countEvents("cover:fail"), 0U);
+    EXPECT_EQ(countEvents("face:fail"), 1U);
+    EXPECT_EQ(countEvents("songs:load"), 1U);
+    for (const test::RecordedEvent& event : getEvents()) {
+        if (event.id == "cover") {
+            EXPECT_EQ(event.value, (core::Json{{"path", "art/wide.png"}, {"width", 40.0F}, {"height", 20.0F}}));
+        } else if (event.name == "fail") {
+            EXPECT_EQ(event.value.at("path"), "art/none.png");
+            EXPECT_EQ(event.value.at("code"), "missing");
+            EXPECT_FALSE(event.value.at("message").get<std::string>().empty());
+        }
+    }
+
+    // Another picture tells itself, also one that the library holds already.
+    clearEvents();
+    gui->set("cover", {{"image", "art/glass.png"}});
+    frames(3);
+    EXPECT_EQ(countEvents("cover:load"), 1U);
+    EXPECT_EQ(findLastEvent("load").value.at("path"), "art/glass.png");
+}
+
 TEST_F(MediaViewTest, NamesTheMissingDecoderOfAVideoAndTheMissingBusOfASound) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "videoView", "id": "view", "video": "videos/clip.mp4"}, {"kind": "soundView", "id": "tone", "sound": "audio/half.wav", "bus": "nowhere"}]})");
     ASSERT_TRUE(getFixture().frameUntil([this] { return wasReported("fail"); }));

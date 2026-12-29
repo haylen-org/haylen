@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Lifetime.hpp"
@@ -225,6 +226,8 @@ class Component {
         Layout,
         TransitionEnd,
         SelectionChange,
+        Load,
+        Fail,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -637,6 +640,30 @@ class Component {
         friend bool operator==(const SelectionChanged&, const SelectionChanged&) = default;
     };
 
+    // A picture or the video that the node shows arrived or could not load: the path or the name that the node gives it, with its natural size in units, or with the code and the sentence of the reason. A node tells each one once for as long as it shows it, and a picture that failed and arrives later tells both.
+    struct Loaded {
+        static constexpr std::string_view kName = "load";
+
+        std::string path;
+        float width = 0.0F;
+        float height = 0.0F;
+
+        static void describe(core::TypeBuilder<Loaded>& type) {
+            type.name("ComponentLoaded").category(core::TypeDescriptor::Category::Event).field<&Loaded::path>("path").field<&Loaded::width>("width").field<&Loaded::height>("height");
+        }
+    };
+    struct LoadFailed {
+        static constexpr std::string_view kName = "fail";
+
+        std::string path;
+        std::string code;
+        std::string message;
+
+        static void describe(core::TypeBuilder<LoadFailed>& type) {
+            type.name("ComponentLoadFailed").category(core::TypeDescriptor::Category::Event).field<&LoadFailed::path>("path").field<&LoadFailed::code>("code").field<&LoadFailed::message>("message");
+        }
+    };
+
     // The cancel of the player, such as Escape or the east button of a gamepad, inside the focus scope or the GUI whose root the node is.
     struct Cancelled {
         static constexpr std::string_view kName = "cancel";
@@ -985,6 +1012,9 @@ class Component {
     }
     void setListening(Notice notice, bool value) noexcept;
 
+    // Hears of a picture that the node asked for while it recorded its paint, with its natural size, which is zero until it arrived, and why it failed, or null.
+    void notePicture(std::string_view path, math::Vec2 size, const core::Failure* failure);
+
     // Tells the node whether its popup is open in this frame, which it reports once that changed. A node that stops drawing closed its popup.
     void followPopup(Context& context, bool open);
 
@@ -1301,6 +1331,12 @@ class Component {
     [[nodiscard]] static PointerReading readPointer(const PointerFrame& pointer) noexcept;
     void reportFocus(Context& context, FocusNavigator::Notice notice);
 
+    // Reports the pictures that the paint of the node asked for and that arrived or failed since it told them, and forgets those that a whole paint asked for no more.
+    void reportPictures(Context& context, bool repainted);
+    [[nodiscard]] bool isListeningToPictures() const noexcept {
+        return (listening & (toBit(Notice::Load) | toBit(Notice::Fail))) != 0U;
+    }
+
     // Reports the place that the layout gave the node once it differs from the one that the node told before.
     void reportLayout(Context& context);
     void drawTooltip(Context& context);
@@ -1468,6 +1504,18 @@ class Component {
     // Whether a part of the node showed inside the clip of the areas around it in the last frame, for a node that listens to it.
     bool inView = false;
 
+    // A picture that a node with a listener shows: its state as the paint last found it and whether the node still has to tell it.
+    struct Picture {
+        std::string path;
+        math::Vec2 size;
+        std::string code;
+        std::string message;
+        bool untold = false;
+        bool shown = true;
+    };
+
+    std::vector<Picture> pictures;
+
     // The place that the node last told its listeners, which it keeps while it listens to its layout.
     std::unique_ptr<math::Rect2D> toldLayout;
 
@@ -1549,7 +1597,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 32> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}}};
+    static constexpr std::array<Entry, 34> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}, {"load", Value::Load}, {"fail", Value::Fail}}};
 };
 
 } // namespace haylen::core

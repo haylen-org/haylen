@@ -33,7 +33,7 @@ void Surfaces::drawNineSlice(Painter& painter, Context& context, const Theme::Im
 
 // An SVG surface takes the raster that covers the pixels of its borders on the screen, with its regions moved from the units of the document to the pixels of the raster and the border scale that keeps their size, so its corners stay sharp at every density.
 Surfaces::Frame Surfaces::rasterSlice(Context& context, const Theme::Image& image) {
-    const math::Vec2 natural = context.getImageSize(image.vector);
+    const math::Vec2 natural = context.getThemeImageSize(image.vector);
     if (natural.x <= 0.0F || natural.y <= 0.0F) {
         return {};
     }

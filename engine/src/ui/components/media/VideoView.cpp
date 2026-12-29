@@ -55,7 +55,7 @@ void VideoView::render(Context& context, const math::Rect2D& bounds) {
         failure = playback->getError();
         playing = false;
         invalidatePaint();
-        context.emit(*this, Failed{.code = std::string(playback->getErrorCode()), .message = failure});
+        context.emit(*this, Failed{.path = video, .code = std::string(playback->getErrorCode()), .message = failure});
     }
 
     duration = playback->getDuration();
@@ -64,6 +64,11 @@ void VideoView::render(Context& context, const math::Rect2D& bounds) {
         natural = size;
         invalidateLayout();
         invalidatePaint();
+    }
+
+    if (!loadTold && playback->getState() == graphics::Video::State::Ready && isListening(Notice::Load)) {
+        loadTold = true;
+        context.emit(*this, Loaded{.path = video, .width = size.x, .height = size.y});
     }
 
     const graphics::Texture& texture = playback->getTexture();
@@ -110,6 +115,7 @@ void VideoView::followFile(Context& context) {
     closeVideo(context);
     opened = video;
     failure.clear();
+    loadTold = false;
     natural = {};
     picture = {};
     duration = 0.0;

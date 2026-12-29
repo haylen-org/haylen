@@ -179,6 +179,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     contextSources = ui::Context::Sources{
         .images = [this](std::string_view path, float scale) { return images->getTexture(path, getTheme().getImageFilter(), scale); },
         .imageSizes = [this](std::string_view path) { return images->getSize(path, getTheme().getImageFilter()); },
+        .imageFailures = [this](std::string_view path) { return images->findFailure(path, getTheme().getImageFilter()); },
         .fonts = [&library](std::string_view name) { return library.findFamily(name); },
         .languages = [this](std::string_view language) { return languageProviders.find(language); },
         .themes = [this](std::string_view name) { return findTheme(name); },

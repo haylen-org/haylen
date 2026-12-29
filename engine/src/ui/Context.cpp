@@ -474,6 +474,15 @@ graphics::Texture Context::getImageAtScale(std::string_view path, float scale) c
 }
 
 math::Vec2 Context::getImageSize(std::string_view path) const {
+    const math::Vec2 size = getThemeImageSize(path);
+    if (pictureListener != nullptr && !path.empty()) {
+        pictureListener->notePicture(path, size, sources.imageFailures(path));
+    }
+
+    return size;
+}
+
+math::Vec2 Context::getThemeImageSize(std::string_view path) const {
     return path.empty() ? math::Vec2{} : sources.imageSizes(path);
 }
 
