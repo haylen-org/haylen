@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e70eb3d391eaa66886f38ac64cfdbe6b28a00a5355a5ce33c9cae0c895e65dfa`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bbb83a5d330ce04e9b81f21acc0b3d8d36420f2ae1df88bc2b40c8076870ffef`.
 #pragma once
 
 #include <array>
@@ -26,12 +26,13 @@ class DeviceScreenClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 11> methods{{
+        static constexpr std::array<luaL_Reg, 12> methods{{
             {"getSafeAreaInsets", &getSafeAreaInsets},
             {"getOrientation", &getOrientation},
             {"lockOrientation", &lockOrientation},
             {"setStatusBar", &setStatusBar},
             {"getStatusBarHeight", &getStatusBarHeight},
+            {"setNavigationBarVisible", &setNavigationBarVisible},
             {"setSystemGestures", &setSystemGestures},
             {"getFold", &getFold},
             {"getCutouts", &getCutouts},
@@ -97,6 +98,17 @@ class DeviceScreenClientBinding final {
             const auto result = client.getStatusBarHeight();
             haylen::lua::Stack::push(L, result);
             return 1;
+        });
+        // clang-format on
+    }
+
+    static int setNavigationBarVisible(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::DeviceScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto value = haylen::lua::Stack::read<bool>(L, 2);
+            client.setNavigationBarVisible(value);
+            return 0;
         });
         // clang-format on
     }

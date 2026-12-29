@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2ef6ca45caf270b3a61808340e07d1b1e0c315827ddd321bb242f7a98ceaa91d`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0f64b5afe14fcacc64fffdbb1be528e5db838a752d0a706a1bbdb5990bc77be1`.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +45,7 @@ class DeviceScreenProvider {
     virtual void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) = 0;
     virtual void setStatusBar(DeviceScreenClient::StatusBar value) noexcept = 0;
     [[nodiscard]] virtual float getStatusBarHeight() noexcept = 0;
+    virtual void setNavigationBarVisible(bool value) noexcept = 0;
     virtual void setSystemGestures(DeviceScreenClient::SystemGestures value) noexcept = 0;
     [[nodiscard]] virtual DeviceScreenClient::Fold getFold() noexcept = 0;
     [[nodiscard]] virtual DeviceScreenClient::Cutouts getCutouts() noexcept = 0;
@@ -82,6 +83,10 @@ class DeviceScreenProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getStatusBarHeight", {}}, [&]() noexcept { return static_cast<DeviceScreenProvider*>(self)->getStatusBarHeight(); });
     }
 
+    static void setNavigationBarVisibleEntry(void* self, bool value) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setNavigationBarVisible", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setNavigationBarVisible(value); });
+    }
+
     static void setSystemGesturesEntry(void* self, uint32_t value) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "setSystemGestures", {}}, [&]() noexcept { static_cast<DeviceScreenProvider*>(self)->setSystemGestures(static_cast<DeviceScreenClient::SystemGestures>(value)); });
     }
@@ -103,7 +108,7 @@ class DeviceScreenProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformDeviceScreenTable& getTable() noexcept {
-        static constexpr HaylenPlatformDeviceScreenTable table{.getSafeAreaInsets = &DeviceScreenProvider::getSafeAreaInsetsEntry, .getOrientation = &DeviceScreenProvider::getOrientationEntry, .lockOrientation = &DeviceScreenProvider::lockOrientationEntry, .setStatusBar = &DeviceScreenProvider::setStatusBarEntry, .getStatusBarHeight = &DeviceScreenProvider::getStatusBarHeightEntry, .setSystemGestures = &DeviceScreenProvider::setSystemGesturesEntry, .getFold = &DeviceScreenProvider::getFoldEntry, .getCutouts = &DeviceScreenProvider::getCutoutsEntry, .isRound = &DeviceScreenProvider::isRoundEntry, .getAmbient = &DeviceScreenProvider::getAmbientEntry};
+        static constexpr HaylenPlatformDeviceScreenTable table{.getSafeAreaInsets = &DeviceScreenProvider::getSafeAreaInsetsEntry, .getOrientation = &DeviceScreenProvider::getOrientationEntry, .lockOrientation = &DeviceScreenProvider::lockOrientationEntry, .setStatusBar = &DeviceScreenProvider::setStatusBarEntry, .getStatusBarHeight = &DeviceScreenProvider::getStatusBarHeightEntry, .setNavigationBarVisible = &DeviceScreenProvider::setNavigationBarVisibleEntry, .setSystemGestures = &DeviceScreenProvider::setSystemGesturesEntry, .getFold = &DeviceScreenProvider::getFoldEntry, .getCutouts = &DeviceScreenProvider::getCutoutsEntry, .isRound = &DeviceScreenProvider::isRoundEntry, .getAmbient = &DeviceScreenProvider::getAmbientEntry};
         return table;
     }
 };

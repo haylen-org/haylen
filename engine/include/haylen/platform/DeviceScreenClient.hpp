@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `be1176d7e4e0762b2e54c8762f1cf040069079283af9f24584499b61ff790ebb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `437564fe9bd8dc76d0806ed2f8f2029a7b30c6ea6dbb8807c8b7fb3555f08431`.
 #pragma once
 
 #include <array>
@@ -148,7 +148,7 @@ class DeviceScreenClient final {
     };
 
     static constexpr std::string_view kName = "haylen.platform.DeviceScreen";
-    static constexpr std::string_view kAbsent = "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.";
+    static constexpr std::string_view kAbsent = "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, a navigation bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.";
 
     DeviceScreenClient() = default;
     explicit DeviceScreenClient(HaylenObject object) noexcept : table(static_cast<const HaylenPlatformDeviceScreenTable*>(object.table)), self(object.self) {}
@@ -203,6 +203,13 @@ class DeviceScreenClient final {
             return {};
         }
         return table->getStatusBarHeight(self);
+    }
+
+    void setNavigationBarVisible(bool value) const noexcept {
+        if (table == nullptr) {
+            return;
+        }
+        table->setNavigationBarVisible(self, value);
     }
 
     void setSystemGestures(DeviceScreenClient::SystemGestures value) const noexcept {

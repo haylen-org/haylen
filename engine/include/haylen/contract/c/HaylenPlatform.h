@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e205042a5de8915bdd6dc5124979bd5ec914593d317cfd01893da4f26ad8e328`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `46e7bd33f091b1882b9228530d1357f79046c27d3f86e5de81da5559708be9c2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -535,6 +535,16 @@ typedef struct HaylenPlatformWindowRequestsStatusBarRequest {
 
 // The id of the type of `HaylenPlatformWindowRequestsStatusBarRequest`, the hash of `haylen.platform.WindowRequests.StatusBarRequest`.
 static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_STATUS_BAR_REQUEST_TYPE = 0x26DE92B7C7A8C62BULL;
+
+// A request of whether the navigation bar shows.
+typedef struct HaylenPlatformWindowRequestsNavigationBarRequest {
+    HaylenStruct header;
+    HaylenOwner owner;
+    bool visible;
+} HaylenPlatformWindowRequestsNavigationBarRequest;
+
+// The id of the type of `HaylenPlatformWindowRequestsNavigationBarRequest`, the hash of `haylen.platform.WindowRequests.NavigationBarRequest`.
+static const uint64_t HAYLEN_PLATFORM_WINDOW_REQUESTS_NAVIGATION_BAR_REQUEST_TYPE = 0xE5768979C32EC243ULL;
 
 // A request that keeps the screen on and its saver away while the app shows.
 typedef struct HaylenPlatformWindowRequestsKeepScreenOnRequest {
@@ -1810,7 +1820,7 @@ typedef struct HaylenPlatformWindowSizeTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowRequestsTable`.
 static const char HAYLEN_PLATFORM_WINDOW_REQUESTS_SERVICE[] = "haylen.platform.WindowRequests";
 
-// The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.
+// The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock, the status bar and the navigation bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.
 typedef struct HaylenPlatformWindowRequestsTable {
     // Adds a request of fullscreen, and answers once on the frame thread, during the call or at a later frame, with `granted` once the window applied what the requests combine to, or with the state and the sentence that say why it did not, such as a browser that goes fullscreen only shortly after an input of the person.
     HaylenResult (*addFullscreen)(void* self, const HaylenPlatformWindowRequestsFullscreenRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
@@ -1822,6 +1832,8 @@ typedef struct HaylenPlatformWindowRequestsTable {
     HaylenResult (*addOrientationLock)(void* self, const HaylenPlatformWindowRequestsOrientationLockRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
     // Adds a request of how the status bar shows, which applies at once where the platform has a status bar.
     HaylenResult (*addStatusBar)(void* self, const HaylenPlatformWindowRequestsStatusBarRequest* request, HaylenHandle* result, HaylenError* error);
+    // Adds a request that shows or hides the navigation bar, which applies at once where the platform has a navigation bar.
+    HaylenResult (*addNavigationBar)(void* self, const HaylenPlatformWindowRequestsNavigationBarRequest* request, HaylenHandle* result, HaylenError* error);
     // Adds a request that keeps the screen on, and answers like `addFullscreen`, with `denied` where a browser refuses its wake lock, such as for a page that hides.
     HaylenResult (*addKeepScreenOn)(void* self, const HaylenPlatformWindowRequestsKeepScreenOnRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error);
     // Adds a request of a frame rate, which the window runs at from the next frame while no faster rate is asked for.
@@ -2249,6 +2261,8 @@ typedef struct HaylenPlatformDeviceScreenTable {
     void (*setStatusBar)(void* self, uint32_t value);
     // Returns the height of the status bar, or 0 while none shows.
     float (*getStatusBarHeight)(void* self);
+    // Shows the navigation bar of Android, or hides it until a swipe from its edge shows it over the app for a while.
+    void (*setNavigationBarVisible)(void* self, bool value);
     // Applies how the gestures of the system at the edges of the screen answer a swipe.
     void (*setSystemGestures)(void* self, uint32_t value);
     // Returns the fold across the window, or a fold that is not present.

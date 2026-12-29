@@ -82,6 +82,9 @@ struct AppConfig {
         std::optional<platform::WindowPlacement> position{};
         platform::Window::StatusBar statusBar = platform::Window::StatusBar::Hidden;
         std::optional<math::Color> statusBarColor{};
+
+        // Whether the navigation bar of Android shows, as `platform::Window::setNavigationBarVisible` describes.
+        bool navigationBar = false;
         platform::Window::SystemGestures systemGestures = platform::Window::SystemGestures::System;
 
         // Whether the app updates and draws in every frame or only in the frames that something changed in, as `core::Engine::setRedraw` describes.

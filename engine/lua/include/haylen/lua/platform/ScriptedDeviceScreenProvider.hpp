@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8718aee315681e0f898fc099b311c909856d8e9492c63cd748c295d3fd6ef7e9`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `63ea7045ea27573f6cb84db8e04df8cdc98e77ddfc01019410ec3be5b32d44c5`.
 #pragma once
 
 #include <array>
@@ -35,7 +35,7 @@ class ScriptedDeviceScreenProvider final : public haylen::platform::DeviceScreen
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"getSafeAreaInsets", "getOrientation", "lockOrientation", "setStatusBar", "getStatusBarHeight", "setSystemGestures", "getFold", "getCutouts", "isRound", "getAmbient"});
+        return nameMissing(L, index, {"getSafeAreaInsets", "getOrientation", "lockOrientation", "setStatusBar", "getStatusBarHeight", "setNavigationBarVisible", "setSystemGestures", "getFold", "getCutouts", "isRound", "getAmbient"});
     }
 
     [[nodiscard]] haylen::platform::EdgeInsets getSafeAreaInsets() noexcept override {
@@ -104,6 +104,19 @@ class ScriptedDeviceScreenProvider final : public haylen::platform::DeviceScreen
             reportFailure(failure);
         }
         return result;
+    }
+
+    void setNavigationBarVisible(bool value) noexcept override {
+        try {
+            // clang-format off
+            runMethod("setNavigationBarVisible", [&](lua_State* L) {
+                haylen::lua::Stack::push(L, value);
+                callMethod(L, 1, 0);
+            });
+            // clang-format on
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
     }
 
     void setSystemGestures(haylen::platform::DeviceScreenClient::SystemGestures value) noexcept override {

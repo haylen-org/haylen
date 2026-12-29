@@ -197,6 +197,11 @@ class Window {
     void setStatusBar(StatusBar value);
     core::Connection addStatusBar(StatusBar value, const core::Lifetime& owner);
 
+    // Shows or hides the navigation bar of Android, which holds back, home and the recent apps or the handle of the gestures, and keeps reporting the value that was set elsewhere. A hidden bar shows over the app for a while after a swipe from its edge.
+    [[nodiscard]] bool isNavigationBarVisible() const noexcept;
+    void setNavigationBarVisible(bool value);
+    core::Connection addNavigationBar(bool visible, const core::Lifetime& owner);
+
     // Lets the system gestures at the edges of the screen act at once or defers them to a second swipe, and hides the home indicator until a touch, where the platform has such gestures, which iPhones, iPads and Android do, and keeps reporting the value that was set elsewhere.
     [[nodiscard]] virtual SystemGestures getSystemGestures() const noexcept = 0;
     virtual void setSystemGestures(SystemGestures value) = 0;
@@ -266,6 +271,7 @@ class Window {
     virtual void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) = 0;
     virtual void applyStatusBar(StatusBar value) = 0;
+    virtual void applyNavigationBar(bool visible) = 0;
     virtual void applyCursor(Cursor value) = 0;
     virtual void applyFrameRate(int value) = 0;
 
@@ -276,6 +282,7 @@ class Window {
         Cursor,
         OrientationLock,
         StatusBar,
+        NavigationBar,
         KeepScreenOn,
         FrameRate,
     };
@@ -288,6 +295,7 @@ class Window {
         Cursor cursor = Cursor::Default;
         Orientation orientation = Orientation::Any;
         StatusBar statusBar = StatusBar::Hidden;
+        bool navigationBar = false;
         bool keepScreenOn = false;
         int frameRate = 0;
     };

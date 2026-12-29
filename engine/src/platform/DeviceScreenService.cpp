@@ -34,6 +34,10 @@ float DeviceScreenService::getStatusBarHeight() noexcept {
     return functions.statusBarHeight();
 }
 
+void DeviceScreenService::setNavigationBarVisible(bool value) noexcept {
+    functions.navigationBar(value);
+}
+
 void DeviceScreenService::setSystemGestures(DeviceScreenClient::SystemGestures value) noexcept {
     functions.systemGestures(ContractScreen::read(value));
 }

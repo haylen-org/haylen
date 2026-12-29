@@ -69,7 +69,7 @@ TEST_F(WindowRequestsTest, EveryAppStartsWithTheOrientationOfItsPackage) {
     EXPECT_EQ(getLock(), Orientation::Landscape);
 }
 
-// The newest request decides the cursor and the status bar and the fastest rate wins, a removed request leaves the values of the app, and a request that the window cannot take fails with its code.
+// The newest request decides the cursor, the status bar and the navigation bar and the fastest rate wins, a removed request leaves the values of the app, and a request that the window cannot take fails with its code.
 TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
     test::EngineFixture fixture;
     core::Engine& engine = fixture.engine();
@@ -77,21 +77,26 @@ TEST_F(WindowRequestsTest, RequestsCombineWithTheValuesOfTheAppByTheirRules) {
     Window& window = engine.getWindow();
     window.setCursor(Window::Cursor::Arrow);
     window.setStatusBar(Window::StatusBar::Hidden);
+    window.setNavigationBarVisible(true);
     window.setFrameRate(30);
 
     const HaylenOwner owner = test::Owners::make(engine);
     const HaylenHandle cursor = requests.addCursor({.owner = owner, .cursor = WindowClient::Cursor::Crosshair});
     const HaylenHandle statusBar = requests.addStatusBar({.owner = owner, .statusBar = DeviceScreenClient::StatusBar::Dark});
+    const HaylenHandle navigationBar = requests.addNavigationBar({.owner = owner, .visible = false});
     const HaylenHandle rate = requests.addFrameRate({.owner = owner, .framesPerSecond = 60});
     EXPECT_EQ(window.getCursor(), Window::Cursor::Crosshair);
     EXPECT_EQ(window.getStatusBar(), Window::StatusBar::Dark);
+    EXPECT_FALSE(window.isNavigationBarVisible());
     EXPECT_EQ(window.getFrameRate(), 60);
 
     requests.remove(cursor);
     requests.remove(statusBar);
+    requests.remove(navigationBar);
     requests.remove(rate);
     EXPECT_EQ(window.getCursor(), Window::Cursor::Arrow);
     EXPECT_EQ(window.getStatusBar(), Window::StatusBar::Hidden);
+    EXPECT_TRUE(window.isNavigationBarVisible());
     EXPECT_EQ(window.getFrameRate(), 30);
 
     EXPECT_THROW(requests.remove(rate), core::ContractError);

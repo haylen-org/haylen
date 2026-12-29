@@ -256,6 +256,7 @@ DeviceScreenService::Functions Services::describeScreen(const std::shared_ptr<Ac
         .lockOrientation = [activity](Orientation value, std::function<void(SystemAnswer answer)> callback) { lockOrientation(*activity, value, callback); },
         .statusBar = [activity](platform::Window::StatusBar value) { activity->setStatusBar(static_cast<int>(value)); },
         .statusBarHeight = [activity] { return activity->getStatusBarHeight() * NativeWindow::getScale(); },
+        .navigationBar = [activity](bool visible) { activity->setNavigationBarVisible(visible); },
         .systemGestures = [activity](platform::Window::SystemGestures value) { activity->setSystemGestures(static_cast<int>(value)); },
         .fold = [activity] { return getFold(*activity); },
         .cutouts = [activity](std::vector<math::Rect2D>& cutouts) { getCutouts(*activity, cutouts); },

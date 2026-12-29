@@ -213,6 +213,8 @@ void EmbeddedWindow::applyOrientationLock(Orientation value, std::function<void(
 
 void EmbeddedWindow::applyStatusBar(StatusBar) {}
 
+void EmbeddedWindow::applyNavigationBar(bool) {}
+
 void EmbeddedWindow::applyCursor(Cursor value) {
     hostRequests.cursor = value;
 }

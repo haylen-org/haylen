@@ -61,7 +61,7 @@ The lock `'any'` lets the window turn freely again, and resolves at once on iPho
 
 ## Requests of other owners
 
-The orientation lock, like the status bar, fullscreen, the mouse, the cursor, the frame rate and keeping the screen on, is a resource of the device that the app shares with its plugins. The lock of the app is the `orientation` of its `haylen.json`, or the last one that `window.lockOrientationAsync` asked for, and a plugin or a part of the app that needs another lock for a while adds a request with an owner, which lasts until the owner ends. The newest request that lasts decides the lock, and the lock of the app comes back once no request lasts, while a lock of the app that a request holds rejects with the code `'denied'`. The [reference](../lua-api/window.md#requests-of-other-owners) lists the rule of every resource.
+The orientation lock, like the status bar, the navigation bar, fullscreen, the mouse, the cursor, the frame rate and keeping the screen on, is a resource of the device that the app shares with its plugins. The lock of the app is the `orientation` of its `haylen.json`, or the last one that `window.lockOrientationAsync` asked for, and a plugin or a part of the app that needs another lock for a while adds a request with an owner, which lasts until the owner ends. The newest request that lasts decides the lock, and the lock of the app comes back once no request lasts, while a lock of the app that a request holds rejects with the code `'denied'`. The [reference](../lua-api/window.md#requests-of-other-owners) lists the rule of every resource.
 
 ```lua
 local window = require('haylen.window')
@@ -84,7 +84,7 @@ In C++, a plugin adds the request with the lifetime that it owns, and the connec
 haylen::core::Connection lock = engine.getWindow().addOrientationLock(haylen::platform::Orientation::Landscape, getLifetime(), {});
 ```
 
-A plugin of any language adds the same requests through the service `haylen.platform.WindowRequests` of the plugin contract, whose `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addKeepScreenOn` and `addFrameRate` each take a struct with the owner and the value, answer like the requests of C++ and return a handle that `remove` takes before the owner ends, as the [contract reference](../reference/contract.md) lists.
+A plugin of any language adds the same requests through the service `haylen.platform.WindowRequests` of the plugin contract, whose `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addNavigationBar`, `addKeepScreenOn` and `addFrameRate` each take a struct with the owner and the value, answer like the requests of C++ and return a handle that `remove` takes before the owner ends, as the [contract reference](../reference/contract.md) lists.
 
 ```cpp
 const auto requests = engine.getClient<haylen::platform::WindowRequestsClient>();

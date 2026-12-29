@@ -300,6 +300,29 @@ TEST(WindowTest, ShowsTheColorSpaceThatHaylenJsonAsksFor) {
     EXPECT_EQ(standard.lua("local space, missing = window.colorSpace() return space .. ' ' .. tostring(missing)"), "srgb nil");
 }
 
+// The gestures at the edges never show or hide the navigation bar, which only its own setting does.
+TEST(WindowTest, HidesTheNavigationBarUnlessTheAppShowsIt) {
+    test::LuaFixture hidden({{"haylen.json", R"({"window": {"systemGestures": "system"}})"}});
+    hidden.runLua("window = require('haylen.window')");
+    EXPECT_FALSE(hidden.device().isNavigationBarVisible());
+    EXPECT_EQ(hidden.lua("return window.navigationBarVisible()"), "false");
+
+    test::LuaFixture fixture({{"haylen.json", R"({"window": {"navigationBar": true, "systemGestures": "deferred"}})"}});
+    fixture.runLua("window = require('haylen.window')");
+    EXPECT_TRUE(fixture.device().isNavigationBarVisible());
+    EXPECT_EQ(fixture.lua("return window.navigationBarVisible()"), "true");
+
+    fixture.runLua("owner = {} bar = window.addNavigationBar(false, {owner = owner})");
+    EXPECT_FALSE(fixture.device().isNavigationBarVisible());
+    fixture.runLua("bar:disconnect()");
+    EXPECT_TRUE(fixture.device().isNavigationBarVisible());
+
+    fixture.runLua("window.setNavigationBarVisible(false)");
+    EXPECT_FALSE(fixture.device().isNavigationBarVisible());
+    EXPECT_EQ(fixture.lua("return window.navigationBarVisible()"), "false");
+    EXPECT_NE(fixture.lua("window.setNavigationBarVisible('hidden')").find("error: "), std::string::npos);
+}
+
 // The system gestures start as `haylen.json` asks, a script changes them later, and a restarted app starts again with the value of `haylen.json`.
 TEST(WindowTest, AppliesTheSystemGesturesTheAppAsksFor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"systemGestures": "autoHideIndicator"}})"}});

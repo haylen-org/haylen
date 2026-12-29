@@ -81,6 +81,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         private volatile int systemGestures = SYSTEM_GESTURES_SYSTEM;
         // The status bar that the engine applied.
         private volatile int statusBar = STATUS_BAR_UNAPPLIED;
+        // Whether the navigation bar shows as the engine applied it, or nothing before it did, when the activity follows its meta-data.
+        private volatile Boolean navigationBarVisible;
         // Whether the app takes back, which the engine reports only when it changes. Back stays with the app while an app starts, until the engine tells whether the app takes it, so a press during the splash screen reaches the app instead of leaving it before the app could say.
         private volatile boolean backCaptured = true;
     }
@@ -102,8 +104,9 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private boolean television;
     // Whether the app heard back go down and waits for its release, which reaches it as the release of escape.
     private boolean backHeld;
-    // The status bar of the meta-data of the activity.
+    // The status bar and the navigation bar of the meta-data of the activity.
     private int launchedStatusBar;
+    private boolean launchedNavigationBar;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -206,9 +209,10 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         controller.hide(WindowInsetsCompat.Type.systemBars());
         controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         applyOrientation();
-        launchedStatusBar = launchStatusBar();
+        readLaunchedBars();
         applyStatusBar();
-        applySystemGestures();
+        applyNavigationBar();
+        excludeBackGesture();
         applyScreenKeptOn();
     }
 
@@ -227,12 +231,16 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         }
     }
 
-    // The meta-data `dev.haylen.statusBar` of the activity, which the template fills from `haylen.json`, launches the app with its status bar until the engine applies the same value, and without it the status bar starts hidden.
-    private int launchStatusBar() {
+    // The meta-data `dev.haylen.statusBar` and `dev.haylen.navigationBar` of the activity, which the template fills from `haylen.json`, launch the app with its bars until the engine applies the same values, and without them both bars start hidden.
+    private void readLaunchedBars() {
         try {
             Bundle metaData = getPackageManager().getActivityInfo(getComponentName(), PackageManager.GET_META_DATA).metaData;
-            String name = metaData == null ? null : metaData.getString("dev.haylen.statusBar");
-            return Math.max(0, Arrays.asList(STATUS_BARS).indexOf(name));
+            if (metaData == null) {
+                return;
+            }
+
+            launchedStatusBar = Math.max(0, Arrays.asList(STATUS_BARS).indexOf(metaData.getString("dev.haylen.statusBar")));
+            launchedNavigationBar = metaData.getBoolean("dev.haylen.navigationBar");
         } catch (PackageManager.NameNotFoundException exception) {
             throw new IllegalStateException(exception);
         }
@@ -253,20 +261,20 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         controller.setAppearanceLightStatusBars(shown == STATUS_BAR_DARK || (shown == STATUS_BAR_AUTO && !HaylenSystemState.isDark(getResources().getConfiguration())));
     }
 
-    // The navigation bar shows while the system takes its gestures at once, and otherwise hides like the status bar, so the first swipe from the bottom or a side only shows the bars for a while and a second swipe acts. The deferred gestures also keep the back gesture off the lower part of the side edges, where the thumbs hold the controls of a game.
-    private void applySystemGestures() {
+    // A hidden navigation bar shows over the app for a while after a swipe from the bottom or a side, and a second swipe acts.
+    private void applyNavigationBar() {
         Window window = getWindow();
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        if (state().systemGestures == SYSTEM_GESTURES_SYSTEM) {
+        Boolean applied = state().navigationBarVisible;
+        boolean visible = applied == null ? launchedNavigationBar : applied;
+        if (visible) {
             controller.show(WindowInsetsCompat.Type.navigationBars());
         } else {
             controller.hide(WindowInsetsCompat.Type.navigationBars());
         }
-
-        excludeBackGesture();
     }
 
-    // The band at the bottom of the window covers both side edges and is as tall as Android allows on each edge.
+    // The deferred gestures keep the back gesture off the lower part of the side edges, where the thumbs hold the controls of a game. The band at the bottom of the window covers both side edges and is as tall as Android allows on each edge.
     private void excludeBackGesture() {
         View view = getWindow().getDecorView();
         if (state().systemGestures != SYSTEM_GESTURES_DEFERRED) {
@@ -456,12 +464,21 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         }
     }
 
+    // Called from the frame thread of the engine when the app shows or hides the navigation bar.
+    static void setNavigationBarVisible(boolean visible) {
+        state().navigationBarVisible = visible;
+        HaylenActivity activity = HaylenBridge.activity();
+        if (activity != null) {
+            activity.runOnUiThread(activity::applyNavigationBar);
+        }
+    }
+
     // Called from the frame thread of the engine with the value of `Window::SystemGestures`.
     static void setSystemGestures(int value) {
         state().systemGestures = value;
         HaylenActivity activity = HaylenBridge.activity();
         if (activity != null) {
-            activity.runOnUiThread(activity::applySystemGestures);
+            activity.runOnUiThread(activity::excludeBackGesture);
         }
     }
 

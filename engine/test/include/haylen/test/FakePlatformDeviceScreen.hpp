@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `189930fc05f009dd8f2d3f664f52d0c97f8e5315c5db8105b7b116cd66f31e79`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1dea81de5af8acb0782b32b1576a0d310af41c2a2b1610d1b8261edb1dc215b3`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,7 @@ class FakePlatformDeviceScreen final : public haylen::platform::DeviceScreenProv
         std::function<void(haylen::platform::DeviceScreenClient::Orientation orientation, HaylenCallback answer)> lockOrientation;
         std::function<void(haylen::platform::DeviceScreenClient::StatusBar value)> setStatusBar;
         std::function<float()> getStatusBarHeight;
+        std::function<void(bool value)> setNavigationBarVisible;
         std::function<void(haylen::platform::DeviceScreenClient::SystemGestures value)> setSystemGestures;
         std::function<haylen::platform::DeviceScreenClient::Fold()> getFold;
         std::function<haylen::platform::DeviceScreenClient::Cutouts()> getCutouts;
@@ -67,6 +68,13 @@ class FakePlatformDeviceScreen final : public haylen::platform::DeviceScreenProv
             return answers.getStatusBarHeight();
         }
         return {};
+    }
+
+    void setNavigationBarVisible(bool value) noexcept override {
+        calls.emplace_back("setNavigationBarVisible");
+        if (answers.setNavigationBarVisible) {
+            answers.setNavigationBarVisible(value);
+        }
     }
 
     void setSystemGestures(haylen::platform::DeviceScreenClient::SystemGestures value) noexcept override {

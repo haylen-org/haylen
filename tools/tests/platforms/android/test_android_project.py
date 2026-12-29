@@ -58,7 +58,7 @@ class AndroidProjectTest:
             "version": "2.4.1",
             "build": 12,
             "orientation": "portrait",
-            "window": {"statusBar": "dark"},
+            "window": {"statusBar": "dark", "navigationBar": True},
             "platforms": {"android": {"minimumSystemVersion": "29"}},
         }
         project = fixture.prepare(fixture.resolve(fixture.app(document))).project
@@ -73,6 +73,7 @@ class AndroidProjectTest:
         assert 'android:label="\\@Tiny &amp; Island"' in manifest
         assert 'android:screenOrientation="sensorPortrait"' in manifest
         assert 'android:value="dark"' in manifest
+        assert 'android:name="dev.haylen.navigationBar"\n                android:value="true"' in manifest
         assert 'android:value="haylen-app"' in manifest
         assert "{{" not in script + manifest
 

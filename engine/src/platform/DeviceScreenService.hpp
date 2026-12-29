@@ -25,6 +25,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
         std::function<void(Orientation value, std::function<void(SystemAnswer answer)> callback)> lockOrientation;
         std::function<void(Window::StatusBar value)> statusBar;
         std::function<float()> statusBarHeight;
+        std::function<void(bool visible)> navigationBar;
         std::function<void(Window::SystemGestures value)> systemGestures;
         std::function<std::optional<Fold>()> fold;
         std::function<void(std::vector<math::Rect2D>& cutouts)> cutouts;
@@ -39,6 +40,7 @@ class DeviceScreenService final : public DeviceScreenProvider {
     void lockOrientation(DeviceScreenClient::Orientation orientation, HaylenCallback answer) override;
     void setStatusBar(DeviceScreenClient::StatusBar value) noexcept override;
     [[nodiscard]] float getStatusBarHeight() noexcept override;
+    void setNavigationBarVisible(bool value) noexcept override;
     void setSystemGestures(DeviceScreenClient::SystemGestures value) noexcept override;
     [[nodiscard]] DeviceScreenClient::Fold getFold() noexcept override;
     [[nodiscard]] DeviceScreenClient::Cutouts getCutouts() noexcept override;

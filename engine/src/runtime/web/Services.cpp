@@ -238,6 +238,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
         .lockOrientation = [page](Orientation value, std::function<void(SystemAnswer answer)> callback) { page->lockOrientation(value, std::move(callback)); },
         .statusBar = &Services::setStatusBar,
         .statusBarHeight = &Services::getStatusBarHeight,
+        .navigationBar = &Services::setNavigationBarVisible,
         .systemGestures = &Services::setSystemGestures,
         .fold = &Services::getFold,
         .cutouts = &Services::getCutouts,
@@ -415,6 +416,9 @@ Orientation Services::getOrientation() {
 
 // The status bar of a phone belongs to the browser, which shows it above the page.
 void Services::setStatusBar(Window::StatusBar) {}
+
+// The navigation bar of a phone belongs to the system, which shows it below the browser.
+void Services::setNavigationBarVisible(bool) {}
 
 // A page has no say over the swipes that the system and the browser take at the edges of the screen.
 void Services::setSystemGestures(Window::SystemGestures) {}

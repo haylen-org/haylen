@@ -1,4 +1,4 @@
--- The function `window.setSystemGestures` lets the swipes at the edges of a phone or tablet act at once, defers them to a second swipe so the first one reaches the app, or hides the home indicator until a touch, and the bands at the edges of the screen light up for every swipe that reached the app.
+-- The function `window.setSystemGestures` lets the swipes at the edges of a phone or tablet act at once, defers them to a second swipe so the first one reaches the app, or hides the home indicator until a touch, the function `window.setNavigationBarVisible` shows or hides the navigation bar of Android, and the bands at the edges of the screen light up for every swipe that reached the app.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
@@ -13,14 +13,15 @@ local SystemGestures = haylen.class('SystemGestures', Test)
 
 SystemGestures.code = [[
 window.setSystemGestures('deferred')  -- Or "system" and "autoHideIndicator", which "window.systemGestures" of "haylen.json" sets at start.
-print(window.systemGestures())
+window.setNavigationBarVisible(true)  -- Hidden by default, which "window.navigationBar" of "haylen.json" changes.
+print(window.systemGestures(), window.navigationBarVisible())
 for _, touch in ipairs(input.touches()) do
     local fromEdge = touch.phase == 'began' and touch.startX < visible.x + 80  -- The first swipe from a deferred edge reaches the app.
 end]]
 
 SystemGestures.platforms = {
     {'iPhone and iPad', 'The view controller of the window defers every edge, so the first swipe only wakes the home indicator, or hides the home indicator until a touch.'},
-    {'Android', 'The navigation bar shows only for "system". Otherwise the bars hide, so the first swipe from the bottom or a side only shows them for a while, and deferred gestures keep the back gesture off the lowest 200 dp of each side edge, the most Android allows.'},
+    {'Android', 'The navigation bar hides unless the app shows it. While it hides, the first swipe from the bottom or a side only shows the bars for a moment. Deferred gestures keep the back gesture off the lowest 200 dp of each side edge, the most Android allows.'},
     {'Desktop, Mac Catalyst, TVs, Apple Vision Pro and browsers', 'Have no such gestures that an app can defer, so nothing changes.'},
 }
 
@@ -35,6 +36,7 @@ SystemGestures.glow = 0.8
 function SystemGestures:init(entry)
     SystemGestures.super.init(self, entry)
     self.initial = window.systemGestures()
+    self.initialBar = window.navigationBarVisible()
     self.swipes = {top = 0, bottom = 0, left = 0, right = 0}
     self.lit = {top = 0, bottom = 0, left = 0, right = 0}
 end
@@ -45,7 +47,7 @@ function SystemGestures:enter()
         counts[index] = ui.row{gap = 24, ui.label{text = edge.text, grow = 1}, ui.label{id = 'swipes-' .. edge.id, text = '0'}}
     end
     self:frame{
-        hint = 'The file "haylen.json" leaves the edges of this project deferred, and leaving this test brings that back. Swipe in from an edge of the screen with each choice and watch which swipes reach the app.',
+        hint = 'The file "haylen.json" leaves the edges of this project to the system and the navigation bar of Android hidden, and leaving this test brings that back. Swipe in from an edge of the screen with each choice and watch which swipes reach the app.',
         code = SystemGestures.code,
         focus = 'gestures',
         fixed = true,
@@ -54,6 +56,7 @@ function SystemGestures:enter()
                 ui.card{gap = 12,
                     ui.sectionTitle{text = 'System gestures'},
                     ui.segmentedControl{id = 'gestures', accessibilityLabel = 'System gestures', items = SystemGestures.modes, selected = window.systemGestures(), onChange = function(event) window.setSystemGestures(event.value) end},
+                    ui.toggle{id = 'navigation-bar', text = 'Navigation bar of Android', checked = window.navigationBarVisible(), onChange = function(event) window.setNavigationBarVisible(event.checked) end},
                 },
                 ui.card{gap = 12, ui.sectionTitle{text = 'Platforms'}, areas.platformTable('What the gestures do', SystemGestures.platforms)},
             }},
@@ -64,6 +67,7 @@ end
 
 function SystemGestures:exit()
     window.setSystemGestures(self.initial)
+    window.setNavigationBarVisible(self.initialBar)
     SystemGestures.super.exit(self)
 end
 
@@ -94,7 +98,7 @@ function SystemGestures:update(dt)
         end
     end
     local total = self.swipes.top + self.swipes.bottom + self.swipes.left + self.swipes.right
-    self:status(string.format('The system gestures %s, and %d %s from an edge reached the app.', SystemGestures.states[window.systemGestures()], total, total == 1 and 'swipe' or 'swipes'))
+    self:status(string.format('The system gestures %s, the navigation bar is %s, and %d %s from an edge reached the app.', SystemGestures.states[window.systemGestures()], window.navigationBarVisible() and 'shown' or 'hidden', total, total == 1 and 'swipe' or 'swipes'))
 end
 
 -- The bands along the edges of the screen, where the system takes its swipes, light up over the frame when a swipe from them reached the app.

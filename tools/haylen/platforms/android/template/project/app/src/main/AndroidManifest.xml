@@ -27,6 +27,9 @@
             <meta-data
                 android:name="dev.haylen.statusBar"
                 android:value="{{STATUS_BAR}}" />
+            <meta-data
+                android:name="dev.haylen.navigationBar"
+                android:value="{{NAVIGATION_BAR}}" />
 {{XR_ACTIVITY}}
 {{LAUNCHER}}
 {{ACTIVITY_CHILDREN}}

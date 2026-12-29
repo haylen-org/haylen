@@ -428,6 +428,7 @@ DeviceScreenService::Functions Services::describeScreen(RuntimePlugin& runtime) 
         .lockOrientation = [orientation](platform::Orientation value, std::function<void(SystemAnswer answer)> callback) { orientation->lock(value, std::move(callback)); },
         .statusBar = [statusBar](Window::StatusBar value) { statusBar->set(value); },
         .statusBarHeight = &StatusBar::getHeight,
+        .navigationBar = [](bool) {},
         .systemGestures = [gestures](Window::SystemGestures value) { gestures->set(value); },
         .fold = [fold] { return fold->get(); },
         .cutouts = [cutouts](std::vector<math::Rect2D>& value) { cutouts->get(value); },
@@ -444,6 +445,7 @@ DeviceScreenService::Functions Services::describeScreen(RuntimePlugin&) {
         .lockOrientation = [](platform::Orientation, std::function<void(SystemAnswer answer)> callback) { callback({.state = SystemAnswer::State::Unsupported, .message = "The window of this platform does not turn, so it takes no lock of its orientation."}); },
         .statusBar = [](Window::StatusBar) {},
         .statusBarHeight = [] { return 0.0F; },
+        .navigationBar = [](bool) {},
         .systemGestures = [](Window::SystemGestures) {},
         .fold = [] { return std::optional<platform::Fold>(); },
 #if TARGET_OS_OSX

@@ -333,7 +333,7 @@ beginEditing()
 endEditing()
 ```
 
-### Orientation and status bar
+### Orientation and system bars
 
 #### window.orientation()
 
@@ -394,7 +394,7 @@ end
 Hides the status bar with `'hidden'`, or shows it with `'auto'`, `'light'` or `'dark'` content. The value `'auto'` takes dark content in the light theme of the system and light content in its dark theme. Light content suits a dark background, and dark content suits a light one. An unknown name raises a bad argument error.
 
 - iPhones and iPads show it through the view controller of the window. UIKit also hides it in landscape on an iPhone.
-- Android shows it over the app, which keeps drawing from edge to edge. The activity gives the status bar and the navigation bar no color of their own on every version of Android, so the drawing of the app shows behind them, as Android 15 and later always do. A hidden status bar shows for a while after a swipe from the top edge, like the navigation bar.
+- Android shows it over the app, which keeps drawing from edge to edge. The activity gives the status bar and the navigation bar no color of their own on every version of Android, so the drawing of the app shows behind them, as Android 15 and later always do. A hidden status bar shows for a while after a swipe from the top edge, like the [navigation bar](#windownavigationbarvisible).
 - Desktops, Mac Catalyst, TVs and browsers ignore it. The status bar of a browser belongs to the browser.
 
 The [safe area](viewport.md#viewportsaferect) leaves the status bar out while it shows. So UI anchored to the safe area moves below it, and the event `windowSafeAreaChanged` reports the change.
@@ -429,6 +429,38 @@ window.setStatusBarColor('#FF1E2A44')
 window.setStatusBarColor(nil)
 ```
 
+#### window.navigationBarVisible()
+
+Returns whether the navigation bar of Android shows. The navigation bar holds the buttons for back, home and the recent apps, or the handle of the gestures. The key `window.navigationBar` of `haylen.json` sets it when the app starts, and it is `false` by default, so an app takes the whole screen. Platforms without a navigation bar keep reporting the value that was set.
+
+```lua
+local window = require('haylen.window')
+
+if window.navigationBarVisible() then
+    print('The buttons of the system show beside the app.')
+end
+```
+
+#### window.setNavigationBarVisible(visible)
+
+Shows the navigation bar with `true`, or hides it with `false`. A value that is not a boolean raises a bad argument error.
+
+- Android hides the bar in its immersive mode. The first swipe from an edge shows the hidden bars over the app for a moment and still reaches the app, and the bars leave again by themselves. Home and back act on a second swipe while the bars show. The first time an app enters this mode, Android tells the person how to show the bars.
+- A bar that shows lies over the app, which keeps drawing from edge to edge under it. Android puts a translucent background behind the buttons, and none behind the handle of the gestures.
+- Android shows the bar under the software keyboard while the keyboard is open, and hides it again once the keyboard closes. A dialog or another app changes nothing for the app either: the bar is hidden again as soon as the app is back in front. The splash screen that the system draws before the process of the app starts always shows the bars, as the [distribution guide](../tools/distribution.md#splash-screens) explains.
+- An app that people leave and go back in all the time may show the bar, so home and back act on the first swipe.
+- iPhones and iPads have no navigation bar. [`window.setSystemGestures`](#windowsetsystemgesturesvalue) decides about their home indicator. Desktops, Mac Catalyst, TVs, watches, Apple Vision Pro and browsers ignore it too.
+
+The [safe area](viewport.md#viewportsaferect) leaves the bar out while it shows, and gives its room to the app while it is hidden. The cutouts of the screen stay out of the safe area in both cases. The event `windowSafeAreaChanged` reports the change.
+
+```lua
+local window = require('haylen.window')
+
+-- A page of settings shows the buttons of the system, and the game around it takes the whole screen.
+window.setNavigationBarVisible(true)
+window.setNavigationBarVisible(false)
+```
+
 ### System gestures
 
 Phones and tablets take some swipes that start at an edge of the screen for the system. A swipe up from the bottom edge goes to the home screen, and on Android a swipe in from a side edge goes back. A game with controls near the edges loses the game when a thumb slides off a control. The [input guide](../input/input.md#system-gestures-at-the-edges) explains when to use each choice.
@@ -449,14 +481,14 @@ Decides how the system gestures at the edges of the screen answer a swipe. An un
 
 | Value | What it does |
 | --- | --- |
-| `'system'` | The gestures act on the first swipe, as the system does for every app, and the home indicator or the navigation bar shows. It suits apps such as a shop or a reader. |
+| `'system'` | The gestures act on the first swipe, as the system does for every app, and the home indicator shows. It suits apps such as a shop or a reader. |
 | `'deferred'` | The first swipe from an edge reaches the app, and the system acts only on a second swipe. It protects a game with controls at the edges. |
 | `'autoHideIndicator'` | The gestures act on the first swipe, and the home indicator hides until the person touches the screen. It suits videos and cutscenes. |
 
 Each platform does this.
 
 - iPhones and iPads answer through the view controller of the window. With `'deferred'`, every edge defers its gesture, so the first swipe up from the bottom only wakes the home indicator, and the first swipe down from the top only shows a tab for the notification and control centers. With `'autoHideIndicator'`, the home indicator fades out a few seconds after the last touch. A native screen of a plugin that covers the app decides for itself while it shows.
-- Android shows the navigation bar with `'system'`, so a swipe from the bottom goes home and a swipe from a side goes back at once. The other values hide the navigation bar in the immersive mode of Android, so the first swipe from the bottom or a side only shows the system bars for a while, and a second swipe acts. Android tells the person how to leave that mode with a notice the first time an app enters it. With `'deferred'`, Android also keeps the back gesture off the lowest 200 dp of each side edge, which is the most that Android lets an app keep, so every swipe there reaches the app, while a swipe higher on the edge still goes back on the second swipe. The [safe area](viewport.md#viewportsaferect) leaves the navigation bar out while it shows.
+- Android keeps the back gesture off the lowest 200 dp of each side edge with `'deferred'`, which is the most that Android lets an app keep, so every swipe there reaches the app, while a swipe higher on the edge still goes back. The other two values leave the edges to the system. Whether a gesture acts on the first swipe depends on the navigation bar: while [`window.navigationBarVisible()`](#windownavigationbarvisible) is `true`, home and back act at once, and while the bar is hidden, the first swipe only shows it for a moment. No value shows or hides the bar.
 - Desktops, Mac Catalyst, TVs, Apple Vision Pro and browsers ignore it. Desktops and TVs have no such gestures. Windows only lets a fullscreen window turn the swipes of a touch screen off for good, which none of the values asks for. A page has no say over the gestures of the system and the browser.
 
 ```lua
@@ -619,13 +651,13 @@ print(window.vsync()) -- false
 
 ### Requests of other owners
 
-The screen, the orientation, the status bar, fullscreen, the mouse, the cursor and the frame rate belong to the whole device, and the app shares them with its plugins and the parts of the app that need one for a while, such as a video player that keeps the screen on or a map view that holds the landscape orientation while it shows. The functions that set them, such as `window.lockOrientationAsync` and `window.setKeepScreenOnAsync`, set the values of the app. The functions of this section add a request of an owner instead, which lasts until the owner ends or its [`Connection`](signal.md#connection) disconnects. The window combines the values of the app and the requests by one rule for each resource:
+The screen, the orientation, the status bar, the navigation bar, fullscreen, the mouse, the cursor and the frame rate belong to the whole device, and the app shares them with its plugins and the parts of the app that need one for a while, such as a video player that keeps the screen on or a map view that holds the landscape orientation while it shows. The functions that set them, such as `window.lockOrientationAsync` and `window.setKeepScreenOnAsync`, set the values of the app. The functions of this section add a request of an owner instead, which lasts until the owner ends or its [`Connection`](signal.md#connection) disconnects. The window combines the values of the app and the requests by one rule for each resource:
 
 | Resource | Rule |
 | --- | --- |
 | Screen kept on | The screen stays on while the app or any request keeps it on. |
 | Frame rate | The fastest rate that the app or a request asks for wins, and `0`, a frame at every refresh, is the fastest. |
-| Orientation lock, status bar, fullscreen, mouse mode and cursor | The newest request that lasts decides, and the value of the app comes back once no request lasts. |
+| Orientation lock, status bar, navigation bar, fullscreen, mouse mode and cursor | The newest request that lasts decides, and the value of the app comes back once no request lasts. |
 
 While a request decides a resource, a call of the app that asks for another value keeps that value for later, and the calls that return a promise reject it with the code `'denied'` and the sentence that a request decides the resource. A request that the platform does not grant, such as an orientation lock on a system that keeps the orientation of the window itself, writes the reason to the log.
 
@@ -650,6 +682,10 @@ Locks the screen in `'landscape'` or `'portrait'`, or lets it turn with `'any'`,
 #### window.addStatusBar(value, options)
 
 Shows the status bar as `'auto'`, `'light'` or `'dark'`, or hides it with `'hidden'`, while the request lasts, as [`window.setStatusBar`](#windowsetstatusbarvalue) does, and returns its `Connection`.
+
+#### window.addNavigationBar(visible, options)
+
+Shows the navigation bar with `true`, or hides it with `false`, while the request lasts, as [`window.setNavigationBarVisible`](#windowsetnavigationbarvisiblevisible) does, and returns its `Connection`.
 
 #### window.addFullscreen(enabled, options)
 

@@ -567,7 +567,7 @@ void AppConfig::requirePluginManifests(const io::Package& package, const AppConf
 }
 
 void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "raiseOnLink", "position", "statusBar", "statusBarColor", "systemGestures", "redraw", "dynamicRange", "colorSpace", "externalDisplays", "graphicsApis", "adapter"});
+    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "raiseOnLink", "position", "statusBar", "navigationBar", "statusBarColor", "systemGestures", "redraw", "dynamicRange", "colorSpace", "externalDisplays", "graphicsApis", "adapter"});
     section.readInto("title", config.window.title);
     readPositive(section, "width", config.window.width);
     readPositive(section, "height", config.window.height);
@@ -585,6 +585,7 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
     section.readInto("keepScreenOn", config.window.keepScreenOn);
     section.readInto("raiseOnLink", config.window.raiseOnLink);
     section.readInto("statusBar", config.window.statusBar);
+    section.readInto("navigationBar", config.window.navigationBar);
     section.readInto("systemGestures", config.window.systemGestures);
     section.readInto("redraw", config.window.redraw);
     section.readInto("dynamicRange", config.window.dynamicRange);
@@ -904,6 +905,7 @@ Json AppConfig::toJson() const {
 
     Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", window.mousePassthrough}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
     windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
+    windowJson["navigationBar"] = window.navigationBar;
     windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);
     windowJson["redraw"] = core::EnumNames<platform::Window::Redraw>::name(window.redraw);
     windowJson["dynamicRange"] = core::EnumNames<platform::Window::DynamicRange>::name(window.dynamicRange);

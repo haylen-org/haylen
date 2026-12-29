@@ -1588,8 +1588,8 @@
     {
       "name": "WindowRequests",
       "kind": "singleton",
-      "documentation": "The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.",
-      "lua": {"reason": "Scripts add their requests through the functions `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addKeepScreenOn` and `addFrameRate` of `haylen.window`, which reach the same requests of the window with the owners of Lua."},
+      "documentation": "The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock, the status bar and the navigation bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.",
+      "lua": {"reason": "Scripts add their requests through the functions `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addNavigationBar`, `addKeepScreenOn` and `addFrameRate` of `haylen.window`, which reach the same requests of the window with the owners of Lua."},
       "structs": [
         {
           "name": "FullscreenRequest",
@@ -1630,6 +1630,14 @@
           "fields": [
             {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
             {"name": "statusBar", "type": "enum<DeviceScreen.StatusBar>", "documentation": "How the status bar shows."}
+          ]
+        },
+        {
+          "name": "NavigationBarRequest",
+          "documentation": "A request of whether the navigation bar shows.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end ends the request."},
+            {"name": "visible", "type": "bool", "documentation": "Whether the navigation bar shows."}
           ]
         },
         {
@@ -1704,6 +1712,17 @@
           "errors": ["invalid", "stale", "unsupported"],
           "parameters": [
             {"name": "request", "type": "struct<StatusBarRequest>", "documentation": "The request."}
+          ],
+          "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
+        },
+        {
+          "name": "addNavigationBar",
+          "documentation": "Adds a request that shows or hides the navigation bar, which applies at once where the platform has a navigation bar.",
+          "registration": "service",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "struct<NavigationBarRequest>", "documentation": "The request."}
           ],
           "returns": {"type": "handle<Request>", "documentation": "The request, which `remove` takes."}
         },
@@ -3732,7 +3751,7 @@
       "kind": "singleton",
       "documentation": "What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them.",
       "lua": {"module": "haylen.window"},
-      "absent": "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.",
+      "absent": "The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, a navigation bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.",
       "enums": [
         {
           "name": "Orientation",
@@ -3852,6 +3871,15 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "f32", "documentation": "The height in framebuffer pixels."}
+        },
+        {
+          "name": "setNavigationBarVisible",
+          "documentation": "Shows the navigation bar of Android, or hides it until a swipe from its edge shows it over the app for a while.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {"name": "value", "type": "bool", "documentation": "Whether the navigation bar shows."}
+          ]
         },
         {
           "name": "setSystemGestures",

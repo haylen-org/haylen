@@ -25,6 +25,7 @@ class DeviceScreenTest : public ::testing::Test {
     struct Phone {
         Orientation locked = Orientation::Any;
         Window::StatusBar statusBar = Window::StatusBar::Hidden;
+        bool navigationBarVisible = false;
         Window::SystemGestures gestures = Window::SystemGestures::System;
 
         [[nodiscard]] DeviceScreenService::Functions describe() {
@@ -35,6 +36,7 @@ class DeviceScreenTest : public ::testing::Test {
                 .lockOrientation = [this](Orientation value, const std::function<void(SystemAnswer answer)>& callback) { locked = value; callback({.state = SystemAnswer::State::Granted}); },
                 .statusBar = [this](Window::StatusBar value) { statusBar = value; },
                 .statusBarHeight = [] { return 72.0F; },
+                .navigationBar = [this](bool visible) { navigationBarVisible = visible; },
                 .systemGestures = [this](Window::SystemGestures value) { gestures = value; },
                 .fold = [] { return std::optional<Fold>(Fold{.bounds = {1080.0F, 0.0F, 0.0F, 2400.0F}, .axis = Fold::Axis::Vertical, .state = Fold::State::HalfOpened, .separating = true}); },
                 .cutouts = [](std::vector<math::Rect2D>& cutouts) { cutouts.assign({{500.0F, 0.0F, 80.0F, 80.0F}, {1600.0F, 0.0F, 80.0F, 80.0F}}); },
@@ -68,10 +70,12 @@ TEST_F(DeviceScreenTest, HandsWhatTheAppAsksOfTheScreenThroughTheContract) {
     std::optional<SystemAnswer> answer;
 
     client.setStatusBar(ContractScreen::write(Window::StatusBar::Dark));
+    client.setNavigationBarVisible(true);
     client.setSystemGestures(ContractScreen::write(Window::SystemGestures::Deferred));
     client.lockOrientation(ContractScreen::write(Orientation::Landscape), ContractAnswers::make([&answer](SystemAnswer value) { answer = std::move(value); }));
 
     EXPECT_EQ(phone.statusBar, Window::StatusBar::Dark);
+    EXPECT_TRUE(phone.navigationBarVisible);
     EXPECT_EQ(phone.gestures, Window::SystemGestures::Deferred);
     EXPECT_EQ(phone.locked, Orientation::Landscape);
     ASSERT_TRUE(answer);

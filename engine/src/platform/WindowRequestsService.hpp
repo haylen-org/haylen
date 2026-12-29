@@ -23,6 +23,7 @@ class WindowRequestsService final : public WindowRequestsProvider {
     HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) override;
     HaylenHandle addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) override;
     HaylenHandle addStatusBar(const WindowRequestsClient::StatusBarRequest& request) override;
+    HaylenHandle addNavigationBar(const WindowRequestsClient::NavigationBarRequest& request) override;
     HaylenHandle addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) override;
     HaylenHandle addFrameRate(const WindowRequestsClient::FrameRateRequest& request) override;
     void remove(HaylenHandle request) override;

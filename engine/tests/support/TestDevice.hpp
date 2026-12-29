@@ -113,6 +113,9 @@ class TestDevice final : public platform::headless::Device {
     [[nodiscard]] platform::Window::StatusBar getStatusBar() const noexcept {
         return statusBar;
     }
+    [[nodiscard]] bool isNavigationBarVisible() const noexcept {
+        return navigationBarVisible;
+    }
     [[nodiscard]] platform::Window::SystemGestures getSystemGestures() const noexcept {
         return systemGestures;
     }

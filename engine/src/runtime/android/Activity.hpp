@@ -97,7 +97,10 @@ class Activity final {
     // Takes the value of `Window::StatusBar`: 0 hides the status bar, and 1, 2 and 3 show it with the content of the theme of the system, light content or dark content.
     void setStatusBar(int value);
 
-    // Takes the value of `Window::SystemGestures`: 0 shows the navigation bar and leaves the gestures to the system, 1 hides the navigation bar and keeps the back gesture off the lower part of the side edges, and 2 hides the navigation bar.
+    // Shows the navigation bar, or hides it until a swipe from its edge shows it for a while.
+    void setNavigationBarVisible(bool value);
+
+    // Takes the value of `Window::SystemGestures`: 1 keeps the back gesture off the lower part of the side edges, and 0 and 2 leave the edges to the system.
     void setSystemGestures(int value);
 
     // Keeps the screen of the device on while the activity shows, or leaves it to the system.
@@ -119,6 +122,7 @@ class Activity final {
     std::shared_ptr<Jni> jni;
     Jni::Method lockOrientationMethod;
     Jni::Method setStatusBarMethod;
+    Jni::Method setNavigationBarVisibleMethod;
     Jni::Method setSystemGesturesMethod;
     Jni::Method keepScreenOnMethod;
     Jni::Method captureBackMethod;

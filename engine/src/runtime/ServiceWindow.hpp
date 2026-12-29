@@ -106,6 +106,7 @@ class ServiceWindow final : public Window {
     void applyKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback) override;
     void applyOrientationLock(Orientation value, std::function<void(SystemAnswer answer)> callback) override;
     void applyStatusBar(StatusBar value) override;
+    void applyNavigationBar(bool visible) override;
     void applyCursor(Cursor value) override;
     void applyFrameRate(int value) override;
 

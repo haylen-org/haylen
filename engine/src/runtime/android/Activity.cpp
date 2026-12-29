@@ -14,6 +14,7 @@ Activity::Activity(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     const jclass activity = jni->findClass("dev/haylen/HaylenActivity");
     lockOrientationMethod = jni->findMethod(activity, "lockOrientation", "(I)V");
     setStatusBarMethod = jni->findMethod(activity, "setStatusBar", "(I)V");
+    setNavigationBarVisibleMethod = jni->findMethod(activity, "setNavigationBarVisible", "(Z)V");
     setSystemGesturesMethod = jni->findMethod(activity, "setSystemGestures", "(I)V");
     keepScreenOnMethod = jni->findMethod(activity, "keepScreenOn", "(Z)V");
     captureBackMethod = jni->findMethod(activity, "captureBack", "(Z)V");
@@ -164,6 +165,10 @@ void Activity::lockOrientation(int value) {
 
 void Activity::setStatusBar(int value) {
     jni->call(setStatusBarMethod, {{.i = value}});
+}
+
+void Activity::setNavigationBarVisible(bool value) {
+    jni->call(setNavigationBarVisibleMethod, {{.z = Jni::toBoolean(value)}});
 }
 
 void Activity::setSystemGestures(int value) {

@@ -79,6 +79,13 @@ HaylenHandle WindowRequestsService::addStatusBar(const WindowRequestsClient::Sta
     return handle;
 }
 
+HaylenHandle WindowRequestsService::addNavigationBar(const WindowRequestsClient::NavigationBarRequest& request) {
+    Window& target = requireWindow();
+    const HaylenHandle handle = open(request.owner);
+    attach(handle, target.addNavigationBar(request.visible, core::Lifetime()));
+    return handle;
+}
+
 HaylenHandle WindowRequestsService::addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) {
     std::function<void(SystemAnswer value)> held = ContractAnswers::hold(answer);
     Window& target = requireWindow();

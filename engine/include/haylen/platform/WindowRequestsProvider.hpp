@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `41d1cf0cc258ef7dff19f05205abe96f42a470140595a2deab67d191f9318cb6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eeff254661891a6bdf7045f4ad9857abd21a2792bfad3864a38e8e1e4ecae8e6`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +48,7 @@ class WindowRequestsProvider {
     virtual HaylenHandle addCursor(const WindowRequestsClient::CursorRequest& request) = 0;
     virtual HaylenHandle addOrientationLock(const WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer) = 0;
     virtual HaylenHandle addStatusBar(const WindowRequestsClient::StatusBarRequest& request) = 0;
+    virtual HaylenHandle addNavigationBar(const WindowRequestsClient::NavigationBarRequest& request) = 0;
     virtual HaylenHandle addKeepScreenOn(const WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer) = 0;
     virtual HaylenHandle addFrameRate(const WindowRequestsClient::FrameRateRequest& request) = 0;
     virtual void remove(HaylenHandle request) = 0;
@@ -127,6 +128,16 @@ class WindowRequestsProvider {
         // clang-format on
     }
 
+    static HaylenResult addNavigationBarEntry(void* self, const HaylenPlatformWindowRequestsNavigationBarRequest* request, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addNavigationBar", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_NAVIGATION_BAR_REQUEST_TYPE, "haylen.platform.WindowRequests.NavigationBarRequest"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(request->header.next, static_cast<WindowRequestsProvider*>(self)->getKnownChains(), WindowRequestsClient::kName, "addNavigationBar");
+            haylen::core::ContractArguments::requireOwner(request->owner, WindowRequestsClient::kName, "addNavigationBar", "request.owner");
+            *result = static_cast<WindowRequestsProvider*>(self)->addNavigationBar(WindowRequestsClient::NavigationBarRequest::fromC(*request));
+        });
+        // clang-format on
+    }
+
     static HaylenResult addKeepScreenOnEntry(void* self, const HaylenPlatformWindowRequestsKeepScreenOnRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addKeepScreenOn", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_KEEP_SCREEN_ON_REQUEST_TYPE, "haylen.platform.WindowRequests.KeepScreenOnRequest"}}}, [&]() noexcept {
@@ -159,7 +170,7 @@ class WindowRequestsProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformWindowRequestsTable& getTable() noexcept {
-        static constexpr HaylenPlatformWindowRequestsTable table{.addFullscreen = &WindowRequestsProvider::addFullscreenEntry, .addMouseMode = &WindowRequestsProvider::addMouseModeEntry, .addCursor = &WindowRequestsProvider::addCursorEntry, .addOrientationLock = &WindowRequestsProvider::addOrientationLockEntry, .addStatusBar = &WindowRequestsProvider::addStatusBarEntry, .addKeepScreenOn = &WindowRequestsProvider::addKeepScreenOnEntry, .addFrameRate = &WindowRequestsProvider::addFrameRateEntry, .remove = &WindowRequestsProvider::removeEntry};
+        static constexpr HaylenPlatformWindowRequestsTable table{.addFullscreen = &WindowRequestsProvider::addFullscreenEntry, .addMouseMode = &WindowRequestsProvider::addMouseModeEntry, .addCursor = &WindowRequestsProvider::addCursorEntry, .addOrientationLock = &WindowRequestsProvider::addOrientationLockEntry, .addStatusBar = &WindowRequestsProvider::addStatusBarEntry, .addNavigationBar = &WindowRequestsProvider::addNavigationBarEntry, .addKeepScreenOn = &WindowRequestsProvider::addKeepScreenOnEntry, .addFrameRate = &WindowRequestsProvider::addFrameRateEntry, .remove = &WindowRequestsProvider::removeEntry};
         return table;
     }
 };

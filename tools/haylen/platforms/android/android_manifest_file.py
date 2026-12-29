@@ -354,6 +354,7 @@ class AndroidManifestFile:
             "LAUNCHER": AndroidManifestFile.launcher(product, form_factor, open_xr and start == "immersive"),
             "LIBRARY": library,
             "STATUS_BAR": str(app.section("window").get("statusBar", "hidden")),
+            "NAVIGATION_BAR": str(app.section("window").get("navigationBar", False)).lower(),
             "PLUGINS": AndroidManifestFile.provider(product),
             "LINKS": AndroidManifestFile.links(AndroidManifestFile.url_schemes(product), FileType.of(product.primary)),
         }

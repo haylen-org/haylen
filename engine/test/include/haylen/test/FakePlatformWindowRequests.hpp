@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `aa5506445b734f6326bce7468f6b73670e9954b8ed945c332e40866ee8339ad7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `54a1fead7f34ca9207f1eb89815d884e4bd2d268b82d5d267acfb63e3e04464d`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,7 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         std::function<HaylenHandle(const haylen::platform::WindowRequestsClient::CursorRequest& request)> addCursor;
         std::function<HaylenHandle(const haylen::platform::WindowRequestsClient::OrientationLockRequest& request, HaylenCallback answer)> addOrientationLock;
         std::function<HaylenHandle(const haylen::platform::WindowRequestsClient::StatusBarRequest& request)> addStatusBar;
+        std::function<HaylenHandle(const haylen::platform::WindowRequestsClient::NavigationBarRequest& request)> addNavigationBar;
         std::function<HaylenHandle(const haylen::platform::WindowRequestsClient::KeepScreenOnRequest& request, HaylenCallback answer)> addKeepScreenOn;
         std::function<HaylenHandle(const haylen::platform::WindowRequestsClient::FrameRateRequest& request)> addFrameRate;
         std::function<void(HaylenHandle request)> remove;
@@ -66,6 +67,14 @@ class FakePlatformWindowRequests final : public haylen::platform::WindowRequests
         calls.emplace_back("addStatusBar");
         if (answers.addStatusBar) {
             return answers.addStatusBar(request);
+        }
+        return {};
+    }
+
+    HaylenHandle addNavigationBar(const haylen::platform::WindowRequestsClient::NavigationBarRequest& request) override {
+        calls.emplace_back("addNavigationBar");
+        if (answers.addNavigationBar) {
+            return answers.addNavigationBar(request);
         }
         return {};
     }

@@ -64,6 +64,7 @@ class WindowBinding final {
     static int addMouseMode(lua_State* L);
     static int addOrientationLock(lua_State* L);
     static int addStatusBar(lua_State* L);
+    static int addNavigationBar(lua_State* L);
     static int addKeepScreenOn(lua_State* L);
     static int addFrameRate(lua_State* L);
     static int mouseMode(lua_State* L);
@@ -76,6 +77,8 @@ class WindowBinding final {
     static int setStatusBar(lua_State* L);
     static int statusBarColor(lua_State* L);
     static int setStatusBarColor(lua_State* L);
+    static int navigationBarVisible(lua_State* L);
+    static int setNavigationBarVisible(lua_State* L);
     static int systemGestures(lua_State* L);
     static int setSystemGestures(lua_State* L);
     static int redraw(lua_State* L);

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 518 of the contract.
+The engine follows version 519 of the contract.
 
 ## The context ai
 
@@ -17082,9 +17082,9 @@ In Lua: the module `haylen.window` reaches it.
 
 ### `haylen.platform.WindowRequests`
 
-A singleton service. The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app. The C++ layer calls it through `platform::WindowRequestsClient` and implements it through `platform::WindowRequestsProvider`.
+A singleton service. The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock, the status bar and the navigation bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app. The C++ layer calls it through `platform::WindowRequestsClient` and implements it through `platform::WindowRequestsProvider`.
 
-In Lua: Scripts add their requests through the functions `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addKeepScreenOn` and `addFrameRate` of `haylen.window`, which reach the same requests of the window with the owners of Lua.
+In Lua: Scripts add their requests through the functions `addFullscreen`, `addMouseMode`, `addCursor`, `addOrientationLock`, `addStatusBar`, `addNavigationBar`, `addKeepScreenOn` and `addFrameRate` of `haylen.window`, which reach the same requests of the window with the owners of Lua.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -17093,6 +17093,7 @@ In Lua: Scripts add their requests through the functions `addFullscreen`, `addMo
 | `addCursor(request: struct<CursorRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of the cursor over the window, which shows at once. |
 | `addOrientationLock(request: struct<OrientationLockRequest>, answer: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of an orientation lock, and answers like `addFullscreen`, with `granted` once the window turned to an orientation of the lock, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself. |
 | `addStatusBar(request: struct<StatusBarRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of how the status bar shows, which applies at once where the platform has a status bar. |
+| `addNavigationBar(request: struct<NavigationBarRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request that shows or hides the navigation bar, which applies at once where the platform has a navigation bar. |
 | `addKeepScreenOn(request: struct<KeepScreenOnRequest>, answer: callback<Answer>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request that keeps the screen on, and answers like `addFullscreen`, with `denied` where a browser refuses its wake lock, such as for a page that hides. |
 | `addFrameRate(request: struct<FrameRateRequest>)` | `handle<Request>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a request of a frame rate, which the window runs at from the next frame while no faster rate is asked for. |
 | `remove(request: handle<Request>)` | Nothing | `frame` | `stale` | Removes a request before its owner ends, and applies at once what the requests that remain and the app combine to. |
@@ -17142,6 +17143,15 @@ A request of how the status bar shows.
 | --- | --- | --- |
 | `owner` | `owner` | The owner whose end ends the request. |
 | `statusBar` | `enum<DeviceScreen.StatusBar>` | How the status bar shows. |
+
+#### The struct `WindowRequests.NavigationBarRequest` of platform
+
+A request of whether the navigation bar shows.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end ends the request. |
+| `visible` | `bool` | Whether the navigation bar shows. |
 
 #### The struct `WindowRequests.KeepScreenOnRequest` of platform
 
@@ -18273,7 +18283,7 @@ The displays of the device.
 
 A singleton service. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
 
-Without a provider: The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.
+Without a provider: The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, a navigation bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.
 
 In Lua: the module `haylen.window` reaches it.
 
@@ -18284,6 +18294,7 @@ In Lua: the module `haylen.window` reaches it.
 | `lockOrientation(orientation: enum<Orientation>, answer: callback<Answer>)` | Nothing | `frame` | `unsupported` | Keeps the screen in the orientations of the lock, or frees it for `any`, and answers once on the frame thread with `granted` once the screen keeps them, or with `unsupported` and the sentence that says why where the system keeps the orientation of the window itself. |
 | `setStatusBar(value: enum<StatusBar>)` | Nothing | `frame` | None | Shows or hides the status bar with its content color. |
 | `getStatusBarHeight()` | `f32` | `frame` | None | Returns the height of the status bar, or 0 while none shows. |
+| `setNavigationBarVisible(value: bool)` | Nothing | `frame` | None | Shows the navigation bar of Android, or hides it until a swipe from its edge shows it over the app for a while. |
 | `setSystemGestures(value: enum<SystemGestures>)` | Nothing | `frame` | None | Applies how the gestures of the system at the edges of the screen answer a swipe. |
 | `getFold()` | `struct<Fold>` | `frame` | None | Returns the fold across the window, or a fold that is not present. |
 | `getCutouts()` | `struct<Cutouts>` | `frame` | None | Returns the cutouts of the screen over the window, which stay valid until the next call. |

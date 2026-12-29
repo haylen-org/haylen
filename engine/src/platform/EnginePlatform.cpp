@@ -93,6 +93,7 @@ void EnginePlatform::applyWindowOptions() {
     window.setShowInTaskbar(configured.showInTaskbar || limits.listsEveryWindow);
     window.setFocusable(configured.focusable);
     window.setStatusBar(configured.statusBar);
+    window.setNavigationBarVisible(configured.navigationBar);
     window.setSystemGestures(configured.systemGestures);
 
     // A platform that keeps the orientation of the window itself refuses the lock, and the viewport fits the design of the app into the window there.

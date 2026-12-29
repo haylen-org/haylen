@@ -321,6 +321,7 @@ class Device : public NativeWindow {
     std::function<void(SystemAnswer answer)> heldMouseModeAnswer;
     Orientation orientationLock = Orientation::Any;
     Window::StatusBar statusBar = Window::StatusBar::Hidden;
+    bool navigationBarVisible = false;
     Window::SystemGestures systemGestures = Window::SystemGestures::System;
     float statusBarHeight = 0.0F;
     math::Insets safeAreaInsets{};
@@ -429,6 +430,7 @@ class Device : public NativeWindow {
         .lockOrientation = [this](Orientation value, std::function<void(SystemAnswer answer)> callback) { lockOrientation(value, callback); },
         .statusBar = [this](Window::StatusBar value) { statusBar = value; },
         .statusBarHeight = [this] { return statusBar == Window::StatusBar::Hidden ? 0.0F : statusBarHeight; },
+        .navigationBar = [this](bool visible) { navigationBarVisible = visible; },
         .systemGestures = [this](Window::SystemGestures value) { systemGestures = value; },
         .fold = [this] { return fold; },
         .cutouts = [this](std::vector<math::Rect2D>& cutouts) { cutouts.assign(screenCutouts.begin(), screenCutouts.end()); },

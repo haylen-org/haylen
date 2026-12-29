@@ -1172,7 +1172,7 @@ The anchors of the interface against the safe area and the whole screen, drawing
 | `SAF-003` | Debug overlay | The debug view that shades what lies outside the safe area and prints its insets. |  |
 | `SAF-004` | Device simulations | An iPhone with a notch or a dynamic island, an iPad, an Android phone with a gesture bar, a TV and custom insets, switched while the app runs. |  |
 | `SAF-005` | Status bar | The status bar of phones and tablets shown with automatic, light or dark content, a color painted behind it, a film that hides it while it plays and the safe area below it. |  |
-| `SAF-006` | System gestures | The swipes at the edges of phones and tablets acting at once, deferred to a second swipe or with the home indicator hidden until a touch, and the swipes that reached the app. |  |
+| `SAF-006` | System gestures | The swipes at the edges of phones and tablets acting at once, deferred to a second swipe or with the home indicator hidden until a touch, the navigation bar of Android shown or hidden, and the swipes that reached the app. |  |
 
 ### System
 

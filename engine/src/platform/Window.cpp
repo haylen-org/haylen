@@ -167,6 +167,22 @@ core::Connection Window::addStatusBar(StatusBar value, const core::Lifetime& own
     return add(Resource::StatusBar, {.statusBar = value}, owner, {});
 }
 
+bool Window::isNavigationBarVisible() const noexcept {
+    const Request* newest = findNewest(Resource::NavigationBar);
+    return newest != nullptr ? newest->wanted.navigationBar : app.navigationBar;
+}
+
+void Window::setNavigationBarVisible(bool value) {
+    app.navigationBar = value;
+    if (findNewest(Resource::NavigationBar) == nullptr) {
+        applyNavigationBar(value);
+    }
+}
+
+core::Connection Window::addNavigationBar(bool visible, const core::Lifetime& owner) {
+    return add(Resource::NavigationBar, {.navigationBar = visible}, owner, {});
+}
+
 // The screen of an app that leaves it to the system stays on while a request keeps it on, which the answer says.
 void Window::setKeepScreenOn(bool value, std::function<void(SystemAnswer answer)> callback, core::Lifetime owner) {
     app.keepScreenOn = value;
@@ -219,6 +235,7 @@ SystemAnswer Window::heldBy(Resource resource) {
         return {.state = SystemAnswer::State::Denied, .message = "A request of a plugin keeps the screen on, so the screen follows the settings of the system once that request ends."};
     case Resource::Cursor:
     case Resource::StatusBar:
+    case Resource::NavigationBar:
     case Resource::FrameRate:
         break;
     }
@@ -319,6 +336,9 @@ void Window::apply(Resource resource, std::function<void(SystemAnswer answer)> c
         return;
     case Resource::StatusBar:
         applyStatusBar(getStatusBar());
+        break;
+    case Resource::NavigationBar:
+        applyNavigationBar(isNavigationBarVisible());
         break;
     case Resource::KeepScreenOn:
         applyKeepScreenOn(app.keepScreenOn || newest != nullptr, std::move(callback));

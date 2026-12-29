@@ -144,6 +144,10 @@ void ServiceWindow::applyStatusBar(StatusBar value) {
     deviceScreen.setStatusBar(ContractScreen::write(value));
 }
 
+void ServiceWindow::applyNavigationBar(bool visible) {
+    deviceScreen.setNavigationBarVisible(visible);
+}
+
 Window::SystemGestures ServiceWindow::getSystemGestures() const noexcept {
     return systemGestures;
 }

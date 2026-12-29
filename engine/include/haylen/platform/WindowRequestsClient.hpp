@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `292247c077e0a11b7bbaecbb2052815b0ebf4460b2cbbf7e104ae0dda305d384`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3394370dec962ef0e4aa1f383d45378fe86288a0e4b0de60db3aa2cb7626999b`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::platform {
 
-// The client of the service `haylen.platform.WindowRequests`, which calls the table of its provider. The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock and the status bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.
+// The client of the service `haylen.platform.WindowRequests`, which calls the table of its provider. The requests that owners other than the app make of the window that the app shares with them, such as a video player that keeps the screen on, a capture that locks the orientation or a tool that shows a cursor of its own. Each resource combines the value of the app with the requests by a written rule: the screen stays on while any request asks for it, the frame rate is the fastest that the app or a request asks for, where 0 is the fastest, and the newest request that lasts decides fullscreen, the mode of the mouse, the cursor, the orientation lock, the status bar and the navigation bar. The window takes the value of the app back once no request of a resource lasts, and a call of the app that a request holds answers `denied`. The engine provides it for the window of every app.
 class WindowRequestsClient final {
   public:
     // A request of fullscreen on or off, at the mode that the desktop runs in.
@@ -148,6 +148,32 @@ class WindowRequestsClient final {
         }
     };
 
+    // A request of whether the navigation bar shows.
+    struct NavigationBarRequest {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_NAVIGATION_BAR_REQUEST_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WindowRequests.NavigationBarRequest";
+
+        HaylenOwner owner{};
+        bool visible{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWindowRequestsNavigationBarRequest toC(const NavigationBarRequest& value) noexcept {
+            HaylenPlatformWindowRequestsNavigationBarRequest result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.owner = value.owner;
+            result.visible = value.visible;
+            return result;
+        }
+        [[nodiscard]] static NavigationBarRequest fromC(const HaylenPlatformWindowRequestsNavigationBarRequest& value) noexcept {
+            NavigationBarRequest result;
+            result.owner = value.owner;
+            result.visible = value.visible;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // A request that keeps the screen on and its saver away while the app shows.
     struct KeepScreenOnRequest {
         static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WINDOW_REQUESTS_KEEP_SCREEN_ON_REQUEST_TYPE;
@@ -251,6 +277,15 @@ class WindowRequestsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->addStatusBar(self, &requestValue, &result, failure.getError());
         failure.check(code, kName, "addStatusBar");
+        return result;
+    }
+
+    HaylenHandle addNavigationBar(const WindowRequestsClient::NavigationBarRequest& request) const {
+        const HaylenPlatformWindowRequestsNavigationBarRequest requestValue = WindowRequestsClient::NavigationBarRequest::toC(request);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addNavigationBar(self, &requestValue, &result, failure.getError());
+        failure.check(code, kName, "addNavigationBar");
         return result;
     }
 

@@ -45,6 +45,7 @@
                 "position": {"anyOf": [{"const": "center"}, {"$ref": "#/$defs/windowPoint"}, {"$ref": "#/$defs/windowAnchor"}], "description": "Where the desktop window opens: \"center\", a point with \"x\" and \"y\", or an object with an \"anchor\" and an \"area\", a \"display\", an \"offset\" and a \"fill\" as it needs them."},
                 "statusBar": {"enum": ["hidden", "auto", "light", "dark"]},
                 "statusBarColor": {"$ref": "#/$defs/color"},
+                "navigationBar": {"type": "boolean"},
                 "systemGestures": {"enum": ["system", "deferred", "autoHideIndicator"]},
                 "redraw": {"enum": ["always", "onChange"], "description": "When the app updates and draws: \"always\" in every frame, as a game does, or \"onChange\" only in the frames that something changed in."},
                 "dynamicRange": {"enum": ["standard", "extended"], "description": "The range of light that the window shows: \"standard\" on every display, or \"extended\" for light brighter than white on a display of high dynamic range where the GPU device makes a swapchain of extended range."},

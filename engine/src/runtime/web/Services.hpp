@@ -65,6 +65,7 @@ class Services final {
     [[nodiscard]] static Orientation getOrientation();
     static void setStatusBar(Window::StatusBar value);
     [[nodiscard]] static float getStatusBarHeight();
+    static void setNavigationBarVisible(bool value);
     static void setSystemGestures(Window::SystemGestures value);
     [[nodiscard]] static std::optional<Fold> getFold();
     static void getCutouts(std::vector<math::Rect2D>& cutouts);
