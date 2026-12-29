@@ -33,8 +33,8 @@ class InputTest : public ::testing::Test {
     // Pedals that a plugin adds, which record the strength of the low motor of every rumble that reaches them.
     class Pedals final : public haylen::input::DeviceProvider {
       public:
-        void rumble(float low, float, float) override {
-            rumbles.push_back(low);
+        void rumble(const haylen::platform::Rumble& rumble) override {
+            rumbles.push_back(rumble.low);
         }
 
         std::vector<float> rumbles;
@@ -1018,14 +1018,14 @@ TEST_F(InputTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadLabels(2) .. ' ' .. input.gamepadLabels(1)"), "shapes unknown");
 
-    EXPECT_EQ(lua("input.rumble(2, {low = 0.6, high = 0.3, seconds = 0.5}) input.rumble(3) return 'ok'"), "ok");
+    EXPECT_EQ(lua("input.rumble(2, {low = 0.6, high = 0.3, duration = 0.5}) input.rumble(3) return 'ok'"), "ok");
     const auto& rumbles = fixture.device().getRumbles();
     ASSERT_EQ(rumbles.size(), 2U);
     EXPECT_EQ(rumbles[0].index, 1U);
     EXPECT_FLOAT_EQ(rumbles[0].low, 0.6F);
     EXPECT_FLOAT_EQ(rumbles[0].high, 0.3F);
-    EXPECT_FLOAT_EQ(rumbles[0].seconds, 0.5F);
-    EXPECT_FLOAT_EQ(rumbles[1].seconds, 0.2F);
+    EXPECT_FLOAT_EQ(rumbles[0].duration, 0.5F);
+    EXPECT_FLOAT_EQ(rumbles[1].duration, 0.2F);
 
     // Losing the focus stops every gamepad that rumbled.
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::FocusLost});
@@ -1035,7 +1035,7 @@ TEST_F(InputTest, RumblesGamepadsAndNamesTheirFaceButtons) {
     EXPECT_EQ(rumbles[3].index, 2U);
 
     EXPECT_NE(lua("input.rumble(1, {low = 2})").find("The motors of a rumble run from 0 to 1."), std::string::npos);
-    EXPECT_NE(lua("input.rumble(1, {seconds = 0})").find("A rumble lasts a positive number of seconds."), std::string::npos);
+    EXPECT_NE(lua("input.rumble(1, {duration = 0})").find("A rumble lasts a positive number of seconds."), std::string::npos);
     EXPECT_NE(lua("input.rumble(1, {strong = 1})").find("Unknown option \"strong\"."), std::string::npos);
     EXPECT_NE(lua("input.rumble(9)").find("gamepad index out of range"), std::string::npos);
 }
@@ -1110,8 +1110,8 @@ TEST_F(InputTest, ReadsAVirtualGamepadThatTheAppWrites) {
     // clang-format off
     fixture.runLua(R"(
         rumbles = {}
-        pad = input.addGamepad({name = 'Remote', labels = 'shapes', onRumble = function(low, high, seconds)
-            rumbles[#rumbles + 1] = low .. ' ' .. high .. ' ' .. seconds
+        pad = input.addGamepad({name = 'Remote', labels = 'shapes', onRumble = function(rumble)
+            rumbles[#rumbles + 1] = rumble.low .. ' ' .. rumble.high .. ' ' .. rumble.duration
         end})
         pad:write({buttons = {south = true}, axes = {leftX = -1}})
     )");
@@ -1126,7 +1126,7 @@ TEST_F(InputTest, ReadsAVirtualGamepadThatTheAppWrites) {
     fixture.frames(1);
     EXPECT_EQ(lua("return tostring(input.gamepadDown('south', 2)) .. ' ' .. tostring(input.gamepadDown('east', 2)) .. ' ' .. input.gamepadAxis('leftX', 2)"), "false true 0.0");
 
-    lua("input.rumble(2, {low = 0.5, high = 0.25, seconds = 1})");
+    lua("input.rumble(2, {low = 0.5, high = 0.25, duration = 1})");
     fixture.engine().handleEvent({.type = haylen::platform::Event::Type::FocusLost});
     EXPECT_EQ(lua("return table.concat(rumbles, '|')"), "0.5 0.25 1.0|0.0 0.0 0.0");
     EXPECT_TRUE(fixture.device().getRumbles().empty());
@@ -1173,7 +1173,7 @@ TEST_F(InputTest, ReadsAndRumblesTheDevicesOfPlugins) {
     EXPECT_EQ(lua("return input.controlPressed('<pedals>/brake') and input.controlDown('<pedals>/brake') and not input.controlReleased('<pedals>/brake')"), "true");
     EXPECT_NE(lua("return input.control('pedals')").find("names no control"), std::string::npos);
 
-    EXPECT_EQ(lua("input.rumbleDevice(" + std::to_string(id) + ", {low = 0.5, high = 0.25, seconds = 1}) return 'ok'"), "ok");
+    EXPECT_EQ(lua("input.rumbleDevice(" + std::to_string(id) + ", {low = 0.5, high = 0.25, duration = 1}) return 'ok'"), "ok");
     EXPECT_EQ(pedals.rumbles, std::vector<float>{0.5F});
     EXPECT_NE(lua("input.rumbleDevice(" + std::to_string(id) + ", {low = 2})").find("The motors of a rumble run from 0 to 1."), std::string::npos);
 

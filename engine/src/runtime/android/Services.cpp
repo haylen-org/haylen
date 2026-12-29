@@ -133,7 +133,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     const auto gamepads = std::make_shared<GamepadsService>(GamepadsService::Functions{
         .poll = [androidGamepads](std::span<input::GamepadState> states) { androidGamepads->poll(states); },
         .motion = &Services::setGamepadMotion,
-        .rumble = [androidGamepads](std::size_t slot, float low, float high, float seconds) { androidGamepads->rumble(slot, low, high, seconds); }});
+        .rumble = [androidGamepads](std::size_t slot, const Rumble& rumble) { androidGamepads->rumble(slot, rumble); }});
     const auto outputs = std::make_shared<OutputsService>(OutputsService::Functions{
         .open = [androidOutputs](std::uint32_t number, std::string_view display, const Output::Options& options) { androidOutputs->open(number, display, options); return std::string(); },
         .close = [androidOutputs](std::uint32_t number) { androidOutputs->close(number); },

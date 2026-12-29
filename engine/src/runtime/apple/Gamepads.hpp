@@ -15,6 +15,7 @@
 
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "runtime/GamepadPresses.hpp"
 #include "runtime/GamepadSlots.hpp"
 #include "runtime/GamepadTriggers.hpp"
@@ -33,7 +34,7 @@ class Gamepads final {
     void poll(std::span<input::GamepadState> states);
 
     // Plays a continuous haptic event on the controller in the slot through the haptics engine of the controller, whose intensity follows the stronger motor and whose sharpness follows the share of the high frequency motor, or stops it.
-    void rumble(std::size_t slot, float low, float high, float seconds);
+    void rumble(std::size_t slot, const Rumble& rumble);
 
     // Runs the motion sensors of the controllers that have them while the set holds any, which also reaches the controllers that connect later.
     void setMotion(input::GamepadMotion::Sensors sensors);

@@ -42,7 +42,7 @@ std::uint64_t VirtualGamepadBinding::requireGamepad(lua_State* L) {
     return id;
 }
 
-// Adds a gamepad with `addGamepad({name, labels, onRumble, owner})`, which the app reads as a gamepad from the next frame on, where `onRumble(low, high, seconds)` hears the rumbles that the app sends it and the end of the owner removes it.
+// Adds a gamepad with `addGamepad({name, labels, onRumble, owner})`, which the app reads as a gamepad from the next frame on, where `onRumble(rumble)` hears the `{low, high, duration}` of the rumbles that the app sends it and the end of the owner removes it.
 int VirtualGamepadBinding::addGamepad(lua_State* L) {
     haylen::input::Gamepads::Virtual gamepad{.name = "Virtual Gamepad", .labels = haylen::platform::GamepadLabels::Unknown, .rumble = {}};
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kAddOptions});
@@ -56,15 +56,19 @@ int VirtualGamepadBinding::addGamepad(lua_State* L) {
         const auto function = std::make_shared<lua::Owners::Function>(L, lua_gettop(L), owner);
         lua_State* main = lua::Runtime::getMainThread(L);
         // clang-format off
-        gamepad.rumble = [function, main](float low, float high, float seconds) {
+        gamepad.rumble = [function, main](const haylen::platform::Rumble& rumble) {
             if (!function->push(main)) {
                 return;
             }
 
-            lua::Stack::push(main, low);
-            lua::Stack::push(main, high);
-            lua::Stack::push(main, seconds);
-            lua::Runtime::protectedCall(main, 3, 0);
+            lua_createtable(main, 0, 3);
+            lua::Stack::push(main, rumble.low);
+            lua_setfield(main, -2, "low");
+            lua::Stack::push(main, rumble.high);
+            lua_setfield(main, -2, "high");
+            lua::Stack::push(main, rumble.duration);
+            lua_setfield(main, -2, "duration");
+            lua::Runtime::protectedCall(main, 1, 0);
         };
         // clang-format on
     }

@@ -1,13 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1bc3ee3f18a9b0d2340958e0158f2d54e21b085cfa8e293980f703fbe3f75e0c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9e0d62f50b3985d7f8d2128620db911e06fc55fe66059c62d81f636c3407a147`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::platform {
 
@@ -50,7 +52,7 @@ class GamepadsProvider {
 
     [[nodiscard]] virtual GamepadsClient::Pads poll() noexcept = 0;
     virtual void setMotion(std::span<const bool> sensors) noexcept = 0;
-    virtual void rumble(std::uint32_t slot, float low, float high, float seconds) noexcept = 0;
+    virtual void rumble(std::uint32_t slot, const Rumble& rumble) = 0;
 
   protected:
     GamepadsProvider() = default;
@@ -66,8 +68,13 @@ class GamepadsProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GamepadsClient::kName, "setMotion", {}}, [&]() noexcept { static_cast<GamepadsProvider*>(self)->setMotion(sensorsCount == 0 ? std::span<const bool>() : std::span<const bool>(sensors, sensorsCount)); });
     }
 
-    static void rumbleEntry(void* self, uint32_t slot, float low, float high, float seconds) noexcept {
-        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GamepadsClient::kName, "rumble", {}}, [&]() noexcept { static_cast<GamepadsProvider*>(self)->rumble(slot, low, high, seconds); });
+    static HaylenResult rumbleEntry(void* self, uint32_t slot, const HaylenPlatformRumble* rumble, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GamepadsClient::kName, "rumble", {{rumble == nullptr ? nullptr : &rumble->header, HAYLEN_PLATFORM_RUMBLE_TYPE, "haylen.platform.Rumble"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(rumble->header.next, static_cast<GamepadsProvider*>(self)->getKnownChains(), GamepadsClient::kName, "rumble");
+            static_cast<GamepadsProvider*>(self)->rumble(slot, Rumble::fromC(*rumble));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenPlatformGamepadsTable& getTable() noexcept {

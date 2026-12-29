@@ -20,7 +20,7 @@ HaylenHandle VirtualGamepadsService::add(input::VirtualGamepadClient gamepad, co
     input::Gamepads::Virtual added{
         .name = std::string(description.name),
         .labels = description.labels,
-        .rumble = [gamepad](float low, float high, float seconds) { gamepad.rumble(low, high, seconds); },
+        .rumble = [gamepad](const platform::Rumble& rumble) { gamepad.rumble(rumble); },
     };
     // clang-format on
     return gamepads.add(std::move(added), owners->toLifetime(owner));

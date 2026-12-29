@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `23f79e9dbcd8a600476246f774fc9fd3d0c3b18a5273869b38905c4182ff03d6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ac2b513a77ac402670fa6c2f3dd940313a3ff685e473e61dc16c248c7a6fa600`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -85,6 +85,17 @@ typedef struct HaylenPlatformGpuSurface {
 
 // The id of the type of `HaylenPlatformGpuSurface`, the hash of `haylen.platform.GpuSurface`.
 static const uint64_t HAYLEN_PLATFORM_GPU_SURFACE_TYPE = 0xA61928966D150EECULL;
+
+// A rumble of a gamepad or of another device.
+typedef struct HaylenPlatformRumble {
+    HaylenStruct header;
+    float low;
+    float high;
+    float duration;
+} HaylenPlatformRumble;
+
+// The id of the type of `HaylenPlatformRumble`, the hash of `haylen.platform.Rumble`.
+static const uint64_t HAYLEN_PLATFORM_RUMBLE_TYPE = 0x8803E53975EA5A54ULL;
 
 // The kind of a message.
 enum HaylenPlatformWebSocketConnectionMessageKind { HAYLEN_PLATFORM_WEB_SOCKET_CONNECTION_MESSAGE_KIND_TEXT = 0, HAYLEN_PLATFORM_WEB_SOCKET_CONNECTION_MESSAGE_KIND_BINARY = 1 };
@@ -2392,8 +2403,8 @@ typedef struct HaylenPlatformGamepadsTable {
     void (*poll)(void* self, HaylenPlatformGamepadsPads* result);
     // Runs the motion sensors whose places are set on every gamepad that has them, also on those that connect later, or stops them all with none set.
     void (*setMotion)(void* self, const bool* sensors, size_t sensorsCount);
-    // Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0.
-    void (*rumble)(void* self, uint32_t slot, float low, float high, float seconds);
+    // Runs the motors of the gamepad in a slot, where the gamepad rumbles, and stops them with both motors at 0.
+    HaylenResult (*rumble)(void* self, uint32_t slot, const HaylenPlatformRumble* rumble, HaylenError* error);
 } HaylenPlatformGamepadsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformTextInputTable`.

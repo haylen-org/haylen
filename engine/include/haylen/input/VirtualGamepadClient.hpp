@@ -1,11 +1,13 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f564cd168ebb449481a75750c37a3602e94b75bd0cb68966de9019a73cac926c`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7f4ee211d36a70d96044b98af4e18065175502cab5b6be8186c6f628e4a4e792`.
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenInput.h"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::input {
 
@@ -32,9 +34,10 @@ class VirtualGamepadClient final {
         return {};
     }
 
-    void rumble(float low, float high, float seconds) const {
+    void rumble(const haylen::platform::Rumble& rumble) const {
+        const HaylenPlatformRumble rumbleValue = haylen::platform::Rumble::toC(rumble);
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->rumble(self, low, high, seconds, failure.getError());
+        const HaylenResult code = table->rumble(self, &rumbleValue, failure.getError());
         failure.check(code, kName, "rumble");
     }
 

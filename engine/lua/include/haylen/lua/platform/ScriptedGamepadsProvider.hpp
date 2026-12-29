@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2c93bb819a2be07f66adf615fdb484ef0ec39ff57be02a01f5d81ee4271f25fb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a803aa2fbb5c76b181577a378bd466b8b464be60da5bc35b93b8cb7e8fc79b5e`.
 #pragma once
 
 #include <cstddef>
@@ -15,6 +15,7 @@
 #include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "haylen/platform/GamepadsProvider.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::lua::platform {
 
@@ -66,20 +67,14 @@ class ScriptedGamepadsProvider final : public haylen::platform::GamepadsProvider
         }
     }
 
-    void rumble(std::uint32_t slot, float low, float high, float seconds) noexcept override {
-        try {
-            // clang-format off
-            runMethod("rumble", [&](lua_State* L) {
-                haylen::lua::Stack::push(L, slot);
-                haylen::lua::Stack::push(L, low);
-                haylen::lua::Stack::push(L, high);
-                haylen::lua::Stack::push(L, seconds);
-                callMethod(L, 4, 0);
-            });
-            // clang-format on
-        } catch (const std::exception& failure) {
-            reportFailure(failure);
-        }
+    void rumble(std::uint32_t slot, const haylen::platform::Rumble& rumble) override {
+        // clang-format off
+        runMethod("rumble", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, slot);
+            pushPlatformRumble(L, rumble);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
     }
 
   private:
@@ -89,6 +84,16 @@ class ScriptedGamepadsProvider final : public haylen::platform::GamepadsProvider
             haylen::lua::Stack::push(L, items[position]);
             lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
         }
+    }
+
+    static void pushPlatformRumble(lua_State* L, const haylen::platform::Rumble& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.low);
+        lua_setfield(L, -2, "low");
+        haylen::lua::Stack::push(L, value.high);
+        lua_setfield(L, -2, "high");
+        haylen::lua::Stack::push(L, value.duration);
+        lua_setfield(L, -2, "duration");
     }
 
     [[nodiscard]] static std::span<const bool> readBoolList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

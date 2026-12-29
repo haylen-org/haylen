@@ -16,8 +16,8 @@ void GamepadsService::setMotion(std::span<const bool> sensors) noexcept {
     functions.motion(ContractGamepads::read(sensors));
 }
 
-void GamepadsService::rumble(std::uint32_t slot, float low, float high, float seconds) noexcept {
-    functions.rumble(slot, low, high, seconds);
+void GamepadsService::rumble(std::uint32_t slot, const Rumble& rumble) {
+    functions.rumble(slot, rumble);
 }
 
 } // namespace haylen::platform

@@ -10,6 +10,7 @@
 
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "runtime/android/GamepadStates.hpp"
 #include "runtime/android/Jni.hpp"
 
@@ -43,7 +44,7 @@ class Gamepads final {
     void releaseAxes();
 
     // Runs the vibrators of the controller in a slot, which Android gives controllers that have them.
-    void rumble(std::size_t slot, float low, float high, float seconds);
+    void rumble(std::size_t slot, const Rumble& rumble);
 
   private:
     std::shared_ptr<Jni> jni;

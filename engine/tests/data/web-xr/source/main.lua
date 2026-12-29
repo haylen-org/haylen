@@ -55,7 +55,7 @@ function XrCheck:followTrigger()
     end
     for _, source in ipairs(self.session.inputSources) do
         log.info(string.format('The trigger of the "%s" hand of the controller "%s" is pressed.', source.handedness, source.profile))
-        input.rumbleDevice(source.device, {low = 0.5, high = 0.5, seconds = 0.2})
+        input.rumbleDevice(source.device, {low = 0.5, high = 0.5, duration = 0.2})
     end
 end
 

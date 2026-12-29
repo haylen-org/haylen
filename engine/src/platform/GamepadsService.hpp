@@ -10,6 +10,7 @@
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/GamepadsProvider.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "platform/ContractGamepads.hpp"
 
 namespace haylen::platform {
@@ -20,14 +21,14 @@ class GamepadsService final : public GamepadsProvider {
     struct Functions {
         std::function<void(std::span<input::GamepadState> states)> poll;
         std::function<void(input::GamepadMotion::Sensors sensors)> motion;
-        std::function<void(std::size_t slot, float low, float high, float seconds)> rumble;
+        std::function<void(std::size_t slot, const Rumble& rumble)> rumble;
     };
 
     explicit GamepadsService(Functions value);
 
     [[nodiscard]] GamepadsClient::Pads poll() noexcept override;
     void setMotion(std::span<const bool> sensors) noexcept override;
-    void rumble(std::uint32_t slot, float low, float high, float seconds) noexcept override;
+    void rumble(std::uint32_t slot, const Rumble& rumble) override;
 
   private:
     Functions functions;

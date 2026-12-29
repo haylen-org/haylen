@@ -568,7 +568,7 @@ The engine tracks up to eight gamepads, with indices from `1` to `8`. Functions 
 - The dead zone is the small lean near the center that reads as `0`, since sticks rarely rest exactly at the center. The function `input.setGamepadDeadZone(value)` sets it for every axis and stick, from `0` to below `1`, and it is `0.2` by default.
 - On macOS, Windows and Linux the engine knows hundreds of models of controllers by a list that players keep, besides those that the system maps itself, and lays each one out by the places of its buttons. A controller that no list holds gives no gamepad, and a person adds it with a mapping of SDL in the environment variable `SDL_GAMECONTROLLERCONFIG`, which wins over every list.
 - The function `input.gamepadLabels(index)` tells how the gamepad labels its face buttons, so prompts show the label the player sees while bindings keep the names by place. The function `input.addGamepadMapping({vendor, product, labels})` names the labels of the gamepads of a maker, or of one product of it, by their USB ids, for a controller that the platform labels wrong or not at all, and `input.gamepadIds(index)` tells the ids of the gamepad that the player holds, so a settings screen lets the player pick the labels. Plugins add their mappings through `haylen.input.GamepadMappings` of the contract and read the ids in the slots of `haylen.platform.Gamepads`.
-- The function `input.rumble(index, {low, high, seconds})` runs the low and the high frequency motors of a gamepad. The engine stops every gamepad when the app loses the focus or stops. The [reference](../lua-api/input.md#inputrumbleindex-options) lists how each platform rumbles.
+- The function `input.rumble(index, {low, high, duration})` runs the low and the high frequency motors of a gamepad. The engine stops every gamepad when the app loses the focus or stops. The [reference](../lua-api/input.md#inputrumbleindex-options) lists how each platform rumbles.
 
 ```lua
 local input = require('haylen.input')
@@ -582,7 +582,7 @@ scene.push({
         local x, y = input.gamepadStick('left')
         self.aim = {x = x, y = y}
         if input.gamepadPressed('rightShoulder') then
-            input.rumble(1, {low = 0.6, high = 0.2, seconds = 0.15})
+            input.rumble(1, {low = 0.6, high = 0.2, duration = 0.15})
         end
     end,
 })
@@ -762,7 +762,7 @@ scene.push({
         if input.controlPressed('<wheel>/horn') then
             for _, device in ipairs(input.devices()) do
                 if device.layout == 'wheel' then
-                    input.rumbleDevice(device.id, {low = 0.6, seconds = 0.3})
+                    input.rumbleDevice(device.id, {low = 0.6, duration = 0.3})
                 end
             end
         end
@@ -783,8 +783,8 @@ A plugin of C++ adds its device with the client of the service and an object of 
 // A wheel whose driver reports the steering and the horn.
 class Wheel final : public haylen::input::DeviceProvider {
   public:
-    void rumble(float low, float high, float seconds) override {
-        driver.rumble(low, high, seconds);
+    void rumble(const haylen::platform::Rumble& rumble) override {
+        driver.rumble(rumble.low, rumble.high, rumble.duration);
     }
 
     WheelDriver driver;
@@ -858,8 +858,8 @@ A plugin of C++ adds its gamepad with the client of the service and an object of
 // A controller that a phone drives over the network.
 class PhoneController final : public haylen::input::VirtualGamepadProvider {
   public:
-    void rumble(float low, float high, float seconds) override {
-        connection.sendRumble(low, high, seconds);
+    void rumble(const haylen::platform::Rumble& rumble) override {
+        connection.sendRumble(rumble.low, rumble.high, rumble.duration);
     }
 
     PhoneConnection connection;
@@ -1523,7 +1523,7 @@ C++ code reaches the same input through these classes. The plugin `haylen.input`
 - The sequences of an `ActionMap` read its `setDirections`, `setFacing` and `setFrozen`, and its `play(playback, player)` plays a player of an `input::Playback` of `haylen/input/Playback.hpp` into the map. The method `checkApp` of `input::Recording` refuses a recording of another app or of another fixed rate.
 - The service `haylen::input::VirtualInput` holds what touch controls write, and the service `haylen::input::GestureRecognizer` recognizes the gestures.
 - The class `haylen::input::Users` of `haylen/input/Users.hpp`, which `getUsers()` of `ActionMaps` returns, pairs the users with their devices. Its `add` takes an action map that `ActionMaps::create` made, a `Users::Pairing` and the owner of the user. A pairing starts with no device, as in Lua, so a user holds only what it names, such as `{.gamepad = 0}` for the first gamepad. A plugin reaches the map of a user with `fromUser` of `haylen.input.ActionMaps`. Plugins of every language reach the users through `haylen.input.Users` of the contract, whose events `UserDeviceLost` and `UserDeviceRegained` reach the bus.
-- The class `haylen::input::Gamepads` of `haylen/input/Gamepads.hpp`, which `engine.getService<haylen::input::Gamepads>()` returns, places the gamepads of the platform and the virtual gamepads at the indices of the app and runs their rumbles with `rumble(index, low, high, seconds)`. The service `haylen.input.VirtualGamepads` of the contract, whose client is `haylen::input::VirtualGamepadsClient` of `haylen/input/VirtualGamepadsClient.hpp`, adds virtual gamepads through it.
+- The class `haylen::input::Gamepads` of `haylen/input/Gamepads.hpp`, which `engine.getService<haylen::input::Gamepads>()` returns, places the gamepads of the platform and the virtual gamepads at the indices of the app and runs their rumbles with `rumble(index, {.low = low, .high = high, .duration = seconds})`. The service `haylen.input.VirtualGamepads` of the contract, whose client is `haylen::input::VirtualGamepadsClient` of `haylen/input/VirtualGamepadsClient.hpp`, adds virtual gamepads through it.
 - The method `postInput` of `haylen::core::Engine` posts input of the player that the engine handles at the start of the next frame.
 - The service `haylen.input.Devices` of the contract, whose client is `haylen::input::DevicesClient` of `haylen/input/DevicesClient.hpp`, adds the devices of plugins, and `Input` reads their controls with `findControl`, `isControlDown`, `isControlPressed` and `isControlReleased` by their paths and lists them with `getDevices`.
 - The class `haylen::input::Controls` of `haylen/input/Controls.hpp` turns keys, mouse buttons, gamepad buttons and gamepad axes into the names that bindings and Lua use, and back.

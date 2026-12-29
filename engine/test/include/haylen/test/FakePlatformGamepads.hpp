@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4c6e27253490dcbd56a9b176d1b053fc8084046ed8d5fc997296943a2b545dcc`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `afb775b1c8da2aeef25a60a529f7c04b0c16f2ab7d7fadb6821d55c9c7d0eb7b`.
 #pragma once
 
 #include <functional>
@@ -15,7 +15,7 @@ class FakePlatformGamepads final : public haylen::platform::GamepadsProvider {
     struct Answers {
         std::function<haylen::platform::GamepadsClient::Pads()> poll;
         std::function<void(std::span<const bool> sensors)> setMotion;
-        std::function<void(std::uint32_t slot, float low, float high, float seconds)> rumble;
+        std::function<void(std::uint32_t slot, const haylen::platform::Rumble& rumble)> rumble;
     };
 
     Answers answers;
@@ -36,10 +36,10 @@ class FakePlatformGamepads final : public haylen::platform::GamepadsProvider {
         }
     }
 
-    void rumble(std::uint32_t slot, float low, float high, float seconds) noexcept override {
+    void rumble(std::uint32_t slot, const haylen::platform::Rumble& rumble) override {
         calls.emplace_back("rumble");
         if (answers.rumble) {
-            answers.rumble(slot, low, high, seconds);
+            answers.rumble(slot, rumble);
         }
     }
 };

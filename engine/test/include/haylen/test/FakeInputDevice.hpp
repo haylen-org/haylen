@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `802b90d1688ceb2fb2aca06b79f3cdb25b6166200594e45c44c76926e4be2068`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `f709dc3abede2e781e5342a92158a157c514d6248ebd9b9f0e40742487275073`.
 #pragma once
 
 #include <functional>
@@ -13,16 +13,16 @@ namespace haylen::test {
 class FakeInputDevice final : public haylen::input::DeviceProvider {
   public:
     struct Answers {
-        std::function<void(float low, float high, float seconds)> rumble;
+        std::function<void(const haylen::platform::Rumble& rumble)> rumble;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
 
-    void rumble(float low, float high, float seconds) override {
+    void rumble(const haylen::platform::Rumble& rumble) override {
         calls.emplace_back("rumble");
         if (answers.rumble) {
-            answers.rumble(low, high, seconds);
+            answers.rumble(rumble);
         }
     }
 };

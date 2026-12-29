@@ -28,17 +28,11 @@ class InputDevicesTest : public ::testing::Test {
     // A wheel that records the rumbles that reach it.
     class Wheel final : public DeviceProvider {
       public:
-        struct Rumble {
-            float low = 0.0F;
-            float high = 0.0F;
-            float seconds = 0.0F;
-        };
-
-        void rumble(float low, float high, float seconds) override {
-            rumbles.push_back({.low = low, .high = high, .seconds = seconds});
+        void rumble(const platform::Rumble& rumble) override {
+            rumbles.push_back({.low = rumble.low, .high = rumble.high, .duration = rumble.duration});
         }
 
-        std::vector<Rumble> rumbles;
+        std::vector<platform::Rumble> rumbles;
     };
 
     static constexpr std::uint32_t kSteer = 0;
@@ -151,14 +145,14 @@ TEST_F(InputDevicesTest, ReadsEveryDeviceOfALayoutAsOne) {
 // The app runs the motors of a device through the registry, which hands them to the plugin of the device and refuses a rumble out of range.
 TEST_F(InputDevicesTest, RumblesTheDeviceThatTheAppNames) {
     const HaylenHandle id = addWheel();
-    devices.rumble(id, 0.25F, 1.0F, 0.5F);
+    devices.rumble(id, {.low = 0.25F, .high = 1.0F, .duration = 0.5F});
     ASSERT_EQ(wheel.rumbles.size(), 1U);
     EXPECT_FLOAT_EQ(wheel.rumbles[0].low, 0.25F);
     EXPECT_FLOAT_EQ(wheel.rumbles[0].high, 1.0F);
-    EXPECT_FLOAT_EQ(wheel.rumbles[0].seconds, 0.5F);
+    EXPECT_FLOAT_EQ(wheel.rumbles[0].duration, 0.5F);
 
-    EXPECT_EQ(resultOf([&] { devices.rumble(id, 1.5F, 0.0F, 0.5F); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { devices.rumble(id, 0.5F, 0.5F, 0.0F); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { devices.rumble(id, {.low = 1.5F, .high = 0.0F, .duration = 0.5F}); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { devices.rumble(id, {.low = 0.5F, .high = 0.5F, .duration = 0.0F}); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(wheel.rumbles.size(), 1U);
 }
 
@@ -178,7 +172,7 @@ TEST_F(InputDevicesTest, LetsGoOfADeviceThatLeft) {
     const std::array<HaylenInputDevicesValue, 1> values{valueOf(kHorn, {1.0F, 0.0F, 0.0F, 0.0F})};
     for (const HaylenHandle id : {removed, owned}) {
         EXPECT_EQ(resultOf([&] { devices.write(id, values); }), HAYLEN_RESULT_STALE);
-        EXPECT_EQ(resultOf([&] { devices.rumble(id, 0.5F, 0.5F, 0.5F); }), HAYLEN_RESULT_STALE);
+        EXPECT_EQ(resultOf([&] { devices.rumble(id, {.low = 0.5F, .high = 0.5F, .duration = 0.5F}); }), HAYLEN_RESULT_STALE);
         EXPECT_EQ(resultOf([&] { devices.remove(id); }), HAYLEN_RESULT_STALE);
     }
 }

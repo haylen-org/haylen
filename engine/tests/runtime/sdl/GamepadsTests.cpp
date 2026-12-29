@@ -258,16 +258,16 @@ TEST_F(SdlGamepadsTest, RumblesTheMotorsOfTheControllerInTheSlot) {
     attach("Controller", 0x045E, 0x0B12, &controllerMotors[0]);
     pump();
 
-    gamepads.rumble(0, 1.0F, 0.5F, 0.25F);
+    gamepads.rumble(0, {.low = 1.0F, .high = 0.5F, .duration = 0.25F});
     EXPECT_EQ(controllerMotors[0].low, 65535);
     EXPECT_EQ(controllerMotors[0].high, 32768);
 
-    gamepads.rumble(0, 0.0F, 0.0F, 0.0F);
+    gamepads.rumble(0, {});
     EXPECT_EQ(controllerMotors[0].low, 0);
     EXPECT_EQ(controllerMotors[0].high, 0);
 
     // A slot without a controller rumbles nothing.
-    gamepads.rumble(3, 1.0F, 1.0F, 1.0F);
+    gamepads.rumble(3, {.low = 1.0F, .high = 1.0F, .duration = 1.0F});
     EXPECT_EQ(controllerMotors[0].low, 0);
 }
 
@@ -372,14 +372,14 @@ TEST_F(SdlGamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
 
     play();
     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
-        session.engine().getService<input::Gamepads>().rumble(slot, 0.25F * static_cast<float>(slot + 1), 0.0F, 0.5F);
+        session.engine().getService<input::Gamepads>().rumble(slot, {.low = 0.25F * static_cast<float>(slot + 1), .duration = 0.5F});
     }
 
     // The engine hands each rumble to the platform with its index, which the controllers of SDL play in their slots.
     const std::vector<platform::headless::Device::Rumble>& asked = session.device().getRumbles();
     ASSERT_EQ(asked.size(), pads.size());
     for (const platform::headless::Device::Rumble& rumble : asked) {
-        gamepads.rumble(rumble.index, rumble.low, rumble.high, rumble.seconds);
+        gamepads.rumble(rumble.index, {.low = rumble.low, .high = rumble.high, .duration = rumble.duration});
     }
 
     for (std::size_t slot = 0; slot < pads.size(); ++slot) {
@@ -403,7 +403,7 @@ TEST_F(SdlGamepadsTest, RumblesAndReadsTheMotionOfEachControllerOnItsOwn) {
     // A controller that leaves stops nothing of the others.
     detach(pads[2]);
     play();
-    gamepads.rumble(2, 1.0F, 1.0F, 1.0F);
+    gamepads.rumble(2, {.low = 1.0F, .high = 1.0F, .duration = 1.0F});
     EXPECT_EQ(controllerMotors[3].low, static_cast<Uint16>(std::lround(65535.0F)));
     EXPECT_EQ(session.engine().getService<input::Input>().getGamepad(3).motion.acceleration, (std::array<float, 3>{3.0F, 0.0F, 9.8F}));
 }

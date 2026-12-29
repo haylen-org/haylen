@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `9732196c61da80a85eabf7b2cf9db015ff75c2491fe9f39903ef6b7c686e2999`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d2af3759aab2fa303a5248a531ac7c30771475a117c750294119977791648aec`.
 #pragma once
 
 #include <functional>
@@ -16,7 +16,7 @@ class FakeInputDevices final : public haylen::input::DevicesProvider {
         std::function<HaylenHandle(haylen::input::DeviceClient device, const haylen::input::DevicesClient::Description& description, HaylenOwner owner)> add;
         std::function<void(HaylenHandle device)> remove;
         std::function<void(HaylenHandle device, std::span<const HaylenInputDevicesValue> values)> write;
-        std::function<void(HaylenHandle device, float low, float high, float seconds)> rumble;
+        std::function<void(HaylenHandle device, const haylen::platform::Rumble& rumble)> rumble;
     };
 
     Answers answers;
@@ -44,10 +44,10 @@ class FakeInputDevices final : public haylen::input::DevicesProvider {
         }
     }
 
-    void rumble(HaylenHandle device, float low, float high, float seconds) override {
+    void rumble(HaylenHandle device, const haylen::platform::Rumble& rumble) override {
         calls.emplace_back("rumble");
         if (answers.rumble) {
-            answers.rumble(device, low, high, seconds);
+            answers.rumble(device, rumble);
         }
     }
 };

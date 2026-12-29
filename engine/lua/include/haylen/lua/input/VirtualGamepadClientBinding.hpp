@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `49141574ae19ce0e8d25e747cc614839c178d3d4ca1efa7165215e437bd49147`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `987d5037d3611ed905d91eb0fe9f9fe2bd32966a5ffd174f658c2a46d6f06746`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::lua::input {
 
@@ -30,13 +31,21 @@ class VirtualGamepadClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::input::VirtualGamepadClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto low = haylen::lua::Stack::read<float>(L, 2);
-            const auto high = haylen::lua::Stack::read<float>(L, 3);
-            const auto seconds = haylen::lua::Stack::read<float>(L, 4);
-            client.rumble(low, high, seconds);
+            const auto rumble = readPlatformRumble(L, 2);
+            client.rumble(rumble);
             return 0;
         });
         // clang-format on
+    }
+
+    [[nodiscard]] static haylen::platform::Rumble readPlatformRumble(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::Rumble result;
+        haylen::lua::ContractValues::readField(L, table, "low", [&] { result.low = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "high", [&] { result.high = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        return result;
     }
 };
 

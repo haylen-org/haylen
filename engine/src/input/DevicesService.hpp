@@ -37,7 +37,7 @@ class DevicesService final : public input::DevicesProvider {
     HaylenHandle add(input::DeviceClient device, const input::DevicesClient::Description& description, HaylenOwner owner) override;
     void remove(HaylenHandle device) override;
     void write(HaylenHandle device, std::span<const HaylenInputDevicesValue> values) override;
-    void rumble(HaylenHandle device, float low, float high, float seconds) override;
+    void rumble(HaylenHandle device, const platform::Rumble& rumble) override;
 
   private:
     // A device that a plugin added, whose state waits for the next stage `haylen.stage.input` to reach the input.

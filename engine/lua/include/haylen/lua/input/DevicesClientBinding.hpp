@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c17d81b3b46f708977f64a0e3f6a96fa9709b2e245fb7865d692d403a43a7cb7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f76ace2dac5d2024b4e8fcdb1fd347f1108679ca089dab1fc5e9141e95338e4a`.
 #pragma once
 
 #include <array>
@@ -17,6 +17,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/input/ScriptedDeviceProvider.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::lua::input {
 
@@ -83,10 +84,8 @@ class DevicesClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::input::DevicesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto device = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            const auto low = haylen::lua::Stack::read<float>(L, 3);
-            const auto high = haylen::lua::Stack::read<float>(L, 4);
-            const auto seconds = haylen::lua::Stack::read<float>(L, 5);
-            client.rumble(device, low, high, seconds);
+            const auto rumble = readPlatformRumble(L, 3);
+            client.rumble(device, rumble);
             return 0;
         });
         // clang-format on
@@ -163,6 +162,16 @@ class DevicesClientBinding final {
             items[position] = haylen::input::DevicesClient::Value::toC(values[position]);
         }
         return items;
+    }
+
+    [[nodiscard]] static haylen::platform::Rumble readPlatformRumble(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::Rumble result;
+        haylen::lua::ContractValues::readField(L, table, "low", [&] { result.low = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "high", [&] { result.high = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        return result;
     }
 };
 

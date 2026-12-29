@@ -95,9 +95,9 @@ void EmbeddedGamepads::clear() noexcept {
 }
 
 // A rumble of the embedded app while it lacks the input of the player would shake a gamepad that the app around it plays with, so it reaches nothing.
-void EmbeddedGamepads::Pad::rumble(float low, float high, float seconds) {
+void EmbeddedGamepads::Pad::rumble(const Rumble& rumble) {
     if (forwarded) {
-        host.getService<input::Gamepads>().rumble(slot, low, high, seconds);
+        host.getService<input::Gamepads>().rumble(slot, rumble);
     }
 }
 

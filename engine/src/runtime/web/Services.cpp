@@ -493,16 +493,16 @@ void Services::pollGamepads(std::span<input::GamepadState> states) {
     sdl::Runtime::pollGamepads(states);
 }
 
-void Services::rumbleGamepad(std::size_t slot, float low, float high, float seconds) {
+void Services::rumbleGamepad(std::size_t slot, const Rumble& rumble) {
     if (worker::Runtime* runtime = worker::Runtime::find()) {
         if (const std::optional<std::size_t> browserIndex = runtime->getGamepads().getIndex(slot)) {
-            haylen_js_rumble_gamepad(static_cast<int>(*browserIndex), low, high, seconds);
+            haylen_js_rumble_gamepad(static_cast<int>(*browserIndex), rumble.low, rumble.high, rumble.duration);
         }
 
         return;
     }
 
-    sdl::Runtime::rumbleGamepad(slot, low, high, seconds);
+    sdl::Runtime::rumbleGamepad(slot, rumble);
 }
 
 // The Gamepad API tells pages nothing of the motion sensors of controllers in the Worker mode.

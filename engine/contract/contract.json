@@ -1,6 +1,6 @@
 {
-  "version": 600,
-  "digest": "9f761da16805f091a0a303b057086fc3589e5220296e5970dc9a3906452e9e54",
+  "version": 601,
+  "digest": "143739cc0775aac25965a080000873070d18d3e309bc59fece54856ed1259d5a",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -719,6 +719,7 @@
     "haylen.platform.Outputs.Report": 7,
     "haylen.platform.PeerConnections.Event": 7,
     "haylen.platform.ReloadHandler.Result": 2,
+    "haylen.platform.Rumble": 3,
     "haylen.platform.Screens.Request": 8,
     "haylen.platform.Sockets.Event": 4,
     "haylen.platform.Sockets.Options": 3,

@@ -40,6 +40,7 @@
 #include "haylen/platform/NativeHandlesClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/Output.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/SystemFont.hpp"
 #include "haylen/platform/SystemInfo.hpp"
@@ -94,7 +95,7 @@ class Device : public NativeWindow {
         std::size_t index = 0;
         float low = 0.0F;
         float high = 0.0F;
-        float seconds = 0.0F;
+        float duration = 0.0F;
     };
 
     // A tree of accessible elements the engine handed the platform for the window or an output, with how many elements the update that made it changed.
@@ -414,7 +415,7 @@ class Device : public NativeWindow {
     GamepadsService gamepadsService{{
         .poll = [this](std::span<input::GamepadState> states) { std::copy_n(gamepads.begin(), std::min(states.size(), gamepads.size()), states.begin()); },
         .motion = [this](input::GamepadMotion::Sensors sensors) { gamepadMotion = sensors; },
-        .rumble = [this](std::size_t index, float low, float high, float seconds) { rumbles.push_back({.index = index, .low = low, .high = high, .seconds = seconds}); }}};
+        .rumble = [this](std::size_t index, const platform::Rumble& rumble) { rumbles.push_back({.index = index, .low = rumble.low, .high = rumble.high, .duration = rumble.duration}); }}};
     ClipboardService clipboardService{{
         .write = [this](std::string_view value, const std::function<void(SystemAnswer answer)>& callback) { writeClipboard(value, callback); },
         .text = [this] { return getClipboard(); },

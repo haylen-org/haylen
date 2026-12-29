@@ -745,9 +745,9 @@ Runs the motors of a gamepad. The table `options` holds these keys.
 | --- | --- | --- | --- |
 | `low` | number | `0` | The strength of the low frequency motor, from `0` to `1`. |
 | `high` | number | `0` | The strength of the high frequency motor, from `0` to `1`. |
-| `seconds` | number | `0.2` | How long the rumble lasts, above `0`. |
+| `duration` | number | `0.2` | How long the rumble lasts in seconds, above `0`. |
 
-Both motors at `0` stop the gamepad. A new rumble replaces the one that runs. The engine stops every gamepad when the app loses the focus, leaves the foreground or stops. A [virtual gamepad](#inputaddgamepadoptions) hands its rumbles to its `onRumble`. A strength out of range raises `The motors of a rumble run from 0 to 1.`, seconds that are not positive raise `A rumble lasts a positive number of seconds.`, and an unknown key raises `Unknown option "<key>".`.
+Both motors at `0` stop the gamepad. A new rumble replaces the one that runs. The engine stops every gamepad when the app loses the focus, leaves the foreground or stops. A [virtual gamepad](#inputaddgamepadoptions) hands its rumbles to its `onRumble`. A strength out of range raises `The motors of a rumble run from 0 to 1.`, a `duration` that is not positive raises `A rumble lasts a positive number of seconds.`, and an unknown key raises `Unknown option "<key>".`.
 
 | Platform | How it rumbles |
 | --- | --- |
@@ -761,7 +761,7 @@ Both motors at `0` stop the gamepad. A new rumble replaces the one that runs. Th
 ```lua
 local input = require('haylen.input')
 
-input.rumble(1, {low = 0.8, high = 0.3, seconds = 0.25})
+input.rumble(1, {low = 0.8, high = 0.3, duration = 0.25})
 ```
 
 #### input.gamepadDown(button, index)
@@ -929,7 +929,7 @@ Adds a virtual gamepad and returns a [`VirtualGamepad`](#virtualgamepad). From t
 | --- | --- | --- | --- |
 | `name` | string | `'Virtual Gamepad'` | The name that [`input.gamepadName`](#inputgamepadnameindex) returns. |
 | `labels` | string | `'unknown'` | How its face buttons are labeled, one of the names of [`input.gamepadLabels`](#inputgamepadlabelsindex). |
-| `onRumble` | function | none | Hears `onRumble(low, high, seconds)` for every rumble that the app sends the gamepad, and `0, 0, 0` when the engine stops it. Without it, the gamepad does not rumble. |
+| `onRumble` | function | none | Hears `onRumble(rumble)` for every rumble that the app sends the gamepad, with the table `{low, high, duration}`, whose values are all `0` when the engine stops it. Without it, the gamepad does not rumble. |
 | `owner` | table or userdata | the default owner | The owner whose end removes the gamepad, as [owners](events.md#owners) describe. |
 
 ```lua
@@ -1336,14 +1336,14 @@ scene.push({
 
 #### input.rumbleDevice(id, options)
 
-Runs the motors of a device that a plugin added, through that plugin. The table `options` takes the keys `low`, `high` and `seconds` of [`input.rumble`](#inputrumbleindex-options) with the same defaults and ranges. A device without motors raises the error of its plugin, and a device that left raises `The device <id> was removed or its owner ended.`.
+Runs the motors of a device that a plugin added, through that plugin. The table `options` takes the keys `low`, `high` and `duration` of [`input.rumble`](#inputrumbleindex-options) with the same defaults and ranges. A device without motors raises the error of its plugin, and a device that left raises `The device <id> was removed or its owner ended.`.
 
 ```lua
 local input = require('haylen.input')
 
 for _, device in ipairs(input.devices()) do
     if device.layout == 'wheel' then
-        input.rumbleDevice(device.id, {low = 0.6, seconds = 0.3})
+        input.rumbleDevice(device.id, {low = 0.6, duration = 0.3})
     end
 end
 ```
@@ -2869,7 +2869,7 @@ scene.push({
 | `A gamepad has no button "<name>". ...` | The `buttons` of `gamepad:write` name a button that does not exist. The axes raise the same sentence with `axis`. |
 | `The axis "<name>" of a virtual gamepad runs from <lowest> to 1.` | An axis of `gamepad:write` is out of range. |
 | `The virtual gamepad was removed or its owner ended.` | A method or property of a `VirtualGamepad` ran after it was removed. |
-| `A rumble lasts a positive number of seconds.` | The `seconds` of `input.rumble` or `input.rumbleDevice` are not positive. |
+| `A rumble lasts a positive number of seconds.` | The `duration` of `input.rumble` or `input.rumbleDevice` is not positive. |
 | `The path "<path>" names no control. Write a path as "<layout>/control", such as "<wheel>/steer".` | A path of `input.control`, `input.controlDown`, `input.controlPressed` or `input.controlReleased` is not a layout in angle brackets and a control. |
 | `The device <id> was removed or its owner ended.` | The device of `input.rumbleDevice` left. |
 | `A source of an action needs the name of the action.` | The `action` of `input.addActionSource` is empty. |

@@ -138,7 +138,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputOfASession) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return session ~= nil and #session.inputSources") == "1"; }));
     EXPECT_EQ(fixture.lua("local source = session.inputSources[1] return source.id .. ' ' .. source.handedness .. ' ' .. source.targetRayMode .. ' ' .. source.profile .. ' ' .. tostring(source.grip.tracked) .. ' ' .. tostring(source.aim.position)"), "3 left trackedPointer generic-trigger-squeeze-thumbstick true Vec3(-0.25, 1.0, -0.5)");
     EXPECT_EQ(fixture.lua("return input.control('<xrLeftHand>/squeeze') .. ' ' .. tostring(input.controlDown('<xrLeftHand>/squeeze')) .. ' ' .. tostring(input.control('<xrRightHand>/trigger'))"), "1.0 true nil");
-    fixture.runLua("input.rumbleDevice(session.inputSources[1].device, {low = 0.4, seconds = 0.2})");
+    fixture.runLua("input.rumbleDevice(session.inputSources[1].device, {low = 0.4, duration = 0.2})");
     ASSERT_EQ(runtime.pulses.size(), 1U);
     EXPECT_FLOAT_EQ(runtime.pulses[0].strength, 0.4F);
 

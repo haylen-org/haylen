@@ -99,15 +99,15 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
     }
 }
 
-void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) const {
+void Gamepads::rumble(std::size_t slot, const Rumble& rumble) const {
     const Controller* controller = find(slots.getController(slot));
     if (controller == nullptr) {
         return;
     }
 
     const auto strength = [](float value) { return static_cast<Uint16>(std::lround(std::clamp(value, 0.0F, 1.0F) * 65535.0F)); };
-    const double milliseconds = std::min(std::round(static_cast<double>(seconds) * 1000.0), static_cast<double>(std::numeric_limits<Uint32>::max()));
-    SDL_RumbleGamepad(controller->pad, strength(low), strength(high), static_cast<Uint32>(std::max(milliseconds, 0.0)));
+    const double milliseconds = std::min(std::round(static_cast<double>(rumble.duration) * 1000.0), static_cast<double>(std::numeric_limits<Uint32>::max()));
+    SDL_RumbleGamepad(controller->pad, strength(rumble.low), strength(rumble.high), static_cast<Uint32>(std::max(milliseconds, 0.0)));
 }
 
 void Gamepads::setMotion(input::GamepadMotion::Sensors sensors) {

@@ -529,7 +529,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
     EXPECT_FALSE(input.findControl("<xrLeftHand>/trigger"));
 
     const HaylenHandle kept = source.device;
-    engine.getClient<input::DevicesClient>().rumble(kept, 0.25F, 0.5F, 0.1F);
+    engine.getClient<input::DevicesClient>().rumble(kept, {.low = 0.25F, .high = 0.5F, .duration = 0.1F});
     ASSERT_EQ(runtime.pulses.size(), 1U);
     EXPECT_EQ(runtime.pulses[0].input, 7U);
     EXPECT_FLOAT_EQ(runtime.pulses[0].strength, 0.5F);

@@ -164,19 +164,9 @@
           ],
           "parameters": [
             {
-              "name": "low",
-              "type": "f32",
-              "documentation": "The strength of the low frequency motor, from 0 to 1."
-            },
-            {
-              "name": "high",
-              "type": "f32",
-              "documentation": "The strength of the high frequency motor, from 0 to 1."
-            },
-            {
-              "name": "seconds",
-              "type": "f32",
-              "documentation": "How long the motors run."
+              "name": "rumble",
+              "type": "struct<platform.Rumble>",
+              "documentation": "The strength of the motors and how long they run."
             }
           ]
         }
@@ -586,19 +576,9 @@
           ],
           "parameters": [
             {
-              "name": "low",
-              "type": "f32",
-              "documentation": "The strength of the low frequency motor, from 0 to 1."
-            },
-            {
-              "name": "high",
-              "type": "f32",
-              "documentation": "The strength of the high frequency motor, from 0 to 1."
-            },
-            {
-              "name": "seconds",
-              "type": "f32",
-              "documentation": "How long the motors run, or 0 with both motors at 0."
+              "name": "rumble",
+              "type": "struct<platform.Rumble>",
+              "documentation": "The strength of the motors and how long they run."
             }
           ]
         }
@@ -753,19 +733,9 @@
               "documentation": "The handle of the device."
             },
             {
-              "name": "low",
-              "type": "f32",
-              "documentation": "The strength of the low frequency motor, from 0 to 1."
-            },
-            {
-              "name": "high",
-              "type": "f32",
-              "documentation": "The strength of the high frequency motor, from 0 to 1."
-            },
-            {
-              "name": "seconds",
-              "type": "f32",
-              "documentation": "How long the motors run."
+              "name": "rumble",
+              "type": "struct<platform.Rumble>",
+              "documentation": "The strength of the motors and how long they run."
             }
           ]
         }

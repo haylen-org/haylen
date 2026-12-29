@@ -21,6 +21,7 @@
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/NativeHandlesClient.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "haylen/platform/Window.hpp"
 #include "runtime/FrameTimer.hpp"
 #include "runtime/Player.hpp"
@@ -150,7 +151,7 @@ class Runtime final {
 
     // Read, rumble and run the motion of the controllers of the runtime that plays, for `haylen.platform.Gamepads`. A process reads controllers only while its runtime plays, which runs every frame of the engine.
     static void pollGamepads(std::span<input::GamepadState> states);
-    static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
+    static void rumbleGamepad(std::size_t slot, const Rumble& rumble);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
 #endif
 

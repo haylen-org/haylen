@@ -16,7 +16,7 @@ class InputDevice final : public input::DeviceProvider {
         return id;
     }
 
-    void rumble(float low, float high, float seconds) override;
+    void rumble(const platform::Rumble& rumble) override;
 
   private:
     const SessionClient& session;

@@ -14,6 +14,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Pen.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "runtime/Owners.hpp"
 
 struct lua_State;
@@ -44,8 +45,8 @@ class InputBinding final {
 
   private:
     static constexpr std::array<std::string_view, 18> kTextFieldOptions{"text", "selectionStart", "selectionEnd", "selectionBackward", "x", "y", "width", "height", "keyboard", "returnKey", "autocapitalize", "autocorrect", "maxLength", "contentType", "choosing", "rowMoves", "canUndo", "canRedo"};
-    static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "seconds"};
-    static constexpr float kRumbleSeconds = 0.2F;
+    static constexpr std::array<std::string_view, 3> kRumbleOptions{"low", "high", "duration"};
+    static constexpr float kRumbleDuration = 0.2F;
     static constexpr std::array<std::string_view, 1> kGlyphOptions{"gamepad"};
     static constexpr std::array<std::string_view, 4> kGamepadMappingOptions{"vendor", "product", "labels", "owner"};
     static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
@@ -53,15 +54,8 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 10> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "doubleClickInterval", "doubleClickDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
     static constexpr std::array<std::string_view, 5> kSettingFields{"gamepadDeadZone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "gestures"};
 
-    // The motors of a rumble that a table of the options of a rumble names.
-    struct Rumble {
-        float low = 0.0F;
-        float high = 0.0F;
-        float seconds = kRumbleSeconds;
-    };
-
     [[nodiscard]] static haylen::input::Input& getInput(lua_State* L);
-    [[nodiscard]] static Rumble readRumble(lua_State* L, int index);
+    [[nodiscard]] static haylen::platform::Rumble readRumble(lua_State* L, int index);
     [[nodiscard]] static std::size_t readGamepadIndex(lua_State* L, int index);
     [[nodiscard]] static haylen::input::MouseButton readMouseButton(lua_State* L, int index);
     static int pushPair(lua_State* L, haylen::math::Vec2 value);

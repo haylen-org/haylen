@@ -99,6 +99,15 @@
         {"name": "pacingActivity", "type": "u64", "documentation": "The activity of the window whose frames keep that pace, a global reference that lasts as long as the surface, or 0."},
         {"name": "refreshNanoseconds", "type": "u64", "documentation": "The shortest refresh of the display of that window in nanoseconds, or 0."}
       ]
+    },
+    {
+      "name": "Rumble",
+      "documentation": "A rumble of a gamepad or of another device.",
+      "fields": [
+        {"name": "low", "type": "f32", "documentation": "The strength of the low frequency motor, from 0 to 1."},
+        {"name": "high", "type": "f32", "documentation": "The strength of the high frequency motor, from 0 to 1."},
+        {"name": "duration", "type": "f32", "documentation": "How long the motors run, in seconds, or 0 with both motors at 0."}
+      ]
     }
   ],
   "interfaces": [
@@ -4368,14 +4377,12 @@
         },
         {
           "name": "rumble",
-          "documentation": "Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0.",
+          "documentation": "Runs the motors of the gamepad in a slot, where the gamepad rumbles, and stops them with both motors at 0.",
           "thread": "frame",
-          "errors": [],
+          "errors": ["unsupported"],
           "parameters": [
             {"name": "slot", "type": "u32", "documentation": "The slot of the gamepad."},
-            {"name": "low", "type": "f32", "documentation": "The low frequency motor."},
-            {"name": "high", "type": "f32", "documentation": "The high frequency motor."},
-            {"name": "seconds", "type": "f32", "documentation": "How long the motors run."}
+            {"name": "rumble", "type": "struct<Rumble>", "documentation": "The strength of the motors and how long they run."}
           ]
         }
       ]

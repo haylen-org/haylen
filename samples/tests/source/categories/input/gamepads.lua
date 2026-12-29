@@ -20,7 +20,7 @@ input.addGamepadMapping({vendor = ids.vendor, product = ids.product, labels = 's
 local x, y = input.gamepadStick('left', 2)
 local jump = input.gamepadPressed('south', 2)
 local brake = input.gamepadAxis('leftTrigger', 2)
-input.rumble(2, {low = 0.7, high = 0.7, seconds = 0.4})
+input.rumble(2, {low = 0.7, high = 0.7, duration = 0.4})
 input.setGamepadDeadZone(0.2)]]
 
 local kButtons = {'south', 'east', 'west', 'north', 'leftShoulder', 'rightShoulder', 'leftStick', 'rightStick', 'back', 'start', 'guide', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'}
@@ -97,7 +97,7 @@ function Gamepads:rumbleButtons()
         buttons[#buttons + 1] = ui.button{id = rumble.id, text = rumble.text, onClick = function()
             for index = 1, kPads do
                 if input.gamepadConnected(index) then
-                    input.rumble(index, {low = rumble.low, high = rumble.high, seconds = 0.4})
+                    input.rumble(index, {low = rumble.low, high = rumble.high, duration = 0.4})
                 end
             end
             self.journal:add('The ' .. rumble.text:lower() .. ' rumbles for 0.4 seconds.', Test.accent)

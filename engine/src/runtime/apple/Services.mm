@@ -223,7 +223,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{
         .poll = [gamepads](std::span<input::GamepadState> states) { gamepads->poll(states); },
         .motion = [gamepads](input::GamepadMotion::Sensors sensors) { gamepads->setMotion(sensors); },
-        .rumble = [gamepads](std::size_t slot, float low, float high, float seconds) { gamepads->rumble(slot, low, high, seconds); }})));
+        .rumble = [gamepads](std::size_t slot, const Rumble& rumble) { gamepads->rumble(slot, rumble); }})));
     // clang-format on
     runtime.provide(port::Provision::of(std::make_shared<AudioSession>()));
     const auto backgroundAudio = std::make_shared<BackgroundAudio>();

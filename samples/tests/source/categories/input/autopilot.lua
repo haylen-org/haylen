@@ -12,10 +12,10 @@ local Test = require('harness.test')
 local Autopilot = haylen.class('Autopilot', Test)
 
 Autopilot.code = [[
-local pad = input.addGamepad({name = 'Autopilot', owner = self, onRumble = function(low, high, seconds) end})
+local pad = input.addGamepad({name = 'Autopilot', owner = self, onRumble = function(rumble) end})
 pad:write({buttons = {south = firing}, axes = {leftX = math.cos(t), leftY = math.sin(t)}})
 local mx, my = input.vector('move')
-input.rumble(pad.index, {low = 0.8, high = 0.3, seconds = 0.4})
+input.rumble(pad.index, {low = 0.8, high = 0.3, duration = 0.4})
 input.emit({{type = 'character', character = 'H'}})
 local source = input.addActionSource('move', {'wheel'}, {owner = self})  -- Drives the action without a device.
 source:update(0, {math.cos(t), math.sin(t)})]]
@@ -36,8 +36,8 @@ function Autopilot:enter()
     self.heading = 0
     self.rings = {}
     self.typing = nil
-    self.pad = input.addGamepad({name = 'Autopilot', labels = 'letters', owner = self, onRumble = function(low, high, seconds)
-        self:hearRumble(low, high, seconds)
+    self.pad = input.addGamepad({name = 'Autopilot', labels = 'letters', owner = self, onRumble = function(rumble)
+        self:hearRumble(rumble)
     end})
     self:frame({
         code = Autopilot.code,
@@ -54,7 +54,7 @@ function Autopilot:enter()
             end},
             ui.button{id = 'rumble', text = 'Rumble the autopilot', onClick = function(event)
                 if self.pad.index then
-                    input.rumble(self.pad.index, {low = 0.8, high = 0.3, seconds = 0.4})
+                    input.rumble(self.pad.index, {low = 0.8, high = 0.3, duration = 0.4})
                 end
                 event.gui:command('stage', 'focus')
             end},
@@ -70,14 +70,14 @@ function Autopilot:enter()
 end
 
 -- The rumbles that the app sends the virtual gamepad reach the test, which shakes the ship for as long as they last, and the engine stops them with 0 when the app loses the focus.
-function Autopilot:hearRumble(low, high, seconds)
-    if low == 0 and high == 0 then
+function Autopilot:hearRumble(rumble)
+    if rumble.low == 0 and rumble.high == 0 then
         self.shake = 0
         self.journal:add('The engine stops the rumble of the autopilot.', Test.red)
         return
     end
-    self.shake = seconds
-    self.journal:add(string.format('The autopilot rumbles at %.1f and %.1f for %.1f seconds.', low, high, seconds), Test.warm)
+    self.shake = rumble.duration
+    self.journal:add(string.format('The autopilot rumbles at %.1f and %.1f for %.1f seconds.', rumble.low, rumble.high, rumble.duration), Test.warm)
 end
 
 function Autopilot:resize(area)

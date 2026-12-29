@@ -21,6 +21,7 @@
 #include "haylen/platform/Fold.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/Output.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "haylen/platform/Window.hpp"
 #include "platform/AccessibilityElements.hpp"
@@ -81,7 +82,7 @@ class Services final {
     static void showOutputTree(std::uint32_t output, const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     static void announce(std::string_view text, bool interrupt);
     static void pollGamepads(std::span<input::GamepadState> states);
-    static void rumbleGamepad(std::size_t slot, float low, float high, float seconds);
+    static void rumbleGamepad(std::size_t slot, const Rumble& rumble);
     static void setGamepadMotion(input::GamepadMotion::Sensors sensors);
     [[nodiscard]] static std::string openOutput(Outputs& webOutputs, std::uint32_t number, std::string_view display, const Output::Options& options);
 };

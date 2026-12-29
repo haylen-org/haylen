@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e18a2b66ee55b81a8a66e578d5c9bec915cf27685707f64d13bec8b463b55032`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6fd8187db3b9d8008941c3390fb51bd218615014f57161950ded4276306cca47`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/input/DeviceClient.hpp"
 #include "haylen/input/DevicesClient.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::input {
 
@@ -54,7 +55,7 @@ class DevicesProvider {
     virtual HaylenHandle add(DeviceClient device, const DevicesClient::Description& description, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle device) = 0;
     virtual void write(HaylenHandle device, std::span<const HaylenInputDevicesValue> values) = 0;
-    virtual void rumble(HaylenHandle device, float low, float high, float seconds) = 0;
+    virtual void rumble(HaylenHandle device, const haylen::platform::Rumble& rumble) = 0;
 
   protected:
     DevicesProvider() = default;
@@ -81,8 +82,13 @@ class DevicesProvider {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<DevicesProvider*>(self)->write(device, valuesCount == 0 ? std::span<const HaylenInputDevicesValue>() : std::span<const HaylenInputDevicesValue>(values, valuesCount)); });
     }
 
-    static HaylenResult rumbleEntry(void* self, HaylenHandle device, float low, float high, float seconds, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "rumble", {}}, [&] { static_cast<DevicesProvider*>(self)->rumble(device, low, high, seconds); });
+    static HaylenResult rumbleEntry(void* self, HaylenHandle device, const HaylenPlatformRumble* rumble, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DevicesClient::kName, "rumble", {{rumble == nullptr ? nullptr : &rumble->header, HAYLEN_PLATFORM_RUMBLE_TYPE, "haylen.platform.Rumble"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(rumble->header.next, static_cast<DevicesProvider*>(self)->getKnownChains(), DevicesClient::kName, "rumble");
+            static_cast<DevicesProvider*>(self)->rumble(device, haylen::platform::Rumble::fromC(*rumble));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenInputDevicesTable& getTable() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c83ba5eb20b268a0799a731cd507795b45476d78884bae22c027dfe1af8ce32a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `422615d35aad4289c20c1c0f1aba3ef9759554c3d4a0469c0b40126b060d0fcf`.
 #pragma once
 
 #include <cstdint>
@@ -15,6 +15,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/platform/GamepadLabels.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::platform {
 
@@ -174,11 +175,14 @@ class GamepadsClient final {
         table->setMotion(self, sensors.data(), sensors.size());
     }
 
-    void rumble(std::uint32_t slot, float low, float high, float seconds) const noexcept {
+    void rumble(std::uint32_t slot, const Rumble& rumble) const {
         if (table == nullptr) {
-            return;
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
         }
-        table->rumble(self, slot, low, high, seconds);
+        const HaylenPlatformRumble rumbleValue = Rumble::toC(rumble);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->rumble(self, slot, &rumbleValue, failure.getError());
+        failure.check(code, kName, "rumble");
     }
 
   private:

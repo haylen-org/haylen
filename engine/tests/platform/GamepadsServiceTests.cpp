@@ -28,7 +28,7 @@ class GamepadsServiceTest : public ::testing::Test {
         std::size_t slot = 0;
         float low = 0.0F;
         float high = 0.0F;
-        float seconds = 0.0F;
+        float duration = 0.0F;
     };
 
     // The controllers of a platform that the test holds, with the motion sensors and the rumbles that the engine asked of them.
@@ -42,7 +42,7 @@ class GamepadsServiceTest : public ::testing::Test {
             return {
                 .poll = [this](std::span<input::GamepadState> read) { std::ranges::copy(states, read.begin()); },
                 .motion = [this](input::GamepadMotion::Sensors sensors) { motion = sensors; },
-                .rumble = [this](std::size_t slot, float low, float high, float seconds) { rumbles.push_back({.slot = slot, .low = low, .high = high, .seconds = seconds}); }};
+                .rumble = [this](std::size_t slot, const platform::Rumble& rumble) { rumbles.push_back({.slot = slot, .low = rumble.low, .high = rumble.high, .duration = rumble.duration}); }};
             // clang-format on
         }
     };
@@ -128,7 +128,7 @@ TEST_F(GamepadsServiceTest, HandsTheMotionAndTheRumbleThroughTheContract) {
     sensors.set(static_cast<std::size_t>(input::MotionSensor::Gyroscope));
 
     client.setMotion(ContractGamepads::write(sensors));
-    client.rumble(3, 0.25F, 1.0F, 0.5F);
+    client.rumble(3, {.low = 0.25F, .high = 1.0F, .duration = 0.5F});
 
     ASSERT_TRUE(controllers.motion);
     EXPECT_EQ(*controllers.motion, sensors);
@@ -136,7 +136,7 @@ TEST_F(GamepadsServiceTest, HandsTheMotionAndTheRumbleThroughTheContract) {
     EXPECT_EQ(controllers.rumbles.front().slot, 3U);
     EXPECT_EQ(controllers.rumbles.front().low, 0.25F);
     EXPECT_EQ(controllers.rumbles.front().high, 1.0F);
-    EXPECT_EQ(controllers.rumbles.front().seconds, 0.5F);
+    EXPECT_EQ(controllers.rumbles.front().duration, 0.5F);
 }
 
 // A platform without gamepads empties every slot, so a controller that the engine read before disconnects.
@@ -146,7 +146,7 @@ TEST_F(GamepadsServiceTest, ReadsNoControllerOnAPlatformWithoutGamepads) {
     read[4] = makeController();
 
     ContractGamepads::read(client.poll(), read);
-    client.rumble(4, 1.0F, 1.0F, 1.0F);
+    client.rumble(4, {.low = 1.0F, .high = 1.0F, .duration = 1.0F});
 
     EXPECT_FALSE(read[4].connected);
     EXPECT_TRUE(read[4].name.empty());

@@ -1,13 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `73d118a997d92f33e75b5b80c8fb817d90943426e0f39fb09f59b64ef51af20c`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ddf347734ec49e6f25f19f43df080d80483558cbaffa7a86384e1e79abf7ffb6`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/input/DeviceClient.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::input {
 
@@ -38,14 +40,19 @@ class DeviceProvider {
         return {};
     }
 
-    virtual void rumble(float low, float high, float seconds) = 0;
+    virtual void rumble(const haylen::platform::Rumble& rumble) = 0;
 
   protected:
     DeviceProvider() = default;
 
   private:
-    static HaylenResult rumbleEntry(void* self, float low, float high, float seconds, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "rumble", {}}, [&] { static_cast<DeviceProvider*>(self)->rumble(low, high, seconds); });
+    static HaylenResult rumbleEntry(void* self, const HaylenPlatformRumble* rumble, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "rumble", {{rumble == nullptr ? nullptr : &rumble->header, HAYLEN_PLATFORM_RUMBLE_TYPE, "haylen.platform.Rumble"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(rumble->header.next, static_cast<DeviceProvider*>(self)->getKnownChains(), DeviceClient::kName, "rumble");
+            static_cast<DeviceProvider*>(self)->rumble(haylen::platform::Rumble::fromC(*rumble));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenInputDeviceTable& getTable() noexcept {

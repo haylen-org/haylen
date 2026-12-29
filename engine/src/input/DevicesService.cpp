@@ -95,17 +95,17 @@ void DevicesService::write(HaylenHandle device, std::span<const HaylenInputDevic
     }
 }
 
-void DevicesService::rumble(HaylenHandle device, float low, float high, float seconds) {
+void DevicesService::rumble(HaylenHandle device, const platform::Rumble& rumble) {
     const Entry& entry = require(device);
-    if (!(low >= 0.0F && low <= 1.0F) || !(high >= 0.0F && high <= 1.0F)) {
+    if (!(rumble.low >= 0.0F && rumble.low <= 1.0F) || !(rumble.high >= 0.0F && rumble.high <= 1.0F)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The motors of a rumble run from 0 to 1.");
     }
 
-    if (!std::isfinite(seconds) || seconds <= 0.0F) {
+    if (!std::isfinite(rumble.duration) || rumble.duration <= 0.0F) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A rumble lasts a positive number of seconds.");
     }
 
-    entry.client.rumble(low, high, seconds);
+    entry.client.rumble(rumble);
 }
 
 // A layout and the names of its controls are words in camel case, so every path of the input names them, and no two controls of a device share a name.

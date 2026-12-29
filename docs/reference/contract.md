@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 600 of the contract.
+The engine follows version 601 of the contract.
 
 ## The context ai
 
@@ -8827,7 +8827,7 @@ In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the device for a while, where both motors at 0 stop them. |
+| `rumble(rumble: struct<platform.Rumble>)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the device for a while, where both motors at 0 stop them. |
 
 ### `haylen.input.Filter`
 
@@ -8977,7 +8977,7 @@ In Lua: the module `haylen.input` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `rumble(low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the gamepad for a while, where both motors at 0 stop them. |
+| `rumble(rumble: struct<platform.Rumble>)` | Nothing | `frame` | `unsupported`, `failed` | Runs the motors of the gamepad for a while, where both motors at 0 stop them. |
 
 ### `haylen.input.Devices`
 
@@ -8990,7 +8990,7 @@ In Lua: the module `haylen.input` reaches it.
 | `add(device: object<Device>, description: struct<Description>, owner: owner)` | `handle<Device>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a device under an owner, whose end removes it, and the app reads it from the next stage `haylen.stage.input` on with every control at 0. |
 | `remove(device: handle<Device>)` | Nothing | `frame` | `stale` | Removes a device, which the app stops reading from the next stage `haylen.stage.input` on. |
 | `write(device: handle<Device>, values: list<struct<Value>>)` | Nothing | `any` | `invalid`, `stale`, `unsupported` | Writes the values of controls of a device, which the app reads from the next stage `haylen.stage.input` on, while the controls that the call leaves out keep their values. |
-| `rumble(device: handle<Device>, low: f32, high: f32, seconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `unsupported`, `failed` | Runs the motors of a device for a while, where both motors at 0 stop them. |
+| `rumble(device: handle<Device>, rumble: struct<platform.Rumble>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported`, `failed` | Runs the motors of a device for a while, where both motors at 0 stop them. |
 
 #### The struct `Devices.Control` of input
 
@@ -16307,6 +16307,16 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `pacingActivity` | `u64` | The activity of the window whose frames keep that pace, a global reference that lasts as long as the surface, or 0. |
 | `refreshNanoseconds` | `u64` | The shortest refresh of the display of that window in nanoseconds, or 0. |
 
+#### The struct `Rumble` of platform
+
+A rumble of a gamepad or of another device.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `low` | `f32` | The strength of the low frequency motor, from 0 to 1. |
+| `high` | `f32` | The strength of the high frequency motor, from 0 to 1. |
+| `duration` | `f32` | How long the motors run, in seconds, or 0 with both motors at 0. |
+
 ### `haylen.platform.BackgroundHold`
 
 An interface. One hold of the time in the background, which lasts until its owner ends or it is released. The C++ layer calls it through `platform::BackgroundHoldClient` and implements it through `platform::BackgroundHoldProvider`.
@@ -18725,7 +18735,7 @@ In Lua: the module `haylen.input` reaches it.
 | --- | --- | --- | --- | --- |
 | `poll()` | `struct<Pads>` | `frame` | None | Reads the gamepads once for the frame. |
 | `setMotion(sensors: list<bool>)` | Nothing | `frame` | None | Runs the motion sensors whose places are set on every gamepad that has them, also on those that connect later, or stops them all with none set. |
-| `rumble(slot: u32, low: f32, high: f32, seconds: f32)` | Nothing | `frame` | None | Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0. |
+| `rumble(slot: u32, rumble: struct<Rumble>)` | Nothing | `frame` | `unsupported` | Runs the motors of the gamepad in a slot, where the gamepad rumbles, and stops them with both motors at 0. |
 
 #### The struct `Gamepads.Finger` of platform
 

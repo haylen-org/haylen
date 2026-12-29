@@ -421,25 +421,25 @@ int InputBinding::gamepadIds(lua_State* L) {
     return 1;
 }
 
-InputBinding::Rumble InputBinding::readRumble(lua_State* L, int index) {
-    Rumble motors;
+haylen::platform::Rumble InputBinding::readRumble(lua_State* L, int index) {
+    haylen::platform::Rumble rumble{.duration = kRumbleDuration};
     if (lua_isnoneornil(L, index)) {
-        return motors;
+        return rumble;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kRumbleOptions});
-    fields.read("low", motors.low);
-    fields.read("high", motors.high);
-    fields.read("seconds", motors.seconds);
-    return motors;
+    fields.read("low", rumble.low);
+    fields.read("high", rumble.high);
+    fields.read("duration", rumble.duration);
+    return rumble;
 }
 
-// Runs the motors of a gamepad with `rumble(index, {low, high, seconds})`, where both motors at 0 stop it.
+// Runs the motors of a gamepad with `rumble(index, {low, high, duration})`, where both motors at 0 stop it.
 int InputBinding::rumble(lua_State* L) {
     const std::size_t index = readGamepadIndex(L, 1);
-    const Rumble motors = readRumble(L, 2);
-    lua::Runtime::getEngine(L).getService<haylen::input::Gamepads>().rumble(index, motors.low, motors.high, motors.seconds);
+    const haylen::platform::Rumble rumble = readRumble(L, 2);
+    lua::Runtime::getEngine(L).getService<haylen::input::Gamepads>().rumble(index, rumble);
     return 0;
 }
 
@@ -515,12 +515,12 @@ int InputBinding::controlReleased(lua_State* L) {
     return 1;
 }
 
-// Runs the motors of a device that a plugin added with `rumbleDevice(id, {low, high, seconds})`, through the plugin of the device.
+// Runs the motors of a device that a plugin added with `rumbleDevice(id, {low, high, duration})`, through the plugin of the device.
 int InputBinding::rumbleDevice(lua_State* L) {
     const auto id = lua::Stack::read<HaylenHandle>(L, 1);
-    const Rumble motors = readRumble(L, 2);
+    const haylen::platform::Rumble rumble = readRumble(L, 2);
     const haylen::input::DevicesClient registry(lua::Runtime::getEngine(L).findObject(haylen::core::Names::intern(haylen::input::DevicesClient::kName)));
-    registry.rumble(id, motors.low, motors.high, motors.seconds);
+    registry.rumble(id, rumble);
     return 0;
 }
 

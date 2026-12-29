@@ -11,6 +11,7 @@
 
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
+#include "haylen/platform/Rumble.hpp"
 #include "runtime/GamepadPresses.hpp"
 #include "runtime/GamepadSlots.hpp"
 #include "runtime/GamepadTriggers.hpp"
@@ -32,7 +33,7 @@ class Gamepads final {
     void poll(std::span<input::GamepadState> states);
 
     // Runs the motors of the controller in the slot for the seconds, or stops them at zero intensities.
-    void rumble(std::size_t slot, float low, float high, float seconds) const;
+    void rumble(std::size_t slot, const Rumble& rumble) const;
 
     // Runs the accelerometer and the gyroscope in the set on every controller that has them, and on those that connect later, or stops them.
     void setMotion(input::GamepadMotion::Sensors sensors);

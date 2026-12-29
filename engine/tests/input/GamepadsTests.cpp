@@ -30,8 +30,8 @@ class GamepadsTest : public ::testing::Test {
     // A remote control that records the rumbles that reach it.
     class Remote final : public VirtualGamepadProvider {
       public:
-        void rumble(float low, float high, float seconds) override {
-            rumbles.push_back({low, high, seconds});
+        void rumble(const platform::Rumble& rumble) override {
+            rumbles.push_back({rumble.low, rumble.high, rumble.duration});
         }
 
         std::vector<std::array<float, 3>> rumbles;
@@ -105,8 +105,8 @@ TEST_F(GamepadsTest, ReadsAVirtualGamepadNextToTheGamepadsOfThePlatform) {
     EXPECT_EQ(input().getGamepad(2).name, "Second");
 
     Gamepads& gamepads = engine->getService<Gamepads>();
-    gamepads.rumble(1, 0.5F, 0.25F, 1.0F);
-    gamepads.rumble(2, 0.75F, 0.0F, 0.5F);
+    gamepads.rumble(1, {.low = 0.5F, .high = 0.25F, .duration = 1.0F});
+    gamepads.rumble(2, {.low = 0.75F, .duration = 0.5F});
     ASSERT_EQ(remote.rumbles.size(), 1U);
     EXPECT_EQ(remote.rumbles[0], (std::array<float, 3>{0.5F, 0.25F, 1.0F}));
     ASSERT_EQ(fixture.device().getRumbles().size(), 1U);
@@ -147,16 +147,16 @@ TEST_F(GamepadsTest, HearsATapThatAPluginWroteBetweenTwoFrames) {
 TEST_F(GamepadsTest, StopsEveryGamepadWhenOneOfThemFails) {
     Gamepads& gamepads = engine->getService<Gamepads>();
     // clang-format off
-    static_cast<void>(gamepads.add({.name = "Broken", .labels = platform::GamepadLabels::Unknown, .rumble = [](float low, float, float) {
-        if (low == 0.0F) {
+    static_cast<void>(gamepads.add({.name = "Broken", .labels = platform::GamepadLabels::Unknown, .rumble = [](const platform::Rumble& rumble) {
+        if (rumble.low == 0.0F) {
             throw std::runtime_error("The motors of the test do not stop.");
         }
     }}, {}));
     // clang-format on
     static_cast<void>(addRemote());
     fixture.frames(1);
-    gamepads.rumble(0, 1.0F, 0.0F, 1.0F);
-    gamepads.rumble(1, 1.0F, 0.0F, 1.0F);
+    gamepads.rumble(0, {.low = 1.0F, .duration = 1.0F});
+    gamepads.rumble(1, {.low = 1.0F, .duration = 1.0F});
     engine->handleEvent({.type = platform::Event::Type::KeyDown, .key = Key::A});
 
     engine->handleEvent({.type = platform::Event::Type::FocusLost});

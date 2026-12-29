@@ -183,7 +183,7 @@ GamepadLabels Gamepads::getLabels(GCExtendedGamepad* pad) {
     return GamepadLabels::Unknown;
 }
 
-void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
+void Gamepads::rumble(std::size_t slot, const Rumble& rumble) {
     Controller* found = find(slots.getController(slot));
     GCController* controller = found != nullptr ? found->device : nil;
     Class patternClass = NSClassFromString(@"CHHapticPattern");
@@ -194,7 +194,7 @@ void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
     id<HaylenHapticPlayer> previous = objc_getAssociatedObject(controller, &kPlayerKey);
     [previous stopAtTime:0 error:nil];
     objc_setAssociatedObject(controller, &kPlayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    const float intensity = std::max(low, high);
+    const float intensity = std::max(rumble.low, rumble.high);
     if (intensity <= 0.0F) {
         return;
     }
@@ -212,11 +212,11 @@ void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
     NSDictionary* event = @{
         @"EventType" : @"HapticContinuous",
         @"Time" : @0,
-        @"EventDuration" : @(seconds),
+        @"EventDuration" : @(rumble.duration),
         @"EventParameters" : @[ @{@"ParameterID" : @"HapticIntensity",
                                   @"ParameterValue" : @(intensity)},
                                 @{@"ParameterID" : @"HapticSharpness",
-                                  @"ParameterValue" : @(high / (low + high))} ],
+                                  @"ParameterValue" : @(rumble.high / (rumble.low + rumble.high))} ],
     };
     id<HaylenHapticPattern> pattern = [(id<HaylenHapticPattern>)[patternClass alloc] initWithDictionary:@{@"Pattern" : @[ @{@"Event" : event} ]} error:nil];
     if (pattern == nil || ![engine startAndReturnError:nil]) {

@@ -46,7 +46,7 @@ class EmbeddedGamepads final {
       public:
         Pad(core::Engine& owner, std::size_t gamepad) noexcept : host(owner), slot(gamepad) {}
 
-        void rumble(float low, float high, float seconds) override;
+        void rumble(const Rumble& rumble) override;
 
         HaylenHandle handle = 0;
         bool forwarded = false;

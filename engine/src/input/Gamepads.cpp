@@ -65,21 +65,21 @@ std::optional<std::size_t> Gamepads::findGamepad(std::uint64_t id) const {
     return std::nullopt;
 }
 
-void Gamepads::rumble(std::size_t index, float low, float high, float seconds) {
+void Gamepads::rumble(std::size_t index, const platform::Rumble& rumble) {
     if (index >= Input::kMaxGamepads) {
         throw std::invalid_argument(std::format("A rumble needs a gamepad from 1 to {}.", Input::kMaxGamepads));
     }
 
-    if (!(low >= 0.0F && low <= 1.0F) || !(high >= 0.0F && high <= 1.0F)) {
+    if (!(rumble.low >= 0.0F && rumble.low <= 1.0F) || !(rumble.high >= 0.0F && rumble.high <= 1.0F)) {
         throw std::invalid_argument("The motors of a rumble run from 0 to 1.");
     }
 
-    if (!std::isfinite(seconds) || seconds <= 0.0F) {
+    if (!std::isfinite(rumble.duration) || rumble.duration <= 0.0F) {
         throw std::invalid_argument("A rumble lasts a positive number of seconds.");
     }
 
     rumbling.set(index);
-    rumbleHolder(index, low, high, seconds);
+    rumbleHolder(index, rumble);
 }
 
 void Gamepads::stopRumbles() noexcept {
@@ -90,7 +90,7 @@ void Gamepads::stopRumbles() noexcept {
         }
 
         try {
-            rumbleHolder(index, 0.0F, 0.0F, 0.0F);
+            rumbleHolder(index, {});
         } catch (...) {
             failures.add(std::current_exception());
         }
@@ -233,17 +233,17 @@ void Gamepads::releaseGone(std::bitset<Input::kMaxGamepads>& freed) noexcept {
 }
 
 // The rumble of a virtual gamepad runs a copy of its function, which may remove the gamepad while it runs.
-void Gamepads::rumbleHolder(std::size_t index, float low, float high, float seconds) {
+void Gamepads::rumbleHolder(std::size_t index, const platform::Rumble& rumble) {
     const Holder& holder = holders[index];
     if (holder.platformSlot) {
-        platform.rumble(static_cast<std::uint32_t>(*holder.platformSlot), low, high, seconds);
+        platform.rumble(static_cast<std::uint32_t>(*holder.platformSlot), rumble);
         return;
     }
 
     const Entry* entry = find(holder.entry);
     if (entry != nullptr && entry->gamepad.rumble) {
-        const std::function<void(float, float, float)> run = entry->gamepad.rumble;
-        run(low, high, seconds);
+        const std::function<void(const platform::Rumble&)> run = entry->gamepad.rumble;
+        run(rumble);
     }
 }
 

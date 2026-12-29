@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4323ae7e67f1545c44d70b8122684164640ff91778391212c453be14d45882e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2cd9a07dd6ccbcc0f44c9afab6a8b998b42b2ca8ede79a82a8f0afcf5a5e23c0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -440,7 +440,7 @@ static const uint64_t HAYLEN_INPUT_SETTINGS_VALUES_TYPE = 0x8193D12E9D195947ULL;
 // A device that a plugin adds, which receives what the app sends it.
 typedef struct HaylenInputDeviceTable {
     // Runs the motors of the device for a while, where both motors at 0 stop them.
-    HaylenResult (*rumble)(void* self, float low, float high, float seconds, HaylenError* error);
+    HaylenResult (*rumble)(void* self, const HaylenPlatformRumble* rumble, HaylenError* error);
 } HaylenInputDeviceTable;
 
 // A filter that a plugin adds, which hears the input of the player as it arrives, before the input, the UI and the app read it, and takes what it handles itself.
@@ -478,7 +478,7 @@ typedef struct HaylenInputGlyphSetTable {
 // A virtual gamepad that a plugin adds, which receives the rumbles that the app sends it.
 typedef struct HaylenInputVirtualGamepadTable {
     // Runs the motors of the gamepad for a while, where both motors at 0 stop them.
-    HaylenResult (*rumble)(void* self, float low, float high, float seconds, HaylenError* error);
+    HaylenResult (*rumble)(void* self, const HaylenPlatformRumble* rumble, HaylenError* error);
 } HaylenInputVirtualGamepadTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputDevicesTable`.
@@ -493,7 +493,7 @@ typedef struct HaylenInputDevicesTable {
     // Writes the values of controls of a device, which the app reads from the next stage `haylen.stage.input` on, while the controls that the call leaves out keep their values.
     HaylenResult (*write)(void* self, HaylenHandle device, const HaylenInputDevicesValue* values, size_t valuesCount, HaylenError* error);
     // Runs the motors of a device for a while, where both motors at 0 stop them.
-    HaylenResult (*rumble)(void* self, HaylenHandle device, float low, float high, float seconds, HaylenError* error);
+    HaylenResult (*rumble)(void* self, HaylenHandle device, const HaylenPlatformRumble* rumble, HaylenError* error);
 } HaylenInputDevicesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenInputFiltersTable`.

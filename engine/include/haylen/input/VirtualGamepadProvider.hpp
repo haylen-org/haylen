@@ -1,13 +1,15 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ddb84ec7e3e6b97a6d8926ce8c1cf5864ccd59f63078e7016596830f3cdefcc2`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6c795003071ad62a817bf616aee94bb6edb2b78f5d45ad1f3e6264a3977147da`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/input/VirtualGamepadClient.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::input {
 
@@ -38,14 +40,19 @@ class VirtualGamepadProvider {
         return {};
     }
 
-    virtual void rumble(float low, float high, float seconds) = 0;
+    virtual void rumble(const haylen::platform::Rumble& rumble) = 0;
 
   protected:
     VirtualGamepadProvider() = default;
 
   private:
-    static HaylenResult rumbleEntry(void* self, float low, float high, float seconds, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadClient::kName, "rumble", {}}, [&] { static_cast<VirtualGamepadProvider*>(self)->rumble(low, high, seconds); });
+    static HaylenResult rumbleEntry(void* self, const HaylenPlatformRumble* rumble, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadClient::kName, "rumble", {{rumble == nullptr ? nullptr : &rumble->header, HAYLEN_PLATFORM_RUMBLE_TYPE, "haylen.platform.Rumble"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(rumble->header.next, static_cast<VirtualGamepadProvider*>(self)->getKnownChains(), VirtualGamepadClient::kName, "rumble");
+            static_cast<VirtualGamepadProvider*>(self)->rumble(haylen::platform::Rumble::fromC(*rumble));
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenInputVirtualGamepadTable& getTable() noexcept {

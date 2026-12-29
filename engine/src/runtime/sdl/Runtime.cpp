@@ -146,9 +146,9 @@ void Runtime::pollGamepads(std::span<input::GamepadState> states) {
     }
 }
 
-void Runtime::rumbleGamepad(std::size_t slot, float low, float high, float seconds) {
+void Runtime::rumbleGamepad(std::size_t slot, const Rumble& rumble) {
     if (Runtime* running = find()) {
-        running->gamepads.rumble(slot, low, high, seconds);
+        running->gamepads.rumble(slot, rumble);
     }
 }
 

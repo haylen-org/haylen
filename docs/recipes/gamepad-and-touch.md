@@ -40,7 +40,7 @@ function Sky:update(dt)
 
     if input.pressed('shoot') then
         table.insert(self.shots, {x = self.x, y = self.y - 50})
-        input.rumble(1, {low = 0.2, high = 0.5, seconds = 0.1})
+        input.rumble(1, {low = 0.2, high = 0.5, duration = 0.1})
     end
     for index = #self.shots, 1, -1 do
         local shot = self.shots[index]

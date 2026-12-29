@@ -21,6 +21,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
+#include "haylen/platform/Rumble.hpp"
 
 namespace haylen::input {
 
@@ -33,7 +34,7 @@ class Gamepads final {
     struct Virtual {
         std::string name;
         platform::GamepadLabels labels = platform::GamepadLabels::Unknown;
-        std::function<void(float low, float high, float seconds)> rumble;
+        std::function<void(const platform::Rumble& rumble)> rumble;
     };
 
     // The buttons and axes of a virtual gamepad, with the sticks from -1 to 1 and the triggers from 0 to 1.
@@ -62,8 +63,8 @@ class Gamepads final {
     // Returns the gamepad of the app that a virtual gamepad is, from 0, or none until the next `update` and while every gamepad is taken. Throws `std::out_of_range` for a gamepad that was removed or whose owner ended.
     [[nodiscard]] std::optional<std::size_t> findGamepad(std::uint64_t id) const;
 
-    // Runs the low and the high frequency motors of a gamepad of the app, each from 0 to 1, for the seconds, where the gamepad rumbles. Throws `std::invalid_argument` for a gamepad outside `Input::kMaxGamepads`, an intensity outside 0 to 1 or seconds that are not positive.
-    void rumble(std::size_t index, float low, float high, float seconds);
+    // Runs the motors of a gamepad of the app, where the gamepad rumbles. Throws `std::invalid_argument` for a gamepad outside `Input::kMaxGamepads`, a motor outside 0 to 1 or a duration that is not positive.
+    void rumble(std::size_t index, const platform::Rumble& rumble);
 
     // Stops every gamepad that rumbles, which the input plugin does when the window loses the focus, the app leaves the foreground or the app stops. A gamepad that fails to stop keeps no other one rumbling, and `takeFailures` hands over every failure.
     void stopRumbles() noexcept;
@@ -104,7 +105,7 @@ class Gamepads final {
     [[nodiscard]] bool isHeld(const Holder& holder) const noexcept;
     void place(const Holder& holder, std::optional<std::size_t> preferred, const std::bitset<Input::kMaxGamepads>& freed) noexcept;
     void releaseGone(std::bitset<Input::kMaxGamepads>& freed) noexcept;
-    void rumbleHolder(std::size_t index, float low, float high, float seconds);
+    void rumbleHolder(std::size_t index, const platform::Rumble& rumble);
     void dropEnded();
 
     platform::GamepadsClient platform;

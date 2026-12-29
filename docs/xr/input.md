@@ -39,7 +39,7 @@ function Scene:update(dt)
 
             if input.controlPressed('<xrRightHand>/trigger') then
                 self:swing()
-                input.rumbleDevice(source.device, {high = 0.8, seconds = 0.05})
+                input.rumbleDevice(source.device, {high = 0.8, duration = 0.05})
             end
         end
     end

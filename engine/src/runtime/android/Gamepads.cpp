@@ -48,7 +48,7 @@ void Gamepads::add(std::int32_t device, std::string name, std::uint16_t vendor, 
     controllers.add(device, {.name = std::move(name), .labels = GamepadVendors::getLabels(vendor), .vendor = vendor, .product = product, .analogTriggers = analogTriggers});
 }
 
-void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
+void Gamepads::rumble(std::size_t slot, const Rumble& rumble) {
     std::optional<std::int32_t> device;
     {
         const std::scoped_lock lock(mutex);
@@ -56,8 +56,8 @@ void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {
     }
 
     if (device) {
-        const auto milliseconds = static_cast<jlong>(std::llround(std::min(static_cast<double>(seconds) * 1000.0, static_cast<double>(std::numeric_limits<jint>::max()))));
-        jni->call(rumbleMethod, {{.i = *device}, {.f = low}, {.f = high}, {.j = milliseconds}});
+        const auto milliseconds = static_cast<jlong>(std::llround(std::min(static_cast<double>(rumble.duration) * 1000.0, static_cast<double>(std::numeric_limits<jint>::max()))));
+        jni->call(rumbleMethod, {{.i = *device}, {.f = rumble.low}, {.f = rumble.high}, {.j = milliseconds}});
     }
 }
 
