@@ -26,6 +26,10 @@ Driver.clear = 2
 -- How a driver gives way to a car that stands in the way for `after` seconds, longer than a red light lasts, or for `again` seconds once it gave way on the same lane, and up to `spread` more: it goes `back` meters back at a speed, and passes a car left on the lane on its other side, `aside` meters from its own line for `along` meters, when nobody comes within `sight` meters.
 Driver.yield = {after = 13, again = 4, spread = 5, back = 6, speed = 2.2, aside = 3.1, along = 24, sight = 30, slope = 0.6}
 
+-- The up of the city and the axle of a wheel.
+Driver.up = m.up()
+Driver.axle = m.vec3(1, 0, 0)
+
 -- The points into which the turn over a crossing is cut to measure it.
 Driver.cuts = 8
 
@@ -69,6 +73,7 @@ function Driver:appear(lane, share)
     self.passing = 0
     self.aside = 0
     self.lean = 0
+    self.placed = false
     self:enter(lane)
     self.done = self.reach * share
     self:follow()
@@ -139,9 +144,18 @@ function Driver:follow()
         self.position = self.from + self.way * self.done
         way = self.way
     end
-    self.forward = way:normalized()
-    self.position = self.position + self:left() * self.aside
-    self.rotation = m.lookRotation(self.forward + self:left() * self.lean, m.up())
+    self.forward = self.turning and way:normalized() or way
+    if self.aside == 0 and self.lean == 0 then
+        if self.turning or self.heading ~= way then
+            self.rotation = m.lookRotation(self.forward, Driver.up)
+        end
+        self.heading = way
+        return
+    end
+    local left = self:left()
+    self.position = self.position + left * self.aside
+    self.rotation = m.lookRotation(self.forward + left * self.lean, Driver.up)
+    self.heading = nil
 end
 
 function Driver:left()
@@ -197,9 +211,12 @@ function Driver:update(dt)
     elseif self.done >= self.reach then
         self:cross()
     end
-    self:follow()
     self:complain(dt)
-    self:place(dt)
+    if self.speed ~= 0 or not self.placed then
+        self:follow()
+        self:place(dt)
+        self.placed = true
+    end
 end
 
 -- Honks at who stands in the way for long, and gives way in the end. Somebody on foot steps aside after the horn, so a person who stops to look around on the street holds no queue up.
@@ -265,7 +282,7 @@ function Driver:place(dt)
     self.node.position = self.position
     self.node.rotation = self.rotation
     self.spin = (self.spin + self.speed / self.wheels[1].position.y * dt) % (2 * math.pi)
-    local turn = m.fromAxisAngle(m.vec3(1, 0, 0), -self.spin)
+    local turn = m.fromAxisAngle(Driver.axle, -self.spin)
     for _, wheel in ipairs(self.wheels) do
         wheel.rotation = turn
     end
@@ -275,6 +292,11 @@ function Driver:place(dt)
 end
 
 function Driver:step(step)
+    if self.rests and self.stepped == self.position then
+        return
+    end
+    self.rests = self.stepped == self.position
+    self.stepped = self.position
     self.body:moveTo(self.position, self.rotation, step)
 end
 

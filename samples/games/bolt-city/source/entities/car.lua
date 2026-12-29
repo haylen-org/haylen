@@ -86,6 +86,7 @@ function Car:moveTo(position, rotation)
     self.body.angularVelocity = m.vec3(0, 0, 0)
     self:steer(0, 0, 0, true)
     self.speed = 0
+    self.settled = false
     self.lastVelocity = m.vec3(0, 0, 0)
     self:place()
 end
@@ -114,6 +115,7 @@ end
 -- Gives the car to a driver, or takes it back and leaves the hand brake on.
 function Car:setDriven(driven)
     self.driven = driven
+    self.settled = false
     if driven then
         self.hum = sound.loop('loops/engine.ogg', {bus = 'sfx', volume = 0.4, position = self.position, reach = 5})
         self.squeal = sound.loop('loops/skid.ogg', {bus = 'sfx', volume = 0, position = self.position, reach = 5})
@@ -193,7 +195,13 @@ function Car:place()
     self.node.rotation = self.rotation
 end
 
+-- Follows the physics. A car that nobody drives does nothing from the frame after its body fell asleep until something wakes it.
 function Car:update(dt, darkness)
+    local sleeps = not self.driven and not self.body.awake
+    if sleeps and self.settled then
+        return
+    end
+    self.settled = sleeps
     self:place()
     local velocity = self.body.linearVelocity
     self.speed = velocity:length()

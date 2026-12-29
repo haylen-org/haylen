@@ -31,6 +31,9 @@ Sky.shadows = {
     roofs = {rich = {cascades = 4, distance = 150, split = 0.7}, plain = {cascades = 3, distance = 120, split = 0.7}},
 }
 
+-- The hours after which the sky takes its next colors, a third of a second of the game.
+Sky.step = 0.01
+
 function Sky:init(world)
     -- The hour moves the colors in every frame, so the sky of the reflections is small and cheap to bake again.
     self.environment = lighting3d.newEnvironment({sky = 'shader', shader = assets.shader('shaders/city-sky.shader'), ambient = 'hemisphere', resolution = 64})
@@ -112,10 +115,6 @@ end
 
 -- Shows an hour. The number `storm` is the strength of the storm and `flash` the light of a strike, each from 0 to 1.
 function Sky:update(hour, darkness, storm, flash)
-    local look = self:look(hour)
-    if storm > 0 then
-        look = Sky.blend(look, self:stormy(darkness), storm)
-    end
     local course, moon = Sky.course(hour)
     local source = moon and Sky.moon or Sky.sun
     local toward = Sky.toward(course, source.highest)
@@ -125,8 +124,28 @@ function Sky:update(hour, darkness, storm, flash)
     self.light.direction = toward * -1
     self.light.intensity = source.intensity * rise * shine + flash * 2.2
     self.light.color = source.low and m.color(source.low):lerp(source.color, rise) or source.color
+    if self:hasChanged(hour, storm, flash) then
+        self:show(hour, darkness, storm, flash, toward, moon, rise * shine)
+    end
+end
+
+-- Whether the sky looks different from the one that shows, which the graphics card works out again for every new color.
+function Sky:hasChanged(hour, storm, flash)
+    local shown = self.shown
+    if shown and math.abs(hour - shown.hour) < Sky.step and storm == shown.storm and flash == shown.flash then
+        return false
+    end
+    self.shown = {hour = hour, storm = storm, flash = flash}
+    return true
+end
+
+function Sky:show(hour, darkness, storm, flash, toward, moon, rise)
+    local look = self:look(hour)
+    if storm > 0 then
+        look = Sky.blend(look, self:stormy(darkness), storm)
+    end
     self.horizon = look.horizon
-    self:paint(look, toward, moon, rise * shine, flash)
+    self:paint(look, toward, moon, rise, flash)
 
     local environment = self.environment
     environment.ambientColor = m.fromLinear(look.ambient)

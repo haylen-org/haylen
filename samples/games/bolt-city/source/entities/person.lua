@@ -10,6 +10,7 @@ local sound = require('systems.sound')
 
 local Person = haylen.class('Person')
 
+Person.up = m.up()
 Person.height = 1.5
 Person.radius = 0.3
 
@@ -17,6 +18,9 @@ Person.radius = 0.3
 Person.fleeTime = {3.5, 6}
 Person.cowerTime = 3
 Person.fleeReach = 24
+
+-- The meters that somebody walks between two looks at the ground.
+Person.pace = 0.35
 
 function Person:init(city, model)
     self.city = city
@@ -35,6 +39,7 @@ function Person:appear(place)
     self.time = math.random() * 3
     self.speed = 0
     self.push = nil
+    self.grounded = nil
     self.agent = self.city.paths.crowd:addAgent({position = place, radius = Person.radius, height = Person.height, maxSpeed = config.people.walk, maxAcceleration = 9, separation = true, separationWeight = 2, filter = self.city.paths.careful})
     self.node.visible = true
     self.body = self.city.physics:addBody({type = 'kinematic', shape = self.shape, position = place, category = 'people', mask = {'player', 'bolts'}})
@@ -121,12 +126,24 @@ function Person:update(dt)
     end
     self:turn(dt)
     self:animate(dt)
+    self:place()
+end
+
+-- Moves the model to where somebody went, and leaves it alone while nothing changed.
+function Person:place()
+    if self.placed == self.position and self.faced == self.angle then
+        return
+    end
     self.node.position = self.position
-    self.node.rotation = m.fromAxisAngle(m.up(), self.angle)
+    if self.faced ~= self.angle then
+        self.rotation = m.fromAxisAngle(Person.up, self.angle)
+        self.node.rotation = self.rotation
+    end
+    self.placed, self.faced = self.position, self.angle
 end
 
 function Person:live(dt)
-    self.position = self.city.paths:placeOf(self.agent)
+    self:walk()
     self.time = self.time - dt
     if self.state == 'strolling' and self.position:distance(self.goal) < 1.2 then
         self:pause()
@@ -143,6 +160,19 @@ function Person:live(dt)
     end
     if self.push then
         self:slide(dt)
+    end
+end
+
+-- Follows the agent of the crowd. The ground under somebody who walks changes little, so a new look at it waits for a few steps, and somebody who stands needs none.
+function Person:walk()
+    local place = self.city.paths.crowd:position(self.agent)
+    local grounded = self.grounded
+    if not grounded or math.abs(place.x - grounded.x) + math.abs(place.z - grounded.z) > Person.pace then
+        grounded = self.city.paths:onGround(place)
+        self.grounded = grounded
+    end
+    if place.x ~= self.position.x or place.z ~= self.position.z or math.abs(self.position.y - grounded.y) > 0.01 then
+        self.position = m.vec3(place.x, m.lerp(self.position.y, grounded.y, 0.3), place.z)
     end
 end
 
@@ -191,7 +221,12 @@ function Person:animate(dt)
 end
 
 function Person:step(step)
-    self.body:moveTo(self.position, m.fromAxisAngle(m.up(), self.angle), step)
+    if self.stepped == self.position and self.stepFaced == self.angle and self.still then
+        return
+    end
+    self.still = self.stepped == self.position and self.stepFaced == self.angle
+    self.stepped, self.stepFaced = self.position, self.angle
+    self.body:moveTo(self.position, self.rotation or m.fromAxisAngle(Person.up, self.angle), step)
 end
 
 return Person
