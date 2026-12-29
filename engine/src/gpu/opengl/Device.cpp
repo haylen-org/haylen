@@ -935,7 +935,7 @@ Device::Program Device::makeProgram(const ProgramDesc& desc) try {
     // The code of a storage buffer names the binding point of its slot, and the code of a storage image the image unit of its slot, of which the context has one for each slot.
     ProgramSlots::checkRegisters(desc, {.storageBuffers = {.end = static_cast<int>(kMaxStorageBuffers)}, .storageImages = {.end = static_cast<int>(kMaxStorageImages)}});
 
-    auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipControl);
+    auto program = std::make_shared<ShaderProgram>(*context, desc, !gl.getFeatures().clipOrigin);
     debug.label(Gl::kProgram, program->getName(), desc.label);
     return {programs.add({.shader = std::move(program), .slots = slots}, desc.kept.id)};
 } catch (const std::runtime_error&) {

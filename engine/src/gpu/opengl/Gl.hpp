@@ -324,6 +324,8 @@ class Gl final {
         // Whether the driver hands over the code of a linked program and takes it back, which every version that the device draws through can say and a driver without a format of its own does not do. Browsers offer none.
         bool programBinary = false;
         bool clipControl = false;
+        // Whether the device moves the origin of clip space with clip control too, which it does nowhere on the drivers of OpenGL ES, since some of them draw upside down after it.
+        bool clipOrigin = false;
         bool s3tc = false;
         bool s3tcSrgb = false;
         bool rgtc = false;
@@ -535,6 +537,7 @@ class Gl final {
     void (*programBinary)(Uint program, Enum format, const void* binary, Sizei length) = nullptr;
 
     void (*clipControl)(Enum origin, Enum depth) = nullptr;
+    void (*depthRangef)(Float first, Float last) = nullptr;
 
   private:
     // The suffixes of the names of the entry points of the optional features, which a context takes from the extension that brings each of them when its version lacks it.

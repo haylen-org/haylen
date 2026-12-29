@@ -67,6 +67,10 @@ void StateCache::reset() {
     if (gl.getFeatures().clipControl) {
         clipOrigin = Gl::kLowerLeft;
         gl.clipControl(clipOrigin, Gl::kZeroToOne);
+
+        // Some drivers of OpenGL ES take the range of clip control over only once the range of the depth changes.
+        gl.depthRangef(1.0F, 1.0F);
+        gl.depthRangef(0.0F, 1.0F);
     }
 
     viewport = {};
@@ -281,7 +285,7 @@ void StateCache::applyFaces(const Raster& raster) {
 }
 
 void StateCache::setRowsFlipped(bool value) {
-    if (!gl.getFeatures().clipControl) {
+    if (!gl.getFeatures().clipOrigin) {
         facesTurned = value;
         return;
     }

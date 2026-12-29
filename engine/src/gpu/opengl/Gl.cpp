@@ -468,7 +468,9 @@ void Gl::loadOptional(GlContext& context) {
 
     if (features.clipControl) {
         bindSuffixed(context, clipControl, "glClipControl", suffixes.clipControl);
-        features.clipControl = clipControl != nullptr;
+        bindSuffixed(context, depthRangef, "glDepthRangef", "");
+        features.clipControl = clipControl != nullptr && depthRangef != nullptr;
+        features.clipOrigin = features.clipControl && (isDesktop() || isWeb());
     }
 
     if (features.textureView) {
