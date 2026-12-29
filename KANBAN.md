@@ -26618,7 +26618,7 @@ No Moto, o teste EFX-008 diz 90 ms de GPU por quadro no OpenGL ES com quadros de
 
 #### Description
 
-Numa máquina de testes, a cache de compilação entregou para `ReleaseBuilder.cpp` o objeto de `ShardWriter.cpp`, e a ligação falhou. Uma conferência de mais de 150 mil objetos em quatro máquinas achou só esse. A causa não é conhecida. Várias cópias do servidor da cache usavam a mesma pasta naquela máquina, o que é uma pista e não uma prova. Um objeto trocado que ainda liga deixaria um teste verde sem valor.
+Numa máquina de testes, a cache de compilação entregou para `ReleaseBuilder.cpp` o objeto de `ShardWriter.cpp`, e a ligação falhou. Uma conferência de mais de 150 mil objetos em quatro máquinas achou só esse. A causa não é conhecida. O objeto trocado diz na sua tabela que veio de `ShardWriter.cpp`, então a ferramenta guardou o resultado de um pedido com a chave de outro. Lido no código dela: várias cópias do servidor na mesma pasta não misturam dois objetos, pois cada um é escrito num arquivo próprio e depois renomeado. Um objeto trocado que ainda liga deixaria um teste verde sem valor.
 
 #### Acceptance criteria
 
