@@ -27,7 +27,7 @@ class SuiteShard:
         return place % self.count == self.index - 1
 
     def ctest_arguments(self) -> list[str]:
-        """The arguments with which CTest runs the shard. CTest numbers the tests that the build discovered in one fixed order, from 1, and runs every test in a process of its own."""
+        """The arguments with which CTest runs the shard. CTest numbers the suites that the build listed in one fixed order, from 1, and runs every suite in a process of its own."""
         return ["--tests-information", f"{self.index},,{self.count}"]
 
     def google_test_variables(self) -> dict[str, str]:

@@ -11,7 +11,7 @@ class EngineTests:
 
     TARGETS = ("haylen-tests", "haylen-lua-tests")
     # The tests that read the objects and the build files of their tree, which never leave the machine that built it.
-    TREE_TESTS = r"^(LinkJobsTest|ObjectPathsTest)\."
+    TREE_TESTS = r"^(LinkJobsTest|ObjectPathsTest)(\.|$)"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context

@@ -15,7 +15,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # CTest reads the lists of the tests that the build discovered. The upload writes the final size of the artifact, compressed, into the log.
+    # CTest reads the lists of the suites that the build of each program wrote. The upload writes the final size of the artifact, compressed, into the log.
     - name: Hand over the programs
       uses: ./.github/actions/sdk
       with:
@@ -24,10 +24,10 @@ runs:
           build/engine/${{ inputs.tree }}/CTestTestfile.cmake
           build/engine/${{ inputs.tree }}/engine/CTestTestfile.cmake
           build/engine/${{ inputs.tree }}/engine/tests/CTestTestfile.cmake
-          build/engine/${{ inputs.tree }}/engine/tests/haylen_tests_*.cmake
+          build/engine/${{ inputs.tree }}/engine/tests/haylen-tests-*.cmake
           build/engine/${{ inputs.tree }}/engine/tests/shaders
           build/engine/${{ inputs.tree }}/engine/lua/tests/CTestTestfile.cmake
-          build/engine/${{ inputs.tree }}/engine/lua/tests/haylen_lua_tests_*.cmake
+          build/engine/${{ inputs.tree }}/engine/lua/tests/haylen-lua-tests-*.cmake
           build/engine/${{ inputs.tree }}/bin/haylen-tests${{ runner.os == 'Windows' && '.exe' || '' }}
           build/engine/${{ inputs.tree }}/bin/haylen-tests-paths.json
           build/engine/${{ inputs.tree }}/bin/haylen-lua-tests${{ runner.os == 'Windows' && '.exe' || '' }}

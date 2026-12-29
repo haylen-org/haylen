@@ -1180,19 +1180,9 @@ if(CMAKE_GENERATOR STREQUAL "Ninja")
   add_test(NAME LinkJobsTest.LinksRunInThePoolOfLinks COMMAND "${CMAKE_COMMAND}" "-DTREE=${CMAKE_BINARY_DIR}" "-DDEPTH=${haylen_link_jobs}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/link-pool-check.cmake")
 endif()
 
-# The typed suites name their runs after their types, which the discovery of CMake reads from the names of the suites from CMake 4.2 on, so the engine tests need that version, while the engine itself builds with CMake 3.28.
-if(CMAKE_VERSION VERSION_LESS 4.2)
-  message(FATAL_ERROR "The engine tests need CMake 4.2 or newer, which names the runs of typed test suites, and this CMake is ${CMAKE_VERSION}. Run them with \"haylen engine test\", which brings its own CMake, or turn \"HAYLEN_BUILD_TESTS\" off.")
-endif()
-
-# Every test runs with a time limit far above the slowest one, so a test that hangs fails alone and the rest of the suite still runs. The tests find their data through the paths file next to their program, so discovery and every test run in the build tree and write nothing into the sources. The name of a test never holds the printed value of its parameter, which some compilers print as the raw bytes of an object, so it stays the same on every compiler and in every build.
-include(GoogleTest)
-gtest_discover_tests(haylen-tests
-  DISCOVERY_TIMEOUT 60
-  NO_PRETTY_TYPES
-  NO_PRETTY_VALUES
-  PROPERTIES TIMEOUT 120
-)
+# The tests find their data through the paths file next to their program, so they run in the build tree and write nothing into the sources.
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/test-suites.cmake")
+haylen_add_test_suites(haylen-tests)
 
 # The fuzzers of the content formats, of the zip archives of packages, of input recordings, of MessagePack, of the messages of peers and their framing, of the packets of UDP sessions, of the connections of QUIC, of the messages of HTTP/3, QPACK and WebTransport, of the messages of lobby servers, of the state packets of a match, of the recordings of a match, of the portable states of a simulation, of highlight rules, of state graphs, of timelines, of prefabs, of particle effects of 3D, of image placeholders, of image files, of the OpenEXR images that the model tool converts, of color lookup tables, of SVG documents, of the navigation meshes of 2D and 3D, of the shapes and the queries of 3D physics, of the pages of Ogg files, of the files of head-related transfer functions, of TrueType and OpenType fonts, of BMFont files, of the markup of rich text, of glTF files and of their behavior graphs, of compressed splats, of vertex animations, of shader packages and of the code that a GPU device keeps between runs run their parsers on the inputs libFuzzer generates.
 if(HAYLEN_BUILD_FUZZERS)
