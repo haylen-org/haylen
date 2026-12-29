@@ -78,7 +78,7 @@
 | **[KB-1010 · Uma linha 3D com cantos cobre toda a sua largura](#kb-1010)**<br>🟡 medium · `bug` · 4/10/10 | **[KB-967 · Um app leva só os programas de desenho que a plataforma dele lê](#kb-967)**<br>🟠 high · `performance` · 3/10 | — | — | **[KB-138 · Sondas de reflexo](#kb-138)**<br>🟡 medium · `feature` · 5/10 | **[KB-763 · Uma instância 3D com escala espelhada desenha as faces do lado certo](#kb-763)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-1011 · O pé de uma caixa escurece no WebGL2 como nas outras placas](#kb-1011)**<br>🟡 medium · `bug` · 5/10/10 | **[KB-968 · Toda superfície 3D ganha a versão leve para celular sem ninguém pedir](#kb-968)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-139 · Iluminação global difusa](#kb-139)**<br>🟡 medium · `feature` · 7/10 | **[KB-747 · O contrato do editor web dá a depuração que uma página permite](#kb-747)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-1012 · Muitos desenhos novos de uma vez não param um app no Chrome do Mac](#kb-1012)**<br>🟡 medium · `performance` · 5/10/10 | **[KB-984 · Uma tela que o roteador abriu sai junto com a cena que a abriu](#kb-984)**<br>🟠 high · `bug` · 2/10 | — | — | **[KB-140 · Neblina](#kb-140)**<br>🟡 medium · `feature` · 5/10 | **[KB-745 · As partes de engine dos plugins rodam no playground do site](#kb-745)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-1015 · O impostor de um modelo 3D e a sombra das nuvens saem certos no WebGL2 de um Mac](#kb-1015)**<br>🟡 medium · `bug` · 5/10/10 | **[KB-986 · A barra de carregamento de um app na web nunca anda para trás](#kb-986)**<br>🟠 high · `bug` · 2/10 | — | — | **[KB-141 · Céu e atmosfera](#kb-141)**<br>🟡 medium · `feature` · 5/10 | **[KB-739 · Instanciamento de vistas do Direct3D 12 pelo DXIL](#kb-739)**<br>🟡 medium · `feature` · 8/10 |
+| **[KB-1015 · O impostor de um modelo 3D sai certo no WebGL2 de um Mac](#kb-1015)**<br>🟡 medium · `bug` · 5/10/10 | **[KB-986 · A barra de carregamento de um app na web nunca anda para trás](#kb-986)**<br>🟠 high · `bug` · 2/10 | — | — | **[KB-141 · Céu e atmosfera](#kb-141)**<br>🟡 medium · `feature` · 5/10 | **[KB-739 · Instanciamento de vistas do Direct3D 12 pelo DXIL](#kb-739)**<br>🟡 medium · `feature` · 8/10 |
 | **[KB-1016 · O primeiro uso da compressão BC7 no Vulkan da AMD não deixa o app esperando onze segundos](#kb-1016)**<br>🟡 medium · `performance` · 3/10/10 | **[KB-997 · Um app 2D novo não leva o código do 3D](#kb-997)**<br>🟠 high · `improvement` · 3/10 | — | — | **[KB-142 · Qualidade e orçamentos de luz e sombra](#kb-142)**<br>🟡 medium · `feature` · 5/10 | **[KB-734 · Os pipelines compilam em segundo plano no Vulkan, no Direct3D 12 e no OpenGL](#kb-734)**<br>🟠 high · `feature` · 6/10 |
 | **[KB-1017 · O compilador de shaders grava blocos do tamanho que um celular lê sem espera](#kb-1017)**<br>🟡 medium · `performance` · 6/10/10 | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-145 · Comportamentos em Lua presos a nós](#kb-145)**<br>🟡 medium · `feature` · 5/10 | **[KB-716 · Pontos de extensão do texto: modeladores, segmentação, formatos de fonte e as fontes padrão](#kb-716)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-148 · Streaming de mundo](#kb-148)**<br>🟡 medium · `feature` · 5/10 | **[KB-695 · Escritor de glTF 2.0 na engine, que salva uma cena ou um modelo como GLB](#kb-695)**<br>🟡 medium · `feature` · 6/10 |
@@ -27066,7 +27066,7 @@ No emulador do GitHub, com OpenGL ES em software, dois testes ficam vermelhos na
 
 ### KB-1015
 
-- **Title:** O impostor de um modelo 3D e a sombra das nuvens saem certos no WebGL2 de um Mac
+- **Title:** O impostor de um modelo 3D sai certo no WebGL2 de um Mac
 - **Status:** todo
 - **Type:** bug
 - **Priority:** medium
@@ -27075,12 +27075,12 @@ No emulador do GitHub, com OpenGL ES em software, dois testes ficam vermelhos na
 
 #### Description
 
-No Chrome com WebGL2 na placa de um Mac, os testes `BakesTheImpostorOfAMeshThatLooksLikeTheMesh` e `MovesTheShadowOfTheCloudsWithTheirWind` ficam vermelhos. No Linux, com placa em software, passam. A linha 3D do KB-1010 mostra o mesmo erro também no WebGL2 do Mac.
+No Chrome com WebGL2 na placa de um Mac, o teste `BakesTheImpostorOfAMeshThatLooksLikeTheMesh` fica vermelho. No Linux, com placa em software, passa. A sombra das nuvens, que falhava junto, é o defeito do KB-1019. A linha 3D do KB-1010 mostra o mesmo erro também no WebGL2 do Mac.
 
 #### Acceptance criteria
 
-- [ ] A causa de cada um está no card, com a imagem errada ao lado da certa.
-- [ ] Os dois testes passam no WebGL2 do Mac com a tolerância de hoje.
+- [ ] A causa está no card, com a imagem errada ao lado da certa.
+- [ ] O teste passa no WebGL2 do Mac com a tolerância de hoje.
 
 ### KB-1016
 
