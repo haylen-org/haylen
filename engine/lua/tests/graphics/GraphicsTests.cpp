@@ -612,7 +612,7 @@ TEST(GraphicsTest, CreatesWritesCopiesAndReadsBuffers) {
         target:copy(source, {sourceOffset = 4, offset = 8, size = 4})
         async.spawn(function()
             local written = buffer:readAsync():await()
-            local copied = target:readAsync(8, 4):await()
+            local copied = target:readAsync({offset = 8, size = 4}):await()
             done = #written .. ' ' .. #copied
         end)
     )");
@@ -620,7 +620,7 @@ TEST(GraphicsTest, CreatesWritesCopiesAndReadsBuffers) {
     ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return done") != "nil" || fixture.engine().getError() != nullptr; }));
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return done"), "16 4");
-    EXPECT_NE(fixture.lua("buffer:readAsync(0, 6)").find("the offset must be a multiple of 4 bytes"), std::string::npos);
+    EXPECT_NE(fixture.lua("buffer:readAsync({size = 6})").find("the offset must be a multiple of 4 bytes"), std::string::npos);
 }
 
 // A read of a buffer that its owner or its cancellation gives up rejects as cancelled, and the bytes the GPU still hands over never reach the app.
@@ -639,7 +639,7 @@ TEST(GraphicsTest, TheOwnerOrTheCancellationGivesUpTheReadOfABuffer) {
         buffer = graphics.newBuffer(16, {usage = {'copySource'}, update = 'dynamic'})
         owner, cancellation = {}, haylen.newCancellation()
         watch('owned', buffer:readAsync({owner = owner}))
-        watch('cancelled', buffer:readAsync(0, 8, {cancel = cancellation}))
+        watch('cancelled', buffer:readAsync({size = 8, cancel = cancellation}))
         owner = nil
         collectgarbage()
         cancellation:cancel()
@@ -651,7 +651,7 @@ TEST(GraphicsTest, TheOwnerOrTheCancellationGivesUpTheReadOfABuffer) {
     EXPECT_EQ(fixture.lua("return failures.cancelled"), cancelled);
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_NE(fixture.lua("buffer:readAsync({size = 4})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("buffer:readAsync({length = 4})").find("Unknown option \"length\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics

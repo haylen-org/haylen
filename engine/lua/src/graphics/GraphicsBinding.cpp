@@ -163,18 +163,20 @@ int GraphicsBinding::copyBuffer(lua_State* L) {
     return 0;
 }
 
-// Reads bytes of the buffer with `buffer:readAsync([offset, size][, {owner, cancel}])`, the whole buffer by default, and returns a promise of a string of the bytes as the frame that asks for them leaves the buffer. The owner and the cancellation give the call up and drop the bytes that the read of the GPU still makes.
+// Reads bytes of the buffer with `buffer:readAsync([{offset, size, owner, cancel}])`, the whole buffer by default, and returns a promise of a string of the bytes as the frame that asks for them leaves the buffer. The owner and the cancellation give the call up and drop the bytes that the read of the GPU still makes.
 int GraphicsBinding::readBufferAsync(lua_State* L) {
     const haylen::graphics::Buffer& buffer = lua::Userdata::check<haylen::graphics::Buffer>(L, 1);
-    const bool ranged = !lua_istable(L, 2);
-    const int options = ranged ? 4 : 2;
-    const lua_Integer offset = ranged ? luaL_optinteger(L, 2, 0) : 0;
-    const lua_Integer size = ranged ? luaL_optinteger(L, 3, static_cast<lua_Integer>(buffer.getSize()) - offset) : static_cast<lua_Integer>(buffer.getSize());
+    lua_Integer offset = 0;
+    std::optional<lua_Integer> length;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kReadFields, lua::Promise::kTieOptions})) {
+        fields->read("offset", offset);
+        fields->read("size", length);
+    }
+
+    const lua_Integer size = length.value_or(static_cast<lua_Integer>(buffer.getSize()) - offset);
     if (offset < 0 || size <= 0) {
         throw std::invalid_argument("The offset of \"buffer:readAsync\" must not be negative, and its size must be positive.");
     }
-
-    lua::Promise::checkOptions(L, options);
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
@@ -190,7 +192,7 @@ int GraphicsBinding::readBufferAsync(lua_State* L) {
         promise.resolveWith([shared](lua_State* state) { lua_pushlstring(state, reinterpret_cast<const char*>(shared->data()), shared->size()); });
     }, cancellation->getLifetime());
     // clang-format on
-    promise.tie(L, options, "buffer:readAsync", [cancellation] { cancellation->end(); });
+    promise.tie(L, 2, "buffer:readAsync", [cancellation] { cancellation->end(); });
     promise.push(L);
     return 1;
 }

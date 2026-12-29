@@ -860,14 +860,16 @@ local points = graphics.newBuffer(1024, {usage = {'vertex', 'copyDestination'}, 
 points:copy(staged, {offset = 512})
 ```
 
-### buffer:readAsync(offset, size, options)
+### buffer:readAsync(options)
 
-Returns a promise of a string of the bytes of the buffer from `offset`, 0 by default, for `size` bytes, the rest of the buffer by default, both multiples of 4, as the frame that asks for them leaves the buffer. The GPU copies them after the frame is submitted, so the promise settles a frame or more later. The buffer needs the usage `'copySource'`. The headless platform of tests draws nothing and hands over zeros.
+Returns a promise of a string of the bytes of the buffer, as the frame that asks for them leaves the buffer. The GPU copies them after the frame is submitted, so the promise settles a frame or more later. The buffer needs the usage `'copySource'`. The headless platform of tests draws nothing and hands over zeros.
 
-The table `options` is optional, and it takes the place of `offset` for a read of the whole buffer, as in `buffer:readAsync({owner = self})`. An unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "buffer:readAsync" was cancelled.`, while the copy of the GPU goes on without reaching the app.
+The table `options` is optional, and a call without one reads the whole buffer. A call that its owner or its cancellation gives up rejects with the message `The call "buffer:readAsync" was cancelled.`, while the copy of the GPU goes on without reaching the app.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `offset` | integer | `0` | The first byte to read, a multiple of 4. |
+| `size` | integer | the rest of the buffer | How many bytes to read, a multiple of 4. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -878,7 +880,7 @@ local graphics = require('haylen.graphics')
 local results = graphics.newBuffer(16, {usage = {'copySource'}, update = 'dynamic'})
 results:write(0, string.pack('<i4', 42))
 async.spawn(function()
-    local bytes = results:readAsync(0, 4):await()
+    local bytes = results:readAsync({size = 4}):await()
     print(string.unpack('<i4', bytes))
 end)
 ```
@@ -1153,6 +1155,8 @@ The table `options` is optional, and an unknown option raises `Unknown option "<
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `offset` | integer | `0` | The first byte to read, a multiple of 4. |
+| `size` | integer | the rest of the buffer | How many bytes to read, a multiple of 4. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
@@ -1188,6 +1192,8 @@ The table `options` is optional, and an unknown option raises `Unknown option "<
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `offset` | integer | `0` | The first byte to read, a multiple of 4. |
+| `size` | integer | the rest of the buffer | How many bytes to read, a multiple of 4. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 
