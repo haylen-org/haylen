@@ -475,7 +475,7 @@ Makes a [`StateReplicator`](#statereplicator), which shares the state of the obj
 | `types` | list | Required | The types of the objects, one table for each, as the table of types below describes. |
 | `authority` | boolean | `false` | Whether this player decides the state: it adds the objects, removes them and picks their owners. |
 | `localPlayer` | integer | None | The ID of this player, as its peer numbers it. Only an authority without a player of its own, such as a dedicated server, leaves it out. |
-| `packetSize` | integer | `1100` | The most bytes of a packet, at most `65535`, which must fit in one unreliable message of the peer. |
+| `packetSize` | integer | `1000` | The most bytes of a packet, at most `65535`, which must fit in one unreliable message of the peer. The default fits every peer of the engine with a few bytes of the app in front, also the one of a lobby, whose unreliable messages hold 1024 bytes. A larger one travels in pieces over UDP, so a lost piece loses it whole. |
 | `history` | integer | `64` | The states of each object that the replicator keeps, from `64` to `1024`, which bounds how far back [`state:valueAt`](#statevalueatobject-field-step) reaches. |
 | `extrapolation` | number | `6` | The most steps that a moving value goes on past the newest state that arrived, before it waits for the next one. |
 | `maxObjects` | integer | `16384` | The most objects at once, up to `65536`, which every player sets alike. |

@@ -16,6 +16,7 @@
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/net/LobbyConnection.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/StateReplicator.hpp"
@@ -129,7 +130,7 @@ class StateReplicatorTest : public ::testing::Test {
 
         static void send(Player& player, std::uint32_t other) {
             for (std::span<const std::byte> packet = player.state.write(other); !packet.empty(); packet = player.state.write(other)) {
-                EXPECT_LE(packet.size(), 1100U);
+                EXPECT_LE(packet.size(), StateReplicator::Options().packetSize);
                 player.peer.send(other, Peer::Channel::Unreliable, packet);
             }
         }
@@ -248,7 +249,7 @@ TEST_F(StateReplicatorTest, KeepsWithinTheBandwidthOfAPlayer) {
     }
 
     const StateReplicator::Stats stats = server.getStats(2);
-    EXPECT_LE(stats.sentBytes, (301U * 120U) + 1100U);
+    EXPECT_LE(stats.sentBytes, (301U * 120U) + StateReplicator::Options().packetSize);
     EXPECT_GT(stats.waitingObjects, 0U);
 
     // Every object gets its turn, since the urgency of the ones that wait grows.
@@ -1083,6 +1084,24 @@ TEST_F(StateReplicatorTest, RefusesWhatOnlyTheAuthorityDoes) {
     server.capture(5);
     EXPECT_THROW(server.capture(5), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(server.write(7)), std::invalid_argument);
+}
+
+// A lobby holds the smallest unreliable messages, and the app puts at least a byte in front that tells a state from its other messages.
+TEST_F(StateReplicatorTest, FitsItsPacketsIntoTheMessagesOfALobby) {
+    StateReplicator server({.schema = makeSchema(), .authority = true});
+    server.addPlayer(2);
+    for (int index = 0; index < 500; ++index) {
+        static_cast<void>(server.addObject(0));
+    }
+
+    server.capture(1);
+    std::size_t largest = 0;
+    for (std::span<const std::byte> packet = server.write(2); !packet.empty(); packet = server.write(2)) {
+        largest = std::max(largest, packet.size());
+    }
+
+    EXPECT_GT(largest, 900U);
+    EXPECT_LT(largest, LobbyConnection::kMaxUnreliableSize);
 }
 
 TEST_F(StateReplicatorTest, RefusesOptionsOutOfTheirRanges) {

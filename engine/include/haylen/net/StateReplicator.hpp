@@ -61,8 +61,8 @@ class StateReplicator final {
         // The player of this replicator, as its peer numbers it, or nothing for a server without a player.
         std::optional<std::uint32_t> localPlayer{};
 
-        // The most bytes of a packet, which must fit in one unreliable message of the peer.
-        std::size_t packetSize = 1100;
+        // The most bytes of a packet, which must fit in one unreliable message of the peer. The default fits every peer of the engine, a lobby among them, with room for what the app puts in front.
+        std::size_t packetSize = 1000;
 
         // The states of each object that the replicator keeps, which bounds how far back `getValueAt` reaches.
         std::size_t history = 64;
