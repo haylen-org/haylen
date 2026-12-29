@@ -89,6 +89,7 @@ std::optional<math::Rect2D> Popup::begin(Context& context, float contentPadding,
     } else {
         focus.getOverlays().cover(key, frame, context.getPointerPane());
         focus.beginOverlay(key);
+        context.getAccessibility().beginPopup();
     }
 
     beginLook(context, node, anchor);
@@ -134,6 +135,7 @@ void Popup::end(Context& context) {
         context.getAccessibility().endHidden();
         context.getFocus().suspendTargets(targetsSuspended);
     } else {
+        context.getAccessibility().endPopup();
         context.getFocus().endOverlay();
     }
 

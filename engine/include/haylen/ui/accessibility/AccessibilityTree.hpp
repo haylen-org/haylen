@@ -113,6 +113,10 @@ class AccessibilityTree final {
     void beginHidden();
     void endHidden();
 
+    // Hold the elements of what draws in between over everything, such as the menu of a control. They lie under the element around the outermost area that clips its children, since the clip of an area cuts nothing of a popup that hangs out of it.
+    void beginPopup();
+    void endPopup();
+
     // Marks the element whose target holds the focus, and forgets a press that no button took.
     void endFrame(ItemStack::Id focusedItem);
 
@@ -138,6 +142,7 @@ class AccessibilityTree final {
         std::size_t firstTarget = 0;
         bool hidden = false;
         std::optional<math::Rect2D> contentClip{};
+        bool popup = false;
     };
 
     // A provider whose elements the frame grafted, the id that its elements start from and the element that holds the elements without a parent of the provider.
@@ -167,6 +172,7 @@ class AccessibilityTree final {
     // Takes the next element of the frame without a target, a button or a provider, growing the storage only past the elements of earlier frames.
     platform::AccessibilityElement& next();
     [[nodiscard]] std::uint64_t getParent() const noexcept;
+    [[nodiscard]] std::uint64_t findPopupParent() const noexcept;
     [[nodiscard]] std::uint64_t getNode() const noexcept;
     [[nodiscard]] std::uint64_t getNodeId(const Context& context, const Component& component, ItemStack::Id drawId) const noexcept;
     [[nodiscard]] const Level* findClipping() const noexcept;

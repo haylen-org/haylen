@@ -137,6 +137,29 @@ TEST_F(AccessibilityTreeTest, ScrollsTheContentOfAnAreaByItsOffset) {
     EXPECT_FLOAT_EQ(get("Row 1").bounds.height, 0.0F);
 }
 
+// The list of a control hangs out of the area that scrolls the control, whose clip cuts nothing of it, so the options lie under no element that clips its children and keep the bounds that a person sees.
+TEST_F(AccessibilityTreeTest, KeepsThePopupOfAControlOutOfTheAreaThatClipsIt) {
+    auto gui = mount(R"({"kind": "column", "accessibilityLabel": "Page", "accessibilityRole": "group", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "combo", "id": "size", "width": 300, "items": [{"id": "small", "text": "Small"}, {"id": "middle", "text": "Middle"}, {"id": "large", "text": "Large"}]}]}]})");
+    frames(2);
+    click(*gui, "size");
+    frames(3);
+
+    const Element& large = get("Large");
+    EXPECT_GT(large.bounds.y, get("List").bounds.getMax().y);
+    EXPECT_GT(large.bounds.height, 0.0F);
+
+    const std::vector<Element>& elements = getLastElements();
+    std::vector<std::string> above;
+    for (std::uint64_t parent = large.parent; parent != 0;) {
+        const auto holder = std::ranges::find(elements, parent, &Element::id);
+        ASSERT_NE(holder, elements.end());
+        EXPECT_FALSE(holder->has(Element::ClipsChildren));
+        above.push_back(holder->label);
+        parent = holder->parent;
+    }
+    EXPECT_EQ(above.back(), "Page");
+}
+
 // The elements of a provider lie under its graft point, and the actions of a screen reader on them reach the provider by the ids it gave them.
 TEST_F(AccessibilityTreeTest, GraftsTheElementsOfAProviderUnderItsLayer) {
     auto provider = std::make_shared<MapProvider>();

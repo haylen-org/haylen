@@ -450,6 +450,14 @@ void AccessibilityTree::endHidden() {
     levels.pop_back();
 }
 
+void AccessibilityTree::beginPopup() {
+    levels.push_back({.node = getNode(), .hidden = !levels.empty() && levels.back().hidden, .popup = true});
+}
+
+void AccessibilityTree::endPopup() {
+    levels.pop_back();
+}
+
 void AccessibilityTree::adopt(const Element& element, const math::Rect2D& box, const math::Rect2D& bounds) {
     if (!enabled) {
         return;
@@ -591,6 +599,10 @@ std::uint64_t AccessibilityTree::getNodeId(const Context& context, const Compone
 
 const AccessibilityTree::Level* AccessibilityTree::findClipping() const noexcept {
     for (auto level = levels.rbegin(); level != levels.rend(); ++level) {
+        if (level->popup) {
+            return nullptr;
+        }
+
         if (level->contentClip) {
             return &*level;
         }
@@ -614,13 +626,29 @@ bool AccessibilityTree::isSameClip(const math::Rect2D& first, const math::Rect2D
 }
 
 std::uint64_t AccessibilityTree::getParent() const noexcept {
-    for (auto level = levels.rbegin(); level != levels.rend(); ++level) {
-        if (level->element) {
-            return elements[*level->element].id;
+    std::uint64_t parent = 0;
+    for (const Level& level : levels) {
+        if (level.popup) {
+            parent = findPopupParent();
+        } else if (level.element) {
+            parent = elements[*level.element].id;
         }
     }
 
-    return 0;
+    return parent;
+}
+
+std::uint64_t AccessibilityTree::findPopupParent() const noexcept {
+    std::uint64_t parent = 0;
+    for (const Level& level : levels) {
+        if (level.popup || (level.element && (elements[*level.element].states & Element::ClipsChildren) != 0)) {
+            break;
+        }
+
+        parent = level.element ? elements[*level.element].id : parent;
+    }
+
+    return parent;
 }
 
 } // namespace haylen::ui
