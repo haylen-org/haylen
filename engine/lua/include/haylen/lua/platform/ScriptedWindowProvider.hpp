@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd2d2f89fc61b510657027cf03e37ab9f826c7cd398a5b1100648fbc8c79b37c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ffa8912247bcb0c7cad9241e3de4a038cf73b76854b55dad12727935cae69b07`.
 #pragma once
 
 #include <array>
@@ -482,6 +482,7 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
         haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "canvas", [&] { result.canvas = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "gl", [&] { result.gl = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "transactions", [&] { result.transactions = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "windowWidth", [&] { result.windowWidth = haylen::lua::Stack::read<std::int32_t>(L, -1); });

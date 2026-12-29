@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `89a08dc9a0fa74f02968484c3a905624193dce58db8e0007f14ed05d3967ae66`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `62d650c6634edff6fc645dbf89549e42f2b8cf795140534609d8529a7d0fea6b`.
 #pragma once
 
 #include <array>
@@ -109,7 +109,7 @@ class OutputsClientBinding final {
     }
 
     static void pushPlatformGpuSurface(lua_State* L, const haylen::platform::GpuSurface& value) {
-        lua_createtable(L, 0, 14);
+        lua_createtable(L, 0, 15);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.layer);
@@ -122,6 +122,8 @@ class OutputsClientBinding final {
         lua_setfield(L, -2, "canvas");
         haylen::lua::Stack::push(L, value.gl);
         lua_setfield(L, -2, "gl");
+        haylen::lua::Stack::push(L, value.transactions);
+        lua_setfield(L, -2, "transactions");
         haylen::lua::Stack::push(L, value.width);
         lua_setfield(L, -2, "width");
         haylen::lua::Stack::push(L, value.height);
@@ -168,6 +170,7 @@ class OutputsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "display", [&] { result.display = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "canvas", [&] { result.canvas = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "gl", [&] { result.gl = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "transactions", [&] { result.transactions = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "windowWidth", [&] { result.windowWidth = haylen::lua::Stack::read<std::int32_t>(L, -1); });

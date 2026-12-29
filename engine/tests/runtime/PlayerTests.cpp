@@ -39,7 +39,9 @@
 #include "haylen/gpu/DeviceOptions.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "haylen/gpu/PipelineFile.hpp"
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/gpu/SurfaceKind.hpp"
+#include "haylen/gpu/WindowTransactions.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
@@ -53,6 +55,7 @@
 #include "haylen/platform/native/AppNativeLibraries.hpp"
 #include "haylen/port/Provision.hpp"
 #include "io/OverlayPackage.hpp"
+#include "platform/ContractOutputs.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemDisplaysService.hpp"
@@ -152,6 +155,9 @@ class PlayerTest : public ::testing::Test {
 
     using DeviceMaker = std::function<std::unique_ptr<gpu::Device>(const gpu::DeviceOptions&)>;
 
+    // The transactions of the window that each GPU device of the port got with its surface, in the order of the devices.
+    static inline std::vector<const gpu::WindowTransactions*> handedTransactions;
+
     // The GPU devices of the API `port`, which the function makes for each app that the player starts.
     class PortDevices final : public gpu::Devices::Provider {
       public:
@@ -161,7 +167,8 @@ class PlayerTest : public ::testing::Test {
             return devicesReady;
         }
 
-        [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>&, const gpu::DeviceOptions& options) override {
+        [[nodiscard]] std::unique_ptr<gpu::Device> create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) override {
+            handedTransactions.push_back(surface ? surface->transactions : nullptr);
             return makeDevice(options);
         }
 
@@ -214,6 +221,40 @@ class PlayerTest : public ::testing::Test {
 
       private:
         std::int32_t side = kSide;
+    };
+
+    // A window that moves its native views in transactions, which take no frame of the test.
+    class TransactionWindow final : public test::PlainWindow {
+      public:
+        class Transactions final : public gpu::WindowTransactions {
+          public:
+            [[nodiscard]] bool isAvailable() const override {
+                return false;
+            }
+
+            void listen(Listener*) noexcept override {}
+
+            [[nodiscard]] bool isCommitted() const noexcept override {
+                return true;
+            }
+
+            void present(const Frame&) override {}
+
+            [[nodiscard]] bool preparePlainPresent() override {
+                return true;
+            }
+        };
+
+        [[nodiscard]] const Transactions* getTransactions() const noexcept {
+            return &transactions;
+        }
+
+        [[nodiscard]] GpuSurface getSurface() override {
+            return ContractOutputs::write({.kind = gpu::SurfaceKind::Port, .size = {.width = kSide, .height = kSide, .windowWidth = kSide, .windowHeight = kSide}, .transactions = &transactions});
+        }
+
+      private:
+        Transactions transactions;
     };
 
     // A platform with one screen, its window and the user data of its apps in a folder of the test.
@@ -540,9 +581,10 @@ class PlayerTest : public ::testing::Test {
         return heard == expected && paused && resumed ? Outcome::Clean : Outcome::ReportsMissed;
     }
 
-    // Plays an app whose GPU device stops working twice within moments, and tells whether the app went on with the same engine on a new device after the first loss, with nothing that the player held or pressed meanwhile, and ended with the status 1 once that replacement stopped working too.
+    // Plays an app whose GPU device stops working twice within moments, and tells whether the app went on with the same engine on a new device after the first loss, with nothing that the player held or pressed meanwhile, and ended with the status 1 once that replacement stopped working too. Both devices get the transactions of the window, through which the native views keep moving with the frames.
     [[nodiscard]] static Outcome loseDevices(const std::filesystem::path& userData) {
-        const auto platform = std::make_shared<Platform>(userData);
+        const auto window = std::make_shared<TransactionWindow>();
+        const auto platform = std::make_shared<Platform>(userData, window);
         if (!startProcess(platform)) {
             return Outcome::TestFailed;
         }
@@ -591,8 +633,9 @@ class PlayerTest : public ::testing::Test {
         made.back()->lose();
         Player::frame(1.0 / 60.0);
         const bool ended = made.size() == 2 && Player::getEngine() == nullptr && Player::getExitStatus() == 1;
+        const bool handed = handedTransactions == std::vector<const gpu::WindowTransactions*>(2, window->getTransactions());
         Player::cleanup();
-        return replaced && ended ? Outcome::Clean : Outcome::DeviceNotReplaced;
+        return replaced && ended && handed ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }
 
     // Plays an app whose GPU finishes no more frames without a word, and tells whether the app goes on with the same engine on a new device and says so in the log.
