@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ccc21e7b0de80b0fae6692b0bcc33cdfaedef81dae0b38acaa2b854f0bc0dbbf`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67bb919cfb5106fde2096a1881fad3cb882439be97eb2419b7b25b41d0ad58a8`.
 #pragma once
 
 #include <cstddef>
@@ -82,7 +82,7 @@ class ScriptedAccessibilityProvider final : public haylen::platform::Accessibili
 
   private:
     static void pushPlatformAccessibilityElement(lua_State* L, const haylen::platform::AccessibilityClient::Element& value) {
-        lua_createtable(L, 0, 20);
+        lua_createtable(L, 0, 23);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.parent);
@@ -123,6 +123,12 @@ class ScriptedAccessibilityProvider final : public haylen::platform::Accessibili
         lua_setfield(L, -2, "selectionStart");
         haylen::lua::Stack::push(L, value.selectionEnd);
         lua_setfield(L, -2, "selectionEnd");
+        haylen::lua::Stack::push(L, value.itemCount);
+        lua_setfield(L, -2, "itemCount");
+        haylen::lua::Stack::push(L, value.itemPlace);
+        lua_setfield(L, -2, "itemPlace");
+        haylen::lua::Stack::push(L, value.itemsShown);
+        lua_setfield(L, -2, "itemsShown");
     }
 
     static void pushPlatformAccessibilityElementList(lua_State* L, std::span<const HaylenPlatformAccessibilityElement> items) {

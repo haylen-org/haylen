@@ -12,6 +12,7 @@
 #import "runtime/apple/HaylenAccessibilityElement.h"
 #import "runtime/apple/HaylenNativeViewHost.h"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
+#import "runtime/apple/Strings.hpp"
 
 using haylen::platform::AccessibilityElement;
 using haylen::platform::AccessibilityElements;
@@ -112,10 +113,12 @@ using haylen::platform::BoundaryGuard;
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, refocused ? target : nil);
     }
 
-    // VoiceOver reads the screen again once the page shows, and stays silent until it hears so.
+    // VoiceOver reads the screen again once the page shows and says which items of a list do, as it does for the lists of UIKit, and stays silent until it hears so.
     if (paging != 0 && std::ranges::find(changes.changed, paging) != changes.changed.end()) {
+        const std::optional<AccessibilityElements::Entry> area = elements->find(paging);
+        NSString* items = area && !area->element.itemsShown.empty() ? haylen::platform::apple::Strings::toNSString(area->element.itemsShown) : nil;
         paging = 0;
-        UIAccessibilityPostNotification(UIAccessibilityPageScrolledNotification, nil);
+        UIAccessibilityPostNotification(UIAccessibilityPageScrolledNotification, items);
     }
 
     [self pin:target != nil && target.nativeView == 0 ? target : nil];

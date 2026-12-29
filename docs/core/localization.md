@@ -280,6 +280,7 @@ The interface writes a few texts by itself, such as the commands of the edit men
 | `haylen.ui.cut` | `Cut` | The edit menu of a text field shows it where the system has no edit menu. |
 | `haylen.ui.degrees` | `{count} degrees` | Screen readers read it for the value of the hue in the picker of a `colorField`. It may be a plural form. |
 | `haylen.ui.hue` | `Hue` | Screen readers read it for the hue of the picker of a `colorField`. |
+| `haylen.ui.itemsShown` | `{first} to {last} of {count}` | Screen readers of iPhones, iPads, the Apple TV and the Vision Pro read it once a list scrolled by a page, with the first and the last item that show. |
 | `haylen.ui.listEnd` | `End of the list` | Screen readers read it for the free room of a `list` under its last row while they carry an item that the list takes. |
 | `haylen.ui.longPress` | `Long press` | Screen readers of iPhones, iPads, the Apple TV and the Vision Pro offer it as the name of the long press of an element. |
 | `haylen.ui.nextMonth` | `Next month` | Screen readers read it for a button of the calendar of a `datePicker`. |

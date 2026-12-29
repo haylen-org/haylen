@@ -360,7 +360,7 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     const std::vector<std::uint32_t> lineStarts{0};
     const std::string value = "H\xC3\xA9\xF0\x9F\x98\x80!";
     const std::uint32_t actions = 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::SetSelection) | 1U << static_cast<std::uint32_t>(AccessibilityClient::Action::ScrollForward);
-    const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .roleDescription = "Drink", .label = "Caf\xE9", .nativeView = 9}, {.id = 2, .parent = 1, .order = 3, .bounds = {4.0F, 5.0F, 60.0F, 20.0F}, .role = AccessibilityClient::Role::TextField, .value = value, .actions = actions, .live = AccessibilityClient::Live::Polite, .graphemes = graphemes, .wordStarts = wordStarts, .lineStarts = lineStarts, .selectionStart = 1, .selectionEnd = 3}};
+    const std::vector<AccessibilityClient::Element> tree{{.id = 1, .offset = {0.0F, 12.0F}, .role = AccessibilityClient::Role::Button, .roleDescription = "Drink", .label = "Caf\xE9", .nativeView = 9}, {.id = 2, .parent = 1, .order = 3, .bounds = {4.0F, 5.0F, 60.0F, 20.0F}, .role = AccessibilityClient::Role::TextField, .value = value, .actions = actions, .live = AccessibilityClient::Live::Polite, .graphemes = graphemes, .wordStarts = wordStarts, .lineStarts = lineStarts, .selectionStart = 1, .selectionEnd = 3, .itemPlace = 5}};
     update(tree, {}, true, 2);
     ASSERT_NE(shownElements, nullptr);
 
@@ -389,7 +389,7 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     EXPECT_TRUE(records.places().empty());
     EXPECT_TRUE(records.places().empty());
     EXPECT_TRUE(records.places().empty());
-    records.offset += 8;
+    records.offset += 16;
 
     EXPECT_EQ(records.number(8), 2U);
     EXPECT_EQ(records.number(8), 1U);
@@ -412,6 +412,8 @@ TEST_F(AccessibilityServiceTest, WritesTheChangesAsTheRecordsOfAndroidAndTheWeb)
     EXPECT_EQ(records.places(), lineStarts);
     EXPECT_EQ(records.number(4), 1U);
     EXPECT_EQ(records.number(4), 3U);
+    EXPECT_EQ(records.number(4), 0U);
+    EXPECT_EQ(records.number(4), 5U);
     EXPECT_EQ(records.offset, written.size());
 }
 

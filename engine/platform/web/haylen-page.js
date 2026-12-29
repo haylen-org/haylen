@@ -1726,7 +1726,9 @@ class HaylenAccessibilityRecords {
         const lineStarts = this.list(() => this.number(4));
         const selectionStart = this.number(4);
         const selectionEnd = this.number(4);
-        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, nativeView, roleDescription, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd };
+        const itemCount = this.number(4);
+        const itemPlace = this.number(4);
+        return { id, parent, order, bounds, offset, role, states, actions, live, clipsChildren, nativeView, roleDescription, label, value, hint, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd, itemCount, itemPlace };
     }
 }
 

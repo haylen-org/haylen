@@ -228,6 +228,33 @@ TEST_F(AccessibilityTreeTest, WalksAListOfRowsThatItDoesNotHoldYet) {
     EXPECT_FALSE(get("Rows").can(Element::ScrollForward));
 }
 
+// A list tells how many items it has, also those that it does not hold, and which of them show, and each row tells its place among them wherever the list stands.
+TEST_F(AccessibilityTreeTest, CountsTheItemsOfAListAndPlacesItsRows) {
+    mountRows();
+    EXPECT_EQ(get("Rows").itemCount, static_cast<std::uint32_t>(kRowCount));
+    EXPECT_EQ(get("Rows").itemsShown, "1 to 10 of 200");
+    perform("Rows", Element::ScrollForward);
+    EXPECT_EQ(get("Rows").itemsShown, "11 to 20 of 200");
+
+    EXPECT_EQ(get("Row 13").itemPlace, 13U);
+    EXPECT_EQ(get("Row 13").parent, get("Rows").id);
+}
+
+// A list that holds an element for each of its items, also a container that the app names a list, counts them by itself.
+TEST_F(AccessibilityTreeTest, CountsTheItemsThatAListHolds) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "list", "accessibilityLabel": "Isles", "items": [{"id": "n", "text": "North"}, {"id": "s", "text": "South"}, {"id": "e", "text": "East"}]},
+        {"kind": "column", "accessibilityLabel": "Steps", "accessibilityRole": "list", "children": [{"kind": "label", "text": "Sail"}, {"kind": "label", "text": "Land"}]}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_EQ(get("Isles").itemCount, 3U);
+    EXPECT_EQ(get("South").itemPlace, 2U);
+    EXPECT_EQ(get("Steps").itemCount, 2U);
+    EXPECT_EQ(get("Land").itemPlace, 2U);
+}
+
 TEST_F(AccessibilityTreeTest, PagesThroughEveryRowOfAList) {
     mountRows();
     std::set<std::string> seen;
@@ -235,7 +262,7 @@ TEST_F(AccessibilityTreeTest, PagesThroughEveryRowOfAList) {
     for (;; ++pages) {
         ASSERT_LE(pages, kRowCount);
         for (const Element& element : getLastElements()) {
-            if (element.role != Element::Role::ScrollArea && element.bounds.height > 0.0F) {
+            if (element.label.starts_with("Row ") && element.bounds.height > 0.0F) {
                 seen.insert(element.label);
             }
         }
@@ -443,7 +470,7 @@ TEST_F(AccessibilityTreeTest, NamesACellByItsPicturesAndItsTexts) {
 
     std::vector<std::string> names;
     for (const Element& element : getLastElements()) {
-        if (element.role != Element::Role::ScrollArea) {
+        if (!element.label.empty()) {
             names.push_back(element.label);
         }
     }

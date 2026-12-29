@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c2e4466d17b54873bb5ceb28efd1c1033229a3b546aeb00934f1e818a0ceafc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `212cf3af08c981e8b0daf6515d79afc625536329cd8ffa0347c82f8e341f4659`.
 #pragma once
 
 #include <array>
@@ -105,6 +105,9 @@ class AccessibilityClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "lineStarts", [&] { result.lineStarts = readU32List(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "selectionStart", [&] { result.selectionStart = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "selectionEnd", [&] { result.selectionEnd = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "itemCount", [&] { result.itemCount = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "itemPlace", [&] { result.itemPlace = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "itemsShown", [&] { result.itemsShown = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

@@ -55,6 +55,9 @@ void ContractAccessibility::read(const platform::AccessibilityClient::Element& d
     element.text.lineStarts.assign(described.lineStarts.begin(), described.lineStarts.end());
     element.text.selectionStart = described.selectionStart;
     element.text.selectionEnd = described.selectionEnd;
+    element.itemCount = described.itemCount;
+    element.itemPlace = described.itemPlace;
+    element.itemsShown.assign(described.itemsShown);
 }
 
 } // namespace haylen::ui

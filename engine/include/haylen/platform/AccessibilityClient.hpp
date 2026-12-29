@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2a77ad70798e9bf7884c39b4b7433251b9f7f70750257cef8c12310ea2437fd3`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f5a0ea9bc564e743ba0db53ffba65fe93b81aab58304b12190033c3526efd038`.
 #pragma once
 
 #include <array>
@@ -108,6 +108,9 @@ class AccessibilityClient final {
         std::span<const uint32_t> lineStarts{};
         std::uint32_t selectionStart{};
         std::uint32_t selectionEnd{};
+        std::uint32_t itemCount{};
+        std::uint32_t itemPlace{};
+        std::string_view itemsShown{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformAccessibilityElement toC(const Element& value) noexcept {
@@ -137,6 +140,9 @@ class AccessibilityClient final {
             result.lineStartsCount = value.lineStarts.size();
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
+            result.itemCount = value.itemCount;
+            result.itemPlace = value.itemPlace;
+            result.itemsShown = haylen::core::ContractValues::toC(value.itemsShown);
             return result;
         }
         [[nodiscard]] static Element fromC(const HaylenPlatformAccessibilityElement& value) noexcept {
@@ -161,6 +167,9 @@ class AccessibilityClient final {
             result.lineStarts = value.lineStartsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.lineStarts, value.lineStartsCount);
             result.selectionStart = value.selectionStart;
             result.selectionEnd = value.selectionEnd;
+            result.itemCount = value.itemCount;
+            result.itemPlace = value.itemPlace;
+            result.itemsShown = haylen::core::ContractValues::fromC(value.itemsShown);
             result.next = value.header.next;
             return result;
         }

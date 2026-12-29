@@ -1427,6 +1427,7 @@ void Collection::drawContent(Context& context, const math::Rect2D& bounds) {
     const std::optional<double> dragged = barShown ? scrollbar->interact(context, bounds, !isVertical(), mirrored, scroller->getOffset(), scroller->getMaximum(), getMainLength()) : std::nullopt;
     context.pushClip(cellArea);
     context.getAccessibility().clipChildren(context, getScrolledOffset());
+    describeItems(context);
 
     // A mirrored collection starts at its right end, so the content past its left edge is what its offset has not reached yet.
     const double shown = std::clamp(scroller->getOffset(), 0.0, scroller->getMaximum());
@@ -2266,13 +2267,19 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
             const auto states = static_cast<std::uint8_t>((chosen ? platform::AccessibilityElement::Selected : 0) | describeCellAccessibility(cell));
             const ItemStack::Id target = context.getId(kCellTarget);
             accessibility.beginMerged(context, target, rect, platform::AccessibilityElement::Role::Button, states);
+        } else {
+            accessibility.beginGroup(context, context.getId("##item"), rect, platform::AccessibilityElement::Role::Group, {});
         }
+
+        accessibility.placeItem(index + 1);
 
         const std::string_view outer = accessibility.beginGroupLabel(getCellLabel(context, cell.item));
         drawFaded(context, cell, rect);
         accessibility.endGroupLabel(outer);
         if (interactive) {
             accessibility.endMerged(context.getText(cell.root->getCommon().accessibilityLabel));
+        } else {
+            accessibility.endGroup();
         }
 
         focus.leaveCell();
@@ -2482,14 +2489,36 @@ void Collection::drawRefresh(Context& context) {
     context.play(list);
 }
 
+std::pair<std::size_t, std::size_t> Collection::findShown() const {
+    const double start = getViewStart();
+    const CollectionPlacement::Range shown = placement->findRange(start, start + getMainLength() - kSettleDistance);
+    return {shown.first, shown.last};
+}
+
+// The words change with the items that show, so a list that rests writes nothing.
+void Collection::describeItems(Context& context) {
+    AccessibilityTree& accessibility = context.getAccessibility();
+    if (!accessibility.isEnabled()) {
+        return;
+    }
+
+    const std::pair<std::size_t, std::size_t> shown = findShown();
+    if (shown != describedItems || getCount() != describedCount) {
+        describedItems = shown;
+        describedCount = getCount();
+        itemsText.arguments = core::Variant::fromMap({{"first", core::Variant::fromInteger(static_cast<std::int64_t>(shown.first) + 1)}, {"last", core::Variant::fromInteger(static_cast<std::int64_t>(shown.second) + 1)}, {"count", core::Variant::fromInteger(static_cast<std::int64_t>(describedCount))}});
+        itemsText.translation.revision = 0;
+    }
+
+    accessibility.countItems(describedCount, context.getText(itemsText));
+}
+
 // The visible range, the ends of the items and the end of a scroll are reported when they change, at most once per frame.
 void Collection::report(Context& context) {
     const std::size_t count = getCount();
     std::optional<std::pair<std::size_t, std::size_t>> range;
     if (count > 0) {
-        const double start = getViewStart();
-        const CollectionPlacement::Range shown = placement->findRange(start, start + getMainLength() - kSettleDistance);
-        range = std::pair{shown.first, shown.last};
+        range = findShown();
     }
 
     if (range && range != visibleRange) {

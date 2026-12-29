@@ -1097,7 +1097,10 @@
             {"name": "wordStarts", "type": "list<u32>", "documentation": "The characters of the value where words start, by their place in `graphemes`."},
             {"name": "lineStarts", "type": "list<u32>", "documentation": "The characters of the value where lines start as they show, by their place in `graphemes`."},
             {"name": "selectionStart", "type": "u32", "documentation": "The first character of the selection of a field, or the place of its caret, by its place in `graphemes`."},
-            {"name": "selectionEnd", "type": "u32", "documentation": "The character after the selection of a field, which equals `selectionStart` for a caret."}
+            {"name": "selectionEnd", "type": "u32", "documentation": "The character after the selection of a field, which equals `selectionStart` for a caret."},
+            {"name": "itemCount", "type": "u32", "documentation": "How many items a list has, also those that the tree holds no element of, or 0 for an element that is no list."},
+            {"name": "itemPlace", "type": "u32", "documentation": "The place of the element among the items of the nearest list around it, counted from 1, or 0 for an element that is no item."},
+            {"name": "itemsShown", "type": "string", "documentation": "Which items a list shows in the language of the interface, such as `11 to 20 of 200`, which a reader whose platform words no range itself says after a page, or an empty text for an element that is no list."}
           ]
         },
         {

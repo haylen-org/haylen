@@ -92,7 +92,7 @@ int AccessibilityBinding::announce(lua_State* L) {
 // An element is a table with its id, the id of its parent, its role, the name that the app gives its role, its label, value and hint, its bounds in design units, a boolean for each state it is in, the list of its actions and the number of the native view that it shows.
 void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::AccessibilityElement& element) {
     const haylen::graphics::Viewport& viewport = lua::Runtime::getEngine(L).getService<haylen::graphics::Viewport>();
-    lua_createtable(L, 0, 14);
+    lua_createtable(L, 0, 17);
     lua::Stack::push(L, element.id);
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, element.parent);
@@ -127,6 +127,18 @@ void AccessibilityBinding::pushElement(lua_State* L, const haylen::platform::Acc
     if (element.nativeView != 0) {
         lua::Stack::push(L, element.nativeView);
         lua_setfield(L, -2, "nativeView");
+    }
+
+    if (element.itemCount != 0) {
+        lua::Stack::push(L, element.itemCount);
+        lua_setfield(L, -2, "itemCount");
+        lua::Stack::push(L, element.itemsShown);
+        lua_setfield(L, -2, "itemsShown");
+    }
+
+    if (element.itemPlace != 0) {
+        lua::Stack::push(L, element.itemPlace);
+        lua_setfield(L, -2, "itemPlace");
     }
 
     if (!element.text.graphemes.empty()) {

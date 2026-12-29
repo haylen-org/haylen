@@ -151,6 +151,7 @@ void AccessibilityTree::leave(const FocusNavigator& focus) {
         return;
     }
 
+    countHeldItems(*level.element);
     Element& element = elements[*level.element];
     if ((element.actions & ~kScrollActions) == 0) {
         return;
@@ -201,7 +202,25 @@ void AccessibilityTree::beginGroup(const Context& context, std::uint64_t id, con
 }
 
 void AccessibilityTree::endGroup() {
+    if (const std::optional<std::size_t> group = levels.back().element) {
+        countHeldItems(*group);
+    }
+
     levels.pop_back();
+}
+
+// The items of a list or a menu are the elements right under it, unless it told how many it has.
+void AccessibilityTree::countHeldItems(std::size_t list) noexcept {
+    Element& element = elements[list];
+    if ((element.role != Element::Role::List && element.role != Element::Role::Menu) || element.itemCount != 0) {
+        return;
+    }
+
+    for (std::size_t index = list + 1; index < count; ++index) {
+        if (elements[index].parent == element.id) {
+            elements[index].itemPlace = ++element.itemCount;
+        }
+    }
 }
 
 void AccessibilityTree::beginMerged(const Context& context, ItemStack::Id target, const math::Rect2D& bounds, Element::Role role, std::uint8_t states) {
@@ -381,6 +400,19 @@ void AccessibilityTree::clipChildren(const Context& context, math::Vec2 offset) 
     level.contentClip = context.getClip();
 }
 
+void AccessibilityTree::countItems(std::size_t items, std::string_view shown) {
+    if (Element* element = findDrawnElement()) {
+        element->itemCount = static_cast<std::uint32_t>(items);
+        element->itemsShown.assign(shown);
+    }
+}
+
+void AccessibilityTree::placeItem(std::size_t place) noexcept {
+    if (Element* element = findDrawnElement()) {
+        element->itemPlace = static_cast<std::uint32_t>(place);
+    }
+}
+
 void AccessibilityTree::offerScroll(ItemStack::Id area, bool horizontal, bool backward, bool forward) noexcept {
     Element* element = findDrawnElement();
     if (element == nullptr) {
@@ -500,6 +532,9 @@ void AccessibilityTree::addProvided(const Context& context, const Element& descr
         element.longPressName.assign(longPressName);
     }
 
+    element.itemCount = described.itemCount;
+    element.itemPlace = described.itemPlace;
+    element.itemsShown.assign(described.itemsShown);
     links[count - 1].provided = Provided{.graft = *grafting, .id = described.id};
 }
 
@@ -550,6 +585,9 @@ void AccessibilityTree::adopt(const Element& element, const math::Rect2D& box, c
     adopted.live = element.live;
     adopted.nativeView = element.nativeView;
     adopted.text = element.text;
+    adopted.itemCount = element.itemCount;
+    adopted.itemPlace = element.itemPlace;
+    adopted.itemsShown.assign(element.itemsShown);
     if ((element.states & Element::Focused) != 0) {
         focused = element.id;
     }
@@ -647,6 +685,9 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.text.lineStarts.clear();
     element.text.selectionStart = 0;
     element.text.selectionEnd = 0;
+    element.itemCount = 0;
+    element.itemPlace = 0;
+    element.itemsShown.clear();
     return element;
 }
 

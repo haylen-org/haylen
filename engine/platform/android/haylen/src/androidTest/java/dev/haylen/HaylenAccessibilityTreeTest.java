@@ -142,6 +142,20 @@ public class HaylenAccessibilityTreeTest {
         assertEquals(2, node(ExploreByTouchHelper.HOST_ID).getChildCount());
     }
 
+    // A list tells all its items and each row its place, as the lists of Android do, so TalkBack says where the person stands in a list that holds only the rows around its view.
+    @Test
+    public void tellsTheCountOfAListAndThePlaceOfARow() {
+        Given list = element(1, 0, 0, "scrollArea", "Songs", 0, 0, 200, 100, 0, true);
+        list.itemCount = 200;
+        Given row = element(2, 1, 0, "button", "Third", 0, 0, 200, 40, 0, false);
+        row.itemPlace = 3;
+        replace(list, row);
+
+        assertEquals(200, node(virtualViewOf("Songs")).getCollectionInfo().getRowCount());
+        assertEquals(1, node(virtualViewOf("Songs")).getCollectionInfo().getColumnCount());
+        assertEquals(2, node(virtualViewOf("Third")).getCollectionItemInfo().getRowIndex());
+    }
+
     // A live element is a live region of Android, which services say when its text changes.
     @Test
     public void describesALiveElementAsALiveRegion() {
@@ -281,6 +295,8 @@ public class HaylenAccessibilityTreeTest {
         int[] lineStarts = new int[0];
         int selectionStart;
         int selectionEnd;
+        int itemCount;
+        int itemPlace;
 
         Given(long id, long parent, String role, String label) {
             this.id = id;
@@ -378,6 +394,8 @@ public class HaylenAccessibilityTreeTest {
 
             write(records, 4, element.selectionStart);
             write(records, 4, element.selectionEnd);
+            write(records, 4, element.itemCount);
+            write(records, 4, element.itemPlace);
         }
 
         HaylenAccessibilityTree.update(records.toByteArray());

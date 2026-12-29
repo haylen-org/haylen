@@ -64,7 +64,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     }
 
     // An element as the engine hands it, with its bounds in the content of its parent, its place among its siblings, the place of its children in its content and whether it cuts them to its bounds, in pixels of the surface. An element whose value a reader moves through by character has the start of each character in UTF-16 units of its value, the characters where its words and lines start and its selection, by their places among its characters.
-    private record Element(long id, long parent, long order, float x, float y, float width, float height, float offsetX, float offsetY, boolean clipsChildren, long nativeView, String role, String roleDescription, String label, String value, String hint, int states, int actions, int live, int[] characterStarts, int[] wordStarts, int[] lineStarts, int selectionStart, int selectionEnd) {
+    private record Element(long id, long parent, long order, float x, float y, float width, float height, float offsetX, float offsetY, boolean clipsChildren, long nativeView, String role, String roleDescription, String label, String value, String hint, int states, int actions, int live, int[] characterStarts, int[] wordStarts, int[] lineStarts, int selectionStart, int selectionEnd, int itemCount, int itemPlace) {
         static Element read(ByteBuffer records) {
             long id = records.getLong();
             long parent = records.getLong();
@@ -90,7 +90,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             int[] lineStarts = readPlaces(records);
             int selectionStart = records.getInt();
             int selectionEnd = records.getInt();
-            return new Element(id, parent, order, x, y, width, height, offsetX, offsetY, clipsChildren, nativeView, role, roleDescription, label, value, hint, states, actions, live, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd);
+            int itemCount = records.getInt();
+            int itemPlace = records.getInt();
+            return new Element(id, parent, order, x, y, width, height, offsetX, offsetY, clipsChildren, nativeView, role, roleDescription, label, value, hint, states, actions, live, characterStarts, wordStarts, lineStarts, selectionStart, selectionEnd, itemCount, itemPlace);
         }
 
         private static String readText(ByteBuffer records) {
@@ -112,7 +114,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             boolean place = placesChildrenLike(other) && parent == other.parent && order == other.order;
             boolean content = role.equals(other.role) && roleDescription.equals(other.roleDescription) && label.equals(other.label) && value.equals(other.value) && hint.equals(other.hint) && states == other.states && actions == other.actions && live == other.live;
             boolean text = Arrays.equals(characterStarts, other.characterStarts) && Arrays.equals(wordStarts, other.wordStarts) && Arrays.equals(lineStarts, other.lineStarts) && selectionStart == other.selectionStart && selectionEnd == other.selectionEnd;
-            return place && content && text;
+            return place && content && text && itemCount == other.itemCount && itemPlace == other.itemPlace;
         }
 
         boolean placesChildrenLike(Element other) {
@@ -132,9 +134,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return (actions & PAGES) != 0;
         }
 
-        // A service lists the elements that do something or say something, the areas that scroll, which it finds around their rows, and those whose node shows a native view, which it reads as their child, and a touch finds those that a person presses or that have a label.
+        // A service lists the elements that do something or say something, the lists and the areas that scroll, which it finds around their rows, the rows themselves, and those whose node shows a native view, which it reads as their child, and a touch finds those that a person presses or that have a label.
         boolean isListed() {
-            return (actions & ~ACTION_SCROLL_INTO_VIEW) != 0 || !label.isEmpty() || !value.isEmpty() || nativeView != 0;
+            return (actions & ~ACTION_SCROLL_INTO_VIEW) != 0 || !label.isEmpty() || !value.isEmpty() || nativeView != 0 || itemCount != 0 || itemPlace != 0;
         }
 
         boolean isTouchable() {
@@ -355,6 +357,33 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
                     listChildren(id, virtualViewIds);
                 }
             }
+        }
+
+        // The nearest list around an element, or nothing for an element outside every list.
+        @Nullable
+        Element findList(Element element) {
+            Element around = byId.get(element.parent);
+            while (around != null && around.itemCount == 0) {
+                around = byId.get(around.parent);
+            }
+
+            return around;
+        }
+
+        // The places of the first and the last item of a list that show, or nothing while none does.
+        @Nullable
+        int[] findShownItems(Element list) {
+            int first = Integer.MAX_VALUE;
+            int last = 0;
+            for (long id : getChildren(list.id)) {
+                Element item = byId.get(id);
+                if (item.itemPlace != 0 && !show(item).toRect().isEmpty()) {
+                    first = Math.min(first, item.itemPlace);
+                    last = Math.max(last, item.itemPlace);
+                }
+            }
+
+            return last != 0 ? new int[] {first, last} : null;
         }
 
         // The part of an element that shows on the surface, which its parents place.
@@ -859,6 +888,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
 
         node.setFocusable((element.actions & ACTION_FOCUS) != 0);
+        describeItems(element, node);
         HaylenNativeViewHost host = element.nativeView != 0 ? HaylenNativeViews.findHost(element.nativeView) : null;
         if (host != null && host.isGrafted()) {
             node.addChild(host);
@@ -892,6 +922,21 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
         if (element.hasCharacters()) {
             describeText(virtualViewId, element, node);
+        }
+    }
+
+    // A list tells its items as the lists of Android do, in one column, or in one row for a list that scrolls from side to side, so TalkBack says how many it has as it enters and where each one stands.
+    private void describeItems(Element element, AccessibilityNodeInfoCompat node) {
+        if (element.itemCount != 0) {
+            boolean sideways = (element.states & SIDEWAYS) != 0;
+            node.setCollectionInfo(AccessibilityNodeInfoCompat.CollectionInfoCompat.obtain(sideways ? 1 : element.itemCount, sideways ? element.itemCount : 1, false));
+        }
+
+        Element list = element.itemPlace != 0 ? latest.findList(element) : null;
+        if (list != null) {
+            boolean sideways = (list.states & SIDEWAYS) != 0;
+            int place = element.itemPlace - 1;
+            node.setCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.obtain(sideways ? 0 : place, 1, sideways ? place : 0, 1, element.role.equals("heading"), (element.states & SELECTED) != 0));
         }
     }
 
@@ -1071,6 +1116,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             event.setScrollable(element.canPage());
             event.setScrollX(Math.round(element.offsetX));
             event.setScrollY(Math.round(element.offsetY));
+            int[] items = latest.findShownItems(element);
+            if (items != null) {
+                event.setItemCount(element.itemCount);
+                event.setFromIndex(items[0] - 1);
+                event.setToIndex(items[1] - 1);
+            }
+
             return;
         }
 

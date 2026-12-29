@@ -68,6 +68,10 @@ class AccessibilityTree final {
     // Marks the element of the component being drawn as one that clips its children to its bounds, with how far its content scrolled in UI units, once the component pushed the clip of its content, while the tree is enabled. The children that draw inside that clip keep their whole boxes, which the screen reader cuts to the element.
     void clipChildren(const Context& context, math::Vec2 offset);
 
+    // Makes the element of the component being drawn a list of so many items, also those that it draws no element of, with the words that tell which of them show, and the group or the merged element around what draws the item at a place, counted from 1, while the tree is enabled.
+    void countItems(std::size_t items, std::string_view shown);
+    void placeItem(std::size_t place) noexcept;
+
     // Offers the reader to scroll the element of the component being drawn by a page, for an area that scrolls and whose content goes on toward its start or its end, while the tree is enabled. The code that moves the area hears the page from `takeScroll` in the next frame by the same id.
     void offerScroll(ItemStack::Id area, bool horizontal, bool backward, bool forward) noexcept;
 
@@ -195,6 +199,9 @@ class AccessibilityTree final {
     static constexpr std::uint16_t kScrollActions = platform::AccessibilityElement::ScrollIntoView | platform::AccessibilityElement::ScrollForward | platform::AccessibilityElement::ScrollBackward;
 
     void describeGraft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, Graft graft);
+
+    // Counts and places the items of a list or a menu that holds an element for each of them, once they all drew.
+    void countHeldItems(std::size_t list) noexcept;
 
     // Gives an element the action of the long press with its name.
     void offerLongPress(platform::AccessibilityElement& element) const;

@@ -142,6 +142,8 @@ std::vector<std::byte> AccessibilityElements::write(const Changes& changes) cons
         writePlaces(bytes, element.text.lineStarts);
         writeNumber(bytes, element.text.selectionStart, 4);
         writeNumber(bytes, element.text.selectionEnd, 4);
+        writeNumber(bytes, element.itemCount, 4);
+        writeNumber(bytes, element.itemPlace, 4);
     }
 
     return bytes;
@@ -341,6 +343,9 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     text.lineStarts.assign(element.lineStarts.begin(), element.lineStarts.end());
     text.selectionStart = element.selectionStart;
     text.selectionEnd = element.selectionEnd;
+    entry.element.itemCount = element.itemCount;
+    entry.element.itemPlace = element.itemPlace;
+    entry.element.itemsShown.assign(element.itemsShown);
     entry.order = element.order;
     entry.offset = element.offset;
     entry.clipsChildren = (element.states & kClipsChildren) != 0U;

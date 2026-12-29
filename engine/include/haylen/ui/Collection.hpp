@@ -22,6 +22,7 @@
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/NodeEvent.hpp"
@@ -613,6 +614,12 @@ class Collection : public Component {
     void drawEmpty(Context& context);
     void drawRefresh(Context& context);
     void report(Context& context);
+
+    // The first and the last item that show, in a collection that holds items.
+    [[nodiscard]] std::pair<std::size_t, std::size_t> findShown() const;
+
+    // Tells screen readers how many items the collection has and which ones show.
+    void describeItems(Context& context);
     void noticeHiddenCells(Context& context);
     void noticeReleasedCells(Context& context);
 
@@ -746,6 +753,9 @@ class Collection : public Component {
     std::optional<std::size_t> pendingFocus;
 
     std::optional<std::pair<std::size_t, std::size_t>> visibleRange;
+    TextValue itemsText = EngineTexts::toValue(EngineTexts::Id::ItemsShown);
+    std::optional<std::pair<std::size_t, std::size_t>> describedItems;
+    std::size_t describedCount = 0;
     std::size_t endReported = kNotReported;
     std::size_t startReported = kNotReported;
 };

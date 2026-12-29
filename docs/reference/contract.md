@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 541 of the contract.
+The engine follows version 542 of the contract.
 
 ## The context ai
 
@@ -16770,6 +16770,9 @@ An element of the interface as a screen reader sees it, which an update hands ov
 | `lineStarts` | `list<u32>` | The characters of the value where lines start as they show, by their place in `graphemes`. |
 | `selectionStart` | `u32` | The first character of the selection of a field, or the place of its caret, by its place in `graphemes`. |
 | `selectionEnd` | `u32` | The character after the selection of a field, which equals `selectionStart` for a caret. |
+| `itemCount` | `u32` | How many items a list has, also those that the tree holds no element of, or 0 for an element that is no list. |
+| `itemPlace` | `u32` | The place of the element among the items of the nearest list around it, counted from 1, or 0 for an element that is no item. |
+| `itemsShown` | `string` | Which items a list shows in the language of the interface, such as `11 to 20 of 200`, which a reader whose platform words no range itself says after a page, or an empty text for an element that is no list. |
 
 #### The struct `Accessibility.Update` of platform
 

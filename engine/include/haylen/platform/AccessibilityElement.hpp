@@ -115,6 +115,11 @@ struct AccessibilityElement {
     std::uint64_t nativeView = 0;
     TextRuns text{};
 
+    // How many items a list has, also those that the tree holds no element of, with which of them show in the language of the app, such as `11 to 20 of 200`, and the place of an item in the nearest list around it, counted from 1. An element that is no list or no item has 0.
+    std::uint32_t itemCount = 0;
+    std::uint32_t itemPlace = 0;
+    std::string itemsShown{};
+
     [[nodiscard]] bool operator==(const AccessibilityElement&) const = default;
 
     [[nodiscard]] bool has(State state) const noexcept {

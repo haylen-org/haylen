@@ -141,6 +141,9 @@ class Accessibility final {
         AccessibilityElement::Live live = AccessibilityElement::Live::Off;
         std::uint64_t nativeView = 0;
         AccessibilityElement::TextRuns text;
+        std::uint32_t itemCount = 0;
+        std::uint32_t itemPlace = 0;
+        std::string itemsShown;
     };
 
     // A tree of the window or of an output: the elements of the last frame with the element that holds the focus, what the screen reader received of them, and the storage that the next frame reuses, so a tree like the last allocates nothing.
