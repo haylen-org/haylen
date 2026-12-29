@@ -10,7 +10,7 @@ local Effects = haylen.class('Effects')
 
 -- What each kind looks like. The kinds that glow add their light to what lies behind them, and the others take the light of the day.
 Effects.kinds = {
-    dust = {maxParticles = 60, shape = 'hemisphere', shapeSize = {0.16, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.4, 0.7}, speed = {0.3, 0.8}, damping = 2, gravity = m.vec3(0, 0.5, 0), startSize = {0.12, 0.2}, endSize = {0.35, 0.5}, colors = {'#B4F0DCA8', '#00F0DCA8'}},
+    dust = {maxParticles = 60, shape = 'hemisphere', shapeSize = {0.16, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.4, 0.7}, speed = {0.3, 0.8}, damping = 2, gravity = m.vec3(0, 1.4, 0), startSize = {0.12, 0.2}, endSize = {0.35, 0.5}, colors = {'#B4F0DCA8', '#00F0DCA8'}},
     sand = {maxParticles = 160, shape = 'hemisphere', shapeSize = {0.45, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.5, 0.9}, speed = {1.2, 3}, gravity = m.vec3(0, -7, 0), startSize = {0.1, 0.24}, endSize = {0.05, 0.1}, colors = {'#FFF0D08A', '#00F0D08A'}},
     puff = {maxParticles = 80, shape = 'sphere', shapeSize = {0.4, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.5, 0.9}, speed = {0.4, 1.2}, damping = 2, gravity = m.vec3(0, 0.8, 0), startSize = {0.3, 0.5}, endSize = {0.7, 1}, colors = {'#DCFFFFFF', '#00FFFFFF'}},
     splash = {maxParticles = 200, shape = 'cone', shapeSize = {0.35, 0, 0}, spread = 1.4, lifetime = {0.5, 0.9}, speed = {2, 4.2}, gravity = m.vec3(0, -9.81, 0), startSize = {0.12, 0.26}, endSize = {0.06, 0.12}, colors = {'#F0E8FBFF', '#00E8FBFF'}},
@@ -65,8 +65,9 @@ function Effects:pour(name, key, position, amount)
     end
 end
 
+-- A puff starts over the ground and rises as fast as it grows, so the ground cuts through none.
 function Effects:dust(position)
-    self:emit('dust', position + m.vec3(0, 0.06, 0), 3)
+    self:emit('dust', position + m.vec3(0, 0.13, 0), 3)
 end
 
 function Effects:sand(position)

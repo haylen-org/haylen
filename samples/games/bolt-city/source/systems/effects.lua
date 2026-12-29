@@ -10,8 +10,8 @@ local Effects = haylen.class('Effects')
 
 -- What each kind looks like. The kinds that glow add their light to what lies behind them, the wet ones give back the light of the sky and of the lamps, and the others take the light of the day. The big ones fade over the meters of `soft` where they meet the ground and the things in them, in the rich detail.
 Effects.kinds = {
-    dust = {soft = 0.15, maxParticles = 120, shape = 'hemisphere', shapeSize = {0.2, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.4, 0.8}, speed = {0.3, 0.9}, damping = 2, gravity = m.vec3(0, 0.5, 0), startSize = {0.14, 0.26}, endSize = {0.45, 0.7}, colors = {'#A0E8E0D0', '#00E8E0D0'}},
-    skid = {soft = 0.35, maxParticles = 200, shape = 'sphere', shapeSize = {0.15, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.7, 1.3}, speed = {0.2, 0.7}, damping = 1, gravity = m.vec3(0, 0.7, 0), startSize = {0.3, 0.45}, endSize = {1.1, 1.6}, colors = {'#7CF2F4F8', '#00F2F4F8'}},
+    dust = {soft = 0.15, maxParticles = 120, shape = 'hemisphere', shapeSize = {0.2, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.4, 0.8}, speed = {0.3, 0.9}, damping = 2, gravity = m.vec3(0, 1.6, 0), startSize = {0.14, 0.26}, endSize = {0.45, 0.7}, colors = {'#A0E8E0D0', '#00E8E0D0'}},
+    skid = {soft = 0.35, maxParticles = 200, shape = 'hemisphere', shapeSize = {0.15, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.7, 1.3}, speed = {0.2, 0.7}, damping = 1, gravity = m.vec3(0, 1.7, 0), startSize = {0.3, 0.45}, endSize = {1.1, 1.6}, colors = {'#7CF2F4F8', '#00F2F4F8'}},
     splash = {maxParticles = 200, shape = 'cone', shapeSize = {0.35, 0, 0}, spread = 1.4, lifetime = {0.5, 0.9}, speed = {2, 4.2}, gravity = m.vec3(0, -9.81, 0), startSize = {0.12, 0.26}, endSize = {0.06, 0.12}, colors = {'#F0E8FBFF', '#00E8FBFF'}},
     sparks = {glow = 6, maxParticles = 420, shape = 'sphere', shapeSize = {0.08, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.2, 0.55}, speed = {2.5, 7}, gravity = m.vec3(0, -9, 0), startSize = {0.05, 0.11}, endSize = 0.015, colors = {'#FFFFE9A0', '#00FF8A2A'}},
     trail = {glow = 4, maxParticles = 220, shape = 'sphere', shapeSize = {0.05, 0, 0}, directionMode = 'outward', spread = 0, lifetime = {0.25, 0.45}, speed = {0.1, 0.5}, startSize = {0.2, 0.28}, endSize = 0.03, colors = {'#E07FF6E8', '#0036C8D8'}},
@@ -40,6 +40,9 @@ Effects.rippleReach = 7
 
 -- How high over the ground a burst lets its puffs go, all of them sideways or up, so the ground cuts through none of them.
 Effects.clearance = 0.9
+
+-- How high over the ground a puff of dust and one of the smoke of a tire start. Both then rise as fast as they grow, so the ground cuts through neither.
+Effects.lift = {dust = 0.16, skid = 0.25}
 
 -- The least light that the wet kinds give back, however dark the night is.
 Effects.shine = 0.85
@@ -92,7 +95,7 @@ function Effects:pour(name, stream, position, amount)
 end
 
 function Effects:dust(position)
-    self:emit('dust', position + m.vec3(0, 0.06, 0), 3)
+    self:emit('dust', position + m.vec3(0, Effects.lift.dust, 0), 3)
 end
 
 function Effects:splash(position)
@@ -156,7 +159,7 @@ function Effects:trail(position, dt, stream)
 end
 
 function Effects:skid(position, dt, stream)
-    self:pour('skid', stream, position, 26 * dt)
+    self:pour('skid', stream, position + m.vec3(0, Effects.lift.skid, 0), 26 * dt)
 end
 
 -- The light that rises from the place that the task names.
