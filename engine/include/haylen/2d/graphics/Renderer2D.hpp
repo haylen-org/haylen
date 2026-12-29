@@ -377,6 +377,30 @@ class Renderer2D final : public graphics::FrameSource {
         return picking != nullptr && picking->isSearching();
     }
 
+    // Where the draws of the open canvas reach the screen, by the transforms and the clip that are pushed now, so what draws can later tell what lies under a point.
+    struct ScreenPlacement {
+        // From the coordinates of the canvas and from those of the next draw to the design units of the screen, and the pixels of the framebuffer in a unit of the next draw.
+        math::Transform2D canvas{};
+        math::Transform2D draws{};
+        float pixelsPerUnit = 1.0F;
+
+        // The area of the screen that the canvas covers, in design units, and the clip in the coordinates of the canvas, or none.
+        math::Rect2D area{};
+        std::optional<math::Rect2D> clip{};
+
+        // The order of the canvas among those of the frame, its place among them, how it sorts its draws and the layers that it adds to them.
+        int order = 0;
+        std::size_t index = 0;
+        SortMode sort = SortMode::Layer;
+        int layerOffset = 0;
+
+        // Whether a draw shows at the point in design units.
+        [[nodiscard]] bool covers(math::Vec2 point) const;
+    };
+
+    // Returns where the next draw reaches the screen, or nothing in a canvas that draws into a render target or a capture and under a transform that shows nothing. A draw inside a group takes the place of the canvas around the group. It needs an active canvas.
+    [[nodiscard]] std::optional<ScreenPlacement> getScreenPlacement() const;
+
     // Offers a thing that the open canvas draws to the picking, with its placement in the coordinates of the pushed transforms: the transform from the space of its position to the canvas and its corners in the canvas. Only world and screen canvases that reach the screen take part, and a draw inside a group takes the place of the canvas around the group. It needs an active canvas.
     void offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer);
 

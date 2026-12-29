@@ -131,6 +131,13 @@ std::optional<DrawablePool2D::Bounds> FrameComponent2D::Pool::getBounds(std::siz
     return Bounds{.content = area, .drawn = area};
 }
 
+// The lowest pieces of the frame draw last in a canvas sorted by y, so the frame stands on its lower edge.
+DrawablePool2D::Standing FrameComponent2D::Pool::getStanding(std::size_t index, const nodes2d::WorldState2D& world) const {
+    const Settings& settings = entries[index].settings;
+    const math::Vec2 bottom{(0.5F - settings.pivot.x) * settings.size.x, (1.0F - settings.pivot.y) * settings.size.y};
+    return {.layer = settings.layer + world.layer, .depth = world.depth, .y = world.transform.apply(bottom).y + world.sortOffset};
+}
+
 // Every piece of the frame is a sprite turned with the node, so frames turn and scale like sprites.
 void FrameComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
     const Entry& entry = entries[index];

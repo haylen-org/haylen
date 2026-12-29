@@ -1695,29 +1695,61 @@ void Renderer2D::setPicking(debug::Picking* value) noexcept {
 }
 
 // A canvas reaches the screen at its area of the visible rectangle, so the view of the canvas and the place of that area take its coordinates to the design units of the screen.
+bool Renderer2D::ScreenPlacement::covers(math::Vec2 point) const {
+    return area.contains(point) && (!clip || clip->contains(canvas.getInverse().apply(point)));
+}
+
+std::optional<Renderer2D::ScreenPlacement> Renderer2D::getScreenPlacement() const {
+    static_cast<void>(state->getCanvas());
+    const std::size_t index = state->groups.empty() ? state->canvases.size() - 1 : state->groups.front().parent;
+    const Canvas2D& canvas = state->canvases[index];
+    if (canvas.kind == Canvas2D::Kind::Target || canvas.capture != 0 || !state->transformShows || !canvas.view.isInvertible()) {
+        return std::nullopt;
+    }
+
+    const math::Rect2D& visible = state->visibleRect;
+    const math::Rect2D area{visible.x + canvas.frame.x * visible.width, visible.y + canvas.frame.y * visible.height, canvas.frame.width * visible.width, canvas.frame.height * visible.height};
+    const math::Transform2D toScreen = math::Transform2D::translation(area.getMin()) * canvas.view;
+    ScreenPlacement placement{.canvas = toScreen, .draws = toScreen * state->transform, .pixelsPerUnit = state->getPixelsPerUnit(), .area = area, .order = canvas.options.order, .index = index, .sort = canvas.options.sort, .layerOffset = state->layerOffset};
+
+    // The clips of one stack hold those under them, and the canvases that the open groups draw over keep stacks of their own.
+    // clang-format off
+    const auto cut = [this, &placement](std::span<const std::uint32_t> stack) {
+        if (!stack.empty()) {
+            const math::Rect2D& clip = state->clips[stack.back() - 1U];
+            placement.clip = placement.clip ? placement.clip->intersection(clip) : clip;
+        }
+    };
+    // clang-format on
+    const std::span<const std::uint32_t> saved(state->savedClips);
+    for (std::size_t group = 0; group < state->groups.size(); ++group) {
+        const std::size_t first = state->groups[group].clipStart;
+        const std::size_t end = group + 1 < state->groups.size() ? state->groups[group + 1].clipStart : saved.size();
+        cut(saved.subspan(first, end - first));
+    }
+
+    cut(state->clipStack);
+    return placement;
+}
+
 void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking::Placement& placement, int layer) {
     static_cast<void>(state->getCanvas());
     if (!isPicking()) {
         return;
     }
 
-    const std::size_t index = state->groups.empty() ? state->canvases.size() - 1 : state->groups.front().parent;
-    const Canvas2D& canvas = state->canvases[index];
-    if (canvas.kind == Canvas2D::Kind::Target || canvas.capture != 0) {
+    const std::optional<ScreenPlacement> screen = getScreenPlacement();
+    if (!screen) {
         return;
     }
 
-    const math::Rect2D& visible = state->visibleRect;
-    const math::Vec2 origin{visible.x + canvas.frame.x * visible.width, visible.y + canvas.frame.y * visible.height};
-    const math::Transform2D toScreen = math::Transform2D::translation(origin) * canvas.view * state->transform;
-
     debug::Picking::Placement onScreen = placement;
-    onScreen.frame = toScreen * placement.frame;
+    onScreen.frame = screen->draws * placement.frame;
     for (math::Vec2& corner : onScreen.outline) {
-        corner = toScreen.apply(corner);
+        corner = screen->draws.apply(corner);
     }
 
-    picking->offer(tag, onScreen, {.canvasOrder = canvas.options.order, .canvas = index, .layer = layer + state->layerOffset});
+    picking->offer(tag, onScreen, {.canvasOrder = screen->order, .canvas = screen->index, .layer = layer + screen->layerOffset});
 }
 
 // A clip through a mask also clips the image of the mask to the bounds of its shape, so the image covers only those pixels as it draws.

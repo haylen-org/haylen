@@ -470,6 +470,10 @@ bool RenderWorld3D::point(const ui::PointerEvent& event, const math::Ray3D& ray,
     return taken;
 }
 
+void RenderWorld3D::dropPointer(const ui::PointerEvent& event) {
+    static_cast<void>(point(event, {}, {}));
+}
+
 void RenderWorld3D::describe(core::TypeBuilder<RenderWorld3D>& type) {
     type.name("RenderWorld3D");
     type.property<&RenderWorld3D::size>("instanceCount").property<&RenderWorld3D::getLightCount>("lightCount");

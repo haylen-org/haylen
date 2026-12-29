@@ -151,6 +151,11 @@ std::optional<DrawablePool2D::Bounds> SpriteComponent2D::Pool::getBounds(std::si
     return Bounds{.content = content, .drawn = getArea(placed, around)};
 }
 
+DrawablePool2D::Standing SpriteComponent2D::Pool::getStanding(std::size_t index, const nodes2d::WorldState2D& world) const {
+    const Sprite2D& sprite = entries[index].sprite;
+    return {.layer = sprite.order.layer + world.layer, .depth = sprite.order.depth + world.depth, .y = world.transform.apply(sprite.position).y + sprite.order.sortOffset + world.sortOffset};
+}
+
 math::Rect2D SpriteComponent2D::Pool::getArea(const math::Transform2D& placed, const math::Rect2D& area) noexcept {
     const std::array<math::Vec2, 4> corners{placed.apply(area.getMin()), placed.apply({area.getRight(), area.y}), placed.apply(area.getMax()), placed.apply({area.x, area.getBottom()})};
     return math::Geometry2D::bounds(corners);

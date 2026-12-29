@@ -1,18 +1,14 @@
 #include "3d/graphics/PointerComponent3D.hpp"
 
-#include <algorithm>
-#include <cstdint>
-#include <exception>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "haylen/3d/nodes/Node3D.hpp"
-#include "haylen/core/EnumTable.hpp"
-#include "haylen/core/FailureList.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
+#include "nodes/PointerFields.hpp"
 
 namespace haylen::graphics3d {
 
@@ -33,29 +29,7 @@ void PointerComponent3D::stop() noexcept {
 }
 
 void PointerComponent3D::beginFrame(double seconds, const input::GestureRecognizer::Settings& gestures, float doubleClickInterval, float pixelsPerPoint) {
-    ++shared->frame;
-    shared->seconds += seconds;
-    shared->longPressDuration = gestures.longPressDuration;
-    shared->pressSeries = gestures.getPressSeries(doubleClickInterval);
-    shared->pixelsPerPoint = pixelsPerPoint;
-    updating.clear();
-    for (const std::weak_ptr<NodePointers3D>& entry : shared->trees) {
-        if (std::shared_ptr<NodePointers3D> pointers = entry.lock()) {
-            updating.push_back(std::move(pointers));
-        }
-    }
-
-    core::FailureList failures;
-    for (const std::shared_ptr<NodePointers3D>& pointers : updating) {
-        try {
-            pointers->update();
-        } catch (const std::exception&) {
-            failures.add(std::current_exception());
-        }
-    }
-
-    updating.clear();
-    failures.raise();
+    shared->clock->beginFrame(seconds, gestures, doubleClickInterval, pixelsPerPoint);
 }
 
 PointerComponent3D::Found PointerComponent3D::find(const nodes::Component& component) {
@@ -72,9 +46,8 @@ core::Connection PointerComponent3D::listen(const nodes::Component& component, s
 
 core::Variant PointerComponent3D::describe(const Pointer3D::Event& event) {
     using core::Variant;
-    std::vector<std::pair<std::string, Variant>> fields{
-        {"device", Variant::of(core::EnumNames<ui::PointerEvent::Device>::name(event.device))}, {"id", Variant::fromInteger(static_cast<std::int64_t>(event.id))}, {"button", Variant::of(core::EnumNames<input::MouseButton>::name(event.button))}, {"modifiers", Variant::fromMap({{"shift", Variant::of(event.modifiers.shift)}, {"control", Variant::of(event.modifiers.control)}, {"alt", Variant::of(event.modifiers.alt)}, {"super", Variant::of(event.modifiers.super)}})}, {"ray", Variant::fromMap({{"origin", Variant::of(event.ray.origin)}, {"direction", Variant::of(event.ray.direction)}})}, {"node", Variant::of(event.node.getKey())}, {"point", Variant::of(event.point)}, {"clicks", Variant::of(event.clicks)}, {"cancelled", Variant::of(event.cancelled)}, {"travel", Variant::of(event.travel)}, {"delta", Variant::of(event.delta)}, {"scale", Variant::of(event.scale)}, {"turn", Variant::of(event.turn)},
-    };
+    std::vector<std::pair<std::string, Variant>> fields = nodes::PointerFields::describe(event);
+    fields.emplace_back("ray", Variant::fromMap({{"origin", Variant::of(event.ray.origin)}, {"direction", Variant::of(event.ray.direction)}}));
     if (event.hit) {
         const RenderWorld3D::Hit& hit = *event.hit;
         fields.emplace_back("copy", Variant::of(hit.copy));
@@ -99,8 +72,7 @@ std::unique_ptr<nodes::ComponentPool> PointerComponent3D::createPool(nodes::Node
 }
 
 PointerComponent3D::Pool::Pool(const PointerComponent3D& pointerType, std::shared_ptr<NodePointers3D::Shared> services, nodes3d::NodeTree3D& owner) : ComponentPool(pointerType), shared(std::move(services)), tree(owner), pointers(std::make_shared<NodePointers3D>(shared, owner)) {
-    std::erase_if(shared->trees, [](const std::weak_ptr<NodePointers3D>& entry) { return entry.expired(); });
-    shared->trees.push_back(pointers);
+    shared->clock->add(pointers);
 }
 
 PointerComponent3D::Pool::~Pool() {
@@ -151,7 +123,7 @@ void PointerComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     for (std::size_t index = 0; index < targets.size(); ++index) {
         PointerTarget3D& target = *targets[index];
         target.active = batch.active[index] != 0;
-        target.frame = shared->frame;
+        target.frame = shared->clock->getFrame();
         hearing = hearing || (target.active && target.interactive);
     }
 

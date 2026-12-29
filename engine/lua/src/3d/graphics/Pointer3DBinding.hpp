@@ -2,6 +2,7 @@
 
 #include "haylen/3d/graphics/Pointer3D.hpp"
 #include "haylen/lua/Type.hpp"
+#include "nodes/PointerBinding.hpp"
 
 struct lua_State;
 
@@ -17,23 +18,15 @@ template <> struct Type<haylen::graphics3d::Pointer3D> {
 namespace haylen::lua::graphics3d {
 
 // Installs the `Pointer3D` class of `haylen.graphics3d`, which hears the pointers over the nodes with a `pointer3d` component.
-class Pointer3DBinding final {
+class Pointer3DBinding final : public lua::nodes::PointerBinding<Pointer3DBinding, haylen::graphics3d::Pointer3D> {
   public:
     static void install(lua_State* L);
 
-    // Returns the pointers of a `pointer3d` component with `pointer(component)`.
-    static int create(lua_State* L);
-
   private:
-    // Pushes the table of an event, whose fields of a hit stand beside its own.
-    static void pushEvent(lua_State* L, const haylen::graphics3d::Pointer3D::Event& event);
+    friend class lua::nodes::PointerBinding<Pointer3DBinding, haylen::graphics3d::Pointer3D>;
 
-    static int getComponent(lua_State* L);
-    static int isHovered(lua_State* L);
-    static int isPressed(lua_State* L);
-    static int isDragging(lua_State* L);
-    static int cancel(lua_State* L);
-    static int on(lua_State* L);
+    // Sets the ray of an event and the fields of its hit, which stand beside its own.
+    static void setSpace(lua_State* L, const haylen::graphics3d::Pointer3D::Event& event);
 };
 
 } // namespace haylen::lua::graphics3d

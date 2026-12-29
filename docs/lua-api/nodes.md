@@ -577,6 +577,7 @@ The events of a type of the engine reach the listener with the values of the met
 | `body2d` | `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` | Those of [`physics2d.bodyEvents`](physics2d.md#physics2dbodyeventscomponent). |
 | `body3d` | `contactBegin`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd` | Those of [`physics3d.bodyEvents`](physics3d.md#physics3dbodyeventscomponent). |
 | `pathFollower3d` | `complete`, `loop` | Those of [`nodes3d.pathFollower`](nodes3d.md#nodes3dpathfollowercomponent). |
+| `pointer2d` | `enter`, `move`, `leave`, `press`, `release`, `click`, `longPress`, `dragStart`, `drag`, `dragEnd`, `pinchStart`, `pinch`, `pinchEnd` | Those of [`graphics2d.pointer`](graphics2d.md#graphics2dpointercomponent). |
 | `pointer3d` | `enter`, `move`, `leave`, `press`, `release`, `click`, `longPress`, `dragStart`, `drag`, `dragEnd`, `pinchStart`, `pinch`, `pinchEnd` | Those of [`graphics3d.pointer`](graphics3d.md#graphics3dpointercomponent). |
 | `visibility3d` | `enter`, `exit` | None, as [`graphics3d.visibility`](graphics3d.md#graphics3dvisibilitycomponent) tells. |
 

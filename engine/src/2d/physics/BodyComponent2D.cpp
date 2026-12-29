@@ -104,7 +104,7 @@ std::unique_ptr<nodes::ComponentPool> BodyComponent2D::createPool(nodes::NodeTre
     return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree));
 }
 
-BodyComponent2D::Pool::Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept : ComponentPool(bodyType), worlds(bodyType.worlds), categories(bodyType.categories), clock(bodyType.clock), tree(owner) {}
+BodyComponent2D::Pool::Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept : ShapePool2D(bodyType), worlds(bodyType.worlds), categories(bodyType.categories), clock(bodyType.clock), tree(owner) {}
 
 BodyComponent2D::Pool::~Pool() {
     attach(nullptr);
@@ -162,6 +162,17 @@ void BodyComponent2D::Pool::apply(std::size_t index) {
         entry.pending = true;
         pending.push_back(index);
     }
+}
+
+// A query refuses a point past what a world holds, which no body bounds.
+bool BodyComponent2D::Pool::holdsPoint(std::size_t index, math::Vec2 point) const {
+    const Entry& entry = entries[index];
+    if (!entry.body || !entry.body->isValid() || !entry.body->getBounds().contains(point)) {
+        return false;
+    }
+
+    entry.world->queryPoint(point, held, {.sensors = true});
+    return std::ranges::find(held, *entry.body) != held.end();
 }
 
 // A tree that changes its world lets go of every body first. The run then follows the nodes that turned on or off, builds what waits, reads where the nodes that bodies follow stand and places the nodes of the bodies that move them.

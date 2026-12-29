@@ -8,6 +8,7 @@
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
 #include "haylen/2d/graphics/LitPool2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
+#include "haylen/2d/graphics/ViewedPool2D.hpp"
 #include "haylen/debug/Picking.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
@@ -17,6 +18,7 @@ namespace haylen::graphics2d {
 NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2D& tree) {
     tree.update();
     gatherColumns(tree, renderer.isCanvasLit());
+    showViewed(renderer, tree);
 
     // A light reaches past the clip that a draw stays in, so the lights of the tree take the whole canvas.
     const math::Rect2D canvas = renderer.getCanvasBounds();
@@ -83,6 +85,25 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
     }
 
     return result;
+}
+
+// Only a tree with a type that follows the screen asks where the canvas shows.
+void NodeDrawer2D::showViewed(const Renderer2D& renderer, nodes2d::NodeTree2D& tree) {
+    std::optional<Renderer2D::ScreenPlacement> placement;
+    nodes::ComponentStore& store = tree.getComponents();
+    for (std::size_t place = 0; place < store.getColumnCount(); ++place) {
+        auto* pool = dynamic_cast<ViewedPool2D*>(&store.getColumn(place).pool);
+        if (pool == nullptr) {
+            continue;
+        }
+
+        placement = placement ? placement : renderer.getScreenPlacement();
+        if (!placement) {
+            return;
+        }
+
+        pool->see(*placement);
+    }
 }
 
 // The lights and occluders of a canvas keep lists of their own beside the draws, so they join them without breaking a batch.

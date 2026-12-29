@@ -24,10 +24,20 @@ class DrawablePool2D : public nodes::ComponentPool {
         math::Rect2D drawn{};
     };
 
+    // Where a component stands among the draws of a canvas: its layer and its depth, and the y that a canvas sorted by y orders it by.
+    struct Standing {
+        int layer = 0;
+        float depth = 0.0F;
+        float y = 0.0F;
+    };
+
     using nodes::ComponentPool::ComponentPool;
 
     // The areas of the component at the index at the world state of its node, which the drawer leaves out when all that it draws lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that fly away from their node.
     [[nodiscard]] virtual std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const = 0;
+
+    // Where the component at the index stands at the world state of its node, by which a pointer over several components reaches the one that draws over the others. The default stands at the layer, the depth and the place of its node.
+    [[nodiscard]] virtual Standing getStanding(std::size_t index, const nodes2d::WorldState2D& world) const;
 
     // Draws the component at the index into the open canvas at the world state of its node. A pool may gather draws, such as neighboring sprites of one texture into one batch, until `flush`.
     virtual void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) = 0;

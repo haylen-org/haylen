@@ -160,6 +160,7 @@ class Graphics2DBinding final {
     static int componentSprite(lua_State* L);
     static int setComponentSprite(lua_State* L);
     static int setComponentTexture(lua_State* L);
+    static int point(lua_State* L);
     static int setComponentFont(lua_State* L);
     static int open(lua_State* L);
 };

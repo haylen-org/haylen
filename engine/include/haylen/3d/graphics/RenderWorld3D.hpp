@@ -55,6 +55,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/nodes/PointerWorld.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 
 namespace haylen::core {
@@ -74,7 +75,7 @@ class PostEffect3D;
 class Renderer3D;
 
 // What the 3D renderer draws: mesh instances placed in the world in meters and the lights that light them, kept in contiguous arrays, which an app fills directly or a tree of nodes keeps through its components, and which views draw through their cameras. The renderer keeps the data of each instance on the GPU and sends only what changed since the frame before. An instance with a batch draws its mesh once for each copy of the batch in one draw call, as grass, trees and crowds do. The world keeps its own time, which the surface shaders read and which moves by the time of each frame that draws it times its time scale. Every method runs on the frame thread, and a change from another one throws `std::logic_error` before it touches anything.
-class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
+class RenderWorld3D final : public nodes::PointerWorld, public std::enable_shared_from_this<RenderWorld3D> {
   public:
     // The radius of bounds in meters from which on they do not tell where an instance is, such as the bounds of particles that nothing holds. Every view draws such an instance, and the cascades of a sun take their size and their depth from the other instances.
     static constexpr float kBoundless = 1.0e6F;
@@ -495,7 +496,7 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     };
 
     RenderWorld3D() = default;
-    ~RenderWorld3D();
+    ~RenderWorld3D() override;
     RenderWorld3D(const RenderWorld3D&) = delete;
     RenderWorld3D& operator=(const RenderWorld3D&) = delete;
 
@@ -735,12 +736,15 @@ class RenderWorld3D final : public std::enable_shared_from_this<RenderWorld3D> {
     bool point(const ui::PointerEvent& event, const math::Ray3D& ray, const RaycastOptions& options);
 
     // Whether the part that holds the press of the pointer or that it hovers over keeps it to itself, as `Part::isUsingPointer` answers, and false for a pointer that no part took.
-    [[nodiscard]] bool isUsingPointer(const ui::PointerEvent& event) const;
+    [[nodiscard]] bool isUsingPointer(const ui::PointerEvent& event) const override;
 
     // Whether a part of the world holds the press of a pointer or hovers under one, so a caller that hands out pointers casts no ray for the others.
-    [[nodiscard]] bool hasPointers() const noexcept {
+    [[nodiscard]] bool hasPointers() const noexcept override {
         return !pointers.empty();
     }
+
+    // Ends what a pointer does in the world, by an event of the kind `Leave` or `Cancel`, wherever its ray went.
+    void dropPointer(const ui::PointerEvent& event) override;
 
     // Adds a light as `lighting3d::Light3D::check` keeps it, with its direction, the normal of its shadow plane and its width axis at a length of 1. Throws `std::invalid_argument` for a light that the check refuses and for a profile past the `kMaxLightProfiles` different profiles that the lights of the world shine by.
     LightInstance3D addLight(const lighting3d::Light3D& options);

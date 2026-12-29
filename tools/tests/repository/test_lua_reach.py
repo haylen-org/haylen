@@ -32,6 +32,10 @@ class LuaReachTest:
         {
             "haylen/2d/graphics/DrawablePool2D.hpp": "A C++ plugin adds a kind of drawable to the 2D node drawer with it, and Lua draws through the components of its nodes.",
             "haylen/2d/graphics/LitPool2D.hpp": "A C++ plugin adds a light or an occluder of its own to the 2D node drawer with it, and Lua lights through the components of its nodes.",
+            "haylen/2d/graphics/ViewedPool2D.hpp": "A C++ plugin follows where the nodes of a tree show on the screen with it, and Lua hears the pointers there through the component `pointer2d`.",
+            "haylen/2d/nodes/ShapePool2D.hpp": "A C++ plugin gives the nodes of 2D shapes of its own with it, and Lua names them by the shape `body` of the component `pointer2d`.",
+            "haylen/nodes/PointerView.hpp": "The renderer of a C++ plugin casts the pointers of the screen through its views with it, and Lua hears them through the components `pointer2d` and `pointer3d`.",
+            "haylen/nodes/ScreenPointers.hpp": "The renderer of a C++ plugin adds its views to the pointers of the screen with it, and Lua hears them through the components `pointer2d` and `pointer3d`.",
             "haylen/2d/graphics/SceneTransition2D.hpp": "The 2D renderer offers its transitions to the scene manager by name, which Lua names in the options of a change of scene.",
             "haylen/2d/navigation/CrowdBackend2D.hpp": "A backend of 2D navigation implements it for the crowds of its meshes, and Lua moves those crowds through `Crowd2D`, which calls it.",
             "haylen/2d/navigation/NavMeshBackend2D.hpp": "A backend of 2D navigation implements it for the meshes it builds, and Lua walks those meshes through `NavMesh2D`, which calls it.",

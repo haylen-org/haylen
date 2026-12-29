@@ -182,6 +182,26 @@ scene.push({
 })
 ```
 
+#### pointer2d
+
+Hears the pointers over what its node and the nodes below it draw, up to those with a `pointer2d` of their own, as the [guide of pointers over nodes](../2d/pointer.md) explains. The function [`graphics2d.pointer`](graphics2d.md#graphics2dpointercomponent) returns the [`Pointer2D`](graphics2d.md#pointer2d) that tells its events.
+
+| Property | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `interactive` | boolean | `true` | Whether it hears pointers. While it is `false`, the nearest `pointer2d` above it hears them. |
+| `capture` | boolean | `false` | Whether it keeps the pointer from the gameplay, which a component that drags or pinches does by itself. |
+| `shape` | string | `'content'` | What a pointer meets: `'content'`, what the nodes draw, `'rect'` or `'circle'` around the `offset`, or `'body'`, the shapes of the `body2d` of the node. |
+| `offset` | Vec2 | `(0, 0)` | The middle of the rectangle or the circle, in the space of the node. |
+| `size` | Vec2 | `(32, 32)` | The size of the rectangle, whose `x` is the diameter of the circle. |
+| `drag` | string | `'none'` | How a drag moves the node: `'none'`, `'view'`, wherever the pointer goes, or `'axis'`, along `direction`. The left button of the mouse, a finger and a pen drag. |
+| `direction` | Vec2 | `(1, 0)` | The axis of a drag, of any length above 0. |
+| `space` | string | `'world'` | Whether `direction` is one of the `'world'` or of the node as the drag starts, `'local'`. |
+| `snap` | number | `0` | The steps of a drag in units of the world, or 0 for none. |
+| `moves` | boolean | `true` | Whether a drag moves the node, or only tells how far it travelled. |
+| `pinch` | boolean | `false` | Whether two fingers pinch it. |
+
+A `direction` without a length raises `The direction of a "pointer2d" component must be a finite vector with a length.`, a `snap` below 0 raises `The "snap" of a "pointer2d" component must be a finite number of units of 0 or more.`, a `size` of 0 or less raises `The "size" of a "pointer2d" component must be a finite vector above 0 on both axes.`, and an `offset` that is not finite raises `The "offset" of a "pointer2d" component must be a finite vector.`.
+
 #### listener2d
 
 Places the listener of the audio at the world position of its node after the scenes update, with its right along the world rotation of the node, where a node that a negative scale mirrors keeps left and right as they were, whichever mixer the app plays through. A tree places the listener from one node in a frame, the first whose listener is on. The engine registers it when the app has audio.

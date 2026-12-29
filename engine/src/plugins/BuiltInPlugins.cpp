@@ -37,6 +37,7 @@
 #include "net/HttpInterceptorChainPlugin.hpp"
 #include "net/NetworkToolsPlugin.hpp"
 #include "net/Quic.hpp"
+#include "nodes/PointersPlugin.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeRepliesService.hpp"
 #include "platform/ReturnHoldPlugin.hpp"
@@ -129,6 +130,7 @@ void BuiltInPlugins::addAll(core::PluginSet& set, const core::Engine::Setup& set
     addLinked(set, linked, "haylen.physics3d");
     addLinked(set, linked, "haylen.physics3d.jolt");
     set.addBuiltIn(std::make_unique<ui::UiPlugin>());
+    set.addBuiltIn(std::make_unique<nodes::PointersPlugin>());
     addLinked(set, linked, "haylen.graphics3d");
     addLinked(set, linked, "haylen.terrain3d");
     addLinked(set, linked, "haylen.procedural3d");

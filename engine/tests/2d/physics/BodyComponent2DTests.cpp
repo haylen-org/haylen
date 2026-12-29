@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/ui/input/PointerEvent.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
@@ -85,6 +87,19 @@ TEST_F(BodyComponent2DTest, MovesTheNodesOfItsBodies) {
     ASSERT_TRUE(liftBody.has_value());
     EXPECT_NEAR(liftBody->getPosition().y, 150.0F, 0.1F);
     EXPECT_THROW(static_cast<void>(physics().findBody(tree->add({}).addComponent(nodes().getComponentTypes().find("sprite2d")))), std::invalid_argument);
+}
+
+// A `pointer2d` component with the shape `body` hears a pointer where a shape of the body of its node is, and nowhere before the body built.
+TEST_F(BodyComponent2DTest, GivesItsShapeToThePointerOfItsNode) {
+    const nodes::Component coin = addBody({100.0F, 50.0F}, {{"type", "static"}, {"shape", "circle"}, {"size", {40.0F, 40.0F}}});
+    const graphics2d::Graphics2DPlugin& graphics = app.engine().getService<graphics2d::Graphics2DPlugin>();
+    static_cast<void>(coin.getNode().addComponent(graphics.getPointerType(), {{"shape", "body"}}));
+    const ui::PointerEvent press{.kind = ui::PointerEvent::Kind::Down};
+    EXPECT_FALSE(graphics.point(*tree, press, {100.0F, 50.0F}));
+    run(2);
+    EXPECT_FALSE(graphics.point(*tree, press, {118.0F, 68.0F}));
+    EXPECT_FALSE(graphics.point(*tree, press, {1.0e9F, 50.0F}));
+    EXPECT_TRUE(graphics.point(*tree, press, {112.0F, 60.0F}));
 }
 
 // A display faster than the steps plays several frames between two steps, and the body arrives at its node in each step instead of passing it.

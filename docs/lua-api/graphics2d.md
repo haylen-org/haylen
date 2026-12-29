@@ -80,6 +80,8 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.addTextIcon(name, texture, options)`](#graphics2daddtexticonname-texture-options) | A connection that removes the icon | [RichText](#richtext) |
 | [`graphics2d.textEffectNames()`](#graphics2dtexteffectnames) | The names of the registered text effects | [RichText](#richtext) |
 | [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice2d) |
+| [`graphics2d.pointer(component)`](#graphics2dpointercomponent) | The pointers over a node | [Pointer2D](#pointer2d) |
+| [`graphics2d.point(tree, position, kind, options)`](#graphics2dpointtree-position-kind-options) | Whether a node takes a pointer that the app aims | [Pointer2D](#pointer2d) |
 | [`graphics2d.sprite(component)`](#graphics2dspritecomponent) | A copy of the sprite of a node | [Components of nodes](#components-of-nodes) |
 | [`graphics2d.setSprite(component, sprite)`](#graphics2dsetspritecomponent-sprite) | Nothing | [Components of nodes](#components-of-nodes) |
 | [`graphics2d.setTexture(component, texture)`](#graphics2dsettexturecomponent-texture) | Nothing | [Components of nodes](#components-of-nodes) |
@@ -2923,6 +2925,77 @@ local rig = graphics2d.newCameraRig('rail', graphics2d.newCamera(), {rail = {0, 
 print(rig:project(500, 100))
 ```
 
+## Pointer2D
+
+The pointers over a node with a [`pointer2d`](nodes2d.md#pointer2d) component, which the [guide of pointers over nodes](../2d/pointer.md) explains. Every method and property but `component` raises a sentence once the node or its component is gone.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `component` | [`Component`](nodes.md#component) | The component `pointer2d`. Read-only. |
+| `hovered` | boolean | Whether the mouse, a pen that hovers or an aim is over it. Read-only. |
+| `pressed` | boolean | Whether a pointer presses it. Read-only. |
+| `dragging` | boolean | Whether a pointer drags it. Read-only. |
+
+### graphics2d.pointer(component)
+
+Returns the `Pointer2D` of a [`Component`](nodes.md#component) of the type `pointer2d`. A component of another type raises `A pointer handle needs a "pointer2d" component.`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local pointer = graphics2d.pointer(lever:addComponent('pointer2d'))
+pointer:on('click', function(event) print(event.node.name) end, {owner = self})
+```
+
+### graphics2d.point(tree, position, kind, options)
+
+Hands the nodes of a [`NodeTree2D`](nodes2d.md#nodetree2d) a pointer that the app aims at the `position`, a point of the world, such as the cursor of a gamepad, and returns whether a node with a `pointer2d` takes it. The `kind` is `'move'`, `'down'`, `'up'`, `'cancel'` or `'leave'`. The nodes lie over each other by their layers and then in the order of the tree.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `id` | integer | `0` | The number of the pointer among those of its device. |
+| `device` | string | `'mouse'` | `'mouse'`, `'touch'` or `'pen'`. |
+| `button` | string | `'left'` | The button that goes down or up. |
+
+### pointer:on(event, listener, options)
+
+Calls the listener with one table for every event of the name and returns a [`Connection`](events.md#connection), which ends with the `owner` of the options. An unknown name raises an error that ends with `(unknown value '<name>')`.
+
+| Event | When |
+| --- | --- |
+| `'enter'`, `'move'`, `'leave'` | A pointer that hovers comes over the component, meets another point or node of it, or goes away. |
+| `'press'`, `'release'` | A pointer presses it and lets go, wherever it is by then. |
+| `'click'` | A press and its release both met the component, without a drag, a pinch or a long press between them. |
+| `'longPress'` | A press rested for the time of the long press of the [gestures](input.md#gestures). No click follows it. |
+| `'dragStart'`, `'drag'`, `'dragEnd'` | A press travelled past the slop on a component whose `drag` is not `'none'`, went on, and ended. |
+| `'pinchStart'`, `'pinch'`, `'pinchEnd'` | Two fingers pressed a component whose `pinch` is `true`, moved, and one of them lifted. |
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `device` | string | `'mouse'`, `'touch'` or `'pen'`. |
+| `id` | integer | The number of the pointer among those of its device. |
+| `button` | string | The mouse button of a press. |
+| `modifiers` | table | The modifier keys held, the booleans `shift`, `control`, `alt` and `super`. |
+| `node` | `Node2D` | The node that the pointer hovers over or clicked, or the one that the press started on for every other event of the press. A component with a `shape` of its own tells its node. |
+| `point` | Vec2 | The point of the world that the event is about: the last one that the pointer met, the grabbed point where a drag took it, or the middle of the fingers of a pinch. |
+| `clicks` | integer | For a click, how many followed each other quickly, 1 for a single one, and 0 for other events. |
+| `cancelled` | boolean | Whether a release, a drag or a pinch ended without the person letting go, such as by `pointer:cancel()` or a node that went off. |
+| `travel`, `delta` | Vec2 | The units of the world that a drag or the middle of a pinch moved since it started and since the last event. |
+| `scale` | number | How far the fingers of a pinch are apart, as a share of where they started, always above 0, and 1 for other events. Fingers that meet in one point keep the last `scale` and `rotation`. |
+| `rotation` | number | How far the fingers of a pinch turned, in radians, clockwise on the screen as the `rotation` of a node. |
+
+A listener may remove the node, cancel the pointer or cast another one.
+
+### pointer:cancel()
+
+Ends every press, drag and pinch on the component as cancelled, and puts a node that a drag moved back where the drag took it. The pointers do nothing more there until they press again.
+
+```lua
+if input.pressed('cancel') and pointer.dragging then
+    pointer:cancel()
+end
+```
+
 ## PixelCanvas2D
 
 A `PixelCanvas2D` renders pixel art at a low resolution and draws it scaled up, scrolling smoothly while every pixel stays whole, as the [rendering guide](../2d/graphics.md#cameras-and-parallax) explains.
@@ -5473,3 +5546,4 @@ These messages come from the functions and methods of the module, besides the er
 | `A tile object uses the tile "<id>", which no tileset of the map holds.` | A `TileMapRenderer2D` met a tile object whose tile no tileset holds. |
 | `The filter function "dropShadow" takes a table, such as {y = 4, blur = 8, color = '#66000000'}.` | The `dropShadow` of a [filter](#filters) is not a table. |
 | `The colors of a gradient are a list of colors.` | The `colors` of a gradient are not a list. |
+| `A pointer handle needs a "pointer2d" component.` | Raised by `graphics2d.pointer`, as its section explains. |

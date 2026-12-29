@@ -53,6 +53,7 @@ class SkeletonComponent2D final : public nodes::ComponentType {
 
         // The area of the regions and meshes of the pose in the space of the node, or nothing without a pose to draw.
         [[nodiscard]] std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const override;
+        [[nodiscard]] Standing getStanding(std::size_t index, const nodes2d::WorldState2D& world) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
       private:

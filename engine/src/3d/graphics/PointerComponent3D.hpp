@@ -111,9 +111,6 @@ class PointerComponent3D final : public nodes::ComponentType, public std::enable
     static constexpr std::array<nodes::Dimension, 1> kDimensions{nodes::Dimension::ThreeD};
 
     std::shared_ptr<NodePointers3D::Shared> shared;
-
-    // The trees that a frame updates, since a listener may add a tree.
-    std::vector<std::shared_ptr<NodePointers3D>> updating;
 };
 
 } // namespace haylen::graphics3d

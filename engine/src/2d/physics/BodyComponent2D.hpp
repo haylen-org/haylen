@@ -13,6 +13,7 @@
 
 #include "2d/physics/TreeWorlds2D.hpp"
 #include "haylen/2d/nodes/Node2D.hpp"
+#include "haylen/2d/nodes/ShapePool2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/BodyEvents2D.hpp"
 #include "haylen/2d/physics/CollisionCategories2D.hpp"
@@ -28,7 +29,6 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentEvents.hpp"
-#include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 
 namespace haylen::physics2d {
@@ -82,7 +82,7 @@ class BodyComponent2D final : public nodes::ComponentType {
         std::optional<Body2D::Transform> goal{};
     };
 
-    class Pool final : public nodes::ComponentPool {
+    class Pool final : public nodes2d::ShapePool2D {
       public:
         Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept;
         ~Pool() override;
@@ -104,6 +104,9 @@ class BodyComponent2D final : public nodes::ComponentType {
         // Makes the shape and the filter of the settings and builds the body again in the next run. Throws `std::invalid_argument` for a number that is not finite, a material that `PhysicsMaterial2D::validate` refuses, a shape that does not make, a category that the app does not name and a static body whose sync is not `type`.
         void apply(std::size_t index) override;
         void run(nodes::Phase phase, const Batch& batch) override;
+
+        // Whether a shape of the body that the component built holds the point.
+        [[nodiscard]] bool holdsPoint(std::size_t index, math::Vec2 point) const override;
 
         [[nodiscard]] const Entry& at(std::size_t index) const noexcept {
             return entries[index];
@@ -167,6 +170,8 @@ class BodyComponent2D final : public nodes::ComponentType {
         core::Connection reportHook;
         std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
+        // The bodies under the last point that a pointer asked for, whose storage the next one reuses.
+        mutable std::vector<Body2D> held;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> building;
         std::vector<std::uint64_t> following;

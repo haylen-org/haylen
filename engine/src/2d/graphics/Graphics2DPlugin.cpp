@@ -18,6 +18,7 @@
 #include "FrameComponent2D.hpp"
 #include "LightComponent2D.hpp"
 #include "OccluderComponent2D.hpp"
+#include "PointerComponent2D.hpp"
 #include "SkeletonComponent2D.hpp"
 #include "SpriteComponent2D.hpp"
 #include "TextComponent2D.hpp"
@@ -26,9 +27,14 @@
 #include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/core/Stages.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/ScreenPointers.hpp"
+#include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -54,6 +60,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(animation2d::SpriteAnimators2DClient::kName, spriteAnimators->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject, core::PluginDefinition::Need::Optional);
     definition.require(text::FontLibrary::kService, fontsObject, core::PluginDefinition::Need::Optional);
+    definition.hook<&Graphics2DPlugin::beginFrame>(core::Stages::kPreUpdate);
 }
 
 void Graphics2DPlugin::start(core::Engine& engine) {
@@ -86,6 +93,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     skeletons = std::make_shared<SkeletonComponent2D>(engine.getTypes());
     lights = std::make_shared<LightComponent2D>(engine.getTypes(), engine.getAssets());
     occluders = std::make_shared<OccluderComponent2D>(engine.getTypes());
+    pointers = std::make_shared<PointerComponent2D>(engine.getTypes());
     if (nodes::NodesPlugin* plugin = engine.findService<nodes::NodesPlugin>()) {
         nodes::ComponentTypes& types = plugin->getComponentTypes();
         types.add(sprites);
@@ -97,6 +105,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
         types.add(skeletons);
         types.add(lights);
         types.add(occluders);
+        types.add(pointers);
     }
 }
 
@@ -129,6 +138,10 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
         composer.removeSource(renderer);
     }
 
+    if (pointers) {
+        pointers->stop();
+    }
+
     screenCanvas.reset();
     spriteAnimators->stop();
     animatedBatches->stop();
@@ -140,12 +153,26 @@ void Graphics2DPlugin::stop(core::Engine& engine) {
     renderer.stop();
 }
 
+// The pointers of the screen come from a plugin that starts after the UI, and so after this one.
+void Graphics2DPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+    const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
+    pointers->beginFrame(engine.findService<nodes::ScreenPointers>(), engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getDpiScale());
+}
+
 NodeDrawer2D::Result Graphics2DPlugin::drawTree(nodes2d::NodeTree2D& tree) {
     return drawer.draw(renderer, tree);
 }
 
 math::Color Graphics2DPlugin::illuminate(nodes2d::NodeTree2D& tree, math::Color ambient, math::Vec2 point, const LightQuery& query) {
     return nodeLights->illuminate(tree, ambient, point, query);
+}
+
+std::shared_ptr<const nodes::ComponentType> Graphics2DPlugin::getPointerType() const noexcept {
+    return pointers;
+}
+
+bool Graphics2DPlugin::point(nodes2d::NodeTree2D& tree, const ui::PointerEvent& event, math::Vec2 point) const {
+    return pointers->point(tree, event, point);
 }
 
 void Graphics2DPlugin::setTexture(const nodes::Component& component, const graphics::Texture& texture) const {

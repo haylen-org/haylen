@@ -30,6 +30,7 @@ set(HAYLEN_LUA_SOURCES
   src/2d/graphics/Parallax2DBinding.cpp
   src/2d/graphics/Path2DBinding.cpp
   src/2d/graphics/PixelCanvas2DBinding.cpp
+  src/2d/graphics/Pointer2DBinding.cpp
   src/2d/graphics/PolygonShape2DBinding.cpp
   src/2d/graphics/RichText2DBinding.cpp
   src/2d/graphics/SpriteBatch2DBinding.cpp

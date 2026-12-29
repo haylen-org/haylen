@@ -40,6 +40,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/PartMaskTests.cpp
   2d/graphics/Path2DTests.cpp
   2d/graphics/Paths2DServiceTests.cpp
+  2d/graphics/Pointer2DTests.cpp
   2d/graphics/PolygonPainter2DTests.cpp
   2d/graphics/PolygonShape2DTests.cpp
   2d/graphics/Renderer2DPlacementTests.cpp

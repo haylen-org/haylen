@@ -119,6 +119,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/ScreenPointers.hpp"
 #include "haylen/nodes/World.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Displays.hpp"
@@ -284,7 +285,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     }
 
     if (ui::Ui* ui = engine.findService<ui::Ui>()) {
-        worldPointers = std::make_shared<WorldPointers3D>(engine, *ui, getLifetime());
+        worldPointers = std::make_shared<WorldPointers3D>(engine, engine.findService<nodes::ScreenPointers>());
         panels = std::make_shared<GuiPanels3D>(engine, *ui, billboards, worldPointers, getLifetime());
         guiPanels = std::make_shared<GuiPanelComponent3D>(engine.getTypes(), mesh, panels);
     }
@@ -866,7 +867,6 @@ void Graphics3DPlugin::renderOverlay(core::Engine& engine, const core::Plugin::S
     }
 
     if (panels && engine.isDrawing()) {
-        worldPointers->endViews();
         if (!panels->endViews()) {
             engine.getFrames().markIncomplete();
         }
@@ -889,10 +889,6 @@ void Graphics3DPlugin::finishFrame(core::Engine& engine, const core::Plugin::Sta
 void Graphics3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::StageContext&) {
     if (indexHold && !shaders->isWaitingForIndex()) {
         indexHold.reset();
-    }
-
-    if (worldPointers) {
-        worldPointers->settle();
     }
 
     const bool settled = panels && panels->settle();

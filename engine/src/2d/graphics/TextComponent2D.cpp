@@ -151,6 +151,10 @@ std::optional<DrawablePool2D::Bounds> TextComponent2D::Pool::getBounds(std::size
     return Bounds{.content = entry.bounds, .drawn = {area.x - reach.x, area.y - reach.y, area.width + reach.x * 2.0F, area.height + reach.y * 2.0F}};
 }
 
+DrawablePool2D::Standing TextComponent2D::Pool::getStanding(std::size_t index, const nodes2d::WorldState2D& world) const {
+    return {.layer = entries[index].settings.layer + world.layer, .depth = world.depth, .y = world.transform.getTranslation().y + world.sortOffset};
+}
+
 // The text turns and scales with its node, and the world color multiplies its colors and the alpha of its outline and shadow.
 void TextComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
     Entry& entry = entries[index];

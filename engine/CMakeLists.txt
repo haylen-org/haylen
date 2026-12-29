@@ -143,6 +143,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/NineSlice2D.cpp
   src/2d/graphics/NodeDrawer2D.cpp
   src/2d/graphics/NodeLights2D.cpp
+  src/2d/graphics/NodePointers2D.cpp
   src/2d/graphics/OccluderComponent2D.cpp
   src/2d/graphics/Parallax2D.cpp
   src/2d/graphics/PixelCanvas2D.cpp
@@ -152,6 +153,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Paths2DService.cpp
   src/2d/graphics/OutlineFront2D.cpp
   src/2d/graphics/PathTessellation2D.cpp
+  src/2d/graphics/Pointer2D.cpp
+  src/2d/graphics/PointerComponent2D.cpp
+  src/2d/graphics/PointerTarget2D.cpp
   src/2d/graphics/PolygonMesh2D.cpp
   src/2d/graphics/PolygonPainter2D.cpp
   src/2d/graphics/PolygonShape2D.cpp
@@ -983,6 +987,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/NodeSerializer.cpp
   src/nodes/NodeTree.cpp
   src/nodes/NodesPlugin.cpp
+  src/nodes/PointerClock.cpp
+  src/nodes/PointerView.cpp
+  src/nodes/PointersPlugin.cpp
   src/nodes/Prefab.cpp
   src/nodes/PrefabBuild.cpp
   src/nodes/PrefabContent.cpp
@@ -992,6 +999,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/nodes/PrefabResolver.cpp
   src/nodes/PrefabsService.cpp
   src/nodes/PropertyJson.cpp
+  src/nodes/ScreenPointers.cpp
   src/nodes/TreesService.cpp
   src/nodes/World.cpp
   src/nodes/WorldsService.cpp

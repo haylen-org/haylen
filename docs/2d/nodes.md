@@ -113,6 +113,8 @@ local hero = tree:add({name = 'hero', x = 200, y = 300, components = {listener2d
 
 The component `agent2d` walks a node over the navigation mesh of its world, and `obstacle2d` carves that mesh around a node, as [agents and obstacles on nodes](navigation.md#agents-and-obstacles-on-nodes) shows.
 
+The component `pointer2d` lets a node hear the clicks, hovers, drags and pinches of the person over what it and the nodes below it draw, as [Pointers over nodes](pointer.md) shows.
+
 The component `body2d` gives a node a rigid body of 2D physics. Once the world of the tree has a physics world, which `physics2d.world(world)` gives it, each body builds where its node stands. A falling crate then carries its node and the sprites under it, while a kinematic platform follows the node that a tween moves, as [Bodies made of nodes](physics.md#bodies-made-of-nodes) explains.
 
 ```lua

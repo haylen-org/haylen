@@ -51,6 +51,10 @@ std::optional<DrawablePool2D::Bounds> SkeletonComponent2D::Pool::getBounds(std::
     return Bounds{.content = area, .drawn = area};
 }
 
+DrawablePool2D::Standing SkeletonComponent2D::Pool::getStanding(std::size_t index, const nodes2d::WorldState2D& world) const {
+    return {.layer = entries[index].settings.layer + world.layer, .depth = world.depth, .y = world.transform.getTranslation().y + world.sortOffset};
+}
+
 // The pose lies in the space of its node, so it draws through the world transform and the tint of the node.
 void SkeletonComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
     const Entry& entry = entries[index];
