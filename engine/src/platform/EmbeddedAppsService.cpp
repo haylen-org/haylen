@@ -183,10 +183,8 @@ EmbeddedRuntime::Options EmbeddedAppsService::readOptions(const EmbeddedAppsClie
         settings.budget.time = taken ? std::chrono::round<std::chrono::milliseconds>(time) : std::chrono::milliseconds{0};
     }
 
-    if (options.memoryBudget != 0.0) {
-        const double bytes = options.memoryBudget * 1024.0 * 1024.0;
-        const bool taken = bytes >= static_cast<double>(EmbeddedRuntime::kMinBudgetMemory) && bytes <= static_cast<double>(EmbeddedRuntime::kMaxBudgetMemory);
-        settings.budget.memory = taken ? static_cast<std::uint64_t>(bytes) : 0;
+    if (options.memoryBudget != 0) {
+        settings.budget.memory = options.memoryBudget;
     }
 
     if (!options.bus.empty()) {
