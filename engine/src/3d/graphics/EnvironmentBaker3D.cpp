@@ -53,9 +53,10 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         const bool airChanged = options.atmosphere != baked.atmosphere || options.clouds != baked.clouds;
         const bool painted = options.sky == lighting3d::Environment3D::Sky::Gradient;
         const bool gradientChanged = painted && options.gradient != baked.gradient;
-        const bool valuesChanged = options.values != baked.values || ((shaded || painted) && options.intensity != baked.intensity);
-        const bool skyChanged = entry.bakedVersion == 0 || reloaded || options.shader != baked.shader || valuesChanged || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || airChanged || options.intensity != baked.intensity || options.resolution != baked.resolution;
-        const bool ambientChanged = skyChanged || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
+        const bool valuesChanged = options.values != baked.values;
+        const bool skyChanged = entry.bakedVersion == 0 || reloaded || options.shader != baked.shader || valuesChanged || options.sky != baked.sky || options.color != baked.color || options.texture != baked.texture || options.faces != baked.faces || options.gradient != baked.gradient || airChanged || options.resolution != baked.resolution;
+        const bool dimsColor = options.ambient == lighting3d::Environment3D::Ambient::Sky && !takesSkyLight(options) && options.intensity != baked.intensity;
+        const bool ambientChanged = skyChanged || dimsColor || options.ambient != baked.ambient || options.ambientColor != baked.ambientColor || options.groundColor != baked.groundColor || options.ambientHarmonics != baked.ambientHarmonics;
         entry.baked = options;
         entry.bakedVersion = environment.getVersion();
         entry.shaderVersion = shaded ? options.shader.getVersion() : 0U;
@@ -67,12 +68,18 @@ std::optional<EnvironmentBaker3D::Bake> EnvironmentBaker3D::request(const lighti
         }
 
         if (follows) {
-            entry.light = getSkyLight(entry);
             entry.skyMoved = entry.skyMoved || airChanged || gradientChanged || valuesChanged;
         } else if (skyChanged) {
             takeSight(entry, place);
             prepareImages(entry, options.resolution);
             entry.bakesSky = true;
+            ++entry.revision;
+        }
+
+        // The cubes and the harmonics hold the sky at an intensity of 1, so a sky that fades bakes nothing and shows its new brightness at once.
+        const float light = getSkyLight(entry);
+        if (light != entry.light) {
+            entry.light = light;
             ++entry.revision;
         }
 
@@ -364,7 +371,7 @@ void EnvironmentBaker3D::takeSight(Entry& entry, const SkySight3D& sight) {
 
 float EnvironmentBaker3D::getSkyLight(const Entry& entry) noexcept {
     const lighting3d::Environment3D::Options& options = entry.baked;
-    return options.sky == lighting3d::Environment3D::Sky::Atmosphere ? AirOptics3D(options.atmosphere).getScale(entry.sight) * options.intensity : 1.0F;
+    return options.sky == lighting3d::Environment3D::Sky::Atmosphere ? AirOptics3D(options.atmosphere).getScale(entry.sight) * options.intensity : options.intensity;
 }
 
 bool EnvironmentBaker3D::hasPassed(const Entry& entry, double seconds) noexcept {
@@ -429,8 +436,8 @@ bool EnvironmentBaker3D::hasJumped(const lighting3d::Environment3D::Options& bef
     float brightest = 0.0F;
     float change = 0.0F;
     for (const auto& [from, to] : changes) {
-        const std::array<float, 4> last = toLinear(from, before.intensity);
-        const std::array<float, 4> next = toLinear(to, now.intensity);
+        const std::array<float, 4> last = toLinear(from, 1.0F);
+        const std::array<float, 4> next = toLinear(to, 1.0F);
         for (std::size_t channel = 0; channel < 3; ++channel) {
             brightest = std::max({brightest, last[channel], next[channel]});
             change = std::max(change, std::abs(next[channel] - last[channel]));
@@ -640,7 +647,7 @@ void EnvironmentBaker3D::drawSource(const Entry& entry, int face, const AirTable
     if (options.sky == Sky::Shader) {
         beginPass(entry.source.get(), 0, face, entry.resolution, gpu::Device::Load::Clear);
         if (skyShaders.getFaceState(options.shader, kFormat) == gpu::Device::PipelineState::Ready) {
-            skyShaders.drawFace(options.shader, options.values, {.time = entry.sight.time, .lights = true, .bodies = entry.sight.bodies}, face, entry.resolution, options.intensity, kFormat);
+            skyShaders.drawFace(options.shader, options.values, {.time = entry.sight.time, .lights = true, .bodies = entry.sight.bodies}, face, entry.resolution, 1.0F, kFormat);
         }
 
         composer.endPass();
@@ -655,7 +662,7 @@ void EnvironmentBaker3D::drawSource(const Entry& entry, int face, const AirTable
         bindings.textures[0] = texture.getResource()->getImage();
         bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear, .wrapU = options.sky == Sky::Panorama ? graphics::Texture::Wrap::Repeat : graphics::Texture::Wrap::Clamp, .mipmaps = true});
         gpu.applyBindings(bindings);
-        const SourceBlock block{.settings = {options.intensity, texture.isSampledEncoded() ? 1.0F : 0.0F, 1.0F, 0.0F}};
+        const SourceBlock block{.settings = {1.0F, texture.isSampledEncoded() ? 1.0F : 0.0F, 1.0F, 0.0F}};
         gpu.applyUniforms(kProgramBlock, std::as_bytes(std::span(&block, 1)));
     } else if (options.sky == Sky::Atmosphere) {
         beginFace(entry.source.get(), 0, face, entry.resolution, getPipeline(getSourceProgram(options)));
@@ -675,7 +682,7 @@ void EnvironmentBaker3D::applyAnalyticBindings(const lighting3d::Environment3D::
     const lighting3d::Environment3D::Gradient& gradient = options.gradient;
     const float kind = options.sky == Sky::Gradient ? 1.0F : options.sky == Sky::Studio ? 2.0F : options.sky == Sky::Debug ? 3.0F : 0.0F;
     AnalyticBlock block{
-        .settings = {kind, options.intensity, 0.0F, 0.0F},
+        .settings = {kind, 1.0F, 0.0F, 0.0F},
         .color = toLinear(options.color, 1.0F),
         .zenith = toLinear(gradient.zenithColor, 1.0F),
         .horizon = toLinear(gradient.horizonColor, 1.0F),
