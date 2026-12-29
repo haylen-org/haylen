@@ -38,9 +38,9 @@ class EmbeddedRuntimeBinding final {
     enum class Event : std::uint8_t {
         Log,
         Error,
-        Status,
+        StateChanged,
         Message,
-        Window,
+        WindowChanged,
         Quit,
     };
 
@@ -93,7 +93,7 @@ class EmbeddedRuntimeBinding final {
 
     static int id(lua_State* L);
     static int focused(lua_State* L);
-    static int status(lua_State* L);
+    static int state(lua_State* L);
     static int destroyed(lua_State* L);
     static int texture(lua_State* L);
     static int width(lua_State* L);
@@ -125,7 +125,7 @@ template <> struct EnumNames<haylen::lua::platform::EmbeddedRuntimeBinding::Host
 };
 
 template <> struct EnumNames<haylen::lua::platform::EmbeddedRuntimeBinding::Event> : EnumTable<haylen::lua::platform::EmbeddedRuntimeBinding::Event> {
-    static constexpr std::array<Entry, 6> kNames{{{"log", Value::Log}, {"error", Value::Error}, {"status", Value::Status}, {"message", Value::Message}, {"window", Value::Window}, {"quit", Value::Quit}}};
+    static constexpr std::array<Entry, 6> kNames{{{"log", Value::Log}, {"error", Value::Error}, {"stateChanged", Value::StateChanged}, {"message", Value::Message}, {"windowChanged", Value::WindowChanged}, {"quit", Value::Quit}}};
 };
 
 } // namespace haylen::core

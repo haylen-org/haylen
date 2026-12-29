@@ -145,7 +145,7 @@ class EmbeddedRuntimeTest : public ::testing::Test {
 
 TEST_F(EmbeddedRuntimeTest, RunsTheAppInsideTheFramesOfTheAppAroundIt) {
     const std::shared_ptr<EmbeddedRuntime> runtime = create();
-    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Stopped);
+    EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Stopped);
     EXPECT_EQ(runtime->getTexture().getWidth(), 640);
     EXPECT_EQ(runtime->getTexture().getHeight(), 360);
 
@@ -153,7 +153,7 @@ TEST_F(EmbeddedRuntimeTest, RunsTheAppInsideTheFramesOfTheAppAroundIt) {
     ASSERT_NE(runtime->getEngine(), nullptr);
     EXPECT_TRUE(runtime->getEngine()->isEmbedded());
     EXPECT_FALSE(app.engine().isEmbedded());
-    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
+    EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Running);
 
     app.frames(5);
     EXPECT_GE(updates, 4);
@@ -260,7 +260,7 @@ TEST_F(EmbeddedRuntimeTest, QuitsAloneWithItsStatus) {
     ASSERT_TRUE(app.frameUntil([&status] { return status.has_value(); }));
     EXPECT_EQ(*status, 3);
     EXPECT_EQ(runtime->getExitStatus(), 3);
-    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Stopped);
+    EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Stopped);
     EXPECT_EQ(runtime->getEngine(), nullptr);
     EXPECT_TRUE(app.engine().isRunning());
 }
@@ -319,7 +319,7 @@ TEST_F(EmbeddedRuntimeTest, RestartsAsTheAppAroundItHearsAMessage) {
     ASSERT_EQ(heard.size(), 2U);
     EXPECT_EQ(heard.back().first, "score");
     EXPECT_EQ(heard.back().second, 7);
-    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
+    EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Running);
 }
 
 // A plugin runs the app of a package that it keeps itself, hears what the app tells, shows its texture and talks to a plugin of the app, through the contract alone.
@@ -450,7 +450,7 @@ TEST_F(EmbeddedRuntimeTest, SendsTheAppToTheBackgroundWhilePaused) {
 
     runtime->setPaused(true);
     app.frames(2);
-    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Paused);
+    EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Paused);
     EXPECT_EQ(backgrounds, 1);
 }
 
@@ -570,7 +570,7 @@ TEST_F(EmbeddedRuntimeTest, ReportsWhatTheAppAsksOfItsWindow) {
     // clang-format on
     const std::shared_ptr<EmbeddedRuntime> runtime = create(R"({"name": "Test Child", "identifier": "com.haylen.app.child", "orientation": "portrait"})");
     // clang-format off
-    runtime->windowRequested.connect([&](const EmbeddedRuntime::WindowRequests& requests) {
+    runtime->windowChanged.connect([&](const EmbeddedRuntime::WindowRequests& requests) {
         titles.push_back(requests.title);
         orientations.push_back(requests.orientation);
     });
@@ -825,7 +825,7 @@ TEST_F(EmbeddedRuntimeTest, RunsItsQueuedWorkWhileTheAppAroundItDrawsNothing) {
     }
 
     EXPECT_EQ(app.engine().getError(), nullptr);
-    EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
+    EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Running);
 }
 
 // Many apps start, play and end next to each other, and none of them leaves an object behind.
@@ -846,7 +846,7 @@ TEST_F(EmbeddedRuntimeTest, RunsManyAppsAgainAndAgain) {
         app.frames(4);
         EXPECT_GE(updates, kApps * 3);
         for (const std::shared_ptr<EmbeddedRuntime>& runtime : runtimes) {
-            EXPECT_EQ(runtime->getStatus(), EmbeddedRuntime::Status::Running);
+            EXPECT_EQ(runtime->getState(), EmbeddedRuntime::State::Running);
             runtime->stop();
             EXPECT_TRUE(runtime->getLeaks().empty()) << runtime->getLeaks().front().name;
         }

@@ -263,13 +263,13 @@ int EmbeddedRuntimeBinding::runCommandAsync(lua_State* L) {
     return 1;
 }
 
-// Listens with `runtime:on(event, function, {owner})` to `log`, `error`, `status`, `message`, `window` and `quit`, as the reference of `haylen.embedded` describes.
+// Listens with `runtime:on(event, function, {owner})` to `log`, `error`, `stateChanged`, `message`, `windowChanged` and `quit`, as the reference of `haylen.embedded` describes.
 int EmbeddedRuntimeBinding::on(lua_State* L) {
     EmbeddedRuntime& runtime = lua::Userdata::check<EmbeddedRuntime>(L, 1);
     const auto name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<Event> event = haylen::core::EnumNames<Event>::fromName(name);
     if (!event) {
-        throw std::runtime_error(std::format("The embedded app has no event \"{}\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".", name));
+        throw std::runtime_error(std::format("The embedded app has no event \"{}\". Its events are \"log\", \"error\", \"stateChanged\", \"message\", \"windowChanged\" and \"quit\".", name));
     }
 
     const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
@@ -296,8 +296,8 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
-    } else if (event == Event::Status) {
-        connection = runtime.statusChanged.connect([function, main](EmbeddedRuntime::Status value) {
+    } else if (event == Event::StateChanged) {
+        connection = runtime.stateChanged.connect([function, main](EmbeddedRuntime::State value) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
                     lua::Stack::push(main, value);
@@ -314,8 +314,8 @@ int EmbeddedRuntimeBinding::on(lua_State* L) {
                 }
             });
         }, {.owner = listener.lifetime});
-    } else if (event == Event::Window) {
-        connection = runtime.windowRequested.connect([function, main](const EmbeddedRuntime::WindowRequests& requests) {
+    } else if (event == Event::WindowChanged) {
+        connection = runtime.windowChanged.connect([function, main](const EmbeddedRuntime::WindowRequests& requests) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
                     pushRequests(main, requests);
@@ -348,8 +348,8 @@ int EmbeddedRuntimeBinding::focused(lua_State* L) {
     return 1;
 }
 
-int EmbeddedRuntimeBinding::status(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).getStatus());
+int EmbeddedRuntimeBinding::state(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<EmbeddedRuntime>(L, 1).getState());
     return 1;
 }
 
@@ -525,7 +525,7 @@ int EmbeddedRuntimeBinding::open(lua_State* L) {
 
 void EmbeddedRuntimeBinding::install(lua_State* L) {
     EmbeddedRecordingBinding::install(L);
-    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &lua::Binding::native<&id>).property("focused", &lua::Binding::native<&focused>).property("status", &lua::Binding::native<&status>).property("destroyed", &lua::Binding::native<&destroyed>).property("texture", &lua::Binding::native<&texture>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("pixelDensity", &lua::Binding::native<&pixelDensity>).property("safeArea", &lua::Binding::native<&safeArea>).property("exitStatus", &lua::Binding::native<&exitStatus>).property("title", &lua::Binding::native<&title>).property("fullscreen", &lua::Binding::native<&fullscreen>).property("cursor", &lua::Binding::native<&cursor>).property("mouseMode", &lua::Binding::native<&mouseMode>).property("orientation", &lua::Binding::native<&orientation>).property("recording", &lua::Binding::native<&recording>).property("playing", &lua::Binding::native<&playing>).property("leaks", &lua::Binding::native<&leaks>).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("startRecording", &lua::Binding::native<&startRecording>).function("stopRecording", &lua::Binding::native<&stopRecording>).function("playAsync", &lua::Binding::native<&playAsync>).function("stopPlaying", &lua::Binding::native<&stopPlaying>).function("runCommandAsync", &lua::Binding::native<&runCommandAsync>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<EmbeddedRuntime>>).install();
+    lua::ClassBuilder<EmbeddedRuntime>(L).property("id", &lua::Binding::native<&id>).property("focused", &lua::Binding::native<&focused>).property("state", &lua::Binding::native<&state>).property("destroyed", &lua::Binding::native<&destroyed>).property("texture", &lua::Binding::native<&texture>).property("width", &lua::Binding::native<&width>).property("height", &lua::Binding::native<&height>).property("pixelDensity", &lua::Binding::native<&pixelDensity>).property("safeArea", &lua::Binding::native<&safeArea>).property("exitStatus", &lua::Binding::native<&exitStatus>).property("title", &lua::Binding::native<&title>).property("fullscreen", &lua::Binding::native<&fullscreen>).property("cursor", &lua::Binding::native<&cursor>).property("mouseMode", &lua::Binding::native<&mouseMode>).property("orientation", &lua::Binding::native<&orientation>).property("recording", &lua::Binding::native<&recording>).property("playing", &lua::Binding::native<&playing>).property("leaks", &lua::Binding::native<&leaks>).function("start", &lua::Binding::native<&start>).function("stop", &lua::Binding::native<&stop>).function("restart", &lua::Binding::native<&restart>).function("pause", &lua::Binding::native<&pause>).function("resume", &lua::Binding::native<&resume>).function("destroy", &lua::Binding::native<&destroy>).function("resize", &lua::Binding::native<&resize>).function("send", &lua::Binding::native<&send>).function("captureAsync", &lua::Binding::native<&capture>).function("startRecording", &lua::Binding::native<&startRecording>).function("stopRecording", &lua::Binding::native<&stopRecording>).function("playAsync", &lua::Binding::native<&playAsync>).function("stopPlaying", &lua::Binding::native<&stopPlaying>).function("runCommandAsync", &lua::Binding::native<&runCommandAsync>).function("on", &lua::Binding::native<&on>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<EmbeddedRuntime>>).install();
     lua::Binding::preload(L, "haylen.embedded", &lua::Binding::native<&open>);
 }
 

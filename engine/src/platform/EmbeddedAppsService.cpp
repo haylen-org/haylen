@@ -129,7 +129,7 @@ EmbeddedAppsClient::State EmbeddedAppsService::getState(HaylenHandle app) {
     const EmbeddedRuntime::WindowRequests& requests = runtime->getWindowRequests();
     const math::Insets& area = runtime->getSafeArea();
     return {
-        .status = core::ContractEnums::convert<EmbeddedAppsClient::Status>(runtime->getStatus(), "status of an embedded app"),
+        .status = core::ContractEnums::convert<EmbeddedAppsClient::Status>(runtime->getState(), "status of an embedded app"),
         .id = runtime->getId(),
         .surface = {.size = runtime->getSize(), .pixelDensity = runtime->getPixelDensity(), .safeArea = {.left = area.left, .top = area.top, .right = area.right, .bottom = area.bottom}},
         .focused = runtime->isFocused(),
@@ -211,7 +211,7 @@ void EmbeddedAppsService::follow(const std::shared_ptr<App>& app) {
     const std::weak_ptr<App> heard = app;
     const core::Lifetime lifetime = app->lifetime.getLifetime();
     // clang-format off
-    runtime.statusChanged.connect([heard](EmbeddedRuntime::Status) { tell(heard, {.kind = Kind::Status}); }, {.owner = lifetime});
+    runtime.stateChanged.connect([heard](EmbeddedRuntime::State) { tell(heard, {.kind = Kind::Status}); }, {.owner = lifetime});
     runtime.logged.connect([heard](const EmbeddedRuntime::LogLine& line) {
         tell(heard, {.kind = Kind::Log, .text = line.text, .level = core::ContractEnums::convert<core::LogClient::Level>(line.level, "level of a line")});
     }, {.owner = lifetime});
@@ -224,7 +224,7 @@ void EmbeddedAppsService::follow(const std::shared_ptr<App>& app) {
         const std::string text = data.dump();
         tell(heard, {.kind = Kind::Message, .name = name, .data = text});
     }, {.owner = lifetime});
-    runtime.windowRequested.connect([heard](const EmbeddedRuntime::WindowRequests&) { tell(heard, {.kind = Kind::Window}); }, {.owner = lifetime});
+    runtime.windowChanged.connect([heard](const EmbeddedRuntime::WindowRequests&) { tell(heard, {.kind = Kind::Window}); }, {.owner = lifetime});
     runtime.quit.connect([heard](std::uint8_t) { tell(heard, {.kind = Kind::Quit}); }, {.owner = lifetime});
     // clang-format on
 }

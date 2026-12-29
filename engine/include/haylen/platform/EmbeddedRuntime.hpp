@@ -37,7 +37,7 @@ namespace haylen::platform {
 class EmbeddedRuntime final {
   public:
     // Whether the app runs: stopped, before it started or after it quit, failed to start or was stopped, running, or paused in the background, where it runs as its lifecycle options in `haylen.json` say an app in the background runs.
-    enum class Status : std::uint8_t {
+    enum class State : std::uint8_t {
         Stopped,
         Running,
         Paused,
@@ -153,7 +153,7 @@ class EmbeddedRuntime final {
     // Ends the frame that the app drew once the app around it submitted its own, which does nothing for a frame that drew nothing.
     void completeFrame();
 
-    [[nodiscard]] Status getStatus() const noexcept;
+    [[nodiscard]] State getState() const noexcept;
 
     // The number that names the app among the embedded apps of the app around it, such as in the property `runtime` of a `runtimeView`, which no other embedded app of that app takes.
     [[nodiscard]] std::uint64_t getId() const noexcept;
@@ -178,10 +178,10 @@ class EmbeddedRuntime final {
     // An error that stopped the app, with the phase it happened in, such as `startup`, `lifecycle` or `frame`, which its error screen shows in its texture.
     core::Signal<const core::AppError&, std::string_view> failed;
 
-    core::Signal<Status> statusChanged;
+    core::Signal<State> stateChanged;
 
     // The app changed what it asks of its window, such as fullscreen, which the app around it applies to the view that shows the app, such as the whole screen for a fullscreen app.
-    core::Signal<const WindowRequests&> windowRequested;
+    core::Signal<const WindowRequests&> windowChanged;
 
     // A message that the app sends through `haylen.platform.EmbeddedHost`.
     core::Signal<std::string_view, const core::Json&> messageReceived;
@@ -190,7 +190,7 @@ class EmbeddedRuntime final {
     core::Signal<std::uint8_t> quit;
 
   private:
-    struct State;
+    struct Internals;
 
     void open(std::shared_ptr<io::Package> source);
     void reopen(std::shared_ptr<io::Package> source);
@@ -207,19 +207,19 @@ class EmbeddedRuntime final {
     void failCommands();
     void findLeaks();
     void settle();
-    void setStatus(Status value);
+    void setState(State value);
     void followFocus(bool before);
     void followSuspension(bool before);
     void report();
 
-    std::unique_ptr<State> state;
+    std::unique_ptr<Internals> state;
 };
 
 } // namespace haylen::platform
 
 namespace haylen::core {
 
-template <> struct EnumNames<haylen::platform::EmbeddedRuntime::Status> : EnumTable<haylen::platform::EmbeddedRuntime::Status> {
+template <> struct EnumNames<haylen::platform::EmbeddedRuntime::State> : EnumTable<haylen::platform::EmbeddedRuntime::State> {
     static constexpr std::array<Entry, 3> kNames{{{"stopped", Value::Stopped}, {"running", Value::Running}, {"paused", Value::Paused}}};
 };
 

@@ -36,7 +36,7 @@ class EmbeddedTest : public ::testing::Test {
 
 TEST_F(EmbeddedTest, RunsAnAppWithASurfaceOfItsOwn) {
     runApp("", "{width = 320, height = 180, pixelDensity = 2, safeArea = {left = 0, top = 10, right = 0, bottom = 0}}");
-    EXPECT_EQ(fixture.lua("return runtime.status .. ' ' .. runtime.width .. 'x' .. runtime.height .. ' ' .. runtime.pixelDensity .. ' ' .. runtime.safeArea.top"), "running 320.0x180.0 2.0 10.0");
+    EXPECT_EQ(fixture.lua("return runtime.state .. ' ' .. runtime.width .. 'x' .. runtime.height .. ' ' .. runtime.pixelDensity .. ' ' .. runtime.safeArea.top"), "running 320.0x180.0 2.0 10.0");
     EXPECT_EQ(fixture.lua("return runtime.texture.width .. 'x' .. runtime.texture.height .. ' ' .. tostring(embedded.hosted())"), "640x360 false");
 
     fixture.runLua("runtime:resize(100, 50, {pixelDensity = 1})");
@@ -143,19 +143,19 @@ TEST_F(EmbeddedTest, GoesOnWithTheStateOfBothAppsAfterTheGpuIsLost) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(fixture.lua("return app.lost"), "false true true true");
     EXPECT_EQ(fixture.lua("return app.frames > " + frames), "true");
-    EXPECT_EQ(fixture.lua("return heard[1]:match('^message false true true true (%d+)') ~= nil and runtime.status"), "running");
+    EXPECT_EQ(fixture.lua("return heard[1]:match('^message false true true true (%d+)') ~= nil and runtime.state"), "running");
 }
 
 TEST_F(EmbeddedTest, HearsTheAppQuit) {
     runApp("require('haylen').quit({status = 4})");
     ASSERT_TRUE(heardSomething());
-    EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. runtime.status .. ' ' .. runtime.exitStatus"), "quit 4 stopped 4");
+    EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. runtime.state .. ' ' .. runtime.exitStatus"), "quit 4 stopped 4");
 }
 
 TEST_F(EmbeddedTest, EndsTheAppWithItsOwner) {
     runApp("");
     fixture.runLua("owner = {} other = embedded.newRuntime([[" + directory.getPath().generic_string() + "]], {owner = owner}) other:start()");
-    EXPECT_EQ(fixture.lua("return other.status"), "running");
+    EXPECT_EQ(fixture.lua("return other.state"), "running");
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
@@ -178,7 +178,7 @@ TEST_F(EmbeddedTest, KeepsRunningAnAppThatNoScriptHolds) {
 
 TEST_F(EmbeddedTest, ShowsTheAppInAView) {
     runApp("require('haylen.embedded').on('message', function() require('haylen.window').setTitle('Racer') end)");
-    fixture.runLua("runtime:on('window', function(requests) heard[#heard + 1] = 'window ' .. requests.title .. ' ' .. requests.cursor .. ' ' .. tostring(requests.fullscreen) end) "
+    fixture.runLua("runtime:on('windowChanged', function(requests) heard[#heard + 1] = 'window ' .. requests.title .. ' ' .. requests.cursor .. ' ' .. tostring(requests.fullscreen) end) "
                    "ui = require('haylen.ui') gui = ui.mount(ui.runtimeView{id = 'app', runtime = runtime.id, width = 200, height = 100}) "
                    "runtime:send('rename', {})");
     ASSERT_TRUE(heardSomething());

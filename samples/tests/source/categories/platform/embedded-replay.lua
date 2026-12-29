@@ -91,7 +91,7 @@ function EmbeddedReplay:record()
     self.results:set('record', 'waiting', 'The input of the app records', string.format('The app records for %d seconds. Press it to leave dots.', EmbeddedReplay.seconds))
     self.results:set('play', 'waiting', 'The recording plays to its end', 'The replay starts after the recording.')
     self.results:set('compare', 'waiting', 'Both runs end in the same picture', 'The comparison follows the replay.')
-    if self.app.status ~= 'stopped' then
+    if self.app.state ~= 'stopped' then
         self.app:stop()
     end
     self.app:start()

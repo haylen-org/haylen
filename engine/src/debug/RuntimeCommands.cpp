@@ -27,7 +27,7 @@ std::string RuntimeCommands::describe(core::Engine& engine) {
     std::string text;
     for (const std::shared_ptr<platform::EmbeddedRuntime>& runtime : runtimes) {
         const math::Vec2 size = runtime->getSize();
-        text += std::format("{}{} {}, {} by {} at {}, \"{}\"", text.empty() ? "" : "\n", runtime->getId(), core::EnumNames<platform::EmbeddedRuntime::Status>::name(runtime->getStatus()), size.x, size.y, runtime->getDensity(), runtime->getWindowRequests().title);
+        text += std::format("{}{} {}, {} by {} at {}, \"{}\"", text.empty() ? "" : "\n", runtime->getId(), core::EnumNames<platform::EmbeddedRuntime::State>::name(runtime->getState()), size.x, size.y, runtime->getPixelDensity(), runtime->getWindowRequests().title);
         for (const ObjectAccount::Entry& leak : runtime->getLeaks()) {
             text += std::format("\n  Left {} \"{}\"", leak.count, leak.name);
         }

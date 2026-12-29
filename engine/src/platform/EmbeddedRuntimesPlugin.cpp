@@ -137,7 +137,7 @@ void EmbeddedRuntimesPlugin::setBackground(bool value) {
 void EmbeddedRuntimesPlugin::followWindowFocus(bool value) {
     const Event event{.type = value ? Event::Type::FocusGained : Event::Type::FocusLost};
     for (const std::weak_ptr<EmbeddedRuntime>& entry : runtimes) {
-        if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock(); runtime != nullptr && runtime->isFocused() && runtime->getStatus() == EmbeddedRuntime::Status::Running) {
+        if (const std::shared_ptr<EmbeddedRuntime> runtime = entry.lock(); runtime != nullptr && runtime->isFocused() && runtime->getState() == EmbeddedRuntime::State::Running) {
             runtime->handleEvent(event);
         }
     }

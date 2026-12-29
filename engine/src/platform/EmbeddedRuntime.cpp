@@ -57,7 +57,7 @@
 namespace haylen::platform {
 
 // The services of the process that the engine of the embedded app takes as its own, its window and the surface it draws into, and what its frames hand the app around it.
-struct EmbeddedRuntime::State {
+struct EmbeddedRuntime::Internals {
     struct Failure {
         core::AppError error;
         std::string phase;
@@ -89,7 +89,7 @@ struct EmbeddedRuntime::State {
     // Names the lines of the log after the embedded app, counts the objects that the app makes into its account and gives the frame thread the trace recorder of its engine while the app runs on it, so a trace of either app records the spans of the frame thread of that app alone.
     class Scope final {
       public:
-        explicit Scope(State& value) : state(value), source(&value), counted(value.account), outer(debug::TraceRecorder::getThreadRecorder()) {
+        explicit Scope(Internals& value) : state(value), source(&value), counted(value.account), outer(debug::TraceRecorder::getThreadRecorder()) {
             debug::TraceRecorder::setThreadRecorder(state.traceRecorder);
         }
         ~Scope() {
@@ -101,7 +101,7 @@ struct EmbeddedRuntime::State {
         Scope& operator=(const Scope&) = delete;
 
       private:
-        State& state;
+        Internals& state;
         core::Log::Source source;
         debug::ObjectAccount::Scope counted;
         debug::TraceRecorder* outer;
@@ -119,7 +119,7 @@ struct EmbeddedRuntime::State {
         storage = std::move(told);
     }
 
-    State(core::Engine& owner, std::uint64_t number, Options value) : host(owner), id(number), options(std::move(value)), overlays(&State::getOverlayScale), bridgeHandlers(owner.getKernel().getLifetimes().getClient()), screenOpeners(owner.getKernel().getLifetimes().getClient()) {}
+    Internals(core::Engine& owner, std::uint64_t number, Options value) : host(owner), id(number), options(std::move(value)), overlays(&Internals::getOverlayScale), bridgeHandlers(owner.getKernel().getLifetimes().getClient()), screenOpeners(owner.getKernel().getLifetimes().getClient()) {}
 
     // The native views of plugins never cover an embedded app, so nothing scales their reserved insets.
     [[nodiscard]] static float getOverlayScale() noexcept {
@@ -225,7 +225,7 @@ struct EmbeddedRuntime::State {
     audio::MixerClient mixer;
     HaylenHandle bus = 0;
     HaylenHandle voice = 0;
-    Status status = Status::Stopped;
+    State status = State::Stopped;
     bool paused = false;
     bool background = false;
     bool focused = false;
@@ -267,8 +267,8 @@ EmbeddedRuntime::EmbeddedRuntime(core::Engine& host, std::uint64_t id, Options o
         DevelopmentSession::checkServer(options.developmentServer);
     }
 
-    state = std::make_unique<State>(host, id, std::move(options));
-    State& current = *state;
+    state = std::make_unique<Internals>(host, id, std::move(options));
+    Internals& current = *state;
     if (!current.options.developmentServer.empty()) {
         current.develop(current.options.developmentServer);
     }
@@ -303,9 +303,9 @@ EmbeddedRuntime::~EmbeddedRuntime() {
 
 // An app that launched others starts again as the app of its package, with what the options give it.
 void EmbeddedRuntime::start() {
-    State& current = *state;
+    Internals& current = *state;
     requireAlive();
-    if (current.status != Status::Stopped) {
+    if (current.status != State::Stopped) {
         throw std::logic_error("The embedded app runs already. Stop it before starting it again.");
     }
 
@@ -327,7 +327,7 @@ void EmbeddedRuntime::stop() {
     }
 
     close();
-    setStatus(Status::Stopped);
+    setState(State::Stopped);
     report();
 }
 
@@ -335,7 +335,7 @@ void EmbeddedRuntime::destroy() {
     close();
     state->target = {};
     state->destroyed = true;
-    setStatus(Status::Stopped);
+    setState(State::Stopped);
     settle();
 }
 
@@ -351,7 +351,7 @@ void EmbeddedRuntime::restart() {
 
 // The app loses the input of the player before it goes to the background and gains it back once it came back.
 void EmbeddedRuntime::setPaused(bool value) {
-    State& current = *state;
+    Internals& current = *state;
     requireAlive();
     if (current.paused == value) {
         return;
@@ -369,7 +369,7 @@ void EmbeddedRuntime::setPaused(bool value) {
     }
 
     if (current.engine != nullptr) {
-        setStatus(value ? Status::Paused : Status::Running);
+        setState(value ? State::Paused : State::Running);
     }
 }
 
@@ -381,7 +381,7 @@ void EmbeddedRuntime::setBackground(bool value) {
 }
 
 void EmbeddedRuntime::followSuspension(bool before) {
-    State& current = *state;
+    Internals& current = *state;
     const bool now = current.isSuspended();
     if (before != now && current.engine != nullptr) {
         current.events.push_back({.type = now ? Event::Type::Suspended : Event::Type::Resumed});
@@ -389,7 +389,7 @@ void EmbeddedRuntime::followSuspension(bool before) {
 }
 
 void EmbeddedRuntime::setFocused(bool value) {
-    State& current = *state;
+    Internals& current = *state;
     requireAlive();
     if (current.focused == value) {
         return;
@@ -405,14 +405,14 @@ bool EmbeddedRuntime::isFocused() const noexcept {
 }
 
 void EmbeddedRuntime::setPlacement(const math::Rect2D& pixels) {
-    State& current = *state;
+    Internals& current = *state;
     current.placement = pixels;
     current.textInput.setPlacement(pixels, current.window.getFramebufferSize());
 }
 
 // The engine of the app hears the input come and go as the focus of a window, whose loss releases every key, button and finger that went down in the app.
 void EmbeddedRuntime::followFocus(bool before) {
-    State& current = *state;
+    Internals& current = *state;
     const bool now = current.hasInput();
     if (before == now) {
         return;
@@ -437,7 +437,7 @@ void EmbeddedRuntime::resize(math::Vec2 size, float pixelDensity, const math::In
         throw std::invalid_argument(std::format("The surface of an embedded app is {} by {} pixels. Give it a size whose sides in pixels run from 1 to {}.", width, height, kMaxSide));
     }
 
-    State& current = *state;
+    Internals& current = *state;
     if (width != current.target.getWidth() || height != current.target.getHeight()) {
         leaveRecordings();
     }
@@ -468,7 +468,7 @@ void EmbeddedRuntime::leaveRecordings() {
 
 void EmbeddedRuntime::send(std::string_view name, const core::Json& data) {
     requireRunning("no message reaches it");
-    State& current = *state;
+    Internals& current = *state;
     current.channel.toApp.push_back({.name = std::string(name), .data = data});
 }
 
@@ -486,7 +486,7 @@ void EmbeddedRuntime::capture(graphics::Device::ReadCallback done, core::Lifetim
 
 // The app runs its frame with its lines named after it, and the app around it hears what the frame did once the code of the app returned, so a listener that stops or restarts the app never runs inside it.
 void EmbeddedRuntime::frame(double seconds) {
-    State& current = *state;
+    Internals& current = *state;
 
     // A hook of the app around it that failed at the end of its frame kept the plugin from ending the frame of this one.
     completeFrame();
@@ -516,7 +516,7 @@ void EmbeddedRuntime::frame(double seconds) {
     current.drawn = current.target;
     current.device->setImages({.color = current.drawn.getColorAttachment(0), .depth = current.drawn.getDepthAttachment(), .width = current.drawn.getWidth(), .height = current.drawn.getHeight()});
     {
-        const State::Scope scope(current);
+        const Internals::Scope scope(current);
         current.handing.clear();
         std::swap(current.handing, current.events);
         for (const Event& event : current.handing) {
@@ -543,13 +543,13 @@ void EmbeddedRuntime::frame(double seconds) {
 }
 
 void EmbeddedRuntime::completeFrame() {
-    State& current = *state;
+    Internals& current = *state;
     if (current.engine == nullptr || !current.engine->isFrameWaiting()) {
         return;
     }
 
     {
-        const State::Scope scope(current);
+        const Internals::Scope scope(current);
         current.engine->completeFrame();
     }
 
@@ -559,7 +559,7 @@ void EmbeddedRuntime::completeFrame() {
 
 // The app quits, restarts or launches another one once its frame ended, unless who heard of that frame stopped it.
 void EmbeddedRuntime::followRequests() {
-    State& current = *state;
+    Internals& current = *state;
     current.drawn = {};
     if (current.engine == nullptr) {
         return;
@@ -574,7 +574,7 @@ void EmbeddedRuntime::followRequests() {
     }
 }
 
-EmbeddedRuntime::Status EmbeddedRuntime::getStatus() const noexcept {
+EmbeddedRuntime::State EmbeddedRuntime::getState() const noexcept {
     return state->status;
 }
 
@@ -613,11 +613,11 @@ core::Engine* EmbeddedRuntime::getEngine() noexcept {
 
 // A package that cannot open or a `haylen.json` that is invalid starts the error screen of the app instead, and an engine that cannot start leaves the app stopped with the reason.
 void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
-    State& current = *state;
+    Internals& current = *state;
     current.account = std::make_shared<debug::ObjectAccount>();
     current.gpuObjects = {};
     current.leaks.clear();
-    const State::Scope scope(current);
+    const Internals::Scope scope(current);
     const debug::DebugPlugin* tools = current.host.findService<debug::DebugPlugin>();
     current.console.setOpen(current.options.console.value_or(tools != nullptr && tools->isConsoleEnabled()));
     current.package = current.dress(std::move(source));
@@ -668,7 +668,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     // clang-format off
     current.host.getGraphics().follow({
         .released = [&current](gpu::Device& standIn) {
-            const State::Scope running(current);
+            const Internals::Scope running(current);
             current.engine->loseGraphicsObjects(standIn);
             current.device->setHost(standIn);
         },
@@ -677,7 +677,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
             current.engine->getGraphics().restoreObjects();
         },
         .refill = [&current] {
-            const State::Scope running(current);
+            const Internals::Scope running(current);
             current.engine->refillGraphics();
         },
     }, current.graphicsFollower.emplace().getLifetime());
@@ -702,7 +702,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
         current.events.push_back({.type = Event::Type::Suspended});
     }
 
-    setStatus(current.paused ? Status::Paused : Status::Running);
+    setState(current.paused ? State::Paused : State::Running);
 }
 
 // The engine that restarts closes before the next one opens, since both would draw into the same texture.
@@ -710,13 +710,13 @@ void EmbeddedRuntime::reopen(std::shared_ptr<io::Package> source) {
     close();
     open(std::move(source));
     if (state->engine == nullptr) {
-        setStatus(Status::Stopped);
+        setState(State::Stopped);
     }
 }
 
 // The texture keeps the last frame of the app, and its sound, the session of its text field and its gamepads end with its engine.
 void EmbeddedRuntime::close() {
-    State& current = *state;
+    Internals& current = *state;
     if (current.engine == nullptr) {
         return;
     }
@@ -732,7 +732,7 @@ void EmbeddedRuntime::close() {
     current.textInput.reset();
     current.host.getKernel().getLifetimes().end(std::exchange(current.contributions, 0));
     {
-        const State::Scope scope(current);
+        const Internals::Scope scope(current);
         current.engine->stop();
         current.engine.reset();
     }
@@ -749,7 +749,7 @@ void EmbeddedRuntime::close() {
 
 // The engine, its jobs and its Lua are gone, so whatever the account and the device still count is held from outside the app.
 void EmbeddedRuntime::findLeaks() {
-    State& current = *state;
+    Internals& current = *state;
     current.leaks = current.account->getEntries();
     const auto& counts = current.gpuObjects.getCounts();
     for (std::size_t kind = 0; kind < counts.size(); ++kind) {
@@ -779,7 +779,7 @@ void EmbeddedRuntime::requireRunning(std::string_view purpose) const {
 
 void EmbeddedRuntime::startRecording() {
     requireRunning("no input of it can be recorded");
-    State& current = *state;
+    Internals& current = *state;
     if (current.recorder) {
         throw std::logic_error("The embedded app records its input already. End that recording before starting another one.");
     }
@@ -788,7 +788,7 @@ void EmbeddedRuntime::startRecording() {
         throw std::logic_error("The embedded app plays a recording, so its input cannot be recorded. Wait until the recording ends or stop it.");
     }
 
-    State::Recorder& recorder = current.recorder.emplace(State::Recorder{.recording = std::make_shared<EmbeddedRecording>(current.target.getWidth(), current.target.getHeight()), .start = InputClock::now()});
+    Internals::Recorder& recorder = current.recorder.emplace(Internals::Recorder{.recording = std::make_shared<EmbeddedRecording>(current.target.getWidth(), current.target.getHeight()), .start = InputClock::now()});
     for (std::size_t slot = 0; slot < recorder.gamepads.size(); ++slot) {
         recorder.gamepads[slot].slot = slot;
     }
@@ -804,7 +804,7 @@ std::shared_ptr<EmbeddedRecording> EmbeddedRuntime::stopRecording() {
         throw std::logic_error("The embedded app records no input. Start a recording first.");
     }
 
-    State::Recorder recorder = std::move(*state->recorder);
+    Internals::Recorder recorder = std::move(*state->recorder);
     state->recorder.reset();
     if (recorder.resized) {
         throw std::logic_error("The surface of the embedded app took another size during the recording, whose positions count in the pixels of one size. Keep the size of the app while it records.");
@@ -819,8 +819,8 @@ bool EmbeddedRuntime::isRecording() const noexcept {
 
 // Keeps the input that the frame hands the app, whose times count from the start of the recording, and the gamepads that changed since the frame before.
 void EmbeddedRuntime::recordFrame(double seconds) {
-    State& current = *state;
-    State::Recorder& recorder = *current.recorder;
+    Internals& current = *state;
+    Internals::Recorder& recorder = *current.recorder;
     EmbeddedRecording::Frame frame{.seconds = seconds};
     for (const Event& event : current.events) {
         if (EmbeddedRecording::keeps(event)) {
@@ -842,7 +842,7 @@ void EmbeddedRuntime::recordFrame(double seconds) {
 
 void EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording> recording, std::function<void(bool completed)> done, const core::Lifetime& owner) {
     requireRunning("it plays no recording");
-    State& current = *state;
+    Internals& current = *state;
     if (current.playback) {
         throw std::logic_error("The embedded app plays a recording already. Stop it before playing another one.");
     }
@@ -861,7 +861,7 @@ void EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording> recording, s
 
     // The app lets go of the input of the player and of its gamepads before the first frame of the recording.
     const bool before = current.hasInput();
-    current.playback.emplace(State::Playback{.recording = std::move(recording), .start = InputClock::now()});
+    current.playback.emplace(Internals::Playback{.recording = std::move(recording), .start = InputClock::now()});
     current.playback->done = owner.guard(std::move(done));
     current.playback->ending = core::ScopedConnection(owner.onEnd([this] { stopPlaying(); }));
     followFocus(before);
@@ -883,8 +883,8 @@ bool EmbeddedRuntime::isPlaying() const noexcept {
 
 // Hands the app the input of the next frame of the recording, with its times moved to the moment the recording started to play, and returns the seconds that the frame advances.
 double EmbeddedRuntime::takeRecordedFrame() {
-    State& current = *state;
-    State::Playback& playback = *current.playback;
+    Internals& current = *state;
+    Internals::Playback& playback = *current.playback;
     const EmbeddedRecording::Frame& frame = playback.recording->getFrames()[playback.next];
     ++playback.next;
     for (const Event& event : frame.events) {
@@ -898,7 +898,7 @@ double EmbeddedRuntime::takeRecordedFrame() {
 
 // The app lets go of what the recording left down, and gains the input of the player back when it has it.
 void EmbeddedRuntime::finishPlaying(bool completed) {
-    State& current = *state;
+    Internals& current = *state;
     std::function<void(bool completed)> done = std::move(current.playback->done);
     const bool before = current.hasInput();
     current.playback.reset();
@@ -914,8 +914,8 @@ void EmbeddedRuntime::finishPlaying(bool completed) {
 
 void EmbeddedRuntime::runCommand(std::string line, std::function<void(const debug::Console::Result& result)> done, const core::Lifetime& owner) {
     requireRunning("its console runs no line");
-    State& current = *state;
-    const auto command = std::make_shared<State::Command>();
+    Internals& current = *state;
+    const auto command = std::make_shared<Internals::Command>();
     command->done = owner.guard(std::move(done));
     current.commands.push_back(command);
     current.console.submit(std::move(line), [command](const debug::Console::Result& result) { command->result = result; }, this);
@@ -923,9 +923,9 @@ void EmbeddedRuntime::runCommand(std::string line, std::function<void(const debu
 
 // The lines that the app that ended did not run fail, and never reach the app that runs next.
 void EmbeddedRuntime::failCommands() {
-    State& current = *state;
+    Internals& current = *state;
     current.console.withdraw(this);
-    for (const std::shared_ptr<State::Command>& command : current.commands) {
+    for (const std::shared_ptr<Internals::Command>& command : current.commands) {
         if (!command->result) {
             command->result = debug::Console::Result{.ok = false, .output = "The embedded app ended before its console ran the line."};
         }
@@ -938,11 +938,11 @@ const std::vector<debug::ObjectAccount::Entry>& EmbeddedRuntime::getLeaks() cons
 
 // Hands the answers of the console and the ends of the recordings to those who asked for them, from storage of their own, since an answer may ask for more.
 void EmbeddedRuntime::settle() {
-    State& current = *state;
-    std::vector<std::shared_ptr<State::Command>> answered;
-    std::ranges::copy_if(current.commands, std::back_inserter(answered), [](const std::shared_ptr<State::Command>& command) { return command->result.has_value(); });
-    std::erase_if(current.commands, [](const std::shared_ptr<State::Command>& command) { return command->result.has_value(); });
-    for (const std::shared_ptr<State::Command>& command : answered) {
+    Internals& current = *state;
+    std::vector<std::shared_ptr<Internals::Command>> answered;
+    std::ranges::copy_if(current.commands, std::back_inserter(answered), [](const std::shared_ptr<Internals::Command>& command) { return command->result.has_value(); });
+    std::erase_if(current.commands, [](const std::shared_ptr<Internals::Command>& command) { return command->result.has_value(); });
+    for (const std::shared_ptr<Internals::Command>& command : answered) {
         command->done(*command->result);
     }
 
@@ -959,7 +959,7 @@ void EmbeddedRuntime::requireAlive() const {
 
 // A launched app opens like any package, in development with a session of its own when it names a development server, and an app that it launched returns to it once it quits.
 void EmbeddedRuntime::launch(const core::Engine::Launch& request) {
-    State& current = *state;
+    Internals& current = *state;
     current.launches.push(current.package, request, current.engine->getOfferedShaders());
     if (!request.developmentServer.empty()) {
         current.develop(request.developmentServer);
@@ -974,7 +974,7 @@ void EmbeddedRuntime::launch(const core::Engine::Launch& request) {
 }
 
 void EmbeddedRuntime::end() {
-    State& current = *state;
+    Internals& current = *state;
     if (current.launches.isLaunched()) {
         reopen(current.launches.pop().package);
         return;
@@ -984,13 +984,13 @@ void EmbeddedRuntime::end() {
     const std::uint8_t exitStatus = current.engine->getExitStatus();
     current.exitStatus = exitStatus;
     close();
-    setStatus(Status::Stopped);
+    setState(State::Stopped);
     quit.emit(exitStatus);
 }
 
 // A recording that plays outlives a restart of the app, which the recorded run did too, and ends with the app.
-void EmbeddedRuntime::setStatus(Status value) {
-    if (value == Status::Stopped && state->playback) {
+void EmbeddedRuntime::setState(State value) {
+    if (value == State::Stopped && state->playback) {
         finishPlaying(false);
     }
 
@@ -999,21 +999,21 @@ void EmbeddedRuntime::setStatus(Status value) {
     }
 
     state->status = value;
-    statusChanged.emit(value);
+    stateChanged.emit(value);
 }
 
 // The app around it hears the lines, the errors, the messages and the requests of the window of the frame in that order.
 void EmbeddedRuntime::report() {
-    State& current = *state;
+    Internals& current = *state;
     // clang-format off
-    State::tell(current.lines, current.reporting, [this](const LogLine& line) { logged.emit(line); });
-    State::tell(current.failures, current.failing, [this](const State::Failure& failure) { failed.emit(failure.error, failure.phase); });
-    State::tell(current.channel.toHost, current.received, [this](const EmbeddedChannel::Message& message) { messageReceived.emit(message.name, message.data); });
+    Internals::tell(current.lines, current.reporting, [this](const LogLine& line) { logged.emit(line); });
+    Internals::tell(current.failures, current.failing, [this](const Internals::Failure& failure) { failed.emit(failure.error, failure.phase); });
+    Internals::tell(current.channel.toHost, current.received, [this](const EmbeddedChannel::Message& message) { messageReceived.emit(message.name, message.data); });
     // clang-format on
 
     if (current.window.getRequests() != current.reportedRequests) {
         current.reportedRequests = current.window.getRequests();
-        windowRequested.emit(current.reportedRequests);
+        windowChanged.emit(current.reportedRequests);
     }
 
     settle();
