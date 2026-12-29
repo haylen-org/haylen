@@ -88,7 +88,7 @@ int Pose2DBinding::setChannelRest(lua_State* L) {
     return 0;
 }
 
-// Describes a bone with its local pose and its place, rotation and scale in the world, as of the last world transforms.
+// Describes a bone with its length in the skeleton, its local pose and its place, rotation and scale in the world, as of the last world transforms.
 int Pose2DBinding::bone(lua_State* L) {
     haylen::animation2d::Pose2D& pose = check(L);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -99,8 +99,9 @@ int Pose2DBinding::bone(lua_State* L) {
 
     const haylen::math::Transform2D& world = pose.getBoneWorld(*found);
     const haylen::animation2d::Pose2D::BonePose& local = pose.getBonePose(*found);
-    lua_createtable(L, 0, 9);
-    const std::array<std::pair<const char*, float>, 9> fields{{
+    lua_createtable(L, 0, 10);
+    const std::array<std::pair<const char*, float>, 10> fields{{
+        {"length", pose.getSkeleton().getBones()[*found].length},
         {"x", local.position.x},
         {"y", local.position.y},
         {"rotation", local.rotation},

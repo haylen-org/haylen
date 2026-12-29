@@ -226,7 +226,7 @@ function Cape:drawBones()
     for index, name in ipairs(Cape.bones) do
         local bone = self.animator.pose:bone(name)
         local start = self.hero:toWorld(m.vec2(bone.worldX, bone.worldY))
-        local reach = self.animator.pose:boneLength(name) * bone.worldScaleX
+        local reach = bone.length * bone.worldScaleX
         local stop = self.hero:toWorld(m.vec2(bone.worldX + math.cos(bone.worldRotation) * reach, bone.worldY + math.sin(bone.worldRotation) * reach))
         graphics2d.drawLine(start.x, start.y, stop.x, stop.y, 5, '#FFFFC93C', {layer = 5})
         graphics2d.drawCircle(start.x, start.y, 7, '#FF1E1B33', {layer = 6})

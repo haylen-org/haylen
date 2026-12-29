@@ -766,7 +766,7 @@ Shows the attachment `name` of the skin in a slot, or nothing with `nil`. The sl
 
 ### pose:bone(name)
 
-Returns a table with the local `x`, `y`, `rotation`, `scaleX` and `scaleY` of a bone and its `worldX`, `worldY`, `worldRotation` and `worldScaleX` as of the last world transforms, to attach other things to the bone. A bone the skeleton lacks raises `The skeleton has no bone "<name>".`
+Returns a table with the `length` of a bone in the skeleton, along its x axis, its local `x`, `y`, `rotation`, `scaleX` and `scaleY` and its `worldX`, `worldY`, `worldRotation` and `worldScaleX` as of the last world transforms, to attach other things to the bone. A bone the skeleton lacks raises `The skeleton has no bone "<name>".`
 
 ### pose:setIkTarget(constraint, x, y)
 
