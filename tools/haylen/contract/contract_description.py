@@ -12,7 +12,7 @@ from haylen.core.schema_validator import SchemaValidator
 
 
 class ContractDescription:
-    """The description of the plugin contract: the JSON file of each context in a folder, checked against `contract.schema.json`, the protocol of tool extensions in `tooling.json` where the folder holds one, the version, the digest and the first number of fields of each struct that `contract.json` records, and every entry by its qualified name."""
+    """The description of the plugin contract: the JSON file of each context in a folder, checked against `contract.schema.json`, the protocol of tool extensions in `tooling.json` where the folder holds one, the version, the digest, the first number of fields of each struct and the first functions of each service and interface that `contract.json` records, and every entry by its qualified name."""
 
     VERSION_FILE = "contract.json"
     # The names of the functions that register something, by the words of `docs/tools/api-policy.md`.
@@ -20,13 +20,16 @@ class ContractDescription:
     # The kinds of a value that carries the owner of a registration.
     OWNERS: ClassVar[frozenset[str]] = frozenset({"owner"})
 
-    def __init__(self, folder: Path, contexts: list[tuple[str, dict[str, Any]]], tooling: ToolProtocol | None, version: int, recorded: str, fields: dict[str, int]) -> None:
+    def __init__(
+        self, folder: Path, contexts: list[tuple[str, dict[str, Any]]], tooling: ToolProtocol | None, version: int, recorded: str, fields: dict[str, int], functions: dict[str, list[str]]
+    ) -> None:
         self.folder = folder
         self.contexts = contexts
         self.tooling = tooling
         self.version = version
         self.recorded = recorded
         self.fields = fields
+        self.functions = functions
         self.entries: dict[str, ContractEntry] = {}
         for file, document in contexts:
             self.index(file, document)
@@ -45,11 +48,11 @@ class ContractDescription:
             contexts.append((path.name, document))
         tooling = ToolProtocol.load(folder, shown) if (folder / ToolProtocol.FILE).is_file() else None
         record = ContractDescription.record(folder, shown)
-        return ContractDescription(folder, contexts, tooling, record["version"], record["digest"], record["fields"])
+        return ContractDescription(folder, contexts, tooling, record["version"], record["digest"], record["fields"], record["functions"])
 
     @staticmethod
     def record(folder: Path, shown: str) -> Any:
-        """The version, the digest and the numbers of fields that `contract.json` of the description in `folder` records."""
+        """The version, the digest, the numbers of fields and the functions that `contract.json` of the description in `folder` records."""
         record = ContractDescription.read(folder / ContractDescription.VERSION_FILE, f"{shown}/{ContractDescription.VERSION_FILE}")
         SchemaValidator.of("contract-version.schema.json").require(record, f"{shown}/{ContractDescription.VERSION_FILE}")
         return record
@@ -75,6 +78,15 @@ class ContractDescription:
             if entry.category == "struct":
                 count = len(entry.data["fields"])
                 found[name] = min(self.fields.get(name, count), count)
+        return found
+
+    def first_functions(self) -> dict[str, list[str]]:
+        """The functions that every provider of each service and interface gave when it joined the contract, by its qualified name: the recorded ones, or the ones it needs now for one that no record names."""
+        found = {}
+        for name, entry in sorted(self.entries.items()):
+            if entry.category in ("service", "interface"):
+                needed = [function["name"] for function in entry.data.get("functions", []) if "optional" not in function]
+                found[name] = self.functions.get(name, needed)
         return found
 
     def files(self) -> list[Path]:

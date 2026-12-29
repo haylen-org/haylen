@@ -144,7 +144,8 @@ Each platform decides on its own when a person grants a capability, such as the 
 The services, interfaces and structs of the [plugin contract](contract.md) grow so that the source of every plugin goes on as it is:
 
 - A service or an interface gains a function with the key `optional`, which says what a call does where the provider lacks the function. The compiler, the plugin file of Lua and the engine ask no provider for it, and a provider of C++ or Lua that wraps a service hands it to the provider inside.
-- A struct gains a field at its end, whose zero means what the struct meant without it, as its key `zero` says. The generator refuses such a field without the key.
+- A struct gains a field at its end, whose zero means what the struct meant without it, as its key `zero` says.
+- The generator knows from `contract.json` what each service, interface and struct held when it joined the contract. It refuses a later function without `optional`, a later field without `zero` and a description that lost a function that every provider gave.
 - A function without a struct among its parameters gains no parameter. What it cannot take enters as a new function that takes options.
 - An enum, an event, a service, a registry and a stage are new names.
 

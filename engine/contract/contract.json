@@ -990,5 +990,3557 @@
     "haylen.xr.Tracking.Light": 5,
     "haylen.xr.Tracking.Plane": 4,
     "haylen.xr.Tracking.SceneMesh": 3
+  },
+  "functions": {
+    "haylen.ai.BehaviorNode": [
+      "getMemorySize",
+      "tick"
+    ],
+    "haylen.ai.BehaviorNodes": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.ai.BehaviorTrees": [
+      "create",
+      "release",
+      "tick",
+      "reset",
+      "getValue",
+      "setValue",
+      "tickChild",
+      "resetChild",
+      "getNodeValue",
+      "setNodeValue"
+    ],
+    "haylen.ai.CurveShape": [
+      "evaluate"
+    ],
+    "haylen.ai.CurveShapes": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.ai.InfluenceMaps": [
+      "create",
+      "release",
+      "getCell",
+      "setCell",
+      "sample",
+      "stamp",
+      "propagate",
+      "scale",
+      "addMap",
+      "fill",
+      "findHighest",
+      "findLowest"
+    ],
+    "haylen.ai.MachineState": [
+      "enter",
+      "update",
+      "exit"
+    ],
+    "haylen.ai.Perceptions": [
+      "create",
+      "release",
+      "report",
+      "update",
+      "getRecords",
+      "forget",
+      "shiftOrigin"
+    ],
+    "haylen.ai.StateMachines": [
+      "create",
+      "release",
+      "addState",
+      "change",
+      "update",
+      "getCurrent",
+      "getPrevious",
+      "getElapsed"
+    ],
+    "haylen.ai.UtilitySelectors": [
+      "create",
+      "release",
+      "addOption",
+      "addConsideration",
+      "setInput",
+      "score",
+      "choose"
+    ],
+    "haylen.animation.BlendNode": [
+      "evaluate"
+    ],
+    "haylen.animation.BlendNodes": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.animation.StateGraphPlayers": [
+      "create",
+      "setParameter",
+      "getParameter",
+      "trigger",
+      "update",
+      "enter",
+      "travel",
+      "getState",
+      "listen",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation.StateGraphTarget": [
+      "hasClip",
+      "getDuration",
+      "getPlayback",
+      "play"
+    ],
+    "haylen.animation.StateGraphs": [
+      "create",
+      "getStates",
+      "getParameters",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation.Track": [
+      "apply",
+      "getRest"
+    ],
+    "haylen.animation.Tracks": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.animation2d.Animators2D": [
+      "setSkeleton",
+      "fadeSpeed",
+      "addLayer",
+      "removeLayer",
+      "fadeLayer",
+      "getLayerWeight",
+      "setBlend",
+      "setBlendParameter",
+      "addModifier",
+      "removeModifier",
+      "fadeModifier",
+      "getModifierWeight",
+      "getBones",
+      "readPose",
+      "makeStateGraphPlayer",
+      "makeSnapshotPart"
+    ],
+    "haylen.animation2d.ModifierPose2D": [
+      "getDeltaSeconds",
+      "getWorld",
+      "getTransform",
+      "setTransform",
+      "getModelTransform",
+      "setModelTransform",
+      "rotateModel",
+      "getTarget",
+      "toSkeleton"
+    ],
+    "haylen.animation2d.Skeleton2D": [
+      "getBoneCount",
+      "getBone",
+      "findBone"
+    ],
+    "haylen.animation2d.SkeletonModifier2D": [
+      "create",
+      "apply"
+    ],
+    "haylen.animation2d.SkeletonModifiers2D": [
+      "add",
+      "remove"
+    ],
+    "haylen.animation2d.Skeletons2D": [
+      "create",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation2d.SpriteAnimators2D": [
+      "create",
+      "add",
+      "play",
+      "restart",
+      "queue",
+      "clearQueue",
+      "pause",
+      "resume",
+      "setTime",
+      "setSpeed",
+      "setPivot",
+      "update",
+      "step",
+      "getState",
+      "show",
+      "getFrame",
+      "getTexture",
+      "getBoxes",
+      "getPoints",
+      "makeStateGraphPlayer",
+      "listen",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation2d.SpriteAtlases2D": [
+      "create",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation3d.Animators3D": [
+      "setSkeleton",
+      "addClip",
+      "removeClip",
+      "crossfade",
+      "addLayer",
+      "removeLayer",
+      "fadeLayer",
+      "getLayerWeight",
+      "fadeSpeed",
+      "setBlend",
+      "setBlendParameter",
+      "addModifier",
+      "removeModifier",
+      "fadeModifier",
+      "getModifierWeight",
+      "setRootMotion",
+      "getRootDelta",
+      "getBones",
+      "readPose",
+      "makeStateGraphPlayer",
+      "makeSnapshotPart"
+    ],
+    "haylen.animation3d.Clips3D": [
+      "create",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation3d.ModifierPose3D": [
+      "getDeltaSeconds",
+      "getWorld",
+      "getTransform",
+      "setTransform",
+      "getModelTransform",
+      "setModelTransform",
+      "rotateModel",
+      "getBoneAxis",
+      "getTarget",
+      "toSkeleton",
+      "castGround",
+      "readHand",
+      "readBody",
+      "readFace"
+    ],
+    "haylen.animation3d.Skeleton3D": [
+      "getBoneCount",
+      "getBone",
+      "findBone"
+    ],
+    "haylen.animation3d.SkeletonModifier3D": [
+      "create",
+      "apply"
+    ],
+    "haylen.animation3d.SkeletonModifiers3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.animation3d.Skeletons3D": [
+      "create",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation3d.TimelinePlayers3D": [
+      "create",
+      "play",
+      "pause",
+      "stop",
+      "setTime",
+      "setSpeed",
+      "setLoop",
+      "update",
+      "getState",
+      "listen",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.animation3d.Timelines3D": [
+      "create",
+      "replace",
+      "getInfo",
+      "getClips",
+      "getCameras",
+      "getSounds",
+      "getEvents",
+      "getProperties",
+      "getKeys",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.assets.Asset": [
+      "getValue",
+      "release"
+    ],
+    "haylen.assets.Assets": [
+      "load",
+      "preload",
+      "decode",
+      "release",
+      "getValue",
+      "defineGroup",
+      "preloadGroup",
+      "unloadGroup",
+      "listGroups",
+      "getGroup",
+      "listGroupPaths"
+    ],
+    "haylen.assets.Converter": [
+      "convert"
+    ],
+    "haylen.assets.Type": [
+      "describe",
+      "decode"
+    ],
+    "haylen.assets.Types": [
+      "add",
+      "replace",
+      "addExtensions",
+      "addConverter",
+      "remove"
+    ],
+    "haylen.audio.Decoder": [
+      "listExtensions",
+      "recognizes",
+      "open"
+    ],
+    "haylen.audio.Decoders": [
+      "add",
+      "remove",
+      "open"
+    ],
+    "haylen.audio.Effect": [
+      "prepare",
+      "process",
+      "getTail",
+      "release"
+    ],
+    "haylen.audio.Effects": [
+      "create",
+      "fromObject",
+      "share",
+      "getInstance",
+      "readFrequencies",
+      "readWaveform",
+      "release"
+    ],
+    "haylen.audio.Input": [
+      "open"
+    ],
+    "haylen.audio.Mix": [
+      "render"
+    ],
+    "haylen.audio.Mixer": [
+      "play",
+      "playMusic",
+      "getMusic",
+      "playStream",
+      "stopMusic",
+      "stop",
+      "stopAll",
+      "pause",
+      "resume",
+      "isPaused",
+      "isActive",
+      "getProcessMode",
+      "setVolume",
+      "getVolume",
+      "setPitch",
+      "getPitch",
+      "setPan",
+      "getPan",
+      "setLowFrequencySend",
+      "getLowFrequencySend",
+      "setEmitter",
+      "getEmitter",
+      "setPanningModel",
+      "getPanningModel",
+      "getSpatialMix",
+      "setTime",
+      "getTime",
+      "addEffect",
+      "removeEffect",
+      "listEffects",
+      "setOcclusion",
+      "getOcclusion",
+      "setSend",
+      "getSend",
+      "setVoiceBus",
+      "getVoiceBus",
+      "addZone",
+      "setZone",
+      "getZone",
+      "removeZone",
+      "setLimit",
+      "getLimit",
+      "seedVariation",
+      "getVoiceCount",
+      "isPlaying",
+      "pauseAll",
+      "resumeAll",
+      "setHoldingPlays",
+      "isHoldingPlays",
+      "addBus",
+      "removeBus",
+      "findBus",
+      "getBusName",
+      "readBuses",
+      "readEmitters",
+      "setBusVolume",
+      "getBusVolume",
+      "muteBus",
+      "unmuteBus",
+      "isBusMuted",
+      "setBusSession",
+      "getBusSession",
+      "isHoldingSession",
+      "setBusProcessMode",
+      "getBusProcessMode",
+      "setBusPanningModel",
+      "getBusPanningModel",
+      "addBusEffect",
+      "removeBusEffect",
+      "listBusEffects",
+      "setListener",
+      "getListener",
+      "shiftOrigin",
+      "setSpatialization",
+      "getSpatialization",
+      "setSpatializer",
+      "setHrtfSet",
+      "getHrtfSet",
+      "getHeadphones",
+      "getFormat",
+      "getSpeaker",
+      "hasDevice",
+      "isOutputAvailable",
+      "isOutputOpening",
+      "getOutputState",
+      "getOutputLatency",
+      "isOutputMuted",
+      "isInterrupted",
+      "restartOutput",
+      "openTap"
+    ],
+    "haylen.audio.Output": [
+      "open",
+      "getRouteChannels",
+      "getRouteChanges"
+    ],
+    "haylen.audio.Playback": [
+      "getFormat",
+      "start",
+      "stop",
+      "release"
+    ],
+    "haylen.audio.Recording": [
+      "getFormat",
+      "start",
+      "stop",
+      "getFailure",
+      "release"
+    ],
+    "haylen.audio.Session": [
+      "addRequest",
+      "removeRequest",
+      "getState",
+      "getYield",
+      "endInterruption"
+    ],
+    "haylen.audio.Sink": [
+      "write"
+    ],
+    "haylen.audio.Sound": [
+      "getInfo",
+      "open",
+      "share",
+      "release"
+    ],
+    "haylen.audio.SoundStream": [
+      "getFormat",
+      "read",
+      "seek",
+      "release"
+    ],
+    "haylen.audio.Sounds": [
+      "open",
+      "fromInstance",
+      "getInstance"
+    ],
+    "haylen.audio.Spatializer": [
+      "spatialize"
+    ],
+    "haylen.audio.Tap": [
+      "read",
+      "getDroppedFrames",
+      "getFormat",
+      "getAvailableFrames",
+      "isOpen",
+      "release"
+    ],
+    "haylen.content.Downloads": [
+      "getState",
+      "isLocal",
+      "isGroupLocal",
+      "prefetch",
+      "check",
+      "download",
+      "apply",
+      "cancel"
+    ],
+    "haylen.content.KeyProvider": [
+      "getKeyIds",
+      "getKey",
+      "requestKey",
+      "release"
+    ],
+    "haylen.content.KeyProviders": [
+      "add",
+      "remove"
+    ],
+    "haylen.content.PackSource": [
+      "acquire",
+      "release"
+    ],
+    "haylen.content.PackSources": [
+      "add",
+      "remove"
+    ],
+    "haylen.content.Store": [
+      "open",
+      "release"
+    ],
+    "haylen.content.StoreFiles": [
+      "exists",
+      "getSize",
+      "readRange",
+      "write",
+      "append",
+      "sync",
+      "truncate",
+      "remove",
+      "list",
+      "getAvailableSpace",
+      "release"
+    ],
+    "haylen.content.Stores": [
+      "add",
+      "remove"
+    ],
+    "haylen.content.Transfer": [
+      "cancel",
+      "isActive",
+      "release"
+    ],
+    "haylen.content.Transport": [
+      "fetch"
+    ],
+    "haylen.content.UpdateScreen": [
+      "show",
+      "render",
+      "hide"
+    ],
+    "haylen.content.UpdateScreens": [
+      "add",
+      "remove",
+      "perform"
+    ],
+    "haylen.conversation.Conversations": [
+      "create",
+      "restore",
+      "release",
+      "getLine",
+      "getChoices",
+      "isFinished",
+      "getNodeName",
+      "getVisits",
+      "advance",
+      "choose",
+      "refreshChoices",
+      "getVariable",
+      "setVariable",
+      "takeCommands",
+      "save"
+    ],
+    "haylen.conversation.Function": [
+      "call"
+    ],
+    "haylen.conversation.Functions": [
+      "add",
+      "remove"
+    ],
+    "haylen.conversation.StepType": [
+      "run"
+    ],
+    "haylen.conversation.StepTypes": [
+      "add",
+      "remove"
+    ],
+    "haylen.core.App": [
+      "quit",
+      "canQuit",
+      "restart",
+      "setPaused",
+      "isPaused",
+      "setTimeScale",
+      "getTimeScale",
+      "launch",
+      "isLaunched",
+      "hasNativeAccess",
+      "listArguments"
+    ],
+    "haylen.core.AppConfig": [
+      "getSettings",
+      "getSection"
+    ],
+    "haylen.core.Application": [
+      "start",
+      "stop"
+    ],
+    "haylen.core.Applications": [
+      "add",
+      "remove"
+    ],
+    "haylen.core.BackgroundTask": [
+      "finish"
+    ],
+    "haylen.core.BackgroundTasks": [
+      "add",
+      "remove"
+    ],
+    "haylen.core.Embedding": [
+      "launch",
+      "create",
+      "start",
+      "frame",
+      "suspend",
+      "resume",
+      "destroy",
+      "shutdown",
+      "listen",
+      "getExitStatus"
+    ],
+    "haylen.core.ErrorScreen": [
+      "show",
+      "render",
+      "hide"
+    ],
+    "haylen.core.ErrorScreens": [
+      "add",
+      "remove",
+      "perform"
+    ],
+    "haylen.core.Events": [
+      "listen",
+      "emit",
+      "consume"
+    ],
+    "haylen.core.Executor": [
+      "getWorkerCount",
+      "post"
+    ],
+    "haylen.core.Frames": [
+      "requestFrame",
+      "requestFrameAfter",
+      "markIncomplete",
+      "getMarker"
+    ],
+    "haylen.core.Jobs": [
+      "schedule",
+      "fail",
+      "cancel",
+      "createQueue",
+      "destroyQueue"
+    ],
+    "haylen.core.Lifetimes": [
+      "create",
+      "end",
+      "retire",
+      "cancelRetirement",
+      "isEnded",
+      "isRetiring",
+      "addEndAction",
+      "removeEndAction"
+    ],
+    "haylen.core.Log": [
+      "write",
+      "addSink"
+    ],
+    "haylen.core.Memory": [
+      "track",
+      "getUsage",
+      "listUsages"
+    ],
+    "haylen.core.PluginParameters": [
+      "get"
+    ],
+    "haylen.core.Plugins": [
+      "getCount",
+      "describe"
+    ],
+    "haylen.core.Process": [
+      "exit",
+      "holdEngine"
+    ],
+    "haylen.core.ProcessModeSource": [
+      "getProcessMode",
+      "release"
+    ],
+    "haylen.core.Profiler": [
+      "beginZone",
+      "endZone",
+      "addSink"
+    ],
+    "haylen.core.SnapshotPart": [
+      "save",
+      "restore",
+      "discard"
+    ],
+    "haylen.core.SnapshotStores": [
+      "create",
+      "release",
+      "add",
+      "remove",
+      "save",
+      "restore",
+      "discard",
+      "getHash",
+      "getHashes"
+    ],
+    "haylen.core.Snapshots": [
+      "add",
+      "remove",
+      "save",
+      "restore",
+      "discard",
+      "getHash",
+      "getHashes",
+      "setResimulating",
+      "isResimulating",
+      "setSimulating",
+      "isSimulating"
+    ],
+    "haylen.core.StageHook": [
+      "run"
+    ],
+    "haylen.core.StageHooks": [
+      "add",
+      "remove"
+    ],
+    "haylen.core.StartHolds": [
+      "hold"
+    ],
+    "haylen.core.TypeAccessors": [
+      "read",
+      "write",
+      "invoke",
+      "isValid"
+    ],
+    "haylen.core.Types": [
+      "add",
+      "find",
+      "describe",
+      "findProperty",
+      "findMethod",
+      "read",
+      "write",
+      "invoke"
+    ],
+    "haylen.debug.Console": [
+      "run"
+    ],
+    "haylen.debug.ConsoleCommand": [
+      "run"
+    ],
+    "haylen.debug.ConsoleCommands": [
+      "add",
+      "remove"
+    ],
+    "haylen.debug.DebugDraw": [
+      "getDestination",
+      "getUnitSize",
+      "drawLine",
+      "drawPolyline",
+      "drawOutline",
+      "drawCircle",
+      "drawRing",
+      "drawArc",
+      "drawText",
+      "setDepthTest"
+    ],
+    "haylen.debug.Drawer": [
+      "draw"
+    ],
+    "haylen.debug.Drawings": [
+      "add",
+      "remove",
+      "enable",
+      "disable",
+      "isEnabled",
+      "toggle",
+      "draw",
+      "drawLabel"
+    ],
+    "haylen.debug.Inspector": [
+      "setVisible",
+      "isVisible",
+      "list",
+      "set"
+    ],
+    "haylen.debug.InspectorRoot": [
+      "summarize",
+      "list"
+    ],
+    "haylen.debug.InspectorRoots": [
+      "add",
+      "remove"
+    ],
+    "haylen.debug.Monitor": [
+      "sample"
+    ],
+    "haylen.debug.Monitors": [
+      "add",
+      "remove"
+    ],
+    "haylen.debug.Window": [
+      "getTitle",
+      "isShown",
+      "getRevision",
+      "getBody",
+      "hear",
+      "close"
+    ],
+    "haylen.debug.Windows": [
+      "add",
+      "remove"
+    ],
+    "haylen.gltf.ExtensionDocument3D": [
+      "getFile",
+      "getBytes",
+      "getAccessor",
+      "getIndices",
+      "listAttributes",
+      "readFloats",
+      "addBufferView",
+      "setAccessorView",
+      "setData"
+    ],
+    "haylen.gltf.ExtensionReader3D": [
+      "read"
+    ],
+    "haylen.gltf.Extensions3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.gpu.Device": [
+      "getApi",
+      "getLanguage",
+      "getCapabilities",
+      "getCaptureTool",
+      "getGraphicsDevice",
+      "getPreparationQueue",
+      "getPipelineQueue"
+    ],
+    "haylen.gpu.DeviceFactory": [
+      "prepare",
+      "create",
+      "release"
+    ],
+    "haylen.gpu.DeviceRequester": [
+      "request",
+      "answer",
+      "createVulkanInstance",
+      "getVulkanPhysicalDevice",
+      "createVulkanDevice",
+      "release"
+    ],
+    "haylen.gpu.DeviceRequests": [
+      "add",
+      "remove"
+    ],
+    "haylen.gpu.Devices": [
+      "add",
+      "remove",
+      "listApis",
+      "prepareUnder",
+      "createUnder"
+    ],
+    "haylen.gpu.GlContext": [
+      "makeCurrent",
+      "swapBuffers",
+      "setSwapInterval",
+      "getProcAddress",
+      "getLossCount",
+      "showDisplayP3",
+      "getNativeHandles"
+    ],
+    "haylen.gpu.GraphicsDevice": [
+      "getApi",
+      "getLanguage",
+      "getCapabilities",
+      "getFormatSupport",
+      "getNativeHandles",
+      "getNativeImage",
+      "getNativeBuffer",
+      "beginNativeScope",
+      "endNativeScope",
+      "getAdapterName",
+      "getFrameTime",
+      "setPassTiming",
+      "readPassTimes",
+      "getInputAge",
+      "readPools",
+      "getSpareBytes",
+      "isLost",
+      "makeBuffer",
+      "makeImage",
+      "makeSampler",
+      "makeProgram",
+      "makePipeline",
+      "makeComputePipeline",
+      "makeView",
+      "importImage",
+      "importFrame",
+      "prepareProgram",
+      "getPipelineState",
+      "getPipelineCounts",
+      "keepPipelines",
+      "makeQuerySet",
+      "getOcclusion",
+      "continueHandles",
+      "getLastSlot",
+      "destroyBuffer",
+      "destroyImage",
+      "destroySampler",
+      "destroyProgram",
+      "destroyPipeline",
+      "destroyBundle",
+      "destroyQuerySet",
+      "writeBuffer",
+      "copyBuffer",
+      "copyBlocks",
+      "writeImages",
+      "generateMipmaps",
+      "beginPass",
+      "getPassTurns",
+      "applyViewport",
+      "applyScissor",
+      "applyPipeline",
+      "applyBindings",
+      "applyUniforms",
+      "applyStencilReference",
+      "applyBlendColor",
+      "draw",
+      "drawIndirect",
+      "endPass",
+      "beginOcclusionQuery",
+      "endOcclusionQuery",
+      "beginBundle",
+      "endBundle",
+      "runBundle",
+      "beginComputePass",
+      "applyComputePipeline",
+      "applyComputeBindings",
+      "dispatch",
+      "dispatchIndirect",
+      "endComputePass",
+      "pushDebugGroup",
+      "popDebugGroup",
+      "commit",
+      "presentWithWindow",
+      "waitForDisplay",
+      "canTakeFrame",
+      "paceWindow",
+      "trim",
+      "resizeSurface",
+      "setVsync",
+      "detachSurface",
+      "attachSurface",
+      "addSurface",
+      "removeSurface",
+      "readImage",
+      "readBuffer",
+      "getCaptureSupport",
+      "getDynamicRange",
+      "getGamut",
+      "beginCapture",
+      "endCapture",
+      "release"
+    ],
+    "haylen.gpu.GraphicsPacer": [
+      "play",
+      "release"
+    ],
+    "haylen.gpu.GraphicsPreparation": [
+      "isDone",
+      "release"
+    ],
+    "haylen.gpu.GraphicsQueue": [
+      "post"
+    ],
+    "haylen.gpu.GraphicsReadback": [
+      "poll",
+      "release"
+    ],
+    "haylen.gpu.NativeInterop": [
+      "getHandles",
+      "getImage",
+      "getBuffer",
+      "beginScope",
+      "endScope"
+    ],
+    "haylen.gpu.WindowTransactions": [
+      "isAvailable",
+      "listen",
+      "isCommitted",
+      "present",
+      "preparePlainPresent"
+    ],
+    "haylen.gpu.WindowTransactionsListener": [
+      "released",
+      "committed"
+    ],
+    "haylen.graphics.FrameSource": [
+      "composite"
+    ],
+    "haylen.graphics.FrameSources": [
+      "add",
+      "remove",
+      "addEntry",
+      "addOffscreenEntry"
+    ],
+    "haylen.graphics.ImageDecoder": [
+      "listExtensions",
+      "recognizes",
+      "measure",
+      "decode"
+    ],
+    "haylen.graphics.ImageDecoders": [
+      "add",
+      "remove",
+      "measure",
+      "decode"
+    ],
+    "haylen.graphics.OutputTap": [
+      "tap"
+    ],
+    "haylen.graphics.OutputTaps": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics.Presenter": [
+      "getNeeds",
+      "mark",
+      "beforeInputSample",
+      "present",
+      "presentImage"
+    ],
+    "haylen.graphics.Readbacks": [
+      "readTexture",
+      "readTarget"
+    ],
+    "haylen.graphics.RenderTargets": [
+      "create",
+      "importImages",
+      "getTexture",
+      "getDepthTexture",
+      "generateMipmaps",
+      "describe",
+      "getGpuImage",
+      "getColorAttachment",
+      "getDepthAttachment",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics.Textures": [
+      "create",
+      "decode",
+      "createView",
+      "update",
+      "replace",
+      "importImage",
+      "describe",
+      "getGpuImage",
+      "setLabel",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics.VectorFormat": [
+      "listExtensions",
+      "recognizes",
+      "open"
+    ],
+    "haylen.graphics.VectorFormats": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics.VectorPicture": [
+      "getSize",
+      "rasterize",
+      "listAreas",
+      "release"
+    ],
+    "haylen.graphics.VideoDecoder": [
+      "listExtensions",
+      "recognizes",
+      "open"
+    ],
+    "haylen.graphics.VideoDecoders": [
+      "add",
+      "remove",
+      "open"
+    ],
+    "haylen.graphics.Videos": [
+      "open",
+      "play",
+      "pause",
+      "setTime",
+      "follow",
+      "setPlayback",
+      "getState",
+      "getTexture",
+      "close"
+    ],
+    "haylen.graphics2d.AnimatedBatches2D": [
+      "getDefaults",
+      "getDefaultDraw",
+      "create",
+      "addAnimation",
+      "getAnimations",
+      "reserve",
+      "add",
+      "set",
+      "get",
+      "getState",
+      "getCount",
+      "remove",
+      "clear",
+      "writeFields",
+      "readFields",
+      "setSpeeds",
+      "setScales",
+      "setPartColors",
+      "play",
+      "restart",
+      "seek",
+      "update",
+      "step",
+      "listen",
+      "draw",
+      "makeStateGraphPlayer",
+      "getTexture",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics2d.Canvases2D": [
+      "beginScreen",
+      "beginWorld",
+      "beginTarget",
+      "beginTargetWorld",
+      "draw",
+      "drawLight",
+      "drawOccluder"
+    ],
+    "haylen.graphics2d.DrawLists2D": [
+      "create",
+      "release",
+      "clear",
+      "addShape",
+      "addGlass",
+      "addBox",
+      "addPolygon",
+      "addPolyline",
+      "addPathFill",
+      "addPathStroke",
+      "measureText",
+      "addText",
+      "addImage",
+      "addMesh",
+      "addStream",
+      "pushClip",
+      "popClip",
+      "pushFade",
+      "popFade",
+      "pushFilter",
+      "popFilter"
+    ],
+    "haylen.graphics2d.Materials2D": [
+      "create",
+      "release",
+      "set",
+      "setTexture"
+    ],
+    "haylen.graphics2d.Paths2D": [
+      "create",
+      "release",
+      "setCommands",
+      "trace",
+      "getBounds",
+      "readOutlines"
+    ],
+    "haylen.graphics2d.PolygonShapes2D": [
+      "create",
+      "createMorph",
+      "release",
+      "setProgress",
+      "contains"
+    ],
+    "haylen.graphics2d.TileMaps2D": [
+      "create",
+      "update",
+      "draw",
+      "release"
+    ],
+    "haylen.graphics3d.Antialiasing3D": [
+      "getNeeds",
+      "render"
+    ],
+    "haylen.graphics3d.Antialiasings3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics3d.BehaviorCall3D": [
+      "getInput",
+      "setOutput",
+      "follow",
+      "resume",
+      "delay",
+      "cancelDelays",
+      "getState",
+      "setState",
+      "getProperty",
+      "setProperty",
+      "getTime"
+    ],
+    "haylen.graphics3d.BehaviorOperation3D": [
+      "create"
+    ],
+    "haylen.graphics3d.BehaviorOperations3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics3d.CameraControl3D": [
+      "create",
+      "attach",
+      "shiftOrigin",
+      "update"
+    ],
+    "haylen.graphics3d.CameraControls3D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.graphics3d.Cameras3D": [
+      "getDefaults",
+      "create",
+      "setOptions",
+      "setPose",
+      "cut",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics3d.GuiPanels3D": [
+      "getSurface",
+      "findPoint",
+      "getWorldPoint"
+    ],
+    "haylen.graphics3d.Materials3D": [
+      "create",
+      "getDefaults",
+      "setOptions",
+      "set",
+      "setTexture",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics3d.Meshes3D": [
+      "create",
+      "updateVertices",
+      "updateIndices",
+      "setDrawRange",
+      "clearDrawRange",
+      "setBounds",
+      "describe",
+      "getInstance",
+      "fromInstance",
+      "release",
+      "merge"
+    ],
+    "haylen.graphics3d.Models3D": [
+      "create",
+      "decode",
+      "describe",
+      "getMesh",
+      "getMaterial",
+      "findMaterial",
+      "instantiate",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics3d.Parameters3D": [
+      "set",
+      "remove"
+    ],
+    "haylen.graphics3d.Passes3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics3d.PickSource3D": [
+      "place",
+      "move"
+    ],
+    "haylen.graphics3d.PickSources3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics3d.PostEffects3D": [
+      "add",
+      "remove",
+      "set"
+    ],
+    "haylen.graphics3d.RenderWorlds3D": [
+      "create",
+      "getOfTree",
+      "getDefaults",
+      "getDefaultLight",
+      "addMesh",
+      "addModel",
+      "setOptions",
+      "setTransforms",
+      "writeTransforms",
+      "teleport",
+      "show",
+      "hide",
+      "setMesh",
+      "setPalette",
+      "setMorphWeights",
+      "setCopies",
+      "clearCopies",
+      "remove",
+      "addLight",
+      "setLight",
+      "removeLight",
+      "holdLoading",
+      "releaseLoading",
+      "sampleLightProbes",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.graphics3d.ToneMappings3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics3d.ViewEffect3D": [
+      "getOutputs",
+      "render"
+    ],
+    "haylen.graphics3d.ViewEffects3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.graphics3d.Views3D": [
+      "render"
+    ],
+    "haylen.input.ActionMaps": [
+      "create",
+      "fromUser",
+      "fromInstance",
+      "getInstance",
+      "release",
+      "setDevices",
+      "getDevices",
+      "load",
+      "loadFile",
+      "save",
+      "define",
+      "getDefinition",
+      "remove",
+      "clear",
+      "getNames",
+      "setContext",
+      "removeContext",
+      "getContexts",
+      "setDirections",
+      "getDirections",
+      "setFacing",
+      "getFacing",
+      "freeze",
+      "thaw",
+      "isFrozen",
+      "setPressThreshold",
+      "getPressThreshold",
+      "getAction",
+      "readActions",
+      "readStepButtons",
+      "consumePress",
+      "play",
+      "stop",
+      "listen"
+    ],
+    "haylen.input.ActionSource": [
+      "read"
+    ],
+    "haylen.input.ActionSources": [
+      "add",
+      "remove"
+    ],
+    "haylen.input.Device": [
+      "rumble"
+    ],
+    "haylen.input.Devices": [
+      "add",
+      "remove",
+      "write",
+      "rumble"
+    ],
+    "haylen.input.Filter": [
+      "filter"
+    ],
+    "haylen.input.Filters": [
+      "add",
+      "remove"
+    ],
+    "haylen.input.GamepadMappings": [
+      "add",
+      "remove"
+    ],
+    "haylen.input.GlyphSet": [
+      "find"
+    ],
+    "haylen.input.GlyphSets": [
+      "add",
+      "remove",
+      "findGlyph"
+    ],
+    "haylen.input.Playbacks": [
+      "create",
+      "release",
+      "getState",
+      "getMask",
+      "advance",
+      "seek"
+    ],
+    "haylen.input.Recognizer": [
+      "update",
+      "cancel"
+    ],
+    "haylen.input.Recognizers": [
+      "add",
+      "remove",
+      "emit",
+      "listen"
+    ],
+    "haylen.input.Recordings": [
+      "create",
+      "decode",
+      "release",
+      "describe",
+      "getButtons",
+      "write",
+      "advance",
+      "encode"
+    ],
+    "haylen.input.Settings": [
+      "add",
+      "remove",
+      "getValues",
+      "getLastDevice"
+    ],
+    "haylen.input.Trigger": [
+      "press"
+    ],
+    "haylen.input.Triggers": [
+      "add",
+      "remove"
+    ],
+    "haylen.input.Users": [
+      "add",
+      "pair",
+      "remove",
+      "getGamepadUser",
+      "isLost"
+    ],
+    "haylen.input.VirtualGamepad": [
+      "rumble"
+    ],
+    "haylen.input.VirtualGamepads": [
+      "add",
+      "remove",
+      "write",
+      "getGamepad"
+    ],
+    "haylen.io.FileSystems": [
+      "add",
+      "remove"
+    ],
+    "haylen.io.Files": [
+      "exists",
+      "getSize",
+      "open",
+      "list",
+      "getPackage"
+    ],
+    "haylen.io.Mounts": [
+      "add",
+      "addPath",
+      "remove"
+    ],
+    "haylen.io.Package": [
+      "list",
+      "exists",
+      "getSize",
+      "open",
+      "release"
+    ],
+    "haylen.io.PackageReader": [
+      "getSize",
+      "read",
+      "isWaiting",
+      "release"
+    ],
+    "haylen.lighting2d.Lighting2D": [
+      "illuminate"
+    ],
+    "haylen.lighting3d.LightProbes3D": [
+      "create",
+      "setOfComponent",
+      "getOfComponent",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.lighting3d.LightProfiles3D": [
+      "create",
+      "read",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.localization.CatalogSource": [
+      "load"
+    ],
+    "haylen.localization.CatalogSources": [
+      "add",
+      "remove",
+      "deliver"
+    ],
+    "haylen.localization.Catalogs": [
+      "getLanguage",
+      "getFallback",
+      "setLanguage",
+      "followSystem",
+      "isFollowingSystem",
+      "setFallback",
+      "addTexts",
+      "removeTexts",
+      "getLanguageCount",
+      "getLanguageAt",
+      "findBestMatch",
+      "isRightToLeft",
+      "selectPlural",
+      "selectOrdinal",
+      "setPseudo",
+      "isPseudo",
+      "getRevision",
+      "has",
+      "getText",
+      "getAssetPath"
+    ],
+    "haylen.localization.Formatter": [
+      "formatNumber",
+      "formatDate",
+      "formatList",
+      "getCalendar",
+      "getMonthName",
+      "getDayName",
+      "getDayPeriodName"
+    ],
+    "haylen.localization.PluralRule": [
+      "select",
+      "selectOrdinal"
+    ],
+    "haylen.localization.PluralRules": [
+      "add",
+      "remove"
+    ],
+    "haylen.lua.Autoload": [
+      "getModule"
+    ],
+    "haylen.lua.Autoloads": [
+      "add",
+      "remove"
+    ],
+    "haylen.lua.Module": [
+      "getSource",
+      "getFieldCount",
+      "getField"
+    ],
+    "haylen.lua.Modules": [
+      "add",
+      "replace",
+      "remove"
+    ],
+    "haylen.lua.Searcher": [
+      "find"
+    ],
+    "haylen.lua.Searchers": [
+      "add",
+      "remove"
+    ],
+    "haylen.lua.Service": [
+      "getInstance"
+    ],
+    "haylen.lua.Services": [
+      "add",
+      "remove"
+    ],
+    "haylen.navigation2d.Agents2D": [
+      "walkTo",
+      "steer",
+      "stop",
+      "completeLink",
+      "getFacts",
+      "setFilter",
+      "getFilter"
+    ],
+    "haylen.navigation2d.Backend2D": [
+      "getName",
+      "bake"
+    ],
+    "haylen.navigation2d.Backends2D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.navigation2d.Crowd2D": [
+      "addFilter",
+      "setFilter",
+      "addAgent",
+      "setAgent",
+      "removeAgent",
+      "hasAgent",
+      "readAgents",
+      "setTarget",
+      "setVelocity",
+      "clearTarget",
+      "setPosition",
+      "step",
+      "getAgent",
+      "release"
+    ],
+    "haylen.navigation2d.NavMesh2D": [
+      "getFacts",
+      "readAreas",
+      "getCounts",
+      "findNearest",
+      "findPath",
+      "release"
+    ],
+    "haylen.navigation2d.NavMeshes2D": [
+      "find",
+      "findCrowd",
+      "fromInstance",
+      "crowdFromInstance",
+      "getInstance",
+      "getCrowdInstance",
+      "fromBackend",
+      "setMesh"
+    ],
+    "haylen.navigation3d.Agents3D": [
+      "walkTo",
+      "steer",
+      "stop",
+      "completeLink",
+      "getFacts",
+      "setFilter",
+      "getFilter"
+    ],
+    "haylen.navigation3d.Backend3D": [
+      "getName",
+      "bake"
+    ],
+    "haylen.navigation3d.Backends3D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.navigation3d.Crowd3D": [
+      "addFilter",
+      "setFilter",
+      "addAgent",
+      "setAgent",
+      "removeAgent",
+      "hasAgent",
+      "readAgents",
+      "setTarget",
+      "setVelocity",
+      "clearTarget",
+      "setPosition",
+      "step",
+      "getAgent",
+      "release"
+    ],
+    "haylen.navigation3d.NavMesh3D": [
+      "getFacts",
+      "readAreas",
+      "getCounts",
+      "findNearest",
+      "findPath",
+      "release"
+    ],
+    "haylen.navigation3d.NavMeshes3D": [
+      "find",
+      "findCrowd",
+      "getOrigin",
+      "fromInstance",
+      "crowdFromInstance",
+      "getInstance",
+      "getCrowdInstance",
+      "fromBackend",
+      "setMesh"
+    ],
+    "haylen.net.Authenticator": [
+      "signIn",
+      "signOut"
+    ],
+    "haylen.net.Authenticators": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.net.ConnectTokens": [
+      "makeKeys",
+      "sign",
+      "verify"
+    ],
+    "haylen.net.Http": [
+      "send",
+      "cancel",
+      "setHeader",
+      "removeHeader",
+      "setUrl",
+      "answer"
+    ],
+    "haylen.net.HttpInterceptor": [
+      "prepare",
+      "hearsContent",
+      "complete"
+    ],
+    "haylen.net.HttpInterceptors": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.net.Lobbies": [
+      "connect",
+      "openServer"
+    ],
+    "haylen.net.Lobby": [
+      "setData",
+      "setMemberData",
+      "removeMember",
+      "transferOwnership",
+      "setLocked",
+      "release"
+    ],
+    "haylen.net.LobbyConnection": [
+      "getState",
+      "getFailure",
+      "release"
+    ],
+    "haylen.net.LobbyServer": [
+      "addPeer",
+      "getStats",
+      "release"
+    ],
+    "haylen.net.Matchmaker": [
+      "hostLobby",
+      "joinLobby",
+      "joinOrHostLobby",
+      "findLobbies"
+    ],
+    "haylen.net.Matchmakers": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.net.Peer": [
+      "getLocalPlayer",
+      "getRole",
+      "getMaxMessageSize",
+      "send",
+      "receive",
+      "getStats",
+      "disconnect",
+      "release"
+    ],
+    "haylen.net.Peers": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.net.Session": [
+      "addPeer",
+      "getPort",
+      "getCertificateHash",
+      "getTokenData",
+      "connect",
+      "signal",
+      "receive",
+      "release"
+    ],
+    "haylen.net.Sessions": [
+      "makeKeys",
+      "openUdp",
+      "openWebSocket",
+      "openWebRtc",
+      "openDirect",
+      "openWebTransport"
+    ],
+    "haylen.net.Socket": [
+      "getState",
+      "send",
+      "shutdownSend",
+      "getBufferedAmount",
+      "close",
+      "release"
+    ],
+    "haylen.net.Sockets": [
+      "connectWebSocket",
+      "connectSocket",
+      "openUdpSocket",
+      "getOpenSocketCount"
+    ],
+    "haylen.net.Transport": [
+      "open"
+    ],
+    "haylen.net.Transports": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.net.UdpSocket": [
+      "getState",
+      "getPort",
+      "send",
+      "getBufferedAmount",
+      "close",
+      "release"
+    ],
+    "haylen.net.WebSocket": [
+      "getState",
+      "send",
+      "ping",
+      "getRoundTrip",
+      "getBufferedAmount",
+      "close",
+      "release"
+    ],
+    "haylen.nodes.ComponentType": [
+      "create",
+      "run"
+    ],
+    "haylen.nodes.ComponentTypes": [
+      "add",
+      "remove",
+      "emit",
+      "getEvents"
+    ],
+    "haylen.nodes.Origins3D": [
+      "getOrigin",
+      "shift",
+      "follow",
+      "unfollow"
+    ],
+    "haylen.nodes.PrefabKind": [
+      "check",
+      "getDimension",
+      "build"
+    ],
+    "haylen.nodes.PrefabKinds": [
+      "add",
+      "remove"
+    ],
+    "haylen.nodes.Prefabs": [
+      "instantiate",
+      "instantiateAsync",
+      "cancel"
+    ],
+    "haylen.nodes.Trees": [
+      "add",
+      "load",
+      "save",
+      "clone",
+      "setParent",
+      "destroy",
+      "clear",
+      "find",
+      "getParent",
+      "getChildren",
+      "getSize",
+      "addTag",
+      "removeTag",
+      "getTags",
+      "findTagged",
+      "getNode",
+      "writeTransforms",
+      "readWorldTransforms",
+      "update",
+      "resetInterpolation",
+      "addComponent",
+      "removeComponent",
+      "getComponents",
+      "getComponentProperty",
+      "setComponentProperty",
+      "setProcessMode",
+      "getProcessMode",
+      "listen",
+      "listenComponent",
+      "makeSnapshotPart"
+    ],
+    "haylen.nodes.Worlds": [
+      "create",
+      "release",
+      "getTree",
+      "pause",
+      "resume",
+      "isPaused",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.particles2d.Emitters2D": [
+      "setEffect",
+      "burst",
+      "start",
+      "stop",
+      "restart",
+      "clear",
+      "getFacts"
+    ],
+    "haylen.particles2d.Module2D": [],
+    "haylen.particles2d.Modules2D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.particles3d.Cloths3D": [
+      "getDefaults",
+      "create",
+      "describe",
+      "update",
+      "setPose",
+      "releasePins",
+      "restart",
+      "setObstacles",
+      "setCollisionField",
+      "clearCollisionField",
+      "setGravity",
+      "setWind",
+      "setGusts",
+      "getMesh",
+      "readPositions",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.particles3d.Emitters3D": [
+      "setEffect",
+      "burst",
+      "start",
+      "stop",
+      "restart",
+      "clear",
+      "getFacts"
+    ],
+    "haylen.particles3d.Fluids3D": [
+      "getDefaults",
+      "create",
+      "describe",
+      "update",
+      "spawn",
+      "fill",
+      "clear",
+      "setObstacles",
+      "setCollisionField",
+      "clearCollisionField",
+      "setGravity",
+      "setViscosity",
+      "getMesh",
+      "readPositions",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.particles3d.Module3D": [],
+    "haylen.particles3d.Modules3D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.physics2d.Backend2D": [
+      "getName",
+      "createSimulation"
+    ],
+    "haylen.physics2d.Backends2D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.physics2d.Bodies2D": [
+      "findOfNode",
+      "findNode",
+      "getTransform",
+      "setTransform",
+      "moveTo",
+      "getLinearVelocity",
+      "setLinearVelocity",
+      "getAngularVelocity",
+      "setAngularVelocity",
+      "getVelocityAt",
+      "getMass",
+      "applyForce",
+      "applyImpulse",
+      "applyTorque",
+      "applyAngularImpulse",
+      "isAwake",
+      "wake",
+      "sleep",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics2d.CharacterMotion2D": [
+      "move",
+      "setPosition",
+      "setShape",
+      "clip",
+      "leaveGround",
+      "getGround",
+      "configure",
+      "saveState",
+      "restoreState",
+      "hashState",
+      "release"
+    ],
+    "haylen.physics2d.Characters2D": [
+      "getDefaultOptions",
+      "getDefaultRigidOptions",
+      "create",
+      "createRigid",
+      "release",
+      "listCharacters",
+      "findOfBody",
+      "isRigid",
+      "move",
+      "clip",
+      "dropThrough",
+      "getVelocity",
+      "setVelocity",
+      "setPosition",
+      "getState",
+      "getGround",
+      "switchShape",
+      "getBody",
+      "configure",
+      "configureRigid",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics2d.ContactFilter2D": [
+      "validate",
+      "adjust"
+    ],
+    "haylen.physics2d.Joints2D": [
+      "add",
+      "remove",
+      "listJoints",
+      "getType",
+      "getBodies",
+      "isEnabled",
+      "enable",
+      "disable",
+      "getLoad",
+      "getBreakLimits",
+      "setBreakLimits",
+      "getValue",
+      "setValue",
+      "getVector",
+      "setVector",
+      "setLimits",
+      "getMotor",
+      "setMotor",
+      "getSpring",
+      "setSpring",
+      "getConstraintSpring",
+      "setConstraintSpring",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics2d.Ragdolls2D": [
+      "getDefaultOptions",
+      "add",
+      "remove",
+      "listRagdolls",
+      "findOfBody",
+      "getPart",
+      "getMass",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics2d.Shapes2D": [
+      "create",
+      "release",
+      "getShape",
+      "readPoints",
+      "readPiece",
+      "getChild"
+    ],
+    "haylen.physics2d.Simulation2D": [
+      "step",
+      "readEvents",
+      "readMoves",
+      "configure",
+      "getSettings",
+      "getStats",
+      "addBody",
+      "removeBody",
+      "isBodyValid",
+      "getBodySlot",
+      "getBodyType",
+      "setBodyType",
+      "getBodyTransform",
+      "setBodyTransform",
+      "moveBody",
+      "getBodyVector",
+      "setBodyLinearVelocity",
+      "getBodyValue",
+      "setBodyValue",
+      "hasBodyFlag",
+      "enableBodyFlag",
+      "disableBodyFlag",
+      "getMassData",
+      "pushBody",
+      "turnBody",
+      "setBodyShape",
+      "getBodyBounds",
+      "getBodyCategory",
+      "release"
+    ],
+    "haylen.physics2d.StepHook2D": [
+      "run"
+    ],
+    "haylen.physics2d.Vehicles2D": [
+      "getDefaultOptions",
+      "getDefaultTopDownOptions",
+      "add",
+      "addTopDown",
+      "remove",
+      "listVehicles",
+      "getKind",
+      "getInput",
+      "setInput",
+      "getState",
+      "getWheels",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics2d.WorldHelper2D": [
+      "saveState",
+      "restoreState",
+      "hashLayout",
+      "hashState"
+    ],
+    "haylen.physics2d.Worlds2D": [
+      "listWorlds",
+      "getOfTree",
+      "getGravity",
+      "setGravity",
+      "step",
+      "raycast",
+      "raycastAny",
+      "raycastAll",
+      "raycastBatch",
+      "castShape",
+      "castShapeAny",
+      "castShapeAll",
+      "overlapShape",
+      "queryPoint",
+      "queryCircle",
+      "queryRect",
+      "pick",
+      "listen",
+      "addStepHook",
+      "removeStepHook",
+      "addHelper",
+      "removeHelper",
+      "makeSnapshotPart"
+    ],
+    "haylen.physics3d.Backend3D": [
+      "getName",
+      "createSimulation",
+      "createShape"
+    ],
+    "haylen.physics3d.Backends3D": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.physics3d.Bodies3D": [
+      "findOfNode",
+      "findNode",
+      "getTransform",
+      "setTransform",
+      "moveTo",
+      "getLinearVelocity",
+      "setLinearVelocity",
+      "getAngularVelocity",
+      "setAngularVelocity",
+      "getVelocityAt",
+      "getMass",
+      "applyForce",
+      "applyImpulse",
+      "applyTorque",
+      "applyAngularImpulse",
+      "isAwake",
+      "wake",
+      "sleep",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics3d.CharacterMotion3D": [
+      "move",
+      "refreshGround",
+      "getTransform",
+      "setTransform",
+      "getGround",
+      "setShape",
+      "configure",
+      "getBodyId",
+      "release"
+    ],
+    "haylen.physics3d.Characters3D": [
+      "getDefaultOptions",
+      "getDefaultRigidOptions",
+      "create",
+      "createRigid",
+      "release",
+      "listCharacters",
+      "findOfBody",
+      "isRigid",
+      "getVelocity",
+      "setVelocity",
+      "update",
+      "getTransform",
+      "setTransform",
+      "getGround",
+      "switchShape",
+      "getBody",
+      "configure",
+      "configureRigid",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics3d.ContactFilter3D": [
+      "validate",
+      "adjust"
+    ],
+    "haylen.physics3d.Joints3D": [
+      "add",
+      "remove",
+      "listJoints",
+      "getType",
+      "getBodies",
+      "isEnabled",
+      "enable",
+      "disable",
+      "getPriority",
+      "setPriority",
+      "getLoad",
+      "getBreakLimits",
+      "setBreakLimits",
+      "getValue",
+      "setValue",
+      "setLimits",
+      "getLimitSpring",
+      "setLimitSpring",
+      "getMotor",
+      "setMotor",
+      "getTargetRotation",
+      "setTargetRotation",
+      "getTargetAngularVelocity",
+      "setTargetAngularVelocity",
+      "getAxis",
+      "setAxis",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics3d.Ragdolls3D": [
+      "getDefaultOptions",
+      "add",
+      "remove",
+      "listRagdolls",
+      "findOfBody",
+      "getPartCount",
+      "getPart",
+      "getBones",
+      "setPose",
+      "moveToPose",
+      "driveToPose",
+      "readPose",
+      "isKinematic",
+      "makeKinematic",
+      "makeDynamic",
+      "getMotorStrength",
+      "setMotorStrength",
+      "joinAnimator",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics3d.RigidCharacterMotion3D": [
+      "findGround",
+      "getVelocity",
+      "setVelocity",
+      "getTransform",
+      "setTransform",
+      "getGround",
+      "setShape",
+      "configure",
+      "getBodyId",
+      "release"
+    ],
+    "haylen.physics3d.Shape3D": [
+      "getFacts",
+      "readTriangles",
+      "release"
+    ],
+    "haylen.physics3d.Shapes3D": [
+      "create",
+      "lend",
+      "release"
+    ],
+    "haylen.physics3d.Simulation3D": [
+      "step",
+      "readEvents",
+      "configure",
+      "getStats",
+      "addBody",
+      "removeBody",
+      "isBodyValid",
+      "getBodyOwner",
+      "setBodyOwner",
+      "getBodySlot",
+      "getBodyType",
+      "setBodyType",
+      "getBodyTransform",
+      "setBodyTransform",
+      "moveBody",
+      "readBodyTransforms",
+      "writeBodyTransforms",
+      "getBodyVector",
+      "setBodyVector",
+      "getBodyValue",
+      "setBodyValue",
+      "hasBodyFlag",
+      "enableBodyFlag",
+      "disableBodyFlag",
+      "resetMass",
+      "pushBody",
+      "getBodyBounds",
+      "getBodyEvents",
+      "setBodyEvents",
+      "getBodyFilter",
+      "setBodyFilter",
+      "getBodyShape",
+      "setBodyShape",
+      "collectActiveBodies",
+      "collectBodies",
+      "getBounds",
+      "release"
+    ],
+    "haylen.physics3d.SoftBodyShape3D": [
+      "release"
+    ],
+    "haylen.physics3d.StepHook3D": [
+      "run"
+    ],
+    "haylen.physics3d.TrackedVehicleMotion3D": [
+      "setInput",
+      "getEngineRPM",
+      "getGear",
+      "setGear",
+      "getWheel",
+      "release"
+    ],
+    "haylen.physics3d.Vehicles3D": [
+      "getDefaultWheeledOptions",
+      "getDefaultTrackedOptions",
+      "addWheeled",
+      "addTracked",
+      "remove",
+      "listVehicles",
+      "findOfNode",
+      "getKind",
+      "getInput",
+      "setInput",
+      "getSteering",
+      "getEngineRPM",
+      "getGear",
+      "setGear",
+      "getWheelCount",
+      "getWheel",
+      "getInstance",
+      "fromInstance"
+    ],
+    "haylen.physics3d.WheeledVehicleMotion3D": [
+      "setInput",
+      "getEngineRPM",
+      "getGear",
+      "setGear",
+      "getWheel",
+      "release"
+    ],
+    "haylen.physics3d.Worlds3D": [
+      "listWorlds",
+      "getOfTree",
+      "getGravity",
+      "setGravity",
+      "step",
+      "raycast",
+      "raycastAny",
+      "raycastAll",
+      "raycastBatch",
+      "castShape",
+      "castShapeAny",
+      "castShapeAll",
+      "collideShape",
+      "overlapShape",
+      "queryPoint",
+      "querySphere",
+      "queryBox",
+      "listen",
+      "addStepHook",
+      "removeStepHook",
+      "makeSnapshotPart"
+    ],
+    "haylen.platform.Accessibility": [
+      "isWanted",
+      "update",
+      "announce",
+      "setOutputMirror"
+    ],
+    "haylen.platform.AppOutputs": [
+      "open",
+      "listOutputs",
+      "describe",
+      "getTarget",
+      "close"
+    ],
+    "haylen.platform.AudioRoute": [
+      "getChannels",
+      "request",
+      "getChanges",
+      "getHeadphones"
+    ],
+    "haylen.platform.AudioSession": [
+      "apply",
+      "endInterruption"
+    ],
+    "haylen.platform.AudioStream": [
+      "push"
+    ],
+    "haylen.platform.BackgroundAudio": [
+      "isDeclared",
+      "setEnabled"
+    ],
+    "haylen.platform.BackgroundHold": [
+      "release"
+    ],
+    "haylen.platform.BackgroundHolds": [
+      "hold"
+    ],
+    "haylen.platform.Bridge": [
+      "call",
+      "openScreen",
+      "cancel",
+      "listen",
+      "removeListener"
+    ],
+    "haylen.platform.BridgeHandler": [
+      "call",
+      "cancel"
+    ],
+    "haylen.platform.BridgeHandlers": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.platform.Clipboard": [
+      "setText",
+      "getText",
+      "readText"
+    ],
+    "haylen.platform.Cover": [
+      "release"
+    ],
+    "haylen.platform.Covers": [
+      "cover"
+    ],
+    "haylen.platform.CrashReports": [
+      "setReport",
+      "getContextRoom",
+      "setContext"
+    ],
+    "haylen.platform.DataViews": [
+      "allocate",
+      "retain",
+      "release",
+      "read",
+      "write",
+      "getToken"
+    ],
+    "haylen.platform.DebugChannel": [
+      "send",
+      "canHalt",
+      "pumpHalted"
+    ],
+    "haylen.platform.Desktop": [
+      "setWindowStyle",
+      "setWindowBackground",
+      "setWindowFrame",
+      "setMousePassthrough",
+      "startWindowDrag",
+      "getWindowLimits",
+      "watchWindow",
+      "updateWindow"
+    ],
+    "haylen.platform.DeviceScreen": [
+      "getSafeAreaInsets",
+      "getOrientation",
+      "lockOrientation",
+      "setStatusBar",
+      "getStatusBarHeight",
+      "setNavigationBarVisible",
+      "setSystemGestures",
+      "getFold",
+      "getCutouts",
+      "isRound",
+      "getAmbient"
+    ],
+    "haylen.platform.Displays": [
+      "add",
+      "update",
+      "setPresence",
+      "postInput",
+      "remove"
+    ],
+    "haylen.platform.EmbeddedApps": [
+      "open",
+      "start",
+      "stop",
+      "restart",
+      "pause",
+      "resume",
+      "setSurface",
+      "focus",
+      "blur",
+      "setPlacement",
+      "postInput",
+      "send",
+      "getState",
+      "getTexture",
+      "close"
+    ],
+    "haylen.platform.EventQueue": [
+      "post",
+      "handle"
+    ],
+    "haylen.platform.FrameDriver": [
+      "setFrameRate",
+      "offer",
+      "getWaitSeconds"
+    ],
+    "haylen.platform.Gamepads": [
+      "poll",
+      "setMotion",
+      "rumble"
+    ],
+    "haylen.platform.HostApp": [
+      "send",
+      "listen",
+      "removeListener"
+    ],
+    "haylen.platform.Links": [
+      "forward",
+      "listen"
+    ],
+    "haylen.platform.MainThread": [
+      "run"
+    ],
+    "haylen.platform.NativeCalls": [
+      "getPlugins",
+      "dispatch",
+      "cancel",
+      "reportError",
+      "deliver"
+    ],
+    "haylen.platform.NativeHandles": [
+      "get"
+    ],
+    "haylen.platform.NativeOverlay": [
+      "update",
+      "getSurface",
+      "release"
+    ],
+    "haylen.platform.NativeReplies": [
+      "resolve",
+      "emit",
+      "finishScreen",
+      "restoreScreen",
+      "listen",
+      "removeListener"
+    ],
+    "haylen.platform.NativeView": [
+      "update",
+      "release"
+    ],
+    "haylen.platform.NativeViewContent": [
+      "release"
+    ],
+    "haylen.platform.NativeViewMaker": [
+      "make"
+    ],
+    "haylen.platform.NativeViewMakers": [
+      "add",
+      "remove"
+    ],
+    "haylen.platform.NativeViews": [
+      "getStacking",
+      "openOverlay",
+      "create"
+    ],
+    "haylen.platform.Network": [
+      "getRequirement"
+    ],
+    "haylen.platform.Notices": [
+      "read"
+    ],
+    "haylen.platform.Outputs": [
+      "open",
+      "close",
+      "getReport",
+      "prepareSurface",
+      "releaseSurface",
+      "setExternalDisplays"
+    ],
+    "haylen.platform.PeerConnection": [
+      "offer",
+      "signal",
+      "send",
+      "release"
+    ],
+    "haylen.platform.PeerConnections": [
+      "open"
+    ],
+    "haylen.platform.ReloadHandler": [
+      "reload"
+    ],
+    "haylen.platform.ReloadHandlers": [
+      "add",
+      "remove"
+    ],
+    "haylen.platform.SafeArea": [
+      "getInsets"
+    ],
+    "haylen.platform.ScreenOpener": [
+      "open",
+      "cancel"
+    ],
+    "haylen.platform.ScreenOpeners": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.platform.Screens": [
+      "open",
+      "cancel"
+    ],
+    "haylen.platform.SocketConnection": [
+      "send",
+      "shutdownSend",
+      "close",
+      "getBufferedAmount",
+      "release"
+    ],
+    "haylen.platform.Sockets": [
+      "connect"
+    ],
+    "haylen.platform.Streams": [
+      "openVideo",
+      "openAudio"
+    ],
+    "haylen.platform.System": [
+      "getName",
+      "getInfo",
+      "hasPointerDevice",
+      "hasKeyRepeats",
+      "hasEdgeBack"
+    ],
+    "haylen.platform.SystemDisplays": [
+      "getDisplays",
+      "getWindowDisplayId",
+      "hasUnlistedDisplays",
+      "requestEveryScreen",
+      "getWindowFrame"
+    ],
+    "haylen.platform.SystemFonts": [
+      "find",
+      "read"
+    ],
+    "haylen.platform.SystemState": [
+      "setTheme",
+      "setBattery",
+      "setPowerSaving",
+      "setThermalState",
+      "setTimeZone",
+      "setLanguages",
+      "setAccessibilitySettings",
+      "raiseMemoryWarning",
+      "receiveLink",
+      "moveFileDrag",
+      "leaveFileDrag",
+      "receiveFileDrop",
+      "performAccessibility",
+      "getRevision",
+      "getTheme",
+      "getBattery",
+      "getPowerSaving",
+      "getThermalState",
+      "getTimeZone",
+      "getLanguages",
+      "getAccessibilitySettings"
+    ],
+    "haylen.platform.SystemVideoDecoders": [
+      "open"
+    ],
+    "haylen.platform.TextInput": [
+      "isNative",
+      "edit",
+      "finish",
+      "setVisibleFields",
+      "submitForm",
+      "showEditMenu",
+      "hideEditMenu"
+    ],
+    "haylen.platform.TurnScreen": [
+      "isWindowShapeFree",
+      "isWindowFillingScreen",
+      "show",
+      "hide"
+    ],
+    "haylen.platform.UserData": [
+      "getFolder",
+      "getCacheFolder",
+      "persist",
+      "getRefusal"
+    ],
+    "haylen.platform.VideoReader": [
+      "getInfo",
+      "readFrame",
+      "readAudio",
+      "seek",
+      "release"
+    ],
+    "haylen.platform.VideoStream": [
+      "push",
+      "pushGpuFrame",
+      "importsGpuFrames"
+    ],
+    "haylen.platform.WebSocketConnection": [
+      "send",
+      "close",
+      "getBufferedAmount",
+      "release"
+    ],
+    "haylen.platform.WebSockets": [
+      "open"
+    ],
+    "haylen.platform.WebTransportConnection": [
+      "openStream",
+      "write",
+      "finishStream",
+      "resetStream",
+      "sendDatagram",
+      "getBufferedAmount",
+      "close",
+      "release"
+    ],
+    "haylen.platform.WebTransports": [
+      "open"
+    ],
+    "haylen.platform.Window": [
+      "openFor",
+      "getApi",
+      "hasArea",
+      "getSurface",
+      "isContextLost",
+      "renewContext",
+      "closeSurface",
+      "getFramebufferSize",
+      "getPixelDensity",
+      "isFullscreen",
+      "enterFullscreen",
+      "leaveFullscreen",
+      "setTitle",
+      "setCursor",
+      "setMouseMode",
+      "canBeTransparent",
+      "isTakingFrames",
+      "requestClose",
+      "close",
+      "canQuit",
+      "endSplashScreen",
+      "pumpHaltedEvents",
+      "setFocusable",
+      "suspendScreenSaver",
+      "resumeScreenSaver",
+      "setFrameRate",
+      "setVsync",
+      "setMaxPixelDensity"
+    ],
+    "haylen.platform.WindowRequests": [
+      "addFullscreen",
+      "addMouseMode",
+      "addCursor",
+      "addOrientationLock",
+      "addStatusBar",
+      "addNavigationBar",
+      "addKeepScreenOn",
+      "addFrameRate",
+      "remove"
+    ],
+    "haylen.platform.WindowSize": [
+      "requestSize"
+    ],
+    "haylen.platform.WindowsMessageHook": [
+      "message"
+    ],
+    "haylen.platform.WindowsMessages": [
+      "add",
+      "remove"
+    ],
+    "haylen.procedural2d.Generators2D": [
+      "generateCave",
+      "generateWalk",
+      "generateDungeon",
+      "generateMaze",
+      "collapse",
+      "autotile"
+    ],
+    "haylen.procedural3d.Boolean3D": [
+      "combine"
+    ],
+    "haylen.procedural3d.Booleans3D": [
+      "add",
+      "remove",
+      "getLatest"
+    ],
+    "haylen.procedural3d.Generators3D": [
+      "erode",
+      "collapseTiles",
+      "fillBlocks",
+      "meshBuilding",
+      "planCity",
+      "growPlant",
+      "growTree",
+      "meshTree",
+      "meshBlocks",
+      "editField",
+      "meshSurface"
+    ],
+    "haylen.scenes.EffectFactory": [
+      "make"
+    ],
+    "haylen.scenes.Effects": [
+      "add",
+      "remove"
+    ],
+    "haylen.scenes.LoadingView": [
+      "render",
+      "release"
+    ],
+    "haylen.scenes.Scene": [
+      "release"
+    ],
+    "haylen.scenes.SceneType": [],
+    "haylen.scenes.SceneTypes": [
+      "add",
+      "remove"
+    ],
+    "haylen.scenes.Scenes": [
+      "push",
+      "replace",
+      "completeLoad",
+      "failLoad",
+      "setLoadProgress",
+      "pop",
+      "getOwner",
+      "getTree",
+      "getDepth",
+      "isTransitioning",
+      "pushScene",
+      "replaceScene",
+      "makeScene",
+      "lendScene",
+      "describe",
+      "popTo",
+      "preload",
+      "cancelPreload",
+      "isPreloaded",
+      "clear",
+      "getScene",
+      "getLoadingViewOpacity",
+      "makeEffect"
+    ],
+    "haylen.scenes.Transition": [
+      "getNeeds",
+      "ease",
+      "render",
+      "release"
+    ],
+    "haylen.scenes.Views": [
+      "getCount",
+      "beginView",
+      "endView"
+    ],
+    "haylen.spatial2d.Indexes2D": [
+      "create",
+      "release",
+      "set",
+      "setAll",
+      "setCircle",
+      "removeEntry",
+      "clear",
+      "build",
+      "getCount",
+      "query",
+      "queryCircle",
+      "queryPoint",
+      "raycast",
+      "nearest"
+    ],
+    "haylen.spatial3d.Indexes3D": [
+      "create",
+      "release",
+      "set",
+      "setAll",
+      "setSphere",
+      "removeEntry",
+      "clear",
+      "build",
+      "getCount",
+      "query",
+      "querySphere",
+      "queryPoint",
+      "queryFrustum",
+      "raycast",
+      "nearest"
+    ],
+    "haylen.storage.CloudSaves": [
+      "push",
+      "pull",
+      "resolve",
+      "readRemote",
+      "list",
+      "remove"
+    ],
+    "haylen.storage.FileCodec": [
+      "encode",
+      "decode"
+    ],
+    "haylen.storage.Files": [
+      "read",
+      "write",
+      "remove",
+      "list"
+    ],
+    "haylen.storage.Preferences": [
+      "get",
+      "set",
+      "remove",
+      "has",
+      "getValues",
+      "clear",
+      "isDirty",
+      "save",
+      "load"
+    ],
+    "haylen.storage.ResumeStore": [
+      "keep",
+      "getRestored"
+    ],
+    "haylen.storage.SaveBackend": [
+      "uploadSlot",
+      "downloadSlot",
+      "removeSlot",
+      "listSlots"
+    ],
+    "haylen.storage.SaveBackends": [
+      "add",
+      "remove",
+      "find"
+    ],
+    "haylen.storage.SaveSlots": [
+      "write",
+      "read",
+      "remove",
+      "list",
+      "exportSlot",
+      "importSlot"
+    ],
+    "haylen.storage.SettingsSection": [
+      "capture",
+      "apply"
+    ],
+    "haylen.storage.SettingsSections": [
+      "add",
+      "remove",
+      "capture",
+      "apply"
+    ],
+    "haylen.storage.SharedContainer": [
+      "getFolder"
+    ],
+    "haylen.terrain3d.Terrains3D": [
+      "create",
+      "describe",
+      "setPosition",
+      "setOfComponent",
+      "getOfComponent",
+      "setMaterialOfComponent",
+      "readRegion",
+      "writeRegion",
+      "findBrushed",
+      "applyBrush",
+      "getHeight",
+      "getNormal",
+      "raycast",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.terrain3d.TileMaps3D": [
+      "create",
+      "setOfComponent",
+      "getOfComponent",
+      "describe",
+      "getTileset",
+      "raycast",
+      "readCells",
+      "writeCells",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.terrain3d.TileSource3D": [
+      "fill"
+    ],
+    "haylen.terrain3d.TileSources3D": [
+      "add",
+      "remove"
+    ],
+    "haylen.terrain3d.Tilesets3D": [
+      "getDefaults",
+      "create",
+      "describe",
+      "addTile",
+      "setTile",
+      "addModel",
+      "findTile",
+      "getTileName",
+      "getInstance",
+      "fromInstance",
+      "release"
+    ],
+    "haylen.text.Effect": [
+      "apply"
+    ],
+    "haylen.text.EffectParameters": [
+      "has",
+      "getText",
+      "getNumber",
+      "getColor"
+    ],
+    "haylen.text.Effects": [
+      "add",
+      "remove"
+    ],
+    "haylen.text.FontFace": [
+      "getMetrics",
+      "findGlyph",
+      "measure",
+      "release"
+    ],
+    "haylen.text.FontFamilies": [
+      "add",
+      "remove"
+    ],
+    "haylen.text.FontFormat": [
+      "listExtensions",
+      "recognizes",
+      "getKind"
+    ],
+    "haylen.text.FontFormats": [
+      "add",
+      "remove"
+    ],
+    "haylen.text.Icons": [
+      "add",
+      "remove"
+    ],
+    "haylen.text.LanguageSegmenter": [],
+    "haylen.text.LanguageSegmenters": [
+      "add",
+      "remove"
+    ],
+    "haylen.text.Shaper": [
+      "shape"
+    ],
+    "haylen.text.Shapers": [
+      "add",
+      "remove"
+    ],
+    "haylen.tiled.Maps2D": [
+      "load",
+      "release",
+      "getInstance",
+      "getInfo",
+      "getTile",
+      "setTile",
+      "getObjects",
+      "getProperty",
+      "cellToWorld",
+      "worldToCell"
+    ],
+    "haylen.timers.Timers": [
+      "after",
+      "every",
+      "cancel",
+      "pause",
+      "resume",
+      "isActive",
+      "isPaused",
+      "getCount"
+    ],
+    "haylen.tweens.Easing": [
+      "apply"
+    ],
+    "haylen.tweens.Easings": [
+      "add",
+      "remove"
+    ],
+    "haylen.tweens.Interpolator": [
+      "interpolate"
+    ],
+    "haylen.tweens.Interpolators": [
+      "add",
+      "remove"
+    ],
+    "haylen.tweens.Motion": [
+      "evaluate",
+      "getDistance",
+      "release"
+    ],
+    "haylen.tweens.MotionFactory": [
+      "make"
+    ],
+    "haylen.tweens.Motions": [
+      "add",
+      "remove"
+    ],
+    "haylen.tweens.Tween": [
+      "getTag",
+      "getProcessMode",
+      "getTimeSource",
+      "getMotionReduction",
+      "isPlaying",
+      "isActive",
+      "isOwnerEnded",
+      "advance",
+      "complete",
+      "cancel",
+      "pause",
+      "resume",
+      "release"
+    ],
+    "haylen.tweens.TweenTrack": [
+      "begin",
+      "render",
+      "release"
+    ],
+    "haylen.tweens.Tweens": [
+      "animate",
+      "animateTrack",
+      "cancel",
+      "complete",
+      "pause",
+      "resume",
+      "restart",
+      "reverse",
+      "seek",
+      "setProgress",
+      "setTweenTimeScale",
+      "getState",
+      "cancelTag",
+      "play",
+      "overwrite",
+      "completeTag",
+      "pauseTag",
+      "resumeTag",
+      "cancelAll",
+      "setTagTimeScale",
+      "getTagTimeScale",
+      "getCount"
+    ],
+    "haylen.ui.AccessibilityElements": [
+      "add"
+    ],
+    "haylen.ui.AccessibilityProvider": [
+      "describe",
+      "perform"
+    ],
+    "haylen.ui.AccessibilityProviders": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.ComponentChildren": [
+      "getCount",
+      "measure",
+      "place"
+    ],
+    "haylen.ui.ComponentControl": [],
+    "haylen.ui.ComponentKind": [
+      "create",
+      "paint"
+    ],
+    "haylen.ui.ComponentKinds": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.FilePreviews": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.GuiAnchor": [
+      "locate",
+      "release"
+    ],
+    "haylen.ui.Guis": [
+      "mount",
+      "unmount",
+      "set",
+      "get",
+      "replaceChildren",
+      "command",
+      "show",
+      "hide",
+      "isVisible",
+      "setAnchor",
+      "clearAnchor",
+      "listen",
+      "removeListener",
+      "getBounds",
+      "getCount"
+    ],
+    "haylen.ui.LanguageProvider": [],
+    "haylen.ui.LanguageProviders": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.Layer": [
+      "draw"
+    ],
+    "haylen.ui.Layers": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.MessageStyle": [
+      "describe"
+    ],
+    "haylen.ui.MessageStyles": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.Navigation": [
+      "canGoBack",
+      "goBack",
+      "showMessage",
+      "updateMessage",
+      "dismissMessage",
+      "listenMessage",
+      "createStack",
+      "push",
+      "pop",
+      "popToRoot",
+      "replace",
+      "setEdgeBack",
+      "closeStack",
+      "createTabs",
+      "selectTab",
+      "getTabStack",
+      "closeTabs",
+      "createSplit",
+      "showDetail",
+      "clearDetail",
+      "setSplitLayout",
+      "getSplitStack",
+      "closeSplit",
+      "present",
+      "dismiss"
+    ],
+    "haylen.ui.NavigationEffect": [
+      "pose"
+    ],
+    "haylen.ui.NavigationEffects": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.Painter": [
+      "fillRect",
+      "strokeRect",
+      "fillCircle",
+      "drawLine",
+      "drawText",
+      "drawImage",
+      "pushClip",
+      "popClip",
+      "drawBox",
+      "getTextColor",
+      "getStyleColor",
+      "getStyleNumber"
+    ],
+    "haylen.ui.PresentationStyle": [
+      "describe",
+      "layout"
+    ],
+    "haylen.ui.PresentationStyles": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.PropertyEditor": [
+      "accepts",
+      "show",
+      "read"
+    ],
+    "haylen.ui.PropertyEditors": [
+      "add",
+      "remove"
+    ],
+    "haylen.ui.RouteScreens": [
+      "makeScreen",
+      "unmatched"
+    ],
+    "haylen.ui.Routers": [
+      "create",
+      "open",
+      "push",
+      "match",
+      "getLocation",
+      "save",
+      "restore",
+      "getWaitingLink",
+      "dropWaitingLink",
+      "release"
+    ],
+    "haylen.ui.Screen": [
+      "build"
+    ],
+    "haylen.ui.Surfaces": [
+      "create",
+      "createOnOutput",
+      "reshape",
+      "describe",
+      "getInstance",
+      "fromInstance",
+      "getTarget",
+      "setSharedTarget",
+      "show",
+      "hide",
+      "focus",
+      "setScreenCorners",
+      "sendPointer",
+      "release"
+    ],
+    "haylen.ui.TextInputSession": [
+      "edit",
+      "act",
+      "end"
+    ],
+    "haylen.ui.TextInputSessions": [
+      "add",
+      "update",
+      "remove"
+    ],
+    "haylen.ui.Themes": [
+      "add",
+      "remove",
+      "setActive",
+      "getActive",
+      "isMoving"
+    ],
+    "haylen.viewport.Viewport": [
+      "getMapping",
+      "setScaling",
+      "setDesignSize",
+      "toDesign",
+      "toFramebuffer"
+    ],
+    "haylen.xr.Extension": [
+      "getName",
+      "listFeatures"
+    ],
+    "haylen.xr.Extensions": [
+      "add",
+      "remove"
+    ],
+    "haylen.xr.Runtime": [
+      "getName",
+      "getSupport",
+      "open"
+    ],
+    "haylen.xr.Runtimes": [
+      "add",
+      "remove"
+    ],
+    "haylen.xr.Session": [
+      "getState",
+      "beginFrame",
+      "getView",
+      "getTarget",
+      "addLayer",
+      "updateLayer",
+      "getLayerTarget",
+      "removeLayer",
+      "locate",
+      "getBoundsCount",
+      "getBoundsPoint",
+      "getInputCount",
+      "getInputSource",
+      "getInputProfile",
+      "pulse",
+      "requestModels",
+      "getModelCount",
+      "getModel",
+      "getModelData",
+      "getModelNodeName",
+      "getModelNode",
+      "getActionCount",
+      "getActionName",
+      "getActionState",
+      "getFeatureCount",
+      "getFeature",
+      "getBlendModeCount",
+      "getOfferedBlendMode",
+      "getBlendMode",
+      "setBlendMode",
+      "addAnchor",
+      "removeAnchor",
+      "addHitTest",
+      "removeHitTest",
+      "getNative",
+      "endFrame",
+      "getFrameRateCount",
+      "getOfferedFrameRate",
+      "getFrameRate",
+      "requestFrameRate",
+      "requestViewScale",
+      "getFoveation",
+      "setFoveation",
+      "setDepthRange",
+      "close",
+      "release"
+    ],
+    "haylen.xr.Sessions": [
+      "getSupport",
+      "open",
+      "list",
+      "getInfo",
+      "getFrame",
+      "getView",
+      "locate",
+      "listInputs",
+      "readBounds",
+      "readHands",
+      "readBody",
+      "readFace",
+      "listPlanes",
+      "listSceneMeshes",
+      "readSceneMesh",
+      "listAnchors",
+      "addAnchor",
+      "removeAnchor",
+      "addHitTest",
+      "readHits",
+      "removeHitTest",
+      "listCameras",
+      "getCameraTexture",
+      "getLight",
+      "listDepths",
+      "readDepth",
+      "getDistance",
+      "requestModels",
+      "listModels",
+      "listModelNodes",
+      "getModelData",
+      "close"
+    ],
+    "haylen.xr.SystemRuntime": [
+      "getRuntime"
+    ],
+    "haylen.xr.Tracking": [
+      "setHand",
+      "removeHand",
+      "setPlane",
+      "removePlane",
+      "setMesh",
+      "removeMesh",
+      "setAnchor",
+      "removeAnchor",
+      "setHits",
+      "setCamera",
+      "setCameraPixels",
+      "removeCamera",
+      "setLight",
+      "removeLight",
+      "setDepth",
+      "removeDepth",
+      "setBody",
+      "removeBody",
+      "setFace",
+      "removeFace"
+    ]
   }
 }

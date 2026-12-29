@@ -41,6 +41,7 @@ class ContractRules:
         found += self.unique_problems()
         found += self.zero_problems()
         found += self.cycle_problems()
+        found += self.growth_problems()
         for file, document in self.description.contexts:
             found += self.type_problems(file, document)
             found += self.kernel_problems(file, document)
@@ -350,6 +351,24 @@ class ContractRules:
             for field in entry.data["fields"][first:]
             if "zero" not in field
         ]
+
+    def growth_problems(self) -> list[str]:
+        """The source of a provider goes on as it is, so a function that joins a service or an interface later is one that providers may leave out, and a function that they give never leaves."""
+        found = []
+        for name, first in self.description.first_functions().items():
+            entry = self.description.entries[name]
+            functions = {function["name"]: function for function in entry.data.get("functions", [])}
+            found += [
+                f'The file `{entry.file}` adds the function "{joined}" to {entry.described()}, which the plugins that give {entry.described()} do not have, without the key "optional". Say in "optional" what a call does without the function.'
+                for joined, function in functions.items()
+                if joined not in first and "optional" not in function
+            ]
+            found += [
+                f'The file `{entry.file}` takes the function "{left}" out of {entry.described()}, which plugins call and give. Keep the function, and give what replaces it a name of its own.'
+                for left in first
+                if left not in functions
+            ]
+        return found
 
     def capability_problems(self, file: str, document: dict[str, Any]) -> list[str]:
         """A capability is a boolean field of the struct that its interface names, with the words that say what a backend without it lacks."""

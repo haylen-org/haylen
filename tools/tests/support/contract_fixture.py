@@ -134,7 +134,7 @@ class ContractFixture:
         shutil.copy(Repository.ENGINE / "include" / "haylen" / "contract" / "HaylenContract.h", boundary)
         for document in documents:
             (folder / f"{document['context']}.json").write_text(json.dumps(document), encoding="utf-8")
-        (folder / "contract.json").write_text(json.dumps({"version": version, "digest": "0" * 64, "fields": {}}), encoding="utf-8")
+        (folder / "contract.json").write_text(json.dumps({"version": version, "digest": "0" * 64, "fields": {}, "functions": {}}), encoding="utf-8")
         (tmp_path / ".clang-format").write_text((Repository.ROOT / ".clang-format").read_text(encoding="utf-8"), encoding="utf-8")
         return folder
 

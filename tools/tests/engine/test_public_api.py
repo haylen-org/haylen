@@ -44,7 +44,7 @@ class PublicApiTest:
         contract.mkdir(parents=True, exist_ok=True)
         (contract / "weather.json").write_text(json.dumps({"context": "weather", "documentation": "The weather.", "services": [weather]}), encoding="utf-8")
         (contract / "clouds3d.json").write_text(json.dumps(clouds), encoding="utf-8")
-        (contract / "contract.json").write_text(json.dumps({"version": 1, "digest": "0" * 64, "fields": {}}), encoding="utf-8")
+        (contract / "contract.json").write_text(json.dumps({"version": 1, "digest": "0" * 64, "fields": {}, "functions": {}}), encoding="utf-8")
         schemas = root / "tools" / "haylen" / "schemas"
         schemas.mkdir(parents=True, exist_ok=True)
         (schemas / "haylen.schema.json").write_text(json.dumps(manifest), encoding="utf-8")

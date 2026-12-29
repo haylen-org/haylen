@@ -224,6 +224,30 @@ class ContractGeneratorTest:
         (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
         assert generator.generate(process)["version"] == 5
 
+    def test_a_function_that_joins_later_is_optional_and_none_leaves(self, tmp_path):
+        document = ContractFixture.document()
+        folder = ContractFixture.folder(tmp_path, [document])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        (tmp_path / "docs" / "reference").mkdir(parents=True)
+        process = ToolingFixture(tmp_path).context.process
+        generator.generate(process)
+
+        functions = document["services"][0]["functions"]
+        late = {"name": "polish", "documentation": "Polishes.", "thread": "frame", "errors": [], "parameters": []}
+        for changed, message in (
+            ([*functions, late], 'adds the function "polish" to the service "Shapes"'),
+            (functions[1:], f'takes the function "{functions[0]["name"]}" out of the service "Shapes"'),
+        ):
+            document["services"][0]["functions"] = changed
+            (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+            with pytest.raises(InvalidManifestError) as raised:
+                generator.generate(process)
+            assert message in raised.value.message
+
+        document["services"][0]["functions"] = [*functions, {**late, "optional": {"answers": None}}]
+        (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+        assert generator.generate(process)["version"] == 4
+
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):
         folder = ContractFixture.folder(tmp_path, [{"context": "Wrong", "documentation": "A context."}])
         with pytest.raises(InvalidManifestError) as raised:
