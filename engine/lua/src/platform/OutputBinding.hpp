@@ -30,7 +30,7 @@ class OutputBinding final {
   private:
     static void pushInput(lua_State* L, const haylen::platform::Outputs::OutputInput& event);
 
-    static constexpr std::array<std::string_view, 5> kOptions{"fullscreen", "width", "height", "title", "clearColor"};
+    static constexpr std::array<std::string_view, 6> kOptions{"fullscreen", "width", "height", "title", "clearColor", "owner"};
 
     static int id(lua_State* L);
     static int display(lua_State* L);

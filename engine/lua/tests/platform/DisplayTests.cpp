@@ -349,6 +349,21 @@ TEST_F(DisplayTest, PresentsOutputsWithoutAllocating) {
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+TEST_F(DisplayTest, ClosesAnOutputWithItsOwner) {
+    test::LuaFixture fixture;
+    fixture.device().setDisplays(twoDisplays());
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::DisplaysChanged});
+    fixture.runLua("display = require('haylen.display') heard = {} require('haylen.events').on('outputClosed', function(info) heard[#heard + 1] = info.ending end) "
+                   "owner = {} output = display.open('side-id', {owner = owner})");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return output.state"), "opening");
+
+    fixture.runLua("owner = nil collectgarbage() collectgarbage()");
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return output.state .. ' ' .. output.ending .. ' ' .. table.concat(heard, ', ')"), "closed app app");
+    EXPECT_TRUE(fixture.engine().getOutputs().getAll().empty());
+}
+
 TEST_F(DisplayTest, OpensOutputsOnlyWhereTheyCanShow) {
     test::LuaFixture fixture;
     showOutput(fixture, 1280, 1024);

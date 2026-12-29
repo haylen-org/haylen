@@ -122,6 +122,7 @@ class Outputs final {
     };
 
     [[nodiscard]] Output* find(std::uint32_t number) const noexcept;
+    [[nodiscard]] core::ScopedConnection closeWithOwner(Output& output, const core::Lifetime& owner);
     void follow(Output& output) const;
     void showProvided(Output& output);
     void show(Output& output, const gpu::Surface& surface, float scale, bool placed);

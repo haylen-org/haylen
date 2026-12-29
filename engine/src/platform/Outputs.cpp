@@ -31,6 +31,7 @@ Outputs::~Outputs() {
         }
 
         output->state = Output::State::Closed;
+        output->ownerEnding = {};
     }
 }
 
@@ -58,6 +59,7 @@ std::shared_ptr<Output> Outputs::open(std::string_view display, const Output::Op
     // The surface of a display that a plugin provides is there already, and the output shows it when the engine follows the displays in its next frame, as an output of the system shows once the platform reported it.
     if (output->provided) {
         outputs.push_back(output);
+        output->ownerEnding = closeWithOwner(*output, options.owner);
         plugins.announce();
         return output;
     }
@@ -69,7 +71,13 @@ std::shared_ptr<Output> Outputs::open(std::string_view display, const Output::Op
         refusals.push_back({.number = output->id, .reason = std::string(refusal)});
     }
 
+    output->ownerEnding = closeWithOwner(*output, options.owner);
     return output;
+}
+
+// The output holds the connection, so an output that closed earlier waits for no owner.
+core::ScopedConnection Outputs::closeWithOwner(Output& output, const core::Lifetime& owner) {
+    return core::ScopedConnection(owner.onEnd([this, &output] { close(output); }));
 }
 
 // The output reads the work area and the appearance of its display, with the work area in its own points.
@@ -271,6 +279,7 @@ void Outputs::end(Output& output, Output::Ending ending, std::string_view reason
     // The event goes out once the output left the list, so a listener that opens another output on the display finds it free.
     const std::shared_ptr<Output> kept = *std::ranges::find_if(outputs, [&output](const std::shared_ptr<Output>& open) { return open.get() == &output; });
     std::erase(outputs, kept);
+    kept->ownerEnding = {};
     const std::optional<std::string_view> given = reason.empty() ? std::nullopt : std::optional(reason);
     events.emit(OutputClosed{.output = kept->id, .display = kept->displayId, .ending = ending, .reason = given});
 }

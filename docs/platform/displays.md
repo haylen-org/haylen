@@ -103,7 +103,7 @@ end
 
 The app runs in one window, and it can show more on the other displays through outputs. An output is a picture of the app on a display other than the one of its window, such as a scoreboard on a TV next to a laptop, the map of a game on a second monitor, or the slides of a talk on a projector while the iPad shows the notes.
 
-The function `display.open(id)` opens an output. The output has a render target of the size of its display in pixels, every pixel of the display, since the [pixel density cap](../graphics/rendering.md#pixel-density) of the app applies to its window alone and the app sizes what it draws into the target itself. The app draws into it with any canvas, such as `graphics2d.beginTarget(output.target, camera)`, lit and post-processed like any render target. At the end of every frame the engine shows the target on the display, as large as it fits, with bars of the clear color around it. A frame in which the app draws nothing into the target shows what the target held, so a still picture costs one copy per frame.
+The function `display.open(id)` opens an output. The output has a render target of the size of its display in pixels, every pixel of the display, since the [pixel density cap](../graphics/rendering.md#pixel-density) of the app applies to its window alone and the app sizes what it draws into the target itself. The app draws into it with any canvas, such as `graphics2d.beginTarget(output.target, camera)`, lit and post-processed like any render target. An output closes with the `owner` of its options, such as a scene. At the end of every frame the engine shows the target on the display, as large as it fits, with bars of the clear color around it. A frame in which the app draws nothing into the target shows what the target held, so a still picture costs one copy per frame.
 
 ```lua
 local display = require('haylen.display')
@@ -268,7 +268,7 @@ end)
 
 C++ code reads the displays through `platform::Displays` of `haylen/platform/Displays.hpp`, which `core::Engine::getDisplays()` returns. Its `getAll()` returns the `platform::Display` values of `haylen/platform/Display.hpp`, `find(id)` returns the display with an id or null, and `getWindowDisplay()` returns the display of the window. Its `requestEveryScreen(callback)` asks to list every display, as `display.requestEveryScreenAsync()` does.
 
-C++ code opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into.
+C++ code opens outputs through `platform::Outputs` of `haylen/platform/Outputs.hpp`, which `core::Engine::getOutputs()` returns. Its `open(id, options)` returns a `std::shared_ptr<platform::Output>` with the `getTarget()` that the app draws into, and its `owner` is the `core::Lifetime` that the output closes with.
 
 A plugin of any language opens outputs of its own through the service `haylen.platform.AppOutputs` of the [plugin contract](../reference/contract.md), next to those of the app. Its `open` takes the id of the display, the options and an owner whose end closes the output, and returns the number that `outputShown`, `outputResized`, `outputHidden` and `outputClosed` tell. The plugin draws into the target of `getTarget` through `haylen.graphics2d.Canvases2D`, or it mounts GUIs on a surface of the output, as [GUIs on surfaces](../ui/ui.md#guis-on-surfaces) describes.
 

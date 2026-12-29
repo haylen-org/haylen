@@ -106,6 +106,7 @@ Opens an output on the display with the id and returns it as an [`Output`](#outp
 | `width`, `height` | `1280`, `720` | The size of the window of a desktop output that is not fullscreen, in points. |
 | `title` | `''` | The title of the window of a desktop output. |
 | `clearColor` | `'#FF000000'` | The color of the bars around the target. |
+| `owner` | the default owner | The [owner](events.md#owners) that the output closes with, such as a scene. An output without an owner stays open until something closes it. |
 
 The output opens without a target. The event `outputShown` announces that the display shows it, with the size of its target in pixels. A display that is not connected raises `There is no display "<id>" to open an output on. The function "display.list()" lists the displays.`, the display of the window raises `The display "<id>" shows the window of the app, so it shows no output.`, and a display that shows another output raises `The display "<id>" shows another output already.`.
 

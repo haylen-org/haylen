@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -34,12 +36,13 @@ class Output final {
         Unsupported,
     };
 
-    // How an output opens: on a desktop, a window that covers the display or a window of the size in points with the title, and the color of the bars around the target.
+    // How an output opens: on a desktop, a window that covers the display or a window of the size in points with the title, and the color of the bars around the target. The output closes once its owner ends, and stays open until something closes it without one.
     struct Options {
         bool fullscreen = true;
         math::Vec2 size{1280.0F, 720.0F};
         std::string title{};
         math::Color clearColor = math::Color::black();
+        core::Lifetime owner{};
     };
 
     Output(std::uint32_t number, std::string display, math::Color clear) : id(number), displayId(std::move(display)), clearColor(clear) {}
@@ -113,6 +116,7 @@ class Output final {
     math::Rect2D workArea;
     std::optional<Theme> appearance;
     bool provided = false;
+    core::ScopedConnection ownerEnding;
 };
 
 } // namespace haylen::platform

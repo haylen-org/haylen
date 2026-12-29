@@ -77,7 +77,6 @@ void PlatformPlugin::applyWindow(platform::Window& window, const core::Json& sto
 
 // The streams outlive the engine, so their textures let go of the GPU objects and the listeners of this engine, and keep the newest frame for the next one.
 void PlatformPlugin::stop(core::Engine& engine) {
-    appOutputs->stop();
     windowRequests->stop();
     bridgeService->stop();
     accessibilityRelay.detach(engine.getAccessibility());

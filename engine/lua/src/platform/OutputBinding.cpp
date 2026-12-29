@@ -20,24 +20,27 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/platform/System.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::platform {
 
-// Opens an output with `display.open(id, {fullscreen, width, height, title, clearColor})`, where the size of a window on a desktop is in points.
+// Opens an output with `display.open(id, {fullscreen, width, height, title, clearColor, owner})`, where the size of a window on a desktop is in points. The output closes with its owner, which holds it, so it stays open when the script keeps no reference to it.
 int OutputBinding::open(lua_State* L) {
     const auto display = lua::Stack::read<std::string_view>(L, 1);
     haylen::platform::Output::Options options;
-    if (!lua_isnoneornil(L, 2)) {
-        luaL_checktype(L, 2, LUA_TTABLE);
-        const lua::Options fields(L, 2, {kOptions});
-        fields.read("fullscreen", options.fullscreen);
-        fields.read("width", options.size.x);
-        fields.read("height", options.size.y);
-        fields.read("title", options.title);
-        fields.read("clearColor", options.clearColor);
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kOptions});
+    if (fields) {
+        fields->read("fullscreen", options.fullscreen);
+        fields->read("width", options.size.x);
+        fields->read("height", options.size.y);
+        fields->read("title", options.title);
+        fields->read("clearColor", options.clearColor);
     }
 
+    const int owner = lua::Owners::pushOwner(L, fields);
+    options.owner = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
     lua::Userdata::emplace<haylen::platform::Output>(L, lua::Runtime::getEngine(L).getOutputs().open(display, options));
+    lua::Owners::hold(L, owner);
     return 1;
 }
 

@@ -23,28 +23,14 @@ void AppOutputsService::start(core::Engine& owner, graphics::RenderTargetsClient
     targets = renderTargets;
 }
 
-void AppOutputsService::stop() noexcept {
-    owned.clear();
-}
-
 std::uint32_t AppOutputsService::open(std::string_view display, const OutputsClient::Options& options, HaylenOwner owner) {
-    const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
-    Outputs& outputs = engine->getOutputs();
-    std::shared_ptr<Output> output;
+    Output::Options opening = ContractOutputs::read(options);
+    opening.owner = core::Owners(engine->getKernel()).toLifetime(owner);
     try {
-        output = outputs.open(display, ContractOutputs::read(options));
+        return engine->getOutputs().open(display, opening)->getId();
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
-
-    const std::uint32_t number = output->getId();
-    std::erase_if(owned, [](const Owned& entry) { return entry.output->getState() == Output::State::Closed; });
-    if (owner != 0) {
-        core::Connection ending = lifetime.onEnd([&outputs, output] { outputs.close(*output); });
-        owned.push_back({.output = std::move(output), .ending = core::ScopedConnection(std::move(ending))});
-    }
-
-    return number;
 }
 
 void AppOutputsService::listOutputs(HaylenSink sink) noexcept {
