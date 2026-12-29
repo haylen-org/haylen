@@ -61,10 +61,22 @@ void KeyState::beginFrame(float seconds, const NavigationInput& navigation, cons
         action.pressed = down && (!action.down || navigation.isPressed(name));
         action.released = action.down && !up.test(index) && (!down || action.pressed);
         const float held = down && !action.pressed ? action.seconds + seconds : 0.0F;
-        action.repeated = action.pressed || (down && crossesRepeat(action.seconds, held, kNavigationRepeatDelay, kNavigationRepeatRate));
+        const Hold* key = down ? findKey(navigation, name) : nullptr;
+        const bool repeats = key != nullptr ? key->repeated : crossesRepeat(action.seconds, held, kNavigationRepeatDelay, kNavigationRepeatRate);
+        action.repeated = action.pressed || (down && repeats);
         action.down = down;
         action.seconds = held;
     }
+}
+
+const KeyState::Hold* KeyState::findKey(const NavigationInput& navigation, NavigationInput::Action action) const {
+    for (const input::ActionMap::Binding& binding : navigation.getBindings(action)) {
+        if (binding.source == input::ActionMap::Binding::Source::Key && isDown(binding.key)) {
+            return &keys[indexOf(binding.key)];
+        }
+    }
+
+    return nullptr;
 }
 
 void KeyState::clear() noexcept {

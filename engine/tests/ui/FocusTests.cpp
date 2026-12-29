@@ -695,6 +695,45 @@ TEST_F(FocusTest, ScrollsTheFocusedControlIntoView) {
     EXPECT_NEAR(getBounds(*gui, "b0").y, list.y, 0.5F);
 }
 
+// A press of a remote that lasts a little long moves the focus once, and one that stays down moves on after 0.4 seconds and then every 0.05, while a key moves it with each repeat of the system alone.
+TEST_F(FocusTest, RepeatsAHeldDirectionAsTheSystemDoes) {
+    std::string buttons;
+    for (int index = 0; index < 40; ++index) {
+        buttons += (index > 0 ? ", " : "") + std::string(R"({"kind": "button", "id": "b)") + std::to_string(index) + R"(", "text": "Item"})";
+    }
+
+    auto gui = mount(R"({"kind": "scroll", "id": "list", "height": 300, "width": 400, "align": "start", "children": [{"kind": "column", "children": [)" + buttons + R"(]}]})");
+    gui->command(getUi().getContext(), "b0", "focus", core::Json::object());
+    frames(2);
+    key(input::Key::Down);
+    gui->command(getUi().getContext(), "b0", "focus", core::Json::object());
+    frames(2);
+
+    // The frames last a sixtieth of a second.
+    input::GamepadState held{.connected = true};
+    held.buttons[static_cast<std::size_t>(input::GamepadButton::DpadDown)] = true;
+    getFixture().device().setGamepad(0, held);
+    frames(22);
+    EXPECT_TRUE(isFocused(*gui, "b1"));
+    frames(4);
+    EXPECT_TRUE(isFocused(*gui, "b2"));
+    frames(30);
+    EXPECT_TRUE(isFocused(*gui, "b12"));
+    getFixture().device().setGamepad(0, input::GamepadState{.connected = true});
+    frames();
+
+    gui->command(getUi().getContext(), "b0", "focus", core::Json::object());
+    frames(2);
+    getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Down});
+    frames(60);
+    EXPECT_TRUE(isFocused(*gui, "b1"));
+    platform::Event repeat{.type = platform::Event::Type::KeyDown, .key = input::Key::Down};
+    repeat.repeat = true;
+    getEngine().handleEvent(repeat);
+    frames();
+    EXPECT_TRUE(isFocused(*gui, "b2"));
+}
+
 // A bar that comes takes its room from the areas above it, which keep the focused control in view, while one that the player scrolled away stays away.
 TEST_F(FocusTest, KeepsTheFocusedControlInViewWhenItsAreaGetsSmaller) {
     // clang-format off
