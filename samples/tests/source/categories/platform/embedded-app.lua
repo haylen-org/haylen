@@ -30,10 +30,10 @@ App.gui = ui.mount(ui.column{align = 'center', gap = 20,
     ui.label{text = 'An app inside the test project', font = 'title'},
     ui.label{id = 'heard', text = 'Press here, then press a key'},
 })
-input.on('mouseDown', function(event) App.heard('press', {x = event.x, y = event.y}, string.format('Heard a press at %d, %d', event.x, event.y)) end)
+input.on('mouseDown', function(event) App.heard('press', {x = event.x, y = event.y}, string.format('Heard a press at %.0f, %.0f', event.x, event.y)) end)
 input.on('touchBegan', function(event)
     local finger = event.touches[1]
-    App.heard('press', {x = finger.x, y = finger.y}, string.format('Heard a finger at %d, %d', finger.x, finger.y))
+    App.heard('press', {x = finger.x, y = finger.y}, string.format('Heard a finger at %.0f, %.0f', finger.x, finger.y))
 end)
 input.on('keyDown', function(event) App.heard('key', {key = event.key}, 'Heard the key ' .. event.key) end)
 embedded.send('ready', {})
@@ -89,10 +89,10 @@ end
 
 function EmbeddedApp:heard(name, data)
     if name == 'ready' then
-        self:log('The app runs at %d by %d points of the view.', self.app.width, self.app.height)
+        self:log('The app runs at %.0f by %.0f points of the view.', self.app.width, self.app.height)
         self.results:set('start', 'pass', 'The app starts inside the view', 'The app runs and sent its first message.')
     elseif name == 'press' then
-        self:log('The app heard a press at %d, %d of its window.', data.x, data.y)
+        self:log('The app heard a press at %.0f, %.0f of its window.', data.x, data.y)
         self.results:set('press', 'pass', 'A press on the view reaches the app', 'The app heard a press on its window.')
     elseif name == 'key' then
         self.results:set('key', 'pass', 'Keys reach the app', string.format('The app heard the key "%s".', data.key))
