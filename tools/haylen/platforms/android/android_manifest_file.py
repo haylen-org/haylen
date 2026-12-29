@@ -321,7 +321,7 @@ class AndroidManifestFile:
         lines = [AndroidManifestFile.permission_line(entry) for name, entry in permissions.items() if name not in removed]
         lines += [f'    <uses-permission android:name="{AndroidTemplate.xml(permission)}" tools:node="remove" />' for permission in removed]
 
-        attributes = {"enableOnBackInvokedCallback": "true", "icon": "@mipmap/ic_launcher", "label": AndroidTemplate.text(app.name), "theme": "@style/Theme.Haylen.Splash"}
+        attributes = {"allowBackup": "true", "enableOnBackInvokedCallback": "true", "icon": "@mipmap/ic_launcher", "label": AndroidTemplate.text(app.name), "theme": "@style/Theme.Haylen.Splash"}
         # The launcher of Android TV shows the banner of the app.
         if form_factor.is_television:
             attributes = {"banner": "@drawable/banner", **attributes}

@@ -100,7 +100,11 @@ class AndroidProjectTest:
 
     def test_the_manifest_section_adds_and_removes_permissions_and_sets_attributes(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
-        manifest = {"permissions": ["android.permission.CAMERA"], "removedPermissions": ["android.permission.VIBRATE"], "applicationAttributes": {"icon": "@mipmap/own", "largeHeap": "true"}}
+        manifest = {
+            "permissions": ["android.permission.CAMERA"],
+            "removedPermissions": ["android.permission.VIBRATE"],
+            "applicationAttributes": {"allowBackup": "false", "icon": "@mipmap/own", "largeHeap": "true"},
+        }
         project = fixture.prepare(fixture.resolve(fixture.app({"platforms": {"android": {"manifest": manifest}}}))).project
         text = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
 
@@ -108,6 +112,8 @@ class AndroidProjectTest:
         assert '<uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />' in text
         assert '<uses-permission android:name="android.permission.INTERNET" />' in text
         assert 'android:icon="@mipmap/own"' in text
+        assert text.count("android:allowBackup=") == 1
+        assert 'android:allowBackup="false"' in text
         assert 'android:largeHeap="true"' in text
 
     def test_the_profilers_of_a_connected_computer_read_the_app_unless_it_says_no(self, tmp_path):
