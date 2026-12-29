@@ -620,7 +620,7 @@ The desktop backend generates the CMake project of a Windows or Linux app from t
 | `HaylenAppNativeLibraries.cpp` | The list of the [native libraries](#native-libraries) that the executable links statically, which is empty, since a desktop app loads them at run time. |
 | `resources/` | On Windows, the icon, the resource script, the application manifest and `HaylenApp.h`, the values of `haylen.json` as strings of the resource script. On Linux, the desktop entry, the AppStream metainfo, the icons and, for an app that owns a [type of file](#files-that-open-the-app), its MIME types in `app.mime.xml`. |
 | `signing.cmake` | On Windows, the signing of the executable, the installer and the uninstaller, as [signing](#signing) describes. |
-| `installer.iss` | On Windows, what the tooling adds to the script of the installer: the option to run the app at the end and, for an app whose plugins declare URL schemes or types of files, the registry entries for them. |
+| `installer.iss` | On Windows, what the tooling adds to the script of the installer: the entries that take the release of the version before out of the folder of the app, since a changed shard has another name, the option to run the app at the end and, for an app whose plugins declare URL schemes or types of files, the registry entries for them. |
 
 The executable takes the `executableName` of `platforms.windows` or `platforms.linux`, such as `"sky-tool"`, or else the name of the app folder in lowercase dash-case, such as `my-game` for `My Game`, which every package format accepts, or `haylen-app` for a folder name without letters or digits. The installed app is the app as it ships:
 

@@ -4,6 +4,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.content.protected_release import ProtectedRelease
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.core_contributions import CoreContributions
@@ -90,11 +91,13 @@ class DesktopLinks:
 
     @staticmethod
     def installer_script(app: DesktopApp, schemes: tuple[str, ...], file_types: tuple[FileType, ...]) -> str:
-        """Writes what the installer of Windows adds to the script of CPack: the `[Run]` entry that offers to start the app at the end, through the shell, since Windows shows the prompt of an app that asks for more rights only to the shell, and the `[Registry]` section, which registers the URL schemes and the types of files for the person, or for every user of an install for them, and removes them with the app."""
+        """Writes what the installer of Windows adds to the script of CPack: the `[InstallDelete]` entries, which take the release of the version before out of the folder of the app, since a changed shard is a file of another name that no new file replaces, the `[Run]` entry that offers to start the app at the end, through the shell, since Windows shows the prompt of an app that asks for more rights only to the shell, and the `[Registry]` section, which registers the URL schemes and the types of files for the person, or for every user of an install for them, and removes them with the app."""
         program = f"{{app}}\\{app.launcher}.exe"
         name = re.sub(r"[%,|}]", lambda match: f"%{ord(match[0]):02x}", app.name).replace("&", "&&")
         lines = [
-            "; The start of the app at the end of the installer, with the URL schemes and the types of files of the plugins of the app, which the tooling writes.",
+            "; The release of the version before, the start of the app at the end of the installer, and the URL schemes and the types of files of the plugins of the app, which the tooling writes.",
+            "[InstallDelete]",
+            *(f'Type: files; Name: "{{app}}\\app\\{pattern}"' for pattern in (*ProtectedRelease.MANIFESTS, f"*{ProtectedRelease.SHARD_SUFFIX}")),
             "[Run]",
             f'Filename: "{program}"; Description: "{{cm:LaunchProgram,{DesktopLinks.inno_text(name)}}}"; Flags: nowait postinstall skipifsilent shellexec',
         ]

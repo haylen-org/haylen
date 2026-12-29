@@ -59,9 +59,19 @@ class DesktopLinksTest:
     def test_the_installer_offers_to_start_the_app_through_the_shell_which_asks_for_the_rights_of_the_app(self, fixture: DesktopFixture):
         app = DesktopApp.of(AppManifest.load(fixture.app({"name": "Sun, Sea & 100% Fun"}, "beach")))
         script = DesktopLinks.installer_script(app, (), ())
-        assert script.splitlines()[1:] == [
+        assert script.splitlines()[script.splitlines().index("[Run]") :] == [
             "[Run]",
             'Filename: "{app}\\beach.exe"; Description: "{cm:LaunchProgram,Sun%2c Sea && 100%25 Fun}"; Flags: nowait postinstall skipifsilent shellexec',
+        ]
+
+    def test_an_update_takes_the_release_of_the_version_before_out_of_the_folder_of_the_app(self, fixture: DesktopFixture):
+        script = DesktopLinks.installer_script(DesktopApp.of(AppManifest.load(fixture.app({}, "beach"))), (), ())
+        entries = script.splitlines()
+        # Only the files of a release leave, since a person may install the app into a folder that holds files of theirs.
+        assert entries[entries.index("[InstallDelete]") + 1 : entries.index("[Run]")] == [
+            'Type: files; Name: "{app}\\app\\app.hmanifest"',
+            'Type: files; Name: "{app}\\app\\content.hmanifest"',
+            'Type: files; Name: "{app}\\app\\*.hpak"',
         ]
 
     def test_the_desktop_entry_of_linux_takes_the_links_of_its_schemes(self, fixture: DesktopFixture):
