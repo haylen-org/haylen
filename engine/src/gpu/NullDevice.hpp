@@ -260,6 +260,11 @@ class NullDevice final : public Device {
         return presentedWaits;
     }
 
+    // How many times the player asked whether the GPU can take a frame.
+    [[nodiscard]] std::uint64_t getFrameQuestions() const noexcept {
+        return frameQuestions;
+    }
+
     // How many commits presented a swapchain, which a presenter that inserts frames of its own makes more than the frames of the engine.
     [[nodiscard]] std::uint64_t getPresents() const noexcept {
         return presents;
@@ -610,6 +615,9 @@ class NullDevice final : public Device {
     std::uint64_t displayWaits = 0;
     std::uint64_t presentedWaits = 0;
     std::uint64_t presents = 0;
+
+    // A question of the player changes nothing of the device but this count.
+    mutable std::uint64_t frameQuestions = 0;
 
     // The bytes of the first level of the images and of the buffers that the device destroyed since the last trim, and the trims so far.
     std::size_t spare = 0;

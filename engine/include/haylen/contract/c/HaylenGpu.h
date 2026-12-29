@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b9bf8b7023f1887490339ee4a2a70576dab11f8f06bb66bb0ef3c94e5cecf125`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c2526f9819b08ac23f8924fe609ed89a16fe470e606a923061f44412ad1bfbbe`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1243,7 +1243,7 @@ typedef struct HaylenGpuGraphicsDeviceTable {
     HaylenResult (*presentWithWindow)(void* self, HaylenError* error);
     // Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames before it reads the input of the next one.
     HaylenResult (*waitForDisplay)(void* self, HaylenError* error);
-    // Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`.
+    // Whether the GPU can take another frame without the device waiting for its frames in flight, and whether it may play now, which a device denies for one refresh after a late frame. The platform plays no frame while the device answers `false`.
     bool (*canTakeFrame)(void* self);
     // Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame.
     HaylenResult (*paceWindow)(void* self, int32_t framesPerSecond, HaylenObject pacer, bool* result, HaylenError* error);

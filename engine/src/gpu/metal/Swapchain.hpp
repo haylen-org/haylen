@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "gpu/RetireQueue.hpp"
+#include "gpu/metal/DrawableBacklog.hpp"
 #include "gpu/metal/DrawableWaits.hpp"
 #include "haylen/gpu/Surface.hpp"
 
@@ -69,6 +70,16 @@ class Swapchain final {
     // Takes the drawable that the swapchain passes of the frame draw into, which the commit of the frame presents, as the first of them begins, and gives whether there is one. A surface without a layer or without pixels gives none, and neither does a layer that gave no drawable in time.
     [[nodiscard]] bool acquire();
 
+    // Counts the wait of the last call of `acquire` beside the rest of the thread before the frame, with whether the GPU had finished every earlier frame as the wait ended.
+    void countBacklog(std::chrono::steady_clock::duration rest, bool gpuIdle) noexcept {
+        backlog.count(waited, rest, gpuIdle);
+    }
+
+    // Whether the app leaves out the frame of this refresh, so the frames after a late one reach the refresh that they start for again.
+    [[nodiscard]] bool leavesOutFrame() noexcept {
+        return backlog.leaveOut();
+    }
+
     // Counts the wait of the last call of `acquire`, with whether nothing but the layer can have caused a long one, and tells whether the layer holds its drawables back for good.
     [[nodiscard]] bool isWithheld(bool layerAlone) noexcept {
         waits.count(std::exchange(waited, {}), layerAlone);
@@ -120,6 +131,7 @@ class Swapchain final {
     // How long the last drawable took, and what the waits tell of the layer.
     std::chrono::steady_clock::duration waited{};
     DrawableWaits waits;
+    DrawableBacklog backlog;
 
     id<MTLTexture> multisample = nil;
     id<MTLTexture> depth = nil;

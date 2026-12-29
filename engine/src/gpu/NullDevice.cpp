@@ -1057,6 +1057,7 @@ void NullDevice::waitForDisplay() {
 
 // The null device runs no frame on a GPU, so it takes every frame unless `holdFrames` holds them.
 bool NullDevice::canTakeFrame() const noexcept {
+    ++frameQuestions;
     return !framesHeld;
 }
 

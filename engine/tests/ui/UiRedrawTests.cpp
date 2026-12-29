@@ -16,6 +16,7 @@
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
+#include "runtime/Player.hpp"
 #include "runtime/headless/Device.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
@@ -44,6 +45,20 @@ class UiRedrawTest : public ::testing::Test, public test::UiFixture {
         return std::ranges::any_of(shown.texts, [text](const DrawListPlayer::DrawnText& drawnText) { return drawnText.content == text; });
     }
 };
+
+// A device may leave a frame out by the question of the player alone, as the one of Metal does, so the player asks once for each frame, also for the frames in which nothing changed and nothing draws.
+TEST_F(UiRedrawTest, AsksTheDeviceOnceForAFrameThatDrawsNothing) {
+    const gpu::NullDevice& device = getFixture().device().getGpu();
+    const std::uint64_t asked = device.getFrameQuestions();
+    const std::uint64_t committed = device.getCommittedFrames();
+    for (int frame = 0; frame < 20; ++frame) {
+        // The fixture asks the device by itself before the frames that it plays, so the player plays these alone.
+        platform::Player::frame(1.0 / 60.0);
+    }
+
+    EXPECT_EQ(device.getCommittedFrames(), committed);
+    EXPECT_EQ(device.getFrameQuestions() - asked, 20U);
+}
 
 TEST_F(UiRedrawTest, GuiAtRestDrawsAndAllocatesNothing) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "text": "Rest"}, {"kind": "button", "id": "press", "text": "Press"}, {"kind": "toggle", "id": "sound", "checked": true}]})");

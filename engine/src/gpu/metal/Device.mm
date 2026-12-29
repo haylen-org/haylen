@@ -372,6 +372,10 @@ struct Device::Native {
 
     // The host time in seconds when the frame started, right after the platform read its input.
     CFTimeInterval inputTime = 0.0;
+
+    // When the last frame that drew ended, and how long the thread rested from there until the frame that records started.
+    std::chrono::steady_clock::time_point frameEnd = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::duration rest{};
     id<MTLCommandBuffer> commands = nil;
     id<MTLCommandBuffer> transfer = nil;
     id<MTLBlitCommandEncoder> transferBlit = nil;
@@ -2084,8 +2088,13 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     endPendingPass();
     native->pendingSurface = desc.surface;
 
+    const bool taken = chain.isDrawn();
     const bool acquired = chain.acquire();
     const bool gpuIdle = native->signals->frames.getFinished() + 1 >= native->frameNumber;
+    if (!taken) {
+        chain.countBacklog(native->rest, gpuIdle);
+    }
+
     if (chain.isWithheld(gpuIdle && native->windowShows)) {
         native->lose(std::format("The system held back the images of the screen that the app draws into for {} seconds, so the app goes on with a new device.", kSilenceLimit.count()));
     }
@@ -2833,6 +2842,7 @@ void Device::commit() {
     native->commands = nil;
     native->frameOpen = false;
     ++native->frameNumber;
+    native->frameEnd = std::chrono::steady_clock::now();
 }
 
 // The platform moves the views of the window on the main thread, the frame thread of Apple platforms, inside the transaction of Core Animation that the drawables of the frame join.
@@ -2857,9 +2867,14 @@ void Device::waitForDisplay() {
     }
 }
 
-// The player asks as a frame starts, right after the platform read the events of that frame, so the age of its input on the display counts from here.
+// The player asks as a frame starts, right after the platform read the events of that frame, so the age of its input on the display counts from here. The frame of one refresh is left out after a late one whose delay the frames after it would keep.
 bool Device::canTakeFrame() const noexcept {
+    if (native->swapchain.leavesOutFrame()) {
+        return false;
+    }
+
     native->inputTime = CACurrentMediaTime();
+    native->rest = std::chrono::steady_clock::now() - native->frameEnd;
     return true;
 }
 

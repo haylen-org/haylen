@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 613 of the contract.
+The engine follows version 614 of the contract.
 
 ## The context ai
 
@@ -4879,7 +4879,7 @@ In Lua: A device starts before any script of the app runs and draws every frame,
 | `commit()` | Nothing | `frame` | `failed`, `invalid` | Submits the passes of the frame and presents the swapchain of every surface that a pass drew into. |
 | `presentWithWindow()` | Nothing | `frame` | `failed` | Presents the swapchains of the frame that records in one transaction with the changes of the window in the same frame, where the graphics API or the platform offers it. A device without such a transaction presents as always. |
 | `waitForDisplay()` | Nothing | `frame` | `failed` | Waits until every surface that the frames since the last wait presented can take another frame, which the platform calls between frames before it reads the input of the next one. |
-| `canTakeFrame()` | `bool` | `frame` | None | Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`. |
+| `canTakeFrame()` | `bool` | `frame` | None | Whether the GPU can take another frame without the device waiting for its frames in flight, and whether it may play now, which a device denies for one refresh after a late frame. The platform plays no frame while the device answers `false`. |
 | `paceWindow(framesPerSecond: i32, pacer: object<GraphicsPacer> or none)` | `bool` | `frame` | `failed`, `invalid` | Paces the frames of the window where the graphics API does so itself, such as through a display link, by calling `play` of the pacer whenever the window can take another frame. |
 | `trim()` | Nothing | `frame` | `failed` | Gives back to the system the memory that the device holds for later, outside a pass and without waiting for the GPU. |
 | `resizeSurface(surface: i32, size: struct<Size>)` | Nothing | `frame` | `failed`, `invalid`, `unsupported` | Makes the swapchain of a surface follow a new size from the next frame, outside a pass. A surface that loses its pixels without a new size, such as a window that the person minimized, needs no call: a pass into it draws nothing and fails nothing meanwhile, and the device finds the pixels again by itself once they are back. |

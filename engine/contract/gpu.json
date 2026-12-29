@@ -2090,7 +2090,7 @@
         },
         {
           "name": "canTakeFrame",
-          "documentation": "Whether the GPU can take another frame without the device waiting for its frames in flight, which a device that waits by itself always answers with `true`.",
+          "documentation": "Whether the GPU can take another frame without the device waiting for its frames in flight, and whether it may play now, which a device denies for one refresh after a late frame. The platform plays no frame while the device answers `false`.",
           "thread": "frame",
           "errors": [],
           "parameters": [],
