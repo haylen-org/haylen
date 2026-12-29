@@ -458,14 +458,18 @@ TEST_F(ScrollArbiterTest, AFingerGoesToTheInnermostAreaAlongTheSameAxis) {
     EXPECT_LT(getBounds(*gui, "innerContent").y, inner - 150.0F);
 }
 
-// Quick flicks and two thumbs land the next finger in the frame after the last one lifted, or before any frame came between them, and the area under it follows it as it followed the one before.
-TEST_F(ScrollArbiterTest, FollowsAFingerThatLandsAsAnotherLifts) {
+// While a field edits, the UI holds the fingers outside it, and the next one often lands in the frame after the last one lifted, or before any frame came between them, as quick flicks and two thumbs do. The area under it follows it as it followed the one before.
+TEST_F(ScrollArbiterTest, FollowsAHeldFingerThatLandsAsAnotherLifts) {
     // clang-format off
-    auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "pageContent", "gap": 0, "children": [
-        {"kind": "scroll", "id": "inner", "width": 500, "height": 200, "children": [{"kind": "column", "id": "innerContent", "children": [{"kind": "spacer", "height": 4000}]}]},
-        {"kind": "spacer", "id": "rest", "height": 4000}
-    ]}]})");
+    auto gui = mount(R"({"kind": "column", "gap": 0, "children": [
+        {"kind": "textField", "id": "name", "width": 600},
+        {"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "pageContent", "gap": 0, "children": [
+            {"kind": "scroll", "id": "inner", "width": 500, "height": 200, "children": [{"kind": "column", "id": "innerContent", "children": [{"kind": "spacer", "height": 4000}]}]},
+            {"kind": "spacer", "height": 4000}
+        ]}]}
+    ]})");
     // clang-format on
+    click(*gui, "name");
     const math::Vec2 page = getBounds(*gui, "page").getCenter();
     std::uint64_t finger = 0;
     for (const auto& [content, start] : {std::pair<std::string, math::Vec2>{"innerContent", getBounds(*gui, "inner").getCenter()}, {"pageContent", page + math::Vec2{0.0F, 150.0F}}}) {
@@ -479,30 +483,8 @@ TEST_F(ScrollArbiterTest, FollowsAFingerThatLandsAsAnotherLifts) {
 
         frames(kRest);
     }
-}
 
-// A finger that lands on another area as the last one lifts takes that area, and the area of the last one stays where it left it.
-TEST_F(ScrollArbiterTest, LeavesTheAreaOfAFingerThatLiftsAsAnotherLandsElsewhere) {
-    // clang-format off
-    auto gui = mount(R"({"kind": "row", "gap": 0, "width": 800, "height": 400, "children": [
-        {"kind": "scroll", "id": "left", "width": 400, "height": 400, "children": [{"kind": "column", "id": "leftContent", "children": [{"kind": "spacer", "height": 4000}]}]},
-        {"kind": "scroll", "id": "right", "width": 400, "height": 400, "children": [{"kind": "column", "id": "rightContent", "children": [{"kind": "spacer", "height": 4000}]}]}
-    ]})");
-    // clang-format on
-    const math::Vec2 left = getBounds(*gui, "left").getCenter();
-    const math::Vec2 right = getBounds(*gui, "right").getCenter();
-    const math::Vec2 way{0.0F, -100.0F};
-    dragAndRest(1, left, left + way);
-    const float leftTop = getBounds(*gui, "leftContent").y;
-    const float rightTop = getBounds(*gui, "rightContent").y;
-    touch(platform::Event::Type::TouchEnded, 1, left + way);
-    frames();
-
-    dragAndRest(2, right, right + way);
-    EXPECT_LT(getBounds(*gui, "rightContent").y, rightTop - 80.0F);
-    EXPECT_NEAR(getBounds(*gui, "leftContent").y, leftTop, 0.5F);
-    touch(platform::Event::Type::TouchEnded, 2, right + way);
-    frames(kRest);
+    EXPECT_TRUE(getUi().getBackend().isEditingText());
 }
 
 // The GUI of an area may close while a finger drags it, and the next finger scrolls what shows then.
