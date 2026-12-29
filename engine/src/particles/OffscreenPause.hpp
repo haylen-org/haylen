@@ -14,14 +14,19 @@ template <typename Area> class OffscreenPause final {
         seen = true;
     }
 
-    // Starts an update of the seconds and tells whether the particles run in it, which they always do unless they `may` pause. They take their whole room in the seconds that they `settle` in, and a count of the bursts that code asked for that changed keeps them running for as long.
+    // Lets the particles run again and take a new room, for a change that moves where they show.
+    void wake() noexcept {
+        room.reset();
+        unseen = 0.0F;
+        paused = false;
+    }
+
+    // Starts an update of the seconds and tells whether the particles run in it, which they always do unless they `may` pause. They take their whole room in the seconds that they `settle` in, and a count of the changes that code asked for, such as a burst, keeps them running for as long once it grew.
     [[nodiscard]] bool advance(float deltaSeconds, bool may, float settle, std::uint64_t asked) noexcept {
-        const bool wanted = std::exchange(seen, false) || !may || asked != bursts;
-        bursts = asked;
+        const bool wanted = std::exchange(seen, false) || !may || asked != changes;
+        changes = asked;
         if (wanted) {
-            unseen = 0.0F;
-            room.reset();
-            paused = false;
+            wake();
             return true;
         }
 
@@ -56,7 +61,7 @@ template <typename Area> class OffscreenPause final {
 
   private:
     std::optional<Area> room;
-    std::uint64_t bursts = 0;
+    std::uint64_t changes = 0;
     float unseen = 0.0F;
     bool seen = false;
     bool paused = false;

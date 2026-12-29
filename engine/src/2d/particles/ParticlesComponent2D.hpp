@@ -47,7 +47,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, whether it rested because its node was off, and the pause while no view shows it.
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, whether it rested because its node was off, the sides of its node as the world turns, scales and mirrors them, and the pause while no view shows it.
     struct Entry {
         nodes2d::Node2D node{};
         Settings settings{};
@@ -56,6 +56,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         std::shared_ptr<ParticleSystem2D> system{};
         std::shared_ptr<ParticleEmitter2D> emitter{};
         bool rested = false;
+        std::array<math::Vec2, 2> sides{};
         particles::OffscreenPause<math::Rect2D> pause{};
     };
 

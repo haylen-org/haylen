@@ -88,13 +88,13 @@ float ParticleSystem2D::getSettleSeconds() const noexcept {
     return longest;
 }
 
-std::uint64_t ParticleSystem2D::getAskedBursts() const noexcept {
-    std::uint64_t asked = 0;
+std::uint64_t ParticleSystem2D::getChanges() const noexcept {
+    std::uint64_t changes = 0;
     for (const Part& part : parts) {
-        asked += part.emitter->askedBursts;
+        changes += part.emitter->changes;
     }
 
-    return asked;
+    return changes;
 }
 
 void ParticleSystem2D::update(float deltaSeconds) {

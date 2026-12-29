@@ -239,6 +239,7 @@ void ParticleEmitter2D::setConfig(EmitterConfig2D value) {
     // The firings up to the time of the cycle are over, while a cycle that has not run yet still has those of its first moment to come.
     const auto coming = time > 0.0 ? std::ranges::upper_bound(firings, time, {}, &Firing::time) : firings.begin();
     nextBurst = static_cast<std::size_t>(coming - firings.begin());
+    ++changes;
 }
 
 // The arrays of optional features follow the configuration, so a feature that turns on gives the live particles its neutral value.
@@ -545,6 +546,7 @@ void ParticleEmitter2D::setAttractor(std::size_t index, math::Vec2 value) {
 
     config.attractors[index].position = value;
     writeGpuInputs();
+    ++changes;
 }
 
 void ParticleEmitter2D::setShapePoints(std::vector<math::Vec2> points) {
@@ -554,6 +556,7 @@ void ParticleEmitter2D::setShapePoints(std::vector<math::Vec2> points) {
     config.shapePoints = std::move(next.shapePoints);
     prepareShape();
     writeGpuInputs();
+    ++changes;
 }
 
 // The particles of the GPU read the parts of the shapes of the world, and those of the CPU cast rays through it.
@@ -580,6 +583,8 @@ void ParticleEmitter2D::setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorl
     for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
         child->setCollisionWorld(collisionWorld, options);
     }
+
+    ++changes;
 }
 
 void ParticleEmitter2D::setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field) {
@@ -591,6 +596,8 @@ void ParticleEmitter2D::setCollisionField(std::shared_ptr<const graphics2d::Dist
     for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
         child->setCollisionField(collisionField);
     }
+
+    ++changes;
 }
 
 // World collision casts each new particle from where it was born, over the seconds it lived since then. A particle that already hit a surface on that way fires the sub-emitters of its hit, since its next step forgets the hit.
@@ -811,7 +818,7 @@ void ParticleEmitter2D::spawnParticle(math::Vec2 origin, math::Vec2 inherited, m
 }
 
 void ParticleEmitter2D::burst(std::size_t count) {
-    ++askedBursts;
+    ++changes;
     placeChildren();
     if (gpuParticles) {
         const HeldBurst burst{.count = count, .position = position, .velocity = velocity};
@@ -1690,6 +1697,7 @@ void ParticleEmitter2D::clear() noexcept {
     }
 
     liveParticles.set(0);
+    ++changes;
 }
 
 } // namespace haylen::particles2d

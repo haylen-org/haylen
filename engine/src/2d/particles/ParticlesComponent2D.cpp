@@ -79,6 +79,7 @@ void ParticlesComponent2D::Pool::apply(std::size_t index) {
         return;
     }
 
+    entry.pause.wake();
     if (path.empty()) {
         entry.effect.reset();
         entry.system.reset();
@@ -111,6 +112,7 @@ void ParticlesComponent2D::Pool::copy(std::size_t index, const nodes::Node& node
 void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<const ParticleEffect2D> value) {
     Entry& entry = entries[index];
     entry.system = std::make_shared<ParticleSystem2D>(*value, made++, gpu);
+    entry.pause.wake();
     entry.effect = std::move(value);
     entry.emitter.reset();
     entry.settings.effect.clear();
@@ -120,6 +122,7 @@ void ParticlesComponent2D::Pool::setEffect(std::size_t index, std::shared_ptr<co
 void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConfig2D& value) {
     Entry& entry = entries[index];
     entry.emitter = std::make_shared<ParticleEmitter2D>(value, made++, gpu);
+    entry.pause.wake();
     entry.effect.reset();
     entry.system.reset();
     entry.settings.effect.clear();
@@ -175,13 +178,21 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
+        // A node that only moves takes the room of its particles along, and one that turns, grows or mirrors them changes it.
         const bool unseen = entry.pause.isPaused();
+        const math::Transform2D& world = tree.getWorldState(batch.nodes[index].getIndex()).transform;
+        const std::array sides{world.applyVector({1.0F, 0.0F}), world.applyVector({0.0F, 1.0F})};
+        if (sides != entry.sides) {
+            entry.sides = sides;
+            entry.pause.wake();
+        }
+
         if (!advancePause(entry, batch.deltaSeconds)) {
             continue;
         }
 
         const bool rested = std::exchange(entry.rested, false);
-        place(entry, tree.getWorldState(batch.nodes[index].getIndex()).transform, unseen ? Arrival::Unseen : (rested ? Arrival::Rested : Arrival::Moving));
+        place(entry, world, unseen ? Arrival::Unseen : (rested ? Arrival::Rested : Arrival::Moving));
         playing.push_back({.system = entry.system, .emitter = entry.emitter});
     }
 
@@ -205,11 +216,11 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
 bool ParticlesComponent2D::Pool::advancePause(Entry& entry, float deltaSeconds) noexcept {
     const bool pauses = entry.settings.pauseOffscreen;
     if (entry.system) {
-        return entry.pause.advance(deltaSeconds, pauses && entry.system->isEndless(), entry.system->getSettleSeconds(), entry.system->getAskedBursts());
+        return entry.pause.advance(deltaSeconds, pauses && entry.system->isEndless(), entry.system->getSettleSeconds(), entry.system->getChanges());
     }
 
     if (entry.emitter) {
-        return entry.pause.advance(deltaSeconds, pauses && entry.emitter->isEndless(), entry.emitter->getSettleSeconds(), entry.emitter->askedBursts);
+        return entry.pause.advance(deltaSeconds, pauses && entry.emitter->isEndless(), entry.emitter->getSettleSeconds(), entry.emitter->changes);
     }
 
     return false;

@@ -4,10 +4,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -212,6 +214,69 @@ TEST_F(NodeDrawer2DTest, PausesTheEndlessParticlesThatNobodySees) {
 
     play(10);
     EXPECT_NEAR(endless->getCycleTime(), held + 10.0 / 60.0, 1e-3);
+}
+
+// Particles that paused beside the view come into it once their emitter, their effect or their node changes so that they reach it, and an emitter that starts again fills up out of view.
+TEST_F(NodeDrawer2DTest, WakesPausedParticlesWhoseRoomChanges) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    NodeDrawer2D::Result result;
+    // clang-format off
+    const auto play = [&](int frames) {
+        for (int frame = 0; frame < frames; ++frame) {
+            static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+                fixture.engine().getService<Renderer2D>().beginWorld(Camera2D());
+                result = getGraphics().drawTree(*tree);
+            }));
+        }
+    };
+    const auto jet = [&](float speed, float direction) {
+        return particles2d::EmitterConfig2D{.texture = texture, .rate = 200.0F, .lifetime = {0.2F, 0.2F}, .speed = {speed, speed}, .direction = direction, .spread = 0.0F};
+    };
+    using Change = std::function<void(nodes2d::Node2D&, const nodes::Component&)>;
+    const std::vector<std::pair<std::string_view, Change>> changes{
+        {"emitter", [&](nodes2d::Node2D&, const nodes::Component& particles) { plugin.setEmitter(particles, jet(30000.0F, 0.0F)); }},
+        {"configuration", [&](nodes2d::Node2D&, const nodes::Component& particles) { plugin.getEmitter(particles)->setConfig(jet(30000.0F, 0.0F)); }},
+        {"scale", [](nodes2d::Node2D& node, const nodes::Component&) { node.setScale({300.0F, 300.0F}); }}
+    };
+    // clang-format on
+    for (const auto& [name, change] : changes) {
+        nodes2d::Node2D node = tree->add({.position = {-5000.0F, 0.0F}});
+        const nodes::Component particles = add(node, "particles2d");
+        plugin.setEmitter(particles, jet(100.0F, 0.0F));
+        play(40);
+        EXPECT_EQ(result.drawn, 0U) << name;
+        const double held = plugin.getEmitter(particles)->getCycleTime();
+        play(5);
+        EXPECT_DOUBLE_EQ(plugin.getEmitter(particles)->getCycleTime(), held) << name;
+
+        change(node, particles);
+        play(30);
+        EXPECT_EQ(result.drawn, 1U) << name;
+        node.destroy();
+    }
+
+    // A jet that points away from the view turns toward it with its node.
+    nodes2d::Node2D node = tree->add({.position = {-5000.0F, 0.0F}});
+    const nodes::Component particles = add(node, "particles2d");
+    plugin.setEmitter(particles, jet(30000.0F, math::Math::kPi));
+    play(40);
+    EXPECT_EQ(result.drawn, 0U);
+    node.setRotation(math::Math::kPi);
+    play(30);
+    EXPECT_EQ(result.drawn, 1U);
+
+    node.setPosition({90000.0F, 0.0F});
+    play(40);
+    const std::shared_ptr<particles2d::ParticleEmitter2D> emitter = plugin.getEmitter(particles);
+    const std::size_t steady = emitter->getCount();
+    EXPECT_GT(steady, 20U);
+    emitter->restart();
+    EXPECT_EQ(emitter->getCount(), 0U);
+    play(40);
+    EXPECT_NEAR(static_cast<double>(emitter->getCount()), static_cast<double>(steady), 4.0);
 }
 
 // A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales. A pick takes the sprite alone, without its glow.

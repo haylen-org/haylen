@@ -378,8 +378,8 @@ class ParticleEmitter2D final {
     particles::TrailClock trailClock;
     std::size_t nextBurst = 0;
 
-    // The bursts that code asked for.
-    std::uint64_t askedBursts = 0;
+    // Counts what code asked for that changes where the particles show, such as a burst or a new configuration.
+    std::uint64_t changes = 0;
     std::size_t spawned = 0;
     std::size_t peakCount = 0;
     math::Vec2 previousPosition{};
