@@ -1,4 +1,4 @@
-// The splash of a Haylen page and its turn screen, which the default shell of `haylen_add_app` and the loader of the web backend share with the style of `haylen-splash.css`. It follows the elements of the page by their ids: `#splash` with `#splash-logo`, which a page may leave out to show the bar alone, `#splash-progress` with `#splash-bar`, `#splash-percent`, `#splash-status` and `#splash-details`, and `#turn` with the empty `<svg>` of `#turn-icon`, which it draws, and `#turn-caption`, which a page may leave out to show the app as the browser holds it.
+// The splash of a Haylen page and its turn screen, which the default shell of `haylen_add_app` and the loader of the web backend share with the style of `haylen-splash.css`. It follows the elements of the page by their ids: `#splash` with `#splash-logo`, which a page may leave out to show the bar alone, `#splash-progress` with `#splash-bar`, `#splash-percent`, `#splash-status`, `#splash-details` and the button `#splash-retry`, which loads the page again after a failure and which a page may leave out, and `#turn` with the empty `<svg>` of `#turn-icon`, which it draws, and `#turn-caption`, which a page may leave out to show the app as the browser holds it.
 class HaylenSplash {
     // The symbol of the turn screen, which the turn screens of Android and Apple platforms draw with the same lines: a phone held upright with a home indicator at its bottom, between two arrows that turn it clockwise. The style of `#turn-icon` turns it a quarter for an app of landscape.
     static kTurnIcon =
@@ -17,10 +17,12 @@ class HaylenSplash {
         this.percent = page.getElementById("splash-percent");
         this.status = page.getElementById("splash-status");
         this.details = page.getElementById("splash-details");
+        this.retry = page.getElementById("splash-retry");
         this.turnScreen = page.getElementById("turn");
         this.turnIcon = page.getElementById("turn-icon");
         this.turnCaption = page.getElementById("turn-caption");
         this.started = false;
+        this.retry?.addEventListener("click", () => location.reload());
         if (this.turnIcon !== null) {
             this.turnIcon.innerHTML = HaylenSplash.kTurnIcon;
         }
@@ -63,7 +65,14 @@ class HaylenSplash {
         }
     }
 
-    // Replaces the bar with the failure of a start that never reached the app, and with its details where the page has room for them. The failure reaches the console too, so the log of the page tells why the app never started.
+    // Shows a line under the bar while the start goes on, such as one about a slow connection, or takes it away with an empty text. A splash that still waited for its logo shows its content with it.
+    tell(message) {
+        this.show();
+        this.status.textContent = message;
+        this.status.hidden = message === "";
+    }
+
+    // Replaces the bar with the failure of a start that never reached the app, with its details where the page has room for them, and with the button that loads the page again, which takes the files that the browser kept from its cache. The failure reaches the console too, so the log of the page tells why the app never started.
     fail(message, detail) {
         console.error(detail ? message + "\n\n" + detail : message);
         this.splash.classList.remove("starting", "hidden");
@@ -73,6 +82,9 @@ class HaylenSplash {
         if (detail && this.details !== null) {
             this.details.textContent = detail;
             this.details.hidden = false;
+        }
+        if (this.retry !== null) {
+            this.retry.hidden = false;
         }
     }
 
@@ -130,17 +142,17 @@ class HaylenSplash {
         haylen.onError = (error) => this.failStart(error);
     }
 
-    // An error event without an error, such as the one of a layout that settles late, belongs to no script that failed. The runtime tells its own failures through `onError` once its script ran.
+    // A script whose element has a listener of its own for a failed download, such as one that the page asks for again, is none of the splash. An error event without an error, such as the one of a layout that settles late, belongs to no script that failed. The runtime tells its own failures through `onError` once its script ran.
     hearScript(event, script) {
         const unloaded = event.target instanceof HTMLScriptElement;
         const address = unloaded ? event.target.src : event.filename;
-        if (this.started || this.haylen.editor !== undefined || (script !== null && address !== script) || (!unloaded && !event.error)) {
+        if (this.started || (unloaded && event.target.onerror !== null) || this.haylen.editor !== undefined || (script !== null && address !== script) || (!unloaded && !event.error)) {
             return;
         }
 
         const name = new URL(address, document.baseURI).pathname.split("/").pop();
         if (unloaded) {
-            this.failStart(new Error("The script \"" + name + "\" could not be loaded. Check the connection to the internet and load the page again."));
+            this.failStart(new Error("The script \"" + name + "\" could not be loaded. Check your connection to the internet and try again."));
         } else if (event.error instanceof SyntaxError) {
             this.failStart(new Error("The browser could not read the script \"" + name + "\": " + event.error.message + ". Update the browser, or upload every file of the site again."));
         } else {

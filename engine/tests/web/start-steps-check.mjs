@@ -1,5 +1,5 @@
-// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "failedConfiguration" the browser fails the download of "config.json", so the console holds the failure that the splash shows. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too. With "missingPackage" the address names a package that the server lacks, so the page tells once why its app did not load, a restart of the app from its error screen tells it again, and the runtime then runs the package that the server has as "app.zip" through the editor contract.
-// Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|failedConfiguration|unreadableRuntime|missingPackage>`.
+// Opens the page of an app in a headless browser over its debugging protocol and follows the steps of the start that its console names, then prints what happened as JSON. With "started" the page starts the app, so its console names every step of the loader in order, each wait of the start of the runtime with its end and the start of the engine. With "heldRuntime" the browser never answers the download of the WebAssembly module, so the last step that the console names is that download. With "busyServer" the server refuses the first download of the package, and the app starts all the same, since the page asks again. With "failedConfiguration" the browser fails every download of "config.json", so the console holds the failure that the splash shows with its button. With "unreadableRuntime" the runtime script holds what the browser cannot read, as a script does in a browser that is too old for it, so the console holds the failure of the splash too. With "missingPackage" the address names a package that the server lacks, so the page tells once why its app did not load, a restart of the app from its error screen tells it again, and the runtime then runs the package that the server has as "app.zip" through the editor contract.
+// Run it with Node: `node start-steps-check.mjs <debugging port> <page address> <started|heldRuntime|busyServer|failedConfiguration|unreadableRuntime|missingPackage>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class StartStepsCheck {
@@ -14,12 +14,14 @@ class StartStepsCheck {
     static kWaits = /^The start of the app waits for (.+)\.$/;
     static kEnded = "The start of the app no longer waits for ";
     static kEngine = "The runtime started the engine, which opens the graphics device of the app.";
-    static kConfigurationFailure = "The app configuration could not be loaded.";
+    // What the splash tells the person once every try of a download failed.
+    static kDownloadFailure = "The app did not finish downloading. Check your connection to the internet and try again.";
+    static kTryAgain = "document.getElementById('splash-retry').checkVisibility()";
     // How long the page of a download that never ends gets to name a later step, which it must not.
     static kQuietMilliseconds = 1000;
-    static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*", unreadableRuntime: "*haylen.js*" };
+    static kHeld = { heldRuntime: "*haylen.wasm*", failedConfiguration: "*config.json*", unreadableRuntime: "*haylen.js*", busyServer: "*app.zip*" };
     // The failures that the splash shows and logs in the modes that cause one.
-    static kFailures = { failedConfiguration: StartStepsCheck.kConfigurationFailure, unreadableRuntime: "The app could not start.\n\nThe browser could not read the script \"haylen.js\"" };
+    static kFailures = { failedConfiguration: StartStepsCheck.kDownloadFailure, unreadableRuntime: "The app could not start.\n\nThe browser could not read the script \"haylen.js\"" };
     // The end of the address of the missing package, whose token the sentence leaves out, and what its server answered.
     static kMissingPackage = "/missing.zip\" did not download: The server answered 404";
     static kUnreadable = btoa("const = 1;");
@@ -34,11 +36,15 @@ class StartStepsCheck {
         return this.session.entries.filter((entry) => entry.type === "debug").map((entry) => entry.text);
     }
 
-    // The browser holds every request of the pattern of the mode: it fails the download of the configuration, answers the runtime script with one that it cannot read and never answers the download of the runtime.
+    // The browser holds every request of the pattern of the mode: it fails the download of the configuration, answers the runtime script with one that it cannot read, answers the first download of the package as a busy server does and never answers the download of the runtime.
     async hold() {
         const session = this.session;
+        let refused = false;
         session.listen("Fetch.requestPaused", (params) => {
-            if (this.mode === "failedConfiguration") {
+            if (this.mode === "busyServer") {
+                session.send(refused ? "Fetch.continueRequest" : "Fetch.fulfillRequest", refused ? { requestId: params.requestId } : { requestId: params.requestId, responseCode: 503 });
+                refused = true;
+            } else if (this.mode === "failedConfiguration") {
                 session.send("Fetch.failRequest", { requestId: params.requestId, errorReason: "Failed" });
             } else if (this.mode === "unreadableRuntime") {
                 session.expectedException = "SyntaxError";
@@ -86,6 +92,7 @@ class StartStepsCheck {
         const failure = StartStepsCheck.kFailures[this.mode];
         if (failure !== undefined) {
             await session.stepOnLine("logged the failure", failure, { since: 0, seconds: 30 });
+            session.step("offered to try again", await session.evaluate(StartStepsCheck.kTryAgain));
             return;
         }
 

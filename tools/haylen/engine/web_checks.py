@@ -354,17 +354,19 @@ class WebChecks:
     }
     # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
     LOADING_APPS: ClassVar[dict[str, str]] = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
-    # The start steps check: the console of the page of the template names each step of the start, so the log of a page whose app never starts names the step it stopped at. A page that starts names them all, a page whose browser never answers the download of the runtime stops at that download, and a page whose browser fails its configuration logs the failure that its splash shows.
+    # The start steps check: the console of the page of the template names each step of the start, so the log of a page whose app never starts names the step it stopped at. A page that starts names them all, also after its server refused a download once, a page whose browser never answers the download of the runtime stops at that download, and a page whose browser fails its configuration logs the failure that its splash shows and offers to try again.
     START_STEPS_APP = "web-loading"
     START_STEPS: ClassVar[dict[str, list[str]]] = {
         "started": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
         "heldRuntime": ["named the download", "stopped at the download"],
-        "failedConfiguration": ["logged the failure"],
-        "unreadableRuntime": ["logged the failure"],
+        "busyServer": ["named the start of the engine", "named the steps of the loader in order", "ended every wait of the start before the engine started"],
+        "failedConfiguration": ["logged the failure", "offered to try again"],
+        "unreadableRuntime": ["logged the failure", "offered to try again"],
     }
     START_STEPS_BROWSERS: ClassVar[dict[str, str]] = {
         "started": "lets the app start",
         "heldRuntime": "never answers the download of the runtime",
+        "busyServer": "refuses the first download of the package",
         "failedConfiguration": "fails the download of the configuration",
         "unreadableRuntime": "cannot read the runtime script",
     }
@@ -567,7 +569,7 @@ class WebChecks:
         )
 
     def start_steps(self, served: ServedSite, api: str) -> None:
-        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
+        """Opens the page of the template in a browser that lets the app start, in one that never answers the download of the runtime, in one that refuses the first download of the package, in one that fails the download of the configuration and in one that cannot read the runtime script, and follows the steps of the start that its console names."""
         for mode, steps in WebChecks.START_STEPS.items():
             browser = WebChecks.START_STEPS_BROWSERS[mode]
             self.context.terminal.step(f"Running the start steps check of the web in a headless browser that {browser}")

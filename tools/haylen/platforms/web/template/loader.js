@@ -6,9 +6,138 @@ var Module = {
     haylen: {},
 };
 
+// The files of the site, which the loader asks for again when a request fails for a reason that passes: a connection that dropped, a server that is busy or restarts, and a download that goes quiet.
+class HaylenSiteFiles {
+    static kTries = 5;
+    // How long the page waits before it asks again. Each wait doubles the one before it.
+    static kFirstWaitMilliseconds = 1000;
+    // How long a request may bring nothing. A phone that changes its network may leave a connection open that never answers again.
+    static kQuietMilliseconds = 30000;
+    // The answers of a server that may serve the same file a moment later.
+    static kPassingStatuses = [408, 425, 429, 500, 502, 503, 504];
+    // The tries of one file that fail before the person hears that the connection is slow, since a connection that dropped once is back before anyone reads a word.
+    static kQuietTries = 2;
+
+    // Calls `onSlow` with whether a file needs more tries than `kQuietTries`, whenever that changes.
+    constructor(onSlow) {
+        this.onSlow = onSlow;
+        this.slow = 0;
+    }
+
+    // Runs one try after another until one works, a failure that does not pass ends them or the last one failed.
+    async retry(attempt) {
+        let told = false;
+        try {
+            for (let tries = 1; ; ++tries) {
+                try {
+                    return await attempt();
+                } catch (error) {
+                    if (!(error instanceof HaylenDownloadError) || !error.passing || tries === HaylenSiteFiles.kTries) {
+                        throw error;
+                    }
+
+                    if (tries === HaylenSiteFiles.kQuietTries) {
+                        told = true;
+                        this.follow(1);
+                    }
+
+                    await HaylenSiteFiles.wait(error, tries);
+                }
+            }
+        } finally {
+            if (told) {
+                this.follow(-1);
+            }
+        }
+    }
+
+    // Several files may be slow at once, and the last one that arrives ends it.
+    follow(change) {
+        const slow = this.slow > 0;
+        this.slow += change;
+        if (this.slow > 0 !== slow) {
+            this.onSlow(!slow);
+        }
+    }
+
+    static async wait(error, tries) {
+        const wait = HaylenSiteFiles.kFirstWaitMilliseconds * 2 ** (tries - 1);
+        console.warn(error.message + " The page tries again in " + wait / 1000 + " s.");
+        await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+
+    // Downloads a file and hands its response to `begin` as each try starts and every part of it to `receive`, and returns its parts. Whatever a try that failed brought is gone, since the next one starts from the first byte.
+    download(url, { begin = () => undefined, receive = () => undefined } = {}) {
+        return this.retry(() => HaylenSiteFiles.attempt(url, begin, receive));
+    }
+
+    static async attempt(url, begin, receive) {
+        const abort = new AbortController();
+        let quiet = null;
+        const listen = () => {
+            clearTimeout(quiet);
+            quiet = setTimeout(() => abort.abort(new Error("The server went quiet")), HaylenSiteFiles.kQuietMilliseconds);
+        };
+
+        try {
+            listen();
+            const response = await fetch(url, { signal: abort.signal });
+            if (!response.ok) {
+                const status = (response.status + " " + response.statusText).trim();
+                throw new HaylenDownloadError("The file \"" + url + "\" could not be downloaded: The server answered " + status + ".", HaylenSiteFiles.kPassingStatuses.includes(response.status));
+            }
+
+            begin(response);
+            const reader = response.body.getReader();
+            const chunks = [];
+            for (;;) {
+                listen();
+                const { done, value } = await reader.read();
+                if (done) {
+                    return chunks;
+                }
+
+                chunks.push(value);
+                receive(value);
+            }
+        } catch (error) {
+            throw error instanceof HaylenDownloadError ? error : new HaylenDownloadError("The file \"" + url + "\" could not be downloaded: " + error.message + ".", true);
+        } finally {
+            clearTimeout(quiet);
+        }
+    }
+
+    // Runs a script of the site. The element of the script hears a script that did not load, and the splash hears one that the browser cannot run.
+    loadScript(url) {
+        return this.retry(
+            () =>
+                new Promise((resolve, reject) => {
+                    const script = document.createElement("script");
+                    script.src = url;
+                    script.onload = () => resolve();
+                    script.onerror = () => {
+                        script.remove();
+                        reject(new HaylenDownloadError("The script \"" + url + "\" could not be downloaded.", true));
+                    };
+                    document.body.appendChild(script);
+                }),
+        );
+    }
+}
+
+// A file of the site that did not arrive. A `passing` failure may be gone a moment later.
+class HaylenDownloadError extends Error {
+    constructor(message, passing) {
+        super(message);
+        this.passing = passing;
+    }
+}
+
 class HaylenLoader {
     // How long the page waits before it opens again the stream of the build that the browser closed.
     static kBuildRetryMilliseconds = 1000;
+
+    static kSlow = "The connection is slow. The app is still downloading.";
 
     // The tooling names the configuration in the element of this script, so the page alone decides which build of the site it opens.
     static start() {
@@ -18,6 +147,7 @@ class HaylenLoader {
     constructor(configuration) {
         this.configuration = configuration;
         this.splash = new HaylenSplash(document);
+        this.files = new HaylenSiteFiles((slow) => this.splash.tell(slow ? HaylenLoader.kSlow : ""));
         this.address = new URLSearchParams(location.search);
         this.config = null;
     }
@@ -33,7 +163,7 @@ class HaylenLoader {
         try {
             this.config = await this.readConfig();
         } catch (error) {
-            this.splash.fail("The app configuration could not be loaded.", String(error.message || error));
+            this.fail("The app configuration could not be loaded.", error);
             return;
         }
 
@@ -44,7 +174,7 @@ class HaylenLoader {
         try {
             await this.showLogo();
         } catch (error) {
-            this.splash.fail("The splash logo could not be loaded.", String(error.message || error));
+            this.fail("The splash logo could not be loaded.", error);
             return;
         }
 
@@ -60,8 +190,14 @@ class HaylenLoader {
             this.splash.follow(Module.haylen, new URL(this.addressOf(this.runtimeScript()), document.baseURI).href);
             await this.startRuntime();
         } catch (error) {
-            this.splash.fail("The app could not be loaded.", String(error.message || error));
+            this.fail("The app could not be loaded.", error);
         }
+    }
+
+    // Shows why the start ended. A person whose connection dropped reads what to do in the place of the name of the step.
+    fail(message, error) {
+        const passing = error instanceof HaylenDownloadError && error.passing;
+        this.splash.fail(passing ? "The app did not finish downloading. Check your connection to the internet and try again." : message, String(error.message || error));
     }
 
     // The address of a file of the site. The `config.json` of a release names an address for every file, which changes with its content, so a browser that visited an earlier build takes no file of it from its cache. The site of a run in development names none, and its page loads the files by their names.
@@ -80,34 +216,12 @@ class HaylenLoader {
 
     // Many servers answer the address of a file that they lack with a page of theirs, and some with the status of a success.
     async readConfig() {
-        const response = await HaylenLoader.request(this.configuration);
-        const text = await response.text();
+        const text = await new Blob(await this.files.download(this.configuration)).text();
         try {
             return JSON.parse(text);
         } catch {
             throw new Error("The server answered the file \"config.json\" with something else, so the site is not whole there. Upload every file of the site again.");
         }
-    }
-
-    // Asks for a file of the site and names it when the server has none or never answers.
-    static async request(url) {
-        let response;
-        try {
-            response = await fetch(url);
-        } catch (error) {
-            throw HaylenLoader.interrupted(url, error);
-        }
-
-        if (!response.ok) {
-            throw new Error("The file \"" + url + "\" could not be downloaded: The server answered " + (response.status + " " + response.statusText).trim() + ".");
-        }
-
-        return response;
-    }
-
-    // The browser tells only that a request failed, so the page adds which file it was and what the person can do.
-    static interrupted(url, error) {
-        return new Error("The file \"" + url + "\" could not be downloaded: " + error.message + ". Check the connection to the internet and load the page again.");
     }
 
     // A transparent app lets the page behind its canvas show through, so only the splash keeps the background of `haylen.json`, which has a dark variant while the system uses dark colors.
@@ -137,8 +251,9 @@ class HaylenLoader {
             return;
         }
 
-        const response = await HaylenLoader.request(address);
-        const source = URL.createObjectURL(await response.blob());
+        let type = "";
+        const chunks = await this.files.download(address, { begin: (response) => (type = response.headers.get("Content-Type") ?? "") });
+        const source = URL.createObjectURL(new Blob(chunks, { type }));
         logo.alt = this.config.name;
         logo.src = source;
         await logo.decode();
@@ -161,26 +276,18 @@ class HaylenLoader {
 
     // Downloads one file into memory, counting what arrived into `received` at its place, and takes the length of the actual bytes as its total when the server tells it.
     async download(file, index, received, totals) {
-        const response = await HaylenLoader.request(file.url);
-        const length = Number(response.headers.get("Content-Length"));
-        if (!response.headers.get("Content-Encoding") && length > 0) {
-            totals[index] = length;
-        }
-
-        const reader = response.body.getReader();
-        const chunks = [];
-        for (;;) {
-            const { done, value } = await reader.read().catch((error) => {
-                throw HaylenLoader.interrupted(file.url, error);
-            });
-            if (done) {
-                break;
+        const begin = (response) => {
+            received[index] = 0;
+            const length = Number(response.headers.get("Content-Length"));
+            if (!response.headers.get("Content-Encoding") && length > 0) {
+                totals[index] = length;
             }
-
-            chunks.push(value);
-            received[index] += value.length;
+        };
+        const receive = (chunk) => {
+            received[index] += chunk.length;
             this.splash.progress({ loaded: received.reduce((sum, size) => sum + size, 0), total: totals.reduce((sum, size) => sum + size, 0) });
-        }
+        };
+        const chunks = await this.files.download(file.url, { begin, receive });
 
         const bytes = new Uint8Array(received[index]);
         let offset = 0;
@@ -199,16 +306,15 @@ class HaylenLoader {
         return Promise.all(files.map((file, index) => this.download(file, index, received, totals)));
     }
 
+    // Downloads what the runtime loads by itself as it starts, next to the module, so the browser has these files in its cache then, and a request that fails is asked again here, since the runtime asks once.
+    cacheScripts() {
+        const scripts = Module.haylen.hosting === "worker" ? ["haylen-page.js", "haylen-worker.js", "haylen.js"] : ["haylen.js"];
+        return Promise.all([...scripts, "haylen-plugins.json"].map((name) => this.files.download(this.addressOf(name))));
+    }
+
     // The page side alone starts the Worker mode, and the runtime script holds both sides.
     runtimeScript() {
         return Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js";
-    }
-
-    // The splash shows why a script does not load or run.
-    static loadScript(url) {
-        const script = document.createElement("script");
-        script.src = url;
-        document.body.appendChild(script);
     }
 
     // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package. The runtime compiles the bytes of the module downloaded here, so the browser fetches it only once, and in the Worker mode the bytes go to the worker, which compiles them.
@@ -227,7 +333,7 @@ class HaylenLoader {
         HaylenLoader.step("The page downloads the runtime and the files of the app.");
         const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
         const downloads = this.downloadAll([{ url: this.addressOf(moduleFile), size: config.sizes[moduleFile] }, ...files]);
-        const [runtime, ...packageFiles] = await downloads;
+        const [[runtime, ...packageFiles]] = await Promise.all([downloads, this.cacheScripts()]);
         const decoded = compressed ? new Blob([runtime]).stream().pipeThrough(new DecompressionStream("gzip")) : null;
         const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer().catch(() => {
             throw new Error("The file \"" + moduleFile + "\" arrived as something else than gzip data. Upload it again, and let the server send it without the header \"Content-Encoding\".");
@@ -275,7 +381,7 @@ class HaylenLoader {
             Module.haylen.serviceWorker = config.serviceWorker;
         }
         HaylenLoader.step("The page starts the runtime.");
-        HaylenLoader.loadScript(this.addressOf(this.runtimeScript()));
+        await this.files.loadScript(this.addressOf(this.runtimeScript()));
     }
 
     // In a run of the app in development, the page follows the build of the site that the run serves. Once a native part of the app changed and the site built again, the server of the new build tells the page, which loads again with the same address, so the new build plays in development as the old one did.

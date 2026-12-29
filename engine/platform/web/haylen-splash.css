@@ -143,12 +143,30 @@ textarea {
     margin: 0;
     max-width: 640px;
     text-align: center;
+}
+
+#splash.failed #splash-status {
     color: var(--splash-failed);
 }
 
 #splash.failed #splash-progress,
 #splash.failed #splash-caption {
     display: none;
+}
+
+#splash-retry {
+    padding: 12px 28px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--splash-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+#splash-retry:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
 }
 
 #splash-details {
