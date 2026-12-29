@@ -44,7 +44,7 @@ Crowd3D::AgentId CrowdBackend3D::addAgent(const Crowd3D::AgentOptions& options) 
     agent.partial = false;
     agent.topologyTime = 0.0F;
     agent.replanTime = 0.0F;
-    agent.neighborCount = 0;
+    agent.neighbors.clear();
     agent.cornerCount = 0;
     agent.desired = {};
     agent.planned = {};
@@ -172,13 +172,7 @@ void CrowdBackend3D::step(float deltaSeconds, core::JobSystem* jobs) {
     state->updateRequests();
     state->optimizeTopology(deltaSeconds);
 
-    state->grid->clear();
-    for (std::size_t index = 0; index < state->active.size(); ++index) {
-        const CrowdState3D::Agent& agent = state->agents[state->active[index]];
-        const float radius = agent.options.radius;
-        state->grid->addItem(static_cast<unsigned short>(index), agent.position[0] - radius, agent.position[2] - radius, agent.position[0] + radius, agent.position[2] + radius);
-    }
-
+    state->sortAgents();
     state->forEachAgent(jobs, &CrowdState3D::findNeighbors, deltaSeconds);
     state->forEachAgent(jobs, &CrowdState3D::findCorners, deltaSeconds);
     state->enterLinks();

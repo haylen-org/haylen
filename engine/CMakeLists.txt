@@ -863,6 +863,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/math/Voronoi2D.cpp
   src/math/WaveSpectrum3D.cpp
   src/math/WeightedChoice.cpp
+  src/navigation/ProximityGrid.cpp
   src/net/BitReader.cpp
   src/net/BitWriter.cpp
   src/net/CommandHistory.cpp
@@ -1801,7 +1802,6 @@ haylen_add_plugin(haylen.navigation2d CLASS haylen::navigation2d::Navigation2DPl
     src/2d/navigation/Navigation2DPlugin.cpp
     src/2d/navigation/NavigationDrawing2D.cpp
     src/2d/navigation/ObstacleComponent2D.cpp
-    src/2d/navigation/ProximityGrid2D.cpp
     src/2d/navigation/SourceGeometry2D.cpp
     src/2d/navigation/SteeringAgent2D.cpp
     src/2d/navigation/TreeMeshes2D.cpp

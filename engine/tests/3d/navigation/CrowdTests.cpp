@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -140,6 +142,35 @@ TEST_F(Crowd3DTest, StepsTheSameOnOneThreadAsOnMany) {
     serial.readPositions(serialPositions);
     parallel.readPositions(parallelPositions);
     EXPECT_EQ(serialPositions, parallelPositions);
+}
+
+TEST_F(Crowd3DTest, PartsADenseCrowdAroundItsNearestNeighbors) {
+    // Two hundred agents stand closer together than their sizes allow, with far more agents in the range of each one than it has neighbors. Every one of them moves away from those next to it, on whichever side of the crowd they stand, until their bodies no longer overlap by more than a tenth.
+    const NavMesh3D mesh = plaza();
+    constexpr float kRadius = 0.4F;
+    Crowd3D crowd(mesh, {.maxAgents = 200, .maxAgentRadius = kRadius});
+    std::vector<math::Vec3> places;
+    for (int index = 0; index < 200; ++index) {
+        const math::Vec3 place{-40.0F + static_cast<float>(index % 20) * 0.6F, 0.0F, -5.0F + static_cast<float>(index / 20) * 0.6F};
+        static_cast<void>(crowd.addAgent({.position = place, .radius = kRadius}));
+    }
+
+    for (int step = 0; step < 100; ++step) {
+        crowd.step(kStep, nullptr);
+    }
+
+    for (const Crowd3D::AgentId id : crowd.getAgents()) {
+        places.push_back(crowd.getPosition(id));
+    }
+
+    float closest = std::numeric_limits<float>::max();
+    for (std::size_t first = 0; first < places.size(); ++first) {
+        for (std::size_t second = first + 1; second < places.size(); ++second) {
+            closest = std::min(closest, math::Vec3::distance(places[first], places[second]));
+        }
+    }
+
+    EXPECT_GT(closest, kRadius * 2.0F * 0.9F);
 }
 
 TEST_F(Crowd3DTest, KeepsWalkingTowardTheGoalAlongAStablePath) {

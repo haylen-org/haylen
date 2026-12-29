@@ -6,15 +6,15 @@
 #include <stdexcept>
 #include <string>
 
-#include "2d/navigation/ProximityGrid2D.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "navigation/ProximityGrid.hpp"
 
 namespace haylen::navigation2d {
 
 const Avoidance2D::Flocking Avoidance2D::kDefaultFlocking{};
 
-Avoidance2D::Avoidance2D(const Flocking& value) : grid(std::make_unique<ProximityGrid2D>()) {
+Avoidance2D::Avoidance2D(const Flocking& value) : grid(std::make_unique<navigation::ProximityGrid>()) {
     setFlocking(value);
 }
 
@@ -215,7 +215,7 @@ void Avoidance2D::sortAgents() {
 
 void Avoidance2D::findNeighbors(std::uint32_t agentIndex, Scratch& scratch) const {
     const AgentOptions& self = agents[agentIndex].options;
-    grid->findNearest(self.position, self.neighborDistance, self.maxNeighbors, agentIndex, scratch.neighbors);
+    grid->findNearest(self.position, self.neighborDistance, self.maxNeighbors, scratch.neighbors, [agentIndex](std::uint32_t other) { return other != agentIndex; });
 }
 
 void Avoidance2D::findWalls(std::uint32_t agentIndex, Scratch& scratch) const {

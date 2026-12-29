@@ -1,31 +1,31 @@
-#include "2d/navigation/ProximityGrid2D.hpp"
+#include "navigation/ProximityGrid.hpp"
 
 #include <algorithm>
 #include <cmath>
 
-namespace haylen::navigation2d {
+namespace haylen::navigation {
 
-void ProximityGrid2D::clear() noexcept {
+void ProximityGrid::clear() noexcept {
     added.clear();
 }
 
-void ProximityGrid2D::add(math::Vec2 position, std::uint32_t id) {
+void ProximityGrid::add(math::Vec2 position, std::uint32_t id) {
     added.push_back({.position = position, .id = id});
 }
 
-int ProximityGrid2D::clampColumn(float x) const noexcept {
+int ProximityGrid::clampColumn(float x) const noexcept {
     return std::clamp(static_cast<int>(std::floor((x - origin.x) / side)), 0, columns - 1);
 }
 
-int ProximityGrid2D::clampRow(float y) const noexcept {
+int ProximityGrid::clampRow(float y) const noexcept {
     return std::clamp(static_cast<int>(std::floor((y - origin.y) / side)), 0, rows - 1);
 }
 
-std::size_t ProximityGrid2D::cellOf(math::Vec2 point) const noexcept {
+std::size_t ProximityGrid::cellOf(math::Vec2 point) const noexcept {
     return static_cast<std::size_t>(clampRow(point.y)) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(clampColumn(point.x));
 }
 
-void ProximityGrid2D::build(float cellSize) {
+void ProximityGrid::build(float cellSize) {
     items.resize(added.size());
     if (added.empty()) {
         columns = 0;
@@ -70,39 +70,4 @@ void ProximityGrid2D::build(float cellSize) {
     }
 }
 
-void ProximityGrid2D::findNearest(math::Vec2 point, float range, std::size_t count, std::uint32_t self, std::vector<Neighbor>& neighbors) const {
-    neighbors.clear();
-    if (count == 0 || !(range > 0.0F) || items.empty()) {
-        return;
-    }
-
-    const int left = clampColumn(point.x - range);
-    const int right = clampColumn(point.x + range);
-    const int top = clampRow(point.y - range);
-    const int bottom = clampRow(point.y + range);
-    for (int row = top; row <= bottom; ++row) {
-        for (int column = left; column <= right; ++column) {
-            const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
-            for (std::uint32_t slot = starts[cell]; slot < starts[cell + 1]; ++slot) {
-                const Item& item = items[slot];
-                const float distanceSquared = math::Vec2::distanceSquared(point, item.position);
-                if (item.id == self || distanceSquared >= range * range) {
-                    continue;
-                }
-
-                const Neighbor candidate{distanceSquared, item.id};
-                if (neighbors.size() == count) {
-                    if (!(candidate < neighbors.back())) {
-                        continue;
-                    }
-
-                    neighbors.pop_back();
-                }
-
-                neighbors.insert(std::ranges::upper_bound(neighbors, candidate), candidate);
-            }
-        }
-    }
-}
-
-} // namespace haylen::navigation2d
+} // namespace haylen::navigation

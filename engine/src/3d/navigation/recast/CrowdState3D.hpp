@@ -5,7 +5,6 @@
 #include <DetourObstacleAvoidance.h>
 #include <DetourPathCorridor.h>
 #include <DetourPathQueue.h>
-#include <DetourProximityGrid.h>
 
 #include <array>
 #include <cstddef>
@@ -20,6 +19,7 @@
 #include "3d/navigation/recast/NearestPolygon3D.hpp"
 #include "haylen/3d/navigation/Crowd3D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "navigation/ProximityGrid.hpp"
 
 namespace haylen::navigation3d::recast {
 
@@ -41,6 +41,9 @@ struct CrowdState3D {
     static constexpr float kCollisionResolve = 0.7F;
     static constexpr int kCollisionIterations = 4;
 
+    // The cells of the grid that finds neighbors are this many times the largest radius wide.
+    static constexpr float kGridCellRadii = 3.0F;
+
     // How far the request of a target gets at once before the rest of its path goes to the queue.
     enum class Target : std::uint8_t {
         None,
@@ -50,11 +53,6 @@ struct CrowdState3D {
         Valid,
         Failed,
         Velocity,
-    };
-
-    struct Neighbor {
-        std::size_t slot = 0;
-        float distance = 0.0F;
     };
 
     // The crossing of a link: the agent first walks to its start and then crosses it, and a manual crossing waits at the start.
@@ -85,8 +83,7 @@ struct CrowdState3D {
         std::array<float, 3> planned{};
         std::array<float, 3> displacement{};
         float desiredSpeed = 0.0F;
-        std::array<Neighbor, kMaxNeighbors> neighbors{};
-        std::size_t neighborCount = 0;
+        std::vector<navigation::ProximityGrid::Neighbor> neighbors;
         std::array<float, kMaxCorners * 3> corners{};
         std::array<unsigned char, kMaxCorners> cornerFlags{};
         std::array<dtPolyRef, kMaxCorners> cornerPolygons{};
@@ -116,7 +113,7 @@ struct CrowdState3D {
     std::vector<Crowd3D::AgentId> ids;
     std::vector<std::size_t> active;
     std::vector<AreaFilter3D> filters;
-    std::unique_ptr<dtProximityGrid, decltype(&dtFreeProximityGrid)> grid{nullptr, &dtFreeProximityGrid};
+    navigation::ProximityGrid grid;
     dtPathQueue pathQueue;
     std::vector<dtPolyRef> pathResult;
     std::vector<Workspace> workspaces;
@@ -159,6 +156,9 @@ struct CrowdState3D {
     void checkPath(Agent& agent, Workspace& workspace, float deltaSeconds);
     void updateRequests();
     void optimizeTopology(float deltaSeconds);
+
+    // Sorts the active agents into the grid that finds their neighbors.
+    void sortAgents();
     void findNeighbors(Agent& agent, Workspace& workspace, float deltaSeconds);
     void findCorners(Agent& agent, Workspace& workspace, float deltaSeconds);
     void enterLinks();

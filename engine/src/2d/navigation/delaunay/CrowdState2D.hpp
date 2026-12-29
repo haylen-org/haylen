@@ -7,11 +7,11 @@
 #include <optional>
 #include <vector>
 
-#include "2d/navigation/ProximityGrid2D.hpp"
 #include "2d/navigation/delaunay/NavMeshQuery2D.hpp"
 #include "2d/navigation/delaunay/NavMeshState2D.hpp"
 #include "haylen/2d/navigation/Avoidance2D.hpp"
 #include "haylen/2d/navigation/Crowd2D.hpp"
+#include "navigation/ProximityGrid.hpp"
 
 namespace haylen::navigation2d::delaunay {
 
@@ -77,7 +77,7 @@ struct CrowdState2D {
         math::Vec2 targetPoint;
         math::Vec2 start;
         math::Vec2 displacement;
-        std::vector<ProximityGrid2D::Neighbor> neighbors;
+        std::vector<navigation::ProximityGrid::Neighbor> neighbors;
         NavMesh2D::Path path;
         std::size_t corner = 0;
         float topologyTime = 0.0F;
@@ -98,7 +98,7 @@ struct CrowdState2D {
     std::vector<std::size_t> requests;
     std::size_t nextRequest = 0;
     NavMeshQuery2D query;
-    ProximityGrid2D grid;
+    navigation::ProximityGrid grid;
     Avoidance2D avoidance;
     std::vector<Crowd2D::LinkEntry> linkEntries;
 

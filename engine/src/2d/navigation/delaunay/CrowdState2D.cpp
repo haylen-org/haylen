@@ -234,7 +234,7 @@ void CrowdState2D::findNeighbors(Agent& agent) {
         return;
     }
 
-    grid.findNearest(agent.position, agent.options.collisionRange, kMaxNeighbors, getSlot(agent), agent.neighbors);
+    grid.findNearest(agent.position, agent.options.collisionRange, kMaxNeighbors, agent.neighbors, [self = getSlot(agent)](std::uint32_t slot) { return slot != self; });
 }
 
 void CrowdState2D::addSeparation(Agent& agent) {

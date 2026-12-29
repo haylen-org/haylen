@@ -14,9 +14,11 @@ namespace haylen::core {
 class JobSystem;
 }
 
-namespace haylen::navigation2d {
+namespace haylen::navigation {
+class ProximityGrid;
+}
 
-class ProximityGrid2D;
+namespace haylen::navigation2d {
 
 // Moves many agents at once with optimal reciprocal collision avoidance (ORCA). Every step, each agent takes the velocity closest to the one it prefers among those that keep it clear of its neighbors for a time horizon, sharing the effort with them, and clear of static obstacles for a shorter one. Flocking weights can bend the preferred velocities. Steps are deterministic and allocate nothing once the buffers have grown, and a job system spreads them over its workers.
 class Avoidance2D final {
@@ -154,7 +156,7 @@ class Avoidance2D final {
     std::size_t activeAgents = 0;
     std::vector<Vertex> vertices;
     std::vector<Scratch> scratches;
-    std::unique_ptr<ProximityGrid2D> grid;
+    std::unique_ptr<navigation::ProximityGrid> grid;
 };
 
 } // namespace haylen::navigation2d

@@ -19,10 +19,6 @@ namespace haylen::navigation3d::recast {
 CrowdState3D::CrowdState3D(std::shared_ptr<NavMeshState3D> navMesh, const Crowd3D::Options& crowdOptions) : mesh(std::move(navMesh)), options(crowdOptions) {
     // A placement looks farther than the radius, since it also brings back agents that left the mesh.
     placementExtents = {options.maxAgentRadius * 2.0F, options.maxAgentRadius * 1.5F, options.maxAgentRadius * 2.0F};
-    grid.reset(dtAllocProximityGrid());
-    if (grid == nullptr || !grid->init(static_cast<int>(options.maxAgents * 4), options.maxAgentRadius * 3.0F)) {
-        throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
-    }
     if (!pathQueue.init(static_cast<int>(Crowd3D::kMaxCorridor), static_cast<int>(kQueueNodes), mesh->mesh.get())) {
         throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
     }
@@ -33,6 +29,8 @@ CrowdState3D::CrowdState3D(std::shared_ptr<NavMeshState3D> navMesh, const Crowd3
         if (!agents[slot].corridor.init(static_cast<int>(Crowd3D::kMaxCorridor))) {
             throw std::runtime_error("A crowd did not start, since the system ran out of memory.");
         }
+
+        agents[slot].neighbors.reserve(kMaxNeighbors);
     }
 
     ids.reserve(options.maxAgents);
@@ -368,6 +366,16 @@ void CrowdState3D::optimizeTopology(float deltaSeconds) {
     }
 }
 
+void CrowdState3D::sortAgents() {
+    grid.clear();
+    for (const std::size_t slot : active) {
+        const Agent& agent = agents[slot];
+        grid.add({agent.position[0], agent.position[2]}, static_cast<std::uint32_t>(slot));
+    }
+
+    grid.build(options.maxAgentRadius * kGridCellRadii);
+}
+
 void CrowdState3D::findNeighbors(Agent& agent, Workspace& workspace, float) {
     if (agent.state != Crowd3D::AgentState::Walking) {
         return;
@@ -380,36 +388,14 @@ void CrowdState3D::findNeighbors(Agent& agent, Workspace& workspace, float) {
         agent.boundary.update(agent.corridor.getFirstPoly(), agent.position.data(), range, workspace.query.get(), &filter);
     }
 
-    // The nearest agents within the range that overlap the agent in height, closest first.
-    constexpr int kCandidates = 32;
-    std::array<unsigned short, kCandidates> candidates{};
-    const int count = grid->queryItems(agent.position[0] - range, agent.position[2] - range, agent.position[0] + range, agent.position[2] + range, candidates.data(), kCandidates);
-    agent.neighborCount = 0;
-    for (int index = 0; index < count; ++index) {
-        const std::size_t slot = active[candidates[static_cast<std::size_t>(index)]];
+    // The nearest agents within the range that overlap the agent in height.
+    // clang-format off
+    const auto meets = [this, &agent](std::uint32_t slot) {
         const Agent& other = agents[slot];
-        if (&other == &agent || std::fabs(agent.position[1] - other.position[1]) >= (agent.options.height + other.options.height) * 0.5F) {
-            continue;
-        }
-
-        const float distance = dtVdist2DSqr(agent.position.data(), other.position.data());
-        if (distance > range * range) {
-            continue;
-        }
-
-        std::size_t place = agent.neighborCount;
-        while (place > 0 && (agent.neighbors[place - 1].distance > distance || (agent.neighbors[place - 1].distance == distance && agent.neighbors[place - 1].slot > slot))) {
-            --place;
-        }
-        if (place >= kMaxNeighbors) {
-            continue;
-        }
-
-        const std::size_t moved = std::min(agent.neighborCount, kMaxNeighbors - 1) - place;
-        std::copy_backward(agent.neighbors.begin() + static_cast<std::ptrdiff_t>(place), agent.neighbors.begin() + static_cast<std::ptrdiff_t>(place + moved), agent.neighbors.begin() + static_cast<std::ptrdiff_t>(place + moved + 1));
-        agent.neighbors[place] = {.slot = slot, .distance = distance};
-        agent.neighborCount = std::min(agent.neighborCount + 1, kMaxNeighbors);
-    }
+        return &other != &agent && std::fabs(agent.position[1] - other.position[1]) < (agent.options.height + other.options.height) * 0.5F;
+    };
+    // clang-format on
+    grid.findNearest({agent.position[0], agent.position[2]}, range, kMaxNeighbors, agent.neighbors, meets);
 }
 
 void CrowdState3D::findCorners(Agent& agent, Workspace& workspace, float) {
@@ -476,7 +462,7 @@ void CrowdState3D::enterLinks() {
 
         agent.state = Crowd3D::AgentState::OnLink;
         agent.cornerCount = 0;
-        agent.neighborCount = 0;
+        agent.neighbors.clear();
         linkEntries.push_back({.agent = makeId(slot, agent.generation), .link = linkId, .kind = crossing.kind, .start = DetourVector3D::toVec3(crossing.start.data()), .end = DetourVector3D::toVec3(crossing.end.data())});
     }
 }
@@ -536,12 +522,12 @@ void CrowdState3D::steer(Agent& agent, Workspace&, float deltaSeconds) {
         dtVscale(desired.data(), desired.data(), end ? approach.at(*end, deltaSeconds) : agent.options.maxSpeed);
     }
 
-    if (agent.options.separation && agent.neighborCount > 0) {
+    if (agent.options.separation && !agent.neighbors.empty()) {
         const float range = agent.options.collisionRange;
         std::array<float, 3> push{};
         float weight = 0.0F;
-        for (std::size_t index = 0; index < agent.neighborCount; ++index) {
-            const Agent& other = agents[agent.neighbors[index].slot];
+        for (const auto& [distanceSquared, slot] : agent.neighbors) {
+            const Agent& other = agents[slot];
             std::array<float, 3> away{};
             dtVsub(away.data(), agent.position.data(), other.position.data());
             away[1] = 0.0F;
@@ -575,7 +561,7 @@ void CrowdState3D::plan(Agent& agent, Workspace& workspace, float) {
     }
 
     // Nothing stands on the last straight of a path, while avoidance would hold the agent back from a wall that its path ends at.
-    const bool isClear = agent.neighborCount == 0 && isOnLastStraight(agent);
+    const bool isClear = agent.neighbors.empty() && isOnLastStraight(agent);
     if (agent.options.avoidance == Crowd3D::Avoidance::None || isClear) {
         agent.planned = agent.desired;
         return;
@@ -584,8 +570,8 @@ void CrowdState3D::plan(Agent& agent, Workspace& workspace, float) {
     // The neighbors and the walls in front of the agent are what its velocity must not hit soon.
     dtObstacleAvoidanceQuery& query = *workspace.avoidance;
     query.reset();
-    for (std::size_t index = 0; index < agent.neighborCount; ++index) {
-        const Agent& other = agents[agent.neighbors[index].slot];
+    for (const auto& [distanceSquared, slot] : agent.neighbors) {
+        const Agent& other = agents[slot];
         query.addCircle(other.position.data(), other.options.radius, other.velocity.data(), other.desired.data());
     }
     for (int index = 0; index < agent.boundary.getSegmentCount(); ++index) {
@@ -629,8 +615,7 @@ void CrowdState3D::separate(Agent& agent, Workspace&, float) {
     // Agents that overlap push each other apart, each one half of the way, and two on the same spot part to the sides of their way.
     float weight = 0.0F;
     const std::size_t self = static_cast<std::size_t>(&agent - agents.data());
-    for (std::size_t index = 0; index < agent.neighborCount; ++index) {
-        const std::size_t slot = agent.neighbors[index].slot;
+    for (const auto& [distanceSquared, slot] : agent.neighbors) {
         const Agent& other = agents[slot];
         std::array<float, 3> away{};
         dtVsub(away.data(), agent.position.data(), other.position.data());
