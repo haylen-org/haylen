@@ -1,0 +1,22 @@
+{
+    "tabs": {"tasks": "Tarefas", "settings": "Ajustes"},
+    "tasks": {
+        "title": "Minhas tarefas",
+        "add": "Adicionar",
+        "change": "Mudar",
+        "empty": "Nada para fazer",
+        "left": {"one": "Falta {count} tarefa", "other": "Faltam {count} tarefas"}
+    },
+    "editor": {
+        "new": "Nova tarefa",
+        "change": "Mudar a tarefa",
+        "name": "O que há para fazer?",
+        "missing": "Dê um nome à tarefa.",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "delete": "Apagar",
+        "ask": "Apagar a tarefa?",
+        "keep": "Manter"
+    },
+    "settings": {"light": "Visual claro", "language": "Português"}
+}

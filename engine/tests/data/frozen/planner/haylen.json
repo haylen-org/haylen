@@ -1,0 +1,15 @@
+{
+    "name": "Haylen Planner",
+    "identifier": "com.haylen.app.planner",
+    "version": "1.0.0",
+    "build": 1,
+    "description": "An app with screens, forms and saved data, which a later version of Haylen runs without a change.",
+    "category": "productivity",
+    "orientation": "any",
+    "window": {"title": "Haylen Planner", "width": 900, "height": 1200, "resizable": true, "redraw": "onChange"},
+    "design": {"width": 1080, "height": 1440, "scaling": "expand"},
+    "ui": {"scaleMode": "physical"},
+    "localization": {"folder": "locale", "fallback": "en", "language": "en"},
+    "graphics3d": {"features": []},
+    "plugins": {"test-person": {"path": "../test-person"}}
+}

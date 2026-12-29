@@ -1,0 +1,9 @@
+{
+    "contract": 600,
+    "id": "test-person",
+    "name": "Test person",
+    "version": "1.0.0",
+    "description": "Presses, types and waits in an app as a person does, so an app tests itself.",
+    "platforms": ["ios", "tvos", "visionos", "macos", "catalyst", "android", "web", "windows", "linux"],
+    "parts": {"lua": {}}
+}

@@ -295,6 +295,8 @@ haylen engine build --cmake-target haylen-lua-tests
 build/engine/macos-debug/bin/haylen-lua-tests --gtest_filter='RecipeTest.*'
 ```
 
+The folder `engine/tests/data/frozen` holds two finished apps that nobody edits, a match in 2D over the network and an app with screens, forms and saved data. The test `FrozenAppsTest` in `engine/lua/tests/toolkit/FrozenAppsTests.cpp` plays both on the headless platform, where each one tests itself through the plugin `test-person`, which presses and types as a person does. A red test there means that a change would break an app that somebody finished, so the change is wrong and the app stays as it is.
+
 ### A test for a new binding
 
 To add a test for a new binding:

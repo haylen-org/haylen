@@ -1,0 +1,22 @@
+{
+    "tabs": {"tasks": "Tasks", "settings": "Settings"},
+    "tasks": {
+        "title": "My tasks",
+        "add": "Add",
+        "change": "Change",
+        "empty": "Nothing to do",
+        "left": {"one": "{count} task left", "other": "{count} tasks left"}
+    },
+    "editor": {
+        "new": "New task",
+        "change": "Change the task",
+        "name": "What is there to do?",
+        "missing": "Give the task a name.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "ask": "Delete the task?",
+        "keep": "Keep"
+    },
+    "settings": {"light": "Light look", "language": "Português"}
+}

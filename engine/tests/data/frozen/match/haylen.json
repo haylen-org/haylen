@@ -1,0 +1,14 @@
+{
+    "name": "Haylen Match",
+    "identifier": "com.haylen.app.match",
+    "version": "1.0.0",
+    "build": 1,
+    "description": "A match in 2D over the network, which a later version of Haylen plays without a change.",
+    "category": "game",
+    "orientation": "landscape",
+    "window": {"title": "Haylen Match", "width": 1280, "height": 720, "resizable": true},
+    "design": {"width": 1920, "height": 1080, "scaling": "expand"},
+    "clearColor": "#FF123A4A",
+    "graphics3d": {"features": []},
+    "plugins": {"test-person": {"path": "../test-person"}}
+}
