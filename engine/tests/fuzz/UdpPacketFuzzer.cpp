@@ -42,7 +42,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     }
 
     haylen::net::DirectExchange exchange({.maxMessageSize = 1024, .timeout = 5.0, .maxPacketsPerSecond = 1000.0});
-    exchange.setPlayer(1);
+    exchange.setPlayer(1, false);
     exchange.setServers({});
     exchange.signal(2, std::string_view(reinterpret_cast<const char*>(data), size));
     for (int step = 0; step < 4; ++step) {
