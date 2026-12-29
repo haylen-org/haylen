@@ -1,8 +1,18 @@
 name: Desktop Devices
 
-# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player, on Metal and in the windows of Linux and Windows, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac, of Linux and of Windows. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the apps on the desktops, which show whether a change broke a case of one system rather than prove a feature of the engine: the test project on the headless player, on Metal and in the windows of Linux and Windows, the starter apps of Linux, Windows and macOS with their installers and protected releases, the engine part of the demo plugin from its binaries, and the UI tests of the Mac, of Linux and of Windows. The workflow runs only by hand, when a change touches what it covers, or as a part of the workflow Full Round, which builds each SDK once for every family.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      jobs:
+        description: The jobs that run in the run that calls the workflow, "independent" for those that take no SDK, "dependent" for those that take the SDKs that the run built before, or nothing for every job with SDKs of its own, as in a run started by hand.
+        type: string
+        default: ""
+      system:
+        description: The one system whose jobs run, "linux", "windows" or "macos", or nothing for every system.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,6 +41,7 @@ env:
 jobs:
   # The desktop SDK of Linux, with the player and the content tool, which the jobs that build apps take.
   linux-sdk:
+    if: ${{ !inputs.jobs }}
     name: Linux SDK
     runs-on: ubuntu-latest
     timeout-minutes: 200
@@ -44,6 +55,7 @@ jobs:
 
   # The desktop SDK of Windows, which the jobs `windows-apps` and `windows-ui` take.
   windows-sdk:
+    if: ${{ !inputs.jobs }}
     name: Windows SDK
     runs-on: windows-latest
     timeout-minutes: 270
@@ -57,6 +69,7 @@ jobs:
 
   # The slices of macOS and Mac Catalyst of `Haylen.xcframework`, one in each job with the architectures that the SDK ships, which the job `macos-ui` joins.
   apple-sdk:
+    if: ${{ !inputs.jobs }}
     name: Apple SDK
     strategy:
       fail-fast: false
@@ -75,6 +88,7 @@ jobs:
 
   # The desktop SDK of macOS, whose player and content tool the jobs of the Mac take.
   macos-sdk:
+    if: ${{ !inputs.jobs }}
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 240
@@ -90,6 +104,7 @@ jobs:
   test-project:
     name: Test Project
     needs: linux-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'linux') }}
     strategy:
       fail-fast: false
       matrix:
@@ -130,6 +145,7 @@ jobs:
   linux-apps:
     name: Linux Apps
     needs: linux-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'linux') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -189,6 +205,7 @@ jobs:
   linux-ui:
     name: Linux UI Tests
     needs: linux-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'linux') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -227,6 +244,7 @@ jobs:
   windows-apps:
     name: Windows Apps
     needs: windows-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'windows') }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -264,6 +282,7 @@ jobs:
   windows-ui:
     name: Windows UI Tests
     needs: windows-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'windows') }}
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -311,6 +330,7 @@ jobs:
   macos-gpu:
     name: Test Project on Metal
     needs: macos-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'macos') }}
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 20
     steps:
@@ -348,6 +368,7 @@ jobs:
   macos-ui:
     name: Mac UI Tests
     needs: apple-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'macos') }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:

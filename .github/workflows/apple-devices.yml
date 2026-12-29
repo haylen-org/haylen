@@ -1,8 +1,18 @@
 name: Apple Devices
 
-# The tests of the Apple devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the slices of iOS, tvOS, visionOS, macOS and Mac Catalyst of the Apple SDK, the UI tests of the test project on the iOS, tvOS and visionOS simulators, the UI test of the engine part of the demo plugin on its binaries, the UI tests of the sample apps on the iOS and tvOS simulators, the clipboard check of the web in Safari of the iOS simulator, the GPU tests on the iOS simulator and the starter apps against the joined SDK. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the Apple devices, which show whether a change broke a case of one device or system rather than prove a feature of the engine: the slices of iOS, tvOS, visionOS, macOS and Mac Catalyst of the Apple SDK, the UI tests of the test project on the iOS, tvOS and visionOS simulators, the UI test of the engine part of the demo plugin on its binaries, the UI tests of the sample apps on the iOS and tvOS simulators, the clipboard check of the web in Safari of the iOS simulator, the GPU tests on the iOS simulator and the starter apps against the joined SDK. The workflow runs only by hand, when a change touches what it covers, or as a part of the workflow Full Round, which builds each SDK once for every family.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      jobs:
+        description: The jobs that run in the run that calls the workflow, "independent" for those that take no SDK, "dependent" for those that take the SDKs that the run built before, or nothing for every job with SDKs of its own, as in a run started by hand.
+        type: string
+        default: ""
+      part:
+        description: The one part of the dependent jobs that run, "simulators" for the UI tests, which take the slices of the simulators alone, or "apps" for the starter apps, which take every slice, or nothing for both.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,6 +41,7 @@ env:
 jobs:
   # The slices of `Haylen.xcframework` compile with the architectures that the SDK ships in parallel jobs, one slice each, and the job `apple-apps` joins them. The slices of the simulators, which the UI tests take, build in jobs of their own that come first, so the UI tests start once those slices are built.
   apple-simulator-sdk:
+    if: ${{ !inputs.jobs }}
     name: Apple Simulator SDK
     strategy:
       fail-fast: false
@@ -48,6 +59,7 @@ jobs:
           slice: ${{ matrix.slice }}
 
   apple-sdk:
+    if: ${{ !inputs.jobs }}
     name: Apple SDK
     strategy:
       fail-fast: false
@@ -65,6 +77,7 @@ jobs:
 
   # The desktop SDK of macOS, whose player and content tool the jobs of the Mac take.
   macos-sdk:
+    if: ${{ !inputs.jobs }}
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 240
@@ -78,6 +91,7 @@ jobs:
 
   # The web SDK, with the web player.
   web-sdk:
+    if: ${{ !inputs.jobs }}
     name: Web SDK
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -93,6 +107,7 @@ jobs:
   apple-ui:
     name: Apple UI Tests
     needs: [apple-simulator-sdk, macos-sdk, web-sdk]
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.part || inputs.part == 'simulators') }}
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 260
     steps:
@@ -185,6 +200,7 @@ jobs:
 
   # The GPU tests of the engine on an iPhone simulator, whose Metal draws through the GPU of the Mac, under the lock of the simulators of the Mac.
   apple-gpu:
+    if: ${{ inputs.jobs != 'dependent' }}
     name: iOS GPU Tests
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 240
@@ -221,6 +237,7 @@ jobs:
   visionos-ui:
     name: visionOS UI Tests
     needs: apple-simulator-sdk
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.part || inputs.part == 'simulators') }}
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 135
     steps:
@@ -264,6 +281,7 @@ jobs:
   apple-apps:
     name: Apple Apps
     needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk]
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.part || inputs.part == 'apps') }}
     runs-on: xcode-27
     timeout-minutes: 70
     steps:

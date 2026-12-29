@@ -1,8 +1,14 @@
 name: Android Auto
 
-# The tests of the car apps on the emulator of Android Automotive OS: the media service of Haylen Music and the car display of Haylen Rides. The workflow runs only by hand, when a change touches what it covers.
+# The tests of the car apps on the emulator of Android Automotive OS: the media service of Haylen Music and the car display of Haylen Rides. The workflow runs only by hand, when a change touches what it covers, or as a part of the workflow Full Round, which builds each SDK once for every family.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      jobs:
+        description: The jobs that run in the run that calls the workflow, "independent" for those that take no SDK, "dependent" for those that take the SDKs that the run built before, or nothing for every job with SDKs of its own, as in a run started by hand.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -31,6 +37,7 @@ env:
 jobs:
   # The desktop SDK of Linux, with the player and the content tool, which the jobs that build apps take.
   linux-sdk:
+    if: ${{ !inputs.jobs }}
     name: Linux SDK
     runs-on: ubuntu-latest
     timeout-minutes: 200
@@ -44,6 +51,7 @@ jobs:
 
   # The slices of the Android SDK build side by side, one ABI in each job, and the job `android-sdk` joins them. The job of arm64-v8a also builds the parts that every ABI shares, the Android libraries and the shader packages of 3D.
   android-shared-sdk:
+    if: ${{ !inputs.jobs }}
     name: Android Shared SDK
     runs-on: ubuntu-latest
     timeout-minutes: 320
@@ -57,6 +65,7 @@ jobs:
           shared: "true"
 
   android-slice-sdk:
+    if: ${{ !inputs.jobs }}
     name: Android Slice SDK
     strategy:
       fail-fast: false
@@ -74,6 +83,7 @@ jobs:
 
   # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
   android-sdk:
+    if: ${{ !inputs.jobs }}
     name: Android SDK
     needs: [android-shared-sdk, android-slice-sdk]
     runs-on: ubuntu-latest
@@ -88,6 +98,7 @@ jobs:
   android-auto-ui:
     name: Android Auto UI Tests
     needs: [linux-sdk, android-sdk]
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

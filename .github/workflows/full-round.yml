@@ -1,0 +1,311 @@
+name: Full Round
+
+# Every test of the repository in one run: the whole engine of the workflow CI and every family of devices, which a person starts before a release or after a change that touches many of them. The run builds each SDK once and hands it to all the workflows that it calls, which build their own SDKs only when a person starts them alone. A workflow that has jobs without an SDK is called twice, for those at the start of the run and for the others once their SDKs are built. A part whose SDK failed still runs, so its jobs fail where they take that SDK and every other job shows its result. CarPlay stays out of the run, since it runs on one Mac of the project alone.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
+  # The Debug trees keep only the file and line of each instruction, which stack traces and sanitizer reports read, so the objects that the compiler cache moves stay small.
+  HAYLEN_DEBUG_INFO: LINES
+  # Every build of the targets of the engine fails on a compiler warning, so the build stays free of warnings on every platform.
+  HAYLEN_WARNINGS_AS_ERRORS: "ON"
+  # The compiler cache is the prefix `sccache/` of the Cloudflare R2 bucket `haylen-ci`, which sccache reaches through its S3 API with the token of the secrets. A pull request from a fork gets no secrets and compiles without it. The server of sccache lives for the whole job.
+  SCCACHE_BUCKET: haylen-ci
+  SCCACHE_S3_KEY_PREFIX: sccache/
+  SCCACHE_REGION: auto
+  SCCACHE_S3_USE_SSL: "true"
+  SCCACHE_IDLE_TIMEOUT: "0"
+  # The compiler cache sccache hashes every path inside the workspace relative to it, the sources of the dependencies in `.cache/cpm` included, so an object hashes the same in any folder, such as the clone of a batch machine.
+  SCCACHE_BASEDIRS: ${{ github.workspace }}
+  SCCACHE_ENDPOINT: ${{ secrets.HAYLEN_R2_ENDPOINT }}
+  AWS_ACCESS_KEY_ID: ${{ secrets.HAYLEN_R2_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.HAYLEN_R2_SECRET }}
+  # Varn builds OpenSSL with its own build system, and it keeps every build as a prebuilt package in this folder, named after everything the build depends on, so a tree takes the package that matches it instead of building OpenSSL. The jobs that build the engine keep the folder in the bucket under `dependencies/`.
+  VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
+
+# The SDKs come first, then the parts that wait for none of them, so the jobs that others wait for take the runners first. GitHub gives the project five Macs at once and cancels a job that waits about twenty minutes for one, so no more than five jobs ask for a Mac at a time: at first the SDK of macOS, the three slices of the simulators and the tests of the engine on macOS, then the UI tests on the simulators beside the other slices, two at once, then the GPU tests on the iPhone simulator beside the jobs of the Mac, and the starter apps last.
+jobs:
+  # The desktop SDK of Linux, with the player and the content tool, which the jobs that build apps take.
+  linux-sdk:
+    name: Linux SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the SDK
+        uses: ./.github/actions/engine-sdk
+        with:
+          platform: linux
+
+  # The web SDK, with the web player.
+  web-sdk:
+    name: Web SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the SDK
+        uses: ./.github/actions/engine-sdk
+        with:
+          platform: web
+
+  # The slices of the Android SDK build side by side, one ABI in each job, and the job `android-sdk` joins them. The job of arm64-v8a also builds the parts that every ABI shares, the Android libraries and the shader packages of 3D.
+  android-shared-sdk:
+    name: Android Shared SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/android-slice
+        with:
+          abi: arm64-v8a
+          shared: "true"
+
+  android-slice-sdk:
+    name: Android Slice SDK
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [armeabi-v7a, x86_64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/android-slice
+        with:
+          abi: ${{ matrix.abi }}
+
+  # The Android SDK of every ABI, with the Android libraries in its local Maven repository.
+  android-sdk:
+    name: Android SDK
+    needs: [android-shared-sdk, android-slice-sdk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Join the slices
+        uses: ./.github/actions/android-sdk
+
+  # The shaders of the Windows SDK compile on Linux, since the compiler writes the same bytes on every system and the runners of Linux are faster and more.
+  windows-shaders:
+    name: Windows Shaders
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      # The languages of every device of Windows, in the order in which its build names them.
+      HAYLEN_SHADER_LANGUAGES: dxil;hlsl5;spirv;glsl430
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Look for the finished packages
+        id: packages
+        uses: ./.github/actions/finished-shaders
+        with:
+          kind: windows-release
+      - name: Set up the build
+        if: steps.packages.outputs.finished != 'true'
+        uses: ./.github/actions/build-environment
+        with:
+          shaders: windows-release
+          engine-packages: "true"
+      - name: Shaders
+        id: shaders
+        if: steps.packages.outputs.finished != 'true'
+        timeout-minutes: 320
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --config Release --cmake-target haylen-shader-packages
+      - name: Save the stages of the shaders
+        if: ${{ always() && steps.packages.outputs.finished != 'true' }}
+        uses: ./.github/actions/shader-stages
+        with:
+          outcome: ${{ steps.shaders.outcome }}
+
+  # The desktop SDK of Windows, whose shaders the job before it compiled.
+  windows-sdk:
+    name: Windows SDK
+    needs: windows-shaders
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 270
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the SDK
+        uses: ./.github/actions/engine-sdk
+        with:
+          platform: windows
+
+  # The desktop SDK of macOS, whose player and content tool the jobs of the Mac take. The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image `xcode-27`.
+  macos-sdk:
+    name: macOS SDK
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 240
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the SDK
+        uses: ./.github/actions/engine-sdk
+        with:
+          platform: macos
+
+  # The slices of `Haylen.xcframework`, one in each job with the architectures that the SDK ships. Those of the simulators come first, since the UI tests take the longest after them.
+  apple-simulator-sdk:
+    name: Apple Simulator SDK
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [ios-simulator, tvos-simulator, visionos-simulator]
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 300
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
+        with:
+          slice: ${{ matrix.slice }}
+
+  apple-sdk:
+    name: Apple SDK
+    needs: apple-simulator-sdk
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        slice: [macos, catalyst, ios, tvos, visionos]
+    runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+    timeout-minutes: 300
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Build the slice
+        uses: ./.github/actions/apple-slice
+        with:
+          slice: ${{ matrix.slice }}
+
+  # The tests of the engine on Linux, Windows, macOS and the web, with the sanitizers, the check of GCC, the rules of the code, the fuzzers and the proof of glTF.
+  engine:
+    name: Engine
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+    with:
+      platform: all
+      jobs: independent
+
+  # The checks of the web pages and the port outside the repository.
+  engine-sdks:
+    name: Engine with the SDKs
+    needs: [linux-sdk, web-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+    with:
+      platform: all
+      jobs: dependent
+
+  # The GPU tests on the Android emulator.
+  android:
+    name: Android Devices
+    uses: ./.github/workflows/android-devices.yml
+    secrets: inherit
+    with:
+      jobs: independent
+
+  android-sdks:
+    name: Android Devices with the SDKs
+    needs: [linux-sdk, android-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/android-devices.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+
+  android-auto:
+    name: Android Auto
+    needs: [linux-sdk, android-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/android-auto.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+
+  # Each system of the desktops waits for its own SDK alone.
+  desktop-linux:
+    name: Desktop Devices of Linux
+    needs: [linux-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/desktop-devices.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+      system: linux
+
+  desktop-windows:
+    name: Desktop Devices of Windows
+    needs: [windows-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/desktop-devices.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+      system: windows
+
+  desktop-macos:
+    name: Desktop Devices of macOS
+    needs: [macos-sdk, apple-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/desktop-devices.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+      system: macos
+
+  web-browsers:
+    name: Web Browsers
+    needs: [linux-sdk, web-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/web-browsers.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+
+  # The GPU tests on the iPhone simulator, which take no SDK and wait only for a free Mac.
+  apple:
+    name: Apple Devices
+    needs: [apple-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/apple-devices.yml
+    secrets: inherit
+    with:
+      jobs: independent
+
+  apple-simulators:
+    name: Apple Devices on the Simulators
+    needs: [apple-simulator-sdk, macos-sdk, web-sdk]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/apple-devices.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+      part: simulators
+
+  apple-apps:
+    name: Apple Apps
+    needs: [apple-simulator-sdk, apple-sdk, macos-sdk, web-sdk, apple]
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/apple-devices.yml
+    secrets: inherit
+    with:
+      jobs: dependent
+      part: apps
