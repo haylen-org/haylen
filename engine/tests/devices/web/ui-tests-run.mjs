@@ -50,17 +50,20 @@ class UiTestsRun {
         };
         try {
             await new type()[name](page);
-            if (page.session.exceptions.length > 0) {
-                throw new Error(`The page did not catch an exception: ${page.session.exceptions[0]}`);
+            const [exception] = [page, ...page.beside].flatMap((each) => each.session.exceptions);
+            if (exception !== undefined) {
+                throw new Error(`The page did not catch an exception: ${exception}`);
             }
 
             console.log(`Test ${title} passed after ${((Date.now() - began) / 1000).toFixed(1)} seconds.`);
         } catch (error) {
             this.failed += 1;
             console.log(`Test ${title} failed. ${error.stack}`);
-            console.log("The last lines of the console of the page follow.");
-            for (const line of page.session.log.slice(-UiTestsRun.kShownLines)) {
-                console.log(`    ${line}`);
+            for (const each of [page, ...page.beside]) {
+                console.log("The last lines of the console of the page follow.");
+                for (const line of each.session.log.slice(-UiTestsRun.kShownLines)) {
+                    console.log(`    ${line}`);
+                }
             }
         }
 

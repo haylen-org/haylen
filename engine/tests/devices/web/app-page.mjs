@@ -41,12 +41,15 @@ export class AppPage {
     constructor(session, output) {
         this.session = session;
         this.output = output;
+        this.launch = null;
+        this.beside = [];
     }
 
     // Opens the page of the app with its launch arguments in a tab of its own.
     static async open(port, address, launchArguments, output) {
         const session = await DevtoolsSession.open(port);
         const page = new AppPage(session, output);
+        page.launch = [port, address, launchArguments, output];
         await session.send("Runtime.enable");
         await session.send("Page.enable");
         await session.send("Accessibility.enable");
@@ -58,8 +61,24 @@ export class AppPage {
         return page;
     }
 
-    close() {
-        return this.session.close();
+    // Opens the app with the same launch arguments in one more tab, such as for the second player of a match, and returns its page, which closes with this one. Every page then plays and holds the focus as the one tab that a person looks at does.
+    async openBeside() {
+        await this.holdFocus();
+        const other = await AppPage.open(...this.launch);
+        other.session.onStall = this.session.onStall;
+        this.beside.push(other);
+        await other.holdFocus();
+        return other;
+    }
+
+    holdFocus() {
+        return this.session.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+    }
+
+    async close() {
+        for (const page of [...this.beside, this]) {
+            await page.session.close();
+        }
     }
 
     // A name as the browser reads it, which turns every run of spaces of a text into one.
