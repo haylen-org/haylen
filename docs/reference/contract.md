@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 546 of the contract.
+The engine follows version 547 of the contract.
 
 ## The context ai
 
@@ -11345,7 +11345,7 @@ Where the connection is.
 | Value | Description |
 | --- | --- |
 | `connecting` | The server has not answered yet, and what the lobbies ask waits for it. |
-| `connected` | The server takes the requests of the lobbies. |
+| `open` | The server takes the requests of the lobbies. |
 | `closed` | The connection ended, and its name is free again. |
 | `reconnecting` | The connection to the server was lost, and the lobbies wait for it to come back. The players that the peers reach directly stay. |
 
@@ -11736,7 +11736,7 @@ How a player meets the others of the server.
 | `relayedOnly` | `bool` | Whether the server carries every message and no player learns the address of another one, instead of the direct connections that the peers of a lobby look for. |
 | `iceServers` | `list<struct<Sessions.IceServer>>` | The STUN and TURN servers that help direct connections open. |
 | `localAddresses` | `bool` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
-| `timeout` | `f64` | The seconds within which the peer has to reach the server, or the connection closes, above 0, where 0 takes the 10 of the default. |
+| `connectTimeout` | `f64` | The seconds within which the peer has to reach the server, or the connection closes, above 0, where 0 takes the 10 of the default. |
 
 #### The struct `Lobbies.ServerOptions` of net
 

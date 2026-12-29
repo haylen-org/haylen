@@ -23,6 +23,7 @@ TEST_F(NetTest, TalksThroughWebSocketsFromLua) {
     // clang-format off
     fixture.runLua(R"(
         net = require('haylen.net')
+        stats = require('haylen.debug').stats
         log = {}
         local socket = net.connectWebSocket(')" + server.getUrl() + R"(', {protocols = {'chat'}})
         socket:on('connected', function() log[#log + 1] = 'open ' .. socket.protocol socket:send('hi') socket:ping('beat') end)
@@ -33,7 +34,7 @@ TEST_F(NetTest, TalksThroughWebSocketsFromLua) {
         before = tostring(socket.roundTrip)
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return state .. ' ' .. net.openSocketCount()"), "connecting 1");
+    EXPECT_EQ(fixture.lua("return state .. ' ' .. stats().counts.sockets"), "connecting 1");
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (fixture.lua("return #log") != "5" && std::chrono::steady_clock::now() < deadline) {
@@ -42,7 +43,7 @@ TEST_F(NetTest, TalksThroughWebSocketsFromLua) {
     }
 
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "open chat, text hi, pong beat, binary 2, close 1000");
-    EXPECT_EQ(fixture.lua("return net.openSocketCount()"), "0");
+    EXPECT_EQ(fixture.lua("return stats().counts.sockets"), "0");
     EXPECT_EQ(fixture.lua("return before .. ' ' .. tostring(trip >= 0)"), "nil true");
     EXPECT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 

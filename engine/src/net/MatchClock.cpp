@@ -213,7 +213,7 @@ void MatchClock::resync() noexcept {
     alpha = target - whole;
     speed = 1.0;
     recovery = 0.0;
-    ++resyncs;
+    ++resyncCount;
     viewDelay = getNeededViewDelay();
     viewStep = std::max(target - settings.lead - viewDelay, 0.0);
 }

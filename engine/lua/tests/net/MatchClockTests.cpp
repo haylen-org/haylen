@@ -26,7 +26,7 @@ TEST_F(MatchClockTest, RunsTheStepsOfAMatchAndFollowsItsAuthorityFromLua) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return ran .. ' ' .. authority.step .. ' ' .. authority.stepRate .. ' ' .. tostring(authority.synced)"), "2 5 50.0 false");
-    EXPECT_EQ(fixture.lua("return tostring(player.synced) .. ' ' .. player.resyncs .. ' ' .. player.speed"), "true 1 1.0");
+    EXPECT_EQ(fixture.lua("return tostring(player.synced) .. ' ' .. player.resyncCount .. ' ' .. player.speed"), "true 1 1.0");
     EXPECT_EQ(fixture.lua("return string.format('%.2f %.2f %.3f', player.time, player.roundTrip, player.preciseStep)"), "0.10 0.06 8.500");
     EXPECT_EQ(fixture.lua("return player.step .. ' ' .. player.inputDelay .. ' ' .. player.inputStep .. ' ' .. string.format('%.1f', player.alpha)"), "8 2 10 0.5");
 }

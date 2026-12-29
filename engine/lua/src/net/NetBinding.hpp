@@ -49,7 +49,6 @@ class NetBinding final {
     [[nodiscard]] static haylen::net::WebSocket& check(lua_State* L);
 
     static int connectWebSocket(lua_State* L);
-    static int openSocketCount(lua_State* L);
     static int send(lua_State* L);
     static int sendBinary(lua_State* L);
     static int ping(lua_State* L);

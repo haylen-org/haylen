@@ -72,7 +72,7 @@ TEST_F(LobbiesServiceTest, APlayerOfAPluginHostsALobbyOnTheServerOfAPlugin) {
     // clang-format on
     ASSERT_TRUE(playUntil([this] { return heard.size() == 3; }));
     EXPECT_EQ(heard, (std::vector<std::string>{"entered ", "ownerChanged ", "joined Ana"}));
-    EXPECT_EQ(connection.getState(), LobbyConnectionClient::State::Connected);
+    EXPECT_EQ(connection.getState(), LobbyConnectionClient::State::Open);
     EXPECT_EQ(server.getStats().players, 1U);
     EXPECT_EQ(server.getStats().lobbies, 1U);
 

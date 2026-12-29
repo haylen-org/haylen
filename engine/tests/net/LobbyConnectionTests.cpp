@@ -626,7 +626,7 @@ TEST_F(LobbyConnectionTest, EndsTheConnectionsThatNeverGreet) {
 
     venue.run(200);
     EXPECT_EQ(venue.getServer().getStats().players, 1U);
-    EXPECT_EQ(connection.getState(), LobbyConnection::State::Connected);
+    EXPECT_EQ(connection.getState(), LobbyConnection::State::Open);
     for (const Peer* peer : {&silent, &refused}) {
         std::vector<PeerHarness::Received> events;
         PeerHarness::take(*peer, events);
@@ -708,7 +708,7 @@ TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarri
     EXPECT_TRUE(venue.waitUntil([&host] { return host->getState() == Lobby::State::Closed; }));
     EXPECT_EQ(host->getMessage(), "The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
     EXPECT_TRUE(venue.waitUntil([&guest] { return guest->getMembers().size() == 1; }));
-    EXPECT_EQ(connection.getState(), LobbyConnection::State::Connected);
+    EXPECT_EQ(connection.getState(), LobbyConnection::State::Open);
 }
 
 // A message that one peer carries and another one refuses, or an answer that no message of a peer holds, would end a player that did nothing wrong.
@@ -790,7 +790,7 @@ TEST_F(LobbyConnectionTest, NobodyHearsAnOwnerAfterTheServerNamedTheNextOne) {
 TEST_F(LobbyConnectionTest, ClosesWhenNoServerAnswersInTime) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
     const Peer silent = network->addPeer(Peer::Role::Server);
-    const std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(network->addPeer(Peer::Role::Client), {.playerName = "Ana", .timeout = 2.0});
+    const std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(network->addPeer(Peer::Role::Client), {.playerName = "Ana", .connectTimeout = 2.0});
     const std::shared_ptr<Lobby> lobby = Lobby::join(connection->getMatchmaker(), "K7QX4M");
     static_cast<void>(connection->update(100.0));
     static_cast<void>(connection->update(101.9));
@@ -853,10 +853,10 @@ TEST_F(LobbyConnectionTest, ADirectMatchGoesOnWhileTheServerIsAwayAndAfterItCame
     match.host->replaceData(data);
     venue.getNetworkOf(match.first).comeBack();
     exchange(venue, match, 100, sent);
-    EXPECT_EQ(match.first.getState(), LobbyConnection::State::Connected);
+    EXPECT_EQ(match.first.getState(), LobbyConnection::State::Open);
     venue.getNetworkOf(match.second).comeBack();
     exchange(venue, match, 100, sent);
-    EXPECT_EQ(match.second.getState(), LobbyConnection::State::Connected);
+    EXPECT_EQ(match.second.getState(), LobbyConnection::State::Open);
     EXPECT_EQ(match.guest->getData(), data);
     EXPECT_EQ(match.guest->getOwner(), match.host->getLocalMember());
 

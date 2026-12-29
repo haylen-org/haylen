@@ -1,4 +1,5 @@
--- A socket reports `connected`, `message`, `error`, `disconnected`, `reconnecting` and `closed` to its own listeners, and the event bus hears `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` from every socket, together with `networkOnline` and `networkOffline` where the platform reports the network. The function `net.openSocketCount` counts the sockets the engine keeps alive.
+-- A socket reports `connected`, `message`, `error`, `disconnected`, `reconnecting` and `closed` to its own listeners, and the event bus hears `webSocketConnected`, `webSocketDisconnected` and `webSocketReconnecting` from every socket, together with `networkOnline` and `networkOffline` where the platform reports the network. The function `debug.stats` counts the sockets the engine keeps alive.
+local debugging = require('haylen.debug')
 local events = require('haylen.events')
 local haylen = require('haylen')
 local net = require('haylen.net')
@@ -14,7 +15,7 @@ Events.code = [[
 socket:on('reconnecting', function(attempt, delay) print(attempt, delay) end)
 events.on('webSocketReconnecting', function(info) print(info.url, info.attempt, info.delay) end, {owner = self})
 events.on('networkOffline', function() showBanner() end, {owner = self})
-local open = net.openSocketCount()]]
+local open = debugging.stats().counts.sockets]]
 
 Events.socketEvents = {'connected', 'message', 'error', 'disconnected', 'reconnecting', 'closed'}
 Events.busEvents = {'webSocketConnected', 'webSocketDisconnected', 'webSocketReconnecting', 'networkOnline', 'networkOffline', 'appBackground', 'appActive'}
@@ -130,10 +131,10 @@ end
 
 function Events:update(dt)
     Events.super.update(self, dt)
-    local open = net.openSocketCount()
+    local open = debugging.stats().counts.sockets
     if open ~= self.openCount then
         self.openCount = open
-        self:set('open', {text = string.format('The call "net.openSocketCount()" returns %d.', open)})
+        self:set('open', {text = string.format('The call "debug.stats()" counts %d open sockets.', open)})
     end
 end
 

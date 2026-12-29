@@ -66,17 +66,6 @@ end)
 transport:on('error', function(failure) print(failure.code, failure.message) end)
 ```
 
-### net.openSocketCount()
-
-Returns how many sockets the engine keeps alive. That is every socket from `net.connectWebSocket` that has not reached the `'closed'` state yet, whether or not the app still holds it. A socket leaves the count at the start of the frame after it closed.
-
-```lua
-local net = require('haylen.net')
-
-net.connectWebSocket('ws://127.0.0.1:8080/chat')
-print(net.openSocketCount()) -- 1
-```
-
 ### net.encodeMessagePack(value)
 
 Encodes a Lua value as MessagePack, a compact binary form of JSON values, and returns its bytes as a string. The engine writes the bytes straight from the Lua value, each number and length in its shortest form. A table with consecutive integer keys from `1`, or with the array marker of `json.array` or of a decoded array, becomes an array. Any other table becomes a map whose keys keep their types, so the key `5` stays an integer. Integers keep all their 64 bits and other numbers become 64-bit floats. A `haylen.Bytes` value becomes a MessagePack binary value, and a [`MessagePackTimestamp`](#messagepacktimestamp) becomes the timestamp of MessagePack. The function writes no other extension, which a [codec](#netnewmessagepackoptions) with extensions of its own writes.
@@ -669,7 +658,7 @@ Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyco
 | `direct` | boolean | `true` | Whether the peers of a lobby look for a direct connection to each player, over UDP between two native apps and over WebRTC when one of them runs in a page. With `false` the server carries every message, and no player learns the address of another one. |
 | `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). Native apps ask those that start with `stun:`, such as the UDP session of the lobby server itself, and without one they connect directly only through `localAddresses`. |
 | `localAddresses` | boolean | `false` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
-| `timeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. A WebSocket with `reconnect` tries again until then. After them, or as soon as the connection of `peer` fails for good, the connection closes with the message `The lobby server did not answer.`. |
+| `connectTimeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. A WebSocket with `reconnect` tries again until then. After them, or as soon as the connection of `peer` fails for good, the connection closes with the message `The lobby server did not answer.`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the connection. |
 
 The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
@@ -1532,7 +1521,7 @@ Read-only integer with the most bytes of one datagram, or `0` before the session
 
 #### transport.roundTrip
 
-Read-only number with the seconds of a round trip to the server, which the session measures once per second, or `0` before the first measure and in a browser that does not measure it.
+Read-only number with the seconds of a round trip to the server, which the session measures once per second, or `nil` before the first measure and in a browser that does not measure it.
 
 #### transport.bufferedAmount
 
@@ -1922,7 +1911,7 @@ end
 
 #### clock.viewStep
 
-Read-only number with the step of the state that the player shows now, for [`replicator:update`](#replicatorupdatestep). It lies so far behind the authority that the state of the step and the one after it arrived already, whatever the network is: half the round trip, twice the jitter and `viewMargin`. It moves on evenly and never goes back until [`clock.resyncs`](#clockresyncs) counts one more.
+Read-only number with the step of the state that the player shows now, for [`replicator:update`](#replicatorupdatestep). It lies so far behind the authority that the state of the step and the one after it arrived already, whatever the network is: half the round trip, twice the jitter and `viewMargin`. It moves on evenly and never goes back until [`clock.resyncCount`](#clockresynccount) counts one more.
 
 ```lua
 for _, event in ipairs(replicator:update(clock.viewStep)) do
@@ -1938,12 +1927,12 @@ Read-only number with the steps by which that state lies behind the authority no
 print(string.format('%.0f ms behind', clock.viewDelay / clock.stepRate * 1000))
 ```
 
-#### clock.resyncs
+#### clock.resyncCount
 
 Read-only integer with the times that the clock moved to the step of the authority at once, the first answer among them. A new count tells the app to take the state of the authority again.
 
 ```lua
-print(clock.resyncs)
+print(clock.resyncCount)
 ```
 
 #### clock.stepRate
@@ -2567,10 +2556,10 @@ connection:close()
 
 #### connection.state
 
-Read-only string: `'connecting'` until the server answers, `'connected'`, `'reconnecting'` while the server is away and `'closed'`.
+Read-only string: `'connecting'` until the server answers, `'open'`, `'reconnecting'` while the server is away and `'closed'`.
 
 ```lua
-print(connection.state) -- connected
+print(connection.state) -- open
 ```
 
 #### connection.message
@@ -2833,7 +2822,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The options "maxLobbies", "maxMembers" and "maxLobbiesPerPlayer" of a lobby server are above 0.` | An option of `net.newLobbyServer` is `0`. |
 | `The option "maxRequestsPerSecond" of a lobby server is a number of 10 or more.` | The option is below `10` or not finite. |
 | `The option "maxBytesPerSecond" of a lobby server is a number of 262144 or more.` | The option is below the largest message or not finite. |
-| `The option "timeout" of a lobby connection is a number of seconds above 0.` | The option is not above `0` or not finite. |
+| `The option "connectTimeout" of a lobby connection is a number of seconds above 0.` | The option is not above `0` or not finite. |
 | `The options "maxFailedJoinsPerMinute" and "maxAddressFailedJoinsPerMinute" of a lobby server are numbers of 1 or more.` | One of the options is below `1` or not finite. |
 | `The option "greetingTimeout" of a lobby server is a number of seconds above 0.` | The option is `0`, negative or not finite. |
 | `The option "resumeWindow" of a lobby server is a number of seconds of 0 or more.` | The option is negative or not finite. |

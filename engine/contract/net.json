@@ -861,7 +861,7 @@
           "documentation": "Where the connection is.",
           "values": [
             {"name": "connecting", "documentation": "The server has not answered yet, and what the lobbies ask waits for it."},
-            {"name": "connected", "documentation": "The server takes the requests of the lobbies."},
+            {"name": "open", "documentation": "The server takes the requests of the lobbies."},
             {"name": "closed", "documentation": "The connection ended, and its name is free again."},
             {"name": "reconnecting", "documentation": "The connection to the server was lost, and the lobbies wait for it to come back. The players that the peers reach directly stay."}
           ]
@@ -1698,7 +1698,7 @@
             {"name": "relayedOnly", "type": "bool", "documentation": "Whether the server carries every message and no player learns the address of another one, instead of the direct connections that the peers of a lobby look for."},
             {"name": "iceServers", "type": "list<struct<Sessions.IceServer>>", "documentation": "The STUN and TURN servers that help direct connections open."},
             {"name": "localAddresses", "type": "bool", "documentation": "Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly."},
-            {"name": "timeout", "type": "f64", "documentation": "The seconds within which the peer has to reach the server, or the connection closes, above 0, where 0 takes the 10 of the default."}
+            {"name": "connectTimeout", "type": "f64", "documentation": "The seconds within which the peer has to reach the server, or the connection closes, above 0, where 0 takes the 10 of the default."}
           ]
         },
         {

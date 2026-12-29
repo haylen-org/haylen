@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -94,8 +95,8 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
         return maxDatagramSize;
     }
 
-    // The seconds of the last round trip that the platform measured, or 0 before the first.
-    [[nodiscard]] double getRoundTrip() const noexcept {
+    // The seconds of the last round trip that the platform measured, or none before the first.
+    [[nodiscard]] std::optional<double> getRoundTrip() const noexcept {
         return roundTrip;
     }
 
@@ -158,7 +159,7 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     bool connected = false;
     State state = State::Connecting;
     std::uint32_t maxDatagramSize = 0;
-    double roundTrip = 0.0;
+    std::optional<double> roundTrip;
     std::uint64_t bufferedAmount = 0;
     std::map<std::int64_t, std::shared_ptr<WebTransportStream>> streams;
     Entries waiting;

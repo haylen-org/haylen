@@ -236,15 +236,9 @@ int NetBinding::getRoundTrip(lua_State* L) {
     return 1;
 }
 
-int NetBinding::openSocketCount(lua_State* L) {
-    lua::Stack::push(L, lua::Runtime::getEngine(L).getClient<haylen::net::SocketsClient>().getOpenSocketCount());
-    return 1;
-}
-
 int NetBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"connectWebSocket", &lua::Binding::native<&Failures::coded<&connectWebSocket>>},
-        {"openSocketCount", &lua::Binding::native<&Failures::coded<&openSocketCount>>},
         {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());

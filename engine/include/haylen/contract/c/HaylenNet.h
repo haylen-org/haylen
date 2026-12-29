@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1cfe44c6d83f13e0d06dc5290ef4a0646db9bb6c136f13427e2b0f33f06b68af`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4cbb0a331ddc0aaca324b16b303dee1c856bf9810e68c983102b6228b19db40d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -159,7 +159,7 @@ typedef struct HaylenNetLobbyEvent {
 static const uint64_t HAYLEN_NET_LOBBY_EVENT_TYPE = 0x0FB8A3EB091AF069ULL;
 
 // Where the connection is.
-enum HaylenNetLobbyConnectionState { HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTING = 0, HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTED = 1, HAYLEN_NET_LOBBY_CONNECTION_STATE_CLOSED = 2, HAYLEN_NET_LOBBY_CONNECTION_STATE_RECONNECTING = 3 };
+enum HaylenNetLobbyConnectionState { HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTING = 0, HAYLEN_NET_LOBBY_CONNECTION_STATE_OPEN = 1, HAYLEN_NET_LOBBY_CONNECTION_STATE_CLOSED = 2, HAYLEN_NET_LOBBY_CONNECTION_STATE_RECONNECTING = 3 };
 
 // How busy the server is.
 typedef struct HaylenNetLobbyServerStats {
@@ -457,7 +457,7 @@ typedef struct HaylenNetLobbiesConnectOptions {
     const HaylenNetSessionsIceServer* iceServers;
     size_t iceServersCount;
     bool localAddresses;
-    double timeout;
+    double connectTimeout;
 } HaylenNetLobbiesConnectOptions;
 
 // The id of the type of `HaylenNetLobbiesConnectOptions`, the hash of `haylen.net.Lobbies.ConnectOptions`.

@@ -231,11 +231,12 @@ TEST_F(WebTransportTest, SendsAndReceivesDatagramsAndMeasuresTheSession) {
     });
     // clang-format on
     transport->sendDatagram(toBytes("ping"));
+    EXPECT_FALSE(transport->getRoundTrip().has_value());
     report({.kind = EventKind::Datagram, .data = toBytes("pong")});
     report({.kind = EventKind::Measured, .roundTrip = 0.025});
     EXPECT_TRUE(transport->pump());
     EXPECT_EQ(actions, (std::vector<std::string>{"datagram ping", "received pong"}));
-    EXPECT_DOUBLE_EQ(transport->getRoundTrip(), 0.025);
+    EXPECT_DOUBLE_EQ(transport->getRoundTrip().value_or(0.0), 0.025);
     EXPECT_EQ(transport->getBufferedAmount(), 42U);
     EXPECT_EQ(transport->getMaxDatagramSize(), 100U);
     EXPECT_EQ(test::ContractFailure::codeOf([&] { transport->sendDatagram(std::vector<std::byte>(101)); }), "tooLarge");

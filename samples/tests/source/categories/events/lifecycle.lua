@@ -253,7 +253,7 @@ end
 
 function Lifecycle:update(dt)
     Lifecycle.super.update(self, dt)
-    self:status(string.format('The app is %s, the game is %s and %s, with %d scenes and %d open sockets.', haylen.appState(), haylen.paused() and 'paused' or 'running', haylen.halted() and 'halted' or 'not halted', scene.size(), net.openSocketCount()))
+    self:status(string.format('The app is %s, the game is %s and %s, with %d scenes and %d open sockets.', haylen.appState(), haylen.paused() and 'paused' or 'running', haylen.halted() and 'halted' or 'not halted', scene.size(), debugging.stats().counts.sockets))
 end
 
 function Lifecycle:draw(area)

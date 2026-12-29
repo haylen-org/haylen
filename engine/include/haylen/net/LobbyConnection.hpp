@@ -46,14 +46,14 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
         bool direct = true;
         std::vector<WebRtcSession::IceServer> iceServers{};
         bool localAddresses = false;
-        double timeout = 10.0;
+        double connectTimeout = 10.0;
         std::function<std::shared_ptr<DirectSession>(DirectSession::Options)> makeDirectSession{};
         platform::PeerConnectionsClient peerConnections{};
     };
 
     enum class State : std::uint8_t {
         Connecting,
-        Connected,
+        Open,
         Closed,
         Reconnecting,
     };
@@ -191,7 +191,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::LobbyConnection::State> : EnumTable<haylen::net::LobbyConnection::State> {
-    static constexpr std::array<Entry, 4> kNames{{{"connecting", Value::Connecting}, {"connected", Value::Connected}, {"closed", Value::Closed}, {"reconnecting", Value::Reconnecting}}};
+    static constexpr std::array<Entry, 4> kNames{{{"connecting", Value::Connecting}, {"open", Value::Open}, {"closed", Value::Closed}, {"reconnecting", Value::Reconnecting}}};
 };
 
 } // namespace haylen::core

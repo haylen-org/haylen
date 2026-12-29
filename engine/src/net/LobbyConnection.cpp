@@ -34,8 +34,8 @@ std::shared_ptr<LobbyConnection> LobbyConnection::create(Peer peer, const Option
         throw std::invalid_argument("Every ICE server of a lobby connection needs one address or more in \"urls\".");
     }
 
-    if (!std::isfinite(options.timeout) || options.timeout <= 0.0) {
-        throw std::invalid_argument("The option \"timeout\" of a lobby connection is a number of seconds above 0.");
+    if (!std::isfinite(options.connectTimeout) || options.connectTimeout <= 0.0) {
+        throw std::invalid_argument("The option \"connectTimeout\" of a lobby connection is a number of seconds above 0.");
     }
 
     return std::shared_ptr<LobbyConnection>(new LobbyConnection(std::move(peer), options));
@@ -109,7 +109,7 @@ void LobbyConnection::endWait() {
     }
 
     connectingSince = connectingSince.value_or(time);
-    if (time - *connectingSince >= options.timeout) {
+    if (time - *connectingSince >= options.connectTimeout) {
         ending = "The lobby server did not answer.";
     }
 }
@@ -119,7 +119,7 @@ bool LobbyConnection::hasEvents() const noexcept {
 }
 
 void LobbyConnection::close() {
-    if (state == State::Connected) {
+    if (state == State::Open) {
         for (const std::uint32_t place : getPlaceNumbers()) {
             LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Leave, .place = place});
             sendWritten();
@@ -160,7 +160,7 @@ void LobbyConnection::hear(const Peer::Event& event) {
 // A connection that comes back is open again only once the server answered the greeting, since it tells of the places first.
 void LobbyConnection::greet(std::uint32_t server) {
     if (state == State::Connecting) {
-        state = State::Connected;
+        state = State::Open;
     }
 
     LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Hello, .member = number, .count = LobbyProtocol::kVersion, .text = options.playerName, .secret = secret});
@@ -176,7 +176,7 @@ void LobbyConnection::hearGreeting(std::uint32_t player, std::string value, doub
         return;
     }
 
-    state = State::Connected;
+    state = State::Open;
     for (const std::uint32_t place : getPlaceNumbers()) {
         if (const auto found = places.find(place); found != places.end() && found->second->isLost()) {
             found->second->detach(again ? kEnded : "The lobby server no longer knows the player, so its lobbies ended.");

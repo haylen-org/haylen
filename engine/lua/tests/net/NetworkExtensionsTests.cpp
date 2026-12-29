@@ -116,7 +116,7 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     ASSERT_TRUE(playUntil("host.state == 'entered'"));
     fixture.runLua("guest = net.joinLobby('test.Second', host.code)");
     ASSERT_TRUE(playUntil("#host.members == 2 and #guest.members == 2"));
-    EXPECT_EQ(fixture.lua("return host.members[1].name .. ' ' .. host.members[2].name .. ' ' .. guest.data.mode .. ' ' .. first.state"), "Ana Bruno race connected");
+    EXPECT_EQ(fixture.lua("return host.members[1].name .. ' ' .. host.members[2].name .. ' ' .. guest.data.mode .. ' ' .. first.state"), "Ana Bruno race open");
     fixture.runLua("host:replaceData({})");
     ASSERT_TRUE(playUntil("guest.data.mode == nil"));
     EXPECT_NE(fixture.lua("net.newPeer('test.Second', 'server', {lobby = guest.id})").find("Only the owner of the lobby opens the peer of its server."), std::string::npos);
@@ -166,7 +166,7 @@ TEST_F(NetworkExtensionsTest, ServesTheLobbiesUntilTheOwnerOfTheServerEnds) {
         });
     };
     // clang-format on
-    ASSERT_TRUE(playUntil("player.state == 'connected'"));
+    ASSERT_TRUE(playUntil("player.state == 'open'"));
 
     fixture.runLua("holder = nil collectgarbage() collectgarbage()");
     ASSERT_TRUE(playUntil("player.state == 'closed'"));

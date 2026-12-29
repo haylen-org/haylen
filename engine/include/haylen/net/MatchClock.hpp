@@ -123,7 +123,7 @@ class MatchClock final {
 
     // The times that the clock moved to the step of the authority at once, the first sample among them.
     [[nodiscard]] std::uint32_t getResyncCount() const noexcept {
-        return resyncs;
+        return resyncCount;
     }
 
     [[nodiscard]] double getStepRate() const noexcept {
@@ -191,7 +191,7 @@ class MatchClock final {
     double offset = 0.0;
     double roundTrip = 0.0;
     double jitter = 0.0;
-    std::uint32_t resyncs = 0;
+    std::uint32_t resyncCount = 0;
     std::uint32_t inputRise = 0;
     double nextRise = 0.0;
     double calmSince = 0.0;
