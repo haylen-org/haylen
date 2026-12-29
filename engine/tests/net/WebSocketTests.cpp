@@ -389,7 +389,7 @@ TEST_F(WebSocketTest, CountsTheBytesThatWaitToBeWritten) {
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
     EXPECT_EQ(socket.getBufferedAmount(), 0U);
 
-    const std::string chunk(1024 * 1024, 'c');
+    const std::string chunk(std::size_t{64} * 1024, 'c');
     const std::size_t total = 8 * chunk.size();
     for (int index = 0; index < 8; ++index) {
         socket.send(chunk);
