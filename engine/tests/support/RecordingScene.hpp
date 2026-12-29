@@ -71,11 +71,11 @@ class RecordingScene final : public core::Scene {
     void unload(core::Engine&) override {
         record("unload");
     }
-    void pause(core::Engine&) override {
-        record("pause");
+    void covered(core::Engine&) override {
+        record("covered");
     }
-    void resume(core::Engine&) override {
-        record("resume");
+    void uncovered(core::Engine&) override {
+        record("uncovered");
     }
     void paused(core::Engine&) override {
         record("paused");

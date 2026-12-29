@@ -626,7 +626,7 @@ The player checks `haylen.json`, `source/`, `content/` and the `plugin.json` and
 The error screen tells how a fix applies.
 
 - An error of code that runs again every frame can resume. Such code is an `update` hook, a timer, a listener, a reload or its `reloaded` hook. Saving the fix reloads the module, and the app runs on from where it stopped, with its state. The screen announces it with `Save a fix to resume the app.`. A resumed app may hold state that the failed frame left half updated, and `R` always gives a clean start.
-- An error of a step of the lifecycle stopped that step half way, so saving any file restarts the app. The screen announces it with `Saving a file of the app restarts it.`. Such steps are the start of the app, `source/main.lua`, a scene `load`, `enter`, `exit`, `unload`, `pause` or `resume`, an autoload `start` or `stop`, and a task of `async.spawn`, `async.run` or `haylen.spawn` that failed.
+- An error of a step of the lifecycle stopped that step half way, so saving any file restarts the app. The screen announces it with `Saving a file of the app restarts it.`. Such steps are the start of the app, `source/main.lua`, a scene `load`, `enter`, `exit`, `unload`, `covered` or `uncovered`, an autoload `start` or `stop`, and a task of `async.spawn`, `async.run` or `haylen.spawn` that failed.
 
 ### What a reload cannot change
 

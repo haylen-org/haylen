@@ -35,7 +35,7 @@ function Menu:enter()
 end
 
 -- Coming back from a category offers the test opened last.
-function Menu:resume()
+function Menu:uncovered()
     window.setBackLeavesApp(true)
     self:showContinue()
 end

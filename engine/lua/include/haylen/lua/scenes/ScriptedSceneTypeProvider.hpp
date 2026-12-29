@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fb185f92eb53070a4fbddd31df640774f0bba212944e696645987662ad761875`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `abc78ebc992123b19b1478ec729757171cd8830cc08a266a602cbe615513e8b1`.
 #pragma once
 
 #include <lua.hpp>
@@ -110,27 +110,27 @@ class ScriptedSceneTypeProvider final : public haylen::scenes::SceneTypeProvider
         }
     }
 
-    void pause(HaylenHandle scene) override {
+    void covered(HaylenHandle scene) override {
         // clang-format off
-        const bool given = tryMethod("pause", [&](lua_State* L) {
+        const bool given = tryMethod("covered", [&](lua_State* L) {
             haylen::lua::Stack::push(L, scene);
             callMethod(L, 1, 0);
         });
         // clang-format on
         if (!given) {
-            haylen::scenes::SceneTypeProvider::pause(scene);
+            haylen::scenes::SceneTypeProvider::covered(scene);
         }
     }
 
-    void resume(HaylenHandle scene) override {
+    void uncovered(HaylenHandle scene) override {
         // clang-format off
-        const bool given = tryMethod("resume", [&](lua_State* L) {
+        const bool given = tryMethod("uncovered", [&](lua_State* L) {
             haylen::lua::Stack::push(L, scene);
             callMethod(L, 1, 0);
         });
         // clang-format on
         if (!given) {
-            haylen::scenes::SceneTypeProvider::resume(scene);
+            haylen::scenes::SceneTypeProvider::uncovered(scene);
         }
     }
 

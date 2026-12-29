@@ -803,7 +803,7 @@ An exception that app code throws during an update, a draw, the submission or an
 
 Varn's event loop, the bridge and the hooks of `haylen.stage.preUpdate` and `haylen.stage.endFrame` keep running, so the hot reload plugin and the web page can restart the app.
 
-The engine records where every error came from through `Engine::PhaseScope`. The start of the app, scene hooks that load, enter, exit, unload, pause or resume, autoloads that start or stop, and tasks that failed run in the phase `Lifecycle`. An error that leaves such a scope counts as a lifecycle error wherever the engine reports it. Frame code and reloads run in the phases `Frame` and `Reload`.
+The engine records where every error came from through `Engine::PhaseScope`. The start of the app, scene hooks that load, enter, exit, unload, cover or uncover, autoloads that start or stop, and tasks that failed run in the phase `Lifecycle`. An error that leaves such a scope counts as a lifecycle error wherever the engine reports it. Frame code and reloads run in the phases `Frame` and `Reload`.
 
 The engine leaves the error screen in three ways:
 

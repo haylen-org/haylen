@@ -77,7 +77,7 @@ function Category:enter()
 end
 
 -- Coming back from a test keeps the focus on the test that was open, which the UI gives back to the list.
-function Category:resume()
+function Category:uncovered()
     window.setBackLeavesApp(false)
 end
 

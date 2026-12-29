@@ -30,7 +30,7 @@ Stack.lineSize = 20
 -- The cards the test pushes by itself as it opens, one after the other.
 Stack.openingCards = 2
 -- The colors of the hooks on the timeline.
-Stack.hookColors = {load = Test.violet, enter = Test.green, exit = Test.red, unload = Test.muted, pause = Test.warm, resume = Test.accent, exitTransitionStarted = Test.warm, enterTransitionFinished = Test.accent}
+Stack.hookColors = {load = Test.violet, enter = Test.green, exit = Test.red, unload = Test.muted, covered = Test.warm, uncovered = Test.accent, exitTransitionStarted = Test.warm, enterTransitionFinished = Test.accent}
 
 function Stack:init(entry)
     Stack.super.init(self, entry)
@@ -123,12 +123,12 @@ function Stack:exit()
     Stack.super.exit(self)
 end
 
-function Stack:pause()
-    self:record(self.title, 'pause')
+function Stack:covered()
+    self:record(self.title, 'covered')
 end
 
-function Stack:resume()
-    self:record(self.title, 'resume')
+function Stack:uncovered()
+    self:record(self.title, 'uncovered')
 end
 
 function Stack:exitTransitionStarted()

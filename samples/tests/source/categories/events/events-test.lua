@@ -52,7 +52,7 @@ function EventsTest:update(dt)
 end
 
 -- A scene pushed over the test, such as the shop, covers the counter with the rest of the test.
-function EventsTest:pause()
+function EventsTest:covered()
     haylen.autoloads.playerData.counterShown = false
 end
 

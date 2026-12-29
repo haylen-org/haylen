@@ -117,18 +117,18 @@ class SceneManager final {
             type.name("SceneUnloaded").category(TypeDescriptor::Category::Event).field<&SceneUnloaded::scene>("scene");
         }
     };
-    struct ScenePaused {
+    struct SceneCovered {
         const Scene* scene = nullptr;
 
-        static void describe(TypeBuilder<ScenePaused>& type) {
-            type.name("ScenePaused").category(TypeDescriptor::Category::Event).field<&ScenePaused::scene>("scene");
+        static void describe(TypeBuilder<SceneCovered>& type) {
+            type.name("SceneCovered").category(TypeDescriptor::Category::Event).field<&SceneCovered::scene>("scene");
         }
     };
-    struct SceneResumed {
+    struct SceneUncovered {
         const Scene* scene = nullptr;
 
-        static void describe(TypeBuilder<SceneResumed>& type) {
-            type.name("SceneResumed").category(TypeDescriptor::Category::Event).field<&SceneResumed::scene>("scene");
+        static void describe(TypeBuilder<SceneUncovered>& type) {
+            type.name("SceneUncovered").category(TypeDescriptor::Category::Event).field<&SceneUncovered::scene>("scene");
         }
     };
     struct SceneExitTransitionStarted {

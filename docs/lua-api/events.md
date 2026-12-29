@@ -241,7 +241,7 @@ The [scene lifecycle](../core/lifecycle.md#scene-lifecycle) explains the order o
 | `sceneLoadFailed` | The load of a scene failed, right before the scene unloads. A listener that consumes it takes the failure of the change, as [`haylen.scene`](scene.md#errors) describes. | `{scene, error}`, where `error` is the message of the error. |
 | `sceneEntered`, `sceneExited` | A scene entered or left the stack. | `{scene}` |
 | `sceneUnloaded` | A scene unloaded: after it exited, after its load failed or when its preload was cancelled. | `{scene}` |
-| `scenePaused`, `sceneResumed` | A pushed scene covered the scene, or the scene is on top again. | `{scene}` |
+| `sceneCovered`, `sceneUncovered` | A pushed scene covered the scene, or the scene is on top again. | `{scene}` |
 | `sceneExitTransitionStarted` | A change started to take the top scene off the screen. | `{scene}` |
 | `sceneEnterTransitionFinished` | A change ended and its transition finished. It names the top scene after the change. | `{scene}` |
 | `transitionOutStarted`, `transitionOutFinished` | The out half of a transition started to hide the current scenes, or finished. An effect that covers the screen finishes at full cover, and the next scene then loads. An effect that shows both scenes finishes at its exit point. | `{from, to}`, the top scene before the change and the scene that the change brings on top. |

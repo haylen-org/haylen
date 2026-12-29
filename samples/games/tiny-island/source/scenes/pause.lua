@@ -55,11 +55,11 @@ function pause:exit()
     haylen.setPaused(false)
 end
 
-function pause:pause()
+function pause:covered()
     self.gui.visible = false
 end
 
-function pause:resume()
+function pause:uncovered()
     self.gui.visible = true
 end
 

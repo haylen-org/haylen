@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `d4ebb13583c82ba7ed205b1555ee66f3db524deeb322d1f9c4c3028ada151d4e`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `927e1a534070e45c9f8d740b501d46772b061e9bc4048bd5740d958b7a80eb60`.
 #pragma once
 
 #include <cstdint>
@@ -92,22 +92,22 @@ class SceneTypeClient final {
         failure.check(code, kName, "unload");
     }
 
-    void pause(HaylenHandle scene) const {
-        if (table->pause == nullptr) {
+    void covered(HaylenHandle scene) const {
+        if (table->covered == nullptr) {
             return;
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->pause(self, scene, failure.getError());
-        failure.check(code, kName, "pause");
+        const HaylenResult code = table->covered(self, scene, failure.getError());
+        failure.check(code, kName, "covered");
     }
 
-    void resume(HaylenHandle scene) const {
-        if (table->resume == nullptr) {
+    void uncovered(HaylenHandle scene) const {
+        if (table->uncovered == nullptr) {
             return;
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->resume(self, scene, failure.getError());
-        failure.check(code, kName, "resume");
+        const HaylenResult code = table->uncovered(self, scene, failure.getError());
+        failure.check(code, kName, "uncovered");
     }
 
     void paused(HaylenHandle scene) const {

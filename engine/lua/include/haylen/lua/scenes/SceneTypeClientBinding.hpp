@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4b14b04d42265126969346e90552ac67d623e5d89bd4e47b588e9cef014dd70d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77829487fc90e8339436e1edf6f2e405fbb4dd053d1de6fe4459bcdf477a50cc`.
 #pragma once
 
 #include <array>
@@ -27,8 +27,8 @@ class SceneTypeClientBinding final {
             {"exitTransitionStarted", &exitTransitionStarted},
             {"exit", &exit},
             {"unload", &unload},
-            {"pause", &pause},
-            {"resume", &resume},
+            {"covered", &covered},
+            {"uncovered", &uncovered},
             {"paused", &paused},
             {"unpaused", &unpaused},
             {"fixedUpdate", &fixedUpdate},
@@ -113,23 +113,23 @@ class SceneTypeClientBinding final {
         // clang-format on
     }
 
-    static int pause(lua_State* L) {
+    static int covered(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            client.pause(scene);
+            client.covered(scene);
             return 0;
         });
         // clang-format on
     }
 
-    static int resume(lua_State* L) {
+    static int uncovered(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::scenes::SceneTypeClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto scene = haylen::lua::Stack::read<HaylenHandle>(L, 2);
-            client.resume(scene);
+            client.uncovered(scene);
             return 0;
         });
         // clang-format on

@@ -163,12 +163,12 @@ void ScriptedScene::unload(haylen::core::Engine&) {
     }
 }
 
-void ScriptedScene::pause(haylen::core::Engine&) {
-    call("pause");
+void ScriptedScene::covered(haylen::core::Engine&) {
+    call("covered");
 }
 
-void ScriptedScene::resume(haylen::core::Engine&) {
-    call("resume");
+void ScriptedScene::uncovered(haylen::core::Engine&) {
+    call("uncovered");
 }
 
 void ScriptedScene::paused(haylen::core::Engine&) {

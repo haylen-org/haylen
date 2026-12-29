@@ -62,11 +62,11 @@ function menu:exit()
     self.gui:close()
 end
 
-function menu:pause()
+function menu:covered()
     self.gui.visible = false
 end
 
-function menu:resume()
+function menu:uncovered()
     window.setBackLeavesApp(true)
     self.gui.visible = true
 end

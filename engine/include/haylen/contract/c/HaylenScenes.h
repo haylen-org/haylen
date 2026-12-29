@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `13f87166dc4892cf074c89e83ed23fe26d682630d44292f0ad3e1e87eeed128c`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `ba49126b99d8df60a156534204881d46e100e7e93323a7a87cfbd3d76fd553d9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -150,10 +150,10 @@ typedef struct HaylenScenesSceneTypeTable {
     HaylenResult (*unload)(void* self, HaylenHandle scene, HaylenError* error);
     // Another scene covers the scene.
     // The pointer may be null. A call then does nothing.
-    HaylenResult (*pause)(void* self, HaylenHandle scene, HaylenError* error);
+    HaylenResult (*covered)(void* self, HaylenHandle scene, HaylenError* error);
     // The scenes that covered the scene left.
     // The pointer may be null. A call then does nothing.
-    HaylenResult (*resume)(void* self, HaylenHandle scene, HaylenError* error);
+    HaylenResult (*uncovered)(void* self, HaylenHandle scene, HaylenError* error);
     // The game pause, or its end, stops the scene by its process mode.
     // The pointer may be null. A call then does nothing.
     HaylenResult (*paused)(void* self, HaylenHandle scene, HaylenError* error);

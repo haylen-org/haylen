@@ -50,7 +50,7 @@ class Scene3DTest : public ::testing::Test {
                 graphics3d.render(self.view, self.camera)
             end
 
-            for _, hook in ipairs({'enter', 'pause', 'resume', 'exit', 'unload'}) do
+            for _, hook in ipairs({'enter', 'covered', 'uncovered', 'exit', 'unload'}) do
                 Level[hook] = function(self) self.hooks[#self.hooks + 1] = hook end
             end
 

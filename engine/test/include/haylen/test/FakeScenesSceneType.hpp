@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `9db43d282d5099834d93e0518f75b8409ae544961c9a0b1bddf85e93044d4918`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `d7d5ad68e70bfdea85bb01b34d7102f170735ce15dcda7c6bb749f57b694665e`.
 #pragma once
 
 #include <functional>
@@ -19,8 +19,8 @@ class FakeScenesSceneType final : public haylen::scenes::SceneTypeProvider {
         std::function<void(HaylenHandle scene)> exitTransitionStarted;
         std::function<void(HaylenHandle scene)> exit;
         std::function<void(HaylenHandle scene)> unload;
-        std::function<void(HaylenHandle scene)> pause;
-        std::function<void(HaylenHandle scene)> resume;
+        std::function<void(HaylenHandle scene)> covered;
+        std::function<void(HaylenHandle scene)> uncovered;
         std::function<void(HaylenHandle scene)> paused;
         std::function<void(HaylenHandle scene)> unpaused;
         std::function<void(HaylenHandle scene, float step)> fixedUpdate;
@@ -88,22 +88,22 @@ class FakeScenesSceneType final : public haylen::scenes::SceneTypeProvider {
         haylen::scenes::SceneTypeProvider::unload(scene);
     }
 
-    void pause(HaylenHandle scene) override {
-        calls.emplace_back("pause");
-        if (answers.pause) {
-            answers.pause(scene);
+    void covered(HaylenHandle scene) override {
+        calls.emplace_back("covered");
+        if (answers.covered) {
+            answers.covered(scene);
             return;
         }
-        haylen::scenes::SceneTypeProvider::pause(scene);
+        haylen::scenes::SceneTypeProvider::covered(scene);
     }
 
-    void resume(HaylenHandle scene) override {
-        calls.emplace_back("resume");
-        if (answers.resume) {
-            answers.resume(scene);
+    void uncovered(HaylenHandle scene) override {
+        calls.emplace_back("uncovered");
+        if (answers.uncovered) {
+            answers.uncovered(scene);
             return;
         }
-        haylen::scenes::SceneTypeProvider::resume(scene);
+        haylen::scenes::SceneTypeProvider::uncovered(scene);
     }
 
     void paused(HaylenHandle scene) override {

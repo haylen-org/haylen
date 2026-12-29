@@ -647,7 +647,7 @@ TEST(CoreTest, ScenesMayStartOverFromTheirOwnCallbacks) {
     EXPECT_EQ(fixture.lua("return scene.size() .. tostring(scene.top() == title)"), "1true");
 
     // Starting over from the pause of the scene below ends the push that paused it.
-    fixture.runLua("calls = {} scene.clear() scene.push({pause = function() scene.clear() scene.push(title) end})");
+    fixture.runLua("calls = {} scene.clear() scene.push({covered = function() scene.clear() scene.push(title) end})");
     fixture.frames(1);
     fixture.runLua("scene.push({enter = function() calls[#calls + 1] = 'intruder.enter' end})");
     fixture.frames(1);

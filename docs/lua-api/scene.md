@@ -20,8 +20,8 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | `exitTransitionStarted` | On the top scene, when a change starts to take it off the screen. | `self` |
 | `exit` | When the scene leaves the stack through `pop`, `popTo`, `popToRoot`, `replace` or `clear`. | `self` |
 | `unload` | Right after `exit`, after a failed load or when its preload is cancelled. It releases what the scene loaded, so it must also handle a load that stopped halfway. | `self` |
-| `pause` | When another scene is pushed on top of it. | `self` |
-| `resume` | When the scenes above it are popped and it is on top again. | `self` |
+| `covered` | When another scene is pushed on top of it. | `self` |
+| `uncovered` | When the scenes above it are popped and it is on top again. | `self` |
 | `paused` | When the game pause stops the scene, by its process mode. | `self` |
 | `unpaused` | When the game pause lets the scene run again, by its process mode. | `self` |
 | `reloaded` | In development, after a save reloaded Lua modules in place. Every scene of the stack hears it, from the bottom up, as [`haylen.hotReload`](hot-reload.md#the-reloaded-hook) describes. | `self` and a table with `modules` and `paths`, the names and the files of the reloaded modules. |
@@ -141,7 +141,7 @@ scene.push(shop, {parameters = {coins = 120, items = {'sword', 'shield'}}})
 
 #### scene.push(scene, options)
 
-Puts `scene` on top of the stack once it loaded. The scene that was on top receives `pause`, and the new scene receives `enter`. The [options](#options) are optional.
+Puts `scene` on top of the stack once it loaded. The scene that was on top receives `covered`, and the new scene receives `enter`. The [options](#options) are optional.
 
 The argument `scene` must be a table, or the call raises `bad argument #1 to 'push' (table expected, got <type>)`. A scene that is still on the stack, or still leaving it, when the change starts stops the app with `The scene is already on the stack.`.
 
@@ -201,12 +201,12 @@ end, {once = true})
 
 #### scene.pop(options)
 
-Takes the top scene off the stack. The removed scene receives `exit` and `unload`, and the scene below, if any, receives `resume`. Popping an empty stack changes nothing.
+Takes the top scene off the stack. The removed scene receives `exit` and `unload`, and the scene below, if any, receives `uncovered`. Popping an empty stack changes nothing.
 
 ```lua
 local scene = require('haylen.scene')
 
-local town = {resume = function(self) print('Back in town.') end}
+local town = {uncovered = function(self) print('Back in town.') end}
 local shop = {exit = function(self) print('Leaving the shop.') end}
 
 scene.push(town)
@@ -216,13 +216,13 @@ scene.pop({duration = 0.3, color = '#FFFFFFFF'})
 
 #### scene.popTo(level, options)
 
-Takes scenes off the top until `level` scenes remain. The scenes leave from the top down, and each one receives `exit` and `unload`. The scene left on top receives `resume`. The value `0` takes every scene off. A stack with `level` scenes or fewer stays as it is, and the change ends as soon as it starts. A negative `level` raises `bad argument #1 to 'popTo' (expected a non-negative integer)`.
+Takes scenes off the top until `level` scenes remain. The scenes leave from the top down, and each one receives `exit` and `unload`. The scene left on top receives `uncovered`. The value `0` takes every scene off. A stack with `level` scenes or fewer stays as it is, and the change ends as soon as it starts. A negative `level` raises `bad argument #1 to 'popTo' (expected a non-negative integer)`.
 
 ```lua
 local scene = require('haylen.scene')
 
 scene.push({name = 'title'})
-scene.push({name = 'world map', resume = function(self) print('Back on the world map.') end})
+scene.push({name = 'world map', uncovered = function(self) print('Back on the world map.') end})
 scene.push({name = 'dungeon'})
 scene.push({name = 'inventory'})
 
@@ -237,7 +237,7 @@ Takes every scene off the stack except the bottom one. It is the same as `scene.
 ```lua
 local scene = require('haylen.scene')
 
-local title = {resume = function(self) print('The title screen shows again.') end}
+local title = {uncovered = function(self) print('The title screen shows again.') end}
 scene.push(title)
 scene.push({name = 'level'})
 scene.push({name = 'game over'})
@@ -883,8 +883,8 @@ The scenes publish their life on the event bus of [`haylen.events`](events.md#en
 | `sceneLoaded` | A load finished. | `{scene}` |
 | `sceneLoadFailed` | A load failed, right before the scene unloads. The field `error` holds the message. A listener that consumes it takes the failure of the change, as [errors](#errors) describes. | `{scene, error}` |
 | `sceneEntered` | A scene entered the stack. | `{scene}` |
-| `scenePaused` | A pushed scene covered the scene. | `{scene}` |
-| `sceneResumed` | The scene is on top again. | `{scene}` |
+| `sceneCovered` | A pushed scene covered the scene. | `{scene}` |
+| `sceneUncovered` | The scene is on top again. | `{scene}` |
 | `sceneExitTransitionStarted` | A change started to take the top scene off the screen. | `{scene}` |
 | `sceneEnterTransitionFinished` | A change ended, on the top scene after it. | `{scene}` |
 | `sceneExited` | A scene left the stack. | `{scene}` |

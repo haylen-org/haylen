@@ -476,8 +476,8 @@ void SceneManager::addEvents(TypeRegistry& types) {
     types.add<SceneEntered>();
     types.add<SceneExited>();
     types.add<SceneUnloaded>();
-    types.add<ScenePaused>();
-    types.add<SceneResumed>();
+    types.add<SceneCovered>();
+    types.add<SceneUncovered>();
     types.add<SceneExitTransitionStarted>();
     types.add<SceneEnterTransitionFinished>();
     types.add<TransitionOutStarted>();
@@ -1188,10 +1188,10 @@ void SceneManager::coverScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Covered;
     setWorldPaused(*scene, true);
     const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
-    scene->pause(*engine);
+    scene->covered(*engine);
 
     if (scene->state == Scene::State::Covered) {
-        publish<ScenePaused>(*scene);
+        publish<SceneCovered>(*scene);
     }
 }
 
@@ -1199,10 +1199,10 @@ void SceneManager::uncoverScene(const std::shared_ptr<Scene>& scene) {
     scene->state = Scene::State::Entering;
     setWorldPaused(*scene, false);
     const Engine::PhaseScope scope(*engine, Engine::Phase::Lifecycle);
-    scene->resume(*engine);
+    scene->uncovered(*engine);
 
     if (scene->state == Scene::State::Entering) {
-        publish<SceneResumed>(*scene);
+        publish<SceneUncovered>(*scene);
     }
 }
 

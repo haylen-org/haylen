@@ -27,9 +27,9 @@ void Scene::exit(Engine&) {}
 
 void Scene::unload(Engine&) {}
 
-void Scene::pause(Engine&) {}
+void Scene::covered(Engine&) {}
 
-void Scene::resume(Engine&) {}
+void Scene::uncovered(Engine&) {}
 
 void Scene::paused(Engine&) {}
 

@@ -33,8 +33,8 @@ class ScriptedScene final : public haylen::core::Scene {
     void exitTransitionStarted(haylen::core::Engine& engine) override;
     void exit(haylen::core::Engine& engine) override;
     void unload(haylen::core::Engine& engine) override;
-    void pause(haylen::core::Engine& engine) override;
-    void resume(haylen::core::Engine& engine) override;
+    void covered(haylen::core::Engine& engine) override;
+    void uncovered(haylen::core::Engine& engine) override;
     void paused(haylen::core::Engine& engine) override;
     void unpaused(haylen::core::Engine& engine) override;
     void fixedUpdate(haylen::core::Engine& engine, float stepSeconds) override;

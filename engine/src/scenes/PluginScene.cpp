@@ -99,12 +99,12 @@ void PluginScene::unload(core::Engine&) {
     lifetimes.end(std::exchange(owner, 0));
 }
 
-void PluginScene::pause(core::Engine&) {
-    type.pause(handle);
+void PluginScene::covered(core::Engine&) {
+    type.covered(handle);
 }
 
-void PluginScene::resume(core::Engine&) {
-    type.resume(handle);
+void PluginScene::uncovered(core::Engine&) {
+    type.uncovered(handle);
 }
 
 void PluginScene::paused(core::Engine&) {

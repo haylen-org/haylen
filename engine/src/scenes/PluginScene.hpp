@@ -52,8 +52,8 @@ class PluginScene final : public core::Scene {
     void exitTransitionStarted(core::Engine& engine) override;
     void exit(core::Engine& engine) override;
     void unload(core::Engine& engine) override;
-    void pause(core::Engine& engine) override;
-    void resume(core::Engine& engine) override;
+    void covered(core::Engine& engine) override;
+    void uncovered(core::Engine& engine) override;
     void paused(core::Engine& engine) override;
     void unpaused(core::Engine& engine) override;
     void fixedUpdate(core::Engine& engine, float stepSeconds) override;

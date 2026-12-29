@@ -93,12 +93,12 @@ function Menu:button(id, key, action, options)
 end
 
 -- The screens over the menu are transparent, so it hides its own buttons under them.
-function Menu:pause()
+function Menu:covered()
     self.gui.visible = false
 end
 
 -- The settings may have named a server or taken it out, which changes the ways to fly.
-function Menu:resume()
+function Menu:uncovered()
     window.setBackLeavesApp(true)
     if self.online ~= preferences.hasServer() then
         self.gui:close()

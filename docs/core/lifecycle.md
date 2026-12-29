@@ -730,9 +730,9 @@ Every scene goes through the same states, which `scene.state(scene)` and `Scene:
 | `created` | A change or a preload takes the scene. | None. | None. |
 | `loading` | Its load starts. | `load` | `sceneLoading` |
 | `loaded` | Its load finished. | None. | `sceneLoaded` |
-| `entering` | It enters the stack, or comes back to the top. | `enter`, or `resume` | `sceneEntered`, or `sceneResumed` |
+| `entering` | It enters the stack, or comes back to the top. | `enter`, or `uncovered` | `sceneEntered`, or `sceneUncovered` |
 | `active` | The transition that shows it finished. | `enterTransitionFinished` | `sceneEnterTransitionFinished` |
-| `covered` | Another scene is pushed on top of it. | `pause` | `scenePaused` |
+| `covered` | Another scene is pushed on top of it. | `covered` | `sceneCovered` |
 | `exiting` | A change starts taking it off the stack. | `exitTransitionStarted` on the top scene | `sceneExitTransitionStarted` |
 | `exited` | It left the stack. | `exit` | `sceneExited` |
 | `unloaded` | It released what it loaded: right after `exit`, after a failed load, or when its preload was cancelled. | `unload` | `sceneUnloaded` |
@@ -773,11 +773,11 @@ While the screen stays covered, the effect draws at its switch point with the la
 
 Once the load is done and the loading view stayed its minimum time, the view fades out into the covered frame over `loadingFadeOut` seconds, `0.25` by default. So the in phase starts from the covered frame without a cut. During the fade, the view, the autoloads and the GUIs draw over the covered frame into an image of their own. The effect blends that image over the covered frame with the opacity that is left. A `loadingFadeOut` of `0` takes the view away at once. A view over the current scenes goes away at once too, since the scenes under it keep running. That is the case before an effect that shows both scenes, or in a change without an effect.
 
-A scene that a push covers receives `pause` only at full cover, and `resume` when the pushed scene pops. Popped scenes exit and unload at full cover, while the scene below them receives `resume`.
+A scene that a push covers receives `covered` only at full cover, and `uncovered` when the pushed scene pops. Popped scenes exit and unload at full cover, while the scene below them receives `uncovered`.
 
 ### Effects that show both scenes
 
-Crossfades, slides, pushes and the other effects that show both scenes at once load first. The current scenes stay on the screen and keep running meanwhile, with the loading view over them and their GUIs once its delay passed. The GUIs of no scene, such as a GUI that the loading view mounts itself, draw over the view. A change without a transition loads the same way, and then it switches within one update in this order: `exitTransitionStarted` on the top scene, the exits and unloads, `pause` or `resume`, `enter` and `enterTransitionFinished`. A change without an effect publishes no transition events.
+Crossfades, slides, pushes and the other effects that show both scenes at once load first. The current scenes stay on the screen and keep running meanwhile, with the loading view over them and their GUIs once its delay passed. The GUIs of no scene, such as a GUI that the loading view mounts itself, draw over the view. A change without a transition loads the same way, and then it switches within one update in this order: `exitTransitionStarted` on the top scene, the exits and unloads, `covered` or `uncovered`, `enter` and `enterTransitionFinished`. A change without an effect publishes no transition events.
 
 ```text
 scene.replace(game, {effect = 'slideIn', duration = 0.5})
@@ -836,8 +836,8 @@ local function tracked(name)
         enter = function() print('The ' .. name .. ' enters.') end,
         exit = function() print('The ' .. name .. ' exits.') end,
         unload = function() print('The ' .. name .. ' unloads.') end,
-        pause = function() print('The ' .. name .. ' pauses.') end,
-        resume = function() print('The ' .. name .. ' resumes.') end,
+        covered = function() print('The ' .. name .. ' is covered.') end,
+        uncovered = function() print('The ' .. name .. ' is on top again.') end,
         exitTransitionStarted = function() print('The exit transition of the ' .. name .. ' started.') end,
         enterTransitionFinished = function() print('The enter transition of the ' .. name .. ' finished.') end,
     }

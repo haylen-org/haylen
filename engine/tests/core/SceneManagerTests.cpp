@@ -56,7 +56,7 @@ class SceneManagerTest : public ::testing::Test {
       public:
         EventRecorder(Engine& engine, std::vector<std::string>& entries) : log(entries) {
             const TypeRegistry& types = engine.getTypes();
-            for (const std::string_view name : {"sceneLoading", "sceneLoaded", "sceneEntered", "sceneExited", "sceneUnloaded", "scenePaused", "sceneResumed", "sceneExitTransitionStarted", "sceneEnterTransitionFinished"}) {
+            for (const std::string_view name : {"sceneLoading", "sceneLoaded", "sceneEntered", "sceneExited", "sceneUnloaded", "sceneCovered", "sceneUncovered", "sceneExitTransitionStarted", "sceneEnterTransitionFinished"}) {
                 const TypeDescriptor* type = types.findEvent(name);
                 if (type == nullptr) {
                     throw std::logic_error("The engine has no such scene event.");
@@ -325,7 +325,7 @@ TEST_F(SceneManagerTest, PushesReplacesAndPopsThroughTheLifecycle) {
     scenes.replace(second);
     fixture.frames(1);
 
-    EXPECT_EQ(log, (std::vector<std::string>{"first:load", "first:enter", "first:enterTransitionFinished", "overlay:load", "first:exitTransitionStarted", "first:pause", "overlay:enter", "overlay:enterTransitionFinished", "overlay:exitTransitionStarted", "overlay:exit", "overlay:unload", "first:resume", "first:enterTransitionFinished", "second:load", "first:exitTransitionStarted", "first:exit", "first:unload", "second:enter", "second:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"first:load", "first:enter", "first:enterTransitionFinished", "overlay:load", "first:exitTransitionStarted", "first:covered", "overlay:enter", "overlay:enterTransitionFinished", "overlay:exitTransitionStarted", "overlay:exit", "overlay:unload", "first:uncovered", "first:enterTransitionFinished", "second:load", "first:exitTransitionStarted", "first:exit", "first:unload", "second:enter", "second:enterTransitionFinished"}));
 
     scenes.clear();
     EXPECT_TRUE(scenes.empty());
@@ -477,7 +477,7 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
     fixture.frames(7, 0.125);
     scenes.pop(graphics2d::SceneTransition2D::fade(0.5F));
     fixture.frames(7, 0.125);
-    EXPECT_EQ(log, (std::vector<std::string>{"game:exitTransitionStarted", "map:load", "game:pause", "map:enter", "map:enterTransitionFinished", "map:exitTransitionStarted", "map:exit", "map:unload", "game:resume", "game:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"game:exitTransitionStarted", "map:load", "game:covered", "map:enter", "map:enterTransitionFinished", "map:exitTransitionStarted", "map:exit", "map:unload", "game:uncovered", "game:enterTransitionFinished"}));
 }
 
 TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
@@ -752,7 +752,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     log.clear();
     shop->failLoad(core::AppError("closed"));
     fixture.frames(4, 0.125);
-    EXPECT_EQ(log, (std::vector<std::string>{"error closed", "shop:unload", "view:exit", "menu:resume", "menu:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"error closed", "shop:unload", "view:exit", "menu:uncovered", "menu:enterTransitionFinished"}));
     EXPECT_EQ(menu->getState(), Scene::State::Active);
     taking.disconnect();
 
@@ -764,7 +764,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     log.clear();
     cave->failLoad(core::AppError("flooded"));
     fixture.frames(1, 0.125);
-    EXPECT_EQ(log, (std::vector<std::string>{"cave:unload", "base:resume"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"cave:unload", "base:uncovered"}));
     EXPECT_EQ(scenes.getTop(), base.get());
     ASSERT_NE(fixture.engine().getError(), nullptr);
     EXPECT_STREQ(fixture.engine().getError()->what(), "flooded");
@@ -890,7 +890,7 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     first->completeLoad();
     fixture.frames(1);
     EXPECT_EQ(order, (std::vector<std::string>{"replace", "push", "pop"}));
-    EXPECT_EQ(log, (std::vector<std::string>{"first:load", "menu:exitTransitionStarted", "menu:exit", "menu:unload", "first:enter", "first:enterTransitionFinished", "second:load", "first:exitTransitionStarted", "first:pause", "second:enter", "second:enterTransitionFinished", "second:exitTransitionStarted", "second:exit", "second:unload", "first:resume", "first:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"first:load", "menu:exitTransitionStarted", "menu:exit", "menu:unload", "first:enter", "first:enterTransitionFinished", "second:load", "first:exitTransitionStarted", "first:covered", "second:enter", "second:enterTransitionFinished", "second:exitTransitionStarted", "second:exit", "second:unload", "first:uncovered", "first:enterTransitionFinished"}));
     EXPECT_EQ(scenes.getTop(), first.get());
 }
 
@@ -1560,7 +1560,7 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
     log.clear();
     scenes.popTo(2);
     fixture.frames(1);
-    EXPECT_EQ(log, (std::vector<std::string>{"c:exitTransitionStarted", "c:exit", "c:unload", "b:exit", "b:unload", "a:resume", "a:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"c:exitTransitionStarted", "c:exit", "c:unload", "b:exit", "b:unload", "a:uncovered", "a:enterTransitionFinished"}));
 
     // A pop that changes nothing ends without hooks.
     log.clear();
@@ -1569,7 +1569,7 @@ TEST_F(SceneManagerTest, PopsToLevelsAndListsTheStack) {
     fixture.frames(1);
     EXPECT_EQ(scenes.size(), 1U);
     EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Completed});
-    EXPECT_EQ(log, (std::vector<std::string>{"a:exitTransitionStarted", "a:exit", "a:unload", "root:resume", "root:enterTransitionFinished"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"a:exitTransitionStarted", "a:exit", "a:unload", "root:uncovered", "root:enterTransitionFinished"}));
     EXPECT_FALSE(scenes.find(*std::make_shared<test::RecordingScene>("other", log)).has_value());
 
     // A scene can be on the stack only once.
@@ -1594,12 +1594,12 @@ TEST_F(SceneManagerTest, PopsWithLeavingScenesAndClearsThem) {
     scenes.pop({.duration = 1.0F, .effect = std::make_shared<test::RecordingEffect>(0.0F, 1.0F)});
     log.clear();
     fixture.frames(1, 0.25);
-    EXPECT_EQ(log, (std::vector<std::string>{"overlay:exitTransitionStarted", "base:resume"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"overlay:exitTransitionStarted", "base:uncovered"}));
     EXPECT_EQ(base->renders, rendered + 2);
     EXPECT_EQ(overlay->renders, rendered + 1);
 
     scenes.clear();
-    EXPECT_EQ(log, (std::vector<std::string>{"overlay:exitTransitionStarted", "base:resume", "base:exit", "base:unload", "overlay:exit", "overlay:unload"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"overlay:exitTransitionStarted", "base:uncovered", "base:exit", "base:unload", "overlay:exit", "overlay:unload"}));
     fixture.frames(1);
     EXPECT_EQ(overlay->renders, rendered + 1);
     EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
@@ -1626,7 +1626,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
         {.trigger = "game:enter"},
         {.trigger = "transitionInFinished"},
         {.trigger = "sceneLoadFailed", .failing = true},
-        {.trigger = "menu:resume", .push = true, .failing = true},
+        {.trigger = "menu:uncovered", .push = true, .failing = true},
         {.trigger = "sceneLoadFailed", .push = true, .failing = true},
         {.trigger = "menu:exitTransitionStarted", .covering = false},
         {.trigger = "sceneExitTransitionStarted", .covering = false},

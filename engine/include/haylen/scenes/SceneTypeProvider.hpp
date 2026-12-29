@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `847b4fb2da22e9857c0ffd51749b7b7e97858cf028ec32d333ee569dafdc335d`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `d2f120ee3e8991247de1e80b33fca54c77dded385558126cb2175e63e82f0a9b`.
 #pragma once
 
 #include <cstdint>
@@ -49,8 +49,8 @@ class SceneTypeProvider {
     virtual void exitTransitionStarted(HaylenHandle /*scene*/) {}
     virtual void exit(HaylenHandle /*scene*/) {}
     virtual void unload(HaylenHandle /*scene*/) {}
-    virtual void pause(HaylenHandle /*scene*/) {}
-    virtual void resume(HaylenHandle /*scene*/) {}
+    virtual void covered(HaylenHandle /*scene*/) {}
+    virtual void uncovered(HaylenHandle /*scene*/) {}
     virtual void paused(HaylenHandle /*scene*/) {}
     virtual void unpaused(HaylenHandle /*scene*/) {}
     virtual void fixedUpdate(HaylenHandle /*scene*/, float /*step*/) {}
@@ -93,12 +93,12 @@ class SceneTypeProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "unload", {}}, [&] { static_cast<SceneTypeProvider*>(self)->unload(scene); });
     }
 
-    static HaylenResult pauseEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "pause", {}}, [&] { static_cast<SceneTypeProvider*>(self)->pause(scene); });
+    static HaylenResult coveredEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "covered", {}}, [&] { static_cast<SceneTypeProvider*>(self)->covered(scene); });
     }
 
-    static HaylenResult resumeEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "resume", {}}, [&] { static_cast<SceneTypeProvider*>(self)->resume(scene); });
+    static HaylenResult uncoveredEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SceneTypeClient::kName, "uncovered", {}}, [&] { static_cast<SceneTypeProvider*>(self)->uncovered(scene); });
     }
 
     static HaylenResult pausedEntry(void* self, HaylenHandle scene, HaylenError* error) noexcept {
@@ -138,7 +138,7 @@ class SceneTypeProvider {
     }
 
     [[nodiscard]] static const HaylenScenesSceneTypeTable& getTable() noexcept {
-        static constexpr HaylenScenesSceneTypeTable table{.load = &SceneTypeProvider::loadEntry, .enter = &SceneTypeProvider::enterEntry, .enterTransitionFinished = &SceneTypeProvider::enterTransitionFinishedEntry, .exitTransitionStarted = &SceneTypeProvider::exitTransitionStartedEntry, .exit = &SceneTypeProvider::exitEntry, .unload = &SceneTypeProvider::unloadEntry, .pause = &SceneTypeProvider::pauseEntry, .resume = &SceneTypeProvider::resumeEntry, .paused = &SceneTypeProvider::pausedEntry, .unpaused = &SceneTypeProvider::unpausedEntry, .fixedUpdate = &SceneTypeProvider::fixedUpdateEntry, .update = &SceneTypeProvider::updateEntry, .lateUpdate = &SceneTypeProvider::lateUpdateEntry, .render = &SceneTypeProvider::renderEntry, .ui = &SceneTypeProvider::uiEntry, .isTransparent = &SceneTypeProvider::isTransparentEntry, .getProcessMode = &SceneTypeProvider::getProcessModeEntry};
+        static constexpr HaylenScenesSceneTypeTable table{.load = &SceneTypeProvider::loadEntry, .enter = &SceneTypeProvider::enterEntry, .enterTransitionFinished = &SceneTypeProvider::enterTransitionFinishedEntry, .exitTransitionStarted = &SceneTypeProvider::exitTransitionStartedEntry, .exit = &SceneTypeProvider::exitEntry, .unload = &SceneTypeProvider::unloadEntry, .covered = &SceneTypeProvider::coveredEntry, .uncovered = &SceneTypeProvider::uncoveredEntry, .paused = &SceneTypeProvider::pausedEntry, .unpaused = &SceneTypeProvider::unpausedEntry, .fixedUpdate = &SceneTypeProvider::fixedUpdateEntry, .update = &SceneTypeProvider::updateEntry, .lateUpdate = &SceneTypeProvider::lateUpdateEntry, .render = &SceneTypeProvider::renderEntry, .ui = &SceneTypeProvider::uiEntry, .isTransparent = &SceneTypeProvider::isTransparentEntry, .getProcessMode = &SceneTypeProvider::getProcessModeEntry};
         return table;
     }
 };

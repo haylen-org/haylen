@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 576 of the contract.
+The engine follows version 577 of the contract.
 
 ## The context ai
 
@@ -20094,8 +20094,8 @@ In Lua: the module `haylen.plugins` reaches it.
 | `exitTransitionStarted(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The transition that takes the scene off the top of the screen starts. **Optional.** Without it, a call does nothing. |
 | `exit(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scene leaves the stack. **Optional.** Without it, a call does nothing. |
 | `unload(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Releases what the scene loaded. Every scene that started loading unloads once, also after a failed load, so it releases a partial load too. **Optional.** Without it, a call does nothing. |
-| `pause(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Another scene covers the scene. **Optional.** Without it, a call does nothing. |
-| `resume(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scenes that covered the scene left. **Optional.** Without it, a call does nothing. |
+| `covered(scene: handle<Scene>)` | Nothing | `frame` | `failed` | Another scene covers the scene. **Optional.** Without it, a call does nothing. |
+| `uncovered(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The scenes that covered the scene left. **Optional.** Without it, a call does nothing. |
 | `paused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The game pause, or its end, stops the scene by its process mode. **Optional.** Without it, a call does nothing. |
 | `unpaused(scene: handle<Scene>)` | Nothing | `frame` | `failed` | The end of the game pause, or its start, lets the scene run again by its process mode. **Optional.** Without it, a call does nothing. |
 | `fixedUpdate(scene: handle<Scene>, step: f32)` | Nothing | `frame` | `failed` | Takes one fixed step while the scene runs on top. **Optional.** Without it, a call does nothing. |

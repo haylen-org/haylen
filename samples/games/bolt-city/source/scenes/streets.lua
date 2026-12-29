@@ -182,14 +182,14 @@ function Streets:openMap()
     end
 end
 
-function Streets:pause()
+function Streets:covered()
     self.screen:setVisible(false)
     self.city.view:grab(false)
     self:keepScreenOn(false)
     input.clearVirtual()
 end
 
-function Streets:resume()
+function Streets:uncovered()
     self.screen:setVisible(true)
     self.city.view:grab(self.mode == 'play')
     self:keepScreenOn(self.mode == 'play')

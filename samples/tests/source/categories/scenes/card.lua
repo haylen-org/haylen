@@ -65,12 +65,12 @@ function Card:exit()
     self:report('exit')
 end
 
-function Card:pause()
-    self:report('pause')
+function Card:covered()
+    self:report('covered')
 end
 
-function Card:resume()
-    self:report('resume')
+function Card:uncovered()
+    self:report('uncovered')
 end
 
 function Card:exitTransitionStarted()

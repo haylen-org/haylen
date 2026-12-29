@@ -54,8 +54,8 @@ class Scene {
     virtual void unload(Engine& engine);
 
     // Another scene was pushed on top of the scene, or the scenes above it were popped.
-    virtual void pause(Engine& engine);
-    virtual void resume(Engine& engine);
+    virtual void covered(Engine& engine);
+    virtual void uncovered(Engine& engine);
 
     // The game pause stops or starts the scene by its process mode. A scene is paused when the change stops it and unpaused when the change lets it run again, so a scene that runs only while the game is paused is unpaused when the game pauses.
     virtual void paused(Engine& engine);

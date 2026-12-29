@@ -2,7 +2,7 @@
 
 The paintings show one hero on flat magenta, painted with the "codex" command line and its `$imagegen` skill in the style of the README of the test project, with finished characters of Haylen Island as the reference. The whole hero was painted first, and every sheet of parts takes that picture as its reference, so the parts share one drawing and one light: `body.png` the head, the torso without arms and the mantle, `limbs.png` a straight arm with its sleeve and a straight trouser leg, `cape.png` the cape beside two larger limbs that the puppet does not use, `ends.png` the boot and the relaxed, the closed and the open hand, `hats.png` the cap and the crown, and `head-open.png` and `head-blink.png` the head with open and with closed eyes. Run it from the repository with `uv run samples/tests/tools/animation-2d/pack-puppet.py <folder of the paintings>`.
 
-The tool cuts the parts, scales them to the proportions of one body, packs them into `content/animation-2d/puppet.png` with their frames in `puppet.json` and writes `puppet.skeleton`: the bones, slots and attachments of `puppet_rig.py`, the inverse kinematics of the near arm and the clips of `puppet_clips.py`, `idle`, `walk`, `wave` and `flap`, whose walk reports the steps of both feet.
+The tool cuts the parts, scales them to the proportions of one body, packs them into `content/animation-2d/puppet.png` with their frames in `puppet.json` and writes `puppet.skeleton2d`: the bones, slots and attachments of `puppet_rig.py`, the inverse kinematics of the near arm and the clips of `puppet_clips.py`, `idle`, `walk`, `wave` and `flap`, whose walk reports the steps of both feet.
 """
 
 import json

@@ -59,7 +59,7 @@ function gameplay:keepScreenOn(playing)
     self.screenOn = playing and window.addKeepScreenOn({owner = self}) or nil
 end
 
-function gameplay:pause()
+function gameplay:covered()
     self.paused = true
     self.hud:setVisible(false)
     self:keepScreenOn(false)
@@ -71,7 +71,7 @@ function gameplay:leave(next)
     self.next = next
 end
 
-function gameplay:resume()
+function gameplay:uncovered()
     if self.next then
         scene.replace(self.next, {duration = 1, color = '#FF1B1E2B'})
         return

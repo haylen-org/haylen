@@ -95,12 +95,12 @@ function Village:enterTransitionFinished()
     timer.after(Village.before, function() scene.push(Cover(self.test), {effect = 'crossFade', duration = 0.3}) end, {owner = self})
 end
 
-function Village:pause()
-    self.test:heard('pause')
+function Village:covered()
+    self.test:heard('covered')
 end
 
-function Village:resume()
-    self.test:heard('resume')
+function Village:uncovered()
+    self.test:heard('uncovered')
 end
 
 function Village:exit()

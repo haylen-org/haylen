@@ -141,14 +141,14 @@ function Voyage:openPause()
     end
 end
 
-function Voyage:pause()
+function Voyage:covered()
     self.screen:setVisible(false)
     self.cove.view:grab(false)
     self:keepScreenOn(false)
     input.clearVirtual()
 end
 
-function Voyage:resume()
+function Voyage:uncovered()
     self.screen:setVisible(true)
     self.cove.view:grab(self.mode == 'play')
     self:keepScreenOn(self.mode == 'play')

@@ -71,11 +71,11 @@ class ScenesTest : public ::testing::Test {
         void unload(HaylenHandle scene) override {
             entries.push_back(std::format("{} unload", scene));
         }
-        void pause(HaylenHandle scene) override {
-            entries.push_back(std::format("{} pause", scene));
+        void covered(HaylenHandle scene) override {
+            entries.push_back(std::format("{} covered", scene));
         }
-        void resume(HaylenHandle scene) override {
-            entries.push_back(std::format("{} resume", scene));
+        void uncovered(HaylenHandle scene) override {
+            entries.push_back(std::format("{} uncovered", scene));
         }
         void paused(HaylenHandle scene) override {
             entries.push_back(std::format("{} paused", scene));
@@ -274,8 +274,8 @@ TEST_F(ScenesTest, RunsTheHooksOfASceneThroughItsLife) {
     // clang-format off
     const std::vector<std::string> expected{
         std::format("{} load 7", first), std::format("{} enter 7", first), std::format("{} enterTransitionFinished", first),
-        std::format("{} load 0", second), std::format("{} exitTransitionStarted", first), std::format("{} pause", first), std::format("{} enter 0", second), std::format("{} enterTransitionFinished", second),
-        std::format("{} exitTransitionStarted", second), std::format("{} exit", second), std::format("{} unload", second), std::format("{} resume", first), std::format("{} enterTransitionFinished", first),
+        std::format("{} load 0", second), std::format("{} exitTransitionStarted", first), std::format("{} covered", first), std::format("{} enter 0", second), std::format("{} enterTransitionFinished", second),
+        std::format("{} exitTransitionStarted", second), std::format("{} exit", second), std::format("{} unload", second), std::format("{} uncovered", first), std::format("{} enterTransitionFinished", first),
     };
     // clang-format on
     EXPECT_EQ(journal.entries, expected);

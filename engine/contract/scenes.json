@@ -222,7 +222,7 @@
           ]
         },
         {
-          "name": "pause",
+          "name": "covered",
           "optional": {"answers": null},
           "documentation": "Another scene covers the scene.",
           "thread": "frame",
@@ -238,7 +238,7 @@
           ]
         },
         {
-          "name": "resume",
+          "name": "uncovered",
           "optional": {"answers": null},
           "documentation": "The scenes that covered the scene left.",
           "thread": "frame",
