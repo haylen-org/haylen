@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b1c1dd73d230025cefa93c0e57136f2b72e49182a78f6e857c2b19cb0c7c60b1`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1f99426a83ba58beb01280c3878cb47572a5b780b2589da0e4b52ae5e18829e1`.
 #pragma once
 
 #include <array>
@@ -102,11 +102,11 @@ class LobbyClient final {
 
     // What the table of the object needs and does not give, as a sentence names it, or an empty text for a table that is whole.
     [[nodiscard]] std::string_view findMissing() const noexcept {
-        if (table->setData == nullptr) {
-            return "the function \"setData\"";
+        if (table->replaceData == nullptr) {
+            return "the function \"replaceData\"";
         }
-        if (table->setMemberData == nullptr) {
-            return "the function \"setMemberData\"";
+        if (table->replaceMemberData == nullptr) {
+            return "the function \"replaceMemberData\"";
         }
         if (table->removeMember == nullptr) {
             return "the function \"removeMember\"";
@@ -123,16 +123,16 @@ class LobbyClient final {
         return {};
     }
 
-    void setData(const haylen::core::Variant& data) const {
+    void replaceData(const haylen::core::Variant& data) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setData(self, haylen::core::ContractValues::toC(data), failure.getError());
-        failure.check(code, kName, "setData");
+        const HaylenResult code = table->replaceData(self, haylen::core::ContractValues::toC(data), failure.getError());
+        failure.check(code, kName, "replaceData");
     }
 
-    void setMemberData(const haylen::core::Variant& data) const {
+    void replaceMemberData(const haylen::core::Variant& data) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setMemberData(self, haylen::core::ContractValues::toC(data), failure.getError());
-        failure.check(code, kName, "setMemberData");
+        const HaylenResult code = table->replaceMemberData(self, haylen::core::ContractValues::toC(data), failure.getError());
+        failure.check(code, kName, "replaceMemberData");
     }
 
     void removeMember(std::string_view member) const {

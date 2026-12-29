@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7174646928046e106fbd918f23e58fe37a24ac8aa8cd33b96906d7aaf5b2edb1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6e2a7ac26b3a52254b29d944d3ec09f55ca113965121bb61918e2e42ce84a972`.
 #pragma once
 
 #include <exception>
@@ -93,10 +93,10 @@ class ScriptedWebSocketProvider final : public haylen::net::WebSocketProvider, p
         return result;
     }
 
-    void close(std::int32_t status, std::string_view reason) override {
+    void close(std::int32_t closeCode, std::string_view reason) override {
         // clang-format off
         runMethod("close", [&](lua_State* L) {
-            haylen::lua::Stack::push(L, status);
+            haylen::lua::Stack::push(L, closeCode);
             haylen::lua::Stack::push(L, reason);
             callMethod(L, 2, 0);
         });

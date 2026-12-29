@@ -98,7 +98,7 @@ TEST_F(LobbiesServiceTest, RefusesANameAPeerAndOptionsThatItCannotUse) {
 // A backend in a plugin signs the tokens of its servers through `haylen.net.ConnectTokens`.
 TEST_F(LobbiesServiceTest, ABackendOfAPluginSignsTokensThatItsPublicKeyVerifies) {
     const auto tokens = fixture.engine().getClient<ConnectTokensClient>();
-    const KeyPair first = tokens.makeKeys();
+    const KeyPair first = tokens.makeKeyPair();
     const std::vector<std::byte> secretKey(first.secretKey.begin(), first.secretKey.end());
     const std::vector<std::byte> publicKey(first.publicKey.begin(), first.publicKey.end());
     const std::span<const std::byte> answer = tokens.sign(secretKey, {.server = "eu-1", .expiresIn = 30.0, .data = bytesOf("account-7")});
@@ -108,7 +108,7 @@ TEST_F(LobbiesServiceTest, ABackendOfAPluginSignsTokensThatItsPublicKeyVerifies)
     EXPECT_EQ(claims.server, "eu-1");
     EXPECT_EQ(textOf(claims.data), "account-7");
 
-    const KeyPair other = tokens.makeKeys();
+    const KeyPair other = tokens.makeKeyPair();
     const std::vector<std::byte> otherKey(other.publicKey.begin(), other.publicKey.end());
     EXPECT_FALSE(std::ranges::equal(publicKey, otherKey));
     EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(tokens.verify(token, otherKey)); }), "tokenInvalid");

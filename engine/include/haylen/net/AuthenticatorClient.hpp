@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `3cfb2ad2cfcaa7c2f3c2f5e7c29a54bf251da964ea8804b8491454198420cb14`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `79ab9ae7633a74fd53f306356bdde59ade2a1c46317805a7640e1883d7263dc5`.
 #pragma once
 
 #include <cstddef>
@@ -23,7 +23,7 @@ class AuthenticatorClient final {
         static constexpr std::uint64_t kType = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
         static constexpr std::string_view kTypeName = "haylen.net.Authenticator.SignIn";
 
-        std::string_view account{};
+        std::string_view id{};
         std::string_view name{};
         std::span<const std::byte> ticket{};
         std::string_view code{};
@@ -34,7 +34,7 @@ class AuthenticatorClient final {
             HaylenNetAuthenticatorSignIn result{};
             result.header.type = kType;
             result.header.next = value.next;
-            result.account = haylen::core::ContractValues::toC(value.account);
+            result.id = haylen::core::ContractValues::toC(value.id);
             result.name = haylen::core::ContractValues::toC(value.name);
             result.ticket = haylen::core::ContractValues::toC(value.ticket);
             result.code = haylen::core::ContractValues::toC(value.code);
@@ -43,7 +43,7 @@ class AuthenticatorClient final {
         }
         [[nodiscard]] static SignIn fromC(const HaylenNetAuthenticatorSignIn& value) noexcept {
             SignIn result;
-            result.account = haylen::core::ContractValues::fromC(value.account);
+            result.id = haylen::core::ContractValues::fromC(value.id);
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.ticket = haylen::core::ContractValues::fromC(value.ticket);
             result.code = haylen::core::ContractValues::fromC(value.code);

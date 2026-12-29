@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e397827b17fc3f6710f31515ae48132ac81ca32497449a28924677de7c148f6e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `95d0511ac3bd70402d78005ea883f43e462c2fd6de03e5afb412633ccf1a6139`.
 #pragma once
 
 #include <array>
@@ -25,7 +25,7 @@ class SessionsClientBinding final {
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 7> methods{{
-            {"makeKeys", &makeKeys},
+            {"makeKeyPair", &makeKeyPair},
             {"openUdp", &openUdp},
             {"openWebSocket", &openWebSocket},
             {"openWebRtc", &openWebRtc},
@@ -37,11 +37,11 @@ class SessionsClientBinding final {
     }
 
   private:
-    static int makeKeys(lua_State* L) {
+    static int makeKeyPair(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::SessionsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto result = client.makeKeys();
+            const auto result = client.makeKeyPair();
             pushNetKeyPair(L, result);
             return 1;
         });

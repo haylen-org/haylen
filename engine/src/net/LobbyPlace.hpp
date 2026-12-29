@@ -23,8 +23,8 @@ class LobbyPlace final : public LobbyProvider {
   public:
     LobbyPlace(std::shared_ptr<LobbyConnection> holder, std::uint32_t value, core::ContractCallback callback, std::string_view version);
 
-    void setData(const core::Variant& value) override;
-    void setMemberData(const core::Variant& value) override;
+    void replaceData(const core::Variant& value) override;
+    void replaceMemberData(const core::Variant& value) override;
     void removeMember(std::string_view value) override;
     void transferOwnership(std::string_view value) override;
     void setLocked(bool value) override;

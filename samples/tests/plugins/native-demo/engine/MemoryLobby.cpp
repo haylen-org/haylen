@@ -8,11 +8,11 @@ void MemoryLobby::report(const haylen::net::LobbyClient::Event& event) const {
     callback.invoke(haylen::net::LobbyClient::Event::toC(event).header);
 }
 
-void MemoryLobby::setData(const haylen::core::Variant& data) {
+void MemoryLobby::replaceData(const haylen::core::Variant& data) {
     matchmaker.changeData(*this, data);
 }
 
-void MemoryLobby::setMemberData(const haylen::core::Variant& data) {
+void MemoryLobby::replaceMemberData(const haylen::core::Variant& data) {
     memberData = MemoryMatchmaker::readData(data, "The data of a member");
     matchmaker.tellMemberData(*this);
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d29784d943158283359fec58361e11a336ab67de27baf008c3e1815f76f73da5`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0a47ee249ba7182e3435ef3943ce7455eba509753f354b5845579e01dee55d0a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -253,7 +253,7 @@ static const uint64_t HAYLEN_NET_MATCHMAKER_FOUND_TYPE = 0xE237CE9EFD2D74ACULL;
 // How a sign-in ended, with the account, which stays valid while the callback runs.
 typedef struct HaylenNetAuthenticatorSignIn {
     HaylenStruct header;
-    HaylenString account;
+    HaylenString id;
     HaylenString name;
     HaylenBytes ticket;
     HaylenString code;
@@ -619,7 +619,7 @@ typedef struct HaylenNetWebSocketTable {
     // Returns the bytes of the messages that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries.
     uint64_t (*getBufferedAmount)(void* self);
     // Starts the closing handshake, or ends the wait for the next attempt, and reports `closed` once it is done. It fails with `invalid` for a code that a client may not close with and with the code `tooLarge` for a reason of more than 123 bytes.
-    HaylenResult (*close)(void* self, int32_t status, HaylenString reason, HaylenError* error);
+    HaylenResult (*close)(void* self, int32_t closeCode, HaylenString reason, HaylenError* error);
     // Closes the WebSocket without reporting anything more and lets the object go.
     void (*release)(void* self);
 } HaylenNetWebSocketTable;
@@ -665,9 +665,9 @@ typedef struct HaylenNetTransportTable {
 // The place of one player in a lobby of a matchmaker, where players meet before a match, which reports what happens to the lobby through the callback that `hostLobby` or `joinLobby` of its matchmaker took, on the frame thread. Once it entered, a lobby reports `ownerChanged` with its owner and `joined` with every member, its own player among them, before anything else. The one who opened it lets it go once with `release`, which leaves the lobby without reporting anything more, and no call reaches it after that.
 typedef struct HaylenNetLobbyTable {
     // Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it.
-    HaylenResult (*setData)(void* self, HaylenVariant data, HaylenError* error);
+    HaylenResult (*replaceData)(void* self, HaylenVariant data, HaylenError* error);
     // Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it.
-    HaylenResult (*setMemberData)(void* self, HaylenVariant data, HaylenError* error);
+    HaylenResult (*replaceMemberData)(void* self, HaylenVariant data, HaylenError* error);
     // Takes another member out of the lobby, which only its owner does. The member hears `closed` with the code `removed` and the others hear it leave. It may join again by the invite code unless the lobby is locked.
     HaylenResult (*removeMember)(void* self, HaylenString member, HaylenError* error);
     // Makes another member the owner of the lobby, which only its owner does. Every member hears `ownerChanged` once the matchmaker took it.
@@ -762,7 +762,7 @@ static const char HAYLEN_NET_SESSIONS_SERVICE[] = "haylen.net.Sessions";
 // The sessions of players of the engine, which plugins open as a server, a client or a member. The network plugin reads and writes them in every frame, and the tools of the network measure their peers as those of the app. A field of the options that is 0 or empty takes the value that its documentation names, and each function fails with `invalid` for options out of their ranges and with `unsupported` where the platform lacks what the session needs.
 typedef struct HaylenNetSessionsTable {
     // Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`.
-    HaylenResult (*makeKeys)(void* self, HaylenNetKeyPair* result, HaylenError* error);
+    HaylenResult (*makeKeyPair)(void* self, HaylenNetKeyPair* result, HaylenError* error);
     // Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket.
     HaylenResult (*openUdp)(void* self, const HaylenNetSessionsUdpOptions* options, HaylenObject* result, HaylenError* error);
     // Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser.
@@ -781,7 +781,7 @@ static const char HAYLEN_NET_CONNECT_TOKENS_SERVICE[] = "haylen.net.ConnectToken
 // The connect tokens of UDP sessions, which the backend of a game signs with its Ed25519 key to let one player join one server for a short time, and which a server with a `tokenKey` asks its clients for. A backend that runs the engine makes them here, and one in any other language writes the same bytes.
 typedef struct HaylenNetConnectTokensTable {
     // Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`.
-    HaylenResult (*makeKeys)(void* self, HaylenNetKeyPair* result, HaylenError* error);
+    HaylenResult (*makeKeyPair)(void* self, HaylenNetKeyPair* result, HaylenError* error);
     // Signs a token with a random nonce, which a server takes once.
     HaylenResult (*sign)(void* self, HaylenBytes secretKey, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes* result, HaylenError* error);
     // Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own.

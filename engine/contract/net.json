@@ -507,7 +507,7 @@
           "thread": "frame",
           "errors": ["invalid", "failed"],
           "parameters": [
-            {"name": "status", "type": "i32", "documentation": "The status, which is 1000 or from 3000 to 4999, or 0 for 1000."},
+            {"name": "closeCode", "type": "i32", "documentation": "The close code, which is 1000 or from 3000 to 4999, or 0 for 1000."},
             {"name": "reason", "type": "string", "documentation": "The reason that the server reads, which may be empty."}
           ]
         },
@@ -862,7 +862,7 @@
       ],
       "functions": [
         {
-          "name": "setData",
+          "name": "replaceData",
           "documentation": "Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it.",
           "thread": "frame",
           "errors": [
@@ -878,7 +878,7 @@
           ]
         },
         {
-          "name": "setMemberData",
+          "name": "replaceMemberData",
           "documentation": "Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it.",
           "thread": "frame",
           "errors": ["invalid", "unsupported", "failed"],
@@ -1235,7 +1235,7 @@
           "failure": {"code": "code", "message": "message"},
           "fields": [
             {
-              "name": "account",
+              "name": "id",
               "type": "string",
               "documentation": "The ID of the account, which stays the same for the player."
             },
@@ -1665,7 +1665,7 @@
       ],
       "functions": [
         {
-          "name": "makeKeys",
+          "name": "makeKeyPair",
           "documentation": "Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`.",
           "thread": "frame",
           "errors": ["failed"],
@@ -1751,7 +1751,7 @@
       ],
       "functions": [
         {
-          "name": "makeKeys",
+          "name": "makeKeyPair",
           "documentation": "Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`.",
           "thread": "frame",
           "errors": ["failed"],

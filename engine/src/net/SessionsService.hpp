@@ -32,7 +32,7 @@ class SessionsService final : public SessionsProvider {
     // Lets go of the sessions that a plugin never released, which the stop of the network plugin needs.
     void stop() noexcept;
 
-    [[nodiscard]] KeyPair makeKeys() override;
+    [[nodiscard]] KeyPair makeKeyPair() override;
     [[nodiscard]] SessionClient openUdp(const SessionsClient::UdpOptions& options) override;
     [[nodiscard]] SessionClient openWebSocket(const SessionsClient::WebSocketOptions& options) override;
     [[nodiscard]] SessionClient openWebRtc(const SessionsClient::WebRtcOptions& options) override;
@@ -82,7 +82,7 @@ class SessionsService final : public SessionsProvider {
     NetPlugin& plugin;
     std::vector<std::unique_ptr<Held>> sessions;
 
-    // The keys that `makeKeys` answered last.
+    // The keys that `makeKeyPair` answered last.
     UdpSession::KeyPair keys;
 };
 

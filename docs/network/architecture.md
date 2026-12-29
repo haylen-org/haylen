@@ -944,7 +944,7 @@ Every function answers a `haylen.net.Session`. Its `addPeer` starts the session 
 - `connect` and `signal` connect the players of WebRTC and of direct sessions. The plugin carries each `signal` to the session of the other player, such as through its server.
 - `getTokenData` answers the data of the [connect token](#connect-tokens) of a client, whose keys and tokens `haylen.net.ConnectTokens` makes, and `getCertificateHash` the hash of the certificate of a WebTransport server.
 
-The function `makeKeys` of the service makes the static keys of a UDP server, as `net.sessionKeys` does in Lua: the server keeps the `secretKey`, and its clients take the public key as their `serverKey`.
+The function `makeKeyPair` of the service makes the static keys of a UDP server, as `net.sessionKeys` does in Lua: the server keeps the `secretKey`, and its clients take the public key as their `serverKey`.
 
 The engine reads and writes the sessions of plugins in every frame, and its tools [measure and record](#tools-and-recordings) their peers as those of the app. A session that the platform cannot run fails with `unsupported` and a sentence that says why, such as a UDP session or a server on a page of a browser. [What each platform carries](#what-each-platform-carries) lists every case.
 

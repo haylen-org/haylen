@@ -5,7 +5,7 @@
 
 namespace haylen::net {
 
-KeyPair ConnectTokensService::makeKeys() {
+KeyPair ConnectTokensService::makeKeyPair() {
     keys = ConnectToken::makeKeyPair();
     return {.secretKey = std::as_bytes(std::span(keys.secretKey)), .publicKey = std::as_bytes(std::span(keys.publicKey))};
 }

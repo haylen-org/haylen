@@ -74,12 +74,12 @@ Lobby::~Lobby() {
 
 void Lobby::replaceData(const core::Variant& value) const {
     requireEntered();
-    client.setData(value);
+    client.replaceData(value);
 }
 
 void Lobby::replaceMemberData(const core::Variant& value) const {
     requireEntered();
-    client.setMemberData(value);
+    client.replaceMemberData(value);
 }
 
 void Lobby::removeMember(std::string_view member) const {

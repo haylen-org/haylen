@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `319415df3ed6f94c88a5cd97bd88cd1a1e33258f82ea7c52e78d9149916037af`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35516b8bf3a049532fced778e1b1f18270abf7bdd8c9a74e21b03b4f6fc50591`.
 #pragma once
 
 #include <lua.hpp>
@@ -62,7 +62,7 @@ class ScriptedAuthenticatorProvider final : public haylen::net::AuthenticatorPro
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::AuthenticatorClient::SignIn result;
-        haylen::lua::ContractValues::readField(L, table, "account", [&] { result.account = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "ticket", [&] { result.ticket = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });

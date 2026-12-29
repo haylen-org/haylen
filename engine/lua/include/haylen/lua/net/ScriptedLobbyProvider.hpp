@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ed8904ad6fb0a401e689d056703c717fc155f1dc3dd934d268f3ceb380d20b2`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `21572214949fc42fd189bcb6fccd1f53bab3c746a9939e77769316d3b50b8cbf`.
 #pragma once
 
 #include <exception>
@@ -27,21 +27,21 @@ class ScriptedLobbyProvider final : public haylen::net::LobbyProvider, public ha
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"setData", "setMemberData", "removeMember", "transferOwnership", "setLocked"});
+        return nameMissing(L, index, {"replaceData", "replaceMemberData", "removeMember", "transferOwnership", "setLocked"});
     }
 
-    void setData(const haylen::core::Variant& data) override {
+    void replaceData(const haylen::core::Variant& data) override {
         // clang-format off
-        runMethod("setData", [&](lua_State* L) {
+        runMethod("replaceData", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, data);
             callMethod(L, 1, 0);
         });
         // clang-format on
     }
 
-    void setMemberData(const haylen::core::Variant& data) override {
+    void replaceMemberData(const haylen::core::Variant& data) override {
         // clang-format off
-        runMethod("setMemberData", [&](lua_State* L) {
+        runMethod("replaceMemberData", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, data);
             callMethod(L, 1, 0);
         });

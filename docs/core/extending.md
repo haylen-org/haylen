@@ -2051,7 +2051,7 @@ function Accounts:signIn(options)
         end
 
         local guest = response.json()
-        return {account = guest.id, name = guest.name}
+        return {id = guest.id, name = guest.name}
     end)
 end
 
@@ -2109,13 +2109,13 @@ function Place:requireOwner()
     end
 end
 
-function Place:setData(data)
+function Place:replaceData(data)
     self:requireOwner()
     self.lobby.data = data
     Lobbies.report(self.lobby, {kind = 'dataChanged', data = data})
 end
 
-function Place:setMemberData(data)
+function Place:replaceMemberData(data)
     self.data = data
     Lobbies.report(self.lobby, {kind = 'memberDataChanged', member = self.member, memberData = data})
 end

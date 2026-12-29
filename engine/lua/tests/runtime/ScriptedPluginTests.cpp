@@ -558,7 +558,7 @@ TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
                     if options.failure then
                         error(options.failure)
                     end
-                    return {account = 'account-7', name = 'Ana'}
+                    return {id = 'account-7', name = 'Ana'}
                 end)
             end
 

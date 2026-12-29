@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 610 of the contract.
+The engine follows version 611 of the contract.
 
 ## The context ai
 
@@ -11142,7 +11142,7 @@ In Lua: the module `haylen.net` reaches it.
 | `ping(payload: bytes)` | Nothing | `frame` | `failed`, `unsupported` | Sends a ping, which the server answers with a pong of the same payload. It fails with `unsupported` where the platform sends none, such as the page of a browser, with the code `tooLarge` for a payload of more than 125 bytes and with the code `notOpen` while the WebSocket is not open. |
 | `getRoundTrip()` | `f64` | `frame` | None | Returns the seconds between the last ping and its pong. |
 | `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes of the messages that still waited to be written to the network at the start of the frame, plus the bytes sent since, which a plugin that sends a lot watches to send no faster than the connection carries. |
-| `close(status: i32, reason: string)` | Nothing | `frame` | `invalid`, `failed` | Starts the closing handshake, or ends the wait for the next attempt, and reports `closed` once it is done. It fails with `invalid` for a code that a client may not close with and with the code `tooLarge` for a reason of more than 123 bytes. |
+| `close(closeCode: i32, reason: string)` | Nothing | `frame` | `invalid`, `failed` | Starts the closing handshake, or ends the wait for the next attempt, and reports `closed` once it is done. It fails with `invalid` for a code that a client may not close with and with the code `tooLarge` for a reason of more than 123 bytes. |
 | `release()` | Nothing | `frame` | None | Closes the WebSocket without reporting anything more and lets the object go. |
 
 #### The enum `WebSocket.State` of net
@@ -11321,8 +11321,8 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `setData(data: variant)` | Nothing | `frame` | `invalid`, `failed` | Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it. |
-| `setMemberData(data: variant)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it. |
+| `replaceData(data: variant)` | Nothing | `frame` | `invalid`, `failed` | Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it. |
+| `replaceMemberData(data: variant)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it. |
 | `removeMember(member: string)` | Nothing | `frame` | `unsupported`, `failed` | Takes another member out of the lobby, which only its owner does. The member hears `closed` with the code `removed` and the others hear it leave. It may join again by the invite code unless the lobby is locked. |
 | `transferOwnership(member: string)` | Nothing | `frame` | `unsupported`, `failed` | Makes another member the owner of the lobby, which only its owner does. Every member hears `ownerChanged` once the matchmaker took it. |
 | `setLocked(locked: bool)` | Nothing | `frame` | `unsupported`, `failed` | Locks the lobby or unlocks it, which only its owner does. No search finds a locked lobby and nobody joins it, by its ID and its invite code either, while a member that lost its connection still comes back. Every member hears `lockChanged` once the matchmaker took it. |
@@ -11510,7 +11510,7 @@ How a sign-in ended, with the account, which stays valid while the callback runs
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `account` | `string` | The ID of the account, which stays the same for the player. |
+| `id` | `string` | The ID of the account, which stays the same for the player. |
 | `name` | `string` | The name that the player shows. |
 | `ticket` | `bytes` | The proof of the account for the backend of the game, which may be empty. |
 | `code` | `string` | The code of the failure that apps compare, which is empty once the player signed in and stands for `failed` when only the message tells the failure: `cancelled` when the player turned the sign-in down, `refused` when the service does not let the account in, `offline` when the service cannot be reached, `sessionExpired` when the saved sign-in ran out, `unsupported` when the device or the platform lacks the service, `failed` for anything else, or a code of the plugin that starts with its ID. |
@@ -11635,7 +11635,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `makeKeys()` | `struct<KeyPair>` | `frame` | `failed` | Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`. |
+| `makeKeyPair()` | `struct<KeyPair>` | `frame` | `failed` | Makes the static key pair of a UDP server from random bytes of the system. The server keeps the secret key as its `secretKey`, and its clients take the public key as their `serverKey`. |
 | `openUdp(options: struct<UdpOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over UDP. It fails with `unsupported` on a page of a browser, which opens no UDP socket. |
 | `openWebSocket(options: struct<WebSocketOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebSockets. The `addPeer` of a server fails with `unsupported` on a page of a browser. |
 | `openWebRtc(options: struct<WebRtcOptions>)` | `object<Session>` | `frame` | `invalid`, `unsupported`, `failed` | Makes a session over WebRTC. It fails with `unsupported` where neither the platform nor a plugin of the app connects over WebRTC. |
@@ -11749,7 +11749,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `makeKeys()` | `struct<KeyPair>` | `frame` | `failed` | Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`. |
+| `makeKeyPair()` | `struct<KeyPair>` | `frame` | `failed` | Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`. |
 | `sign(secretKey: bytes, options: struct<TokenOptions>)` | `bytes` | `frame` | `invalid`, `unsupported`, `failed` | Signs a token with a random nonce, which a server takes once. |
 | `verify(token: bytes, publicKey: bytes)` | `struct<Claims>` | `frame` | `invalid`, `failed` | Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own. |
 

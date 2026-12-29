@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a7ae8e9135a898a8906d243f7e220cdf0b4723e63f8b5a1b7540c9ca11fa6e94`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2433fb19346c4aa0968a1c9ffa5102a9e401abc6ba1f3ed93b35f836527dfe6a`.
 #pragma once
 
 #include <cstddef>
@@ -38,14 +38,14 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"makeKeys", "openUdp", "openWebSocket", "openWebRtc", "openDirect", "openWebTransport"});
+        return nameMissing(L, index, {"makeKeyPair", "openUdp", "openWebSocket", "openWebRtc", "openDirect", "openWebTransport"});
     }
 
-    [[nodiscard]] haylen::net::KeyPair makeKeys() override {
+    [[nodiscard]] haylen::net::KeyPair makeKeyPair() override {
         results.clear();
         haylen::net::KeyPair result{};
         // clang-format off
-        runMethod("makeKeys", [&](lua_State* L) {
+        runMethod("makeKeyPair", [&](lua_State* L) {
             callMethod(L, 0, 1);
             result = readNetKeyPair(L, -1, results);
         });

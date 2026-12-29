@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9a18196099a7e2a2c0ce5f4a3c9684324246c1a068afe529f34ef830cce13f1a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8b4778a53e0816e877486b7e7902607f106e70df1aa476b0b77583b1bc66c575`.
 #pragma once
 
 #include <cstdint>
@@ -51,7 +51,7 @@ class SessionsProvider {
         return {};
     }
 
-    [[nodiscard]] virtual KeyPair makeKeys() = 0;
+    [[nodiscard]] virtual KeyPair makeKeyPair() = 0;
     [[nodiscard]] virtual SessionClient openUdp(const SessionsClient::UdpOptions& options) = 0;
     [[nodiscard]] virtual SessionClient openWebSocket(const SessionsClient::WebSocketOptions& options) = 0;
     [[nodiscard]] virtual SessionClient openWebRtc(const SessionsClient::WebRtcOptions& options) = 0;
@@ -64,8 +64,8 @@ class SessionsProvider {
   private:
     HaylenObject inner{};
 
-    static HaylenResult makeKeysEntry(void* self, HaylenNetKeyPair* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "makeKeys", {}}, [&] { *result = KeyPair::toC(static_cast<SessionsProvider*>(self)->makeKeys()); });
+    static HaylenResult makeKeyPairEntry(void* self, HaylenNetKeyPair* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "makeKeyPair", {}}, [&] { *result = KeyPair::toC(static_cast<SessionsProvider*>(self)->makeKeyPair()); });
     }
 
     static HaylenResult openUdpEntry(void* self, const HaylenNetSessionsUdpOptions* options, HaylenObject* result, HaylenError* error) noexcept {
@@ -114,7 +114,7 @@ class SessionsProvider {
     }
 
     [[nodiscard]] static const HaylenNetSessionsTable& getTable() noexcept {
-        static constexpr HaylenNetSessionsTable table{.makeKeys = &SessionsProvider::makeKeysEntry, .openUdp = &SessionsProvider::openUdpEntry, .openWebSocket = &SessionsProvider::openWebSocketEntry, .openWebRtc = &SessionsProvider::openWebRtcEntry, .openDirect = &SessionsProvider::openDirectEntry, .openWebTransport = &SessionsProvider::openWebTransportEntry};
+        static constexpr HaylenNetSessionsTable table{.makeKeyPair = &SessionsProvider::makeKeyPairEntry, .openUdp = &SessionsProvider::openUdpEntry, .openWebSocket = &SessionsProvider::openWebSocketEntry, .openWebRtc = &SessionsProvider::openWebRtcEntry, .openDirect = &SessionsProvider::openDirectEntry, .openWebTransport = &SessionsProvider::openWebTransportEntry};
         return table;
     }
 };

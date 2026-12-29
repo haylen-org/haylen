@@ -35,8 +35,8 @@ class MemoryLobby final : public haylen::net::LobbyProvider {
     // Ends the place, which belongs to no lobby any more and stays with its holder until the holder releases it.
     void end(const haylen::net::LobbyClient::Event& reason);
 
-    void setData(const haylen::core::Variant& data) override;
-    void setMemberData(const haylen::core::Variant& data) override;
+    void replaceData(const haylen::core::Variant& data) override;
+    void replaceMemberData(const haylen::core::Variant& data) override;
     void removeMember(std::string_view member) override;
     void transferOwnership(std::string_view member) override;
     void setLocked(bool locked) override;

@@ -238,7 +238,7 @@ void SessionsService::stop() noexcept {
     sessions.clear();
 }
 
-KeyPair SessionsService::makeKeys() {
+KeyPair SessionsService::makeKeyPair() {
     keys = UdpSession::makeKeyPair();
     return {.secretKey = std::as_bytes(std::span(keys.secretKey)), .publicKey = std::as_bytes(std::span(keys.publicKey))};
 }

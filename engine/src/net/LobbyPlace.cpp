@@ -15,7 +15,7 @@ namespace haylen::net {
 
 LobbyPlace::LobbyPlace(std::shared_ptr<LobbyConnection> holder, std::uint32_t value, core::ContractCallback callback, std::string_view version) : connection(std::move(holder)), number(value), events(std::move(callback)), appVersion(version) {}
 
-void LobbyPlace::setData(const core::Variant& value) {
+void LobbyPlace::replaceData(const core::Variant& value) {
     requireOwner("Only the owner of the lobby changes its data.");
     wantedData = LobbyProtocol::checkData(value, "The data of a lobby");
     if (!lost) {
@@ -23,7 +23,7 @@ void LobbyPlace::setData(const core::Variant& value) {
     }
 }
 
-void LobbyPlace::setMemberData(const core::Variant& value) {
+void LobbyPlace::replaceMemberData(const core::Variant& value) {
     if (state != State::Entered) {
         throw core::ContractError(HAYLEN_RESULT_FAILED, "The player changes its data once it is in the lobby.");
     }

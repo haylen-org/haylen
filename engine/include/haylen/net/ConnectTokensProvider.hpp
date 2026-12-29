@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ab19131be91b5016f277073af427567648121bbd8cf8abf8b6fce24fdce4b4d7`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `849da631eac2e50a2d5e79425ef53d832b3667f39c835c77c4dfc8ed453ee058`.
 #pragma once
 
 #include <cstddef>
@@ -52,7 +52,7 @@ class ConnectTokensProvider {
         return {};
     }
 
-    [[nodiscard]] virtual KeyPair makeKeys() = 0;
+    [[nodiscard]] virtual KeyPair makeKeyPair() = 0;
     [[nodiscard]] virtual std::span<const std::byte> sign(std::span<const std::byte> secretKey, const ConnectTokensClient::TokenOptions& options) = 0;
     [[nodiscard]] virtual ConnectTokensClient::Claims verify(std::span<const std::byte> token, std::span<const std::byte> publicKey) = 0;
 
@@ -62,8 +62,8 @@ class ConnectTokensProvider {
   private:
     HaylenObject inner{};
 
-    static HaylenResult makeKeysEntry(void* self, HaylenNetKeyPair* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConnectTokensClient::kName, "makeKeys", {}}, [&] { *result = KeyPair::toC(static_cast<ConnectTokensProvider*>(self)->makeKeys()); });
+    static HaylenResult makeKeyPairEntry(void* self, HaylenNetKeyPair* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConnectTokensClient::kName, "makeKeyPair", {}}, [&] { *result = KeyPair::toC(static_cast<ConnectTokensProvider*>(self)->makeKeyPair()); });
     }
 
     static HaylenResult signEntry(void* self, HaylenBytes secretKey, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes* result, HaylenError* error) noexcept {
@@ -80,7 +80,7 @@ class ConnectTokensProvider {
     }
 
     [[nodiscard]] static const HaylenNetConnectTokensTable& getTable() noexcept {
-        static constexpr HaylenNetConnectTokensTable table{.makeKeys = &ConnectTokensProvider::makeKeysEntry, .sign = &ConnectTokensProvider::signEntry, .verify = &ConnectTokensProvider::verifyEntry};
+        static constexpr HaylenNetConnectTokensTable table{.makeKeyPair = &ConnectTokensProvider::makeKeyPairEntry, .sign = &ConnectTokensProvider::signEntry, .verify = &ConnectTokensProvider::verifyEntry};
         return table;
     }
 };

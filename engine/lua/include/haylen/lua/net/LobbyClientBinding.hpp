@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c27e773842e4c85b4e2e6f0dbc226106a428581b4b9378fd4bfb273361c935df`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f5f3287565d72b538cbd542554e0370d105131fde159346cd68ac83c3d59242`.
 #pragma once
 
 #include <array>
@@ -21,8 +21,8 @@ class LobbyClientBinding final {
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 7> methods{{
-            {"setData", &setData},
-            {"setMemberData", &setMemberData},
+            {"replaceData", &replaceData},
+            {"replaceMemberData", &replaceMemberData},
             {"removeMember", &removeMember},
             {"transferOwnership", &transferOwnership},
             {"setLocked", &setLocked},
@@ -33,23 +33,23 @@ class LobbyClientBinding final {
     }
 
   private:
-    static int setData(lua_State* L) {
+    static int replaceData(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto data = haylen::lua::VariantConverter::read(L, 2);
-            client.setData(data);
+            client.replaceData(data);
             return 0;
         });
         // clang-format on
     }
 
-    static int setMemberData(lua_State* L) {
+    static int replaceMemberData(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto data = haylen::lua::VariantConverter::read(L, 2);
-            client.setMemberData(data);
+            client.replaceMemberData(data);
             return 0;
         });
         // clang-format on

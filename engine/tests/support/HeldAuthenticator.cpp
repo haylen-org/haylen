@@ -12,7 +12,7 @@ void HeldAuthenticator::signIn(const core::Variant& options, HaylenCallback done
 }
 
 void HeldAuthenticator::answer(std::string_view account, std::string_view name, std::string_view ticket) {
-    settle({.account = account, .name = name, .ticket = std::as_bytes(std::span(ticket))});
+    settle({.id = account, .name = name, .ticket = std::as_bytes(std::span(ticket))});
 }
 
 void HeldAuthenticator::fail(std::string_view code, std::string_view message) {

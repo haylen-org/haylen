@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `8493a3948a47c87c0cdfd77eca98c065e449baafbc63b7eb3e5bd0628e162366`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `101de480a5ee7bdeb3135548f079e3c5a620c71c1127e1af08c32cf0a23fa9f5`.
 #pragma once
 
 #include <functional>
@@ -18,7 +18,7 @@ class FakeNetWebSocket final : public haylen::net::WebSocketProvider {
         std::function<void(std::span<const std::byte> payload)> ping;
         std::function<double()> getRoundTrip;
         std::function<std::uint64_t()> getBufferedAmount;
-        std::function<void(std::int32_t status, std::string_view reason)> close;
+        std::function<void(std::int32_t closeCode, std::string_view reason)> close;
         std::function<void()> release;
     };
 
@@ -63,10 +63,10 @@ class FakeNetWebSocket final : public haylen::net::WebSocketProvider {
         return {};
     }
 
-    void close(std::int32_t status, std::string_view reason) override {
+    void close(std::int32_t closeCode, std::string_view reason) override {
         calls.emplace_back("close");
         if (answers.close) {
-            answers.close(status, reason);
+            answers.close(closeCode, reason);
         }
     }
 

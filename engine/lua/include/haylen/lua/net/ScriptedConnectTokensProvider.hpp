@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `44fa7a5819fee0f2f50d412ff32022a032c48a1f808aeb2258e397ef5969c37b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1d098f56f1ccacea5361d5556a848918fe7fd88e3d7d136f0339c0d975b684dc`.
 #pragma once
 
 #include <lua.hpp>
@@ -30,14 +30,14 @@ class ScriptedConnectTokensProvider final : public haylen::net::ConnectTokensPro
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"makeKeys", "sign", "verify"});
+        return nameMissing(L, index, {"makeKeyPair", "sign", "verify"});
     }
 
-    [[nodiscard]] haylen::net::KeyPair makeKeys() override {
+    [[nodiscard]] haylen::net::KeyPair makeKeyPair() override {
         results.clear();
         haylen::net::KeyPair result{};
         // clang-format off
-        runMethod("makeKeys", [&](lua_State* L) {
+        runMethod("makeKeyPair", [&](lua_State* L) {
             callMethod(L, 0, 1);
             result = readNetKeyPair(L, -1, results);
         });

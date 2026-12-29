@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c931f30d3c23b28ec6fc9076d4eabb02698af5782f13363ae4c6a4a6ca2c8d6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `31aa92d56129ac8fb9d69261b36123aaf7e252a0110ee9edb496acb63bbb9dea`.
 #pragma once
 
 #include <cstddef>
@@ -327,11 +327,11 @@ class SessionsClient final {
         return {table, self};
     }
 
-    [[nodiscard]] KeyPair makeKeys() const {
+    [[nodiscard]] KeyPair makeKeyPair() const {
         HaylenNetKeyPair result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->makeKeys(self, &result, failure.getError());
-        failure.check(code, kName, "makeKeys");
+        const HaylenResult code = table->makeKeyPair(self, &result, failure.getError());
+        failure.check(code, kName, "makeKeyPair");
         return KeyPair::fromC(result);
     }
 

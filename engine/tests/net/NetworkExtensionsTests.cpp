@@ -328,7 +328,7 @@ TEST_F(NetworkExtensionsTest, SignsThePlayerInWhileTheOwnerLasts) {
     core::LifetimeSource owner;
     // clang-format off
     getNet().signIn("test.Account", core::Variant::fromMap({{"silent", core::Variant::fromBool(true)}}), owner.getLifetime(), [&account, &ticket](const AuthenticatorClient::SignIn& signIn) {
-        account = std::string(signIn.account) + "/" + std::string(signIn.name);
+        account = std::string(signIn.id) + "/" + std::string(signIn.name);
         ticket.assign(reinterpret_cast<const char*>(signIn.ticket.data()), signIn.ticket.size());
     });
     // clang-format on

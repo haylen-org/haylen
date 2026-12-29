@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4540a3b1a2673f49b6b713c627ac3695ee8f4ddb36e43abe6a1bb6b1a20643ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `75ae5a0148366260140e11a6b3d45f74f19770c2306c7688c6f4bd95314cbddb`.
 #pragma once
 
 #include <array>
@@ -154,9 +154,9 @@ class WebSocketClient final {
         return table->getBufferedAmount(self);
     }
 
-    void close(std::int32_t status, std::string_view reason) const {
+    void close(std::int32_t closeCode, std::string_view reason) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->close(self, status, haylen::core::ContractValues::toC(reason), failure.getError());
+        const HaylenResult code = table->close(self, closeCode, haylen::core::ContractValues::toC(reason), failure.getError());
         failure.check(code, kName, "close");
     }
 

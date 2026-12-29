@@ -81,7 +81,7 @@ void MemoryMatchmaker::findLobbies(const net::MatchmakerClient::SearchOptions& o
     held.invoke(net::MatchmakerClient::Found::toC({.lobbies = items, .message = {}}).header);
 }
 
-void MemoryMatchmaker::Place::setData(const core::Variant& data) {
+void MemoryMatchmaker::Place::replaceData(const core::Variant& data) {
     Room& room = getOwned("Only the owner of the lobby changes its data.");
     if (data.getKind() != core::Variant::Kind::Map) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "The data of a lobby is a map.");
@@ -91,7 +91,7 @@ void MemoryMatchmaker::Place::setData(const core::Variant& data) {
     tell(room, {.kind = net::LobbyClient::EventKind::DataChanged, .data = data});
 }
 
-void MemoryMatchmaker::Place::setMemberData(const core::Variant& data) {
+void MemoryMatchmaker::Place::replaceMemberData(const core::Variant& data) {
     memberData = data;
     if (const Room* const room = matchmaker.findRoom(roomId); room != nullptr) {
         tell(*room, {.kind = net::LobbyClient::EventKind::MemberDataChanged, .member = memberId, .memberData = memberData});

@@ -43,8 +43,8 @@ class MemoryMatchmaker final : public net::MatchmakerProvider {
       public:
         Place(MemoryMatchmaker& owner, std::string room, std::string member, core::Variant data, core::ContractCallback events) noexcept : matchmaker(owner), roomId(std::move(room)), memberId(std::move(member)), memberData(std::move(data)), callback(std::move(events)) {}
 
-        void setData(const core::Variant& data) override;
-        void setMemberData(const core::Variant& data) override;
+        void replaceData(const core::Variant& data) override;
+        void replaceMemberData(const core::Variant& data) override;
         void removeMember(std::string_view member) override;
         void transferOwnership(std::string_view member) override;
         void setLocked(bool locked) override;

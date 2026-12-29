@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `60835aa78ff6c058cf2218f4537c9b1d712a8737ce4c20193f16979d8158d620`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4d118cab747fc85510da711ae9a46ca0038ca6b128ce08ec946f17cfb1f09e7b`.
 #pragma once
 
 #include <cstddef>
@@ -46,7 +46,7 @@ class WebSocketProvider {
     virtual void ping(std::span<const std::byte> payload) = 0;
     [[nodiscard]] virtual double getRoundTrip() noexcept = 0;
     [[nodiscard]] virtual std::uint64_t getBufferedAmount() noexcept = 0;
-    virtual void close(std::int32_t status, std::string_view reason) = 0;
+    virtual void close(std::int32_t closeCode, std::string_view reason) = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -73,8 +73,8 @@ class WebSocketProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WebSocketClient::kName, "getBufferedAmount", {}}, [&]() noexcept { return static_cast<WebSocketProvider*>(self)->getBufferedAmount(); });
     }
 
-    static HaylenResult closeEntry(void* self, int32_t status, HaylenString reason, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebSocketClient::kName, "close", {}}, [&] { static_cast<WebSocketProvider*>(self)->close(status, haylen::core::ContractValues::fromC(reason)); });
+    static HaylenResult closeEntry(void* self, int32_t closeCode, HaylenString reason, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebSocketClient::kName, "close", {}}, [&] { static_cast<WebSocketProvider*>(self)->close(closeCode, haylen::core::ContractValues::fromC(reason)); });
     }
 
     static void releaseEntry(void* self) noexcept {
