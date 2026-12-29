@@ -362,6 +362,32 @@ TEST_F(FocusTest, GivesTheFocusBackToAGuiUnderSeveralOthers) {
     EXPECT_TRUE(isFocused(*list, "second"));
 }
 
+// A page that starts to edit a field as it opens leaves the control under it as every other page does, so the directions go on there once the page closes.
+TEST_F(FocusTest, GivesTheFocusBackToAGuiUnderAPageThatOpenedOnATextField) {
+    auto list = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");
+    list->command(getUi().getContext(), "first", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::DpadUp);
+    ASSERT_TRUE(isFocused(*list, "first"));
+
+    for (const char* kind : {"textField", "textArea", "codeEditor", "numberField"}) {
+        SCOPED_TRACE(kind);
+        auto page = mount(std::string(R"({"kind": "column", "children": [{"kind": "button", "id": "back", "text": "Back"}, {"kind": ")") + kind + R"(", "id": "field"}]})");
+        page->command(getUi().getContext(), "field", "focus", core::Json::object());
+        list->setVisible(false);
+        frames(2);
+        ASSERT_TRUE(isFocused(*page, "field"));
+
+        getUi().unmount(*page);
+        list->setVisible(true);
+        frames(2);
+        EXPECT_TRUE(isFocused(*list, "first"));
+    }
+
+    button(input::GamepadButton::DpadDown);
+    EXPECT_TRUE(isFocused(*list, "second"));
+}
+
 // A page that shows again while the sheet over it still slides away takes the focus back once the sheet left.
 TEST_F(FocusTest, GivesTheFocusBackOnceASheetThatLeavesStopsDrawing) {
     auto page = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");

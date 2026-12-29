@@ -331,6 +331,11 @@ void FocusNavigator::addItem(TargetId item, const math::Rect2D& bounds, bool pla
     }
 
     building.targets.push_back({.id = item, .pane = panes.getCurrent(), .bounds = bounds, .place = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+    if (item == focusId && departed != 0) {
+        const TargetId from = std::exchange(departed, 0);
+        remember(building, building.targets.back(), from);
+        keepControl(building.targets.back(), from);
+    }
 }
 
 // The nodes of a frame take the slots of the frame before the last one, so their names reuse the storage those names had.
@@ -472,6 +477,7 @@ bool FocusNavigator::focusFirstSince(std::size_t first) {
 }
 
 void FocusNavigator::endDraw() {
+    departed = 0;
     const TargetId active = items.getActive();
     const TargetId lost = hasLostView() ? focusId : 0;
     const math::Rect2D place = focusedBounds;
@@ -576,16 +582,25 @@ FocusNavigator::Owner FocusNavigator::getOwner() const noexcept {
     return focusedPlay ? Owner::PlayArea : Owner::Control;
 }
 
+// A component may take the focus before it registers its target in the frame, such as a text field that starts to edit, so the target then finds out as it registers where the focus came from.
+void FocusNavigator::arriveAt(TargetId item) {
+    if (const Target* target = find(building, item)) {
+        remember(building, *target, focusId);
+        keepControl(*target, focusId);
+        return;
+    }
+
+    if (departed == 0) {
+        departed = focusId;
+    }
+}
+
 void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
     reveal = item;
     revealMoved = {};
     ringVisible = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
 
-    if (const Target* target = find(building, item)) {
-        remember(building, *target);
-        keepControl(*target);
-    }
-
+    arriveAt(item);
     focusId = item;
     given = 0;
     tabbedBackward = 0;
@@ -595,11 +610,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
 }
 
 void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
-    if (const Target* target = find(building, item)) {
-        remember(building, *target);
-        keepControl(*target);
-    }
-
+    arriveAt(item);
     focusId = item;
     given = 0;
     tabbedBackward = 0;
@@ -1219,8 +1230,8 @@ void FocusNavigator::apply(const Target& target) {
     readingFrom = 0;
     reveal = target.id;
     revealMoved = {};
-    remember(drawn, target);
-    keepControl(target);
+    remember(drawn, target, focusId);
+    keepControl(target, focusId);
     focusId = target.id;
     focusedGui = drawn.nodes[target.node].gui;
     focusedPane = target.pane;
@@ -1390,8 +1401,8 @@ TargetId FocusNavigator::findRoot(const Gui* gui) const noexcept {
 }
 
 // A move into another navigation space, pane or focus scope remembers where the focus was, so it goes back there when the scope closes.
-void FocusNavigator::remember(const Frame& frame, const Target& next) {
-    const Target* current = find(drawn, focusId);
+void FocusNavigator::remember(const Frame& frame, const Target& next, TargetId from) {
+    const Target* current = find(drawn, from);
     if (current == nullptr || current->id == next.id) {
         return;
     }
@@ -1410,8 +1421,8 @@ void FocusNavigator::remember(const Frame& frame, const Target& next) {
 }
 
 // A move from a control into a play area keeps the control, where `uiFocus` takes the focus back.
-void FocusNavigator::keepControl(const Target& next) {
-    const Target* current = find(drawn, focusId);
+void FocusNavigator::keepControl(const Target& next, TargetId from) {
+    const Target* current = find(drawn, from);
     if (next.play && current != nullptr && !current->play) {
         returnControl = current->id;
     }
@@ -1527,7 +1538,7 @@ void FocusNavigator::focusOverlay() {
 
     const auto first = std::ranges::find_if(drawn.targets, [&top](const Target& target) { return target.overlay == *top && target.navigable; });
     if (first != drawn.targets.end()) {
-        remember(drawn, *first);
+        remember(drawn, *first, focusId);
         focusId = first->id;
     }
 }

@@ -516,8 +516,9 @@ class FocusNavigator final {
     [[nodiscard]] TargetId findListener(const Target& target) const noexcept;
     void cancel(const Target* source);
     [[nodiscard]] TargetId findRoot(const Gui* gui) const noexcept;
-    void remember(const Frame& frame, const Target& next);
-    void keepControl(const Target& next);
+    void arriveAt(TargetId item);
+    void remember(const Frame& frame, const Target& next, TargetId from);
+    void keepControl(const Target& next, TargetId from);
     void restore();
     void park(const Gui& gui, TargetId item);
     void parkHistory();
@@ -602,6 +603,9 @@ class FocusNavigator final {
     std::optional<std::pair<TargetId, math::Rect2D>> longPress;
     float longPressDuration = 0.0F;
     TargetId editedAtEnd = 0;
+
+    // The control that the focus left in this frame for a target that did not register yet.
+    TargetId departed = 0;
     TargetId focusedItem = 0;
     TargetId returnControl = 0;
     TargetId focusedNode = 0;
