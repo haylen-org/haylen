@@ -336,24 +336,29 @@ tween.removeMotion('game.line')
 
 ### Ready-made tweens
 
-A ready-made tween takes the target, the seconds, one value of its own and the options, and returns a [`Tween`](#tween). Each one animates default fields, such as `x` and `y` for a position. The option `field` names other fields: one field name, such as `'position'` for a `Vec2` field, or a list of two number fields that act as one `Vec2`, such as `{'left', 'top'}`. Another `field` raises `The tween option "field" must be a field name or a list of two number field names.`.
+A ready-made tween takes the target, the seconds, one value of its own and the options, and returns a [`Tween`](#tween). Each one animates default fields, such as `x` and `y` for a position. The option `field` names other fields: one field name, such as `'position'` for a `Vec2` field, or a list of two number fields that act as one `Vec2`, such as `{'left', 'top'}`. A target of 3D keeps its place in a `Vec3`, such as a [`Node3D`](nodes3d.md), a camera of 3D or a table with `position = m.vec3(0, 0, 0)`. The tweens of a place then animate its field `position` with all three axes, and `tween.scale` its field `scale`. Another `field` raises `The tween option "field" must be a field name or a list of two number field names.`.
 
-Every ready-made tween takes the keys of [Options](#options), the options of the tweens of values and the options of its own motion. Its value follows [Values](#values), so a value of the wrong kind raises an error that names it, such as `The tween value of "alpha" must be a number.`. A jump, a path or a Bézier curve needs a `Vec2` field or a pair of number fields, or it raises `A jump tween needs a "Vec2" field or a pair of number fields.`, with `path` or `Bézier` in place of `jump`.
+Every ready-made tween takes the keys of [Options](#options), the options of the tweens of values and the options of its own motion. Its value follows [Values](#values), so a value of the wrong kind raises an error that names it, such as `The tween value of "alpha" must be a number.`. A place of three numbers for a field that takes two raises `The tween value of "position" has three numbers, but the field takes two. Give it two numbers, or name a "Vec3" field.`. A jump, a path or a Bézier curve needs a `Vec2` field, a `Vec3` field or a pair of number fields, or it raises `A jump tween needs a "Vec2" field, a "Vec3" field or a pair of number fields.`, with `path` or `Bézier` in place of `jump`.
 
 #### tween.move(target, seconds, position, options)
 
-Moves the fields `x` and `y` to `position`: a `Vec2`, `{x = 10, y = 20}` or `{10, 20}`.
+Moves the fields `x` and `y` to `position`: a `Vec2`, `{x = 10, y = 20}` or `{10, 20}`. The position of a target of 3D is a `Vec3` or `{10, 0, -20}`.
 
 ```lua
 local tween = require('haylen.tween')
 
 local coin = {x = 100, y = 500}
 tween.move(coin, 0.6, {400, 300}, {ease = 'quadOut'})
+
+-- A target of 3D moves along all three axes, in meters.
+local m = require('haylen.math')
+local lift = {position = m.vec3(0, 0, 0)}
+tween.move(lift, 2, {0, 3, 0})
 ```
 
 #### tween.scale(target, seconds, scale, options)
 
-Scales the fields `scaleX` and `scaleY` to `scale`. One number scales both axes, and a `Vec2` or a pair scales each axis on its own. On a single number field, `scale` is a number.
+Scales the fields `scaleX` and `scaleY` to `scale`. One number scales every axis, and a `Vec2` or a pair, or a `Vec3` for a target of 3D, scales each axis on its own. On a single number field, `scale` is a number.
 
 ```lua
 local tween = require('haylen.tween')
@@ -410,7 +415,7 @@ Moves the fields `x` and `y` to `position` in hops, and lands on it.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `power` | number | `100` | The height of each hop, toward negative y, which is up on screen. |
+| `power` | number | `100`, or `1` in 3D | The height of each hop, upward: toward negative y on screen, and toward positive y, in meters, in 3D. |
 | `jumps` | integer | `1` | The number of hops on the way. A count below `1` raises `A jump needs at least one hop.` |
 
 ```lua
@@ -428,7 +433,7 @@ Moves the fields `x` and `y` through the list `points`, starting where the targe
 | --- | --- | --- | --- |
 | `curved` | boolean | `true` | Passes smoothly through every point on a Catmull-Rom spline, or in straight lines when `false`. |
 | `closed` | boolean | `false` | Travels back to the start after the last point and ends there. |
-| `orient` | boolean | `false` | Turns a rotation field, in radians, toward where the path heads. A field that holds no number raises `The field "<name>" that "orient" turns must be a number.` |
+| `orient` | boolean | `false` | Turns a rotation field toward where the path heads: a number in radians in 2D, and a `Quat` that looks along the path in 3D. Another field raises `The field "<name>" that "orient" turns must be a number.`, or `must be a "Quat".` in 3D. |
 | `orientField` | string | `'rotation'` | The field that `orient` turns. |
 
 ```lua
@@ -468,7 +473,7 @@ tween.blink(portal, 1, 4, {field = 'color', hidden = '#0066CCFF'})
 
 #### tween.shake(target, seconds, strength, options)
 
-Shakes the fields `x` and `y` around their current values with a strength that fades out, and ends where they started. The `strength` is how far it shakes: one number for both axes, or a pair for each axis. On a number field, it is a number. The field is a number, a `Vec2` or a pair of number fields, and another field raises `A shake tween needs a number field, a "Vec2" field or a pair of number fields.`.
+Shakes the fields `x` and `y` around their current values with a strength that fades out, and ends where they started. The `strength` is how far it shakes: one number for every axis, or a pair, or a `Vec3` in 3D, for each axis. On a number field, it is a number. The field is a number, a `Vec2`, a `Vec3` or a pair of number fields, and another field raises `A shake tween needs a number field, a "Vec2" field, a "Vec3" field or a pair of number fields.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -486,7 +491,7 @@ tween.shake(camera, 0.4, 12, {field = 'position', vibrato = 20, seed = 7})
 
 #### tween.punch(target, seconds, offset, options)
 
-Springs the fields `x` and `y` toward `offset` and back, swinging less each time, and ends where they started. The `offset` is a `Vec2` or a pair, or a number on a number field. The field is a number, a `Vec2` or a pair of number fields, and another field raises `A punch tween needs a number field, a "Vec2" field or a pair of number fields.`.
+Springs the fields `x` and `y` toward `offset` and back, swinging less each time, and ends where they started. The `offset` is a `Vec2` or a pair, a `Vec3` in 3D, or a number on a number field. The field is a number, a `Vec2`, a `Vec3` or a pair of number fields, and another field raises `A punch tween needs a number field, a "Vec2" field, a "Vec3" field or a pair of number fields.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1095,7 +1100,7 @@ These messages come from the functions and methods when they are called.
 | `A tween delay cannot be negative.` | The option `delay` is below `0`. |
 | `A tween repeat delay cannot be negative.` | The option `repeatDelay` is below `0`. |
 | `A tween time scale must be a finite number of 0 or more.` | The option or property `timeScale`, or the scale of `tween.setTimeScale`, is negative or not finite. |
-| `A jump tween needs a "Vec2" field or a pair of number fields.` | A jump, a path or a Bézier curve has another field, with `path` or `Bézier` in place of `jump`. |
+| `A jump tween needs a "Vec2" field, a "Vec3" field or a pair of number fields.` | A jump, a path or a Bézier curve has another field, with `path` or `Bézier` in place of `jump`. |
 | `A path needs at least one point.` | The list of points of `tween.path` is empty. |
 | `A Bézier tween needs one or two control points followed by the end point.` | The list of points of `tween.bezier` holds fewer than 2 or more than 3 points. |
 | `A blink of a "Vec2" or a text needs the "hidden" option.` | A blink of such a field has no `hidden` value. |
@@ -1104,8 +1109,8 @@ These messages come from the functions and methods when they are called.
 | `bad argument #3 to 'blink' (number has no integer representation)` | The count of `tween.blink` is not an integer. |
 | `bad argument #3 to 'blink' (integer out of range)` | The count of `tween.blink` is above `2147483647`. |
 | `A shake needs a vibrato of at least 1.` | The option `vibrato` of `tween.shake` is below `1`. |
-| `A shake tween needs a number field, a "Vec2" field or a pair of number fields.` | A shake has a `Color` or a text field, with `punch` in place of `shake` for `tween.punch`. |
-| `The field "<name>" that "orient" turns must be a number.` | The field that the option `orient` of `tween.path` turns holds another value. |
+| `A shake tween needs a number field, a "Vec2" field, a "Vec3" field or a pair of number fields.` | A shake has a `Color` or a text field, with `punch` in place of `shake` for `tween.punch`. |
+| `The field "<name>" that "orient" turns must be a number.` | The field that the option `orient` of `tween.path` turns holds another value. In 3D the message ends with `must be a "Quat".`. |
 | `A punch needs a vibrato of at least 1.` | The option `vibrato` of `tween.punch` is below `1`. |
 | `A stagger needs at least one tween.` | The sequence of `tween.stagger` is empty. |
 | `A stagger needs a finite number of seconds between its tweens.` | The `seconds` of `tween.stagger` is NaN or infinite. |

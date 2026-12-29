@@ -5,11 +5,11 @@
 #include <vector>
 
 #include "haylen/core/Variant.hpp"
-#include "haylen/math/Vec2.hpp"
+#include "haylen/math/Vec3.hpp"
 
 namespace haylen::core {
 
-// A shape that a tween property follows instead of a straight line between its start and end values. The end value of the property is the destination of jumps, paths and Bézier curves, the strength of shakes and punches, and the hidden value of blinks, which all come back to the start.
+// A shape that a tween property follows instead of a straight line between its start and end values. The jumps, paths and Bézier curves move a `Vec2` or a `Vec3`, and the points of one that moves a `Vec2` leave `z` at 0. The end value of the property is the destination of jumps, paths and Bézier curves, the strength of shakes and punches, and the hidden value of blinks, which all come back to the start.
 class TweenMotion final {
   public:
     // The shape of a motion of a plugin or an app, which a motion registry makes for each value that follows it.
@@ -21,14 +21,14 @@ class TweenMotion final {
         [[nodiscard]] virtual float getDistance(const Variant& from, const Variant& to) const = 0;
     };
 
-    // Makes the given number of jumps on the way to the end, each rising `power` units toward negative y, which is up on screen.
+    // Makes the given number of jumps on the way to the end, each rising `power` units toward up, which is negative y for a `Vec2` on screen and positive y for a `Vec3`.
     [[nodiscard]] static std::shared_ptr<TweenMotion> jump(float power, int jumps);
 
     // Travels through the waypoints at constant speed, starting from the start value and ending at the end value, which must be the last waypoint. Curved paths pass through every waypoint as a Catmull-Rom spline, and closed paths return to the start.
-    [[nodiscard]] static std::shared_ptr<TweenMotion> path(std::vector<math::Vec2> waypoints, bool curved, bool closed);
+    [[nodiscard]] static std::shared_ptr<TweenMotion> path(std::vector<math::Vec3> waypoints, bool curved, bool closed);
 
     // Follows a quadratic or cubic Bézier curve from the start to the end through one or two control points.
-    [[nodiscard]] static std::shared_ptr<TweenMotion> bezier(std::vector<math::Vec2> controls);
+    [[nodiscard]] static std::shared_ptr<TweenMotion> bezier(std::vector<math::Vec3> controls);
 
     // Shakes around the start value `vibrato` times with a strength that fades out. The randomness is an angle in radians, from 0 to pi, that bends the direction of each shake of a vector, and the random seed makes the pattern repeatable.
     [[nodiscard]] static std::shared_ptr<TweenMotion> shake(int vibrato, float randomness, std::uint32_t randomSeed);
@@ -39,7 +39,7 @@ class TweenMotion final {
     // Switches between the start and the end value the given number of times and ends on the start value.
     [[nodiscard]] static std::shared_ptr<TweenMotion> blink(int times);
 
-    // Returns the heading in radians of a path motion, for a rotation property that turns along it. The path must belong to a property of the same tween that begins first.
+    // Returns the heading of a path motion for a rotation property that turns along it, the angle in radians of a path of `Vec2` and the rotation that looks along a path of `Vec3` with its up toward positive y. The path must belong to a property of the same tween that begins first.
     [[nodiscard]] static std::shared_ptr<TweenMotion> orientation(std::shared_ptr<TweenMotion> followed);
 
     // Follows the shape of a motion that a plugin or an app added, such as a wobble of its own.
@@ -71,12 +71,15 @@ class TweenMotion final {
     explicit TweenMotion(Kind value) noexcept : kind(value) {}
 
     [[nodiscard]] static float hash(std::uint32_t key, std::uint32_t index) noexcept;
-    [[nodiscard]] math::Vec2 pathPoint(float t) const noexcept;
-    [[nodiscard]] math::Vec2 pathAt(float progress) const noexcept;
-    [[nodiscard]] float pathHeading(float progress) const noexcept;
+    [[nodiscard]] math::Vec3 pathPoint(float t) const noexcept;
+    [[nodiscard]] math::Vec3 pathAt(float progress) const noexcept;
+    [[nodiscard]] math::Vec3 pathDirection(float progress) const noexcept;
     [[nodiscard]] Variant shakeOffsetAt(const Variant& strength, int index) const;
     [[nodiscard]] Variant shakeOffset(const Variant& strength, float progress) const;
-    [[nodiscard]] static math::Vec2 vector(const Variant& value);
+
+    // The shapes compute in three dimensions, where a `Vec2` has no depth, and answer in the kind of the start value.
+    [[nodiscard]] static math::Vec3 vector(const Variant& value);
+    [[nodiscard]] static Variant likeStart(const Variant& from, math::Vec3 place);
 
     Kind kind;
     int count = 1;
@@ -84,8 +87,8 @@ class TweenMotion final {
     bool curvedPath = false;
     bool closedPath = false;
     std::uint32_t seed = 0;
-    std::vector<math::Vec2> points;
-    std::vector<math::Vec2> nodes;
+    std::vector<math::Vec3> points;
+    std::vector<math::Vec3> nodes;
     std::vector<float> lengths;
     std::shared_ptr<TweenMotion> source;
     std::shared_ptr<Shape> shape;

@@ -64,6 +64,32 @@ TEST(TweenTest, TweensVectorsRotationsAndHdrColorsOf3D) {
     EXPECT_NE(fixture.lua("tween.to(camera, 1, {eye = 'far'})").find("Vec3"), std::string::npos);
 }
 
+// The ready-made tweens move the whole `position` and `scale` of a target of 3D, whose hops rise toward positive y and whose paths turn its rotation, and a place of three numbers never loses one on a target of 2D.
+TEST(TweenTest, ReadyMadeTweensMoveTargetsOf3DInTheirThreeAxes) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        tween = require('haylen.tween')
+        m = require('haylen.math')
+        moved, grown, hopping, walking, curved, shaken = m.transform3d(), m.transform3d(), {position = m.vec3(0, 0, 0)}, m.transform3d(), m.transform3d(), m.transform3d()
+        tween.move(moved, 1, {2, 4, -8})
+        tween.scale(grown, 1, 3)
+        tween.jump(hopping, 1, {4, 0, -4})
+        tween.path(walking, 1, {{0, 0, 10}, {10, 0, 10}}, {curved = false, orient = true})
+        tween.bezier(curved, 1, {{0, 0, 8}, {8, 0, 0}})
+        tween.shake(shaken, 1, 0.5, {seed = 3})
+    )");
+    // clang-format on
+    fixture.frames(4, 0.125);
+    EXPECT_EQ(fixture.lua("return tostring(moved.position) .. ' ' .. tostring(grown.scale) .. ' ' .. tostring(hopping.position) .. ' ' .. tostring(curved.position)"), "Vec3(1.0, 2.0, -4.0) Vec3(2.0, 2.0, 2.0) Vec3(2.0, 1.0, -2.0) Vec3(2.0, 0.0, 4.0)");
+    fixture.frames(2, 0.125);
+    EXPECT_EQ(fixture.lua("local ahead = walking.rotation:rotate(m.forward()) return string.format('%.2f %.2f %.2f %.2f', walking.position.x, walking.position.z, ahead.x, ahead.z)"), "5.00 10.00 1.00 0.00");
+    fixture.frames(2, 0.125);
+    EXPECT_EQ(fixture.lua("return string.format('%.3f', shaken.position:length())"), "0.000");
+    EXPECT_NE(fixture.lua("tween.move({x = 0, y = 0}, 1, {1, 2, 3})").find("The tween value of \"position\" has three numbers, but the field takes two."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.path({position = m.vec3(0, 0, 0), rotation = 0}, 1, {{0, 0, 1}}, {orient = true})").find("must be a \"Quat\""), std::string::npos);
+}
+
 TEST(TweenTest, TweensFieldsAlongPathsOfTablesAndValues) {
     {
         test::LuaFixture fixture;
@@ -651,8 +677,8 @@ TEST(TweenTest, ReportsMistakes) {
     EXPECT_NE(fixture.lua("tween.timeline():insert(0 / 0, function() end)").find("A timeline cannot place anything at a time that is not a number."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.timeline():addLabel('lost', 0 / 0)").find("A timeline cannot place anything at a time that is not a number."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.blink(box, 1, 4294967297, {field = 'x'})").find("bad argument #3 to 'blink' (integer out of range)"), std::string::npos);
-    EXPECT_NE(fixture.lua("tween.shake({label = 'a'}, 1, 'b', {field = 'label'})").find("A shake tween needs a number field, a \"Vec2\" field or a pair of number fields."), std::string::npos);
-    EXPECT_NE(fixture.lua("tween.punch({tint = require('haylen.math').color(1, 1, 1, 1)}, 1, '#000000FF', {field = 'tint'})").find("A punch tween needs a number field, a \"Vec2\" field or a pair of number fields."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.shake({label = 'a'}, 1, 'b', {field = 'label'})").find("A shake tween needs a number field, a \"Vec2\" field, a \"Vec3\" field or a pair of number fields."), std::string::npos);
+    EXPECT_NE(fixture.lua("tween.punch({tint = require('haylen.math').color(1, 1, 1, 1)}, 1, '#000000FF', {field = 'tint'})").find("A punch tween needs a number field, a \"Vec2\" field, a \"Vec3\" field or a pair of number fields."), std::string::npos);
     EXPECT_NE(fixture.lua("tween.path({x = 0, y = 0, heading = 'north'}, 1, {{1, 1}}, {orient = true, orientField = 'heading'})").find("The field \"heading\" that \"orient\" turns must be a number."), std::string::npos);
 
     // Fields that are no native property of a userdata go through Lua, which reaches only what the object has.

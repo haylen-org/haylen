@@ -7,6 +7,7 @@
 
 #include "haylen/core/VariantMath.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 
 namespace haylen::core {
 
@@ -21,7 +22,7 @@ std::shared_ptr<TweenMotion> TweenMotion::jump(float power, int jumps) {
     return motion;
 }
 
-std::shared_ptr<TweenMotion> TweenMotion::path(std::vector<math::Vec2> waypoints, bool curved, bool closed) {
+std::shared_ptr<TweenMotion> TweenMotion::path(std::vector<math::Vec3> waypoints, bool curved, bool closed) {
     if (waypoints.empty()) {
         throw std::invalid_argument("A path needs at least one point.");
     }
@@ -33,7 +34,7 @@ std::shared_ptr<TweenMotion> TweenMotion::path(std::vector<math::Vec2> waypoints
     return motion;
 }
 
-std::shared_ptr<TweenMotion> TweenMotion::bezier(std::vector<math::Vec2> controls) {
+std::shared_ptr<TweenMotion> TweenMotion::bezier(std::vector<math::Vec3> controls) {
     if (controls.empty() || controls.size() > 2) {
         throw std::invalid_argument("A Bézier curve needs one or two control points.");
     }
@@ -96,12 +97,21 @@ float TweenMotion::hash(std::uint32_t key, std::uint32_t index) noexcept {
     return static_cast<float>(value >> 8U) / static_cast<float>(1U << 24U);
 }
 
-math::Vec2 TweenMotion::vector(const Variant& value) {
-    if (value.getKind() != Variant::Kind::Vec2) {
-        throw std::invalid_argument("This motion only moves \"Vec2\" values.");
+math::Vec3 TweenMotion::vector(const Variant& value) {
+    if (value.getKind() == Variant::Kind::Vec3) {
+        return value.getVec3();
     }
 
-    return value.getVec2();
+    if (value.getKind() != Variant::Kind::Vec2) {
+        throw std::invalid_argument("This motion only moves \"Vec2\" and \"Vec3\" values.");
+    }
+
+    const math::Vec2 flat = value.getVec2();
+    return {flat.x, flat.y, 0.0F};
+}
+
+Variant TweenMotion::likeStart(const Variant& from, math::Vec3 place) {
+    return from.getKind() == Variant::Kind::Vec3 ? Variant::fromVec3(place) : Variant::fromVec2({place.x, place.y});
 }
 
 std::shared_ptr<TweenMotion> TweenMotion::custom(std::shared_ptr<Shape> shape) {
@@ -135,15 +145,15 @@ void TweenMotion::prepare(const Variant& from, const Variant& to) {
     // The table maps the travelled distance to the curve parameter, so the path moves at constant speed however its points are spaced.
     const auto samples = static_cast<int>(nodes.size() - 1) * kPathSamples;
     lengths.assign(static_cast<std::size_t>(samples) + 1, 0.0F);
-    math::Vec2 previous = pathPoint(0.0F);
+    math::Vec3 previous = pathPoint(0.0F);
     for (int sample = 1; sample <= samples; ++sample) {
-        const math::Vec2 current = pathPoint(static_cast<float>(sample) / static_cast<float>(samples));
-        lengths[static_cast<std::size_t>(sample)] = lengths[static_cast<std::size_t>(sample) - 1] + math::Vec2::distance(previous, current);
+        const math::Vec3 current = pathPoint(static_cast<float>(sample) / static_cast<float>(samples));
+        lengths[static_cast<std::size_t>(sample)] = lengths[static_cast<std::size_t>(sample) - 1] + math::Vec3::distance(previous, current);
         previous = current;
     }
 }
 
-math::Vec2 TweenMotion::pathPoint(float t) const noexcept {
+math::Vec3 TweenMotion::pathPoint(float t) const noexcept {
     const auto segments = static_cast<int>(nodes.size()) - 1;
     if (segments <= 0) {
         return nodes.front();
@@ -152,24 +162,24 @@ math::Vec2 TweenMotion::pathPoint(float t) const noexcept {
     const float position = std::clamp(t, 0.0F, 1.0F) * static_cast<float>(segments);
     const int segment = std::min(static_cast<int>(position), segments - 1);
     const float f = position - static_cast<float>(segment);
-    const math::Vec2 p1 = nodes[static_cast<std::size_t>(segment)];
-    const math::Vec2 p2 = nodes[static_cast<std::size_t>(segment) + 1];
+    const math::Vec3 p1 = nodes[static_cast<std::size_t>(segment)];
+    const math::Vec3 p2 = nodes[static_cast<std::size_t>(segment) + 1];
     if (!curvedPath) {
-        return math::Vec2::lerp(p1, p2, f);
+        return math::Vec3::lerp(p1, p2, f);
     }
 
     // A closed path wraps its neighbors around, and an open one repeats its end points.
     const int last = segments;
     const int before = segment > 0 ? segment - 1 : (closedPath ? last - 1 : 0);
     const int after = segment + 2 <= last ? segment + 2 : (closedPath ? 1 : last);
-    const math::Vec2 p0 = nodes[static_cast<std::size_t>(before)];
-    const math::Vec2 p3 = nodes[static_cast<std::size_t>(after)];
+    const math::Vec3 p0 = nodes[static_cast<std::size_t>(before)];
+    const math::Vec3 p3 = nodes[static_cast<std::size_t>(after)];
     const float f2 = f * f;
     const float f3 = f2 * f;
     return (p1 * 2.0F + (p2 - p0) * f + (p0 * 2.0F - p1 * 5.0F + p2 * 4.0F - p3) * f2 + (p1 * 3.0F - p0 - p2 * 3.0F + p3) * f3) * 0.5F;
 }
 
-math::Vec2 TweenMotion::pathAt(float progress) const noexcept {
+math::Vec3 TweenMotion::pathAt(float progress) const noexcept {
     const float target = std::clamp(progress, 0.0F, 1.0F) * lengths.back();
     const auto after = std::lower_bound(lengths.begin(), lengths.end(), target);
     if (after == lengths.begin()) {
@@ -186,14 +196,14 @@ math::Vec2 TweenMotion::pathAt(float progress) const noexcept {
     return pathPoint((index - 1.0F + fraction) / static_cast<float>(lengths.size() - 1));
 }
 
-float TweenMotion::pathHeading(float progress) const noexcept {
+math::Vec3 TweenMotion::pathDirection(float progress) const noexcept {
     constexpr float kStep = 1e-3F;
-    const math::Vec2 behind = pathAt(std::max(progress - kStep, 0.0F));
-    const math::Vec2 ahead = pathAt(std::min(progress + kStep, 1.0F));
-    return (ahead - behind).getAngle();
+    const math::Vec3 behind = pathAt(std::max(progress - kStep, 0.0F));
+    const math::Vec3 ahead = pathAt(std::min(progress + kStep, 1.0F));
+    return ahead - behind;
 }
 
-// Each shake swings roughly opposite to the previous one, bent by the randomness, and the first and last points rest at the start value.
+// Each shake swings roughly opposite to the previous one, bent by the randomness, and the first and last points rest at the start value. A `Vec3` swings along a line of space, whose rise the seed picks too.
 Variant TweenMotion::shakeOffsetAt(const Variant& strength, int index) const {
     const bool resting = index <= 0 || index >= count;
     const float decay = resting ? 0.0F : 1.0F - static_cast<float>(index) / static_cast<float>(count);
@@ -203,8 +213,17 @@ Variant TweenMotion::shakeOffsetAt(const Variant& strength, int index) const {
         return Variant::fromNumber(static_cast<double>(sign * decay * (1.0F - 0.5F * random * amount / math::Math::kPi)) * strength.getNumber());
     }
 
-    const math::Vec2 reach = strength.getVec2();
     const float angle = hash(seed, 0U) * math::Math::kTau + static_cast<float>(index) * math::Math::kPi + (random * 2.0F - 1.0F) * amount;
+    if (strength.getKind() == Variant::Kind::Vec3) {
+        const math::Vec3 reach = strength.getVec3();
+        const float side = index % 2 == 0 ? 1.0F : -1.0F;
+        const float bend = (hash(~seed, static_cast<std::uint32_t>(index)) * 2.0F - 1.0F) * amount * 0.5F;
+        const float rise = side * (hash(~seed, 0U) - 0.5F) * math::Math::kPi + bend;
+        const float level = math::Math::cos(rise);
+        return Variant::fromVec3(math::Vec3{math::Math::cos(angle) * level * reach.x, math::Math::sin(rise) * reach.y, math::Math::sin(angle) * level * reach.z} * decay);
+    }
+
+    const math::Vec2 reach = strength.getVec2();
     return Variant::fromVec2(math::Vec2{math::Math::cos(angle) * reach.x, math::Math::sin(angle) * reach.y} * decay);
 }
 
@@ -221,20 +240,21 @@ Variant TweenMotion::evaluate(const Variant& from, const Variant& to, float prog
     switch (kind) {
     case Kind::Jump: {
         const float hop = progress * static_cast<float>(count) - std::floor(progress * static_cast<float>(count));
-        const math::Vec2 base = math::Vec2::lerp(vector(from), vector(to), progress);
-        return Variant::fromVec2({base.x, base.y - amount * 4.0F * hop * (1.0F - hop)});
+        const float height = amount * 4.0F * hop * (1.0F - hop);
+        const math::Vec3 base = math::Vec3::lerp(vector(from), vector(to), progress);
+        return likeStart(from, {base.x, from.getKind() == Variant::Kind::Vec3 ? base.y + height : base.y - height, base.z});
     }
     case Kind::Path:
-        return Variant::fromVec2(pathAt(progress));
+        return likeStart(from, pathAt(progress));
     case Kind::Bezier: {
-        const math::Vec2 start = vector(from);
-        const math::Vec2 end = vector(to);
+        const math::Vec3 start = vector(from);
+        const math::Vec3 end = vector(to);
         const float inverse = 1.0F - progress;
         if (points.size() == 1) {
-            return Variant::fromVec2(start * (inverse * inverse) + points[0] * (2.0F * inverse * progress) + end * (progress * progress));
+            return likeStart(from, start * (inverse * inverse) + points[0] * (2.0F * inverse * progress) + end * (progress * progress));
         }
 
-        return Variant::fromVec2(start * (inverse * inverse * inverse) + points[0] * (3.0F * inverse * inverse * progress) + points[1] * (3.0F * inverse * progress * progress) + end * (progress * progress * progress));
+        return likeStart(from, start * (inverse * inverse * inverse) + points[0] * (3.0F * inverse * inverse * progress) + points[1] * (3.0F * inverse * progress * progress) + end * (progress * progress * progress));
     }
     case Kind::Shake:
         return VariantMath::add(from, shakeOffset(to, progress));
@@ -250,8 +270,21 @@ Variant TweenMotion::evaluate(const Variant& from, const Variant& to, float prog
         const double phase = std::floor(static_cast<double>(std::clamp(progress, 0.0F, 1.0F)) * static_cast<double>(count) * 2.0);
         return std::fmod(phase, 2.0) == 0.0 ? from : to;
     }
-    case Kind::Orientation:
-        return Variant::fromNumber(static_cast<double>(source->pathHeading(progress)));
+    case Kind::Orientation: {
+        const math::Vec3 direction = source->pathDirection(progress);
+        if (from.getKind() != Variant::Kind::Quat) {
+            return Variant::fromNumber(static_cast<double>(math::Vec2{direction.x, direction.y}.getAngle()));
+        }
+
+        if (direction.isZero()) {
+            return from;
+        }
+
+        // Up and down leave no heading to look along, so the rotation tips over from the one that the path started with.
+        const math::Quat start = from.getQuat();
+        const bool upright = std::hypot(direction.x, direction.z) <= 1e-4F * direction.getLength();
+        return Variant::fromQuat(upright ? math::Quat::between(start.rotate(math::Vec3::forward()), direction) * start : math::Quat::lookRotation(direction));
+    }
     case Kind::Custom:
         return shape->evaluate(from, to, progress);
     }
@@ -265,10 +298,10 @@ float TweenMotion::getDistance(const Variant& from, const Variant& to) const {
         return lengths.empty() ? 0.0F : lengths.back();
     case Kind::Bezier: {
         float length = 0.0F;
-        math::Vec2 previous = vector(from);
+        math::Vec3 previous = vector(from);
         for (int sample = 1; sample <= kPathSamples; ++sample) {
-            const math::Vec2 current = evaluate(from, to, static_cast<float>(sample) / static_cast<float>(kPathSamples)).getVec2();
-            length += math::Vec2::distance(previous, current);
+            const math::Vec3 current = vector(evaluate(from, to, static_cast<float>(sample) / static_cast<float>(kPathSamples)));
+            length += math::Vec3::distance(previous, current);
             previous = current;
         }
 
@@ -276,7 +309,7 @@ float TweenMotion::getDistance(const Variant& from, const Variant& to) const {
     }
     case Kind::Shake:
     case Kind::Punch:
-        return to.getKind() == Variant::Kind::Number ? static_cast<float>(std::fabs(to.getNumber())) : to.getVec2().getLength();
+        return to.getKind() == Variant::Kind::Number ? static_cast<float>(std::fabs(to.getNumber())) : vector(to).getLength();
     case Kind::Blink:
         return static_cast<float>(count);
     case Kind::Orientation:

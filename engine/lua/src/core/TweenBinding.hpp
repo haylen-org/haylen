@@ -131,14 +131,28 @@ class TweenBinding final {
     [[nodiscard]] static haylen::core::PropertyTrack::Access accessFields(lua_State* L, int target, const std::vector<std::string>& names);
     [[nodiscard]] static haylen::core::Variant readFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths);
     [[nodiscard]] static bool writeFields(lua_State* main, const lua::WeakReference& target, const std::vector<std::vector<std::string>>& paths, const haylen::core::Variant& value);
+    // Tells whether the field of the target holds a `Vec3`, as the `position` and the `scale` of an object of 3D do.
+    [[nodiscard]] static bool isSolid(lua_State* L, int target, const char* field);
+    [[nodiscard]] static haylen::core::Variant readUniform(lua_State* L, const haylen::core::Variant& current, std::string_view name);
     static void requireVector(const haylen::core::Variant& current, const char* kind);
     static void requireNumberOrVector(const haylen::core::Variant& current, const char* kind);
     static void rememberOwner(lua_State* L, int timeline, int owner);
     [[nodiscard]] static std::function<void()> makeCall(lua_State* L, int timeline, int index);
 
     [[nodiscard]] static std::vector<std::string> readFieldNames(lua_State* L, int options, std::vector<std::string> defaults);
-    [[nodiscard]] static std::vector<haylen::math::Vec2> readPoints(lua_State* L, int index);
-    static int startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, std::vector<std::string> defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::Variant& current)>& make);
+    // Reads the list of points at index for a value of the kind of `current`, whose points leave `z` at 0 for a `Vec2`.
+    [[nodiscard]] static std::vector<haylen::math::Vec3> readPoints(lua_State* L, int index, const haylen::core::Variant& current);
+    [[nodiscard]] static haylen::core::Variant pointLike(const haylen::core::Variant& current, haylen::math::Vec3 point);
+
+    // The fields that a ready-made tween animates without the option `field`: the ones of a target of 2D, or the field `solid` of a target that keeps a `Vec3` in it.
+    struct Defaults {
+        std::vector<std::string> flat;
+        const char* solid = nullptr;
+    };
+
+    [[nodiscard]] static Defaults getPlaceFields();
+
+    static int startReadyMade(lua_State* L, std::initializer_list<lua::Table::FieldNames> extra, Defaults defaults, const std::function<haylen::core::TweenProperty(Builder&, const haylen::core::Variant& current)>& make);
 
     static int to(lua_State* L);
     static int from(lua_State* L);

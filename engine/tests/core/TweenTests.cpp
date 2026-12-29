@@ -221,6 +221,21 @@ TEST(TweenMotionTest, FollowsShapesAndComesBack) {
     EXPECT_FLOAT_EQ(cubic->evaluate(start, Variant::of(math::Vec2{100.0F, 0.0F}), 0.5F).getVec2().y, 75.0F);
     EXPECT_GT(cubic->getDistance(start, Variant::of(math::Vec2{100.0F, 0.0F})), 100.0F);
 
+    // The same shapes move a `Vec3`, whose hops rise toward positive y and whose heading is a rotation, also straight up.
+    const Variant ground = Variant::fromVec3({0.0F, 0.0F, 0.0F});
+    EXPECT_EQ(TweenMotion::jump(2.0F, 1)->evaluate(ground, Variant::fromVec3({4.0F, 0.0F, -8.0F}), 0.5F).getVec3(), (math::Vec3{2.0F, 2.0F, -4.0F}));
+    EXPECT_EQ(TweenMotion::bezier({{0.0F, 0.0F, 8.0F}})->evaluate(ground, Variant::fromVec3({8.0F, 0.0F, 0.0F}), 0.5F).getVec3(), (math::Vec3{2.0F, 0.0F, 4.0F}));
+    const auto climb = TweenMotion::path({{0.0F, 0.0F, 10.0F}, {0.0F, 10.0F, 10.0F}}, false, false);
+    climb->prepare(ground, Variant::fromVec3({0.0F, 10.0F, 10.0F}));
+    EXPECT_FLOAT_EQ(climb->getDistance(ground, ground), 20.0F);
+    const Variant still = Variant::fromQuat(math::Quat::identity());
+    const auto look = [&climb, &still](float progress) { return TweenMotion::orientation(climb)->evaluate(still, still, progress).getQuat().rotate(math::Vec3::forward()); };
+    EXPECT_LT(math::Vec3::distance(look(0.25F), {0.0F, 0.0F, 1.0F}), 1e-3F);
+    EXPECT_LT(math::Vec3::distance(look(0.75F), {0.0F, 1.0F, 0.0F}), 1e-3F);
+    const Variant reach = Variant::fromVec3({1.0F, 1.0F, 1.0F});
+    EXPECT_GT(TweenMotion::shake(10, 0.0F, 7U)->evaluate(ground, reach, 0.1F).getVec3().getLength(), 0.5F);
+    EXPECT_NEAR(TweenMotion::shake(10, 0.0F, 7U)->evaluate(ground, reach, 1.0F).getVec3().getLength(), 0.0F, 1e-4F);
+
     // Shakes and punches return to the start, and a seed makes a shake repeatable.
     const auto shake = TweenMotion::shake(10, math::Math::kHalfPi, 7U);
     const auto sameShake = TweenMotion::shake(10, math::Math::kHalfPi, 7U);
