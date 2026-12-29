@@ -744,6 +744,11 @@ float haylen_text_smoothing(vec2 point, vec4 texels, vec4 steps, vec2 stretch) {
     return dot(abs(vec2(horizontal, vertical)), 1.0 / stretch);
 }
 
+// A color where a glyph covers a share of the pixel, whose every channel shrinks with the share when it holds its alpha already.
+vec4 haylen_covered(vec4 value, float share) {
+    return haylen_output_premultiply > 1.5 ? value * share : vec4(value.rgb, value.a * share);
+}
+
 // A glyph of a text atlas, which stores a signed distance field whose edge is 0.5, filled with the draw color and outlined with the flash color. The text program of the engine compiles once more with `HAYLEN_TEXT_PLAIN` for the glyphs without an outline, a synthetic bold or softness, which most text is, since a modest GPU does the work of the outline and the softness for every glyph that a branch would skip. A synthetic bold spreads the glyph along its baseline by a share of its quad to each side, the union of the glyph moved left and moved right, so its strokes widen while the gaps above and below them, such as the one between the dot of an i and its stem, stay as open as the font draws them. The softness widens the edge into a blur for soft shadows and glows. With the smoothing of the edge on screen the outline and the softness shrink together to stop a sixteenth of the field short of 0, which the border of the quad of the glyph reaches, so a glyph never shows its quad at any size. The fill covers the outline in premultiplied colors, so each coverage counts once, and the result returns to straight colors.
 vec4 haylen_text_at(vec2 at, vec4 texels, vec4 steps, vec2 stretch) {
     float distance = haylen_text_field(at, texels);
@@ -753,7 +758,7 @@ vec4 haylen_text_at(vec2 at, vec4 texels, vec4 steps, vec2 stretch) {
 #ifdef HAYLEN_SMALL
     return color * share;
 #else
-    return vec4(color.rgb, color.a * share);
+    return haylen_covered(color, share);
 #endif
 #else
     if (haylen_text_style.y > 0.0) {
@@ -764,7 +769,7 @@ vec4 haylen_text_at(vec2 at, vec4 texels, vec4 steps, vec2 stretch) {
 
     // A glyph without a visible outline and without softness is its fill alone.
     if (haylen_flash.a <= 0.0 && haylen_text_style.z <= 0.0) {
-        return vec4(color.rgb, color.a * smoothstep(0.5 - smoothing, 0.5 + smoothing, distance));
+        return haylen_covered(color, smoothstep(0.5 - smoothing, 0.5 + smoothing, distance));
     }
 
     float reach = haylen_text_style.x + haylen_text_style.z;
@@ -774,6 +779,11 @@ vec4 haylen_text_at(vec2 at, vec4 texels, vec4 steps, vec2 stretch) {
     float blur = smoothing + haylen_text_style.z * fit;
     float fill = smoothstep(0.5 - blur, 0.5 + blur, distance);
     float border = smoothstep(0.5 - outline - blur, 0.5 - outline + blur, distance);
+    if (haylen_output_premultiply > 1.5) {
+        vec4 inside = color * fill;
+        return inside + haylen_flash * border * (1.0 - inside.a);
+    }
+
     vec4 inner = vec4(color.rgb * color.a, color.a) * fill;
     vec4 outer = vec4(haylen_flash.rgb * haylen_flash.a, haylen_flash.a) * border;
     vec4 glyph = inner + outer * (1.0 - inner.a);
