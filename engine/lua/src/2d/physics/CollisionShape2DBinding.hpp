@@ -43,12 +43,15 @@ class CollisionShape2DBinding final {
     // Reads the placement of a child from the table at index, and a material or a filter of its own when the table holds any of its keys, whose other keys take their defaults. The table may hold no other keys than these and `extra`.
     [[nodiscard]] static haylen::physics2d::CollisionShape2D::Child readChild(lua_State* L, int index, std::shared_ptr<const haylen::physics2d::CollisionShape2D> shape, std::span<const std::string_view> extra = {});
 
+    // Reads the list of the children of a compound at the index, tables of a shape with the keys of `readChild`.
+    [[nodiscard]] static std::vector<haylen::physics2d::CollisionShape2D::Child> readChildren(lua_State* L, int index);
+
     // Pushes an outline as `{points, closed}`.
     static void pushOutline(lua_State* L, const haylen::physics2d::Body2D::Outline& outline);
 
   private:
     [[nodiscard]] static std::uint32_t readBits(lua_State* L, int index, std::string_view subject, std::string_view option);
-    static constexpr std::array<std::string_view, 1> kChainFields{"loop"};
+    static constexpr std::array<std::string_view, 2> kChainFields{"loop", "ghosts"};
     static constexpr std::array<std::string_view, 1> kShapeFields{"shape"};
 
     [[nodiscard]] static bool hasAnyField(lua_State* L, int index, std::span<const std::string_view> names);
@@ -71,6 +74,7 @@ class CollisionShape2DBinding final {
     static int getSecond(lua_State* L);
     static int getPoints(lua_State* L);
     static int isLoop(lua_State* L);
+    static int getGhosts(lua_State* L);
     static int getPieces(lua_State* L);
     static int getChildren(lua_State* L);
 };

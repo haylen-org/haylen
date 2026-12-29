@@ -73,7 +73,7 @@ class TileCollision2D final {
     void destroyLayer(std::uint32_t id);
     void destroyAll();
     void rebuildLayer(std::uint32_t id);
-    void traceCells(const tiled::Map2D::Change& change);
+    void fillCells(const tiled::Map2D::Change& change);
 
     // Places the collision shapes of the tile in a cell: the solid closed shapes of orthogonal maps as outlines that merge, and the others as shapes of the body.
     void fillCell(TileLayerCollision2D& tiles, int column, int row, std::uint32_t gid) const;

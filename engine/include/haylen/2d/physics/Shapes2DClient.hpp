@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `0bf0b4eda258e96e1422c8656ca384cf228e45b7a2294ac32414d8a19dbb1acd`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `6c3f426ce49f36229920afb714833b5b209e2ae18ef6691e2c431bc7e8f620b7`.
 #pragma once
 
 #include <array>
@@ -48,6 +48,9 @@ class Shapes2DClient final {
         haylen::math::Vec2 first{};
         haylen::math::Vec2 second{};
         bool loop{};
+        bool ghosts{};
+        haylen::math::Vec2 before{};
+        haylen::math::Vec2 after{};
         std::uint32_t points{};
         std::uint32_t pieces{};
         std::uint32_t children{};
@@ -63,6 +66,9 @@ class Shapes2DClient final {
             result.first = haylen::core::ContractValues::toC(value.first);
             result.second = haylen::core::ContractValues::toC(value.second);
             result.loop = value.loop;
+            result.ghosts = value.ghosts;
+            result.before = haylen::core::ContractValues::toC(value.before);
+            result.after = haylen::core::ContractValues::toC(value.after);
             result.points = value.points;
             result.pieces = value.pieces;
             result.children = value.children;
@@ -76,6 +82,9 @@ class Shapes2DClient final {
             result.first = haylen::core::ContractValues::fromC(value.first);
             result.second = haylen::core::ContractValues::fromC(value.second);
             result.loop = value.loop;
+            result.ghosts = value.ghosts;
+            result.before = haylen::core::ContractValues::fromC(value.before);
+            result.after = haylen::core::ContractValues::fromC(value.after);
             result.points = value.points;
             result.pieces = value.pieces;
             result.children = value.children;
@@ -163,6 +172,9 @@ class Shapes2DClient final {
         haylen::math::Vec2 second{};
         std::span<const HaylenVec2> points{};
         bool loop{};
+        bool ghosts{};
+        haylen::math::Vec2 before{};
+        haylen::math::Vec2 after{};
         std::span<const HaylenPhysics2DShapes2DChild> children{};
         const HaylenStruct* next = nullptr;
 
@@ -178,6 +190,9 @@ class Shapes2DClient final {
             result.points = value.points.data();
             result.pointsCount = value.points.size();
             result.loop = value.loop;
+            result.ghosts = value.ghosts;
+            result.before = haylen::core::ContractValues::toC(value.before);
+            result.after = haylen::core::ContractValues::toC(value.after);
             result.children = value.children.data();
             result.childrenCount = value.children.size();
             return result;
@@ -191,6 +206,9 @@ class Shapes2DClient final {
             result.second = haylen::core::ContractValues::fromC(value.second);
             result.points = value.pointsCount == 0 ? std::span<const HaylenVec2>() : std::span<const HaylenVec2>(value.points, value.pointsCount);
             result.loop = value.loop;
+            result.ghosts = value.ghosts;
+            result.before = haylen::core::ContractValues::fromC(value.before);
+            result.after = haylen::core::ContractValues::fromC(value.after);
             result.children = value.childrenCount == 0 ? std::span<const HaylenPhysics2DShapes2DChild>() : std::span<const HaylenPhysics2DShapes2DChild>(value.children, value.childrenCount);
             result.next = value.header.next;
             return result;

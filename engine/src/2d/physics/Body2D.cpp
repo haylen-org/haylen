@@ -1,7 +1,11 @@
 #include "haylen/2d/physics/Body2D.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -318,28 +322,45 @@ std::size_t Body2D::getChildCount() const {
     return readCompound().children.size();
 }
 
-// The parts of the other children stay, so their contacts go on.
 std::size_t Body2D::addChild(const CollisionShape2D::Child& child) {
-    CollisionShape2D::Compound compound = readCompound();
-    const std::size_t index = compound.children.size();
-    compound.children.push_back(child);
+    return changeChildren({}, std::span(&child, 1));
+}
+
+void Body2D::removeChild(std::size_t index) {
+    if (index >= readCompound().children.size()) {
+        throw std::out_of_range("The physics body has no child at that index.");
+    }
+
+    const auto removed = static_cast<std::uint32_t>(index);
+    static_cast<void>(changeChildren(std::span(&removed, 1), {}));
+}
+
+// The parts of the children that stay keep their contacts.
+std::size_t Body2D::changeChildren(std::span<const std::uint32_t> removed, std::span<const CollisionShape2D::Child> added) {
+    CollisionShape2D::Compound held = readCompound();
+    if (!removed.empty() && (removed.back() >= held.children.size() || std::ranges::adjacent_find(removed, std::greater_equal{}) != removed.end())) {
+        throw std::out_of_range("The children to take out of a physics body are indices of its children, each once.");
+    }
+
+    CollisionShape2D::Compound compound;
+    compound.children.reserve(held.children.size() - removed.size() + added.size());
+    auto next = removed.begin();
+    for (std::size_t index = 0; index < held.children.size(); ++index) {
+        if (next != removed.end() && *next == index) {
+            ++next;
+        } else {
+            compound.children.push_back(std::move(held.children[index]));
+        }
+    }
+
+    const std::size_t first = compound.children.size();
+    compound.children.insert(compound.children.end(), added.begin(), added.end());
     const std::shared_ptr<const CollisionShape2D> shape = CollisionShape2D::make(std::move(compound));
 
     Simulation2D& simulation = world->changeSimulation();
     ValueValidator2D::checkSensorChains(shape.get(), simulation.getBodyShape(id).sensor);
-    simulation.addChild(id, shape);
-    return index;
-}
-
-// The parts of the children after the removed one move down by one index, so their contacts go on.
-void Body2D::removeChild(std::size_t index) {
-    CollisionShape2D::Compound compound = readCompound();
-    if (index >= compound.children.size()) {
-        throw std::out_of_range("The physics body has no child at that index.");
-    }
-
-    compound.children.erase(compound.children.begin() + static_cast<std::ptrdiff_t>(index));
-    world->changeSimulation().removeChild(id, CollisionShape2D::make(std::move(compound)), index);
+    simulation.changeChildren(id, shape, removed, added.size());
+    return first;
 }
 
 PhysicsMaterial2D Body2D::getMaterial() const {

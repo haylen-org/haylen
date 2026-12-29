@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <utility>
 
+#include "2d/physics/OutlineJoiner2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
@@ -71,14 +72,7 @@ std::vector<lighting2d::Occluder2D> BodyOccluders2D::build(const PhysicsWorld2D&
         occluders.push_back(std::move(occluder));
     }
 
-    // A chain that returns to its start is a loop.
-    for (lighting2d::Occluder2D& occluder : occluders) {
-        if (!occluder.closed && occluder.points.size() > 3 && occluder.points.front() == occluder.points.back()) {
-            occluder.points.pop_back();
-            occluder.closed = true;
-        }
-    }
-
+    OutlineJoiner2D::join(occluders);
     return occluders;
 }
 

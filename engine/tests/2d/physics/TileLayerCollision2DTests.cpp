@@ -230,7 +230,9 @@ TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
 
     const std::vector<CollisionShape2D::Kind> kept = kinds();
     EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Box), 1);
-    EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Chain), 11);
+
+    // The floor right of the hole reaches over the line between two blocks, where its outline is cut into two chains.
+    EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Chain), 12);
 }
 
 // Ground full of small caves takes one new shape for a tile that the player digs, and the shapes of the other caves stay with their contacts.
@@ -261,6 +263,43 @@ TEST_F(TileLayerCollision2DTest, KeepsTheOutlinesThatADugTileLeavesAsTheyWere) {
     const std::vector<const CollisionShape2D*> wider = shapes();
     EXPECT_EQ(wider.size(), 27U);
     EXPECT_EQ(std::ranges::count_if(after, [&wider](const CollisionShape2D* shape) { return std::ranges::find(wider, shape) != wider.end(); }), 26);
+}
+
+// The crates that sleep on a long ground sleep on without a word while the player digs far from them, and only what stands near the hole hears it.
+TEST_F(TileLayerCollision2DTest, LeavesWhatRestsFarFromADugTileAsleep) {
+    for (int row = 10; row < 14; ++row) {
+        fillRow(row, 0, 199);
+    }
+    collision.update();
+    const std::vector<Body2D::Outline> whole = outlines();
+    ASSERT_EQ(whole.size(), 1U);
+    EXPECT_TRUE(whole.front().closed);
+
+    std::vector<Body2D> crates;
+    const std::shared_ptr<const CollisionShape2D> box = CollisionShape2D::make(CollisionShape2D::Box{{24.0F, 24.0F}});
+    for (const int column : {10, 80, 100, 150, 190}) {
+        crates.push_back(world.addBody({.shape = box, .position = {(static_cast<float>(column) + 0.5F) * kCell, 10.0F * kCell - 13.0F}}));
+    }
+    for (int step = 0; step < 180; ++step) {
+        world.step(1.0F / 60.0F);
+    }
+    ASSERT_EQ(world.getActiveBodyCount(), 0U);
+
+    std::vector<std::uint64_t> told;
+    collision.setCell(100, 10, {});
+    collision.update();
+    for (int step = 0; step < 60; ++step) {
+        world.step(1.0F / 60.0F);
+        for (const ContactEvent2D& contact : world.getContactBegins()) {
+            told.insert(told.end(), {contact.first.getId(), contact.second.getId()});
+        }
+    }
+
+    EXPECT_GT(crates[2].getPosition().y, 10.0F * kCell);
+    for (const std::size_t far : {std::size_t{0}, std::size_t{1}, std::size_t{3}, std::size_t{4}}) {
+        EXPECT_FALSE(crates[far].isAwake()) << far;
+        EXPECT_EQ(std::ranges::count(told, crates[far].getId()), 0) << far;
+    }
 }
 
 TEST_F(TileLayerCollision2DTest, RemovesTheSeparateChildrenOfACellThatChanges) {

@@ -97,6 +97,7 @@ class Body2DBinding final {
     static int getChildCount(lua_State* L);
     static int addChild(lua_State* L);
     static int removeChild(lua_State* L);
+    static int changeChildren(lua_State* L);
     template <float haylen::physics2d::PhysicsMaterial2D::* Field> static int getMaterial(lua_State* L);
     template <float haylen::physics2d::PhysicsMaterial2D::* Field> static int setMaterial(lua_State* L);
     static int getOneWay(lua_State* L);

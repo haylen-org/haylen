@@ -216,13 +216,9 @@ void LentSimulation2D::setBodyShape(HaylenHandle body, const Simulation2DClient:
     core::ContractError::asInvalidResult([this, body, &received] { simulation->setBodyShape(body, received); });
 }
 
-void LentSimulation2D::addChild(HaylenHandle body, HaylenHandle compound) {
+void LentSimulation2D::changeChildren(HaylenHandle body, HaylenHandle compound, std::span<const std::uint32_t> removed, std::uint32_t added) {
     const std::shared_ptr<const CollisionShape2D> received = shapes.find(compound);
-    core::ContractError::asInvalidResult([this, body, &received] { simulation->addChild(body, received); });
-}
-
-void LentSimulation2D::removeChild(HaylenHandle body, HaylenHandle compound, std::uint32_t index) noexcept {
-    simulation->removeChild(body, shapes.find(compound), index);
+    core::ContractError::asInvalidResult([this, body, &received, removed, added] { simulation->changeChildren(body, received, removed, added); });
 }
 
 void LentSimulation2D::collectOverlaps(HaylenHandle body, HaylenSink sink) noexcept {

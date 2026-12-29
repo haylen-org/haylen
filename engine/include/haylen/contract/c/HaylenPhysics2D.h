@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `debd3240f1169b0cb71609472b8a8bca9db97f9e7d106c43c3c0007a9a5be8fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `19716b764bcb6fd628b7c2ca1e4a55eac7866ec3077cf7b9d25dbf422cb8c0f0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -787,6 +787,9 @@ typedef struct HaylenPhysics2DShapes2DShape {
     HaylenVec2 first;
     HaylenVec2 second;
     bool loop;
+    bool ghosts;
+    HaylenVec2 before;
+    HaylenVec2 after;
     uint32_t points;
     uint32_t pieces;
     uint32_t children;
@@ -831,6 +834,9 @@ typedef struct HaylenPhysics2DShapes2DOptions {
     const HaylenVec2* points;
     size_t pointsCount;
     bool loop;
+    bool ghosts;
+    HaylenVec2 before;
+    HaylenVec2 after;
     const HaylenPhysics2DShapes2DChild* children;
     size_t childrenCount;
 } HaylenPhysics2DShapes2DOptions;
@@ -1161,12 +1167,9 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     bool (*isDroppingThrough)(void* self, HaylenHandle body);
     // Builds the parts of a new shape or sensor flag of a body again, which give the body the mass of their density and area, or gives the parts it has a new material, filter or events, failing with `invalid` as `addBody` does and leaving the body with the shape it had.
     HaylenResult (*setBodyShape)(void* self, HaylenHandle body, const HaylenPhysics2DSimulation2DBodyShape* shape, HaylenError* error);
-    // Takes the compound of a body with one more child at its end, building only the parts of that child, so the contacts of the other children go on, failing with `invalid` as `addBody` does and leaving the body with the shape it had.
+    // Takes the compound of a body without the children at the removed indices and with new children at its end, destroying and building only the parts of those, so the contacts of the other children go on, whose indices move down to where they stand in the compound. It fails with `invalid` as `addBody` does and then leaves the body with the shape it had.
     // The pointer is null unless the backend names the capability `mutableCompounds`.
-    HaylenResult (*addChild)(void* self, HaylenHandle body, HaylenHandle compound, HaylenError* error);
-    // Takes the compound of a body without the child at the index, destroying only its parts, so the contacts of the other children go on.
-    // The pointer is null unless the backend names the capability `mutableCompounds`.
-    HaylenResult (*removeChild)(void* self, HaylenHandle body, HaylenHandle compound, uint32_t index, HaylenError* error);
+    HaylenResult (*changeChildren)(void* self, HaylenHandle body, HaylenHandle compound, const uint32_t* removed, size_t removedCount, uint32_t added, HaylenError* error);
     // Writes the bodies inside the sensor parts of a body now into the sink, each once.
     // The pointer is null unless the backend names the capability `contacts`.
     HaylenResult (*collectOverlaps)(void* self, HaylenHandle body, HaylenSink bodies, HaylenError* error);

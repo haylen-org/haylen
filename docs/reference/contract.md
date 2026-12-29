@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 529 of the contract.
+The engine follows version 530 of the contract.
 
 ## The context ai
 
@@ -12720,8 +12720,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `setDroppingThrough(body: handle<Body>, seconds: f32)` | Nothing | `any` | `unsupported` | Lets a body pass through every one-way platform for the time and wakes it, and through a platform it is still inside after that until it leaves it. **Capability `oneWayPlatforms`.** A backend that names it gives the function, and every other one leaves it out. |
 | `isDroppingThrough(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body passes through one-way platforms now. **Capability `oneWayPlatforms`.** A backend that names it gives the function, and every other one leaves it out. |
 | `setBodyShape(body: handle<Body>, shape: struct<BodyShape>)` | Nothing | `any` | `invalid`, `unsupported` | Builds the parts of a new shape or sensor flag of a body again, which give the body the mass of their density and area, or gives the parts it has a new material, filter or events, failing with `invalid` as `addBody` does and leaving the body with the shape it had. |
-| `addChild(body: handle<Body>, compound: handle<Shape>)` | Nothing | `any` | `invalid`, `unsupported` | Takes the compound of a body with one more child at its end, building only the parts of that child, so the contacts of the other children go on, failing with `invalid` as `addBody` does and leaving the body with the shape it had. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
-| `removeChild(body: handle<Body>, compound: handle<Shape>, index: u32)` | Nothing | `any` | `unsupported` | Takes the compound of a body without the child at the index, destroying only its parts, so the contacts of the other children go on. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
+| `changeChildren(body: handle<Body>, compound: handle<Shape>, removed: list<u32>, added: u32)` | Nothing | `any` | `invalid`, `unsupported` | Takes the compound of a body without the children at the removed indices and with new children at its end, destroying and building only the parts of those, so the contacts of the other children go on, whose indices move down to where they stand in the compound. It fails with `invalid` as `addBody` does and then leaves the body with the shape it had. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
 | `collectOverlaps(body: handle<Body>, bodies: sink<BodyEntry>)` | Nothing | `any` | `unsupported` | Writes the bodies inside the sensor parts of a body now into the sink, each once. **Capability `contacts`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getBodyBounds(body: handle<Body>)` | `rect` | `any` | None | Returns the bounds of the parts of a body in the world. |
 | `readBodyContacts(body: handle<Body>, contacts: sink<ContactFilter2D.Contact>)` | Nothing | `any` | `unsupported` | Writes the contacts of the parts of a body that touch now into the sink, each read from the body, which comes first. **Capability `contacts`.** A backend that names it gives the function, and every other one leaves it out. |
@@ -13709,6 +13708,9 @@ The geometry of a shape, of which its kind reads the fields that it has.
 | `first` | `vec2` | The first point of a capsule or a segment. |
 | `second` | `vec2` | The second point of a capsule or a segment. |
 | `loop` | `bool` | Whether a chain joins its last point to its first. |
+| `ghosts` | `bool` | Whether the outline of an open chain goes on with the points `before` and `after`, or else straight. |
+| `before` | `vec2` | The point of the outline before the first point of an open chain. |
+| `after` | `vec2` | The point of the outline after the last point of an open chain. |
 | `points` | `u32` | The points of a polygon or a chain, which `readPoints` writes. |
 | `pieces` | `u32` | The convex pieces of a polygon, which `readPiece` writes. |
 | `children` | `u32` | The children of a compound, which `getChild` returns. |
@@ -13749,6 +13751,9 @@ A new shape, of which its kind reads the fields that it has.
 | `second` | `vec2` | The second point of a capsule or a segment. |
 | `points` | `list<vec2>` | The points of a polygon or a chain. |
 | `loop` | `bool` | Whether a chain joins its last point to the first. |
+| `ghosts` | `bool` | Whether the outline of an open chain goes on with the points `before` and `after`, or else straight. |
+| `before` | `vec2` | The point of the outline before the first point of an open chain. |
+| `after` | `vec2` | The point of the outline after the last point of an open chain. |
 | `children` | `list<struct<Child>>` | The children of a compound, each a shape that `create` made with its own place. |
 
 ### `haylen.physics2d.Vehicles2D`

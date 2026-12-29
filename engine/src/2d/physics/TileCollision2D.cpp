@@ -205,7 +205,7 @@ void TileCollision2D::rebuildLayer(std::uint32_t id) {
     // clang-format on
 }
 
-void TileCollision2D::traceCells(const tiled::Map2D::Change& change) {
+void TileCollision2D::fillCells(const tiled::Map2D::Change& change) {
     const auto found = entries.find(change.layer);
     const tiled::Layer2D* layer = map->findLayerById(change.layer);
     if (found == entries.end() || found->second.tiles == nullptr || !found->second.body.isValid() || layer == nullptr) {
@@ -218,8 +218,6 @@ void TileCollision2D::traceCells(const tiled::Map2D::Change& change) {
             fillCell(tiles, column, row, layer->getGid(column, row));
         }
     }
-
-    tiles.update();
 }
 
 // Collision whose world was destroyed has nothing left to follow.
@@ -245,7 +243,7 @@ void TileCollision2D::update() {
     for (const tiled::Map2D::Change& change : *changes) {
         switch (change.kind) {
         case tiled::Map2D::Change::Kind::Cells:
-            traceCells(change);
+            fillCells(change);
             break;
         case tiled::Map2D::Change::Kind::Layer:
             rebuildLayer(change.layer);
@@ -253,6 +251,13 @@ void TileCollision2D::update() {
         case tiled::Map2D::Change::Kind::Removed:
             destroyLayer(change.layer);
             break;
+        }
+    }
+
+    // A layer traces its regions once for every cell that changed, such as those that an explosion takes.
+    for (auto& [id, entry] : entries) {
+        if (entry.tiles && entry.body.isValid()) {
+            entry.tiles->update();
         }
     }
 }

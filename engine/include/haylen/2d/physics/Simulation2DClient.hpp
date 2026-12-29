@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `787b0a1d41a90e97686be759e478e610ed9a752161fc845078156ac33c5ad46e`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `907074c621428fb06e1fc89a1d695f083c098574ad01aca08f57e21f1aa7dbbe`.
 #pragma once
 
 #include <array>
@@ -1474,7 +1474,7 @@ class Simulation2DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("oneWayPlatforms", capabilities.oneWayPlatforms, {{"setDroppingThrough", table->setDroppingThrough != nullptr}, {"isDroppingThrough", table->isDroppingThrough != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("mutableCompounds", capabilities.mutableCompounds, {{"addChild", table->addChild != nullptr}, {"removeChild", table->removeChild != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("mutableCompounds", capabilities.mutableCompounds, {{"changeChildren", table->changeChildren != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("contacts", capabilities.contacts, {{"collectOverlaps", table->collectOverlaps != nullptr}, {"readBodyContacts", table->readBodyContacts != nullptr}, {"isTouching", table->isTouching != nullptr}})) {
@@ -1793,22 +1793,13 @@ class Simulation2DClient final {
         failure.check(code, kName, "setBodyShape");
     }
 
-    void addChild(HaylenHandle body, HaylenHandle compound) const {
-        if (table->addChild == nullptr) {
+    void changeChildren(HaylenHandle body, HaylenHandle compound, std::span<const uint32_t> removed, std::uint32_t added) const {
+        if (table->changeChildren == nullptr) {
             throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
         }
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->addChild(self, body, compound, failure.getError());
-        failure.check(code, kName, "addChild");
-    }
-
-    void removeChild(HaylenHandle body, HaylenHandle compound, std::uint32_t index) const {
-        if (table->removeChild == nullptr) {
-            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The backend changes no children of a compound.");
-        }
-        haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->removeChild(self, body, compound, index, failure.getError());
-        failure.check(code, kName, "removeChild");
+        const HaylenResult code = table->changeChildren(self, body, compound, removed.data(), removed.size(), added, failure.getError());
+        failure.check(code, kName, "changeChildren");
     }
 
     void collectOverlaps(HaylenHandle body, HaylenSink bodies) const {

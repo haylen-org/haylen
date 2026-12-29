@@ -16,7 +16,7 @@
 
 namespace haylen::physics2d {
 
-// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into one region whose outlines become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. Changing a cell traces again only the regions it touches, and an outline that comes out as it was keeps its shape on the body with its contacts.
+// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into one region whose outlines become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. A change of cells traces again only the regions that they touch, each once, and an outline that comes out as it was keeps its shape on the body with its contacts.
 class TileLayerCollision2D final {
   public:
     // What a cell holds: whether its collision covers the whole cell, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the children that stay apart on the body, such as sensors, lines and one-way platforms.
@@ -42,10 +42,10 @@ class TileLayerCollision2D final {
         return regions.size() - freeRegions.size();
     }
 
-    // Replaces what a cell holds, adding the children it keeps apart to the body in place of those it kept before, and leaves the outlines around it for `update` to trace.
+    // Replaces what a cell holds, and leaves the body and the outlines around the cell for `update`.
     void setCell(int column, int row, Cell value);
 
-    // Traces the outlines of the regions whose cells changed since the last update into new chain loops.
+    // Traces the outlines of the regions whose cells changed since the last update into new chain loops, and gives the body them and the children that those cells keep apart in one change.
     void update();
 
   private:
@@ -81,6 +81,10 @@ class TileLayerCollision2D final {
     // Points of a traced outline that stray less than this many world units from a straight line are dropped.
     static constexpr float kStraightness = 0.001F;
 
+    // The cells across a block, at whose lines long outlines are cut, and the share of a cell within which a point counts as on such a line.
+    static constexpr int kBlock = 32;
+    static constexpr float kCutMargin = 0.0625F;
+
     // The steps along the grid of the sides of a cell in clockwise order on screen: east along the top, south along the right, west along the bottom and north along the left.
     static constexpr std::array<std::array<int, 2>, 4> kSteps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
 
@@ -94,15 +98,23 @@ class TileLayerCollision2D final {
     // Cells whose solid shapes may touch lie at most this many cells apart.
     [[nodiscard]] int getReach() const noexcept;
     void release(std::size_t index);
-    // Removes the children from the body and moves the index of every later child down to where it lands, which costs the children of the body and not the cells of the layer.
+    // Lists children that join the body or leave it with the next `changeBody`.
     void detach(std::vector<std::uint64_t>& children);
     void attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children);
+    void changeBody();
     void gather(std::int64_t seed);
 
-    // Gives the region the shape of an outline: the one of a region that is traced again when it has the same points, and a new one otherwise.
+    // Gives the region the shapes of an outline, whole or cut at the lines between the blocks.
     void place(math::Polygon2D::Outline points, Region& region);
-    [[nodiscard]] static std::uint64_t hash(std::span<const math::Vec2> points) noexcept;
-    [[nodiscard]] static std::span<const math::Vec2> getPoints(const CollisionShape2D& shape);
+    void placePieces(std::span<const math::Vec2> outline, Region& region);
+    [[nodiscard]] bool isOnBlockLine(math::Vec2 point) const noexcept;
+    [[nodiscard]] std::vector<math::Vec2> crossBlockLines(math::Vec2 from, math::Vec2 to) const;
+
+    // Gives the region a polygon or a chain: the one of a region that is traced again when it is the same, and a new one otherwise.
+    void place(CollisionShape2D::Geometry geometry, Region& region);
+    [[nodiscard]] static std::uint64_t hash(const CollisionShape2D::Geometry& geometry) noexcept;
+    [[nodiscard]] static bool isSame(const CollisionShape2D::Geometry& first, const CollisionShape2D::Geometry& second) noexcept;
+    [[nodiscard]] static std::span<const math::Vec2> getPoints(const CollisionShape2D::Geometry& geometry);
     // Traces full cells into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
     [[nodiscard]] std::vector<math::Polygon2D::Outline> traceFullCells(std::span<const std::int64_t> full) const;
     void build(Region& region);
@@ -119,8 +131,10 @@ class TileLayerCollision2D final {
     std::vector<std::size_t> freeRegions;
     std::vector<std::int64_t> changed;
 
-    // Every child that the layer added, in the order of their ids and of their indices alike.
+    // Every child that the layer added, in the order of their ids and of their indices alike, whose last ones wait in `arriving` to join the body, and the ids of the children that wait to leave it.
     std::vector<Attached> attached;
+    std::vector<CollisionShape2D::Child> arriving;
+    std::vector<std::uint64_t> departing;
     std::uint64_t nextChild = 1;
 
     // The children of the regions that an update traces again, by the hashes of their points, which leave the body when no outline takes them.

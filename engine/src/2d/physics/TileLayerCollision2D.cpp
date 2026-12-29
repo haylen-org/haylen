@@ -81,19 +81,13 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
 }
 
 void TileLayerCollision2D::attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children) {
-    attached.push_back({.id = nextChild, .index = static_cast<std::uint32_t>(body.addChild(child)), .shape = child.shape});
+    attached.push_back({.id = nextChild, .shape = child.shape});
+    arriving.push_back(child);
     children.push_back(nextChild++);
 }
 
 void TileLayerCollision2D::detach(std::vector<std::uint64_t>& children) {
-    for (const std::uint64_t child : children) {
-        auto place = std::ranges::lower_bound(attached, child, {}, &Attached::id);
-        body.removeChild(place->index);
-        for (place = attached.erase(place); place != attached.end(); ++place) {
-            --place->index;
-        }
-    }
-
+    departing.insert(departing.end(), children.begin(), children.end());
     children.clear();
 }
 
@@ -102,7 +96,7 @@ void TileLayerCollision2D::update() {
         return;
     }
 
-    // The regions near a changed cell may split or join, so they are traced again from all of their cells.
+    // The regions near a changed cell may split or join, so they are traced again from all of their cells, once however many of them changed.
     std::vector<std::int64_t> seeds;
     const int reach = getReach();
     for (const std::int64_t cell : changed) {
@@ -127,19 +121,57 @@ void TileLayerCollision2D::update() {
         gather(seed);
     }
 
-    std::vector<std::uint64_t> left;
     for (const auto& [points, child] : leaving) {
-        left.push_back(child);
+        departing.push_back(child);
     }
 
     leaving.clear();
-    detach(left);
+    changeBody();
+}
+
+// A child that came and went since the last change never reaches the body.
+void TileLayerCollision2D::changeBody() {
+    std::ranges::sort(departing);
+    std::vector<std::uint32_t> removed;
+    std::vector<CollisionShape2D::Child> added;
+    std::vector<Attached> kept;
+    kept.reserve(attached.size() - departing.size());
+    const std::size_t standing = attached.size() - arriving.size();
+    auto next = departing.begin();
+    for (std::size_t place = 0; place < attached.size(); ++place) {
+        Attached& child = attached[place];
+        const bool leaves = next != departing.end() && *next == child.id;
+        next += leaves ? 1 : 0;
+        if (place >= standing && !leaves) {
+            added.push_back(std::move(arriving[place - standing]));
+        } else if (place < standing && leaves) {
+            removed.push_back(child.index);
+        } else if (place < standing) {
+            child.index -= static_cast<std::uint32_t>(removed.size());
+        }
+
+        if (!leaves) {
+            kept.push_back(std::move(child));
+        }
+    }
+
+    departing.clear();
+    arriving.clear();
+    attached = std::move(kept);
+    if (removed.empty() && added.empty()) {
+        return;
+    }
+
+    auto index = static_cast<std::uint32_t>(body.changeChildren(removed, added));
+    for (std::size_t place = attached.size() - added.size(); place < attached.size(); ++place) {
+        attached[place].index = index++;
+    }
 }
 
 void TileLayerCollision2D::release(std::size_t index) {
     Region& region = regions[index];
     for (const std::uint64_t child : region.children) {
-        leaving.emplace(hash(getPoints(*std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape)), child);
+        leaving.emplace(hash(std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape->getGeometry()), child);
     }
 
     region.children.clear();
@@ -270,39 +302,143 @@ void TileLayerCollision2D::build(Region& region) {
     }
 }
 
-// An outline starts at the corner that the cells were gathered from, so it turns to its first corner from the top before it is compared.
+// An outline that stays within a block is one loop. A longer one is cut where it leaves a block into open chains that know how the outline goes on, so a change of a cell makes only the chains near it again, and what rests on the others sleeps on with its contacts.
 void TileLayerCollision2D::place(math::Polygon2D::Outline points, Region& region) {
+    const math::Vec2 block = cellSize * static_cast<float>(kBlock);
+    const math::Rect2D bounds = math::Geometry2D::bounds(points);
+    const math::Vec2 margin = cellSize * kCutMargin;
+    // clang-format off
+    const auto blockOf = [&](math::Vec2 point, math::Vec2 inset) {
+        const math::Vec2 place = (point - origin + inset) / block;
+        return math::Vec2{std::floor(place.x), std::floor(place.y)};
+    };
+    // clang-format on
+    if (blockOf(bounds.getMin(), margin) != blockOf(bounds.getMax(), -margin)) {
+        placePieces(points, region);
+        return;
+    }
+
+    // The outline starts at the corner that the cells were gathered from, so it turns to its first corner from the top before it is compared.
     std::ranges::rotate(points, std::ranges::min_element(points, [](math::Vec2 lhs, math::Vec2 rhs) { return lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x; }));
 
-    const auto [first, last] = leaving.equal_range(hash(points));
+    // A chain loop needs four corners, so a lone triangle stays a polygon.
+    if (points.size() == 3) {
+        place(CollisionShape2D::Polygon{.points = std::move(points)}, region);
+    } else {
+        place(CollisionShape2D::Chain{.points = std::move(points), .loop = true}, region);
+    }
+}
+
+void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, Region& region) {
+    std::vector<math::Vec2> points;
+    std::vector<std::size_t> cuts;
+    for (std::size_t index = 0; index < outline.size(); ++index) {
+        const math::Vec2 from = outline[index];
+        const math::Vec2 to = outline[(index + 1) % outline.size()];
+        if (isOnBlockLine(from)) {
+            cuts.push_back(points.size());
+        }
+
+        points.push_back(from);
+        for (const math::Vec2 crossing : crossBlockLines(from, to)) {
+            cuts.push_back(points.size());
+            points.push_back(crossing);
+        }
+    }
+
+    // Only the way that the outline takes past an end smooths the joint there, so the ghosts stand a cell away and stay when the outline changes farther off.
+    const float reach = std::min(cellSize.x, cellSize.y);
+    const std::size_t count = points.size();
+    // clang-format off
+    const auto ghostOf = [&](std::size_t end, std::size_t next) {
+        const math::Vec2 way = points[next % count] - points[end % count];
+        return points[end % count] + way * (reach / way.getLength());
+    };
+    // clang-format on
+    for (std::size_t index = 0; index < cuts.size(); ++index) {
+        const std::size_t first = cuts[index];
+        const std::size_t length = (cuts[(index + 1) % cuts.size()] + count - first - 1) % count + 1;
+        CollisionShape2D::Chain chain{.ghosts = CollisionShape2D::Chain::Ghosts{.before = ghostOf(first, first + count - 1), .after = ghostOf(first + length, first + length + 1)}};
+        chain.points.reserve(length + 1);
+        for (std::size_t step = 0; step <= length; ++step) {
+            chain.points.push_back(points[(first + step) % count]);
+        }
+
+        place(std::move(chain), region);
+    }
+}
+
+bool TileLayerCollision2D::isOnBlockLine(math::Vec2 point) const noexcept {
+    const math::Vec2 place = (point - origin) / (cellSize * static_cast<float>(kBlock));
+    const float margin = kCutMargin / static_cast<float>(kBlock);
+    return std::fabs(place.x - std::round(place.x)) <= margin || std::fabs(place.y - std::round(place.y)) <= margin;
+}
+
+// A crossing close to a corner or to another crossing is left out, since the segments of a chain need a length.
+std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, math::Vec2 to) const {
+    const math::Vec2 block = cellSize * static_cast<float>(kBlock);
+    const math::Vec2 way = to - from;
+    std::vector<std::pair<float, math::Vec2>> found;
+    // clang-format off
+    const auto cross = [&](float start, float length, float corner, float size, auto place) {
+        const float low = std::min(start, start + length);
+        const float high = std::max(start, start + length);
+        for (float line = std::ceil((low - corner) / size); corner + line * size < high; line += 1.0F) {
+            const float at = corner + line * size;
+            const float share = length != 0.0F ? (at - start) / length : 0.0F;
+            if (share > 0.0F && share < 1.0F) {
+                found.emplace_back(share, place(at, share));
+            }
+        }
+    };
+    // clang-format on
+    cross(from.x, way.x, origin.x, block.x, [&](float at, float share) { return math::Vec2{at, from.y + way.y * share}; });
+    cross(from.y, way.y, origin.y, block.y, [&](float at, float share) { return math::Vec2{from.x + way.x * share, at}; });
+    std::ranges::sort(found, {}, &std::pair<float, math::Vec2>::first);
+
+    const float gap = std::min(cellSize.x, cellSize.y) * kCutMargin;
+    std::vector<math::Vec2> crossings;
+    math::Vec2 last = from;
+    for (const auto& [share, point] : found) {
+        if (math::Vec2::distance(last, point) > gap && math::Vec2::distance(point, to) > gap) {
+            crossings.push_back(point);
+            last = point;
+        }
+    }
+
+    return crossings;
+}
+
+void TileLayerCollision2D::place(CollisionShape2D::Geometry geometry, Region& region) {
+    const auto [first, last] = leaving.equal_range(hash(geometry));
     for (auto kept = first; kept != last; ++kept) {
         const std::uint64_t child = kept->second;
-        if (std::ranges::equal(getPoints(*std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape), points)) {
+        if (isSame(std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape->getGeometry(), geometry)) {
             region.children.push_back(child);
             leaving.erase(kept);
             return;
         }
     }
 
-    // A chain loop needs four corners, so a lone triangle stays a polygon.
-    if (points.size() == 3) {
-        attach({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{.points = std::move(points)})}, region.children);
-    } else {
-        attach({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = std::move(points), .loop = true})}, region.children);
-    }
+    attach({.shape = CollisionShape2D::make(std::move(geometry))}, region.children);
 }
 
-std::uint64_t TileLayerCollision2D::hash(std::span<const math::Vec2> points) noexcept {
+std::uint64_t TileLayerCollision2D::hash(const CollisionShape2D::Geometry& geometry) noexcept {
     core::Fnv1a<std::uint64_t> value;
-    for (const math::Vec2 point : points) {
+    for (const math::Vec2 point : getPoints(geometry)) {
         value.mix(std::uint64_t{std::bit_cast<std::uint32_t>(point.x)} << 32U | std::bit_cast<std::uint32_t>(point.y));
     }
 
     return value.getValue();
 }
 
-std::span<const math::Vec2> TileLayerCollision2D::getPoints(const CollisionShape2D& shape) {
-    const CollisionShape2D::Geometry& geometry = shape.getGeometry();
+bool TileLayerCollision2D::isSame(const CollisionShape2D::Geometry& first, const CollisionShape2D::Geometry& second) noexcept {
+    const auto* chain = std::get_if<CollisionShape2D::Chain>(&first);
+    const auto* other = std::get_if<CollisionShape2D::Chain>(&second);
+    return (chain == nullptr) == (other == nullptr) && (chain == nullptr || (chain->loop == other->loop && chain->ghosts == other->ghosts)) && std::ranges::equal(getPoints(first), getPoints(second));
+}
+
+std::span<const math::Vec2> TileLayerCollision2D::getPoints(const CollisionShape2D::Geometry& geometry) {
     const auto* chain = std::get_if<CollisionShape2D::Chain>(&geometry);
     return chain != nullptr ? chain->points : std::get<CollisionShape2D::Polygon>(geometry).points;
 }

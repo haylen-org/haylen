@@ -991,25 +991,25 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
     }
 }
 
-void Simulation2D::addChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound) {
+// The new parts take indices past every old one until all of them stand, so a child that does not build takes the others back out.
+void Simulation2D::changeChildren(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::span<const std::uint32_t> removed, std::size_t added) {
     const std::vector<CollisionShape2D::Child>& children = std::get<CollisionShape2D::Compound>(compound->getGeometry()).children;
-    const auto index = static_cast<std::uint32_t>(children.size() - 1);
+    const std::size_t kept = children.size() - added;
+    const auto first = static_cast<std::uint32_t>(kept + removed.size());
     BodyParts2D parts(*this, id);
     try {
-        parts.buildChild(children.back(), index);
+        for (std::size_t child = 0; child < added; ++child) {
+            parts.buildChild(children[kept + child], first + static_cast<std::uint32_t>(child));
+        }
     } catch (...) {
-        parts.destroy(index);
+        parts.destroyFrom(first);
         throw;
     }
 
-    bodyShapes.at(id).shape = compound;
-    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
-}
+    if (!removed.empty()) {
+        parts.remove(removed);
+    }
 
-void Simulation2D::removeChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::size_t index) {
-    BodyParts2D parts(*this, id);
-    parts.destroy(static_cast<std::uint32_t>(index));
-    parts.renumber(static_cast<std::uint32_t>(index));
     bodyShapes.at(id).shape = compound;
     b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
 }

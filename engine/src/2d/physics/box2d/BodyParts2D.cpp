@@ -4,7 +4,9 @@
 #include <array>
 #include <stdexcept>
 #include <variant>
+#include <vector>
 
+#include "2d/physics/OutlineJoiner2D.hpp"
 #include "2d/physics/box2d/Converter2D.hpp"
 #include "2d/physics/box2d/Simulation2D.hpp"
 #include "haylen/math/Math.hpp"
@@ -304,10 +306,16 @@ void BodyParts2D::buildChain(const CollisionShape2D::Chain& chain, math::Vec2 po
     b2ChainDef def = b2DefaultChainDef();
     def.points = local.data();
     def.pointCount = static_cast<int>(local.size());
-    // Box2D smooths the contacts at the ends of an open chain with ghost points, which continue its first and last segments.
+    // Box2D smooths the contacts at the ends of an open chain with ghost points, which continue its first and last segments where the outline does not tell them or tells one too close to the end.
     if (!chain.loop) {
         def.ghost1 = b2Sub(b2MulSV(2.0F, local[0]), local[1]);
         def.ghost2 = b2Sub(b2MulSV(2.0F, local[local.size() - 1]), local[local.size() - 2]);
+        if (chain.ghosts) {
+            const std::array<math::Vec2, 2> given{chain.ghosts->before, chain.ghosts->after};
+            const std::vector<b2Vec2> ghosts = Converter2D::toLocalPoints(given, position, rotation, simulation.getScale());
+            def.ghost1 = b2Distance(ghosts[0], local.front()) > Converter2D::kLinearSlop ? ghosts[0] : def.ghost1;
+            def.ghost2 = b2Distance(ghosts[1], local.back()) > Converter2D::kLinearSlop ? ghosts[1] : def.ghost2;
+        }
     }
 
     def.materials = &shape.material;
@@ -327,30 +335,29 @@ void BodyParts2D::buildChain(const CollisionShape2D::Chain& chain, math::Vec2 po
     }
 }
 
-void BodyParts2D::destroy(std::uint32_t child) {
+void BodyParts2D::destroyFrom(std::uint32_t child) {
     std::vector<b2ShapeId> parts = read(id);
-    std::erase_if(parts, [child](b2ShapeId part) { return Converter2D::toChild(part) != child; });
+    std::erase_if(parts, [child](b2ShapeId part) { return Converter2D::toChild(part) < child; });
     destroyParts(parts);
 }
 
 // A chain goes as a whole once any of its segments is named.
 void BodyParts2D::destroyParts(std::span<const b2ShapeId> parts) {
-    std::vector<b2ChainId> chains;
+    std::vector<std::uint64_t> chains;
     for (const b2ShapeId part : parts) {
         simulation.oneWayShapes.erase(b2StoreShapeId(part));
-        if (b2Shape_GetType(part) != b2_chainSegmentShape) {
+        if (b2Shape_GetType(part) == b2_chainSegmentShape) {
+            chains.push_back(b2StoreChainId(b2Shape_GetParentChain(part)));
+        } else {
             b2DestroyShape(part, false);
-            continue;
-        }
-
-        const b2ChainId chain = b2Shape_GetParentChain(part);
-        if (std::ranges::none_of(chains, [chain](b2ChainId known) { return B2_ID_EQUALS(known, chain); })) {
-            chains.push_back(chain);
         }
     }
 
-    for (const b2ChainId chain : chains) {
-        b2DestroyChain(chain);
+    std::ranges::sort(chains);
+    const auto repeated = std::ranges::unique(chains);
+    chains.erase(repeated.begin(), repeated.end());
+    for (const std::uint64_t chain : chains) {
+        b2DestroyChain(b2LoadChainId(chain));
     }
 }
 
@@ -402,6 +409,7 @@ std::vector<Body2D::Outline> BodyParts2D::getOutlines(std::uint64_t body, float 
         }
     }
 
+    OutlineJoiner2D::join(outlines);
     return outlines;
 }
 
@@ -480,13 +488,23 @@ Body2D::Outline BodyParts2D::getChainOutline(b2ChainId chain, const b2Transform&
     return outline;
 }
 
-void BodyParts2D::renumber(std::uint32_t removed) {
+void BodyParts2D::remove(std::span<const std::uint32_t> children) {
+    std::vector<b2ShapeId> gone;
     for (const b2ShapeId part : read(id)) {
         const std::optional<std::uint32_t> child = Converter2D::toChild(part);
-        if (child && *child > removed) {
-            b2Shape_SetUserData(part, Converter2D::toUserData(*child - 1U));
+        if (!child) {
+            continue;
+        }
+
+        const auto after = std::ranges::lower_bound(children, *child);
+        if (after != children.end() && *after == *child) {
+            gone.push_back(part);
+        } else if (after != children.begin()) {
+            b2Shape_SetUserData(part, Converter2D::toUserData(*child - static_cast<std::uint32_t>(after - children.begin())));
         }
     }
+
+    destroyParts(gone);
 }
 
 } // namespace haylen::physics2d::box2d

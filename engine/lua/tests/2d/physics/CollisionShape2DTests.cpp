@@ -137,6 +137,8 @@ TEST_F(CollisionShape2DTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContactsRe
     EXPECT_EQ(lua("return shapeAt(100) .. ' ' .. shapeAt(200) .. ' ' .. shapeAt(300)"), "1 2 3");
     EXPECT_EQ(lua("rack:removeChild(1) return shapeAt(100) .. ' ' .. shapeAt(200) .. ' ' .. shapeAt(300) .. ' ' .. rack.childCount"), "nil 1 2 2");
     EXPECT_EQ(lua("world:addBody({position = {300, -40}, linearVelocity = {0, 300}, shape = physics2d.newCircle(5)}) run(30) return tostring(touched)"), "2");
+    EXPECT_EQ(lua("local first = rack:changeChildren({2, 1}, {{shape = physics2d.newCircle(10), position = {100, 0}}, {shape = physics2d.newCircle(10), position = {200, 0}}}) return first .. ' ' .. shapeAt(100) .. ' ' .. shapeAt(200) .. ' ' .. shapeAt(300) .. ' ' .. rack.childCount"), "1 1 2 nil 2");
+    EXPECT_NE(lua("rack:changeChildren({1, 1}, {})").find("The children to take out of a physics body are indices of its children, each once."), std::string::npos);
     EXPECT_NE(lua("rack:removeChild(5)").find("The 2D body has no child 5, since its children go from 1 to 2."), std::string::npos);
     EXPECT_NE(lua("rack:addChild(physics2d.newBox({10, 10}), {offsetX = 1})").find("Unknown option \"offsetX\"."), std::string::npos);
     EXPECT_NE(lua("rack:addChild(physics2d.newCompound({}))").find("A child of a physics compound cannot be a compound."), std::string::npos);
@@ -151,6 +153,9 @@ TEST_F(CollisionShape2DTest, RefusesShapesThatCannotCollide) {
     EXPECT_NE(lua("physics2d.newPolygon({{0, 0}, {10, 0}})").find("A physics polygon needs at least three points."), std::string::npos);
     EXPECT_NE(lua("physics2d.newPolygon({{0, 0}, {10, 0}, {20, 0}})").find("A physics polygon needs an outline with an area."), std::string::npos);
     EXPECT_NE(lua("physics2d.newChain({{0, 0}, {10, 0}, {10, 10}}, {loop = true})").find("A physics chain needs at least four points for a loop and two for an open chain."), std::string::npos);
+    EXPECT_EQ(lua("local part = physics2d.newChain({{0, 0}, {10, 0}}, {ghosts = {{-10, 5}, {20, 5}}}) return part.ghosts[1].x .. ' ' .. part.ghosts[2].x .. ' ' .. tostring(physics2d.newCircle(1).ghosts)"), "-10.0 20.0 nil");
+    EXPECT_NE(lua("physics2d.newChain({{0, 0}, {10, 0}}, {ghosts = {{0, 0}}})").find("The \"ghosts\" of a physics chain are two points, the one before its first point and the one after its last."), std::string::npos);
+    EXPECT_NE(lua("physics2d.newChain({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, {loop = true, ghosts = {{0, 0}, {1, 1}}})").find("Only an open physics chain takes ghosts, since a loop goes on with its own points."), std::string::npos);
     EXPECT_NE(lua("physics2d.newChain({{0, 0}, {10, 0}}, {closed = true})").find("Unknown option \"closed\"."), std::string::npos);
     EXPECT_NE(lua("physics2d.newCompound({{shape = physics2d.newCompound({})}})").find("A child of a physics compound cannot be a compound. List its children in the compound instead."), std::string::npos);
     EXPECT_NE(lua("physics2d.newCompound({{position = {0, 0}}})").find("haylen.CollisionShape2D expected"), std::string::npos);

@@ -93,6 +93,14 @@ void CollisionShape2D::checkChain(const Chain& chain) {
         requireFinite("A physics chain needs finite points.", point);
     }
 
+    if (chain.ghosts) {
+        requireFinite("The ghosts of a physics chain need finite points.", chain.ghosts->before);
+        requireFinite("The ghosts of a physics chain need finite points.", chain.ghosts->after);
+        if (chain.loop) {
+            throw std::invalid_argument("Only an open physics chain takes ghosts, since a loop goes on with its own points.");
+        }
+    }
+
     if (chain.points.size() < (chain.loop ? 4U : 2U)) {
         throw std::invalid_argument("A physics chain needs at least four points for a loop and two for an open chain.");
     }

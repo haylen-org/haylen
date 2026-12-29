@@ -73,8 +73,7 @@ class LentSimulation2D final : public Simulation2DProvider {
     void setDroppingThrough(HaylenHandle body, float seconds) noexcept override;
     [[nodiscard]] bool isDroppingThrough(HaylenHandle body) noexcept override;
     void setBodyShape(HaylenHandle body, const Simulation2DClient::BodyShape& shape) override;
-    void addChild(HaylenHandle body, HaylenHandle compound) override;
-    void removeChild(HaylenHandle body, HaylenHandle compound, std::uint32_t index) noexcept override;
+    void changeChildren(HaylenHandle body, HaylenHandle compound, std::span<const std::uint32_t> removed, std::uint32_t added) override;
     void collectOverlaps(HaylenHandle body, HaylenSink sink) noexcept override;
     [[nodiscard]] math::Rect2D getBodyBounds(HaylenHandle body) noexcept override;
     void readBodyContacts(HaylenHandle body, HaylenSink sink) noexcept override;

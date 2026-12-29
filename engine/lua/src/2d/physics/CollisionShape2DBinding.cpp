@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -160,13 +161,22 @@ int CollisionShape2DBinding::newPolygon(lua_State* L) {
     return make(L, CollisionShape2D::Polygon{.points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1)});
 }
 
-// Makes a chain with `newChain(points[, {loop}])`, an open one unless `loop` closes it.
+// Makes a chain with `newChain(points[, {loop, ghosts}])`, an open one unless `loop` closes it, whose outline goes on with the two ghosts.
 int CollisionShape2DBinding::newChain(lua_State* L) {
     CollisionShape2D::Chain chain{.points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 1)};
     if (!lua_isnoneornil(L, 2)) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kChainFields});
         fields.read("loop", chain.loop);
+        std::optional<std::vector<haylen::math::Vec2>> ghosts;
+        fields.read("ghosts", ghosts);
+        if (ghosts) {
+            if (ghosts->size() != 2) {
+                throw std::invalid_argument("The \"ghosts\" of a physics chain are two points, the one before its first point and the one after its last.");
+            }
+
+            chain.ghosts = CollisionShape2D::Chain::Ghosts{.before = ghosts->front(), .after = ghosts->back()};
+        }
     }
 
     return make(L, std::move(chain));
@@ -174,22 +184,26 @@ int CollisionShape2DBinding::newChain(lua_State* L) {
 
 // Makes a compound with `newCompound(children)`, whose children are tables `{shape, position, rotation, sensor}` that may give a material or a filter of their own with the keys of body options.
 int CollisionShape2DBinding::newCompound(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    const auto count = static_cast<std::size_t>(lua_rawlen(L, 1));
-    CollisionShape2D::Compound compound;
-    compound.children.reserve(count);
+    return make(L, CollisionShape2D::Compound{.children = readChildren(L, 1)});
+}
+
+std::vector<CollisionShape2D::Child> CollisionShape2DBinding::readChildren(lua_State* L, int index) {
+    luaL_checktype(L, index, LUA_TTABLE);
+    const auto count = static_cast<std::size_t>(lua_rawlen(L, index));
+    std::vector<CollisionShape2D::Child> children;
+    children.reserve(count);
     for (std::size_t item = 1; item <= count; ++item) {
-        lua_rawgeti(L, 1, static_cast<lua_Integer>(item));
+        lua_rawgeti(L, index, static_cast<lua_Integer>(item));
         lua::Table::requireItemType(L, "children", static_cast<lua_Integer>(item), LUA_TTABLE);
         const int entry = lua_gettop(L);
         lua_getfield(L, entry, "shape");
         std::shared_ptr<const CollisionShape2D> shape = check(L, -1);
         lua_pop(L, 1);
-        compound.children.push_back(readChild(L, entry, std::move(shape), kShapeFields));
+        children.push_back(readChild(L, entry, std::move(shape), kShapeFields));
         lua_pop(L, 1);
     }
 
-    return make(L, std::move(compound));
+    return children;
 }
 
 int CollisionShape2DBinding::getKind(lua_State* L) {
@@ -277,6 +291,18 @@ int CollisionShape2DBinding::isLoop(lua_State* L) {
     }
 
     lua::Stack::push(L, chain->loop);
+    return 1;
+}
+
+// Lists the points that the outline of an open chain goes on with before its first point and after its last, or nothing.
+int CollisionShape2DBinding::getGhosts(lua_State* L) {
+    const auto* chain = std::get_if<CollisionShape2D::Chain>(&check(L, 1)->getGeometry());
+    if (chain == nullptr || !chain->ghosts) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::Stack::push(L, std::vector{chain->ghosts->before, chain->ghosts->after});
     return 1;
 }
 
@@ -373,7 +399,7 @@ void CollisionShape2DBinding::addFunctions(lua_State* L) {
 }
 
 void CollisionShape2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<const CollisionShape2D>(L).property("kind", &lua::Binding::native<&getKind>).property("radius", &lua::Binding::native<&getRadius>).property("size", &lua::Binding::native<&getSize>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("points", &lua::Binding::native<&getPoints>).property("loop", &lua::Binding::native<&isLoop>).property("pieces", &lua::Binding::native<&getPieces>).property("children", &lua::Binding::native<&getChildren>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<const CollisionShape2D>>).install();
+    lua::ClassBuilder<const CollisionShape2D>(L).property("kind", &lua::Binding::native<&getKind>).property("radius", &lua::Binding::native<&getRadius>).property("size", &lua::Binding::native<&getSize>).property("first", &lua::Binding::native<&getFirst>).property("second", &lua::Binding::native<&getSecond>).property("points", &lua::Binding::native<&getPoints>).property("loop", &lua::Binding::native<&isLoop>).property("ghosts", &lua::Binding::native<&getGhosts>).property("pieces", &lua::Binding::native<&getPieces>).property("children", &lua::Binding::native<&getChildren>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<const CollisionShape2D>>).install();
 }
 
 } // namespace haylen::lua::physics2d

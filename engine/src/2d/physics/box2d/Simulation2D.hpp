@@ -96,8 +96,7 @@ class Simulation2D final : public physics2d::Simulation2D {
         return bodyShapes.at(id);
     }
     void setBodyShape(BodyId id, const BodyShape& value) override;
-    void addChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound) override;
-    void removeChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::size_t index) override;
+    void changeChildren(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::span<const std::uint32_t> removed, std::size_t added) override;
     void collectOverlaps(BodyId id, std::vector<BodyId>& bodies) const override;
     [[nodiscard]] math::Rect2D getBodyBounds(BodyId id) const override;
     void readBodyContacts(BodyId id, std::vector<Contact>& contacts) const override;

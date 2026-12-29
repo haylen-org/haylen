@@ -52,10 +52,18 @@ class CollisionShape2D final {
         std::vector<math::Vec2> points{};
     };
 
-    // A one-sided chain of segments, which suits terrain outlines because bodies slide over its joints without catching. Each segment collides on its left as seen on screen when walking from one point to the next, so a loop listed counter-clockwise on screen holds bodies inside it. A loop closes the outline and needs at least four points, and an open chain needs at least two and collides along every segment between them. A chain never is a sensor.
+    // A one-sided chain of segments, which suits terrain outlines because bodies slide over its joints without catching. Each segment collides on its left as seen on screen when walking from one point to the next, so a loop listed counter-clockwise on screen holds bodies inside it. A loop closes the outline and needs at least four points, and an open chain needs at least two and collides along every segment between them. The ghosts are the points that a longer outline goes on with before the first point and after the last one of an open chain, so bodies slide over the joints of the chains that share an outline, while an open chain without them goes on straight. A chain never is a sensor.
     struct Chain {
+        struct Ghosts {
+            math::Vec2 before{};
+            math::Vec2 after{};
+
+            [[nodiscard]] friend bool operator==(const Ghosts&, const Ghosts&) noexcept = default;
+        };
+
         std::vector<math::Vec2> points{};
         bool loop = false;
+        std::optional<Ghosts> ghosts{};
     };
 
     // A part of a compound, placed in the space of the compound, which takes the material, filter and sensor flag of the body for each one it leaves unset.

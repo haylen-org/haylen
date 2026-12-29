@@ -314,11 +314,8 @@ class Simulation2D {
     // Builds the parts of a new shape or sensor flag again, which give the body the mass of their density and area, or gives the parts it has a new material, filter or events. Throws `std::invalid_argument` as `addBody` does, and leaves the body with the shape it had.
     virtual void setBodyShape(BodyId id, const BodyShape& value) = 0;
 
-    // Takes the compound of the body with one more child at its end, building only the parts of that child, so the contacts of the other children go on. Throws `std::invalid_argument` as `addBody` does, and leaves the body with the shape it had.
-    virtual void addChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound) = 0;
-
-    // Takes the compound of the body without the child at the index, destroying only its parts, so the contacts of the other children go on.
-    virtual void removeChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::size_t index) = 0;
+    // Takes the compound of the body without the children at the removed indices, in ascending order, and with as many new children at its end as `added` tells, destroying and building only the parts of those, so the contacts of the other children go on. Throws `std::invalid_argument` as `addBody` does, and leaves the body with the shape it had.
+    virtual void changeChildren(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::span<const std::uint32_t> removed, std::size_t added) = 0;
 
     // Fills `bodies` with the bodies inside the sensor parts of the body now, each once, after clearing it.
     virtual void collectOverlaps(BodyId id, std::vector<BodyId>& bodies) const = 0;

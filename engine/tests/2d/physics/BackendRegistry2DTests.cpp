@@ -209,10 +209,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             void setBodyShape(BodyId, const BodyShape&) override {
                 throw std::logic_error(kUnused);
             }
-            void addChild(BodyId, const std::shared_ptr<const CollisionShape2D>&) override {
-                throw std::logic_error(kUnused);
-            }
-            void removeChild(BodyId, const std::shared_ptr<const CollisionShape2D>&, std::size_t) override {
+            void changeChildren(BodyId, const std::shared_ptr<const CollisionShape2D>&, std::span<const std::uint32_t>, std::size_t) override {
                 throw std::logic_error(kUnused);
             }
             void collectOverlaps(BodyId, std::vector<BodyId>& bodies) const override {

@@ -32,14 +32,14 @@ class BodyParts2D final {
     void build();
     void buildChild(const CollisionShape2D::Child& child, std::uint32_t index);
 
-    // Destroys the parts of one child.
-    void destroy(std::uint32_t child);
+    // Destroys the parts of the child at the index and of every one after it.
+    void destroyFrom(std::uint32_t child);
 
     // Gives the one part of the body the geometry of another shape and returns whether it could, which needs a body of one part and a shape that is a circle, a box, a capsule or one convex polygon. The part stays the same one with its contacts, and a part that has the geometry already stays untouched.
     [[nodiscard]] bool reshape(const CollisionShape2D& shape);
 
-    // Moves the parts of the children after a removed one down by one index.
-    void renumber(std::uint32_t removed);
+    // Destroys the parts of the children at the indices, in ascending order, and moves the parts of the others down to the indices that they take without them.
+    void remove(std::span<const std::uint32_t> children);
 
     // Applies the material, filter and events of the body to every part that takes no value of its own child.
     void update();

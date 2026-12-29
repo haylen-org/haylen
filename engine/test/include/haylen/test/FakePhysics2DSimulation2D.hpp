@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `2f40e8cce78da73fb4c870a66b81a424b77d90fcb38de4e56b2d7b90e52fb60b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7c4fd7e6cb7bc3e01e65c37a6cb93fbe3d0281b741ea3017d7b855a03952918d`.
 #pragma once
 
 #include <functional>
@@ -56,8 +56,7 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<void(HaylenHandle body, float seconds)> setDroppingThrough;
         std::function<bool(HaylenHandle body)> isDroppingThrough;
         std::function<void(HaylenHandle body, const haylen::physics2d::Simulation2DClient::BodyShape& shape)> setBodyShape;
-        std::function<void(HaylenHandle body, HaylenHandle compound)> addChild;
-        std::function<void(HaylenHandle body, HaylenHandle compound, std::uint32_t index)> removeChild;
+        std::function<void(HaylenHandle body, HaylenHandle compound, std::span<const uint32_t> removed, std::uint32_t added)> changeChildren;
         std::function<void(HaylenHandle body, HaylenSink bodies)> collectOverlaps;
         std::function<haylen::math::Rect2D(HaylenHandle body)> getBodyBounds;
         std::function<void(HaylenHandle body, HaylenSink contacts)> readBodyContacts;
@@ -451,22 +450,13 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         }
     }
 
-    void addChild(HaylenHandle body, HaylenHandle compound) override {
-        calls.emplace_back("addChild");
-        if (answers.addChild) {
-            answers.addChild(body, compound);
+    void changeChildren(HaylenHandle body, HaylenHandle compound, std::span<const uint32_t> removed, std::uint32_t added) override {
+        calls.emplace_back("changeChildren");
+        if (answers.changeChildren) {
+            answers.changeChildren(body, compound, removed, added);
             return;
         }
-        haylen::physics2d::Simulation2DProvider::addChild(body, compound);
-    }
-
-    void removeChild(HaylenHandle body, HaylenHandle compound, std::uint32_t index) override {
-        calls.emplace_back("removeChild");
-        if (answers.removeChild) {
-            answers.removeChild(body, compound, index);
-            return;
-        }
-        haylen::physics2d::Simulation2DProvider::removeChild(body, compound, index);
+        haylen::physics2d::Simulation2DProvider::changeChildren(body, compound, removed, added);
     }
 
     void collectOverlaps(HaylenHandle body, HaylenSink bodies) override {

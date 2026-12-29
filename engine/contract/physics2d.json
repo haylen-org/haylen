@@ -2682,8 +2682,8 @@
           ]
         },
         {
-          "name": "addChild",
-          "documentation": "Takes the compound of a body with one more child at its end, building only the parts of that child, so the contacts of the other children go on, failing with `invalid` as `addBody` does and leaving the body with the shape it had.",
+          "name": "changeChildren",
+          "documentation": "Takes the compound of a body without the children at the removed indices and with new children at its end, destroying and building only the parts of those, so the contacts of the other children go on, whose indices move down to where they stand in the compound. It fails with `invalid` as `addBody` does and then leaves the body with the shape it had.",
           "capability": "mutableCompounds",
           "thread": "any",
           "errors": [
@@ -2699,33 +2699,17 @@
             {
               "name": "compound",
               "type": "handle<Shape>",
-              "documentation": "The compound with the new child."
-            }
-          ]
-        },
-        {
-          "name": "removeChild",
-          "documentation": "Takes the compound of a body without the child at the index, destroying only its parts, so the contacts of the other children go on.",
-          "capability": "mutableCompounds",
-          "thread": "any",
-          "errors": [
-            "unsupported"
-          ],
-          "parameters": [
-            {
-              "name": "body",
-              "type": "handle<Body>",
-              "documentation": "The body."
+              "documentation": "The compound after the change."
             },
             {
-              "name": "compound",
-              "type": "handle<Shape>",
-              "documentation": "The compound without the child."
+              "name": "removed",
+              "type": "list<u32>",
+              "documentation": "The indices that the removed children had, in ascending order."
             },
             {
-              "name": "index",
+              "name": "added",
               "type": "u32",
-              "documentation": "The index that the child had."
+              "documentation": "How many children at the end of the compound are new."
             }
           ]
         },
@@ -6394,6 +6378,21 @@
               "documentation": "Whether a chain joins its last point to its first."
             },
             {
+              "name": "ghosts",
+              "type": "bool",
+              "documentation": "Whether the outline of an open chain goes on with the points `before` and `after`, or else straight."
+            },
+            {
+              "name": "before",
+              "type": "vec2",
+              "documentation": "The point of the outline before the first point of an open chain."
+            },
+            {
+              "name": "after",
+              "type": "vec2",
+              "documentation": "The point of the outline after the last point of an open chain."
+            },
+            {
               "name": "points",
               "type": "u32",
               "documentation": "The points of a polygon or a chain, which `readPoints` writes."
@@ -6505,6 +6504,21 @@
               "name": "loop",
               "type": "bool",
               "documentation": "Whether a chain joins its last point to the first."
+            },
+            {
+              "name": "ghosts",
+              "type": "bool",
+              "documentation": "Whether the outline of an open chain goes on with the points `before` and `after`, or else straight."
+            },
+            {
+              "name": "before",
+              "type": "vec2",
+              "documentation": "The point of the outline before the first point of an open chain."
+            },
+            {
+              "name": "after",
+              "type": "vec2",
+              "documentation": "The point of the outline after the last point of an open chain."
             },
             {
               "name": "children",

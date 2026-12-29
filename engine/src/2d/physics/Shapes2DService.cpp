@@ -113,7 +113,7 @@ CollisionShape2D::Geometry Shapes2DService::toGeometry(const Shapes2DClient::Opt
     case CollisionShape2D::Kind::Polygon:
         return CollisionShape2D::Polygon{.points = readPoints()};
     case CollisionShape2D::Kind::Chain:
-        return CollisionShape2D::Chain{.points = readPoints(), .loop = options.loop};
+        return CollisionShape2D::Chain{.points = readPoints(), .loop = options.loop, .ghosts = options.ghosts ? std::optional(CollisionShape2D::Chain::Ghosts{.before = options.before, .after = options.after}) : std::nullopt};
     case CollisionShape2D::Kind::Compound:
         break;
     }
@@ -165,6 +165,11 @@ Shapes2DClient::Shape Shapes2DService::getShape(HaylenHandle shape) {
         } else if constexpr (std::is_same_v<Geometry, CollisionShape2D::Chain>) {
             described.points = static_cast<std::uint32_t>(geometry.points.size());
             described.loop = geometry.loop;
+            described.ghosts = geometry.ghosts.has_value();
+            if (geometry.ghosts) {
+                described.before = geometry.ghosts->before;
+                described.after = geometry.ghosts->after;
+            }
         } else {
             described.children = static_cast<std::uint32_t>(geometry.children.size());
         }

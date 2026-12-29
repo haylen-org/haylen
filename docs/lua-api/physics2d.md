@@ -1696,10 +1696,11 @@ print(#cave.shape.pieces)
 
 ### physics2d.newChain(points, options)
 
-Makes a chain of one-sided segments through `points`. Chains suit terrain outlines: bodies slide over the joints between their segments without catching, as the [guide](../2d/physics.md#bodies-catch-on-the-joints-between-tiles) explains. The optional table `options` takes `loop`, and an unknown key raises `Unknown option "<key>".`.
+Makes a chain of one-sided segments through `points`. Chains suit terrain outlines: bodies slide over the joints between their segments without catching, as the [guide](../2d/physics.md#bodies-catch-on-the-joints-between-tiles) explains. The optional table `options` takes `loop` and `ghosts`, and an unknown key raises `Unknown option "<key>".`.
 
 - With `loop` set to `true`, the chain closes its outline and needs at least four points.
 - An open chain needs at least two points. It collides along every segment between the points it lists.
+- The option `ghosts` of an open chain is a list of two points, the one before its first point and the one after its last, where a longer outline goes on in another chain. Bodies then slide over the joint of the two chains as they do inside one, so a long ground split into parts, which change one by one, has no seams. Without them the outline goes on straight. Another count of points raises `The "ghosts" of a physics chain are two points, the one before its first point and the one after its last.`, and ghosts with `loop` raise `Only an open physics chain takes ghosts, since a loop goes on with its own points.`.
 - Fewer points raise `A physics chain needs at least four points for a loop and two for an open chain.`.
 - In the world of a body, a point at most 0.005 meters from the one before it merges into it, and so does the last point of a loop that closes on the first, because Box2D needs every segment longer than that. That is 0.32 world units at the default 64 pixels per meter. Too few points left raise `A physics chain needs at least four points for a loop and two for an open chain, each more than 0.005 meters from the one before it.` when the body takes the shape.
 - A chain takes the friction, restitution, rolling resistance, tangent speed, one-way side, filter and events of its body. It has no area, so it adds no mass.
@@ -1779,6 +1780,7 @@ Every property is read-only, and each read returns new values. A property that t
 | `first`, `second` | Vec2 | The ends of a segment, or the centers of the round ends of a capsule. Other kinds raise `Only capsules and segments have ends.`. |
 | `points` | list of Vec2 | The points of a polygon or a chain, as they were given. Other kinds raise `Only polygons and chains have points.`. |
 | `loop` | boolean | Whether a chain closes into a loop. Other kinds raise `Only chains close into a loop.`. |
+| `ghosts` | list or nil | The two points that the outline of an open chain goes on with, or nil for a chain without them and for every other kind. |
 | `pieces` | list of lists of Vec2 | The convex pieces of a polygon, at most eight points each, and an empty list for the other kinds. |
 | `children` | list of tables | The children of a compound, as the tables that `physics2d.newCompound` takes. A child that gives no material or filter of its own has none of those keys. Other kinds raise `Only compounds have children.`. |
 
@@ -1909,6 +1911,28 @@ end
 tower:removeChild(tower.childCount)
 ```
 
+### body:changeChildren(removed, added)
+
+Takes the children at the indices of the list `removed` out of the compound of the body and adds the children of the list `added` after those that stay, each a table of [`physics2d.newCompound`](#physics2dnewcompoundchildren), and returns the index of the first new one. It costs one walk of the compound however many change, so a wall that loses a hundred bricks at once changes in one call, where a hundred calls of [`body:removeChild`](#bodyremovechildindex) would walk it a hundred times. The errors of `body:addChild` and `body:removeChild` hold here too, an index that comes twice raises `The children to take out of a physics body are indices of its children, each once.`, and a failure leaves the body with the children it had.
+
+```lua
+local nodes = require('haylen.nodes')
+local physics2d = require('haylen.physics2d')
+
+local nodesWorld = nodes.newWorld()
+local world = physics2d.world(nodesWorld)
+local wall = world:addBody({type = 'static'})
+local brick = physics2d.newBox({40, 20})
+local bricks = {}
+for index = 1, 30 do
+    bricks[index] = {shape = brick, position = {index * 40, 0}}
+end
+wall:changeChildren({}, bricks)
+
+-- A blast takes three bricks and leaves a stone.
+wall:changeChildren({4, 5, 6}, {{shape = physics2d.newCircle(8), position = {200, 0}}})
+```
+
 ### body:overlaps()
 
 Returns the list of bodies inside the sensor parts of the body after the last step, each once. It stays right through teleports and destroyed visitors, where counting the sensor events would not. Visitors need `sensorEvents` on, as for the events. Static bodies count too, so a pressure plate keeps a small gap above the ground it rests on, or the ground turns off its `sensorEvents`. A body without sensor parts returns an empty list.
@@ -1943,7 +1967,7 @@ Returns the outline of every part of the shape of the body, in world units, wher
 - A circle gives points around it, closed.
 - A capsule gives points around its two round ends, closed, which join into its straight sides.
 - A segment gives its two ends, open.
-- A chain gives one outline through every point of the chain, closed for a loop.
+- A chain gives one outline through every point of the chain, closed for a loop. Open chains that go on where another one ends, such as those of a long ground of tiles, make one outline together.
 
 Round outlines take one step every two world units of radius, between 16 and 96 steps for a whole turn. The call `graphics2d.drawPolygon(outline.points, color)` fills a closed outline, and `graphics2d.drawPolyline(outline.points, thickness, color, outline.closed)` strokes any of them. Use it to draw bodies that the engine made, such as the pieces of `physics2d.fracture` or the parts of `world:addRagdoll`, without knowing their shapes.
 
@@ -4978,7 +5002,8 @@ Invalid input raises Lua errors with these messages.
 | `A child of a physics compound needs a finite position.` | A child of a compound got a position that is not finite. |
 | `A child of a physics compound needs a finite rotation.` | A child of a compound got a rotation that is not finite. |
 | `Only a body whose shape is a compound, or that has no shape, takes children.` | The method `body:addChild()`, `body:removeChild()` or the property `body.childCount` ran on a body whose shape is another kind. |
-| `The 2D body has no child <index>, since its children go from 1 to <count>.` | The method `body:removeChild()` got an index outside the children. |
+| `The children to take out of a physics body are indices of its children, each once.` | The list `removed` of `body:changeChildren()` names a child twice. |
+| `The 2D body has no child <index>, since its children go from 1 to <count>.` | The method `body:removeChild()` or `body:changeChildren()` got an index outside the children. |
 | `Only circles and capsules have a radius.` | The property `shape.radius` was read on another kind of shape. |
 | `Only boxes have a size.` | The property `shape.size` was read on another kind of shape. |
 | `Only capsules and segments have ends.` | The property `shape.first` or `shape.second` was read on another kind of shape. |

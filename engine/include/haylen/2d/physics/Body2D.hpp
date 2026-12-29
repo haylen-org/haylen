@@ -175,6 +175,9 @@ class Body2D final {
     std::size_t addChild(const CollisionShape2D::Child& child);
     void removeChild(std::size_t index);
 
+    // Takes out the children at the indices, in ascending order, and adds others after those that stay, which costs one walk of the compound however many change, and returns the index of the first new one. Throws as `addChild` and `removeChild` do, and leaves the body with the children it had.
+    std::size_t changeChildren(std::span<const std::uint32_t> removed, std::span<const CollisionShape2D::Child> added);
+
     // The material, filter and sensor flag belong to every part of the shape that takes no value of its own. Throws `std::invalid_argument` for a material that `PhysicsMaterial2D::validate` refuses and for a sensor with a chain.
     [[nodiscard]] PhysicsMaterial2D getMaterial() const;
     void setMaterial(const PhysicsMaterial2D& value);
@@ -194,7 +197,7 @@ class Body2D final {
     // Returns the contacts of the parts of the body that touch now, as the last step solved them, each read from this body: the body is `first`, its child `firstShape`, and the normal points from it toward the other body.
     [[nodiscard]] std::vector<ContactEvent2D> getContacts() const;
 
-    // Returns the outlines of every part in world space for drawing: the corners of a polygon, a circle or a capsule traced with short straight steps, the line of a segment and each chain as one outline that a loop closes.
+    // Returns the outlines of every part in world space for drawing: the corners of a polygon, a circle or a capsule traced with short straight steps, the line of a segment and each chain as one outline that a loop closes, while open chains that go on where another one ends make one outline.
     [[nodiscard]] std::vector<Outline> getOutlines() const;
     void destroy();
 

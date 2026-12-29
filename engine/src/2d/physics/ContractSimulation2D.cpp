@@ -325,15 +325,9 @@ void ContractSimulation2D::setBodyShape(BodyId id, const BodyShape& value) {
     bodies.at(id).shape = value;
 }
 
-void ContractSimulation2D::addChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound) {
+void ContractSimulation2D::changeChildren(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::span<const std::uint32_t> removed, std::size_t added) {
     require(capabilities.mutableCompounds, Simulation2DClient::kWithoutMutableCompounds);
-    replaceShape(id, compound, [this, id](HaylenHandle lent) { client.addChild(id, lent); });
-    bodies.at(id).shape.shape = compound;
-}
-
-void ContractSimulation2D::removeChild(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::size_t index) {
-    require(capabilities.mutableCompounds, Simulation2DClient::kWithoutMutableCompounds);
-    replaceShape(id, compound, [this, id, index](HaylenHandle lent) { client.removeChild(id, lent, static_cast<std::uint32_t>(index)); });
+    replaceShape(id, compound, [this, id, removed, added](HaylenHandle lent) { client.changeChildren(id, lent, removed, static_cast<std::uint32_t>(added)); });
     bodies.at(id).shape.shape = compound;
 }
 
