@@ -1,4 +1,4 @@
-"""Plays the three online modes of the game between machines and compares what each device saw: the states of a duel, the planes of a squad and of the arena, and the steps that a player of the arena predicted.
+"""Plays the three online modes of the game between machines and compares what each device saw: the states of a duel, the planes of a squad and of the arena, and the steps that a player of the arena predicted. It also plays a duel whose lobby server dies in the middle and a squad whose host leaves its friends.
 
 Run it from the repository with `uv run samples/games/sky-arena/tools/check-matches.py`, the address of the server and one command for each device, as `docs/tools/testing.md` describes. The commands start the devices, on this machine or on others through `ssh`, and hold `{arguments}` where the launch arguments of the game go. The script ends everything that it started, also when a match fails, and exits with a failure when any device disagrees.
 """
@@ -8,6 +8,7 @@ import itertools
 import os
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 from match_device import MatchDevice
 from match_report import MatchReport
@@ -26,10 +27,14 @@ class MatchChecker:
     """Plays the matches one after another, each model under each network."""
 
     MODES = ("duel", "squad", "arena")
+    # The matches that lose a part on the way, each with the mode of the game that it plays: the lobby server under a duel, and the host of a squad.
+    LOSSES: ClassVar[dict[str, str]] = {"serverless": "duel", "handover": "squad"}
     NETWORKS = ("wifi", "mobile", "poor")
     OUTPUT = Repository.ROOT / "build" / "matches"
     # How long the server or a host takes to start, and a player to build, start and play its seconds.
     START_SECONDS = 600
+    # The part of a match that passes before it loses something.
+    LOSS_SHARE = 1 / 3
     # How long the last messages of a match take to arrive.
     SETTLE_SECONDS = 3
     CLEANUP_SECONDS = 120
@@ -40,6 +45,7 @@ class MatchChecker:
         self.terminal = context.terminal
         self.players = [MatchChecker.read_player(text) for text in options.player]
         self.running: list[MatchDevice] = []
+        self.server: MatchDevice | None = None
         self.failed = 0
 
     @staticmethod
@@ -63,58 +69,82 @@ class MatchChecker:
     def run(self) -> int:
         try:
             self.options.output.mkdir(parents=True, exist_ok=True)
-            self.terminal.step("Starting the server")
-            server = self.start("server", self.options.server, "server", ["--check", str(self.options.seconds)])
-            server.wait_for("state", "did not run its arena", MatchChecker.START_SECONDS)
-            ServerPorts.check(self.options.address)
-            self.terminal.success("The four ports of the server answer.")
-
-            for network, mode in itertools.product(self.options.network or ("mobile", "poor"), self.options.mode or MatchChecker.MODES):
-                self.play(server, mode, network)
+            self.server = self.start_server()
+            for network, mode in itertools.product(self.options.network or ("mobile", "poor"), self.options.mode or (*MatchChecker.MODES, *MatchChecker.LOSSES)):
+                self.play(mode, network)
         finally:
             self.stop(self.running)
             self.clean()
         return self.failed
 
-    def play(self, server: MatchDevice, mode: str, network: str) -> None:
+    def start_server(self) -> MatchDevice:
+        self.terminal.step("Starting the server")
+        server = self.start("server", self.options.server, "server", ["--check", str(self.options.seconds)])
+        server.wait_for("state", "did not run its arena", MatchChecker.START_SECONDS)
+        ServerPorts.check(self.options.address)
+        self.terminal.success("The four ports of the server answer.")
+        return server
+
+    def play(self, mode: str, network: str) -> None:
         self.terminal.step(f'Playing "{mode}" on the network "{network}"')
-        turns = self.turns() if mode != "duel" else [[player] for player in self.players]
+        game = MatchChecker.LOSSES.get(mode, mode)
+        turns = self.turns() if game != "duel" else [[player] for player in self.players]
+        if mode == "handover":
+            turns = [turn for turn in turns if len(turn) > 1]
+            if not turns:
+                self.report(f"{mode} {network}", ["The host needs two friends who stay, so name players of two machines."], "")
         for turn in turns:
             started = []
             try:
-                self.play_turn(server, mode, network, turn, started)
+                self.play_turn(mode, network, turn, started)
             except HaylenError as error:
                 self.report(f"{mode} {network}", [error.message, *error.details.splitlines()], "")
             finally:
                 self.stop(started)
+            if self.server not in self.running:
+                self.server = self.start_server()
 
-    def play_turn(self, server: MatchDevice, mode: str, network: str, turn: list[tuple[str, str, str]], started: list[MatchDevice]) -> None:
+    def play_turn(self, mode: str, network: str, turn: list[tuple[str, str, str]], started: list[MatchDevice]) -> None:
         """Plays one match and compares each player with the device that ran it, which is the server in the arena and a host in the other modes."""
-        label = f"{mode}-{network}"
-        play, host = ["--play", "enter"], server
+        label, game = f"{mode}-{network}", MatchChecker.LOSSES.get(mode, mode)
+        play, host = ["--play", "enter"], self.server
         if mode != "arena":
-            host = self.start("host", self.options.host, f"{label}-host-{turn[0][1]}", ["--mode", mode, "--play", "host", *self.shared()])
+            leave = ["--leave", str(round(self.options.seconds * MatchChecker.LOSS_SHARE))] if mode == "handover" else []
+            host = self.start("host", self.options.host, f"{label}-host-{turn[0][1]}", ["--mode", game, "--play", "host", *leave, *self.shared()])
             started.append(host)
             play = ["--play", "join", "--code", host.wait_for("code", "shows no invite code", MatchChecker.START_SECONDS)["code"]]
 
-        players = [self.start(name, command, f"{label}-{name}", ["--mode", mode, *play, "--network", network, *self.shared()]) for _, name, command in turn]
+        players = [self.start(name, command, f"{label}-{name}", ["--mode", game, *play, "--network", network, *self.shared()]) for _, name, command in turn]
         started += players
+        if mode == "serverless":
+            self.end_server(players)
         for player in players:
             player.wait_for("done", "did not end its match", MatchChecker.START_SECONDS + self.options.seconds)
         self.context.clock.sleep(MatchChecker.SETTLE_SECONDS)
-        self.stop([device for device in started if device is not server])
+        self.stop([device for device in started if device is not self.server])
 
         for player in players:
             report = MatchReport(self.options.seconds)
             report.expect_healthy(host, ends=False)
             report.expect_healthy(player, ends=True)
-            if mode == "duel":
+            if mode == "handover":
+                report.compare_handover(players, player)
+            elif game == "duel":
                 report.compare_duel(host, player)
             else:
                 report.compare_states(host, player)
             if mode == "arena":
-                report.compare_prediction(server, player)
+                report.compare_prediction(self.server, player)
             self.report(player.name, report.problems, report.summary)
+
+    def end_server(self, players: list[MatchDevice]) -> None:
+        """Kills the server once the match ran its share, so the rest of it goes on between the players alone, who only notice that nobody answers."""
+        for player in players:
+            player.wait_for("hash", "did not start its duel", MatchChecker.START_SECONDS)
+        self.context.clock.sleep(self.options.seconds * MatchChecker.LOSS_SHARE)
+        self.terminal.step("Killing the server under the match")
+        self.running.remove(self.server)
+        self.server.crash()
 
     def shared(self) -> list[str]:
         return ["--server", self.options.address, "--check", str(self.options.seconds)]
@@ -152,7 +182,7 @@ class MatchChecker:
         parser.add_argument("--host", required=True, metavar="COMMAND", help="The command that runs the player who hosts the duels and the squads.")
         parser.add_argument("--player", required=True, action="append", metavar="MACHINE/NAME=COMMAND", help="A device that plays. The devices of one machine play in turns. The option repeats.")
         parser.add_argument("--cleanup", action="append", default=[], metavar="COMMAND", help="A command that runs at the end, such as the one that uninstalls the app. The option repeats.")
-        parser.add_argument("--mode", action="append", choices=MatchChecker.MODES, help="A mode to play instead of all three. The option repeats.")
+        parser.add_argument("--mode", action="append", choices=(*MatchChecker.MODES, *MatchChecker.LOSSES), help="A match to play instead of all of them. The option repeats.")
         parser.add_argument("--network", action="append", choices=MatchChecker.NETWORKS, help='A network to simulate instead of "mobile" and "poor". The option repeats.')
         parser.add_argument("--seconds", type=int, default=45, help="The seconds of each match, 45 by default.")
         parser.add_argument("--output", type=Path, default=MatchChecker.OUTPUT, help="The folder of the logs.")

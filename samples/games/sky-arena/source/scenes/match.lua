@@ -187,6 +187,9 @@ end
 function Match:leave()
     if not self.leaving then
         self.leaving = true
+        if self.entry then
+            self.entry:handOver()
+        end
         scene.pop({duration = 0.6, color = '#FF1E1B33'})
     end
 end

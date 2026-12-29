@@ -71,6 +71,10 @@ class MatchDevice:
         with self.heard:
             return [fact for fact in self.facts if fact["kind"] == kind]
 
+    def between(self, kind: str, first: dict, last: list[dict]) -> list[dict]:
+        """The facts of a kind that the device wrote after the first fact and before the last one, when there is one."""
+        return [fact for fact in self.of(kind) if fact["heard"] >= first["heard"] and all(fact["heard"] < end["heard"] for end in last)]
+
     def wait(self, answer: Callable[[], object], what: str, seconds: float) -> object:
         """Waits until the device wrote what `answer` looks for, and fails with its last lines when it ends before or takes longer."""
         end = self.clock.monotonic() + seconds
@@ -92,5 +96,9 @@ class MatchDevice:
         self.child.interrupt()
         if self.child.wait(MatchDevice.STOP_SECONDS) is None:
             self.child.stop(MatchDevice.STOP_SECONDS)
+        self.crash()
+
+    def crash(self) -> None:
+        """Ends the command at once, so the app says goodbye to nobody."""
         self.child.kill()
         self.reader.join(MatchDevice.STOP_SECONDS)

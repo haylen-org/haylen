@@ -820,7 +820,7 @@ uv run samples/games/sky-arena/tools/check-matches.py --address "$ADDRESS" \
 | `--host` | The command that runs the player who hosts the duels and the squads. |
 | `--player` | A device that plays, as `<machine>/<name>=<command>`. The devices of one machine play in turns, and those of different machines play together. The option repeats. |
 | `--cleanup` | A command that runs at the end, also after a failure, such as the one that uninstalls the app. The option repeats. |
-| `--mode` | A mode to play, `duel`, `squad` or `arena`, instead of all three. The option repeats. |
+| `--mode` | A match to play, `duel`, `squad`, `arena`, `serverless` or `handover`, instead of all of them. The option repeats. |
 | `--network` | A simulated network, `wifi`, `mobile` or `poor`, instead of `mobile` and `poor`. The option repeats. |
 | `--seconds` | The seconds of each match, 45 by default. |
 | `--output` | The folder of the logs, `build/matches` by default. |
@@ -832,8 +832,10 @@ The commands start any device that writes the log of the app to its output, on t
 3. In a duel, both sides hold the same hash in every step that no command changes any more, and the player had to play steps again at least once.
 4. In a squad and in the arena, a state that reached the player holds every field that the host had in the same step. A field that travels rounded, such as a place or an angle, may differ by its precision.
 5. In the arena, the player predicts each step from the newest state of the server that it holds. Where nobody shot the plane down since that state and every command arrived in time, the plane must be where the server puts it.
-6. A device that logs an error, ends early or shares too few steps fails the check too.
-7. It ends every command that it started and runs the cleanup commands, also when a match fails, and exits with a failure when anything was wrong.
+6. The match `serverless` is a duel whose server the script kills after a third of its time. The players talk to each other directly, so both must play the whole duel without the lobby. The script then starts the server again.
+7. The match `handover` is a squad whose host leaves after a third of its time. One of its friends must host the next sky and the others must fly there with it, so this match needs players of two machines, and two names of machines may stand for the same one.
+8. A device that logs an error, ends early or shares too few steps fails the check too.
+9. It ends every command that it started and runs the cleanup commands, also when a match fails, and exits with a failure when anything was wrong.
 
 The limits of the prediction come from the match, not from a measurement. The state rounds a place, a speed, an angle and a turn to half of their precision. A wrong speed fades with every step, a wrong angle carries the plane aside in each step, and a wrong turn makes the angle worse in each step. So the limit grows with the steps that the player runs ahead, and `match_report.py` adds these parts up for each step. The player runs ahead of the newest state by the round trip, twice the jitter of the simulated network and five steps for the margin, the frames and the rounding, and the middle one of its leads must not pass that sum. A server whose machine is too busy falls behind the clocks of the players, and a player whose machine is too busy sends its commands late, and both look like a wrong prediction. So the result of an arena match also tells how many steps the server ran in the time of the match, and how many seconds the player needed for the seconds that it played. When one of them fell clearly behind, play the match again on a machine that is less busy.
 

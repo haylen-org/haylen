@@ -14,12 +14,12 @@ local Replica = require('matches.replica')
 local MatchCheck = {mark = 'Match check: ', stateSteps = 30, trackSteps = 60, edge = 0.2}
 MatchCheck.__index = MatchCheck
 
--- Takes the seconds to play, the way into the match and the network to simulate. Only a player who joins simulates one, since each side adds its own to the same connection.
-function MatchCheck.new(way, seconds, network)
+-- Takes the seconds to play, the way into the match, the network to simulate and the seconds after which a host leaves its friends. Only a player who joins simulates a network, since each side adds its own to the same connection.
+function MatchCheck.new(way, seconds, network, leave)
     if network and way ~= 'host' and way ~= 'server' then
         net.setConditions(network)
     end
-    return setmetatable({way = way, seconds = seconds, time = 0, corrections = 0, logged = {}, tracks = {}, copies = {}}, MatchCheck)
+    return setmetatable({way = way, seconds = seconds, leave = leave, time = 0, corrections = 0, logged = {}, tracks = {}, copies = {}}, MatchCheck)
 end
 
 function MatchCheck.write(kind, fact)
@@ -39,17 +39,35 @@ function MatchCheck:update(dt, entry)
         MatchCheck.write('code', {code = self.code})
     end
     if match then
-        match.watcher = self
+        self:follow(match)
     end
 
     if entry.failure then
         self:finish(self.way == 'host' and entry.failure == 'left' and self.time > 0, entry.failure)
     elseif self:isPlaying(match) then
         self.time = self.time + dt
-        if self.way ~= 'host' and self.time >= self.seconds then
+        if self.leave and self.time >= self.leave then
+            self:leaveFriends(entry)
+        elseif self.way ~= 'host' and self.time >= self.seconds then
             self:finish(true)
         end
     end
+end
+
+-- Watches the match, and tells the log when it is another one than before, such as after a host left, and whether this player hosts it.
+function MatchCheck:follow(match)
+    if match ~= self.match then
+        self.match, self.logged, self.bot = match, {}, nil
+        MatchCheck.write('match', {hosts = match.players ~= nil})
+    end
+    match.watcher = self
+end
+
+-- Leaves as a pilot does who presses the button, back to the menu, where the app stays until the script ends it.
+function MatchCheck:leaveFriends(entry)
+    self.finished = true
+    self:report(true)
+    entry.owner:leave()
 end
 
 -- Tells whether the player flies together with another one.
@@ -77,8 +95,12 @@ end
 
 function MatchCheck:finish(passed, reason)
     self.finished = true
-    MatchCheck.write('done', {passed = passed, reason = reason, seconds = math.floor(self.time), corrections = self.corrections, platform = haylen.platform, network = net.conditions()})
+    self:report(passed, reason)
     haylen.quit({status = passed and 0 or 1})
+end
+
+function MatchCheck:report(passed, reason)
+    MatchCheck.write('done', {passed = passed, reason = reason, seconds = math.floor(self.time), corrections = self.corrections, platform = haylen.platform, network = net.conditions()})
 end
 
 -- Hears the state of a step of a duel that no command changes any more.
@@ -105,7 +127,7 @@ function MatchCheck:shared(match)
 
     if match.mode == 'arena' then
         for _, seat in pairs(match.players) do
-            self:follow(match, match.world.planes[seat.slot], match.planes[seat.slot])
+            self:trackPlane(match, match.world.planes[seat.slot], match.planes[seat.slot])
         end
     end
 end
@@ -147,7 +169,7 @@ function MatchCheck:predicted(match)
 end
 
 -- Follows the plane of a player on the server. A step is `pushed` when the rules of the plane alone do not tell where it goes: it was shot down, it started a new life, or it flies so near to the storm that the exact numbers of the server decide whether it turns back.
-function MatchCheck:follow(match, plane, object)
+function MatchCheck:trackPlane(match, plane, object)
     local copy, radius = self.copies[object], match.world.radius
     local pushed = copy == nil
     if copy then

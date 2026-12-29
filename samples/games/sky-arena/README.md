@@ -54,7 +54,7 @@ haylen app run samples/games/sky-arena -- --mode duel --play join --code K7QX2M 
 haylen app run samples/games/sky-arena -- --mode arena --play enter --server 192.168.1.20
 ```
 
-With `--check <seconds>` the match plays by itself: a bot flies the plane, the app writes what it saw to the log and it quits after those seconds. With `--network` and `wifi`, `mobile` or `poor` the player who joins simulates such a network. The script `tools/check-matches.py` starts a server and any number of devices this way, on one machine or on several, and compares what they saw.
+With `--check <seconds>` the match plays by itself: a bot flies the plane, the app writes what it saw to the log and it quits after those seconds. With `--network` and `wifi`, `mobile` or `poor` the player who joins simulates such a network, and with `--leave <seconds>` the player who hosts goes back to the menu after those seconds, as a pilot does who leaves its friends. The script `tools/check-matches.py` starts a server and any number of devices this way, on one machine or on several, and compares what they saw.
 
 ### Permission for the local network
 
@@ -84,7 +84,7 @@ A page from an `https://` address connects only to a `wss://` address. Put a pro
 
 - **The arena predicts.** The own plane runs the rules ahead of the server, so it turns and fires at once, and every state of the server corrects it. The others show as far in the past as the network needs, about a tenth of a second on a usual line. With its commands, a player tells which step it sees, and the server looks back to that step when a shot meets a plane, for at most 45 steps. So a shot that hits on the screen hits on the server, also with a slow network.
 - **The arena sends what is near.** Each player receives the planes, the loot and the balloons within 2100 units of its own plane, a little more than its screen shows. The ranking and the place of the leader reach everyone.
-- **A squad replicates.** The host decides what gets hit, who falls and who gathers what. Each player writes the place of its own plane, through fields whose writer is their owner, so it flies without a wait. Friends trust each other with that, and strangers meet in the arena.
+- **A squad replicates.** The host decides what gets hit, who falls and who gathers what. Each player writes the place of its own plane, through fields whose writer is their owner, so it flies without a wait. Friends trust each other with that, and strangers meet in the arena. A host who leaves hands the lobby to a friend who flies already, with `lobby:transferOwnership`. The new owner opens the next sky and the others join it, so the friends fly on. The match ends for everybody only when the connection of the host drops, since the lobby keeps the place of a player who may come back.
 - **A duel rolls back.** Both sides run the whole sky from the commands of both, guess the ones that are late and play the last steps again when a guess was wrong. They compare a hash of the state every second, and the match ends when they differ.
 - **No message carries a shot.** A plane counts its shots, and each screen draws them from the picture of the plane as the count grows. So every model shares the same drawing, and a busy sky takes few bytes.
 

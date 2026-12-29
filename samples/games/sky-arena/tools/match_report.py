@@ -27,6 +27,8 @@ class MatchReport:
     # The least share of the steps whose outcome the player could know, and of the steps that the server ran with the command of the player.
     TOLD = 0.1
     COMMANDED = 0.9
+    # The seconds that the friends of a host who left fly on together at least.
+    HANDOVER_SECONDS = 10
 
     def __init__(self, seconds: int) -> None:
         self.seconds = seconds
@@ -59,11 +61,29 @@ class MatchReport:
 
     def compare_states(self, host: MatchDevice, player: MatchDevice) -> None:
         """A state that reached the player holds what the host had in the same step, each place within its precision."""
-        own, other = ({(fact["step"], plane): fields for fact in device.of("state") for plane, fields in fact["planes"].items()} for device in (host, player))
+        self.compare_planes(host.of("state"), player.of("state"), self.seconds)
+
+    def compare_handover(self, players: list[MatchDevice], player: MatchDevice) -> None:
+        """Once the host left, one of its friends hosts the next sky and the others fly there with it, without a failure and without one of them alone."""
+        heirs = [device for device in players if len(device.of("match")) > 1 and device.of("match")[1]["hosts"]]
+        self.expect(len(heirs) == 1, f"{len(heirs)} friends host the sky after the host left, and one is right.")
+        self.expect(len(player.of("match")) > 1, f"{player.name} never flew on after the host left.")
+        if self.problems:
+            return
+
+        own, other = (device.between("state", device.of("match")[1], device.of("match")[2:3]) for device in (heirs[0], player))
+        if player is heirs[0]:
+            self.expect(bool(own), "The friend who hosts now ran no sky.")
+            self.summary = f"hosts {len(own)} states after the host left"
+            return
+        self.compare_planes(own, other, MatchReport.HANDOVER_SECONDS)
+
+    def compare_planes(self, host: list[dict], player: list[dict], seconds: int) -> None:
+        own, other = ({(fact["step"], plane): fields for fact in facts for plane, fields in fact["planes"].items()} for facts in (host, player))
         shared = sorted(own.keys() & other.keys())
         steps = {step for step, _ in shared}
         different = [(step, plane, field) for step, plane in shared for field in self.different_fields(own[step, plane], other[step, plane])]
-        self.expect(len(steps) * 2 >= self.seconds, f"The player heard only {len(steps)} of the states that the host wrote in {self.seconds} seconds.")
+        self.expect(len(steps) * 2 >= seconds, f"The player heard only {len(steps)} of the states that the host wrote in {seconds} seconds.")
         if different:
             step, plane, field = different[0]
             self.problems.append(

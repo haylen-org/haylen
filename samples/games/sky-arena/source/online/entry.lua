@@ -93,8 +93,11 @@ function Entry:update()
     self:goOn()
     if self.lobby and self.match and self.lobby.state == 'entered' then
         self:keepDoor()
+        self:followHost()
     end
-    if self.match and self.match.ended then
+    if self:awaitsHost() then
+        return
+    elseif self.match and self.match.ended then
         self.failure = self.match.ended
     elseif not self.lobby then
         self:watchServer()
@@ -106,6 +109,45 @@ function Entry:update()
         self:fail(Entry.reasons[self.lobby.failure.code] or 'code', self.lobby.failure.message)
     elseif not self.match and self.lobby.state == 'entered' then
         self.match = self:open()
+    end
+end
+
+-- The friends of a squad fly on without the pilot who hosted. The new owner of the lobby opens the next sky, and the others join it.
+function Entry:followHost()
+    if self.lobby.data.mode == 'squad' and self.host ~= self.lobby.owner then
+        self.match:close()
+        self.match, self.lostAt = self:open(), nil
+    end
+end
+
+-- Tells whether the host of a squad left and the lobby has yet to name the next one, which it does within a moment. A host whose connection dropped keeps the lobby, so nobody waits for it.
+function Entry:awaitsHost()
+    local lobby, match = self.lobby, self.match
+    if not lobby or lobby.state ~= 'entered' or lobby.data.mode ~= 'squad' or not match or match.ended ~= 'left' then
+        return false
+    end
+
+    for _, member in ipairs(lobby.members) do
+        if member.id == lobby.owner and not member.connected then
+            return false
+        end
+    end
+    self.lostAt = self.lostAt or haylen.elapsed()
+    return haylen.elapsed() - self.lostAt < Entry.patience
+end
+
+-- Hands the lobby of a squad to a friend who flies already when the pilot who hosts leaves. The lobby alone would name whoever joined first, who may still be loading.
+function Entry:handOver()
+    local lobby = self.lobby
+    if not lobby or lobby.state ~= 'entered' or lobby.owner ~= lobby.localMember or lobby.data.mode ~= 'squad' then
+        return
+    end
+
+    for _, member in ipairs(lobby.members) do
+        if member.id ~= lobby.localMember and member.connected and member.data.flying then
+            lobby:transferOwnership(member.id)
+            return
+        end
     end
 end
 
@@ -156,6 +198,7 @@ end
 -- The lobby knows its mode, so an invite code works from every screen.
 function Entry:open()
     local mode = self.lobby.data.mode
+    self.host = self.lobby.owner
     if mode == 'duel' then
         return RollbackMatch.new(self:join('member'), self.profile)
     elseif self.lobby.owner == self.lobby.localMember then

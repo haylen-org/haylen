@@ -12,11 +12,11 @@ function LaunchValues.read(arguments)
     return values
 end
 
--- Returns the check that `--check <seconds>` asks for, on the network that `--network <profile>` names, or nothing.
+-- Returns the check that `--check <seconds>` asks for, on the network that `--network <profile>` names and with a host who leaves after `--leave <seconds>`, or nothing.
 function LaunchValues.check(values, way)
     local seconds = tonumber(values.check)
     if seconds then
-        return require('systems.match-check').new(way, seconds, values.network)
+        return require('systems.match-check').new(way, seconds, values.network, tonumber(values.leave))
     end
 end
 
