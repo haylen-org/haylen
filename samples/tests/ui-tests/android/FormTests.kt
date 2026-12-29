@@ -26,6 +26,11 @@ class FormTests : TestProjectCase() {
         assumeTrue("The password manager of the UI tests answers through the autofill API of Android 13 and later.", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
         previousService = device.executeShellCommand("settings get secure autofill_service").trim()
         device.executeShellCommand("settings put secure autofill_service ${instrumentation.context.packageName}/$SERVICE")
+
+        // The first field edits as the test opens and asks the password manager of that moment, so the app starts again with the one of the UI tests.
+        device.executeShellCommand("am force-stop $identifier")
+        launchApp(launchArguments)
+        waitForTest()
     }
 
     @After
@@ -43,8 +48,7 @@ class FormTests : TestProjectCase() {
 
     @Test
     fun aSavedSignInFillsTheForm() {
-        val email = signInField(0)
-        email.click()
+        // The first field edits as the test opens, so the password manager offers the sign in at once, and a tap beside its offer would close it.
         waitFor(By.text(TestAutofillService.PRESENTATION), "the saved sign in that the password manager offers").click()
 
         var shownEmail: String? = null

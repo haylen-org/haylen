@@ -37,7 +37,7 @@ class SystemScrollTests : TestProjectCase() {
     // Flicks a list up from the place of one of its rows, waits until it rests and returns what the line under it tells of the fling.
     private fun fling(list: String, row: Rect, duration: Int): Fling {
         val before = waitForStart(list)
-        swipe(row.centerX(), row.centerY(), row.centerX(), row.centerY() - row.top / 2, duration)
+        swipe(row.centerX(), row.centerY(), row.centerX(), row.centerY() - row.top * 3 / 4, duration)
 
         var line = before
         waitUntil("The line \"$before\" tells of no new fling.") {
