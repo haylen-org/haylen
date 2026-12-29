@@ -54,6 +54,7 @@ void TweenManager::add(std::shared_ptr<Tween> tween) {
     (updating ? pending : tweens).push_back(std::move(tween));
 }
 
+// A tween joins a timeline right after it started most of the time, so the search begins at the newest one.
 void TweenManager::detach(Tween& tween) {
     tween.manager = nullptr;
 
@@ -61,8 +62,9 @@ void TweenManager::detach(Tween& tween) {
         return;
     }
 
-    for (auto* list : {&tweens, &pending}) {
-        std::erase_if(*list, [&tween](const std::shared_ptr<Tween>& candidate) { return candidate.get() == &tween; });
+    const auto found = std::find_if(tweens.rbegin(), tweens.rend(), [&tween](const std::shared_ptr<Tween>& candidate) { return candidate.get() == &tween; });
+    if (found != tweens.rend()) {
+        tweens.erase(std::next(found).base());
     }
 }
 
