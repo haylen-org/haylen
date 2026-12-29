@@ -30,6 +30,7 @@ from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_icon import AndroidIcon
+from haylen.platforms.android.android_languages import AndroidLanguages
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
@@ -107,6 +108,7 @@ class AndroidProject:
         files |= AndroidSplash.files(self.product.app)
         if self.icon:
             files = {relative: content for relative, content in files.items() if relative not in AndroidIcon.REPLACED} | self.icon
+        files |= AndroidLanguages.files(self.product.app)
         files |= AndroidAutomotiveApp.files(self.product)
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode()

@@ -130,7 +130,7 @@ Each platform keeps the languages of the person in its own place. The engine rea
 | Windows | `GetUserPreferredUILanguages`, the display languages of the user. | The message `WM_SETTINGCHANGE` with `intl`, which Windows sends when the language settings change. |
 | Linux | The variables of the environment, the way gettext reads them: the list of `LANGUAGE`, then the first of `LC_ALL`, `LC_MESSAGES` and `LANG` that is set. A locale of `C` or `POSIX` names no language, and then `LANGUAGE` is not read. | It never does. The session sets the environment of a process when the process starts, so a new language reaches the app at its next start. |
 
-The settings of iOS show a language row for an app only when its `Info.plist` lists its languages in `CFBundleLocalizations`. The settings of Android 13 and later show one only when the manifest names a locale config with `android:localeConfig`. The engine reads the result either way.
+The settings of iOS and of Android 13 and later show a language row for an app that lists its languages in its package. The tooling lists the languages of `localization.folder` there: in `CFBundleLocalizations` and `CFBundleDevelopmentRegion` of the `Info.plist` on Apple platforms, in the locale config that `android:localeConfig` of the manifest names on Android, and in the resources of the MSIX package on Windows. So a person picks a language for the app alone with nothing for you to add, and the stores show the languages that the app speaks.
 
 To try another language without changing the device, start the app with the language of the platform:
 

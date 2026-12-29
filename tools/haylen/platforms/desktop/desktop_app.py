@@ -37,7 +37,6 @@ class DesktopApp:
     def of(app: AppManifest, section: Mapping[str, object] = MappingProxyType({}), launcher: str | None = None) -> DesktopApp:
         """The desktop app of `haylen.json`, with the settings of the section of its platform and the launcher that starts it, without the extension of Windows."""
         document = app.document
-        company = str(document.get("company", app.name))
         executable = str(section.get("executableName") or DesktopApp.executable_of(app))
         return DesktopApp(
             name=app.name,
@@ -46,8 +45,8 @@ class DesktopApp:
             build=app.build,
             category=app.category,
             description=str(document.get("description", app.name)),
-            company=company,
-            copyright=str(document.get("copyright", f"Copyright © {company}")),
+            company=app.company,
+            copyright=app.copyright,
             website=str(document.get("website", "")),
             executable=executable,
             console=bool(section.get("console", False)),

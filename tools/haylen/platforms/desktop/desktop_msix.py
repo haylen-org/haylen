@@ -12,6 +12,7 @@ from haylen.core.folders import Folders
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.model.app_languages import AppLanguages
 from haylen.model.build_product import BuildProduct
 from haylen.model.file_type import FileType
 from haylen.model.package_request import PackageRequest
@@ -75,6 +76,7 @@ class DesktopMsix:
             minimum,
             DesktopLinks.schemes(resolved.primary),
             FileType.of(resolved.primary),
+            AppLanguages.of(resolved.app),
         )
         (staging / DesktopMsix.MANIFEST).write_text(manifest, encoding="utf-8")
 
@@ -106,8 +108,10 @@ class DesktopMsix:
         return subject
 
     @staticmethod
-    def manifest(template: str, app: DesktopApp, origin: str, publisher: str, architecture: str, minimum: str, schemes: tuple[str, ...], file_types: tuple[FileType, ...]) -> str:
-        """Completes the package manifest of the template with the values of the app. The Microsoft Store keeps the fourth number of a version for itself and takes only a package that leaves it at 0, so the build number, which grows with every upload, is the third one. Each URL scheme is a protocol that hands the app its link after `--link`, and each type of file an association named by its identifier that hands the app the path of a file after `--file`, as the installer does."""
+    def manifest(
+        template: str, app: DesktopApp, origin: str, publisher: str, architecture: str, minimum: str, schemes: tuple[str, ...], file_types: tuple[FileType, ...], languages: tuple[str, ...] = ()
+    ) -> str:
+        """Completes the package manifest of the template with the values of the app. The Microsoft Store keeps the fourth number of a version for itself and takes only a package that leaves it at 0, so the build number, which grows with every upload, is the third one. Each URL scheme is a protocol that hands the app its link after `--link`, and each type of file an association named by its identifier that hands the app the path of a file after `--file`, as the installer does. The languages of the app, the first of which is its own, replace the one of the template."""
         # A manifest of the app names more namespaces, such as `desktop`, whose prefixes `IgnorableNamespaces` lists, so each one keeps its prefix.
         declared = {prefix: uri for _, (prefix, uri) in ElementTree.iterparse(io.StringIO(template), events=["start-ns"])}
         for prefix, uri in {**declared, "": DesktopMsix.FOUNDATION, "uap": DesktopMsix.UAP, "uap3": DesktopMsix.UAP3, "rescap": DesktopMsix.RESTRICTED}.items():
@@ -121,6 +125,12 @@ class DesktopMsix:
         identity.attrib.update({"Name": name, "Publisher": publisher, "Version": f"{major}.{minor}.{build}.0", "ProcessorArchitecture": architecture})
         DesktopMsix.element(root, "Properties/DisplayName").text = app.name
         DesktopMsix.element(root, "Properties/PublisherDisplayName").text = app.company
+        if languages:
+            resources = DesktopMsix.element(root, "Resources")
+            for given in resources.findall(f"{foundation}Resource"):
+                resources.remove(given)
+            for language in languages:
+                ElementTree.SubElement(resources, f"{foundation}Resource", {"Language": language.lower()})
         DesktopMsix.element(root, "Dependencies/TargetDeviceFamily").set("MinVersion", minimum)
         application = DesktopMsix.element(root, "Applications/Application")
         application.set("Executable", f"{app.launcher}.exe")

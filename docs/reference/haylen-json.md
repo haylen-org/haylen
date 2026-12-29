@@ -15,7 +15,7 @@ Colors are written as `"#RRGGBB"` or `"#AARRGGBB"`. A key marked "absent" has no
 | `description` | string | The value of `name` | One sentence about the app. The Windows and Linux templates give it to the executable, the desktop entry, the AppStream metainfo and the packages. |
 | `icon` | string or object | Absent | The icon of the app, from which the tooling draws the icons of [every platform](../tools/distribution.md#the-icon-of-the-app): the path of a square picture of at least 1024 pixels on a side, a PNG, WebP or JPEG image or an SVG document, relative to the app folder. An object names its layers: `image`, the whole icon, which it needs, `foreground`, the icon without its background, `background`, a color such as `"#07112F"` or the path of a square picture, by default the background of the splash, and `monochrome`, the silhouette that Android colors, by default the shape of `foreground`. The pictures never reach the package. An app without the key shows the icon of Haylen. |
 | `company` | string | The value of `name` | The person or company that publishes the app, in the same places. |
-| `copyright` | string | `"Copyright © <company>"` | The copyright notice of the app, which the Windows executable and the installer show. |
+| `copyright` | string | `"Copyright © <company>"` | The copyright notice of the app, which the Windows executable, the installer and the panel About of a Mac app show. |
 | `website` | string | `""` | The address of the website of the app. The AppStream metainfo, the `.deb` package and the Windows installer link to it. |
 
 ## Window

@@ -4,6 +4,7 @@ from typing import ClassVar
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.model.app_category import AppCategory
+from haylen.model.app_languages import AppLanguages
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.file_type import FileType
 from haylen.model.plugin_part import PluginPart
@@ -11,6 +12,7 @@ from haylen.model.resolved_product import ResolvedProduct
 from haylen.platforms.android.android_automotive_app import AndroidAutomotiveApp
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
+from haylen.platforms.android.android_languages import AndroidLanguages
 from haylen.platforms.android.android_manifest_additions import AndroidManifestAdditions
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_template import AndroidTemplate
@@ -328,6 +330,8 @@ class AndroidManifestFile:
         category = AndroidManifestFile.CATEGORIES.get(app.category) if app.category is not None else None
         if category is not None:
             attributes["appCategory"] = category
+        if AppLanguages.of(app):
+            attributes["localeConfig"] = AndroidLanguages.RESOURCE
         # A game takes the game mode and the game dashboard of Android.
         if app.category is AppCategory.GAME:
             attributes["isGame"] = "true"

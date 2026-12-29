@@ -2,7 +2,6 @@ import base64
 import hashlib
 import html
 import json
-import re
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -15,6 +14,7 @@ from haylen.core.errors.invalid_contribution_error import InvalidContributionErr
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
+from haylen.model.app_languages import AppLanguages
 from haylen.model.configuration import Configuration
 from haylen.model.file_type import FileType
 from haylen.model.merged_contribution import MergedContribution
@@ -57,7 +57,6 @@ class WebProject:
     LANGUAGE = "{{LANGUAGE}}"
     # The token of the name of the app in the title of "index.html", which search engines and the previews of links read without running the page, and which a page that "files" gives may leave out.
     NAME = "{{NAME}}"
-    DEFAULT_LANGUAGE = "en"
     LOADER = "loader.js"
     # The splash of the engine, which the web SDK installs next to the runtime and the page loads before the loader.
     SPLASH_SCRIPT = "haylen-splash.js"
@@ -68,20 +67,6 @@ class WebProject:
     content: Path | None
     bootstrap: bytes | None
     icon: Mapping[str, Path] = MappingProxyType({})
-
-    def language(self) -> str:
-        """The language of the page, the fallback language of the `localization` of `haylen.json` in the form of BCP 47 that the engine reads it in, such as `pt-BR` for `pt_br`, which screen readers and the translation of browsers read, or English for an app without one."""
-        given = str(self.product.app.section("localization").get("fallback", WebProject.DEFAULT_LANGUAGE))
-        parts = [part for part in re.split(r"[-_]", given) if part]
-        subtags = [parts[0].lower()] if parts else [WebProject.DEFAULT_LANGUAGE]
-        for part in parts[1:]:
-            if len(part) == 4 and part.isalpha():
-                subtags.append(part.capitalize())
-            elif len(part) == 2 and part.isalpha():
-                subtags.append(part.upper())
-            else:
-                subtags.append(part.lower())
-        return "-".join(subtags)
 
     def features(self) -> tuple[str, ...]:
         """The features of the Permissions-Policy that the engine uses for the app: the tracking of WebXR for an app whose `xr.modes` names immersive sessions."""
@@ -154,7 +139,7 @@ class WebProject:
         if self.icon:
             page = page.replace(WebProject.EMPTY_ICON, b"")
         named = page.replace(WebProject.NAME.encode(), html.escape(self.product.app.name).encode())
-        return named.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
+        return named.replace(WebProject.LANGUAGE.encode(), html.escape(AppLanguages.fallback(self.product.app)).encode()), index[1]
 
     def check_isolation(self, policy: WebPolicy) -> None:
         """Stops a site that needs cross-origin isolation while plugins open screens, whose popups the isolation cuts off from the page."""
@@ -251,7 +236,7 @@ class WebProject:
         manifest: dict[str, object] = {
             "name": self.product.app.name,
             "short_name": self.product.app.name,
-            "lang": self.language(),
+            "lang": AppLanguages.fallback(self.product.app),
             "start_url": "./",
             "scope": "./",
             "display": "standalone",

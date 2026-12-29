@@ -123,6 +123,15 @@ class AppManifest:
         )
 
     @property
+    def company(self) -> str:
+        """The person or company that publishes the app, which is the app itself until `haylen.json` names one."""
+        return str(self.document.get("company", self.name))
+
+    @property
+    def copyright(self) -> str:
+        return str(self.document.get("copyright", f"Copyright © {self.company}"))
+
+    @property
     def runs_lua(self) -> bool:
         """Whether the app runs Lua and links the Lua layer: every Lua app, and a C++ app whose "cpp.lua" is true, while the app of a language runtime holds no Lua."""
         if self.runtime is not None:
