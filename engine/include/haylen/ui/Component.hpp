@@ -218,6 +218,8 @@ class Component {
         Pinch,
         PinchEnd,
         Swipe,
+        Open,
+        Close,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -429,6 +431,22 @@ class Component {
 
         static void describe(core::TypeBuilder<PinchEnded>& type) {
             type.name("ComponentPinchEnded").category(core::TypeDescriptor::Category::Event).field<&PinchEnded::x>("x").field<&PinchEnded::y>("y").field<&PinchEnded::scale>("scale").field<&PinchEnded::rotation>("rotation").field<&PinchEnded::cancelled>("cancelled");
+        }
+    };
+
+    // The popup of the node opened or closed, such as the list of a combo box, a menu, a calendar or a color picker, by the person, by a choice in it or by the app.
+    struct Opened {
+        static constexpr std::string_view kName = "open";
+
+        static void describe(core::TypeBuilder<Opened>& type) {
+            type.name("ComponentOpened").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Closed {
+        static constexpr std::string_view kName = "close";
+
+        static void describe(core::TypeBuilder<Closed>& type) {
+            type.name("ComponentClosed").category(core::TypeDescriptor::Category::Event);
         }
     };
 
@@ -902,6 +920,9 @@ class Component {
     }
     void setListening(Notice notice, bool value) noexcept;
 
+    // Tells the node whether its popup is open in this frame, which it reports once that changed. A node that stops drawing closed its popup.
+    void followPopup(Context& context, bool open);
+
     // Whether something listens to any event of a pinch, so the node wants the two fingers of one.
     [[nodiscard]] bool isListeningToPinch() const noexcept {
         return isListening(Notice::PinchStart) || isListening(Notice::Pinch) || isListening(Notice::PinchEnd);
@@ -1174,8 +1195,8 @@ class Component {
     [[nodiscard]] bool isPointerOver() const noexcept {
         return pointerState.isOver();
     }
-    [[nodiscard]] static constexpr std::uint32_t toBit(Notice notice) noexcept {
-        return 1U << static_cast<unsigned>(notice);
+    [[nodiscard]] static constexpr std::uint64_t toBit(Notice notice) noexcept {
+        return std::uint64_t{1} << static_cast<unsigned>(notice);
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
         return isListeningToPinch() || (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::LongPress) | toBit(Notice::Swipe) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
@@ -1368,7 +1389,10 @@ class Component {
     // Whether the node drew and did not hear yet that it stopped drawing.
     bool drawsNow = false;
     double hoverStarted = -1.0;
-    std::uint32_t listening = 0;
+    std::uint64_t listening = 0;
+
+    // Whether the popup of the node was open in the last frame.
+    bool popupOpen = false;
 
     // The pinch on a node that listens to one, while two fingers hold it.
     std::unique_ptr<input::PinchMotion> pinch;
@@ -1448,7 +1472,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 25> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}}};
+    static constexpr std::array<Entry, 27> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}}};
 };
 
 } // namespace haylen::core

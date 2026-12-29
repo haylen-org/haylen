@@ -29,7 +29,7 @@ using Element = platform::AccessibilityElement;
 void TimePicker::describe(KindBuilder<TimePicker>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("TimePicker").parts({"field", "popup"}).event<Changed>();
+    builder.name("TimePicker").parts({"field", "popup"}).event<Changed>().event<Opened>().event<Closed>();
     builder.property<&TimePicker::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
     builder.property<&TimePicker::placeholder>("placeholder", {.invalidation = measured});
     builder.property<&TimePicker::minuteStep>("minuteStep", {.invalidation = Invalidation::kPaint, .minimum = 1, .maximum = 30, .flags = inspected});

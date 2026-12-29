@@ -14,7 +14,7 @@
 namespace haylen::ui {
 
 void ContextMenu::describe(KindBuilder<ContextMenu>& builder) {
-    builder.name("ContextMenu").parts({"popup", "item"}).states({"open"}).event<Selected>();
+    builder.name("ContextMenu").parts({"popup", "item"}).states({"open"}).event<Selected>().event<Opened>().event<Closed>();
     builder.custom<&ContextMenu::readItems, &ContextMenu::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }
 

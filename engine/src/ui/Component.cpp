@@ -1749,6 +1749,18 @@ void Component::reportPinch(Context& context) {
     context.emit(*this, Pinched{.x = center.x, .y = center.y, .deltaX = moved.x, .deltaY = moved.y, .scale = pinch->getScale(), .rotation = pinch->getRotation()});
 }
 
+void Component::followPopup(Context& context, bool open) {
+    if (std::exchange(popupOpen, open) == open) {
+        return;
+    }
+
+    if (open && isListening(Notice::Open)) {
+        context.emit(*this, Opened{});
+    } else if (!open && isListening(Notice::Close)) {
+        context.emit(*this, Closed{});
+    }
+}
+
 void Component::reportSwipe(Context& context) {
     const std::optional<PointerState::Press>& press = pointerState.getPress();
     if (!press || !press->swiped || press->cancelled || press->down || !isListening(Notice::Swipe)) {
@@ -1940,6 +1952,7 @@ void Component::stopDrawing(Context& context) {
 
     dragOver = false;
     endPinch(context, true);
+    followPopup(context, false);
 
     // A node that no longer draws is neither under the pointer, pressed nor focused.
     pointerState.clear();

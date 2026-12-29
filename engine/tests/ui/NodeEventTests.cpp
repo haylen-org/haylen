@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Pen.hpp"
 #include "haylen/ui/Component.hpp"
@@ -117,6 +118,26 @@ TEST_F(NodeEventTest, ReportsWhenNodesJoinShowHideAndLeave) {
     getUi().mount(gui, 0);
     frames(2);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"last:mount"}));
+}
+
+// A combo box tells its list open and closed: by a press on it, by a choice in it and because it hides while the list is open.
+TEST_F(NodeEventTest, ReportsAPopupThatOpensAndCloses) {
+    auto gui = mountListening(R"({"kind": "column", "align": "start", "children": [{"kind": "combo", "id": "mode", "width": 200, "items": [{"id": "easy", "text": "Easy"}, {"id": "hard", "text": "Hard"}], "selected": "easy"}]})", {{"mode", {Notice::Open, Notice::Close}}});
+    clearEvents();
+    click(*gui, "mode");
+    frames(getTransitionFrames());
+    EXPECT_EQ(countEvents("mode:open"), 1U);
+    EXPECT_EQ(countEvents("mode:close"), 0U);
+    key(input::Key::Escape);
+    frames(getTransitionFrames());
+    EXPECT_EQ(countEvents("mode:close"), 1U);
+
+    click(*gui, "mode");
+    frames(2);
+    gui->set("mode", {{"visible", false}});
+    frames(2);
+    EXPECT_EQ(countEvents("mode:open"), 2U);
+    EXPECT_EQ(countEvents("mode:close"), 2U);
 }
 
 // A finger that lifts takes the pointer with it, so the button it tapped clicks once and stops being hovered.

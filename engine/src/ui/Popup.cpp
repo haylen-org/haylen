@@ -142,6 +142,7 @@ void Popup::end(Context& context) {
 
 // An open popup holds the state `expanded` of its node. A popup that closes draws on in the frame it closed, whose node still shows its open look, and then while the style of its node moves to its closed look.
 bool Popup::follow(Context& context, Component& node, bool open) {
+    node.followPopup(context, open);
     if (open) {
         appearing = !shown;
         shown = true;

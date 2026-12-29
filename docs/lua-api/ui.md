@@ -5333,6 +5333,19 @@ ui.mount(ui.column{
 })
 ```
 
+#### Popups that open and close
+
+A `combo`, a `menuButton`, a `contextMenu`, a `datePicker`, a `timePicker` and a `colorField` report `open` as their popup opens and `close` as it closes, whether the player, a choice in it or a [command](#guicommandid-name-arguments) did it, to a node that has a handler for them. Neither has values of its own. A node that hides while its popup is open reports `close` too.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.combo{items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'easy',
+    onOpen = function() print('The list is open.') end,
+    onClose = function() print('The list is closed.') end,
+})
+```
+
 #### Swipes
 
 A swipe is a pointer that goes at least `swipeMinDistance` within `swipeMaxDuration`, the settings of the [gestures](input.md#gestures) of the app, with a finger, a pen or the left button of the mouse. The innermost node under the place where it went down that listens to `swipe` hears it once the pointer lets go.

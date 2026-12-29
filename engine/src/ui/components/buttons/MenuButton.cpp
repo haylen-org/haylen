@@ -10,7 +10,7 @@
 namespace haylen::ui {
 
 void MenuButton::describe(KindBuilder<MenuButton>& builder) {
-    builder.name("MenuButton").parts({"icon", "label", "item", "popup"}).states({"open"}).event<Selected>();
+    builder.name("MenuButton").parts({"icon", "label", "item", "popup"}).states({"open"}).event<Selected>().event<Opened>().event<Closed>();
     describeButton(builder);
     builder.custom<&MenuButton::readItems, &MenuButton::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
 }

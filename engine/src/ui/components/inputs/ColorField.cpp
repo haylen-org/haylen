@@ -30,7 +30,7 @@
 namespace haylen::ui {
 
 void ColorField::describe(KindBuilder<ColorField>& builder) {
-    builder.name("ColorField").parts({"surface", "swatch", "text", "popup"}).event<Changed>();
+    builder.name("ColorField").parts({"surface", "swatch", "text", "popup"}).event<Changed>().event<Opened>().event<Closed>();
     builder.property<&ColorField::value>("value", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&ColorField::alpha>("alpha", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }

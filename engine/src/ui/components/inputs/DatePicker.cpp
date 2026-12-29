@@ -32,7 +32,7 @@ using Element = platform::AccessibilityElement;
 void DatePicker::describe(KindBuilder<DatePicker>& builder) {
     const Invalidation measured = Invalidation::kLayout | Invalidation::kAccessibility;
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("DatePicker").parts({"field", "popup"}).event<Changed>();
+    builder.name("DatePicker").parts({"field", "popup"}).event<Changed>().event<Opened>().event<Closed>();
     builder.property<&DatePicker::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
     builder.property<&DatePicker::minimum>("minimum", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&DatePicker::maximum>("maximum", {.invalidation = Invalidation::kPaint, .flags = inspected});
