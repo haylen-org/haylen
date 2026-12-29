@@ -41,7 +41,8 @@ function Mirror:receive()
             self.host = event.player
             self.peer:send(event.player, Profile.pack(self.profile))
         elseif event.kind == 'left' then
-            self.host, self.ended = nil, self.ended or 'left'
+            self.ended = self.ended or (self.host and 'left' or 'server')
+            self.host = nil
         else
             self:take(event.player, event.data)
         end
