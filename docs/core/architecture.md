@@ -1159,7 +1159,7 @@ Paths are relative and normalized, and a path that is absolute or leaves the roo
 - The method `getFileSize` returns the size of a file. `openReader` returns an `io::PackageReader` that reads any range of the file and that several threads may share, and `readRange` reads one range. So files of any size stream in bounded memory.
 - The method `read` returns a whole file of at most `Package::kMaxReadSize` bytes and throws for a larger one, and `readRange` throws for a longer range the same way.
 
-`Path::kAppConfigFile`, `Path::kSourceDirectory`, `Path::kContentDirectory` and `Path::kPluginsDirectory` in `haylen/io/Path.hpp` name the entries, and `Path::plugin(id, relative)` builds the path of a file of a plugin. The method `core::AppConfig::fromPackage` reads the `haylen.json` of a package and checks that every plugin it lists has its `plugin.json` there.
+`Path::kAppConfigFile`, `Path::kSourceFolder`, `Path::kContentFolder` and `Path::kPluginsFolder` in `haylen/io/Path.hpp` name the entries, and `Path::plugin(id, relative)` builds the path of a file of a plugin. The method `core::AppConfig::fromPackage` reads the `haylen.json` of a package and checks that every plugin it lists has its `plugin.json` there.
 
 Each app finds its package in a place that depends on the platform.
 
