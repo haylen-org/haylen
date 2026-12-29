@@ -81,6 +81,12 @@ class TileLayerCollision2D final {
         bool traced = false;
     };
 
+    // A part of an outline between two of its cuts, with the block that holds it.
+    struct Piece {
+        std::int64_t block = 0;
+        CollisionShape2D::Chain chain{};
+    };
+
     // A shape stands out of its cell once it passes the side of the cell by more than this share of a cell.
     static constexpr float kTouch = 0.01F;
     // Points of a traced outline that stray less than this many world units from a straight line are dropped.
@@ -92,6 +98,9 @@ class TileLayerCollision2D final {
 
     // The places on a unit of the world where an outline may cross a line between two blocks, so both blocks cut it at the same point.
     static constexpr float kCrossingSteps = 1024.0F;
+
+    // The shortest piece of an outline in meters, just over the 5 millimeters within which the physics merges two points of a chain.
+    static constexpr float kShortestPiece = 0.006F;
 
     // The steps along the grid of the sides of a cell in clockwise order on screen: east along the top, south along the right, west along the bottom and north along the left.
     static constexpr std::array<std::array<int, 2>, 4> kSteps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
@@ -114,7 +123,9 @@ class TileLayerCollision2D final {
 
     // Gives the block the shapes of its part of an outline, whole or cut at the lines between the blocks.
     void place(math::Polygon2D::Outline points, std::int64_t block);
-    void placePieces(std::span<const math::Vec2> outline, std::int64_t block);
+    [[nodiscard]] std::vector<Piece> cut(std::span<const math::Vec2> outline) const;
+    // Takes out the cuts that would leave a piece too short for a chain, which then belongs to the piece before it, the same ones wherever the outline starts, so both blocks beside a line keep the same cuts.
+    void dropShortPieces(std::span<const math::Vec2> points, std::vector<std::size_t>& cuts) const;
 
     // The block that holds an outline of the bounds, or none for one that reaches over a line between two blocks. The point decides for an outline along such a line, which both sides hold.
     [[nodiscard]] std::optional<std::int64_t> findBlock(const math::Rect2D& bounds, math::Vec2 inside) const noexcept;
@@ -135,6 +146,8 @@ class TileLayerCollision2D final {
     std::uint32_t layer = 0;
     math::Vec2 origin{};
     math::Vec2 cellSize{};
+    // The shortest piece of an outline in world units.
+    float shortest = 0.0F;
     // The most whole cells any solid shape stands out of its own cell.
     int extent = 0;
     std::unordered_map<std::int64_t, Stored> cells;

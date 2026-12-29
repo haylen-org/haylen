@@ -1,8 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <numeric>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -330,6 +334,87 @@ TEST_F(TileLayerCollision2DTest, JoinsTheOutlinesOfTheBlocksIntoTheWholeGround) 
         for (int count = 0; count < 20; ++count) {
             change(random.range(0, kSide - 1), random.range(0, kSide - 1));
         }
+    }
+}
+
+// A corner that stands a little beside a line between two blocks keeps every part of the outline there, on wide and on square cells alike, whichever side of the line it leans over and also beside a slit.
+TEST_F(TileLayerCollision2DTest, KeepsTheWholeOutlineOfACornerBesideALineBetweenBlocks) {
+    // A tile without an outline is a full one.
+    struct Ground {
+        std::string_view name;
+        math::Vec2 size;
+        std::vector<std::pair<math::Vec2, math::Polygon2D::Outline>> tiles;
+        int row = 0;
+        int first = 0;
+        int last = 0;
+    };
+
+    const std::vector<Ground> grounds{
+        {.name = "wide", .size = {64.0F, 32.0F}, .tiles = {{{32.0F, 10.0F}, {{-0.05F, 0.3F}, {1.0F, 0.0F}, {1.0F, 1.0F}}}}, .row = 10, .first = 33, .last = 70},
+        {.name = "left", .size = {32.0F, 32.0F}, .tiles = {{{32.0F, 10.0F}, {{-0.05F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}}}, .row = 11, .first = 32, .last = 70},
+        {.name = "right", .size = {32.0F, 32.0F}, .tiles = {{{31.0F, 10.0F}, {{1.05F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}}}, .row = 11, .first = -10, .last = 31},
+        {.name = "slit", .size = {64.0F, 64.0F}, .tiles = {{{29.0F, 34.0F}, {}}, {{31.0F, 34.0F}, {{-0.03F, 0.3F}, {1.0F, 0.0F}, {1.0F, 1.0F}}}, {{32.0F, 34.0F}, {{0.03F, 0.0F}, {0.97F, 0.0F}, {0.97F, 1.0F}, {0.03F, 1.0F}}}, {{33.0F, 34.0F}, {}}}, .row = 35, .first = 29, .last = 33},
+    };
+    for (const Ground& ground : grounds) {
+        floor = world.addBody({.type = Body2D::Type::Static});
+        TileLayerCollision2D tiles(floor, 1, {}, ground.size);
+        const float cell = ground.size.x * ground.size.y;
+        float area = static_cast<float>(ground.last - ground.first + 1) * cell;
+        for (int column = ground.first; column <= ground.last; ++column) {
+            tiles.setCell(column, ground.row, {.full = true});
+        }
+
+        for (const auto& [place, shape] : ground.tiles) {
+            math::Polygon2D::Outline outline = shape;
+            for (math::Vec2& point : outline) {
+                point = (point + place) * ground.size;
+            }
+
+            area += outline.empty() ? cell : math::Geometry2D::signedArea(outline);
+            tiles.setCell(static_cast<int>(place.x), static_cast<int>(place.y), outline.empty() ? TileLayerCollision2D::Cell{.full = true} : TileLayerCollision2D::Cell{.outlines = {std::move(outline)}});
+        }
+
+        tiles.update();
+        EXPECT_NEAR(filledArea() / cell, area / cell, 0.001F) << ground.name;
+    }
+}
+
+// Grounds of full tiles, slopes and shapes whose corners stand a little beside the sides of their cells fill what the union of their shapes fills, around a corner where four blocks meet.
+TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
+    constexpr std::array<math::Vec2, 3> kSizes{{{32.0F, 32.0F}, {64.0F, 32.0F}, {64.0F, 64.0F}}};
+    constexpr std::array<float, 3> kLeans{0.05F, 0.06F, 0.03F};
+    constexpr int kFirst = 29;
+    for (int seed = 0; seed < 360; ++seed) {
+        const math::Vec2 size = kSizes[static_cast<std::size_t>(seed) % kSizes.size()];
+        const float lean = kLeans[static_cast<std::size_t>(seed) / kSizes.size() % kLeans.size()];
+        const std::vector<math::Polygon2D::Outline> shapes{
+            {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{0.0F, 1.0F}, {1.0F - lean, 0.0F}, {1.0F - lean, 1.0F}}, {{lean, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{0.0F, lean}, {1.0F, lean}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{lean, 0.0F}, {1.0F - lean, 0.0F}, {1.0F - lean, 1.0F}, {lean, 1.0F}}, {{-lean, 0.3F}, {1.0F, 0.0F}, {1.0F, 1.0F}}, {{0.0F, 0.0F}, {1.0F, -lean}, {0.5F, 1.0F}}, {{-lean, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{0.0F, 1.0F}, {1.0F + lean, 0.0F}, {1.0F, 1.0F}},
+        };
+        math::Random random(static_cast<std::uint64_t>(seed) + 1);
+        floor.destroy();
+        floor = world.addBody({.type = Body2D::Type::Static});
+        TileLayerCollision2D tiles(floor, 1, {}, size);
+        std::vector<math::Polygon2D::Outline> all;
+        for (int row = kFirst; row < kFirst + 26; ++row) {
+            for (int column = kFirst; column < kFirst + 6; ++column) {
+                const int kind = std::max(random.range(-3, 10), 0);
+                if (kind > 8) {
+                    continue;
+                }
+
+                math::Polygon2D::Outline outline = shapes[static_cast<std::size_t>(kind)];
+                for (math::Vec2& point : outline) {
+                    point = (point + math::Vec2{static_cast<float>(column), static_cast<float>(row)}) * size;
+                }
+
+                all.push_back(outline);
+                tiles.setCell(column, row, kind == 0 ? TileLayerCollision2D::Cell{.full = true} : TileLayerCollision2D::Cell{.outlines = {std::move(outline)}});
+            }
+        }
+
+        tiles.update();
+        const float area = math::Polygon2D::getArea(math::Polygon2D::unite(all));
+        EXPECT_NEAR(filledArea() / area, 1.0F, 1e-4F) << seed;
     }
 }
 

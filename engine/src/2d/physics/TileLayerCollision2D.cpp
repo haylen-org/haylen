@@ -7,12 +7,13 @@
 #include <utility>
 #include <variant>
 
+#include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::physics2d {
 
-TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size) : body(owner), layer(layerId), origin(corner), cellSize(size) {}
+TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size) : body(owner), layer(layerId), origin(corner), cellSize(size), shortest(owner.getWorld()->getPixelsPerMeter() * kShortestPiece) {}
 
 std::int64_t TileLayerCollision2D::key(int column, int row) noexcept {
     return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(row)) << 32U | static_cast<std::uint32_t>(column));
@@ -296,17 +297,18 @@ std::int64_t TileLayerCollision2D::findPieceBlock(std::span<const math::Vec2> pi
     return *findBlock({inside.x, inside.y, 0.0F, 0.0F}, inside);
 }
 
-// An outline that stays within a block is one loop. A longer one is cut where it leaves a block into open chains that know how the outline goes on, so a change of a cell makes only the chains near it again, and what rests on the others sleeps on with its contacts. A hole along a line between two blocks is cut too, since the block across the line holds the ground there and sees no more of the hole.
+// An outline that stays within a block is one loop. A longer one is cut where it leaves a block into open chains that know how the outline goes on, so a change of a cell makes only the chains near it again, and what rests on the others sleeps on with its contacts. An outline with a part that the block across a line holds, such as a hole along that line, is cut too, since that block sees no more of it.
 void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t block) {
     const math::Rect2D bounds = math::Geometry2D::bounds(points);
     const std::optional<std::int64_t> holder = findBlock(bounds, bounds.getCenter());
-    bool whole = holder.has_value();
-    for (std::size_t index = 0; whole && index < points.size(); ++index) {
-        whole = findPieceBlock(std::array{points[index], points[(index + 1) % points.size()]}) == *holder;
-    }
+    std::vector<Piece> pieces = cut(points);
+    if (!holder || !std::ranges::all_of(pieces, [&holder](const Piece& piece) { return piece.block == *holder; })) {
+        for (Piece& piece : pieces) {
+            if (piece.block == block) {
+                place(std::move(piece.chain), blocks[block]);
+            }
+        }
 
-    if (!whole) {
-        placePieces(points, block);
         return;
     }
 
@@ -335,7 +337,7 @@ void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t b
     place(CollisionShape2D::Chain{.points = std::move(points), .loop = true}, blocks[block]);
 }
 
-void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, std::int64_t block) {
+std::vector<TileLayerCollision2D::Piece> TileLayerCollision2D::cut(std::span<const math::Vec2> outline) const {
     std::vector<math::Vec2> points;
     std::vector<std::size_t> cuts;
     for (std::size_t index = 0; index < outline.size(); ++index) {
@@ -352,6 +354,8 @@ void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, std:
         }
     }
 
+    dropShortPieces(points, cuts);
+
     // Only the way that the outline takes past an end smooths the joint there, so the ghosts stand a cell away and stay when the outline changes farther off.
     const float reach = std::min(cellSize.x, cellSize.y);
     const std::size_t count = points.size();
@@ -361,6 +365,7 @@ void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, std:
         return points[end % count] + way * (reach / way.getLength());
     };
     // clang-format on
+    std::vector<Piece> pieces;
     for (std::size_t index = 0; index < cuts.size(); ++index) {
         const std::size_t first = cuts[index];
         const std::size_t length = (cuts[(index + 1) % cuts.size()] + count - first - 1) % count + 1;
@@ -370,13 +375,33 @@ void TileLayerCollision2D::placePieces(std::span<const math::Vec2> outline, std:
             piece.push_back(points[(first + step) % count]);
         }
 
-        if (findPieceBlock(piece) != block) {
-            continue;
+        const CollisionShape2D::Chain::Ghosts ghosts{.before = ghostOf(first, first + count - 1), .after = ghostOf(first + length, first + length + 1)};
+        pieces.push_back({.block = findPieceBlock(piece), .chain = {.points = math::Polygon2D::simplify(piece, kStraightness, false), .ghosts = ghosts}});
+    }
+
+    return pieces;
+}
+
+void TileLayerCollision2D::dropShortPieces(std::span<const math::Vec2> points, std::vector<std::size_t>& cuts) const {
+    // clang-format off
+    const auto isShort = [&](std::size_t from, std::size_t to) {
+        float length = 0.0F;
+        for (std::size_t index = from; index != to && length <= shortest; index = (index + 1) % points.size()) {
+            length += math::Vec2::distance(points[index], points[(index + 1) % points.size()]);
         }
 
-        CollisionShape2D::Chain chain{.points = math::Polygon2D::simplify(piece, kStraightness, false), .ghosts = CollisionShape2D::Chain::Ghosts{.before = ghostOf(first, first + count - 1), .after = ghostOf(first + length, first + length + 1)}};
-        place(std::move(chain), blocks[block]);
+        return length <= shortest;
+    };
+    // clang-format on
+    std::vector<std::size_t> kept;
+    for (std::size_t index = 0; index < cuts.size(); ++index) {
+        const std::size_t before = cuts[(index + cuts.size() - 1) % cuts.size()];
+        if (before == cuts[index] || !isShort(before, cuts[index])) {
+            kept.push_back(cuts[index]);
+        }
     }
+
+    cuts = std::move(kept);
 }
 
 bool TileLayerCollision2D::isOnBlockLine(math::Vec2 point) const noexcept {
@@ -385,7 +410,7 @@ bool TileLayerCollision2D::isOnBlockLine(math::Vec2 point) const noexcept {
     return std::fabs(place.x - std::round(place.x)) <= margin || std::fabs(place.y - std::round(place.y)) <= margin;
 }
 
-// A crossing close to a corner or to another crossing is left out, since the segments of a chain need a length.
+// A crossing next to a corner or to another crossing is left out only where the physics would merge the two. Farther off it stays, since the block across the line may see a corner there and cut the outline at it.
 std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, math::Vec2 to) const {
     const math::Vec2 block = cellSize * static_cast<float>(kBlock);
     const math::Vec2 way = to - from;
@@ -410,11 +435,10 @@ std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, m
     cross(from.y, way.y, origin.y, block.y, [&](float at, float share) { return math::Vec2{snap(from.x + way.x * share), at}; });
     std::ranges::sort(found, {}, &std::pair<float, math::Vec2>::first);
 
-    const float gap = std::min(cellSize.x, cellSize.y) * kCutMargin;
     std::vector<math::Vec2> crossings;
     math::Vec2 last = from;
     for (const auto& [share, point] : found) {
-        if (math::Vec2::distance(last, point) > gap && math::Vec2::distance(point, to) > gap) {
+        if (math::Vec2::distance(last, point) > shortest && math::Vec2::distance(point, to) > shortest) {
             crossings.push_back(point);
             last = point;
         }
