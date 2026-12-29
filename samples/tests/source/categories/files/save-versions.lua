@@ -87,11 +87,11 @@ function SaveVersions:readUpgraded()
     storage.addMigration(1, function(data)
         data.inventory, data.items = data.items, nil
         return data
-    end)
+    end, {owner = self})
     storage.addMigration(2, function(data)
         data.stamina = 100
         return data
-    end)
+    end, {owner = self})
     local ok, data = pcall(storage.readSlot, kSlot)
     if not ok or not data then
         self:note(ok and 'The slot is empty, so write it first.' or 'Reading raised: ' .. data)

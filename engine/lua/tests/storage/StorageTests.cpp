@@ -307,13 +307,13 @@ TEST(StorageTest, MigratesSlotsAndMovesThemBetweenDevices) {
         require('haylen.events').on('saveSlotWritten', function(info) written[#written + 1] = info.slot .. ':' .. info.version end)
         storage.writeSlot('slot-1', {items = {'axe'}})
         storage.setSaveVersion(3)
-        storage.addMigration(1, function(data) data.inventory = data.items data.items = nil return data end)
+        renamed = storage.addMigration(1, function(data) data.inventory = data.items data.items = nil return data end)
         storage.addMigration(2, function(data) data.stamina = 100 return data end)
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("local data = storage.readSlot('slot-1') return data.inventory[1] .. ' ' .. data.stamina .. ' ' .. tostring(data.items) .. ' ' .. storage.saveVersion()"), "axe 100 nil 3");
     EXPECT_EQ(fixture.lua("local info = storage.slotInfo('slot-1') return info.version .. ' ' .. #info.id .. ' ' .. tostring(info.recovered) .. ' ' .. table.concat(written, ',')"), "1 32 false slot-1:1");
-    EXPECT_NE(fixture.lua("storage.clearMigrations() local ok, message = pcall(storage.readSlot, 'slot-1') storage.addMigration(1, function(data) data.inventory = data.items data.items = nil return data end) storage.addMigration(2, function(data) data.stamina = 100 return data end) return message").find("has version 1 and no migration reaches version 3."), std::string::npos);
+    EXPECT_NE(fixture.lua("local over = storage.addMigration(1, function(data) data.inventory = {'rope'} return data end) assert(storage.readSlot('slot-1').inventory[1] == 'rope') over:disconnect() assert(storage.readSlot('slot-1').inventory[1] == 'axe') renamed:disconnect() local ok, message = pcall(storage.readSlot, 'slot-1') local scene = {} storage.addMigration(1, function(data) return data end, {owner = scene}) assert(storage.readSlot('slot-1').stamina == 100) return message").find("has version 1 and no migration reaches version 3."), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(

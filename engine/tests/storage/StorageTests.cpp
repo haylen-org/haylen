@@ -20,8 +20,10 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/storage/Preferences.hpp"
 #include "haylen/storage/ResumeState.hpp"
@@ -301,6 +303,14 @@ TEST(SaveSlotsTest, MigratesOldSavesOnRead) {
     // clang-format on
     EXPECT_EQ(saves.read("slot-1"), (haylen::core::Json{{"inventory", haylen::core::Json::array({"axe"})}, {"stamina", 100}}));
     EXPECT_EQ(ran, (std::vector<int>{1, 2}));
+
+    // A migration of an owner answers until the owner ends, and then the one under it again.
+    haylen::core::LifetimeSource owner;
+    core::Connection emptied = saves.addMigration(1, [](const haylen::core::Json&) { return haylen::core::Json::object(); }, owner.getLifetime());
+    EXPECT_EQ(saves.read("slot-1"), (haylen::core::Json{{"stamina", 100}}));
+    owner.end();
+    EXPECT_FALSE(emptied.isConnected());
+    EXPECT_TRUE(saves.read("slot-1")->contains("inventory"));
     const std::optional<SaveSlots::Info> unchanged = saves.getInfo("slot-1");
     ASSERT_TRUE(unchanged.has_value());
     EXPECT_EQ(unchanged->version, 1);

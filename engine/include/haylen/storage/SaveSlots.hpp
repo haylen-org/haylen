@@ -1,9 +1,10 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
-#include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -13,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/FailureSource.hpp"
@@ -99,9 +101,8 @@ class SaveSlots final {
     void setVersion(int value);
     [[nodiscard]] int getVersion() const;
 
-    // Registers the step from a version to the next one. Throws `std::invalid_argument` for a version below 1 or an empty migration.
-    void addMigration(int fromVersion, Migration migration);
-    void clearMigrations();
+    // Adds the step from a version to the next one until the owner ends or the connection is disconnected, when the step added before it for the same version answers again. Throws `std::invalid_argument` for a version below 1 or an empty migration.
+    core::Connection addMigration(int fromVersion, Migration migration, core::Lifetime owner = {});
 
     // Returns what it wrote. Throws `std::invalid_argument` for a bad slot name, a summary that is not an object, and a string or key that is not valid UTF-8 or a number that is not finite, which JSON cannot hold, and for data that nests its lists and objects more than 256 levels deep. Throws `NewerVersionError` over a slot of a newer version, which only `remove` frees.
     Info write(std::string_view slot, const core::Json& data, const core::Json& summary = core::Json::object());
@@ -189,6 +190,33 @@ class SaveSlots final {
     [[nodiscard]] std::optional<Stored> load(std::string_view slot) const;
     void keepBackup(std::string_view slot, const std::optional<Sound>& sound);
 
+    // The migration from one version with the link of its connection, which reads on any thread ask.
+    struct Step final : core::Connection::Link {
+        Step(int start, Migration work, core::Lifetime lifetime) : from(start), migration(std::move(work)), owner(std::move(lifetime)) {}
+
+        void disconnect() override {
+            connected = false;
+        }
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return connected && !owner.isEnded();
+        }
+        void setBlocked(bool value) override {
+            blocked = value;
+        }
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+
+        int from;
+        Migration migration;
+        core::Lifetime owner;
+        std::atomic<bool> connected = true;
+        std::atomic<bool> blocked = false;
+    };
+
+    // The migration that takes the data of a version to the next one, or nothing without one.
+    [[nodiscard]] Migration findMigration(int fromVersion) const;
+
     UserStorage& userStorage;
     std::string directory;
     Clock clock;
@@ -200,7 +228,7 @@ class SaveSlots final {
     // The slots whose conflict the log told.
     std::set<std::string, std::less<>> conflicts;
     int version = 1;
-    std::map<int, Migration> migrations;
+    std::vector<std::shared_ptr<Step>> steps;
 };
 
 } // namespace haylen::storage

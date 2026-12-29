@@ -431,7 +431,7 @@ storage.writeSlot('slot-1', game, {summary = {day = game.day, place = 'Beach'}})
 
 #### storage.readSlot(slot)
 
-Returns the data of the slot, or `nil` when the slot does not exist. Data of an older save version first runs through the [migrations](#storageaddmigrationfromversion-migration) up to the version of the app.
+Returns the data of the slot, or `nil` when the slot does not exist. Data of an older save version first runs through the [migrations](#storageaddmigrationfromversion-migration-options) up to the version of the app.
 
 - A slot of a newer version raises the table `{code, message}` with the code `newerVersion` and the message `The save slot "<slot>" has version <version>, which is newer than the version <version> this app reads.`.
 - A version that no chain of migrations reaches raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.`.
@@ -560,11 +560,11 @@ local storage = require('haylen.storage')
 print('This app writes saves of version ' .. storage.saveVersion() .. '.')
 ```
 
-#### storage.addMigration(fromVersion, migration)
+#### storage.addMigration(fromVersion, migration, options)
 
-Registers the function that turns the data of version `fromVersion` into the data of the next version. A second call for the same version replaces the function. The function takes the data and returns the new data, and it may not yield. One that returns nothing fails the read with `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.`, so a forgotten `return` never looks like a slot that was never saved. A version below 1 raises `A save migration needs a version from 1 and a function.`.
+Adds the function that turns the data of version `fromVersion` into the data of the next version, and returns a [`Connection`](signal.md#connection) that removes it. The function stays until its connection is disconnected or the `owner` of the optional table `options` ends, the [default owner](events.md#owners) when it is left out. A second function for the same version answers in place of the first one until it leaves. The function takes the data and returns the new data, and it may not yield. One that returns nothing fails the read with `The migration from version <version> returned nothing for the save slot "<slot>". Return the data of version <version> from its function.`, so a forgotten `return` never looks like a slot that was never saved. A version below 1 raises `A save migration needs a version from 1 and a function.`.
 
-A read of an older slot runs every step in order on the frame thread, also for `storage.readSlotAsync`. The stored slot keeps its old version until the app writes it again.
+A read of an older slot runs every step in order on the frame thread, also for `storage.readSlotAsync`. The stored slot keeps its old version until the app writes it again. A version that no function takes further raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.`.
 
 ```lua
 local storage = require('haylen.storage')
@@ -580,20 +580,6 @@ storage.addMigration(2, function(data)
     return data
 end)
 local game = storage.readSlot('slot-1')
-```
-
-#### storage.clearMigrations()
-
-Removes every migration that `storage.addMigration` registered, such as before an app registers the migrations of another set of saves. A read of an older slot then raises `The save slot "<slot>" has version <version> and no migration reaches version <version>.` until migrations come back.
-
-```lua
-local storage = require('haylen.storage')
-
-storage.clearMigrations()
-storage.addMigration(1, function(data)
-    data.version = 'remastered'
-    return data
-end)
 ```
 
 ### Cloud saves
@@ -765,7 +751,7 @@ end)
 
 #### storage.readRemoteSlotAsync(backend, slot, options)
 
-Resolves with the data of the slot in the backend, brought to the save version of the app by its [migrations](#storageaddmigrationfromversion-migration), or with `nil` when the backend lacks it. The slot of the device stays as it is. Use it to show more than the summary, or to merge the two copies of a conflict. A copy of a newer version of the app rejects with the code `newerVersion`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Resolves with the data of the slot in the backend, brought to the save version of the app by its [migrations](#storageaddmigrationfromversion-migration-options), or with `nil` when the backend lacks it. The slot of the device stays as it is. Use it to show more than the summary, or to merge the two copies of a conflict. A copy of a newer version of the app rejects with the code `newerVersion`. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -840,7 +826,7 @@ end)
 
 #### storage.readSlotAsync(slot, options)
 
-Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Returns a promise of what `storage.readSlot` returns. The file is read on the I/O pool, and the [migrations](#storageaddmigrationfromversion-migration-options) run on the frame thread. A slot without a sound file or backup rejects the promise with `The save slot "<slot>" is damaged or another version of Haylen saved it, so this app cannot read it. Save the slot again, which replaces it, or remove it with "removeSlot".`. Every error that `storage.readSlot` raises for the version of a slot rejects the promise too, such as a slot newer than the app or one that no migration reaches, and so does the error of a migration that fails. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')

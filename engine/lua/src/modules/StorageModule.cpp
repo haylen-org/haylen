@@ -8,4 +8,8 @@ void StorageModule::install(haylen::core::Engine&, lua_State* L) {
     lua::storage::StorageBinding::install(L);
 }
 
+void StorageModule::stop(haylen::core::Engine&) {
+    migrations.clear();
+}
+
 } // namespace haylen::lua::modules

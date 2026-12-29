@@ -4,6 +4,8 @@
 #include <cctype>
 #include <chrono>
 #include <format>
+#include <memory>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -39,18 +41,27 @@ int SaveSlots::getVersion() const {
     return version;
 }
 
-void SaveSlots::addMigration(int fromVersion, Migration migration) {
+core::Connection SaveSlots::addMigration(int fromVersion, Migration migration, core::Lifetime owner) {
     if (fromVersion < 1 || !migration) {
         throw std::invalid_argument("A save migration needs a version from 1 and a function.");
     }
 
+    auto step = std::make_shared<Step>(fromVersion, std::move(migration), std::move(owner));
     const std::scoped_lock lock(mutex);
-    migrations.insert_or_assign(fromVersion, std::move(migration));
+    std::erase_if(steps, [](const std::shared_ptr<Step>& added) { return !added->isConnected(); });
+    steps.push_back(step);
+    return core::Connection(step);
 }
 
-void SaveSlots::clearMigrations() {
+SaveSlots::Migration SaveSlots::findMigration(int fromVersion) const {
     const std::scoped_lock lock(mutex);
-    migrations.clear();
+    for (const std::shared_ptr<Step>& step : std::views::reverse(steps)) {
+        if (step->from == fromVersion && step->isConnected() && !step->isBlocked()) {
+            return step->migration;
+        }
+    }
+
+    return {};
 }
 
 std::string SaveSlots::pathOf(std::string_view slot) const {
@@ -206,21 +217,15 @@ void SaveSlots::requireKnownVersion(std::string_view slot, int saved, int known)
 }
 
 core::Json SaveSlots::migrate(std::string_view slot, core::Json data, int fromVersion) const {
-    std::map<int, Migration> steps;
-    int target = 1;
-    {
-        const std::scoped_lock lock(mutex);
-        steps = migrations;
-        target = version;
-    }
+    const int target = getVersion();
     requireKnownVersion(slot, fromVersion, target);
     for (int current = fromVersion; current < target; ++current) {
-        const auto step = steps.find(current);
-        if (step == steps.end()) {
+        const Migration migration = findMigration(current);
+        if (!migration) {
             throw std::runtime_error(std::format("The save slot \"{}\" has version {} and no migration reaches version {}.", slot, fromVersion, target));
         }
 
-        data = step->second(std::move(data));
+        data = migration(std::move(data));
     }
 
     return data;

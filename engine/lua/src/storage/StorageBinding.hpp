@@ -24,6 +24,7 @@
 #include "haylen/storage/CloudSaves.hpp"
 #include "haylen/storage/SaveSlots.hpp"
 #include "haylen/storage/UserStorage.hpp"
+#include "modules/StorageModule.hpp"
 
 struct lua_State;
 
@@ -128,8 +129,6 @@ class StorageBinding final {
         promise.resolveWith([pushed](lua_State* state) { pushed->push(state); });
     }
 
-    // The registry key of the table of Lua migrations, from the version each one upgrades.
-    static constexpr const char* kMigrations = "haylen.storage.migrations";
     static constexpr std::array<std::string_view, 1> kImportOptions{"policy"};
     static constexpr std::array<std::string_view, 1> kWriteOptions{"summary"};
     static constexpr std::array<std::string_view, 2> kMergeOptions{"data", "summary"};
@@ -152,8 +151,9 @@ class StorageBinding final {
     template <Target Where> static int root(lua_State* L);
     static int setSaveVersion(lua_State* L);
     static int saveVersion(lua_State* L);
+    // The migrations that the scripts of the app added.
+    [[nodiscard]] static lua::modules::StorageModule::Migrations& getMigrations(lua_State* L);
     static int addMigration(lua_State* L);
-    static int clearMigrations(lua_State* L);
     static int exportSlot(lua_State* L);
     static int importSlot(lua_State* L);
     // The summary that the options at index name, or an empty one.
