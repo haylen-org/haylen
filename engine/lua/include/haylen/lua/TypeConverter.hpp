@@ -118,111 +118,133 @@ class TypeConverter final {
 template <> struct Type<haylen::math::Vec2> {
     static constexpr const char* kName = "haylen.Vec2";
     using Storage = haylen::math::Vec2;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Vec3> {
     static constexpr const char* kName = "haylen.Vec3";
     using Storage = haylen::math::Vec3;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::DVec3> {
     static constexpr const char* kName = "haylen.DVec3";
     using Storage = haylen::math::DVec3;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Vec4> {
     static constexpr const char* kName = "haylen.Vec4";
     using Storage = haylen::math::Vec4;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Mat3> {
     static constexpr const char* kName = "haylen.Mat3";
     using Storage = haylen::math::Mat3;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Mat4> {
     static constexpr const char* kName = "haylen.Mat4";
     using Storage = haylen::math::Mat4;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Quat> {
     static constexpr const char* kName = "haylen.Quat";
     using Storage = haylen::math::Quat;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Plane3D> {
     static constexpr const char* kName = "haylen.Plane3D";
     using Storage = haylen::math::Plane3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Transform3D> {
     static constexpr const char* kName = "haylen.Transform3D";
     using Storage = haylen::math::Transform3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::DualQuat> {
     static constexpr const char* kName = "haylen.DualQuat";
     using Storage = haylen::math::DualQuat;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Ray2D> {
     static constexpr const char* kName = "haylen.Ray2D";
     using Storage = haylen::math::Ray2D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Ray3D> {
     static constexpr const char* kName = "haylen.Ray3D";
     using Storage = haylen::math::Ray3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Segment3D> {
     static constexpr const char* kName = "haylen.Segment3D";
     using Storage = haylen::math::Segment3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Box3D> {
     static constexpr const char* kName = "haylen.Box3D";
     using Storage = haylen::math::Box3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Sphere3D> {
     static constexpr const char* kName = "haylen.Sphere3D";
     using Storage = haylen::math::Sphere3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Obb3D> {
     static constexpr const char* kName = "haylen.Obb3D";
     using Storage = haylen::math::Obb3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Capsule3D> {
     static constexpr const char* kName = "haylen.Capsule3D";
     using Storage = haylen::math::Capsule3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Triangle3D> {
     static constexpr const char* kName = "haylen.Triangle3D";
     using Storage = haylen::math::Triangle3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Frustum3D> {
     static constexpr const char* kName = "haylen.Frustum3D";
     using Storage = haylen::math::Frustum3D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Rect2D> {
     static constexpr const char* kName = "haylen.Rect2D";
     using Storage = haylen::math::Rect2D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Color> {
     static constexpr const char* kName = "haylen.Color";
     using Storage = haylen::math::Color;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Transform2D> {
     static constexpr const char* kName = "haylen.Transform2D";
     using Storage = haylen::math::Transform2D;
+    static constexpr bool kPlain = true;
 };
 
 template <> struct Type<haylen::math::Random> {

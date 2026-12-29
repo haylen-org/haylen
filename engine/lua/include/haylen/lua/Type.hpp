@@ -28,4 +28,8 @@ concept ValueBound = Bound<T> && std::same_as<typename Type<T>::Storage, T>;
 template <typename T>
 concept FinalizedBound = Bound<T> && !std::is_trivially_destructible_v<typename Type<T>::Storage>;
 
+// A type whose specialization says with `kPlain` that its values are all that they hold, such as a vector, which scripts make by the thousands in a frame. Its userdata have no user value, so each one takes a third less memory and the collector looks into none, and they keep no field.
+template <typename T>
+concept PlainBound = ValueBound<T> && !FinalizedBound<T> && requires { requires Type<T>::kPlain; };
+
 } // namespace haylen::lua

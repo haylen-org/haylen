@@ -15,21 +15,13 @@ std::size_t TypeTable::takeNumber() noexcept {
     return getCount()++;
 }
 
-TypeTable* TypeTable::find(lua_State* L) noexcept {
-    lua_rawgetp(L, LUA_REGISTRYINDEX, &kKey);
-    auto* table = static_cast<TypeTable*>(lua_touserdata(L, -1));
-    lua_pop(L, 1);
-    return table;
+void TypeTable::open(lua_State* L) {
+    at(L) = std::construct_at(static_cast<TypeTable*>(lua_newuserdatauv(L, sizeof(TypeTable), 1)));
+    lua_rawsetp(L, LUA_REGISTRYINDEX, &kKey);
 }
 
-TypeTable& TypeTable::take(lua_State* L) {
-    if (TypeTable* found = find(L)) {
-        return *found;
-    }
-
-    auto* table = std::construct_at(static_cast<TypeTable*>(lua_newuserdatauv(L, sizeof(TypeTable), 1)));
-    lua_rawsetp(L, LUA_REGISTRYINDEX, &kKey);
-    return *table;
+TypeTable*& TypeTable::at(lua_State* L) noexcept {
+    return *static_cast<TypeTable**>(lua_getextraspace(L));
 }
 
 void TypeTable::grow(lua_State* L, std::size_t size) {
@@ -46,7 +38,7 @@ void TypeTable::grow(lua_State* L, std::size_t size) {
 
 void TypeTable::add(lua_State* L, int metatable, std::size_t number) {
     const int index = lua_absindex(L, metatable);
-    TypeTable& table = take(L);
+    TypeTable& table = *at(L);
     if (number >= table.count) {
         table.grow(L, std::max(getCount(), number + 1));
     }
@@ -69,13 +61,13 @@ bool TypeTable::matches(lua_State* L, int index, std::size_t number) noexcept {
 
     const void* metatable = lua_topointer(L, -1);
     lua_pop(L, 1);
-    const TypeTable* table = find(L);
-    return table != nullptr && number < table->count && table->entries[number].metatable == metatable;
+    const TypeTable& table = *at(L);
+    return number < table.count && table.entries[number].metatable == metatable;
 }
 
 void TypeTable::apply(lua_State* L, std::size_t number) {
-    const TypeTable* table = find(L);
-    const int reference = table != nullptr && number < table->count ? table->entries[number].reference : LUA_NOREF;
+    const TypeTable& table = *at(L);
+    const int reference = number < table.count ? table.entries[number].reference : LUA_NOREF;
     lua_rawgeti(L, LUA_REGISTRYINDEX, reference);
     lua_setmetatable(L, -2);
 }

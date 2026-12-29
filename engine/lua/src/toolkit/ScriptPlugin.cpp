@@ -28,6 +28,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SearchersClient.hpp"
 #include "haylen/lua/ServicesClient.hpp"
+#include "haylen/lua/TypeTable.hpp"
 #include "haylen/net/HttpInterceptorChain.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "modules/BuiltInModules.hpp"
@@ -111,6 +112,7 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     scripts = getLifetimes().create({});
     session = engine.getDevelopmentSession();
     runtime = std::make_unique<varn::runtime::Runtime>(engine.getJobs().getScheduler(), std::vector<std::string>{"haylen", std::string(engine.getPackage().getName())}, 1, varn::runtime::Runtime::Options{.seed = config->hashSeed});
+    TypeTable::open(runtime->luaState());
     varn::http::HttpClientModule::setInterceptor(runtime->luaState(), engine.getService<haylen::net::HttpInterceptorChain>().getHook(haylen::net::HttpInterceptorChain::Origin::App));
 
     // The events of the Lua layer register before any script listens to an event by its name.

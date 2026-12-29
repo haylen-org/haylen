@@ -1,5 +1,7 @@
 #include "haylen/lua/Userdata.hpp"
 
+#include <stdexcept>
+
 namespace haylen::lua {
 
 bool Userdata::newMetatable(lua_State* L, const char* name) {
@@ -26,7 +28,12 @@ void Userdata::pushField(lua_State* L, int index, const char* name) {
 void Userdata::setField(lua_State* L, int index, const char* name, int valueIndex) {
     const int owner = lua_absindex(L, index);
     const int value = lua_absindex(L, valueIndex);
-    if (lua_getiuservalue(L, owner, 1) != LUA_TTABLE) {
+    const int kept = lua_getiuservalue(L, owner, 1);
+    if (kept == LUA_TNONE) {
+        throw std::logic_error("A plain value, such as a vector, keeps no other value of Lua.");
+    }
+
+    if (kept != LUA_TTABLE) {
         lua_pop(L, 1);
         lua_newtable(L);
         lua_pushvalue(L, -1);

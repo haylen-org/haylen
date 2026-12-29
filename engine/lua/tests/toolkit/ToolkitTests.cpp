@@ -29,7 +29,9 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
 #include "haylen/lua/VariantConverter.hpp"
+#include "haylen/math/Vec3.hpp"
 #include "runtime/ErrorReader.hpp"
 #include "runtime/Owners.hpp"
 #include "support/AllocationTracker.hpp"
@@ -677,6 +679,18 @@ TEST(CodedErrorTest, RaisesTheOneShapeOfFailures) {
 
     EXPECT_EQ(fixture.lua("local _, failure = pcall(spend) return failure.code .. ' ' .. failure.message .. ' ' .. failure.data.coins .. ' ' .. tostring(failure)"), "empty The wallet holds no coins. 0 The wallet holds no coins.");
     EXPECT_EQ(fixture.lua("spend()"), "error: The wallet holds no coins.");
+}
+
+// A vector is the garbage that a script of 3D makes most of, so it keeps no slot for other values, which would cost memory and a visit of the collector.
+TEST(UserdataTest, MakesPlainValuesWithoutASlotForOthers) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    Userdata::emplace<haylen::math::Vec3>(L, 1.0F, 2.0F, 3.0F);
+    EXPECT_EQ(lua_getiuservalue(L, -1, 1), LUA_TNONE);
+    lua_pop(L, 1);
+    lua_pushboolean(L, 1);
+    EXPECT_THROW(Userdata::setField(L, -2, "owner", -1), std::logic_error);
+    lua_settop(L, 0);
 }
 
 TEST(ReferenceLifetimeTest, KeepsValuesAliveAndReleasesThem) {

@@ -65,7 +65,7 @@ class Userdata final {
 
     template <Bound T, typename... Args> static typename Type<T>::Storage& emplace(lua_State* L, Args&&... args) {
         using Storage = typename Type<T>::Storage;
-        void* memory = lua_newuserdatauv(L, sizeof(Storage), 1);
+        void* memory = lua_newuserdatauv(L, sizeof(Storage), PlainBound<T> ? 0 : 1);
         auto* storage = std::construct_at(static_cast<Storage*>(memory), std::forward<Args>(args)...);
         TypeTable::apply<T>(L);
         if constexpr (FinalizedBound<T>) {
@@ -92,7 +92,7 @@ class Userdata final {
     // Pushes the metatable registered under `name` and returns whether it was created, like `luaL_newmetatable`. A new metatable is protected by its `__metatable` field, so `getmetatable` returns the name and Lua code can neither reach nor replace the metatable, its finalizer or its native properties.
     static bool newMetatable(lua_State* L, const char* name);
 
-    // Userdata keep callbacks and other Lua values in a table stored as their first user value, so a value that refers back to its owner never keeps it alive forever.
+    // Userdata keep callbacks and other Lua values in a table stored as their first user value, so a value that refers back to its owner never keeps it alive forever. The value of a `PlainBound` type has none, and `setField` throws for it.
     static void pushField(lua_State* L, int index, const char* name);
     static void setField(lua_State* L, int index, const char* name, int valueIndex);
 
