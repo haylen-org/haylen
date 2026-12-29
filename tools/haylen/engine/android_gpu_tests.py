@@ -38,6 +38,8 @@ class AndroidGpuTests:
     KEY_SIZE = 2048
     KEY_DAYS = 10000
     LOG_BEGINNING = "--------- beginning of"
+    # What GoogleTest prints before the name of a test that it starts.
+    STARTED = "[ RUN      ]"
     # The bound of a run of the tests on a device, which ends far sooner, and of the end of the stream of its log.
     RUN_SECONDS = 3600
     STOP_SECONDS = 10
@@ -53,12 +55,18 @@ class AndroidGpuTests:
         """The configure command of the tree of an ABI, which builds the library of the test app alone."""
         return tree.command(configuration, "-G", "Ninja", *AndroidNdk(self.sdk).cmake_options(abi), *EngineTree.ONLY_TESTS)
 
-    def run(self, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
-        device = AndroidTestDevice(self.context, self.sdk, requested)
-        abi = device.abi()
+    def build(self, configuration: str, requested: str | None) -> EngineTree:
+        """Builds the library of the tests for the ABI of the device that they will run on, without starting an emulator."""
+        abi = AndroidTestDevice(self.context, self.sdk, requested).abi()
         tree = EngineTree(self.context, f"android-gpu-tests-{abi}-{configuration.lower()}")
         tree.ensure(self.configure_command(tree, abi, configuration))
         tree.build([DesktopGpuTests.TARGET], configuration)
+        return tree
+
+    def run(self, configuration: str, api: str | None, requested: str | None) -> dict[str, object]:
+        device = AndroidTestDevice(self.context, self.sdk, requested)
+        abi = device.abi()
+        tree = self.build(configuration, requested)
         apk = self.package(tree.folder, abi)
 
         output = tree.folder / "gpu-test-output"
@@ -149,7 +157,7 @@ class AndroidGpuTests:
         try:
             while self.process_id(serial) == process:
                 if self.context.clock.monotonic() > deadline:
-                    raise BuildError(f"The GPU tests did not end on the device within {AndroidGpuTests.RUN_SECONDS // 60} minutes.")
+                    raise BuildError(f"The GPU tests did not end on the device within {AndroidGpuTests.RUN_SECONDS // 60} minutes. {AndroidGpuTests.last_test(printed)}")
                 self.context.clock.sleep(1)
         finally:
             reader.stop(AndroidGpuTests.STOP_SECONDS)
@@ -158,6 +166,14 @@ class AndroidGpuTests:
         lines = [line for line in dumped if not line.startswith(AndroidGpuTests.LOG_BEGINNING)]
         for line in lines[len(printed) :]:
             self.context.terminal.verbatim(line)
+
+    @staticmethod
+    def last_test(printed: Sequence[str]) -> str:
+        """The sentence that names the test that GoogleTest started last, which still ran when the time was over."""
+        started = next((line for line in reversed(printed) if line.startswith(AndroidGpuTests.STARTED)), None)
+        if started is None:
+            return "No test started."
+        return f'The test "{started.removeprefix(AndroidGpuTests.STARTED).strip()}" started last.'
 
     def log_command(self, serial: str, process: str) -> list[object]:
         """The command that reads the log of the process of the test app: what the tests print and what the engine logs."""

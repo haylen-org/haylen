@@ -125,7 +125,7 @@ class EngineTestCommand(Command):
         if arguments.build_only:
             others = (
                 arguments.graphics_api
-                or arguments.device
+                or (arguments.device and target != "android")
                 or arguments.sanitizer
                 or arguments.port
                 or arguments.gltf
@@ -133,11 +133,16 @@ class EngineTestCommand(Command):
                 or arguments.dynamic_runtime
                 or arguments.browser != "chrome"
             )
-            if (target not in AppleGpuTests.SLICES and target != "web") or not arguments.gpu or others or arguments.shard or arguments.run_only:
+            if (target not in AppleGpuTests.SLICES and target not in ("web", "android")) or not arguments.gpu or others or arguments.shard or arguments.run_only:
                 raise UnsupportedTargetError(
-                    'The option "--build-only" builds the engine tests of this machine, or with "--gpu", "--target" and "--config" the GPU tests of an Apple simulator, Mac Catalyst or the web, so it takes no option of the tests that run.'
+                    'The option "--build-only" builds the engine tests of this machine, or with "--gpu", "--target" and "--config" the GPU tests of an Apple simulator, Mac Catalyst, Android or the web, so it takes no option of the tests that run, besides the "--device" of Android, whose processor the tests build for.'
                 )
-            tree = WebGpuTests(context).build(arguments.config) if target == "web" else AppleGpuTests(context).build(target, arguments.config)
+            if target == "web":
+                tree = WebGpuTests(context).build(arguments.config)
+            elif target == "android":
+                tree = AndroidGpuTests(context).build(arguments.config, arguments.device)
+            else:
+                tree = AppleGpuTests(context).build(target, arguments.config)
             context.terminal.success(f"Built the GPU tests of {target}.")
             return {"tree": str(tree.folder), "target": target}
         if arguments.run_only:

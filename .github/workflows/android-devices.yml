@@ -88,7 +88,7 @@ jobs:
   android-gpu:
     name: Android GPU Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     env:
       HAYLEN_TEST_GPU_SOFTWARE: "1"
     steps:
@@ -108,16 +108,21 @@ jobs:
           image: default
           name: haylen-gpu-tests
       # Each graphics API runs in an emulator of its own, and each step after a failure of the one before it too, so an API that ends the emulator hides neither the results of the other one nor those of the Android libraries.
-      - name: GPU tests on Vulkan
+      - name: Program of the GPU tests
         id: shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api vulkan
+        timeout-minutes: 200
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
+      # The command ends a run of the tests after an hour and prints each test as it starts, so a test that never ends is the last one in the log.
+      - name: GPU tests on Vulkan
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api vulkan
       - name: GPU tests on OpenGL ES
-        if: ${{ !cancelled() && steps.shaders.outcome != 'skipped' }}
+        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --graphics-api openGlEs
       - name: Tests of the Android libraries
         if: ${{ !cancelled() && steps.shaders.outcome != 'skipped' }}
