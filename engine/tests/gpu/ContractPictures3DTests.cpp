@@ -70,9 +70,10 @@ TEST_P(GpuContractPictures3DTest, TheAppShowsTheTextureOfAPluginIn2DIn3DAndInAGu
         expectGold(readScene(2));
     }
 
+    // The scene that draws the 2D goes on drawing in the frames of the GUI, so its target lives as long as the test.
+    const graphics::RenderTarget canvas = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);
     {
         SCOPED_TRACE("2D");
-        const graphics::RenderTarget canvas = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);
         // clang-format off
         test::FrameRenderer::renderOnce(*fixture, [&canvas, &picture](core::Engine& engine) {
             graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
