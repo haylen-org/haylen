@@ -26,7 +26,7 @@ layout(binding=0) buffer compression_target {
 
 // The pixels of the block in rows from the top, and the words that its encoder fills.
 vec4 block_pixels[16];
-uint block_words[4];
+uvec4 block_words;
 
 // A block at the edge of a level whose size is no multiple of 4 repeats the last pixels.
 vec4 readTexel(ivec2 place) {
@@ -50,10 +50,7 @@ void readColors(ivec2 block) {
 }
 
 bool startBlock(ivec2 block) {
-    for (int word = 0; word < 4; ++word) {
-        block_words[word] = 0u;
-    }
-
+    block_words = uvec4(0u);
     return block.x < run_blocks.x && block.y < run_blocks.y;
 }
 
@@ -64,14 +61,16 @@ void writeBlock(ivec2 block) {
     }
 }
 
+// Adds a value to every word at once, from its place in each one: below 0 only its upper bits reach the word, and from 32 on none. No word is found by a number that a loop computes, which the compiler of Direct3D would have to follow through every turn.
+void addBits(ivec4 places, int count, uint value) {
+    uvec4 starts = uvec4(greaterThanEqual(places, ivec4(0))) * uvec4(lessThan(places, ivec4(32)));
+    uvec4 carries = uvec4(lessThan(places, ivec4(0))) * uvec4(greaterThan(places + count, ivec4(0)));
+    block_words |= starts * (uvec4(value) << uvec4(places & 31)) | carries * (uvec4(value) >> uvec4(-places & 31));
+}
+
 // Writes the bits of a number from a bit of the block, its lowest bit first.
 void putBits(int offset, int count, uint value) {
-    int word = offset >> 5;
-    int shift = offset & 31;
-    block_words[word] |= value << shift;
-    if (shift + count > 32) {
-        block_words[word + 1] |= value >> (32 - shift);
-    }
+    addBits(ivec4(offset) - ivec4(0, 32, 64, 96), count, value);
 }
 @end
 
@@ -819,19 +818,14 @@ void main() {
 // The formats of ETC2 and EAC count their bits from the highest one of 8 bytes, so each half of a block fills two words that turn their bytes around as they are written.
 @block compression_etc_bits
 void putTop(int part, int bit, int count, uint value) {
-    int word = part * 2 + (bit >= 32 ? 0 : 1);
-    int shift = bit & 31;
-    block_words[word] |= value << shift;
-    if (shift + count > 32) {
-        block_words[word - 1] |= value >> (32 - shift);
-    }
+    // The words of the other half lie past every bit of the value.
+    ivec4 far = part == 0 ? ivec4(0, 0, 64, 64) : ivec4(64, 64, 0, 0);
+    addBits(ivec4(bit) - ivec4(32, 0, 32, 0) + far, count, value);
 }
 
 void turnBytes() {
-    for (int word = 0; word < 4; ++word) {
-        uint value = block_words[word];
-        block_words[word] = (value << 24u) | ((value & 0xFF00u) << 8u) | ((value >> 8u) & 0xFF00u) | (value >> 24u);
-    }
+    uvec4 value = block_words;
+    block_words = (value << 24u) | ((value & 0xFF00u) << 8u) | ((value >> 8u) & 0xFF00u) | (value >> 24u);
 }
 
 // The pixels run down the columns of a block.
