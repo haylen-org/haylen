@@ -25141,12 +25141,14 @@ Achado pela leitura do código, ainda sem uma medida: as línguas do app não s�
 
 #### Description
 
-No iPad, a cena da página G3D-070 ficou vazia por alguns quadros no pôr do sol. A leitura do código mostra que uma vista some inteira enquanto falta compilar um programa, em qualquer momento do jogo e não só na abertura.
+A cena da página G3D-070 não fica vazia no jogo normal, em cinco pores do sol seguidos no iPad. Ela ficava vazia quando o app tirava uma foto da tela, porque a vista da foto contava como outra vista e perdia a história dela. O que existe no jogo é um quadro de 242 ms quando a luz troca, porque a linha do quadro abre e monta os programas novos, de 92 a 116 ms para um só, enquanto a compilação em si acaba de 1 a 3 ms depois.
+
+Desenho: (1) o programa novo é aberto e montado na fila de preparação, nunca no quadro. A superfície segue com o programa que tinha, e uma que nunca apareceu fica de fora só enquanto isso. (2) O que falta para a tela passa na frente de tudo na fila, e o que a cena carrega é pedido durante o carregamento. (3) O registro diz o nome de uma superfície que esperou mais de meio segundo. (4) Uma foto, uma imagem de referência e uma vista que o app marca como incompleta continuam esperando por tudo.
 
 #### Acceptance criteria
 
-- [ ] Uma vista que já mostrou uma imagem continua mostrando enquanto um programa compila, com um teste.
-- [ ] O pôr do sol da G3D-070 passa inteiro no iPad, em três aberturas depois de uma instalação nova.
+- [ ] Uma vista que já mostrou uma imagem continua mostrando enquanto um programa compila e enquanto o app tira uma foto da tela, com um teste.
+- [ ] Nenhum quadro do pôr do sol da G3D-070 passa de 50 ms no iPad por causa de um programa, em três aberturas.
 
 ### KB-911
 
