@@ -296,6 +296,7 @@ void ShaderPackage::readParts(Cursor& index) {
     parts.textureLists = readLists(index, readTexture);
     parts.samplerLists = readLists(index, readSampler);
     parts.imageLists = readLists(index, readImage);
+    parts.tileInputLists = readLists(index, readTileInput);
     parts.frameLists = readLists(index, readFrame);
     parts.pairLists = readLists(index, readPair);
 }
@@ -308,6 +309,7 @@ ShaderPackage::Reflection ShaderPackage::readReflection(Cursor& index) const {
         .textures = readNumber(index, parts.textureLists.size()),
         .samplers = readNumber(index, parts.samplerLists.size()),
         .images = readNumber(index, parts.imageLists.size()),
+        .tileInputs = readNumber(index, parts.tileInputLists.size()),
         .frames = readNumber(index, parts.frameLists.size()),
         .pairs = readNumber(index, parts.pairLists.size()),
         .outputs = index.readByte(),
@@ -325,6 +327,7 @@ ShaderPackage::Layout ShaderPackage::getLayout(std::size_t index) const {
     const std::span<const Texture> textures = parts.textureLists.get(reflection.textures);
     const std::span<const Sampler> samplers = parts.samplerLists.get(reflection.samplers);
     const std::span<const Image> images = parts.imageLists.get(reflection.images);
+    const std::span<const TileInput> tileInputs = parts.tileInputLists.get(reflection.tileInputs);
     const std::span<const Frame> frames = parts.frameLists.get(reflection.frames);
     const std::span<const Pair> pairs = parts.pairLists.get(reflection.pairs);
     Layout layout{
@@ -332,6 +335,7 @@ ShaderPackage::Layout ShaderPackage::getLayout(std::size_t index) const {
         .textures = {textures.begin(), textures.end()},
         .samplers = {samplers.begin(), samplers.end()},
         .images = {images.begin(), images.end()},
+        .tileInputs = {tileInputs.begin(), tileInputs.end()},
         .frames = {frames.begin(), frames.end()},
         .pairs = {pairs.begin(), pairs.end()},
         .outputs = reflection.outputs,
@@ -388,6 +392,20 @@ ShaderPackage::Image ShaderPackage::readImage(Cursor& index) {
     }
 
     return read;
+}
+
+// The sample types of a tile input are those of floats and of integers, which the format numbers as it numbers those of textures.
+ShaderPackage::TileInput ShaderPackage::readTileInput(Cursor& index) {
+    const std::string_view inputName = index.readString();
+    const int slot = index.readByte();
+    const int attachment = index.readByte();
+    const std::uint8_t sampleType = index.readByte();
+    const std::uint8_t multisampled = index.readByte();
+    if ((sampleType != kFloatSamples && sampleType != kSignedSamples && sampleType != kUnsignedSamples) || multisampled > 1) {
+        throw ShaderPackageError(ShaderPackageError::Problem::Structure);
+    }
+
+    return {.name = inputName, .slot = slot, .attachment = attachment, .sampleType = sampleType, .multisampled = multisampled == 1};
 }
 
 ShaderPackage::Frame ShaderPackage::readFrame(Cursor& index) {
@@ -460,6 +478,7 @@ ShaderPackage::Interface ShaderPackage::readInterface(Cursor& index) {
     interface.textures = readBindings(index);
     interface.samplers = readBindings(index);
     interface.images = readBindings(index);
+    interface.tileInputs = readBindings(index);
     const std::uint8_t names = index.readByte();
     interface.blockNames.reserve(names);
     for (std::uint8_t entry = 0; entry < names; ++entry) {
@@ -473,7 +492,7 @@ ShaderPackage::Interface ShaderPackage::readInterface(Cursor& index) {
 // A program holds the code of some of the targets of the package, those that run its kind and have its requirements, in the order of the targets, and each code names the sources and the interface of the stages of its kind.
 ShaderPackage::Program ShaderPackage::readProgram(Cursor& index) const {
     Program program{.name = index.readString(), .program = index.readString(), .key = index.readLong(), .kind = index.readByte(), .requirements = index.readByte()};
-    const bool knownRequirements = (program.requirements & ~(kSubgroupsRequirement | kMultiviewRequirement)) == 0;
+    const bool knownRequirements = (program.requirements & ~(kSubgroupsRequirement | kMultiviewRequirement | kTileReadRequirement)) == 0;
     if (program.name.empty() || program.kind > kComputeKind || !knownRequirements || (features.size() < kMaxFeatures && (program.key >> features.size()) != 0)) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }

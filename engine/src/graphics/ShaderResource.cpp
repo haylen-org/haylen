@@ -804,7 +804,8 @@ void ShaderResource::wait(const Decode& decode) {
 bool ShaderResource::hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept {
     const bool subgroups = (program.requirements & ShaderPackage::kSubgroupsRequirement) == 0 || capabilities.subgroups;
     const bool multiview = (program.requirements & ShaderPackage::kMultiviewRequirement) == 0 || capabilities.multiview;
-    return subgroups && multiview && (!program.compute || capabilities.compute);
+    const bool tileRead = (program.requirements & ShaderPackage::kTileReadRequirement) == 0;
+    return subgroups && multiview && tileRead && (!program.compute || capabilities.compute);
 }
 
 void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const {
@@ -816,6 +817,10 @@ void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::De
 
     if ((program.requirements & ShaderPackage::kMultiviewRequirement) != 0 && !capabilities.multiview) {
         throw std::runtime_error(std::format("The shader \"{}\" reads the view index of a pass of two views in the program \"{}\", which the graphics API \"{}\" of this device lacks. Check \"multiview\" of \"graphics.capabilities()\" before drawing with it.", name, label, api));
+    }
+
+    if ((program.requirements & ShaderPackage::kTileReadRequirement) != 0) {
+        throw std::runtime_error(std::format("The shader \"{}\" reads the colors of its own pass in the program \"{}\", which the graphics API \"{}\" of this device does not hand a shader.", name, label, api));
     }
 
     if (program.compute && !capabilities.compute) {

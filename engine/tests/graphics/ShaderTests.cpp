@@ -416,7 +416,7 @@ TEST_F(ShaderTest, RejectsBytesThatAreNotShaderPackages) {
 
 // The reflections of a package share their parts, so a second one that differs from the first only in its outputs adds the row of its numbers alone to the index, and both read with every part.
 TEST_F(ShaderTest, StoresEachPartThatTheReflectionsShareOnce) {
-    constexpr std::size_t kReflectionSize = 39;
+    constexpr std::size_t kReflectionSize = 43;
     Contents contents = test::ShaderPackages::small();
     addStorage(contents);
     const std::size_t alone = test::ShaderPackages::index(test::ShaderPackages::write(contents)).size();
@@ -452,14 +452,15 @@ TEST_F(ShaderTest, RefusesTablesWhoseCountsAndNumbersPointPastThem) {
     };
     // clang-format on
 
-    // The reflection names the first list of each of its eight kinds, then its one output and no workgroup, after the count of the reflections.
+    // The reflection names the first list of each of its nine kinds, then its one output and no workgroup, after the count of the reflections.
     std::vector<std::uint8_t> row{1, 0, 0, 0};
-    row.resize(4 + 8 * 4);
+    constexpr std::size_t kLists = 9;
+    row.resize(4 + kLists * 4);
     row.insert(row.end(), {1, 0, 0, 0, 0, 0, 0});
     const auto reflection = std::ranges::search(index, row);
     ASSERT_FALSE(reflection.empty());
     const auto first = static_cast<std::size_t>(reflection.begin() - index.begin()) + 4;
-    for (std::size_t list = 0; list < 8; ++list) {
+    for (std::size_t list = 0; list < kLists; ++list) {
         EXPECT_EQ(changeWord(first + 4 * list, 0), std::nullopt) << list;
         EXPECT_EQ(changeWord(first + 4 * list, 1), Problem::Structure) << list;
     }
@@ -944,7 +945,7 @@ TEST_F(ShaderTest, MakesAProgramThatRequiresSubgroupsOnlyOnADeviceWithThem) {
     gpu::NullDevice having(gpu::Language::MetalMacos, capabilities, gpu::Api::Metal);
     EXPECT_NO_THROW(static_cast<void>(shader.getResource()->getProgram(having, preparations, "sprite")));
 
-    EXPECT_EQ(changeError([](Contents& changed) { sprite(changed).requirements = 4; }), Problem::Structure);
+    EXPECT_EQ(changeError([](Contents& changed) { sprite(changed).requirements = 8; }), Problem::Structure);
 }
 
 // A program whose vertex stage requires multiview draws two views on a device with them and only in the passes of two views of its caller, while a program without it draws in passes of one view alone.

@@ -21,7 +21,7 @@ namespace haylen::graphics {
 class ShaderPackage final {
   public:
     static constexpr std::array<char, 8> kMagic{'h', 'a', 'y', 'l', 'e', 'n', 's', 'h'};
-    static constexpr std::uint32_t kVersion = 17;
+    static constexpr std::uint32_t kVersion = 18;
     static constexpr std::size_t kHeaderSize = 20;
 
     // The count of the targets that the format numbers, `msl-macos`, `msl-ios`, `msl-ios-simulator`, `hlsl5`, `dxil`, `glsl430`, `glsl300es`, `glsl310es`, `wgsl`, `spirv` and `port`, the last one written by the shader tool of a port.
@@ -38,16 +38,22 @@ class ShaderPackage final {
     static constexpr std::uint8_t kRenderKind = 0;
     static constexpr std::uint8_t kComputeKind = 1;
 
-    // The bits of the stages that read a uniform block, and of the requirements of a program, the subgroup functions and the view index of a pass of two views.
+    // The bits of the stages that read a uniform block, and of the requirements of a program, the subgroup functions, the view index of a pass of two views and the colors of the pass that a fragment stage reads.
     static constexpr std::uint8_t kVertexStageBit = 1;
     static constexpr std::uint8_t kFragmentStageBit = 2;
     static constexpr std::uint8_t kComputeStageBit = 4;
     static constexpr std::uint8_t kSubgroupsRequirement = 1;
     static constexpr std::uint8_t kMultiviewRequirement = 2;
+    static constexpr std::uint8_t kTileReadRequirement = 4;
 
     // The highest numbers of how a stage uses a storage buffer or a storage image, read, write and read and write, and of the formats of storage images.
     static constexpr std::uint8_t kMaxAccess = 2;
     static constexpr std::uint8_t kMaxImageFormat = 12;
+
+    // The numbers of the sample types of a tile input, floats and signed and unsigned integers.
+    static constexpr std::uint8_t kFloatSamples = 0;
+    static constexpr std::uint8_t kSignedSamples = 3;
+    static constexpr std::uint8_t kUnsignedSamples = 4;
 
     // The largest index, dictionary and chunk a package declares, past which the reader refuses it before it allocates their bytes.
     static constexpr std::size_t kMaxIndexLength = std::size_t{64} << 20;
@@ -136,6 +142,15 @@ class ShaderPackage final {
         std::uint8_t access = 0;
     };
 
+    // A color attachment of the pass that the fragment stage reads at the pixel it draws, by the place of the attachment in the pass, whose sample type is one of floats or of integers, and whether the stage reads it sample by sample.
+    struct TileInput {
+        std::string_view name{};
+        int slot = 0;
+        int attachment = 0;
+        std::uint8_t sampleType = 0;
+        bool multisampled = false;
+    };
+
     // A stream frame that a stage samples, by the slot of its texture, with the slots of the texture of its chroma and of its conversion block on the targets that read its planes apart, while SPIR-V reads a combined image sampler and WGSL an external texture at the slot of its texture.
     struct Frame {
         struct Planes {
@@ -162,7 +177,7 @@ class ShaderPackage final {
         int binding = 0;
     };
 
-    // The reflection of a program for a target with its parts in place, as tools change and write it: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, stream frames, pairs, color outputs and the size of the workgroups of a compute program.
+    // The reflection of a program for a target with its parts in place, as tools change and write it: its vertex inputs, uniform blocks, storage buffers, textures, samplers, storage images, tile inputs, stream frames, pairs, color outputs and the size of the workgroups of a compute program.
     struct Layout {
         std::vector<Attribute> attributes{};
         std::vector<Block> blocks{};
@@ -170,6 +185,7 @@ class ShaderPackage final {
         std::vector<Texture> textures{};
         std::vector<Sampler> samplers{};
         std::vector<Image> images{};
+        std::vector<TileInput> tileInputs{};
         std::vector<Frame> frames{};
         std::vector<Pair> pairs{};
         int outputs = 0;
@@ -186,6 +202,7 @@ class ShaderPackage final {
         ShaderLists<Texture> textureLists{};
         ShaderLists<Sampler> samplerLists{};
         ShaderLists<Image> imageLists{};
+        ShaderLists<TileInput> tileInputLists{};
         ShaderLists<Frame> frameLists{};
         ShaderLists<Pair> pairLists{};
     };
@@ -198,6 +215,7 @@ class ShaderPackage final {
         std::uint32_t textures = 0;
         std::uint32_t samplers = 0;
         std::uint32_t images = 0;
+        std::uint32_t tileInputs = 0;
         std::uint32_t frames = 0;
         std::uint32_t pairs = 0;
         int outputs = 0;
@@ -219,6 +237,7 @@ class ShaderPackage final {
         std::vector<Binding> textures{};
         std::vector<Binding> samplers{};
         std::vector<Binding> images{};
+        std::vector<Binding> tileInputs{};
         std::vector<std::pair<int, std::string_view>> blockNames{};
     };
 
@@ -372,8 +391,8 @@ class ShaderPackage final {
     static constexpr std::size_t kStorageBufferSize = 15;
     static constexpr std::size_t kListSize = 1;
     // The bytes of a reflection, the numbers of its lists, its outputs and the size of its workgroups, and the fewest bytes of an interface, its counts, and of a program, its names as empty strings, its key, its kind, its requirements and the count of its codes.
-    static constexpr std::size_t kReflectionSize = 39;
-    static constexpr std::size_t kInterfaceSize = 7;
+    static constexpr std::size_t kReflectionSize = 43;
+    static constexpr std::size_t kInterfaceSize = 8;
     static constexpr std::size_t kProgramSize = 15;
 
     // A chunk that the package keeps decoded.
@@ -400,6 +419,7 @@ class ShaderPackage final {
     [[nodiscard]] static Texture readTexture(Cursor& index);
     [[nodiscard]] static Sampler readSampler(Cursor& index);
     [[nodiscard]] static Image readImage(Cursor& index);
+    [[nodiscard]] static TileInput readTileInput(Cursor& index);
     [[nodiscard]] static Frame readFrame(Cursor& index);
     [[nodiscard]] static Pair readPair(Cursor& index);
     template <typename Item> [[nodiscard]] static ShaderLists<Item> readLists(Cursor& index, Item (*readItem)(Cursor& index));

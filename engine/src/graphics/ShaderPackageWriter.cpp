@@ -118,6 +118,7 @@ class ShaderPackageWriter::LayoutTables final {
         rows.writeCount(textureLists.place(describeTextures(layout.textures)), 4);
         rows.writeCount(samplerLists.place(describeSamplers(layout.samplers)), 4);
         rows.writeCount(imageLists.place(describeImages(layout.images)), 4);
+        rows.writeCount(tileInputLists.place(describeTileInputs(layout.tileInputs)), 4);
         rows.writeCount(frameLists.place(describeFrames(layout.frames)), 4);
         rows.writeCount(pairLists.place(describePairs(layout.pairs)), 4);
         rows.writeCount(static_cast<std::size_t>(layout.outputs), 1);
@@ -130,7 +131,7 @@ class ShaderPackageWriter::LayoutTables final {
 
     // The parts come before what names them, so a reader checks every number as it reads it.
     void write(Bytes& index) {
-        for (Table* table : {&blocks, &storageBuffers, &attributeLists, &blockLists, &storageBufferLists, &textureLists, &samplerLists, &imageLists, &frameLists, &pairLists}) {
+        for (Table* table : {&blocks, &storageBuffers, &attributeLists, &blockLists, &storageBufferLists, &textureLists, &samplerLists, &imageLists, &tileInputLists, &frameLists, &pairLists}) {
             table->write(index);
         }
 
@@ -147,6 +148,7 @@ class ShaderPackageWriter::LayoutTables final {
     Table textureLists;
     Table samplerLists;
     Table imageLists;
+    Table tileInputLists;
     Table frameLists;
     Table pairLists;
     Bytes rows;
@@ -425,6 +427,20 @@ ShaderPackageWriter::Bytes ShaderPackageWriter::describeImages(const std::vector
     return index;
 }
 
+ShaderPackageWriter::Bytes ShaderPackageWriter::describeTileInputs(const std::vector<ShaderPackage::TileInput>& inputs) {
+    Bytes index;
+    index.writeCount(inputs.size(), 1);
+    for (const ShaderPackage::TileInput& input : inputs) {
+        index.writeString(input.name);
+        index.writeCount(static_cast<std::size_t>(input.slot), 1);
+        index.writeCount(static_cast<std::size_t>(input.attachment), 1);
+        index.writeByte(input.sampleType);
+        index.writeByte(input.multisampled ? 1 : 0);
+    }
+
+    return index;
+}
+
 ShaderPackageWriter::Bytes ShaderPackageWriter::describeFrames(const std::vector<ShaderPackage::Frame>& frames) {
     Bytes index;
     index.writeCount(frames.size(), 1);
@@ -487,6 +503,7 @@ void ShaderPackageWriter::writeInterface(Bytes& index, const ShaderPackage::Inte
     writeBindings(index, interface.textures);
     writeBindings(index, interface.samplers);
     writeBindings(index, interface.images);
+    writeBindings(index, interface.tileInputs);
     index.writeCount(interface.blockNames.size(), 1);
     for (const auto& [slot, blockName] : interface.blockNames) {
         index.writeCount(static_cast<std::size_t>(slot), 1);

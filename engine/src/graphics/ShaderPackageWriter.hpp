@@ -77,6 +77,7 @@ class ShaderPackageWriter final {
     [[nodiscard]] static Bytes describeTextures(const std::vector<ShaderPackage::Texture>& textures);
     [[nodiscard]] static Bytes describeSamplers(const std::vector<ShaderPackage::Sampler>& samplers);
     [[nodiscard]] static Bytes describeImages(const std::vector<ShaderPackage::Image>& images);
+    [[nodiscard]] static Bytes describeTileInputs(const std::vector<ShaderPackage::TileInput>& inputs);
     [[nodiscard]] static Bytes describeFrames(const std::vector<ShaderPackage::Frame>& frames);
     [[nodiscard]] static Bytes describePairs(const std::vector<ShaderPackage::Pair>& pairs);
     static void writeMembers(Bytes& index, const std::vector<ShaderPackage::Member>& members);

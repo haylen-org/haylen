@@ -9,7 +9,7 @@ class ShaderPackageCode:
     """Where the code of each shader language lies in a shader package of the compiler. A package holds a header, its compressed index and the chunks with its code, each with the code of one language, some of which need a dictionary of their language. It reads the index only as far as the list of the sources, which names the language and the chunk of every stage. The engine and the content tool read the same format in C++, and this reader stands beside them because the web SDK also builds on machines that hold no content tool. A test holds its version to the one of the engine."""
 
     MAGIC = b"haylensh"
-    VERSION = 17
+    VERSION = 18
     HEADER = struct.Struct("<8s3I")
     # The number of each language in a package.
     LANGUAGES: ClassVar[dict[str, int]] = {"glsl300es": 6, "wgsl": 8}
