@@ -15,6 +15,7 @@ class PageBridgeTest:
     # The platform layer of the Worker mode, which calls the link alone.
     WORKER_LAYER = "engine/src/runtime/worker/"
     CLASS = re.compile(r"^class (\w+)\b.*?^\}", re.DOTALL | re.MULTILINE)
+    BASE = re.compile(r"class \w+ extends (\w+)")
     MEMBER = re.compile(r"^    (?:static )?(?:async )?(?:get )?(\w+)\(|\bthis\.(\w+) = ", re.MULTILINE)
     PART = re.compile(r"\bthis\.(\w+) = [^;]*?\bnew (\w+)\(")
     # A call of the engine into the page, in C++ through the object that the module keeps and in the engine side through the field of the runtime.
@@ -44,10 +45,17 @@ class PageBridgeTest:
         return {name for groups in found for name in groups if name}
 
     @staticmethod
+    def members(classes: dict[str, str], owner: str) -> set[str]:
+        """The members of a class with those of the class that it extends."""
+        base = PageBridgeTest.BASE.match(classes[owner])
+        inherited = PageBridgeTest.members(classes, base.group(1)) if base and base.group(1) in classes else set()
+        return PageBridgeTest.names(PageBridgeTest.MEMBER.findall(classes[owner])) | inherited
+
+    @staticmethod
     def lacks(classes: dict[str, str], owner: str, path: str) -> bool:
         """Whether no member of the class answers the path, such as `audio.open`, whose first name is a part that the class makes. A name behind a member that is no part, such as a field of a value, belongs to nobody here."""
         first, _, rest = path.partition(".")
-        if first not in PageBridgeTest.names(PageBridgeTest.MEMBER.findall(classes[owner])):
+        if first not in PageBridgeTest.members(classes, owner):
             return True
         part = dict(PageBridgeTest.PART.findall(classes[owner])).get(first)
         return bool(rest) and part in classes and PageBridgeTest.lacks(classes, part, rest)
@@ -83,6 +91,13 @@ class PageBridgeTest:
         calls = {(path, file) for path, file in PageBridgeTest.engine_calls() if not file.startswith(PageBridgeTest.WORKER_LAYER)}
         calls |= {(path, PageBridgeTest.RUNTIME) for path, _ in PageBridgeTest.script_calls()}
         missing = sorted(f'{file} calls "{path}", which "HaylenPage" of {PageBridgeTest.PAGE} lacks' for path, file in calls if PageBridgeTest.lacks(classes, "HaylenPage", path))
+        assert missing == []
+
+    def test_the_parts_of_the_page_use_the_members_that_the_page_has(self):
+        classes = PageBridgeTest.classes(PageBridgeTest.PAGE)
+        paths = set(PageBridgeTest.SCRIPT_CALL.findall(PageBridgeTest.script(PageBridgeTest.PAGE)))
+        missing = sorted(f'{PageBridgeTest.PAGE} uses "{path}", which "HaylenPage" lacks' for path in paths if PageBridgeTest.lacks(classes, "HaylenPage", path))
+        assert len(paths) > 50
         assert missing == []
 
     def test_the_link_of_the_worker_answers_every_call_that_a_worker_makes(self):

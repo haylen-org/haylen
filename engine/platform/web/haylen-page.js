@@ -3767,7 +3767,7 @@ class HaylenPageAudio {
 
     // Answers the engine, which asks for the sound when the person wants to hear the app. A browser tells no refusal of a resume that it holds back, so the ask that got no sound within the bound counts as refused.
     endInterruption(id) {
-        this.page.gatedCalls.settle(id, async () => {
+        this.page.gated.settle(id, async () => {
             const resumed = Promise.all(this.reclaim()).then((running) => running.includes(true));
             const given = Promise.all([resumed, this.page.audioSession.whenActive()]).then(([running]) => running);
             const refused = new Promise((resolve) => setTimeout(() => resolve(false), HaylenPageAudio.kReclaimMilliseconds));
