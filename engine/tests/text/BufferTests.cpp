@@ -83,13 +83,42 @@ TEST_F(BufferTest, KeepsTheStepBeforeAGroupThatUndoes) {
     EXPECT_EQ(buffer.getDocument().getText(), "new");
 }
 
-// The history keeps the last groups up to its limit, and the saved revision comes back through undo and redo.
-TEST_F(BufferTest, KeepsTheLimitAndTheSavedRevision) {
+// The oldest steps leave once there are more than the limit or they fill the memory, whichever comes first, and the last one always stays.
+TEST_F(BufferTest, KeepsTheNewestStepsWithinItsLimitAndItsMemory) {
     for (int step = 0; step < 5; ++step) {
-        buffer.replace(0, 0, std::to_string(step));
+        type("a", static_cast<double>(step));
     }
 
     EXPECT_EQ(buffer.getHistory().getUndoCount(), 3U);
+
+    Buffer small{Document(), {.memory = 10000}};
+    for (int step = 0; step < 10; ++step) {
+        small.replace(0, small.getDocument().size(), std::string(4000, static_cast<char>('a' + step)));
+    }
+
+    EXPECT_EQ(small.getHistory().getUndoCount(), 2U);
+    small.replace(0, small.getDocument().size(), std::string(50000, 'z'));
+    small.replace(0, small.getDocument().size(), "end");
+    EXPECT_EQ(small.getHistory().getUndoCount(), 1U);
+    ASSERT_TRUE(small.undo());
+    EXPECT_EQ(small.getDocument().size(), 50000U);
+
+    // What an editor keeps beside the text for each step counts too, and the steps that left are no revisions anymore.
+    Buffer styled{Document(), {.memory = 10000}};
+    const std::uint64_t first = styled.getHistory().getRevision();
+    for (int step = 0; step < 10; ++step) {
+        styled.replace(0, 0, "a");
+        styled.getHistory().noteMemory(4000);
+    }
+
+    EXPECT_EQ(styled.getHistory().getUndoCount(), 2U);
+    EXPECT_FALSE(styled.getHistory().hasRevision(first));
+    EXPECT_TRUE(styled.getHistory().hasRevision(styled.getHistory().getRevision()));
+}
+
+// The saved revision comes back through undo and redo.
+TEST_F(BufferTest, ReachesTheSavedRevisionAgain) {
+    buffer.replace(0, 0, "a");
     buffer.getHistory().markSaved();
     EXPECT_TRUE(buffer.getHistory().isSaved());
     ASSERT_TRUE(buffer.undo());

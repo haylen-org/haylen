@@ -13,16 +13,27 @@
 
 namespace haylen::text {
 
-// The undo and redo history of a document. Each step of undo takes back a group of edits: typing, deleting or backspacing joins the group before it when it is of the same kind and follows within the pause, an explicit group joins every edit inside it, and every other edit starts a group of its own. The history keeps a bounded number of groups and knows whether the document is at the revision that was last saved.
+// The undo and redo history of a document. Each step of undo takes back a group of edits: typing, deleting or backspacing joins the group before it when it is of the same kind and follows within the pause, an explicit group joins every edit inside it, and every other edit starts a group of its own. The history keeps the newest groups within a number of groups and a bound of memory, whichever it reaches first, so a program that rewrites a long document over and over fills no memory, and it knows whether the document is at the revision that was last saved.
 class History final {
   public:
+    static constexpr std::size_t kDefaultMemory = std::size_t{8} * 1024U * 1024U;
+
     struct Options {
         double pause = 0.5;
+
+        // The most groups to undo, and the bytes that they take before the oldest ones leave, while the last group always stays.
         std::size_t limit = 200;
+        std::size_t memory = kDefaultMemory;
     };
 
     History();
     explicit History(const Options& settings);
+
+    // Takes other options, whose bounds the groups keep to at once. Throws `std::invalid_argument` for a pause below zero seconds, a limit of no group and no memory.
+    void setOptions(const Options& value);
+    [[nodiscard]] const Options& getOptions() const noexcept {
+        return options;
+    }
 
     // Records an edit that applied to the document before it. An edit without changes, such as a move of the caret, records nothing and ends the group of typing it follows, except a change of format, which takes a step of undo of its own while its styles live beside the text.
     void add(const Transaction& transaction, const Document& before);
@@ -51,6 +62,9 @@ class History final {
     [[nodiscard]] std::uint64_t getRevision() const noexcept;
     [[nodiscard]] bool hasRevision(std::uint64_t revision) const noexcept;
 
+    // Counts the bytes that an editor keeps beside the text for the revision that the document is at, such as the styles of rich text, to the memory of the last group, so a long history of a large document stays within its bound with them. Without a group to undo it counts nothing.
+    void noteMemory(std::size_t bytes);
+
     // Forgets every step. A group that is open stays open until its end, whose edits from here on make a step of their own.
     void clear() noexcept;
 
@@ -63,14 +77,25 @@ class History final {
         Transaction::Kind kind = Transaction::Kind::Command;
         double time = 0.0;
         std::uint64_t revision = 0;
+
+        // The bytes that the group takes, and those of them that an editor keeps beside the text.
+        std::size_t memory = 0;
+        std::size_t beside = 0;
     };
 
+    static void requireOptions(const Options& value);
+    [[nodiscard]] static std::size_t measure(const Entry& entry) noexcept;
+
+    // Measures the newest group again, once an edit made it or joined it, and lets the oldest groups go past the bounds of the options.
+    void settleLast();
+    void dropOldest();
     void startOver() noexcept;
     [[nodiscard]] bool joinsLast(const Transaction& transaction) const noexcept;
 
     Options options;
     std::deque<Entry> undone;
     std::vector<Entry> redone;
+    std::size_t memory = 0;
     std::uint64_t nextRevision = 1;
     std::uint64_t baseRevision = 0;
     std::uint64_t savedRevision = 0;

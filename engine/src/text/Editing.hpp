@@ -128,6 +128,14 @@ class Editing final {
         return history;
     }
 
+    // The pause and the memory of the history, which the history of every document that `restore` brings takes too.
+    void setHistoryOptions(const History::Options& value);
+
+    // Counts what an editor keeps beside the text for its last step, as `History::noteMemory` does.
+    void noteMemory(std::size_t bytes) {
+        history.noteMemory(bytes);
+    }
+
     // Takes a text that the app gave the field, which starts a new history with the caret at its end. A text the same as the document changes nothing.
     bool reset(std::string_view value);
 
@@ -246,6 +254,7 @@ class Editing final {
     std::uint64_t textRevision = 0;
     Selection selection;
     History history;
+    History::Options historyOptions;
     bool composing = false;
     Unit dragUnit = Unit::Character;
     std::pair<std::size_t, std::size_t> dragOrigin{};

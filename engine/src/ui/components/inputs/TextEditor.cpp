@@ -102,6 +102,46 @@ core::Json TextEditor::writeValue(std::string_view) const {
     return editing.getDocument().getText();
 }
 
+void TextEditor::readUndo(PropertyReader& reader, std::string_view name, Invalidation what) {
+    const core::Json* value = reader.take(name, what);
+    if (value == nullptr) {
+        return;
+    }
+
+    text::History::Options next;
+    if (!value->is_null()) {
+        const std::string_view example = "must be a table such as {pause = 0.5, limit = 200, memory = 8388608}, with the seconds within which typing joins one step, zero or more, the most steps that undo keeps and the bytes that they take, one or more";
+        if (!value->is_object()) {
+            reader.fail(name, example);
+        }
+
+        core::JsonValidator::requireKnownKeys(*value, {"pause", "limit", "memory"}, "\"" + std::string(getKind()) + ".undo\"");
+        const auto pause = value->find("pause");
+        const auto limit = value->find("limit");
+        const auto memory = value->find("memory");
+        const bool pauseFits = pause == value->end() || (pause->is_number() && pause->get<double>() >= 0.0);
+        // clang-format off
+        const auto fits = [value](core::Json::const_iterator count) {
+            return count == value->end() || (count->is_number_integer() && count->get<std::int64_t>() > 0);
+        };
+        // clang-format on
+        if (!pauseFits || !fits(limit) || !fits(memory)) {
+            reader.fail(name, example);
+        }
+
+        next.pause = pause != value->end() ? pause->get<double>() : next.pause;
+        next.limit = limit != value->end() ? limit->get<std::size_t>() : next.limit;
+        next.memory = memory != value->end() ? memory->get<std::size_t>() : next.memory;
+    }
+
+    editing.setHistoryOptions(next);
+}
+
+core::Json TextEditor::writeUndo(std::string_view) const {
+    const text::History::Options& options = editing.getHistory().getOptions();
+    return core::Json{{"pause", options.pause}, {"limit", options.limit}, {"memory", options.memory}};
+}
+
 // A search is a table with the text of its query and how it compares, and a query without text or `null` searches nothing.
 void TextEditor::readSearch(PropertyReader& reader, std::string_view name, Invalidation what) {
     const core::Json* value = reader.take(name, what);

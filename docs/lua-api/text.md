@@ -57,7 +57,7 @@ A selection is a table `{ranges = {{anchor, head, goalColumn, endsRow}, ...}, ma
 
 #### text.newBuffer(text, options)
 
-Returns a `TextBuffer` of the UTF-8 `text`, with a caret at its start. The table `options` is optional and takes `pause`, the seconds within which typing joins one step of undo, `0.5` by default, and `limit`, the most steps that undo keeps, `200` by default.
+Returns a `TextBuffer` of the UTF-8 `text`, with a caret at its start. The table `options` is optional and takes `pause`, the seconds within which typing joins one step of undo, `0.5` by default, `limit`, the most steps that undo keeps, `200` by default, and `memory`, the bytes that the steps take, `8388608` by default, which is 8 MiB. The oldest steps leave once the first of the two bounds is reached, and the last step always stays.
 
 ### Highlighters
 
@@ -305,6 +305,15 @@ Replaces the whole text, as loading a file does, forgets the history and puts th
 
 Returns whether undo or redo can still reach the revision, so an app forgets what it keeps for the revisions that an edit after an undo dropped.
 
+### buffer:noteMemory(bytes)
+
+Counts the `bytes` that the app keeps beside the text for the current revision, such as its styles, to the memory of the last step of undo. So a history whose app keeps much for each step lets its oldest steps go within the same `memory`. A count below 0 raises `The memory beside a step of undo is a count of bytes of zero or more.`.
+
+```lua
+styles[buffer.revision] = copyOf(style)
+buffer:noteMemory(#style * 24)
+```
+
 ### buffer:markSaved()
 
 Marks the current step as saved, which `saved` reports.
@@ -476,6 +485,7 @@ print(first, heights:top(first), heights.total)
 | `A language segmenter gave script runs that do not follow each other from the byte <offset> of the text. Give runs that cover the whole text in order.` | The method `segmentScripts` wrote runs with a hole, out of order or without text. |
 | `A language segmenter gave script runs that end at the byte <offset> of a text of <count> bytes. Give runs that cover the whole text in order.` | The method `segmentScripts` left the end of the text out. |
 | `The text of a document must be valid UTF-8.` | Raised by `text.newDocument`, as its section explains. |
+| `The memory beside a step of undo is a count of bytes of zero or more.` | Raised by `buffer:noteMemory`, as its section explains. |
 | `The "endGroup" call has no matching "beginGroup".` | Raised by `buffer:endGroup`, as its section explains. |
 | `The text buffer has no event "<event>". Its only event is "change".` | Raised by `buffer:on`, as its section explains. |
 | `Line <line> lies outside the <count> lines of the text. Lines count from 1.` | A method of a [`TextDocument`](#textdocument) got a line that the text does not have. |

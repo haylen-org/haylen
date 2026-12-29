@@ -52,7 +52,7 @@ class BufferBinding final {
         lua_State* previous;
     };
 
-    static constexpr std::array<std::string_view, 2> kBufferFields{"pause", "limit"};
+    static constexpr std::array<std::string_view, 3> kBufferFields{"pause", "limit", "memory"};
     static constexpr std::array<std::string_view, 4> kTransactionFields{"changes", "selection", "kind", "time"};
     static constexpr std::array<std::string_view, 3> kChangeFields{"from", "to", "text"};
     static constexpr std::array<std::string_view, 2> kReplaceFields{"kind", "time"};
@@ -70,6 +70,7 @@ class BufferBinding final {
     static int saved(lua_State* L);
     static int revision(lua_State* L);
     static int hasRevision(lua_State* L);
+    static int noteMemory(lua_State* L);
     static int apply(lua_State* L);
     static int replace(lua_State* L);
     static int undo(lua_State* L);

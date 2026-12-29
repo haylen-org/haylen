@@ -95,6 +95,9 @@ class RichTextEditor final : public TextEditor {
 
   private:
     // The styles of the spans and the lists of the lines at a revision of the history.
+    // The bytes that the map of the snapshots takes for one besides its spans and its lists.
+    static constexpr std::size_t kSnapshotRoom = 128;
+
     struct Snapshot {
         std::vector<text::RangeSet::Range> spans;
         std::vector<ListKind> lists;
@@ -187,6 +190,7 @@ class RichTextEditor final : public TextEditor {
 
     // Keeps the formatting of the revision that the history is at, takes back the formatting of a revision that undo or redo reached, and forgets the formatting of revisions that neither reaches.
     void record();
+    void dropSnapshots();
     void restore(const Snapshot& snapshot);
 
     [[nodiscard]] const text::History& getHistory() const noexcept;

@@ -81,6 +81,10 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
 
     // Reads the search, the document and the text that a GUI gives the editor, and reads them back.
     void readSearch(PropertyReader& reader, std::string_view name, Invalidation what);
+
+    // Reads how typing joins into steps of undo and the memory that the steps of each document keep, and reads them back.
+    void readUndo(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeUndo(std::string_view name) const;
     [[nodiscard]] core::Json writeSearch(std::string_view name) const;
     void readDocument(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeDocument(std::string_view name) const;
@@ -131,6 +135,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         builder.template custom<&TextEditor::readDocument, &TextEditor::writeDocument>("document", {.invalidation = measured});
         builder.template custom<&TextEditor::readValue, &TextEditor::writeValue>("value", {.invalidation = measured});
         builder.template custom<&TextEditor::readSearch, &TextEditor::writeSearch>("search", {.invalidation = Invalidation::kPaint});
+        builder.template custom<&TextEditor::readUndo, &TextEditor::writeUndo>("undo", {});
         builder.template property<&TextEditor::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&TextEditor::lineNumbers>("lineNumbers", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&TextEditor::readOnly>("readOnly", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
@@ -150,6 +155,11 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     // Follows an edit that the native field of the platform made, with the edits of its own that a kind over the editor adds after it, such as the indentation of a new line.
     [[nodiscard]] virtual text::Editing::Result followNative(Context&, const text::Editing::Result&) {
         return {};
+    }
+
+    // Counts the bytes that a kind over the editor keeps beside the text for the last step of undo to the memory of the history.
+    void noteMemory(std::size_t bytes) {
+        editing.noteMemory(bytes);
     }
 
     // Hears the changes of every edit, a document that replaced the one shown without changes, and every edit or move of the carets once the editor took it.

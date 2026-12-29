@@ -38,6 +38,7 @@ int BufferBinding::newBuffer(lua_State* L) {
         const lua::Options fields(L, 2, {kBufferFields});
         fields.read("pause", options.pause);
         fields.read("limit", options.limit);
+        fields.read("memory", options.memory);
     }
 
     lua::Userdata::emplace<haylen::text::Buffer>(L, std::make_shared<haylen::text::Buffer>(haylen::text::Document(content), options));
@@ -95,6 +96,16 @@ int BufferBinding::hasRevision(lua_State* L) {
     const lua_Integer revision = luaL_checkinteger(L, 2);
     lua::Stack::push(L, revision >= 0 && buffer.getHistory().hasRevision(static_cast<std::uint64_t>(revision)));
     return 1;
+}
+
+int BufferBinding::noteMemory(lua_State* L) {
+    const lua_Integer bytes = luaL_checkinteger(L, 2);
+    if (bytes < 0) {
+        throw std::runtime_error("The memory beside a step of undo is a count of bytes of zero or more.");
+    }
+
+    lua::Userdata::check<haylen::text::Buffer>(L, 1).getHistory().noteMemory(static_cast<std::size_t>(bytes));
+    return 0;
 }
 
 int BufferBinding::saved(lua_State* L) {
@@ -282,6 +293,7 @@ void BufferBinding::install(lua_State* L) {
         .property("saved", &lua::Binding::native<&saved>)
         .property("revision", &lua::Binding::native<&revision>)
         .function("hasRevision", &lua::Binding::native<&hasRevision>)
+        .function("noteMemory", &lua::Binding::native<&noteMemory>)
         .function("apply", &lua::Binding::native<&apply>)
         .function("replace", &lua::Binding::native<&replace>)
         .function("undo", &lua::Binding::native<&undo>)

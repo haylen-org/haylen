@@ -37,7 +37,7 @@ The lines keep their storage and the layouts of their text from frame to frame, 
 
 ## Several carets
 
-Every caret of the editor takes every command: typing, deleting, moving by characters, words and lines, selecting and the clipboard. One undo takes back what every caret did in one step, and brings the carets back where they stood.
+Every caret of the editor takes every command: typing, deleting, moving by characters, words and lines, selecting and the clipboard. One undo takes back what every caret did in one step, and brings the carets back where they stood. The property `undo` bounds the steps of each document, by their number with `limit`, 200 by default, and by the bytes they take with `memory`, 8 MiB by default. The oldest steps leave once the first of the two is reached.
 
 | Action | Apple platforms | Other systems |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ The property `minimap` shows a lane at the end of the lines with the whole docum
 local editor = ui.codeEditor{id = 'code', document = 'main.lua', minimap = true}
 ```
 
-The property `compare` compares the text with another document, such as the version of a file before the person changed it. The editor finds the fewest lines removed and added that turn one into the other, and compares again after every edit. Inline, the lines that only the other document holds show in a gap above the lines that replace them, on a band in the danger background color, and the lines that the text adds or changes show on a band in the success background color. Side by side, the other document shows in a lane before the gutter that takes half of the width, each line beside the line it matches, and the side with fewer lines in a change leaves a gap, so the lines after it stay level. Both sides take the colors of the language. The comparison of the lines is also a function of documents, `document:compareLines`, which the [text reference](../lua-api/text.md) describes.
+The property `compare` compares the text with another document, such as the version of a file before the person changed it. The editor finds the fewest lines removed and added that turn one into the other, and compares again after every edit. Long documents compare on the task pool, so typing never waits: the line that the person types on shows as changed at once, and the bands settle once the comparison answered. Inline, the lines that only the other document holds show in a gap above the lines that replace them, on a band in the danger background color, and the lines that the text adds or changes show on a band in the success background color. Side by side, the other document shows in a lane before the gutter that takes half of the width, each line beside the line it matches, and the side with fewer lines in a change leaves a gap, so the lines after it stay level. Both sides take the colors of the language. The comparison of the lines is also a function of documents, `document:compareLines`, which the [text reference](../lua-api/text.md) describes.
 
 ```lua
 gui:set('code', {compare = {text = savedText, view = 'sideBySide'}})

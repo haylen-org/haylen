@@ -43,8 +43,14 @@ void Editing::restore(State value) {
     ++textRevision;
     selection = std::move(value.selection);
     history = std::move(value.history);
+    history.setOptions(historyOptions);
     composing = false;
     dragUnit = Unit::Character;
+}
+
+void Editing::setHistoryOptions(const History::Options& value) {
+    history.setOptions(value);
+    historyOptions = value;
 }
 
 void Editing::forgetHistory() noexcept {

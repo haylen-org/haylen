@@ -394,6 +394,17 @@ TEST_F(TextEditorTest, ScrollsUnderADraggedSelectionAtTheSameSpeedAtEveryFrameRa
     EXPECT_NEAR(slow, fast, 2);
 }
 
+// The history that the property `undo` bounds keeps its bounds for every document, and refuses what it cannot read.
+TEST_F(TextEditorTest, TakesTheBoundsOfItsHistory) {
+    auto gui = mountEditor({{"undo", {{"pause", 0.0}, {"limit", 50}, {"memory", 4096}}}});
+    run(*gui, "focus");
+    gui->set("editor", {{"document", "other"}});
+    frames(2);
+    EXPECT_EQ(gui->getProperties("editor")->at("undo"), (core::Json{{"pause", 0.0}, {"limit", 50}, {"memory", 4096}}));
+    EXPECT_THROW(gui->set("editor", {{"undo", {{"limit", 0}}}}), std::invalid_argument);
+    EXPECT_THROW(gui->set("editor", {{"undo", {{"memory", 0}}}}), std::invalid_argument);
+}
+
 // A drag with Shift and Alt selects the rectangle between the press and the pointer, which types on every line.
 TEST_F(TextEditorTest, SelectsARectangleThatTypesOnEveryLine) {
     auto gui = mountEditor({{"value", "abcd\nefgh\nijkl"}, {"wrap", false}});

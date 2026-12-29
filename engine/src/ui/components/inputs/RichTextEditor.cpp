@@ -687,7 +687,22 @@ void RichTextEditor::record() {
     snapshot.spans.clear();
     formatting.spans.findStarting(0, std::numeric_limits<std::size_t>::max(), snapshot.spans);
     snapshot.lists = formatting.lists;
-    std::erase_if(formatting.snapshots, [&history](const auto& entry) { return !history.hasRevision(entry.first); });
+    noteMemory(kSnapshotRoom + snapshot.spans.size() * sizeof(text::RangeSet::Range) + snapshot.lists.size() * sizeof(ListKind));
+    dropSnapshots();
+}
+
+// The history lets its oldest revisions go, and those between its last step and the newest one that typing joined or that an edit after an undo dropped, so only the ends of the snapshots are looked at.
+void RichTextEditor::dropSnapshots() {
+    const text::History& history = getHistory();
+    std::map<std::uint64_t, Snapshot>& snapshots = formatting.snapshots;
+    while (!history.hasRevision(snapshots.begin()->first)) {
+        snapshots.erase(snapshots.begin());
+    }
+
+    auto before = std::prev(snapshots.end());
+    while (before != snapshots.begin() && !history.hasRevision(std::prev(before)->first)) {
+        snapshots.erase(std::prev(before));
+    }
 }
 
 void RichTextEditor::restore(const Snapshot& snapshot) {
