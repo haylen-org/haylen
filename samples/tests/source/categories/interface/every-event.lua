@@ -127,7 +127,7 @@ function EveryEvent:rows()
     local rows = {}
     for index, event in ipairs(EveryEvent.events) do
         rows[index] = ui.row{gap = 16, alignItems = 'center',
-            ui.badge{id = 'name-' .. event.name, text = event.name:sub(1, 1):upper() .. event.name:sub(2), width = layout.grown(150)},
+            ui.badge{id = 'name-' .. event.name, text = event.name:sub(1, 1):upper() .. event.name:sub(2), width = layout.grown(190)},
             ui.label{id = 'last-' .. event.name, text = event.how, color = 'textMuted', grow = 1},
         }
     end
