@@ -25,7 +25,7 @@ TEST(AiTest, RunsLuaStatesWithArguments) {
             },
             rest = {},
         })
-        changes = machine:on('change', function(from, to) record(tostring(from) .. '>' .. to) end)
+        changes = machine:on('stateChanged', function(event) record(tostring(event.from) .. '>' .. event.to) end)
     )");
     // clang-format on
 
@@ -40,7 +40,7 @@ TEST(AiTest, RunsLuaStatesWithArguments) {
     EXPECT_NE(fixture.lua("machine:change('fly')").find("no state named \"fly\""), std::string::npos);
     EXPECT_NE(fixture.lua("ai.newStateMachine({idle = 3})").find("each state must be a table"), std::string::npos);
     EXPECT_NE(fixture.lua("ai.newStateMachine({[1] = {}})").find("state names must be strings"), std::string::npos);
-    EXPECT_NE(fixture.lua("machine:on('enter', print)").find("The state machine has no event \"enter\". Its only event is \"change\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("machine:on('enter', print)").find("The state machine has no event \"enter\". Its only event is \"stateChanged\"."), std::string::npos);
 
     // A failing enter leaves its queued change and arguments behind, and the next change still gets its own arguments.
     // clang-format off

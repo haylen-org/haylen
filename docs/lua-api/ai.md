@@ -501,12 +501,12 @@ A `StateMachine`, named `haylen.StateMachine` in messages, is the machine that [
 Changes to the state `name`. These steps run in order:
 
 1. The `exit` function of the current state, when there is one.
-2. The listeners of the event [`'change'`](#machineonevent-listener-options). Before they run, `machine.current` already names the new state and `machine.elapsed` is back at `0`.
+2. The listeners of the event [`'stateChanged'`](#machineonevent-listener-options). Before they run, `machine.current` already names the new state and `machine.elapsed` is back at `0`.
 3. The `enter` function of the new state, with the extra arguments of `change`.
 
 Changing to the current state leaves it and enters it again.
 
-A change that `enter`, `exit` or a listener of `'change'` asks for waits until the running change finishes. Then it runs with its own arguments, in the order of the requests. An error raised by a state function reaches the caller of `change`, and the changes that waited in that transition are dropped. An unknown name raises `The state machine has no state named "<name>".`.
+A change that `enter`, `exit` or a listener of `'stateChanged'` asks for waits until the running change finishes. Then it runs with its own arguments, in the order of the requests. An error raised by a state function reaches the caller of `change`, and the changes that waited in that transition are dropped. An unknown name raises `The state machine has no state named "<name>".`.
 
 ```lua
 local ai = require('haylen.ai')
@@ -647,15 +647,15 @@ print(turret.current) -- firing
 
 ### machine:on(event, listener, options)
 
-Calls `listener` on every change as `listener(from, to)` and returns the connection. The event `'change'` is the only event of a machine. It comes after the `exit` of the old state and before the `enter` of the new one, and `from` is `nil` on the first change. The listener ends with the `owner` of `options`, or the default owner without one, or with the machine without that one either, or when you call `disconnect` on the connection. A name the machine lacks raises `The state machine has no event "<name>". Its only event is "change".`.
+Calls `listener` on every change and returns the connection. The event `'stateChanged'` is the only event of a machine, and its listener receives the table `{from, to}` of the names of the two states. It comes after the `exit` of the old state and before the `enter` of the new one, and the first change has no `from`. The listener ends with the `owner` of `options`, or the default owner without one, or with the machine without that one either, or when you call `disconnect` on the connection. A name the machine lacks raises `The state machine has no event "<name>". Its only event is "stateChanged".`.
 
 ```lua
 local ai = require('haylen.ai')
 
 local hero = ai.newStateMachine({idle = {}, run = {}, jump = {}})
 
-local changes = hero:on('change', function(from, to)
-    print(string.format('The hero went from %s to %s.', tostring(from), to))
+local changes = hero:on('stateChanged', function(event)
+    print(string.format('The hero went from %s to %s.', event.from or 'nothing', event.to))
 end)
 
 hero:change('idle')
@@ -1092,7 +1092,7 @@ Takes `offset`, a `DVec3` such as `event.offset`, away from the place of every t
 | `bad argument #1 to 'newStateMachine' (each state must be a table)` | A state of `ai.newStateMachine` is not a table. |
 | `A state needs a name.` | A state of `ai.newStateMachine` has an empty name. |
 | `The state machine has no state named "<name>".` | The method `machine:change` names an unknown state. |
-| `The state machine has no event "<name>". Its only event is "change".` | The event of `machine:on` is not `'change'`. |
+| `The state machine has no event "<name>". Its only event is "stateChanged".` | The event of `machine:on` is not `'stateChanged'`. |
 | `bad argument #3 to 'newindex' (table expected, got <type>)` | A value other than a table was assigned to `tree.blackboard`. |
 | `Unknown behavior tree node "<kind>". The kind of a node is "sequence", "selector", "parallel", "inverter", "succeeder", "failer", "repeater", "retry", "cooldown", "timeout", "wait", "condition", "action", or the name of a kind that a plugin added, such as "combat.attack".` | A node description has no `kind` or an unknown one. |
 | `A behavior tree leaf needs a function in "fn", not <type>.` | A condition or action description has no function. |

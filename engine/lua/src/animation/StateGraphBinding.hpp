@@ -61,28 +61,37 @@ class StateGraphBinding final {
 
     template <typename Move> static void move(lua_State* L, Move&& body);
 
-    // A listener that a player calls while Lua moves it runs on that call with the arguments, so its error reaches its caller, and otherwise the main thread reports the error.
-    template <typename... Arguments> static void notify(const lua::Owners::Function& function, lua_State* main, const Arguments&... arguments) {
+    // The states that the event `stateChanged` tells of.
+    struct StateChange {
+        std::string_view from;
+        std::string_view to;
+    };
+
+    static void pushArgument(lua_State* L, float seconds);
+    static void pushArgument(lua_State* L, const StateChange& change);
+
+    // A listener that a player calls while Lua moves it runs on that call with the argument, so its error reaches its caller, and otherwise the main thread reports the error.
+    template <typename Argument> static void notify(const lua::Owners::Function& function, lua_State* main, const Argument& argument) {
         if (moving != nullptr) {
-            call(function, moving, false, arguments...);
+            call(function, moving, false, argument);
             return;
         }
 
-        lua::Runtime::runReporting(main, [&] { call(function, main, true, arguments...); });
+        lua::Runtime::runReporting(main, [&] { call(function, main, true, argument); });
     }
 
-    template <typename... Arguments> static void call(const lua::Owners::Function& function, lua_State* state, bool reported, const Arguments&... arguments) {
+    template <typename Argument> static void call(const lua::Owners::Function& function, lua_State* state, bool reported, const Argument& argument) {
         if (!function.push(state)) {
             return;
         }
 
-        (lua::Stack::push(state, arguments), ...);
+        pushArgument(state, argument);
         if (reported) {
-            lua::Runtime::protectedCall(state, sizeof...(Arguments), 0);
+            lua::Runtime::protectedCall(state, 1, 0);
             return;
         }
 
-        lua_call(state, sizeof...(Arguments), 0);
+        lua_call(state, 1, 0);
     }
 
     // Creates a graph with `animation.newStateGraph(description)`, from a table or the package path of a JSON file.

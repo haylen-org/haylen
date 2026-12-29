@@ -78,7 +78,7 @@ local player = animation.newStateGraph(StateGraph.graph):newPlayer(animator)
 player:set('speed', length)
 player:set('facing', {x, y})
 player:trigger('attack')  -- Fires "any > attack" once.
-player:on('stateChanged', function(from, to) self:record(from, to) end, {owner = self})
+player:on('stateChanged', function(event) self:record(event.from, event.to) end, {owner = self})
 player:update(dt)]]
 
 function StateGraph:enter()
@@ -92,7 +92,7 @@ function StateGraph:enter()
     end
     self.animator:add('attack', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {17, 18, 19, 20, 21, 22}, framesPerSecond = 12, loop = 'once'}))
     self.player = animation.newStateGraph(StateGraph.graph):newPlayer(self.animator)
-    self.player:on('stateChanged', function(from, to) self:record(from, to) end, {owner = self})
+    self.player:on('stateChanged', function(event) self:record(event.from, event.to) end, {owner = self})
     self.terrain = assets.texture('tiled/tiles/terrain.png', AnimationTest.linear)
     self.pointer = Pointer()
     self.history = {}

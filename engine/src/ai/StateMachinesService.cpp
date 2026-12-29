@@ -14,8 +14,12 @@ namespace haylen::ai {
 // The machines whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle StateMachinesService::create(HaylenOwner owner, const StateMachinesClient::Options& options) {
     std::erase_if(machines, [](const auto& entry) { return !entry.second->isLive(); });
+    const auto held = std::make_shared<Held>();
+    held->owner = core::Owners(engine->getKernel()).toLifetime(owner);
+    held->initial = options.initial;
+
     const HaylenHandle handle = next++;
-    machines.emplace(handle, std::make_shared<Held>(Held{.machine = {}, .owner = core::Owners(engine->getKernel()).toLifetime(owner), .initial = std::string(options.initial)}));
+    machines.emplace(handle, held);
     return handle;
 }
 

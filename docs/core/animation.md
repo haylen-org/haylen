@@ -196,7 +196,7 @@ In development, a saved `.animgraph` file reloads into the graph that every load
 ```lua
 -- Play the graph of the file, then save the file with a new state or a new clip: the player follows it.
 local player = animation.newStateGraph('animation/villager.animgraph'):newPlayer(animator)
-player:on('stateChanged', function(from, to) print(from .. ' to ' .. to) end, {owner = self})
+player:on('stateChanged', function(event) print(event.from .. ' to ' .. event.to) end, {owner = self})
 ```
 
 ## Targets of a state graph

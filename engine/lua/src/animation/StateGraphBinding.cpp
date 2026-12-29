@@ -184,7 +184,19 @@ int StateGraphBinding::clip(lua_State* L) {
     return 1;
 }
 
-// Listens with `on('stateChanged', function, {owner = owner})`, called with the state left and the state entered, or with `on('update', function, {owner = owner})`, called with the seconds of each update before the update reads a parameter. A listener ends with its owner, and without one it takes the default owner, or else the object itself.
+void StateGraphBinding::pushArgument(lua_State* L, float seconds) {
+    lua::Stack::push(L, seconds);
+}
+
+void StateGraphBinding::pushArgument(lua_State* L, const StateChange& change) {
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, change.from);
+    lua_setfield(L, -2, "from");
+    lua::Stack::push(L, change.to);
+    lua_setfield(L, -2, "to");
+}
+
+// Listens with `on('stateChanged', function, {owner = owner})`, called with the table `{from, to}` of the state left and the state entered, or with `on('update', function, {owner = owner})`, called with the seconds of each update before the update reads a parameter. A listener ends with its owner, and without one it takes the default owner, or else the object itself.
 int StateGraphBinding::on(lua_State* L) {
     haylen::animation::StateGraphPlayer& player = lua::Userdata::check<haylen::animation::StateGraphPlayer>(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -199,7 +211,7 @@ int StateGraphBinding::on(lua_State* L) {
     if (event == Event::Update) {
         connection = player.updating.connect([function = listener.function, main](float seconds) { notify(*function, main, seconds); }, {.owner = listener.lifetime});
     } else {
-        connection = player.stateChanged.connect([function = listener.function, main](std::string_view from, std::string_view to) { notify(*function, main, from, to); }, {.owner = listener.lifetime});
+        connection = player.stateChanged.connect([function = listener.function, main](std::string_view from, std::string_view to) { notify(*function, main, StateChange{.from = from, .to = to}); }, {.owner = listener.lifetime});
     }
 
     lua::Owners::pushConnection(L, listener, std::move(connection));

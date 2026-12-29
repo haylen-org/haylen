@@ -50,7 +50,7 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
             self.deep:on('bodySleep', hear)
             self.deep:addStepHook('before', hear)
             self.mind = ai.newStateMachine({calm = {}})
-            self.mind:on('change', hear)
+            self.mind:on('stateChanged', hear)
             self.senses = ai.newPerception()
             self.senses:on('lost', hear)
             self.picture = graphics.newRenderTarget(64, 64)

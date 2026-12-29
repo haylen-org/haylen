@@ -142,28 +142,29 @@ int AiBinding::newStateMachine(lua_State* L) {
     lua::Userdata::emplace<lua::ObjectEvents>(L, "state machine", std::type_identity<MachineEvent>{});
     lua::Userdata::setField(L, owner, "events", -1);
     lua_pop(L, 1);
-    self.machine.onChange = [&self](std::string_view from, std::string_view to) { dispatchChange(self, from, to); };
+    static_cast<void>(self.machine.stateChanged.connect([&self](std::string_view from, std::string_view to) { dispatchChange(self, from, to); }));
     return 1;
 }
 
-// Calls the listeners of `change` with the name of the old state, `nil` on the first change, and the name of the new one.
+// Calls the listeners of `stateChanged` with the table `{from, to}` of the names of the old state, which the first change lacks, and of the new one.
 void AiBinding::dispatchChange(Scripted& self, std::string_view from, std::string_view to) {
     lua_State* L = self.caller;
     lua::Userdata::pushField(L, 1, "events");
     lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
-    if (!events.isHeard(MachineEvent::Change)) {
+    if (!events.isHeard(MachineEvent::StateChanged)) {
         lua_pop(L, 1);
         return;
     }
 
-    if (from.empty()) {
-        lua_pushnil(L);
-    } else {
+    lua_createtable(L, 0, 2);
+    if (!from.empty()) {
         lua::Stack::push(L, from);
+        lua_setfield(L, -2, "from");
     }
 
     lua::Stack::push(L, to);
-    events.dispatch(L, MachineEvent::Change, 2);
+    lua_setfield(L, -2, "to");
+    events.dispatch(L, MachineEvent::StateChanged, 1);
     lua_pop(L, 1);
 }
 

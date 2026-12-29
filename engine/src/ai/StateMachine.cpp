@@ -54,9 +54,7 @@ void StateMachine::change(std::string_view name) {
         previous = std::exchange(current, std::move(next));
         elapsed = 0.0;
 
-        if (onChange) {
-            onChange(previous, current);
-        }
+        stateChanged.emit(previous, current);
 
         if (const auto& onEnter = states.find(current)->second.enter) {
             onEnter();

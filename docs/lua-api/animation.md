@@ -240,7 +240,7 @@ Listens to an event of the player and returns a `Connection`. The optional table
 
 | Event | Listener | When |
 | --- | --- | --- |
-| `stateChanged` | `function(from, to)` | The player left the state `from` and entered the state `to`. |
+| `stateChanged` | `function(event)` | The player left the state `event.from` and entered the state `event.to`. |
 | `update` | `function(seconds)` | An update starts, before it reads a parameter. The listener is a source of parameters, which sets with `player:set` the parameters of a condition that the conditions of the graph cannot express, such as a value that a query of the world finds. It runs once for each update of the player, never for each clip, frame or bone, so its cost is one call of Lua for each player in each update. |
 
 ```lua
@@ -261,7 +261,7 @@ local villager = graph:newPlayer(crowd, {sprite = 1})
 
 scene.push({
     enter = function(self)
-        villager:on('stateChanged', function(from, to) print(from .. ' to ' .. to) end, {owner = self})
+        villager:on('stateChanged', function(event) print(event.from .. ' to ' .. event.to) end, {owner = self})
         villager:set('moving', true)
         villager:trigger('wave')
         print(villager:get('moving'))

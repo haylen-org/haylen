@@ -28,7 +28,7 @@ TEST_F(StateMachineTest, EntersUpdatesAndLeavesStates) {
     machine.add("idle", makeRecorder(log, "idle"));
     machine.add("walk", makeRecorder(log, "walk"));
     machine.add("quiet", {});
-    machine.onChange = [&log](std::string_view from, std::string_view to) { log.push_back(std::string(from) + ">" + std::string(to)); };
+    const core::Connection hearing = machine.stateChanged.connect([&log](std::string_view from, std::string_view to) { log.push_back(std::string(from) + ">" + std::string(to)); });
 
     machine.update(1.0F);
     EXPECT_TRUE(machine.getCurrent().empty());

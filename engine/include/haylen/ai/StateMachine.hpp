@@ -6,6 +6,8 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/Signal.hpp"
+
 namespace haylen::ai {
 
 // Runs one named state at a time. A change leaves the current state and enters the next one, and changes requested while a transition runs wait for it to finish, in request order.
@@ -34,7 +36,8 @@ class StateMachine final {
         return elapsed;
     }
 
-    std::function<void(std::string_view from, std::string_view to)> onChange;
+    // Emits every change with the state left, an empty text on the first change, and the state entered, after the `exit` of the old state and before the `enter` of the new one.
+    core::Signal<std::string_view, std::string_view> stateChanged;
 
   private:
     std::map<std::string, Callbacks, std::less<>> states;

@@ -17,7 +17,7 @@ class AiBinding final {
   public:
     // The events of a state machine, which `machine:on(event, listener, options)` hears.
     enum class MachineEvent : std::uint8_t {
-        Change,
+        StateChanged,
     };
 
     // A state machine created from Lua. Its callbacks run on whichever Lua thread is inside a machine method, with the machine at stack index 1.
@@ -56,7 +56,7 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::lua::ai::AiBinding::MachineEvent> : EnumTable<haylen::lua::ai::AiBinding::MachineEvent> {
     static constexpr std::array<Entry, 1> kNames{{
-        {"change", Value::Change},
+        {"stateChanged", Value::StateChanged},
     }};
 };
 

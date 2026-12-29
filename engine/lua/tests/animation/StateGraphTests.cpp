@@ -61,7 +61,7 @@ TEST_F(StateGraphTest, MovesBetweenStatesByConditionsTriggersAndExitTimes) {
     EXPECT_EQ(fixture.lua(R"(
         player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)
         local changes = {}
-        player:on('stateChanged', function(from, to) changes[#changes + 1] = from .. '>' .. to end, {owner = player})
+        player:on('stateChanged', function(event) changes[#changes + 1] = event.from .. '>' .. event.to end, {owner = player})
         local trail = {}
         local function note() trail[#trail + 1] = player.state .. ':' .. player.clip end
         note()
@@ -170,7 +170,7 @@ TEST_F(StateGraphTest, ReloadsAChangedFileIntoThePlayersOfItsGraph) {
     fixture.runLua(R"(
         player = animation.newStateGraph('hero.animgraph'):newPlayer(animator)
         changes = {}
-        player:on('stateChanged', function(from, to) changes[#changes + 1] = from .. '>' .. to end, {owner = player})
+        player:on('stateChanged', function(event) changes[#changes + 1] = event.from .. '>' .. event.to end, {owner = player})
         player:set('speed', 1)
         player:update(0.1)
     )");
