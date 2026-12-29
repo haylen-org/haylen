@@ -38,7 +38,7 @@ void TileMaps2DService::draw(HaylenHandle drawing, const TileMaps2DClient::Draw&
         map.setFont(fonts->getDefaultFont());
     }
 
-    const TileMapRenderer2D::DrawOptions placed{.order = {.layer = options.layer, .depth = options.depth}, .offset = options.position, .ysort = options.ysort};
+    const TileMapRenderer2D::DrawOptions placed{.order = {.layer = options.layer, .depth = options.depth}, .offset = options.position, .ySort = options.ySort};
     try {
         if (options.mapLayer.empty()) {
             map.draw(renderer, getView(), placed);

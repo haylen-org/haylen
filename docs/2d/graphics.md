@@ -1592,7 +1592,7 @@ Maps of the Tiled editor draw through `graphics2d::TileMapRenderer2D::draw(rende
 - Parallax moves a layer by the distance between the camera position and the parallax origin of the map, times one minus the parallax factor, through the offset of `drawStatic`. So parallax never bakes again.
 - The edits of a map, such as `map:fill` and `map:setTile`, raise its revision, and the renderer bakes again only the blocks of the cells that changed, each once it is in view. A layer that joins or leaves the map gains or drops its batches.
 - Every layer uses the given draw order with its blend replaced by the blend mode of the layer. Later layers cover earlier ones because they are recorded later.
-- The option `TileMapRenderer2D::DrawOptions::ysort`, `{ysort = true}` in Lua, bakes tile layers into rows of cells that stand on the same y. That is a row of an orthogonal map or a diagonal of an isometric one, split at the edges of the blocks for culling. Object layers then draw object by object. Each row and object gets the y it stands on as its depth and as its sort point. The `ysort` bake is kept apart from the regular one, so a map can draw one layer both ways.
+- The option `TileMapRenderer2D::DrawOptions::ySort`, `{ySort = true}` in Lua, bakes tile layers into rows of cells that stand on the same y. That is a row of an orthogonal map or a diagonal of an isometric one, split at the edges of the blocks for culling. Object layers then draw object by object. Each row and object gets the y it stands on as its depth and as its sort point. The `ySort` bake is kept apart from the regular one, so a map can draw one layer both ways.
 
 ## Debug drawings
 

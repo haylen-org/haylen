@@ -29,7 +29,7 @@ class TileMapRenderer2DBinding final {
     static int create(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kDrawFields{"x", "y", "ysort"};
+    static constexpr std::array<std::string_view, 3> kDrawFields{"x", "y", "ySort"};
 
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D& check(lua_State* L);
 

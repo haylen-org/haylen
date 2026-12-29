@@ -4013,7 +4013,7 @@ The methods `renderer:draw` and `renderer:drawLayer` follow these rules:
 - **Image layers** draw their image at the offset of the layer. A layer that repeats on an axis covers the visible area of the camera, so it needs a camera. Without one, drawing raises `Repeated image layers need the visible area of the view.`. Images so small in the view that more than 65536 copies would fill it raise `The image layer "<name>" would draw more than 65536 copies to fill the view. Give it a larger image or show a smaller part of the map.`.
 - **Parallax**: A layer with a parallax factor other than 1 shifts by the distance between the camera position and the parallax origin of the map, times one minus the factor. On a map drawn with an offset, the parallax origin moves with the map.
 - **Order and blends**: Every layer draws with the draw order given to `renderer:draw` or `renderer:drawLayer`, with the blend replaced by the blend mode of the layer. Later map layers cover earlier ones, because they draw later. A layer whose blend mode mixes with the colors below it draws into a [group](#graphics2dbegingroupoptions), which works only in a canvas without ambient light. In a lit canvas, such a layer raises `A group that blends with what lies below draws in a canvas without ambient light.`.
-- **Y sorting**: With the option `ysort`, tile layers bake and draw row by row, where a row is the cells that stand on the same y. That is a row of an orthogonal map and a diagonal of an isometric one. Object layers draw object by object. Every row and every object takes as its depth the y it stands on, the bottom of its cells or of its object. It also sorts by that y in canvases that sort by `'y'`. So entities drawn in the same layer of a canvas that sorts by y or by depth pass behind and in front of trees, walls and other map objects.
+- **Y sorting**: With the option `ySort`, tile layers bake and draw row by row, where a row is the cells that stand on the same y. That is a row of an orthogonal map and a diagonal of an isometric one. Object layers draw object by object. Every row and every object takes as its depth the y it stands on, the bottom of its cells or of its object. It also sorts by that y in canvases that sort by `'y'`. So entities drawn in the same layer of a canvas that sorts by y or by depth pass behind and in front of trees, walls and other map objects.
 - **Placement**: The options `x` and `y` place the origin of the map in the world, so several maps share one camera. Culling, parallax and repeated images follow the placed map.
 
 ### renderer:draw(camera, options)
@@ -4022,7 +4022,7 @@ Draws every visible layer of the map, in map order, into the active canvas, as t
 
 The argument `camera` is optional. With it, parallax layers follow its position, and culling and repeated images use [the area that the draw may show](#graphics2ddrawbounds). Without it, nothing is culled, and parallax layers shift as if the camera stood at the world origin.
 
-The table `options` is optional. It takes the [draw order](#draw-order) keys `layer`, `depth`, `sortOffset`, `visibility` and `blend` where each layer replaces `blend` with its own blend mode. It also takes `x` and `y`, the world position of the origin of the map, 0 by default, and `ysort`, which draws tile and object layers sorted by the y they stand on. Another key raises `Unknown option "<key>".`.
+The table `options` is optional. It takes the [draw order](#draw-order) keys `layer`, `depth`, `sortOffset`, `visibility` and `blend` where each layer replaces `blend` with its own blend mode. It also takes `x` and `y`, the world position of the origin of the map, 0 by default, and `ySort`, which draws tile and object layers sorted by the y they stand on. Another key raises `Unknown option "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4065,7 +4065,7 @@ scene.push({
 })
 ```
 
-With `ysort`, a layer of trees and walls shares one layer with the entities, and every entity sorts among its rows by its feet:
+With `ySort`, a layer of trees and walls shares one layer with the entities, and every entity sorts among its rows by its feet:
 
 ```lua
 local assets = require('haylen.assets')
@@ -4084,7 +4084,7 @@ scene.push({
     render = function(self)
         graphics2d.beginWorld(camera, {sort = 'y'})
         renderer:drawLayer('ground', camera, {layer = 0})
-        renderer:drawLayer('decorations', camera, {layer = 1, ysort = true})
+        renderer:drawLayer('decorations', camera, {layer = 1, ySort = true})
         hero:draw()
     end,
 })

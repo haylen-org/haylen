@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 584 of the contract.
+The engine follows version 585 of the contract.
 
 ## The context ai
 
@@ -6657,7 +6657,7 @@ What of the map draws and where.
 | `position` | `vec2` | The place of the origin of the map in the canvas. |
 | `layer` | `i32` | The layer of the canvas that the map draws in, where higher layers draw later. |
 | `depth` | `f32` | The depth inside the layer, where higher depths draw later in a canvas that sorts by depth. |
-| `ysort` | `bool` | Whether the tiles draw row by row and the objects one by one, each sorted by the y it stands on, so the characters of a canvas that sorts by y or by depth pass behind and in front of them. |
+| `ySort` | `bool` | Whether the tiles draw row by row and the objects one by one, each sorted by the y it stands on, so the characters of a canvas that sorts by y or by depth pass behind and in front of them. |
 
 ### `haylen.graphics2d.PolygonShapes2D`
 

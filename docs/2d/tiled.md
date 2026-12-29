@@ -148,7 +148,7 @@ A layer whose parallax factor is below 1 moves slower than the camera, like a di
 
 ### Walking behind trees and walls
 
-Drawing a layer with `{ysort = true}` sorts its rows and its objects by the y they stand on. Then entities in the same layer of a canvas that sorts by `'y'` or by depth walk behind and in front of trees and walls. The [drawing rules](../lua-api/graphics2d.md#drawing-rules) of the reference say exactly how rows and objects sort.
+Drawing a layer with `{ySort = true}` sorts its rows and its objects by the y they stand on. Then entities in the same layer of a canvas that sorts by `'y'` or by depth walk behind and in front of trees and walls. The [drawing rules](../lua-api/graphics2d.md#drawing-rules) of the reference say exactly how rows and objects sort.
 
 ### Keeping the camera on the map
 
@@ -527,7 +527,7 @@ static HaylenResult levelsRender(void* self, const HaylenStageContext* context, 
 }
 ```
 
-The `position` of a draw places the origin of the map, its `layer` and `depth` order it among the other draws of the canvas, and `ysort` sorts its rows and objects by the y they stand on. A layer that the map lacks fails with `notFound`, and a draw without an open canvas with `invalid`.
+The `position` of a draw places the origin of the map, its `layer` and `depth` order it among the other draws of the canvas, and `ySort` sorts its rows and objects by the y they stand on. A layer that the map lacks fails with `notFound`, and a draw without an open canvas with `invalid`.
 
 ## From C++
 

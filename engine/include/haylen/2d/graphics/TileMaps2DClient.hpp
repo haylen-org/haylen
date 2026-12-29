@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `f40c800581766329e475ed3697ff6fdbbe60928f0201be6660c4cf4fe8ff2ce0`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `fc900b0e903071edaa064e4c79c71670cdadfdb49f6d2dd54aca3f78ba88b4f3`.
 #pragma once
 
 #include <cstdint>
@@ -47,7 +47,7 @@ class TileMaps2DClient final {
         haylen::math::Vec2 position{};
         std::int32_t layer{};
         float depth{};
-        bool ysort{};
+        bool ySort{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DTileMaps2DDraw toC(const Draw& value) noexcept {
@@ -58,7 +58,7 @@ class TileMaps2DClient final {
             result.position = haylen::core::ContractValues::toC(value.position);
             result.layer = value.layer;
             result.depth = value.depth;
-            result.ysort = value.ysort;
+            result.ySort = value.ySort;
             return result;
         }
         [[nodiscard]] static Draw fromC(const HaylenGraphics2DTileMaps2DDraw& value) noexcept {
@@ -67,7 +67,7 @@ class TileMaps2DClient final {
             result.position = haylen::core::ContractValues::fromC(value.position);
             result.layer = value.layer;
             result.depth = value.depth;
-            result.ysort = value.ysort;
+            result.ySort = value.ySort;
             result.next = value.header.next;
             return result;
         }

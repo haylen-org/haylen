@@ -1,4 +1,4 @@
--- Layers drawn with the `ysort` option in a canvas that sorts by y, so a hero walks behind and in front of trees, lamps and fences by the y its feet stand on.
+-- Layers drawn with the `ySort` option in a canvas that sorts by y, so a hero walks behind and in front of trees, lamps and fences by the y its feet stand on.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -13,7 +13,7 @@ YSort.code = [[
 local hero = graphics2d.newSprite(texture, {pivotY = 1, width = 32, height = 48, layer = 1})  -- Sorts by its feet.
 graphics2d.beginWorld(camera, {sort = 'y'})
 renderer:drawLayer('ground', camera, {layer = -1})
-renderer:drawLayer('props', camera, {layer = 1, ysort = true})
+renderer:drawLayer('props', camera, {layer = 1, ySort = true})
 hero:draw()]]
 
 local kSpeed = 220
@@ -92,8 +92,8 @@ function YSort:draw(area)
     local renderer, camera = self.renderer, self.camera
     renderer:drawLayer('ground', camera, {layer = -2})
     renderer:drawLayer('paths', camera, {layer = -1})
-    renderer:drawLayer('fences', camera, {layer = 1, ysort = self.sorting})
-    renderer:drawLayer('props', camera, {layer = 1, ysort = self.sorting})
+    renderer:drawLayer('fences', camera, {layer = 1, ySort = self.sorting})
+    renderer:drawLayer('props', camera, {layer = 1, ySort = self.sorting})
     self.hero:draw()
     if self.showFeet then
         for _, object in ipairs(self.map:objects('props')) do

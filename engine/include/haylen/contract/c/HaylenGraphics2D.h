@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `fb23ff79430b622131d0730b45c78ca7facad5dce493715291b4fec3a37f4985`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `918ee5f661fc9963f33c5a3149cf4a624486939124e7ce0c9d0e88e86bcc4f0c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -108,7 +108,7 @@ typedef struct HaylenGraphics2DTileMaps2DDraw {
     HaylenVec2 position;
     int32_t layer;
     float depth;
-    bool ysort;
+    bool ySort;
 } HaylenGraphics2DTileMaps2DDraw;
 
 // The id of the type of `HaylenGraphics2DTileMaps2DDraw`, the hash of `haylen.graphics2d.TileMaps2D.Draw`.

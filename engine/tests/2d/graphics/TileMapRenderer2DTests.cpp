@@ -118,10 +118,10 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
     const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
     TileMapRenderer2D drawing(map);
     // clang-format off
-    const auto sprites = [&](const TileMapRenderer2D::View& view, bool ysort) {
+    const auto sprites = [&](const TileMapRenderer2D::View& view, bool ySort) {
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
             engine.getService<graphics2d::Renderer2D>().beginWorld(Camera2D{});
-            drawing.drawLayer(engine.getService<graphics2d::Renderer2D>(), "ground", view, {.ysort = ysort});
+            drawing.drawLayer(engine.getService<graphics2d::Renderer2D>(), "ground", view, {.ySort = ySort});
         }));
         fixture.frames(1);
         EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -131,17 +131,17 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
 
     // A tile in an empty region makes a region that culling finds, and emptying it again removes the region, in both kinds of cache.
     const TileMapRenderer2D::View right{.center = {570.0F, 24.0F}, .visible = math::Rect2D{520.0F, 0.0F, 100.0F, 48.0F}};
-    for (const bool ysort : {false, true}) {
-        EXPECT_EQ(sprites({}, ysort), 1U);
+    for (const bool ySort : {false, true}) {
+        EXPECT_EQ(sprites({}, ySort), 1U);
         map->setTile("ground", 35, 2, 5);
-        EXPECT_EQ(sprites({}, ysort), 2U);
-        EXPECT_EQ(sprites(right, ysort), 1U);
+        EXPECT_EQ(sprites({}, ySort), 2U);
+        EXPECT_EQ(sprites(right, ySort), 1U);
         map->setTile("ground", 1, 0, 5);
-        EXPECT_EQ(sprites({}, ysort), 3U);
+        EXPECT_EQ(sprites({}, ySort), 3U);
         map->setTile("ground", 35, 2, 0);
-        EXPECT_EQ(sprites(right, ysort), 0U);
+        EXPECT_EQ(sprites(right, ySort), 0U);
         map->setTile("ground", 1, 0, 0);
-        EXPECT_EQ(sprites({}, ysort), 1U);
+        EXPECT_EQ(sprites({}, ySort), 1U);
     }
 }
 
@@ -164,14 +164,14 @@ TEST(TileMapRenderer2DTest, BakesTheBlocksThatComeIntoViewAlone) {
             map->setTile("wide", cell % 128, cell / 128, kTiles[static_cast<std::size_t>((cell % 128 / 32 + cell / 4096) % 4)]);
         }
 
-        for (const bool ysort : {false, true}) {
+        for (const bool ySort : {false, true}) {
             TileMapRenderer2D whole(map);
             TileMapRenderer2D viewed(map);
             // clang-format off
             const auto draw = [&](TileMapRenderer2D& drawing, const TileMapRenderer2D::View& view) {
                 return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
                     engine.getService<Renderer2D>().beginWorld(Camera2D{});
-                    drawing.draw(engine.getService<Renderer2D>(), view, {.ysort = ysort});
+                    drawing.draw(engine.getService<Renderer2D>(), view, {.ySort = ySort});
                 }).sprites;
             };
             // clang-format on
@@ -417,11 +417,11 @@ TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     const graphics::Texture unit = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
 
     // clang-format off
-    const auto switches = [&](Renderer2D::SortMode mode, bool ysort, float standing) {
-        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, mode, ysort, standing](core::Engine& engine) {
+    const auto switches = [&](Renderer2D::SortMode mode, bool ySort, float standing) {
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&, mode, ySort, standing](core::Engine& engine) {
             Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
             renderer.beginWorld(Camera2D{}, {.sort = mode});
-            drawing.drawLayer(renderer, "ground", {}, {.ysort = ysort});
+            drawing.drawLayer(renderer, "ground", {}, {.ySort = ySort});
             renderer.draw({.texture = unit, .position = {8.0F, standing}, .order = {.depth = standing}});
         }));
         fixture.frames(1);
@@ -440,7 +440,7 @@ TEST(TileMapRenderer2DTest, SortsRowsAndObjectsByTheYTheyStandOn) {
     // clang-format off
     fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
         engine.getService<graphics2d::Renderer2D>().beginWorld(Camera2D{}, {.sort = Renderer2D::SortMode::Y});
-        drawing.draw(engine.getService<graphics2d::Renderer2D>(), {.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}}, {.ysort = true});
+        drawing.draw(engine.getService<graphics2d::Renderer2D>(), {.center = {32.0F, 24.0F}, .visible = math::Rect2D{0.0F, 0.0F, 64.0F, 48.0F}}, {.ySort = true});
     }));
     // clang-format on
     fixture.frames(1);

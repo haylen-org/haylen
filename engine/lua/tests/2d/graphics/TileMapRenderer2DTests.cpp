@@ -61,7 +61,7 @@ TEST(TileMapRenderer2DTest, CullsWithTheActiveCanvasAndPlacesWorldMaps) {
             else
                 graphics2d.beginWorld(camera)
             end
-            drawing:drawLayer('ground', camera, {x = offsetX, ysort = ysort})
+            drawing:drawLayer('ground', camera, {x = offsetX, ySort = ySort})
         end})
     )");
     const auto groundSprites = [&](const std::string& setup) {
@@ -77,8 +77,8 @@ TEST(TileMapRenderer2DTest, CullsWithTheActiveCanvasAndPlacesWorldMaps) {
     EXPECT_EQ(groundSprites("canvas = 'world'"), "11");
     EXPECT_EQ(groundSprites("canvas = 'target' offsetX = 600 camera.position = {632, 24}"), "11");
     EXPECT_EQ(groundSprites("canvas = 'world' offsetX = 3000"), "0");
-    EXPECT_EQ(groundSprites("canvas = 'world' offsetX = 0 ysort = true"), "11");
-    EXPECT_NE(fixture.lua("drawing:drawLayer('ground', camera, {ysort = 1})").find("The option \"ysort\""), std::string::npos);
+    EXPECT_EQ(groundSprites("canvas = 'world' offsetX = 0 ySort = true"), "11");
+    EXPECT_NE(fixture.lua("drawing:drawLayer('ground', camera, {ySort = 1})").find("The option \"ySort\""), std::string::npos);
 }
 
 } // namespace haylen::lua::graphics2d

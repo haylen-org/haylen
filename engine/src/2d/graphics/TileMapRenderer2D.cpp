@@ -395,7 +395,7 @@ void TileMapRenderer2D::trim() {
 }
 
 void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options) {
-    LayerCache& cache = caches[{layer.id, options.ysort}];
+    LayerCache& cache = caches[{layer.id, options.ySort}];
     if (!cache.listed) {
         cache.offset = state.offset;
         if (!layer.infinite) {
@@ -420,7 +420,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
 
         block.seen = draws;
         if (block.waiting) {
-            bake(renderer, layer, state, cache, key, options.ysort);
+            bake(renderer, layer, state, cache, key, options.ySort);
             opened = true;
         }
     }
@@ -441,7 +441,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
         for (const Run& run : region.runs) {
             if (run.batch.isValid()) {
                 const float standing = run.batch.getBounds().getBottom() + shift.y;
-                renderer.drawStatic(run.batch, options.ysort ? groundOrder(options.order, ground, standing) : options.order, shift);
+                renderer.drawStatic(run.batch, options.ySort ? groundOrder(options.order, ground, standing) : options.order, shift);
                 continue;
             }
 
@@ -451,7 +451,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
                 SpriteInstance2D instance = animated.instance;
                 instance.source = animated.tileset->getSource(frame);
                 instance.position += shift;
-                renderer.drawBatch(animated.tileset->getTexture(frame), std::span(&instance, 1), options.ysort ? groundOrder(options.order, ground, instance.position.y) : options.order);
+                renderer.drawBatch(animated.tileset->getTexture(frame), std::span(&instance, 1), options.ySort ? groundOrder(options.order, ground, instance.position.y) : options.order);
             }
         }
     }
@@ -498,7 +498,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& 
             const float down = text.verticalAlign == VerticalAlign::Center ? slack * 0.5F : (text.verticalAlign == VerticalAlign::Bottom ? slack : 0.0F);
             const float across = align == text::Alignment::Center ? object->size.x * 0.5F : (align == text::Alignment::Right ? object->size.x : 0.0F);
             const math::Vec2 origin = tiled::MapQuery2D::rotateAround(position + math::Vec2{across, down}, position, object->rotation);
-            const DrawOrder2D order = options.ysort ? groundOrder(options.order, position.y + object->size.y, origin.y) : options.order;
+            const DrawOrder2D order = options.ySort ? groundOrder(options.order, position.y + object->size.y, origin.y) : options.order;
             renderer.drawText(*font, text.text, origin, {.size = text.pixelSize, .color = fade(state.tint * text.color, object->opacity), .align = align, .maxWidth = text.wrap ? object->size.x : 0.0F, .anchor = {align == text::Alignment::Center ? 0.5F : (align == text::Alignment::Right ? 1.0F : 0.0F), 0.0F}, .rotation = object->rotation, .bold = text.bold, .italic = text.italic, .underline = text.underline, .strike = text.strikeout}, order);
             continue;
         }
@@ -527,7 +527,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& 
 
         if (!view.visible || instanceBounds(instance).intersects(*view.visible)) {
             const float ground = instance.position.y + instance.size.y * (1.0F - instance.pivot.y);
-            renderer.drawBatch(tileset.getTexture(localId), std::span(&instance, 1), options.ysort ? groundOrder(options.order, ground, instance.position.y) : options.order);
+            renderer.drawBatch(tileset.getTexture(localId), std::span(&instance, 1), options.ySort ? groundOrder(options.order, ground, instance.position.y) : options.order);
         }
     }
 }

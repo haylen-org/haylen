@@ -465,7 +465,7 @@
             {"name": "position", "type": "vec2", "documentation": "The place of the origin of the map in the canvas."},
             {"name": "layer", "type": "i32", "documentation": "The layer of the canvas that the map draws in, where higher layers draw later."},
             {"name": "depth", "type": "f32", "documentation": "The depth inside the layer, where higher depths draw later in a canvas that sorts by depth."},
-            {"name": "ysort", "type": "bool", "documentation": "Whether the tiles draw row by row and the objects one by one, each sorted by the y it stands on, so the characters of a canvas that sorts by y or by depth pass behind and in front of them."}
+            {"name": "ySort", "type": "bool", "documentation": "Whether the tiles draw row by row and the objects one by one, each sorted by the y it stands on, so the characters of a canvas that sorts by y or by depth pass behind and in front of them."}
           ]
         }
       ],
