@@ -22837,7 +22837,7 @@ O dono achou a `main` sem compilar para tvOS: o swapchain do Metal ligava o HDR 
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** Na `main`: as rodas viram para o lado certo, a van e o compacto freiam sem travar, há quatro armas com munição, alvo, som e modelo próprios, e o menu mostra a praça de qualquer lugar salvo. O site do jogo abre no WebGPU e no WebGL2. Faltam os valores novos da física nos carros, um controle de verdade, o iPhone e a Apple TV. A arte da cidade, das pessoas e dos carros segue no [KB-839](#kb-839).
+- **Progress:** Na `main`: com a física nova, os três carros freiam sem travar a roda e param em 20 a 22 m, cada um com o seu controle de tração, e um motorista que só conhece acelerador no fundo ou solto deu duas voltas com cada carro sem rodar. As armas acertam um robô encostado no jogador, e os semáforos saíram do caminho da van. O percurso automático terminou 30 de 30 vezes, a 60, 15 e 8 quadros por segundo. Faltam um congestionamento em que um carro ficou 39 segundos parado, a imagem com um carro andando, um controle de verdade, o iPhone e a Apple TV. A arte da cidade, das pessoas e dos carros segue no [KB-839](#kb-839).
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -22849,7 +22849,7 @@ As ruas ganharam a aderência do asfalto em 26 de dezembro, e a medida da físic
 #### Acceptance criteria
 
 - [ ] As rodas que se veem viram para o lado em que o carro vira, em todo veículo, na TV e na web.
-- [ ] Um carro acelera, freia e faz curva sem derrapar em velocidade normal, e só derrapa com o freio de mão ou por excesso claro, com teclado, controle, toque e controle remoto.
+- [x] Um carro acelera, freia e faz curva sem derrapar em velocidade normal, e só derrapa com o freio de mão ou por excesso claro, com teclado, controle, toque e controle remoto.
 - [ ] O jogador tem um conjunto de armas de fantasia, cada uma com munição, alvo, efeito e som próprios, e troca entre elas.
 - [ ] O menu mostra a cidade enquadrada com e sem jogo salvo, na proporção de um celular, da prévia do Playground e de uma TV.
 - [ ] Cidade, carros, pessoas e robôs têm modelos, materiais e luz no nível da referência de arte do card de arte.
@@ -23859,7 +23859,7 @@ A linguagem de shader ganha uma chave que não multiplica as variantes. No Metal
 
 #### Description
 
-No Haylen Bolts, na Apple TV, alguns quadros passam de 10 ms só na atualização, e a suspeita é a limpeza de memória do Lua. A engine não escolhe quando ela roda: usa o padrão do Lua, que trabalha dentro de qualquer chamada do jogo. A limpeza pode andar um pouco em cada quadro, no tempo que sobra, com um limite que depende do que o jogo gasta.
+No Haylen Bolts, na Apple TV, alguns quadros passam de 10 ms só na atualização. O Varn liga a limpeza por gerações do Lua, que trabalha dentro de qualquer chamada do jogo, e a engine não escolhe quando. Num Linux ocupado, a atualização mais longa levou 18,6 ms com ela e 8,6 ms com a limpeza parada. O jogo faz uns 75 KB de lixo por quadro, e boa parte vem de carros que nem estão andando. A limpeza pode andar um pouco em cada quadro, no tempo que sobra, com um limite que depende do que o jogo gasta.
 
 #### Acceptance criteria
 
