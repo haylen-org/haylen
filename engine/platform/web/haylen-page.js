@@ -3361,6 +3361,14 @@ class HaylenPageInput {
         this.page = page;
         // The keys whose press reached the app, whose release reaches it too wherever the focus went in between, such as to the field that the press started editing, so no key stays held.
         this.held = new Set();
+        // A browser goes through its history with the side buttons of a mouse, which belong to the app over its canvas.
+        for (const type of ["pointerup", "mouseup"]) {
+            page.listen(Module.canvas, type, (event) => {
+                if (event.button > 2) {
+                    event.preventDefault();
+                }
+            });
+        }
     }
 
     // The modifiers go as the bits of shift, control, alt and the super key, from the lowest.
@@ -3375,9 +3383,9 @@ class HaylenPageInput {
         return [event.deltaX * scale, event.deltaY * scale, precise ? 1 : 0, HaylenPageInput.readModifiers(event)];
     }
 
-    // A browser sends `pointerdown` for the first button of the mouse that goes down and `pointerup` for the last one that comes up, and every other button that changes while one is held as a `pointermove` that names it. So an event of the mouse holds the changes that the engine hears, each 0 for a button that goes down, 1 for one that comes up and 2 for a move, of the left, the middle and the right button alone.
+    // A browser sends `pointerdown` for the first button of the mouse that goes down and `pointerup` for the last one that comes up, and every other button that changes while one is held as a `pointermove` that names it. So an event of the mouse holds the changes that the engine hears, each 0 for a button that goes down, 1 for one that comes up and 2 for a move, of the left, the middle, the right, the back and the forward button.
     static readMouse(event) {
-        const bit = [1, 4, 2][event.button];
+        const bit = [1, 4, 2, 8, 16][event.button];
         if (event.type !== "pointermove") {
             return bit === undefined ? [] : [event.type === "pointerdown" ? 0 : 1];
         }
@@ -4931,7 +4939,7 @@ class HaylenNativeViews {
     static kEvents = { ready: 0, failed: 1, preferredSize: 2, focused: 3, blurred: 4, focusNext: 5, focusPrevious: 6, plugin: 7 };
     static kPointerKinds = ["down", "move", "up", "cancel", "wheel", "enter", "leave"];
     static kPointerDevices = ["mouse", "touch", "pen"];
-    static kPointerButtons = ["left", "right", "middle"];
+    static kPointerButtons = ["left", "right", "middle", "back", "forward"];
     static kForwarded = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerover", "pointerout", "pointerenter", "pointerleave", "wheel"];
     static kEventTypes = ["number", "number", "number", "number", "string", "string", "string"];
     // The place of the mark in the values of a frame that tells whether the view shows.

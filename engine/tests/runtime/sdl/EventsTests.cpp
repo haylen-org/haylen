@@ -168,7 +168,10 @@ TEST_F(EventsTest, PlacesTheMouseInFramebufferPixels) {
     ASSERT_EQ(released.size(), 1U);
     EXPECT_EQ(released[0].mouseButton, input::MouseButton::Middle);
     button.button.button = SDL_BUTTON_X1;
-    EXPECT_TRUE(translate(button).empty());
+    ASSERT_EQ(translate(button).size(), 1U);
+    EXPECT_EQ(translate(button)[0].mouseButton, input::MouseButton::Back);
+    button.button.button = SDL_BUTTON_X2 + 1;
+    EXPECT_TRUE(translate(button).empty()) << "The engine names no button past the forward one.";
 
     SDL_Event motion = makeEvent(SDL_EVENT_MOUSE_MOTION);
     motion.motion.x = 5.0F;
@@ -214,7 +217,9 @@ TEST_F(EventsTest, TranslatesThePointerOfEveryWindowAlike) {
 
     SDL_Event button = makeEvent(SDL_EVENT_MOUSE_BUTTON_DOWN);
     button.button.button = SDL_BUTTON_X2;
-    EXPECT_FALSE(Events::translatePointer(button, 1.0F, SDL_KMOD_NONE, false).has_value());
+    const std::optional<platform::Event> side = Events::translatePointer(button, 1.0F, SDL_KMOD_NONE, false);
+    ASSERT_TRUE(side.has_value());
+    EXPECT_EQ(side->mouseButton, input::MouseButton::Forward);
     button.button.button = SDL_BUTTON_LEFT;
     const std::optional<platform::Event> pressed = Events::translatePointer(button, 1.0F, SDL_KMOD_RCTRL, false);
     ASSERT_TRUE(pressed.has_value());

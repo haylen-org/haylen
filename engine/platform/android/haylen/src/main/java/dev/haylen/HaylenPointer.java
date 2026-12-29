@@ -99,6 +99,8 @@ final class HaylenPointer {
             case MotionEvent.BUTTON_PRIMARY -> 0;
             case MotionEvent.BUTTON_SECONDARY -> 1;
             case MotionEvent.BUTTON_TERTIARY -> 2;
+            case MotionEvent.BUTTON_BACK -> 3;
+            case MotionEvent.BUTTON_FORWARD -> 4;
             default -> -1;
         };
     }

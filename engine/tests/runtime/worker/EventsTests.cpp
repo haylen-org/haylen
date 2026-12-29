@@ -47,9 +47,14 @@ TEST(WorkerEventsTest, PlacesTheMouseInFramebufferPixels) {
     EXPECT_EQ(middle->mouseButton, input::MouseButton::Middle);
 }
 
-TEST(WorkerEventsTest, LeavesTheButtonsBeyondTheThirdOut) {
-    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Down, 3, {}, {}, 0, 1.0F, false));
-    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Up, 4, {}, {}, 0, 1.0F, false));
+TEST(WorkerEventsTest, ReadsTheSideButtonsAndLeavesThoseBeyondThemOut) {
+    const std::optional<Event> back = Events::translateMouse(Events::Mouse::Down, 3, {}, {}, 0, 1.0F, false);
+    const std::optional<Event> forward = Events::translateMouse(Events::Mouse::Up, 4, {}, {}, 0, 1.0F, false);
+    ASSERT_TRUE(back);
+    ASSERT_TRUE(forward);
+    EXPECT_EQ(back->mouseButton, input::MouseButton::Back);
+    EXPECT_EQ(forward->mouseButton, input::MouseButton::Forward);
+    EXPECT_FALSE(Events::translateMouse(Events::Mouse::Down, 5, {}, {}, 0, 1.0F, false));
 }
 
 TEST(WorkerEventsTest, KeepsTheUnitsOfAScroll) {

@@ -209,7 +209,7 @@ scene.push({
 
 ### Mouse
 
-Mouse buttons are `'left'`, `'right'` and `'middle'`. The argument `button` is `'left'` when it is left out.
+Mouse buttons are `'left'`, `'right'`, `'middle'` and, at the side of many mice, `'back'` and `'forward'`. The argument `button` is `'left'` when it is left out.
 
 #### input.mouseDown(button)
 
