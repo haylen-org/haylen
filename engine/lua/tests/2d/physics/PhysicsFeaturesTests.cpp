@@ -275,15 +275,15 @@ TEST_F(PhysicsFeatures2DTest, TunesWorldsAndReadsTheirState) {
     // clang-format off
     fixture.runLua(R"(
         tunedWorld = nodes.newWorld()
-        tuned = physics2d.world(tunedWorld, {gravity = {0, 980}, subSteps = 6, threads = 2, continuous = false, sleepEnabled = false, interpolate = true, contactHertz = 40, contactDampingRatio = 5, contactPushSpeed = 300, maxLinearSpeed = 50000, restitutionThreshold = 10, hitThreshold = 20})
+        tuned = physics2d.world(tunedWorld, {gravity = {0, 980}, subSteps = 6, threads = 2, continuous = false, sleepEnabled = false, interpolate = true, contactSpring = {frequency = 40, damping = 5}, contactPushSpeed = 300, maxLinearSpeed = 50000, restitutionThreshold = 10, hitThreshold = 20})
         floor = tuned:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({1000, 20})})
         crate = tuned:addBody({position = {0, 0}, fastRotation = true, sleepVelocity = 4, shape = physics2d.newBox({20, 20})})
         for i = 1, 30 do tuned:step(1 / 60) end
     )");
     // clang-format on
     EXPECT_EQ(lua("return tuned.subSteps .. ' ' .. tuned.threads .. ' ' .. tostring(tuned.continuous) .. ' ' .. tostring(tuned.sleepEnabled) .. ' ' .. tostring(tuned.interpolate)"), "6 2 false false true");
-    EXPECT_EQ(lua("return tuned.contactHertz .. ' ' .. tuned.contactDampingRatio .. ' ' .. math.floor(tuned.contactPushSpeed + 0.5) .. ' ' .. math.floor(tuned.maxLinearSpeed + 0.5) .. ' ' .. math.floor(tuned.restitutionThreshold + 0.5) .. ' ' .. math.floor(tuned.hitThreshold + 0.5)"), "40.0 5.0 300 50000 10 20");
-    EXPECT_EQ(lua("tuned.subSteps = 2 tuned.continuous = true tuned.sleepEnabled = true tuned.maxLinearSpeed = 20000 tuned.contactHertz = 30 tuned.contactDampingRatio = 10 tuned.contactPushSpeed = 192 tuned.restitutionThreshold = 64 tuned.hitThreshold = 64 return tuned.subSteps .. ' ' .. tostring(tuned.continuous) .. ' ' .. math.floor(tuned.maxLinearSpeed + 0.5)"), "2 true 20000");
+    EXPECT_EQ(lua("return tuned.contactSpring.frequency .. ' ' .. tuned.contactSpring.damping .. ' ' .. math.floor(tuned.contactPushSpeed + 0.5) .. ' ' .. math.floor(tuned.maxLinearSpeed + 0.5) .. ' ' .. math.floor(tuned.restitutionThreshold + 0.5) .. ' ' .. math.floor(tuned.hitThreshold + 0.5)"), "40.0 5.0 300 50000 10 20");
+    EXPECT_EQ(lua("tuned.subSteps = 2 tuned.continuous = true tuned.sleepEnabled = true tuned.maxLinearSpeed = 20000 tuned.contactSpring = {frequency = 30} tuned.contactPushSpeed = 192 tuned.restitutionThreshold = 64 tuned.hitThreshold = 64 return tuned.subSteps .. ' ' .. tostring(tuned.continuous) .. ' ' .. math.floor(tuned.maxLinearSpeed + 0.5) .. ' ' .. tuned.contactSpring.frequency .. ' ' .. tuned.contactSpring.damping"), "2 true 20000 30.0 5.0");
     EXPECT_EQ(lua("local stats = tuned:stats() return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. tostring(stats.stepTime >= 0) .. ' ' .. tostring(stats.contacts >= 1) .. ' ' .. tuned.activeBodyCount"), "2 1 true true 1");
     EXPECT_EQ(lua("local hash = tuned:stateHash() return math.type(hash) .. ' ' .. tostring(hash == tuned:stateHash())"), "integer true");
     EXPECT_EQ(lua("local position, rotation = crate:renderTransform() return tostring(math.abs(position.y - crate.y) < 20) .. ' ' .. tostring(rotation ~= nil)"), "true true");
@@ -415,16 +415,16 @@ TEST_F(PhysicsFeatures2DTest, MovesCharactersAndDragsBodies) {
     // clang-format off
     fixture.runLua(R"(
         crate = world:addBody({position = {-300, 70}, shape = physics2d.newBox({40, 40})})
-        hand = world:addGrabber({pickRadius = 30, strength = 40, hertz = 6, dampingRatio = 0.8})
+        hand = world:addGrabber({pickRadius = 30, strength = 40, spring = {frequency = 6, damping = 0.8}})
         taken = hand:grab({-300, 20})
         hand:moveTo({-300, -200})
         run(1)
     )");
     // clang-format on
     EXPECT_EQ(lua("return tostring(taken == crate) .. ' ' .. tostring(hand.holding) .. ' ' .. tostring(hand.body == crate) .. ' ' .. tostring(crate.y < -100) .. ' ' .. hand.target.y .. ' ' .. tostring(hand.force > 0) .. ' ' .. tostring(math.abs(hand.handle.y + 200) < 40)"), "true true true true -200.0 true true");
-    EXPECT_EQ(lua("hand.strength = 10 hand.hertz = 4 hand.dampingRatio = 1 hand.pickRadius = 5 return hand.strength .. ' ' .. hand.hertz .. ' ' .. hand.dampingRatio .. ' ' .. hand.pickRadius"), "10.0 4.0 1.0 5.0");
+    EXPECT_EQ(lua("hand.strength = 10 hand.spring = {frequency = 4, damping = 1} hand.pickRadius = 5 return hand.strength .. ' ' .. hand.spring.frequency .. ' ' .. hand.spring.damping .. ' ' .. hand.pickRadius"), "10.0 4.0 1.0 5.0");
     EXPECT_EQ(lua("hand:release() return tostring(hand.holding) .. ' ' .. tostring(hand.body) .. ' ' .. tostring(hand:grab({5000, 5000}))"), "false nil nil");
-    EXPECT_NE(lua("world:addGrabber({strength = 0})").find("A grabber needs a positive strength"), std::string::npos);
+    EXPECT_NE(lua("world:addGrabber({strength = 0})").find("A grabber needs a positive \"strength\""), std::string::npos);
 
     // A pick with a radius finds a thin rod near the point, nearest first.
     // clang-format off

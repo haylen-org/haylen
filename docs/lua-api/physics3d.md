@@ -1127,12 +1127,12 @@ A `Grabber3D`, named `haylen.Grabber3D` in messages, is a hand that drags a dyna
 
 ### world:addGrabber(options)
 
-Makes a grabber of the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`. A strength, frequency or damping ratio that is not positive raises `A 3D grabber needs a positive and finite "strength", "hertz" and "dampingRatio".`.
+Makes a grabber of the world. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`. A strength, frequency or damping ratio that is not positive raises `A 3D grabber needs a positive and finite "strength", and a "spring" with a positive and finite "frequency" and "damping".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `strength` | number | `30` | The most force, as a multiple of the weight of the body under standard gravity. |
-| `hertz`, `dampingRatio` | number | `5`, `0.7` | The stiffness and the damping of the spring that pulls. A damping ratio of 1 stops without a swing. |
+| `spring` | table | `{frequency = 5, damping = 0.7}` | The spring that pulls, with its frequency in hertz and the ratio of its damping, where 1 stops without a swing. A key that the table lacks keeps its default. |
 | `mask` | string, integer or list | every category | The categories of the bodies that the grabber takes with a ray. |
 
 ```lua
@@ -1192,7 +1192,7 @@ hand:destroy()
 | `body` | Body3D or nil | read | The body it holds. |
 | `handle` | Vec3 | read | The point of the body that it pulls, in the world. |
 | `target` | Vec3 | read | The point it pulls toward. |
-| `strength`, `hertz`, `dampingRatio` and `mask` | | read and write | The options of the same names. |
+| `strength`, `spring` and `mask` | | read and write | The options of the same names. A read of `spring` returns a copy, and a table that lacks a key keeps the value of the grabber. |
 | `valid` | boolean | read | Whether the grabber and its world live. |
 
 ## SoundOcclusion3D
@@ -3150,7 +3150,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The flow map of a 3D force field holds finite velocities that fill rows of "flowMapColumns" each.` | Raised by `world:addForceField`, as its section explains. |
 | `An exclusion of a 3D force field moves with a live body of its own world.` | Raised by `world:addForceField`, as its section explains. |
 | `The 3D physics world of the grabber was destroyed.` | Raised by [Grabber3D](#grabber3d), as its section explains. |
-| `A 3D grabber needs a positive and finite "strength", "hertz" and "dampingRatio".` | Raised by `world:addGrabber`, as its section explains. |
+| `A 3D grabber needs a positive and finite "strength", and a "spring" with a positive and finite "frequency" and "damping".` | Raised by `world:addGrabber`, as its section explains. |
 | `A 3D grabber takes a live dynamic body of its world.` | Raised by `grabber:grab`, as its section explains. |
 | `The 3D physics world of the fracture was destroyed.` | Raised by [Fracture3D](#fracture3d), as its section explains. |
 | `A body breaks into cut pieces only with a solid convex shape, and a shape of the kind "<kind>" is not one. Give the body its pieces, such as those of "haylen app bake fracture".` | Raised by `fracture:add`, as its section explains. |

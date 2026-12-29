@@ -28,7 +28,7 @@ Grabber3D& Grabber3DBinding::check(lua_State* L) {
     return scripted.helper;
 }
 
-// Makes a grabber with `world:addGrabber([{strength, hertz, dampingRatio, mask}])`. Its user value is the world object.
+// Makes a grabber with `world:addGrabber([{strength, spring, mask}])`. Its user value is the world object.
 int Grabber3DBinding::addGrabber(lua_State* L) {
     const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, 1);
     Options options;
@@ -36,8 +36,11 @@ int Grabber3DBinding::addGrabber(lua_State* L) {
         luaL_checktype(L, 2, LUA_TTABLE);
         const lua::Options fields(L, 2, {kGrabberFields});
         fields.read("strength", options.strength);
-        fields.read("hertz", options.hertz);
-        fields.read("dampingRatio", options.dampingRatio);
+        if (fields.push("spring")) {
+            options.spring = readSpring(L, -1, options.spring);
+            lua_pop(L, 1);
+        }
+
         if (lua_getfield(L, 2, "mask") != LUA_TNIL) {
             options.mask = Body3DBinding::readCategories(L, -1, "a 3D grabber", "mask");
         }
@@ -116,6 +119,33 @@ int Grabber3DBinding::getTarget(lua_State* L) {
     return 1;
 }
 
+Grabber3D::Spring Grabber3DBinding::readSpring(lua_State* L, int index, Grabber3D::Spring spring) {
+    const int table = lua_absindex(L, index);
+    luaL_checktype(L, table, LUA_TTABLE);
+    const lua::Options fields(L, table, {kSpringFields});
+    fields.read("frequency", spring.frequency);
+    fields.read("damping", spring.damping);
+    return spring;
+}
+
+int Grabber3DBinding::getSpring(lua_State* L) {
+    const Grabber3D::Spring& spring = check(L).getOptions().spring;
+    lua_createtable(L, 0, 2);
+    lua::Stack::push(L, spring.frequency);
+    lua_setfield(L, -2, "frequency");
+    lua::Stack::push(L, spring.damping);
+    lua_setfield(L, -2, "damping");
+    return 1;
+}
+
+int Grabber3DBinding::setSpring(lua_State* L) {
+    Grabber3D& grabber = check(L);
+    Options options = grabber.getOptions();
+    options.spring = readSpring(L, 3, options.spring);
+    grabber.setOptions(options);
+    return 0;
+}
+
 template <auto Field> int Grabber3DBinding::getOption(lua_State* L) {
     lua::Stack::push(L, check(L).getOptions().*Field);
     return 1;
@@ -143,7 +173,7 @@ int Grabber3DBinding::setMask(lua_State* L) {
 }
 
 void Grabber3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedGrabber>(L).function("grab", &lua::Binding::native<&grab>).function("moveTo", &lua::Binding::native<&moveTo>).function("release", &lua::Binding::native<&release>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("holding", &lua::Binding::native<&isHolding>).property("body", &lua::Binding::native<&getBody>).property("handle", &lua::Binding::native<&getHandle>).property("target", &lua::Binding::native<&getTarget>).property("strength", &lua::Binding::native<&getOption<&Options::strength>>, &lua::Binding::native<&setOption<&Options::strength>>).property("hertz", &lua::Binding::native<&getOption<&Options::hertz>>, &lua::Binding::native<&setOption<&Options::hertz>>).property("dampingRatio", &lua::Binding::native<&getOption<&Options::dampingRatio>>, &lua::Binding::native<&setOption<&Options::dampingRatio>>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).install();
+    lua::ClassBuilder<ScriptedGrabber>(L).function("grab", &lua::Binding::native<&grab>).function("moveTo", &lua::Binding::native<&moveTo>).function("release", &lua::Binding::native<&release>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("holding", &lua::Binding::native<&isHolding>).property("body", &lua::Binding::native<&getBody>).property("handle", &lua::Binding::native<&getHandle>).property("target", &lua::Binding::native<&getTarget>).property("strength", &lua::Binding::native<&getOption<&Options::strength>>, &lua::Binding::native<&setOption<&Options::strength>>).property("spring", &lua::Binding::native<&getSpring>, &lua::Binding::native<&setSpring>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).install();
 }
 
 } // namespace haylen::lua::physics3d

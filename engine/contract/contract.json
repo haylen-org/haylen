@@ -1,6 +1,6 @@
 {
-  "version": 588,
-  "digest": "2fd1037ac4c816b9df853be4a2982028a685f052902620965e4406dc07e0a22a",
+  "version": 589,
+  "digest": "71a7469e30a5df8cb49418006cdde806c3396e130a8450dfcfab2afdd463a1c8",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -554,7 +554,7 @@
     "haylen.physics2d.Simulation2D.QueryFilter": 3,
     "haylen.physics2d.Simulation2D.Ray": 3,
     "haylen.physics2d.Simulation2D.Search": 4,
-    "haylen.physics2d.Simulation2D.Settings": 13,
+    "haylen.physics2d.Simulation2D.Settings": 12,
     "haylen.physics2d.Simulation2D.ShapeCast": 3,
     "haylen.physics2d.Simulation2D.Spring": 2,
     "haylen.physics2d.Simulation2D.Stats": 12,

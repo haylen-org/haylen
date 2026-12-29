@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 588 of the contract.
+The engine follows version 589 of the contract.
 
 ## The context ai
 
@@ -12972,6 +12972,15 @@ The kind of one piece of the shape of a body.
 | `polygon` | A convex polygon of its points. |
 | `chainSegment` | One segment of a chain between its two points. |
 
+#### The struct `Simulation2D.Spring` of physics2d
+
+A soft spring.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `frequency` | `f32` | The stiffness in hertz, 0 for a rigid joint. |
+| `damping` | `f32` | The damping ratio. |
+
 #### The struct `Simulation2D.Settings` of physics2d
 
 The settings of a world, in world units, where a negative speed keeps the speed that the backend chooses.
@@ -12985,8 +12994,7 @@ The settings of a world, in world units, where a negative speed keeps the speed 
 | `continuous` | `bool` | Whether fast bodies sweep against static bodies. |
 | `sleepEnabled` | `bool` | Whether bodies at rest fall asleep. |
 | `interpolate` | `bool` | Whether the world keeps the transforms of the last two steps. |
-| `contactHertz` | `f32` | The stiffness of contacts in hertz. |
-| `contactDampingRatio` | `f32` | The damping of contacts. |
+| `contactSpring` | `struct<Spring>` | The spring that pushes overlapping shapes apart, whose frequency and damping are above 0. |
 | `contactPushSpeed` | `f32` | The most speed that pushes overlapping bodies apart. |
 | `maxLinearSpeed` | `f32` | The most speed of a body. |
 | `restitutionThreshold` | `f32` | The speed below which contacts do not bounce. |
@@ -13235,15 +13243,6 @@ The point of the solid parts of a body closest to a point.
 | --- | --- | --- |
 | `found` | `bool` | Whether the body has solid parts. |
 | `point` | `vec2` | The closest point, which is the point itself inside a part. |
-
-#### The struct `Simulation2D.Spring` of physics2d
-
-A soft spring.
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `frequency` | `f32` | The stiffness in hertz, 0 for a rigid joint. |
-| `damping` | `f32` | The damping ratio. |
 
 #### The struct `Simulation2D.Motor` of physics2d
 

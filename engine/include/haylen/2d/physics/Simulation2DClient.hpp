@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `145677d52eb6f477594b2719c775730b600dc7bc3899427191306a0ccf19ace0`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f9bd160e13f878f8272584d05a27949662845eee72a41d4ef07c9bebe7c2078a`.
 #pragma once
 
 #include <array>
@@ -142,6 +142,32 @@ class Simulation2DClient final {
         ChainSegment,
     };
 
+    // A soft spring.
+    struct Spring {
+        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Spring";
+
+        float frequency{};
+        float damping{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPhysics2DSimulation2DSpring toC(const Spring& value) noexcept {
+            HaylenPhysics2DSimulation2DSpring result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.frequency = value.frequency;
+            result.damping = value.damping;
+            return result;
+        }
+        [[nodiscard]] static Spring fromC(const HaylenPhysics2DSimulation2DSpring& value) noexcept {
+            Spring result;
+            result.frequency = value.frequency;
+            result.damping = value.damping;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // The settings of a world, in world units, where a negative speed keeps the speed that the backend chooses.
     struct Settings {
         static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SETTINGS_TYPE;
@@ -154,8 +180,7 @@ class Simulation2DClient final {
         bool continuous{};
         bool sleepEnabled{};
         bool interpolate{};
-        float contactHertz{};
-        float contactDampingRatio{};
+        Simulation2DClient::Spring contactSpring{};
         float contactPushSpeed{};
         float maxLinearSpeed{};
         float restitutionThreshold{};
@@ -173,8 +198,7 @@ class Simulation2DClient final {
             result.continuous = value.continuous;
             result.sleepEnabled = value.sleepEnabled;
             result.interpolate = value.interpolate;
-            result.contactHertz = value.contactHertz;
-            result.contactDampingRatio = value.contactDampingRatio;
+            result.contactSpring = Simulation2DClient::Spring::toC(value.contactSpring);
             result.contactPushSpeed = value.contactPushSpeed;
             result.maxLinearSpeed = value.maxLinearSpeed;
             result.restitutionThreshold = value.restitutionThreshold;
@@ -190,8 +214,7 @@ class Simulation2DClient final {
             result.continuous = value.continuous;
             result.sleepEnabled = value.sleepEnabled;
             result.interpolate = value.interpolate;
-            result.contactHertz = value.contactHertz;
-            result.contactDampingRatio = value.contactDampingRatio;
+            result.contactSpring = Simulation2DClient::Spring::fromC(value.contactSpring);
             result.contactPushSpeed = value.contactPushSpeed;
             result.maxLinearSpeed = value.maxLinearSpeed;
             result.restitutionThreshold = value.restitutionThreshold;
@@ -910,32 +933,6 @@ class Simulation2DClient final {
             ClosestPoint result;
             result.found = value.found;
             result.point = haylen::core::ContractValues::fromC(value.point);
-            result.next = value.header.next;
-            return result;
-        }
-    };
-
-    // A soft spring.
-    struct Spring {
-        static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE;
-        static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Spring";
-
-        float frequency{};
-        float damping{};
-        const HaylenStruct* next = nullptr;
-
-        [[nodiscard]] static HaylenPhysics2DSimulation2DSpring toC(const Spring& value) noexcept {
-            HaylenPhysics2DSimulation2DSpring result{};
-            result.header.type = kType;
-            result.header.next = value.next;
-            result.frequency = value.frequency;
-            result.damping = value.damping;
-            return result;
-        }
-        [[nodiscard]] static Spring fromC(const HaylenPhysics2DSimulation2DSpring& value) noexcept {
-            Spring result;
-            result.frequency = value.frequency;
-            result.damping = value.damping;
             result.next = value.header.next;
             return result;
         }

@@ -16,8 +16,7 @@ namespace haylen::physics2d {
 Grabber2D::Grabber2D(PhysicsWorld2D& owner, const Options& settings) : world(owner) {
     setPickRadius(settings.pickRadius);
     setStrength(settings.strength);
-    setHertz(settings.hertz);
-    setDampingRatio(settings.dampingRatio);
+    setSpring(settings.spring);
     options.mask = settings.mask;
     world.addHelper(*this);
 }
@@ -36,23 +35,16 @@ void Grabber2D::setPickRadius(float value) {
 }
 
 void Grabber2D::setStrength(float value) {
-    options.strength = ValueValidator2D::checkPositive(value, "A grabber needs a positive strength, stiffness and damping ratio.");
+    options.strength = ValueValidator2D::checkPositive(value, kPullMessage);
     if (isHolding()) {
         joint.setMotor({.maxForce = getPull(held)});
     }
 }
 
-void Grabber2D::setHertz(float value) {
-    options.hertz = ValueValidator2D::checkPositive(value, "A grabber needs a positive strength, stiffness and damping ratio.");
+void Grabber2D::setSpring(const Joint2D::Spring& value) {
+    options.spring = {.frequency = ValueValidator2D::checkPositive(value.frequency, kPullMessage), .damping = ValueValidator2D::checkPositive(value.damping, kPullMessage)};
     if (isHolding()) {
-        joint.setSpring({.frequency = options.hertz, .damping = options.dampingRatio});
-    }
-}
-
-void Grabber2D::setDampingRatio(float value) {
-    options.dampingRatio = ValueValidator2D::checkPositive(value, "A grabber needs a positive strength, stiffness and damping ratio.");
-    if (isHolding()) {
-        joint.setSpring({.frequency = options.hertz, .damping = options.dampingRatio});
+        joint.setSpring(options.spring);
     }
 }
 
@@ -107,7 +99,7 @@ std::optional<Body2D> Grabber2D::grab(math::Vec2 point) {
 
         const math::Vec2 hold = *grip;
 
-        const Joint2D::Options pull{.point = hold, .motor = {.maxForce = getPull(body)}, .spring = {.frequency = options.hertz, .damping = options.dampingRatio}};
+        const Joint2D::Options pull{.point = hold, .motor = {.maxForce = getPull(body)}, .spring = options.spring};
         joint = world.addJoint(Joint2D::Type::Target, body, std::nullopt, pull);
         held = body;
         target = hold;
@@ -207,7 +199,7 @@ void Grabber2D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 
 void Grabber2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     const Hold hold = findHold();
-    physics::StateBytes::mix(hash, {options.pickRadius, options.strength, options.hertz, options.dampingRatio, target.x, target.y, handle.x, handle.y});
+    physics::StateBytes::mix(hash, {options.pickRadius, options.strength, options.spring.frequency, options.spring.damping, target.x, target.y, handle.x, handle.y});
     hash.mix(options.mask);
     hash.mix(hold.holding ? 1U : 0U);
     hash.mix(hold.slot);

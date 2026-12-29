@@ -16,15 +16,17 @@ class Joint2DBinding final {
     // Reads `{point, secondPoint, axis, lower, upper, motor, spring, restLength, collideConnected, enabled, breakForce, breakTorque}`, where `nil` gives the defaults.
     [[nodiscard]] static haylen::physics2d::Joint2D::Options readOptions(lua_State* L, int index);
 
+    // Reads `{frequency, damping}` over the spring, so a table that lacks a key keeps its value, and pushes one.
+    [[nodiscard]] static haylen::physics2d::Joint2D::Spring readSpring(lua_State* L, int index, haylen::physics2d::Joint2D::Spring spring = {});
+    static void pushSpring(lua_State* L, const haylen::physics2d::Joint2D::Spring& spring);
+
   private:
     static constexpr std::array<std::string_view, 13> kOptionFields{"point", "secondPoint", "axis", "lower", "upper", "motor", "friction", "spring", "restLength", "collideConnected", "enabled", "breakForce", "breakTorque"};
     static constexpr std::array<std::string_view, 2> kSpringFields{"frequency", "damping"};
     static constexpr std::array<std::string_view, 6> kMotorFields{"state", "targetVelocity", "targetPosition", "maxForce", "maxTorque", "spring"};
 
     [[nodiscard]] static haylen::physics2d::Joint2D& check(lua_State* L);
-    [[nodiscard]] static haylen::physics2d::Joint2D::Spring readSpring(lua_State* L, int index);
     [[nodiscard]] static haylen::physics2d::Joint2D::Motor readMotor(lua_State* L, int index);
-    static void pushSpring(lua_State* L, const haylen::physics2d::Joint2D::Spring& spring);
     static void pushMotor(lua_State* L, const haylen::physics2d::Joint2D::Motor& motor);
 
     static int isValid(lua_State* L);

@@ -875,6 +875,22 @@
       ],
       "structs": [
         {
+          "name": "Spring",
+          "documentation": "A soft spring.",
+          "fields": [
+            {
+              "name": "frequency",
+              "type": "f32",
+              "documentation": "The stiffness in hertz, 0 for a rigid joint."
+            },
+            {
+              "name": "damping",
+              "type": "f32",
+              "documentation": "The damping ratio."
+            }
+          ]
+        },
+        {
           "name": "Settings",
           "documentation": "The settings of a world, in world units, where a negative speed keeps the speed that the backend chooses.",
           "fields": [
@@ -914,14 +930,9 @@
               "documentation": "Whether the world keeps the transforms of the last two steps."
             },
             {
-              "name": "contactHertz",
-              "type": "f32",
-              "documentation": "The stiffness of contacts in hertz."
-            },
-            {
-              "name": "contactDampingRatio",
-              "type": "f32",
-              "documentation": "The damping of contacts."
+              "name": "contactSpring",
+              "type": "struct<Spring>",
+              "documentation": "The spring that pushes overlapping shapes apart, whose frequency and damping are above 0."
             },
             {
               "name": "contactPushSpeed",
@@ -1553,22 +1564,6 @@
               "name": "point",
               "type": "vec2",
               "documentation": "The closest point, which is the point itself inside a part."
-            }
-          ]
-        },
-        {
-          "name": "Spring",
-          "documentation": "A soft spring.",
-          "fields": [
-            {
-              "name": "frequency",
-              "type": "f32",
-              "documentation": "The stiffness in hertz, 0 for a rigid joint."
-            },
-            {
-              "name": "damping",
-              "type": "f32",
-              "documentation": "The damping ratio."
             }
           ]
         },

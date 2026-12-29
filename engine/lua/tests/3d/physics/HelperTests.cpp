@@ -75,7 +75,7 @@ TEST(PhysicsHelper3DTest, PullsWithForceFieldsPushesWithExplosionsAndDragsWithGr
         for step = 1, 30 do world:step(1 / 60) end
         pulled = ball.linearVelocity.x
         hits = world:explode({center = {0, 0, -22}, radius = 5, impulse = 50, falloff = 'none'})
-        hand = world:addGrabber({hertz = 4})
+        hand = world:addGrabber({spring = {frequency = 4}})
         took = hand:grab(m.ray3d({0, 10, -20}, {0, -1, 0}))
         hand:moveTo({0, 3, -20})
         for step = 1, 120 do world:step(1 / 60) end

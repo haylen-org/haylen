@@ -181,13 +181,10 @@ class PhysicsWorld2D final {
     [[nodiscard]] float getMaxLinearSpeed() const noexcept {
         return *settings.maxLinearSpeed;
     }
-    void setContactHertz(float value);
-    [[nodiscard]] float getContactHertz() const noexcept {
-        return settings.contactHertz;
-    }
-    void setContactDampingRatio(float value);
-    [[nodiscard]] float getContactDampingRatio() const noexcept {
-        return settings.contactDampingRatio;
+    // The frequency and the damping of the contacts are above 0.
+    void setContactSpring(const Joint2D::Spring& value);
+    [[nodiscard]] const Joint2D::Spring& getContactSpring() const noexcept {
+        return settings.contactSpring;
     }
     void setContactPushSpeed(float value);
     [[nodiscard]] float getContactPushSpeed() const noexcept {
@@ -322,8 +319,7 @@ class PhysicsWorld2D final {
     friend class Vehicles2DService;
     friend class WorldQueries2D;
 
-    static constexpr const char* kContactHertzMessage = "A physics world needs a positive contact stiffness.";
-    static constexpr const char* kContactDampingMessage = "A physics world needs a positive contact damping ratio.";
+    static constexpr const char* kContactSpringMessage = "The \"contactSpring\" of a physics world needs a \"frequency\" and a \"damping\" above 0.";
 
     // Throw `std::invalid_argument` for settings that no world starts with.
     static void checkValues(const WorldSettings2D& value);

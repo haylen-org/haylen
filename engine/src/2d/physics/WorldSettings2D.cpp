@@ -16,8 +16,12 @@ void WorldSettings2D::readSection(const core::JsonReader& section) {
     section.readInto("continuous", continuous);
     section.readInto("sleepEnabled", sleepEnabled);
     section.readInto("interpolate", interpolate);
-    contactHertz = readPositive(section, "contactHertz", contactHertz);
-    contactDampingRatio = readPositive(section, "contactDampingRatio", contactDampingRatio);
+    if (const std::optional<core::JsonReader> spring = section.find("contactSpring")) {
+        spring->requireObject(kSpringKeys);
+        contactSpring.frequency = readPositive(*spring, "frequency", contactSpring.frequency);
+        contactSpring.damping = readPositive(*spring, "damping", contactSpring.damping);
+    }
+
     contactPushSpeed = readNotNegative(section, "contactPushSpeed", contactPushSpeed);
     maxLinearSpeed = readNotNegative(section, "maxLinearSpeed", maxLinearSpeed);
     restitutionThreshold = readNotNegative(section, "restitutionThreshold", restitutionThreshold);

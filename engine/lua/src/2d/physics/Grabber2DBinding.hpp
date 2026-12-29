@@ -20,7 +20,7 @@ class Grabber2DBinding final {
     static int addGrabber(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 5> kGrabberFields{"pickRadius", "strength", "hertz", "dampingRatio", "mask"};
+    static constexpr std::array<std::string_view, 4> kGrabberFields{"pickRadius", "strength", "spring", "mask"};
 
     [[nodiscard]] static haylen::physics2d::Grabber2D& check(lua_State* L);
 
@@ -36,10 +36,8 @@ class Grabber2DBinding final {
     static int setPickRadius(lua_State* L);
     static int getStrength(lua_State* L);
     static int setStrength(lua_State* L);
-    static int getHertz(lua_State* L);
-    static int setHertz(lua_State* L);
-    static int getDampingRatio(lua_State* L);
-    static int setDampingRatio(lua_State* L);
+    static int getSpring(lua_State* L);
+    static int setSpring(lua_State* L);
 };
 
 } // namespace haylen::lua::physics2d

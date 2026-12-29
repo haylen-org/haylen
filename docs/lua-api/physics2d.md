@@ -266,8 +266,7 @@ Options for a world whose physics world lives raise `The world already has a 2D 
 | `continuous` | boolean | `true` | Sweeps fast dynamic bodies against static shapes, so they never pass through thin walls and floors. The body option `bullet` extends the sweep to dynamic and kinematic shapes. |
 | `sleepEnabled` | boolean | `true` | Lets bodies at rest fall asleep, which costs nothing until something wakes them. |
 | `interpolate` | boolean | `false` | Records the transforms of the last two steps, so `body:renderTransform()` and `world:readTransforms()` draw bodies smoothly between fixed steps. |
-| `contactHertz` | number | `30` | Stiffness of contacts in cycles per second. Higher values push overlapping shapes apart faster and may jitter. |
-| `contactDampingRatio` | number | `10` | Damping of the push that separates overlapping shapes. Lower values separate them faster and harder. |
+| `contactSpring` | table | `{frequency = 30, damping = 10}` | The spring that pushes overlapping shapes apart. A higher `frequency`, in hertz, separates them faster and may jitter, and a lower `damping`, a ratio, separates them faster and harder. A key that the table lacks keeps its default. |
 | `contactPushSpeed` | number | `3 * pixelsPerMeter` | Fastest speed in world units per second at which contacts push overlapping shapes apart, 192 at the default scale. |
 | `maxLinearSpeed` | number | `400 * pixelsPerMeter` | Speed limit of every body in world units per second, 25600 at the default scale. |
 | `restitutionThreshold` | number | `pixelsPerMeter` | Impacts slower than this, in world units per second, never bounce, whatever the restitution. |
@@ -574,8 +573,7 @@ scene.push({
 | `continuous` | boolean | read and write | Whether fast dynamic bodies sweep against static shapes. |
 | `sleepEnabled` | boolean | read and write | Whether bodies fall asleep at rest. Turning it off wakes every body. |
 | `maxLinearSpeed` | number | read and write | Speed limit of every body in world units per second. |
-| `contactHertz` | number | read and write | Stiffness of contacts in cycles per second, positive. |
-| `contactDampingRatio` | number | read and write | Damping of the push that separates overlapping shapes, positive. |
+| `contactSpring` | table | read and write | The spring that pushes overlapping shapes apart, `{frequency, damping}`, both above 0. A read returns a copy, and a table that lacks a key keeps the value of the world. |
 | `contactPushSpeed` | number | read and write | Fastest speed in world units per second at which contacts push overlapping shapes apart. |
 | `restitutionThreshold` | number | read and write | Slowest impact speed in world units per second that bounces. |
 | `hitThreshold` | number | read and write | Slowest impact speed in world units per second that raises the `hit` event. |
@@ -599,7 +597,7 @@ local world = physics2d.world(nodesWorld)
 world.gravity = {0, -400}
 world.subSteps = 8
 world.maxLinearSpeed = 8000
-world.contactHertz = 40
+world.contactSpring = {frequency = 40}
 world.hitThreshold = 300
 print(world.gravity.x, world.gravity.y, world.bodyCount, world.activeBodyCount, world.pixelsPerMeter, world.threads)
 ```
@@ -4294,10 +4292,10 @@ Creates a `Grabber2D`. It takes the body nearest to a point within its pick radi
 | --- | --- | --- | --- |
 | `pickRadius` | number | `0` | Distance in world units around the point within which bodies are taken. |
 | `strength` | number | `30` | The pull, as a multiple of the weight under standard gravity, [`m.standardGravity`](math.md#mstandardgravity), of the held body and every dynamic body joined to it, directly or through others. |
-| `hertz`, `dampingRatio` | number | `5`, `0.7` | Stiffness and damping of the spring that pulls. |
+| `spring` | table | `{frequency = 5, damping = 0.7}` | The spring that pulls, with its frequency in hertz and the ratio of its damping, where 1 stops without a swing. A key that the table lacks keeps its default. |
 | `mask` | integer or list | every category | The categories of the bodies the grabber takes, as in a [query filter](#query-filters). Another value raises `The option "mask" of a grabber takes the names of categories or whole numbers of 32 bits.`. |
 
-A pick radius that is negative or not finite raises `A grabber needs a finite pick radius of zero or more.`. A strength, stiffness or damping that is not positive raises `A grabber needs a positive strength, stiffness and damping ratio.`. Both happen at creation and when the properties change.
+A pick radius that is negative or not finite raises `A grabber needs a finite pick radius of zero or more.`. A strength, frequency or damping that is not positive raises `A grabber needs a positive "strength", and a "spring" with a positive "frequency" and "damping".`. Both happen at creation and when the properties change.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -4411,7 +4409,8 @@ print(grabber.valid) -- false
 | `target` | Vec2 | read | The target of the pull. |
 | `handle` | Vec2 | read | Where the held point of the body is, which draws the line of the drag. It is the target while nothing is held. |
 | `force` | number | read | The most force of the pull in world units, which `grab` sized for the bodies joined to the held one. It is 0 while nothing is held. |
-| `pickRadius`, `strength`, `hertz`, `dampingRatio` | number | read and write | The options. A change also applies to a body already held. |
+| `pickRadius`, `strength` | number | read and write | The options. A change also applies to a body already held. |
+| `spring` | table | read and write | The spring of the options, `{frequency, damping}`. A read returns a copy, a table that lacks a key keeps the value of the grabber, and a change also applies to a body already held. |
 | `valid` | boolean | read | The value is `false` once the grabber was destroyed. |
 
 Every member except `valid` and `destroy` raises `The grabber was destroyed.` once the grabber is destroyed.
@@ -4425,7 +4424,7 @@ local world = physics2d.world(nodesWorld)
 local grabber = world:addGrabber()
 grabber.pickRadius = 32
 grabber.strength = 60
-print(grabber.holding, grabber.body, grabber.handle.x, grabber.hertz, grabber.dampingRatio)
+print(grabber.holding, grabber.body, grabber.handle.x, grabber.spring.frequency)
 ```
 
 ## ForceField2D
@@ -4934,8 +4933,7 @@ Invalid input raises Lua errors with these messages.
 | `A physics speed needs to be finite and zero or more.` | A speed of the world, or the sleep threshold of a body, is negative or not finite. |
 | `A step of a 2D physics world takes a time of zero seconds or more.` | The method `world:step()` got a time that is negative or not finite. |
 | `The gravity of a 2D physics world must be a vector of two finite numbers.` | The option or the property `gravity` of a world holds a part that is not finite. |
-| `A physics world needs a positive contact stiffness.` | The option or the property `contactHertz` of a world got a value that is not positive. |
-| `A physics world needs a positive contact damping ratio.` | The option or the property `contactDampingRatio` of a world got a value that is not positive. |
+| `The "contactSpring" of a physics world needs a "frequency" and a "damping" above 0.` | The option or the property `contactSpring` of a world got a value that is not positive. |
 | `Body transforms need live bodies of this world.` | The list of `world:readTransforms()` or `world:writeTransforms()` holds a body that was destroyed. |
 | `This list of bodies belongs to another 2D physics world.` | The method `world:readTransforms()` or `world:writeTransforms()` got a list that another world made. |
 | `This 2D body belongs to another 2D physics world.` | A body of another world joined a `BodyList2D`. |
@@ -5046,7 +5044,7 @@ Invalid input raises Lua errors with these messages.
 | `The vehicle was destroyed.` | A vehicle whose bodies are gone was used. |
 | `A grabber needs a finite pick radius of zero or more.` | The function `world:addGrabber()` or the property `grabber.pickRadius` got a negative or infinite radius. |
 | `A grabber needs a finite target.` | The method `grabber:moveTo()` got a target that is not finite. |
-| `A grabber needs a positive strength, stiffness and damping ratio.` | The function `world:addGrabber()` or a property of the grabber got a value that is not positive. |
+| `A grabber needs a positive "strength", and a "spring" with a positive "frequency" and "damping".` | The function `world:addGrabber()` or a property of the grabber got a value that is not positive. |
 | `A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.` | The function `world:addForceField()` got bad options. |
 | `The values of a force field must be finite numbers.` | An option of `world:addForceField()` or a property of a force field is not finite. |
 | `A force field needs a direction that is not zero.` | The property `field.direction` got a zero vector. |

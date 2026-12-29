@@ -28,8 +28,8 @@ Simulation2D::Simulation2D(const WorldSettings2D& value, core::JobSystem* jobs, 
     def.gravity = Converter2D::toMeters(settings.gravity, scale);
     def.enableContinuous = settings.continuous;
     def.enableSleep = settings.sleepEnabled;
-    def.contactHertz = settings.contactHertz;
-    def.contactDampingRatio = settings.contactDampingRatio;
+    def.contactHertz = settings.contactSpring.frequency;
+    def.contactDampingRatio = settings.contactSpring.damping;
     def.contactSpeed = settings.contactPushSpeed.value_or(def.contactSpeed * scale) / scale;
     def.maximumLinearSpeed = settings.maxLinearSpeed.value_or(def.maximumLinearSpeed * scale) / scale;
     def.restitutionThreshold = settings.restitutionThreshold.value_or(def.restitutionThreshold * scale) / scale;
@@ -282,8 +282,7 @@ void Simulation2D::configure(const WorldSettings2D& value) {
     settings.subSteps = value.subSteps;
     settings.continuous = value.continuous;
     settings.sleepEnabled = value.sleepEnabled;
-    settings.contactHertz = value.contactHertz;
-    settings.contactDampingRatio = value.contactDampingRatio;
+    settings.contactSpring = value.contactSpring;
     settings.contactPushSpeed = value.contactPushSpeed.has_value() ? value.contactPushSpeed : settings.contactPushSpeed;
     settings.maxLinearSpeed = value.maxLinearSpeed.has_value() ? value.maxLinearSpeed : settings.maxLinearSpeed;
     settings.restitutionThreshold = value.restitutionThreshold.has_value() ? value.restitutionThreshold : settings.restitutionThreshold;
@@ -293,7 +292,7 @@ void Simulation2D::configure(const WorldSettings2D& value) {
     b2World_SetGravity(world, Converter2D::toMeters(settings.gravity, scale));
     b2World_EnableContinuous(world, settings.continuous);
     b2World_EnableSleeping(world, settings.sleepEnabled);
-    b2World_SetContactTuning(world, settings.contactHertz, settings.contactDampingRatio, *settings.contactPushSpeed / scale);
+    b2World_SetContactTuning(world, settings.contactSpring.frequency, settings.contactSpring.damping, *settings.contactPushSpeed / scale);
     b2World_SetMaxLinearSpeed(world, *settings.maxLinearSpeed / scale);
     b2World_SetRestitutionThreshold(world, *settings.restitutionThreshold / scale);
     b2World_SetHitEventThreshold(world, *settings.hitThreshold / scale);

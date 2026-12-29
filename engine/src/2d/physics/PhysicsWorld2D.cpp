@@ -76,8 +76,8 @@ PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source
 
 void PhysicsWorld2D::checkValues(const WorldSettings2D& value) {
     checkGravity(value.gravity);
-    ValueValidator2D::checkPositive(value.contactHertz, kContactHertzMessage);
-    ValueValidator2D::checkPositive(value.contactDampingRatio, kContactDampingMessage);
+    ValueValidator2D::checkPositive(value.contactSpring.frequency, kContactSpringMessage);
+    ValueValidator2D::checkPositive(value.contactSpring.damping, kContactSpringMessage);
     for (const std::optional<float>& speed : {value.contactPushSpeed, value.maxLinearSpeed, value.restitutionThreshold, value.hitThreshold}) {
         ValueValidator2D::checkSpeed(speed.value_or(0.0F));
     }
@@ -611,15 +611,9 @@ void PhysicsWorld2D::setMaxLinearSpeed(float value) {
     configure(changed);
 }
 
-void PhysicsWorld2D::setContactHertz(float value) {
+void PhysicsWorld2D::setContactSpring(const Joint2D::Spring& value) {
     WorldSettings2D changed = settings;
-    changed.contactHertz = ValueValidator2D::checkPositive(value, kContactHertzMessage);
-    configure(changed);
-}
-
-void PhysicsWorld2D::setContactDampingRatio(float value) {
-    WorldSettings2D changed = settings;
-    changed.contactDampingRatio = ValueValidator2D::checkPositive(value, kContactDampingMessage);
+    changed.contactSpring = {.frequency = ValueValidator2D::checkPositive(value.frequency, kContactSpringMessage), .damping = ValueValidator2D::checkPositive(value.damping, kContactSpringMessage)};
     configure(changed);
 }
 

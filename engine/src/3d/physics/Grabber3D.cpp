@@ -36,9 +36,9 @@ void Grabber3D::destroy() noexcept {
 }
 
 void Grabber3D::check(const Options& value) {
-    const bool finite = std::isfinite(value.strength) && std::isfinite(value.hertz) && std::isfinite(value.dampingRatio);
-    if (!finite || value.strength <= 0.0F || value.hertz <= 0.0F || value.dampingRatio <= 0.0F) {
-        throw std::invalid_argument("A 3D grabber needs a positive and finite \"strength\", \"hertz\" and \"dampingRatio\".");
+    const bool finite = std::isfinite(value.strength) && std::isfinite(value.spring.frequency) && std::isfinite(value.spring.damping);
+    if (!finite || value.strength <= 0.0F || value.spring.frequency <= 0.0F || value.spring.damping <= 0.0F) {
+        throw std::invalid_argument("A 3D grabber needs a positive and finite \"strength\", and a \"spring\" with a positive and finite \"frequency\" and \"damping\".");
     }
 }
 
@@ -111,8 +111,8 @@ void Grabber3D::update(float deltaSeconds) {
     const math::Vec3 handle = getHandle();
     const math::Vec3 arm = handle - held->getWorldCenter();
 
-    const float angular = 2.0F * math::Math::kPi * options.hertz;
-    const float spread = 2.0F * options.dampingRatio + deltaSeconds * angular;
+    const float angular = 2.0F * math::Math::kPi * options.spring.frequency;
+    const float spread = 2.0F * options.spring.damping + deltaSeconds * angular;
     const float stiffness = deltaSeconds * angular * spread;
     const float share = stiffness / (1.0F + stiffness);
     const float bias = angular / spread;
@@ -185,7 +185,7 @@ void Grabber3D::hashLayout(core::Fnv1a<std::uint64_t>& hash) const {
 }
 
 void Grabber3D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
-    physics::StateBytes::mix(hash, {options.strength, options.hertz, options.dampingRatio, anchor.x, anchor.y, anchor.z, target.x, target.y, target.z});
+    physics::StateBytes::mix(hash, {options.strength, options.spring.frequency, options.spring.damping, anchor.x, anchor.y, anchor.z, target.x, target.y, target.z});
     hash.mix(options.mask);
     hash.mix(held ? held->getId() : kNothing);
 }

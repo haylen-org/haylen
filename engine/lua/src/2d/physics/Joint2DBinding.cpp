@@ -29,11 +29,10 @@ haylen::physics2d::Joint2D& Joint2DBinding::check(lua_State* L) {
     return self.handle;
 }
 
-haylen::physics2d::Joint2D::Spring Joint2DBinding::readSpring(lua_State* L, int index) {
+haylen::physics2d::Joint2D::Spring Joint2DBinding::readSpring(lua_State* L, int index, haylen::physics2d::Joint2D::Spring spring) {
     const int table = lua_absindex(L, index);
     luaL_checktype(L, table, LUA_TTABLE);
     const lua::Options fields(L, table, {kSpringFields});
-    haylen::physics2d::Joint2D::Spring spring;
     fields.read("frequency", spring.frequency);
     fields.read("damping", spring.damping);
     return spring;

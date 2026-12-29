@@ -695,7 +695,7 @@ Physics games meet the same problems again and again. Each problem below names t
 | [Moving platforms that drop their loads](#moving-platforms-that-drop-their-loads) | `body:moveTo` on a kinematic body | `PHY-022` |
 | [Fast falls onto thin platforms](#fast-falls-onto-thin-platforms) | Continuous collision, `bullet` and `maxLinearSpeed` | `PHY-019` |
 | [Joints that stretch or explode](#joints-that-stretch-or-explode) | Sub-steps, mass ratios, the length limit of ropes and break limits | `PHY-023`, `PHY-030` |
-| [Stacks that jitter and bodies that fly apart](#stacks-that-jitter-and-bodies-that-fly-apart) | Sub-steps, `contactHertz` and `contactPushSpeed` | `PHY-024` |
+| [Stacks that jitter and bodies that fly apart](#stacks-that-jitter-and-bodies-that-fly-apart) | Sub-steps, `contactSpring` and `contactPushSpeed` | `PHY-024` |
 | [Motion that stutters](#motion-that-stutters) | The world option `interpolate` | `PHY-025` |
 | [Small bounces and floods of hit events](#small-bounces-and-floods-of-hit-events) | `restitutionThreshold`, `hitThreshold` and the event switches | `PHY-026` |
 | [Dragging bodies with a mouse or a finger](#dragging-bodies-with-a-mouse-or-a-finger) | The grabber of `world:addGrabber` | `PHY-027` |
@@ -879,9 +879,9 @@ local chain = world:addRope({start = {0, 0}, ['end'] = {0, 380}, segments = 20, 
 
 ### Stacks that jitter and bodies that fly apart
 
-Contacts act as soft springs. Their stiffness is `contactHertz`, 30 by default. Their damping is `contactDampingRatio`, 10 by default. Together they decide how fast overlapping shapes separate, but never faster than `contactPushSpeed`, 3 meters per second by default.
+Contacts act as soft springs. The option `contactSpring` holds their `frequency`, 30 hertz by default, and their `damping`, a ratio of 10 by default. Together they decide how fast overlapping shapes separate, but never faster than `contactPushSpeed`, 3 meters per second by default.
 
-Bodies spawned inside each other, or squeezed by a heavy load, fly apart when the push is strong. A lower `contactPushSpeed` separates them gently. Spawning bodies apart avoids the problem. A tall stack that sways or jitters settles with more sub-steps, which also allow a stiffer `contactHertz`. Once a stack settles, sleeping stops it entirely.
+Bodies spawned inside each other, or squeezed by a heavy load, fly apart when the push is strong. A lower `contactPushSpeed` separates them gently. Spawning bodies apart avoids the problem. A tall stack that sways or jitters settles with more sub-steps, which also allow a stiffer `contactSpring`. Once a stack settles, sleeping stops it entirely.
 
 Box2D also recycles the contacts of shapes that moved less than about 5 centimeters or 11 degrees against each other since their last update, which keeps resting stacks still and saves most of the cost of the contacts. A recycled contact keeps its points, and a new friction, restitution, rolling resistance or tangent speed of one of its shapes reaches it in the next step all the same.
 
@@ -890,7 +890,7 @@ local nodes = require('haylen.nodes')
 local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
-local world = physics2d.world(nodesWorld, {subSteps = 8, contactHertz = 40, contactPushSpeed = 120})
+local world = physics2d.world(nodesWorld, {subSteps = 8, contactSpring = {frequency = 40}, contactPushSpeed = 120})
 ```
 
 ### Motion that stutters

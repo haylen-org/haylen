@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `83c639a2d8453ac7cd750e509768e597e92c07b01e79d94703eb61737e23ee20`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d5f552ef819986f73fc4d7585c1119750c2f97aeb8c6313a1631492312639fdf`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -161,6 +161,16 @@ enum HaylenPhysics2DSimulation2DSpace { HAYLEN_PHYSICS2D_SIMULATION2D_SPACE_BODY
 // The kind of one piece of the shape of a body.
 enum HaylenPhysics2DSimulation2DPartKind { HAYLEN_PHYSICS2D_SIMULATION2D_PART_KIND_CIRCLE = 0, HAYLEN_PHYSICS2D_SIMULATION2D_PART_KIND_CAPSULE = 1, HAYLEN_PHYSICS2D_SIMULATION2D_PART_KIND_SEGMENT = 2, HAYLEN_PHYSICS2D_SIMULATION2D_PART_KIND_POLYGON = 3, HAYLEN_PHYSICS2D_SIMULATION2D_PART_KIND_CHAIN_SEGMENT = 4 };
 
+// A soft spring.
+typedef struct HaylenPhysics2DSimulation2DSpring {
+    HaylenStruct header;
+    float frequency;
+    float damping;
+} HaylenPhysics2DSimulation2DSpring;
+
+// The id of the type of `HaylenPhysics2DSimulation2DSpring`, the hash of `haylen.physics2d.Simulation2D.Spring`.
+static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE = 0x6499792EE4E07803ULL;
+
 // The settings of a world, in world units, where a negative speed keeps the speed that the backend chooses.
 typedef struct HaylenPhysics2DSimulation2DSettings {
     HaylenStruct header;
@@ -171,8 +181,7 @@ typedef struct HaylenPhysics2DSimulation2DSettings {
     bool continuous;
     bool sleepEnabled;
     bool interpolate;
-    float contactHertz;
-    float contactDampingRatio;
+    HaylenPhysics2DSimulation2DSpring contactSpring;
     float contactPushSpeed;
     float maxLinearSpeed;
     float restitutionThreshold;
@@ -449,16 +458,6 @@ typedef struct HaylenPhysics2DSimulation2DClosestPoint {
 
 // The id of the type of `HaylenPhysics2DSimulation2DClosestPoint`, the hash of `haylen.physics2d.Simulation2D.ClosestPoint`.
 static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_CLOSEST_POINT_TYPE = 0xD9D6EFB301AA7571ULL;
-
-// A soft spring.
-typedef struct HaylenPhysics2DSimulation2DSpring {
-    HaylenStruct header;
-    float frequency;
-    float damping;
-} HaylenPhysics2DSimulation2DSpring;
-
-// The id of the type of `HaylenPhysics2DSimulation2DSpring`, the hash of `haylen.physics2d.Simulation2D.Spring`.
-static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_SPRING_TYPE = 0x6499792EE4E07803ULL;
 
 // The motor of a joint.
 typedef struct HaylenPhysics2DSimulation2DMotor {

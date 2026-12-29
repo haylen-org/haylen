@@ -24,12 +24,11 @@ class Grabber2D final : public WorldHelper2D {
     struct Options {
         float pickRadius = 0.0F;
         float strength = 30.0F;
-        float hertz = 5.0F;
-        float dampingRatio = 0.7F;
+        Joint2D::Spring spring{.frequency = 5.0F, .damping = 0.7F};
         std::uint32_t mask = ~std::uint32_t{0};
     };
 
-    // Throws `std::invalid_argument` for a negative pick radius, or a strength, stiffness or damping that is not positive.
+    // Throws `std::invalid_argument` for a negative pick radius, or a strength, frequency or damping that is not positive.
     Grabber2D(PhysicsWorld2D& owner, const Options& settings);
     ~Grabber2D() override;
 
@@ -57,8 +56,7 @@ class Grabber2D final : public WorldHelper2D {
     }
     void setPickRadius(float value);
     void setStrength(float value);
-    void setHertz(float value);
-    void setDampingRatio(float value);
+    void setSpring(const Joint2D::Spring& value);
 
     // The state of the helper, as `WorldHelper2D` describes.
     void saveState(std::vector<std::byte>& bytes) const override;
@@ -67,6 +65,8 @@ class Grabber2D final : public WorldHelper2D {
     void hashState(core::Fnv1a<std::uint64_t>& hash) const override;
 
   private:
+    static constexpr const char* kPullMessage = "A grabber needs a positive \"strength\", and a \"spring\" with a positive \"frequency\" and \"damping\".";
+
     // The name of the helper in the layout of a world.
     static constexpr std::string_view kStateKind = "grabber2d";
 

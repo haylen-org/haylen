@@ -104,7 +104,7 @@ class Physics2DBinding final {
     }
 
   private:
-    static constexpr std::array<std::string_view, 14> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactHertz", "contactDampingRatio", "contactPushSpeed", "maxLinearSpeed", "restitutionThreshold", "hitThreshold", "backend"};
+    static constexpr std::array<std::string_view, 13> kWorldFields{"gravity", "pixelsPerMeter", "subSteps", "threads", "continuous", "sleepEnabled", "interpolate", "contactSpring", "contactPushSpeed", "maxLinearSpeed", "restitutionThreshold", "hitThreshold", "backend"};
 
     static void setNumber(lua_State* L, const char* name, float value);
     static int world(lua_State* L);

@@ -21,11 +21,15 @@ class PhysicsWorld3D;
 // A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass, even far outside a thin body, follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
 class Grabber3D final : public WorldHelper3D {
   public:
-    // The spring pulls with its frequency in hertz and its damping ratio, where 1 stops without a swing.
+    // The spring that pulls has its frequency in hertz and the ratio of its damping, where 1 stops without a swing.
+    struct Spring {
+        float frequency = 5.0F;
+        float damping = 0.7F;
+    };
+
     struct Options {
         float strength = 30.0F;
-        float hertz = 5.0F;
-        float dampingRatio = 0.7F;
+        Spring spring{};
         std::uint32_t mask = ~std::uint32_t{0};
     };
 

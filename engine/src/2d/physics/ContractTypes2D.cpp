@@ -27,8 +27,7 @@ Simulation2DClient::Settings ContractTypes2D::toContract(const WorldSettings2D& 
         .continuous = value.continuous,
         .sleepEnabled = value.sleepEnabled,
         .interpolate = value.interpolate,
-        .contactHertz = value.contactHertz,
-        .contactDampingRatio = value.contactDampingRatio,
+        .contactSpring = {.frequency = value.contactSpring.frequency, .damping = value.contactSpring.damping},
         .contactPushSpeed = toSpeed(value.contactPushSpeed),
         .maxLinearSpeed = toSpeed(value.maxLinearSpeed),
         .restitutionThreshold = toSpeed(value.restitutionThreshold),
@@ -45,8 +44,7 @@ WorldSettings2D ContractTypes2D::fromContract(const Simulation2DClient::Settings
     settings.continuous = value.continuous;
     settings.sleepEnabled = value.sleepEnabled;
     settings.interpolate = value.interpolate;
-    settings.contactHertz = value.contactHertz;
-    settings.contactDampingRatio = value.contactDampingRatio;
+    settings.contactSpring = {.frequency = value.contactSpring.frequency, .damping = value.contactSpring.damping};
     settings.contactPushSpeed = fromSpeed(value.contactPushSpeed);
     settings.maxLinearSpeed = fromSpeed(value.maxLinearSpeed);
     settings.restitutionThreshold = fromSpeed(value.restitutionThreshold);

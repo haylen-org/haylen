@@ -116,10 +116,8 @@ class PhysicsWorld2DBinding final {
     static int setSleepEnabled(lua_State* L);
     static int getMaxLinearSpeed(lua_State* L);
     static int setMaxLinearSpeed(lua_State* L);
-    static int getContactHertz(lua_State* L);
-    static int setContactHertz(lua_State* L);
-    static int getContactDampingRatio(lua_State* L);
-    static int setContactDampingRatio(lua_State* L);
+    static int getContactSpring(lua_State* L);
+    static int setContactSpring(lua_State* L);
     static int getContactPushSpeed(lua_State* L);
     static int setContactPushSpeed(lua_State* L);
     static int getRestitutionThreshold(lua_State* L);

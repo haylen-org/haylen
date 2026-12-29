@@ -32,10 +32,16 @@ class Grabber3DBinding final {
     using ScriptedGrabber = ScriptedHelper3D<haylen::physics3d::Grabber3D>;
     using Options = haylen::physics3d::Grabber3D::Options;
 
-    static constexpr std::array<std::string_view, 4> kGrabberFields{"strength", "hertz", "dampingRatio", "mask"};
+    static constexpr std::array<std::string_view, 3> kGrabberFields{"strength", "spring", "mask"};
+    static constexpr std::array<std::string_view, 2> kSpringFields{"frequency", "damping"};
 
     // Returns the grabber at index 1, and raises an error once its world was destroyed.
     [[nodiscard]] static haylen::physics3d::Grabber3D& check(lua_State* L);
+
+    // Reads `{frequency, damping}` over the spring, so a table that lacks a key keeps its value.
+    [[nodiscard]] static haylen::physics3d::Grabber3D::Spring readSpring(lua_State* L, int index, haylen::physics3d::Grabber3D::Spring spring);
+    static int getSpring(lua_State* L);
+    static int setSpring(lua_State* L);
 
     static int grab(lua_State* L);
     static int moveTo(lua_State* L);

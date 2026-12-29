@@ -186,7 +186,7 @@ TEST_F(PhysicsHelper3DTest, DragsABodyTowardItsTargetAndLetsGoWhenTheBodyGoes) {
     crate.destroy();
     world.step(kStep);
     EXPECT_FALSE(hand.isHolding());
-    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Grabber3D(world, {.hertz = 0.0F})); }), "A 3D grabber needs a positive and finite \"strength\", \"hertz\" and \"dampingRatio\".");
+    EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Grabber3D(world, {.spring = {.frequency = 0.0F}})); }), "A 3D grabber needs a positive and finite \"strength\", and a \"spring\" with a positive and finite \"frequency\" and \"damping\".");
 }
 
 // A heavy plank held by the top of a light post at its corner turns far more easily at that point than its mass says, so the grabber pulls the point with the mass that it has there: the hand drags it a meter and holds it still without the point shaking.

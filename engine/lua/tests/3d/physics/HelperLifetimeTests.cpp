@@ -50,7 +50,7 @@ class PhysicsHelperLifetime3DTest : public ::testing::Test {
 
             local held = world('grabber')
             box = held:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0, 0.5, 0}})
-            kept.grabber = held:addGrabber({hertz = 4})
+            kept.grabber = held:addGrabber({spring = {frequency = 4}})
             kept.grabber:grab(m.ray3d({0, 10, 0}, {0, -1, 0}))
             kept.grabber:moveTo({0, 3, 0})
 

@@ -121,8 +121,11 @@ int Physics2DBinding::world(lua_State* L) {
             fields->read("continuous", settings.continuous);
             fields->read("sleepEnabled", settings.sleepEnabled);
             fields->read("interpolate", settings.interpolate);
-            fields->read("contactHertz", settings.contactHertz);
-            fields->read("contactDampingRatio", settings.contactDampingRatio);
+            if (fields->push("contactSpring")) {
+                settings.contactSpring = Joint2DBinding::readSpring(L, -1, settings.contactSpring);
+                lua_pop(L, 1);
+            }
+
             fields->read("contactPushSpeed", settings.contactPushSpeed);
             fields->read("maxLinearSpeed", settings.maxLinearSpeed);
             fields->read("restitutionThreshold", settings.restitutionThreshold);
