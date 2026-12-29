@@ -1049,6 +1049,26 @@ TEST_P(GpuRenderer2DTest, DrawsTheSamePixelsOutsideAFadeAsInsideOneThatCoversThe
     EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
+// The light of a wide light without shadows comes from a map of half the size, and lights every pixel as the map of the whole size does, which a second light too small for the half size brings, here one without any light of its own.
+TEST_P(GpuRenderer2DTest, LightsTheSameFromAMapOfHalfTheSize) {
+    std::array<std::optional<graphics::Image>, 2> images;
+    for (std::size_t index = 0; index < images.size(); ++index) {
+        // clang-format off
+        readScene("soft light", [whole = index == 1](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.15F, 0.15F, 0.2F, 1.0F}, .postProcess = graphics2d::PostProcess2D{.vignetteStrength = 0.4F}, .clear = math::Color::black()});
+            renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xC8C0B0FFU));
+            renderer.drawLight({.position = {40.0F, 48.0F}, .radius = 140.0F, .color = math::Color::fromHex(0xFFE2A8FFU)});
+            if (whole) {
+                renderer.drawLight({.position = {40.0F, 48.0F}, .radius = 8.0F, .intensity = 0.0F});
+            }
+        }, images[index]);
+        // clang-format on
+        ASSERT_TRUE(images[index].has_value());
+    }
+
+    EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
+}
+
 // A composite that nothing grades takes a program without the grading, and gives the same pixels as the program with it, which the smallest step of the saturation from 1 brings.
 TEST_P(GpuRenderer2DTest, CompositesTheSameWithoutGrading) {
     std::array<std::optional<graphics::Image>, 2> images;

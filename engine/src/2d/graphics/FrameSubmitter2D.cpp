@@ -652,8 +652,27 @@ void FrameSubmitter2D::readImages(graphics::RenderGraph::Pass pass, const Canvas
     }
 }
 
+// A light without shadows whose falloff spreads over many pixels changes so little from one pixel to the next that a map of half the size, read between its texels, holds the same light.
+bool FrameSubmitter2D::hasSoftLights(const Canvas2D& canvas, math::Vec2 size) const {
+    if (!canvas.uniformLighting || state.lightFormat != gpu::Device::PixelFormat::Rgba16Float) {
+        return false;
+    }
+
+    const math::Vec2 unit = canvas.view.applyVector({1.0F, 0.0F});
+    const float pixels = unit.getLength() * size.x / std::max(canvas.viewSize.x, 1.0F);
+    const auto lights = std::span(state.lights).subspan(canvas.lightBegin, canvas.lightEnd - canvas.lightBegin);
+    // clang-format off
+    return std::ranges::all_of(lights, [pixels](const LightDraw2D& draw) {
+        const lighting2d::Light2D& light = draw.light;
+        const bool falls = light.type == lighting2d::Light2D::Type::Point && !light.texture.isValid() && light.radius * pixels >= kSoftLightPixels * std::max(light.intensity, 1.0F);
+        return !light.castsShadows && draw.bufferDraw < 0 && (falls || light.type == lighting2d::Light2D::Type::Directional);
+    });
+    // clang-format on
+}
+
 void FrameSubmitter2D::addLights(const Canvas2D& canvas, LitTargets2D& targets) {
-    targets.light = createImage("haylen-light2d", targets.scene.getSize(), state.lightFormat);
+    const math::Vec2 size = targets.scene.getSize();
+    targets.light = createImage("haylen-light2d", hasSoftLights(canvas, size) ? size * 0.5F : size, state.lightFormat);
     const graphics::RenderGraph::Pass pass = addPass("haylen-light2d", targets.light, {.clear = *canvas.options.ambientLight}, [this, &canvas](const graphics::RenderGraph&) { drawLights(canvas); });
     if (!canvas.uniformLighting) {
         getGraph().read(pass, targets.surface.version);

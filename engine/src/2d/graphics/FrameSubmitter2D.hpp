@@ -247,6 +247,9 @@ class FrameSubmitter2D final {
     // A blur shrinks the image until its radius spans at most this many texels.
     static constexpr float kBlurReach = 4.0F;
 
+    // The slope of the falloff of the engine changes by at most 12 parts in the square of its radius from one pixel to the next, so a light of this radius in pixels, for each unit of its intensity, strays less than a quarter of a step of 8 bits when its map has half the size.
+    static constexpr float kSoftLightPixels = 128.0F;
+
     // The light mask and the layer of the pixels of a lit canvas where no draw covers more than half, which the lights reach as they reach a draw with them.
     static constexpr std::uint8_t kBackgroundLightMask = 1;
     static constexpr int kBackgroundLayer = 0;
@@ -357,6 +360,7 @@ class FrameSubmitter2D final {
     [[nodiscard]] graphics::RenderGraph::Execute makeDraws(const Canvas2D& canvas, const Draws& draws, const PassLayout2D& layout);
     void readImages(graphics::RenderGraph::Pass pass, const Canvas2D& canvas, const Draws& draws);
 
+    [[nodiscard]] bool hasSoftLights(const Canvas2D& canvas, math::Vec2 size) const;
     void addLights(const Canvas2D& canvas, LitTargets2D& targets);
     void drawLights(const Canvas2D& canvas);
     [[nodiscard]] const graphics::TextureResource& getLightShape(const lighting2d::Light2D& light) const;
