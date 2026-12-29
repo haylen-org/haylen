@@ -183,6 +183,12 @@ void WebSocket::refuse(Failure::Code code, std::string_view sentence) {
     failures.raise();
 }
 
+void WebSocket::flush() {
+    if (transport) {
+        transport->flush();
+    }
+}
+
 bool WebSocket::canReconnect() const noexcept {
     return reconnect.enabled && !closeRequested && (reconnect.maxAttempts == 0 || attempt < reconnect.maxAttempts);
 }

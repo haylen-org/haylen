@@ -118,6 +118,26 @@ TEST_F(UdpSocketTest, CarriesDatagramsBothWaysWithTheirSender) {
     EXPECT_EQ(firstSeen.failure, "");
 }
 
+// The end of a frame hands the system what the frame sent, so it leaves without another turn of the event loop, which the next frame alone brings.
+TEST_F(UdpSocketTest, SendsWithTheFlushOfTheFrame) {
+    core::JobSystem otherJobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    UdpSocket sender(otherJobs, {.host = "127.0.0.1"});
+    UdpSocket receiver(jobs, {.host = "127.0.0.1", .receiveBuffer = UdpSocket::kServerReceiveBuffer});
+    Seen seen;
+    record(receiver, seen);
+    // clang-format off
+    ASSERT_TRUE(pumpUntil({&sender, &receiver}, [&] {
+        std::ignore = otherJobs.poll(kPollBudget);
+        return sender.getState() == UdpSocket::State::Open && receiver.getState() == UdpSocket::State::Open;
+    }));
+    // clang-format on
+
+    sender.send("127.0.0.1", receiver.getPort(), bytesOf("state"));
+    EXPECT_FALSE(settle(receiver));
+    sender.flush();
+    EXPECT_TRUE(pumpUntil({&receiver}, [&seen] { return !seen.datagrams.empty(); }));
+}
+
 // Many datagrams sent in one frame arrive as separate datagrams, never joined into one.
 TEST_F(UdpSocketTest, KeepsEveryDatagramApart) {
     UdpSocket sender(jobs, {.host = "127.0.0.1"});

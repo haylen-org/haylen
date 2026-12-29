@@ -252,7 +252,7 @@ SocketClient SocketsService::connectSocket(std::string_view host, std::uint32_t 
 
 UdpSocketClient SocketsService::openUdpSocket(const SocketsClient::UdpSocketOptions& options, HaylenCallback events) {
     core::ContractCallback callback(events);
-    UdpSocket::Options settings{.port = ContractArguments::readPort(options.port), .broadcast = options.broadcast};
+    UdpSocket::Options settings{.port = ContractArguments::readPort(options.port), .broadcast = options.broadcast, .receiveBuffer = options.receiveBuffer};
     ContractArguments::set(settings.host, options.host);
 
     std::shared_ptr<UdpSocket> socket = ContractArguments::checked([&] { return plugin.openUdpSocket(std::move(settings)); });

@@ -1266,7 +1266,8 @@
           "fields": [
             {"name": "host", "type": "string", "documentation": "The address to bind, such as `127.0.0.1` for this machine alone, and every network of the machine by default."},
             {"name": "port", "type": "u32", "documentation": "The port, or 0 for one that the system picks."},
-            {"name": "broadcast", "type": "bool", "documentation": "Whether the socket may send to the broadcast address of a network."}
+            {"name": "broadcast", "type": "bool", "documentation": "Whether the socket may send to the broadcast address of a network."},
+            {"name": "receiveBuffer", "type": "u32", "documentation": "The bytes of datagrams that the system holds while nobody reads the socket, of which it may give less, or 0 for the size that the system picks."}
           ]
         }
       ],

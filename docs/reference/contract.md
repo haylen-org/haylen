@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 537 of the contract.
+The engine follows version 538 of the contract.
 
 ## The context ai
 
@@ -11523,6 +11523,7 @@ Where a UDP socket receives.
 | `host` | `string` | The address to bind, such as `127.0.0.1` for this machine alone, and every network of the machine by default. |
 | `port` | `u32` | The port, or 0 for one that the system picks. |
 | `broadcast` | `bool` | Whether the socket may send to the broadcast address of a network. |
+| `receiveBuffer` | `u32` | The bytes of datagrams that the system holds while nobody reads the socket, of which it may give less, or 0 for the size that the system picks. |
 
 #### The event `Sockets.WebSocketConnected` of net
 

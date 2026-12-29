@@ -47,6 +47,9 @@ class SocketTransport {
     // The owner of the sink took everything that was reported, so a transport that stopped reading once too much waited reads on.
     virtual void resume() {}
 
+    // Writes now what waits, as far as the system takes it. A transport that writes by itself, such as the one of a page, has nothing to do.
+    virtual void flush() {}
+
     // The bytes sent that still wait to be written to the network.
     [[nodiscard]] virtual std::size_t getBufferedAmount() const noexcept = 0;
 

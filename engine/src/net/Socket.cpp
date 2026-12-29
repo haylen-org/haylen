@@ -124,6 +124,12 @@ bool Socket::pump() {
     return delivered;
 }
 
+void Socket::flush() {
+    if (transport) {
+        transport->flush();
+    }
+}
+
 void Socket::detach() noexcept {
     closeRequested = true;
     transport.reset();

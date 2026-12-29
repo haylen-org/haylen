@@ -271,6 +271,9 @@ void QuicWebTransports::Connection::flush() {
         send(host, port, packet);
     });
     // clang-format on
+    if (socket) {
+        socket->flush();
+    }
 }
 
 void QuicWebTransports::Connection::measure() {

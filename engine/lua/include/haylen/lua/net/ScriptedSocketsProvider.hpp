@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `90502c0a0df463f3cdc31855baa16aa2744a20a1c3c0a6b9a0da2b432485b8d7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c63da8615a1b7b38f8877fb3f712b5f7a6bb6bd100db1c9bd2775b6cb36ba630`.
 #pragma once
 
 #include <cstddef>
@@ -155,13 +155,15 @@ class ScriptedSocketsProvider final : public haylen::net::SocketsProvider, publi
     }
 
     static void pushNetSocketsUdpSocketOptions(lua_State* L, const haylen::net::SocketsClient::UdpSocketOptions& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.host);
         lua_setfield(L, -2, "host");
         haylen::lua::Stack::push(L, value.port);
         lua_setfield(L, -2, "port");
         haylen::lua::Stack::push(L, value.broadcast);
         lua_setfield(L, -2, "broadcast");
+        haylen::lua::Stack::push(L, value.receiveBuffer);
+        lua_setfield(L, -2, "receiveBuffer");
     }
 
     static void pushNetSocketsWebSocketOptions(lua_State* L, const haylen::net::SocketsClient::WebSocketOptions& value) {

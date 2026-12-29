@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `881f279e52458e87e45adeaa66361175f501a989f650e7d85a6f8ce4679efc1c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `60f8a61fdbc5441e8346552e0a713793d641ac7416581057da9e993a771efff1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -269,6 +269,7 @@ typedef struct HaylenNetSocketsUdpSocketOptions {
     HaylenString host;
     uint32_t port;
     bool broadcast;
+    uint32_t receiveBuffer;
 } HaylenNetSocketsUdpSocketOptions;
 
 // The id of the type of `HaylenNetSocketsUdpSocketOptions`, the hash of `haylen.net.Sockets.UdpSocketOptions`.

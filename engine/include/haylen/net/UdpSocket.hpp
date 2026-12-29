@@ -27,13 +27,17 @@ class UdpSocket final {
         Closed,
     };
 
-    // The socket binds the address of `host`, such as `0.0.0.0` for every network of the machine or `127.0.0.1` for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
+    // The socket binds the address of `host`, such as `0.0.0.0` for every network of the machine or `127.0.0.1` for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. A `receiveBuffer` above 0 asks the system to hold so many bytes of datagrams while nobody reads them, such as during a frame that took long, of which it may give less. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;
         bool broadcast = false;
+        std::uint32_t receiveBuffer = 0;
         std::string failureHint{};
     };
+
+    // The receive buffer of a socket that serves many players, which holds what 60 of them send in a quarter of a second, the longest that a dedicated server catches up.
+    static constexpr std::uint32_t kServerReceiveBuffer = 1024U * 1024U;
 
     // The largest datagram that UDP over IPv4 carries, which a send refuses to pass.
     static constexpr std::size_t kMaxDatagramSize = 65507;
@@ -52,6 +56,9 @@ class UdpSocket final {
 
     // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket. A listener that fails keeps no other listener and no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
+
+    // Hands the system now what waits to be sent, as far as it takes it, instead of in the next turn of the event loop, which is a frame away. The network plugin calls it at the end of every frame.
+    void flush();
     void dropListeners() noexcept;
 
     // Lets go of the socket at once, which the owner of the job system does before the job system ends, such as an engine that stops. The socket reports nothing after.
@@ -88,6 +95,7 @@ class UdpSocket final {
 
     static const Options& kDefaultOptions;
     static constexpr int kMaxPort = 65535;
+    static constexpr std::uint32_t kMaxReceiveBuffer = 1024U * 1024U * 1024U;
 
     // The datagrams that one read of the event loop takes at most, and the room of each one, which passes the largest datagram, so no datagram that reaches the port is too large to read.
     static constexpr int kReadBatch = 64;

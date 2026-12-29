@@ -65,6 +65,12 @@ bool WebSocketServer::hasEvents() const noexcept {
     return !events->empty();
 }
 
+void WebSocketServer::flush() {
+    if (listener) {
+        listener->flush();
+    }
+}
+
 void WebSocketServer::detach() noexcept {
     listener.reset();
     clients.clear();

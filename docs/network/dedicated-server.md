@@ -41,6 +41,8 @@ The value of "--tick-rate" is "0", and it takes a whole number from 1 to 1000.
 
 The server plays one frame of the app in each tick, and every tick hands the app the same time step, one second divided by the tick rate, so the simulation of a match advances the same way on every run. A tick that ends late lets the next ticks run back to back until the server catches up. So a pause of the machine, such as a timer of the system that fires late, costs the match no time, and the players, whose clocks go on by the real time, stay with the server. A server that falls more than a quarter of a second behind drops the ticks that it missed instead of running them all at once, and its metrics count them in `haylen_server_skipped_ticks_total`. A server that drops ticks all the time is too slow for its tick rate: its match runs slower than the real time, and the commands of its players come early. Give it a lower tick rate or a faster machine.
 
+The system holds the packets that arrive while the server stands still. A server over UDP or WebTransport asks it to hold a megabyte, which covers a quarter of a second of 60 players. Linux gives a program at most `net.core.rmem_max` bytes, so raise that setting of the machine for more players.
+
 The app picks its tick rate with `window.frameRate` in its `haylen.json`, and `--tick-rate` changes it for one server.
 
 ```json

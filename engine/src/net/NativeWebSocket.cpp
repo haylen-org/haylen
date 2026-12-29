@@ -73,6 +73,12 @@ void NativeWebSocket::resume() {
     }
 }
 
+void NativeWebSocket::flush() {
+    if (connection->socket) {
+        connection->socket->flush();
+    }
+}
+
 std::size_t NativeWebSocket::getBufferedAmount() const noexcept {
     return connection->buffered;
 }

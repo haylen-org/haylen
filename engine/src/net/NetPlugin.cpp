@@ -513,6 +513,25 @@ void NetPlugin::endFrame(core::Engine&, const core::Plugin::StageContext&) {
         }
     }
 
+    // What the frame sent leaves with it, since the event loop turns only once in a frame, before the app updates.
+    for (const std::shared_ptr<WebSocket>& socket : sockets) {
+        socket->flush();
+    }
+
+    for (const std::shared_ptr<Socket>& socket : tcpSockets) {
+        socket->flush();
+    }
+
+    for (const std::shared_ptr<UdpSocket>& socket : udpSockets) {
+        socket->flush();
+    }
+
+    for (const std::weak_ptr<WebSocketServer>& server : webSocketServers) {
+        if (const std::shared_ptr<WebSocketServer> held = server.lock()) {
+            held->flush();
+        }
+    }
+
     failures.raise();
 }
 

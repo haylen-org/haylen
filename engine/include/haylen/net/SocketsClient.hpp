@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ff1159298e34850acf54ddcb8e2982a4f8d029596f836a313604f528854c5023`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f939c30c758e765ca9d017dfa740babd267bf7435186a2ce00605977967fffe3`.
 #pragma once
 
 #include <array>
@@ -134,6 +134,7 @@ class SocketsClient final {
         std::string_view host{};
         std::uint32_t port{};
         bool broadcast{};
+        std::uint32_t receiveBuffer{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSocketsUdpSocketOptions toC(const UdpSocketOptions& value) noexcept {
@@ -143,6 +144,7 @@ class SocketsClient final {
             result.host = haylen::core::ContractValues::toC(value.host);
             result.port = value.port;
             result.broadcast = value.broadcast;
+            result.receiveBuffer = value.receiveBuffer;
             return result;
         }
         [[nodiscard]] static UdpSocketOptions fromC(const HaylenNetSocketsUdpSocketOptions& value) noexcept {
@@ -150,6 +152,7 @@ class SocketsClient final {
             result.host = haylen::core::ContractValues::fromC(value.host);
             result.port = value.port;
             result.broadcast = value.broadcast;
+            result.receiveBuffer = value.receiveBuffer;
             result.next = value.header.next;
             return result;
         }

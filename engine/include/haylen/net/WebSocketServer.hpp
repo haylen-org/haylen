@@ -59,6 +59,9 @@ class WebSocketServer final : public std::enable_shared_from_this<WebSocketServe
     // Whether events of the peer wait for its reader.
     [[nodiscard]] bool hasEvents() const noexcept;
 
+    // Hands the system now what waits to be sent, as far as it takes it, instead of in the next turn of the event loop, which is a frame away. The network plugin calls it at the end of every frame.
+    void flush();
+
     // Ends every connection and stops listening at once, without telling the peer, which the owner of the job system does before the job system ends, such as an engine that stops. The peer reaches no player after.
     void detach() noexcept;
 

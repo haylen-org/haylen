@@ -62,6 +62,9 @@ class Socket final {
 
     // Delivers the events that arrived since the last call, and returns whether it delivered an event or changed the state of the socket. A listener that fails keeps no other listener and no other event from its turn, and its failure is thrown once they all had it.
     bool pump();
+
+    // Hands the system now what waits to be sent, as far as it takes it, instead of in the next turn of the event loop, which is a frame away. The network plugin calls it at the end of every frame.
+    void flush();
     void dropListeners() noexcept;
 
     // Lets go of the connection at once, which the owner of the job system does before the job system ends, such as an engine that stops. The socket reports nothing after.

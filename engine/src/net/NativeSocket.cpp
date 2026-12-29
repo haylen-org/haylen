@@ -136,6 +136,12 @@ void NativeSocket::shutdownSend() {
     // clang-format on
 }
 
+void NativeSocket::flush() {
+    if (link->socket) {
+        link->socket->flush();
+    }
+}
+
 void NativeSocket::resume() {
     link->held = 0;
     if (std::exchange(link->paused, false) && !link->finished) {

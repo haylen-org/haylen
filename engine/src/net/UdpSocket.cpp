@@ -53,10 +53,14 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
         throw std::invalid_argument(std::format("A UDP socket binds a port from 0 to 65535, where 0 lets the system pick one, and {} is not one.", options.port));
     }
 
+    if (options.receiveBuffer > kMaxReceiveBuffer) {
+        throw std::invalid_argument(std::format("A UDP socket asks for a receive buffer of at most {} bytes, and {} is more.", kMaxReceiveBuffer, options.receiveBuffer));
+    }
+
     binding->address = std::format("{}:{}", host, options.port);
 
     // clang-format off
-    auto bound = [target = binding, broadcast = options.broadcast](std::shared_ptr<varn::socket::UdpSocket> socket, const varn::socket::Error& error) {
+    auto bound = [target = binding, broadcast = options.broadcast, receiveBuffer = options.receiveBuffer](std::shared_ptr<varn::socket::UdpSocket> socket, const varn::socket::Error& error) {
         if (target->finished) {
             if (socket) {
                 socket->close();
@@ -71,14 +75,18 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
         }
 
         target->socket = std::move(socket);
-        if (broadcast) {
-            try {
+        try {
+            if (broadcast) {
                 target->socket->setBroadcast(true);
-            } catch (const std::runtime_error& refused) {
-                fail(*target, refused.what());
-                finish(*target);
-                return;
             }
+
+            if (receiveBuffer > 0) {
+                target->socket->setReceiveBuffer(static_cast<int>(receiveBuffer));
+            }
+        } catch (const std::runtime_error& refused) {
+            fail(*target, refused.what());
+            finish(*target);
+            return;
         }
 
         target->port = target->socket->endpoint().port.value_or(0);
@@ -181,6 +189,12 @@ void UdpSocket::close() {
     binding->closing = true;
     if (binding->waiting == 0) {
         finish(*binding);
+    }
+}
+
+void UdpSocket::flush() {
+    if (binding->socket) {
+        binding->socket->flush();
     }
 }
 

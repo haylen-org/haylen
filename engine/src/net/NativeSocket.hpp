@@ -31,6 +31,7 @@ class NativeSocket final : public SocketTransport {
     void shutdownSend() override;
     void close() override;
     void resume() override;
+    void flush() override;
     [[nodiscard]] std::size_t getBufferedAmount() const noexcept override;
 
   private:

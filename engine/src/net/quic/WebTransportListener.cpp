@@ -192,6 +192,7 @@ void WebTransportListener::Connections::open() {
     UdpSocket::Options settings;
     settings.host = host;
     settings.port = port;
+    settings.receiveBuffer = UdpSocket::kServerReceiveBuffer;
     settings.failureHint = failureHint;
     socketOpened = false;
     socketEnded = false;
@@ -289,6 +290,8 @@ void WebTransportListener::Connections::flush() {
         });
         // clang-format on
     }
+
+    socket->flush();
 }
 
 // A session whose player left closes already, so ending it again changes nothing.

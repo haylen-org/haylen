@@ -3,6 +3,7 @@
 #include <cmath>
 #include <map>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/net/MessageFraming.hpp"
@@ -16,6 +17,9 @@ namespace haylen::net {
 struct WebSocketListener::Connections {
     std::unique_ptr<varn::http::ReactorHttpServer> http;
     std::map<std::uint32_t, std::shared_ptr<varn::http::WebSocketConnection>> open;
+
+    // The connections of a flush, which end while it writes when they turn out to be broken, in storage that the next flush reuses.
+    std::vector<std::shared_ptr<varn::http::WebSocketConnection>> flushing;
 };
 
 WebSocketListener::WebSocketListener(core::JobSystem& jobs, const WebSocketServer::Options& options, std::weak_ptr<WebSocketServer> owner) : connections(std::make_unique<Connections>()) {
@@ -69,6 +73,20 @@ void WebSocketListener::sendBinary(std::uint32_t player, std::span<const std::by
     auto message = std::make_shared<const std::string>(reinterpret_cast<const char*>(data.data()), data.size());
     const std::shared_ptr<varn::http::WebSocketConnection> connection = connections->open.at(player);
     connection->send(std::move(message), true, {});
+}
+
+void WebSocketListener::flush() {
+    for (const auto& [player, connection] : connections->open) {
+        if (connection->bufferedAmount() > 0) {
+            connections->flushing.push_back(connection);
+        }
+    }
+
+    for (const std::shared_ptr<varn::http::WebSocketConnection>& connection : connections->flushing) {
+        connection->flush();
+    }
+
+    connections->flushing.clear();
 }
 
 std::uint64_t WebSocketListener::getWaitingBytes(std::uint32_t player) const {

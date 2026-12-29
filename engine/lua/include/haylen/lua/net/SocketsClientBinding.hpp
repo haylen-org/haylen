@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d07e6f8ea3f1559401d2ce4bf87b6c648ee5514a97d162bf92e21e9c295dda53`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c8d23258f0d16edebfd63ba3d3205ec4c348384489705dfa5cf3091c2c9e7362`.
 #pragma once
 
 #include <array>
@@ -181,6 +181,7 @@ class SocketsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "host", [&] { result.host = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "port", [&] { result.port = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "broadcast", [&] { result.broadcast = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "receiveBuffer", [&] { result.receiveBuffer = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 

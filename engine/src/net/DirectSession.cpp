@@ -283,6 +283,11 @@ void DirectSession::update(double time) {
 void DirectSession::flush(double time) {
     now = time;
     exchange->flush(now, [this](const NetworkEndpoint& endpoint, std::span<const std::byte> packet) { sendPacket(endpoint, packet); });
+    for (const Way& way : ways) {
+        if (way.opened && !way.ended) {
+            way.socket->flush();
+        }
+    }
 }
 
 void DirectSession::hear(std::span<const std::uint8_t> bytes, std::string_view host, int port) {

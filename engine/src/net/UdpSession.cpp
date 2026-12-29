@@ -151,6 +151,7 @@ void UdpSession::open() {
     UdpSocket::Options settings;
     settings.host = hosting && !options.host.empty() ? options.host : everywhere;
     settings.port = hosting ? boundPort : 0;
+    settings.receiveBuffer = hosting ? UdpSocket::kServerReceiveBuffer : 0;
     settings.failureHint = options.failureHint;
     socketOpened = false;
     socketEnded = false;
@@ -197,6 +198,10 @@ void UdpSession::flush(double time) {
     now = time;
     if (stage == Stage::Open) {
         writeConnections();
+    }
+
+    if (socket) {
+        socket->flush();
     }
 }
 
