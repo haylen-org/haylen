@@ -44,7 +44,7 @@ class Chain2DBinding final {
     static int setX(lua_State* L);
     static int getY(lua_State* L);
     static int setY(lua_State* L);
-    static int count(lua_State* L);
+    static int getSize(lua_State* L);
     static int length(lua_State* L);
 };
 

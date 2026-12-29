@@ -20,8 +20,8 @@ TEST(Chain2DTest, BendsLegsAndBodiesFromLua) {
         body:setPoint(5, 0, 50)
         body:follow(5, 0)
         body.x = 105
-        local endX = body:point(body.count)
-        return string.format('%s %s %d %d %.0f %.0f %.0f %.2f %.0f %.0f', tostring(reached), tostring(kneeY < -20), leg.count, body.count, body.length, buffer[3], buffer[5], body.maxBend, endX, math.deg(leg:angle(2)) - math.deg(leg:angle(1)) > 0 and 1 or -1)
+        local endX = body:point(body.size)
+        return string.format('%s %s %d %d %.0f %.0f %.0f %.2f %.0f %.0f', tostring(reached), tostring(kneeY < -20), leg.size, body.size, body.length, buffer[3], buffer[5], body.maxBend, endX, math.deg(leg:angle(2)) - math.deg(leg:angle(1)) > 0 and 1 or -1)
     )"), "true true 3 5 40 5 -5 3.14 79 1");
     // clang-format on
     EXPECT_EQ(fixture.lua("local leg = require('haylen.animation2d').newChain({x = 10, y = 0, lengths = {50, 50}}) leg:reach(40, 40) leg:straighten(math.pi / 2) local x, y = leg:point(3) return string.format('%.0f %.0f %.0f', x, y, math.abs(leg:angle(2) - leg:angle(1)))"), "10 100 0");

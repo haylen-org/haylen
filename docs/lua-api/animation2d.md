@@ -1213,14 +1213,14 @@ Returns an empty [`AtlasBuilder2D`](#atlasbuilder2d).
 local animation2d = require('haylen.animation2d')
 
 local builder = animation2d.newAtlasBuilder()
-print(builder.count)
+print(builder.size)
 ```
 
 ### Properties
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `count` | integer | read | The frames added so far. |
+| `size` | integer | read | The frames added so far. |
 
 ### builder:add(name, image, area)
 
@@ -1271,7 +1271,7 @@ async.spawn(function()
         builder:addAtlas(name .. '/', atlas, assets.loadAsync('units/' .. name .. '.png', 'image'):await())
     end
     local packed = builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}):await()
-    print(builder.count, items:hasFrame('gem'), #packed:frameNames())
+    print(builder.size, items:hasFrame('gem'), #packed:frameNames())
 end)
 ```
 
@@ -1458,7 +1458,7 @@ local animation2d = require('haylen.animation2d')
 
 local leg = animation2d.newChain({x = 400, y = 200, lengths = {90, 90}})
 local snake = animation2d.newChain({x = 200, y = 300, segments = 24, length = 14, angle = math.pi, maxBend = 0.5})
-print(leg.count, leg.length, snake.count)
+print(leg.size, leg.length, snake.size)
 ```
 
 ### Properties
@@ -1466,7 +1466,7 @@ print(leg.count, leg.length, snake.count)
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
 | `x`, `y` | number | read and write | The root. Writing it moves the whole chain with it. |
-| `count` | integer | read | The points of the chain, one more than its segments. |
+| `size` | integer | read | The points of the chain, one more than its segments. |
 | `length` | number | read | The sum of the lengths of its segments. |
 | `maxBend` | number | read and write | The largest bend between two segments in a row, kept between 0 and `math.pi`. |
 

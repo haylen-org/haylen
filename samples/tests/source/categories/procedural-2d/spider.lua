@@ -227,7 +227,7 @@ function Spider:drawLeg(leg)
         local segment = Spider.segments[index]
         local fromX, fromY = leg.chain:point(index)
         local toX, toY = leg.footX, leg.footY
-        if index < leg.chain.count then
+        if index < leg.chain.size then
             toX, toY = leg.chain:point(index + 1)
         end
         options.finish = segment.finish

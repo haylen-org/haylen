@@ -159,7 +159,7 @@ int Chain2DBinding::setY(lua_State* L) {
     return 0;
 }
 
-int Chain2DBinding::count(lua_State* L) {
+int Chain2DBinding::getSize(lua_State* L) {
     lua::Stack::push(L, static_cast<lua_Integer>(lua::Userdata::check<haylen::animation2d::Chain2D>(L, 1).size()));
     return 1;
 }
@@ -170,7 +170,7 @@ int Chain2DBinding::length(lua_State* L) {
 }
 
 void Chain2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::animation2d::Chain2D>(L).function("reach", &lua::Binding::native<&reach>).function("follow", &lua::Binding::native<&follow>).function("straighten", &lua::Binding::native<&straighten>).function("point", &lua::Binding::native<&point>).function("setPoint", &lua::Binding::native<&setPoint>).function("angle", &lua::Binding::native<&angle>).function("writePoints", &lua::Binding::native<&writePoints>).property("x", &lua::Binding::native<&getX>, &lua::Binding::native<&setX>).property("y", &lua::Binding::native<&getY>, &lua::Binding::native<&setY>).property("count", &lua::Binding::native<&count>).property("length", &lua::Binding::native<&length>).accessor<&haylen::animation2d::Chain2D::getMaxBend, &haylen::animation2d::Chain2D::setMaxBend>("maxBend").install();
+    lua::ClassBuilder<haylen::animation2d::Chain2D>(L).function("reach", &lua::Binding::native<&reach>).function("follow", &lua::Binding::native<&follow>).function("straighten", &lua::Binding::native<&straighten>).function("point", &lua::Binding::native<&point>).function("setPoint", &lua::Binding::native<&setPoint>).function("angle", &lua::Binding::native<&angle>).function("writePoints", &lua::Binding::native<&writePoints>).property("x", &lua::Binding::native<&getX>, &lua::Binding::native<&setX>).property("y", &lua::Binding::native<&getY>, &lua::Binding::native<&setY>).property("size", &lua::Binding::native<&getSize>).property("length", &lua::Binding::native<&length>).accessor<&haylen::animation2d::Chain2D::getMaxBend, &haylen::animation2d::Chain2D::setMaxBend>("maxBend").install();
 }
 
 } // namespace haylen::lua::animation2d

@@ -76,7 +76,7 @@ float UtilitySelectorsService::score(HaylenHandle selector, std::uint32_t option
 
 UtilitySelectorsClient::Choice UtilitySelectorsService::choose(HaylenHandle selector) {
     Held& held = find(selector);
-    const std::optional<UtilitySelector::Choice> choice = held.tolerance > 0.0F ? held.selector->choose(held.random, held.tolerance) : held.selector->choose();
+    const std::optional<UtilitySelector::Choice> choice = held.tolerance > 0.0F ? held.selector->choose({.random = held.random, .tolerance = held.tolerance}) : held.selector->choose();
     if (!choice) {
         return {};
     }

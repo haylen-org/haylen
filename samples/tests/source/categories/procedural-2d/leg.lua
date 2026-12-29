@@ -7,7 +7,7 @@ local Leg = haylen.class('Leg')
 -- Takes the hip `x`, `y`, the `lengths` of its segments from the hip on, the length of a `tarsus` that angles from the foot up and out to the ankle the segments reach, when it has one, the `group` of `Leg.gait` or the `phase` of `Leg.wave` it steps with, and the `stepTime` and `lift` of a step.
 function Leg:init(options)
     self.chain = animation2d.newChain({x = options.x, y = options.y, lengths = options.lengths, angle = options.angle or math.pi / 2})
-    self.footX, self.footY = self.chain:point(self.chain.count)
+    self.footX, self.footY = self.chain:point(self.chain.size)
     self.restX, self.restY = self.footX, self.footY
     self.group = options.group or 1
     self.stepTime = options.stepTime or 0.12

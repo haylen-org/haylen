@@ -314,7 +314,7 @@ end)
 
 #### ai.node(name, options, children)
 
-Returns the description of a node of a kind that a plugin added under the string `name`, such as `'combat.attack'`, which runs in the native code of the plugin. The value `options` is optional and holds what the kind reads, such as a table of numbers and strings, and the table `children` is optional and lists the descriptions of the children that the node ticks as it needs. A name without a dot raises `The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as "combat.attack".`, and a tree whose description names a kind that no plugin added raises `No kind of behavior node is named "<name>". Add the plugin that adds it to the app.`. A node of a plugin shares the values of the blackboard of the engine, which [`tree:getValue`](#treegetvaluekey) and [`tree:setValue`](#treesetvaluekey-value) read and write, apart from the table of the leaves of the script, as [kinds of nodes and shapes of curves](../core/ai.md#kinds-of-nodes-and-shapes-of-curves) describes.
+Returns the description of a node of a kind that a plugin added under the string `name`, such as `'combat.attack'`, which runs in the native code of the plugin. The value `options` is optional and holds what the kind reads, such as a table of numbers and strings, and the table `children` is optional and lists the descriptions of the children that the node ticks as it needs. A name without a dot raises `The kind of a node of a plugin is its name, which starts with the id of the plugin and a dot, such as "combat.attack".`, and a tree whose description names a kind that no plugin added raises `No kind of behavior node is named "<name>". Add the plugin that adds it to the app.`. A node of a plugin shares the values of the blackboard of the engine, which [`tree:getValue`](#treegetkey) and [`tree:setValue`](#treesetkey-value) read and write, apart from the table of the leaves of the script, as [kinds of nodes and shapes of curves](../core/ai.md#kinds-of-nodes-and-shapes-of-curves) describes.
 
 ```lua
 local ai = require('haylen.ai')
@@ -323,7 +323,7 @@ local guard = ai.newBehaviorTree(ai.selector({
     ai.node('combat.attack', {range = 4}),
     ai.node('guards.patrol', nil, {ai.wait(2)}),
 }))
-guard:setValue('target', 7)
+guard:set('target', 7)
 ```
 
 #### ai.newBehaviorTree(root, blackboard)
@@ -696,7 +696,7 @@ patrol:reset()
 print(patrol:tick(2)) -- running
 ```
 
-### tree:getValue(key)
+### tree:get(key)
 
 Returns the value of the string `key` in the blackboard of the engine, which the nodes of plugins read and write, or `nil` when it holds none. The blackboard of the engine holds booleans, numbers, strings, vectors, colors and tables of them, and it is not the table of `tree.blackboard`, which only the leaves of the script receive.
 
@@ -705,10 +705,10 @@ local ai = require('haylen.ai')
 
 local tree = ai.newBehaviorTree(ai.node('guards.patrol', nil, {ai.wait(2)}))
 tree:tick(0.1)
-print(tree:getValue('waypoint')) -- 0
+print(tree:get('waypoint')) -- 0
 ```
 
-### tree:setValue(key, value)
+### tree:set(key, value)
 
 Writes `value` under the string `key` in the blackboard of the engine, and `nil` removes the key. A value that the blackboard cannot hold, such as a function, raises the error of the value.
 
@@ -716,8 +716,8 @@ Writes `value` under the string `key` in the blackboard of the engine, and `nil`
 local ai = require('haylen.ai')
 
 local tree = ai.newBehaviorTree(ai.node('combat.attack', {range = 4}))
-tree:setValue('target', 7)
-tree:setValue('target', nil)
+tree:set('target', 7)
+tree:set('target', nil)
 ```
 
 ### Tree properties
@@ -741,12 +741,17 @@ print(tree:tick(0), tree.status, tree.nodeCount, tree.time) -- success success 1
 
 A `UtilitySelector`, named `haylen.UtilitySelector` in messages, is the selector that [`ai.newUtilitySelector`](#ainewutilityselectoroptions) returns. Its inputs run on the Lua thread that asks for a score. Reading a member that it does not have raises `The type "haylen.UtilitySelector" has no member "<name>".`.
 
-### selector:choose(context, random, tolerance)
+### selector:choose(context, options)
 
-Scores every option and returns the name and the score of the chosen one, or `nil` when every option scores 0 or less. The `context` is any Lua value, such as the agent, and every input receives it.
+Scores every option and returns the name and the score of the chosen one, or `nil` when every option scores 0 or less. The `context` is any Lua value, such as the agent, and every input receives it. The optional table `options` makes the choice random, and any other key raises `Unknown option "<key>".`:
 
-- Without `random`, it chooses the best option, and an earlier option wins a tie.
-- With a [`Random`](math.md#random) from [`m.random`](math.md#mrandomseed), it picks at random among the options that score above 0 and at least `tolerance` times the best score. Each one has a chance that grows with its score, which makes agents less predictable. The number `tolerance` defaults to `0.9` and is clamped between `0` and `1`. So `1` keeps only the best options, and `0` keeps every option that scores above 0.
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `random` | [`Random`](math.md#random) | | The generator from [`m.random`](math.md#mrandomseed) that picks. |
+| `tolerance` | number | `0.9` | The share of the best score that an option needs at least to come up, clamped between `0` and `1`. So `1` keeps only the best options, and `0` keeps every option that scores above 0. |
+
+- Without options, it chooses the best option, and an earlier option wins a tie.
+- With them, it picks at random among the options that score above 0 and at least `tolerance` times the best score. Each one has a chance that grows with its score, which makes agents less predictable. Options without `random` raise `A choice at random needs the option "random", a generator of "m.random". Leave the options out to choose the best option.`.
 
 An input that returns something other than a number raises `A utility input must return a number, not <type>.`. A random choice among scores that are not finite, such as with a `weight` of `math.huge`, raises `Weights must be finite and not negative.`.
 
@@ -759,7 +764,7 @@ local brain = ai.newUtilitySelector({
     {name = 'rest', considerations = {{input = function(bot) return bot.tired end}}},
 })
 local rng = m.random(4)
-local name, score = brain:choose({boredom = 0.8, tired = 0.7}, rng, 0.8)
+local name, score = brain:choose({boredom = 0.8, tired = 0.7}, {random = rng, tolerance = 0.8})
 print(string.format('The bot chose %s with a score of %.2f.', name, score))
 ```
 
@@ -1075,7 +1080,7 @@ Takes `offset`, a `DVec3` such as `event.offset`, away from the place of every t
 | Property | Type | Meaning |
 | --- | --- | --- |
 | `time` | number | Read-only seconds that the updates added up. |
-| `count` | integer | Read-only number of targets the perception remembers. |
+| `size` | integer | Read-only number of targets the perception remembers. |
 | `forgetAfter` | number | The seconds a target stays remembered after its last stimulus. |
 | `maxRecords` | integer | The most targets the perception remembers. |
 

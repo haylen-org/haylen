@@ -48,8 +48,14 @@ class UtilitySelector final {
     // Returns the option with the best score, or nothing when every option scores zero. Earlier options win ties.
     [[nodiscard]] std::optional<Choice> choose() const;
 
-    // Picks at random, weighted by score, among the options that score above zero and at least `tolerance` times the best score, which makes agents less predictable. The tolerance is clamped to [0, 1], and nothing is returned when every option scores zero.
-    [[nodiscard]] std::optional<Choice> choose(math::Random& random, float tolerance);
+    // How a choice picks at random: the generator, and the share of the best score that an option needs at least to come up, which is clamped to [0, 1].
+    struct RandomChoice {
+        math::Random& random;
+        float tolerance = 0.9F;
+    };
+
+    // Picks at random, weighted by score, among the options that score above zero and near the best one, which makes agents less predictable. Nothing is returned when every option scores zero.
+    [[nodiscard]] std::optional<Choice> choose(const RandomChoice& choice);
 
     [[nodiscard]] const std::vector<Option>& getOptions() const noexcept {
         return options;

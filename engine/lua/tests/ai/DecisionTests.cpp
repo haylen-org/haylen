@@ -160,8 +160,9 @@ TEST_F(DecisionTest, ChoosesByUtility) {
     EXPECT_EQ(lua("bot.health = 20 local name, score = brain:choose(bot) return name .. ' ' .. string.format('%.3f', score)"), "flee 0.864");
     // Each of the two factors of the attack is made up for separately: 0.2 becomes 0.28 and 0.75 becomes 0.84375.
     EXPECT_EQ(lua("return string.format('%.3f', brain:score('flee', bot)) .. ' ' .. string.format('%.3f', brain:score(1, bot))"), "0.864 0.236");
-    EXPECT_EQ(lua("return brain:choose(bot, m.random(1), 1)"), "flee");
-    EXPECT_EQ(lua("bot.health = 100 local name, score = brain:choose(bot, m.random(1), 2) return name .. ' ' .. tostring(score > 0)"), "attack true");
+    EXPECT_EQ(lua("return brain:choose(bot, {random = m.random(1), tolerance = 1})"), "flee");
+    EXPECT_NE(lua("return brain:choose(bot, {tolerance = 1})").find("needs the option \"random\""), std::string::npos);
+    EXPECT_EQ(lua("bot.health = 100 local name, score = brain:choose(bot, {random = m.random(1), tolerance = 2}) return name .. ' ' .. tostring(score > 0)"), "attack true");
     EXPECT_EQ(lua("return table.concat(brain.options, ',')"), "attack,flee");
     EXPECT_EQ(lua("bot.health = 100 bot.distance = 200 return tostring(brain:choose(bot))"), "nil");
     EXPECT_NE(lua("brain:score('sleep', bot)").find("unknown option"), std::string::npos);
@@ -224,9 +225,9 @@ TEST_F(DecisionTest, NamesTheKindsOfNodesAndTheShapesOfCurvesThatPluginsAdd) {
     engine.getClient<haylen::ai::CurveShapesClient>().add("test.half", half.getClient(), test::Owners::make(engine));
 
     fixture.runLua("tree = ai.newBehaviorTree(ai.sequence({ai.node('test.marker', {mark = 'wall'}, {ai.action(function() return 'running' end)})}))");
-    EXPECT_EQ(lua("return tostring(tree:getValue('seen')) .. ' ' .. tree:tick(0)"), "nil running");
-    EXPECT_EQ(lua("return tree:getValue('seen')"), "wall");
-    EXPECT_EQ(lua("tree:setValue('seen', nil) return tostring(tree:getValue('seen'))"), "nil");
+    EXPECT_EQ(lua("return tostring(tree:get('seen')) .. ' ' .. tree:tick(0)"), "nil running");
+    EXPECT_EQ(lua("return tree:get('seen')"), "wall");
+    EXPECT_EQ(lua("tree:set('seen', nil) return tostring(tree:get('seen'))"), "nil");
     EXPECT_NE(lua("ai.newBehaviorTree(ai.node('test.missing'))").find("No kind of behavior node is named \"test.missing\"."), std::string::npos);
     EXPECT_NE(lua("ai.node('marker')").find("The kind of a node of a plugin is its name"), std::string::npos);
     EXPECT_NE(lua("ai.newBehaviorTree({kind = 'test.marker', fn = print})").find("Unknown option \"fn\"."), std::string::npos);

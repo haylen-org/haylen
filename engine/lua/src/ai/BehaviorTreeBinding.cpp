@@ -423,7 +423,7 @@ int BehaviorTreeBinding::setValue(lua_State* L) {
 }
 
 void BehaviorTreeBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("tick", &lua::Binding::native<&tick>).function("reset", &lua::Binding::native<&reset>).function("getValue", &lua::Binding::native<&getValue>).function("setValue", &lua::Binding::native<&setValue>).property("status", &lua::Binding::native<&getStatus>).property("time", &lua::Binding::native<&getTime>).property("nodeCount", &lua::Binding::native<&getNodeCount>).property("blackboard", &lua::Binding::native<&getBlackboard>, &lua::Binding::native<&setBlackboard>).install();
+    lua::ClassBuilder<Scripted>(L).function("tick", &lua::Binding::native<&tick>).function("reset", &lua::Binding::native<&reset>).function("get", &lua::Binding::native<&getValue>).function("set", &lua::Binding::native<&setValue>).property("status", &lua::Binding::native<&getStatus>).property("time", &lua::Binding::native<&getTime>).property("nodeCount", &lua::Binding::native<&getNodeCount>).property("blackboard", &lua::Binding::native<&getBlackboard>, &lua::Binding::native<&setBlackboard>).install();
 }
 
 void BehaviorTreeBinding::addFunctions(lua_State* L) {

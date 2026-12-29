@@ -196,21 +196,21 @@ TEST(UtilitySelectorTest, PicksTheOptionWithTheBestScore) {
     math::Random random(2);
     std::vector<int> picks(2);
     for (int pick = 0; pick < 200; ++pick) {
-        const std::optional<UtilitySelector::Choice> choice = selector.choose(random, 0.0F);
+        const std::optional<UtilitySelector::Choice> choice = selector.choose({.random = random, .tolerance = 0.0F});
         ASSERT_TRUE(choice.has_value());
         ++picks[choice->index];
     }
 
     EXPECT_GT(picks[attack], 0);
     EXPECT_GT(picks[flee], picks[attack]);
-    const std::optional<UtilitySelector::Choice> best = selector.choose(random, 1.0F);
+    const std::optional<UtilitySelector::Choice> best = selector.choose({.random = random, .tolerance = 1.0F});
     ASSERT_TRUE(best.has_value());
     EXPECT_EQ(best->index, flee);
 
     health = 100.0F;
     distance = 200.0F;
     EXPECT_FALSE(selector.choose().has_value());
-    EXPECT_FALSE(selector.choose(random, 0.5F).has_value());
+    EXPECT_FALSE(selector.choose({.random = random, .tolerance = 0.5F}).has_value());
     EXPECT_THROW(selector.add({.considerations = {{.input = [] { return 0.0F; }, .maximum = 0.0F}}}), std::invalid_argument);
 }
 

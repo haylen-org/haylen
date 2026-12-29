@@ -665,7 +665,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginScreen()
-        for index = 1, tail.count - 1 do
+        for index = 1, tail.size - 1 do
             local x1, y1 = tail:point(index)
             local x2, y2 = tail:point(index + 1)
             graphics2d.drawLine(x1, y1, x2, y2, 18 - index * 0.5, '#FF35B37E')

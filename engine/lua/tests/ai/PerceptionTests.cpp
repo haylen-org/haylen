@@ -36,10 +36,10 @@ TEST_F(PerceptionTest, RemembersStimuliAndTellsTheirChangesToItsListeners) {
 
     EXPECT_EQ(lua("return table.concat(heard, ', ')"), "perceived 4 hearing, perceived 9 touch");
     EXPECT_EQ(lua("local record = perception:find(4) return record.team .. ' ' .. tostring(record.position) .. ' ' .. record.strength .. ' ' .. record.age .. ' ' .. tostring(record.sensed)"), "2 Vec3(1.0, 2.0, 3.0) 0.5 0.5 false");
-    EXPECT_EQ(lua("return perception:strongest().target .. ' ' .. perception:strongest('hearing').target .. ' ' .. tostring(perception:strongest('sight')) .. ' ' .. perception.count .. ' ' .. #perception:records()"), "9 4 nil 2 2");
+    EXPECT_EQ(lua("return perception:strongest().target .. ' ' .. perception:strongest('hearing').target .. ' ' .. tostring(perception:strongest('sight')) .. ' ' .. perception.size .. ' ' .. #perception:records()"), "9 4 nil 2 2");
 
     EXPECT_EQ(lua("perception:update(0.6) return table.concat(heard, ', ')"), "perceived 4 hearing, perceived 9 touch, forgotten 4, forgotten 9");
-    EXPECT_EQ(lua("return perception.count .. ' ' .. string.format('%.1f', perception.time)"), "0 1.1");
+    EXPECT_EQ(lua("return perception.size .. ' ' .. string.format('%.1f', perception.time)"), "0 1.1");
 
     // The listeners end with their owner.
     EXPECT_EQ(lua("owner = nil collectgarbage() collectgarbage() perception:report({target = 1}) perception:update(0) return #heard"), "4");

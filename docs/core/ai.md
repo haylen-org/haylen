@@ -216,7 +216,7 @@ print(string.format('The pet chose to %s with a score of %.2f.', choice, score))
 
 A `minimum` above the `maximum` turns an input around, so a low energy maps near 1 for `sleep`. The score also corrects for the number of considerations, so an option with many facts does not lose only because it multiplies more factors.
 
-The best option always wins by default, which can make agents predictable. Pass a [`Random`](../lua-api/math.md#random) to [`selector:choose`](../lua-api/ai.md#selectorchoosecontext-random-tolerance) to pick among the options close to the best one instead, each with a chance that grows with its score. A seeded generator keeps that choice the same in every run, which helps replays and tests. The method [`selector:score`](../lua-api/ai.md#selectorscoreoption-context) gives the score of one option, which suits a debug readout that shows why an agent chose what it chose.
+The best option always wins by default, which can make agents predictable. Pass a [`Random`](../lua-api/math.md#random) to [`selector:choose`](../lua-api/ai.md#selectorchoosecontext-options) to pick among the options close to the best one instead, each with a chance that grows with its score. A seeded generator keeps that choice the same in every run, which helps replays and tests. The method [`selector:score`](../lua-api/ai.md#selectorscoreoption-context) gives the score of one option, which suits a debug readout that shows why an agent chose what it chose.
 
 ```lua
 local ai = require('haylen.ai')
@@ -229,7 +229,7 @@ local mind = ai.newUtilitySelector({
 local rng = m.random(7)
 local bot = {boredom = 0.75, calm = 0.7}
 
-print(mind:choose(bot, rng, 0.85))
+print(mind:choose(bot, {random = rng, tolerance = 0.85}))
 for _, name in ipairs(mind.options) do
     print(string.format('%s scores %.2f.', name, mind:score(name, bot)))
 end
@@ -351,7 +351,7 @@ local function newSoldier(x, y)
         },
         combat = {
             update = function(machine, dt)
-                local choice = combat:choose(soldier, rng, 0.9)
+                local choice = combat:choose(soldier, {random = rng})
                 if choice == 'shoot' then
                     soldier.ammo = soldier.ammo - 1
                 elseif choice == 'retreat' then

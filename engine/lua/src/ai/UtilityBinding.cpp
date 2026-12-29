@@ -182,13 +182,29 @@ int UtilityBinding::newSelector(lua_State* L) {
     return 1;
 }
 
-// Chooses with `choose(context)`, or at random among the options scoring at least `tolerance` times the best with `choose(context, random, tolerance)`, and returns the name and score of the choice or `nil`.
+std::optional<haylen::ai::UtilitySelector::RandomChoice> UtilityBinding::readChoice(lua_State* L, int index) {
+    const std::optional<lua::Options> options = lua::Options::find(L, index, {kChoiceFields});
+    if (!options) {
+        return std::nullopt;
+    }
+
+    if (!options->push("random")) {
+        throw std::invalid_argument("A choice at random needs the option \"random\", a generator of \"m.random\". Leave the options out to choose the best option.");
+    }
+
+    haylen::ai::UtilitySelector::RandomChoice choice{.random = lua::Userdata::check<haylen::math::Random>(L, -1)};
+    options->read("tolerance", choice.tolerance);
+    return choice;
+}
+
+// Chooses with `choose(context)`, or at random among the options scoring at least `tolerance` times the best with `choose(context, {random, tolerance})`, and returns the name and score of the choice or `nil`.
 int UtilityBinding::choose(lua_State* L) {
     Scripted& self = lua::Userdata::check<Scripted>(L, 1);
-    lua_settop(L, 4);
+    lua_settop(L, 3);
+    const std::optional<haylen::ai::UtilitySelector::RandomChoice> random = readChoice(L, 3);
     const CallerScope caller(self, L);
 
-    const std::optional<haylen::ai::UtilitySelector::Choice> choice = lua_isnil(L, 3) ? self.selector.choose() : self.selector.choose(lua::Userdata::check<haylen::math::Random>(L, 3), lua::Converter<float>::readOr(L, 4, 0.9));
+    const std::optional<haylen::ai::UtilitySelector::Choice> choice = random ? self.selector.choose(*random) : self.selector.choose();
     if (!choice) {
         lua_pushnil(L);
         return 1;

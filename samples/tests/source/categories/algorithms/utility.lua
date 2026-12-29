@@ -18,7 +18,7 @@ local brain = ai.newUtilitySelector({
     {name = 'eat', considerations = {{input = hunger, curve = {shape = 'logistic', slope = 10, shift = 0.6}}}},
     {name = 'work', weight = 0.7, considerations = {{input = tiredness, curve = {slope = -1, offset = 1}}}},
 })
-local task = brain:choose(villager, random, 0.85)  -- Picks among the options within 85 percent of the best.]]
+local task = brain:choose(villager, {random = random, tolerance = 0.85})  -- Picks among the options within 85 percent of the best.]]
 
 local kSpeed = 170
 -- The places stand in the corners of the village, each painted in a cell of the sheet `algorithms/places.png`, with spots around their front where villagers stand.
@@ -116,7 +116,7 @@ function Utility:live(villager, dt)
     villager.tiredness = m.saturate(villager.tiredness + dt * 0.025)
     villager.boredom = m.saturate(villager.boredom + dt * 0.045)
     if villager.task == nil then
-        villager.task = self.brain:choose(villager, self.random, 0.85) or 'work'
+        villager.task = self.brain:choose(villager, {random = self.random, tolerance = 0.85}) or 'work'
         villager.spot = self:freeSpot(villager)
     end
     local place = kPlaces[villager.task]

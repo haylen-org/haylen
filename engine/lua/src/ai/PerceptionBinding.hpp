@@ -62,7 +62,7 @@ class PerceptionBinding final {
     static int forget(lua_State* L);
     static int clear(lua_State* L);
     static int time(lua_State* L);
-    static int count(lua_State* L);
+    static int getSize(lua_State* L);
     static int getForgetAfter(lua_State* L);
     static int setForgetAfter(lua_State* L);
     static int getMaxRecords(lua_State* L);

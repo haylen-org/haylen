@@ -71,7 +71,7 @@ std::optional<UtilitySelector::Choice> UtilitySelector::choose() const {
 }
 
 // The scores take the buffer of the selector while they are in use, so an input that chooses with the same selector again gets a buffer of its own, and a choice that repeats allocates nothing.
-std::optional<UtilitySelector::Choice> UtilitySelector::choose(math::Random& random, float tolerance) {
+std::optional<UtilitySelector::Choice> UtilitySelector::choose(const RandomChoice& choice) {
     std::vector<float> scores = std::exchange(scoreBuffer, {});
     scores.clear();
     float highest = 0.0F;
@@ -80,19 +80,19 @@ std::optional<UtilitySelector::Choice> UtilitySelector::choose(math::Random& ran
         highest = std::max(highest, scores.back());
     }
 
-    const float threshold = highest * std::clamp(tolerance, 0.0F, 1.0F);
+    const float threshold = highest * std::clamp(choice.tolerance, 0.0F, 1.0F);
     for (float& value : scores) {
         value = value > 0.0F && value >= threshold ? value : 0.0F;
     }
 
-    std::optional<Choice> choice;
+    std::optional<Choice> chosen;
     if (std::ranges::any_of(scores, [](float value) { return value > 0.0F; })) {
-        const std::size_t index = random.weightedIndex(scores);
-        choice = Choice{index, scores[index]};
+        const std::size_t index = choice.random.weightedIndex(scores);
+        chosen = Choice{index, scores[index]};
     }
 
     scoreBuffer = std::move(scores);
-    return choice;
+    return chosen;
 }
 
 } // namespace haylen::ai

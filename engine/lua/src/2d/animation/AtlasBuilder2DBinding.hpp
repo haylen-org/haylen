@@ -37,7 +37,7 @@ class AtlasBuilder2DBinding final {
     static int addAtlas(lua_State* L);
     static int build(lua_State* L);
     static int buildAsync(lua_State* L);
-    static int count(lua_State* L);
+    static int getSize(lua_State* L);
 };
 
 } // namespace haylen::lua::animation2d
