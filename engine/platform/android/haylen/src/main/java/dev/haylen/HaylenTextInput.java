@@ -20,10 +20,15 @@ final class HaylenTextInput {
     private final HaylenEditText[] editors;
     private final HaylenAutofill autofill;
     private final HaylenEditMenu editMenu;
+    // Hands a press of the back button to the app.
+    private final Runnable back;
     private HaylenEditText active;
     private boolean keyboardShown;
+    // Whether the app hears a press of the back button once the engine let the field go.
+    private boolean handsBack;
 
-    HaylenTextInput(Context context, FrameLayout content) {
+    HaylenTextInput(Context context, FrameLayout content, Runnable back) {
+        this.back = back;
         AutofillManager manager = context.getSystemService(AutofillManager.class);
         autofill = manager != null ? new HaylenAutofill(context, manager) : null;
         if (autofill != null) {
@@ -107,9 +112,11 @@ final class HaylenTextInput {
         return active != null;
     }
 
-    // Lets the field being edited go, as the back button does, and returns whether a field was being edited.
+    // Lets the field being edited go, as the back button does, and returns whether a field was being edited. Over a keyboard that already hid, that changes nothing a person sees, so the app hears the press once the engine let the field go, as the screen of a native field hears it. The field hears it no more by then, so it keeps its text, which the escape key of a keyboard would take back.
     boolean dismiss() {
-        return active != null && active.dismiss();
+        boolean dismissed = active != null && active.dismiss();
+        handsBack = dismissed && !keyboardShown;
+        return dismissed;
     }
 
     // A keyboard that hides while a field edits, by its own button or for a change of the configuration such as a turn of the device, leaves the field editing, as it leaves a native field focused, and a change of the field shows it again.
@@ -145,6 +152,7 @@ final class HaylenTextInput {
             editMenu.hide();
         }
 
+        handsBack = false;
         HaylenEditText next = active == editors[0] ? editors[1] : editors[0];
         next.start(field);
 
@@ -168,6 +176,11 @@ final class HaylenTextInput {
 
         active.stop();
         active = null;
+
+        if (handsBack) {
+            handsBack = false;
+            back.run();
+        }
     }
 
     private void setFields(JSONArray fields) {

@@ -151,7 +151,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         HaylenFrameTransactions.attach(mSurfaceView);
         turnScreen = new HaylenTurnScreen(this, content);
         turnScreen.report(getResources().getConfiguration());
-        textInput = new HaylenTextInput(this, content);
+        textInput = new HaylenTextInput(this, content, HaylenActivity::nativeBack);
         HaylenTextInput.attach(textInput);
         splash.show();
         keyboardMotion = new HaylenKeyboardMotion(this, getWindow().getDecorView());
