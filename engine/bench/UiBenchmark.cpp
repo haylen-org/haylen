@@ -111,6 +111,7 @@ class UiBenchmark final {
         BenchmarkTable::printValue("  Frames of native views that the platform placed", std::to_string(nativeViews.placed));
         measureRows(engine, gpu);
         measureEditor(engine, gpu);
+        measureFolds(engine, gpu);
         measureMemory(engine);
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -224,6 +225,8 @@ class UiBenchmark final {
     static constexpr int kSettleFrames = 300;
     static constexpr float kFrameSeconds = 1.0F / 60.0F;
     static constexpr std::size_t kEditorLines = 100000;
+    static constexpr std::size_t kFoldedLines = 50000;
+    static constexpr std::size_t kBlockLines = 5;
     static constexpr int kOpenRuns = 10;
     static constexpr int kTypeFrames = 300;
     static constexpr int kSettingsSections = 8;
@@ -532,6 +535,63 @@ class UiBenchmark final {
         }
 
         BenchmarkTable::addRow("editor, type", gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+        plugin.unmount(*gui);
+        engine.frame(kFrameSeconds);
+    }
+
+    // Flings a code editor of functions and lets it rest, with every line open and with every function folded, which should cost the same.
+    static void measureFolds(core::Engine& engine, BenchmarkGpu& gpu) {
+        std::string source;
+        for (std::size_t index = 0; index < kFoldedLines; ++index) {
+            const std::size_t line = index % kBlockLines;
+            if (line == 0) {
+                source += std::format("function tide{}()\n", index);
+            } else if (line == kBlockLines - 1) {
+                source += "end\n";
+            } else {
+                source += std::format("    harbor:skiff({}, {})\n", index, line);
+            }
+        }
+
+        const core::Json editor{{"kind", "codeEditor"}, {"id", "editor"}, {"grow", 1}, {"value", std::move(source)}};
+        auto& plugin = engine.getService<ui::Ui>();
+        const std::shared_ptr<ui::Gui> gui = plugin.createGui({{"kind", "column"}, {"children", core::Json::array({editor})}}, ui::Placement::Screen);
+        plugin.mount(gui);
+        for (int frame = 0; frame < kSettleFrames; ++frame) {
+            engine.frame(kFrameSeconds);
+        }
+
+        const ui::Component* shown = gui->find("editor");
+        const math::Rect2D area = shown != nullptr ? shown->getBounds() : math::Rect2D{};
+        BenchmarkTable::printTitles("Code editor of 50000 lines", std::array{kColumns[0]});
+        for (const bool folded : {false, true}) {
+            const char* state = folded ? "folded" : "open";
+            if (folded) {
+                gpu.resetFrames();
+                gui->command(plugin.getContext(), "editor", "foldAll", core::Json::object());
+                timeFrame(engine, gpu);
+                BenchmarkTable::addRow("editor, first folded frame", gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+            }
+
+            gpu.resetFrames();
+            for (int frame = 0; frame < kFlingFrames; ++frame) {
+                fling(engine, area, frame % kFlingEvery, frame / kFlingEvery % 2 == 1);
+                timeFrame(engine, gpu);
+            }
+
+            BenchmarkTable::addRow(std::format("editor {}, scroll", state), gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+            for (int frame = 0; frame < kSettleFrames; ++frame) {
+                engine.frame(kFrameSeconds);
+            }
+
+            gpu.resetFrames();
+            for (int frame = 0; frame < kRestFrames; ++frame) {
+                timeFrame(engine, gpu);
+            }
+
+            BenchmarkTable::addRow(std::format("editor {}, rest", state), gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+        }
+
         plugin.unmount(*gui);
         engine.frame(kFrameSeconds);
     }
