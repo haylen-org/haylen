@@ -423,7 +423,7 @@ class AppleProjectTest:
         app = apple.app({"plugins": {"files": {}}})
         level = {
             "type": "fileType",
-            "platforms": ["ios", "macos"],
+            "platforms": ["ios", "catalyst", "macos"],
             "identifier": "com.example.level",
             "name": "Island level",
             "extensions": ["level"],
@@ -431,8 +431,8 @@ class AppleProjectTest:
             "role": "editor",
             "owned": True,
         }
-        picture = {"type": "fileType", "platforms": ["ios", "macos"], "identifier": "public.png", "name": "Picture", "extensions": ["png"], "mimeTypes": ["image/png"]}
-        apple.plugin(app, "files", {"platforms": ["ios", "macos"], "contributions": [level, picture]})
+        picture = {"type": "fileType", "platforms": ["ios", "catalyst", "macos"], "identifier": "public.png", "name": "Picture", "extensions": ["png"], "mimeTypes": ["image/png"]}
+        apple.plugin(app, "files", {"platforms": ["ios", "catalyst", "macos"], "contributions": [level, picture]})
 
         ios = AppleFixture.plist(apple.prepare(app), "Info.plist")
         assert ios["CFBundleDocumentTypes"] == [
@@ -449,6 +449,7 @@ class AppleProjectTest:
         macos = AppleFixture.plist(apple.prepare(app, "macos"), "Info.plist")
         assert len(macos["CFBundleDocumentTypes"]) == 2
         assert "LSSupportsOpeningDocumentsInPlace" not in macos
+        assert "LSSupportsOpeningDocumentsInPlace" not in AppleFixture.plist(apple.prepare(app, "catalyst"), "Info.plist")
 
     def test_the_build_of_the_app_is_the_project_version_and_its_version_the_marketing_version(self, apple):
         built = apple.prepare(apple.app({"version": "2.4.1", "build": 37}, "built"))

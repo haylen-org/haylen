@@ -796,7 +796,7 @@ An app opens the files of the types that the `fileType` contributions of its plu
 | Platform | How the type reaches the system | What the app receives |
 | --- | --- | --- |
 | iOS, iPadOS and visionOS | `CFBundleDocumentTypes` of the `Info.plist`, with `LSSupportsOpeningDocumentsInPlace` set to `false`, and the type in `UTExportedTypeDeclarations` when the app owns it or in `UTImportedTypeDeclarations` otherwise. | The copy in `Documents/Inbox` of the app that the system makes, which the scene of the app receives. |
-| Mac Catalyst | The same keys as iOS. | The copy of the file that the system makes, which the scene of the app receives. |
+| Mac Catalyst | The same keys as iOS without `LSSupportsOpeningDocumentsInPlace`, which Xcode refuses to turn off for an app of the Mac. | The file itself, which the scene of the app receives. |
 | macOS | `CFBundleDocumentTypes` with the declaration of the type, as on iOS. | The file itself, which the application delegate receives, since a Mac app reads the files that the person opens with it. |
 | Android | An intent filter of the `content` scheme and the MIME types of each type on `dev.haylen.HaylenLinkActivity` of the `haylen-links` library. | A copy in the folder `opened` of the cache of the app, which the link activity makes while the grant of the file lasts. |
 | Windows | The installer adds the class of the type, named after its identifier, with the command `"<app>.exe" --file "%1"`, lists it among the classes that open each extension and makes it the default of the extensions of a type that the app owns. The MSIX package declares a file type association with the same command. | The file itself, which a new process of the app hands to the one that runs, as it hands a link. |

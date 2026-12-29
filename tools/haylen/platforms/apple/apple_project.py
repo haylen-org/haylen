@@ -55,6 +55,9 @@ class AppleProject:
     INFO_PLIST = "Info.plist"
     ENTITLEMENTS = "App.entitlements"
     APPLICATION_GROUPS = "com.apple.security.application-groups"
+
+    # The targets whose apps open the files of the person where they lie, as every app of the Mac does.
+    OPENS_IN_PLACE = ("macos", "catalyst")
     PRIVACY = "PrivacyInfo.xcprivacy"
     BOOTSTRAP = ReleaseTool.BOOTSTRAP_FILE
     PACKAGE = "app"
@@ -225,7 +228,7 @@ class AppleProject:
         return layers
 
     def file_types(self) -> list[tuple[str, Mapping[str, object]]]:
-        """The document types and the type declarations of the `fileType` contributions, one layer for each type, which declares the type as exported when the app owns it and as imported otherwise. On the platforms of UIKit the system copies each file into the folder `Documents/Inbox` of the app, which then needs no access to the file in place."""
+        """The document types and the type declarations of the `fileType` contributions, one layer for each type, which declares the type as exported when the app owns it and as imported otherwise. On iOS, iPadOS and visionOS the system copies each file into the folder `Documents/Inbox` of the app, which then needs no access to the file in place, while an app of the Mac opens the file itself, which Xcode asks of it."""
         layers: list[tuple[str, Mapping[str, object]]] = []
         for contribution in self.project.of_type(CoreContributions.FILE_TYPE):
             file_type = FileType.read(contribution)
@@ -239,7 +242,7 @@ class AppleProject:
             declaration = {"UTTypeIdentifier": file_type.identifier, "UTTypeDescription": file_type.name, "UTTypeConformsTo": ["public.data"], "UTTypeTagSpecification": tags}
             declarations = "UTExportedTypeDeclarations" if file_type.owned else "UTImportedTypeDeclarations"
             values: dict[str, object] = {"CFBundleDocumentTypes": [document], declarations: [declaration]}
-            if self.target.folder != "macos":
+            if self.target.name not in AppleProject.OPENS_IN_PLACE:
                 values["LSSupportsOpeningDocumentsInPlace"] = False
             layers.append((AppleProject.origin(contribution), values))
         return layers
