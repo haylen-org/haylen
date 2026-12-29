@@ -70,9 +70,11 @@ std::shared_ptr<Context> Device::makeContext(Api flavour, const Surface& surface
     made->window = surface.gl;
     made->losses = surface.gl->getLossCount();
 
-    // A driver that hands over no programs, such as every browser, compiles them in every run.
+    // A driver that hands over no programs, such as every browser, or that refuses them afterwards compiles them in every run.
     const PipelineFile::Driver driver{.api = flavour, .adapter = std::format("{} {}", made->gl.getString(Gl::kVendor), made->gl.getString(Gl::kRenderer)), .version = made->gl.getString(Gl::kVersion)};
-    made->code.emplace(made->gl.getFeatures().programBinary ? options.pipelineCache : std::nullopt, driver);
+    const std::string renderer = made->gl.getString(Gl::kRenderer);
+    const bool refused = DriverIssues::find({.api = flavour, .renderer = renderer, .version = driver.version}, DriverIssues::Issue::RefusesKeptPrograms).has_value();
+    made->code.emplace(made->gl.getFeatures().programBinary && !refused ? options.pipelineCache : std::nullopt, driver);
     return made;
 }
 
@@ -176,6 +178,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> keptUniforms = DriverIssues::find(driver, DriverIssues::Issue::BindWrittenUniforms);
     const std::optional<std::string_view> invalidatesLost = DriverIssues::find(driver, DriverIssues::Issue::ClearUnneededContents);
     const std::optional<std::string_view> blocksLost = DriverIssues::find(driver, DriverIssues::Issue::NoBlockCopies);
+    const std::optional<std::string_view> programsRefused = DriverIssues::find(driver, DriverIssues::Issue::RefusesKeptPrograms);
     const std::optional<std::string_view> sampleClears = DriverIssues::find(driver, DriverIssues::Issue::ClearSamplesByDrawing);
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
@@ -189,7 +192,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
     const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, invalidatesLost, blocksLost, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, invalidatesLost, blocksLost, programsRefused, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }

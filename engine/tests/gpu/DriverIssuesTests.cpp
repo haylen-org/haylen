@@ -70,6 +70,7 @@ class DriverIssuesTest : public ::testing::Test {
             {.name = "BindWrittenUniforms", .issue = Issue::BindWrittenUniforms, .having = {olderAdreno}, .lacking = {updatedAdreno, adreno, translatorOfAngle}},
             {.name = "ClearUnneededContents", .issue = Issue::ClearUnneededContents, .having = {olderAdreno}, .lacking = {updatedAdreno, adreno, translatorOfAngle}},
             {.name = "NoBlockCopies", .issue = Issue::NoBlockCopies, .having = {translatorOfAngle}, .lacking = {translator, swiftShader, olderAdreno, adreno}},
+            {.name = "RefusesKeptPrograms", .issue = Issue::RefusesKeptPrograms, .having = {translatorOfAngle}, .lacking = {translator, swiftShader, olderAdreno, adreno}},
             {.name = "NoDepthLayers", .issue = Issue::NoDepthLayers, .having = {translator}, .lacking = {translatorOfAngle, swiftShader, adreno}},
             {.name = "ClearSamplesByDrawing", .issue = Issue::ClearSamplesByDrawing, .having = {translator, swiftShader}, .lacking = {translatorOfAngle, translatorInVulkan, adreno}},
             {.name = "MakeFloatDepthWithStencil", .issue = Issue::MakeFloatDepthWithStencil, .having = {translator, swiftShader}, .lacking = {newerSwiftShader, translatorOfAngle, translatorInVulkan, adreno}},

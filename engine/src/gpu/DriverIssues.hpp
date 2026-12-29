@@ -38,6 +38,8 @@ class DriverIssues final {
         ClearUnneededContents,
         // The blocks that a buffer holds do not reach every level of a layer, so no compressed format takes blocks from a buffer.
         NoBlockCopies,
+        // The driver hands over the code of its programs and refuses it afterwards, so the device keeps no programs between the runs of an app.
+        RefusesKeptPrograms,
         // The clears of a multisampled color attachment reach only one of its samples, so a pass clears a multisampled attachment by drawing.
         ClearSamplesByDrawing,
         // Textures filter without anisotropy, since the anisotropic filtering of the driver ignores the slopes that a shader gives a lookup.

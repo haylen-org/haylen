@@ -107,6 +107,12 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
         },
         {
             .api = Api::OpenGlEs,
+            .issue = Issue::RefusesKeptPrograms,
+            .renderer = "Android Emulator OpenGL ES Translator (ANGLE",
+            .reason = "The OpenGL ES translator of the Android emulator on ANGLE hands over the code of a program and links no program from it, in the same context and without a reason, which the arm64 image of Android 17 showed on macOS, so the device keeps no programs there and compiles them in every run.",
+        },
+        {
+            .api = Api::OpenGlEs,
             .issue = Issue::NoDepthLayers,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
             .version = "SwiftShader 4.0.0",
