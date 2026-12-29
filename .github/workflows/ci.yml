@@ -685,6 +685,7 @@ jobs:
         with:
           dependencies: port
           shaders: linux-debug
+          own-packages: "true"
           engine-packages: "true"
       - name: Take the Linux SDK
         uses: ./.github/actions/sdk
@@ -714,6 +715,7 @@ jobs:
         with:
           dependencies: port-sanitizer
           shaders: linux-debug
+          own-packages: "true"
           engine-packages: "true"
       - name: Port under ThreadSanitizer
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --port --sanitizer thread
