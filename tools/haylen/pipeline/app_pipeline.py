@@ -46,6 +46,7 @@ from haylen.sdk.host_tools import HostTools
 from haylen.sdk.sdk_builder import SdkBuilder
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
+from haylen.shaders.metal_libraries import MetalLibraries
 
 
 @dataclass(frozen=True)
@@ -134,7 +135,7 @@ class AppPipeline:
         backend = self.backend(product, Operation.PREPARE)
         self.check_environment(product)
         ToolAssets(self.context, product).update(product.package)
-        PackageAssets(self.context, self.content_tool(), self.model_tool(), product.primary.sdk).update(product.package)
+        self.update_assets(product)
         self.shader_packages().write(product)
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         prepared = backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
@@ -142,6 +143,14 @@ class AppPipeline:
             for note in EmptyRules.notes(product.app, product.package):
                 self.context.terminal.note(note)
         return prepared
+
+    def update_assets(self, product: ResolvedProduct) -> None:
+        """Brings the assets that the tooling makes for the package of a product up to date, with the Metal libraries of the shaders of the app and its plugins for the kind of device of an Apple product."""
+        content_tool = self.content_tool()
+        PackageAssets(self.context, content_tool, self.model_tool(), product.primary.sdk).update(product.package)
+        library = self.registry.target(product.target_name).metal_library
+        if library is not None:
+            MetalLibraries(self.context, content_tool.shader_features(product.app.folder)).update(product.package, library)
 
     def shader_packages(self) -> ShaderPackages:
         """The shader packages of 3D of products, which the content tool of an installed SDK of this machine writes and measures, or fails with the command that builds that SDK."""
@@ -158,6 +167,9 @@ class AppPipeline:
     def release_package(self, app_folder: Path, target_name: str, profile: str | None) -> ReleasePackage:
         """The package that `content build` makes the protected release of for a target: the product of the app for the target and the build profile in Release, with the shader packages of 3D that the content tool writes from the SDK of the target first, as a Release build does. It never builds an SDK and stops with the command that builds a missing one."""
         product = self.resolve(ProductRequest(app_folder, target_name, Configuration.RELEASE, Configuration.RELEASE, None, None, profile), build_sdk=False)
+        # The protected release brings the other assets of its package up to date itself.
+        if self.registry.target(product.target_name).metal_library is not None:
+            self.update_assets(product)
         self.shader_packages().write(product)
         return ReleasePackage.of(product)
 

@@ -59,12 +59,12 @@ class XcodeTools:
 
     @staticmethod
     def metal(process: Process, sdk: str) -> ToolStatus:
-        """The Metal toolchain, a component that Xcode downloads apart, with which the builds of the engine precompile the shaders of the renderer for an SDK of Xcode."""
+        """The Metal toolchain, a component that Xcode downloads apart, with which the builds of the engine and of apps precompile their shaders for an SDK of Xcode."""
         answer = XcodeTools.capture(process, ["xcrun", "-sdk", sdk, "metal", "--version"])
         if isinstance(answer, str):
             return ToolStatus(name="Metal toolchain", role=ToolStatus.Role.HOST, version=None, path=None, problem=answer)
         if answer.code != 0:
-            problem = f'Xcode has no Metal toolchain for the SDK "{sdk}", which precompiles the shaders of the engine. Install it with "xcodebuild -downloadComponent MetalToolchain".'
+            problem = f'Xcode has no Metal toolchain for the SDK "{sdk}", which precompiles the shaders of the engine and of apps. Install it with "xcodebuild -downloadComponent MetalToolchain".'
             return ToolStatus(name="Metal toolchain", role=ToolStatus.Role.HOST, version=None, path=None, problem=problem)
 
         # The compiler names its version in the first line and its folder in a line of its own.

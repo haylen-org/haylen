@@ -53,6 +53,11 @@ class ProductFolders:
         return self.root / "shaders"
 
     @property
+    def device_shaders(self) -> Path:
+        """The shader packages of the app and its plugins with the Metal libraries of the kind of device of an Apple product, by their package paths."""
+        return self.root / "device-shaders"
+
+    @property
     def package(self) -> Path:
         """The staged copy of the package, with every plugin at `plugins/<id>/`."""
         return self.root / "package"

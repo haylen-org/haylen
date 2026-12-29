@@ -1118,7 +1118,11 @@ The programs of the renderer itself never compile on Apple platforms. The Apple 
 
 Metal still turns each library into the code of the GPU when the renderer makes a pipeline, and caches that code too, so on the Mac a first launch keeps about 300 ms more than later ones. The cores of the Mac compile side by side and hide most of the cost of the sources. A device with fewer and slower cores, such as the A10X of the first Apple TV 4K or an older iPhone, compiles each source several times slower, which the libraries take out of its first launch. The libraries add about 290 KB to each Apple slice of the engine.
 
-The `.shader` files of an app still compile on the device. They are content of its package, which a protected release ships only encrypted and content updates replace, so the Metal device compiles them from their source on its queue of preparations, as the paragraphs above explain.
+The build of an app for an Apple platform gives the `.shader` files of the app and its plugins such libraries too, in Debug and in Release. A library belongs to one kind of device, so the build keeps the packages with their libraries in the folder of its product, `device-shaders/` of `build/apps/<app>-<hash>/<product>/`, and the import cache, which every target of the app shares, keeps them without. Three kinds of shaders still reach the device as source, which it compiles on its queue of preparations as the paragraphs above explain:
+
+- A shader that you edit while the app runs in development, which the development server pushes.
+- A shader of a content update, since one publication serves every kind of Apple device.
+- A shader package whose source the tooling does not have, such as one of a closed plugin. The build names each of them.
 
 A scene that loads its shaders in its `load` hook, with `assets.load`, `assets.loadAsync` or a [preload group](../lua-api/assets.md#preload-groups), lets them compile while it loads and its transition plays. On WebGL2 a program compiles when the first draw needs it, 15 to 60 ms each in Chrome and 224 ms for the 13 shaders of the test project. So a scene with many materials draws them once while it loads, such as behind its transition, to compile them before it shows.
 

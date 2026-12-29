@@ -1,3 +1,4 @@
+import dataclasses
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -114,6 +115,8 @@ class ProjectResolver:
         plugin_folders = {plugin.id: plugin.folder for plugin in resolved.plugins}
         kind = None if runtime is None else str(runtime.field("kind"))
         package = PackageLayout.of_app(app, plugin_folders, folders.shaders, folders.processed, ProjectResolver.converted(merged), kind, description.platform, AppPackage.loaded_files(merged))
+        if description.metal_library is not None:
+            package = dataclasses.replace(package, device_shaders=folders.device_shaders)
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
         settings, defaulted = ProjectResolver.settings(sections, self.registry.override_sections(), description.platform)
 

@@ -59,6 +59,12 @@ class XcodeTarget:
         """Whether the app shows a launch screen with the splash of `haylen.json`, which iOS, iPadOS, Mac Catalyst and tvOS do."""
         return self.folder in ("ios", "tvos")
 
+    @property
+    def metal_library(self) -> str:
+        """The kind of device whose Metal libraries the shaders of an app carry, as the shader compiler takes it: the Metal language of the target, the SDK of Xcode and the target of the libraries at the oldest system version of the engine, as the engine compiles its own."""
+        suffix = "-simulator" if self.simulator else "-macabi" if self.xcframework_variant == "maccatalyst" else ""
+        return f"{self.shader_languages[0]}={self.sdk},air64-apple-{self.xcframework_platform}{self.target.minimum_system_version}{suffix}"
+
     def default_architectures(self, host: str) -> tuple[str, ...]:
         """The architectures that a request without `--architecture` builds: the one of this Mac for what runs on it or on its simulators, and the one of devices otherwise."""
         architectures = tuple(self.target.architectures)
@@ -77,6 +83,7 @@ class XcodeTarget:
             requires=frozenset(),
             release_profile=XcodeTarget.RELEASE_PROFILE,
             description=self.description,
+            metal_library=self.metal_library,
         )
 
     def engine_target(self) -> EngineTarget:

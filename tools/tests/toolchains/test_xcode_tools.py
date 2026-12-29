@@ -82,4 +82,7 @@ class XcodeToolsTest:
 
         status = XcodeTools.metal(XcodeToolsTest.process(tmp_path), "macosx")
 
-        assert status.problem == 'Xcode has no Metal toolchain for the SDK "macosx", which precompiles the shaders of the engine. Install it with "xcodebuild -downloadComponent MetalToolchain".'
+        assert (
+            status.problem
+            == 'Xcode has no Metal toolchain for the SDK "macosx", which precompiles the shaders of the engine and of apps. Install it with "xcodebuild -downloadComponent MetalToolchain".'
+        )

@@ -18,6 +18,8 @@ class AppTarget:
     requires: frozenset[Capability]
     release_profile: str
     description: str
+    # The kind of device whose Metal libraries the shaders of an app carry, as the shader compiler takes it, or none for a target that draws without Metal.
+    metal_library: str | None = None
 
     @property
     def name(self) -> str:

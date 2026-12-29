@@ -79,7 +79,13 @@ class AppleBackend(PlatformBackend):
             return EnvironmentReport(tools=(), problems=(f'Xcode builds the apps of Apple platforms only on macOS, and this machine runs "{Host.system()}".',))
         apple = ApplePlatform.named(target.name)
         return EnvironmentReport(
-            tools=(XcodeTools.xcode(self.context.process), XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform), *XcodeTools.host_tools(self.context.process)), problems=()
+            tools=(
+                XcodeTools.xcode(self.context.process),
+                XcodeTools.sdk(self.context.process, apple.sdk, apple.xcode_platform),
+                XcodeTools.metal(self.context.process, apple.sdk),
+                *XcodeTools.host_tools(self.context.process),
+            ),
+            problems=(),
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:

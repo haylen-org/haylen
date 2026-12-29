@@ -280,7 +280,8 @@ class AppShaders:
             kinds = 'exactly one "@program" whose vertex shader is "haylen_vs" from "haylen/material.glsl", "haylen_output3d_vs" from "haylen/3d/output3d.glsl" or "haylen_post3d_vs" from "haylen/3d/post3d.glsl", include "haylen/3d/surface3d.glsl" for a surface of 3D or "haylen/3d/sky3d.glsl" for a sky of 3D, include "haylen/3d/raw3d.glsl" and declare the program "raw3d" for a raw shader of 3D, include "haylen/screen.glsl" and give every "@program" its vertex shader "screen_vs" for a simulation in textures, or declare programs of one compute stage each, such as "@program sort sort_cs", for a compute shader.'
             raise ShaderError(f"The shader `{Repository.shown(source)}`{owner} must declare {kinds}", path=path, line=0, problem=f"The shader must declare {kinds}")
 
-    def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str) -> None:
+    def compile(self, source: Path, output: Path, port_tool: Path | None, owner: str, path: str, library: str | None = None) -> None:
+        """Compiles a source into a package, with the Metal libraries of the kind of device that `library` names to the compiler, or nothing for a source that went away."""
         try:
             text = source.read_text(encoding="utf-8")
         except FileNotFoundError:
@@ -300,6 +301,7 @@ class AppShaders:
             *ShaderStages.app_arguments(self.context),
             *port,
             *without,
+            *(("--metal-library", library) if library is not None else ()),
         ]
         compiled = self.context.process.attempt(command, seconds=AppShaders.COMPILE_SECONDS)
         if compiled.code != 0:

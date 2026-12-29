@@ -51,6 +51,8 @@ class PackageLayout:
     models: Mapping[str, object] = MappingProxyType({})
     # The platform whose assets the package carries, whose texture formats the profiles of `textures` name, or none for a package without a target.
     platform: str | None = None
+    # The folder of the shader packages with the Metal libraries of the kind of device of an Apple product, which the package carries in place of those of the import cache, or none for every other package.
+    device_shaders: Path | None = None
 
     @staticmethod
     def of(folder: Path, plugins: Mapping[str, Path], lua: bool) -> PackageLayout:
@@ -207,11 +209,13 @@ class PackageLayout:
         return parts[0] != "plugins" or (len(parts) == 3 and parts[1] in self.plugins)
 
     def files(self) -> dict[str, Path]:
-        """Every file of the package by its package path, in the order of the paths, which a variant leaves out of the assets it does not keep: the files with the prepared assets of the platform in place of their sources and without the files that these replace, such as the buffer that a prepared `.gltf` file no longer reads. A variant that keeps an asset also keeps every file that the preparation of the asset wrote."""
+        """Every file of the package by its package path, in the order of the paths, which a variant leaves out of the assets it does not keep: the files with the prepared assets of the platform in place of their sources and without the files that these replace, such as the buffer that a prepared `.gltf` file no longer reads, and the shader packages of an Apple product with their Metal libraries. A variant that keeps an asset also keeps every file that the preparation of the asset wrote."""
         record = PreparedRecord.read(PreparedRecord.file(self.prepared))
         replaced = {path for entry in record.values() for path in entry["replaces"]}
         found = {relative: path for relative, path in self.unprepared().items() if FileSuffix.of(path) not in PackageLayout.CONVERTED and relative not in replaced}
         found |= PackageLayout.files_under(self.prepared)
+        if self.device_shaders is not None:
+            found |= PackageLayout.files_under(self.device_shaders)
         kept = {output for asset, entry in record.items() if self.keeps(asset) for output in entry["outputs"]}
         return {relative: path for relative, path in sorted(found.items()) if relative in kept or self.keeps(relative)}
 

@@ -44,6 +44,22 @@ class ApplePlatformTest:
         assert ApplePlatform.named("visionos-simulator").platform == "visionos"
         assert tuple(ApplePlatform.named("visionos-simulator").target.architectures) == ("arm64",)
 
+    @pytest.mark.parametrize(
+        ("name", "library"),
+        [
+            ("macos", "msl-macos=macosx,air64-apple-macos{macOS}"),
+            ("catalyst", "msl-ios=macosx,air64-apple-ios{catalyst}-macabi"),
+            ("ios", "msl-ios=iphoneos,air64-apple-ios{iOS}"),
+            ("ios-simulator", "msl-ios-simulator=iphonesimulator,air64-apple-ios{iOS}-simulator"),
+            ("tvos", "msl-ios=appletvos,air64-apple-tvos{tvOS}"),
+            ("visionos", "msl-ios=xros,air64-apple-xros{visionOS}"),
+            ("visionos-simulator", "msl-ios-simulator=xrsimulator,air64-apple-xros{visionOS}-simulator"),
+        ],
+    )
+    def test_the_shaders_of_an_app_take_the_metal_libraries_of_the_kind_of_device_of_the_target(self, apple, name, library):
+        versions = {**AppleSdk.MINIMUM_VERSIONS, "catalyst": ApplePlatform.named("catalyst").target.minimum_system_version}
+        assert apple.registry.target(name).metal_library == library.format(**versions)
+
     def test_a_request_builds_the_architectures_of_a_slice_that_it_names(self):
         simulator = ApplePlatform.of_slice("ios-simulator")
         assert ApplePort.architectures(simulator, None) == ("arm64", "x86_64")
