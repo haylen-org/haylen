@@ -283,6 +283,7 @@ The interface writes a few texts by itself, such as the commands of the edit men
 | `haylen.ui.listEnd` | `End of the list` | Screen readers read it for the free room of a `list` under its last row while they carry an item that the list takes. |
 | `haylen.ui.longPress` | `Long press` | Screen readers of iPhones, iPads, the Apple TV and the Vision Pro offer it as the name of the long press of an element. |
 | `haylen.ui.nextMonth` | `Next month` | Screen readers read it for a button of the calendar of a `datePicker`. |
+| `haylen.ui.nextYears` | `Next years` | Screen readers read it for a button of the years of a `datePicker`. |
 | `haylen.ui.noPreview` | `This file has no preview.` | A `filePreview` shows it under the name of a file whose type has no view. |
 | `haylen.ui.opacity` | `Opacity` | Screen readers read it for the opacity of the picker of a `colorField`. |
 | `haylen.ui.outputMirror` | `On the external display` | Screen readers read it on iPhones and iPads for the elements of another display. |
@@ -290,6 +291,7 @@ The interface writes a few texts by itself, such as the commands of the edit men
 | `haylen.ui.pagePosition` | `{page} of {count}` | Screen readers read it for the page of a `carousel` that shows. |
 | `haylen.ui.paste` | `Paste` | The edit menu of a text field shows it where the system has no edit menu. |
 | `haylen.ui.previousMonth` | `Previous month` | Screen readers read it for a button of the calendar of a `datePicker`. |
+| `haylen.ui.previousYears` | `Previous years` | Screen readers read it for a button of the years of a `datePicker`. |
 | `haylen.ui.remove` | `Remove` | Screen readers read it for the cross of a `chip`. |
 | `haylen.ui.saturation` | `Saturation` | Screen readers read it for the saturation of the picker of a `colorField`. |
 | `haylen.ui.selectAll` | `Select All` | The edit menu of a text field shows it where the system has no edit menu. |

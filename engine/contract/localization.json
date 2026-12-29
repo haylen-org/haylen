@@ -359,7 +359,8 @@
             {"name": "short", "documentation": "The date in numbers, such as `6/21/26`."},
             {"name": "medium", "documentation": "The date with the short name of its month, such as `Jun 21, 2026`."},
             {"name": "long", "documentation": "The date with the full name of its month, such as `June 21, 2026`."},
-            {"name": "full", "documentation": "The date with the name of its day, such as `Sunday, June 21, 2026`."}
+            {"name": "full", "documentation": "The date with the name of its day, such as `Sunday, June 21, 2026`."},
+            {"name": "month", "documentation": "The month with its year alone, such as `June 2026`, as the title of a calendar shows it."}
           ]
         },
         {

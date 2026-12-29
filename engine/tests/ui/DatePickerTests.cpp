@@ -127,6 +127,44 @@ TEST_F(DatePickerTest, PicksADayAndStepsThroughTheMonths) {
     EXPECT_TRUE(hasDrawnText("Dec 15, 2026"));
 }
 
+// The title writes the month and the year in the order of the language.
+TEST_F(DatePickerTest, WritesTheTitleInTheOrderOfTheLanguage) {
+    localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
+    catalog.add("ja", core::JsonReader(core::Json::object(), "locale/texts.json"));
+    catalog.setLanguage("ja");
+    auto gui = mountPicker(R"("value": "2026-12-21")");
+    openCalendar(*gui);
+    EXPECT_TRUE(hasDrawnText("2026年12月"));
+}
+
+// A press on the title shows the years, so a day of long ago takes a few presses, and a year at an end of the range opens on a month of the range.
+TEST_F(DatePickerTest, PicksAYearFromTheTitle) {
+    auto gui = mountPicker(R"("value": "2026-12-21", "minimum": "1920-01-01", "maximum": "2026-12-31")");
+    openCalendar(*gui);
+    pressElement("December 2026");
+    EXPECT_NE(findElement("2026").states & platform::AccessibilityElement::Selected, 0);
+    EXPECT_NE(findElement("2027").states & platform::AccessibilityElement::Disabled, 0);
+    EXPECT_NE(findElement("Next years").states & platform::AccessibilityElement::Disabled, 0);
+
+    pressElement("Previous years");
+    pressElement("Previous years");
+    pressElement("1980");
+    EXPECT_TRUE(hasDrawnText("December 1980"));
+    for (int step = 0; step < 6; ++step) {
+        pressElement("Previous month");
+    }
+
+    pressElement("Sunday, June 15, 1980");
+    EXPECT_EQ(findLastEvent("change").value.at("value"), "1980-06-15");
+    getUi().unmount(*gui);
+
+    auto later = mountPicker(R"("value": "2026-03-10", "minimum": "2024-06-05")");
+    openCalendar(*later);
+    pressElement("March 2026");
+    pressElement("2024");
+    EXPECT_TRUE(hasDrawnText("June 2024"));
+}
+
 // The days outside the range read as disabled and take no press, and the buttons of the months outside it do nothing.
 TEST_F(DatePickerTest, KeepsTheDaysOutsideTheRangeFromBeingPicked) {
     auto gui = mountPicker(R"("value": "2026-12-21", "minimum": "2026-12-10", "maximum": "2026-12-24")");

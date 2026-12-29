@@ -453,14 +453,14 @@ Writes a moment in Unix seconds, such as the value of `os.time()`, as a date, a 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `date` | string or `false` | `'medium'` | The style of the date: `'short'`, `'medium'`, `'long'`, or `'full'` with the day of the week. The value `false` leaves the date out. |
+| `date` | string or `false` | `'medium'` | The style of the date: `'short'`, `'medium'`, `'long'`, `'full'` with the day of the week, or `'month'`, the month with its year alone, such as `June 2026` or `2026年6月`. The value `false` leaves the date out. |
 | `time` | boolean | `false` | Whether to add the time after the date, in the clock of the language. |
 | `timeZoneOffset` | integer | the time zone of the device | A fixed offset from UTC in minutes, from `-1080` to `1080`. |
 | `language` | string | the current language | The language whose patterns and names to use. |
 
 The style `'short'` writes the date with numbers, and the longer styles write the names of the months and days of the language. The time follows the clock of the language, with 12 or 24 hours, such as `2:05 PM` in English and `14:05` in British English, and the language joins the date and the time.
 
-Another date style raises `The date of a date format must be "short", "medium", "long", "full" or false.`. A format with `date = false` and no `time` raises `A date format writes the date, the time or both. Give "date" a style or set "time" to true.`. An offset beyond 18 hours raises `A time zone offset runs from -1080 to 1080 minutes.`, and a moment that the offset moves past the range of 64-bit integers raises `The moment is too far from 1970 to shift by the time zone offset.`. A moment that is not finite or lies beyond the range of 64-bit integers raises `A moment to format is a finite number of seconds within the range of 64-bit integers.`. Without `timeZoneOffset`, a moment that the system cannot convert to the time zone of the device raises `The system cannot express the moment <seconds> in the time zone of the device.`.
+Another date style raises `The date of a date format must be "short", "medium", "long", "full", "month" or false.`. A format with `date = false` and no `time` raises `A date format writes the date, the time or both. Give "date" a style or set "time" to true.`. An offset beyond 18 hours raises `A time zone offset runs from -1080 to 1080 minutes.`, and a moment that the offset moves past the range of 64-bit integers raises `The moment is too far from 1970 to shift by the time zone offset.`. A moment that is not finite or lies beyond the range of 64-bit integers raises `A moment to format is a finite number of seconds within the range of 64-bit integers.`. Without `timeZoneOffset`, a moment that the system cannot convert to the time zone of the device raises `The system cannot express the moment <seconds> in the time zone of the device.`.
 
 ```lua
 local localization = require('haylen.localization')
@@ -553,7 +553,7 @@ end)
 | `A number to format must be finite.` | The function `localization.formatNumber` received NaN or an infinity. |
 | `The style of a number must be "decimal", "percent", "currency" or "compact".` | The function `localization.formatNumber` received another style. |
 | `Fraction digits run from 0 to 20, with the minimum not above the maximum.` | The fraction digits of `localization.formatNumber` are out of range. |
-| `The date of a date format must be "short", "medium", "long", "full" or false.` | The function `localization.formatDate` received another date style. |
+| `The date of a date format must be "short", "medium", "long", "full", "month" or false.` | The function `localization.formatDate` received another date style. |
 | `A time zone offset runs from -1080 to 1080 minutes.` | The function `localization.formatDate` received an offset beyond 18 hours. |
 | `The type of a list must be "and" or "or".` | The function `localization.formatList` received another type. |
 | `The plural rules need the method "<method>", which returns the plural category of a count, such as "one" or "other".` | The function `localization.addPluralRules` received rules without `select` or `selectOrdinal`. |

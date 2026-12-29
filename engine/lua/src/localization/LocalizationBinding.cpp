@@ -254,7 +254,7 @@ int LocalizationBinding::formatDate(lua_State* L) {
         } else if (!lua_isnil(L, -1)) {
             const std::optional<haylen::localization::FormatterClient::DateStyle> found = lua_type(L, -1) == LUA_TSTRING ? haylen::core::EnumNames<haylen::localization::FormatterClient::DateStyle>::fromName(lua_tostring(L, -1)) : std::nullopt;
             if (!found) {
-                throw std::runtime_error("The date of a date format must be \"short\", \"medium\", \"long\", \"full\" or false.");
+                throw std::runtime_error("The date of a date format must be \"short\", \"medium\", \"long\", \"full\", \"month\" or false.");
             }
 
             options.date = *found;

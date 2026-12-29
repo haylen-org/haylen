@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `264966b00e34dea114cbbb006fa7f351f2bfa7bb421f8e29ad23af7740d2a9dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `2e1bdf4a191f59d2550ca3b3069c7638e6449c29f5f1e2f55e17cb0c019e6923`.
 #pragma once
 
 #include <array>
@@ -40,6 +40,7 @@ class FormatterClient final {
         Medium,
         Long,
         Full,
+        Month,
     };
 
     // The time zone that a moment is written in.
@@ -286,7 +287,7 @@ template <> struct EnumNames<haylen::localization::FormatterClient::DateParts> :
 };
 
 template <> struct EnumNames<haylen::localization::FormatterClient::DateStyle> : EnumTable<haylen::localization::FormatterClient::DateStyle> {
-    static constexpr std::array<Entry, 4> kNames{{{"short", Value::Short}, {"medium", Value::Medium}, {"long", Value::Long}, {"full", Value::Full}}};
+    static constexpr std::array<Entry, 5> kNames{{{"short", Value::Short}, {"medium", Value::Medium}, {"long", Value::Long}, {"full", Value::Full}, {"month", Value::Month}}};
 };
 
 template <> struct EnumNames<haylen::localization::FormatterClient::TimeZone> : EnumTable<haylen::localization::FormatterClient::TimeZone> {

@@ -114,9 +114,10 @@ class CldrTables:
         months = calendar["months"]
         days = calendar["days"]
         month_keys = tuple(str(month) for month in range(1, 13))
-        patterns = [calendar["dateFormats"][style] for style in CldrTables.STYLES]
+        available = calendar["dateTimeFormats"]["availableFormats"]
+        patterns = [*(calendar["dateFormats"][style] for style in CldrTables.STYLES), available["yMMMM"]]
         time = calendar["timeFormats"]["short"]
-        joins = [calendar["dateTimeFormats"][style] for style in CldrTables.STYLES]
+        joins = [*(calendar["dateTimeFormats"][style] for style in CldrTables.STYLES), calendar["dateTimeFormats"]["long"]]
         for pattern in [*patterns, time]:
             CldrTables.check_pattern(locale, pattern)
         return {

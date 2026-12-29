@@ -33,9 +33,9 @@ struct Locale {
     std::string currency;
     std::vector<Compact> compact;
     std::map<std::string, std::string, std::less<>> currencies;
-    std::array<std::string, 4> dates;
+    std::array<std::string, 5> dates;
     std::string time;
-    std::array<std::string, 4> dateTimes;
+    std::array<std::string, 5> dateTimes;
     std::array<std::string, 12> months;
     std::array<std::string, 12> shortMonths;
     std::array<std::string, 12> standaloneMonths;

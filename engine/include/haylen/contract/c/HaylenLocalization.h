@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `9e0b5f8613917d5d2af9cda4f1a03f6e46abfa3f081625bf9fdbafdd4d9f1f25`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a7b559652f3f6c3342bfaa506fce30281e0f8202e7c6b940fe6218da95542712`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -32,7 +32,7 @@ enum HaylenLocalizationFormatterNumberStyle { HAYLEN_LOCALIZATION_FORMATTER_NUMB
 enum HaylenLocalizationFormatterDateParts { HAYLEN_LOCALIZATION_FORMATTER_DATE_PARTS_DATE = 0, HAYLEN_LOCALIZATION_FORMATTER_DATE_PARTS_TIME = 1, HAYLEN_LOCALIZATION_FORMATTER_DATE_PARTS_DATE_AND_TIME = 2 };
 
 // How a date is written.
-enum HaylenLocalizationFormatterDateStyle { HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_SHORT = 0, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_MEDIUM = 1, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_LONG = 2, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_FULL = 3 };
+enum HaylenLocalizationFormatterDateStyle { HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_SHORT = 0, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_MEDIUM = 1, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_LONG = 2, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_FULL = 3, HAYLEN_LOCALIZATION_FORMATTER_DATE_STYLE_MONTH = 4 };
 
 // The time zone that a moment is written in.
 enum HaylenLocalizationFormatterTimeZone { HAYLEN_LOCALIZATION_FORMATTER_TIME_ZONE_DEVICE = 0, HAYLEN_LOCALIZATION_FORMATTER_TIME_ZONE_OFFSET = 1 };

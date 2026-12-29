@@ -108,7 +108,7 @@ TEST_F(LocalizationFormatTest, FormatsAndPicksPluralFormsFromLua) {
     EXPECT_NE(fixture.lua("localization.formatNumber(1, {style = 'money'})").find("The style of a number must be \"decimal\", \"percent\", \"currency\" or \"compact\"."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatNumber(1, {digits = 2})").find("Unknown option \"digits\"."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatNumber(0 / 0)").find("A number to format must be finite."), std::string::npos);
-    EXPECT_NE(fixture.lua("localization.formatDate(0, {date = 'tiny'})").find("The date of a date format must be \"short\", \"medium\", \"long\", \"full\" or false."), std::string::npos);
+    EXPECT_NE(fixture.lua("localization.formatDate(0, {date = 'tiny'})").find("The date of a date format must be \"short\", \"medium\", \"long\", \"full\", \"month\" or false."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatDate(0, {date = false})").find("A date format writes the date, the time or both. Give \"date\" a style or set \"time\" to true."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatNumber(1, {style = 'currency', currency = 'euro'})").find("A currency is its ISO 4217 code of three capital letters, such as \"EUR\"."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatDate(0, {timeZoneOffset = 5000})").find("A time zone offset runs from -1080 to 1080 minutes."), std::string::npos);

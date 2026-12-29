@@ -415,15 +415,15 @@ ui.mount(ui.accordion{
 
 #### ui.carousel(properties)
 
-A carousel shows pages one at a time that slide sideways, such as a tutorial or a level picker. Each child is one page. A swipe or a drag of the pages changes the page, and so do the arrow buttons and the page dots. The arrows are round buttons of the theme, raised and bordered like the other buttons, and they draw above pages that fill the carousel. The page dots take the focus, and left and right turn the pages from there. The controls of the other pages stay out of navigation. A new page reports `change`, with the page number from 1 as `page`.
+A carousel shows pages one at a time that slide sideways, such as a tutorial or a level picker. Each child is one page. A quick flick or a drag past a fifth of the width changes the page, and so do the arrow buttons and the page dots. The arrows are round buttons of the theme, raised and bordered like the other buttons, and they draw above pages that fill the carousel. The page dots take the focus, and left and right turn the pages from there. The controls of the other pages stay out of navigation. A new page reports `change`, with the page number from 1 as `page`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `page` | integer from 1 to 1048576 | `1` | The page that shows. |
-| `loop` | boolean | `false` | Goes on from the last page to the first, and back. |
+| `loop` | boolean | `false` | Goes on from the last page to the first, and back, as if the pages stood in a ring: the first page slides in after the last one. |
 | `indicators` | boolean | `true` | Shows the page dots under the pages. Without them, the whole carousel takes the focus. |
 | `arrows` | boolean | `true` | Shows the arrow buttons on the sides. |
-| `interval` | number from 0 to 3600 | `0` | The seconds before the next page turns on its own, looping. The value `0` turns pages only when the player does. |
+| `interval` | number from 0 to 3600 | `0` | The seconds before the next page turns on its own, from the last page on to the first. The value `0` turns pages only when the player does. |
 
 ```lua
 local ui = require('haylen.ui')
@@ -1357,9 +1357,9 @@ end})
 
 #### ui.datePicker(properties)
 
-A date picker is a field that shows a date and opens a calendar of one month. The field writes the date in the pattern of the current language, such as `Dec 21, 2026` in English and `21.12.2026` in German, and writes it again when the language changes. The calendar names the month and the days in that language, and its weeks start on the first day of the language, such as Sunday in English and Monday in German. Its buttons step to the month before and after, and its days are a grid of six weeks. The date fills its day with the accent, and today wears a ring of the accent. The days before `minimum` and after `maximum` show as disabled and take no press, and the buttons do not step to a month without a day in the range. The calendar opens on the month of the date, or of today without one, held inside the range, with the focus on the date, today or the first day of the month, or on the nearest day of the range, so the keyboard, a gamepad and a remote move through the days at once. A press on a day picks it, closes the calendar and reports `change`, with the date in `value`.
+A date picker is a field that shows a date and opens a calendar of one month. The field writes the date in the pattern of the current language, such as `Dec 21, 2026` in English and `21.12.2026` in German, and writes it again when the language changes. The calendar names the month and the days in that language, and its weeks start on the first day of the language, such as Sunday in English and Monday in German. The title of the month and the numbers of the days are written as the language writes them, such as `December 2026` in English and `2026年12月` in Japanese. Its buttons step to the month before and after, and its days are a grid of six weeks. A press on the title shows the years in groups of 24, which the buttons step through, and a press on a year goes back to the days of the same month of that year, so a birthday is a few presses away. The date fills its day with the accent, and today wears a ring of the accent. The days before `minimum` and after `maximum` show as disabled and take no press, and the buttons do not step to a month without a day in the range. The calendar opens on the month of the date, or of today without one, held inside the range, with the focus on the date, today or the first day of the month, or on the nearest day of the range, so the keyboard, a gamepad and a remote move through the days at once. A press on a day picks it, closes the calendar and reports `change`, with the date in `value`.
 
-Dates are written as `'YYYY-MM-DD'`, from `'0001-01-01'` to `'9999-12-31'`, which sort as text in the order of time. The [calendar of `haylen.localization`](localization.md#calendars) gives the names, the first day and the patterns. Screen readers read the field as a box of choices whose value is the date as the field shows it. In the calendar, they read each day as a button with its full date, such as `Monday, December 21, 2026`, the date as selected and the days outside the range as disabled.
+Dates are written as `'YYYY-MM-DD'`, from `'0001-01-01'` to `'9999-12-31'`, which sort as text in the order of time. The [calendar of `haylen.localization`](localization.md#calendars) gives the names, the first day and the patterns. Screen readers read the field as a box of choices whose value is the date as the field shows it. In the calendar, they read each day as a button with its full date, such as `Monday, December 21, 2026`, the date as selected and the days outside the range as disabled, and the title as a button that is expanded while the years show.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1367,7 +1367,7 @@ Dates are written as `'YYYY-MM-DD'`, from `'0001-01-01'` to `'9999-12-31'`, whic
 | `minimum` | string | `''` | The first day that the person can pick, or empty for no first day. |
 | `maximum` | string | `''` | The last day that the person can pick, or empty for no last day. |
 | `placeholder` | text | `''` | What the field shows without a date. |
-| `dateStyle` | string | `'medium'` | How the field writes the date, `'short'`, `'medium'`, `'long'` or `'full'`, as [`localization.formatDate`](localization.md#localizationformatdateseconds-options) writes it. |
+| `dateStyle` | string | `'medium'` | How the field writes the date, `'short'`, `'medium'`, `'long'`, `'full'` or `'month'`, as [`localization.formatDate`](localization.md#localizationformatdateseconds-options) writes it. |
 
 A date that is no day of the calendar raises `The property "value" of a "datePicker" must be a date from "0001-01-01" to "9999-12-31" written as "YYYY-MM-DD", such as "2026-12-21", or empty.`, and the same sentence names `minimum` or `maximum` for them. A range whose end comes before its start raises `The property "maximum" of a "datePicker" must leave "maximum" on or after "minimum".`.
 

@@ -98,6 +98,10 @@ std::string_view Formatter::formatNumber(std::string_view language, double value
 
 std::string_view Formatter::formatDate(std::string_view language, std::int64_t seconds, const Client::DateOptions& options) {
     localization::FormatterRules::checkDate(options);
+    if (options.date == Client::DateStyle::Month && options.parts != Client::DateParts::Time) {
+        return cldr.formatDate(language, seconds, options);
+    }
+
     const int timeStyle = options.parts == Client::DateParts::Date ? kDateNone : kTimeShort;
     const int dateStyle = options.parts == Client::DateParts::Time ? kDateNone : toDateStyle(options.date);
     const std::wstring zone = toZone(options);

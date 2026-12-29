@@ -496,6 +496,48 @@ TEST_F(GameComponentTest, TurnsCarouselPages) {
     EXPECT_EQ(findLastEvent("change").value, (core::Json{{"page", 1}}));
 }
 
+// A quick flick turns a page that it barely moved, and one back the way it came leaves the page.
+TEST_F(GameComponentTest, TurnsACarouselWithAFlick) {
+    auto gui = mount(R"({"kind": "carousel", "id": "pages", "width": 800, "height": 400, "children": [{"kind": "label", "text": "One"}, {"kind": "label", "text": "Two"}, {"kind": "label", "text": "Three"}]})");
+    const math::Vec2 start = getBounds(*gui, "pages").getCenter();
+    // clang-format off
+    const auto flick = [&](std::initializer_list<float> places) {
+        using Type = platform::Event::Type;
+        touch(Type::TouchBegan, 1, start);
+        frames();
+        float last = 0.0F;
+        for (const float place : places) {
+            last = place;
+            touch(Type::TouchMoved, 1, start + math::Vec2{place, 0.0F});
+            frames();
+        }
+
+        touch(Type::TouchEnded, 1, start + math::Vec2{last, 0.0F});
+        frames(60);
+    };
+    // clang-format on
+    flick({-25.0F, -50.0F, -75.0F, -100.0F});
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"page", 2}}));
+
+    clearEvents();
+    flick({-60.0F, -120.0F, -180.0F, -240.0F, -210.0F, -170.0F, -130.0F, -90.0F});
+    EXPECT_EQ(countEvents("pages:change"), 0U);
+}
+
+// The first page of a carousel that loops slides in after the last one, as the app that turns the page by a timer sets it.
+TEST_F(GameComponentTest, SlidesACarouselAroundItsEnd) {
+    auto gui = mount(R"({"kind": "carousel", "id": "pages", "width": 800, "height": 400, "page": 4, "loop": true, "children": [{"kind": "label", "id": "p1", "text": "One"}, {"kind": "label", "id": "p2", "text": "Two"}, {"kind": "label", "id": "p3", "text": "Three"}, {"kind": "label", "id": "p4", "text": "Four"}]})");
+    frames(60);
+    const float rest = getBounds(*gui, "p4").x;
+    gui->set("pages", {{"page", 1}});
+    frames(4);
+    EXPECT_LT(getBounds(*gui, "p4").x, rest);
+    EXPECT_GT(getBounds(*gui, "p1").x, rest);
+    EXPECT_FALSE(getComponent(*gui, "p2").getDrawnFrame() == getUi().getContext().getFrame());
+    frames(60);
+    EXPECT_NEAR(getBounds(*gui, "p1").x, rest, 1.0F);
+}
+
 // The dot of the page that shows lights up, the first one on the first page.
 TEST_F(GameComponentTest, LightsTheDotOfTheShownPage) {
     auto gui = mount(R"({"kind": "carousel", "id": "pages", "width": 800, "height": 400, "children": [{"kind": "label", "text": "One"}, {"kind": "label", "text": "Two"}, {"kind": "label", "text": "Three"}]})");

@@ -9,7 +9,6 @@
 #include <string_view>
 #include <utility>
 
-#include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/localization/Calendar.hpp"
 #include "haylen/localization/FormatterRules.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -17,6 +16,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/accessibility/AccessibilityTree.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
@@ -120,6 +120,17 @@ DatePicker::Date DatePicker::getMonth(int step) const noexcept {
     return {.year = shownMonth.year + years, .month = (months % 12 + 12) % 12 + 1, .day = 1};
 }
 
+// The buttons step while a day lies that way that the range and the years of the field hold.
+bool DatePicker::isStepShown(int step) const noexcept {
+    if (!firstYear) {
+        return isMonthShown(getMonth(step));
+    }
+
+    const std::int64_t first = *firstYear + step * kYears;
+    const std::int64_t last = first + kYears - 1;
+    return last >= 1 && first <= kMaxYear && (!lowest || last >= lowest->year) && (!highest || first <= highest->year);
+}
+
 // The calendar is seven cells wide, each as tall as a control, with a row of the title and its buttons over a row of the names of the days and six weeks of days.
 math::Vec2 DatePicker::measureCalendar(Context& context) const {
     const float cell = context.getMetric(Theme::Metric::ControlHeight);
@@ -145,6 +156,36 @@ math::Rect2D DatePicker::getDayRect(const Places& places, int slot) const noexce
     const float column = static_cast<float>(slot % kWeekDays);
     const float row = static_cast<float>(slot / kWeekDays);
     return {places.days.x + column * places.cell, places.days.y + row * places.cell, places.cell, places.cell};
+}
+
+math::Rect2D DatePicker::getYearRect(const Places& places, int slot) const noexcept {
+    const float width = places.days.width / static_cast<float>(kYearColumns);
+    const auto column = static_cast<float>(slot % kYearColumns);
+    const auto row = static_cast<float>(slot / kYearColumns);
+    return {places.days.x + column * width, places.days.y + row * places.cell, width, places.cell};
+}
+
+bool DatePicker::isYearShown(std::int64_t year) const noexcept {
+    return year >= 1 && year <= kMaxYear && (!lowest || year >= lowest->year) && (!highest || year <= highest->year);
+}
+
+DatePicker::Date DatePicker::getMonthOfYear(std::int64_t year) const noexcept {
+    Date month{.year = year, .month = shownMonth.month, .day = 1};
+    if (lowest && month.year == lowest->year) {
+        month.month = std::max(month.month, lowest->month);
+    }
+
+    if (highest && month.year == highest->year) {
+        month.month = std::min(month.month, highest->month);
+    }
+
+    return month;
+}
+
+// The years stand in fixed groups, so a year always has the same neighbors.
+void DatePicker::showYears(std::int64_t year) {
+    firstYear = (year - 1) / kYears * kYears + 1;
+    takesFocus = true;
 }
 
 // The day that takes the focus as the calendar opens, held inside the range, since a day outside it takes no focus.
@@ -193,7 +234,7 @@ void DatePicker::nameMonth(Context& context) {
     namedMonth = shownMonth;
     namesLanguage = language;
     const localization::FormatterClient& formatter = context.getFormatter();
-    monthName = formatter.getMonthName(language, shownMonth.month, localization::FormatterClient::Width::Long);
+    title = formatter.formatDate(language, toSeconds(shownMonth), {.parts = localization::FormatterClient::DateParts::Date, .date = localization::FormatterClient::DateStyle::Month, .timeZone = localization::FormatterClient::TimeZone::Offset});
     firstDay = static_cast<int>(formatter.getCalendar(language).firstDay);
     for (int column = 0; column < kWeekDays; ++column) {
         const auto weekday = static_cast<localization::FormatterClient::Weekday>((firstDay + column) % kWeekDays);
@@ -202,9 +243,25 @@ void DatePicker::nameMonth(Context& context) {
 
     const int count = localization::Calendar::getDaysInMonth(shownMonth.year, shownMonth.month);
     dayNames.resize(static_cast<std::size_t>(count));
+    dayNumbers.resize(static_cast<std::size_t>(count));
     for (int day = 1; day <= count; ++day) {
+        dayNumbers[static_cast<std::size_t>(day - 1)] = formatter.formatNumber(language, day, {.minimumFractionDigits = 0, .maximumFractionDigits = 0});
         const Date named{.year = shownMonth.year, .month = shownMonth.month, .day = day};
         dayNames[static_cast<std::size_t>(day - 1)] = formatter.formatDate(language, toSeconds(named), {.parts = localization::FormatterClient::DateParts::Date, .date = localization::FormatterClient::DateStyle::Full, .timeZone = localization::FormatterClient::TimeZone::Offset});
+    }
+}
+
+// The years take the digits of the language, without marks between their thousands.
+void DatePicker::nameYears(Context& context) {
+    const std::string_view language = localization::FormatterRules::resolveLanguage(context.getLanguage());
+    if (namedYear == firstYear && yearsLanguage == language) {
+        return;
+    }
+
+    namedYear = firstYear;
+    yearsLanguage = language;
+    for (int slot = 0; slot < kYears; ++slot) {
+        yearNames[static_cast<std::size_t>(slot)] = context.getFormatter().formatNumber(language, static_cast<double>(*firstYear + slot), {.minimumFractionDigits = 0, .maximumFractionDigits = 0, .grouping = false});
     }
 }
 
@@ -236,6 +293,7 @@ void DatePicker::render(Context& context, const math::Rect2D&) {
     if (state.clicked) {
         today = getToday();
         shownMonth = getOpeningMonth();
+        firstYear.reset();
         PopupField::open(context, popup);
     }
 
@@ -249,11 +307,12 @@ void DatePicker::render(Context& context, const math::Rect2D&) {
     followText(context);
 }
 
-// The buttons step through the months inside the range, and each day of the range is a button, while the days outside it are read as disabled and take no press. The focus starts on the date, on today or on the first day of the month, or on the day of the range nearest to it.
+// The title switches between the days of a month and the years, whose buttons step through the months or through the groups of years.
 std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
+    previousItem = 0;
+    nextItem = 0;
+    titleItem = 0;
     if (!popup.isShowing(context)) {
-        previousItem = 0;
-        nextItem = 0;
         return std::nullopt;
     }
 
@@ -261,32 +320,82 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
     const math::Vec2 size = measureCalendar(context);
     const std::optional<math::Rect2D> box = popup.begin(context, padding, size, getBounds(), size.x + padding * 2.0F);
     if (!box) {
-        previousItem = 0;
-        nextItem = 0;
         return std::nullopt;
     }
 
     context.blockPointer(popup.getFrame());
     const Places places = place(context, *box);
-    AccessibilityTree& tree = context.getAccessibility();
-    const bool appearing = popup.isAppearing();
+    const bool focusing = popup.isAppearing() || std::exchange(takesFocus, false);
+    drawButtons(context, places);
+    nameMonth(context);
+    drawTitle(context, places);
 
+    std::optional<Date> picked;
+    if (firstYear) {
+        nameYears(context);
+        takesFocus = takesFocus || focusing;
+        drawYears(context, places);
+    } else {
+        picked = drawDays(context, places, focusing);
+    }
+
+    DrawList& list = context.getFrameDrawList();
+    Painter painter(list);
+    paintCalendar(painter, context, places);
+    context.play(list);
+
+    if (picked) {
+        popup.close(context);
+    }
+
+    popup.end(context);
+    return picked;
+}
+
+void DatePicker::drawButtons(Context& context, const Places& places) {
     const std::array<std::pair<const math::Rect2D*, int>, 2> buttons{{{&places.previous, -1}, {&places.next, 1}}};
     for (const auto& [area, step] : buttons) {
-        const Date target = getMonth(step);
-        const bool enabled = isMonthShown(target);
+        const bool enabled = isStepShown(step);
         const char* label = step < 0 ? "##previous" : "##next";
         ItemStack::Id& item = step < 0 ? previousItem : nextItem;
         item = context.getId(label);
         if (enabled && Widgets::interact(context, *area, area->height * 0.5F, label).clicked) {
-            shownMonth = target;
+            if (firstYear) {
+                *firstYear += step * kYears;
+            } else {
+                shownMonth = getMonth(step);
+            }
+
             context.playSound(Theme::Sound::Step);
         }
 
-        tree.addPart(context, item, *area, Element::Role::Button, context.getText(step < 0 ? EngineTexts::Id::PreviousMonth : EngineTexts::Id::NextMonth), enabled ? 0 : Element::Disabled);
+        const EngineTexts::Id months = step < 0 ? EngineTexts::Id::PreviousMonth : EngineTexts::Id::NextMonth;
+        const EngineTexts::Id years = step < 0 ? EngineTexts::Id::PreviousYears : EngineTexts::Id::NextYears;
+        context.getAccessibility().addPart(context, item, *area, Element::Role::Button, context.getText(firstYear ? years : months), enabled ? 0 : Element::Disabled);
+    }
+}
+
+void DatePicker::drawTitle(Context& context, const Places& places) {
+    const Widgets::Interaction state = Widgets::interact(context, places.title, context.getMetric(Theme::Metric::ControlRadius), "##title");
+    titleItem = state.id;
+    titleState = state.state;
+    context.getAccessibility().addPart(context, state.id, places.title, Element::Role::Button, title, firstYear ? Element::Expanded : 0);
+    if (!state.clicked) {
+        return;
     }
 
-    nameMonth(context);
+    context.playSound(Theme::Sound::Toggle);
+    if (firstYear) {
+        firstYear.reset();
+        takesFocus = true;
+    } else {
+        showYears(shownMonth.year);
+    }
+}
+
+// Each day of the range is a button, while the days outside it are read as disabled and take no press. The focus starts on the date, on today or on the first day of the month, or on the day of the range nearest to it.
+std::optional<DatePicker::Date> DatePicker::drawDays(Context& context, const Places& places, bool focusing) {
+    AccessibilityTree& tree = context.getAccessibility();
     const int lead = getLeadingDays();
     const int count = localization::Calendar::getDaysInMonth(shownMonth.year, shownMonth.month);
     const int focusDay = getFocusDay();
@@ -303,7 +412,7 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
             const Widgets::Interaction cell = Widgets::interact(context, rect, rect.height * 0.5F, "##day");
             dayItems[index] = cell.id;
             dayStates[index] = cell.state;
-            if (appearing && day == focusDay) {
+            if (focusing && day == focusDay) {
                 Widgets::focusItem(context, cell.id, cell.bounds);
             }
 
@@ -319,26 +428,58 @@ std::optional<DatePicker::Date> DatePicker::drawCalendar(Context& context) {
         tree.addPart(context, dayItems[index], rect, Element::Role::Button, dayNames[index], states);
     }
 
-    DrawList& list = context.getFrameDrawList();
-    Painter painter(list);
-    paintCalendar(painter, context, places);
-    context.play(list);
-
-    if (picked) {
-        popup.close(context);
-    }
-
-    popup.end(context);
     return picked;
 }
 
-// The title names the month and its year, the arrows of the buttons point away from the title, and the names of the days start from the first day of the language.
+// A year that the person picks shows its days again, and the focus starts on the year of the month that shows.
+void DatePicker::drawYears(Context& context, const Places& places) {
+    const std::int64_t first = *firstYear;
+    const bool focusing = std::exchange(takesFocus, false);
+    dayItems.assign(kYears, 0);
+    dayStates.assign(kYears, InteractionState{});
+    for (int slot = 0; slot < kYears; ++slot) {
+        const std::int64_t year = first + slot;
+        if (year > kMaxYear) {
+            break;
+        }
+
+        const math::Rect2D rect = context.mirror(getYearRect(places, slot), places.days);
+        const bool pickable = isYearShown(year);
+        const auto index = static_cast<std::size_t>(slot);
+        context.pushId(static_cast<int>(year));
+        if (pickable) {
+            const Widgets::Interaction cell = Widgets::interact(context, rect, rect.height * 0.5F, "##year");
+            dayItems[index] = cell.id;
+            dayStates[index] = cell.state;
+            if (focusing && year == shownMonth.year) {
+                Widgets::focusItem(context, cell.id, cell.bounds);
+            }
+
+            if (cell.clicked) {
+                shownMonth = getMonthOfYear(year);
+                firstYear.reset();
+                takesFocus = true;
+                context.playSound(Theme::Sound::Step);
+            }
+        } else {
+            dayItems[index] = context.getId("##year");
+        }
+
+        context.popId();
+        const std::uint8_t states = (year == shownMonth.year ? Element::Selected : 0) | (pickable ? 0 : Element::Disabled);
+        context.getAccessibility().addPart(context, dayItems[index], rect, Element::Role::Button, yearNames[index], states);
+    }
+}
+
+// The title names the month and its year as the language writes them, and the arrows of the buttons point away from it.
 void DatePicker::paintCalendar(Painter& painter, Context& context, const Places& places) const {
-    std::string& title = context.getFrameText();
-    title.append(monthName);
-    title.push_back(' ');
-    Typography::appendNumber(title, static_cast<double>(shownMonth.year), 0);
-    Typography::drawAligned(painter, context, Theme::Font::Body, places.title, context.getColor(Theme::Color::Text), title, Alignment::Center);
+    if (titleState.has(InteractionState::State::Pressed) || titleState.has(InteractionState::State::Hovered)) {
+        const Theme::Color fill = titleState.has(InteractionState::State::Pressed) ? Theme::Color::Pressed : Theme::Color::Hover;
+        Surfaces::fill(painter, places.title, context.getColor(fill), context.getMetric(Theme::Metric::ControlRadius));
+    }
+
+    Typography::drawAligned(painter, context, Theme::Font::Body, places.title, context.getColor(firstYear ? Theme::Color::Accent : Theme::Color::Text), title, Alignment::Center);
+    paintRing(painter, context, places.title, titleItem);
 
     const bool mirrored = context.isRightToLeft();
     const std::array<std::pair<const math::Rect2D*, ItemStack::Id>, 2> buttons{{{&places.previous, previousItem}, {&places.next, nextItem}}};
@@ -346,58 +487,83 @@ void DatePicker::paintCalendar(Painter& painter, Context& context, const Places&
         const auto& [area, item] = buttons[index];
         const bool backward = index == 0;
         const FocusDirection direction = backward != mirrored ? FocusDirection::Left : FocusDirection::Right;
-        const bool enabled = isMonthShown(getMonth(backward ? -1 : 1));
-        const math::Color color = context.getColor(enabled ? Theme::Color::Text : Theme::Color::TextDisabled);
+        const math::Color color = context.getColor(isStepShown(backward ? -1 : 1) ? Theme::Color::Text : Theme::Color::TextDisabled);
         Widgets::arrow(painter, context, area->getCenter(), area->height * 0.2F, direction, color);
         paintRing(painter, context, *area, item);
     }
 
+    // A press of this frame may switch between the days and the years, which draw in the next one.
+    if (firstYear && dayItems.size() == static_cast<std::size_t>(kYears)) {
+        paintYears(painter, context, places);
+    } else if (!firstYear && dayItems.size() == dayNumbers.size()) {
+        paintWeekdays(painter, context, places);
+        paintDays(painter, context, places);
+    }
+}
+
+// The names of the days start from the first day of the language.
+void DatePicker::paintWeekdays(Painter& painter, Context& context, const Places& places) const {
     const math::Color muted = context.getColor(Theme::Color::TextMuted);
     for (int column = 0; column < kWeekDays; ++column) {
         const math::Rect2D name = context.mirror({places.weekdays.x + places.cell * static_cast<float>(column), places.weekdays.y, places.cell, places.weekdays.height}, places.weekdays);
         Typography::drawAligned(painter, context, Theme::Font::Caption, name, muted, weekdayNames[static_cast<std::size_t>(column)], Alignment::Center);
     }
-
-    paintDays(painter, context, places);
 }
 
-// The date fills its circle with the accent, a day under the pointer or a press fills its circle with the color of the hover or the press, today wears a ring of the accent, and the days outside the range show disabled.
 void DatePicker::paintDays(Painter& painter, Context& context, const Places& places) const {
     const int lead = getLeadingDays();
-    const float ring = context.getMetric(Theme::Metric::BorderWidth) * 1.5F;
     for (std::size_t index = 0; index < dayItems.size(); ++index) {
         const int day = static_cast<int>(index) + 1;
         const Date shown{.year = shownMonth.year, .month = shownMonth.month, .day = day};
         const math::Rect2D rect = context.mirror(getDayRect(places, lead + day - 1), places.days);
         const math::Rect2D circle = rect.expanded(-rect.height * 0.08F);
-        const InteractionState& state = dayStates[index];
-        const bool selected = date == shown;
         const bool pickable = isPickable(shown);
-        if (selected) {
-            painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = circle, .color = context.getColor(Theme::Color::Accent)});
-        } else if (state.has(InteractionState::State::Pressed) || state.has(InteractionState::State::Hovered)) {
-            const Theme::Color fill = state.has(InteractionState::State::Pressed) ? Theme::Color::Pressed : Theme::Color::Hover;
-            painter.drawShape({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = circle, .color = context.getColor(fill)});
-        }
-
-        if (shown == today && !selected) {
-            painter.drawOutline(circle, circle.height * 0.5F, ring, context.getColor(Theme::Color::Accent));
-        }
-
-        Theme::Color ink = Theme::Color::Text;
-        if (selected) {
-            ink = Theme::Color::OnAccent;
-        } else if (!pickable) {
-            ink = Theme::Color::TextDisabled;
-        }
-
-        std::string& number = context.getFrameText();
-        Typography::appendNumber(number, static_cast<double>(day), 0);
-        Typography::drawAligned(painter, context, Theme::Font::Body, rect, context.getColor(ink), number, Alignment::Center);
+        const Theme::Color ink = paintCell(painter, context, circle, dayStates[index], date == shown, shown == today, pickable);
+        Typography::drawAligned(painter, context, Theme::Font::Body, rect, context.getColor(ink), dayNumbers[index], Alignment::Center);
         if (pickable) {
             paintRing(painter, context, circle, dayItems[index]);
         }
     }
+}
+
+void DatePicker::paintYears(Painter& painter, Context& context, const Places& places) const {
+    for (int slot = 0; slot < kYears; ++slot) {
+        const auto index = static_cast<std::size_t>(slot);
+        const std::int64_t year = *firstYear + slot;
+        if (year > kMaxYear) {
+            break;
+        }
+
+        const math::Rect2D rect = context.mirror(getYearRect(places, slot), places.days);
+        const math::Rect2D pill = rect.expanded(-rect.height * 0.08F);
+        const bool pickable = isYearShown(year);
+        const Theme::Color ink = paintCell(painter, context, pill, dayStates[index], year == shownMonth.year, year == today.year, pickable);
+        Typography::drawAligned(painter, context, Theme::Font::Body, rect, context.getColor(ink), yearNames[index], Alignment::Center);
+        if (pickable) {
+            paintRing(painter, context, pill, dayItems[index]);
+        }
+    }
+}
+
+// The picked one fills with the accent, one under the pointer or a press fills with the color of the hover or the press, the one of today wears a ring of the accent, and those outside the range show disabled.
+Theme::Color DatePicker::paintCell(Painter& painter, Context& context, const math::Rect2D& area, const InteractionState& state, bool selected, bool marked, bool pickable) const {
+    const float radius = area.height * 0.5F;
+    if (selected) {
+        Surfaces::fill(painter, area, context.getColor(Theme::Color::Accent), radius);
+    } else if (state.has(InteractionState::State::Pressed) || state.has(InteractionState::State::Hovered)) {
+        const Theme::Color fill = state.has(InteractionState::State::Pressed) ? Theme::Color::Pressed : Theme::Color::Hover;
+        Surfaces::fill(painter, area, context.getColor(fill), radius);
+    }
+
+    if (marked && !selected) {
+        painter.drawOutline(area, radius, context.getMetric(Theme::Metric::BorderWidth) * 1.5F, context.getColor(Theme::Color::Accent));
+    }
+
+    if (selected) {
+        return Theme::Color::OnAccent;
+    }
+
+    return pickable ? Theme::Color::Text : Theme::Color::TextDisabled;
 }
 
 // The rings of the focus paint over the calendar, since the layers of the field lie under its popup.

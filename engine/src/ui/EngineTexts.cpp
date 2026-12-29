@@ -42,6 +42,10 @@ std::optional<std::string_view> EngineTexts::findDefault(std::string_view key) n
         return "Previous month";
     case Id::NextMonth:
         return "Next month";
+    case Id::PreviousYears:
+        return "Previous years";
+    case Id::NextYears:
+        return "Next years";
     case Id::Color:
         return "Color";
     case Id::Saturation:

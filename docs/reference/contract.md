@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 533 of the contract.
+The engine follows version 534 of the contract.
 
 ## The context ai
 
@@ -9755,6 +9755,7 @@ How a date is written.
 | `medium` | The date with the short name of its month, such as `Jun 21, 2026`. |
 | `long` | The date with the full name of its month, such as `June 21, 2026`. |
 | `full` | The date with the name of its day, such as `Sunday, June 21, 2026`. |
+| `month` | The month with its year alone, such as `June 2026`, as the title of a calendar shows it. |
 
 #### The enum `Formatter.TimeZone` of localization
 

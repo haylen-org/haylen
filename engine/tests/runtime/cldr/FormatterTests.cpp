@@ -122,6 +122,9 @@ TEST_F(CldrFormatterTest, WritesDatesAndTimesInTheStylesOfALanguage) {
     EXPECT_EQ(date("pt-BR", Client::DateParts::Date, Client::DateStyle::Long), "13 de outubro de 2026");
     EXPECT_EQ(date("ru", Client::DateParts::Date, Client::DateStyle::Long), "13 октября 2026\u202Fг.");
     EXPECT_EQ(date("ja", Client::DateParts::Date, Client::DateStyle::Long), "2026年10月13日");
+    EXPECT_EQ(date("en", Client::DateParts::Date, Client::DateStyle::Month), "October 2026");
+    EXPECT_EQ(date("ja", Client::DateParts::Date, Client::DateStyle::Month), "2026年10月");
+    EXPECT_EQ(date("ru", Client::DateParts::Date, Client::DateStyle::Month), "октябрь 2026\u202Fг.");
     EXPECT_EQ(date("ko", Client::DateParts::Time), "오후 2:05");
     EXPECT_EQ(date("ar", Client::DateParts::Date, Client::DateStyle::Long), "13 أكتوبر 2026");
 
