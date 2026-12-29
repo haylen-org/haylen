@@ -28,6 +28,8 @@ class PackageLayout:
     IGNORED = frozenset({".DS_Store"})
     # The suffixes of the images that the build of an app converts into the textures beside them, which the package carries instead, since no device reads them.
     CONVERTED = frozenset({".exr"})
+    # The suffix of the material graphs, which the package carries compiled when the tooling made them from the materials of a model.
+    GRAPH = ".materialgraph"
     # The suffix of the files beside assets that hold their ids, which the tooling joins into the index `ASSET_IDS` that the package carries instead.
     ID_SUFFIX = ".id"
     ASSET_IDS = "haylen-asset-ids.json"
@@ -213,7 +215,7 @@ class PackageLayout:
         record = PreparedRecord.read(PreparedRecord.file(self.prepared))
         replaced = {path for entry in record.values() for path in entry["replaces"]}
         found = {relative: path for relative, path in self.unprepared().items() if FileSuffix.of(path) not in PackageLayout.CONVERTED and relative not in replaced}
-        found |= PackageLayout.files_under(self.prepared)
+        found |= {relative: path for relative, path in PackageLayout.files_under(self.prepared).items() if FileSuffix.of(path) != PackageLayout.GRAPH}
         if self.device_shaders is not None:
             found |= PackageLayout.files_under(self.device_shaders)
         kept = {output for asset, entry in record.items() if self.keeps(asset) for output in entry["outputs"]}

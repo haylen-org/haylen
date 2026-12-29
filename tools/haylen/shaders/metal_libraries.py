@@ -32,8 +32,8 @@ class MetalLibraries:
         shared = hashlib.sha256(library.encode() + b"\0" + ShaderCompiler.identity(self.context)).hexdigest()
         kept = {}
         compiled = []
-        for source in AppShaders.sources(layout):
-            package = AppShaders.file_digest(AppShaders.output(layout, source))
+        for source, written in MetalLibraries.sources(layout):
+            package = AppShaders.file_digest(written)
             if package is None:
                 continue
             path = Path(str(layout.to_package(source))).with_suffix(MetalLibraries.SUFFIX).as_posix()
@@ -42,7 +42,7 @@ class MetalLibraries:
             if entry["package"] is None or record.get(path) != entry:
                 if not compiled:
                     self.context.terminal.step("Compiling the shaders of the app into Metal libraries")
-                prefix = next(prefix for prefix, shaders in folders if source.is_relative_to(shaders))
+                prefix = next((prefix for prefix, shaders in folders if source.is_relative_to(shaders)), "")
                 with StagedFiles.folder(folder) as staging:
                     staged = staging / output.name
                     self.shaders.compile(source, staged, None, AppShaders.owner(prefix), str(layout.to_package(source)), library)
@@ -56,6 +56,12 @@ class MetalLibraries:
         Folders.keep_only(folder, kept)
         self.note_missing(layout, kept)
         return compiled
+
+    @staticmethod
+    def sources(layout: PackageLayout) -> list[tuple[Path, Path]]:
+        """Every shader source of the app and its plugins and every material graph that the tooling made from a model, each with the package that it compiled into without libraries."""
+        graphs = sorted(layout.prepared.rglob(f"*{AppShaders.GRAPH}"))
+        return [*((source, AppShaders.output(layout, source)) for source in AppShaders.sources(layout)), *((graph, graph.with_suffix(MetalLibraries.SUFFIX)) for graph in graphs)]
 
     def note_missing(self, layout: PackageLayout, kept: dict[str, dict[str, str | None]]) -> None:
         """Names the shader packages of the content that go without libraries, since the tooling has no source of them."""

@@ -41,7 +41,7 @@ class AppShaders:
     RAW = re.compile(r"^\s*@include\s+haylen/3d/raw3d\.glsl\s*$", re.MULTILINE)
     RAW_PROGRAM = "raw3d"
     # The suffix of the material graphs, which declare no program, since the compiler writes the shader of their output.
-    GRAPH = ".materialgraph"
+    GRAPH = PackageLayout.GRAPH
     # The name of the shader tool among the host tools of the SDK of a port, whatever the suffix of its file, and the file of the SDK that names the shader languages of the port, the first of which the tool reads.
     PORT_TOOL = "port-shaders"
     PORT_FILE = Path("share") / "haylen" / "haylen-port.json"
@@ -314,12 +314,11 @@ class AppShaders:
     def graph_digest(self) -> str:
         """Hashes everything besides the text of a material graph that decides its package, for a graph that the tooling makes from another asset, such as the material of a model."""
         inputs = self.inputs_digest(AppShaders.library_files(), self.port_tool())
-        return hashlib.sha256(f"{inputs}:{','.join(self.features.left_out)}".encode()).hexdigest()
+        return hashlib.sha256(f"{inputs}:{','.join(self.features.left_out)}:{AppShaders.GRAPH}".encode()).hexdigest()
 
     def compile_graph(self, graph: Path, owner: str, path: str) -> None:
-        """Puts the package of a material graph that the tooling made in the place of the graph, whose owner and package path name it in a failure."""
+        """Writes the package of a material graph that the tooling made beside the graph, whose owner and package path name it in a failure. The graph stays, since an Apple product compiles the Metal libraries of its kind of device from it."""
         self.compile(graph, graph.with_suffix(".shader"), self.port_tool(), owner, path)
-        graph.unlink()
 
     def left_out(self, source: Path, owner: str, path: str) -> tuple[str, ...]:
         """The features of the shaders of 3D whose variants a source leaves out, none for a source of 2D. A material graph that names its `features` keeps only what they keep, and a name that is no feature of 3D, or that the features of the app leave out, stops the build. The compiler reports a graph that is no JSON and a list of anything but names."""

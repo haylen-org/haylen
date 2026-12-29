@@ -77,7 +77,10 @@ class AppModels:
                     options,
                     functools.partial(self.prepare, path, {path: models[path], **parts}, options),
                     parts=tuple(files[buffer] for buffer in buffers[path] if buffer in files),
-                    companions=(*([path + AppModels.BUFFER] if rewritten and FileSuffix.of(path) != ModelFormats.GLB else []), *(f"{path}.material-{place}.shader" for place in range(len(materials)))),
+                    companions=(
+                        *([path + AppModels.BUFFER] if rewritten and FileSuffix.of(path) != ModelFormats.GLB else []),
+                        *(f"{path}.material-{place}{suffix}" for place in range(len(materials)) for suffix in (".shader", AppShaders.GRAPH)),
+                    ),
                     replaces=tuple(buffer for buffer in buffers[path] if rewritten and buffer in files and buffer not in shared),
                 )
             )

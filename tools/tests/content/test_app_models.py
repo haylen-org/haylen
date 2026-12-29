@@ -166,7 +166,7 @@ class AppModelsTest:
         assert fixture.assets.update(layout) == ["content/models/rock.gltf"]
         assert fixture.taken() == [["models/rock.gltf", "--procedural-shaders", "--compress", "none"]]
         assert layout.files()["content/models/rock.gltf.material-0.shader"].read_text(encoding="utf-8") == "graph"
-        assert not list(layout.prepared.rglob("*.materialgraph"))
+        assert not [path for path in layout.files() if path.endswith(".materialgraph")]
         assert fixture.assets.update(layout) == []
 
         assert fixture.assets_with(ShaderFeatures(True, ("fog",))).update(layout) == ["content/models/rock.gltf"]

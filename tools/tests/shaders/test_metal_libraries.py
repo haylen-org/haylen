@@ -96,6 +96,20 @@ class MetalLibrariesTest:
         MetalLibrariesTest.update(fixture, layout, MetalLibrariesTest.TV)
         assert MetalLibrariesTest.GLOW not in layout.files()
 
+    def test_the_shader_that_the_tooling_made_from_the_material_of_a_model_carries_its_libraries_too(self, fixture):
+        layout = MetalLibrariesTest.layout(fixture, "tvos-release")
+        rock = "content/models/rock.glb.material-0"
+        graph = layout.prepared / f"{rock}.materialgraph"
+        graph.parent.mkdir(parents=True)
+        graph.write_text("{}", encoding="utf-8")
+        AppShaders(fixture.context, MetalLibrariesTest.FEATURES).compile_graph(graph, "", rock)
+
+        assert f"{rock}.materialgraph" in MetalLibrariesTest.update(fixture, layout, MetalLibrariesTest.TV)
+
+        files = layout.files()
+        assert MetalLibrariesTest.library(files[f"{rock}.shader"]) == MetalLibrariesTest.TV
+        assert f"{rock}.materialgraph" not in files
+
     def test_the_build_names_the_packages_whose_source_the_app_does_not_hold(self, fixture, tmp_path):
         layout = MetalLibrariesTest.layout(fixture, "tvos-release")
         AppShaders(fixture.context, MetalLibrariesTest.FEATURES).update(layout)
