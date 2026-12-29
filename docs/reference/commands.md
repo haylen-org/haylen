@@ -784,7 +784,7 @@ Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `confi
 ### engine test
 
 ```sh
-haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--run-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--engine-port] [--gltf] [--keep-going]
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--run-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--engine-port] [--gltf] [--shaders] [--keep-going]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -805,6 +805,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--dynamic-runtime` | With `--target web`, runs [the plugin library check](../tools/testing.md#the-plugin-library-check-of-the-web) instead of the other checks, whose page and whose editor load the engine part of a plugin at run time. The dynamic runtime comes from [`haylen sdk build`](#sdk-build) with `--dynamic-runtime`. |
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
 | `--engine-port` | Builds the engine with the test port and plays its app instead. |
+| `--shaders` | Runs [the check of the shaders with the compiler of Direct3D](../tools/testing.md#the-check-of-the-shaders-with-direct3d) instead, on Windows, without any other option and without a build of the engine. |
 | `--gltf` | Runs [the proof of glTF](../tools/testing.md#the-proof-of-gltf) instead, on this machine, with `--config` and `--graphics-api` alone. Its first run downloads the official sample models of glTF, more than a gigabyte, and their validator into `.tools/`. |
 | `--keep-going` | Lets the build before the tests go on after a failed source and name every one at its end, as [`engine build`](#engine-build) describes. A failed build runs no test. |
 
