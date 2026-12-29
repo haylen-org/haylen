@@ -224,7 +224,7 @@ TEST_F(ImageLibraryTest, LaysOutOnceForAPictureThatIsLongOnItsWay) {
         arrive = std::move(done);
     });
     // clang-format on
-    const core::ScopedConnection connection(getEngine().getAssets().addSource(source));
+    const core::ScopedConnection added(getEngine().getAssets().addSource(source));
     const auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "text": "Friends"}, {"kind": "image", "id": "late", "image": "icons/badge.svg"}]})");
     ASSERT_TRUE(getFixture().frameUntil([&] { return arrive != nullptr; }));
     frames(2);

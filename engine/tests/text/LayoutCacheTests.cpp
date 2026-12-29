@@ -20,7 +20,7 @@ namespace haylen::text {
 
 class LayoutCacheTest : public ::testing::Test {
   protected:
-    static constexpr Style kStyle{.size = 16.0F, .wrap = false};
+    const Style style{.size = 16.0F, .wrap = false};
 
     test::EngineFixture fixture;
     std::shared_ptr<Font> font = std::make_shared<TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::read("lilita-one-regular.ttf"));
@@ -32,24 +32,24 @@ TEST_F(LayoutCacheTest, KeepsABoundedRoomForLongTextsThatChange) {
     std::string log(2000, 'a');
     for (int frame = 0; frame < 200; ++frame) {
         log += 'b';
-        const std::shared_ptr<const Layout> shown = cache.layout(log, kStyle);
-        ASSERT_EQ(cache.layout(log, kStyle), shown);
+        const std::shared_ptr<const Layout> shown = cache.layout(log, style);
+        ASSERT_EQ(cache.layout(log, style), shown);
         ASSERT_LE(cache.getGlyphRoom(), LayoutCache::kMaxGlyphs);
     }
 
     const std::string book(LayoutCache::kMaxGlyphs + 1, 'a');
-    const std::shared_ptr<const Layout> shown = cache.layout(book, kStyle);
-    EXPECT_EQ(cache.layout(book, kStyle), shown);
+    const std::shared_ptr<const Layout> shown = cache.layout(book, style);
+    EXPECT_EQ(cache.layout(book, style), shown);
 
     // The next text takes none of the room of the long one, so the labels of a screen all stay.
     std::vector<std::pair<std::string, std::shared_ptr<const Layout>>> labels;
     for (int index = 0; index < 400; ++index) {
         const std::string label = "Label " + std::to_string(index);
-        labels.emplace_back(label, cache.layout(label, kStyle));
+        labels.emplace_back(label, cache.layout(label, style));
     }
 
     for (const auto& [label, layout] : labels) {
-        EXPECT_EQ(cache.layout(label, kStyle), layout) << label;
+        EXPECT_EQ(cache.layout(label, style), layout) << label;
     }
 
     EXPECT_LT(cache.getGlyphRoom(), LayoutCache::kMaxGlyphs / 4);

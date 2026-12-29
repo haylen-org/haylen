@@ -191,7 +191,7 @@ TEST_F(LongPressTest, NamesTheItemUnderThePress) {
         const math::Rect2D bounds = getBounds(*gui, "node");
         holdFinger({bounds.x + bounds.width * entry.share.x, bounds.y + bounds.height * entry.share.y});
         ASSERT_EQ(countEvents("node:longPress"), 1U);
-        EXPECT_EQ(findLastEvent("longPress").value.at("item"), entry.item);
+        EXPECT_EQ(findLastEvent("longPress").value.at("item").get<std::string>(), entry.item);
         EXPECT_EQ(countEvents("node:select") + countEvents("node:change"), 0U);
         EXPECT_TRUE(getUi().unmount(*gui));
         frames(2);
