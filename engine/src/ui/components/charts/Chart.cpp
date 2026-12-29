@@ -41,8 +41,8 @@ void Chart::describe(KindBuilder<Chart>& builder) {
     builder.event<Zoomed>();
     builder.custom<&Chart::readSeries, &Chart::writeSeries>("series", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
     builder.custom<&Chart::readLabels, &Chart::writeLabels>("labels", {.invalidation = Invalidation::kPaint});
-    builder.property<&Chart::minimum>("minimum", {.invalidation = Invalidation::kPaint, .minimum = -kMaxValue, .maximum = kMaxValue, .flags = inspectable});
-    builder.property<&Chart::maximum>("maximum", {.invalidation = Invalidation::kPaint, .minimum = -kMaxValue, .maximum = kMaxValue, .flags = inspectable});
+    builder.property<&Chart::minimum>("min", {.invalidation = Invalidation::kPaint, .minimum = -kMaxValue, .maximum = kMaxValue, .flags = inspectable});
+    builder.property<&Chart::maximum>("max", {.invalidation = Invalidation::kPaint, .minimum = -kMaxValue, .maximum = kMaxValue, .flags = inspectable});
     builder.property<&Chart::lineWidth>("lineWidth", {.invalidation = Invalidation::kPaint, .minimum = 0.5, .maximum = 32.0, .flags = {.animate = true, .inspect = true}});
     builder.property<&Chart::bins>("bins", {.invalidation = Invalidation::kPaint, .minimum = 1, .maximum = kMaxBins, .flags = inspectable});
     builder.property<&Chart::decimals>("decimals", {.invalidation = Invalidation::kPaint, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = inspectable});
@@ -55,7 +55,7 @@ void Chart::describe(KindBuilder<Chart>& builder) {
 // The ranges follow the values and the histograms count their samples again, and the values that the person inspects stay only while their slot or point remains.
 void Chart::completeProperties(const PropertyReader& reader) {
     if (minimum && maximum && *minimum >= *maximum) {
-        reader.fail(reader.has("maximum") ? "maximum" : "minimum", "must leave \"maximum\" greater than \"minimum\"");
+        reader.fail(reader.has("max") ? "max" : "min", "must leave \"max\" greater than \"min\"");
     }
 
     measureRanges();

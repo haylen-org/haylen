@@ -501,10 +501,10 @@ class Component {
         static constexpr std::string_view kName = "offsetChange";
 
         float offset = 0.0F;
-        float maximum = 0.0F;
+        float maxOffset = 0.0F;
 
         static void describe(core::TypeBuilder<OffsetChanged>& type) {
-            type.name("ComponentOffsetChanged").category(core::TypeDescriptor::Category::Event).field<&OffsetChanged::offset>("offset").field<&OffsetChanged::maximum>("maximum");
+            type.name("ComponentOffsetChanged").category(core::TypeDescriptor::Category::Event).field<&OffsetChanged::offset>("offset").field<&OffsetChanged::maxOffset>("maxOffset");
         }
     };
 

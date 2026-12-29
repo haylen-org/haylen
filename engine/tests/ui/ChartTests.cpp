@@ -279,7 +279,7 @@ TEST_F(ChartTest, ReportsProblemsOfTheSeriesAndTheRange) {
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": ["one"]}])"), "The property \"series\" of a \"chart\" gives the series \"a\" a value that is not a number from -1e30 to 1e30.");
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": [], "color": "green"}])"), "The property \"series\" of a \"chart\" gives the series \"a\" a color that is not a color such as \"#FF2E7D32\".");
     EXPECT_EQ(problem(R"("series": [{"id": "a", "values": [], "width": 2}])"), "Unknown key \"width\" in \"chart.series\".");
-    EXPECT_EQ(problem(R"("minimum": 5, "maximum": 5)"), "The property \"maximum\" of a \"chart\" must leave \"maximum\" greater than \"minimum\".");
+    EXPECT_EQ(problem(R"("min": 5, "max": 5)"), "The property \"max\" of a \"chart\" must leave \"max\" greater than \"min\".");
 }
 
 } // namespace haylen::ui

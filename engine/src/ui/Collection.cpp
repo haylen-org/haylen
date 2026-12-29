@@ -2549,7 +2549,7 @@ void Collection::report(Context& context) {
     }
 
     if (reportedOffset && *reportedOffset != offset && isListening(Notice::OffsetChange)) {
-        context.emit(*this, OffsetChanged{.offset = static_cast<float>(offset), .maximum = static_cast<float>(std::max(0.0, scroller->getMaximum() - refreshGap))});
+        context.emit(*this, OffsetChanged{.offset = static_cast<float>(offset), .maxOffset = static_cast<float>(std::max(0.0, scroller->getMaximum() - refreshGap))});
     }
 
     reportedOffset = offset;

@@ -400,7 +400,7 @@ void Scroll::report(Context& context) {
     }
 
     if (reportedOffset && *reportedOffset != offset && isListening(Notice::OffsetChange)) {
-        context.emit(*this, OffsetChanged{.offset = static_cast<float>(offset), .maximum = static_cast<float>(scroller.getMaximum())});
+        context.emit(*this, OffsetChanged{.offset = static_cast<float>(offset), .maxOffset = static_cast<float>(scroller.getMaximum())});
     }
 
     if (moving && !scrolling && isListening(Notice::ScrollEnd)) {

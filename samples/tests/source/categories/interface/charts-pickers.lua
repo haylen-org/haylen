@@ -12,7 +12,7 @@ ChartsPickers.code = [[
 ui.chart{axes = true, legend = true, labels = localization.monthNames({width = 'short'}), series = {
     {id = 'caught', type = 'area', values = caught}, {id = 'goal', values = goal}}, onZoom = report}
 ui.chart{series = {{id = 'weights', type = 'histogram', values = weights}}, bins = 12}
-ui.datePicker{value = '2026-12-21', minimum = '2026-12-01', maximum = '2027-02-28', onChange = report}
+ui.datePicker{value = '2026-12-21', min = '2026-12-01', max = '2027-02-28', onChange = report}
 ui.timePicker{value = '06:30', minuteStep = 15, onChange = report}]]
 
 ChartsPickers.hint = 'Point at a chart to read its values, and zoom it with the wheel or the trackpad. Open the date or the time of the voyage, and change the language to see the calendar and the clock of each language.'
@@ -56,7 +56,7 @@ function ChartsPickers:content()
         }),
         layout.section('Components "datePicker" and "timePicker"', {grow = 1, align = 'stretch',
             ui.label{text = 'The voyage leaves on'},
-            ui.datePicker{id = 'day', accessibilityLabel = 'The voyage leaves on', value = '2026-12-21', minimum = '2026-12-01', maximum = '2027-02-28', dateStyle = 'long', align = 'stretch', onChange = function(event)
+            ui.datePicker{id = 'day', accessibilityLabel = 'The voyage leaves on', value = '2026-12-21', min = '2026-12-01', max = '2027-02-28', dateStyle = 'long', align = 'stretch', onChange = function(event)
                 self:status(string.format('The voyage leaves on %s.', event.value))
             end},
             ui.label{text = 'At'},

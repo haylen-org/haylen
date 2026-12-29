@@ -46,7 +46,7 @@ class ScrollEventTest : public ::testing::Test, public test::UiFixture {
         EXPECT_LT(moved - names.begin(), end - names.begin());
         EXPECT_EQ(countEvents("area:scrollStart"), 1U);
         EXPECT_EQ(countEvents("area:scrollEnd"), 1U);
-        EXPECT_GT(findLastEvent("offsetChange").value.at("maximum").get<float>(), 0.0F);
+        EXPECT_GT(findLastEvent("offsetChange").value.at("maxOffset").get<float>(), 0.0F);
         EXPECT_EQ(findLastEvent("scrollEnd").value.at("offset"), findLastEvent("offsetChange").value.at("offset"));
     }
 };

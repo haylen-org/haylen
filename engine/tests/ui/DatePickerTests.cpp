@@ -139,7 +139,7 @@ TEST_F(DatePickerTest, WritesTheTitleInTheOrderOfTheLanguage) {
 
 // A press on the title shows the years, so a day of long ago takes a few presses, and a year at an end of the range opens on a month of the range.
 TEST_F(DatePickerTest, PicksAYearFromTheTitle) {
-    auto gui = mountPicker(R"("value": "2026-12-21", "minimum": "1920-01-01", "maximum": "2026-12-31")");
+    auto gui = mountPicker(R"("value": "2026-12-21", "min": "1920-01-01", "max": "2026-12-31")");
     openCalendar(*gui);
     pressElement("December 2026");
     EXPECT_NE(findElement("2026").states & platform::AccessibilityElement::Selected, 0);
@@ -158,7 +158,7 @@ TEST_F(DatePickerTest, PicksAYearFromTheTitle) {
     EXPECT_EQ(findLastEvent("change").value.at("value"), "1980-06-15");
     getUi().unmount(*gui);
 
-    auto later = mountPicker(R"("value": "2026-03-10", "minimum": "2024-06-05")");
+    auto later = mountPicker(R"("value": "2026-03-10", "min": "2024-06-05")");
     openCalendar(*later);
     pressElement("March 2026");
     pressElement("2024");
@@ -167,7 +167,7 @@ TEST_F(DatePickerTest, PicksAYearFromTheTitle) {
 
 // The days outside the range read as disabled and take no press, and the buttons of the months outside it do nothing.
 TEST_F(DatePickerTest, KeepsTheDaysOutsideTheRangeFromBeingPicked) {
-    auto gui = mountPicker(R"("value": "2026-12-21", "minimum": "2026-12-10", "maximum": "2026-12-24")");
+    auto gui = mountPicker(R"("value": "2026-12-21", "min": "2026-12-10", "max": "2026-12-24")");
     openCalendar(*gui);
     EXPECT_NE(findElement("Wednesday, December 9, 2026").states & platform::AccessibilityElement::Disabled, 0);
     EXPECT_NE(findElement("Previous month").states & platform::AccessibilityElement::Disabled, 0);
@@ -181,7 +181,7 @@ TEST_F(DatePickerTest, KeepsTheDaysOutsideTheRangeFromBeingPicked) {
 
     // A calendar without a date opens on the month of the range.
     getUi().unmount(*gui);
-    auto later = mountPicker(R"("minimum": "2090-03-12")");
+    auto later = mountPicker(R"("min": "2090-03-12")");
     openCalendar(*later);
     EXPECT_TRUE(hasDrawnText("March 2090"));
 
@@ -195,7 +195,7 @@ TEST_F(DatePickerTest, RefusesDatesThatAreNotWrittenAsADayOfTheCalendar) {
     const std::string written = "The property \"value\" of a \"datePicker\" must be a date from \"0001-01-01\" to \"9999-12-31\" written as \"YYYY-MM-DD\", such as \"2026-12-21\", or empty.";
     EXPECT_EQ(readError(R"("value": "2026-02-29")"), written);
     EXPECT_EQ(readError(R"("value": "21/12/2026")"), written);
-    EXPECT_EQ(readError(R"("minimum": "2026-12-24", "maximum": "2026-12-10")"), "The property \"maximum\" of a \"datePicker\" must leave \"maximum\" on or after \"minimum\".");
+    EXPECT_EQ(readError(R"("min": "2026-12-24", "max": "2026-12-10")"), "The property \"max\" of a \"datePicker\" must leave \"max\" on or after \"min\".");
     EXPECT_EQ(readError(R"("dateStyle": "tiny")").find("The property \"dateStyle\" of a \"datePicker\""), 0U);
 }
 

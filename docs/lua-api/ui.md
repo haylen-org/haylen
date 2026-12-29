@@ -242,10 +242,10 @@ A scroll reports these events, besides the ones of every kind, to a handler that
 | Event | Values | When |
 | --- | --- | --- |
 | `scrollStart` | `offset` (number) | The content starts to move, under a finger, a wheel, a trackpad or by itself, such as for `scrollTo`. |
-| `offsetChange` | `offset`, `maximum` (numbers) | The content moved, at most once per frame, also when the scroll bar or a script moves it at once. |
+| `offsetChange` | `offset`, `maxOffset` (numbers) | The content moved, at most once per frame, also when the scroll bar or a script moves it at once. |
 | `scrollEnd` | `offset` (number) | The content came to rest. |
 
-The value `offset` is the way from the start of the content in UI units, `0` at the start and `maximum` at the end. While the content bounces past an end, the offset lies below `0` or above `maximum`. The event `scroll` is another one: it is the wheel over any node.
+The value `offset` is the way from the start of the content in UI units, `0` at the start and `maxOffset` at the end. While the content bounces past an end, the offset lies below `0` or above `maxOffset`. The event `scroll` is another one: it is the wheel over any node.
 
 Across the other axis, the child stretches over the scroll within its size bounds, so a column with a `maxWidth` keeps that width on a wide screen. A child that sets its `align`, such as `'center'`, sits there instead. Some kinds fill the width they get elsewhere: `list`, `tree`, `table`, `accordion`, `carousel` and `splitter`. Inside a horizontal scroll they take the width of their content, and grids and splitters give each child its own width. An axis other than `'vertical'` or `'horizontal'` raises `The property "axis" of a "scroll" must be "vertical" or "horizontal".`.
 
@@ -1360,24 +1360,24 @@ end})
 
 #### ui.datePicker(properties)
 
-A date picker is a field that shows a date and opens a calendar of one month. The field writes the date in the pattern of the current language, such as `Dec 21, 2026` in English and `21.12.2026` in German, and writes it again when the language changes. The calendar names the month and the days in that language, and its weeks start on the first day of the language, such as Sunday in English and Monday in German. The title of the month and the numbers of the days are written as the language writes them, such as `December 2026` in English and `2026年12月` in Japanese. Its buttons step to the month before and after, and its days are a grid of six weeks. A press on the title shows the years in groups of 24, which the buttons step through, and a press on a year goes back to the days of the same month of that year, so a birthday is a few presses away. The date fills its day with the accent, and today wears a ring of the accent. The days before `minimum` and after `maximum` show as disabled and take no press, and the buttons do not step to a month without a day in the range. The calendar opens on the month of the date, or of today without one, held inside the range, with the focus on the date, today or the first day of the month, or on the nearest day of the range, so the keyboard, a gamepad and a remote move through the days at once. A press on a day picks it, closes the calendar and reports `change`, with the date in `value`.
+A date picker is a field that shows a date and opens a calendar of one month. The field writes the date in the pattern of the current language, such as `Dec 21, 2026` in English and `21.12.2026` in German, and writes it again when the language changes. The calendar names the month and the days in that language, and its weeks start on the first day of the language, such as Sunday in English and Monday in German. The title of the month and the numbers of the days are written as the language writes them, such as `December 2026` in English and `2026年12月` in Japanese. Its buttons step to the month before and after, and its days are a grid of six weeks. A press on the title shows the years in groups of 24, which the buttons step through, and a press on a year goes back to the days of the same month of that year, so a birthday is a few presses away. The date fills its day with the accent, and today wears a ring of the accent. The days before `min` and after `max` show as disabled and take no press, and the buttons do not step to a month without a day in the range. The calendar opens on the month of the date, or of today without one, held inside the range, with the focus on the date, today or the first day of the month, or on the nearest day of the range, so the keyboard, a gamepad and a remote move through the days at once. A press on a day picks it, closes the calendar and reports `change`, with the date in `value`.
 
 Dates are written as `'YYYY-MM-DD'`, from `'0001-01-01'` to `'9999-12-31'`, which sort as text in the order of time. The [calendar of `haylen.localization`](localization.md#calendars) gives the names, the first day and the patterns. Screen readers read the field as a box of choices whose value is the date as the field shows it. In the calendar, they read each day as a button with its full date, such as `Monday, December 21, 2026`, the date as selected and the days outside the range as disabled, and the title as a button that is expanded while the years show.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `value` | string | `''` | The date as `'YYYY-MM-DD'`, or empty for none. |
-| `minimum` | string | `''` | The first day that the person can pick, or empty for no first day. |
-| `maximum` | string | `''` | The last day that the person can pick, or empty for no last day. |
+| `min` | string | `''` | The first day that the person can pick, or empty for no first day. |
+| `max` | string | `''` | The last day that the person can pick, or empty for no last day. |
 | `placeholder` | text | `''` | What the field shows without a date. |
 | `dateStyle` | string | `'medium'` | How the field writes the date, `'short'`, `'medium'`, `'long'`, `'full'` or `'month'`, as [`localization.formatDate`](localization.md#localizationformatdateseconds-options) writes it. |
 
-A date that is no day of the calendar raises `The property "value" of a "datePicker" must be a date from "0001-01-01" to "9999-12-31" written as "YYYY-MM-DD", such as "2026-12-21", or empty.`, and the same sentence names `minimum` or `maximum` for them. A range whose end comes before its start raises `The property "maximum" of a "datePicker" must leave "maximum" on or after "minimum".`.
+A date that is no day of the calendar raises `The property "value" of a "datePicker" must be a date from "0001-01-01" to "9999-12-31" written as "YYYY-MM-DD", such as "2026-12-21", or empty.`, and the same sentence names `min` or `max` for them. A range whose end comes before its start raises `The property "max" of a "datePicker" must leave "max" on or after "min".`.
 
 ```lua
 local ui = require('haylen.ui')
 
-ui.mount(ui.datePicker{value = '2026-12-21', minimum = '2026-12-01', placeholder = 'Check-in', onChange = function(event)
+ui.mount(ui.datePicker{value = '2026-12-21', min = '2026-12-01', placeholder = 'Check-in', onChange = function(event)
     print('Check-in on ' .. event.value .. '.')
 end})
 ```
@@ -1549,7 +1549,7 @@ A chart draws series of numbers on a plot, such as the sales of each month with 
 - Points, the type `'scatter'`, stand where their own `x` and `y` place them, as dots a little wider than the lines.
 - A histogram counts its values, which are samples, into `bins` bins of equal width from its lowest to its highest sample, and draws each bin as a bar as tall as its count. Every histogram of a chart shares the same bins, and a histogram never mixes with series of other types.
 
-The plot reaches from the lowest to the highest value of every series, and holds zero when the chart has bars, areas or histograms, so they grow from a baseline in view, while lines and points alone fill the plot with their values. The properties `minimum` and `maximum` fix either end, and values past an end stop at it. With `axes`, the values take marks on round steps of 1, 2 or 5 times a power of ten up the plot, each with a line across the plot and its label on the side where the UI starts, and the slots take their `labels` along the bottom, as many as their room holds, while points and histograms take round numbers there. With `legend`, a line along the top shows a swatch of the color and the name of each series, which is its `text`, or its `id` without one.
+The plot reaches from the lowest to the highest value of every series, and holds zero when the chart has bars, areas or histograms, so they grow from a baseline in view, while lines and points alone fill the plot with their values. The properties `min` and `max` fix either end, and values past an end stop at it. With `axes`, the values take marks on round steps of 1, 2 or 5 times a power of ten up the plot, each with a line across the plot and its label on the side where the UI starts, and the slots take their `labels` along the bottom, as many as their room holds, while points and histograms take round numbers there. With `legend`, a line along the top shows a swatch of the color and the name of each series, which is its `text`, or its `id` without one.
 
 The person reads the values under the pointer. The mouse shows the values of the slot, the bin or the nearest point under it, a finger shows them while it holds the plot without moving it, and a tap keeps them shown once the pointer leaves, until a tap on the same place lets them go. They show as a line across the plot with a dot on each line and area, or a ring around a point, and the part `tooltip` beside it names the slot, with its label or its number counted from one, the bin with the values at its ends or the series of the point, and gives each value with at most `decimals` decimals and without the zeros that end them. The chart takes the focus, and left and right show the values of the slot, bin or point before or after, and move the plot to keep it in view. A press past the first or the last one moves the focus on. Screen readers read the chart as a picture whose label is its `text` and whose value is what the tooltip shows.
 
@@ -1561,8 +1561,8 @@ A chart fills the width it gets and is three theme `listRowHeight` tall, with a 
 | --- | --- | --- | --- |
 | `series` | list of series | empty | The series, at most 16. |
 | `labels` | list of texts | empty | The label of each slot, at most 10000, which the axis and the tooltip show. A slot without one shows its number. |
-| `minimum` | number | `0`, or the lowest value below it | The value at the bottom of the plot. |
-| `maximum` | number | `0`, or the highest value above it | The value at the top of the plot, which must be greater than `minimum`. |
+| `min` | number | `0`, or the lowest value below it | The value at the bottom of the plot. |
+| `max` | number | `0`, or the highest value above it | The value at the top of the plot, which must be greater than `min`. |
 | `lineWidth` | number from 0.5 to 32 | `2` | The width of the lines, which the dots of points take 3 times. |
 | `bins` | whole number from 1 to 1000 | `10` | The bins of the histograms. |
 | `decimals` | whole number | `2` | The most decimals of the values in the tooltip. |
@@ -1600,7 +1600,7 @@ The chart checks its series and keeps what it had when they are wrong:
 - A color that does not parse raises `The property "series" of a "chart" gives the series "<id>" a color that is not a color such as "#FF2E7D32".`.
 - An unknown key raises `Unknown key "<key>" in "chart.series".`, or in `"chart.series.points"` for a point.
 - More than 10000 labels raise `The property "labels" of a "chart" holds more than 10000 labels.`.
-- A `maximum` that is not greater than `minimum` raises `The property "maximum" of a "chart" must leave "maximum" greater than "minimum".`, or names `minimum` when only it changes.
+- A `max` that is not greater than `min` raises `The property "max" of a "chart" must leave "max" greater than "min".`, or names `min` when only it changes.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1939,7 +1939,7 @@ Indices count from 1 in every event.
 | `itemFocus` | `item`, `index` | The focus moved to another item of the collection. |
 | `visibleChange` | `first`, `last` | The indices of the first and last items in view changed. It reports at most once per frame. |
 | `scrollStart` | `offset` | The content starts to move, for a collection with a handler for it. |
-| `offsetChange` | `offset`, `maximum` | The content moved, at most once per frame, for a collection with a handler for it. The offset lies between `0` and `maximum`, and past them while the content bounces. |
+| `offsetChange` | `offset`, `maxOffset` | The content moved, at most once per frame, for a collection with a handler for it. The offset lies between `0` and `maxOffset`, and past them while the content bounces. |
 | `scrollEnd` | `offset`, `item` | Scrolling by the player or a `scrollTo` came to rest, with the first item in view whole. |
 | `endReached`, `startReached` | `count` | The items in view came within `endThreshold` items of the end or the start. It reports once per item count, so an app appends a page at a time. |
 | `refresh` | none | The finger let go of a pull past the theme `refreshDistance`. |
@@ -7743,7 +7743,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "min" of a "stepper" must not be greater than "max".` | Raised by `ui.stepper`, as its section explains. |
 | `The property "step" of a "stepper" must be greater than zero.` | Raised by `ui.stepper`, as its section explains. |
 | `The property "value" of a "datePicker" must be a date from "0001-01-01" to "9999-12-31" written as "YYYY-MM-DD", such as "2026-12-21", or empty.` | Raised by `ui.datePicker`, as its section explains. |
-| `The property "maximum" of a "datePicker" must leave "maximum" on or after "minimum".` | Raised by `ui.datePicker`, as its section explains. |
+| `The property "max" of a "datePicker" must leave "max" on or after "min".` | Raised by `ui.datePicker`, as its section explains. |
 | `The property "value" of a "timePicker" must be a time from "00:00" to "23:59" written as "HH:MM", such as "09:30", or empty.` | Raised by `ui.timePicker`, as its section explains. |
 | `The property "minuteStep" of a "timePicker" must divide 60, such as 5, 10 or 15.` | Raised by `ui.timePicker`, as its section explains. |
 | `The property "value" of a "keyCapture" must be a binding such as "key:space".` | Raised by `ui.keyCapture`, as its section explains. |
@@ -7760,7 +7760,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "series" of a "chart" gives the series "<id>" a color that is not a color such as "#FF2E7D32".` | Raised by `ui.chart`, as its section explains. |
 | `Unknown key "<key>" in "chart.series".` | Raised by `ui.chart`, as its section explains. |
 | `The property "labels" of a "chart" holds more than 10000 labels.` | Raised by `ui.chart`, as its section explains. |
-| `The property "maximum" of a "chart" must leave "maximum" greater than "minimum".` | Raised by `ui.chart`, as its section explains. |
+| `The property "max" of a "chart" must leave "max" greater than "min".` | Raised by `ui.chart`, as its section explains. |
 | `The property "expanded" of a "tree" must be a list of item ids.` | Raised by `ui.tree`, as its section explains. |
 | `The property "rows" of a "table" gives the row "<id>" <count> cells for <columns> columns.` | Raised by `ui.table`, as its section explains. |
 | `The property "rows" of a "table" must hold objects with an id and a list of cells.` | Raised by `ui.table`, as its section explains. |

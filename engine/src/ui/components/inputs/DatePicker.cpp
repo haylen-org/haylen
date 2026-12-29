@@ -34,8 +34,8 @@ void DatePicker::describe(KindBuilder<DatePicker>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("DatePicker").parts({"field", "popup"}).event<Changed>().event<Opened>().event<Closed>();
     builder.property<&DatePicker::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
-    builder.property<&DatePicker::minimum>("minimum", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.property<&DatePicker::maximum>("maximum", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&DatePicker::minimum>("min", {.invalidation = Invalidation::kPaint, .flags = inspected});
+    builder.property<&DatePicker::maximum>("max", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&DatePicker::placeholder>("placeholder", {.invalidation = measured});
     builder.choice<&DatePicker::dateStyle>("dateStyle", {.invalidation = measured, .flags = inspected});
 }
@@ -43,10 +43,10 @@ void DatePicker::describe(KindBuilder<DatePicker>& builder) {
 // The date and the ends of the range read again together, so an end never passes the other.
 void DatePicker::completeProperties(const PropertyReader& reader) {
     date = parse(reader, "value", value);
-    lowest = parse(reader, "minimum", minimum);
-    highest = parse(reader, "maximum", maximum);
+    lowest = parse(reader, "min", minimum);
+    highest = parse(reader, "max", maximum);
     if (lowest && highest && *lowest > *highest) {
-        reader.fail(reader.has("maximum") ? "maximum" : "minimum", "must leave \"maximum\" on or after \"minimum\"");
+        reader.fail(reader.has("max") ? "max" : "min", "must leave \"max\" on or after \"min\"");
     }
 }
 

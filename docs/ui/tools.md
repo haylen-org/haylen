@@ -188,7 +188,7 @@ A [`chart`](../lua-api/ui.md#uichartproperties) plots series of numbers, such as
 - A `scatter` series gives points with their own `x` and `y`, such as the time and the score of each run.
 - A `histogram` series gives samples, and the chart counts them into `bins` bars of equal width, such as how many runs ended within each band of times.
 
-The plot holds zero when bars, areas or histograms show, so they grow from a baseline in view, and otherwise fits the values, unless the app fixes `minimum` or `maximum`. The property `axes` adds round marks up the side and the labels of the slots along the bottom, and `legend` adds the names of the series along the top.
+The plot holds zero when bars, areas or histograms show, so they grow from a baseline in view, and otherwise fits the values, unless the app fixes `min` or `max`. The property `axes` adds round marks up the side and the labels of the slots along the bottom, and `legend` adds the names of the series along the top.
 
 The person reads the chart with every device. The mouse shows the values of the slot under it in a box beside a line across the plot, a finger shows them while it holds still, and a tap keeps them shown. With the focus, left and right step through the slots. The wheel and the trackpad zoom around the pointer and report `zoom`, and the zoomed plot moves sideways under the horizontal wheel, the trackpad and a finger. Only what shows paints, and a chart that nothing changes records nothing, so a profiler that feeds a chart every frame pays for one recording of its paint for each change.
 
