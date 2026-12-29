@@ -13,6 +13,10 @@ Contours.yaw = math.rad(-18)
 Contours.pitch = math.rad(14)
 Contours.bounds = m.box3d({-0.62, 0, -0.45}, {1.4, 1.9, 0.6})
 
+-- The boxes of the bear and of the gift with its hat, which the label of each one stays off.
+Contours.bear = m.box3d({-0.55, 0, -0.32}, {0.45, 1.65, 0.5})
+Contours.gift = m.box3d({0.58, 0, -0.35}, {1.38, 1.05, 0.45})
+
 Contours.lines = {{id = 'none', text = 'None'}, {id = 'thin', text = 'Thin'}, {id = 'medium', text = 'Medium'}, {id = 'thick', text = 'Thick'}}
 Contours.units = {{id = 'meters', text = 'Meters'}, {id = 'points', text = 'Points'}}
 Contours.bands = {{id = '1', text = '1'}, {id = '2', text = '2'}, {id = '3', text = '3'}, {id = '4', text = '4'}}
@@ -38,8 +42,8 @@ function Contours:enter()
     self:addBear(self:renderWorld())
     self:addGift(self:renderWorld())
     self:addHandle({id = 'paw', text = 'Paw', plane = 'wall', box = Contours.pawBox, size = 0.12, color = Test.warm, get = function() return self.paw end, set = function(point) self.paw = point end})
-    self:label({text = 'The line runs over the belly', at = m.vec3(-0.3, 0.55, 0.12), around = Contours.bounds, side = 'left'})
-    self:label({text = 'Hard edges, closed corners', at = m.vec3(1.25, 0.35, 0.2), around = Contours.bounds})
+    self:label({text = 'The line runs over the belly', at = m.vec3(-0.18, 0.38, 0.22), around = Contours.bear, side = 'left'})
+    self:label({text = 'Hard edges, closed corners', at = m.vec3(1.25, 0.35, 0.2), around = Contours.gift})
     self:showMaterial()
     self:frame({
         hint = 'Each part draws once more in ink, its back faces moved out along its normals, so the depth of the scene hides and shows the line like any surface. A width in meters thins as the camera moves away, and one in points stays the same.',

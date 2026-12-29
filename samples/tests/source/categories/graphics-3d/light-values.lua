@@ -20,6 +20,12 @@ LightValues.kelvins = {2000, 6500, 15000}
 LightValues.lampIntensity = 6
 LightValues.white = 6500
 
+-- The radius of the bulbs, of the balls and of the middle of the wall that the negative light leaves dark, and the height of the walls, whose light the labels stay off, in meters.
+LightValues.bulb = 0.09
+LightValues.ballRadius = 0.28
+LightValues.gloomRadius = 0.45
+LightValues.wallHeight = 1.5
+
 -- The candela that the negative light gives, which it takes away since they are below 0.
 LightValues.gloom = -7
 
@@ -43,8 +49,8 @@ world:addLight({type = 'spot', intensity = 60, layers = 2})]]
 function LightValues:enter()
     self:look({bounds = LightValues.bounds, yaw = LightValues.yaw, pitch = LightValues.pitch})
     self:ground({size = m.vec2(3, 2.4), center = m.vec2(0, 0)})
-    self.ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.28, widthSegments = 48, heightSegments = 24}))
-    self.wall = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(2.5, 1.5, 0.12), radius = 0.03, segments = 3}))
+    self.ball = graphics3d.newMesh(graphics3d.primitives.sphere({radius = LightValues.ballRadius, widthSegments = 48, heightSegments = 24}))
+    self.wall = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(2.5, LightValues.wallHeight, 0.12), radius = 0.03, segments = 3}))
     self:buildDisk()
     self:buildTemperatures()
     self:buildGloom()
@@ -81,7 +87,7 @@ function LightValues:buildDisk()
     local radius = LightValues.diskWidth / 2
     self.panel = world:add({mesh = graphics3d.newMesh(primitives.cylinder({topRadius = radius, bottomRadius = radius, height = 0.05, radialSegments = 64})), materials = {self:material('accent', {emissive = 5})}, transform = m.compose(at + m.vec3(0, 0.03, 0))})
     self.disk = world:addLight({type = 'disk', intensity = LightValues.diskLumens, intensityUnit = 'lumens', position = at, direction = m.vec3(0, -1, 0), size = m.vec2(LightValues.diskWidth, LightValues.diskWidth), range = 8})
-    self.diskLabel = self:label({text = '', at = at, around = LightValues.bounds})
+    self.diskLabel = self:label({text = '', at = at, box = m.box3d({-radius, 0, -radius}, {radius, 0.055, radius})})
     self:title(1, 'Disk')
     self:setDisk(true)
 end
@@ -90,14 +96,15 @@ end
 function LightValues:buildTemperatures()
     local world = self:dim(2, 0.35)
     world:add({mesh = self.wall, materials = {self:material('stone')}, transform = m.compose({0, 0.75, -0.7})})
-    local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = 0.09, widthSegments = 32, heightSegments = 16}))
+    local bulb = graphics3d.newMesh(graphics3d.primitives.sphere({radius = LightValues.bulb, widthSegments = 32, heightSegments = 16}))
     self.lamps = {}
     for index = 1, 3 do
         local at = m.vec3((index - 2) * 0.85, 0.75, -0.25)
+        local reach = LightValues.bulb
         local glow = graphics3d.newMaterial({baseColor = m.color('#FF101010'), roughness = 1, emissiveStrength = 9})
         world:add({mesh = bulb, materials = {glow}, transform = m.compose(at), castsShadows = false})
         local light = world:addLight({type = 'point', intensity = LightValues.lampIntensity, position = at, range = 1.4})
-        self.lamps[index] = {light = light, glow = glow, label = self:label({pane = 2, text = '', at = at, around = LightValues.bounds})}
+        self.lamps[index] = {light = light, glow = glow, label = self:label({pane = 2, text = '', at = at, box = m.box3d({-reach, -reach, -reach}, {reach, LightValues.wallHeight - at.y, reach}), side = 'above'})}
     end
     self:title(2, 'Temperature')
     self:setTemperature(true)
@@ -112,7 +119,8 @@ function LightValues:buildGloom()
     end
     local at = m.vec3(0, 0.75, -0.05)
     self.gloom = world:addLight({type = 'point', intensity = LightValues.gloom, position = at, range = 1.3})
-    self.gloomLabel = self:label({pane = 3, text = '', at = m.vec3(0, 0.75, -0.64), around = LightValues.bounds})
+    local dark = LightValues.gloomRadius
+    self.gloomLabel = self:label({pane = 3, text = '', at = m.vec3(0, 0.75, -0.64), box = m.box3d({-dark, -dark, 0}, {dark, LightValues.wallHeight - 0.75, 0}), side = 'above'})
     self:title(3, 'Negative')
     self:setGloom(true)
 end
@@ -126,10 +134,16 @@ function LightValues:buildLayers()
     other.layers = LightValues.sceneryLayer
     local at = m.vec3(0, 1.9, 1.6)
     self.spot = world:addLight({type = 'spot', intensity = 60, range = 8, position = at, direction = (m.vec3(0, 0.2, 0) - at):normalized(), innerConeAngle = 0.35, outerConeAngle = 0.5, castsShadows = true})
-    self.heroLabel = self:label({pane = 4, text = '', at = m.vec3(-0.5, 0.56, 0), around = LightValues.bounds})
-    self.otherLabel = self:label({pane = 4, text = '', at = m.vec3(0.5, 0.56, 0), around = LightValues.bounds})
+    self.heroLabel = self:labelBall(-0.5, 'left')
+    self.otherLabel = self:labelBall(0.5, 'right')
     self:title(4, 'Layers')
     self:setLayers(true)
+end
+
+-- Names a ball of the last pane at its top, clear of the whole ball.
+function LightValues:labelBall(x, side)
+    local radius = LightValues.ballRadius
+    return self:label({pane = 4, text = '', at = m.vec3(x, radius * 2, 0), box = m.box3d({-radius, -radius * 2, 0}, {radius, 0, 0}), side = side})
 end
 
 function LightValues:setDisk(shown)
