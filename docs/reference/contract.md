@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 538 of the contract.
+The engine follows version 539 of the contract.
 
 ## The context ai
 
@@ -11048,6 +11048,8 @@ What happened in the session, with what it carries.
 | `channel` | `enum<Channel>` | The channel of a message that arrived. |
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the sink runs. |
 | `address` | `string` | The numeric address of a player that joined, which a server hears where its transport knows it and which stays valid while the sink runs, or an empty text. |
+| `mayReturn` | `bool` | Whether a player that left lost its connection alone, so it may join again as the same player while its place is held. |
+| `returned` | `bool` | Whether a player that joined is one that lost its connection before and came back to its place, and not a new one. |
 
 #### The struct `Peer.Stats` of net
 
@@ -11087,6 +11089,7 @@ What the session tells besides the events of its peer.
 | `signal` | A signal for a player, which the caller carries to the session of that player as it is, such as through a server. Only the sessions of WebRTC and the direct ones have signals. |
 | `failed` | The socket, the handshake or the connection to a player failed. |
 | `closed` | The server ended the connection of this client. |
+| `reconnecting` | The connection of this client ended or an attempt failed, and it connects again after a wait. |
 | `fallback` | The platform has no WebTransport client, so the session reaches its fallback address over a WebSocket. |
 
 #### The struct `Session.Event` of net
@@ -11619,6 +11622,8 @@ A session over WebSockets, whose clients run on every platform.
 | `certificateFile` | `string` | The PEM file of the certificate chain of a server for `wss://` addresses, or none. |
 | `keyFile` | `string` | The PEM file of the key of the certificate, or none. |
 | `keepAlive` | `f32` | The seconds after which a server asks each client for a sign of life, 10 for 0. A value below 0 never asks. |
+| `resumeWindow` | `f64` | The seconds in which a client of a server whose connection was lost comes back as the same player, 60 for 0. A value below 0 lets nobody come back. |
+| `reconnect` | `struct<Sockets.Reconnect>` | Whether and how a client connects again. |
 
 #### The struct `Sessions.IceServer` of net
 
@@ -11665,8 +11670,6 @@ A session over WebTransport, whose clients also run on a page of a browser with 
 | --- | --- | --- |
 | `role` | `enum<Peer.Role>` | The role, `server` or `client`. |
 | `url` | `string` | The address of the server of a client, which starts with `https://`. |
-| `player` | `u32` | The ID of the player of a client, above 0 and other than `serverPlayer`, such as the number that its server picked. |
-| `serverPlayer` | `u32` | The ID that a client gives its server, 1 for 0. |
 | `serverCertificateHashes` | `list<string>` | The SHA-256 hashes in hexadecimal of the certificates that a client trusts without a certificate authority, such as the one of a server for development. |
 | `fallbackUrl` | `string` | The `ws://` or `wss://` address of the WebSocket server of the same session, which a client reaches where the platform has no WebTransport client, or none. |
 | `host` | `string` | The address that a server listens on, every network of the machine for an empty one. |
@@ -11677,6 +11680,8 @@ A session over WebTransport, whose clients also run on a page of a browser with 
 | `keyFile` | `string` | The PEM file of the key of the certificate, or none. |
 | `developmentCertificate` | `bool` | Whether a server makes a certificate for development itself, which a client trusts through its hash alone. |
 | `keepAlive` | `f32` | The seconds of silence after which one side asks the other for a sign of life, 10 for 0. A value below 0 never asks. |
+| `resumeWindow` | `f64` | The seconds in which a client of a server whose connection was lost comes back as the same player, 60 for 0. A value below 0 lets nobody come back. |
+| `reconnect` | `struct<Sockets.Reconnect>` | Whether and how a client connects again. |
 
 ### `haylen.net.ConnectTokens`
 

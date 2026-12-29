@@ -1131,11 +1131,55 @@ local net = require('haylen.net')
 local PredictionClient = require('match.prediction-client')
 
 -- In a page and in every native app.
-local match = PredictionClient.new(net.connectWebSocket('wss://eu-1.example.com'):addPeer())
+local match = PredictionClient.new(net.connectWebSocket('wss://eu-1.example.com', {reconnect = true}):addPeer())
 
 -- In a native app, where a lost packet never holds back the ones after it.
 local faster = PredictionClient.new(net.newUdpSession({host = 'eu-1.example.com', port = 7401}):addPeer())
 ```
+
+### When a player loses the connection
+
+Your server decides what happens to a player whose phone lost the network. The transport holds the ID of the player for the `resumeWindow` of the server, `60` seconds by default, over UDP, WebSocket and WebTransport alike. A client over UDP comes back by itself, and a WebSocket or a WebTransport session comes back with the option `reconnect`.
+
+| Event on the server | What happened | What the game does |
+| --- | --- | --- |
+| `left` with `mayReturn` | The connection was lost, and the player may come back. | It keeps the place, and a bot or the last command moves the character meanwhile. |
+| `joined` with `returned` | The same player is back, with the same ID. | It sends the whole state again, since what was on its way is lost. |
+| `left` without `mayReturn` | The player closed the game or the server let it go. | It gives the place away. |
+| `joined` without `returned` | A new player, also one that came back too late. | It gives the player a place. |
+
+These functions of a server hold the place for the same time. The methods `addPlayer`, `removePlayer` and `sendState` are those of your match:
+
+```lua
+local timer = require('haylen.timer')
+
+local Places = {window = 60}
+
+function Places:hear(event)
+    if event.kind == 'joined' then
+        self:welcome(event)
+    elseif event.kind == 'left' and event.mayReturn then
+        self.away[event.player] = timer.after(Places.window, function()
+            self.away[event.player] = nil
+            self.match:removePlayer(event.player)
+        end, {owner = self})
+    elseif event.kind == 'left' then
+        self.match:removePlayer(event.player)
+    end
+end
+
+function Places:welcome(event)
+    if self.away[event.player] then
+        self.away[event.player]:cancel()
+        self.away[event.player] = nil
+    elseif not event.returned then
+        self.match:addPlayer(event.player)
+    end
+    self.match:sendState(event.player)
+end
+```
+
+The app of the player hears the same two events of its server. After `left` with `mayReturn` it shows a sign and keeps the match on the screen. After `joined` with `returned` it goes on, and after `joined` without it the match is over for this player, so it starts again. The [architecture guide](architecture.md#a-player-that-comes-back) tells what proves that a player is the same one.
 
 Run the server next to the game while you work, with one command. A saved file reloads in both, and the server ends with the game. The [guide of the dedicated server](dedicated-server.md#running-the-server-in-development) tells how the game reads the address of the server.
 

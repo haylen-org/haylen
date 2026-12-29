@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5ae12ceb0a27a1abdf8f7e592a4117f7791aae5158081b45fbf4f63f5d3710f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `38d090bbceafc34a573be0a56049c2c909748cead7f08552460913eecefae48e`.
 #pragma once
 
 #include <exception>
@@ -146,6 +146,8 @@ class ScriptedPeerProvider final : public haylen::net::PeerProvider, public hayl
         haylen::lua::ContractValues::readField(L, table, "channel", [&] { result.channel = haylen::lua::Stack::read<haylen::net::PeerClient::Channel>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::ContractValues::readBytes(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "address", [&] { result.address = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "mayReturn", [&] { result.mayReturn = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "returned", [&] { result.returned = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

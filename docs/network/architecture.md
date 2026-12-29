@@ -115,7 +115,23 @@ const std::shared_ptr<haylen::net::WebSocket> socket = plugin.connectWebSocket("
 const haylen::net::Peer client = socket->addPeer();
 ```
 
-The form of the connection is open, so a server or a client of another language joins the same session. The server first sends each client one text message with the IDs and the largest message of every channel, such as `{"player":2,"server":1,"maxMessageSize":262144}`. After it, each message of a channel is one binary message in the form of `net::MessageFraming`, a channel byte and the bytes, in both directions. A client that sends text or a message without a channel loses its connection, with the close code `1003` or `1002`, and a client peer closes its socket when the server breaks the form, with the reason on the `error` event of the socket.
+The form of the connection is open, so a server or a client of another language joins the same session. It starts with a greeting of three text messages:
+
+1. The client speaks first, with `{}` for a new player or with `{"player":2,"key":"9f2c..."}` for one that comes back.
+2. The server answers with its welcome, `{"player":2,"server":1,"maxMessageSize":262144,"key":"51ab...","returned":false}`: the IDs, the largest message of every channel, the key that brings the player back and whether it came back.
+3. The client tells with `{}` that it has the key.
+
+After the greeting, each message of a channel is one binary message in the form of `net::MessageFraming`, a channel byte and the bytes, in both directions. A client that breaks the form loses its connection, with the close code `1003` or `1002`, and so does one that says nothing for 10 seconds. A client peer closes its socket when the server breaks the form, with the reason on the `error` event of the socket. The greeting costs one round trip as a player joins.
+
+### A player that comes back
+
+A connection that ends without a close was lost, such as the one of a phone in a lift. The server then holds the place of its player for `resumeWindow` seconds, `60` by default, as the UDP session and the lobby server do, and a socket with `reconnect` brings its peer back in that time as the same player.
+
+- The peer of the server hears `left` with `mayReturn` as soon as it notices the loss, and `joined` with `returned` once the player is back. The peer of the client hears the same of the server. What was on its way when the connection ended is lost, so the app sends its state again when a player joins.
+- The client often notices the loss first. Its new connection then takes the place of the old one, and the server hears `left` and `joined` one after the other.
+- The key is what proves the player. It holds 32 random bytes, the server compares it in constant time, it travels in the greeting alone and never in the address, and no log holds it. Every return gives a new key, and the one before it ends once the client told that it has the new one. So a stranger who knows the ID of a player, or who has an older key, joins as a new player.
+- The key travels as every other message does, so only a `wss://` address keeps it from those who listen on the network.
+- A client that closed its connection, a page that the person left and a player that the server disconnected are gone at once. After the window, and on a server that started again, the client joins as a new player, `returned` is `false`, and its log says so.
 
 The server runs on the HTTP server of Varn on the event loop of the engine, so its connections and their events stay on the frame thread. The server answers an HTTP request that is no WebSocket with the status `426`, and with a certificate and its key it takes `wss://` addresses. A page of a browser accepts no connections, so in the browser build `addPeer` of a server fails with `unsupported`, while the page joins a server as a client. The tests `WebSocketServerTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine.
 
@@ -173,7 +189,7 @@ The congestion window is the number of bytes that a connection sends before thei
 
 In the simulated network of the tests, an app that sends 250 kilobytes a second over a line that carries 125 fills it to more than 85 percent and keeps the round trip below 0.35 seconds, with a round trip of 0.1 on the empty line and room for a whole second in its queue.
 
-A client keeps its connection when its address changes, such as a phone that moves from Wi-Fi to mobile data, since every packet names its connection by an ID that the server picked, and the server answers at the address of the newest packet that opened. A connection that hears nothing of the other side for `timeout` seconds ends and both sides hear its player leave. Within `resumeWindow` seconds the client joins again as the same player, such as an app that comes back from the background, and both sides hear it join again. The messages that were in flight when the connection ended are gone, so the app sends its state again when a player joins. A client hears from `receive` of its session why the session failed, such as a full server or a server that never answered, and that the server closed it. A server and its clients on one Wi-Fi reach each other only with the [permission of the local network](networking.md#permission-to-reach-the-local-network) on Android and Apple platforms.
+A client keeps its connection when its address changes, such as a phone that moves from Wi-Fi to mobile data, since every packet names its connection by an ID that the server picked, and the server answers at the address of the newest packet that opened. A connection that hears nothing of the other side for `timeout` seconds ends and both sides hear its player leave. Within `resumeWindow` seconds the client joins again as the same player, such as an app that comes back from the background, and both sides hear it join again. The events say which: `mayReturn` of `left` and `returned` of `joined`. The messages that were in flight when the connection ended are gone, so the app sends its state again when a player joins. A client hears from `receive` of its session why the session failed, such as a full server or a server that never answered, and that the server closed it. A server and its clients on one Wi-Fi reach each other only with the [permission of the local network](networking.md#permission-to-reach-the-local-network) on Android and Apple platforms.
 
 The session reads its socket at the start of every frame of an app in the foreground and writes what the app sent at the end of the frame, so a message leaves in the frame that sent it. The packets travel through a `net::UdpSocket` on the event loop of the engine, which turns once in a frame, before the app updates, so the network plugin hands the system what waits at the end of the frame instead of a frame later. The same holds for WebSockets, their server, WebTransport, direct sessions and the raw sockets. The form of the packets is open: a handshake of `Hello`, `Challenge`, `Accept` or `Refuse`, then sealed `Data` packets with a sequence, the acknowledgements of the 33 latest packets and the pieces of the messages, and a sealed `Disconnect`, all in little-endian order. A browser opens no UDP socket, so a page takes WebTransport or a WebSocket session instead. The tests `UdpSessionTest` run the suite `PeerContractTest` on a server and its clients on the loopback address of the machine, the tests `UdpConnectionTest` check the channels, the round trip, the loss and the congestion window over a simulated network that loses, doubles, delays, reorders and queues packets, and the fuzzer `haylen-udp-packet-fuzzer` reads hostile bytes as every packet and token.
 
@@ -379,24 +395,24 @@ The tests `WebRtcConnectionsTest` run the suites `PeerContractTest` and `PeerMem
 
 ## WebTransport
 
-A WebTransport session connects the player of a page or of a native app to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The app gives the player its ID, such as the number that its server picked, and the server its ID, `1` by default.
+A WebTransport session connects the player of a page or of a native app to the server of a session over HTTP/3, which brings messages that may be lost to the browser, where no UDP socket opens. A WebSocket delivers everything in order, so one lost packet holds back every message after it, while a datagram of WebTransport arrives on its own or never. The session holds the client peer of its player, so a match runs on it as it runs on the other peers. The server gives the player its ID as it joins, in the same greeting as [over a WebSocket](#websocket-sessions), whose messages are the first ones of the ordered stream. With the option `reconnect`, a player whose connection was lost [comes back](#a-player-that-comes-back) as the same one.
 
 Once the session is ready, it opens two bidirectional streams: the first carries the messages of `reliableOrdered`, and the second those of `reliableUnordered`, so they never wait for the first. The messages of `unreliable` travel in datagrams, one message in each. Every message has the form of `MessageFraming`, so a server reads the channel of each from its first byte, whatever carried it. The largest message is 256 KiB on the reliable channels and the room of a datagram that the browser reports, less the channel byte, on the unreliable one. A larger unreliable message fails with a sentence that says to send it on a reliable channel, since a datagram is never split.
 
 ```lua
 local net = require('haylen.net')
 
-local session = net.newWebTransportSession({url = 'https://play.example.com/match', serverPlayer = 1})
-local peer = session:addPeer(2)
+local session = net.newWebTransportSession({url = 'https://play.example.com/match', reconnect = true})
+local peer = session:addPeer()
 local joined = false
 local Scene = {}
 
 function Scene:update(dt)
     for _, item in ipairs(session:receive()) do
-        print('The session ended: ' .. item.text)
+        print(item.kind .. ': ' .. item.text)
     end
 
-    -- The server joins once the session connected and leaves once it ends.
+    -- The server joins once it welcomed the player and leaves once the connection ends.
     for _, event in ipairs(peer:receive()) do
         if event.kind == 'joined' then
             joined = true
@@ -419,8 +435,8 @@ return Scene
 #include "haylen/net/WebTransportSession.hpp"
 
 haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
-const std::shared_ptr<haylen::net::WebTransportSession> session = plugin.createWebTransportSession({.url = "https://play.example.com/match"});
-haylen::net::Peer peer = session->addPeer(2);
+const std::shared_ptr<haylen::net::WebTransportSession> session = plugin.createWebTransportSession({.url = "https://play.example.com/match", .reconnect = {.enabled = true}});
+haylen::net::Peer peer = session->addPeer();
 ```
 
 The session connects through the service `haylen.platform.WebTransports` of the plugin contract. The runtime of the web provides it with the `WebTransport` of the browser, on the page and in the worker of the Worker mode, since browsers offer WebTransport to workers too, and its events reach the engine at the next frame. The other platforms get it from the plugin `haylen.net.quic` of the engine, whose client runs each session on a QUIC connection of its own, through ngtcp2, with the TLS of the OpenSSL that Varn builds. It speaks the drafts 02 and 07 of WebTransport over HTTP/3 and picks the newer one that the server announces, so it reaches the servers that browsers reach. It looks up the name of the server on the event loop of the engine, takes the first address that the name has and reads, sends and runs the timers of QUIC at the start of every frame, also in an app that redraws on change, and sends what the frame wrote at its end. A port that provides the service itself removes the plugin `haylen.net.quic` in the `engine` section of `haylen.json`. A server for development with a certificate that no authority signed is reached through the SHA-256 hashes of its certificates in `serverCertificateHashes`, and every other server through the certificate authorities of the system. The round trip of `stats` is the one that the browser or QUIC measures, `0` in a browser that measures none, such as Chrome, and its loss is `0`, since a lost datagram leaves no trace. The tests `WebTransportSessionTest` run the suite `PeerContractTest` on a session whose server and connections a double carries in memory.
@@ -435,7 +451,7 @@ The session is one use of a WebTransport connection, whose streams and datagrams
 
 ### The WebTransport server
 
-A `WebTransportServer` is the server of a session for the WebTransport sessions of every platform, the pages of browsers included, which a dedicated server or an app on a desktop or a device opens. It listens on a UDP port while it holds its peer, the server of the session with the ID `1`, and every client whose session opens joins the peer as the next ID from `2` up, in the order the sessions opened. The client gives its own player an ID of its own, so an app that needs the same ID on both sides sends it to the server in a message. The server reads the messages of each client in the form of `MessageFraming`, the first stream of its session for `reliableOrdered`, the second for `reliableUnordered` and its datagrams for `unreliable`, and its peer answers on the same streams. The largest message of the reliable channels is the `maxMessageSize` of its options, up to 256 KiB, and the largest unreliable message is the room of the smallest datagram of its clients, less the channel byte. That bound holds for what the server sends. Each side measures the room of its own datagrams, so the server and its clients take a datagram of any size.
+A `WebTransportServer` is the server of a session for the WebTransport sessions of every platform, the pages of browsers included, which a dedicated server or an app on a desktop or a device opens. It listens on a UDP port while it holds its peer, the server of the session with the ID `1`, and every client that greets it joins the peer as the next ID from `2` up, which both sides use. Like the WebSocket server, it holds the place of a player whose connection was lost for its `resumeWindow`. The server reads the messages of each client in the form of `MessageFraming`, the first stream of its session for `reliableOrdered`, the second for `reliableUnordered` and its datagrams for `unreliable`, and its peer answers on the same streams. The largest message of the reliable channels is the `maxMessageSize` of its options, up to 256 KiB, and the largest unreliable message is the room of the smallest datagram of its clients, less the channel byte. That bound holds for what the server sends. Each side measures the room of its own datagrams, so the server and its clients take a datagram of any size.
 
 A server that the internet reaches names the PEM files of a certificate that an authority signed in `certificateFile` and `keyFile`. Only with `certificate = 'development'` does the server make a certificate for development of `localhost`, `127.0.0.1` and `::1` with a key of P-256, which lasts ten days, so browsers take it through its hash, and `certificateHash` gives that hash for the `serverCertificateHashes` of its clients. Without either the server raises an error, so no server ships with a certificate for development by mistake. The server reads its socket, runs the timers of its connections and sends what waits at the start of every frame, and sends what the frame wrote at its end. It holds at most the `maxConnections` of its options at once, 1024 by default, and lets the first packets of new clients go beyond them. Its `receive` gives the failures of its socket, such as a port that another program holds.
 
@@ -1124,7 +1140,7 @@ local peer = net.newPeer('my-game.Lobbies', 'member', {lobby = lobby.id})
 - The server carries a bounded number of bytes for each player in a second, which it tells the player as it enters. The peers send at that rate: what a lost direct connection leaves behind and the messages of the app wait for their turn, and `send` fails with the code `busy` once more than 4 MB wait.
 - The server takes a bounded number of lobbies, members, requests and bytes from every player, and a player that breaks the protocol loses its connection alone. It keeps no account of anyone, so a game that needs to know who a player is checks a [connect token](#connect-tokens) or its own backend first.
 - A player that loses its connection to the lobby server keeps its place for `resumeWindow` seconds, `60` by default. The other members see that it is away: its `connected` turns `false`, and the lobby reports `connectionChanged`. An owner stays the owner meanwhile. After the window the player leaves, the server names the next owner, and everybody ends the connection to the old one.
-- A match goes on without the server between all players with a direct connection. A player that the server alone reaches leaves at once, since what was on its way is lost, and joins again once both are back.
+- A match goes on without the server between all players with a direct connection. A player that the server alone reaches leaves at once, since what was on its way is lost, and joins again once both are back. The peer hears that leave with `mayReturn` and that join with `returned`, as the peer of every session does.
 - The connection comes back by itself over a transport that does: a WebSocket with `reconnect` and a UDP session, whose player joins again. Until then its state is `reconnecting`. The player shows the secret that the server gave it at the start, so nobody else takes its place, and a second connection with the secret ends the first one.
 - A server that is gone for good, such as one that started again, closes the lobby, while the peers keep their direct players until the app closes them.
 

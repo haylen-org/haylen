@@ -207,8 +207,8 @@ class LobbyPeer final : public PeerProvider {
     void fallBack(std::uint32_t other, Link& link);
     void relayKept(Link& link);
 
-    // Ends the player on this side alone.
-    void endLink(std::uint32_t other);
+    // Ends the player on this side alone, whose place in the lobby may still wait for it or for this side.
+    void endLink(std::uint32_t other, bool mayReturn);
 
     // Leaves the players that a direct connection reaches, which the server carries nothing of meanwhile, and ends the others.
     void keepDirect(std::uint32_t other);
@@ -220,7 +220,7 @@ class LobbyPeer final : public PeerProvider {
     // Reads whether the other side kept the connection, which both sides then go on with or start over.
     void hearReopened(std::uint32_t otherStation, std::uint32_t epoch, core::ByteReader& reader);
     void readEarly(std::uint32_t otherStation, std::uint32_t epoch);
-    void addLeave(std::uint32_t other);
+    void addLeave(std::uint32_t other, bool mayReturn);
 
     // The ID that names no player, for the server of a lobby that never joined.
     static constexpr std::uint32_t kNoPlayer = 0;
@@ -249,6 +249,9 @@ class LobbyPeer final : public PeerProvider {
 
     // The leaves of each player that wait for the reader. A message to that player still belongs to the connection that ended, so it is lost with it.
     std::map<std::uint32_t, std::uint32_t> unreadLeaves;
+
+    // The players that left while their places in the lobby waited, by their stations, so the join of the same station is their return.
+    std::map<std::uint32_t, std::uint32_t> awaited;
 
     // Whether any player ever joined this peer.
     bool reached = false;

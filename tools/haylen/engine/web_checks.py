@@ -192,13 +192,26 @@ class WebChecks:
     # The gamepads check: two gamepads of the Gamepad API that press different buttons take a slot each, the second one keeps its slot while the first one is gone, and the first one takes its slot again once it connects again, with the runtime on the page and in the Worker mode.
     GAMEPADS_STEPS: ClassVar[list[str]] = ["ready", "connected two gamepads", "told two gamepads apart", "kept the other in its slot", "reconnected in its place", "pressed again in its place"]
     GAMEPADS_MODES: ClassVar[dict[str, str]] = {"page": "runs the app on the page", "worker": "runs the app in the Worker mode"}
-    # The match check: one match between the headless player of this machine and a page over each link that the two share, WebRTC and WebTransport, on the page and in the Worker mode. Each match names its link, the side that connects and what its page does.
+    # The match check: one match between the headless player of this machine and a page over each link that the two share, WebRTC, WebTransport and a WebSocket, on the page and in the Worker mode. Each match names its link, the side that connects and what its page does. Over WebTransport and a WebSocket the page also loses its connection once and comes back as the same player.
     MATCH_STEPS: ClassVar[list[str]] = ["waited for the page", "reached the page", "reached the native app", "heard the page leave"]
+    MATCH_RETURN_STEPS: ClassVar[list[str]] = [
+        "waited for the page",
+        "reached the page",
+        "reached the native app",
+        "finished the first match",
+        "told the page of the loss",
+        "told the native app of the loss",
+        "brought the page back",
+        "brought the native app back",
+        "heard the page leave",
+    ]
     MATCHES: ClassVar[tuple[tuple[str, str, str, str], ...]] = (
         ("web-rtc", "page", "page", "connects to a native app over WebRTC"),
         ("web-rtc", "native", "worker", "answers a native app over WebRTC in the Worker mode"),
         ("web-transport", "page", "page", "connects to a native server over WebTransport"),
         ("web-transport", "page", "worker", "connects to a native server over WebTransport in the Worker mode"),
+        ("web-socket", "page", "page", "connects to a native server over a WebSocket"),
+        ("web-socket", "page", "worker", "connects to a native server over a WebSocket in the Worker mode"),
     )
     HEADLESS_PLAYER = HostTools.Tool(name="haylen-headless", title="headless player", purpose="which plays the native side of the match check")
     # The XR check: a page with the WebXR of a headset that the driver moves, presses, hides and takes off draws both eyes of a session through WebGL2 once a key asks for it, while a page that draws through WebGPU in a browser without the binding of WebXR and WebGPU, or that runs the app in the Worker mode, tells the app why it runs no session.
@@ -774,9 +787,10 @@ class WebChecks:
                 query = WebChecks.query(api, *([WebChecks.WORKER_HOSTING] if hosting == "worker" else []))
                 self.context.terminal.step(f"Running the match check of the web with a page that {page}")
                 report = self.drive("match-check.mjs", (), "the match check of the web", served.page(query), str(player), str(app), link, connecting)
-                WebChecks.check_steps(report, WebChecks.MATCH_STEPS, f"The match with a page that {page}")
+                steps = WebChecks.MATCH_STEPS if link == "web-rtc" else WebChecks.MATCH_RETURN_STEPS
+                WebChecks.check_steps(report, steps, f"The match with a page that {page}")
         self.context.terminal.success(
-            "A page and a native app played one match over WebRTC, whichever side connected, and one over WebTransport: each took the ordered messages of the other in order, the messages of the other channels and the largest message, and the native app heard the page leave, with the runtime on the page and in the Worker mode."
+            "A page and a native app played one match over WebRTC, whichever side connected, one over WebTransport and one over a WebSocket: each took the ordered messages of the other in order, the messages of the other channels and the largest message, a page that lost its connection over WebTransport or a WebSocket came back as the same player, and the native app heard the page leave, with the runtime on the page and in the Worker mode."
         )
 
     def xr(self, api: str | None) -> None:

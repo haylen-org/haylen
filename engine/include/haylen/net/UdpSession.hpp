@@ -185,7 +185,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void hearRefuse(std::span<const std::byte> packet);
     void hearSealed(std::span<const std::byte> packet, std::string_view host, int port);
     void hearData(std::uint64_t id, Remote& remote, std::span<const std::byte> packet, bool newest, std::string_view host, int port);
-    void join(const Key& ephemeral, bool staticKey, std::uint32_t player, std::vector<std::byte> tokenData, std::string_view host, int port);
+    void join(const Key& ephemeral, bool staticKey, std::uint32_t player, bool returned, std::vector<std::byte> tokenData, std::string_view host, int port);
     void answer(std::string_view host, int port);
     void startHandshake();
     void lookUpServer();
@@ -197,7 +197,8 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void writeConnections();
     void sendPacket(std::string_view host, int port, std::span<const std::byte> packet);
     void sendDisconnect(std::uint64_t id, Remote& remote);
-    void leave(std::uint64_t id, bool resumable);
+    void park(std::uint64_t id);
+    void leave(std::uint64_t id, bool mayReturn);
     void fail(Failure::Code code, std::string text);
     void end(Notice notice);
     void leaveAll();

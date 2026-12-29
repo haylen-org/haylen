@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `32518390d62590f72c6a0d1389b49f63637321600978796b58c9fe947503cda4`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `5aa2d93b37d4c08e977e8bbb7d4ae375fbc3ca677b5f19b377b994a7e906a1d7`.
 #pragma once
 
 #include <array>
@@ -49,6 +49,8 @@ class PeerClient final {
         PeerClient::Channel channel{};
         std::span<const std::byte> data{};
         std::string_view address{};
+        bool mayReturn{};
+        bool returned{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetPeerEvent toC(const Event& value) noexcept {
@@ -60,6 +62,8 @@ class PeerClient final {
             result.channel = static_cast<std::uint32_t>(value.channel);
             result.data = haylen::core::ContractValues::toC(value.data);
             result.address = haylen::core::ContractValues::toC(value.address);
+            result.mayReturn = value.mayReturn;
+            result.returned = value.returned;
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetPeerEvent& value) noexcept {
@@ -69,6 +73,8 @@ class PeerClient final {
             result.channel = static_cast<PeerClient::Channel>(value.channel);
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.address = haylen::core::ContractValues::fromC(value.address);
+            result.mayReturn = value.mayReturn;
+            result.returned = value.returned;
             result.next = value.header.next;
             return result;
         }

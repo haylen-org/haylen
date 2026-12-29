@@ -1,0 +1,89 @@
+#include "net/SessionPlayers.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "haylen/core/Crypto.hpp"
+#include "haylen/core/Hex.hpp"
+
+namespace haylen::net {
+
+std::uint32_t SessionPlayers::add() {
+    const std::uint32_t player = next++;
+    players.emplace(player, Player{});
+    return player;
+}
+
+bool SessionPlayers::matches(std::string_view key, std::string_view given) {
+    return !key.empty() && core::Crypto::equals(core::Crypto::toBytes(key), core::Crypto::toBytes(given));
+}
+
+bool SessionPlayers::canReturn(std::uint32_t player, std::string_view key, double now) const {
+    const auto found = players.find(player);
+    if (found == players.end() || (found->second.until && *found->second.until <= now)) {
+        return false;
+    }
+
+    return matches(found->second.key, key) || matches(found->second.previousKey, key);
+}
+
+std::string SessionPlayers::renew(std::uint32_t player) {
+    if (window <= 0.0) {
+        return {};
+    }
+
+    Player& entry = players.at(player);
+    away -= std::exchange(entry.until, std::nullopt) ? 1 : 0;
+    entry.previousKey = std::exchange(entry.key, core::Hex::encode(core::Crypto::randomBytes(kKeyBytes)));
+    return entry.key;
+}
+
+void SessionPlayers::confirm(std::uint32_t player) {
+    players.at(player).previousKey.clear();
+}
+
+void SessionPlayers::lose(std::uint32_t player, double now) {
+    if (window <= 0.0) {
+        remove(player);
+        return;
+    }
+
+    players.at(player).until = now + window;
+    ++away;
+    if (away <= maxAway) {
+        return;
+    }
+
+    // clang-format off
+    const auto first = std::ranges::min_element(players, {}, [now, this](const auto& entry) {
+        return entry.second.until.value_or(now + 2.0 * window);
+    });
+    // clang-format on
+    remove(first->first);
+}
+
+void SessionPlayers::remove(std::uint32_t player) {
+    const auto found = players.find(player);
+    if (found == players.end()) {
+        return;
+    }
+
+    away -= found->second.until ? 1 : 0;
+    players.erase(found);
+}
+
+void SessionPlayers::expire(double now) {
+    if (away == 0) {
+        return;
+    }
+
+    away -= std::erase_if(players, [now](const auto& entry) { return entry.second.until && *entry.second.until <= now; });
+}
+
+void SessionPlayers::clear() noexcept {
+    players.clear();
+    away = 0;
+    next = 2;
+}
+
+} // namespace haylen::net

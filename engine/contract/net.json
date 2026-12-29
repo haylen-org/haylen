@@ -126,6 +126,16 @@
               "name": "address",
               "type": "string",
               "documentation": "The numeric address of a player that joined, which a server hears where its transport knows it and which stays valid while the sink runs, or an empty text."
+            },
+            {
+              "name": "mayReturn",
+              "type": "bool",
+              "documentation": "Whether a player that left lost its connection alone, so it may join again as the same player while its place is held."
+            },
+            {
+              "name": "returned",
+              "type": "bool",
+              "documentation": "Whether a player that joined is one that lost its connection before and came back to its place, and not a new one."
             }
           ]
         },
@@ -294,6 +304,7 @@
             {"name": "signal", "documentation": "A signal for a player, which the caller carries to the session of that player as it is, such as through a server. Only the sessions of WebRTC and the direct ones have signals."},
             {"name": "failed", "documentation": "The socket, the handshake or the connection to a player failed."},
             {"name": "closed", "documentation": "The server ended the connection of this client."},
+            {"name": "reconnecting", "documentation": "The connection of this client ended or an attempt failed, and it connects again after a wait."},
             {"name": "fallback", "documentation": "The platform has no WebTransport client, so the session reaches its fallback address over a WebSocket."}
           ]
         }
@@ -1494,7 +1505,9 @@
             {"name": "maxConnections", "type": "u32", "documentation": "The most clients of a server, 1024 for 0."},
             {"name": "certificateFile", "type": "string", "documentation": "The PEM file of the certificate chain of a server for `wss://` addresses, or none."},
             {"name": "keyFile", "type": "string", "documentation": "The PEM file of the key of the certificate, or none."},
-            {"name": "keepAlive", "type": "f32", "documentation": "The seconds after which a server asks each client for a sign of life, 10 for 0. A value below 0 never asks."}
+            {"name": "keepAlive", "type": "f32", "documentation": "The seconds after which a server asks each client for a sign of life, 10 for 0. A value below 0 never asks."},
+            {"name": "resumeWindow", "type": "f64", "documentation": "The seconds in which a client of a server whose connection was lost comes back as the same player, 60 for 0. A value below 0 lets nobody come back."},
+            {"name": "reconnect", "type": "struct<Sockets.Reconnect>", "documentation": "Whether and how a client connects again."}
           ]
         },
         {
@@ -1537,8 +1550,6 @@
           "fields": [
             {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role, `server` or `client`."},
             {"name": "url", "type": "string", "documentation": "The address of the server of a client, which starts with `https://`."},
-            {"name": "player", "type": "u32", "documentation": "The ID of the player of a client, above 0 and other than `serverPlayer`, such as the number that its server picked."},
-            {"name": "serverPlayer", "type": "u32", "documentation": "The ID that a client gives its server, 1 for 0."},
             {"name": "serverCertificateHashes", "type": "list<string>", "documentation": "The SHA-256 hashes in hexadecimal of the certificates that a client trusts without a certificate authority, such as the one of a server for development."},
             {"name": "fallbackUrl", "type": "string", "documentation": "The `ws://` or `wss://` address of the WebSocket server of the same session, which a client reaches where the platform has no WebTransport client, or none."},
             {"name": "host", "type": "string", "documentation": "The address that a server listens on, every network of the machine for an empty one."},
@@ -1548,7 +1559,9 @@
             {"name": "certificateFile", "type": "string", "documentation": "The PEM file of the certificate chain of a server, or none."},
             {"name": "keyFile", "type": "string", "documentation": "The PEM file of the key of the certificate, or none."},
             {"name": "developmentCertificate", "type": "bool", "documentation": "Whether a server makes a certificate for development itself, which a client trusts through its hash alone."},
-            {"name": "keepAlive", "type": "f32", "documentation": "The seconds of silence after which one side asks the other for a sign of life, 10 for 0. A value below 0 never asks."}
+            {"name": "keepAlive", "type": "f32", "documentation": "The seconds of silence after which one side asks the other for a sign of life, 10 for 0. A value below 0 never asks."},
+            {"name": "resumeWindow", "type": "f64", "documentation": "The seconds in which a client of a server whose connection was lost comes back as the same player, 60 for 0. A value below 0 lets nobody come back."},
+            {"name": "reconnect", "type": "struct<Sockets.Reconnect>", "documentation": "Whether and how a client connects again."}
           ]
         }
       ],

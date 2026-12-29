@@ -103,6 +103,8 @@ class PeerBinding final {
         haylen::net::Peer::Channel channel = haylen::net::Peer::Channel::ReliableOrdered;
         std::string data;
         std::string address;
+        bool mayReturn = false;
+        bool returned = false;
     };
 
     // A copy of an event of a WebRTC or direct session, which the binding turns into a table once the session handed every event over.
@@ -125,9 +127,9 @@ class PeerBinding final {
     static constexpr std::array<std::string_view, 3> kSessionOptions{"iceServers", "localAddresses", "signalTimeout"};
     static constexpr std::array<std::string_view, 6> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "signalTimeout", "maxPacketsPerSecond"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
-    static constexpr std::array<std::string_view, 5> kTransportOptions{"url", "serverPlayer", "serverCertificateHashes", "fallbackUrl", "keepAlive"};
-    static constexpr std::array<std::string_view, 7> kServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificateFile", "keyFile", "keepAlive"};
-    static constexpr std::array<std::string_view, 8> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile", "keepAlive"};
+    static constexpr std::array<std::string_view, 5> kTransportOptions{"url", "serverCertificateHashes", "fallbackUrl", "keepAlive", "reconnect"};
+    static constexpr std::array<std::string_view, 8> kServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificateFile", "keyFile", "keepAlive", "resumeWindow"};
+    static constexpr std::array<std::string_view, 9> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile", "keepAlive", "resumeWindow"};
     static constexpr std::array<std::string_view, 15> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxConnections", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond", "stun"};
 
     static void pushEvent(lua_State* L, const Received& event);

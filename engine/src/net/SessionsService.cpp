@@ -83,6 +83,9 @@ class SessionsService::WebSocketClient final : public Held {
         socket->failed.connect([this](const Failure& failure) {
             notices.push_back({.kind = SessionClient::EventKind::Failed, .code = failure.code, .text = std::string(failure.message)});
         }, {.owner = listening.getLifetime()});
+        socket->reconnecting.connect([this](int, float) {
+            notices.push_back({.kind = SessionClient::EventKind::Reconnecting, .text = "The connection to the server ended."});
+        }, {.owner = listening.getLifetime()});
         socket->closed.connect([this](int, std::string_view reason) {
             notices.push_back({.kind = SessionClient::EventKind::Closed, .text = std::string(reason)});
         }, {.owner = listening.getLifetime()});
@@ -151,7 +154,7 @@ class SessionsService::Signalled final : public Held {
 
 class SessionsService::WebTransportClient final : public Held {
   public:
-    WebTransportClient(SessionsService& owner, std::shared_ptr<WebTransportSession> value, std::uint32_t local) noexcept : Held(owner), session(std::move(value)), player(local) {}
+    WebTransportClient(SessionsService& owner, std::shared_ptr<WebTransportSession> value) noexcept : Held(owner), session(std::move(value)) {}
 
     void receive(HaylenSink events) noexcept override {
         const auto held = session;
@@ -160,12 +163,11 @@ class SessionsService::WebTransportClient final : public Held {
 
   protected:
     [[nodiscard]] Peer open() override {
-        return session->addPeer(player);
+        return session->addPeer();
     }
 
   private:
     std::shared_ptr<WebTransportSession> session;
-    std::uint32_t player;
 };
 
 class SessionsService::WebTransportHost final : public Held {
@@ -269,6 +271,7 @@ SessionClient SessionsService::openWebSocket(const SessionsClient::WebSocketOpti
         WebSocket::Options settings;
         ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
         ContractArguments::set(settings.connectTimeout, options.connectTimeout);
+        settings.reconnect = ContractArguments::readReconnect(options.reconnect);
         return hold(ContractArguments::checked([&] { return std::make_unique<WebSocketClient>(*this, std::string(options.url), std::move(settings)); }));
     }
 
@@ -278,6 +281,8 @@ SessionClient SessionsService::openWebSocket(const SessionsClient::WebSocketOpti
     ContractArguments::set(settings.maxConnections, options.maxConnections);
     ContractArguments::set(settings.keepAlive, options.keepAlive);
     settings.keepAlive = std::max(settings.keepAlive, 0.0F);
+    ContractArguments::set(settings.resumeWindow, options.resumeWindow);
+    settings.resumeWindow = std::max(settings.resumeWindow, 0.0);
     return hold(ContractArguments::checked([&] { return std::make_unique<WebSocketHost>(*this, plugin.createWebSocketServer(settings)); }));
 }
 
@@ -302,10 +307,10 @@ SessionClient SessionsService::openWebTransport(const SessionsClient::WebTranspo
     checkRole(options.role, false);
     if (options.role == Peer::Role::Client) {
         WebTransportSession::Options settings{.url = std::string(options.url), .serverCertificateHashes = ContractArguments::readTexts(options.serverCertificateHashes), .fallbackUrl = std::string(options.fallbackUrl)};
-        ContractArguments::set(settings.serverPlayer, options.serverPlayer);
+        settings.reconnect = ContractArguments::readReconnect(options.reconnect);
         ContractArguments::set(settings.keepAlive, options.keepAlive);
         settings.keepAlive = std::max(settings.keepAlive, 0.0F);
-        return hold(ContractArguments::checked([&] { return std::make_unique<WebTransportClient>(*this, plugin.createWebTransportSession(std::move(settings)), options.player); }));
+        return hold(ContractArguments::checked([&] { return std::make_unique<WebTransportClient>(*this, plugin.createWebTransportSession(std::move(settings))); }));
     }
 
     WebTransportServer::Options settings{.port = ContractArguments::readPort(options.port), .certificateFile = std::string(options.certificateFile), .keyFile = std::string(options.keyFile)};
@@ -315,6 +320,8 @@ SessionClient SessionsService::openWebTransport(const SessionsClient::WebTranspo
     settings.certificate = options.developmentCertificate ? WebTransportServer::Certificate::Development : WebTransportServer::Certificate::Files;
     ContractArguments::set(settings.keepAlive, options.keepAlive);
     settings.keepAlive = std::max(settings.keepAlive, 0.0F);
+    ContractArguments::set(settings.resumeWindow, options.resumeWindow);
+    settings.resumeWindow = std::max(settings.resumeWindow, 0.0);
     return hold(ContractArguments::checked([&] { return std::make_unique<WebTransportHost>(*this, plugin.createWebTransportServer(std::move(settings))); }));
 }
 

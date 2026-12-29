@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7e665d6966d971425128fc5a98190a197827df3d75e36726409c97b7f6426bbe`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c931f30d3c23b28ec6fc9076d4eabb02698af5782f13363ae4c6a4a6ca2c8d6a`.
 #pragma once
 
 #include <cstddef>
@@ -13,6 +13,7 @@
 #include "haylen/net/KeyPair.hpp"
 #include "haylen/net/PeerClient.hpp"
 #include "haylen/net/SessionClient.hpp"
+#include "haylen/net/SocketsClient.hpp"
 
 namespace haylen::net {
 
@@ -99,6 +100,8 @@ class SessionsClient final {
         std::string_view certificateFile{};
         std::string_view keyFile{};
         float keepAlive{};
+        double resumeWindow{};
+        SocketsClient::Reconnect reconnect{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSessionsWebSocketOptions toC(const WebSocketOptions& value) noexcept {
@@ -115,6 +118,8 @@ class SessionsClient final {
             result.certificateFile = haylen::core::ContractValues::toC(value.certificateFile);
             result.keyFile = haylen::core::ContractValues::toC(value.keyFile);
             result.keepAlive = value.keepAlive;
+            result.resumeWindow = value.resumeWindow;
+            result.reconnect = SocketsClient::Reconnect::toC(value.reconnect);
             return result;
         }
         [[nodiscard]] static WebSocketOptions fromC(const HaylenNetSessionsWebSocketOptions& value) noexcept {
@@ -129,6 +134,8 @@ class SessionsClient final {
             result.certificateFile = haylen::core::ContractValues::fromC(value.certificateFile);
             result.keyFile = haylen::core::ContractValues::fromC(value.keyFile);
             result.keepAlive = value.keepAlive;
+            result.resumeWindow = value.resumeWindow;
+            result.reconnect = SocketsClient::Reconnect::fromC(value.reconnect);
             result.next = value.header.next;
             return result;
         }
@@ -252,8 +259,6 @@ class SessionsClient final {
 
         PeerClient::Role role{};
         std::string_view url{};
-        std::uint32_t player{};
-        std::uint32_t serverPlayer{};
         std::span<const HaylenString> serverCertificateHashes{};
         std::string_view fallbackUrl{};
         std::string_view host{};
@@ -264,6 +269,8 @@ class SessionsClient final {
         std::string_view keyFile{};
         bool developmentCertificate{};
         float keepAlive{};
+        double resumeWindow{};
+        SocketsClient::Reconnect reconnect{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetSessionsWebTransportOptions toC(const WebTransportOptions& value) noexcept {
@@ -272,8 +279,6 @@ class SessionsClient final {
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.url = haylen::core::ContractValues::toC(value.url);
-            result.player = value.player;
-            result.serverPlayer = value.serverPlayer;
             result.serverCertificateHashes = value.serverCertificateHashes.data();
             result.serverCertificateHashesCount = value.serverCertificateHashes.size();
             result.fallbackUrl = haylen::core::ContractValues::toC(value.fallbackUrl);
@@ -285,14 +290,14 @@ class SessionsClient final {
             result.keyFile = haylen::core::ContractValues::toC(value.keyFile);
             result.developmentCertificate = value.developmentCertificate;
             result.keepAlive = value.keepAlive;
+            result.resumeWindow = value.resumeWindow;
+            result.reconnect = SocketsClient::Reconnect::toC(value.reconnect);
             return result;
         }
         [[nodiscard]] static WebTransportOptions fromC(const HaylenNetSessionsWebTransportOptions& value) noexcept {
             WebTransportOptions result;
             result.role = static_cast<PeerClient::Role>(value.role);
             result.url = haylen::core::ContractValues::fromC(value.url);
-            result.player = value.player;
-            result.serverPlayer = value.serverPlayer;
             result.serverCertificateHashes = value.serverCertificateHashesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.serverCertificateHashes, value.serverCertificateHashesCount);
             result.fallbackUrl = haylen::core::ContractValues::fromC(value.fallbackUrl);
             result.host = haylen::core::ContractValues::fromC(value.host);
@@ -303,6 +308,8 @@ class SessionsClient final {
             result.keyFile = haylen::core::ContractValues::fromC(value.keyFile);
             result.developmentCertificate = value.developmentCertificate;
             result.keepAlive = value.keepAlive;
+            result.resumeWindow = value.resumeWindow;
+            result.reconnect = SocketsClient::Reconnect::fromC(value.reconnect);
             result.next = value.header.next;
             return result;
         }

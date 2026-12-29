@@ -19,15 +19,18 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/UdpSocket.hpp"
 #include "haylen/net/WebTransport.hpp"
 #include "haylen/net/WebTransportServer.hpp"
 #include "haylen/net/WebTransportSession.hpp"
+#include "haylen/net/WebTransportStream.hpp"
 #include "haylen/platform/WebTransportsClient.hpp"
 #include "net/NetworkAddress.hpp"
 #include "net/PeerBacklog.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/SessionGreeting.hpp"
 #include "net/quic/QuicConnection.hpp"
 #include "net/quic/QuicTls.hpp"
 #include "net/quic/QuicWebTransports.hpp"
@@ -61,7 +64,7 @@ class WebTransportServerTest : public ::testing::Test {
             peers.push_back(server->addPeer());
             stepUntil([this] { return server->getPort() != 0; });
             for (std::uint32_t player = WebTransportServer::kServerPlayer + 1; player < clients + 2; ++player) {
-                peers.push_back(connect()->addPeer(player));
+                peers.push_back(connect()->addPeer());
                 stepUntil([&peers, player] { return isJoined(peers.front(), player); });
             }
 
@@ -164,7 +167,7 @@ TEST_F(WebTransportServerTest, RefusesAClientThatTrustsAnotherCertificate) {
     const Peer server = harness.getServer().addPeer();
     harness.stepUntil([this] { return harness.getServer().getPort() != 0; });
     const std::shared_ptr<WebTransportSession> session = harness.connect({std::string(64, '0')});
-    const Peer client = session->addPeer(2);
+    const Peer client = session->addPeer();
 
     std::vector<std::pair<WebTransportSession::EventKind, std::string>> events;
     // clang-format off
@@ -259,7 +262,7 @@ TEST_F(WebTransportServerTest, LetsAClientBeyondItsConnectionsGo) {
     ASSERT_EQ(peers.size(), 2U);
 
     const std::shared_ptr<WebTransportSession> session = limited.connect();
-    const Peer late = session->addPeer(3);
+    const Peer late = session->addPeer();
     for (int index = 0; index < kLateSteps; ++index) {
         limited.step();
     }
@@ -297,7 +300,7 @@ TEST_F(WebTransportServerTest, LetsAPlayerJoinThroughAFloodOfFirstDatagrams) {
     }
     // clang-format on
 
-    const Peer client = flooded.connect()->addPeer(2);
+    const Peer client = flooded.connect()->addPeer();
     flooded.stepUntil([&server] { return Harness::isJoined(server, 2); });
     socket.close();
 }
@@ -322,8 +325,89 @@ TEST_F(WebTransportServerTest, LetsAClientGoThatNeverJoins) {
 
     time = WebTransportServer::kJoinTime + 1.0;
     reaches(WebTransport::State::Closed);
-    const Peer client = limited.connect()->addPeer(2);
+    const Peer client = limited.connect()->addPeer();
     limited.stepUntil([&server] { return Harness::isJoined(server, 2); });
+}
+
+// The key of the last welcome brings a player back, also while the server still holds its lost connection, and a player that closed its session is gone.
+TEST_F(WebTransportServerTest, GivesAPlayerItsPlaceBackForItsKeyAlone) {
+    const Peer server = harness.getServer().addPeer();
+    harness.stepUntil([this] { return harness.getServer().getPort() != 0; });
+    const std::string url = "https://127.0.0.1:" + std::to_string(harness.getServer().getPort()) + "/match";
+
+    // A client that speaks the form by hand: it greets the server on its first stream and reads the welcome.
+    struct Client {
+        std::shared_ptr<WebTransport> transport;
+        std::shared_ptr<WebTransportStream> ordered;
+        std::shared_ptr<WebTransportStream> unordered;
+        MessageFraming::StreamReader reader{WebTransportServer::kMaxMessageSize};
+        std::optional<SessionGreeting::Welcome> welcome;
+    };
+    // clang-format off
+    const auto write = [](const Client& client, std::string_view text) {
+        std::vector<std::byte> framed;
+        MessageFraming::writeStream(framed, Peer::Channel::ReliableOrdered, std::as_bytes(std::span(text.data(), text.size())));
+        client.ordered->write(framed);
+    };
+    const auto greet = [this, &url, &write](const std::string& hello) {
+        auto client = std::make_shared<Client>();
+        client->transport = WebTransport::connect(harness.getTransports(), url, {.serverCertificateHashes = {harness.getServer().getCertificateHash()}});
+        harness.stepUntil([&client] {
+            client->transport->pump();
+            return client->transport->getState() == WebTransport::State::Open;
+        });
+        client->ordered = client->transport->openStream(true);
+        client->unordered = client->transport->openStream(true);
+        client->ordered->received.connect([held = std::weak_ptr<Client>(client)](std::span<const std::byte> bytes) {
+            const std::shared_ptr<Client> target = held.lock();
+            MessageFraming::Message message;
+            target->reader.append(bytes);
+            if (!target->welcome && target->reader.next(message)) {
+                target->welcome = SessionGreeting::readWelcome(std::string_view(reinterpret_cast<const char*>(message.data.data()), message.data.size()), WebTransportServer::kMaxMessageSize);
+            }
+        });
+        write(*client, hello);
+        harness.stepUntil([&client] {
+            client->transport->pump();
+            return client->welcome.has_value();
+        });
+        write(*client, SessionGreeting::kReady);
+        return client;
+    };
+    const auto greetAs = [&greet](const SessionGreeting::Welcome& welcome) {
+        return greet(SessionGreeting::write(SessionGreeting::Hello{.player = welcome.player, .key = welcome.key}));
+    };
+    // clang-format on
+
+    const std::shared_ptr<Client> first = greet("{}");
+    EXPECT_EQ(first->welcome->player, 2U);
+    EXPECT_FALSE(first->welcome->returned);
+
+    const std::shared_ptr<Client> second = greetAs(*first->welcome);
+    EXPECT_EQ(second->welcome->player, 2U);
+    EXPECT_TRUE(second->welcome->returned);
+    EXPECT_NE(second->welcome->key, first->welcome->key);
+    const std::vector<PeerHarness::Received> events = harness.waitFor(server, 3);
+    ASSERT_EQ(events.size(), 3U);
+    EXPECT_EQ(events[0].kind, Peer::EventKind::Joined);
+    EXPECT_EQ(events[1].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[2].kind, Peer::EventKind::Joined);
+    EXPECT_EQ(events[2].player, 2U);
+
+    // The key of the first welcome ended with the return.
+    static_cast<void>(harness.settle(server));
+    const std::shared_ptr<Client> thief = greetAs(*first->welcome);
+    EXPECT_EQ(thief->welcome->player, 3U);
+    EXPECT_FALSE(thief->welcome->returned);
+
+    second->transport->close();
+    // clang-format off
+    harness.stepUntil([&second, &server] {
+        second->transport->pump();
+        return !Harness::isJoined(server, 2);
+    });
+    // clang-format on
+    EXPECT_FALSE(greetAs(*second->welcome)->welcome->returned);
 }
 
 TEST_F(WebTransportServerTest, LetsAClientGoThatTakesNoMessages) {

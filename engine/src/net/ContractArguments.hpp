@@ -16,7 +16,9 @@
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/net/SocketsClient.hpp"
 #include "haylen/net/WebRtcSession.hpp"
+#include "haylen/net/WebSocket.hpp"
 
 namespace haylen::net {
 
@@ -60,6 +62,7 @@ class ContractArguments final {
     [[nodiscard]] static Key readKey(std::span<const std::byte> bytes, std::string_view name);
     [[nodiscard]] static std::vector<std::string> readTexts(std::span<const HaylenString> texts);
     [[nodiscard]] static std::vector<WebRtcSession::IceServer> readIceServers(std::span<const HaylenNetSessionsIceServer> servers);
+    [[nodiscard]] static WebSocket::Reconnect readReconnect(const SocketsClient::Reconnect& options) noexcept;
 
   private:
     static constexpr std::uint32_t kMaxPort = 65535;

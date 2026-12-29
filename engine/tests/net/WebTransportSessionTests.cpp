@@ -31,12 +31,13 @@
 #include "haylen/platform/WebTransportsClient.hpp"
 #include "haylen/platform/WebTransportsProvider.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/SessionGreeting.hpp"
 
 namespace haylen::net {
 
 class WebTransportSessionTest : public ::testing::Test {
   public:
-    // The WebTransport client of a platform and the server it reaches as one double that carries their bytes in memory. The server is a peer of the player 1 that reads and writes the form of `MessageFraming`, and it hears a client once the test tells it which player a connection belongs to. Each step hands the connections the events that waited for them, in their order.
+    // The WebTransport client of a platform and the server it reaches as one double that carries their bytes in memory. The server is a peer of the player 1 that reads and writes the form of `MessageFraming`, and it welcomes a client that greets it as the player that the test gave its connection. Each step hands the connections the events that waited for them, in their order.
     class Transports final : public platform::WebTransportsProvider {
       public:
         using EventKind = platform::WebTransportsClient::EventKind;
@@ -80,11 +81,16 @@ class WebTransportSessionTest : public ::testing::Test {
             }
         }
 
-        // The server hears the player of the last connection join.
-        void accept(std::uint32_t player) {
-            const int id = nextId - 1;
-            links[id].player = player;
-            arrivals.push_back({.kind = Peer::EventKind::Joined, .player = player});
+        // The server takes the greeting of the last connection as the one of the player, which it welcomes back or as a new one.
+        void accept(std::uint32_t player, bool returned = false) {
+            Link& link = links[nextId - 1];
+            link.player = player;
+            link.returned = returned;
+        }
+
+        // The greetings that the clients sent, in their order.
+        [[nodiscard]] const std::vector<std::string>& getGreetings() const noexcept {
+            return greetings;
         }
 
         [[nodiscard]] Peer getServer() noexcept {
@@ -106,8 +112,8 @@ class WebTransportSessionTest : public ::testing::Test {
             post({.to = nextId - 1, .kind = EventKind::Closed, .text = std::move(reason)});
         }
 
-        void refuse() noexcept {
-            refusing = true;
+        void refuse(bool value = true) noexcept {
+            refusing = value;
         }
 
         void setDatagramSize(std::uint32_t value) noexcept {
@@ -145,6 +151,8 @@ class WebTransportSessionTest : public ::testing::Test {
         // What the server knows of one connection.
         struct Link {
             std::uint32_t player = 0;
+            bool returned = false;
+            int greeted = 0;
             MessageFraming::StreamReader ordered{WebTransportSession::kMaxReliableSize};
             MessageFraming::StreamReader unordered{WebTransportSession::kMaxReliableSize};
             std::uint64_t sentBytes = 0;
@@ -300,8 +308,27 @@ class WebTransportSessionTest : public ::testing::Test {
             reader.append(data);
             MessageFraming::Message message;
             while (reader.next(message)) {
+                if (stream == kOrderedStream && link.greeted < 2) {
+                    greet(id, link, message);
+                    continue;
+                }
+
                 arrive(link, message);
             }
+        }
+
+        // The first message of a client is its greeting, which the server answers with its welcome, and the second one tells that the client has its key.
+        void greet(int id, Link& link, const MessageFraming::Message& message) {
+            if (++link.greeted == 2) {
+                return;
+            }
+
+            greetings.emplace_back(reinterpret_cast<const char*>(message.data.data()), message.data.size());
+            arrivals.push_back({.kind = Peer::EventKind::Joined, .player = link.player});
+            const std::string welcome = SessionGreeting::write(SessionGreeting::Welcome{.player = link.player, .server = kServerPlayer, .maxMessageSize = WebTransportSession::kMaxReliableSize, .key = "k" + std::to_string(id), .returned = link.returned});
+            std::vector<std::byte> framed;
+            MessageFraming::writeStream(framed, Peer::Channel::ReliableOrdered, std::as_bytes(std::span(welcome.data(), welcome.size())));
+            post({.to = id, .kind = EventKind::Received, .stream = kOrderedStream, .data = std::move(framed)});
         }
 
         void hearDatagram(int id, std::span<const std::byte> data) {
@@ -328,6 +355,7 @@ class WebTransportSessionTest : public ::testing::Test {
         std::map<int, Link> links;
         std::vector<Pending> pending;
         std::vector<Arrival> arrivals;
+        std::vector<std::string> greetings;
         std::unique_ptr<ServerPeer> server;
         std::string url;
         std::vector<std::string> serverCertificateHashes;
@@ -349,7 +377,7 @@ class WebTransportSessionTest : public ::testing::Test {
             peers.push_back(transports->getServer());
             for (std::uint32_t player = 2; player < clients + 2; ++player) {
                 const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports->getClient(), {.url = "https://server.example.com/match"});
-                peers.push_back(session->addPeer(player));
+                peers.push_back(session->addPeer());
                 transports->accept(player);
             }
 
@@ -391,8 +419,9 @@ class WebTransportSessionTest : public ::testing::Test {
     // A session of the player 2 whose connection opened.
     [[nodiscard]] std::pair<std::shared_ptr<WebTransportSession>, Peer> open() {
         const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match"});
-        Peer peer = session->addPeer(2);
+        Peer peer = session->addPeer();
         transports.accept(2);
+        transports.step();
         transports.step();
         EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Joined});
         return {session, std::move(peer)};
@@ -455,7 +484,7 @@ TEST_F(WebTransportSessionTest, IsUnsupportedWhereThePlatformHasNoWebTransport) 
 TEST_F(WebTransportSessionTest, FallsBackToTheWebSocketServerWhereThePlatformHasNoWebTransport) {
     Fallback fallback;
     const Peer server = fallback.getServer().addPeer();
-    const auto connect = [&fallback](const std::string& url) { return fallback.connect(url); };
+    const auto connect = [&fallback](const std::string& url, const WebSocket::Reconnect&) { return fallback.connect(url); };
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com/match", .fallbackUrl = fallback.getUrl()}, connect);
 
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);
@@ -463,7 +492,7 @@ TEST_F(WebTransportSessionTest, FallsBackToTheWebSocketServerWhereThePlatformHas
     EXPECT_EQ(events[0].first, WebTransportSession::EventKind::Fallback);
     EXPECT_NE(events[0].second.find("delivers every message once and in order"), std::string::npos) << events[0].second;
 
-    const Peer client = session->addPeer(7);
+    const Peer client = session->addPeer();
     fallback.stepUntil([&client] { return client.getLocalPlayer() != 0; });
     EXPECT_EQ(client.getLocalPlayer(), 2U);
 
@@ -481,15 +510,15 @@ TEST_F(WebTransportSessionTest, FallsBackToTheWebSocketServerWhereThePlatformHas
     });
     // clang-format on
     EXPECT_EQ(received, std::vector<std::byte>(bytes.begin(), bytes.end()));
-    EXPECT_THROW(static_cast<void>(session->addPeer(8)), std::logic_error);
+    EXPECT_THROW(static_cast<void>(session->addPeer()), std::logic_error);
 }
 
 TEST_F(WebTransportSessionTest, HandsTheAppTheCloseOfTheWebSocketServerOfItsFallback) {
     Fallback fallback;
     const Peer server = fallback.getServer().addPeer();
-    const auto connect = [&fallback](const std::string& url) { return fallback.connect(url); };
+    const auto connect = [&fallback](const std::string& url, const WebSocket::Reconnect&) { return fallback.connect(url); };
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(platform::WebTransportsClient(), {.url = "https://server.example.com/match", .fallbackUrl = fallback.getUrl()}, connect);
-    const Peer client = session->addPeer(2);
+    const Peer client = session->addPeer();
     fallback.stepUntil([&client] { return client.getLocalPlayer() != 0; });
     std::ignore = readEvents(*session);
 
@@ -511,7 +540,7 @@ TEST_F(WebTransportSessionTest, HandsTheAppTheCloseOfTheWebSocketServerOfItsFall
 TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCertificates) {
     const std::string hash(64, 'a');
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://localhost:4433/match", .serverCertificateHashes = {hash}});
-    const Peer peer = session->addPeer(2);
+    const Peer peer = session->addPeer();
     EXPECT_EQ(transports.getUrl(), "https://localhost:4433/match");
     EXPECT_EQ(transports.getServerCertificateHashes(), std::vector<std::string>{hash});
 
@@ -519,22 +548,73 @@ TEST_F(WebTransportSessionTest, HandsThePlatformTheAddressAndTheHashesOfTheCerti
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match?name=a b"})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {"ab"}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverCertificateHashes = {std::string(64, 'g')}})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .serverPlayer = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .reconnect = {.enabled = true, .jitter = 2.0F}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com", .fallbackUrl = "https://server.example.com"})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(session->addPeer(3)), std::logic_error);
+    EXPECT_THROW(static_cast<void>(session->addPeer()), std::logic_error);
 }
 
-TEST_F(WebTransportSessionTest, RefusesAsItsPlayerTheServerAndTheIdZero) {
-    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com"});
-    EXPECT_THROW(static_cast<void>(session->addPeer(0)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(session->addPeer(Transports::kServerPlayer)), std::invalid_argument);
+// A session that reconnects waits, greets the server with the key of its last welcome and is the same player again.
+TEST_F(WebTransportSessionTest, ComesBackAsTheSamePlayerAfterALostConnection) {
+    using Kind = WebTransportSession::EventKind;
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match", .reconnect = {.enabled = true, .initialDelay = 1.0F, .jitter = 0.0F}});
+    const Peer peer = session->addPeer();
+    EXPECT_EQ(peer.getLocalPlayer(), 0U);
+    transports.accept(2);
+    transports.step();
+    transports.step();
+    session->pump(10.0);
+    EXPECT_EQ(peer.getLocalPlayer(), 2U);
+
+    transports.closeLast("The network went away.");
+    transports.step();
+    EXPECT_EQ(readPeer(peer), (std::vector<Peer::EventKind>{Peer::EventKind::Joined, Peer::EventKind::Left}));
+    EXPECT_EQ(readEvents(*session), (std::vector<std::pair<Kind, std::string>>{{Kind::Reconnecting, "The network went away."}}));
+    EXPECT_THROW(peer.send(Transports::kServerPlayer, Peer::Channel::ReliableOrdered, std::vector<std::byte>(1)), core::ContractError);
+    session->pump(10.9);
     EXPECT_FALSE(transports.isOpen());
+
+    // An attempt that fails is no news for the peer, and the next one waits twice as long.
+    transports.refuse(true);
+    session->pump(11.0);
+    transports.step();
+    EXPECT_EQ(readEvents(*session).size(), 1U);
+    EXPECT_TRUE(readPeer(peer).empty());
+    transports.refuse(false);
+    session->pump(12.9);
+    EXPECT_FALSE(transports.isOpen());
+    session->pump(13.0);
+    transports.accept(2, true);
+    transports.step();
+    transports.step();
+    EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Joined});
+    EXPECT_EQ(peer.getLocalPlayer(), 2U);
+    EXPECT_EQ(transports.getGreetings(), (std::vector<std::string>{"{}", R"({"key":"k1","player":2})"}));
+    EXPECT_NO_THROW(peer.send(Transports::kServerPlayer, Peer::Channel::ReliableUnordered, std::vector<std::byte>(1)));
+
+    // A session that the app ends does not come back.
+    peer.disconnect(Transports::kServerPlayer);
+    session->pump(100.0);
+    EXPECT_FALSE(transports.isOpen());
+}
+
+// Each stream and each datagram travels alone, so a message may overtake the welcome: the one of the other stream waits for it and the datagram is lost.
+TEST_F(WebTransportSessionTest, KeepsAMessageThatOvertakesTheWelcome) {
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match"});
+    const Peer peer = session->addPeer();
+    transports.accept(2);
+    const Peer server = transports.getServer();
+    server.send(2, Peer::Channel::ReliableUnordered, std::vector<std::byte>(3));
+    server.send(2, Peer::Channel::Unreliable, std::vector<std::byte>(3));
+    transports.step();
+    EXPECT_TRUE(readPeer(peer).empty());
+    transports.step();
+    EXPECT_EQ(readPeer(peer), (std::vector<Peer::EventKind>{Peer::EventKind::Joined, Peer::EventKind::Received}));
 }
 
 TEST_F(WebTransportSessionTest, HandsTheAppTheFailureOfTheSession) {
     transports.refuse();
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com"});
-    const Peer peer = session->addPeer(2);
+    const Peer peer = session->addPeer();
     transports.step();
 
     const std::vector<std::pair<WebTransportSession::EventKind, std::string>> events = readEvents(*session);

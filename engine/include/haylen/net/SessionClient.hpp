@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4cf1583fab44fe345803c27ca49d9df93b55a88110e096ec672f0a185b19369e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `745acbeb329416e1c135afde3d86a9ddca361010861427dc502737304a0fda58`.
 #pragma once
 
 #include <array>
@@ -25,6 +25,7 @@ class SessionClient final {
         Signal,
         Failed,
         Closed,
+        Reconnecting,
         Fallback,
     };
 
@@ -159,7 +160,7 @@ class SessionClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::SessionClient::EventKind> : EnumTable<haylen::net::SessionClient::EventKind> {
-    static constexpr std::array<Entry, 4> kNames{{{"signal", Value::Signal}, {"failed", Value::Failed}, {"closed", Value::Closed}, {"fallback", Value::Fallback}}};
+    static constexpr std::array<Entry, 5> kNames{{{"signal", Value::Signal}, {"failed", Value::Failed}, {"closed", Value::Closed}, {"reconnecting", Value::Reconnecting}, {"fallback", Value::Fallback}}};
 };
 
 } // namespace haylen::core

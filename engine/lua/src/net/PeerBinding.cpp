@@ -21,6 +21,7 @@
 #include "haylen/net/NetPlugin.hpp"
 #include "net/ConnectTokenBinding.hpp"
 #include "net/Failures.hpp"
+#include "net/NetBinding.hpp"
 #include "net/PeerToolsBinding.hpp"
 #include "runtime/Owners.hpp"
 
@@ -202,24 +203,27 @@ template <typename Session> int PeerBinding::receiveSession(lua_State* L) {
     return 1;
 }
 
-// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverPlayer = id, serverCertificateHashes = {...}, fallbackUrl = text, keepAlive = seconds})`.
+// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverCertificateHashes = {...}, fallbackUrl = text, keepAlive = seconds, reconnect = true or {...}})`.
 int PeerBinding::newWebTransportSession(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kTransportOptions});
     haylen::net::WebTransportSession::Options options;
     fields.read("url", options.url);
-    fields.read("serverPlayer", options.serverPlayer);
     fields.read("serverCertificateHashes", options.serverCertificateHashes);
     fields.read("fallbackUrl", options.fallbackUrl);
     fields.read("keepAlive", options.keepAlive);
+    if (lua_getfield(L, 1, "reconnect") != LUA_TNIL) {
+        options.reconnect = NetBinding::readReconnect(L, lua_gettop(L));
+    }
+
+    lua_pop(L, 1);
     lua::Userdata::emplace<haylen::net::WebTransportSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportSession(std::move(options)));
     return 1;
 }
 
 int PeerBinding::addTransportPeer(lua_State* L) {
     haylen::net::WebTransportSession& session = lua::Userdata::check<haylen::net::WebTransportSession>(L, 1);
-    const auto player = lua::Stack::read<std::uint32_t>(L, 2);
-    push(L, session.addPeer(player));
+    push(L, session.addPeer());
     return 1;
 }
 
@@ -252,7 +256,7 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
     return 1;
 }
 
-// Makes a WebSocket server with `newWebSocketServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificateFile = path, keyFile = path, keepAlive = seconds})`, which listens once its peer is added.
+// Makes a WebSocket server with `newWebSocketServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificateFile = path, keyFile = path, keepAlive = seconds, resumeWindow = seconds})`, which listens once its peer is added.
 int PeerBinding::newWebSocketServer(lua_State* L) {
     haylen::net::WebSocketServer::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kServerOptions})) {
@@ -263,13 +267,14 @@ int PeerBinding::newWebSocketServer(lua_State* L) {
         fields->read("certificateFile", options.certificateFile);
         fields->read("keyFile", options.keyFile);
         fields->read("keepAlive", options.keepAlive);
+        fields->read("resumeWindow", options.resumeWindow);
     }
 
     lua::Userdata::emplace<haylen::net::WebSocketServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebSocketServer(options));
     return 1;
 }
 
-// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path, keepAlive = seconds})`, which listens once its peer is added.
+// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path, keepAlive = seconds, resumeWindow = seconds})`, which listens once its peer is added.
 int PeerBinding::newWebTransportServer(lua_State* L) {
     haylen::net::WebTransportServer::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransportServerOptions})) {
@@ -281,6 +286,7 @@ int PeerBinding::newWebTransportServer(lua_State* L) {
         fields->read("certificateFile", options.certificateFile);
         fields->read("keyFile", options.keyFile);
         fields->read("keepAlive", options.keepAlive);
+        fields->read("resumeWindow", options.resumeWindow);
     }
 
     lua::Userdata::emplace<haylen::net::WebTransportServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportServer(std::move(options)));
@@ -430,7 +436,15 @@ void PeerBinding::pushEvent(lua_State* L, const Received& event) {
         lua_setfield(L, -2, "address");
     }
 
-    if (event.kind != haylen::net::Peer::EventKind::Received) {
+    if (event.kind == haylen::net::Peer::EventKind::Left) {
+        lua::Stack::push(L, event.mayReturn);
+        lua_setfield(L, -2, "mayReturn");
+        return;
+    }
+
+    if (event.kind == haylen::net::Peer::EventKind::Joined) {
+        lua::Stack::push(L, event.returned);
+        lua_setfield(L, -2, "returned");
         return;
     }
 
@@ -447,7 +461,7 @@ int PeerBinding::receive(lua_State* L) {
     // clang-format off
     peer.receive([&events](const haylen::net::Peer::Event& event) {
         const std::string data(reinterpret_cast<const char*>(event.data.data()), event.data.size());
-        events.push_back(Received{.kind = event.kind, .player = event.player, .channel = event.channel, .data = data, .address = std::string(event.address)});
+        events.push_back(Received{.kind = event.kind, .player = event.player, .channel = event.channel, .data = data, .address = std::string(event.address), .mayReturn = event.mayReturn, .returned = event.returned});
     });
     // clang-format on
 

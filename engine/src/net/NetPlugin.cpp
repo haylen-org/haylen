@@ -284,7 +284,7 @@ std::shared_ptr<WebTransport> NetPlugin::connectWebTransport(std::string url, We
 }
 
 std::shared_ptr<WebTransportSession> NetPlugin::createWebTransportSession(WebTransportSession::Options options) {
-    std::shared_ptr<WebTransportSession> session = WebTransportSession::create(webTransports, std::move(options), [this](const std::string& url) { return connectWebSocket(url); });
+    std::shared_ptr<WebTransportSession> session = WebTransportSession::create(webTransports, std::move(options), [this](const std::string& url, const WebSocket::Reconnect& reconnect) { return connectWebSocket(url, {.reconnect = reconnect}); });
     webTransportSessions.push_back(session);
     return session;
 }
@@ -475,6 +475,12 @@ void NetPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContex
         }
     }
 
+    for (const std::weak_ptr<WebTransportSession>& session : webTransportSessions) {
+        if (const std::shared_ptr<WebTransportSession> held = session.lock()) {
+            failures.attempt([&] { held->pump(now); });
+        }
+    }
+
     delivered = updateLobbies(now, failures) || delivered;
     failures.attempt([&] { watch->update(now); });
     if (delivered || watch->hasWaiting() || hasSessionEvents()) {
@@ -542,6 +548,12 @@ void NetPlugin::pumpPlatform(core::Engine& engine, const core::Plugin::StageCont
     for (const std::weak_ptr<WebTransportServer>& server : webTransportServers) {
         if (const std::shared_ptr<WebTransportServer> held = server.lock()) {
             failures.attempt([&] { heard = held->pump() || heard; });
+        }
+    }
+
+    for (const std::weak_ptr<WebSocketServer>& server : webSocketServers) {
+        if (const std::shared_ptr<WebSocketServer> held = server.lock()) {
+            failures.attempt([&] { held->pump(); });
         }
     }
 

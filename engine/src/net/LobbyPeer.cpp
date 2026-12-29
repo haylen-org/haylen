@@ -174,7 +174,7 @@ void LobbyPeer::join(const LobbyProtocol::Message& opened) {
     // The player opened another peer meanwhile, so the connection to the earlier one is over.
     auto found = links.find(opened.member);
     if (found != links.end() && found->second.station != opened.station) {
-        endLink(opened.member);
+        endLink(opened.member, false);
         found = links.end();
     }
 
@@ -195,7 +195,7 @@ void LobbyPeer::addLink(std::uint32_t other, std::uint32_t otherStation, std::ui
     const auto shared = std::ranges::find_if(ways, [otherWays](const Way& way) { return way.session && (way.bit & otherWays) != 0; });
     const Link& link = links.insert_or_assign(other, Link{.station = otherStation, .ways = otherWays, .way = shared != ways.end() ? &*shared : nullptr, .epoch = epoch}).first->second;
     reached = true;
-    events.add(Peer::EventKind::Joined, other, Peer::Channel::ReliableOrdered, {});
+    events.addJoin(other, {}, awaited.erase(otherStation) != 0);
     if (station < otherStation) {
         connectDirectly(link, std::nullopt);
     }
@@ -229,7 +229,7 @@ void LobbyPeer::hearReopened(std::uint32_t otherStation, std::uint32_t epoch, co
     } else {
         const std::uint32_t other = found->first;
         const std::uint32_t otherWays = found->second.ways;
-        endLink(other);
+        endLink(other, true);
         addLink(other, otherStation, otherWays, epoch);
     }
 
@@ -253,19 +253,24 @@ void LobbyPeer::readEarly(std::uint32_t otherStation, std::uint32_t epoch) {
 
 void LobbyPeer::leave(std::uint32_t other) {
     openings.erase(other);
+    awaited.erase(other);
     if (const auto found = findStation(other); found != links.end()) {
-        endLink(found->first);
+        endLink(found->first, false);
     }
 }
 
-void LobbyPeer::endLink(std::uint32_t other) {
+void LobbyPeer::endLink(std::uint32_t other, bool mayReturn) {
     const Link& link = links.at(other);
     if (reachesDirectly(link)) {
         link.way->peer->disconnect(link.station);
     }
 
+    if (mayReturn) {
+        awaited.insert_or_assign(link.station, other);
+    }
+
     links.erase(other);
-    addLeave(other);
+    addLeave(other, mayReturn);
 }
 
 // A direct connection that both sides use goes on without the server. One that only starts to open needs the signals that the server carries.
@@ -275,7 +280,7 @@ void LobbyPeer::keepDirect(std::uint32_t other) {
         link.away = true;
         link.settling = false;
     } else {
-        endLink(other);
+        endLink(other, place != nullptr);
     }
 }
 
@@ -308,16 +313,19 @@ void LobbyPeer::loseMember(std::uint32_t other) {
 void LobbyPeer::endUntold(core::FunctionRef<bool(std::uint32_t)> isAway) {
     for (const std::uint32_t other : getPlayers()) {
         if (links.at(other).away && !isAway(other)) {
-            endLink(other);
+            endLink(other, false);
         }
     }
+
+    std::erase_if(awaited, [this, isAway](const auto& entry) { return !openings.contains(entry.first) && !isAway(entry.second); });
 }
 
 void LobbyPeer::detach() {
     place = nullptr;
+    awaited.clear();
     loseServer();
     if (role == Peer::Role::Client && !reached) {
-        addLeave(kNoPlayer);
+        addLeave(kNoPlayer, false);
     }
 }
 
@@ -617,7 +625,7 @@ void LobbyPeer::hearSession(const Way& way, const Peer::Event& event) {
 // A connection that the server opened again waits for the answer of the other side first.
 void LobbyPeer::fallBack(std::uint32_t other, Link& link) {
     if (link.away) {
-        endLink(other);
+        endLink(other, place != nullptr);
         return;
     }
 
@@ -653,14 +661,15 @@ void LobbyPeer::relayKept(Link& link) {
 void LobbyPeer::end() {
     place = nullptr;
     openings.clear();
+    awaited.clear();
     while (!links.empty()) {
         const std::uint32_t left = links.begin()->first;
         links.erase(links.begin());
-        addLeave(left);
+        addLeave(left, false);
     }
 
     if (role == Peer::Role::Client && !reached) {
-        addLeave(kNoPlayer);
+        addLeave(kNoPlayer, false);
     }
 
     for (Way& way : ways) {
@@ -669,9 +678,9 @@ void LobbyPeer::end() {
     }
 }
 
-void LobbyPeer::addLeave(std::uint32_t other) {
+void LobbyPeer::addLeave(std::uint32_t other, bool mayReturn) {
     ++unreadLeaves[other];
-    events.add(Peer::EventKind::Left, other, Peer::Channel::ReliableOrdered, {});
+    events.addLeave(other, mayReturn);
 }
 
 void LobbyPeer::writeMark(Kind kind, std::uint64_t number) {

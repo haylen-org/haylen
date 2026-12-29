@@ -1,15 +1,17 @@
 #include "net/WebSocketPeer.hpp"
 
+#include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <utility>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
-#include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/WebSocketServer.hpp"
+#include "net/SessionGreeting.hpp"
 
 namespace haylen::net {
 
@@ -67,8 +69,9 @@ void WebSocketPeer::release() noexcept {
     held->removePeer();
 }
 
-void WebSocketPeer::hearOpen() noexcept {
+void WebSocketPeer::hearOpen() {
     left = false;
+    socket->send(SessionGreeting::write(SessionGreeting::Hello{.player = localPlayer, .key = key}));
 }
 
 // The first message of a server is its welcome in text, and every later one a binary message of a channel.
@@ -84,14 +87,12 @@ void WebSocketPeer::hear(std::string_view message, bool binary) {
         }
 
         try {
-            readWelcome(message);
+            join(message);
         } catch (const std::invalid_argument& error) {
             refuse(std::format("The server at \"{}\" is no server of a session of players. {}", socket->getUrl(), error.what()));
             return;
         }
 
-        joined = true;
-        events.add(Peer::EventKind::Joined, serverPlayer, Peer::Channel::ReliableOrdered, {});
         return;
     }
 
@@ -121,39 +122,23 @@ void WebSocketPeer::hearEnd(bool last) {
     left = true;
 
     joined = false;
-    events.add(Peer::EventKind::Left, serverPlayer, Peer::Channel::ReliableOrdered, {});
+    events.addLeave(serverPlayer, !last && !key.empty());
 }
 
-void WebSocketPeer::readWelcome(std::string_view text) {
-    const core::Json root = core::JsonReader::parseSubject(text, kWelcome);
-    const core::JsonReader welcome = core::JsonReader::fromSubject(root, std::string(kWelcome));
-    welcome.requireObject();
-
-    const core::JsonReader playerKey = welcome.at("player");
-    const core::JsonReader serverKey = welcome.at("server");
-    const core::JsonReader largestKey = welcome.at("maxMessageSize");
-    const auto player = playerKey.readWhole<std::uint32_t>();
-    const auto server = serverKey.readWhole<std::uint32_t>();
-    const auto largest = largestKey.readWhole<std::uint32_t>();
-    if (player == 0) {
-        playerKey.fail("the ID of a player above 0");
+// A server that does not know the player any more, such as one that started again, welcomes it as a new one.
+void WebSocketPeer::join(std::string_view text) {
+    SessionGreeting::Welcome welcome = SessionGreeting::readWelcome(text, std::min<std::uint64_t>(socket->maxMessageSize - MessageFraming::kPacketHeaderSize, WebSocketServer::kMaxMessageSize));
+    if (!key.empty() && !welcome.returned) {
+        core::Log::info("The server at \"{}\" no longer holds the place of the player {}, since its window to resume ended or the server started again, so it joined as the new player {}.", socket->getUrl(), localPlayer, welcome.player);
     }
 
-    if (server == 0 || server == player) {
-        serverKey.fail("the ID of a player above 0 other than the one of \"player\"");
-    }
-
-    if (largest == 0 || largest > WebSocketServer::kMaxMessageSize) {
-        largestKey.fail("a whole number from 1 to 2147483646");
-    }
-
-    if (largest + MessageFraming::kPacketHeaderSize > socket->maxMessageSize) {
-        largestKey.failBecause(std::format("passes the {} bytes that the WebSocket takes, which its option \"maxMessageSize\" raises.", socket->maxMessageSize));
-    }
-
-    localPlayer = player;
-    serverPlayer = server;
-    maxMessageSize = largest;
+    localPlayer = welcome.player;
+    serverPlayer = welcome.server;
+    maxMessageSize = welcome.maxMessageSize;
+    key = std::move(welcome.key);
+    joined = true;
+    socket->send(SessionGreeting::kReady);
+    events.addJoin(serverPlayer, {}, welcome.returned);
 }
 
 // The socket tells the app why it closes, and the peer hears its end as the server leaving.

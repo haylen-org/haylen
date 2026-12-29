@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a271cd8a043161536bf868e4c3ceea5509cc65c217c709e1629eb7f6a6a56bf7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6a871d204ee71c6c10271c478ee9e281828ba1286bfc26f5f9ca7cd13ee1c237`.
 #pragma once
 
 #include <cstddef>
@@ -18,6 +18,7 @@
 #include "haylen/net/SessionClient.hpp"
 #include "haylen/net/SessionsClient.hpp"
 #include "haylen/net/SessionsProvider.hpp"
+#include "haylen/net/SocketsClient.hpp"
 
 namespace haylen::lua::net {
 
@@ -206,7 +207,7 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
     }
 
     static void pushNetSessionsWebSocketOptions(lua_State* L, const haylen::net::SessionsClient::WebSocketOptions& value) {
-        lua_createtable(L, 0, 10);
+        lua_createtable(L, 0, 12);
         haylen::lua::Stack::push(L, value.role);
         lua_setfield(L, -2, "role");
         haylen::lua::Stack::push(L, value.url);
@@ -227,6 +228,10 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         lua_setfield(L, -2, "keyFile");
         haylen::lua::Stack::push(L, value.keepAlive);
         lua_setfield(L, -2, "keepAlive");
+        haylen::lua::Stack::push(L, value.resumeWindow);
+        lua_setfield(L, -2, "resumeWindow");
+        pushNetSocketsReconnect(L, value.reconnect);
+        lua_setfield(L, -2, "reconnect");
     }
 
     static void pushNetSessionsWebTransportOptions(lua_State* L, const haylen::net::SessionsClient::WebTransportOptions& value) {
@@ -235,10 +240,6 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         lua_setfield(L, -2, "role");
         haylen::lua::Stack::push(L, value.url);
         lua_setfield(L, -2, "url");
-        haylen::lua::Stack::push(L, value.player);
-        lua_setfield(L, -2, "player");
-        haylen::lua::Stack::push(L, value.serverPlayer);
-        lua_setfield(L, -2, "serverPlayer");
         pushStringList(L, value.serverCertificateHashes);
         lua_setfield(L, -2, "serverCertificateHashes");
         haylen::lua::Stack::push(L, value.fallbackUrl);
@@ -259,6 +260,26 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         lua_setfield(L, -2, "developmentCertificate");
         haylen::lua::Stack::push(L, value.keepAlive);
         lua_setfield(L, -2, "keepAlive");
+        haylen::lua::Stack::push(L, value.resumeWindow);
+        lua_setfield(L, -2, "resumeWindow");
+        pushNetSocketsReconnect(L, value.reconnect);
+        lua_setfield(L, -2, "reconnect");
+    }
+
+    static void pushNetSocketsReconnect(lua_State* L, const haylen::net::SocketsClient::Reconnect& value) {
+        lua_createtable(L, 0, 6);
+        haylen::lua::Stack::push(L, value.enabled);
+        lua_setfield(L, -2, "enabled");
+        haylen::lua::Stack::push(L, value.initialDelay);
+        lua_setfield(L, -2, "initialDelay");
+        haylen::lua::Stack::push(L, value.maxDelay);
+        lua_setfield(L, -2, "maxDelay");
+        haylen::lua::Stack::push(L, value.multiplier);
+        lua_setfield(L, -2, "multiplier");
+        haylen::lua::Stack::push(L, value.jitter);
+        lua_setfield(L, -2, "jitter");
+        haylen::lua::Stack::push(L, value.maxAttempts);
+        lua_setfield(L, -2, "maxAttempts");
     }
 
     static void pushStringList(lua_State* L, std::span<const HaylenString> items) {

@@ -348,6 +348,21 @@ class LobbyConnectionTest : public ::testing::Test {
         return heard;
     }
 
+    // What the joins and leaves of a peer tell about the place of their player.
+    [[nodiscard]] static std::vector<std::string> fatesAt(const Peer& peer) {
+        std::vector<std::string> fates;
+        // clang-format off
+        peer.receive([&fates](const Peer::Event& event) {
+            if (event.kind == Peer::EventKind::Joined) {
+                fates.push_back(event.returned ? "returned" : "joined");
+            } else if (event.kind == Peer::EventKind::Left) {
+                fates.push_back(event.mayReturn ? "mayReturn" : "left");
+            }
+        });
+        // clang-format on
+        return fates;
+    }
+
     // Two members of one lobby whose peers reach each other directly, or through the server alone.
     struct Match {
         LobbyConnection& first;
@@ -931,6 +946,31 @@ TEST_F(LobbyConnectionTest, ShowsWhoIsAwayAndJoinsARelayedPlayerAgain) {
         EXPECT_EQ(ordered, sent);
         EXPECT_EQ(unordered.size(), sent.size());
     }
+}
+
+// A game keeps the character of a player that may return, so both sides hear whether a leave is for good and whether a join is a return.
+TEST_F(LobbyConnectionTest, TellsAPlayerThatMayReturnFromOneThatIsGone) {
+    Venue venue({.resumeWindow = 5.0});
+    const Match match = startMatch(venue, false);
+    venue.getNetworkOf(match.second).drop();
+    venue.run(50);
+    venue.getNetworkOf(match.second).comeBack();
+    venue.run(50);
+    EXPECT_EQ(fatesAt(match.hostPeer), (std::vector<std::string>{"mayReturn", "returned"}));
+    EXPECT_EQ(fatesAt(match.guestPeer), (std::vector<std::string>{"mayReturn", "returned"}));
+
+    // A player that enters the lobby again after the window takes a new place.
+    venue.getNetworkOf(match.second).drop();
+    venue.run(600);
+    EXPECT_EQ(fatesAt(match.hostPeer), std::vector<std::string>{"mayReturn"});
+    LobbyConnection& again = *venue.connect("Caio", false);
+    const std::shared_ptr<Lobby> late = venue.join(again, match.host->getId());
+    const Peer latePeer = Venue::openPeer(again, *late, Peer::Role::Member);
+    venue.run(50);
+    EXPECT_EQ(fatesAt(match.hostPeer), std::vector<std::string>{"joined"});
+    late->close();
+    venue.run(50);
+    EXPECT_EQ(fatesAt(match.hostPeer), std::vector<std::string>{"left"});
 }
 
 // The direct connection ends while the server is away, which one side may notice before the other, so the two start again together.

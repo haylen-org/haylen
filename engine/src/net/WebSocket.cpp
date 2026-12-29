@@ -38,6 +38,17 @@ float WebSocket::getBackoff(const Reconnect& settings, int number) noexcept {
     return static_cast<float>(std::min(grown, static_cast<double>(settings.maxDelay)));
 }
 
+void WebSocket::checkReconnect(const Reconnect& settings) {
+    const bool finite = std::isfinite(settings.initialDelay) && std::isfinite(settings.maxDelay) && std::isfinite(settings.multiplier) && std::isfinite(settings.jitter);
+    if (!finite || settings.initialDelay < 0.0F || settings.maxDelay < settings.initialDelay || settings.multiplier < 1.0F || settings.jitter < 0.0F || settings.jitter > 1.0F || settings.maxAttempts < 0) {
+        throw std::invalid_argument("WebSocket reconnection needs finite delays from zero up with the maximum at least the initial one, a finite multiplier of at least 1, a jitter between 0 and 1 and a maximum of attempts of at least 0.");
+    }
+}
+
+float WebSocket::getWait(const Reconnect& settings, int number, float share) noexcept {
+    return getBackoff(settings, number) * (1.0F - settings.jitter * share);
+}
+
 double WebSocket::getSteadySeconds() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -73,11 +84,7 @@ WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options op
         throw std::invalid_argument("A WebSocket needs a keep-alive from 0 to 3600 seconds.");
     }
 
-    const bool finite = std::isfinite(reconnect.initialDelay) && std::isfinite(reconnect.maxDelay) && std::isfinite(reconnect.multiplier) && std::isfinite(reconnect.jitter);
-    if (!finite || reconnect.initialDelay < 0.0F || reconnect.maxDelay < reconnect.initialDelay || reconnect.multiplier < 1.0F || reconnect.jitter < 0.0F || reconnect.jitter > 1.0F || reconnect.maxAttempts < 0) {
-        throw std::invalid_argument("WebSocket reconnection needs finite delays from zero up with the maximum at least the initial one, a finite multiplier of at least 1, a jitter between 0 and 1 and a maximum of attempts of at least 0.");
-    }
-
+    checkReconnect(reconnect);
     connect();
 }
 
@@ -164,6 +171,10 @@ Peer WebSocket::addPeer() {
 
     carriedPeer = true;
     peer = std::make_unique<WebSocketPeer>(shared_from_this());
+    if (state == State::Open) {
+        peer->hearOpen();
+    }
+
     return Peer(peer->getClient());
 }
 
@@ -195,7 +206,7 @@ bool WebSocket::canReconnect() const noexcept {
 
 void WebSocket::scheduleReconnect(core::FailureList& failures) {
     ++attempt;
-    const float delay = getBackoff(reconnect, attempt) * (1.0F - reconnect.jitter * random.nextFloat());
+    const float delay = getWait(reconnect, attempt, random.nextFloat());
     nextAttemptAt = clock() + static_cast<double>(delay);
     failures.add(reconnecting.emitCollecting(attempt, delay));
 }
@@ -236,7 +247,7 @@ bool WebSocket::pump() {
             pendingPing.reset();
             state = State::Open;
             if (peer) {
-                peer->hearOpen();
+                failures.attempt([&] { peer->hearOpen(); });
             }
 
             failures.add(opened.emitCollecting());

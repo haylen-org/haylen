@@ -36,6 +36,9 @@ class DelayLine final {
         Peer::Channel channel = Peer::Channel::ReliableOrdered;
         std::size_t offset = 0;
         std::size_t size = 0;
+
+        // Whether a player that leaves may return or one that joins returned.
+        bool held = false;
     };
 
     explicit DelayLine(std::uint64_t seed) noexcept : random(seed) {}

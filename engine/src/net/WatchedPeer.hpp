@@ -130,7 +130,7 @@ class WatchedPeer final : public PeerProvider {
     void letGo() noexcept;
 
     // Adds an event to the ones that the reader hears next and keeps the players that are there after it.
-    void makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data);
+    void makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data, bool held);
     void hear(const PeerClient::Event& event);
     void forget(std::uint32_t player);
     void hold(const PeerClient::Event& event);

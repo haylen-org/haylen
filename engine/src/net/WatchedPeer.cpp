@@ -43,12 +43,12 @@ void WatchedPeer::end() {
 
     // clang-format off
     inbound.take(std::numeric_limits<double>::infinity(), [this, &players](const DelayLine::Packet& packet, std::span<const std::byte> data) {
-        makeReady(players, packet.kind, packet.from, packet.channel, data);
+        makeReady(players, packet.kind, packet.from, packet.channel, data, packet.held);
     });
     if (ownership == Ownership::Owned) {
         inner.receive([this, &players](const Peer::Event& event) {
             const std::span<const std::byte> data = event.kind == Peer::EventKind::Joined ? std::as_bytes(std::span(event.address)) : event.data;
-            makeReady(players, event.kind, event.player, event.channel, data);
+            makeReady(players, event.kind, event.player, event.channel, data, event.mayReturn || event.returned);
         });
     }
     // clang-format on
@@ -67,14 +67,14 @@ void WatchedPeer::end() {
     letGo();
 }
 
-void WatchedPeer::makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
+void WatchedPeer::makeReady(std::set<std::uint32_t>& players, PeerClient::EventKind kind, std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data, bool held) {
     if (kind == PeerClient::EventKind::Joined) {
         players.insert(player);
     } else if (kind == PeerClient::EventKind::Left) {
         players.erase(player);
     }
 
-    ready.add(kind, player, channel, data);
+    ready.add(kind, player, channel, data, held);
 }
 
 std::uint32_t WatchedPeer::getLocalPlayer() noexcept {
@@ -190,7 +190,7 @@ void WatchedPeer::receive(HaylenSink events) noexcept {
     inner.receive([this](const Peer::Event& event) { hold(event); });
     // clang-format off
     inbound.take(watch->getTime(), [this](const DelayLine::Packet& packet, std::span<const std::byte> data) {
-        ready.add(packet.kind, packet.from, packet.channel, data);
+        ready.add(packet.kind, packet.from, packet.channel, data, packet.held);
     });
     // clang-format on
     ready.read(sink);
@@ -245,7 +245,7 @@ void WatchedPeer::hold(const PeerClient::Event& event) {
         const double arrival = std::max(now + conditions.latency, link.lastArrival);
         link.opened = arrival;
         link.lastArrival = arrival;
-        inbound.add({.arrival = arrival, .from = event.player, .kind = event.kind}, std::as_bytes(std::span(event.address)));
+        inbound.add({.arrival = arrival, .from = event.player, .kind = event.kind, .held = event.mayReturn || event.returned}, std::as_bytes(std::span(event.address)));
         return;
     }
 

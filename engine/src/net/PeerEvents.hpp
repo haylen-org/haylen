@@ -17,8 +17,14 @@ class PeerEvents final {
   public:
     void add(Peer::EventKind kind, std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
 
-    // Adds the join of a player with the numeric address that the transport of a server sees it at.
-    void addJoin(std::uint32_t player, std::string_view address);
+    // Adds the join of a player with the numeric address that the transport of a server sees it at, and whether it came back to its place.
+    void addJoin(std::uint32_t player, std::string_view address, bool returned = false);
+
+    // Adds the leave of a player, and whether its place waits for it.
+    void addLeave(std::uint32_t player, bool mayReturn);
+
+    // Adds an event as `add` does, with whether a player that leaves may return or one that joins returned.
+    void add(Peer::EventKind kind, std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data, bool held);
 
     // Writes every event added before the call to the sink in its order, while the events that the sink causes wait for the next call. A sink that lets go of the peer, such as one of an app that leaves the match as it hears the server leave, hears nothing after that.
     void read(HaylenSink sink);
@@ -36,6 +42,7 @@ class PeerEvents final {
         Peer::Channel channel = Peer::Channel::ReliableOrdered;
         std::size_t offset = 0;
         std::size_t size = 0;
+        bool held = false;
     };
 
     // The events of one reading and their bytes.

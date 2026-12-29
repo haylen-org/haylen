@@ -46,4 +46,14 @@ std::vector<WebRtcSession::IceServer> ContractArguments::readIceServers(std::spa
     return read;
 }
 
+WebSocket::Reconnect ContractArguments::readReconnect(const SocketsClient::Reconnect& options) noexcept {
+    WebSocket::Reconnect read{.enabled = options.enabled, .maxAttempts = options.maxAttempts};
+    set(read.initialDelay, options.initialDelay);
+    set(read.maxDelay, options.maxDelay);
+    set(read.multiplier, options.multiplier);
+    set(read.jitter, options.jitter);
+    read.jitter = std::max(read.jitter, 0.0F);
+    return read;
+}
+
 } // namespace haylen::net

@@ -1,19 +1,18 @@
--- A match over WebTransport. The host is the server with a certificate for development, whose port and hash are the address of the match, and the other side always connects to it.
+-- A match over WebTransport. The host is the server with a certificate for development, whose port and hash are the address of the match, and the other side always connects to it and comes back as the same player after a lost connection.
 local haylen = require('haylen')
 local net = require('haylen.net')
 
 local WebTransport = haylen.class('WebTransport')
 
--- The ID that the page gives its player, since the server has the ID 1.
-WebTransport.guest = 2
+WebTransport.returns = true
 
 function WebTransport:init(hosts, _, port, hash)
     self.hosts = hosts
     -- Chrome measures no round trip of WebTransport, so only the server tells one.
     self.measures = hosts
     if not hosts then
-        self.session = net.newWebTransportSession({url = string.format('https://127.0.0.1:%s/match', port), serverCertificateHashes = {hash}})
-        self.peer = self.session:addPeer(WebTransport.guest)
+        self.session = net.newWebTransportSession({url = string.format('https://127.0.0.1:%s/match', port), serverCertificateHashes = {hash}, reconnect = {initialDelay = 0.1, maxDelay = 1}})
+        self.peer = self.session:addPeer()
         return
     end
 

@@ -3,9 +3,12 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,12 +20,15 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/WebSocket.hpp"
 #include "haylen/net/WebSocketServer.hpp"
 #include "net/PeerBacklog.hpp"
 #include "net/PeerContractTest.hpp"
+#include "net/SessionGreeting.hpp"
 #include "net/WebSocketProtocol.hpp"
+#include "support/LogListener.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/LoopbackWebSocket.hpp"
 #include "varn/socket/SocketTransport.h"
@@ -52,6 +58,7 @@ class WebSocketServerTest : public ::testing::Test {
 
         void step() override {
             std::ignore = jobs.poll(kPollBudget);
+            server->pump();
             for (const std::shared_ptr<WebSocket>& socket : sockets) {
                 socket->pump();
             }
@@ -75,14 +82,23 @@ class WebSocketServerTest : public ::testing::Test {
             EXPECT_TRUE(done());
         }
 
-        // Connects a stranger to the server, who asks for a WebSocket and never reads what the server answers.
-        void connectStranger() {
+        // Opens a TCP connection to the server and hands it over with its address.
+        [[nodiscard]] std::shared_ptr<varn::socket::ConnectAttempt> connectRaw(std::function<void(std::shared_ptr<varn::socket::TcpConnection>, const WebSocketProtocol::Address&)> opened) {
             const WebSocketProtocol::Address address = WebSocketProtocol::parseAddress("ws://127.0.0.1:" + std::to_string(server->getPort()));
             // clang-format off
-            stranger = varn::socket::SocketTransport::connectAsync(jobs.getScheduler(), address.host, address.port, 10000, 4096, [this, address](std::shared_ptr<varn::socket::TcpConnection> connection, const varn::socket::Error& error) {
+            return varn::socket::SocketTransport::connectAsync(jobs.getScheduler(), address.host, address.port, 10000, 4096, [address, opened = std::move(opened)](std::shared_ptr<varn::socket::TcpConnection> connection, const varn::socket::Error& error) {
                 ASSERT_TRUE(connection) << error.message;
+                opened(std::move(connection), address);
+            });
+            // clang-format on
+        }
+
+        // Connects a stranger to the server, who greets it and never reads what the server answers.
+        void connectStranger() {
+            // clang-format off
+            stranger = connectRaw([this](std::shared_ptr<varn::socket::TcpConnection> connection, const WebSocketProtocol::Address& address) {
                 silent = std::move(connection);
-                silent->sendAsync(WebSocketProtocol::makeRequest(address, WebSocketProtocol::makeKey(), {}), [](bool, const varn::socket::Error&) {});
+                silent->sendAsync(WebSocketProtocol::makeRequest(address, WebSocketProtocol::makeKey(), {}) + WebSocketProtocol::makeFrame(WebSocketProtocol::Opcode::Text, "{}"), [](bool, const varn::socket::Error&) {});
             });
             // clang-format on
         }
@@ -123,20 +139,137 @@ class WebSocketServerTest : public ::testing::Test {
         socket.closed.connect([&seen](int code, std::string_view) { seen.closedCode = code; });
     }
 
+    // A client that speaks the protocol by hand over a TCP connection, so a test sends what it wants and loses the connection without a word when it wants, which no `WebSocket` does.
+    class Client final {
+      public:
+        Client(Harness& owner, const std::string& hello) : harness(owner), line(std::make_shared<Line>()) {
+            // clang-format off
+            attempt = harness.connectRaw([held = line, hello](std::shared_ptr<varn::socket::TcpConnection> connection, const WebSocketProtocol::Address& address) {
+                held->connection = std::move(connection);
+                held->connection->sendAsync(WebSocketProtocol::makeRequest(address, WebSocketProtocol::makeKey(), {}) + WebSocketProtocol::makeFrame(WebSocketProtocol::Opcode::Text, hello), [](bool, const varn::socket::Error&) {});
+                Line::read(held);
+            });
+            // clang-format on
+        }
+
+        ~Client() {
+            lose();
+        }
+
+        Client(const Client&) = delete;
+        Client& operator=(const Client&) = delete;
+
+        // Waits for the welcome of the server.
+        [[nodiscard]] SessionGreeting::Welcome readWelcome() {
+            harness.stepUntil([this] { return !line->texts.empty() || line->closedCode.has_value(); });
+            return SessionGreeting::readWelcome(line->texts.empty() ? std::string_view() : line->texts.front(), WebSocketServer::kMaxMessageSize);
+        }
+
+        // Tells the server that the client has its key.
+        void confirm() {
+            send(WebSocketProtocol::Opcode::Text, SessionGreeting::kReady);
+        }
+
+        void send(WebSocketProtocol::Opcode opcode, std::string_view payload) {
+            line->connection->sendAsync(WebSocketProtocol::makeFrame(opcode, payload), [](bool, const varn::socket::Error&) {});
+        }
+
+        void close() {
+            line->connection->sendAsync(WebSocketProtocol::makeClose(WebSocketProtocol::kNormalClosure, {}), [](bool, const varn::socket::Error&) {});
+        }
+
+        // Ends the connection without a close, as a phone that loses its network does.
+        void lose() {
+            if (line->connection) {
+                line->connection->close();
+            }
+        }
+
+        // The code of the close that the server sent.
+        [[nodiscard]] std::optional<int> getClosedCode() const noexcept {
+            return line->closedCode;
+        }
+
+      private:
+        // The connection with what arrived over it, which the read that waits holds too.
+        struct Line {
+            static constexpr int kMaxRead = 65536;
+
+            std::shared_ptr<varn::socket::TcpConnection> connection;
+            std::string bytes;
+            bool upgraded = false;
+            std::vector<std::string> texts;
+            std::optional<int> closedCode;
+
+            static void read(const std::shared_ptr<Line>& line) {
+                // clang-format off
+                line->connection->receiveAsync(kMaxRead, [line](bool arrived, const std::string& data, const varn::socket::Error&) {
+                    if (!arrived || data.empty()) {
+                        return;
+                    }
+
+                    line->bytes += data;
+                    line->take();
+                    read(line);
+                });
+                // clang-format on
+            }
+
+            void take() {
+                constexpr std::string_view kHeadEnd = "\r\n\r\n";
+                if (const std::size_t end = bytes.find(kHeadEnd); !upgraded && end != std::string::npos) {
+                    bytes.erase(0, end + kHeadEnd.size());
+                    upgraded = true;
+                }
+
+                while (upgraded) {
+                    const WebSocketProtocol::Read next = WebSocketProtocol::readFrame(bytes, kMaxRead);
+                    if (!next.frame) {
+                        return;
+                    }
+
+                    bytes.erase(0, next.consumed);
+                    if (next.frame->opcode == WebSocketProtocol::Opcode::Text) {
+                        texts.push_back(next.frame->payload);
+                    } else if (next.frame->opcode == WebSocketProtocol::Opcode::Close && next.frame->payload.size() >= 2) {
+                        closedCode = (static_cast<unsigned char>(next.frame->payload[0]) << 8) | static_cast<unsigned char>(next.frame->payload[1]);
+                    }
+                }
+            }
+        };
+
+        Harness& harness;
+        std::shared_ptr<Line> line;
+        std::shared_ptr<varn::socket::ConnectAttempt> attempt;
+    };
+
+    [[nodiscard]] static std::string greetAs(const SessionGreeting::Welcome& welcome) {
+        return SessionGreeting::write(SessionGreeting::Hello{.player = welcome.player, .key = welcome.key});
+    }
+
+    // Waits for the next event of the server, which has to be of the kind and of the player.
+    static void expectEvent(Harness& harness, const Peer& server, Peer::EventKind kind, std::uint32_t player) {
+        const std::vector<PeerHarness::Received> events = harness.waitFor(server, 1);
+        ASSERT_EQ(events.size(), 1U);
+        EXPECT_EQ(events.front().kind, kind);
+        EXPECT_EQ(events.front().player, player);
+    }
+
     Harness harness;
 };
 
 INSTANTIATE_TEST_SUITE_P(WebSocketServer, PeerContractTest, ::testing::Values(&WebSocketServerTest::makeHarness));
 
-TEST_F(WebSocketServerTest, WelcomesEachClientWithItsIdBeforeAnyMessage) {
+TEST_F(WebSocketServerTest, WelcomesEachClientThatGreetsItWithItsId) {
     const Peer server = harness.getServer().addPeer();
-    const std::shared_ptr<WebSocket> socket = harness.connect();
-    Seen seen;
-    watch(*socket, seen);
-
-    harness.stepUntil([&seen] { return !seen.messages.empty(); });
-    ASSERT_EQ(seen.messages.size(), 1U);
-    EXPECT_EQ(seen.messages[0], R"(text {"player":2,"server":1,"maxMessageSize":4096})");
+    Client client(harness, "{}");
+    const SessionGreeting::Welcome welcome = client.readWelcome();
+    EXPECT_EQ(welcome.player, 2U);
+    EXPECT_EQ(welcome.server, 1U);
+    EXPECT_EQ(welcome.maxMessageSize, 4096U);
+    EXPECT_EQ(welcome.key.size(), 64U);
+    EXPECT_FALSE(welcome.returned);
+    expectEvent(harness, server, Peer::EventKind::Joined, 2);
 }
 
 TEST_F(WebSocketServerTest, ListensWhileItHoldsItsPeer) {
@@ -156,20 +289,154 @@ TEST_F(WebSocketServerTest, ListensWhileItHoldsItsPeer) {
     harness.step();
 }
 
-TEST_F(WebSocketServerTest, DropsAClientThatSendsText) {
+TEST_F(WebSocketServerTest, DropsAClientThatBreaksTheForm) {
     const Peer server = harness.getServer().addPeer();
-    const std::shared_ptr<WebSocket> socket = harness.connect();
+    for (const char* hello : {"Hello.", "[]", R"({"key":"ab"})", R"({"player":2,"key":7})"}) {
+        SCOPED_TRACE(hello);
+        const Client client(harness, hello);
+        harness.stepUntil([&client] { return client.getClosedCode().has_value(); });
+        EXPECT_EQ(client.getClosedCode(), 1002);
+    }
+
+    EXPECT_TRUE(harness.settle(server).empty());
+
+    // A client that finished its greeting sends binary messages alone.
+    Client client(harness, "{}");
+    static_cast<void>(client.readWelcome());
+    client.confirm();
+    client.send(WebSocketProtocol::Opcode::Text, "Hello.");
+    harness.stepUntil([&client] { return client.getClosedCode().has_value(); });
+    EXPECT_EQ(client.getClosedCode(), 1003);
+}
+
+// A client that says nothing never becomes a player, and it leaves its place to others in time.
+TEST_F(WebSocketServerTest, EndsAConnectionThatNeverGreetsIt) {
+    double now = 0.0;
+    Harness timed({.host = "127.0.0.1", .maxMessageSize = 4096, .clock = [&now] { return now; }});
+    const Peer server = timed.getServer().addPeer();
+    const std::shared_ptr<WebSocket> socket = timed.connect();
     Seen seen;
     watch(*socket, seen);
-    socket->opened.connect([&socket] { socket->send("Hello."); });
+    timed.stepUntil([&socket] { return socket->getState() == WebSocket::State::Open; });
+    now = WebSocketServer::kJoinTime - 0.1;
+    static_cast<void>(timed.settle(server));
+    EXPECT_FALSE(seen.closedCode.has_value());
 
+    now = WebSocketServer::kJoinTime + 0.1;
+    timed.stepUntil([&seen] { return seen.closedCode.has_value(); });
+    EXPECT_EQ(seen.closedCode, 1002);
+    EXPECT_TRUE(timed.settle(server).empty());
+}
+
+// The key of the last welcome is the only way back: it changes with every return, so one that somebody guessed, one from before the last return and one that somebody copied before it open nothing.
+TEST_F(WebSocketServerTest, GivesAPlayerThatWasLostItsPlaceBackForItsKeyAlone) {
+    const Peer server = harness.getServer().addPeer();
+    Client first(harness, "{}");
+    const SessionGreeting::Welcome welcome = first.readWelcome();
+    first.confirm();
+    expectEvent(harness, server, Peer::EventKind::Joined, 2);
+    first.lose();
+    expectEvent(harness, server, Peer::EventKind::Left, 2);
+
+    Client second(harness, greetAs(welcome));
+    const SessionGreeting::Welcome again = second.readWelcome();
+    EXPECT_EQ(again.player, 2U);
+    EXPECT_TRUE(again.returned);
+    EXPECT_NE(again.key, welcome.key);
+    second.confirm();
+    expectEvent(harness, server, Peer::EventKind::Joined, 2);
+
+    // The server hears the messages of the player that came back.
+    std::vector<std::byte> packet;
+    MessageFraming::writePacket(packet, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("again"));
+    second.send(WebSocketProtocol::Opcode::Binary, std::string_view(reinterpret_cast<const char*>(packet.data()), packet.size()));
+    expectEvent(harness, server, Peer::EventKind::Received, 2);
+
+    std::uint32_t stranger = 3;
+    for (const std::string& key : {welcome.key, std::string(64, 'a'), std::string("ab"), std::string()}) {
+        Client thief(harness, greetAs({.player = 2, .key = key}));
+        const SessionGreeting::Welcome refused = thief.readWelcome();
+        EXPECT_EQ(refused.player, stranger);
+        EXPECT_FALSE(refused.returned);
+        expectEvent(harness, server, Peer::EventKind::Joined, stranger);
+        thief.lose();
+        expectEvent(harness, server, Peer::EventKind::Left, stranger);
+        ++stranger;
+    }
+
+    EXPECT_FALSE(second.getClosedCode().has_value());
+    EXPECT_NO_THROW(static_cast<void>(server.getStats(2)));
+}
+
+// A welcome that the network lost costs nobody the place, since the key before it stays good until the client tells that it has the new one.
+TEST_F(WebSocketServerTest, TakesAPlayerBackWhoseWelcomeWasLost) {
+    const Peer server = harness.getServer().addPeer();
+    Client first(harness, "{}");
+    const SessionGreeting::Welcome welcome = first.readWelcome();
+    first.confirm();
+    first.lose();
+    ASSERT_EQ(harness.waitFor(server, 2).size(), 2U);
+
+    Client second(harness, greetAs(welcome));
+    EXPECT_TRUE(second.readWelcome().returned);
+    second.lose();
+    ASSERT_EQ(harness.waitFor(server, 2).size(), 2U);
+
+    Client third(harness, greetAs(welcome));
+    EXPECT_EQ(third.readWelcome().player, 2U);
+}
+
+// The client notices a loss before the server, so its new connection takes the place of the one that the server still holds, and the peer hears the player leave and join.
+TEST_F(WebSocketServerTest, TakesAPlayerBackWhoseOldConnectionItStillHolds) {
+    const Peer server = harness.getServer().addPeer();
+    Client first(harness, "{}");
+    const SessionGreeting::Welcome welcome = first.readWelcome();
+    first.confirm();
+    expectEvent(harness, server, Peer::EventKind::Joined, 2);
+
+    Client second(harness, greetAs(welcome));
+    EXPECT_EQ(second.readWelcome().player, 2U);
     const std::vector<PeerHarness::Received> events = harness.waitFor(server, 2);
     ASSERT_EQ(events.size(), 2U);
-    EXPECT_EQ(events[0].kind, Peer::EventKind::Joined);
-    EXPECT_EQ(events[1].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[0].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[1].kind, Peer::EventKind::Joined);
+    EXPECT_EQ(events[1].player, 2U);
+    harness.stepUntil([&first] { return first.getClosedCode().has_value(); });
+    EXPECT_TRUE(harness.settle(server).empty());
+}
 
-    harness.stepUntil([&seen] { return seen.closedCode.has_value(); });
-    EXPECT_EQ(seen.closedCode, 1003);
+// A place ends with its window, with a server that takes nobody back, and at once for a player that closed its connection or that the server disconnected.
+TEST_F(WebSocketServerTest, HoldsThePlaceOfAPlayerOnlyWhileItMayComeBack) {
+    enum class End : std::uint8_t {
+        Window,
+        NoWindow,
+        Closed,
+        Disconnected,
+    };
+    for (const End end : {End::Window, End::NoWindow, End::Closed, End::Disconnected}) {
+        SCOPED_TRACE(static_cast<int>(end));
+        double now = 0.0;
+        Harness timed({.host = "127.0.0.1", .maxMessageSize = 4096, .resumeWindow = end == End::NoWindow ? 0.0 : 5.0, .clock = [&now] { return now; }});
+        const Peer server = timed.getServer().addPeer();
+        Client first(timed, "{}");
+        const SessionGreeting::Welcome welcome = first.readWelcome();
+        EXPECT_EQ(welcome.key.empty(), end == End::NoWindow);
+        expectEvent(timed, server, Peer::EventKind::Joined, 2);
+        if (end == End::Closed) {
+            first.close();
+        } else if (end == End::Disconnected) {
+            server.disconnect(2);
+        } else {
+            first.lose();
+        }
+
+        expectEvent(timed, server, Peer::EventKind::Left, 2);
+        now = end == End::Window ? 5.1 : 0.0;
+        Client second(timed, greetAs(welcome));
+        const SessionGreeting::Welcome refused = second.readWelcome();
+        EXPECT_EQ(refused.player, 3U);
+        EXPECT_FALSE(refused.returned);
+    }
 }
 
 // A stranger who reads nothing leaves once too much waits for it, and no send of the server fails before that or touches the client that left.
@@ -247,6 +514,8 @@ TEST_F(WebSocketServerTest, RefusesAServerThatSendsNoWelcome) {
         test::LoopbackWebSocket socket(connection);
         const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
         if (request && socket.accept(*request)) {
+            // The greeting of the client comes first, and then the close with which it turns away.
+            std::ignore = socket.receive();
             socket.send(test::LoopbackWebSocket::Opcode::Binary, "state");
             std::ignore = socket.receive();
         }
@@ -269,7 +538,56 @@ TEST_F(WebSocketServerTest, RefusesAServerThatSendsNoWelcome) {
     EXPECT_EQ(events[0].player, 0U);
 }
 
-// The peer of a socket that reconnects leaves its server and joins it again as another player.
+// The peer of a socket that reconnects greets the server with its last key, so it comes back as the same player, and as a new one when the server started again, also under the same ID.
+TEST_F(WebSocketServerTest, BringsThePeerOfASocketThatReconnectsBack) {
+    std::mutex mutex;
+    std::vector<std::string> greetings;
+    // clang-format off
+    const test::LoopbackServer dropping([&mutex, &greetings](test::LoopbackPeer& connection) {
+        test::LoopbackWebSocket socket(connection);
+        const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+        if (!request || !socket.accept(*request)) {
+            return;
+        }
+
+        const std::optional<test::LoopbackWebSocket::Frame> hello = socket.receive();
+        if (!hello) {
+            return;
+        }
+
+        std::size_t number = 0;
+        {
+            const std::scoped_lock lock(mutex);
+            greetings.push_back(hello->payload);
+            number = greetings.size();
+        }
+
+        // The third welcome is the one of a server that started again, which gives the first ID once more.
+        socket.send(test::LoopbackWebSocket::Opcode::Text, std::format(R"({{"player":2,"server":1,"maxMessageSize":64,"key":"k{}","returned":{}}})", number, number == 2));
+        std::ignore = socket.receive();
+        if (number == 3) {
+            std::ignore = socket.receive();
+        }
+    });
+    // clang-format on
+    std::string printed;
+    test::LogListener log([&printed](core::Log::Level, std::string_view message) { printed += std::string(message) + "\n"; });
+    const std::shared_ptr<WebSocket> socket = harness.connect(dropping.getUrl("ws"), {.reconnect = {.enabled = true, .initialDelay = 0.0F}});
+    const Peer client = socket->addPeer();
+    const std::vector<PeerHarness::Received> events = harness.waitFor(client, 5);
+    ASSERT_EQ(events.size(), 5U);
+    for (std::size_t index = 0; index < events.size(); ++index) {
+        EXPECT_EQ(events[index].kind, index % 2 == 0 ? Peer::EventKind::Joined : Peer::EventKind::Left) << index;
+    }
+
+    const std::scoped_lock lock(mutex);
+    EXPECT_EQ(greetings, (std::vector<std::string>{"{}", R"({"key":"k1","player":2})", R"({"key":"k2","player":2})"}));
+    log.stop();
+    EXPECT_NE(printed.find("no longer holds the place of the player 2"), std::string::npos) << printed;
+    EXPECT_EQ(printed.find("k2"), std::string::npos) << printed;
+}
+
+// A player that the server disconnected joins again as another one.
 TEST_F(WebSocketServerTest, JoinsAgainOverASocketThatReconnects) {
     const Peer server = harness.getServer().addPeer();
     const std::shared_ptr<WebSocket> socket = harness.connect({}, {.reconnect = {.enabled = true, .initialDelay = 0.0F}});

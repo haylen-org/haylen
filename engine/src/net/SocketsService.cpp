@@ -223,13 +223,7 @@ WebSocketClient SocketsService::connectWebSocket(std::string_view url, const Soc
     WebSocket::Options settings{.protocols = ContractArguments::readTexts(options.protocols)};
     ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
     ContractArguments::set(settings.connectTimeout, options.connectTimeout);
-    settings.reconnect.enabled = options.reconnect.enabled;
-    settings.reconnect.maxAttempts = options.reconnect.maxAttempts;
-    ContractArguments::set(settings.reconnect.initialDelay, options.reconnect.initialDelay);
-    ContractArguments::set(settings.reconnect.maxDelay, options.reconnect.maxDelay);
-    ContractArguments::set(settings.reconnect.multiplier, options.reconnect.multiplier);
-    ContractArguments::set(settings.reconnect.jitter, options.reconnect.jitter);
-    settings.reconnect.jitter = std::max(settings.reconnect.jitter, 0.0F);
+    settings.reconnect = ContractArguments::readReconnect(options.reconnect);
 
     std::shared_ptr<WebSocket> socket = ContractArguments::checked([&] { return plugin.connectWebSocket(std::string(url), std::move(settings)); });
     auto held = std::make_unique<HeldWebSocket>(*this, std::move(callback), std::move(socket));

@@ -371,7 +371,7 @@ void UdpSession::hearHello(std::span<const std::byte> packet, std::string_view h
     if (active != remotes.end()) {
         player = active->second.player;
         tokenData = std::move(active->second.tokenData);
-        leave(active->first, false);
+        leave(active->first, true);
     } else if (held != parked.end()) {
         player = held->second.player;
         tokenData = std::move(held->second.tokenData);
@@ -385,7 +385,7 @@ void UdpSession::hearHello(std::span<const std::byte> packet, std::string_view h
         gate->useToken(claims);
     }
 
-    join(hello->ephemeral, staticKey, player, std::move(tokenData), host, port);
+    join(hello->ephemeral, staticKey, player, hello->resume != 0, std::move(tokenData), host, port);
 }
 
 // A challenge carries the cookie of the server for this address, which the next hello brings at once.
@@ -440,8 +440,7 @@ void UdpSession::hearAccept(std::span<const std::byte> packet, std::string_view 
     remote.host = host;
     remote.port = port;
     stage = Stage::Open;
-    resume = 0;
-    events->add(Peer::EventKind::Joined, remote.player, Peer::Channel::ReliableOrdered, {});
+    events->addJoin(remote.player, {}, std::exchange(resume, 0) != 0);
 }
 
 void UdpSession::hearRefuse(std::span<const std::byte> packet) {
@@ -537,7 +536,7 @@ void UdpSession::hearData(std::uint64_t id, Remote& remote, std::span<const std:
 }
 
 // The server agrees the keys of the connection with a new ephemeral key of its own, and with its static key when the client asked for it, and seals the welcome under them.
-void UdpSession::join(const Key& ephemeral, bool staticKey, std::uint32_t player, std::vector<std::byte> tokenData, std::string_view host, int port) {
+void UdpSession::join(const Key& ephemeral, bool staticKey, std::uint32_t player, bool returned, std::vector<std::byte> tokenData, std::string_view host, int port) {
     const KeyPair serverEphemeral = makeKeyPair();
     const std::optional<Key> ephemeralShared = UdpHandshake::exchange(serverEphemeral.secretKey, ephemeral);
     const std::optional<Key> staticShared = staticKey ? UdpHandshake::exchange(*options.secretKey, ephemeral) : std::nullopt;
@@ -568,7 +567,7 @@ void UdpSession::join(const Key& ephemeral, bool staticKey, std::uint32_t player
     header.writeBytes(sealed);
     remote.accept.assign(header.getBytes().begin(), header.getBytes().end());
 
-    events->addJoin(player, host);
+    events->addJoin(player, host, returned);
     sendPacket(host, port, remote.accept);
 }
 
@@ -708,7 +707,12 @@ void UdpSession::expire() {
         }
 
         if (options.role == Peer::Role::Server) {
-            leave(current->first, true);
+            const bool resumable = options.resumeWindow > 0.0;
+            if (resumable) {
+                park(current->first);
+            }
+
+            leave(current->first, resumable);
             continue;
         }
 
@@ -720,7 +724,7 @@ void UdpSession::expire() {
         resume = current->first;
         resumeKey = current->second.resumeKey;
         stage = Stage::Connecting;
-        leave(current->first, false);
+        leave(current->first, true);
         startHandshake();
         return;
     }
@@ -757,15 +761,17 @@ void UdpSession::sendDisconnect(std::uint64_t id, Remote& remote) {
     }
 }
 
-void UdpSession::leave(std::uint64_t id, bool resumable) {
+// The server holds the place of a player whose connection fell silent, which may join again with its key.
+void UdpSession::park(std::uint64_t id) {
+    Remote& remote = remotes.at(id);
+    parked[id] = Parked{.player = remote.player, .until = now + options.resumeWindow, .resumeKey = remote.resumeKey, .tokenData = std::move(remote.tokenData)};
+}
+
+void UdpSession::leave(std::uint64_t id, bool mayReturn) {
     const auto found = remotes.find(id);
     const std::uint32_t player = found->second.player;
-    if (resumable && options.resumeWindow > 0.0) {
-        parked[id] = Parked{.player = player, .until = now + options.resumeWindow, .resumeKey = found->second.resumeKey, .tokenData = std::move(found->second.tokenData)};
-    }
-
     remotes.erase(found);
-    events->add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
+    events->addLeave(player, mayReturn);
 }
 
 void UdpSession::fail(Failure::Code code, std::string text) {

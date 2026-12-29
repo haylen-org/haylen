@@ -81,6 +81,12 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     // Returns `connecting`, `open`, `closing`, `closed` or `reconnecting`.
     [[nodiscard]] static std::string_view stateName(State value) noexcept;
 
+    // Throws `std::invalid_argument` for delays, a multiplier, a jitter or attempts out of their ranges.
+    static void checkReconnect(const Reconnect& settings);
+
+    // The seconds before the attempt of the number, which the random share from 0 to 1 shortens by the jitter.
+    [[nodiscard]] static float getWait(const Reconnect& settings, int number, float share) noexcept;
+
     // Returns the wait before the attempt, which counts from one, before jitter shortens it.
     [[nodiscard]] static float getBackoff(const Reconnect& settings, int number) noexcept;
 
@@ -90,7 +96,7 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     // Sends a ping frame with a payload of at most 125 bytes, which the server answers with a pong that `ponged` reports. Browsers cannot send ping frames, so a socket that connects through the WebSockets of the platform throws `core::ContractError` with `unsupported`.
     void ping(std::string_view payload = {});
 
-    // Makes the peer of a client of a session over this socket, which a shared pointer holds, so a `WebSocketServer`, or a server of another language that speaks its form, reaches the app as the other players of a match do. Every message of the socket then reaches the peer instead of `received`, and the peer joins the server once its welcome arrives, with the ID of the welcome as its local player, which is 0 before. The peer leaves when the connection ends and keeps the socket alive, and releasing it closes the socket. Add it before the first message of the server arrives, such as right after connecting or when the socket opens. A socket that reconnects brings its peer back: it leaves with each connection that ends and joins again with the next one, as another player. Throws `std::logic_error` for a second peer, and a failure of the code `notOpen` for a socket that closes.
+    // Makes the peer of a client of a session over this socket, which a shared pointer holds, so a `WebSocketServer`, or a server of another language that speaks its form, reaches the app as the other players of a match do. Every message of the socket then reaches the peer instead of `received`, and the peer joins the server once its welcome arrives, with the ID of the welcome as its local player, which is 0 before. The peer leaves when the connection ends and keeps the socket alive, and releasing it closes the socket. The client speaks first, so the app may add it whenever the socket carries nothing else. A socket that reconnects brings its peer back: it leaves with each connection that ends and joins again with the next one, as the same player while the server holds its place and as a new one after that. Throws `std::logic_error` for a second peer, and a failure of the code `notOpen` for a socket that closes.
     [[nodiscard]] Peer addPeer();
 
     // Starts the closing handshake, or ends a wait for the next attempt. The code is 1000 or between 3000 and 4999 and the reason fits in 123 bytes, as browsers require. A socket closed while it connects never opens.

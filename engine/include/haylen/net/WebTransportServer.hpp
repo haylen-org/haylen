@@ -25,10 +25,11 @@ class JobSystem;
 namespace haylen::net {
 
 class PeerEvents;
+class SessionPlayers;
 class WebTransportListener;
 class WebTransportServerPeer;
 
-// A WebTransport server for a session of players, which a dedicated server or an app on a desktop or a device opens for the `WebTransportSession` of clients of every platform, the page of a browser included. It listens on a UDP port while it holds its peer, the server of the session with the ID 1, and every client whose session opens joins the peer as the next ID from 2 up. Each client reaches it over HTTP/3 in the newest draft of WebTransport that both speak, with the messages of the reliable channels on the two streams of its session and those of the unreliable channel in datagrams, in the form of `MessageFraming`. It shows the certificate of its PEM files, or, only when the options ask for it, a certificate for development that it makes itself and that lasts ten days, whose hash a client trusts through `serverCertificateHashes`. Its plugin pumps it at the start of every frame and flushes it at its end, and the peer keeps the server alive.
+// A WebTransport server for a session of players, which a dedicated server or an app on a desktop or a device opens for the `WebTransportSession` of clients of every platform, the page of a browser included. It listens on a UDP port while it holds its peer, the server of the session with the ID 1, and every client that greets it joins the peer as the next ID from 2 up. The first two messages of each side on the ordered stream are the greeting, the same as that of a `WebSocketServer`, so a client whose connection was lost comes back as the same player within the window to resume. Each client reaches it over HTTP/3 in the newest draft of WebTransport that both speak, with the messages of the reliable channels on the two streams of its session and those of the unreliable channel in datagrams, in the form of `MessageFraming`. It shows the certificate of its PEM files, or, only when the options ask for it, a certificate for development that it makes itself and that lasts ten days, whose hash a client trusts through `serverCertificateHashes`. Its plugin pumps it at the start of every frame and flushes it at its end, and the peer keeps the server alive.
 class WebTransportServer final : public std::enable_shared_from_this<WebTransportServer> {
   public:
     // Where the certificate that the server shows comes from.
@@ -42,7 +43,7 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
     // Returns the current time in seconds, which tests replace. Without one, the server reads the steady clock.
     using Clock = std::function<double()>;
 
-    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the most clients connected at once, beyond which the server ignores new ones, where the certificate comes from, the certificate chain and its key in PEM files, the seconds of silence after which the server asks a client for a sign of life, or 0 to never ask, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
+    // The address and the port to listen on, where the port 0 lets the system pick one, the largest message of the reliable channels, the most clients connected at once, beyond which the server ignores new ones, where the certificate comes from, the certificate chain and its key in PEM files, the seconds of silence after which the server asks a client for a sign of life, or 0 to never ask, the seconds in which a client whose connection was lost comes back as the same player, where 0 lets nobody come back, and the sentence that ends the failure of the socket, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;
@@ -52,6 +53,7 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
         std::string certificateFile{};
         std::string keyFile{};
         float keepAlive = WebTransport::kDefaultKeepAlive;
+        double resumeWindow = 60.0;
         std::string failureHint{};
         Clock clock{};
     };
@@ -113,11 +115,21 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
     friend class WebTransportListener;
     friend class WebTransportServerPeer;
 
-    // What the server knows of a client that joined: the readers of its two streams, the room of its datagrams and its counts.
-    struct Client {
+    // A session, whose player is 0 until it greeted the server, with the readers of its two streams and the room of its datagrams.
+    struct Connection {
+        std::string address;
         MessageFraming::StreamReader ordered;
         MessageFraming::StreamReader unordered;
         std::uint64_t datagramSize = 0;
+        std::uint32_t player = 0;
+
+        // Whether the client told that it has its key, after which its messages are those of the app.
+        bool ready = false;
+    };
+
+    // What the server knows of a player that joined, and the number of its session.
+    struct Client {
+        std::uint32_t connection = 0;
         std::uint64_t sentBytes = 0;
         std::uint64_t receivedBytes = 0;
     };
@@ -127,16 +139,23 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
     [[nodiscard]] Client& getClient(std::uint32_t player);
     [[nodiscard]] std::uint64_t getMaxMessageSize(Peer::Channel channel) const noexcept;
 
-    // The listener asks for the ID of a session that opens and then tells what reaches its player, while it pumps.
-    [[nodiscard]] std::uint32_t admit() noexcept;
-    void join(std::uint32_t player, std::uint64_t datagramSize, std::string_view address);
-    void hear(std::uint32_t player, Peer::Channel stream, std::span<const std::byte> data);
-    void hearDatagram(std::uint32_t player, std::span<const std::byte> datagram);
-    void leave(std::uint32_t player);
+    [[nodiscard]] double getSeconds() const;
+
+    // The listener tells each session that opens and its end by the number that it gave it, with what the session carries, while it pumps.
+    [[nodiscard]] std::uint32_t open(std::uint64_t datagramSize, std::string_view address);
+    [[nodiscard]] bool hasJoined(std::uint32_t connection) const;
+    void hear(std::uint32_t connection, Peer::Channel stream, std::span<const std::byte> data);
+    void hearDatagram(std::uint32_t connection, std::span<const std::byte> datagram);
+    void end(std::uint32_t connection, bool lost);
     void fail(std::string_view reason);
 
-    // Ends the session of the player with the reason, and tells the peer that the player left.
-    void drop(std::uint32_t player, std::string_view reason);
+    // Reads the messages that the ordered stream holds, the first two of which are the greeting. A message may end the session, which ends the reading.
+    void readOrdered(std::uint32_t connection);
+    void join(std::uint32_t connection, std::string_view text);
+    void take(std::uint32_t player, const MessageFraming::Message& message);
+
+    // Closes the session with the reason, whose player then left, and holds its place for the window to resume when the connection was lost.
+    void drop(std::uint32_t connection, std::string_view reason, bool lost = false);
 
     void send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data);
     void receivePeer(HaylenSink events);
@@ -149,10 +168,12 @@ class WebTransportServer final : public std::enable_shared_from_this<WebTranspor
     std::unique_ptr<WebTransportListener> listener;
     std::unique_ptr<WebTransportServerPeer> provider;
     std::unique_ptr<PeerEvents> events;
+    std::unique_ptr<SessionPlayers> players;
+    std::map<std::uint32_t, Connection> connections;
     std::map<std::uint32_t, Client> clients;
     std::vector<std::string> failures;
     std::vector<std::byte> packet;
-    std::uint32_t nextPlayer = kServerPlayer + 1;
+    std::uint32_t nextConnection = 1;
     bool heard = false;
 };
 

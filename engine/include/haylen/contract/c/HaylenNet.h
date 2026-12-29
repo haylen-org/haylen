@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `60f8a61fdbc5441e8346552e0a713793d641ac7416581057da9e993a771efff1`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `a8c63682bc4f3b76d1ffb7215b58e8595f5656eb9f3d4ba228e211dc1b7efe12`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -39,6 +39,8 @@ typedef struct HaylenNetPeerEvent {
     uint32_t channel;
     HaylenBytes data;
     HaylenString address;
+    bool mayReturn;
+    bool returned;
 } HaylenNetPeerEvent;
 
 // The id of the type of `HaylenNetPeerEvent`, the hash of `haylen.net.Peer.Event`.
@@ -58,7 +60,7 @@ typedef struct HaylenNetPeerStats {
 static const uint64_t HAYLEN_NET_PEER_STATS_TYPE = 0xF1574A5DFF6AE4A0ULL;
 
 // What the session tells besides the events of its peer.
-enum HaylenNetSessionEventKind { HAYLEN_NET_SESSION_EVENT_KIND_SIGNAL = 0, HAYLEN_NET_SESSION_EVENT_KIND_FAILED = 1, HAYLEN_NET_SESSION_EVENT_KIND_CLOSED = 2, HAYLEN_NET_SESSION_EVENT_KIND_FALLBACK = 3 };
+enum HaylenNetSessionEventKind { HAYLEN_NET_SESSION_EVENT_KIND_SIGNAL = 0, HAYLEN_NET_SESSION_EVENT_KIND_FAILED = 1, HAYLEN_NET_SESSION_EVENT_KIND_CLOSED = 2, HAYLEN_NET_SESSION_EVENT_KIND_RECONNECTING = 3, HAYLEN_NET_SESSION_EVENT_KIND_FALLBACK = 4 };
 
 // What happened to the session, which stays valid while the sink runs.
 typedef struct HaylenNetSessionEvent {
@@ -352,6 +354,8 @@ typedef struct HaylenNetSessionsWebSocketOptions {
     HaylenString certificateFile;
     HaylenString keyFile;
     float keepAlive;
+    double resumeWindow;
+    HaylenNetSocketsReconnect reconnect;
 } HaylenNetSessionsWebSocketOptions;
 
 // The id of the type of `HaylenNetSessionsWebSocketOptions`, the hash of `haylen.net.Sessions.WebSocketOptions`.
@@ -405,8 +409,6 @@ typedef struct HaylenNetSessionsWebTransportOptions {
     HaylenStruct header;
     uint32_t role;
     HaylenString url;
-    uint32_t player;
-    uint32_t serverPlayer;
     const HaylenString* serverCertificateHashes;
     size_t serverCertificateHashesCount;
     HaylenString fallbackUrl;
@@ -418,6 +420,8 @@ typedef struct HaylenNetSessionsWebTransportOptions {
     HaylenString keyFile;
     bool developmentCertificate;
     float keepAlive;
+    double resumeWindow;
+    HaylenNetSocketsReconnect reconnect;
 } HaylenNetSessionsWebTransportOptions;
 
 // The id of the type of `HaylenNetSessionsWebTransportOptions`, the hash of `haylen.net.Sessions.WebTransportOptions`.

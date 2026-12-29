@@ -25,6 +25,9 @@ namespace haylen::lua::net {
 // Installs `haylen.net`, which opens WebSockets and local networks, with the `WebSocket` class and the classes of the peers.
 class NetBinding final {
   public:
+    // Reads the option `reconnect` of a connection at the index, `true` for the default waits or a table that changes some of them.
+    [[nodiscard]] static haylen::net::WebSocket::Reconnect readReconnect(lua_State* L, int index);
+
     // What `socket:on` listens to.
     enum class Event : std::uint8_t {
         Connected,
@@ -44,7 +47,6 @@ class NetBinding final {
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
     [[nodiscard]] static haylen::net::WebSocket& check(lua_State* L);
-    [[nodiscard]] static haylen::net::WebSocket::Reconnect readReconnect(lua_State* L, int index);
 
     static int connectWebSocket(lua_State* L);
     static int openSocketCount(lua_State* L);

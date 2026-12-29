@@ -1,7 +1,8 @@
-// Plays one match between a native app and a page over WebRTC or WebTransport: it starts the headless player with the app of the check as the host, opens the page of the same app in a headless browser over its debugging protocol as the guest, follows the logs of both and prints what happened as JSON. Each side sends the other one messages on every channel and the largest message, and the page leaves once both took everything.
-// Run it with Node: `node match-check.mjs <debugging port> <page address> <headless player> <app folder> <web-rtc|web-transport> <page|native>`, where the last two arguments name the link of the match and the side that connects.
+// Plays one match between a native app and a page over WebRTC, WebTransport or a WebSocket: it starts the headless player with the app of the check as the host, opens the page of the same app in a headless browser over its debugging protocol as the guest, follows the logs of both and prints what happened as JSON. Each side sends the other one messages on every channel and the largest message, and the page leaves once both took everything. Over WebTransport and a WebSocket the check first cuts the two apart once, and the page must come back as the same player and play the match again.
+// Run it with Node: `node match-check.mjs <debugging port> <page address> <headless player> <app folder> <web-rtc|web-transport|web-socket> <page|native>`, where the last two arguments name the link of the match and the side that connects.
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { CuttableWire } from "./support/cuttable-wire.mjs";
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class MatchCheck {
@@ -13,11 +14,14 @@ class MatchCheck {
     static kWaits = "The match check waits at ";
     // The delay in milliseconds that the browser gives each packet of the page. A browser counts a round trip in whole milliseconds, and one between two programs of this machine may take less than one, which it tells as 0.
     static kDelay = 10;
+    // The links whose player comes back after a lost connection. Their first argument is the port of the server.
+    static kReturning = ["web-transport", "web-socket"];
 
     constructor(session, player, app, link, connecting) {
         this.session = session;
         this.link = link;
         this.connecting = connecting;
+        this.returns = MatchCheck.kReturning.includes(link);
         this.player = spawn(player, [app, "--frames", String(MatchCheck.kFrames), "--", "host", link, connecting === "native" ? "connects" : "answers"]);
         this.ended = new Promise((resolve) => {
             this.player.on("error", (error) => resolve(error.message));
@@ -33,6 +37,11 @@ class MatchCheck {
     async openPage(url) {
         const line = this.session.log.find((text) => text.includes(MatchCheck.kWaits));
         const match = line.slice(line.indexOf(MatchCheck.kWaits) + MatchCheck.kWaits.length).trim().split(" ");
+        if (this.returns) {
+            this.wire = await CuttableWire.open(Number(match[0]), this.link === "web-transport");
+            match[0] = String(this.wire.address);
+        }
+
         const address = new URL(url);
         for (const argument of ["guest", this.link, this.connecting === "page" ? "connects" : "answers", ...match]) {
             address.searchParams.append("argument", argument);
@@ -54,6 +63,24 @@ class MatchCheck {
         return this.session.step(name, this.session.log.some(wanted));
     }
 
+    // Cuts the page off, and lets it come back once both sides noticed the loss.
+    async loseAndReturn() {
+        if (!(await this.sideLogged("finished the first match", "The match check waits for the loss", false))) {
+            return false;
+        }
+
+        this.wire.cut();
+        const lost =
+            (await this.sideLogged("told the page of the loss", "The match check lost the other side", false)) &&
+            (await this.sideLogged("told the native app of the loss", "The match check lost the other side", true));
+        this.wire.mend();
+        return (
+            lost &&
+            (await this.sideLogged("brought the page back", "The match check has the other side back", true)) &&
+            (await this.sideLogged("brought the native app back", "The match check has the other side back", false))
+        );
+    }
+
     async play(url) {
         if (!(await this.sideLogged("waited for the page", MatchCheck.kWaits, true))) {
             return;
@@ -63,6 +90,7 @@ class MatchCheck {
         const reached =
             (await this.sideLogged("reached the page", "The match check took everything", false)) &&
             (await this.sideLogged("reached the native app", "The match check took everything", true)) &&
+            (!this.returns || (await this.loseAndReturn())) &&
             (await this.sideLogged("heard the page leave", "The match check heard the page leave", true));
         if (!reached) {
             return;
@@ -84,6 +112,7 @@ class MatchCheck {
 
     finish() {
         this.player.kill();
+        this.wire?.close();
         DevtoolsSession.print(this.session.report());
     }
 }

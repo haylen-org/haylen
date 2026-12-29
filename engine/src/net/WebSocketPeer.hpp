@@ -14,7 +14,7 @@
 
 namespace haylen::net {
 
-// The peer of the client of a session over a `WebSocket`, which joins once the server sends its welcome with the IDs and keeps the socket alive until it is released.
+// The peer of the client of a session over a `WebSocket`, which greets the server once the socket opens, joins with the welcome of the server and keeps the socket alive until it is released. A socket that reconnects greets the server with the key of its last welcome, so its player comes back as the same one while the server still holds its place.
 class WebSocketPeer final : public PeerProvider {
   public:
     explicit WebSocketPeer(std::shared_ptr<WebSocket> owner) noexcept;
@@ -31,16 +31,13 @@ class WebSocketPeer final : public PeerProvider {
   private:
     friend class WebSocket;
 
-    // How the sentences of a welcome that the peer refuses name it, after the sentence that names the server.
-    static constexpr std::string_view kWelcome = "welcome of the server";
-
     // What the socket hands its peer: a connection that opened, every message, and the end of a connection, which is the last one or comes before the next attempt of a socket that reconnects.
-    void hearOpen() noexcept;
+    void hearOpen();
     void hear(std::string_view message, bool binary);
     void hearEnd(bool last);
 
-    // Reads the IDs and the largest message of the session, and throws `std::invalid_argument` with the sentence that says what is wrong with them.
-    void readWelcome(std::string_view text);
+    // Takes the IDs, the largest message and the key of the welcome, and throws `std::invalid_argument` with the sentence that says what is wrong with them.
+    void join(std::string_view text);
 
     // Ends the connection of a server that broke the form of the messages.
     void refuse(std::string_view sentence);
@@ -53,6 +50,9 @@ class WebSocketPeer final : public PeerProvider {
     std::uint32_t localPlayer = 0;
     std::uint32_t serverPlayer = 0;
     std::uint64_t maxMessageSize = 0;
+
+    // What brings the player back after a lost connection, which only the server and this peer know and which nothing logs.
+    std::string key;
     std::uint64_t sentBytes = 0;
     std::uint64_t receivedBytes = 0;
     bool joined = false;

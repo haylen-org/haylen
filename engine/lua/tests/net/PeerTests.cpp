@@ -121,7 +121,7 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     // clang-format off
     fixture.runLua(R"(
         net = require('haylen.net')
-        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024, maxConnections = 4, certificate = 'development', keepAlive = 5})
+        server = net.newWebTransportServer({host = '127.0.0.1', maxMessageSize = 1024, maxConnections = 4, certificate = 'development', keepAlive = 5, resumeWindow = 20})
         before = server.port .. ' ' .. #server.certificateHash
         heard = {host = {}, client = {}}
         function listenHost()
@@ -143,7 +143,7 @@ TEST_F(PeerTest, PlaysASessionOverWebTransportFromLua) {
     ASSERT_EQ(started, "listening");
     ASSERT_TRUE(playUntil(fixture, "server.port > 0"));
     EXPECT_EQ(fixture.lua("return #server.certificateHash .. ' ' .. #server:receive()"), "64 0");
-    fixture.runLua("session = net.newWebTransportSession({url = 'https://127.0.0.1:' .. server.port .. '/match', serverCertificateHashes = {server.certificateHash}}) client = session:addPeer(2)");
+    fixture.runLua("session = net.newWebTransportSession({url = 'https://127.0.0.1:' .. server.port .. '/match', serverCertificateHashes = {server.certificateHash}, reconnect = {initialDelay = 0.1}}) client = session:addPeer()");
     ASSERT_TRUE(playUntil(fixture, "listen() or (#heard.host == 1 and #heard.client == 1)"));
     EXPECT_EQ(fixture.lua("return heard.host[1].kind .. ' ' .. heard.host[1].player .. ' ' .. heard.client[1].kind .. ' ' .. heard.client[1].player"), "joined 2 joined 1");
 
@@ -195,7 +195,7 @@ TEST_F(PeerTest, OpensTheStreamsOfARawWebTransportSessionFromLua) {
     ASSERT_TRUE(playUntil(fixture, "transport.state == 'open'"));
     EXPECT_EQ(fixture.lua("return heard[1] .. ' ' .. tostring(transport.maxDatagramSize > 0)"), "connected true");
 
-    fixture.runLua("answer = '' first = transport:openStream() second = transport:openStream() first:on('data', function(bytes) answer = answer .. bytes end) first:write('\\5\\0Hello') transport:on('datagram', function(bytes) datagram = bytes end) third = transport:openStream() third:on('reset', hear('reset')) third:write('Hello.')");
+    fixture.runLua("answer = '' greeting = '\\2\\0{}' first = transport:openStream() second = transport:openStream() first:on('data', function(bytes) answer = answer .. bytes end) first:write(greeting .. greeting .. '\\5\\0Hello') transport:on('datagram', function(bytes) datagram = bytes end) third = transport:openStream() third:on('reset', hear('reset')) third:write('Hello.')");
     EXPECT_EQ(fixture.lua("return tostring(first.bidirectional) .. ' ' .. tostring(first.readable) .. ' ' .. tostring(first.writable) .. ' ' .. tostring(first.id < second.id)"), "true true true true");
     ASSERT_TRUE(playUntil(fixture, "heard[2] == 'reset'"));
 
@@ -204,7 +204,8 @@ TEST_F(PeerTest, OpensTheStreamsOfARawWebTransportSessionFromLua) {
     ASSERT_TRUE(playUntil(fixture, "listen() or #messages == 2"));
     EXPECT_EQ(fixture.lua("return messages[1].kind .. ' ' .. messages[2].data .. ' ' .. messages[2].channel"), "joined Hello reliableOrdered");
     fixture.runLua("host:send(messages[1].player, 'Welcome') host:send(messages[1].player, 'State', {channel = 'unreliable'})");
-    ASSERT_TRUE(playUntil(fixture, "answer == '\\7\\0Welcome' and datagram == '\\2State'"));
+    ASSERT_TRUE(playUntil(fixture, "answer:sub(-9) == '\\7\\0Welcome' and datagram == '\\2State'"));
+    EXPECT_EQ(fixture.lua(R"(return answer:match('"player":2,"returned":false,"server":1}'))"), R"("player":2,"returned":false,"server":1})");
     EXPECT_NE(fixture.lua("transport:openStream({bidirectional = false}):on('gone', print)").find("The WebTransport stream has no event \"gone\"."), std::string::npos);
     EXPECT_NE(fixture.lua("transport:sendDatagram(('a'):rep(70000))").find("Send it on a stream."), std::string::npos);
 
@@ -332,7 +333,7 @@ TEST_F(PeerTest, RefusesAWebRtcSessionWhereThePlatformHasNoConnections) {
 TEST_F(PeerTest, RefusesAWebTransportSessionWhereThePlatformHasNoClient) {
     test::LuaFixture fixture(withoutQuic());
 
-    EXPECT_NE(failureOf(fixture, "require('haylen.net').newWebTransportSession({url = 'https://server.example.com', serverPlayer = 1})").find("unsupported: This platform has no WebTransport client"), std::string::npos);
+    EXPECT_NE(failureOf(fixture, "require('haylen.net').newWebTransportSession({url = 'https://server.example.com'})").find("unsupported: This platform has no WebTransport client"), std::string::npos);
     EXPECT_NE(fixture.lua("require('haylen.net').newWebTransportSession({address = 'https://server.example.com'})").find("Unknown option \"address\""), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

@@ -19,9 +19,9 @@
 
 namespace haylen::net {
 
-// The connections of the server by the IDs that route their datagrams, and their sessions by their players. A session ends inside a call of QUIC, so the pump removes its connection once the connection closed.
+// The connections of the server by the IDs that route their datagrams, and their sessions by their numbers. A session ends inside a call of QUIC, so the pump removes its connection once the connection closed.
 struct WebTransportListener::Connections final : public QuicConnection::Routes {
-    // One connection of a client, which joins the server once the two bidirectional streams of its session arrived. The network may bring the second one first, so the one with the lower ID carries the ordered messages, and the bytes that arrive before both did wait for it.
+    // One connection of a client, which opens at the server once the two bidirectional streams of its session arrived. The network may bring the second one first, so the one with the lower ID carries the ordered messages, and the bytes that arrive before both did wait for it.
     struct Session final : public Http3Connection::Listener {
         Session(Connections& value, double now) noexcept : owner(value), acceptedAt(now) {}
 
@@ -37,11 +37,12 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
 
         void hear(std::int64_t stream, std::span<const std::byte> data);
         void loseStream(std::int64_t stream);
+        void end(std::string_view reason, bool lost);
 
         Connections& owner;
         std::unique_ptr<Http3Connection> http;
         double acceptedAt = 0.0;
-        std::uint32_t player = 0;
+        std::uint32_t number = 0;
         std::int64_t orderedStream = -1;
         std::int64_t unorderedStream = -1;
         std::vector<std::byte> early;
@@ -67,7 +68,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     void flush();
     void endLate();
     void removeClosed();
-    [[nodiscard]] Session* find(std::uint32_t player) const noexcept;
+    [[nodiscard]] Session* find(std::uint32_t number) const noexcept;
 
     // Whether the server asks a new client to confirm its address before it takes a place.
     [[nodiscard]] bool isCrowded() const noexcept;
@@ -86,7 +87,7 @@ struct WebTransportListener::Connections final : public QuicConnection::Routes {
     bool socketOpened = false;
     bool socketEnded = false;
     std::map<std::string, QuicConnection*, std::less<>> routes;
-    std::map<std::uint32_t, Session*> players;
+    std::map<std::uint32_t, Session*> opened;
     std::vector<std::unique_ptr<Session>> sessions;
 };
 
@@ -108,7 +109,7 @@ WebTransportListener::~WebTransportListener() {
     }
 
     for (const std::unique_ptr<Connections::Session>& session : connections->sessions) {
-        session->player = 0;
+        session->number = 0;
         session->http->close(0, "The server closed the session.");
     }
 
@@ -137,8 +138,8 @@ void WebTransportListener::flush() {
     connections->flush();
 }
 
-void WebTransportListener::write(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data) {
-    Connections::Session* session = connections->find(player);
+void WebTransportListener::write(std::uint32_t number, Peer::Channel channel, std::span<const std::byte> data) {
+    Connections::Session* session = connections->find(number);
     if (session == nullptr) {
         return;
     }
@@ -156,29 +157,29 @@ void WebTransportListener::write(std::uint32_t player, Peer::Channel channel, st
     }
 }
 
-std::uint64_t WebTransportListener::getWaitingBytes(std::uint32_t player) const noexcept {
-    const Connections::Session* session = connections->find(player);
+std::uint64_t WebTransportListener::getWaitingBytes(std::uint32_t number) const noexcept {
+    const Connections::Session* session = connections->find(number);
     return session != nullptr ? session->http->getQuic().getBufferedAmount() : 0;
 }
 
-void WebTransportListener::close(std::uint32_t player, std::string_view reason) {
-    Connections::Session* session = connections->find(player);
+void WebTransportListener::close(std::uint32_t number, std::string_view reason) {
+    Connections::Session* session = connections->find(number);
     if (session == nullptr) {
         return;
     }
 
-    connections->players.erase(player);
-    session->player = 0;
+    connections->opened.erase(number);
+    session->number = 0;
     session->http->close(0, reason);
 }
 
-double WebTransportListener::getRoundTrip(std::uint32_t player) const noexcept {
-    const Connections::Session* session = connections->find(player);
+double WebTransportListener::getRoundTrip(std::uint32_t number) const noexcept {
+    const Connections::Session* session = connections->find(number);
     return session != nullptr ? session->http->getQuic().getRoundTrip() : 0.0;
 }
 
-float WebTransportListener::getLoss(std::uint32_t player) const noexcept {
-    const Connections::Session* session = connections->find(player);
+float WebTransportListener::getLoss(std::uint32_t number) const noexcept {
+    const Connections::Session* session = connections->find(number);
     return session != nullptr ? session->http->getQuic().getLoss() : 0.0F;
 }
 
@@ -294,12 +295,12 @@ void WebTransportListener::Connections::flush() {
     socket->flush();
 }
 
-// A session whose player left closes already, so ending it again changes nothing.
+// A session that ended closes already, so ending it again changes nothing.
 void WebTransportListener::Connections::endLate() {
     const double now = clock();
     for (const std::unique_ptr<Session>& session : sessions) {
-        if (session->player == 0 && now - session->acceptedAt > WebTransportServer::kJoinTime) {
-            session->http->close(0, "The client did not open the streams of its session in time.");
+        if (now - session->acceptedAt > WebTransportServer::kJoinTime && !server.hasJoined(session->number)) {
+            session->end("The client did not greet the server in time.", false);
         }
     }
 }
@@ -308,12 +309,12 @@ void WebTransportListener::Connections::removeClosed() {
     std::erase_if(sessions, [](const std::unique_ptr<Session>& session) { return session->http->getQuic().isClosed(); });
 }
 
-WebTransportListener::Connections::Session* WebTransportListener::Connections::find(std::uint32_t player) const noexcept {
-    const auto found = players.find(player);
-    return found != players.end() ? found->second : nullptr;
+WebTransportListener::Connections::Session* WebTransportListener::Connections::find(std::uint32_t number) const noexcept {
+    const auto found = opened.find(number);
+    return found != opened.end() ? found->second : nullptr;
 }
 
-// The player joins with its streams, which a client of the game opens right after its session.
+// The session opens at the server with its streams, which a client of the game opens right after it.
 void WebTransportListener::Connections::Session::sessionOpened() {}
 
 // The clients of the game open two bidirectional streams and no other, so any other stream is given up.
@@ -331,9 +332,8 @@ void WebTransportListener::Connections::Session::streamOpened(std::int64_t strea
     const std::int64_t first = orderedStream;
     unorderedStream = std::max(first, stream);
     orderedStream = std::min(first, stream);
-    player = owner.server.admit();
-    owner.players.emplace(player, this);
-    owner.server.join(player, http->getMaxDatagramSize(), http->getQuic().getRemoteHost());
+    number = owner.server.open(http->getMaxDatagramSize(), http->getQuic().getRemoteHost());
+    owner.opened.emplace(number, this);
     if (!early.empty()) {
         hear(first, early);
         early = {};
@@ -341,7 +341,7 @@ void WebTransportListener::Connections::Session::streamOpened(std::int64_t strea
 }
 
 void WebTransportListener::Connections::Session::streamData(std::int64_t stream, std::span<const std::byte> data) {
-    if (player != 0) {
+    if (number != 0) {
         hear(stream, data);
         return;
     }
@@ -355,7 +355,7 @@ void WebTransportListener::Connections::Session::streamData(std::int64_t stream,
 }
 
 void WebTransportListener::Connections::Session::hear(std::int64_t stream, std::span<const std::byte> data) {
-    owner.server.hear(player, stream == orderedStream ? Peer::Channel::ReliableOrdered : Peer::Channel::ReliableUnordered, data);
+    owner.server.hear(number, stream == orderedStream ? Peer::Channel::ReliableOrdered : Peer::Channel::ReliableUnordered, data);
 }
 
 void WebTransportListener::Connections::Session::streamFinished(std::int64_t stream) {
@@ -378,26 +378,30 @@ void WebTransportListener::Connections::Session::loseStream(std::int64_t stream)
 }
 
 void WebTransportListener::Connections::Session::sessionDatagram(std::span<const std::byte> data) {
-    if (player != 0) {
-        owner.server.hearDatagram(player, data);
+    if (number != 0) {
+        owner.server.hearDatagram(number, data);
     }
 }
 
-// A client that is lost leaves like one that closed.
+// A connection that failed, such as one whose client fell silent, was lost, so its player may come back.
 void WebTransportListener::Connections::Session::sessionFailed(std::string_view reason) {
-    sessionClosed(0, reason);
+    end(reason, true);
+}
+
+void WebTransportListener::Connections::Session::sessionClosed(std::uint32_t, std::string_view reason) {
+    end(reason, false);
 }
 
 // A session that ends takes its connection with it, which the pump removes once its close left.
-void WebTransportListener::Connections::Session::sessionClosed(std::uint32_t, std::string_view reason) {
+void WebTransportListener::Connections::Session::end(std::string_view reason, bool lost) {
     http->close(0, reason);
-    if (player == 0) {
+    if (number == 0) {
         return;
     }
 
-    const std::uint32_t leaving = std::exchange(player, 0);
-    owner.players.erase(leaving);
-    owner.server.leave(leaving);
+    const std::uint32_t ending = std::exchange(number, 0);
+    owner.opened.erase(ending);
+    owner.server.end(ending, lost);
 }
 
 } // namespace haylen::net

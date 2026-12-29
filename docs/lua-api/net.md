@@ -339,6 +339,7 @@ Makes a WebSocket server for a session of players and returns a [`WebSocketServe
 | `certificateFile` | string | none | The path of the certificate in a PEM file, so clients connect with `wss://` addresses. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 | `keepAlive` | number | `10` | The seconds after which the server asks each client for a sign of life, over and over. A client that gave none by the next time leaves, such as a player whose laptop closed, and one that has nothing to say stays. It is below `30`, and `0` never asks. |
+| `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. |
 
 ```lua
 local net = require('haylen.net')
@@ -355,15 +356,15 @@ Makes the session of a connection from the player of this app to the server of a
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `url` | string | none | The `https://` address of the server. |
-| `serverPlayer` | integer | `1` | The ID of the player of the server. |
 | `serverCertificateHashes` | table | `{}` | The SHA-256 hashes in hexadecimal of the certificates that the session trusts without a certificate authority, such as the one of a server for development. |
 | `fallbackUrl` | string | none | The `ws://` or `wss://` address of the WebSocket server of the same session, which the session reaches where the platform has no WebTransport client. |
 | `keepAlive` | number | `10` | The seconds of silence after which the session asks the server for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. A browser offers no such setting, so the page of one leaves it to the server. |
+| `reconnect` | boolean or table | `false` | Whether the session connects again when the connection drops or an attempt fails, `true` for the default waits or a table with the keys of [reconnection](#reconnection). The player then comes back as the same one within the `resumeWindow` of its server. |
 
 ```lua
 local net = require('haylen.net')
 
-local session = net.newWebTransportSession({url = 'https://play.example.com/match', fallbackUrl = 'wss://play.example.com/socket'})
+local session = net.newWebTransportSession({url = 'https://play.example.com/match', reconnect = true, fallbackUrl = 'wss://play.example.com/socket'})
 ```
 
 ### net.newWebTransportServer(options)
@@ -380,6 +381,7 @@ Makes a WebTransport server for a session of players and returns a [`WebTranspor
 | `certificateFile` | string | none | The path of the certificate chain in a PEM file. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 | `keepAlive` | number | `10` | The seconds of silence after which the server asks a client for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. It also keeps the sessions of browsers, which offer no such setting. |
+| `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. |
 
 ```lua
 local net = require('haylen.net')
@@ -931,7 +933,7 @@ end)
 
 ### socket:addPeer()
 
-Makes the [peer](#peer) of a client of a session over the socket and returns it. The peer joins the server of [`net.newWebSocketServer`](#netnewwebsocketserveroptions), or a server of another language that speaks its form, once the welcome of the server arrives, and its `localPlayer` is the ID that the welcome gives, `0` before. Every message of the socket then reaches the peer, and the `message` event hears none. A socket with the option `reconnect` brings the peer back after a lost connection: the peer hears its server leave, and once the socket connected again it hears the server join and has another `localPlayer`, since the server takes every connection for a new player. Add the peer right after connecting or in the `connected` event, before the first message of the server arrives. A server that breaks the form of the messages reaches the `error` event with a sentence that says why, and the socket closes. The peer hears the server leave when the connection ends, and closing the peer closes the socket.
+Makes the [peer](#peer) of a client of a session over the socket and returns it. The peer joins the server of [`net.newWebSocketServer`](#netnewwebsocketserveroptions), or a server of another language that speaks its form, once the welcome of the server arrives, and its `localPlayer` is the ID that the welcome gives, `0` before. Every message of the socket then reaches the peer, and the `message` event hears none. A socket with the option `reconnect` brings the peer back after a lost connection: the peer hears its server leave, and once the socket connected again it hears the server join. Within the `resumeWindow` of the server it is the same player with the same `localPlayer`, and after it, or on a server that started again, it is a new one. The field `returned` of the event [`joined`](#peerreceive) tells which. The client speaks first, so add the peer at any time before the app sends or expects something else on the socket. A server that breaks the form of the messages reaches the `error` event with a sentence that says why, and the socket closes. The peer hears the server leave when the connection ends, and closing the peer closes the socket.
 
 ```lua
 local net = require('haylen.net')
@@ -1213,8 +1215,8 @@ Returns the list of the events that arrived since the last call, in the order th
 
 | Kind | Meaning |
 | --- | --- |
-| `'joined'` | The player `player` became reachable. The server of WebSockets, of WebTransport or of a UDP session also names the numeric `address` that it sees the player at, such as `'203.0.113.7'`, for a limit or a ban of its own. Behind a proxy it is the address of the proxy. |
-| `'left'` | The player `player` is no longer reachable. A message to it is lost until the next call of `peer:receive`, so the code that answers the messages of this list needs no check, and raises an error from then on. A client whose connection ended for good before it reached its server hears this once too, with the `player` `0` where it never learned the ID of the server, as over a WebSocket or in a lobby. |
+| `'joined'` | The player `player` became reachable. The field `returned` is `true` for a player that lost its connection before and came back to its place, and `false` for a new one. The server of WebSockets, of WebTransport or of a UDP session also names the numeric `address` that it sees the player at, such as `'203.0.113.7'`, for a limit or a ban of its own. Behind a proxy it is the address of the proxy. |
+| `'left'` | The player `player` is no longer reachable. The field `mayReturn` is `true` when only its connection was lost and its place waits for it, for the `resumeWindow` of the server, and `false` when it is gone for good. A message to it is lost until the next call of `peer:receive`, so the code that answers the messages of this list needs no check, and raises an error from then on. A client whose connection ended for good before it reached its server hears this once too, with the `player` `0` where it never learned the ID of the server, as over a WebSocket or in a lobby. |
 | `'received'` | A message of the player `player` arrived on `channel` with the bytes `data`. |
 
 ```lua
@@ -1355,7 +1357,7 @@ end
 
 ## WebSocketServer
 
-A `WebSocketServer`, named `haylen.WebSocketServer` in messages, is the server that [`net.newWebSocketServer`](#netnewwebsocketserveroptions) makes. Its peer is the server of the session, the player `1`, and every client that connects joins as the next ID from `2` up. A WebSocket delivers every message once and in order, so the channel `'unreliable'` arrives as the reliable ones do. The peer keeps the server alive, and the engine ends its connections when the app stops.
+A `WebSocketServer`, named `haylen.WebSocketServer` in messages, is the server that [`net.newWebSocketServer`](#netnewwebsocketserveroptions) makes. Its peer is the server of the session, the player `1`, and every client that greets it joins as the next ID from `2` up. A client that says nothing for 10 seconds leaves. A WebSocket delivers every message once and in order, so the channel `'unreliable'` arrives as the reliable ones do. The peer keeps the server alive, and the engine ends its connections when the app stops.
 
 ### server:addPeer()
 
@@ -1609,12 +1611,12 @@ Read-only boolean that is `true` while the app may still write on the stream.
 
 A `WebTransportSession`, named `haylen.WebTransportSession` in messages, is the session that [`net.newWebTransportSession`](#netnewwebtransportsessionoptions) makes. It holds the client [peer](#peer) of the player of this app, which the server joins once the session is ready. Its peer keeps it alive. Over the fallback of `fallbackUrl`, the peer is the client peer of a WebSocket, as [`socket:addPeer`](#socketaddpeer) describes.
 
-### session:addPeer(player)
+### session:addPeer()
 
-Adds the client peer of the player of this app with its ID `player`, above `0` and other than the one of the server, opens the session and returns the peer. A session holds one peer. Messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of a datagram less one byte. Over the fallback, the welcome of the WebSocket server names the IDs of the player and of the server instead, which `peer.localPlayer` reports once the peer joined, and the channel `'unreliable'` delivers every message once and in order.
+Adds the client peer of the player of this app, opens the session and returns the peer. A session holds one peer, which joins once the server welcomes it, and its `localPlayer` is the ID that the server gives, `0` before. A session with `reconnect` brings the peer back after a lost connection, as [`socket:addPeer`](#socketaddpeer) describes. Messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of a datagram less one byte. Over the fallback, the channel `'unreliable'` delivers every message once and in order.
 
 ```lua
-local peer = session:addPeer(2)
+local peer = session:addPeer()
 ```
 
 ### session:receive()
@@ -1625,6 +1627,7 @@ Returns the list of what the session tells the app since the last call, in order
 | --- | --- |
 | `'failed'` | The session failed with the sentence `text`, such as for an address that the browser refuses, and with a `code` of [errors](#errors), such as `'badData'` for bytes of the server that are damaged. |
 | `'closed'` | The session ended, with the reason `text` of the server, which may be empty. |
+| `'reconnecting'` | The connection ended or an attempt failed, with the reason `text`, which may be empty, and a session with `reconnect` connects again after a wait. |
 | `'fallback'` | The platform has no WebTransport client, so the session reaches `fallbackUrl` over a WebSocket, with the sentence `text` that says so. It comes first, before the session connects. |
 
 ```lua
@@ -1635,7 +1638,7 @@ end
 
 ## WebTransportServer
 
-A `WebTransportServer`, named `haylen.WebTransportServer` in messages, is the server that [`net.newWebTransportServer`](#netnewwebtransportserveroptions) makes. Its peer is the server of the session, the player `1`, and every client whose session opens joins as the next ID from `2` up. The messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of the smallest datagram of its clients less one byte. The engine reads its socket at the start of every frame and sends what the frame wrote at its end. The peer keeps the server alive, and the engine ends its sessions when the app stops.
+A `WebTransportServer`, named `haylen.WebTransportServer` in messages, is the server that [`net.newWebTransportServer`](#netnewwebtransportserveroptions) makes. Its peer is the server of the session, the player `1`, and every client that greets it joins as the next ID from `2` up. A client that says nothing for 10 seconds leaves. The messages of the channel `'unreliable'` travel in datagrams, and the largest one is the room of the smallest datagram of its clients less one byte. The engine reads its socket at the start of every frame and sends what the frame wrote at its end. The peer keeps the server alive, and the engine ends its sessions when the app stops.
 
 ### server:addPeer()
 
@@ -2730,10 +2733,8 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The WebTransport session has no event "<event>". Its events are "connected", "stream", "datagram", "error" and "closed".` | The method `transport:on` got another name. |
 | `The WebTransport stream has no event "<event>". Its events are "data", "finished", "reset" and "stopped".` | The method `stream:on` got another name. |
 | `The fallback address "<url>" of a WebTransport session must start with "ws://" or "wss://".` | The option `fallbackUrl` of `net.newWebTransportSession` has another scheme. |
-| `The server of a WebTransport session has an ID above 0.` | The option `serverPlayer` is `0`. |
 | `The "keepAlive" of WebTransport is a time in seconds below 30, after which a silent connection ends, or 0 for none.` | The option `keepAlive` of `net.connectWebTransport`, `net.newWebTransportSession` or `net.newWebTransportServer` is something else. |
 | `The certificate hash "<hash>" of a WebTransport session is not the 64 hexadecimal digits of a SHA-256 hash.` | An item of the option `serverCertificateHashes` of `net.connectWebTransport` or `net.newWebTransportSession` is something else. |
-| `The player of a WebTransport session has an ID above 0 other than the <id> of its server.` | The method `session:addPeer` got `0` or the ID of the server. |
 | `A WebTransport session holds the peer of one player, which it already has.` | The method `session:addPeer` ran a second time. |
 | `A message of <size> bytes is larger than the <largest> bytes that one datagram of this WebTransport session carries. Send it on a reliable channel.` | The method `peer:send` of a WebTransport peer got an unreliable message larger than a datagram. |
 | `A local network needs a latency and a jitter of 0 seconds or more.` | The option `latency` or `jitter` of `net.newLocalNetwork` is negative or not finite. |
@@ -2779,6 +2780,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The peer is closed.` | A method of a peer ran after `peer:close`. |
 | `A WebSocket server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebSocketServer` is empty. |
 | `A WebSocket server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebSocketServer` is out of its range. |
+| `A WebSocket server needs a window to resume of 0 seconds or more, where 0 lets no player come back.` | The option `resumeWindow` of `net.newWebSocketServer` is negative or not finite. |
 | `A WebSocket server needs a largest message between 1 and 2147483646 bytes.` | The option `maxMessageSize` of `net.newWebSocketServer` is out of its range. |
 | `A WebSocket server needs room for at least one client in "maxConnections".` | The option `maxConnections` of `net.newWebSocketServer` is `0`. |
 | `The "keepAlive" of a WebSocket server is a time in seconds below 30, or 0 for none.` | The option `keepAlive` of `net.newWebSocketServer` is something else. |
@@ -2789,6 +2791,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A WebTransport server needs the address to listen on in "host", such as "0.0.0.0" for every network of the machine.` | The option `host` of `net.newWebTransportServer` is empty. |
 | `A WebTransport server listens on a port from 0 to 65535, where 0 lets the system pick one.` | The option `port` of `net.newWebTransportServer` is out of its range. |
 | `A WebTransport server needs a largest message between 1 and 262144 bytes.` | The option `maxMessageSize` of `net.newWebTransportServer` is out of its range. |
+| `A WebTransport server needs a window to resume of 0 seconds or more, where 0 lets no player come back.` | The option `resumeWindow` of `net.newWebTransportServer` is negative or not finite. |
 | `A WebTransport server needs room for at least one client in "maxConnections".` | The option `maxConnections` of `net.newWebTransportServer` is `0`. |
 | `A WebTransport server needs a certificate. Name its PEM files in "certificateFile" and "keyFile", or set "certificate" to "development" for a certificate of this machine that clients trust through its hash.` | The options of `net.newWebTransportServer` name neither both PEM files nor the certificate for development. |
 | `A WebTransport server shows either the certificate of "certificateFile" and "keyFile" or the certificate for development of "certificate", not both.` | The options of `net.newWebTransportServer` name PEM files with `certificate = 'development'`. |

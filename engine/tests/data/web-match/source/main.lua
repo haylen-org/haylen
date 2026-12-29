@@ -1,4 +1,4 @@
--- The app of the match check of the web, which plays both sides of one match, in the headless player as the host and on a page of a browser as the guest, while `haylen engine test --target web` follows the log of each. The link that the launch arguments name connects the two, and the match is the same over every link.
+-- The app of the match check of the web, which plays both sides of one match, in the headless player as the host and on a page of a browser as the guest, while `haylen engine test --target web` follows the log of each. The link that the launch arguments name connects the two, and the match is the same over every link. Over a link whose player comes back after a lost connection, the check cuts the two apart once and they play the match again.
 local haylen = require('haylen')
 local log = require('haylen.log')
 local scene = require('haylen.scene')
@@ -11,10 +11,18 @@ local Check = {}
 function Check:enter()
     local place, link, side, port, hash = table.unpack(haylen.launchArguments())
     self.hosts = place == 'host'
+    self:start()
+    self.link = require('links.' .. link).new(self.hosts, side == 'connects', port, hash)
+end
+
+-- Starts to count what arrives, at the first join and at every return.
+function Check:start()
     self.ordered = 0
     self.unordered = 0
     self.unreliable = 0
-    self.link = require('links.' .. link).new(self.hosts, side == 'connects', port, hash)
+    self.tookLargest = false
+    self.finished = false
+    self.otherFinished = false
 end
 
 function Check:update()
@@ -38,15 +46,32 @@ end
 function Check:play()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
-            self.other = event.player
-            self:sendAll()
+            self:join(event)
         elseif event.kind == 'received' then
             self:take(event)
+        elseif event.mayReturn then
+            self.lost = true
+            log.info('The match check lost the other side.')
         elseif self.hosts then
             log.info('The match check heard the page leave.')
             haylen.quit()
         end
     end
+end
+
+-- The player that comes back is the same one, and nothing of the match before the loss counts any more.
+function Check:join(event)
+    assert(event.returned == (self.lost == true), 'The join does not tell whether the player came back.')
+    if event.returned then
+        assert(event.player == self.other and self.peer.localPlayer == self.player, 'The player came back as another one.')
+        self.returned = true
+        self:start()
+        log.info('The match check has the other side back.')
+    end
+
+    self.other = event.player
+    self.player = self.peer.localPlayer
+    self:sendAll()
 end
 
 function Check:sendAll()
@@ -88,7 +113,7 @@ function Check:tookEverything()
     return not self.link.measures or self.peer:stats(self.other).roundTrip > 0
 end
 
--- Tells the other side once everything arrived, and the page leaves once both sides have everything.
+-- Tells the other side once everything arrived. Once both sides have everything, the page waits for the loss of its connection where its link brings it back, and leaves otherwise.
 function Check:finish()
     if not self.finished and self:tookEverything() then
         self.finished = true
@@ -96,7 +121,16 @@ function Check:finish()
         log.info('The match check took everything.')
     end
 
-    if not self.hosts and self.finished and self.otherFinished then
+    if self.hosts or not self.finished or not self.otherFinished then
+        return
+    end
+
+    if self.link.returns and not self.returned then
+        if not self.waitsForLoss then
+            self.waitsForLoss = true
+            log.info('The match check waits for the loss.')
+        end
+    else
         self.left = true
         self.peer:close()
         log.info('The match check left the match.')
