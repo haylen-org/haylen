@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6dc2c69c89243da8f6d20ee0a5a8788f2aa8b16dd74d12c18bcd7b1c05b3ceea`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b591fb69e2251f40ff8b89c2c492e0f354d55fa26b33b9f37b1c3ad636bcabf8`.
 #pragma once
 
 #include <cstddef>
@@ -31,7 +31,7 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"canGoBack", "goBack", "showMessage", "updateMessage", "dismissMessage", "listenMessage", "createStack", "push", "pop", "popToRoot", "replace", "closeStack", "createTabs", "selectTab", "getTabStack", "closeTabs", "createSplit", "showDetail", "clearDetail", "setSplitLayout", "getSplitStack", "closeSplit", "present", "dismiss"});
+        return nameMissing(L, index, {"canGoBack", "goBack", "showMessage", "updateMessage", "dismissMessage", "listenMessage", "createStack", "push", "pop", "popToRoot", "replace", "setEdgeBack", "closeStack", "createTabs", "selectTab", "getTabStack", "closeTabs", "createSplit", "showDetail", "clearDetail", "setSplitLayout", "getSplitStack", "closeSplit", "present", "dismiss"});
     }
 
     [[nodiscard]] bool canGoBack() override {
@@ -152,6 +152,15 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
             haylen::lua::ContractValues::pushObject(L, screen.getObject(), "haylen.ui.Screen", &lent);
             pushUiNavigationTransition(L, transition);
             callMethod(L, 3, 0);
+        });
+        // clang-format on
+    }
+
+    void setEdgeBack(haylen::ui::NavigationClient::EdgeBack value) override {
+        // clang-format off
+        runMethod("setEdgeBack", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, value);
+            callMethod(L, 1, 0);
         });
         // clang-format on
     }
@@ -387,13 +396,15 @@ class ScriptedNavigationProvider final : public haylen::ui::NavigationProvider, 
     }
 
     static void pushUiNavigationStack(lua_State* L, const haylen::ui::NavigationClient::Stack& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.gui);
         lua_setfield(L, -2, "gui");
         haylen::lua::Stack::push(L, value.node);
         lua_setfield(L, -2, "node");
         haylen::lua::ContractValues::pushObject(L, value.root.getObject(), "haylen.ui.Screen");
         lua_setfield(L, -2, "root");
+        haylen::lua::Stack::push(L, value.edgeBack);
+        lua_setfield(L, -2, "edgeBack");
         haylen::lua::ContractValues::pushOwner(L, value.owner);
         lua_setfield(L, -2, "owner");
     }

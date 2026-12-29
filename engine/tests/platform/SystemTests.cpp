@@ -78,7 +78,7 @@ TEST_F(SystemTest, CarriesWhatThePlatformReportsThroughTheContract) {
     SystemService service("tablet", [&reads] {
         ++reads;
         return makeTablet();
-    }, [] { return false; }, [] { return true; });
+    }, [] { return false; }, [] { return true; }, [] { return true; });
     // clang-format on
     const SystemClient system = service.getClient();
     const SystemInfo first = SystemService::fromContract(system.getInfo());
@@ -94,6 +94,7 @@ TEST_F(SystemTest, CarriesWhatThePlatformReportsThroughTheContract) {
     EXPECT_EQ(system.getName(), "tablet");
     EXPECT_FALSE(system.hasPointerDevice());
     EXPECT_TRUE(system.hasKeyRepeats());
+    EXPECT_TRUE(system.hasEdgeBack());
 }
 
 TEST_F(SystemTest, CarriesEverySystemAndKindOfDeviceThroughTheContract) {

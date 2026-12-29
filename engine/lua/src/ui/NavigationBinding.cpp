@@ -211,6 +211,9 @@ int NavigationBinding::navigationStack(lua_State* L) {
     }
 
     lua_pop(L, 1);
+    static_cast<void>(lua_getfield(L, 1, "edgeBack"));
+    const std::optional<bool> edgeBack = readEdgeBack(L, -1);
+    lua_pop(L, 1);
     const bool notifies = lua_getfield(L, 1, "onChange") != LUA_TNIL;
     if (notifies) {
         lua::Table::requireType(L, "onChange", LUA_TFUNCTION);
@@ -219,6 +222,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
     const int handler = lua_gettop(L);
     const int owner = pushOwner(L, 1);
     const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation(L).createStack(std::move(region));
+    stack->setEdgeBack(edgeBack);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::NavigationStack>(stack)));
     }
@@ -1096,6 +1100,33 @@ int NavigationBinding::stackSetShown(lua_State* L) {
     return 0;
 }
 
+int NavigationBinding::stackEdgeBack(lua_State* L) {
+    const std::optional<bool>& chosen = lua::Userdata::check<haylen::ui::NavigationStack>(L, 1).getEdgeBack();
+    if (chosen) {
+        lua_pushboolean(L, *chosen ? 1 : 0);
+    } else {
+        lua_pushnil(L);
+    }
+
+    return 1;
+}
+
+int NavigationBinding::stackSetEdgeBack(lua_State* L) {
+    lua::Userdata::check<haylen::ui::NavigationStack>(L, 1).setEdgeBack(readEdgeBack(L, 3));
+    return 0;
+}
+
+// Without a value, the stacks follow the system.
+std::optional<bool> NavigationBinding::readEdgeBack(lua_State* L, int index) {
+    return lua_isnoneornil(L, index) ? std::nullopt : std::optional(lua::Stack::read<bool>(L, index));
+}
+
+// Chooses whether a finger from the edge goes back in the stacks that do not choose for themselves with `ui.setEdgeBack(false)`, or as the system does again with `ui.setEdgeBack(nil)`.
+int NavigationBinding::setEdgeBack(lua_State* L) {
+    getNavigation(L).setEdgeBack(readEdgeBack(L, 1));
+    return 0;
+}
+
 int NavigationBinding::stackClosed(lua_State* L) {
     lua_pushboolean(L, lua::Userdata::check<haylen::ui::NavigationStack>(L, 1).isClosed() ? 1 : 0);
     return 1;
@@ -1308,6 +1339,7 @@ void NavigationBinding::addTo(lua_State* L, int module) {
         {"addPresentationStyle", &lua::Binding::native<&addPresentationStyle>},
         {"addMessageStyle", &lua::Binding::native<&addMessageStyle>},
         {"setMessageArea", &lua::Binding::native<&setMessageArea>},
+        {"setEdgeBack", &lua::Binding::native<&setEdgeBack>},
         {"newRouter", &lua::Binding::native<&router>},
         {"goBack", &lua::Binding::native<&goBack>},
         {"canGoBack", &lua::Binding::native<&canGoBack>},
@@ -1345,6 +1377,7 @@ void NavigationBinding::install(lua_State* L) {
         .property("canGoBack", &lua::Binding::native<&stackCanGoBack>)
         .property("transitioning", &lua::Binding::native<&stackTransitioning>)
         .property("shown", &lua::Binding::native<&stackShown>, &lua::Binding::native<&stackSetShown>)
+        .property("edgeBack", &lua::Binding::native<&stackEdgeBack>, &lua::Binding::native<&stackSetEdgeBack>)
         .property("closed", &lua::Binding::native<&stackClosed>)
         .install();
 

@@ -33,6 +33,7 @@ class AccessibilityProviders;
 class Backend;
 class Context;
 class DebugLayer;
+class EdgeBackView;
 class FocusNavigator;
 class GuiLayer;
 class ImageLibrary;
@@ -89,6 +90,7 @@ class GuiHost final {
         Navigation& navigation;
         ImageLibrary& images;
         PresentationView& presentationView;
+        EdgeBackView& edgeBackView;
         TextHandlesView& textHandlesView;
         TextEditMenuView& textEditMenuView;
         MessageView& messageView;
@@ -184,6 +186,7 @@ class GuiHost final {
     Navigation& navigation;
     ImageLibrary& images;
     PresentationView& presentationView;
+    EdgeBackView& edgeBackView;
     TextHandlesView& textHandlesView;
     TextEditMenuView& textEditMenuView;
     MessageView& messageView;

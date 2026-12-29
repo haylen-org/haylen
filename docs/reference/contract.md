@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 534 of the contract.
+The engine follows version 535 of the contract.
 
 ## The context ai
 
@@ -17244,6 +17244,7 @@ In Lua: the module `haylen.system` reaches it.
 | `getInfo()` | `struct<Info>` | `any` | `failed` | Answers what the device and its operating system are, which the platform reads once in the process. The engine adds the processor architecture of its build and the name of the GPU of its graphics device. |
 | `hasPointerDevice()` | `bool` | `frame` | None | Answers whether the device has a mouse or a touch screen, which TVs and consoles lack. |
 | `hasKeyRepeats()` | `bool` | `frame` | None | Answers whether the keyboard of the platform repeats a held key as presses that are repeats, at the delay and the rate of the settings of the system. |
+| `hasEdgeBack()` | `bool` | `frame` | None | Answers whether the screens of the system go back as a finger drags them from the edge where the interface starts, and the system leaves that gesture to the app, as on iPhones and iPads. |
 
 #### The enum `System.Os` of platform
 
@@ -22680,6 +22681,7 @@ In Lua: the module `haylen.ui` reaches it.
 | `pop(stack: handle<Stack>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes the screen on top of a stack away, unless it is the root. |
 | `popToRoot(stack: handle<Stack>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Takes every screen of a stack but its root away. |
 | `replace(stack: handle<Stack>, screen: object<Screen>, transition: struct<Transition>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Puts a screen in place of the screen on top of a stack. |
+| `setEdgeBack(value: enum<EdgeBack>)` | Nothing | `frame` | `unsupported` | Chooses whether a finger from the edge goes back in the stacks that do not choose for themselves, such as those of tabs and splits. |
 | `closeStack(stack: handle<Stack>)` | Nothing | `frame` | `stale` | Closes a stack and removes its screens, whose handle then goes stale. |
 | `createTabs(options: struct<Tabs>)` | `handle<Tabs>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Creates tabs that each keep a stack of their own in the area of a node of a GUI, where only the stack of the selected tab shows. |
 | `selectTab(tabs: handle<Tabs>, id: string)` | Nothing | `frame` | `notFound`, `stale` | Shows the stack of a tab, or pops it to its root when the tab already shows. |
@@ -22733,6 +22735,16 @@ Whether a sheet shows its grabber.
 | `shown` | Always shown. |
 | `hidden` | Never shown. |
 
+#### The enum `Navigation.EdgeBack` of ui
+
+Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.
+
+| Value | Description |
+| --- | --- |
+| `automatic` | As the screens of the system do, on iPhones and iPads. |
+| `on` | On every platform, also over a play area. |
+| `off` | On none. |
+
 #### The enum `Navigation.MessageEvent` of ui
 
 What happens to a message.
@@ -22777,6 +22789,7 @@ How a stack shows its screens.
 | `gui` | `handle<Gui>` | The handle of the mounted GUI whose node holds the area. |
 | `node` | `string` | The id of the node whose area the screens of the stack fill. |
 | `root` | `object<Screen> or none` | The screen at the bottom of the stack, or none for a stack that starts empty. |
+| `edgeBack` | `enum<EdgeBack>` | Whether a finger from the edge goes back. |
 | `owner` | `owner` | The owner whose end closes the stack, or 0 for a stack that stays until it closes. |
 
 #### The struct `Navigation.Tab` of ui

@@ -12,13 +12,14 @@
 #include "haylen/ui/NavigationTransition.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/Region.hpp"
+#include "haylen/ui/input/PointerRegion.hpp"
 
 namespace haylen::ui {
 
 class Navigation;
 class Screen;
 
-// Screens on top of each other in the area of a node of a GUI, such as the middle of an app between its bars, where only the top screen shows. Every change of the stack is a new list of screens: a push adds a screen on top, a pop takes the top away, and a deep link sets the whole list. The screen that leaves and the screen that comes play the transition of the change inside the area while the GUI around them stays, and they take no input until it ends. A change while another one plays finishes the other at once. A hidden stack, such as the stack of a tab that does not show, keeps its screens with their state, and a closed stack removes them all.
+// Screens on top of each other in the area of a node of a GUI, such as the middle of an app between its bars, where only the top screen shows. Every change of the stack is a new list of screens: a push adds a screen on top, a pop takes the top away, and a deep link sets the whole list. The screen that leaves and the screen that comes play the transition of the change inside the area while the GUI around them stays, and they take no input until it ends. A change while another one plays finishes the other at once. Where the system does so, a finger that drags from the edge where the interface starts takes the top screen back with it, as the screens of the system go back. A hidden stack, such as the stack of a tab that does not show, keeps its screens with their state, and a closed stack removes them all.
 class NavigationStack final : public std::enable_shared_from_this<NavigationStack> {
   public:
     // Navigation creates stacks, which register with it.
@@ -75,6 +76,14 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
         return shown;
     }
 
+    // Whether a finger that drags from the edge where the interface starts goes back, or nothing for the choice of the navigation, which follows the system without one of its own.
+    void setEdgeBack(std::optional<bool> value) noexcept {
+        edgeBack = value;
+    }
+    [[nodiscard]] const std::optional<bool>& getEdgeBack() const noexcept {
+        return edgeBack;
+    }
+
     [[nodiscard]] const Region& getRegion() const noexcept {
         return region;
     }
@@ -83,6 +92,7 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
     core::Signal<NavigationStack&> changed;
 
   private:
+    friend class EdgeBackView;
     friend class Navigation;
     friend class NavigationSplit;
 
@@ -107,6 +117,11 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
         float waited = 0.0F;
         bool moving = false;
         std::vector<SharedElement> shared{};
+
+        // A finger drags the top screen back, whose share of the way is the progress, and the share that it let go at, from which the change goes on, or goes back to where it was while it returns.
+        bool dragged = false;
+        float share = 0.0F;
+        bool returning = false;
     };
 
     void checkOpen() const;
@@ -122,6 +137,17 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
 
     // Whether the top screen shows: the stack shows, and so does the screen whose GUI holds its area, if any.
     [[nodiscard]] bool isActive() const;
+
+    // Starts to take the top screen back under a finger once its `back` hook agreed, and returns whether it did. The screen under it appears and the list of screens stays as it is until the finger lets go.
+    [[nodiscard]] bool beginBack();
+
+    // Moves the screens to a share of the way back, and lets go of them, which goes back past half of the way or with a speed of a width per second that way, and otherwise returns the top screen to its place.
+    void dragBack(float share) noexcept;
+    void releaseBack(float speed);
+
+    // The list loses the top screen and the change plays the rest of its way, or the screens hear that they go back to where they were and the change plays its way in reverse.
+    void commitBack();
+    void returnBack();
 
     // Moves the transition on and finishes it once it played. It starts once the GUI of the screen that comes laid out with every picture it shows, or once it waited `Navigation::kReadyWait` for them.
     void advance(float deltaSeconds);
@@ -142,6 +168,11 @@ class NavigationStack final : public std::enable_shared_from_this<NavigationStac
     std::vector<std::shared_ptr<Screen>> screens;
     std::optional<Change> change;
     std::uint64_t generation = 0;
+    std::optional<bool> edgeBack;
+
+    // The edge that hears the finger, and whether the press on it asked to go back already.
+    std::shared_ptr<PointerRegion> edgeRegion = std::make_shared<PointerRegion>();
+    bool edgeAsked = false;
     bool shown = true;
     bool closed = false;
 };

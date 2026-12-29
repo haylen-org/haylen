@@ -124,6 +124,14 @@ class Navigation final {
     // Takes the system back and returns whether it went back somewhere. The screen that a pop or a dismissal would take away hears it first and may keep its place.
     bool goBack();
 
+    // Whether a finger that drags from the edge where the interface starts goes back in the stacks that do not choose for themselves, such as those of tabs, or nothing to do so where the screens of the system do, on iPhones and iPads.
+    void setEdgeBack(std::optional<bool> value) noexcept {
+        edgeBack = value;
+    }
+    [[nodiscard]] const std::optional<bool>& getEdgeBack() const noexcept {
+        return edgeBack;
+    }
+
     // The effects that the transitions of the navigation name, the built-in ones and those that the app and its plugins add.
     [[nodiscard]] NavigationEffects& getEffects() noexcept {
         return effects;
@@ -146,6 +154,7 @@ class Navigation final {
     static constexpr std::string_view kResumeSection = "navigation";
 
   private:
+    friend class EdgeBackView;
     friend class GuiHost;
     friend class Ui;
     friend class NavigationStack;
@@ -201,6 +210,9 @@ class Navigation final {
 
     // Ends everything at once, as the UI stops.
     void closeAll();
+
+    // Whether the stack goes back from its edge: by its own choice, by the one of the navigation, or as the system does.
+    [[nodiscard]] bool hasEdgeBack(const NavigationStack& stack) const;
 
     // Whether the system asks for reduced motion now.
     [[nodiscard]] bool isMotionReduced() const;
@@ -273,6 +285,7 @@ class Navigation final {
     std::vector<std::shared_ptr<Presentation>> presentations;
     std::vector<std::shared_ptr<Message>> messages;
     std::optional<Region> messageArea;
+    std::optional<bool> edgeBack;
     std::vector<std::shared_ptr<Router>> routers;
 
     // The last link that opened the app before it created a router that opens links, such as the link that launched it while its first scene loads, which that router opens in its first update.

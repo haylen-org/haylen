@@ -225,7 +225,7 @@ void Services::followRawMouseInWorker(bool raw) {
 // The page, the editor, the streams and the outputs keep what the calls of the page answer later, so the process holds each one, and the exports of the module reach them through it.
 void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page, port::Provision window) {
     // clang-format off
-    const auto system = std::make_shared<SystemService>("web", &Services::getSystemInfo, [] { return true; }, [] { return true; });
+    const auto system = std::make_shared<SystemService>("web", &Services::getSystemInfo, [] { return true; }, [] { return true; }, [] { return false; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .persist = &Services::persistUserData, .refusal = &Services::getUserDataRefusal});
     const auto nativeCalls = std::make_shared<NativeCallsService>(&Bridge::getNativeParts, &Bridge::dispatch, &Bridge::cancel, &Bridge::deliver, &Editor::hearError);

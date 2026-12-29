@@ -300,6 +300,16 @@ local window = require('haylen.window')
 print(window.hasKeyRepeats())
 ```
 
+#### window.hasEdgeBack()
+
+Returns `true` where the screens of the system go back as a finger drags them from the edge, on iPhones and iPads. The [stacks of the navigation](../ui/navigation.md#back-from-the-edge) do the same there unless the app says otherwise. It returns `false` everywhere else, also on Android, which keeps that gesture for its own back.
+
+```lua
+local window = require('haylen.window')
+
+print(window.hasEdgeBack())
+```
+
 ### Keyboard
 
 #### window.setKeyboardVisible(visible)

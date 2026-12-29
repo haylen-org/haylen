@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `95ffae88601c25a6a1c91cefe333eca570941562cd1309d2dee22c6f8970c290`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `453ec3f64c0b73bef91374146a3c6b243f6545bb064677b629de8d6559e72335`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1882,6 +1882,8 @@ typedef struct HaylenPlatformSystemTable {
     bool (*hasPointerDevice)(void* self);
     // Answers whether the keyboard of the platform repeats a held key as presses that are repeats, at the delay and the rate of the settings of the system.
     bool (*hasKeyRepeats)(void* self);
+    // Answers whether the screens of the system go back as a finger drags them from the edge where the interface starts, and the system leaves that gesture to the app, as on iPhones and iPads.
+    bool (*hasEdgeBack)(void* self);
 } HaylenPlatformSystemTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformUserDataTable`.

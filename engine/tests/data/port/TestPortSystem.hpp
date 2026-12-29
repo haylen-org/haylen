@@ -13,6 +13,7 @@ class TestPortSystem final : public SystemProvider {
     [[nodiscard]] SystemClient::Info getInfo() override;
     [[nodiscard]] bool hasPointerDevice() noexcept override;
     [[nodiscard]] bool hasKeyRepeats() noexcept override;
+    [[nodiscard]] bool hasEdgeBack() noexcept override;
 };
 
 } // namespace haylen::platform

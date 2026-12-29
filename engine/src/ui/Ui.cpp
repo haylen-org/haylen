@@ -69,6 +69,7 @@
 #include "haylen/ui/style/TextStyle.hpp"
 #include "ui/AccessibilityActions.hpp"
 #include "ui/DerivedThemes.hpp"
+#include "ui/EdgeBackView.hpp"
 #include "ui/GuiHost.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PixelReads.hpp"
@@ -229,6 +230,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     setTheme(themeName);
     navigation = std::make_unique<ui::Navigation>(engine, *this);
     presentationView = std::make_unique<ui::PresentationView>(*backend, *context, *guiLayer);
+    edgeBackView = std::make_unique<ui::EdgeBackView>(*backend, *context, *guiLayer, *navigation);
     textHandlesView = std::make_unique<ui::TextHandlesView>(*context, *guiLayer, backend->getTextSession(), engine.getSystem().getInfo().os);
     textEditMenuView = std::make_unique<ui::TextEditMenuView>(*context, *guiLayer, backend->getTextSession());
     messageView = std::make_unique<ui::MessageView>(*context, *guiLayer, engine.getAccessibility());
@@ -239,6 +241,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .navigation = *navigation,
         .images = *images,
         .presentationView = *presentationView,
+        .edgeBackView = *edgeBackView,
         .textHandlesView = *textHandlesView,
         .textEditMenuView = *textEditMenuView,
         .messageView = *messageView,
@@ -281,6 +284,7 @@ void Ui::stop(core::Engine& engine) {
     focus.setBackHandler({});
     focus.setFrameFinder({});
     backRequested = false;
+    edgeBackView.reset();
     presentationView.reset();
     textEditMenuView.reset();
     textHandlesView.reset();
@@ -626,6 +630,7 @@ void Ui::update(core::Engine& engine, const core::Plugin::StageContext&) {
         cycled->setDetent((cycled->getDetent() + 1) % cycled->getOptions().detents.size());
     }
 
+    edgeBackView->update();
     navigation->update(static_cast<float>(engine.getClock().getUnscaledDelta()));
 }
 
@@ -1579,7 +1584,7 @@ bool Ui::isMoving() const {
         return false;
     }
 
-    if (context->isFrameRequested() || backRequested || navigation->isAnimating() || presentationView->hasRequests() || layers.isAnimating() || router.hasQueued()) {
+    if (context->isFrameRequested() || backRequested || navigation->isAnimating() || presentationView->hasRequests() || edgeBackView->hasRequest() || layers.isAnimating() || router.hasQueued()) {
         return true;
     }
 

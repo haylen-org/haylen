@@ -66,7 +66,7 @@ namespace haylen::platform::windows {
 void Services::provide(RuntimePlugin& runtime) {
     CrashReportsService::install(runtime);
     // clang-format off
-    const auto system = std::make_shared<SystemService>("windows", &System::getInfo, [] { return true; }, [] { return true; });
+    const auto system = std::make_shared<SystemService>("windows", &System::getInfo, [] { return true; }, [] { return true; }, [] { return false; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});

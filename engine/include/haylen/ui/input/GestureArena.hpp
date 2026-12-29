@@ -48,11 +48,12 @@ class GestureArena final {
 
     static constexpr std::size_t kReasonCount = 8;
 
-    // A gesture that a node wants, for an area that scrolls whether its content glides now, and for a source of drag and drop whether the mouse and a precise pen that rest on it take it too, as a finger does.
+    // A gesture that a node wants, for an area that scrolls whether its content glides now, for a source of drag and drop whether the mouse and a precise pen that rest on it take it too, as a finger does, and for a pan the side it goes to, 1 toward the right or the bottom, -1 toward the left or the top and 0 for both.
     struct Member {
         Gesture gesture = Gesture::Tap;
         bool gliding = false;
         bool rests = false;
+        int side = 0;
     };
 
     // How an arena ended, with the place of the member that won among the members it opened with, or nothing when no member won.

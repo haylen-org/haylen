@@ -72,6 +72,7 @@ class EmbeddedRuntime;
 namespace haylen::ui {
 class DebugLayer;
 class DerivedThemes;
+class EdgeBackView;
 class FileDrag;
 class GuiHost;
 class GuiLayer;
@@ -484,6 +485,7 @@ class Ui final {
     // The system back that the focus handed to the navigation, which the next update takes, what draws around presentations and follows their gestures, what draws the handles of touch editing over the GUIs and what draws the messages above everything.
     bool backRequested = false;
     std::unique_ptr<ui::PresentationView> presentationView;
+    std::unique_ptr<ui::EdgeBackView> edgeBackView;
     std::unique_ptr<ui::TextHandlesView> textHandlesView;
     std::unique_ptr<ui::TextEditMenuView> textEditMenuView;
     std::unique_ptr<ui::MessageView> messageView;

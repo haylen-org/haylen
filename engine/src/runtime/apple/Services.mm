@@ -116,7 +116,7 @@ namespace haylen::platform::apple {
 void Services::provide(RuntimePlugin& runtime) {
     CrashReportsService::install(runtime);
     // clang-format off
-    const auto system = std::make_shared<SystemService>(kName, &System::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; });
+    const auto system = std::make_shared<SystemService>(kName, &System::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; }, [] { return TARGET_OS_IOS != 0 && TARGET_OS_MACCATALYST == 0; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto bridge = std::make_shared<Bridge>();

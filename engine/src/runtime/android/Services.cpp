@@ -117,7 +117,7 @@ void Services::provide(RuntimePlugin& runtime, JavaVM& vm) {
     openxr::Runtime::provide(runtime, OpenXr::makePlatform(std::make_shared<OpenXr>(vm, jni, androidRuntime)));
 
     // clang-format off
-    const auto system = std::make_shared<SystemService>("android", [androidSystem] { return androidSystem->getInfo(); }, [activity] { return !activity->isTelevision(); }, [] { return true; });
+    const auto system = std::make_shared<SystemService>("android", [androidSystem] { return androidSystem->getInfo(); }, [activity] { return !activity->isTelevision(); }, [] { return true; }, [] { return false; });
     const auto nativeCalls = std::make_shared<NativeCallsService>(
         [plugins] { return plugins->getIds(); },
         [bridge](std::uint64_t id, std::string_view method, std::string_view paramsJson, std::span<const std::vector<std::byte>> buffers, std::span<const varn::dataview::DataView> views) { bridge->dispatch(id, method, paramsJson, buffers, views); },

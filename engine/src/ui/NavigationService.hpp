@@ -45,6 +45,7 @@ class NavigationService final : public NavigationProvider {
     void dismissMessage(HaylenHandle message) override;
     void listenMessage(HaylenHandle message, NavigationClient::MessageEvent event, HaylenCallback heard, HaylenOwner owner) override;
     [[nodiscard]] HaylenHandle createStack(const NavigationClient::Stack& options) override;
+    void setEdgeBack(NavigationClient::EdgeBack value) override;
     void push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) override;
     void pop(HaylenHandle stack, const NavigationClient::Transition& transition) override;
     void popToRoot(HaylenHandle stack, const NavigationClient::Transition& transition) override;
@@ -88,6 +89,7 @@ class NavigationService final : public NavigationProvider {
     [[nodiscard]] Region toRegion(HaylenHandle gui, std::string_view node) const;
     [[nodiscard]] std::shared_ptr<Screen> toScreen(ScreenClient screen) const;
     [[nodiscard]] std::shared_ptr<Screen> toOptionalScreen(ScreenClient screen) const;
+    [[nodiscard]] static std::optional<bool> toEdgeBack(NavigationClient::EdgeBack value);
     [[nodiscard]] static core::Signal<Message&>& getSignal(Message& message, NavigationClient::MessageEvent event);
     template <typename Action> static auto refuseInvalid(Action&& action);
     template <typename To, typename From> [[nodiscard]] static To convert(From value, std::string_view what);

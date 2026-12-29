@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `fa11d6c2bddad84482886fcd47279b61642344f4d94c917528a4f1519166ff1d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `fd76ddae515443ac55454762c26669f1bf81a84a24f07e59e29c0b8fef7c9189`.
 #pragma once
 
 #include <functional>
@@ -25,6 +25,7 @@ class FakeUiNavigation final : public haylen::ui::NavigationProvider {
         std::function<void(HaylenHandle stack, const haylen::ui::NavigationClient::Transition& transition)> pop;
         std::function<void(HaylenHandle stack, const haylen::ui::NavigationClient::Transition& transition)> popToRoot;
         std::function<void(HaylenHandle stack, haylen::ui::ScreenClient screen, const haylen::ui::NavigationClient::Transition& transition)> replace;
+        std::function<void(haylen::ui::NavigationClient::EdgeBack value)> setEdgeBack;
         std::function<void(HaylenHandle stack)> closeStack;
         std::function<HaylenHandle(const haylen::ui::NavigationClient::Tabs& options)> createTabs;
         std::function<void(HaylenHandle tabs, std::string_view id)> selectTab;
@@ -123,6 +124,13 @@ class FakeUiNavigation final : public haylen::ui::NavigationProvider {
         calls.emplace_back("replace");
         if (answers.replace) {
             answers.replace(stack, screen, transition);
+        }
+    }
+
+    void setEdgeBack(haylen::ui::NavigationClient::EdgeBack value) override {
+        calls.emplace_back("setEdgeBack");
+        if (answers.setEdgeBack) {
+            answers.setEdgeBack(value);
         }
     }
 

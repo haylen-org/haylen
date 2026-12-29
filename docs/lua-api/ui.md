@@ -5618,6 +5618,7 @@ Creates a stack of screens in the area of the node `id` of the mounted GUI `gui`
 | `gui` | `Gui` | required | The GUI whose node holds the area, such as the frame of the app or the GUI of a screen. |
 | `id` | string | required | The id of the node. |
 | `root` | screen | none | The first screen, which shows at once. |
+| `edgeBack` | boolean | as the system does | Goes back as a finger drags from the edge where the interface starts, as [the navigation guide](../ui/navigation.md#back-from-the-edge) explains. Without it the stack follows [`ui.setEdgeBack`](#uisetedgebackvalue). |
 | `owner` | table or userdata | the default owner | Closes the stack when it ends, like the [owners of `haylen.events`](events.md#owners). |
 | `onChange` | function | none | Hears every change of the list of screens with the table `{stack, top, size}`. |
 
@@ -5952,6 +5953,16 @@ for _, message in ipairs(ui.messages()) do
         message:dismiss()
     end
 end
+```
+
+#### ui.setEdgeBack(value)
+
+Chooses whether a finger that drags [from the edge](../ui/navigation.md#back-from-the-edge) goes back in every stack that does not choose for itself with its own `edgeBack`, such as the stacks of tabs and splits. The value `nil` follows the system again, which goes back this way on iPhones and iPads.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.setEdgeBack(false)
 ```
 
 #### ui.setMessageArea(area)
@@ -6592,6 +6603,7 @@ stack:close()
 | `canGoBack` | boolean | Whether a screen lies under the top one. Read only. |
 | `transitioning` | boolean | Whether a change plays. Read only. |
 | `shown` | boolean | Whether the stack shows. A hidden stack keeps its screens and draws nothing. |
+| `edgeBack` | boolean or `nil` | Whether a finger from the edge goes back in this stack, or `nil` for the choice of [`ui.setEdgeBack`](#uisetedgebackvalue). |
 | `closed` | boolean | Whether the stack closed. Read only. |
 
 ```lua

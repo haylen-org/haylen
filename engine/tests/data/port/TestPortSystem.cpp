@@ -18,4 +18,8 @@ bool TestPortSystem::hasKeyRepeats() noexcept {
     return false;
 }
 
+bool TestPortSystem::hasEdgeBack() noexcept {
+    return false;
+}
+
 } // namespace haylen::platform

@@ -55,6 +55,10 @@ void GuiLayer::showRegion(const std::shared_ptr<PointerRegion>& region, const ma
     shown.push_back({.region = region, .area = area, .pane = pane});
 }
 
+void GuiLayer::showEdge(const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, std::optional<Panes::Id> pane, bool overPlay) {
+    shown.push_back({.region = region, .area = area, .pane = pane, .edge = true, .overPlay = overPlay});
+}
+
 bool GuiLayer::Target::isSame(const Target& other) const noexcept {
     const bool sameGui = !gui.owner_before(other.gui) && !other.gui.owner_before(gui);
     const bool sameRegion = !region.owner_before(other.region) && !other.region.owner_before(region);
@@ -437,7 +441,7 @@ std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const 
     std::size_t count = 0;
     auto place = shown.rbegin();
     for (; place != shown.rend() && count == 0; ++place) {
-        if (place->inert || (place->clip && !place->clip->contains(point))) {
+        if (place->inert || place->edge || (place->clip && !place->clip->contains(point))) {
             continue;
         }
 
@@ -485,6 +489,10 @@ GuiLayer::FileTarget GuiLayer::findFileTarget(math::Vec2 point) const {
 
     for (const Shown& entry : shown | std::views::reverse) {
         if (entry.inert || (entry.clip && !entry.clip->contains(point))) {
+            continue;
+        }
+
+        if (entry.edge) {
             continue;
         }
 
@@ -615,9 +623,35 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& 
         }
 
         const bool scroll = gesture == Gesture::ScrollHorizontal || gesture == Gesture::ScrollVertical;
-        members[count] = {.gesture = gesture, .gliding = scroll && interest.gliding, .rests = gesture == Gesture::DragSource && interest.dragRests};
+        const bool pans = gesture == Gesture::PanHorizontal || gesture == Gesture::PanVertical;
+        members[count] = {.gesture = gesture, .gliding = scroll && interest.gliding, .rests = gesture == Gesture::DragSource && interest.dragRests, .side = pans ? interest.panSide : 0};
         memberTargets[count] = target;
         ++count;
+    }
+
+    return count;
+}
+
+// The edges over what the finger pressed, from the top down to the GUI or the region that the path found.
+std::size_t GuiLayer::addEdges(const PointerEvent& down, std::size_t depth) {
+    if (!down.isFingerLike() || down.button != input::MouseButton::Left) {
+        return 0;
+    }
+
+    const std::span<const Target> under = std::span<const Target>(path).first(depth);
+    const bool play = std::ranges::any_of(under, [this](const Target& target) { return isPlayArea(target); });
+    const std::optional<Panes::Id> pane = findReachedPane(down.position);
+    std::size_t count = 0;
+    for (const Shown& place : shown | std::views::reverse) {
+        const std::shared_ptr<PointerRegion> region = place.region.lock();
+        if (place.edge && region && place.pane == pane && place.area.contains(down.position) && (place.overPlay || !play)) {
+            count = addMembers(region->getInterest(), {.region = region, .part = PointerRegion::kWhole}, count);
+        }
+
+        const bool pressedHere = !under.empty() && !place.edge && !place.gui.owner_before(under[0].gui) && !under[0].gui.owner_before(place.gui) && !place.region.owner_before(under[0].region) && !under[0].region.owner_before(place.region);
+        if (pressedHere) {
+            break;
+        }
     }
 
     return count;
@@ -654,7 +688,8 @@ bool GuiLayer::press(const PointerEvent& event) {
 
     // A pen that touches the screen scrolls the areas as a finger does, unless an area under it turns that off, which makes it a precise pointer for the whole press.
     const std::size_t depth = findPath(event.position, path);
-    std::size_t count = 0;
+    std::size_t count = addEdges(event, depth);
+    const bool edged = count > 0;
     bool penScrolls = true;
     for (std::size_t index = 0; index < depth; ++index) {
         if (path[index].enabled) {
@@ -664,7 +699,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         }
     }
 
-    const bool kept = keepsPointer(std::span(path).first(depth));
+    const bool kept = edged || keepsPointer(std::span(path).first(depth));
     if (depth > 0) {
         record.gui = path[0].gui;
     }

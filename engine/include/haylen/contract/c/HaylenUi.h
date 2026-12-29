@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6c74afd9479a47794f17f9608b640c5c7fd187fab7dc6968fb307cdf2b3224b9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6ba62968139394212d2a16ab9bd40462470d97c42f2f175b78c8c1cab9fb3c09`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -506,6 +506,9 @@ enum HaylenUiNavigationDetentKind { HAYLEN_UI_NAVIGATION_DETENT_KIND_MEDIUM = 0,
 // Whether a sheet shows its grabber.
 enum HaylenUiNavigationGrabber { HAYLEN_UI_NAVIGATION_GRABBER_AUTOMATIC = 0, HAYLEN_UI_NAVIGATION_GRABBER_SHOWN = 1, HAYLEN_UI_NAVIGATION_GRABBER_HIDDEN = 2 };
 
+// Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.
+enum HaylenUiNavigationEdgeBack { HAYLEN_UI_NAVIGATION_EDGE_BACK_AUTOMATIC = 0, HAYLEN_UI_NAVIGATION_EDGE_BACK_ON = 1, HAYLEN_UI_NAVIGATION_EDGE_BACK_OFF = 2 };
+
 // What happens to a message.
 enum HaylenUiNavigationMessageEvent { HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_APPEARED = 0, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_ACTION_PRESSED = 1, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_TAPPED = 2, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_DISMISSED = 3 };
 
@@ -528,6 +531,7 @@ typedef struct HaylenUiNavigationStack {
     HaylenHandle gui;
     HaylenString node;
     HaylenObject root;
+    uint32_t edgeBack;
     HaylenOwner owner;
 } HaylenUiNavigationStack;
 
@@ -1065,6 +1069,8 @@ typedef struct HaylenUiNavigationTable {
     HaylenResult (*popToRoot)(void* self, HaylenHandle stack, const HaylenUiNavigationTransition* transition, HaylenError* error);
     // Puts a screen in place of the screen on top of a stack.
     HaylenResult (*replace)(void* self, HaylenHandle stack, HaylenObject screen, const HaylenUiNavigationTransition* transition, HaylenError* error);
+    // Chooses whether a finger from the edge goes back in the stacks that do not choose for themselves, such as those of tabs and splits.
+    HaylenResult (*setEdgeBack)(void* self, uint32_t value, HaylenError* error);
     // Closes a stack and removes its screens, whose handle then goes stale.
     HaylenResult (*closeStack)(void* self, HaylenHandle stack, HaylenError* error);
     // Creates tabs that each keep a stack of their own in the area of a node of a GUI, where only the stack of the selected tab shows.

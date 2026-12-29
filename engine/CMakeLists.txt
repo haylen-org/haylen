@@ -1376,6 +1376,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/editing/TextSession.cpp
   src/ui/editing/TextValue.cpp
   src/ui/editing/TextView.cpp
+  src/ui/EdgeBackView.cpp
   src/ui/EngineTexts.cpp
   src/ui/EventQueue.cpp
   src/ui/FilePreviewsService.cpp

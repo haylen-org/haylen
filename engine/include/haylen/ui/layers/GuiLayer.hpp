@@ -116,6 +116,9 @@ class GuiLayer final : public Layer {
     void beginShowing() noexcept;
     void show(const std::shared_ptr<Gui>& gui, const std::optional<math::Rect2D>& clip, bool inert);
     void showRegion(const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, std::optional<Panes::Id> pane);
+
+    // Lists a region that takes only the drag of a finger, before what lies under it, and leaves every other press, the hover and the wheel to that, such as the edge of a screen that a finger drags back. It leaves the fingers on a play area to the game too, unless it lies `overPlay`.
+    void showEdge(const std::shared_ptr<PointerRegion>& region, const math::Rect2D& area, std::optional<Panes::Id> pane, bool overPlay);
     void endShowing(std::uint64_t frame);
 
     // Gives the pointers held still long enough to their long presses, at the real time of the UI in seconds.
@@ -220,6 +223,10 @@ class GuiLayer final : public Layer {
         math::Rect2D area{};
         std::optional<Panes::Id> pane{};
         bool inert = false;
+
+        // Whether the region is an edge, and whether it takes the fingers on a play area too.
+        bool edge = false;
+        bool overPlay = false;
     };
 
     static constexpr std::size_t kMaxHovers = 4;
@@ -329,6 +336,9 @@ class GuiLayer final : public Layer {
 
     // Adds the gestures that a target wants to the members of an arena from a count of members, and returns the new count.
     std::size_t addMembers(const GestureInterest& interest, const Target& target, std::size_t count);
+
+    // Adds what the edges over the path of a finger that went down want, before the members of the path, and returns their count.
+    std::size_t addEdges(const PointerEvent& down, std::size_t depth);
 
     // Ends the press of a pointer that the arena gave to another member, and hands the press to a member that won it as a press of its own, such as a long press.
     void follow(Press& record, const GestureArena::Decision& made);

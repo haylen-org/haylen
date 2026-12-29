@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `245de9177058c0d6ebacd73ee3a8d9cd9a25fc332f616a1a0912dc722d13fdff`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3e09569fa612af8be335d1da03091a0cc2a129d53b53ceb4fcb7e2e064581161`.
 #pragma once
 
 #include <array>
@@ -29,8 +29,8 @@ class NavigationClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 25> methods{{
-            {"canGoBack", &canGoBack}, {"goBack", &goBack}, {"showMessage", &showMessage}, {"updateMessage", &updateMessage}, {"dismissMessage", &dismissMessage}, {"listenMessage", &listenMessage}, {"createStack", &createStack}, {"push", &push}, {"pop", &pop}, {"popToRoot", &popToRoot}, {"replace", &replace}, {"closeStack", &closeStack}, {"createTabs", &createTabs}, {"selectTab", &selectTab}, {"getTabStack", &getTabStack}, {"closeTabs", &closeTabs}, {"createSplit", &createSplit}, {"showDetail", &showDetail}, {"clearDetail", &clearDetail}, {"setSplitLayout", &setSplitLayout}, {"getSplitStack", &getSplitStack}, {"closeSplit", &closeSplit}, {"present", &present}, {"dismiss", &dismiss}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 26> methods{{
+            {"canGoBack", &canGoBack}, {"goBack", &goBack}, {"showMessage", &showMessage}, {"updateMessage", &updateMessage}, {"dismissMessage", &dismissMessage}, {"listenMessage", &listenMessage}, {"createStack", &createStack}, {"push", &push}, {"pop", &pop}, {"popToRoot", &popToRoot}, {"replace", &replace}, {"setEdgeBack", &setEdgeBack}, {"closeStack", &closeStack}, {"createTabs", &createTabs}, {"selectTab", &selectTab}, {"getTabStack", &getTabStack}, {"closeTabs", &closeTabs}, {"createSplit", &createSplit}, {"showDetail", &showDetail}, {"clearDetail", &clearDetail}, {"setSplitLayout", &setSplitLayout}, {"getSplitStack", &getSplitStack}, {"closeSplit", &closeSplit}, {"present", &present}, {"dismiss", &dismiss}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -172,6 +172,17 @@ class NavigationClientBinding final {
             const auto screen = readUiScreenObject(L, 3, storage);
             const auto transition = readUiNavigationTransition(L, 4, storage);
             client.replace(stack, screen, transition);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int setEdgeBack(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::NavigationClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto value = haylen::lua::Stack::read<haylen::ui::NavigationClient::EdgeBack>(L, 2);
+            client.setEdgeBack(value);
             return 0;
         });
         // clang-format on
@@ -430,6 +441,7 @@ class NavigationClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "gui", [&] { result.gui = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "node", [&] { result.node = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "root", [&] { result.root = readUiScreenObject(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "edgeBack", [&] { result.edgeBack = haylen::lua::Stack::read<haylen::ui::NavigationClient::EdgeBack>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "owner", [&] { result.owner = haylen::lua::ContractValues::readOwner(L, -1); });
         return result;
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1d14071af949b87345d34638babde73d47dc88aa202cd2ff0c5c8b8b1ace30f1`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5d1f741252d534fdfbc0bface8a279e7a4cb5a9f2e805306ef8df3e4ee2a86ef`.
 #pragma once
 
 #include <array>
@@ -45,6 +45,13 @@ class NavigationClient final {
         Automatic,
         Shown,
         Hidden,
+    };
+
+    // Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.
+    enum class EdgeBack : std::uint32_t {
+        Automatic,
+        On,
+        Off,
     };
 
     // What happens to a message.
@@ -101,6 +108,7 @@ class NavigationClient final {
         HaylenHandle gui{};
         std::string_view node{};
         ScreenClient root{};
+        NavigationClient::EdgeBack edgeBack{};
         HaylenOwner owner{};
         const HaylenStruct* next = nullptr;
 
@@ -111,6 +119,7 @@ class NavigationClient final {
             result.gui = value.gui;
             result.node = haylen::core::ContractValues::toC(value.node);
             result.root = value.root.getObject();
+            result.edgeBack = static_cast<std::uint32_t>(value.edgeBack);
             result.owner = value.owner;
             return result;
         }
@@ -119,6 +128,7 @@ class NavigationClient final {
             result.gui = value.gui;
             result.node = haylen::core::ContractValues::fromC(value.node);
             result.root = ScreenClient(value.root);
+            result.edgeBack = static_cast<NavigationClient::EdgeBack>(value.edgeBack);
             result.owner = value.owner;
             result.next = value.header.next;
             return result;
@@ -478,6 +488,12 @@ class NavigationClient final {
         failure.check(code, kName, "replace");
     }
 
+    void setEdgeBack(NavigationClient::EdgeBack value) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setEdgeBack(self, static_cast<std::uint32_t>(value), failure.getError());
+        failure.check(code, kName, "setEdgeBack");
+    }
+
     void closeStack(HaylenHandle stack) const {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->closeStack(self, stack, failure.getError());
@@ -594,6 +610,10 @@ template <> struct EnumNames<haylen::ui::NavigationClient::DetentKind> : EnumTab
 
 template <> struct EnumNames<haylen::ui::NavigationClient::Grabber> : EnumTable<haylen::ui::NavigationClient::Grabber> {
     static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"shown", Value::Shown}, {"hidden", Value::Hidden}}};
+};
+
+template <> struct EnumNames<haylen::ui::NavigationClient::EdgeBack> : EnumTable<haylen::ui::NavigationClient::EdgeBack> {
+    static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"on", Value::On}, {"off", Value::Off}}};
 };
 
 template <> struct EnumNames<haylen::ui::NavigationClient::MessageEvent> : EnumTable<haylen::ui::NavigationClient::MessageEvent> {

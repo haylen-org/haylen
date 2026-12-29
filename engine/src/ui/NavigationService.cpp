@@ -128,8 +128,19 @@ HaylenHandle NavigationService::createStack(const NavigationClient::Stack& optio
     const core::Lifetime owner = owners->toLifetime(options.owner);
     Region region = toRegion(options.gui, options.node);
     std::shared_ptr<Screen> root = toOptionalScreen(options.root);
+    const std::optional<bool> edgeBack = toEdgeBack(options.edgeBack);
     const std::shared_ptr<NavigationStack> stack = refuseInvalid([&] { return ui.getNavigation().createStack(std::move(region), std::move(root)); });
+    stack->setEdgeBack(edgeBack);
     return add(std::weak_ptr<NavigationStack>(stack), owner);
+}
+
+std::optional<bool> NavigationService::toEdgeBack(NavigationClient::EdgeBack value) {
+    const NavigationClient::EdgeBack read = convert<NavigationClient::EdgeBack>(value, "edge back");
+    return read == NavigationClient::EdgeBack::Automatic ? std::nullopt : std::optional(read == NavigationClient::EdgeBack::On);
+}
+
+void NavigationService::setEdgeBack(NavigationClient::EdgeBack value) {
+    ui.getNavigation().setEdgeBack(toEdgeBack(value));
 }
 
 void NavigationService::push(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) {

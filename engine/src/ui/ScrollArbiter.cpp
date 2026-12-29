@@ -172,6 +172,7 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
     frameSeconds = seconds;
     heldTap = std::exchange(pendingHeldTap, false);
     readPress(frame);
+    withheld = withheld && (press.down || press.lifted) && !press.began;
 
     edgeAreas.swap(previousEdgeAreas);
     edgeAreas.clear();
@@ -237,7 +238,7 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
 
     if (!press.down && !press.lifted) {
         dragArea = 0;
-    } else if (dragArea == 0 && !itemDragged) {
+    } else if (dragArea == 0 && !itemDragged && !withheld) {
         dragArea = choose(dragOffers);
         if (dragArea != 0) {
             dragOrigin = press.start;
@@ -474,7 +475,7 @@ bool ScrollArbiter::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, boo
         dragBounds = bounds;
     }
 
-    if (linked || itemDragged || !press.down || !bounds.contains(press.start)) {
+    if (linked || itemDragged || withheld || !press.down || !bounds.contains(press.start)) {
         return linked;
     }
 

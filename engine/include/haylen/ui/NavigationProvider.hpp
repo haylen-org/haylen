@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `3c214dba1ef1963a9ca7c94a66e0271dda7bc58ba562f858eb351a55e439d94e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `cac293c2efbfca1ce58afdaaaf3ef8bb8a157bfeac61c92d16d3a8d1079839ec`.
 #pragma once
 
 #include <cstdint>
@@ -55,6 +55,7 @@ class NavigationProvider {
     virtual void pop(HaylenHandle stack, const NavigationClient::Transition& transition) = 0;
     virtual void popToRoot(HaylenHandle stack, const NavigationClient::Transition& transition) = 0;
     virtual void replace(HaylenHandle stack, ScreenClient screen, const NavigationClient::Transition& transition) = 0;
+    virtual void setEdgeBack(NavigationClient::EdgeBack value) = 0;
     virtual void closeStack(HaylenHandle stack) = 0;
     [[nodiscard]] virtual HaylenHandle createTabs(const NavigationClient::Tabs& options) = 0;
     virtual void selectTab(HaylenHandle tabs, std::string_view id) = 0;
@@ -151,6 +152,10 @@ class NavigationProvider {
         // clang-format on
     }
 
+    static HaylenResult setEdgeBackEntry(void* self, uint32_t value, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "setEdgeBack", {}}, [&] { static_cast<NavigationProvider*>(self)->setEdgeBack(static_cast<NavigationClient::EdgeBack>(value)); });
+    }
+
     static HaylenResult closeStackEntry(void* self, HaylenHandle stack, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "closeStack", {}}, [&] { static_cast<NavigationProvider*>(self)->closeStack(stack); });
     }
@@ -235,7 +240,7 @@ class NavigationProvider {
     }
 
     [[nodiscard]] static const HaylenUiNavigationTable& getTable() noexcept {
-        static constexpr HaylenUiNavigationTable table{.canGoBack = &NavigationProvider::canGoBackEntry, .goBack = &NavigationProvider::goBackEntry, .showMessage = &NavigationProvider::showMessageEntry, .updateMessage = &NavigationProvider::updateMessageEntry, .dismissMessage = &NavigationProvider::dismissMessageEntry, .listenMessage = &NavigationProvider::listenMessageEntry, .createStack = &NavigationProvider::createStackEntry, .push = &NavigationProvider::pushEntry, .pop = &NavigationProvider::popEntry, .popToRoot = &NavigationProvider::popToRootEntry, .replace = &NavigationProvider::replaceEntry, .closeStack = &NavigationProvider::closeStackEntry, .createTabs = &NavigationProvider::createTabsEntry, .selectTab = &NavigationProvider::selectTabEntry, .getTabStack = &NavigationProvider::getTabStackEntry, .closeTabs = &NavigationProvider::closeTabsEntry, .createSplit = &NavigationProvider::createSplitEntry, .showDetail = &NavigationProvider::showDetailEntry, .clearDetail = &NavigationProvider::clearDetailEntry, .setSplitLayout = &NavigationProvider::setSplitLayoutEntry, .getSplitStack = &NavigationProvider::getSplitStackEntry, .closeSplit = &NavigationProvider::closeSplitEntry, .present = &NavigationProvider::presentEntry, .dismiss = &NavigationProvider::dismissEntry};
+        static constexpr HaylenUiNavigationTable table{.canGoBack = &NavigationProvider::canGoBackEntry, .goBack = &NavigationProvider::goBackEntry, .showMessage = &NavigationProvider::showMessageEntry, .updateMessage = &NavigationProvider::updateMessageEntry, .dismissMessage = &NavigationProvider::dismissMessageEntry, .listenMessage = &NavigationProvider::listenMessageEntry, .createStack = &NavigationProvider::createStackEntry, .push = &NavigationProvider::pushEntry, .pop = &NavigationProvider::popEntry, .popToRoot = &NavigationProvider::popToRootEntry, .replace = &NavigationProvider::replaceEntry, .setEdgeBack = &NavigationProvider::setEdgeBackEntry, .closeStack = &NavigationProvider::closeStackEntry, .createTabs = &NavigationProvider::createTabsEntry, .selectTab = &NavigationProvider::selectTabEntry, .getTabStack = &NavigationProvider::getTabStackEntry, .closeTabs = &NavigationProvider::closeTabsEntry, .createSplit = &NavigationProvider::createSplitEntry, .showDetail = &NavigationProvider::showDetailEntry, .clearDetail = &NavigationProvider::clearDetailEntry, .setSplitLayout = &NavigationProvider::setSplitLayoutEntry, .getSplitStack = &NavigationProvider::getSplitStackEntry, .closeSplit = &NavigationProvider::closeSplitEntry, .present = &NavigationProvider::presentEntry, .dismiss = &NavigationProvider::dismissEntry};
         return table;
     }
 };

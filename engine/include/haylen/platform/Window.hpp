@@ -234,6 +234,9 @@ class Window {
     // Whether a held key of the keyboard repeats as key-down events whose `repeat` is set, at the delay and the rate of the settings of the system, which desktops, browsers and Android do. The hardware keyboards of iPhones, iPads, Mac Catalyst windows, TVs and headsets report presses and releases alone, so the UI repeats a held key there itself.
     [[nodiscard]] virtual bool hasKeyRepeats() const noexcept = 0;
 
+    // Whether the screens of the system go back as a finger drags them from the edge where the interface starts, as on iPhones and iPads, which the stacks of the navigation then do too. Android keeps that gesture for its own back.
+    [[nodiscard]] virtual bool hasEdgeBack() const noexcept = 0;
+
     // Whether the desktop shows through the transparent pixels of the window. Only a window that opened able to be transparent, which `window.transparent` in `haylen.json` decides, can turn transparent again after it turned opaque, and turning such a window transparent otherwise throws `std::logic_error`. An opaque window shows alpha 1 everywhere, whatever the app draws.
     [[nodiscard]] virtual bool canBeTransparent() const noexcept = 0;
     [[nodiscard]] virtual bool isTransparent() const noexcept = 0;

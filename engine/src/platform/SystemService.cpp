@@ -5,7 +5,7 @@
 
 namespace haylen::platform {
 
-SystemService::SystemService(std::string_view name, ReadInfo readInfo, Answer pointerDevice, Answer keyRepeats) : platformName(name), readDevice(std::move(readInfo)), answerPointerDevice(std::move(pointerDevice)), answerKeyRepeats(std::move(keyRepeats)) {}
+SystemService::SystemService(std::string_view name, ReadInfo readInfo, Answer pointerDevice, Answer keyRepeats, Answer edgeBack) : platformName(name), readDevice(std::move(readInfo)), answerPointerDevice(std::move(pointerDevice)), answerKeyRepeats(std::move(keyRepeats)), answerEdgeBack(std::move(edgeBack)) {}
 
 std::string_view SystemService::getName() noexcept {
     return platformName;
@@ -22,6 +22,10 @@ bool SystemService::hasPointerDevice() noexcept {
 
 bool SystemService::hasKeyRepeats() noexcept {
     return answerKeyRepeats();
+}
+
+bool SystemService::hasEdgeBack() noexcept {
+    return answerEdgeBack();
 }
 
 SystemClient::Info SystemService::toContract(const SystemInfo& value) noexcept {

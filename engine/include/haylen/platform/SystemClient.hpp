@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a2adbf46ad9d475d397103c695e50727e9c466bb6c12d8365836641e70ee2e9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1ac166d0dad894f68e55a75200970247c8baf242b6069de2c300a868ab3fce81`.
 #pragma once
 
 #include <array>
@@ -116,6 +116,10 @@ class SystemClient final {
 
     [[nodiscard]] bool hasKeyRepeats() const noexcept {
         return table->hasKeyRepeats(self);
+    }
+
+    [[nodiscard]] bool hasEdgeBack() const noexcept {
+        return table->hasEdgeBack(self);
     }
 
   private:

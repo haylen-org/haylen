@@ -58,6 +58,7 @@ class EmbeddedWindow final : public Window {
     [[nodiscard]] TextInput& getTextInput() noexcept override;
     [[nodiscard]] bool hasPointerDevice() const noexcept override;
     [[nodiscard]] bool hasKeyRepeats() const noexcept override;
+    [[nodiscard]] bool hasEdgeBack() const noexcept override;
     [[nodiscard]] bool canBeTransparent() const noexcept override;
     [[nodiscard]] bool isTransparent() const noexcept override;
     void setTransparent(bool value) override;

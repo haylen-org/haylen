@@ -3852,6 +3852,21 @@
           ]
         },
         {
+          "name": "setEdgeBack",
+          "documentation": "Chooses whether a finger from the edge goes back in the stacks that do not choose for themselves, such as those of tabs and splits.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "value",
+              "type": "enum<EdgeBack>",
+              "documentation": "The choice."
+            }
+          ]
+        },
+        {
           "name": "closeStack",
           "documentation": "Closes a stack and removes its screens, whose handle then goes stale.",
           "thread": "frame",
@@ -4148,6 +4163,11 @@
               "type": "object<Screen>",
               "optional": true,
               "documentation": "The screen at the bottom of the stack, or none for a stack that starts empty."
+            },
+            {
+              "name": "edgeBack",
+              "type": "enum<EdgeBack>",
+              "documentation": "Whether a finger from the edge goes back."
             },
             {
               "name": "owner",
@@ -4466,6 +4486,24 @@
             {
               "name": "hidden",
               "documentation": "Never shown."
+            }
+          ]
+        },
+        {
+          "name": "EdgeBack",
+          "documentation": "Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.",
+          "values": [
+            {
+              "name": "automatic",
+              "documentation": "As the screens of the system do, on iPhones and iPads."
+            },
+            {
+              "name": "on",
+              "documentation": "On every platform, also over a play area."
+            },
+            {
+              "name": "off",
+              "documentation": "On none."
             }
           ]
         },

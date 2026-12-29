@@ -347,6 +347,18 @@ It goes through the layers from the top: each presentation, and then the app und
 
 The screen that a pop or a dismissal would take away hears `back` first and may keep its place. Only when nothing goes back does the press reach the app: the root of the GUI with the focus hears `cancel`, or the root of the frame that shows the screen in one of its regions, and on Android the back button leaves the app. So an app built on the navigation never calls `window.setBackLeavesApp`. A back button in a bar calls `ui.goBack()`, which goes back the same way, and `ui.canGoBack()` tells whether it would.
 
+## Back from the edge
+
+On iPhones and iPads, the screens of the system go back as a finger drags them from the edge of the screen, so the stacks do the same there. The finger lands within 20 points of the edge where the interface starts, the left one or the right one in a right-to-left interface, and drags inside. The top screen follows the finger, and the screen under it shows. Past half of the way, or with a flick, the stack goes back. Otherwise the screen returns to its place, so the person can look and change their mind.
+
+The edge takes only that drag. A tap still presses the button under it, and a drag up or down still scrolls. The screen hears `back` before anything moves, so a screen with [unsaved work](#unsaved-work) keeps its place. A screen that returns hears `disappear` and then `appear` and `appeared`, and the screen under it hears `appear` and then `disappear` and `disappeared`, so every hook has its pair.
+
+Set `edgeBack = false` for a stack that keeps its edge for itself, such as one with a drawing, or `edgeBack = true` to go back this way on every platform with a touch screen. `ui.setEdgeBack(value)` chooses for every stack that sets nothing, such as the stacks of tabs. A finger on a [play area](../lua-api/ui.md#uiplayareaproperties) belongs to the game, so the edge leaves it alone unless the app sets `true`. Android goes back with a gesture of its own.
+
+```lua
+local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home(), edgeBack = false}
+```
+
 ## Routes for links
 
 A link that opens the app, such as a link to an album that a friend sent, lands on the screen it names, with the screens the person would have reached by hand under it. The routes of the app decide that state. A route has a path whose segments may be typed parameters, such as `artist/{artist:integer}`, and typed query parameters. It names the tab it shows in, the route whose screens lie under it, and whether its screen is a detail or a presentation. The screens of the parents come from the parameters of the route, so its path holds every path parameter of its parents. A plus sign stands for a space only in a query.
@@ -443,7 +455,7 @@ class Frame final {
 };
 ```
 
-Two classes of the UI plugin draw what the navigation shows around the screens. The `ui::PresentationView` draws the backdrop, the surface, the arrow and the grabber of a presentation and follows the drags and the taps on them, and what the person asked for there that runs code of the app, such as a dismissal, waits for the next update. The `ui::MessageView` draws each message in a pane of its own in the `ui::MessageStack` of its position. Both hand the grabber, the action and the close button to screen readers through `AccessibilityTree::addButton`, so a screen reader presses them though they never take the focus. The GUIs under a modal presentation draw in an inert pane, which takes no input and hands screen readers no element.
+Three classes of the UI plugin draw and hear what the navigation shows around the screens. The `ui::EdgeBackView` hears the finger that drags a stack back from its edge. The `ui::PresentationView` draws the backdrop, the surface, the arrow and the grabber of a presentation and follows the drags and the taps on them, and what the person asked for there that runs code of the app, such as a dismissal, waits for the next update. The `ui::MessageView` draws each message in a pane of its own in the `ui::MessageStack` of its position. Both hand the grabber, the action and the close button to screen readers through `AccessibilityTree::addButton`, so a screen reader presses them though they never take the focus. The GUIs under a modal presentation draw in an inert pane, which takes no input and hands screen readers no element.
 
 ## From plugins
 

@@ -3,6 +3,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -58,7 +59,7 @@ class NavigationBinding final {
   private:
     // The userdata of every navigation object, by its address, with weak values, so an object pushes as the same userdata while Lua holds it.
     static constexpr const char* kObjects = "haylen.navigationObjects";
-    static constexpr std::array<std::string_view, 5> kStackFields{"gui", "id", "root", "owner", "onChange"};
+    static constexpr std::array<std::string_view, 6> kStackFields{"gui", "id", "root", "edgeBack", "owner", "onChange"};
     static constexpr std::array<std::string_view, 6> kTabsFields{"gui", "id", "tabs", "selected", "owner", "onChange"};
     static constexpr std::array<std::string_view, 2> kTabFields{"id", "root"};
     static constexpr std::array<std::string_view, 6> kSplitFields{"primary", "detail", "root", "placeholder", "collapsed", "owner"};
@@ -129,6 +130,10 @@ class NavigationBinding final {
     static int addPresentationStyle(lua_State* L);
     static int addMessageStyle(lua_State* L);
     static int setMessageArea(lua_State* L);
+    static int setEdgeBack(lua_State* L);
+    [[nodiscard]] static std::optional<bool> readEdgeBack(lua_State* L, int index);
+    static int stackEdgeBack(lua_State* L);
+    static int stackSetEdgeBack(lua_State* L);
     static int router(lua_State* L);
     static int goBack(lua_State* L);
     static int canGoBack(lua_State* L);

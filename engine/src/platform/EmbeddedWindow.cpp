@@ -122,6 +122,11 @@ bool EmbeddedWindow::hasKeyRepeats() const noexcept {
     return true;
 }
 
+// The edge of the screen belongs to the app around it.
+bool EmbeddedWindow::hasEdgeBack() const noexcept {
+    return false;
+}
+
 bool EmbeddedWindow::canBeTransparent() const noexcept {
     return true;
 }

@@ -89,6 +89,10 @@ class NavigationTest : public ::testing::Test, public test::UiFixture {
         drag(from * getUi().getBackend().getScale(), to * getUi().getBackend().getScale(), 8);
     }
 
+    void touchUi(platform::Event::Type type, math::Vec2 point) {
+        touch(type, 1, point * getUi().getBackend().getScale());
+    }
+
     // Moves a finger over some frames and lifts it, at once with the speed it moves at, or once it rested, both in UI units.
     void flick(math::Vec2 from, math::Vec2 to, int steps, int rest = 0) {
         using Type = platform::Event::Type;
@@ -493,6 +497,120 @@ TEST_F(NavigationTest, GoesBackThroughEveryLayerFromTheTop) {
     EXPECT_FALSE(getEngine().isBackCaptured());
     EXPECT_EQ(heard, 1);
     EXPECT_FALSE(beside->isDismissed());
+}
+
+// A finger from the edge takes the top screen with it and goes back past half of the way, and every hook has its pair.
+TEST_F(NavigationTest, GoesBackUnderAFingerFromTheEdge) {
+    usePhone();
+    const auto home = make("home");
+    const auto profile = make("profile");
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    stack->setEdgeBack(true);
+    stack->push(profile);
+    settle();
+    const math::Rect2D list = getBounds(*frame, "list");
+    const float y = list.getCenter().y;
+    log.clear();
+    touchUi(platform::Event::Type::TouchBegan, {list.x + 5.0F, y});
+    frames(1);
+    for (int step = 1; step <= 10; ++step) {
+        touchUi(platform::Event::Type::TouchMoved, {list.x + 5.0F + list.width * 0.07F * static_cast<float>(step), y});
+        frames(1);
+    }
+
+    frames(2);
+    EXPECT_EQ(log, (std::vector<std::string>{"profile:back", "profile:disappear", "home:appear"}));
+    EXPECT_EQ(stack->size(), 2U);
+    EXPECT_NEAR(getBounds(*profile->getGui(), "open").x, list.x + list.width * 0.63F, 1.0F);
+
+    frames(20);
+    touchUi(platform::Event::Type::TouchEnded, {list.x + 5.0F + list.width * 0.7F, y});
+    settle();
+    EXPECT_EQ(stack->getTop(), home);
+    EXPECT_EQ(log, (std::vector<std::string>{"profile:back", "profile:disappear", "home:appear", "profile:disappeared", "home:appeared", "profile:remove"}));
+    EXPECT_EQ(home->getState(), Screen::State::Shown);
+}
+
+TEST_F(NavigationTest, ReturnsAScreenThatAFingerLetsGoNearTheEdge) {
+    usePhone();
+    const auto home = make("home");
+    const auto profile = make("profile");
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    stack->setEdgeBack(true);
+    stack->push(profile);
+    settle();
+    const math::Rect2D list = getBounds(*frame, "list");
+    log.clear();
+    flick({list.x + 5.0F, list.getCenter().y}, {list.x + 5.0F + list.width * 0.4F, list.getCenter().y}, 10, 20);
+    settle();
+    EXPECT_EQ(log, (std::vector<std::string>{"profile:back", "profile:disappear", "home:appear", "home:disappear", "profile:appear", "home:disappeared", "profile:appeared"}));
+    EXPECT_EQ(stack->getTop(), profile);
+    EXPECT_EQ(profile->getState(), Screen::State::Shown);
+    EXPECT_EQ(home->getState(), Screen::State::Hidden);
+    EXPECT_FLOAT_EQ(getBounds(*profile->getGui(), "open").x, list.x);
+
+    // A screen with unsaved work stays where it is and hears nothing but the question.
+    profile->keeping = true;
+    log.clear();
+    flick({list.x + 5.0F, list.getCenter().y}, {list.x + 5.0F + list.width * 0.9F, list.getCenter().y}, 10);
+    EXPECT_FLOAT_EQ(getBounds(*profile->getGui(), "open").x, list.x);
+    settle();
+    EXPECT_EQ(log, std::vector<std::string>{"profile:back"});
+
+    // Another change of the stack ends the drag at once.
+    profile->keeping = false;
+    touchUi(platform::Event::Type::TouchBegan, {list.x + 5.0F, list.getCenter().y});
+    frames(1);
+    touchUi(platform::Event::Type::TouchMoved, {list.x + 100.0F, list.getCenter().y});
+    frames(3);
+    ASSERT_TRUE(stack->isTransitioning());
+    stack->push(make("settings"), NavigationTransition::instant());
+    EXPECT_EQ(profile->getState(), Screen::State::Hidden);
+    EXPECT_EQ(home->getState(), Screen::State::Hidden);
+    EXPECT_EQ(stack->size(), 3U);
+}
+
+// The edge takes only a drag into the area: a tap presses what lies under it, a drag along the edge scrolls, a drag over a play area belongs to the game, and a stack goes back this way only where the system does unless the app says so.
+TEST_F(NavigationTest, LeavesEverythingElseAtTheEdgeAlone) {
+    usePhone();
+    const auto rows = makeList("rows");
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    stack->push(rows);
+    settle();
+    const math::Rect2D list = getBounds(*frame, "list");
+    const math::Vec2 edge{list.x + 5.0F, list.getCenter().y};
+    const math::Vec2 inside{list.x + list.width * 0.9F, edge.y};
+    flick(edge, inside, 10);
+    settle();
+    EXPECT_EQ(stack->size(), 2U);
+
+    getNavigation().setEdgeBack(true);
+    flick(edge, edge - math::Vec2{0.0F, 200.0F}, 10, 20);
+    settle();
+    EXPECT_EQ(stack->size(), 2U);
+    EXPECT_GT(getScrolled(*rows), 100.0F);
+
+    stack->push(make("form"));
+    settle();
+    clearEvents();
+    const math::Vec2 button{edge.x, getBounds(*stack->getTop()->getGui(), "open").getCenter().y};
+    flick(button, button, 1);
+    frames(1);
+    EXPECT_EQ(findLastEvent("click").id, "open");
+
+    stack->push(std::make_shared<test::RecordingScreen>(getUi(), "game", log, R"({"kind": "playArea", "id": "play", "align": "stretch", "height": 900})"));
+    settle();
+    getNavigation().setEdgeBack(std::nullopt);
+    getFixture().device().setEdgeBack(true);
+    frames(1);
+    flick(edge, inside, 10);
+    settle();
+    EXPECT_EQ(stack->size(), 4U);
+    stack->setEdgeBack(true);
+    frames(1);
+    flick(edge, inside, 4);
+    settle();
+    EXPECT_EQ(stack->size(), 3U);
 }
 
 TEST_F(NavigationTest, KeepsAScreenWhoseBackHookTakesTheBack) {

@@ -1922,6 +1922,14 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "bool", "documentation": "Whether a held key repeats."}
+        },
+        {
+          "name": "hasEdgeBack",
+          "documentation": "Answers whether the screens of the system go back as a finger drags them from the edge where the interface starts, and the system leaves that gesture to the app, as on iPhones and iPads.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the stacks of the navigation take the gesture unless the app says otherwise."}
         }
       ]
     },

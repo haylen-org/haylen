@@ -265,7 +265,7 @@ class PlayerTest : public ::testing::Test {
         // The system, the user data, the one screen and the window of the platform, which keeps the files of each app in a folder of its own under the folder of the test.
         void provide(RuntimePlugin& runtime) const {
             const std::filesystem::path folder = userData;
-            const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
+            const auto system = std::make_shared<SystemService>("player-test", [] { return SystemInfo{.os = SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; }, [] { return false; });
             const auto data = std::make_shared<UserDataService>(UserDataService::Functions{.directory = [folder](std::string_view identifier) { return folder / std::string(identifier); }, .cacheDirectory = [folder](std::string_view identifier) { return folder / "cache" / std::string(identifier); }});
             const auto displays = std::make_shared<SystemDisplaysService>([] { return std::vector<Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
             runtime.provide(port::Provision::of(system));

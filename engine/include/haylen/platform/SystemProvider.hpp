@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `481fc533b4f3ac0ecf667fbfaa66ba5453d286d0d307c6bd8a3b8493a6d0ba06`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `18d83d2a5e9f5b4fd163ed3b12297229bcde4be49299265bab220d665a4d640c`.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +44,7 @@ class SystemProvider {
     [[nodiscard]] virtual SystemClient::Info getInfo() = 0;
     [[nodiscard]] virtual bool hasPointerDevice() noexcept = 0;
     [[nodiscard]] virtual bool hasKeyRepeats() noexcept = 0;
+    [[nodiscard]] virtual bool hasEdgeBack() noexcept = 0;
 
   protected:
     SystemProvider() = default;
@@ -65,8 +66,12 @@ class SystemProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SystemClient::kName, "hasKeyRepeats", {}}, [&]() noexcept { return static_cast<SystemProvider*>(self)->hasKeyRepeats(); });
     }
 
+    static bool hasEdgeBackEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, SystemClient::kName, "hasEdgeBack", {}}, [&]() noexcept { return static_cast<SystemProvider*>(self)->hasEdgeBack(); });
+    }
+
     [[nodiscard]] static const HaylenPlatformSystemTable& getTable() noexcept {
-        static constexpr HaylenPlatformSystemTable table{.getName = &SystemProvider::getNameEntry, .getInfo = &SystemProvider::getInfoEntry, .hasPointerDevice = &SystemProvider::hasPointerDeviceEntry, .hasKeyRepeats = &SystemProvider::hasKeyRepeatsEntry};
+        static constexpr HaylenPlatformSystemTable table{.getName = &SystemProvider::getNameEntry, .getInfo = &SystemProvider::getInfoEntry, .hasPointerDevice = &SystemProvider::hasPointerDeviceEntry, .hasKeyRepeats = &SystemProvider::hasKeyRepeatsEntry, .hasEdgeBack = &SystemProvider::hasEdgeBackEntry};
         return table;
     }
 };

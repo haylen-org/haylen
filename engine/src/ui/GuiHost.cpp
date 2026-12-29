@@ -21,6 +21,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/PresentationStyle.hpp"
 #include "haylen/ui/Screen.hpp"
@@ -34,6 +35,7 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 #include "ui/ClearScope.hpp"
+#include "ui/EdgeBackView.hpp"
 #include "ui/MessageView.hpp"
 #include "ui/PresentationView.hpp"
 #include "ui/Typography.hpp"
@@ -43,7 +45,7 @@
 
 namespace haylen::ui {
 
-GuiHost::GuiHost(const Parts& parts) : context(parts.context), backend(parts.backend), focus(parts.focus), navigation(parts.navigation), images(parts.images), presentationView(parts.presentationView), textHandlesView(parts.textHandlesView), textEditMenuView(parts.textEditMenuView), messageView(parts.messageView), layers(parts.layers), accessibilityProviders(parts.accessibilityProviders), guiLayer(parts.guiLayer), debugLayer(parts.debugLayer) {}
+GuiHost::GuiHost(const Parts& parts) : context(parts.context), backend(parts.backend), focus(parts.focus), navigation(parts.navigation), images(parts.images), presentationView(parts.presentationView), edgeBackView(parts.edgeBackView), textHandlesView(parts.textHandlesView), textEditMenuView(parts.textEditMenuView), messageView(parts.messageView), layers(parts.layers), accessibilityProviders(parts.accessibilityProviders), guiLayer(parts.guiLayer), debugLayer(parts.debugLayer) {}
 
 void GuiHost::add(Mounted entry) {
     entry.order = nextOrder++;
@@ -326,6 +328,12 @@ void GuiHost::drawGui(const Mounted& entry, bool inert) {
     }
 
     drawScreenGui(entry, look, *area, pose, clip, backend.getKeyboardOffset(), inert);
+
+    // The edge lies over the screen that a finger takes back, also while the finger holds it on its way.
+    const std::shared_ptr<NavigationStack> stack = entry.screen != nullptr && !inert ? entry.screen->getStack() : nullptr;
+    if (stack && stack->getTop().get() == entry.screen) {
+        edgeBackView.show(*stack, area->translated({0.0F, -backend.getKeyboardOffset()}));
+    }
 }
 
 // An anchored GUI draws at the size it measures where its anchor put it in this frame, scaled around its pivot, faded by its spot and cut to the area of its viewer, with the arrow toward its point while it slides along the edge of the safe area, and nothing, its leader and its arrow included, while it or its anchor hides.

@@ -31,6 +31,9 @@ struct GestureInterest {
     bool pansHorizontally = false;
     bool pansVertically = false;
 
+    // The way that a pan along an axis goes, 1 toward the right or the bottom and -1 toward the left or the top, or 0 for both, such as a screen that a finger drags in from an edge.
+    int panSide = 0;
+
     // A view that two fingers scale and move together, such as an image view or a map. A second finger that lands on it while the first finger holds a press on it makes a pinch of the two, so the node also wants a tap, which holds the press of the first finger.
     bool pinches = false;
 

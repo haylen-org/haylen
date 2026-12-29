@@ -1,6 +1,7 @@
 #include "haylen/ui/NavigationStack.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <stdexcept>
 #include <utility>
@@ -212,6 +213,10 @@ void NavigationStack::apply(std::vector<std::shared_ptr<Screen>> next, const Nav
 }
 
 void NavigationStack::finish() {
+    if (change && change->dragged) {
+        returnBack();
+    }
+
     if (!change) {
         return;
     }
@@ -219,6 +224,9 @@ void NavigationStack::finish() {
     Change ended = std::move(*change);
     change.reset();
     endShared(ended);
+    if (ended.returning) {
+        std::swap(ended.outgoing, ended.incoming);
+    }
 
     if (ended.outgoing && ended.outgoing->getState() == Screen::State::Disappearing) {
         navigation.endDisappear(*ended.outgoing);
@@ -248,6 +256,16 @@ void NavigationStack::release(const std::shared_ptr<Screen>& screen) {
 // The first step only starts the move, since its time went to the frame that built the screen, so a heavy screen slides in from its start.
 void NavigationStack::advance(float deltaSeconds) {
     if (!change) {
+        return;
+    }
+
+    if (change->dragged) {
+        if (!change->moving && navigation.isReady(*change->incoming)) {
+            change->moving = true;
+            pairShared();
+        }
+
+        flyShared();
         return;
     }
 
@@ -331,8 +349,82 @@ float NavigationStack::getProgress() const {
         return 1.0F;
     }
 
+    if (change->dragged) {
+        return change->share;
+    }
+
     const float linear = std::clamp(change->elapsed / change->transition.duration, 0.0F, 1.0F);
-    return change->transition.ease.apply(linear);
+    const float eased = change->transition.ease.apply(linear);
+    return change->returning ? change->share * (1.0F - eased) : change->share + (1.0F - change->share) * eased;
+}
+
+// A hook that changes the stack or shows or hides it takes the gesture as well.
+bool NavigationStack::beginBack() {
+    if (closed || change || screens.size() < 2 || !isActive()) {
+        return false;
+    }
+
+    const std::shared_ptr<Screen> top = getTop();
+    const std::uint64_t asked = generation;
+    if (navigation.askBack(*top) || generation != asked || change || closed || !isActive()) {
+        return false;
+    }
+
+    const std::shared_ptr<Screen> under = screens[screens.size() - 2];
+    change = Change{.outgoing = top, .incoming = under, .removed = {}, .transition = {}, .effect = navigation.getEffects().get(NavigationTransition::kSlide), .backward = true, .dragged = true};
+    navigation.beginDisappear(*top);
+    if (change && change->dragged && under->getState() != Screen::State::Appearing) {
+        navigation.beginAppear(*under);
+    }
+
+    return change && change->dragged;
+}
+
+void NavigationStack::dragBack(float share) noexcept {
+    if (change && change->dragged) {
+        change->share = std::clamp(share, 0.0F, 1.0F);
+    }
+}
+
+void NavigationStack::releaseBack(float speed) {
+    if (!change || !change->dragged) {
+        return;
+    }
+
+    const bool flung = std::fabs(speed) >= 1.0F;
+    if (flung ? speed > 0.0F : change->share > 0.5F) {
+        commitBack();
+    } else {
+        returnBack();
+    }
+}
+
+// The rest of the way takes its share of the time.
+void NavigationStack::commitBack() {
+    change->dragged = false;
+    change->moving = true;
+    change->removed.push_back(screens.back());
+    change->transition.duration *= 1.0F - change->share;
+    screens.pop_back();
+    ++generation;
+    changed.emit(*this);
+}
+
+// The top screen hears that it appears again after it heard that it disappears, and the screen under it that it disappears after it appeared, so every screen hears its hooks in pairs.
+void NavigationStack::returnBack() {
+    change->dragged = false;
+    change->moving = true;
+    change->returning = true;
+    change->transition.duration *= change->share;
+    const std::shared_ptr<Screen> under = change->incoming;
+    const std::shared_ptr<Screen> top = change->outgoing;
+    if (under->getState() == Screen::State::Appearing) {
+        navigation.beginDisappear(*under);
+    }
+
+    if (change && change->returning && top->getState() == Screen::State::Disappearing) {
+        navigation.beginAppear(*top);
+    }
 }
 
 // The new top of the stack shows at once, without a transition.

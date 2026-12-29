@@ -15,6 +15,7 @@ class System final : public SystemProvider {
     struct State {
         SystemInfo info = System::describeMachine();
         bool pointerDevice = true;
+        bool edgeBack = false;
         bool keyRepeats = true;
     };
 
@@ -34,6 +35,10 @@ class System final : public SystemProvider {
 
     [[nodiscard]] bool hasKeyRepeats() noexcept override {
         return state.keyRepeats;
+    }
+
+    [[nodiscard]] bool hasEdgeBack() noexcept override {
+        return state.edgeBack;
     }
 
     // A desktop of the operating system that the run happens on, with the cores of the machine.

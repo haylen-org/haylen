@@ -8,6 +8,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TweenManager.hpp"
 #include "haylen/platform/Accessibility.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -171,6 +172,11 @@ void Navigation::setMessageArea(std::optional<Region> value) {
 
 void Navigation::checkRegion(const Region& region) const {
     ui.checkRegion(region);
+}
+
+bool Navigation::hasEdgeBack(const NavigationStack& stack) const {
+    const std::optional<bool>& chosen = stack.getEdgeBack() ? stack.getEdgeBack() : edgeBack;
+    return chosen ? *chosen : engine.getWindow().hasEdgeBack();
 }
 
 bool Navigation::isMotionReduced() const {
@@ -750,7 +756,9 @@ void Navigation::collectDrawn(std::vector<std::shared_ptr<Screen>>& found) const
             found.push_back(stack->change->outgoing);
         }
 
-        if (!stack->empty()) {
+        if (stack->change && stack->change->incoming) {
+            found.push_back(stack->change->incoming);
+        } else if (!stack->empty()) {
             found.push_back(stack->getTop());
         }
     }

@@ -5,6 +5,9 @@
 #include <vector>
 
 #include "haylen/input/Key.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Presentation.hpp"
@@ -468,6 +471,31 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
     EXPECT_NE(getFixture().lua("ui.presentAlert{title = 'Hi'}").find("An alert lists its actions in \"actions\""), std::string::npos);
     EXPECT_NE(getFixture().lua("ui.presentAlert{actions = {{id = 'ok', role = 'maybe'}}}").find("maybe"), std::string::npos);
     EXPECT_NE(getFixture().lua("side:dismiss({result = function() end})").find("cannot be converted to JSON"), std::string::npos);
+}
+
+// The edge of a stack follows the stack, then the choice for every stack, then the system.
+TEST_F(NavigationTest, ChoosesTheEdgeThatGoesBackFromLua) {
+    usePhone();
+    getFixture().runLua("ui = require('haylen.ui') Page = require('haylen').class('Page', ui.Screen) function Page:build() return ui.column{} end frame = ui.mount(ui.column{id = 'middle', width = 480, height = 1000}, {placement = 'screen'}) stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Page(), edgeBack = false} stack:replaceAll({Page(), Page()}, {effect = 'none'})");
+    // clang-format off
+    const auto swipe = [this] {
+        using Type = haylen::platform::Event::Type;
+        const float scale = getUi().getBackend().getScale();
+        frames(1);
+        for (int step = 0; step <= 8; ++step) {
+            touch(step == 0 ? Type::TouchBegan : Type::TouchMoved, 1, haylen::math::Vec2{4.0F + 50.0F * static_cast<float>(step), 500.0F} * scale);
+            frames(1);
+        }
+
+        touch(Type::TouchEnded, 1, haylen::math::Vec2{404.0F, 500.0F} * scale);
+        settle();
+        return getFixture().lua("return stack.size .. ' ' .. tostring(stack.edgeBack)");
+    };
+    // clang-format on
+    getFixture().runLua("ui.setEdgeBack(true)");
+    EXPECT_EQ(swipe(), "2 false");
+    getFixture().runLua("stack.edgeBack = nil");
+    EXPECT_EQ(swipe(), "1 nil");
 }
 
 TEST_F(NavigationTest, ReportsMistakesFromLua) {

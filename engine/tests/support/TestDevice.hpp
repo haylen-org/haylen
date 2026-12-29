@@ -234,6 +234,9 @@ class TestDevice final : public platform::headless::Device {
     void setKeyRepeats(bool value) noexcept {
         systemState.keyRepeats = value;
     }
+    void setEdgeBack(bool value) noexcept {
+        systemState.edgeBack = value;
+    }
 
     // Changes the theme, the battery, the power saving, the thermal state, the time zone, the accessibility settings and the languages from any thread, the way platform services report them. The engine publishes the change at its next frame.
     void setTheme(platform::Theme value);

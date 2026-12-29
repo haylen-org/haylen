@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `af6e4371dcd939a5c25073849f84cb75139fb7bf7cdb8d7936cdd2f22df0425b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `302211b893094e02dfcb16dc6762bfc5d4ddbb0f6c9f7caa2d929ce1802758b8`.
 #pragma once
 
 #include <array>
@@ -18,11 +18,12 @@ class SystemClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 5> methods{{
+        static constexpr std::array<luaL_Reg, 6> methods{{
             {"getName", &getName},
             {"getInfo", &getInfo},
             {"hasPointerDevice", &hasPointerDevice},
             {"hasKeyRepeats", &hasKeyRepeats},
+            {"hasEdgeBack", &hasEdgeBack},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -67,6 +68,17 @@ class SystemClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::SystemClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.hasKeyRepeats();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int hasEdgeBack(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::SystemClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.hasEdgeBack();
             haylen::lua::Stack::push(L, result);
             return 1;
         });

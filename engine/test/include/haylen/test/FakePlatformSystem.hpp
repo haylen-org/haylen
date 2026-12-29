@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b7ca46e1a3dcfabeb570b98ebad4ebb2552a69ea2c2a5be50ab94394a51dcf48`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cb3e0225e2a986f776027a26f53dadf634c5233d5492003a2e10271e9e1cee70`.
 #pragma once
 
 #include <functional>
@@ -17,6 +17,7 @@ class FakePlatformSystem final : public haylen::platform::SystemProvider {
         std::function<haylen::platform::SystemClient::Info()> getInfo;
         std::function<bool()> hasPointerDevice;
         std::function<bool()> hasKeyRepeats;
+        std::function<bool()> hasEdgeBack;
     };
 
     Answers answers;
@@ -50,6 +51,14 @@ class FakePlatformSystem final : public haylen::platform::SystemProvider {
         calls.emplace_back("hasKeyRepeats");
         if (answers.hasKeyRepeats) {
             return answers.hasKeyRepeats();
+        }
+        return {};
+    }
+
+    [[nodiscard]] bool hasEdgeBack() noexcept override {
+        calls.emplace_back("hasEdgeBack");
+        if (answers.hasEdgeBack) {
+            return answers.hasEdgeBack();
         }
         return {};
     }

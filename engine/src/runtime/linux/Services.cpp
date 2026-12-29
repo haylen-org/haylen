@@ -69,7 +69,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     const auto glib = std::make_shared<Glib>();
     runtime.addCapability(glib);
     // clang-format off
-    const auto system = std::make_shared<SystemService>("linux", &System::getInfo, [] { return true; }, [] { return true; });
+    const auto system = std::make_shared<SystemService>("linux", &System::getInfo, [] { return true; }, [] { return true; }, [] { return false; });
     // clang-format on
     const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
     const auto displays = std::make_shared<SystemDisplaysService>(&platform::sdl::linux::Displays::read, &platform::sdl::linux::Displays::getWindowDisplayId, &platform::sdl::linux::Desktop::getFrame);

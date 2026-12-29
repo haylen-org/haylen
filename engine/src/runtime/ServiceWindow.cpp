@@ -167,6 +167,10 @@ bool ServiceWindow::hasKeyRepeats() const noexcept {
     return system.hasKeyRepeats();
 }
 
+bool ServiceWindow::hasEdgeBack() const noexcept {
+    return system.hasEdgeBack();
+}
+
 bool ServiceWindow::isScreenKeptOn() const noexcept {
     return screenKeptOn;
 }

@@ -95,6 +95,7 @@ class WindowBinding final {
     static int round(lua_State* L);
     static int ambient(lua_State* L);
     static int hasKeyRepeats(lua_State* L);
+    static int hasEdgeBack(lua_State* L);
     static int backLeavesApp(lua_State* L);
     static int setBackLeavesApp(lua_State* L);
     static int keepScreenOn(lua_State* L);

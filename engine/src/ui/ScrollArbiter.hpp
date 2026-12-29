@@ -170,6 +170,11 @@ class ScrollArbiter final {
         carrying = true;
     }
 
+    // Keeps every area from the drag of the press until it ends, once another gesture took the finger, such as the edge of a screen that goes back.
+    void withholdPress() noexcept {
+        withheld = press.down;
+    }
+
     // Returns how far an area scrolls in this frame while the player drags an item within `edge` of one of its ends, toward its bottom or right end when positive. The `position` is how far the area shows from its top or left end, out of `maximum`.
     [[nodiscard]] float takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, float edge);
 
@@ -318,6 +323,7 @@ class ScrollArbiter final {
     std::vector<Offer> dragOffers;
     bool carrying = false;
     bool itemDragged = false;
+    bool withheld = false;
     float frameSeconds = 0.0F;
     ItemStack::Id edgeArea = 0;
     float edgeFactor = 0.0F;

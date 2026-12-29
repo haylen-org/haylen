@@ -60,6 +60,7 @@ class ServiceWindow final : public Window {
     void setSystemGestures(SystemGestures value) override;
     [[nodiscard]] bool hasPointerDevice() const noexcept override;
     [[nodiscard]] bool hasKeyRepeats() const noexcept override;
+    [[nodiscard]] bool hasEdgeBack() const noexcept override;
     [[nodiscard]] bool isScreenKeptOn() const noexcept override;
     [[nodiscard]] bool isVsync() const noexcept override;
     void setVsync(bool value) override;

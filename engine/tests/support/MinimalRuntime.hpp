@@ -44,7 +44,7 @@ class MinimalRuntime final {
     static constexpr math::Rect2D kScreen{0.0F, 0.0F, 1920.0F, 1080.0F};
 
     static void provide(platform::RuntimePlugin& runtime, std::string_view missing, const platform::RuntimePlugin::Phases& phases) {
-        const auto system = std::make_shared<platform::SystemService>("minimal", [] { return platform::SystemInfo{.os = platform::SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; });
+        const auto system = std::make_shared<platform::SystemService>("minimal", [] { return platform::SystemInfo{.os = platform::SystemInfo::Os::Port}; }, [] { return false; }, [] { return false; }, [] { return false; });
         const auto userData = std::make_shared<platform::UserDataService>(platform::UserDataService::Functions{.directory = [](std::string_view identifier) { return std::filesystem::path("data") / std::string(identifier); }});
         const auto displays = std::make_shared<platform::SystemDisplaysService>([] { return std::vector<platform::Display>{{.id = "screen", .bounds = kScreen, .workArea = kScreen, .scale = 1.0F, .primary = true}}; }, [] { return std::string("screen"); }, [] { return kScreen; });
         std::vector<port::Provision> provisions{port::Provision::of(system), port::Provision::of(userData), port::Provision::of(displays)};

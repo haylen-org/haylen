@@ -42,9 +42,11 @@ std::optional<std::size_t> GestureArena::findAxis(const Arena& arena, math::Vec2
         }
 
         const bool horizontal = gesture == Gesture::ScrollHorizontal || gesture == Gesture::PanHorizontal;
-        const float along = std::fabs(horizontal ? travel.x : travel.y);
+        const float way = horizontal ? travel.x : travel.y;
+        const float along = std::fabs(way);
         const float across = std::fabs(horizontal ? travel.y : travel.x);
-        if (along >= slop && along > across) {
+        const bool toward = arena.members[index].side == 0 || (way > 0.0F) == (arena.members[index].side > 0);
+        if (toward && along >= slop && along > across) {
             return index;
         }
     }
