@@ -1459,6 +1459,29 @@ TEST_F(Renderer3DTest, BakesTheEnvironmentOnceAndDrawsItsBackground) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The programs of another kind of sky compile in the background. Until they are ready the view goes on with the sky and the light that it has, and no frame compiles one of them itself.
+TEST_F(Renderer3DTest, KeepsTheSkyThatItHasUntilTheProgramsOfTheNextOneCompiled) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.clear = Camera3D::Clear::Environment;
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .resolution = 16}));
+    drawEachFrame([this](core::Engine&) { getRenderer().render(world, camera); });
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete() && getRenderer().getStats().views == 1; }));
+    fixture.frames(1);
+
+    const auto countBakes = [this] { return std::ranges::count(getGpu().getLastFrame().passes, "haylen-environment3d-pass", &gpu::NullDevice::PassRecord::label); };
+    getGpu().holdPipelines(true);
+    world->setEnvironment(lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Atmosphere, .resolution = 16}));
+    fixture.frames(4);
+    EXPECT_EQ(countBakes(), 0);
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2) << "The view lost its background while the programs of the next sky compiled.";
+
+    getGpu().holdPipelines(false);
+    ASSERT_TRUE(fixture.frameUntil([&countBakes] { return countBakes() > 0; }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().isFrameComplete(); }));
+    EXPECT_EQ(getGpu().getLastFrame().passes[0].draws, 2);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // The materials that reflect one environment of their own share one bake of it, in passes before the views of the frame, while the world keeps none, and a change of the reflection intensity of that environment bakes nothing and sends the view only the lights block of the reflection.
 TEST_F(Renderer3DTest, BakesTheReflectionEnvironmentOfMaterialsOnceForAllOfThem) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));
