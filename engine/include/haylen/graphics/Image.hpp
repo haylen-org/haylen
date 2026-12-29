@@ -183,6 +183,12 @@ class Image final {
     void checkInside(const Area& area) const;
     static void checkByteCount(int columns, int rows, std::size_t count);
 
+    // Whether a pixel is fully transparent, so that nothing of it shows.
+    [[nodiscard]] bool hasTransparentPixels() const noexcept;
+
+    // The places of the pixels that show and touch a fully transparent one, from the top row on, for a mark of each pixel that is 1 where it shows and 0 elsewhere.
+    [[nodiscard]] std::vector<std::uint32_t> findEdges(std::span<const std::uint8_t> shows) const;
+
     [[nodiscard]] static Image decodeWebp(std::span<const std::uint8_t> encoded, int maxSide, std::string_view file);
 
     // The bytes of a PNG file that the encoder writes in pieces, with the count of the bytes it asked to write, which the bytes fall short of when a piece could not be kept.

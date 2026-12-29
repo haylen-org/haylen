@@ -200,6 +200,32 @@ TEST(ImageTest, ReadsAndWritesThePixelsOfAnAreaInOnePass) {
     EXPECT_THROW(graphics::Image(2, 2, std::vector<std::uint8_t>(12)), std::invalid_argument);
 }
 
+// Every photo and every texture of a model passes here as it loads, so an image without a transparent pixel takes no memory for it.
+TEST(ImageTest, BleedsAnOpaqueImageWithoutMemory) {
+    graphics::Image photo(256, 256, math::Color::fromHex(0x336699FFU));
+    const std::vector<std::uint8_t> before(photo.getPixels().begin(), photo.getPixels().end());
+    const test::AllocationTracker allocations;
+    photo.bleed();
+    EXPECT_EQ(allocations.getAllocations(), 0U);
+    EXPECT_TRUE(std::ranges::equal(photo.getPixels(), before));
+}
+
+TEST(ImageTest, BleedsIntoAHoleFromEverySide) {
+    graphics::Image frame(9, 9, math::Color::fromHex(0x336699FFU));
+    frame.fill({2, 2, 5, 5}, math::Color::fromRgba8(0, 0, 0, 0));
+    frame.bleed();
+    const std::span<const std::uint8_t> pixels = frame.getPixels();
+    for (std::size_t row = 0; row < 9; ++row) {
+        for (std::size_t column = 0; column < 9; ++column) {
+            const std::size_t place = (row * 9 + column) * 4;
+            const bool hole = row >= 2 && row < 7 && column >= 2 && column < 7;
+            EXPECT_EQ(pixels[place], 0x33) << column << ", " << row;
+            EXPECT_EQ(pixels[place + 2], 0x99) << column << ", " << row;
+            EXPECT_EQ(pixels[place + 3], hole ? 0 : 255) << column << ", " << row;
+        }
+    }
+}
+
 TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
     graphics::Image image(6, 1);
     image.setPixel(0, 0, math::Color::fromHex(0xFF0000FFU));

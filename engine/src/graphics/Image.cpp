@@ -9,9 +9,11 @@
 #include <format>
 #include <limits>
 #include <new>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "graphics/PixelMemory.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
@@ -406,18 +408,19 @@ void Image::extrude(const Area& area, int amount) noexcept {
     mipmaps.clear();
 }
 
-// A search from every pixel that shows at once reaches each transparent pixel first from the nearest one, which lends it its color, one ring of pixels at a time.
+// A search from every pixel that shows at once reaches each transparent pixel first from the nearest one, which lends it its color, one ring of pixels at a time. Only the pixels that touch a transparent one start it, so an opaque image, such as a photo, costs one look at its alpha and no memory.
 void Image::bleed() {
-    const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
-    std::vector<std::uint8_t> reached(count, 0);
-    std::vector<std::uint32_t> queue;
-    for (std::size_t index = 0; index < count; ++index) {
-        if (pixels[index * 4U + 3U] > 0) {
-            reached[index] = 1;
-            queue.push_back(static_cast<std::uint32_t>(index));
-        }
+    mipmaps.clear();
+    if (!hasTransparentPixels()) {
+        return;
     }
 
+    std::vector<std::uint8_t> reached(pixels.size() / 4U);
+    for (std::size_t index = 0; index < reached.size(); ++index) {
+        reached[index] = pixels[index * 4U + 3U] > 0 ? 1 : 0;
+    }
+
+    std::vector<std::uint32_t> queue = findEdges(reached);
     std::size_t ringEnd = queue.size();
     int ring = 0;
     for (std::size_t head = 0; head < queue.size(); ++head) {
@@ -451,8 +454,40 @@ void Image::bleed() {
             }
         }
     }
+}
 
-    mipmaps.clear();
+bool Image::hasTransparentPixels() const noexcept {
+    for (std::size_t index = 3; index < pixels.size(); index += 4) {
+        if (pixels[index] == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Each column of the three rows around a row tells once whether it holds a transparent pixel, so a pixel looks at three columns instead of its eight neighbors.
+std::vector<std::uint32_t> Image::findEdges(std::span<const std::uint8_t> shows) const {
+    const auto columns = static_cast<std::size_t>(width);
+    const auto rows = static_cast<std::size_t>(height);
+    std::vector<std::uint32_t> edges;
+    std::vector<std::uint8_t> open(columns + 2U);
+    for (std::size_t row = 0; row < rows; ++row) {
+        const std::span<const std::uint8_t> here = shows.subspan(row * columns, columns);
+        const std::span<const std::uint8_t> above = row > 0 ? shows.subspan((row - 1U) * columns, columns) : here;
+        const std::span<const std::uint8_t> below = row + 1U < rows ? shows.subspan((row + 1U) * columns, columns) : here;
+        for (std::size_t column = 0; column < columns; ++column) {
+            open[column + 1U] = static_cast<std::uint8_t>((above[column] & here[column] & below[column]) ^ 1U);
+        }
+
+        for (std::size_t column = 0; column < columns; ++column) {
+            if (here[column] != 0 && (open[column] | open[column + 1U] | open[column + 2U]) != 0) {
+                edges.push_back(static_cast<std::uint32_t>(row * columns + column));
+            }
+        }
+    }
+
+    return edges;
 }
 
 Image::Area Image::getVisibleArea() const noexcept {
