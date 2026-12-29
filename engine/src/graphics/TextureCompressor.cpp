@@ -225,9 +225,7 @@ void TextureCompressor::advance(Device& device, TextureReads& reads, Job& job) {
         begin(device, reads, job);
     }
 
-    if (!job.pipeline.isValid() && job.program->isReady(device)) {
-        job.pipeline = job.program->getPipeline(device);
-    }
+    job.pipeline = job.program->isReady(device) ? job.program->getPipeline(device) : gpu::Device::Pipeline{};
 }
 
 // The source is let go of once its pixels are in the images of the job, so it may change or go while the frames encode them.

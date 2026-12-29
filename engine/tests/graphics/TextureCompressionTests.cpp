@@ -22,6 +22,8 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureCompression.hpp"
+#include "haylen/math/Color.hpp"
+#include "haylen/platform/Event.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics {
@@ -165,6 +167,28 @@ TEST_F(TextureCompressionTest, BoundsTheBlocksOfAFrame) {
     owner.end();
     fixture.frames(4);
     EXPECT_EQ(device.getPendingCompressionCount(), 0U);
+}
+
+// A texture that takes several frames keeps the pipeline of its encoder, also when the system runs low on memory between them and the pipelines that nothing uses leave.
+TEST_F(TextureCompressionTest, KeepsItsEncoderWhileItsBlocksTakeManyFrames) {
+    test::EngineFixture fixture;
+    Device& device = fixture.engine().getGraphics();
+    std::optional<Texture> first;
+    device.compressTexture(makeTexture(device, Format::Rgba8, 8), {}, [&first](core::Result<Texture> texture) { first = std::move(texture).getValue(); });
+    ASSERT_TRUE(fixture.frameUntil([&first] { return first.has_value(); }));
+
+    const Texture source = device.createTexture(Device::TextureData{.width = 1024, .height = 1024}, math::Color::white(), {.mipmaps = false});
+    std::optional<Texture> made;
+    device.compressTexture(source, {}, [&made](core::Result<Texture> texture) { made = std::move(texture).getValue(); });
+    for (int frame = 0; frame < 4; ++frame) {
+        EXPECT_FALSE(made.has_value());
+        device.followPipelines(Device::kPipelineRound);
+        fixture.engine().handleEvent({.type = platform::Event::Type::LowMemory, .memoryLevel = platform::Event::MemoryLevel::Warning});
+        fixture.frames(1);
+    }
+
+    EXPECT_TRUE(made.has_value());
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // A compression copies its source in its first frame, and its blocks wait there without holding a frame up while the encoder compiles in the background.

@@ -174,7 +174,7 @@ class TextureCompressor final {
     // Copies the pixels of the source of a job into its flat images and makes the buffer of its blocks and the program that encodes them.
     void begin(Device& device, TextureReads& reads, Job& job);
 
-    // Begins a job in the first frame that draws it and gives it the pipeline of its encoder once the program compiled.
+    // Begins a job in the first frame that draws it and gives it the pipeline of its encoder once the program compiled. Every frame asks the program for the pipeline again, so one that a long job uses never counts as idle.
     void advance(Device& device, TextureReads& reads, Job& job);
 
     // Plans the dispatches of the frame over the jobs whose encoders compiled, in their order.
