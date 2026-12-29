@@ -79,7 +79,7 @@ function RenderWorlds:enter()
         act = 'Give a cube the next material',
         controls = {
             ui.formField{label = 'Cubes', ui.stepper{id = 'count', items = RenderWorlds.counts, selected = '48', onChange = function(event)
-                self.count = tonumber(event.value)
+                self.count = tonumber(event.selected)
                 self:build()
             end}},
             ui.formField{label = 'Turn speed', ui.slider{id = 'spin', min = 0, max = 3, value = 1, showValue = true, onChange = function(event) self.spin = event.value end}},

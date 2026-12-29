@@ -46,7 +46,7 @@ function SplitScreen:enter()
         code = SplitScreen.code,
         play = true,
         controls = {ui.formField{label = 'Split', ui.radioGroup{id = 'split', selected = 'vertical', items = {{id = 'vertical', text = 'Side by side'}, {id = 'horizontal', text = 'Stacked'}}, onChange = function(event)
-            self.vertical = event.value == 'vertical'
+            self.vertical = event.selected == 'vertical'
         end}}},
     }
 end

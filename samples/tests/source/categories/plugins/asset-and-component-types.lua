@@ -67,7 +67,7 @@ function AssetAndComponentTypes:enter()
         hint = 'An asset type of the app reads the course from a text file, one character for one cell. Each coin carries a component whose hooks turn it and whose method "catch" sends it to the magnet once the magnet comes within its reach. One function moves every platform. Take the type of the platforms away, and its components leave their nodes, which then rest.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Course file', ui.stepper{id = 'file', items = AssetAndComponentTypes.courseItems, selected = self.file, wrap = true, onChange = function(event) self.file = event.value self:rebuild() end}},
+            ui.formField{label = 'Course file', ui.stepper{id = 'file', items = AssetAndComponentTypes.courseItems, selected = self.file, wrap = true, onChange = function(event) self.file = event.selected self:rebuild() end}},
             ui.toggle{id = 'mirrored', text = 'Load the course mirrored', checked = false, onChange = function(event) self.mirrored = event.checked self:rebuild() end},
             ui.formField{label = 'Reach of the coins', ui.slider{id = 'reach', min = 0.2, max = 1.2, step = 0.05, value = self.reach, showValue = true, decimals = 2, onChange = function(event) self:setReach(event.value) end}},
             ui.formField{label = 'Travel of the platforms', ui.slider{id = 'travel', min = 0, max = 0.5, step = 0.05, value = self.travel, showValue = true, decimals = 2, onChange = function(event) self:setTravel(event.value) end}},

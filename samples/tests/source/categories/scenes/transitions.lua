@@ -101,11 +101,11 @@ function Transitions:enter()
         },
         controls = {
             ui.formField{label = 'Direction', ui.combo{id = 'direction', items = Transitions.items(Transitions.directions), selected = options.direction, onChange = function(event)
-                options.direction = event.value
+                options.direction = event.selected
                 self:describeNext()
             end}},
             ui.formField{label = 'Easing', ui.combo{id = 'ease', items = Transitions.items(Transitions.eases, Transitions.easeNames), selected = options.ease, onChange = function(event)
-                options.ease = event.value
+                options.ease = event.selected
                 self:describeNext()
             end}},
             ui.formField{label = 'Duration in seconds', ui.slider{id = 'duration', min = 0.2, max = 2.5, value = options.duration, showValue = true, onChange = function(event)

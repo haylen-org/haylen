@@ -44,7 +44,7 @@ function Layers:enter()
         pointer = true,
         hint = 'Press a hero to select it. "As drawn" keeps every draw of a layer in the order it was made.',
         controls = {
-            ui.formField{label = 'Order of the draws', ui.segmentedControl{id = 'sort', items = Layers.sorts, selected = 'y', onChange = function(event) self.sort = event.value end}},
+            ui.formField{label = 'Order of the draws', ui.segmentedControl{id = 'sort', items = Layers.sorts, selected = 'y', onChange = function(event) self.sort = event.selected end}},
             ui.button{id = 'next', text = 'Select the next hero', align = 'stretch', onClick = function() self.selected = self.selected % Layers.heroes + 1 end},
             ui.toggle{id = 'raise', text = 'Raise the selection', checked = true, onChange = function(event) self.raised = event.checked end},
             ui.toggle{id = 'shuffle', text = 'Shuffle the row', checked = true, onChange = function(event) self.shuffled = event.checked end},

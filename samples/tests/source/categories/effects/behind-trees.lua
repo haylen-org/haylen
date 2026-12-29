@@ -76,7 +76,7 @@ function BehindTrees:enter()
         controls = {
             ui.toggle{id = 'auto', text = 'Walk on its own', checked = self.auto, onChange = function(event) self.auto = event.checked end},
             ui.formField{label = 'Dither cell', ui.slider{id = 'dither', min = 2, max = 16, value = self.dither, showValue = true, decimals = 0, onChange = function(event) self.dither = event.value end}},
-            ui.formField{label = 'Panel on a narrow screen', ui.segmentedControl{id = 'shown', items = choices, selected = self.shown, onChange = function(event) self.shown = event.value end}},
+            ui.formField{label = 'Panel on a narrow screen', ui.segmentedControl{id = 'shown', items = choices, selected = self.shown, onChange = function(event) self.shown = event.selected end}},
         },
     }
 end

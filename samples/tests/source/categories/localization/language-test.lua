@@ -34,7 +34,7 @@ function LanguageTest:enter()
         focus = self.focus,
         content = {
             ui.segmentedControl{id = 'language', accessibilityLabel = 'Language', align = 'stretch', items = language.items(), selected = self.language, onChange = function(event)
-                localization.setLanguage(event.value)
+                localization.setLanguage(event.selected)
             end},
             ui.row{grow = 1, gap = 24, children = self:content()},
         },

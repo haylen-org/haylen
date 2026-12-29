@@ -91,7 +91,7 @@ function Raycasts:enter()
         hint = 'Aim the light of the lighthouse with the pointer. Q and E or the shoulder buttons switch the cast. The closest cast asks every shape and keeps the nearest hit.',
         code = Raycasts.code,
         controls = {
-            ui.radioGroup{id = 'mode', items = kModes, selected = 'closest', onChange = function(event) self.mode = event.value end},
+            ui.radioGroup{id = 'mode', items = kModes, selected = 'closest', onChange = function(event) self.mode = event.selected end},
         },
         focus = 'mode',
     }

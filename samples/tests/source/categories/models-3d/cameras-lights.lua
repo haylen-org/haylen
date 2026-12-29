@@ -70,7 +70,7 @@ function CamerasLights:enter()
     self:frame({
         hint = 'The fire glows warm and fades within a few meters, the lantern throws a cone of light, and the moon lights everything from one side. A camera of the file shows exactly what its author framed, and the map draws without perspective, so the far trees look as large as the near ones.',
         controls = {
-            ui.formField{label = 'Camera', ui.stepper{id = 'view', items = items, selected = 'orbit', wrap = true, onChange = function(event) self:lookThrough(event.value) end}},
+            ui.formField{label = 'Camera', ui.stepper{id = 'view', items = items, selected = 'orbit', wrap = true, onChange = function(event) self:lookThrough(event.selected) end}},
             ui.row{gap = 12, wrap = true, children = toggles},
         },
     })

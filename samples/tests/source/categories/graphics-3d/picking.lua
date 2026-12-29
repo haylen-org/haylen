@@ -114,8 +114,8 @@ function Picking:enter()
         hint = 'Green rocks draw the mesh itself, yellow ones its middle level and red ones its coarsest level, so the colors show which level each rock draws. A bias below 1 turns the rocks coarse sooner and a bias above 1 keeps them fine longer, and a level changes only past a margin, so a rock at the edge never flickers. The beam lights the rock it hits with a marker on its surface, and the draw distance leaves out the far rocks. Move closer and the far rocks turn green.',
         code = Picking.code,
         controls = {
-            ui.formField{label = 'Detail', ui.stepper{id = 'bias', items = Picking.biases, selected = '1', onChange = function(event) self:setBias(tonumber(event.value)) end}},
-            ui.formField{label = 'Distance', ui.stepper{id = 'distance', items = Picking.distances, selected = 'all', onChange = function(event) self:setDistance(event.value) end}},
+            ui.formField{label = 'Detail', ui.stepper{id = 'bias', items = Picking.biases, selected = '1', onChange = function(event) self:setBias(tonumber(event.selected)) end}},
+            ui.formField{label = 'Distance', ui.stepper{id = 'distance', items = Picking.distances, selected = 'all', onChange = function(event) self:setDistance(event.selected) end}},
         },
     })
 end

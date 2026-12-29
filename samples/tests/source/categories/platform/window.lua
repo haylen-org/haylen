@@ -89,7 +89,7 @@ function Window:enter()
             ui.button{id = 'hideKeyboard', text = 'Hide the keyboard', onClick = function() window.setKeyboardVisible(false) end},
             ui.formField{label = 'A text field opens the keyboard too', ui.textField{id = 'typing', placeholder = 'Type here'}},
             ui.formField{label = 'Safe area', ui.combo{id = 'simulation', items = Window.simulations, selected = 'none', onChange = function(event)
-                viewport.setSafeAreaSimulation(event.value ~= 'none' and event.value or nil)
+                viewport.setSafeAreaSimulation(event.selected ~= 'none' and event.selected or nil)
             end}},
             ui.toggle{id = 'safeArea', text = 'Show the safe area', checked = self.safeAreaVisible, onChange = function(event) ui.setSafeAreaVisible(event.checked) end},
             ui.label{text = 'Phones, tablets and browsers report the on-screen keyboard and the network, and desktop windows always count as landscape.', color = 'textMuted', font = 'caption'},

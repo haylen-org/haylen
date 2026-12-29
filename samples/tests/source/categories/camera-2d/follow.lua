@@ -42,7 +42,7 @@ function Follow:enter()
         code = Follow.code,
         play = true,
         controls = {ui.formField{label = 'Follow with', ui.radioGroup{id = 'mode', selected = self.mode, items = Follow.modes, onChange = function(event)
-            self.mode = event.value
+            self.mode = event.selected
             self:apply()
         end}}},
     }

@@ -43,7 +43,7 @@ function Placement:enter()
         view = self.layout.view,
         hint = 'Pick the tint of the second card, round the corners of the clip and stop the turning.',
         controls = {
-            ui.formField{label = 'Tint', ui.segmentedControl{id = 'tint', items = Placement.tints, selected = self.tint, onChange = function(event) self.tint = event.value end}},
+            ui.formField{label = 'Tint', ui.segmentedControl{id = 'tint', items = Placement.tints, selected = self.tint, onChange = function(event) self.tint = event.selected end}},
             ui.formField{label = 'Clip corners', ui.slider{id = 'radius', min = 0, max = 120, value = self.radius, step = 1, showValue = true, onChange = function(event) self.radius = event.value end}},
             ui.toggle{id = 'turning', text = 'Turn', checked = self.turning, onChange = function(event) self.turning = event.checked end},
         },

@@ -57,7 +57,7 @@ function ProgressiveBlur:enter()
         code = ProgressiveBlur.code,
         cursor = true,
         controls = {
-            ui.formField{label = 'Radius from', ui.combo{id = 'kind', items = ProgressiveBlur.kinds, selected = self.kind, onChange = function(event) self.kind = event.value end}},
+            ui.formField{label = 'Radius from', ui.combo{id = 'kind', items = ProgressiveBlur.kinds, selected = self.kind, onChange = function(event) self.kind = event.selected end}},
             ui.formField{label = 'Largest radius', ui.slider{id = 'blur', min = 0, max = 120, value = self.blur, showValue = true, decimals = 0, onChange = function(event) self.blur = event.value end}},
             ui.formField{label = 'Sharp until', ui.slider{id = 'sharp', min = 0, max = 0.9, value = self.sharp, showValue = true, onChange = function(event) self.sharp = event.value end}},
             ui.toggle{id = 'bounded', text = 'Keep the card within its edges', checked = self.bounded, onChange = function(event) self.bounded = event.checked end},

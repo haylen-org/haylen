@@ -80,7 +80,7 @@ function BodiesShapes:enter()
         code = self:codeText(),
         hint = 'Bodies that rest fall asleep and draw darker, and a ball or a body that lands on them wakes them. Press a body and drag it, or hold the action button with the cross on it, to grab and throw it.',
         controls = {
-            ui.formField{label = 'Shape', ui.stepper{id = 'kind', items = BodiesShapes.kinds, selected = self.kind, wrap = true, onChange = function(event) self.kind = event.value end}},
+            ui.formField{label = 'Shape', ui.stepper{id = 'kind', items = BodiesShapes.kinds, selected = self.kind, wrap = true, onChange = function(event) self.kind = event.selected end}},
             ui.button{id = 'dropNow', text = 'Drop a body', onClick = function() self:dropBody(self.kind) end},
             ui.toggle{id = 'dropping', text = 'Drop every kind by itself', checked = self.dropping, onChange = function(event) self.dropping = event.checked end},
             ui.formField{label = 'Bounce', ui.slider{id = 'restitution', value = self.restitution, min = 0, max = 0.9, step = 0.1, showValue = true, decimals = 1, onChange = function(event) self:setBounce(event.value) end}},

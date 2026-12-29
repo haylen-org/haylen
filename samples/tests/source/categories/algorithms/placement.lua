@@ -36,7 +36,7 @@ function Placement:enter()
         controls = {
             ui.formField{label = 'Trees', ui.slider{id = 'trees', value = 60, min = 0, max = 400, step = 10, showValue = true, decimals = 0, onChange = function(event) self:change('trees', event.value) end}},
             ui.formField{label = 'Rocks', ui.slider{id = 'rocks', value = 60, min = 0, max = 400, step = 10, showValue = true, decimals = 0, onChange = function(event) self:change('rocks', event.value) end}},
-            ui.formField{label = 'Order', ui.radioGroup{id = 'order', items = {{id = 'listed', text = 'Houses, then trees, then rocks'}, {id = 'shuffled', text = 'Every kind mixed'}}, selected = 'listed', onChange = function(event) self:change('order', event.value) end}},
+            ui.formField{label = 'Order', ui.radioGroup{id = 'order', items = {{id = 'listed', text = 'Houses, then trees, then rocks'}, {id = 'shuffled', text = 'Every kind mixed'}}, selected = 'listed', onChange = function(event) self:change('order', event.selected) end}},
             ui.checkbox{id = 'footprints', text = 'Show the footprints', checked = true, onChange = function(event) self.footprints = event.checked end},
             ui.button{id = 'seed', text = 'New seed', onClick = function() self:change('seed', self.options.seed + 1) end},
         },

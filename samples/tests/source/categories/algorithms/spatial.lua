@@ -49,8 +49,8 @@ function Spatial:enter()
         hint = 'The query follows the pointer and lights up the fish whose boxes it finds. Q and E or the shoulder buttons switch the query, and the boxes of the swimming fish update the structure every frame.',
         code = Spatial.code,
         controls = {
-            ui.combo{id = 'structure', accessibilityLabel = 'Structure', items = kStructures, selected = 'hash', onChange = function(event) self:use(event.value) end},
-            ui.radioGroup{id = 'query', items = kQueries, selected = 'rect', onChange = function(event) self.query = event.value end},
+            ui.combo{id = 'structure', accessibilityLabel = 'Structure', items = kStructures, selected = 'hash', onChange = function(event) self:use(event.selected) end},
+            ui.radioGroup{id = 'query', items = kQueries, selected = 'rect', onChange = function(event) self.query = event.selected end},
             ui.toggle{id = 'moving', text = 'Swimming fish', checked = true, onChange = function(event) self.moving = event.checked end},
         },
         focus = 'structure',

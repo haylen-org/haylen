@@ -30,7 +30,7 @@ function Caves:enter()
         hint = 'Every change grows a new map on a worker thread while this one stays on screen. The colors tell the caves that do not connect apart. R or the X button takes a new seed.',
         code = Caves.code,
         controls = {
-            ui.formField{label = 'Generator', ui.radioGroup{id = 'method', items = {{id = 'automaton', text = 'Cellular automaton'}, {id = 'walk', text = 'Drunkard walk'}}, selected = 'automaton', onChange = function(event) self:change('method', event.value) end}},
+            ui.formField{label = 'Generator', ui.radioGroup{id = 'method', items = {{id = 'automaton', text = 'Cellular automaton'}, {id = 'walk', text = 'Drunkard walk'}}, selected = 'automaton', onChange = function(event) self:change('method', event.selected) end}},
             ui.formField{label = 'Wall chance, or coverage of the walk', ui.slider{id = 'fill', value = 0.45, min = 0.3, max = 0.6, step = 0.01, showValue = true, onChange = function(event) self:change('fill', event.value) end}},
             ui.formField{label = 'Smoothing steps, or walkers', ui.slider{id = 'steps', value = 5, min = 1, max = 10, step = 1, showValue = true, decimals = 0, onChange = function(event) self:change('steps', event.value) end}},
             ui.checkbox{id = 'regions', text = 'Color the separate caves', checked = true, onChange = function(event) self:change('regions', event.checked) end},

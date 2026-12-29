@@ -124,8 +124,8 @@ function Skinning:enter()
     self:frame({
         hint = 'Each tentacle is one mesh with a skin of six bones and two morph targets. The GPU bends its vertices by the palette of its pose and moves them by the weights of its targets, so its shadow on the plinth follows the same shape. More tentacles cost no more work on the CPU than their poses.',
         controls = {
-            ui.formField{label = 'Count', ui.stepper{id = 'count', items = Skinning.counts, selected = '16', wrap = true, onChange = function(event) self:setCount(tonumber(event.value)) end}},
-            ui.formField{label = 'Morph', ui.stepper{id = 'morph', items = Skinning.morphs, selected = 'breathe', wrap = true, onChange = function(event) self.morph = event.value end}},
+            ui.formField{label = 'Count', ui.stepper{id = 'count', items = Skinning.counts, selected = '16', wrap = true, onChange = function(event) self:setCount(tonumber(event.selected)) end}},
+            ui.formField{label = 'Morph', ui.stepper{id = 'morph', items = Skinning.morphs, selected = 'breathe', wrap = true, onChange = function(event) self.morph = event.selected end}},
         },
     })
 end

@@ -29,8 +29,8 @@ function MarchingSquares:enter()
         hint = 'Hold on the map to raise land from the sea, or to sink it with the other brush. The coasts follow the sea level between the samples of the heights. R or the X button makes a new land.',
         code = MarchingSquares.code,
         controls = {
-            ui.formField{label = 'Brush', ui.segmentedControl{id = 'brush', items = {{id = 'raise', text = 'Raise'}, {id = 'lower', text = 'Sink'}}, selected = 'raise', onChange = function(event) self.brush = event.value end}},
-            ui.formField{label = 'What to trace', ui.radioGroup{id = 'source', items = {{id = 'field', text = 'Trace the heights'}, {id = 'bitmap', text = 'Trace the bitmap'}}, selected = 'field', onChange = function(event) self:change('source', event.value) end}},
+            ui.formField{label = 'Brush', ui.segmentedControl{id = 'brush', items = {{id = 'raise', text = 'Raise'}, {id = 'lower', text = 'Sink'}}, selected = 'raise', onChange = function(event) self.brush = event.selected end}},
+            ui.formField{label = 'What to trace', ui.radioGroup{id = 'source', items = {{id = 'field', text = 'Trace the heights'}, {id = 'bitmap', text = 'Trace the bitmap'}}, selected = 'field', onChange = function(event) self:change('source', event.selected) end}},
             ui.formField{label = 'Threshold, the sea level', ui.slider{id = 'threshold', value = 0.5, min = 0.2, max = 0.8, step = 0.02, showValue = true, onChange = function(event) self:change('threshold', event.value) end}},
             ui.formField{label = 'Simplify tolerance', ui.slider{id = 'tolerance', value = 0, min = 0, max = 12, step = 0.5, showValue = true, decimals = 1, onChange = function(event) self:change('tolerance', event.value) end}},
             ui.label{text = 'White outlines go around the land above the threshold, and blue outlines around the lakes inside it, wound the other way.', color = 'textMuted', font = 'caption'},

@@ -41,7 +41,7 @@ function UntrustedImages:enter()
         hint = 'Pick the longest side the app accepts. The picture decodes only while it fits, and the damaged files fail at once with their reasons.',
         controls = {
             ui.formField{label = 'Longest side in pixels', ui.segmentedControl{id = 'size', items = UntrustedImages.sizes, selected = '256', onChange = function(event)
-                self.maxSize = tonumber(event.value)
+                self.maxSize = tonumber(event.selected)
                 self:decodeAll()
             end}},
         },

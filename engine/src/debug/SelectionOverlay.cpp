@@ -137,7 +137,7 @@ void SelectionOverlay::hearBar() {
     for (std::size_t index = 0; index < events.size(); ++index) {
         const ui::NodeEvent& event = events[index];
         if (const auto* changed = event.as<ui::SegmentedControl::Changed>()) {
-            const std::optional<graphics::GizmoMode> mode = core::EnumNames<graphics::GizmoMode>::fromName(changed->value);
+            const std::optional<graphics::GizmoMode> mode = core::EnumNames<graphics::GizmoMode>::fromName(changed->selected);
             if (mode && !dragging) {
                 gizmo.setMode(*mode);
             } else {

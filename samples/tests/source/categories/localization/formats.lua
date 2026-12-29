@@ -42,7 +42,7 @@ function Formats:enter()
             ui.row{gap = 16,
                 ui.label{text = 'Language', font = 'heading'},
                 ui.combo{id = 'language', accessibilityLabel = 'Language', width = 480, items = Formats.languages, selected = self.language, onChange = function(event)
-                    self.language = event.value
+                    self.language = event.selected
                     self:show()
                 end},
                 ui.row{grow = 1, gap = 8, justify = 'end', children = legend},

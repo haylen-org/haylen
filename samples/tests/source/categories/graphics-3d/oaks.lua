@@ -84,7 +84,7 @@ function Oaks:enter()
     self:frame({
         hint = 'The oak in the clearing is a model up close and two triangles from far away. Walk away and its impostor takes over, with the same light, the same shape and its own shadow, while the forest on the hills is that impostor from the start.',
         controls = {
-            ui.formField{label = 'Oak in the clearing', ui.stepper{id = 'choice', items = Oaks.choices, selected = 'distance', wrap = true, onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Oak in the clearing', ui.stepper{id = 'choice', items = Oaks.choices, selected = 'distance', wrap = true, onChange = function(event) self:choose(event.selected) end}},
             ui.formField{label = 'Meters from the oak', ui.slider{id = 'distance', min = Oaks.near, max = Oaks.far, step = 1, value = Oaks.near, showValue = true, decimals = 0, onChange = function(event) self:stand(event.value) end}},
             ui.toggle{id = 'walk', text = 'Walk to and fro', checked = true, onChange = function(event) self:walk(event.checked) end},
         },

@@ -64,7 +64,7 @@ function Queues:enter()
         hint = 'The sunset shows behind the pedestal and through the glass ball. Cover fills the view and cuts the edges of the painting, contain shows all of it with bars of the clear color, and stretch fills the view out of shape. Behind the wall the gold marker still shows in the overlay queue and hides with the world. The prepass adds a pass and draw calls and changes nothing that you see.',
         act = 'Put the marker where you point',
         controls = {
-            ui.formField{label = 'Background', ui.stepper{id = 'fit', items = Queues.fits, selected = 'cover', wrap = true, onChange = function(event) self:fit(event.value) end}},
+            ui.formField{label = 'Background', ui.stepper{id = 'fit', items = Queues.fits, selected = 'cover', wrap = true, onChange = function(event) self:fit(event.selected) end}},
             ui.formField{label = 'Brightness of the background', ui.slider{id = 'intensity', min = 0, max = 2, value = 1, showValue = true, onChange = function(event) self:brighten(event.value) end}},
             ui.toggle{id = 'overlay', text = 'Marker in the overlay queue', checked = true, onChange = function(event) self.gold.overlay = event.checked end},
             ui.toggle{id = 'prepass', text = 'Depth prepass', checked = false, onChange = function(event) self:eye().depthPrepass = event.checked end},

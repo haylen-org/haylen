@@ -69,7 +69,7 @@ function ScreenGlobalIllumination:enter()
         hint = 'The lamp of the ceiling lights the floor and the walls, and none of its light reaches the sides of the box or the ceiling. On the left they stay in the gray light of the sky. On the right the side of the box that faces the red wall turns red, the side that faces the green wall turns green, and the ceiling and the corners take the light of the floor. Drag the box toward a wall and its color grows, and paint the walls white to see the colors go. On the portable tier the global illumination falls back to the light of the sky, so both rooms look alike.',
         act = 'Point the lamp at a point of the floor',
         controls = {
-            ui.formField{label = 'Walls', ui.stepper{id = 'walls', items = ScreenGlobalIllumination.wallItems, selected = 'redGreen', wrap = true, onChange = function(event) self:paintWalls(event.value) end}},
+            ui.formField{label = 'Walls', ui.stepper{id = 'walls', items = ScreenGlobalIllumination.wallItems, selected = 'redGreen', wrap = true, onChange = function(event) self:paintWalls(event.selected) end}},
             ui.formField{label = 'Ray distance in meters', ui.slider{id = 'distance', min = 0.25, max = 6, step = 0.25, value = self.bounce.distance, showValue = true, onChange = function(event) self.bounce.distance = event.value end}},
             ui.formField{label = 'Lamp brightness in candela', ui.slider{id = 'intensity', min = 0, max = 120, step = 5, value = ScreenGlobalIllumination.candela, showValue = true, decimals = 0, onChange = function(event) self:setBrightness(event.value) end}},
         },

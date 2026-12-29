@@ -86,7 +86,7 @@ function FirstPerson:enter()
         orbit = {stick = false, triggers = false},
         actions = FirstPerson.walkActions,
         controls = {
-            ui.formField{label = 'Tool', ui.stepper{id = 'mode', items = FirstPerson.modes, selected = 'apart', wrap = true, onChange = function(event) self:show(event.value) end}},
+            ui.formField{label = 'Tool', ui.stepper{id = 'mode', items = FirstPerson.modes, selected = 'apart', wrap = true, onChange = function(event) self:show(event.selected) end}},
             ui.formField{label = 'Tool field of view', ui.slider{id = 'toolFov', min = 0.5, max = 1.4, value = 0.8, showValue = true, onChange = function(event) self.toolCamera.fieldOfView = event.value end}},
         },
     })

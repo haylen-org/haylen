@@ -38,7 +38,7 @@ function FieldOfView:enter()
         hint = 'Move the pointer to walk through the castle at night. The grid remembers the cells you saw, and the guard sees you exactly when you see him. The gold squares are the Bresenham circle of the sight radius and the dots the Bresenham line to the guard. R or the X button builds a new map.',
         code = FieldOfView.code,
         controls = {
-            ui.formField{label = 'Sight', ui.radioGroup{id = 'mode', items = {{id = 'grid', text = 'Shadowcasting on a grid'}, {id = 'polygon', text = 'Visibility polygon'}}, selected = 'grid', onChange = function(event) self.mode = event.value end}},
+            ui.formField{label = 'Sight', ui.radioGroup{id = 'mode', items = {{id = 'grid', text = 'Shadowcasting on a grid'}, {id = 'polygon', text = 'Visibility polygon'}}, selected = 'grid', onChange = function(event) self.mode = event.selected end}},
             ui.formField{label = 'Sight radius in cells', ui.slider{id = 'radius', value = 10, min = 2, max = 30, step = 1, showValue = true, decimals = 0, onChange = function(event) self.radius = event.value end}},
             ui.button{id = 'forget', text = 'Forget what was seen', onClick = function()
                 self.seen = {}

@@ -48,10 +48,10 @@ function PostMaterials:enter()
     self:frame({
         hint = 'The scanlines darken the right side in soft lines and its corners after the tone mapping. The posterize rounds the colors of the screen to a few even steps, which the dither breaks into a fine noise, and the left side keeps the smooth colors of the camera.',
         controls = {
-            ui.formField{label = 'Scanlines, display', ui.stepper{id = 'scanlines', items = PostMaterials.switches, selected = 'on', wrap = true, onChange = function(event) self:choose('scanlines', event.value == 'on') end}},
+            ui.formField{label = 'Scanlines, display', ui.stepper{id = 'scanlines', items = PostMaterials.switches, selected = 'on', wrap = true, onChange = function(event) self:choose('scanlines', event.selected == 'on') end}},
             ui.formField{label = 'Scanline strength', ui.slider{id = 'strength', min = 0, max = 1, step = 0.05, value = self.settings.strength, showValue = true, onChange = function(event) self:tune('strength', event.value) end}},
             ui.formField{label = 'Scanlines over the view', ui.slider{id = 'lines', min = 40, max = 240, step = 20, value = self.settings.lines, showValue = true, onChange = function(event) self:tune('lines', event.value) end}},
-            ui.formField{label = 'Posterize, output', ui.stepper{id = 'posterize', items = PostMaterials.switches, selected = 'on', wrap = true, onChange = function(event) self:choose('posterize', event.value == 'on') end}},
+            ui.formField{label = 'Posterize, output', ui.stepper{id = 'posterize', items = PostMaterials.switches, selected = 'on', wrap = true, onChange = function(event) self:choose('posterize', event.selected == 'on') end}},
             ui.formField{label = 'Levels', ui.slider{id = 'levels', min = 2, max = 8, step = 1, value = 5, showValue = true, onChange = function(event) self.posterize:set('levels', event.value) end}},
             ui.toggle{id = 'dither', text = 'Dither', onChange = function(event) self.posterize:set('dither', event.checked and 1 or 0) end},
         },

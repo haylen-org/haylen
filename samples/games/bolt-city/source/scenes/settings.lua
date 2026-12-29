@@ -38,8 +38,8 @@ function Settings:rows()
         Settings.slider('effects', 0, 1),
         Settings.slider('look', 0.4, 2),
         Settings.toggle('invert'),
-        Settings.row('detail', ui.segmentedControl{id = 'detail', items = details, selected = preferences.get('detail'), width = 440, onChange = function(event) preferences.set('detail', event.value) end}),
-        Settings.row('language', ui.combo{id = 'language', items = Settings.languages, selected = preferences.get('language'), width = 440, onChange = function(event) preferences.set('language', event.value) end}),
+        Settings.row('detail', ui.segmentedControl{id = 'detail', items = details, selected = preferences.get('detail'), width = 440, onChange = function(event) preferences.set('detail', event.selected) end}),
+        Settings.row('language', ui.combo{id = 'language', items = Settings.languages, selected = preferences.get('language'), width = 440, onChange = function(event) preferences.set('language', event.selected) end}),
         Settings.toggle('touch'),
     }
     if preferences.isDesktop() then

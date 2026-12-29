@@ -41,7 +41,7 @@ function Waypoints:enter()
         hint = 'Tap or click a point with the selected brush. A closed gate blocks every path, a muddy crossing costs four times its distance, and arrows mark one-way roads. R or the X button builds new roads.',
         code = Waypoints.code,
         controls = {
-            ui.radioGroup{id = 'brush', items = {{id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}, {id = 'door', text = 'Close or open a gate'}, {id = 'weight', text = 'Make a crossing muddy'}}, selected = 'goal', onChange = function(event) self.brush = event.value end},
+            ui.radioGroup{id = 'brush', items = {{id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}, {id = 'door', text = 'Close or open a gate'}, {id = 'weight', text = 'Make a crossing muddy'}}, selected = 'goal', onChange = function(event) self.brush = event.selected end},
             ui.checkbox{id = 'costs', text = 'Show the costs', checked = true, onChange = function(event) self.showCosts = event.checked end},
             ui.label{text = 'The numbers are the costs of the way from the start to each crossing, which Dijkstra finds for all of them at once.', color = 'textMuted', font = 'caption'},
             ui.button{id = 'reset', text = 'New roads', onClick = function() self:build() end},

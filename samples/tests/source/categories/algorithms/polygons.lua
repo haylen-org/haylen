@@ -48,9 +48,9 @@ function Polygons:enter()
         hint = 'Drag with the pointer to move the ring over the star, whose outlines show dashed. The dough is the result of the operation, with white outlines around it and blue ones around its holes. The offset grows it or shrinks it, and shrinking can split it apart.',
         code = Polygons.code,
         controls = {
-            ui.formField{label = 'Operation', ui.radioGroup{id = 'operation', items = kOperations, selected = 'subtract', onChange = function(event) self:change('operation', event.value) end}},
+            ui.formField{label = 'Operation', ui.radioGroup{id = 'operation', items = kOperations, selected = 'subtract', onChange = function(event) self:change('operation', event.selected) end}},
             ui.formField{label = 'Offset', ui.slider{id = 'offset', value = 0, min = -40, max = 40, step = 2, showValue = true, decimals = 0, onChange = function(event) self:change('offset', event.value) end}},
-            ui.formField{label = 'Corners of the offset', ui.combo{id = 'join', items = kJoins, selected = 'round', onChange = function(event) self:change('join', event.value) end}},
+            ui.formField{label = 'Corners of the offset', ui.combo{id = 'join', items = kJoins, selected = 'round', onChange = function(event) self:change('join', event.selected) end}},
             ui.checkbox{id = 'pieces', text = 'Convex pieces', onChange = function(event) self:change('pieces', event.checked) end},
         },
         focus = 'operation',

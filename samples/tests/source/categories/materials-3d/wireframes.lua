@@ -51,9 +51,9 @@ function Wireframes:enter()
     self:frame({
         hint = 'The mesh keeps the place of every vertex in its triangles, so the lines need no geometry of their own and keep their width as the camera moves.',
         controls = {
-            ui.formField{label = 'Width', ui.stepper{id = 'width', items = Wireframes.widths, selected = '2', wrap = true, onChange = function(event) self:change('width', tonumber(event.value)) end}},
-            ui.formField{label = 'Box', ui.stepper{id = 'edge', items = Wireframes.edges, selected = 'all', wrap = true, onChange = function(event) self:change('edge', event.value) end}},
-            ui.formField{label = 'Knot', ui.stepper{id = 'surface', items = Wireframes.surfaces, selected = 'over', wrap = true, onChange = function(event) self:change('surface', event.value) end}},
+            ui.formField{label = 'Width', ui.stepper{id = 'width', items = Wireframes.widths, selected = '2', wrap = true, onChange = function(event) self:change('width', tonumber(event.selected)) end}},
+            ui.formField{label = 'Box', ui.stepper{id = 'edge', items = Wireframes.edges, selected = 'all', wrap = true, onChange = function(event) self:change('edge', event.selected) end}},
+            ui.formField{label = 'Knot', ui.stepper{id = 'surface', items = Wireframes.surfaces, selected = 'over', wrap = true, onChange = function(event) self:change('surface', event.selected) end}},
         },
     })
 end

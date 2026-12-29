@@ -41,7 +41,7 @@ function Crowd:enter()
         hint = 'Every fighter is a sprite of one batch with its own animation, time and speed.',
         controls = {
             ui.formField{label = 'Fighters', ui.stepper{id = 'count', items = Crowd.counts, selected = '250', onChange = function(event)
-                self.count = tonumber(event.value)
+                self.count = tonumber(event.selected)
                 self:build()
             end}},
             ui.button{id = 'wave', text = 'Send a wave of jabs', variant = 'primary', onClick = function() self:wave() end},

@@ -45,7 +45,7 @@ function OldConsole:enter()
     self:frame({
         hint = 'The first consoles of 3D placed vertices on whole pixels and stretched textures without perspective, so edges tremble and straight lines of a texture bend at the diagonal of the floor.',
         controls = {
-            ui.formField{label = 'Grid of the vertices', ui.stepper{id = 'grid', items = OldConsole.grids, selected = '160', wrap = true, onChange = function(event) self:change('grid', tonumber(event.value)) end}},
+            ui.formField{label = 'Grid of the vertices', ui.stepper{id = 'grid', items = OldConsole.grids, selected = '160', wrap = true, onChange = function(event) self:change('grid', tonumber(event.selected)) end}},
             ui.toggle{id = 'swims', text = 'Textures without perspective', checked = true, onChange = function(event) self:change('swims', event.checked) end},
             ui.toggle{id = 'coarse', text = 'Coarse pixels and dither', checked = true, onChange = function(event) self:change('coarse', event.checked) end},
         },

@@ -48,7 +48,7 @@ function Scatter:enter()
         hint = 'Rocks gather where the density is high and thin out where it fades. A wider spacing gives fewer cells, a gentler steepest slope keeps the rocks off the sides of the hills, and leaning turns each rock with the ground under it. The same seed puts every rock back in its place.',
         act = 'Paint the density under the brush',
         controls = {
-            ui.formField{label = 'Paint', ui.stepper{id = 'paint', items = Scatter.paints, selected = '1', onChange = function(event) self.paint = tonumber(event.value) end}},
+            ui.formField{label = 'Paint', ui.stepper{id = 'paint', items = Scatter.paints, selected = '1', onChange = function(event) self.paint = tonumber(event.selected) end}},
             ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.5, max = 3, step = 0.1, value = self.radius, showValue = true, onChange = function(event) self.radius = event.value end}},
             ui.formField{label = 'Spacing in meters', ui.slider{id = 'spacing', min = 0.2, max = 1, step = 0.05, value = self.options.spacing, showValue = true, onChange = function(event) self:change('spacing', event.value) end}},
             ui.formField{label = 'Steepest slope in degrees', ui.slider{id = 'slope', min = 5, max = 90, step = 5, value = 35, showValue = true, decimals = 0, onChange = function(event) self:change('maxSlope', math.rad(event.value)) end}},

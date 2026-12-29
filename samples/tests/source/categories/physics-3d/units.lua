@@ -45,7 +45,7 @@ function Units:enter()
         code = self:source(),
         hint = 'Both sides draw their crate at the same size on the screen. Each crate drops again a second after it lands, and the status shows how long each one fell and how long a real crate falls. Turn on the gravity and the speed limit in the unit of the left world to make its crate fall as a real one. Press and drag a crate, or hold the action button over it, to grab and throw it.',
         controls = {
-            ui.formField{label = 'Left world built in', ui.stepper{id = 'unit', items = Units.units, selected = self.unit, wrap = true, onChange = function(event) self:setUnit(event.value) end}},
+            ui.formField{label = 'Left world built in', ui.stepper{id = 'unit', items = Units.units, selected = self.unit, wrap = true, onChange = function(event) self:setUnit(event.selected) end}},
             ui.toggle{id = 'scaled', text = 'Gravity and speed limit in that unit', checked = self.scaled, onChange = function(event) self:setScaled(event.checked) end},
             ui.formField{label = 'Height of the drop in meters', ui.slider{id = 'height', min = 2, max = 10, step = 1, value = self.height, showValue = true, decimals = 0, onChange = function(event) self:setHeight(event.value) end}},
             ui.button{id = 'drop', text = 'Drop again', onClick = function() self:dropAll() end},

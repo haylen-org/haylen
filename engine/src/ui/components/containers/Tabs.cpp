@@ -18,7 +18,7 @@
 namespace haylen::ui {
 
 void Tabs::describe(KindBuilder<Tabs>& builder) {
-    builder.name("Tabs").parts({"tab", "indicator"}).event<Selected>();
+    builder.name("Tabs").parts({"tab", "indicator"}).event<Changed>();
     builder.custom<&Tabs::readItems, &Tabs::writeItems>("items", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.property<&Tabs::selected>("selected", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});
 }
@@ -104,7 +104,7 @@ void Tabs::render(Context& context, const math::Rect2D& bounds) {
             selected = item.id;
             invalidateLayout();
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, Selected{.item = item.id});
+            context.emit(*this, Changed{.selected = item.id});
         }
     }
 

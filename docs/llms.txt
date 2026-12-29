@@ -109,7 +109,7 @@ Physics:
 
 UI:
 - Building the UI in every frame. Mount it once in `enter`: `self.gui = ui.mount(ui.column{...}, {owner = self})`. Change it with `self.gui:set('score', {text = '10'})`, and give new rows with `self.gui:replaceChildren('rows', rows)`.
-- `onChange = function(value)`. A handler takes one table: `event.value` of a field or a slider, `event.checked` of a check box, `event.item` of a list.
+- `onChange = function(value)`. A handler takes one table: `event.value` of a field or a slider, `event.checked` of a check box, `event.selected` of a choice, `event.item` of a list.
 - A color such as `'#FF0000'` for the `color` of a label. It names a role of the theme: `'text'`, `'textMuted'`, `'accentText'`, `'success'`, `'warning'` or `'danger'`.
 - An app of interface in design units, which is tiny on a phone. Call `ui.setScaleMode('physical')`, and mount the frame with `placement = 'screen'`, as recipes/tabs-and-sheets.md does.
 - A screen that only a mouse can use. Give a button the focus with `self.gui:command('play', 'focus')`.

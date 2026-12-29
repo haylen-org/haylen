@@ -59,7 +59,7 @@ function EffectChains:enter()
         hint = 'Pick a chain, and sweep its named effect to hear the parameter move.',
         focus = 'chain',
         controls = {
-            ui.formField{label = 'Chain', ui.segmentedControl{id = 'chain', items = sounds.items(EffectChains.chains), selected = self.chain.id, onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Chain', ui.segmentedControl{id = 'chain', items = sounds.items(EffectChains.chains), selected = self.chain.id, onChange = function(event) self:choose(event.selected) end}},
             ui.toggle{id = 'sweep', text = 'Sweep the named effect', checked = self.sweeping, onChange = function(event) self:setSweep(event.checked) end},
             self.results:view('Checks', {whole = true}),
         },

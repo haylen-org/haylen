@@ -39,7 +39,7 @@ function ManyTweens:enter()
             self.readout.node,
             ui.divider{},
             ui.formField{label = 'Sprites', ui.stepper{id = 'count', items = ManyTweens.counts, selected = tostring(ManyTweens.start), onChange = function(event)
-                self:build(tonumber(event.value))
+                self:build(tonumber(event.selected))
             end}},
         },
         focus = 'count',

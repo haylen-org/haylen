@@ -93,7 +93,7 @@ function Collision:enter()
         code = Collision.code,
         controls = {
             ui.formField{label = 'What a spark does on the floor', ui.radioGroup{id = 'result', items = Collision.outcomes, selected = self.result, onChange = function(event)
-                self.result = event.value
+                self.result = event.selected
                 self.sparks:configure({collision = self:floorCollision()})
             end}},
             ui.formField{label = 'Bounce of the sparks', ui.slider{id = 'bounce', min = 0, max = 1.2, value = self.bounce, showValue = true, onChange = function(event)

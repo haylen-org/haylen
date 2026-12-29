@@ -42,7 +42,7 @@ function MovingPlatforms:enter()
         code = self:source(),
         hint = 'Both platforms move along the same path with two crates on them, and the status counts the crates that each one dropped. Pick a path and set its speed and reach, add crates, or press and drag a crate onto a platform, or hold the action button over it, to grab and throw it.',
         controls = {
-            ui.formField{label = 'Path', ui.stepper{id = 'path', items = MovingPlatforms.paths, selected = self.path, wrap = true, onChange = function(event) self:setPath(event.value) end}},
+            ui.formField{label = 'Path', ui.stepper{id = 'path', items = MovingPlatforms.paths, selected = self.path, wrap = true, onChange = function(event) self:setPath(event.selected) end}},
             ui.formField{label = 'Speed in radians a second', ui.slider{id = 'speed', min = 0.2, max = 3, step = 0.2, value = self.speed, showValue = true, decimals = 1, onChange = function(event) self:setSpeed(event.value) end}},
             ui.formField{label = 'Reach in meters', ui.slider{id = 'reach', min = 0.5, max = 3.5, step = 0.5, value = self.span, showValue = true, decimals = 1, onChange = function(event) self:setSpan(event.value) end}},
             ui.button{id = 'add', text = 'Add a crate', onClick = function() self:addCrates() end},

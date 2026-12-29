@@ -252,8 +252,8 @@ TEST_F(AccessibilityTreeTest, PerformsTheActionsOfScreenReadersAndFollowsTheFocu
         gui = ui.mount(ui.column{
             ui.button{id = 'play', text = 'Play', onClick = function() heard[#heard + 1] = 'play' end},
             ui.slider{id = 'volume', value = 0.5, step = 0.1, accessibilityLabel = 'Volume', onChange = function(event) heard[#heard + 1] = string.format('%.1f', event.value) end},
-            ui.radioGroup{id = 'mode', items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'easy', onChange = function(event) heard[#heard + 1] = event.value end},
-            ui.segmentedControl{id = 'quality', items = {{id = 'low', text = 'Low'}, {id = 'high', text = 'High'}}, selected = 'low', onChange = function(event) heard[#heard + 1] = event.value end},
+            ui.radioGroup{id = 'mode', items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, selected = 'easy', onChange = function(event) heard[#heard + 1] = event.selected end},
+            ui.segmentedControl{id = 'quality', items = {{id = 'low', text = 'Low'}, {id = 'high', text = 'High'}}, selected = 'low', onChange = function(event) heard[#heard + 1] = event.selected end},
         }, {placement = 'screen'})
     )");
     // clang-format on

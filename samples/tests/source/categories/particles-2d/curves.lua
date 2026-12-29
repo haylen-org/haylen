@@ -71,8 +71,8 @@ function Curves:enter()
         code = Curves.code,
         controls = {
             ui.formField{label = 'Size curve of the pops', ui.radioGroup{id = 'sizeCurve', items = Curves.sizeItems, selected = self.sizeCurve, onChange = function(event)
-                self.sizeCurve = event.value
-                self.pops:configure({sizeCurve = Curves.sizeCurves[event.value]})
+                self.sizeCurve = event.selected
+                self.pops:configure({sizeCurve = Curves.sizeCurves[event.selected]})
             end}},
             ui.toggle{id = 'dust', text = 'Speed curve on the dust', checked = self.dustStops, onChange = function(event)
                 self.dustStops = event.checked

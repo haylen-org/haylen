@@ -74,7 +74,7 @@ function Distance:enter()
         hint = 'The speaker plays at full gain within the reference distance and fades past it by the model: linear falls to silence at the maximum distance with a rolloff of 1, inverse falls like sound in air and exponential falls faster or slower by the rolloff. Every model keeps the gain it reaches at the maximum distance beyond it.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Fade model', ui.segmentedControl{id = 'model', items = Distance.models, selected = settings.model, onChange = function(event) self:apply({model = event.value}) end}},
+            ui.formField{label = 'Fade model', ui.segmentedControl{id = 'model', items = Distance.models, selected = settings.model, onChange = function(event) self:apply({model = event.selected}) end}},
             ui.formField{label = 'Reference distance, in meters', ui.slider{id = 'minDistance', min = 0.5, max = 5, step = 0.5, value = settings.minDistance, showValue = true, decimals = 1, onChange = function(event) self:apply({minDistance = event.value}) end}},
             ui.formField{label = 'Maximum distance, in meters', ui.slider{id = 'maxDistance', min = 6, max = 60, step = 1, value = settings.maxDistance, showValue = true, decimals = 0, onChange = function(event) self:apply({maxDistance = event.value}) end}},
             ui.formField{label = 'Rolloff', ui.slider{id = 'rolloff', min = 0.1, max = 4, step = 0.1, value = settings.rolloff, showValue = true, decimals = 1, onChange = function(event) self:apply({rolloff = event.value}) end}},

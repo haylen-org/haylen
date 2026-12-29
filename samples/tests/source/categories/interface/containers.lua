@@ -62,8 +62,8 @@ function Containers:columns()
                 },
             }),
             layout.section('Component "tabs"', {
-                ui.tabs{id = 'journal', items = {{id = 'quests', text = 'Quests'}, {id = 'map', text = 'Map'}, {id = 'notes', text = 'Notes', enabled = false}}, selected = 'quests', onSelect = function(event)
-                    self:set('status', {text = 'The tabs picked "' .. event.item .. '".'})
+                ui.tabs{id = 'journal', items = {{id = 'quests', text = 'Quests'}, {id = 'map', text = 'Map'}, {id = 'notes', text = 'Notes', enabled = false}}, selected = 'quests', onChange = function(event)
+                    self:set('status', {text = 'The tabs picked "' .. event.selected .. '".'})
                 end,
                     ui.label{text = 'Find the lighthouse before the third night.'},
                     ui.image{image = 'interface/images/landscape.png', height = 140, fit = 'contain'},

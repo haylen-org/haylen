@@ -71,9 +71,9 @@ function ShadowFilters:enter()
     self:frame({
         hint = 'Each pane shows the shadow of the same plank under a spot that filters it another way. PCF keeps one hard edge along the whole shadow. PCSS starts sharp where the plank leaves the plinth and softens as the plank rises, more with a larger source, and the ball high on its pole casts the softest shadow. VSM and EVSM blur the whole edge by the texels of the blur, and their cut takes the faint outer light of the edge away.',
         controls = {
-            ui.formField{label = 'Source', ui.stepper{id = 'source', items = ShadowFilters.sources, selected = '0.3', wrap = true, onChange = function(event) self:setSource(tonumber(event.value)) end}},
-            ui.formField{label = 'Blur', ui.stepper{id = 'blur', items = ShadowFilters.blurs, selected = '4', wrap = true, onChange = function(event) self:setBlur(tonumber(event.value)) end}},
-            ui.formField{label = 'Leak cut', ui.stepper{id = 'leak', items = ShadowFilters.leaks, selected = '1', wrap = true, onChange = function(event) self:setLeakReduction(tonumber(event.value)) end}},
+            ui.formField{label = 'Source', ui.stepper{id = 'source', items = ShadowFilters.sources, selected = '0.3', wrap = true, onChange = function(event) self:setSource(tonumber(event.selected)) end}},
+            ui.formField{label = 'Blur', ui.stepper{id = 'blur', items = ShadowFilters.blurs, selected = '4', wrap = true, onChange = function(event) self:setBlur(tonumber(event.selected)) end}},
+            ui.formField{label = 'Leak cut', ui.stepper{id = 'leak', items = ShadowFilters.leaks, selected = '1', wrap = true, onChange = function(event) self:setLeakReduction(tonumber(event.selected)) end}},
             ui.toggle{id = 'sun', text = 'Sun with the filter of its pane', checked = false, onChange = function(event) self:setSun(event.checked) end},
         },
     })

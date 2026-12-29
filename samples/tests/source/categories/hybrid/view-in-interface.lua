@@ -63,8 +63,8 @@ function ViewInInterface:enter()
         play = true,
         controls = {
             ui.image{id = 'preview', image = '@preview', width = 220, height = 220, radius = 16},
-            ui.formField{label = 'Model', ui.stepper{id = 'model', items = ViewInInterface.items(), selected = self.picked.id, wrap = true, onChange = function(event) self:show(event.value) end}},
-            ui.formField{label = 'Render target', ui.stepper{id = 'size', items = ViewInInterface.sizes, selected = tostring(self.size), wrap = true, onChange = function(event) self:resizeTarget(tonumber(event.value)) end}},
+            ui.formField{label = 'Model', ui.stepper{id = 'model', items = ViewInInterface.items(), selected = self.picked.id, wrap = true, onChange = function(event) self:show(event.selected) end}},
+            ui.formField{label = 'Render target', ui.stepper{id = 'size', items = ViewInInterface.sizes, selected = tostring(self.size), wrap = true, onChange = function(event) self:resizeTarget(tonumber(event.selected)) end}},
             ui.formField{label = 'Tilt of the picture', ui.slider{id = 'tilt', min = -30, max = 30, step = 1, value = 0, showValue = true, decimals = 0, onChange = function(event) self.tilt = math.rad(event.value) end}},
             ui.toggle{id = 'transparent', text = 'Transparent clear', checked = false, onChange = function(event) self.clearsAlpha = event.checked end},
         },

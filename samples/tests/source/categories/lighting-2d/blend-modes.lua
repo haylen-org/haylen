@@ -38,7 +38,7 @@ function BlendModes:enter()
         code = BlendModes.code,
         cursor = 'lamp',
         controls = {ui.formField{label = 'Blend of the cursor light', ui.radioGroup{id = 'blend', items = BlendModes.modes, selected = 'add', onChange = function(event)
-            self.held.blend = event.value
+            self.held.blend = event.selected
         end}}},
     }
 end

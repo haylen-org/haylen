@@ -25,7 +25,7 @@ function AddFunds:build()
         ui.label{text = 'Add funds', font = 'heading'},
         ui.label{text = 'The money comes from the card ending in 4821.', color = 'textMuted'},
         ui.segmentedControl{id = 'amount', items = Wallet.amounts, selected = '20', accessibilityLabel = 'Amount', onChange = function(event)
-            self.amount = tonumber(event.value)
+            self.amount = tonumber(event.selected)
         end},
         ui.row{gap = space.s,
             ui.button{id = 'cancel', text = 'Cancel', grow = 1, onClick = function() self.presentation:dismiss() end},

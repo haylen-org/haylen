@@ -32,10 +32,10 @@ class Stepper final : public Component {
     struct Picked {
         static constexpr std::string_view kName = "change";
 
-        std::string value;
+        std::string selected;
 
         static void describe(core::TypeBuilder<Picked>& type) {
-            type.name("StepperPicked").category(core::TypeDescriptor::Category::Event).field<&Picked::value>("value");
+            type.name("StepperPicked").category(core::TypeDescriptor::Category::Event).field<&Picked::selected>("selected");
         }
     };
 

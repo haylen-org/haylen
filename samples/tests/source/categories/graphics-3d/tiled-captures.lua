@@ -66,8 +66,8 @@ function TiledCaptures:enter()
         hint = 'Capture draws the garden again at twice or four times the size of the view in tiles, each with a guard band that its ambient occlusion, its antialiasing and its bloom read, and joins them without a seam. The loupe shows a part of the capture at its own pixels, so the stones and the lanterns come out sharper than the view draws them. The frame on the view marks that part, as the view stood when you captured.',
         act = 'Pick the part that the loupe shows',
         controls = {
-            ui.formField{label = 'Size', ui.stepper{id = 'size', items = TiledCaptures.sizes, selected = '2', wrap = true, onChange = function(event) self.scale = tonumber(event.value) end}},
-            ui.formField{label = 'Tiles', ui.stepper{id = 'tiles', items = TiledCaptures.tileSizes, selected = '0', wrap = true, onChange = function(event) self.tileSize = tonumber(event.value) end}},
+            ui.formField{label = 'Size', ui.stepper{id = 'size', items = TiledCaptures.sizes, selected = '2', wrap = true, onChange = function(event) self.scale = tonumber(event.selected) end}},
+            ui.formField{label = 'Tiles', ui.stepper{id = 'tiles', items = TiledCaptures.tileSizes, selected = '0', wrap = true, onChange = function(event) self.tileSize = tonumber(event.selected) end}},
             ui.button{id = 'capture', text = 'Capture', variant = 'primary', onClick = function() self:capture() end},
         },
     })

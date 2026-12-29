@@ -40,7 +40,7 @@ function Playback:enter()
                 ui.button{text = 'From the start', onClick = function() self.clip.time = 0 end},
             },
             ui.toggle{text = 'Loop', checked = true, onChange = function(event) self.clip.loop = event.checked end},
-            ui.formField{label = 'Speed', ui.segmentedControl{selected = '1', items = {{id = '0.5', text = '0.5x'}, {id = '1', text = '1x'}, {id = '2', text = '2x'}}, onChange = function(event) self.clip.speed = tonumber(event.value) end}},
+            ui.formField{label = 'Speed', ui.segmentedControl{selected = '1', items = {{id = '0.5', text = '0.5x'}, {id = '1', text = '1x'}, {id = '2', text = '2x'}}, onChange = function(event) self.clip.speed = tonumber(event.selected) end}},
             ui.formField{label = 'Volume', ui.slider{value = 1, showValue = true, onChange = function(event) self.clip.volume = event.value end}},
             ui.toggle{text = 'Muted', onChange = function(event) self.clip.muted = event.checked end},
             ui.formField{label = 'As an image of the UI', ui.image{id = 'picture', image = '@clip', width = 320, height = 180, radius = 12, visible = false}},

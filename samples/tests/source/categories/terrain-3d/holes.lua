@@ -57,7 +57,7 @@ function Holes:enter()
         hint = 'The cone leans with the slope under the drone. A hole drops every triangle that touches it from the queries and the meshes, so the ray falls through to the plinth, the cone turns red and the height and the normal are none, until a tap closes the hole again.',
         act = 'Cut or close a hole where the ray meets the ground',
         controls = {
-            ui.formField{label = 'Tap', ui.stepper{id = 'tool', items = Holes.tools, selected = 'hole', onChange = function(event) self.tool = event.value end}},
+            ui.formField{label = 'Tap', ui.stepper{id = 'tool', items = Holes.tools, selected = 'hole', onChange = function(event) self.tool = event.selected end}},
             ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.3, max = 2.5, step = 0.1, value = 0.8, showValue = true, onChange = function(event) self.radius = event.value end}},
         },
     })

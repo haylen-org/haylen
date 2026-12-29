@@ -36,10 +36,10 @@ function Analyzer:enter()
         hint = 'Play a track or an explosion, and change the size, the smoothing and the bus that the analyzer measures.',
         focus = 'track',
         controls = {
-            ui.formField{label = 'Track', ui.segmentedControl{id = 'track', items = sounds.items(sounds.tracks), selected = self.track.id, onChange = function(event) self:play(event.value) end}},
+            ui.formField{label = 'Track', ui.segmentedControl{id = 'track', items = sounds.items(sounds.tracks), selected = self.track.id, onChange = function(event) self:play(event.selected) end}},
             ui.button{id = 'boom', text = 'An explosion', onClick = function() audio.play(sounds.get('audio/effects/explosion.ogg')) end},
-            ui.formField{label = 'Measures', ui.segmentedControl{id = 'bus', items = kBuses, selected = self.bus, onChange = function(event) self:move(event.value) end}},
-            ui.formField{label = 'Size', ui.segmentedControl{id = 'size', items = kSizes, selected = tostring(self.size), onChange = function(event) self:changeSize(tonumber(event.value)) end}},
+            ui.formField{label = 'Measures', ui.segmentedControl{id = 'bus', items = kBuses, selected = self.bus, onChange = function(event) self:move(event.selected) end}},
+            ui.formField{label = 'Size', ui.segmentedControl{id = 'size', items = kSizes, selected = tostring(self.size), onChange = function(event) self:changeSize(tonumber(event.selected)) end}},
             ui.formField{label = 'Smoothing', ui.slider{id = 'smoothing', min = 0, max = 0.95, step = 0.05, value = self.smoothing, showValue = true, onChange = function(event)
                 self.smoothing = event.value
                 self.analyzer.smoothing = event.value

@@ -42,7 +42,7 @@ function Ambient:enter()
         code = Ambient.code,
         controls = {ui.formField{label = 'Ambient light', ui.radioGroup{id = 'preset', items = items, selected = Ambient.presets[self.preset].id, onChange = function(event)
             self.tour:cancel()
-            self:choose(event.value)
+            self:choose(event.selected)
         end}}},
         focus = 'preset',
     }

@@ -100,7 +100,7 @@ function Bullets:enter()
         pointer = true,
         hint = 'In the aimed pattern the turret shoots at the pointer, or at a mark that circles it.',
         controls = {
-            ui.formField{label = 'Pattern', ui.segmentedControl{id = 'pattern', items = Bullets.patterns, selected = 'spiral', onChange = function(event) self.pattern = event.value end}},
+            ui.formField{label = 'Pattern', ui.segmentedControl{id = 'pattern', items = Bullets.patterns, selected = 'spiral', onChange = function(event) self.pattern = event.selected end}},
             ui.formField{label = 'Fire rate', ui.slider{id = 'rate', min = 0.5, max = 4, value = 1, step = 0.5, decimals = 1, showValue = true, onChange = function(event) self.rate = event.value end}},
             ui.button{id = 'clear', text = 'Release every bullet', onClick = function() self.pool:releaseAll() end},
         },

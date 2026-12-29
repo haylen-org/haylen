@@ -64,7 +64,7 @@ function Synthesizer:enter()
         controls = {
             ui.formField{label = 'Keys', ui.row{gap = 8, wrap = true, children = keys}},
             ui.toggle{id = 'melody', text = 'Play the melody', checked = self.playing, onChange = function(event) self.playing = event.checked end},
-            ui.formField{label = 'Wave', ui.segmentedControl{id = 'wave', items = Synthesizer.waves, selected = self.wave, onChange = function(event) self.wave = event.value end}},
+            ui.formField{label = 'Wave', ui.segmentedControl{id = 'wave', items = Synthesizer.waves, selected = self.wave, onChange = function(event) self.wave = event.selected end}},
             ui.formField{label = 'Decay, in seconds', ui.slider{id = 'decay', min = 0.1, max = 2, step = 0.1, value = self.decay, showValue = true, decimals = 1, onChange = function(event) self.decay = event.value end}},
             ui.formField{label = 'Cutoff, in hertz', ui.slider{id = 'cutoff', min = 200, max = 12000, step = 100, value = self.cutoff, showValue = true, onChange = function(event)
                 self.cutoff = event.value

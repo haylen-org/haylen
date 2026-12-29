@@ -98,9 +98,9 @@ function Panoramas:enter()
         orbit = {stick = false, triggers = false},
         actions = Panoramas.lookActions,
         controls = {
-            ui.formField{label = 'Show', ui.stepper{id = 'show', items = Panoramas.shows, selected = self.show, wrap = true, onChange = function(event) self.show = event.value self:choose() end}},
-            ui.formField{label = 'Image', ui.stepper{id = 'layout', items = Panoramas.layouts, selected = self.layout, wrap = true, onChange = function(event) self.layout = event.value self:choose() end}},
-            ui.formField{label = 'Eye', ui.stepper{id = 'eye', items = Panoramas.eyes, selected = 'left', wrap = true, onChange = function(event) self.viewer.stereoEye = event.value end}},
+            ui.formField{label = 'Show', ui.stepper{id = 'show', items = Panoramas.shows, selected = self.show, wrap = true, onChange = function(event) self.show = event.selected self:choose() end}},
+            ui.formField{label = 'Image', ui.stepper{id = 'layout', items = Panoramas.layouts, selected = self.layout, wrap = true, onChange = function(event) self.layout = event.selected self:choose() end}},
+            ui.formField{label = 'Eye', ui.stepper{id = 'eye', items = Panoramas.eyes, selected = 'left', wrap = true, onChange = function(event) self.viewer.stereoEye = event.selected end}},
         },
         focus = 'show',
     })

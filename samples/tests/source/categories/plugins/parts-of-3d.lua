@@ -84,7 +84,7 @@ function PartsOf3D:enter()
         hint = 'The walker goes to the flag and passes behind the wall, where the pass of the app still shows its shape. Its script node returns the weights of the rest, the walk and the run in every frame. The plants stand where a glTF file puts them, and each one sways by the number that its extension holds, which the reader of the app keeps between 0 and 1.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Shape of the walker', ui.stepper{id = 'shape', items = PartsOf3D.shapeItems, selected = self.point, wrap = true, onChange = function(event) self:setShape(event.value) end}},
+            ui.formField{label = 'Shape of the walker', ui.stepper{id = 'shape', items = PartsOf3D.shapeItems, selected = self.point, wrap = true, onChange = function(event) self:setShape(event.selected) end}},
             ui.formField{label = 'Wind', ui.slider{id = 'wind', min = 0, max = 1, step = 0.05, value = self.wind, showValue = true, decimals = 2, onChange = function(event) self.wind = event.value end}},
             ui.toggle{id = 'reading', text = 'Read the extension of the plants', checked = true, onChange = function(event) self:setReading(event.checked) self:setCode(self:source()) end},
         },

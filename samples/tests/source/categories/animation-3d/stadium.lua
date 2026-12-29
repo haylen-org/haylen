@@ -58,9 +58,9 @@ function Stadium:enter()
         act = 'Start a wave there',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Characters', ui.stepper{id = 'count', items = Stadium.counts, selected = self.count, wrap = true, onChange = function(event) self:setCount(event.value) end}},
-            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Stadium.clips, selected = self.clip, wrap = true, onChange = function(event) self:setClip(event.value) end}},
-            ui.formField{label = 'Timing', ui.stepper{id = 'timing', items = Stadium.timings, selected = self.timing, wrap = true, onChange = function(event) self:setTiming(event.value) end}},
+            ui.formField{label = 'Characters', ui.stepper{id = 'count', items = Stadium.counts, selected = self.count, wrap = true, onChange = function(event) self:setCount(event.selected) end}},
+            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Stadium.clips, selected = self.clip, wrap = true, onChange = function(event) self:setClip(event.selected) end}},
+            ui.formField{label = 'Timing', ui.stepper{id = 'timing', items = Stadium.timings, selected = self.timing, wrap = true, onChange = function(event) self:setTiming(event.selected) end}},
             ui.formField{label = 'Time of the world', ui.slider{id = 'scale', min = 0, max = 2, step = 0.1, value = 1, showValue = true, decimals = 1, onChange = function(event) self:renderWorld().timeScale = event.value end}},
         },
     })

@@ -88,7 +88,7 @@ function Positional:enter()
 
     local settings = audio.spatialization('plane')
     local controls = {
-        ui.formField{label = 'Fade model', ui.segmentedControl{id = 'model', items = kModels, selected = settings.model, onChange = function(event) self:apply({model = event.value}) end}},
+        ui.formField{label = 'Fade model', ui.segmentedControl{id = 'model', items = kModels, selected = settings.model, onChange = function(event) self:apply({model = event.selected}) end}},
     }
     for _, setting in ipairs(kSettings) do
         controls[#controls + 1] = ui.formField{label = setting.label, ui.slider{id = setting.key, min = setting.min, max = setting.max, step = setting.step, value = settings[setting.key], showValue = true, decimals = setting.step < 1 and 1 or 0, onChange = function(event)

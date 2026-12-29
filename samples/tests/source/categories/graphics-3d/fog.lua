@@ -89,8 +89,8 @@ function Fog:enter()
             ui.formField{label = 'Thins out with the height', ui.slider{id = 'heightFalloff', min = 0, max = 2, step = 0.1, value = self.fog.heightFalloff, showValue = true, onChange = function(event) self:setFog('heightFalloff', event.value) end}},
             ui.toggle{id = 'volumetric', text = 'Volumetric', checked = true, onChange = function(event) self:setFog('volumetric', event.checked) end},
             ui.toggle{id = 'shadows', text = 'Shadows of the lights', checked = true, onChange = function(event) self:castShadows(event.checked) end},
-            ui.formField{label = 'Smoke', ui.stepper{id = 'smoke', items = Fog.smokeItems, selected = self.kind, wrap = true, onChange = function(event) self:chooseSmoke(event.value, self.place) end}},
-            ui.formField{label = 'Place of the smoke', ui.stepper{id = 'place', items = Fog.placeItems, selected = self.place, wrap = true, onChange = function(event) self:chooseSmoke(self.kind, event.value) end}},
+            ui.formField{label = 'Smoke', ui.stepper{id = 'smoke', items = Fog.smokeItems, selected = self.kind, wrap = true, onChange = function(event) self:chooseSmoke(event.selected, self.place) end}},
+            ui.formField{label = 'Place of the smoke', ui.stepper{id = 'place', items = Fog.placeItems, selected = self.place, wrap = true, onChange = function(event) self:chooseSmoke(self.kind, event.selected) end}},
             ui.toggle{id = 'temporal', text = 'Temporal antialiasing', checked = grid, onChange = function(event) self:eye().antialiasing = event.checked and 'temporal' or nil end},
         },
     })

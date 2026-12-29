@@ -48,7 +48,7 @@ function NodeHierarchy:enter()
     self:frame({
         hint = 'Turning a part turns every part under it, since a node places its children in its own space. The base moves the whole crane. A hook that does not inherit the rotation of the arm stays upright and hangs straight down wherever the arm points.',
         controls = {
-            ui.formField{label = 'Part', ui.stepper{id = 'part', items = items, selected = self.picked, wrap = true, onChange = function(event) self:pick(event.value) end}},
+            ui.formField{label = 'Part', ui.stepper{id = 'part', items = items, selected = self.picked, wrap = true, onChange = function(event) self:pick(event.selected) end}},
             ui.formField{label = 'Turn', ui.slider{id = 'turn', min = -90, max = 90, step = 1, value = 0, showValue = true, decimals = 0, onChange = function(event) self:turn(event.value) end}},
             ui.toggle{id = 'inherit', text = 'The hook inherits the rotation of the arm', checked = true, onChange = function(event) self.hook.inheritRotation = event.checked end},
         },

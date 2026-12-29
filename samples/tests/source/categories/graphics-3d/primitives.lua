@@ -87,7 +87,7 @@ function Primitives:enter()
     self:choose('original')
     self:frame({
         hint = 'Each solid comes from one call of the generators. Simplified, the round solids turn faceted with a quarter of their triangles while their outline stays, and subdivided, the low solids, such as the dodecahedron and the box, round off into smooth shapes with four times the triangles.',
-        controls = {ui.formField{label = 'Meshes', ui.stepper{id = 'mode', items = Primitives.modes, selected = 'original', wrap = true, onChange = function(event) self:choose(event.value) end}}},
+        controls = {ui.formField{label = 'Meshes', ui.stepper{id = 'mode', items = Primitives.modes, selected = 'original', wrap = true, onChange = function(event) self:choose(event.selected) end}}},
     })
 end
 

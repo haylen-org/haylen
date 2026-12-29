@@ -209,7 +209,7 @@ void Stepper::step(Context& context, int direction) {
             selected = item.id;
             invalidatePaint();
             context.playSound(Theme::Sound::Step);
-            context.emit(*this, Picked{.value = selected});
+            context.emit(*this, Picked{.selected = selected});
             return;
         }
     }

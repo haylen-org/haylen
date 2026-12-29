@@ -47,7 +47,7 @@ function Folds:enter()
         controls = {
             ui.sectionTitle{text = 'Simulate a fold'},
             ui.radioGroup{id = 'simulation', items = Folds.simulations, selected = 'book', onChange = function(event)
-                window.setFoldSimulation(event.value ~= 'device' and event.value or nil)
+                window.setFoldSimulation(event.selected ~= 'device' and event.selected or nil)
             end},
         },
         focus = 'simulation',

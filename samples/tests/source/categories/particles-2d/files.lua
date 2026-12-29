@@ -62,7 +62,7 @@ function Files:enter()
         cursor = true,
         controls = {
             ui.formField{label = 'Effect file', ui.radioGroup{id = 'file', items = items, selected = self.path, onChange = function(event)
-                self:choose(event.value)
+                self:choose(event.selected)
             end}},
             ui.button{id = 'restart', text = 'Restart', onClick = function()
                 self.emitter:restart()

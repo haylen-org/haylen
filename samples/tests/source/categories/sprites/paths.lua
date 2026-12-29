@@ -83,8 +83,8 @@ function Paths:enter()
         view = self.layout.view,
         hint = 'Pick the fill rule of the first card, how the curves join and dash, and how far the gear zooms.',
         controls = {
-            ui.formField{label = 'Fill rule', ui.segmentedControl{id = 'rule', items = Paths.rules, selected = self.rule, onChange = function(event) self.rule = event.value end}},
-            ui.formField{label = 'Join', ui.segmentedControl{id = 'join', items = Paths.joins, selected = self.join, onChange = function(event) self.join = event.value end}},
+            ui.formField{label = 'Fill rule', ui.segmentedControl{id = 'rule', items = Paths.rules, selected = self.rule, onChange = function(event) self.rule = event.selected end}},
+            ui.formField{label = 'Join', ui.segmentedControl{id = 'join', items = Paths.joins, selected = self.join, onChange = function(event) self.join = event.selected end}},
             ui.toggle{id = 'dashed', text = 'Dashes', onChange = function(event) self.dashed = event.checked end},
             ui.formField{label = 'Zoom', ui.slider{id = 'zoom', min = 0.25, max = 2, value = self.zoom, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self.zoom = event.value end}},
         },

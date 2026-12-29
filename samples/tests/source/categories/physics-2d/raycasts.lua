@@ -50,7 +50,7 @@ function Raycasts:enter()
         code = Raycasts.code,
         hint = 'Aim with the mouse or a finger. Q and E or the shoulder buttons switch the cast. Stone walls, glass panes and crates have their own categories.',
         controls = {
-            ui.radioGroup{id = 'mode', items = Raycasts.modes, selected = 'closest', onChange = function(event) self.mode = event.value end},
+            ui.radioGroup{id = 'mode', items = Raycasts.modes, selected = 'closest', onChange = function(event) self.mode = event.selected end},
             ui.checkbox{id = 'engine', text = 'Draw the rays with the engine', onChange = function(event) self.world.debugRays = event.checked end},
         },
         focus = 'mode',

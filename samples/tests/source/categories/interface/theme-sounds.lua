@@ -65,7 +65,7 @@ function ThemeSounds:nodes()
             ui.button{text = 'Options', onClick = self:heardFrom('Options')},
             ui.button{text = 'Silent', style = {sounds = {press = false}}, onClick = function() self:describe('The button "Silent" played nothing, since its style silences its press.') end},
             ui.button{text = 'Confirm', style = {sounds = {press = {sound = 'audio/ui/confirm.ogg'}}}, onClick = self:heardFrom('Confirm')},
-            ui.tabs{items = {{id = 'bag', text = 'Bag'}, {id = 'map', text = 'Map'}}, selected = 'bag', onSelect = self:heardFrom('Tabs')},
+            ui.tabs{items = {{id = 'bag', text = 'Bag'}, {id = 'map', text = 'Map'}}, selected = 'bag', onChange = self:heardFrom('Tabs')},
         }),
         layout.section('Choices', {grow = 1, align = 'stretch',
             ui.toggle{id = 'sounds', text = 'Sounds', checked = true, onChange = function(event)

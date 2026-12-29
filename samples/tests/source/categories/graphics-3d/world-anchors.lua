@@ -70,7 +70,7 @@ function WorldAnchors:enter()
         hint = 'The names follow the friends and shrink as they walk away, fade or hide while the wall covers them, and the marker of the treasure keeps to the edge of the view with an arrow toward it while the camera looks away.',
         code = kCode,
         controls = {
-            ui.formField{label = 'Behind the wall', ui.stepper{id = 'mode', items = kModes, selected = 'fade', onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Behind the wall', ui.stepper{id = 'mode', items = kModes, selected = 'fade', onChange = function(event) self:choose(event.selected) end}},
         },
         focus = 'mode',
     })

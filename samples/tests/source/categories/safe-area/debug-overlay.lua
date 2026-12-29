@@ -39,8 +39,8 @@ function DebugOverlay:enter()
                     ui.setSafeAreaVisible(event.checked)
                 end},
                 ui.formField{label = 'Device', ui.combo{id = 'device', items = areas.devices, selected = self.device, onChange = function(event)
-                    self.device = event.value
-                    viewport.setSafeAreaSimulation(event.value ~= 'device' and event.value or nil)
+                    self.device = event.selected
+                    viewport.setSafeAreaSimulation(event.selected ~= 'device' and event.selected or nil)
                 end}},
                 ui.table{id = 'rects', columns = {{text = 'Area', width = 200}, {text = 'In design units'}}},
             },

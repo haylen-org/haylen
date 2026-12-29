@@ -36,7 +36,7 @@ function TextOnPaths:enter()
         code = TextOnPaths.code,
         hint = 'Every glyph sits on its path and turns with it. Move the title along the arch with the alignment and lift it away with the distance.',
         controls = {
-            ui.formField{label = 'Alignment of the title', ui.combo{id = 'alignment', items = TextOnPaths.alignments, selected = self.alignment, onChange = function(event) self.alignment = event.value end}},
+            ui.formField{label = 'Alignment of the title', ui.combo{id = 'alignment', items = TextOnPaths.alignments, selected = self.alignment, onChange = function(event) self.alignment = event.selected end}},
             ui.formField{label = 'Distance from the arch', ui.slider{id = 'distance', min = -40, max = 40, step = 1, value = self.distance, showValue = true, decimals = 0, onChange = function(event) self.distance = event.value end}},
             ui.toggle{id = 'running', text = 'Run the text around the circle', checked = self.running, onChange = function(event) self.running = event.checked end},
         },

@@ -63,11 +63,11 @@ function MeshBvh:enter()
                 self:buildTerrain()
             end}},
             ui.formField{label = 'Detail', ui.stepper{id = 'detail', items = MeshBvh.details, selected = tostring(self.detail), wrap = true, onChange = function(event)
-                self.detail = tonumber(event.value)
+                self.detail = tonumber(event.selected)
                 self:buildTerrain()
             end}},
             ui.formField{label = 'Ball radius in meters', ui.slider{id = 'radius', min = 0.5, max = 4, step = 0.25, value = self.radius, showValue = true, decimals = 2, onChange = function(event) self.radius = event.value end}},
-            ui.formField{label = 'Ball query', ui.stepper{id = 'probeShape', items = {{id = 'sphere', text = 'Sphere'}, {id = 'box', text = 'Box'}}, selected = self.probeShape, wrap = true, onChange = function(event) self.probeShape = event.value end}},
+            ui.formField{label = 'Ball query', ui.stepper{id = 'probeShape', items = {{id = 'sphere', text = 'Sphere'}, {id = 'box', text = 'Box'}}, selected = self.probeShape, wrap = true, onChange = function(event) self.probeShape = event.selected end}},
             ui.toggle{id = 'walk', text = 'Voxel walk of the beam', checked = self.walking, onChange = function(event) self.walking = event.checked end},
         },
     })

@@ -63,7 +63,7 @@ function ArcadeScreen:enter()
         move = false,
         actions = ArcadeScreen.actions,
         controls = {
-            ui.formField{label = 'Pixels of the picture', ui.stepper{id = 'size', items = ArcadeScreen.sizes, selected = '320', wrap = true, onChange = function(event) self:pickSize(tonumber(event.value)) end}},
+            ui.formField{label = 'Pixels of the picture', ui.stepper{id = 'size', items = ArcadeScreen.sizes, selected = '320', wrap = true, onChange = function(event) self:pickSize(tonumber(event.selected)) end}},
             ui.button{id = 'again', text = 'Start again', onClick = function() self.game:restart() end},
         },
     })

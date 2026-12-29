@@ -42,7 +42,7 @@ function ScaleTint:enter()
             ui.formField{label = 'Border scale', ui.slider{id = 'scale', min = 0.25, max = 3, value = 1, step = 0.05, showValue = true, onChange = function(event) self.scale = event.value end}},
             ui.formField{label = 'Tint of the large frame', ui.segmentedControl{id = 'tint', items = items, selected = 'sea', onChange = function(event)
                 for _, tint in ipairs(ScaleTint.tints) do
-                    if tint.id == event.value then
+                    if tint.id == event.selected then
                         self.tint = tint
                     end
                 end

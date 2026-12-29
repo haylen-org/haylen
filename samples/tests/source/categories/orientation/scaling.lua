@@ -50,10 +50,10 @@ function Scaling:enter()
         panelWidth = 760,
         controls = {
             ui.sectionTitle{text = 'Preview'},
-            ui.stepper{id = 'policy', accessibilityLabel = 'Policy', items = Scaling.policies, selected = self.policy, wrap = true, onChange = function(event) self.policy = event.value end},
+            ui.stepper{id = 'policy', accessibilityLabel = 'Policy', items = Scaling.policies, selected = self.policy, wrap = true, onChange = function(event) self.policy = event.selected end},
             ui.stepper{id = 'screen', accessibilityLabel = 'Screen', items = screens, selected = self.screen.id, wrap = true, onChange = function(event)
                 for _, screen in ipairs(Scaling.screens) do
-                    if screen.id == event.value then
+                    if screen.id == event.selected then
                         self.screen = screen
                     end
                 end

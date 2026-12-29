@@ -46,7 +46,7 @@ function Influence:enter()
         hint = 'Tap or click to drop a soldier of the selected army. The ground takes the color of the side whose influence is stronger there, and soldiers advance where theirs leads and retreat where the enemy is weakest otherwise. R or the X button raises new armies.',
         code = Influence.code,
         controls = {
-            ui.formField{label = 'Army of the soldiers you drop', ui.segmentedControl{id = 'team', items = {{id = 'blue', text = 'Blue'}, {id = 'red', text = 'Red'}}, selected = 'blue', onChange = function(event) self.team = event.value end}},
+            ui.formField{label = 'Army of the soldiers you drop', ui.segmentedControl{id = 'team', items = {{id = 'blue', text = 'Blue'}, {id = 'red', text = 'Red'}}, selected = 'blue', onChange = function(event) self.team = event.selected end}},
             ui.formField{label = 'Spread decay', ui.slider{id = 'decay', value = 0.35, min = 0.1, max = 1, step = 0.05, showValue = true, onChange = function(event) self.decay = event.value end}},
             ui.button{id = 'reset', text = 'New armies', onClick = function() self:build() end},
         },

@@ -46,7 +46,7 @@ function Masks:enter()
     self:frame({
         hint = 'The mask cuts every texel whose alpha lies under the cutoff, so a higher cutoff opens larger holes with sharp edges, and the holes cut the shadows too. Hashed draws each texel by chance against its alpha, blend lays the screen over what lies behind, and opaque ignores the alpha. The right screen turns its back to the camera and shows only while the material draws both sides.',
         controls = {
-            ui.formField{label = 'Alpha mode', ui.stepper{id = 'mode', items = Masks.modes, selected = 'mask', wrap = true, onChange = function(event) self:change('alphaMode', event.value) end}},
+            ui.formField{label = 'Alpha mode', ui.stepper{id = 'mode', items = Masks.modes, selected = 'mask', wrap = true, onChange = function(event) self:change('alphaMode', event.selected) end}},
             ui.formField{label = 'Alpha cutoff', ui.slider{id = 'cutoff', min = 0.05, max = 0.95, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self:change('alphaCutoff', event.value) end}},
             ui.toggle{id = 'sides', text = 'Both sides', checked = false, onChange = function(event) self:change('doubleSided', event.checked) end},
         },

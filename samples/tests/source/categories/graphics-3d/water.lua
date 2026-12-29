@@ -72,8 +72,8 @@ function Water:enter()
         hint = 'The crests sharpen and foam as the weather rises, and the red buoy rides the waves that show, since the shader and the buoy read the same waves at the same time. With light through it, the sand under the water shows bent and tinted.',
         code = kCode,
         controls = {
-            ui.formField{label = 'Weather', ui.stepper{id = 'weather', items = kWeathers, selected = 'choppy', onChange = function(event) self:weather(event.value) end}},
-            ui.formField{label = 'Look', ui.stepper{id = 'look', items = kLooks, selected = 'blend', onChange = function(event) self.sea.transmission = event.value == 'transmission' and 1 or 0 end}},
+            ui.formField{label = 'Weather', ui.stepper{id = 'weather', items = kWeathers, selected = 'choppy', onChange = function(event) self:weather(event.selected) end}},
+            ui.formField{label = 'Look', ui.stepper{id = 'look', items = kLooks, selected = 'blend', onChange = function(event) self.sea.transmission = event.selected == 'transmission' and 1 or 0 end}},
         },
         focus = 'weather',
     })

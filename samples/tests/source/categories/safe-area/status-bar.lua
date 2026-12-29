@@ -56,8 +56,8 @@ function StatusBar:enter()
                 ui.card{gap = 12,
                     ui.sectionTitle{text = 'Status bar'},
                     ui.segmentedControl{id = 'bar', accessibilityLabel = 'Status bar', items = {{id = 'hidden', text = 'Hidden'}, {id = 'auto', text = 'Auto'}, {id = 'light', text = 'Light'}, {id = 'dark', text = 'Dark'}}, selected = self.bar, onChange = function(event)
-                        self.bar = event.value
-                        window.setStatusBar(event.value)
+                        self.bar = event.selected
+                        window.setStatusBar(event.selected)
                     end},
                     ui.toggle{id = 'film', text = 'A film hides the bar while it plays', onChange = function(event) self:playFilm(event.checked) end},
                     ui.sectionTitle{text = 'Background', margin = {12, 0, 0, 0}},

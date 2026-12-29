@@ -94,8 +94,8 @@ function Clones:enter()
         code = self:source(),
         overlay = {ui.panel{id = 'countsPanel', anchor = 'bottomLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'counts', text = self:countsText(), font = 'monospace', wrap = false}}},
         controls = {
-            ui.formField{label = 'Clone', ui.stepper{id = 'from', items = Clones.sourceItems, selected = self.from, wrap = true, onChange = function(event) self:setOption('from', event.value) end}},
-            ui.formField{label = 'Put the copy', ui.stepper{id = 'parent', items = Clones.parents, selected = self.parent, wrap = true, onChange = function(event) self:setOption('parent', event.value) end}},
+            ui.formField{label = 'Clone', ui.stepper{id = 'from', items = Clones.sourceItems, selected = self.from, wrap = true, onChange = function(event) self:setOption('from', event.selected) end}},
+            ui.formField{label = 'Put the copy', ui.stepper{id = 'parent', items = Clones.parents, selected = self.parent, wrap = true, onChange = function(event) self:setOption('parent', event.selected) end}},
             ui.toggle{id = 'sliding', text = 'The street slides by itself', checked = true, onChange = function(event) self.sliding = event.checked end},
             ui.button{id = 'clear', text = 'Clear every copy', onClick = function() self:clear() end},
         },

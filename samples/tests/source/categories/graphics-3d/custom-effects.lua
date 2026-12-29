@@ -62,7 +62,7 @@ function CustomEffects:enter()
     self:frame({
         hint = 'The glow spreads the light of the lamps around them through two passes on a small image, and the fog hazes the crate at the back more than the ball in front and whitens the tops of the ball and the plinth from the normals of the view, while the left side keeps the image of the camera.',
         controls = {
-            ui.formField{label = 'Effects', ui.stepper{id = 'effects', items = stepperItems, selected = self.choice.id, wrap = true, onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Effects', ui.stepper{id = 'effects', items = stepperItems, selected = self.choice.id, wrap = true, onChange = function(event) self:choose(event.selected) end}},
             ui.formField{label = 'Glow threshold', ui.slider{id = 'threshold', min = 0.2, max = 4, step = 0.1, value = 1, showValue = true, onChange = function(event) self.glow.threshold = event.value end}},
             ui.formField{label = 'Glow strength', ui.slider{id = 'strength', min = 0, max = 2, step = 0.05, value = self.strength, showValue = true, onChange = function(event) self:setStrength(event.value) end}},
             ui.toggle{id = 'pulse', text = 'Pulse the glow', onChange = function(event) self:setPulse(event.checked) end},

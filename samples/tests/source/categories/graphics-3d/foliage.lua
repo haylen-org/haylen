@@ -58,7 +58,7 @@ function Foliage:enter()
         hint = 'Gusts roll across the meadow as waves of lighter and darker grass, the blades part around the ball and stand again behind it, and each far tree shows the side that faces the camera as it orbits.',
         code = kCode,
         controls = {
-            ui.formField{label = 'Wind', ui.stepper{id = 'wind', items = kWinds, selected = '0.3', onChange = function(event) self.strength = tonumber(event.value) end}},
+            ui.formField{label = 'Wind', ui.stepper{id = 'wind', items = kWinds, selected = '0.3', onChange = function(event) self.strength = tonumber(event.selected) end}},
         },
         focus = 'wind',
     })

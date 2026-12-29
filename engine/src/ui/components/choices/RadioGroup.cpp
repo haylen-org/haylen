@@ -107,7 +107,7 @@ void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
             selected = item.id;
             invalidateHighlight();
             context.playSound(Theme::Sound::Toggle);
-            context.emit(*this, Changed{.value = item.id});
+            context.emit(*this, Changed{.selected = item.id});
         }
     }
 }

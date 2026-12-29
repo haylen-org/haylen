@@ -89,7 +89,7 @@ function Simulations:controls()
     return {
         ui.sectionTitle{text = 'Simulation'},
         ui.formField{label = 'Device', ui.combo{id = 'device', items = devices, selected = self.device, onChange = function(event)
-            self.device = event.value
+            self.device = event.selected
             self:apply()
         end}},
         ui.sectionTitle{text = 'Insets in window points', margin = {8, 0, 0, 0}},

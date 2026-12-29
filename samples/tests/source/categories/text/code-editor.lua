@@ -264,7 +264,7 @@ end
 function CodeEditor:controls()
     return {
         ui.formField{label = 'Compare with the saved version', ui.segmentedControl{id = 'view', items = CodeEditor.views, selected = self.view, onChange = function(event)
-            self.view = event.value
+            self.view = event.selected
             self.gui:set('editor', {compare = self:comparison()})
         end}},
         ui.checkbox{id = 'minimap', text = 'Minimap', checked = true, onChange = function(event)

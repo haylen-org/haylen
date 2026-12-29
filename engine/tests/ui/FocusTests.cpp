@@ -1050,8 +1050,8 @@ TEST_F(FocusTest, DrivesCollectionsAndChoicesWithoutAPointer) {
     key(input::Key::Left);
     key(input::Key::Right);
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("select").value.at("item"), "two");
-    EXPECT_EQ(findLastEvent("select").id, "tabs");
+    EXPECT_EQ(findLastEvent("change").value.at("selected"), "two");
+    EXPECT_EQ(findLastEvent("change").id, "tabs");
 }
 
 TEST_F(FocusTest, SkipsControlsThatCannotTakeTheFocus) {

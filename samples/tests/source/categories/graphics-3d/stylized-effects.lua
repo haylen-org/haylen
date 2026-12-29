@@ -58,7 +58,7 @@ function StylizedEffects:enter()
     self:frame({
         hint = 'Each look is a list of effects that the camera runs in order on its finished image, so the same scene turns into a drawing, a print or an old screen without a change of its materials.',
         controls = {
-            ui.formField{label = 'Look', ui.stepper{id = 'look', items = items, selected = 'drawing', wrap = true, onChange = function(event) self:pick(event.value) end}},
+            ui.formField{label = 'Look', ui.stepper{id = 'look', items = items, selected = 'drawing', wrap = true, onChange = function(event) self:pick(event.selected) end}},
             ui.toggle{id = 'moving', text = 'Moon moves', checked = true, onChange = function(event) self.moving = event.checked end},
         },
     })

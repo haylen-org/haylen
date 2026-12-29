@@ -55,7 +55,7 @@ function PlanarViews:enter()
     self:frame({
         hint = 'Each surface draws the view of a camera that "reflect", "refract" or "throughPortal" makes from the camera of the stage and the corners of the surface, with an oblique plane at the surface, so nothing between the eye and the surface hides the view. Turn the camera and the views follow it: the mirror reads its image from right to left, the water shows the floor of the pool closer than it lies, as water does, and the door opens onto a garden 40 meters away.',
         controls = {
-            ui.formField{label = 'Surface', ui.stepper{id = 'mode', items = PlanarViews.modes, selected = self.mode, wrap = true, onChange = function(event) self:show(event.value) end}},
+            ui.formField{label = 'Surface', ui.stepper{id = 'mode', items = PlanarViews.modes, selected = self.mode, wrap = true, onChange = function(event) self:show(event.selected) end}},
         },
     })
 end

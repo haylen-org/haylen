@@ -104,11 +104,11 @@ function Anchors:controls()
     return {
         ui.sectionTitle{text = 'Anchors'},
         ui.formField{label = 'Preset', help = 'Nine points and seven stretches', ui.stepper{id = 'anchor', items = presets, selected = self.anchor, wrap = true, onChange = function(event)
-            self.anchor = event.value
+            self.anchor = event.selected
             self:refresh()
         end}},
         ui.formField{label = 'Area', ui.segmentedControl{id = 'area', items = {{id = 'safe', text = 'Safe area'}, {id = 'screen', text = 'Screen'}, {id = 'both', text = 'Both'}}, selected = self.areaName, onChange = function(event)
-            self.areaName = event.value
+            self.areaName = event.selected
             self:refresh()
         end}},
         ui.formField{label = 'Margin', ui.stepper{id = 'margin', value = self.margin, min = 0, max = 96, step = 24, onChange = function(event)

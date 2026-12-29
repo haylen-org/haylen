@@ -29,7 +29,7 @@ function Pieces:enter()
     self:frame{
         code = Pieces.code,
         hint = 'The stripes widen as the stretched frame grows and repeat in the tiled one. The gaps between the pieces never show, with either filter, since each region is read on its own.',
-        controls = {ui.formField{label = 'Filter', ui.segmentedControl{id = 'filter', items = Pieces.filters, selected = 'linear', onChange = function(event) self:build(event.value) end}}},
+        controls = {ui.formField{label = 'Filter', ui.segmentedControl{id = 'filter', items = Pieces.filters, selected = 'linear', onChange = function(event) self:build(event.selected) end}}},
         focus = 'filter',
     }
 end

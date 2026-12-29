@@ -195,11 +195,11 @@ function Trip:layoutChanged(wide)
             ui.column{id = 'rating', visible = false, gap = space.s,
                 ui.label{text = 'How was your ride with ' .. driver.name .. '?', font = 'button'},
                 ui.segmentedControl{id = 'stars', items = Trip.stars, selected = tostring(trip.stars), accessibilityLabel = 'Stars', onChange = function(event)
-                    trip.stars = tonumber(event.value)
+                    trip.stars = tonumber(event.selected)
                 end},
                 ui.label{text = 'Add a tip', font = 'caption', color = 'textMuted', margin = {space.xs, 0, 0, 0}},
                 ui.segmentedControl{id = 'tip', items = Trip.tips, selected = tostring(trip.tip), accessibilityLabel = 'Tip', onChange = function(event)
-                    trip.tip = tonumber(event.value)
+                    trip.tip = tonumber(event.selected)
                 end},
                 ui.button{id = 'done', text = 'Done', variant = 'primary', align = 'stretch', height = 72, margin = {space.xs, 0, 0, 0}, onClick = function()
                     self:finish()

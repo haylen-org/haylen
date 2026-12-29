@@ -106,9 +106,9 @@ function ShapesDirections:enter()
         cursor = true,
         controls = {
             ui.formField{label = 'Direction mode', ui.radioGroup{id = 'mode', items = ShapesDirections.modes, selected = self.mode, onChange = function(event)
-                self.mode = event.value
+                self.mode = event.selected
                 for index = 1, #ShapesDirections.shapes do
-                    self.emitters[index]:configure({directionMode = event.value})
+                    self.emitters[index]:configure({directionMode = event.selected})
                 end
             end}},
             ui.formField{label = 'Shape angle', ui.slider{id = 'angle', min = -3.1416, max = 3.1416, value = self.angle, showValue = true, onChange = function(event)

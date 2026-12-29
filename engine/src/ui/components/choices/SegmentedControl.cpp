@@ -325,7 +325,7 @@ void SegmentedControl::select(Context& context, int index) {
     selected = items[static_cast<std::size_t>(index)].id;
     invalidatePaint();
     context.playSound(Theme::Sound::Toggle);
-    context.emit(*this, Changed{.value = selected});
+    context.emit(*this, Changed{.selected = selected});
 }
 
 bool SegmentedControl::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

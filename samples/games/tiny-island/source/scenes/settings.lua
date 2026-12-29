@@ -28,7 +28,7 @@ function settings:enter()
             preferences.set('effects', event.value)
         end}},
         ui.settingsRow{label = widgets.text('settings.language'), ui.combo{items = languages, selected = preferences.get('language'), width = 440, onChange = function(event)
-            preferences.set('language', event.value)
+            preferences.set('language', event.selected)
         end}},
         ui.settingsRow{label = widgets.text('settings.touch'), ui.toggle{checked = preferences.get('touch'), onChange = function(event)
             preferences.set('touch', event.checked)

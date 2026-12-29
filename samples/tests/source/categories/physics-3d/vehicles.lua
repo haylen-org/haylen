@@ -103,7 +103,7 @@ function Vehicles:enter()
         act = 'Throw a ball',
         actions = Vehicles.actions,
         controls = {
-            ui.formField{label = 'Vehicle to drive', ui.stepper{id = 'vehicle', items = Vehicles.choices, selected = self.picked, wrap = true, onChange = function(event) self:pick(event.value) end}},
+            ui.formField{label = 'Vehicle to drive', ui.stepper{id = 'vehicle', items = Vehicles.choices, selected = self.picked, wrap = true, onChange = function(event) self:pick(event.selected) end}},
             ui.toggle{id = 'autopilot', text = 'Drive without input', checked = self.autopilot, onChange = function(event) self.autopilot = event.checked end},
             ui.formField{label = 'Grip of the ground', ui.slider{id = 'grip', value = self.grip, min = 0.05, max = 1, step = 0.05, showValue = true, decimals = 2, onChange = function(event) self:setGrip(event.value) end}},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},

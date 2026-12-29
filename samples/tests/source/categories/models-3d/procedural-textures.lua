@@ -43,7 +43,7 @@ function ProceduralTextures:enter()
     self:frame({
         hint = 'The file holds no pictures, only the steps that paint them. Pick how many texels each board gets, and the model loads again with sharper or coarser pictures from the same small file.',
         controls = {
-            ui.formField{label = 'Texels along each side', ui.stepper{id = 'size', items = ProceduralTextures.sizes, selected = tostring(self.size), onChange = function(event) self:paint(tonumber(event.value)) end}},
+            ui.formField{label = 'Texels along each side', ui.stepper{id = 'size', items = ProceduralTextures.sizes, selected = tostring(self.size), onChange = function(event) self:paint(tonumber(event.selected)) end}},
         },
     })
     self:paint(self.size)

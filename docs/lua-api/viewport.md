@@ -81,7 +81,7 @@ ui.mount(ui.segmentedControl{
     items = {{id = 'expand', text = 'Expand'}, {id = 'fit', text = 'Fit'}, {id = 'pixelPerfect', text = 'Pixel perfect'}},
     selected = viewport.scaling(),
     onChange = function(event)
-        viewport.setScaling(event.value)
+        viewport.setScaling(event.selected)
     end,
 })
 ```

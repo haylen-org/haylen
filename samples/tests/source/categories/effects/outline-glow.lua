@@ -87,7 +87,7 @@ function OutlineGlow:enter()
                 self:showCode()
             end}},
             ui.formField{label = 'Outline color', ui.combo{id = 'outlineColor', items = OutlineGlow.items(OutlineGlow.outlineColors), selected = OutlineGlow.outlineColors[1].id, onChange = function(event)
-                self.outlineColor = OutlineGlow.colorOf(OutlineGlow.outlineColors, event.value)
+                self.outlineColor = OutlineGlow.colorOf(OutlineGlow.outlineColors, event.selected)
                 self:showCode()
             end}},
             ui.formField{label = 'Glow size in pixels', ui.slider{id = 'glowSize', min = 2, max = 64, value = self.glowSize, showValue = true, decimals = 0, onChange = function(event)
@@ -95,7 +95,7 @@ function OutlineGlow:enter()
                 self:showCode()
             end}},
             ui.formField{label = 'Glow color', ui.combo{id = 'glowColor', items = OutlineGlow.items(OutlineGlow.glowColors), selected = OutlineGlow.glowColors[1].id, onChange = function(event)
-                self.glowColor = OutlineGlow.colorOf(OutlineGlow.glowColors, event.value)
+                self.glowColor = OutlineGlow.colorOf(OutlineGlow.glowColors, event.selected)
                 self:showCode()
             end}},
         },

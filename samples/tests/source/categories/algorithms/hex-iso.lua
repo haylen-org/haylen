@@ -64,8 +64,8 @@ function HexIso:enter()
         hint = 'Tap or click cells with the selected brush. The path steps through six sides on hexagons and through sides and corners on diamonds, and turns to sand where it goes. Water blocks the way. R or the X button makes a new land.',
         code = HexIso.code,
         controls = {
-            ui.formField{label = 'Grid', ui.radioGroup{id = 'layout', items = {{id = 'hexRows', text = 'Hex, shifted rows'}, {id = 'hexColumns', text = 'Hex, shifted columns'}, {id = 'isometric', text = 'Isometric'}, {id = 'staggered', text = 'Staggered isometric'}}, selected = 'hexRows', onChange = function(event) self:build(event.value) end}},
-            ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'wall', text = 'Dig or fill water'}, {id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}}, selected = 'wall', onChange = function(event) self.brush = event.value end}},
+            ui.formField{label = 'Grid', ui.radioGroup{id = 'layout', items = {{id = 'hexRows', text = 'Hex, shifted rows'}, {id = 'hexColumns', text = 'Hex, shifted columns'}, {id = 'isometric', text = 'Isometric'}, {id = 'staggered', text = 'Staggered isometric'}}, selected = 'hexRows', onChange = function(event) self:build(event.selected) end}},
+            ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'wall', text = 'Dig or fill water'}, {id = 'start', text = 'Move the start'}, {id = 'goal', text = 'Move the goal'}}, selected = 'wall', onChange = function(event) self.brush = event.selected end}},
             ui.button{id = 'random', text = 'New land', onClick = function() self:build(self.name) end},
         },
         focus = 'layout',

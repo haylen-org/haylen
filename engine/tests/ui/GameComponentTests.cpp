@@ -163,16 +163,16 @@ TEST_F(GameComponentTest, StepsNumbersAndOptions) {
     focus(*gui, "difficulty");
     key(input::Key::Left);
     key(input::Key::Left);
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "easy"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "easy"}}));
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "normal"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "normal"}}));
 
     // A disabled option is skipped, and the end stops the stepper unless it wraps.
     key(input::Key::Right);
     EXPECT_EQ(count("change"), 5U);
     const math::Rect2D difficulty = getBounds(*gui, "difficulty");
     click(difficulty.getCenter());
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "easy"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "easy"}}));
     EXPECT_THROW(gui->set("players", {{"step", 0}}), std::invalid_argument);
 }
 
@@ -184,24 +184,24 @@ TEST_F(GameComponentTest, PicksSegments) {
     // clang-format on
     const math::Rect2D view = getBounds(*gui, "view");
     click({view.x + view.width * 0.375F, view.getCenter().y});
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "grid"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "grid"}}));
     click({view.x + view.width * 0.625F, view.getCenter().y});
     EXPECT_EQ(count("change"), 1U);
 
     focus(*gui, "view");
     key(input::Key::Right);
     key(input::Key::Right);
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "stats"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "stats"}}));
     key(input::Key::Right);
     EXPECT_EQ(count("change"), 2U);
     button(input::GamepadButton::South);
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "list"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "list"}}));
 
     // Without a selection, accept reaches the last segment too.
     gui->set("view", {{"items", core::Json::parse(R"([{"id": "list", "text": "List", "enabled": false}, {"id": "grid", "text": "Grid"}])")}, {"selected", ""}});
     frames();
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "grid"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "grid"}}));
 }
 
 TEST_F(GameComponentTest, DragsAndStepsBothEndsOfARange) {
@@ -962,7 +962,7 @@ TEST_F(GameComponentTest, PicksComboItemsWithTheKeyboard) {
     key(input::Key::Down);
     key(input::Key::Enter);
     frames();
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "large"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "large"}}));
     EXPECT_TRUE(isFocused(*gui, "size"));
 }
 
@@ -977,7 +977,7 @@ TEST_F(GameComponentTest, WrapsTheOptionsOfAHorizontalRadioGroup) {
     const math::Rect2D group = getBounds(*gui, "speed");
     EXPECT_LE(group.width, 160.0F);
     click({group.x + 10.0F, group.getBottom() - 10.0F});
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "free"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "free"}}));
 }
 
 // A control that the app disables while its popup shows or while it listens for a key lets both go, so the rest of the UI hears the next press and the control changes nothing.
@@ -1119,7 +1119,7 @@ TEST_F(GameComponentTest, FocusesARadioOptionThatCanBePicked) {
     focus(*gui, "speed");
     key(input::Key::Enter);
     frames();
-    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"value", "fast"}}));
+    EXPECT_EQ(findLastEvent("change").value, (core::Json{{"selected", "fast"}}));
 }
 
 // A finger that lands on a touch stick stays with it wherever it slides until it lifts, so neither a button that takes sliding fingers nor the app sees it, as a touch, a gesture or the mouse that fingers drive, while a second finger that lands beside the stick stays the app's, and the UI answers that it uses the first finger and neither the second nor the mouse that the second drives.

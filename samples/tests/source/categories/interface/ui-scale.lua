@@ -40,8 +40,8 @@ function UiScale:enter()
         content = {layout.columns{
             ui.column{grow = 1, gap = 24, align = 'stretch',
                 layout.section('Scale', {
-                    ui.formField{label = 'Mode', ui.segmentedControl{id = 'mode', items = UiScale.modes, selected = ui.scaleMode(), onChange = function(event) ui.setScaleMode(event.value) end}},
-                    ui.formField{label = 'Factor', ui.segmentedControl{id = 'factor', items = UiScale.factors, selected = UiScale.factorId(self.started.factor), onChange = function(event) ui.setScale(tonumber(event.value)) end}},
+                    ui.formField{label = 'Mode', ui.segmentedControl{id = 'mode', items = UiScale.modes, selected = ui.scaleMode(), onChange = function(event) ui.setScaleMode(event.selected) end}},
+                    ui.formField{label = 'Factor', ui.segmentedControl{id = 'factor', items = UiScale.factors, selected = UiScale.factorId(self.started.factor), onChange = function(event) ui.setScale(tonumber(event.selected)) end}},
                 }),
                 layout.section('How tall a control is', {grow = 1,
                     ui.row{gap = 24, alignItems = 'center',

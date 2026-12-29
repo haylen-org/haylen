@@ -46,7 +46,7 @@ function Hpa:enter()
         hint = 'Tap or click to move the goal, or dig water with its brush. Releasing a stroke rebuilds only the clusters it touched. R or the X button makes a new map.',
         code = Hpa.code,
         controls = {
-            ui.radioGroup{id = 'brush', items = {{id = 'goal', text = 'Move the goal'}, {id = 'start', text = 'Move the start'}, {id = 'wall', text = 'Dig water'}}, selected = 'goal', onChange = function(event) self.brush = event.value end},
+            ui.radioGroup{id = 'brush', items = {{id = 'goal', text = 'Move the goal'}, {id = 'start', text = 'Move the start'}, {id = 'wall', text = 'Dig water'}}, selected = 'goal', onChange = function(event) self.brush = event.selected end},
             ui.checkbox{id = 'clusters', text = 'Show the clusters', checked = true, onChange = function(event) self.showClusters = event.checked end},
             ui.button{id = 'reset', text = 'New map', onClick = function() self:build() end},
         },

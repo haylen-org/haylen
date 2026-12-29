@@ -66,7 +66,7 @@ function ComplexScripts:enter()
                 self.paragraphLines = self.paragraph:frame().lineCount
             end}},
             ui.formField{label = 'Direction of the mixed line', ui.radioGroup{id = 'direction', selected = self.direction, items = ComplexScripts.directions, onChange = function(event)
-                self.direction = event.value
+                self.direction = event.selected
             end}},
             ui.button{id = 'replay', text = 'Replay the typewriter', align = 'stretch', onClick = function()
                 self.typed.visibleCharacters = 0

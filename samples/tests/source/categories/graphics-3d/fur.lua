@@ -53,9 +53,9 @@ function Fur:enter()
     self:frame({
         hint = 'Every strand of the coat and of the carpet is cut out of the shells of one mesh in one draw. Gusts run through the coat, and the hand parts and combs it where it strokes it.',
         controls = {
-            ui.formField{label = 'Shells', ui.stepper{id = 'shells', items = Fur.shells, selected = '32', wrap = true, onChange = function(event) self:setShells(tonumber(event.value)) end}},
-            ui.formField{label = 'Length', ui.stepper{id = 'length', items = Fur.lengths, selected = '0.07', wrap = true, onChange = function(event) self:setLength(tonumber(event.value)) end}},
-            ui.formField{label = 'Wind', ui.stepper{id = 'wind', items = Fur.winds, selected = '0.35', wrap = true, onChange = function(event) self.strength = tonumber(event.value) end}},
+            ui.formField{label = 'Shells', ui.stepper{id = 'shells', items = Fur.shells, selected = '32', wrap = true, onChange = function(event) self:setShells(tonumber(event.selected)) end}},
+            ui.formField{label = 'Length', ui.stepper{id = 'length', items = Fur.lengths, selected = '0.07', wrap = true, onChange = function(event) self:setLength(tonumber(event.selected)) end}},
+            ui.formField{label = 'Wind', ui.stepper{id = 'wind', items = Fur.winds, selected = '0.35', wrap = true, onChange = function(event) self.strength = tonumber(event.selected) end}},
         },
     })
 end

@@ -47,7 +47,7 @@ function Fallback:content()
                 ui.sectionTitle{text = 'Fills the gaps'},
                 ui.label{text = 'The language whose texts stand in for the keys the current language lacks.', color = 'textMuted'},
                 ui.radioGroup{id = 'fallback', items = language.items(), selected = localization.fallback(), onChange = function(event)
-                    localization.setFallback(event.value)
+                    localization.setFallback(event.selected)
                     self:languageChanged()
                 end},
             }},

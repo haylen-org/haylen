@@ -158,8 +158,8 @@ function PostProcessing:enter()
             self:markPreset(nil)
         end},
         ui.formField{label = 'Color grading', ui.combo{id = 'grade', items = grades, selected = self.grade, onChange = function(event)
-            self.grade = event.value
-            self.post.colorLut = self.luts[event.value]
+            self.grade = event.selected
+            self.post.colorLut = self.luts[event.selected]
             self:markPreset(nil)
         end}},
     }

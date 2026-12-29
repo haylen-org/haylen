@@ -35,7 +35,7 @@ function ColorVision:enter()
         code = ColorVision.code,
         controls = {
             ui.sectionTitle{text = 'The right half sees'},
-            ui.radioGroup{id = 'vision', selected = self.vision, items = ColorVision.visions, onChange = function(event) self.vision = event.value end},
+            ui.radioGroup{id = 'vision', selected = self.vision, items = ColorVision.visions, onChange = function(event) self.vision = event.selected end},
             ui.toggle{text = 'Correct for it', onChange = function(event) self.correct = event.checked end},
         },
     }

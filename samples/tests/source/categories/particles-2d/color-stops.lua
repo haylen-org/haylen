@@ -67,8 +67,8 @@ function ColorStops:enter()
                 self:placeStops()
             end}},
             ui.formField{label = 'Tint mode of the confetti', ui.radioGroup{id = 'tintMode', items = ColorStops.tintModes, selected = self.tintMode, onChange = function(event)
-                self.tintMode = event.value
-                self.confetti:configure({tintMode = event.value})
+                self.tintMode = event.selected
+                self.confetti:configure({tintMode = event.selected})
             end}},
         },
         focus = 'stop',

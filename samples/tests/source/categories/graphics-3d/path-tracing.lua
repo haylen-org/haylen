@@ -56,7 +56,7 @@ function PathTracing:enter()
         act = 'Roll the glass where you point',
         controls = {
             ui.progress{id = 'progress', value = 0, text = 'Image'},
-            ui.formField{label = 'Paths of each pixel', ui.stepper{id = 'samples', items = PathTracing.samples, selected = '256', onChange = function(event) self:change('samples', tonumber(event.value)) end}},
+            ui.formField{label = 'Paths of each pixel', ui.stepper{id = 'samples', items = PathTracing.samples, selected = '256', onChange = function(event) self:change('samples', tonumber(event.selected)) end}},
             ui.formField{label = 'Bounces of the light', ui.slider{id = 'bounces', min = 1, max = 12, step = 1, value = 8, showValue = true, decimals = 0, onChange = function(event) self:change('bounces', math.floor(event.value + 0.5)) end}},
             ui.toggle{id = 'denoise', text = 'Smooth the noise at the end', checked = true, onChange = function(event) self:change('denoise', event.checked) end},
         },

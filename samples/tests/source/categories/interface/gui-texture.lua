@@ -106,7 +106,7 @@ function GuiTexture:mountPanel()
         ui.label{text = 'Harbor lamp', font = 'heading'},
         ui.toggle{id = 'light', text = 'Light', checked = self.lightOn, onChange = function(event) self:setLight(event.checked) end},
         ui.formField{label = 'Brightness', ui.slider{id = 'brightness', value = self.brightness, showValue = true, onChange = function(event) self:setBrightness(event.value) end}},
-        ui.radioGroup{id = 'tint', items = GuiTexture.colors, selected = self.tint, horizontal = true, onChange = function(event) self:setTint(event.value) end},
+        ui.radioGroup{id = 'tint', items = GuiTexture.colors, selected = self.tint, horizontal = true, onChange = function(event) self:setTint(event.selected) end},
     }, {surface = self.surface, placement = 'screen', owner = self})
 end
 

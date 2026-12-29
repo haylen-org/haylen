@@ -17,7 +17,7 @@ ui.settingsRow{label = {key = 'settings.music'}, ui.slider{id = 'music', value =
     audio.setBusVolume('music', event.value) preferences.capture()  -- Changes the engine at once.
 end}}
 ui.settingsRow{label = {key = 'settings.difficulty'}, ui.segmentedControl{id = 'difficulty', items = levels, onChange = function(event)
-    preferences.set('game.difficulty', event.value) end}}
+    preferences.set('game.difficulty', event.selected) end}}
 if preferences.dirty() then preferences.save() end  -- Saves on the way out what is still unsaved.]]
 
 SettingsScreen.languages = {{id = 'en', text = 'English'}, {id = 'pt-BR', text = 'Português'}, {id = 'es', text = 'Español'}}
@@ -85,18 +85,18 @@ function SettingsScreen:form()
     local form = {
         ui.sectionTitle{text = SettingsScreen.text('game')},
         SettingsScreen.row('difficulty', ui.segmentedControl{id = 'difficulty', width = width, selected = settings.get('game.difficulty'), items = {{id = 'easy', text = SettingsScreen.text('easy')}, {id = 'normal', text = SettingsScreen.text('normal')}, {id = 'hard', text = SettingsScreen.text('hard')}}, onChange = function(event)
-            preferences.set('game.difficulty', event.value)
+            preferences.set('game.difficulty', event.selected)
         end}),
         SettingsScreen.row('language', ui.combo{id = 'language', width = width, selected = settings.get('game.language'), items = SettingsScreen.languages, onChange = function(event)
-            preferences.set('game.language', event.value)
-            localization.setLanguage(event.value)
+            preferences.set('game.language', event.selected)
+            localization.setLanguage(event.selected)
         end}, 'languageCaption'),
         SettingsScreen.row('subtitles', ui.toggle{id = 'subtitles', checked = settings.get('game.subtitles'), onChange = function(event)
             preferences.set('game.subtitles', event.checked)
             self:preview()
         end}),
         SettingsScreen.row('textSize', ui.stepper{id = 'textSize', width = width, selected = settings.get('game.textSize'), items = {{id = 'small', text = SettingsScreen.text('small')}, {id = 'medium', text = SettingsScreen.text('medium')}, {id = 'large', text = SettingsScreen.text('large')}}, onChange = function(event)
-            preferences.set('game.textSize', event.value)
+            preferences.set('game.textSize', event.selected)
             self:preview()
         end}),
         SettingsScreen.row('name', ui.textField{id = 'name', width = width, value = settings.get('game.playerName'), maxLength = 24, autocorrect = false, autocapitalize = 'words', returnKey = 'done', onChange = function(event)

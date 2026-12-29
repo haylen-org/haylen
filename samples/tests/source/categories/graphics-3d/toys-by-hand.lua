@@ -88,7 +88,7 @@ function ToysByHand:enter()
         act = 'Click a toy',
         code = ToysByHand.code,
         controls = {
-            ui.formField{label = 'A drag over the floor', ui.stepper{id = 'floor', items = ToysByHand.floorItems, selected = self.floor, wrap = true, onChange = function(event) self.floor = event.value end}},
+            ui.formField{label = 'A drag over the floor', ui.stepper{id = 'floor', items = ToysByHand.floorItems, selected = self.floor, wrap = true, onChange = function(event) self.floor = event.selected end}},
             ui.toggle{id = 'whole', text = 'Pick only what fits in the rectangle', checked = self.whole, onChange = function(event) self.whole = event.checked end},
             ui.formField{label = 'Size of the ball', ui.slider{id = 'size', min = ToysByHand.smallest, max = ToysByHand.largest, value = 1, showValue = true, decimals = 2, onChange = function(event) self:sizeBall(event.value) end}},
             ui.button{id = 'tidy', text = 'Put the toys back', onClick = function() self:tidy() end},

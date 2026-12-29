@@ -37,13 +37,13 @@ function Shadows:enter()
         cursor = 'lamp',
         controls = {
             ui.formField{label = 'Filter', ui.radioGroup{id = 'filter', horizontal = true, selected = 'pcf5', items = {{id = 'none', text = 'None'}, {id = 'pcf5', text = 'PCF5'}, {id = 'pcf13', text = 'PCF13'}}, onChange = function(event)
-                self.held.shadowFilter = event.value
+                self.held.shadowFilter = event.selected
             end}},
             ui.formField{label = 'Smoothness', ui.slider{id = 'smoothness', min = 0, max = 6, value = self.held.shadowSmoothness, showValue = true, onChange = function(event)
                 self.held.shadowSmoothness = event.value
             end}},
             ui.formField{label = 'Shadow color', ui.radioGroup{id = 'color', selected = 'black', items = {{id = 'black', text = 'Black'}, {id = 'blue', text = 'Blue'}, {id = 'soft', text = 'Half transparent'}}, onChange = function(event)
-                self.held.shadowColor = Shadows.colors[event.value]
+                self.held.shadowColor = Shadows.colors[event.selected]
             end}},
             ui.toggle{id = 'cull', text = 'Cull the lit sides', checked = true, onChange = function(event)
                 for _, occluder in ipairs(self.room.occluders) do

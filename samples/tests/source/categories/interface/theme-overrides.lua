@@ -62,7 +62,7 @@ function ThemeOverrides:columns()
             end}},
             ui.formField{label = 'Accent', ui.segmentedControl{id = 'accent', items = accents, selected = self.accent.id, onChange = function(event)
                 for _, accent in ipairs(ThemeOverrides.accents) do
-                    if accent.id == event.value then
+                    if accent.id == event.selected then
                         self.accent = accent
                     end
                 end

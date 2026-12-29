@@ -97,7 +97,7 @@ function Polygons:columns()
         layout.section('A polygon of your own', {width = 460, gap = 12,
             ui.column{id = 'own', align = 'center', width = 200, height = 200, style = self:ownStyle()},
             ui.segmentedControl{id = 'kind', accessibilityLabel = 'Shape', items = Polygons.kinds, selected = self.kind, onChange = function(event)
-                self.kind = event.value
+                self.kind = event.selected
                 self:shapeOwn()
             end},
             self:slider('points', 'Points', {min = 3, max = 16, step = 1, decimals = 0}),

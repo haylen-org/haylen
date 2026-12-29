@@ -68,7 +68,7 @@ function Skinning:enter()
         act = 'Put the ball there',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Clip of the file', ui.stepper{id = 'clip', items = Skinning.clips, selected = self.clipName, wrap = true, onChange = function(event) self:pickClip(event.value) end}},
+            ui.formField{label = 'Clip of the file', ui.stepper{id = 'clip', items = Skinning.clips, selected = self.clipName, wrap = true, onChange = function(event) self:pickClip(event.selected) end}},
             ui.formField{label = 'Twist of the left hand, in degrees', ui.slider{id = 'twist', min = -180, max = 180, step = 5, value = self.twist, showValue = true, decimals = 0, onChange = function(event) self.twist = event.value end}},
             ui.formField{label = 'Bend of the left elbow, in degrees', ui.slider{id = 'bend', min = -90, max = 90, step = 5, value = self.bend, showValue = true, decimals = 0, onChange = function(event) self.bend = event.value end}},
             ui.toggle{id = 'look', text = 'Head follows the ball', checked = self.looking, onChange = function(event) self.looking = event.checked end},

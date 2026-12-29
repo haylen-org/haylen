@@ -51,7 +51,7 @@ function Steps:enter()
         play = true,
         controls = {
             ui.formField{label = 'Time scale', ui.segmentedControl{id = 'scale', items = kScales, selected = '1', onChange = function(event)
-                haylen.setTimeScale(tonumber(event.value))
+                haylen.setTimeScale(tonumber(event.selected))
             end}},
             ui.button{id = 'reset', text = 'Reset the counters', onClick = function()
                 self.counts = {frame = 0, fixedFrame = 0, fixedStep = 0}

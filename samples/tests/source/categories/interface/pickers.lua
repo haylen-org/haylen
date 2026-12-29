@@ -8,7 +8,7 @@ local layout = require('categories.interface.layout')
 local Pickers = haylen.class('Pickers', Test)
 
 Pickers.code = [[
-ui.combo{items = {{id = 'en', text = 'English'}, {id = 'pt-BR', text = 'Português'}}, selected = 'en', onChange = function(event) setLanguage(event.value) end}
+ui.combo{items = {{id = 'en', text = 'English'}, {id = 'pt-BR', text = 'Português'}}, selected = 'en', onChange = function(event) setLanguage(event.selected) end}
 ui.colorField{value = '#FF2E7D32', alpha = false, onChange = function(event) gui:set('flag', {tint = event.value}) end}  -- A white flag takes the tint.
 ui.numberField{value = 12.5, min = 0, max = 40, step = 0.5, decimals = 1}
 ui.slider{value = 30, min = 0, max = 100, step = 10, showValue = true, decimals = 0}]]
@@ -29,7 +29,8 @@ function Pickers:report(name)
         elseif name == 'glass' then
             event.gui:set('glass-preview', {style = {colors = {panel = event.value}}})
         end
-        local value = type(event.value) == 'number' and tostring(event.value) or '"' .. tostring(event.value) .. '"'
+        local picked = event.selected or event.value
+        local value = type(picked) == 'number' and tostring(picked) or '"' .. tostring(picked) .. '"'
         self:set('status', {text = string.format('The %s changed to %s.', name, value)})
     end
 end

@@ -31,7 +31,7 @@ function Redraw:enter()
         focus = 'redraw',
         controls = {
             ui.formField{label = 'Redraw', ui.segmentedControl{id = 'redraw', items = Redraw.modes, selected = self.previous, onChange = function(event)
-                window.setRedraw(event.value)
+                window.setRedraw(event.selected)
             end}},
             ui.button{id = 'slide', text = 'Slide the box', onClick = function() self:slide() end},
             ui.toggle{id = 'dial', text = 'Turn the dial', checked = false, onChange = function(event) self.turning = event.checked end},

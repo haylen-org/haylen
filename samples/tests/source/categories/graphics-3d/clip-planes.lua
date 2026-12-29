@@ -123,9 +123,9 @@ function ClipPlanes:enter()
     self:frame({
         hint = 'Two planes cut the body open, and a cap closes each cut. A body that moves through the cut shows another slice in every frame, and one that turns with its cut keeps the hatching of its caps still. Drag the marker to move the line where the two planes meet. Without its caps the body shows as the hollow shell that its mesh is, and a shadow that stays whole darkens the opening as if nothing was cut. Move the origin of the world far away, and nothing on the screen moves.',
         controls = {
-            ui.formField{label = 'Body', ui.stepper{id = 'subject', items = ClipPlanes.subjects, selected = self.subject, wrap = true, onChange = function(event) self:show(event.value) end}},
-            ui.formField{label = 'Moves', ui.stepper{id = 'motion', items = ClipPlanes.motions, selected = self.motion, wrap = true, onChange = function(event) self:drive(event.value) end}},
-            ui.formField{label = 'Cut', ui.stepper{id = 'cut', items = ClipPlanes.cuts, selected = self.cut, wrap = true, onChange = function(event) self:pick(event.value) end}},
+            ui.formField{label = 'Body', ui.stepper{id = 'subject', items = ClipPlanes.subjects, selected = self.subject, wrap = true, onChange = function(event) self:show(event.selected) end}},
+            ui.formField{label = 'Moves', ui.stepper{id = 'motion', items = ClipPlanes.motions, selected = self.motion, wrap = true, onChange = function(event) self:drive(event.selected) end}},
+            ui.formField{label = 'Cut', ui.stepper{id = 'cut', items = ClipPlanes.cuts, selected = self.cut, wrap = true, onChange = function(event) self:pick(event.selected) end}},
             ui.toggle{id = 'caps', text = 'Caps close the cut', checked = true, onChange = function(event) self:close(event.checked) end},
             ui.toggle{id = 'shadows', text = 'The shadow follows the cut', checked = true, onChange = function(event) self:shade(event.checked) end},
             ui.toggle{id = 'temporal', text = 'Temporal antialiasing', checked = false, onChange = function(event) self:smooth(event.checked) end},

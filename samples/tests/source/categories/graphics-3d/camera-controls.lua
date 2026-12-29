@@ -57,7 +57,7 @@ function CameraControls:enter()
         move = false,
         orbit = {stick = false, triggers = false},
         controls = {
-            ui.formField{label = 'Control', ui.stepper{id = 'control', items = CameraControls.kinds, selected = 'orbit', wrap = true, onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Control', ui.stepper{id = 'control', items = CameraControls.kinds, selected = 'orbit', wrap = true, onChange = function(event) self:choose(event.selected) end}},
             ui.button{id = 'shake', text = 'Shake', onClick = function() self.shake:addTrauma(0.6) end},
         },
     })

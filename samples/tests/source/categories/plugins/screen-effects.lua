@@ -51,8 +51,8 @@ function ScreenEffects:enter()
         hint = 'The ball darkens the floor under it through the occlusions and the contact shadows. Both cameras share the offered effects by name, so tuning the wide occlusion changes every camera that names it. A paused effect stays offered and every camera skips it, and a withdrawn effect leaves the lists of the cameras, since a camera may name only an offered effect.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = ScreenEffects.listItems, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.value) end}},
-            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = ScreenEffects.listItems, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.value) end}},
+            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = ScreenEffects.listItems, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.selected) end}},
+            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = ScreenEffects.listItems, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.selected) end}},
             ui.formField{label = 'Wide occlusion radius in meters', ui.slider{id = 'radius', min = 0.2, max = 3, step = 0.1, value = self.wide.radius, showValue = true, decimals = 1, onChange = function(event) self.wide.radius = event.value end}},
             ui.formField{label = 'Wide occlusion intensity', ui.slider{id = 'intensity', min = 0, max = 3, step = 0.1, value = self.wide.intensity, showValue = true, decimals = 1, onChange = function(event) self.wide.intensity = event.value end}},
             ui.toggle{id = 'paused', text = 'Pause the wide occlusion', checked = false, onChange = function(event) self.offers:setPaused('wideOcclusion', event.checked) end},

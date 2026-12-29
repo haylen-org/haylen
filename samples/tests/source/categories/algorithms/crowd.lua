@@ -36,7 +36,7 @@ function Crowd:enter()
         hint = 'Pick where the people go. Two crowds cross a square without touching each other. With the pointer mode they flock to the pointer, and the sliders weigh the flocking forces on top of the collision avoidance. R or the X button sends them again.',
         code = Crowd.code,
         controls = {
-            ui.formField{label = 'Where the people go', ui.radioGroup{id = 'mode', items = {{id = 'swap', text = 'Swap sides'}, {id = 'circle', text = 'Cross a circle'}, {id = 'pointer', text = 'Follow the pointer'}}, selected = 'swap', onChange = function(event) self:setMode(event.value) end}},
+            ui.formField{label = 'Where the people go', ui.radioGroup{id = 'mode', items = {{id = 'swap', text = 'Swap sides'}, {id = 'circle', text = 'Cross a circle'}, {id = 'pointer', text = 'Follow the pointer'}}, selected = 'swap', onChange = function(event) self:setMode(event.selected) end}},
             ui.formField{label = 'Separation', ui.slider{id = 'separation', value = 0.2, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.separation = event.value end}},
             ui.formField{label = 'Alignment', ui.slider{id = 'alignment', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.alignment = event.value end}},
             ui.formField{label = 'Cohesion', ui.slider{id = 'cohesion', value = 0, min = 0, max = 2, showValue = true, onChange = function(event) self.avoidance.cohesion = event.value end}},

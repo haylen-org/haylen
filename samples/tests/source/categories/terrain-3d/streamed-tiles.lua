@@ -65,7 +65,7 @@ function StreamedTiles:enter()
     self:frame({
         hint = 'The tiles nearest the rover come first, a few in each frame, the yellow ring is the load radius and the red ring the unload radius, so a tile goes only once the rover left it far behind and a tile it turns back to stays. The checker shows where each tile starts, and the hills run across the seams without a step or a crack.',
         controls = {
-            ui.formField{label = 'Radii', ui.stepper{id = 'radii', items = StreamedTiles.radiiItems, selected = 'middle', onChange = function(event) self:stream(StreamedTiles.radii[event.value]) end}},
+            ui.formField{label = 'Radii', ui.stepper{id = 'radii', items = StreamedTiles.radiiItems, selected = 'middle', onChange = function(event) self:stream(StreamedTiles.radii[event.selected]) end}},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = 0, max = 0.4, step = 0.02, value = self.speed, showValue = true, onChange = function(event) self.speed = event.value end}},
         },
         focus = 'radii',

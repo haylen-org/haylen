@@ -55,8 +55,8 @@ function AppAntialiasing:enter()
         hint = 'The turning frame, the posts and the wire show the steps of their edges. The calm method keeps more of each frame the higher its feedback and leaves a trail behind the rolling ball, the crisp method blends more of each pixel into its neighbors the higher its subpixel share, and the sharp method finds fewer edges the higher its threshold. A paused method stays offered, and the camera that names it draws without it.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = AppAntialiasing.methods, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.value) end}},
-            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = AppAntialiasing.methods, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.value) end}},
+            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = AppAntialiasing.methods, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.selected) end}},
+            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = AppAntialiasing.methods, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.selected) end}},
             ui.formField{label = 'Calm feedback', ui.slider{id = 'feedback', min = 0.5, max = 0.98, step = 0.01, value = calm.feedback, showValue = true, decimals = 2, onChange = function(event) calm.feedback = event.value end}},
             ui.formField{label = 'Crisp subpixel share', ui.slider{id = 'subpixel', min = 0, max = 1, step = 0.05, value = crisp.subpixel, showValue = true, decimals = 2, onChange = function(event) crisp.subpixel = event.value end}},
             ui.formField{label = 'Sharp threshold', ui.slider{id = 'threshold', min = 0.02, max = 0.4, step = 0.02, value = sharp.threshold, showValue = true, decimals = 2, onChange = function(event) sharp.threshold = event.value end}},

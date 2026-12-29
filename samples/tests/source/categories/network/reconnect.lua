@@ -32,7 +32,7 @@ function Reconnect:enter()
         content = {ui.row{grow = 1, gap = 24,
             ui.panel{width = 560, align = 'stretch', gap = 12,
                 ui.segmentedControl{id = 'target', accessibilityLabel = 'Service', items = Reconnect.targets, selected = self.target, onChange = function(event)
-                    self.target = event.value
+                    self.target = event.selected
                     self:set('url', {text = services[self.target]})
                 end},
                 ui.label{id = 'url', text = services[self.target], font = 'monospace', color = 'textMuted'},

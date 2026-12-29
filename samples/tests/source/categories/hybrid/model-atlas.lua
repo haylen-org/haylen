@@ -68,8 +68,8 @@ function ModelAtlas:enter()
         code = self:describe(),
         hint = 'The buddies are models of 3D that turn and swing their arms, and the board draws each one as a sprite, so they walk their laps in front of the tree in the middle and behind it. The atlas on the right holds one cell for each model. With their shadows on, the arms and the head of a buddy darken its own body, and its cell keeps more room around it. In the march, fifty sprites show the one cell of one model.',
         controls = {
-            ui.formField{label = 'Buddies that walk', ui.stepper{id = 'count', items = ModelAtlas.counts, selected = '16', wrap = true, onChange = function(event) self:change('count', tonumber(event.value)) end}},
-            ui.formField{label = 'Angle of the camera over the ground', ui.stepper{id = 'angle', items = ModelAtlas.angles, selected = '35', wrap = true, onChange = function(event) self:change('angle', tonumber(event.value)) end}},
+            ui.formField{label = 'Buddies that walk', ui.stepper{id = 'count', items = ModelAtlas.counts, selected = '16', wrap = true, onChange = function(event) self:change('count', tonumber(event.selected)) end}},
+            ui.formField{label = 'Angle of the camera over the ground', ui.stepper{id = 'angle', items = ModelAtlas.angles, selected = '35', wrap = true, onChange = function(event) self:change('angle', tonumber(event.selected)) end}},
             ui.toggle{id = 'march', text = 'March: fifty sprites of one cell', checked = false, onChange = function(event) self:change('marching', event.checked) end},
             ui.toggle{id = 'shadows', text = 'Shadows of the models on themselves', checked = true, onChange = function(event) self:change('shadows', event.checked) end},
             ui.toggle{id = 'paused', text = 'Hold the models still', checked = false, onChange = function(event) self:hold(event.checked) end},

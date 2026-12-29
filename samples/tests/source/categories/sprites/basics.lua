@@ -73,7 +73,7 @@ function Basics:enter()
         hint = 'The yellow cross marks the pivot: the point that sits at the position of a sprite and that rotation turns around.',
         controls = {
             ui.formField{label = 'Pivot', ui.segmentedControl{id = 'pivot', items = Basics.items(Basics.pivots), selected = 'center', onChange = function(event)
-                self.pivot = Basics.find(Basics.pivots, event.value)
+                self.pivot = Basics.find(Basics.pivots, event.selected)
                 self.hero.pivotX, self.hero.pivotY = self.pivot.x, self.pivot.y
             end}},
             ui.toggle{id = 'spin', text = 'Spin', checked = true, onChange = function(event) self.spin = event.checked end},
@@ -88,7 +88,7 @@ function Basics:enter()
             ui.checkbox{id = 'flipHorizontal', text = 'Mirror', onChange = function(event) self.hero.flipHorizontal = event.checked end},
             ui.checkbox{id = 'flipVertical', text = 'Turn upside down', onChange = function(event) self.hero.flipVertical = event.checked end},
             ui.formField{label = 'Tint', ui.segmentedControl{id = 'tint', items = Basics.items(Basics.tints), selected = 'none', onChange = function(event)
-                self.tint = Basics.find(Basics.tints, event.value)
+                self.tint = Basics.find(Basics.tints, event.selected)
                 self.hero.color = self.tint.color
             end}},
             ui.button{id = 'flash', text = 'Flash white', variant = 'primary', align = 'stretch', onClick = function()

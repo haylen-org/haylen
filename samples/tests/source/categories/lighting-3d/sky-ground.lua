@@ -48,7 +48,7 @@ function SkyGround:enter()
         controls = {
             ui.toggle{id = 'lies', text = 'The picture lies on the ground', checked = true, onChange = function(event) self:lay({lies = event.checked}) end},
             ui.formField{label = 'Height the picture was seen from in meters', ui.slider{id = 'height', min = 0.6, max = 4, step = 0.1, decimals = 1, value = self.height, showValue = true, onChange = function(event) self:lay({height = event.value}) end}},
-            ui.formField{label = 'Reach of the ground', ui.stepper{id = 'reach', items = SkyGround.reaches, selected = '17', onChange = function(event) self:lay({reach = tonumber(event.value)}) end}},
+            ui.formField{label = 'Reach of the ground', ui.stepper{id = 'reach', items = SkyGround.reaches, selected = '17', onChange = function(event) self:lay({reach = tonumber(event.selected)}) end}},
         },
         focus = 'lies',
     })

@@ -46,7 +46,7 @@ function Scene3D:enter()
         hint = 'Open pushes the scene of the village, which loads its models behind the loading view and stands them on the plots. Its sails stop while another scene covers it, and its pop takes its world away with every node and light.',
         actions = {navigation.leaveAction},
         controls = {
-            ui.formField{label = 'Transition', ui.stepper{id = 'effect', items = Scene3D.effects, selected = self.effect, wrap = true, onChange = function(event) self.effect = event.value end}},
+            ui.formField{label = 'Transition', ui.stepper{id = 'effect', items = Scene3D.effects, selected = self.effect, wrap = true, onChange = function(event) self.effect = event.selected end}},
             ui.toggle{id = 'auto', text = 'Open by itself', checked = true, onChange = function(event) self.auto = event.checked end},
             ui.button{id = 'open', text = 'Open', onClick = function() self:open() end},
         },

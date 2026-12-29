@@ -39,7 +39,7 @@ function Colors:enter()
     self:frame({
         hint = 'Pick a pair of colors. The top trail blends red, green and blue, the middle one turns the hue around the color wheel, and the bottom one jumps through five shades, which the app blends by a rule of its own.',
         code = kCode,
-        controls = {ui.radioGroup{id = 'pair', items = items, selected = kPairs[1].id, onChange = function(event) self:play(event.value) end}},
+        controls = {ui.radioGroup{id = 'pair', items = items, selected = kPairs[1].id, onChange = function(event) self:play(event.selected) end}},
         focus = 'pair',
     })
     self:play(kPairs[1].id)

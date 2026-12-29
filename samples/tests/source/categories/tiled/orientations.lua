@@ -35,7 +35,7 @@ function Orientations:enter()
         hint = 'Move the pointer over the map to see the cell under it. Q and E or the shoulder buttons switch the map.',
         code = Orientations.code,
         controls = {
-            ui.radioGroup{id = 'map', items = kMaps, selected = 'orthogonal', onChange = function(event) self:show(event.value) end},
+            ui.radioGroup{id = 'map', items = kMaps, selected = 'orthogonal', onChange = function(event) self:show(event.selected) end},
             ui.label{id = 'details', text = '', color = 'textMuted'},
         },
         focus = 'map',

@@ -100,9 +100,9 @@ function Transparency:enter()
         hint = 'The three panes overlap at the same distance and keep one order, blue over green over red, in every frame. Sorted, the violet pane that crosses the amber one lies over it on both sides, and weighted, each pane shows in front on its own side. The glass ball shows its far side through its near side. With its depth first the ghost fades as one solid shape, and without it its arms and head show through its body. Hashed alpha grains the balls and smooths under temporal antialiasing, the mask cuts them at once, and blending mixes them.',
         act = 'Put the ghost where you point',
         controls = {
-            ui.formField{label = 'Fading balls', ui.stepper{id = 'fade', items = Transparency.fades, selected = 'hashed', wrap = true, onChange = function(event) self.balls.alphaMode = event.value end}},
+            ui.formField{label = 'Fading balls', ui.stepper{id = 'fade', items = Transparency.fades, selected = 'hashed', wrap = true, onChange = function(event) self.balls.alphaMode = event.selected end}},
             ui.formField{label = 'Alpha of the balls and the ghost', ui.slider{id = 'alpha', min = 0, max = 1, value = self.alpha, showValue = true, onChange = function(event) self:fade(event.value) end}},
-            ui.formField{label = 'Order', ui.stepper{id = 'order', items = Transparency.orders, selected = 'sorted', wrap = true, onChange = function(event) self:eye().transparency = event.value end}},
+            ui.formField{label = 'Order', ui.stepper{id = 'order', items = Transparency.orders, selected = 'sorted', wrap = true, onChange = function(event) self:eye().transparency = event.selected end}},
             ui.toggle{id = 'prepass', text = 'Depth of the ghost first', checked = true, onChange = function(event) self.ghost.depthWrite = event.checked and 'prepass' or 'auto' end},
             ui.toggle{id = 'sides', text = 'Both sides of the glass ball', checked = true, onChange = function(event) self.glass.doubleSided = event.checked end},
             ui.toggle{id = 'temporal', text = 'Temporal antialiasing', checked = true, onChange = function(event) self:eye().antialiasing = event.checked and 'temporal' or nil end},

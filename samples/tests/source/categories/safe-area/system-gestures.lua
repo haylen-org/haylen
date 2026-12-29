@@ -55,7 +55,7 @@ function SystemGestures:enter()
             ui.scroll{grow = 1, align = 'stretch', ui.column{gap = 24, align = 'stretch',
                 ui.card{gap = 12,
                     ui.sectionTitle{text = 'System gestures'},
-                    ui.segmentedControl{id = 'gestures', accessibilityLabel = 'System gestures', items = SystemGestures.modes, selected = window.systemGestures(), onChange = function(event) window.setSystemGestures(event.value) end},
+                    ui.segmentedControl{id = 'gestures', accessibilityLabel = 'System gestures', items = SystemGestures.modes, selected = window.systemGestures(), onChange = function(event) window.setSystemGestures(event.selected) end},
                     ui.toggle{id = 'navigation-bar', text = 'Navigation bar of Android', checked = window.navigationBarVisible(), onChange = function(event) window.setNavigationBarVisible(event.checked) end},
                 },
                 ui.card{gap = 12, ui.sectionTitle{text = 'Platforms'}, areas.platformTable('What the gestures do', SystemGestures.platforms)},

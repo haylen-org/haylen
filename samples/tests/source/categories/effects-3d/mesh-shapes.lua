@@ -49,8 +49,8 @@ function MeshShapes:enter()
     self:frame({
         hint = 'The particles leave outward from even places on the surface, from anywhere inside the closed mesh, or from the edges where two faces meet at a sharp angle. They start on the mesh as it stands now, so they follow the turn of the gem and every step of the character.',
         controls = {
-            ui.formField{label = 'Mesh', ui.stepper{id = 'mesh', items = MeshShapes.meshes, selected = self.mesh, wrap = true, onChange = function(event) self:pickMesh(event.value) end}},
-            ui.formField{label = 'Particles leave from the', ui.stepper{id = 'place', items = MeshShapes.places, selected = self.place, wrap = true, onChange = function(event) self:pickPlace(event.value) end}},
+            ui.formField{label = 'Mesh', ui.stepper{id = 'mesh', items = MeshShapes.meshes, selected = self.mesh, wrap = true, onChange = function(event) self:pickMesh(event.selected) end}},
+            ui.formField{label = 'Particles leave from the', ui.stepper{id = 'place', items = MeshShapes.places, selected = self.place, wrap = true, onChange = function(event) self:pickPlace(event.selected) end}},
             ui.toggle{id = 'moving', text = 'Mesh moves', checked = true, onChange = function(event) self.moving = event.checked end},
         },
     })

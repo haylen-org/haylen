@@ -134,8 +134,8 @@ function RecycledLists:columns()
         ui.column{grow = 6, gap = 24, align = 'stretch',
             layout.section('Grid and staggered grid with full width headers', {grow = 1,
                 ui.segmentedControl{id = 'tileLayout', accessibilityLabel = 'Layout of the tiles', items = {{id = 'staggered', text = 'Staggered'}, {id = 'grid', text = 'Grid'}}, selected = 'staggered', onChange = function(event)
-                    self.gui:set('tiles', {layout = event.value})
-                    self.last = event.value == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
+                    self.gui:set('tiles', {layout = event.selected})
+                    self.last = event.selected == 'grid' and ' The tiles line up, each line as tall as its tallest tile.' or ' Each tile joins the column that ends first.'
                 end},
                 ui.collection{id = 'tiles', grow = 1, height = layout.room(420), layout = 'staggered', minCellSize = layout.grown(190), gap = 10, selection = 'multiple', types = {
                     header = {template = ui.label{part = 'title', bind = {text = 'title'}, font = 'heading'}, span = 'full', sticky = true, interactive = false},

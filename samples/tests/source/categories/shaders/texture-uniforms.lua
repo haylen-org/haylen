@@ -37,11 +37,11 @@ function TextureUniforms:enter()
         hint = 'Pick the gradient the brightness maps through and the pattern laid over it. The live gradient is a render target drawn every frame.',
         controls = {
             ui.formField{label = 'Gradient texture', ui.radioGroup{id = 'ramp', selected = 'fire', items = {{id = 'fire', text = 'Fire'}, {id = 'ice', text = 'Ice'}, {id = 'toxic', text = 'Toxic'}, {id = 'live', text = 'Live render target'}}, onChange = function(event)
-                self.ramp = event.value
-                self.material:set('ramp_texture', self.ramps[event.value])
+                self.ramp = event.selected
+                self.material:set('ramp_texture', self.ramps[event.selected])
             end}},
             ui.formField{label = 'Pattern texture', ui.radioGroup{id = 'pattern', selected = 'stripes', items = {{id = 'stripes', text = 'Stripes'}, {id = 'noise', text = 'Noise'}, {id = 'none', text = 'None, white'}}, onChange = function(event)
-                self.material:set('pattern_texture', self.patterns[event.value])
+                self.material:set('pattern_texture', self.patterns[event.selected])
             end}},
         },
         focus = 'ramp',

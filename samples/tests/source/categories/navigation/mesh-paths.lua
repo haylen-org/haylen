@@ -54,7 +54,7 @@ function MeshPaths:enter()
         code = self:source(),
         controls = {
             ui.formField{label = 'Agent radius in meters', ui.slider{id = 'radius', min = 0.2, max = 1.2, step = 0.1, value = self.radius, showValue = true, decimals = 1, onChange = function(event) self:setRadius(event.value) end}},
-            ui.formField{label = 'Partition', ui.stepper{id = 'partition', items = MeshPaths.partitions, selected = self.partition, wrap = true, onChange = function(event) self:setPartition(event.value) end}},
+            ui.formField{label = 'Partition', ui.stepper{id = 'partition', items = MeshPaths.partitions, selected = self.partition, wrap = true, onChange = function(event) self:setPartition(event.selected) end}},
             ui.toggle{id = 'surface', text = 'Show the mesh', checked = true, onChange = function(event) self:showSurface(event.checked) end},
         },
     })

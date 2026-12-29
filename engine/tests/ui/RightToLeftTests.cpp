@@ -177,7 +177,7 @@ TEST_F(RightToLeftTest, RunsHorizontalRadioOptionsFromTheRight) {
     ui.frames(2);
     const math::Rect2D group = ui.getBounds(*gui, "speed");
     ui.click({group.getRight() - 10.0F, group.getCenter().y});
-    EXPECT_EQ(ui.findLastEvent("change").value, (core::Json{{"value", "slow"}}));
+    EXPECT_EQ(ui.findLastEvent("change").value, (core::Json{{"selected", "slow"}}));
 }
 
 // The count of a slot stands on a dark pill in its bottom corner on the end side, which is the left one in a right-to-left UI, as far from the edges as on the right in a left-to-right one.

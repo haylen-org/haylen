@@ -36,10 +36,10 @@ function Binaural:enter()
         focus = 'model',
         controls = {
             ui.formField{label = 'Plays', ui.segmentedControl{id = 'model', items = kModels, selected = self.model, onChange = function(event)
-                self.model = event.value
-                self.voice.panningModel = event.value
+                self.model = event.selected
+                self.voice.panningModel = event.selected
             end}},
-            ui.formField{label = 'Path', ui.segmentedControl{id = 'path', items = kPaths, selected = self.path, onChange = function(event) self.path = event.value end}},
+            ui.formField{label = 'Path', ui.segmentedControl{id = 'path', items = kPaths, selected = self.path, onChange = function(event) self.path = event.selected end}},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = 0, max = 3, step = 0.25, value = self.speed, showValue = true, onChange = function(event) self.speed = event.value end}},
         },
     })

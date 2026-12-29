@@ -81,11 +81,11 @@ function Layouts:columns()
                 end},
                 ui.column{gap = 12, align = 'stretch',
                     ui.formField{label = 'Justify', ui.stepper{id = 'justify', items = Layouts.choices(Layouts.justify), selected = self.chosenJustify, onChange = function(event)
-                        self.chosenJustify = event.value
+                        self.chosenJustify = event.selected
                         self:apply()
                     end}},
                     ui.formField{label = 'Align items', ui.stepper{id = 'align', items = Layouts.choices(Layouts.align), selected = self.chosenAlign, onChange = function(event)
-                        self.chosenAlign = event.value
+                        self.chosenAlign = event.selected
                         self:apply()
                     end}},
                 },
@@ -102,7 +102,7 @@ function Layouts:columns()
             layout.section('A row with "wrap"', {grow = 1, ui.row{id = 'tags', wrap = true, gap = 8, lineGap = 12, children = tags}}),
             layout.section('A column with "wrap", "maxItemsPerLine" and "alignLines"', {
                 ui.formField{label = 'Align lines', ui.stepper{id = 'lines', items = Layouts.choices(Layouts.lines), selected = self.chosenLines, onChange = function(event)
-                    self.chosenLines = event.value
+                    self.chosenLines = event.selected
                     self:apply()
                 end}},
                 ui.column{id = 'stacked', wrap = true, height = layout.grown(150), gap = 8, lineGap = 12, maxItemsPerLine = 3, alignLines = self.chosenLines, children = blocks},

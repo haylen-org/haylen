@@ -25,10 +25,10 @@ class SegmentedControl final : public Component {
     struct Changed {
         static constexpr std::string_view kName = "change";
 
-        std::string value;
+        std::string selected;
 
         static void describe(core::TypeBuilder<Changed>& type) {
-            type.name("SegmentedControlChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::value>("value");
+            type.name("SegmentedControlChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::selected>("selected");
         }
     };
 

@@ -57,7 +57,7 @@ function Hits:enter()
         controls = {
             ui.formField{label = 'Hit', ui.radioGroup{id = 'kind', items = kinds, selected = self.kind.id, onChange = function(event)
                 for _, kind in ipairs(Hits.kinds) do
-                    if kind.id == event.value then
+                    if kind.id == event.selected then
                         self.kind = kind
                     end
                 end

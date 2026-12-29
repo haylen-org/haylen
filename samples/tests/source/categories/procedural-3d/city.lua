@@ -61,7 +61,7 @@ function City:enter()
         hint = 'The plan gives the streets, the sidewalks and the lots, and the page raises a building on each lot by its distance from the middle. The wide yellow side of the marked lot is its front.',
         act = 'Mark a lot',
         controls = {
-            ui.formField{label = 'Look at', ui.stepper{id = 'view', items = City.views, selected = self.outlook, wrap = true, onChange = function(event) self.outlook = event.value self:showView() end}},
+            ui.formField{label = 'Look at', ui.stepper{id = 'view', items = City.views, selected = self.outlook, wrap = true, onChange = function(event) self.outlook = event.selected self:showView() end}},
             ui.formField{label = 'How much the streets bend', ui.slider{id = 'irregularity', min = 0, max = 1, step = 0.1, value = self.options.irregularity, showValue = true, onChange = function(event) self:change('irregularity', event.value) end}},
             ui.formField{label = 'Largest lot, in square meters', ui.slider{id = 'lotArea', min = 300, max = 1500, step = 100, value = self.options.lotArea, showValue = true, onChange = function(event) self:change('lotArea', event.value) end}},
             ui.button{id = 'another', text = 'Another city', onClick = function() self.seed = self.seed + 1 self:begin() end},

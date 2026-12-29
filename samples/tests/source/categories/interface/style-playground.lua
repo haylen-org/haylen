@@ -79,7 +79,7 @@ function StylePlayground:controls()
     end
     local function choice(id, label, items)
         return ui.formField{label = label, ui.segmentedControl{id = id, items = items, selected = values[id], onChange = function(event)
-            values[id] = event.value
+            values[id] = event.selected
             self:apply()
         end}}
     end
@@ -89,7 +89,7 @@ function StylePlayground:controls()
     end
     return {
         ui.formField{label = 'State', ui.segmentedControl{id = 'state', items = states, selected = self.state, onChange = function(event)
-            self:show(event.value)
+            self:show(event.selected)
         end}},
         slider('radius', 'Corner radius', 0, 30, 1),
         choice('shape', 'Corner shape', StylePlayground.shapes),

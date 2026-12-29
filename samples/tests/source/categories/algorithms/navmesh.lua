@@ -39,7 +39,7 @@ function NavMesh:enter()
         hint = 'Tap or click to send the adventurer there, or to add and remove crates with the other brushes. The houses come from the first build on worker threads, and each crate rebuilds only the tiles it touches. Paths turn only at corners and skip gaps narrower than the ring around the adventurer. R or the X button builds a new village.',
         code = NavMesh.code,
         controls = {
-            ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'walk', text = 'Walk there'}, {id = 'add', text = 'Add a crate'}, {id = 'remove', text = 'Remove a crate'}}, selected = 'walk', onChange = function(event) self.brush = event.value end}},
+            ui.formField{label = 'Brush', ui.radioGroup{id = 'brush', items = {{id = 'walk', text = 'Walk there'}, {id = 'add', text = 'Add a crate'}, {id = 'remove', text = 'Remove a crate'}}, selected = 'walk', onChange = function(event) self.brush = event.selected end}},
             ui.formField{label = 'Agent radius', ui.slider{id = 'radius', value = 20, min = 0, max = 60, step = 2, showValue = true, decimals = 0, onChange = function(event)
                 self.radius = event.value
                 self:route()

@@ -78,7 +78,7 @@ function LiveLight:enter()
         controls = {
             ui.toggle{id = 'lampOn', text = 'Lamp on', checked = true, onChange = function(event) self:switchLamp(event.checked) end},
             ui.toggle{id = 'doorOpen', text = 'Door open', checked = false, onChange = function(event) self:slide(event.checked) end},
-            ui.formField{label = 'Light of the right view', ui.stepper{id = 'source', items = LiveLight.sources, selected = 'probes', wrap = true, onChange = function(event) self:lightBy(event.value) end}},
+            ui.formField{label = 'Light of the right view', ui.stepper{id = 'source', items = LiveLight.sources, selected = 'probes', wrap = true, onChange = function(event) self:lightBy(event.selected) end}},
             ui.formField{label = 'Light kept by each pass', ui.slider{id = 'hysteresis', min = 0.5, max = 0.98, step = 0.02, value = 0.9, showValue = true, decimals = 2, onChange = function(event) self:keep(event.value) end}},
         },
     })

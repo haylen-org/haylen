@@ -65,7 +65,7 @@ function WorldComfort:enter()
             ui.toggle{id = 'reduce', text = 'Reduce flashes', checked = self.reduces, onChange = function(event) self:choose('reduces', event.checked) end},
             ui.toggle{id = 'calm', text = 'Calm camera', checked = self.calm, onChange = function(event) self:choose('calm', event.checked) end},
             ui.button{id = 'wave', text = 'Send a wave', onClick = function() self.shake:addTrauma(0.8) end},
-            ui.formField{label = 'Seen by', ui.stepper{id = 'vision', items = WorldComfort.visions, selected = self.vision, wrap = true, onChange = function(event) self:choose('vision', event.value) end}},
+            ui.formField{label = 'Seen by', ui.stepper{id = 'vision', items = WorldComfort.visions, selected = self.vision, wrap = true, onChange = function(event) self:choose('vision', event.selected) end}},
             ui.toggle{id = 'correct', text = 'Correct for it', onChange = function(event) self:choose('correct', event.checked) end},
         },
     })

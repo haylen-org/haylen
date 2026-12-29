@@ -45,7 +45,7 @@ function Settings:change(key)
         if event.checked ~= nil then
             self.values[key] = event.checked
         else
-            self.values[key] = event.value
+            self.values[key] = event.selected or event.value
         end
         self:report('The setting "' .. key .. '" changed and is not saved yet.')
     end

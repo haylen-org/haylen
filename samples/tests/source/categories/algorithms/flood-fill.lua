@@ -33,8 +33,8 @@ function FloodFill:enter()
         hint = 'Tap or click with the selected tool. The bucket fills every connected cell of the same color, the regions view numbers each island, and joining islands unites their sets. R or the X button makes new islands.',
         code = FloodFill.code,
         controls = {
-            ui.formField{label = 'Tool', ui.radioGroup{id = 'tool', items = {{id = 'bucket', text = 'Paint bucket'}, {id = 'regions', text = 'Show the regions'}, {id = 'join', text = 'Join two islands'}}, selected = 'bucket', onChange = function(event) self:setTool(event.value) end}},
-            ui.formField{label = 'What the bucket paints', ui.segmentedControl{id = 'color', items = {{id = '2', text = 'Sand'}, {id = '3', text = 'Flowers'}, {id = '4', text = 'Dirt'}}, selected = '2', onChange = function(event) self.color = tonumber(event.value) end}},
+            ui.formField{label = 'Tool', ui.radioGroup{id = 'tool', items = {{id = 'bucket', text = 'Paint bucket'}, {id = 'regions', text = 'Show the regions'}, {id = 'join', text = 'Join two islands'}}, selected = 'bucket', onChange = function(event) self:setTool(event.selected) end}},
+            ui.formField{label = 'What the bucket paints', ui.segmentedControl{id = 'color', items = {{id = '2', text = 'Sand'}, {id = '3', text = 'Flowers'}, {id = '4', text = 'Dirt'}}, selected = '2', onChange = function(event) self.color = tonumber(event.selected) end}},
             ui.checkbox{id = 'diagonal', text = 'Corners connect', onChange = function(event)
                 self.diagonal = event.checked
                 self:analyze()

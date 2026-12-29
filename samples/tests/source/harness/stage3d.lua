@@ -238,7 +238,7 @@ function Stage3D:frame(options)
     stageInput.picks = stageInput.moves and (#stageInput.handles > 0 or stageInput.acts)
     local controls = {}
     if stageInput.picks then
-        controls[1] = ui.formField{label = 'Move', ui.stepper{id = 'stageMoving', items = stageInput:moveItems(), selected = stageInput.moving, wrap = true, onChange = function(event) stageInput:pick(event.value) end}}
+        controls[1] = ui.formField{label = 'Move', ui.stepper{id = 'stageMoving', items = stageInput:moveItems(), selected = stageInput.moving, wrap = true, onChange = function(event) stageInput:pick(event.selected) end}}
     end
     for _, control in ipairs(options.controls or {}) do
         controls[#controls + 1] = control

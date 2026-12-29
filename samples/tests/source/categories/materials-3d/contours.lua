@@ -48,9 +48,9 @@ function Contours:enter()
     self:frame({
         hint = 'Each part draws once more in ink, its back faces moved out along its normals, so the depth of the scene hides and shows the line like any surface. A width in meters thins as the camera moves away, and one in points stays the same.',
         controls = {
-            ui.formField{label = 'Line', ui.stepper{id = 'line', items = Contours.lines, selected = 'medium', wrap = true, onChange = function(event) self:change('line', event.value) end}},
-            ui.formField{label = 'Width in', ui.stepper{id = 'unit', items = Contours.units, selected = 'meters', wrap = true, onChange = function(event) self:change('unit', event.value) end}},
-            ui.formField{label = 'Bands', ui.stepper{id = 'bands', items = Contours.bands, selected = '3', wrap = true, onChange = function(event) self:change('bandCount', tonumber(event.value)) end}},
+            ui.formField{label = 'Line', ui.stepper{id = 'line', items = Contours.lines, selected = 'medium', wrap = true, onChange = function(event) self:change('line', event.selected) end}},
+            ui.formField{label = 'Width in', ui.stepper{id = 'unit', items = Contours.units, selected = 'meters', wrap = true, onChange = function(event) self:change('unit', event.selected) end}},
+            ui.formField{label = 'Bands', ui.stepper{id = 'bands', items = Contours.bands, selected = '3', wrap = true, onChange = function(event) self:change('bandCount', tonumber(event.selected)) end}},
         },
     })
 end

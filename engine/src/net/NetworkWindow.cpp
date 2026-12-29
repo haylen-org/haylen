@@ -126,7 +126,7 @@ ui::CollectionItems::Item NetworkWindow::describe(const PeerWatch::Connection& c
 
 void NetworkWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
     if (const auto* changed = event.as<ui::SegmentedControl::Changed>(); changed != nullptr && event.getId() == "profile") {
-        if (const std::optional<NetworkConditions::Profile> profile = core::EnumNames<NetworkConditions::Profile>::fromName(changed->value)) {
+        if (const std::optional<NetworkConditions::Profile> profile = core::EnumNames<NetworkConditions::Profile>::fromName(changed->selected)) {
             tools.getWatch().setConditions(NetworkConditions::get(*profile));
         }
 

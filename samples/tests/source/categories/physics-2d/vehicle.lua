@@ -41,7 +41,7 @@ function Vehicle:enter()
         hint = 'Drive with D and A, the arrows, the left stick or the triggers, brake with Space, S or the south button, or use the pedals on a touch screen. R or the X button puts the car back on its wheels.',
         controls = {
             ui.radioGroup{id = 'drive', items = {{id = 'rear', text = 'Rear wheel drive'}, {id = 'front', text = 'Front wheel drive'}, {id = 'all', text = 'All wheel drive'}}, selected = 'all', onChange = function(event)
-                self.drive = event.value
+                self.drive = event.selected
                 self:place(self.car.body.x, self.car.body.y - 40)
             end},
             ui.label{text = 'Anti-roll between the axles', font = 'caption', color = 'textMuted'},

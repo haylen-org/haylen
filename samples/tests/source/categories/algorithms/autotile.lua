@@ -43,7 +43,7 @@ function Autotile:enter()
         code = Autotile.code,
         controls = {
             ui.formField{label = 'Tiles', ui.radioGroup{id = 'mode', items = {{id = 'mask4', text = '4-bit masks'}, {id = 'blob', text = '47-tile blob masks'}, {id = 'wang', text = 'Corner Wang set'}}, selected = 'blob', onChange = function(event)
-                self.mode = event.value
+                self.mode = event.selected
                 self:retile()
             end}},
             ui.checkbox{id = 'numbers', text = 'Show the tile numbers', checked = true, onChange = function(event) self.numbers = event.checked end},

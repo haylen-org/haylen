@@ -60,7 +60,7 @@ function TextEditor:controls()
     end
     return {
         ui.formField{label = 'Document', ui.segmentedControl{id = 'document', items = items, selected = self.document, onChange = function(event)
-            self:open(event.value)
+            self:open(event.selected)
         end}},
         ui.formField{label = 'Find', ui.textField{id = 'query', value = self.query, onChange = function(event)
             self.query = event.value

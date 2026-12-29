@@ -48,7 +48,7 @@ function Pause:enter()
             gap = 24,
             ui.label{text = widgets.text('pause.title'), font = 'title', textAlign = 'center', align = 'center'},
             widgets.button('resume', 'pause.resume', function() self:close() end),
-            ui.segmentedControl{id = 'weapon', align = 'stretch', selected = Hud.weaponNames[self.streets.city.arsenal.index], items = Pause.weapons(), onChange = function(event) self:arm(event.value) end},
+            ui.segmentedControl{id = 'weapon', align = 'stretch', selected = Hud.weaponNames[self.streets.city.arsenal.index], items = Pause.weapons(), onChange = function(event) self:arm(event.selected) end},
             widgets.button('map', 'pause.map', function() scene.push(Map(self.streets.city)) end, {variant = 'default'}),
             widgets.button('settings', 'pause.settings', function() scene.push(Settings()) end, {variant = 'default'}),
             widgets.button('quit', 'pause.quit', function()

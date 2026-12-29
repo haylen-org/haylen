@@ -43,8 +43,8 @@ function RawShaders:enter()
     self:frame({
         hint = 'The bands of the hologram scroll up the globe and the two balls melt into one blob and part. The blob casts its shadow, darkens the plinth where it nears it and keeps its outline, while the time held still freezes both.',
         controls = {
-            ui.formField{label = 'Time', ui.stepper{id = 'time', items = RawShaders.times, selected = '1', wrap = true, onChange = function(event) world.timeScale = tonumber(event.value) end}},
-            ui.formField{label = 'Outline', ui.stepper{id = 'outline', items = RawShaders.outlines, selected = 'on', wrap = true, onChange = function(event) self.blob.outline = event.value == 'on' end}},
+            ui.formField{label = 'Time', ui.stepper{id = 'time', items = RawShaders.times, selected = '1', wrap = true, onChange = function(event) world.timeScale = tonumber(event.selected) end}},
+            ui.formField{label = 'Outline', ui.stepper{id = 'outline', items = RawShaders.outlines, selected = 'on', wrap = true, onChange = function(event) self.blob.outline = event.selected == 'on' end}},
         },
     })
 end

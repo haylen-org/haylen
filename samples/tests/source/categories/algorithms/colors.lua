@@ -39,7 +39,7 @@ function Colors:enter()
         code = Colors.code,
         controls = {
             ui.segmentedControl{id = 'picture', accessibilityLabel = 'Picture', items = items, selected = self.picture, onChange = function(event)
-                self.picture = event.value
+                self.picture = event.selected
                 self:analyze()
             end},
             ui.formField{label = 'Cosines across', ui.slider{id = 'columns', min = 1, max = 9, step = 1, value = self.columns, showValue = true, decimals = 0, onChange = function(event)

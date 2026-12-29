@@ -55,7 +55,7 @@ function DebugDrawings:enter()
             ui.checkbox{id = 'physics', text = 'Physics shapes', checked = true, onChange = function(event) debugging.setDrawing('physics2d', event.checked) end},
             ui.checkbox{id = 'bounds', text = 'Sprite bounds', checked = debugging.drawing('bounds2d'), onChange = function(event) debugging.setDrawing('bounds2d', event.checked) end},
             ui.checkbox{id = 'centers', text = 'Centers, drawn by the test', checked = true, onChange = function(event) debugging.setDrawing(DebugDrawings.drawer, event.checked) end},
-            ui.formField{label = 'Statistics', ui.segmentedControl{id = 'stats', items = DebugDrawings.modes, selected = self.mode, onChange = function(event) debugging.setStatsMode(event.value) end}},
+            ui.formField{label = 'Statistics', ui.segmentedControl{id = 'stats', items = DebugDrawings.modes, selected = self.mode, onChange = function(event) debugging.setStatsMode(event.selected) end}},
             ui.button{id = 'reset', text = 'Start over', onClick = function() self:build() end},
         },
         focus = 'physics',

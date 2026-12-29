@@ -64,10 +64,10 @@ function LogarithmicDepth:enter()
     self:frame({
         hint = 'With logarithmic depth the teal band of every pair covers its red panel, from 50 meters to 50 kilometers, whatever the near plane and the gap. Standard depth holds them apart only where the device keeps its depth reversed in floats, and where clip space runs from -1 to 1 it loses the far pairs, the sooner the nearer its near plane and the narrower the gap.',
         controls = {
-            ui.formField{label = 'Depth', ui.stepper{id = 'mode', items = LogarithmicDepth.modes, selected = 'logarithmic', wrap = true, onChange = function(event) self:eye().logarithmicDepth = event.value == 'logarithmic' end}},
-            ui.formField{label = 'Near plane', ui.stepper{id = 'nearPlane', items = LogarithmicDepth.nearPlanes, selected = '0.01', wrap = true, onChange = function(event) self:eye().nearPlane = tonumber(event.value) end}},
+            ui.formField{label = 'Depth', ui.stepper{id = 'mode', items = LogarithmicDepth.modes, selected = 'logarithmic', wrap = true, onChange = function(event) self:eye().logarithmicDepth = event.selected == 'logarithmic' end}},
+            ui.formField{label = 'Near plane', ui.stepper{id = 'nearPlane', items = LogarithmicDepth.nearPlanes, selected = '0.01', wrap = true, onChange = function(event) self:eye().nearPlane = tonumber(event.selected) end}},
             ui.formField{label = 'Gap', ui.stepper{id = 'gap', items = LogarithmicDepth.gaps, selected = '0.5', wrap = true, onChange = function(event)
-                self.gap = tonumber(event.value)
+                self.gap = tonumber(event.selected)
                 self:placeBands()
             end}},
         },

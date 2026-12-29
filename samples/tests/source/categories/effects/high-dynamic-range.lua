@@ -54,7 +54,7 @@ function HighDynamicRange:enter()
         cursor = true,
         controls = {
             ui.toggle{id = 'range', text = 'Half floats in the canvas', checked = self.highDynamicRange, enabled = self.supported, onChange = function(event) self.highDynamicRange = event.checked end},
-            ui.formField{label = 'Tone mapping', ui.combo{id = 'toneMapping', items = HighDynamicRange.toneMappings, selected = self.toneMapping, onChange = function(event) self.toneMapping = event.value end}},
+            ui.formField{label = 'Tone mapping', ui.combo{id = 'toneMapping', items = HighDynamicRange.toneMappings, selected = self.toneMapping, onChange = function(event) self.toneMapping = event.selected end}},
             ui.formField{label = 'Exposure', ui.slider{id = 'exposure', min = 0.25, max = 4, value = self.exposure, showValue = true, onChange = function(event) self.exposure = event.value end}},
             ui.formField{label = 'Bloom strength', ui.slider{id = 'strength', min = 0, max = 1.5, value = self.post.bloomStrength, showValue = true, onChange = function(event) self.post.bloomStrength = event.value end}},
             ui.formField{label = 'Bloom threshold', ui.slider{id = 'threshold', min = 0.5, max = 4, value = self.post.bloomThreshold, showValue = true, onChange = function(event) self.post.bloomThreshold = event.value end}},

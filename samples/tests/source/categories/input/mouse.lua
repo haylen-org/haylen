@@ -54,7 +54,7 @@ function Mouse:enter()
         controls = {
             ui.toggle{id = 'touchAsMouse', text = 'A finger acts as the mouse', checked = input.touchAsMouse(), onChange = function(event) input.setTouchAsMouse(event.checked) end},
             ui.sectionTitle{text = 'Mouse mode'},
-            ui.radioGroup{id = 'mode', items = kModes, selected = 'normal', onChange = function(event) self:setMode(event.value) end},
+            ui.radioGroup{id = 'mode', items = kModes, selected = 'normal', onChange = function(event) self:setMode(event.selected) end},
             ui.label{text = 'A locked mouse stays hidden and reports only its movement, which moves the white crosshair, and a click frees it. With the raw movement it also reports the counts of the device, without the acceleration of the system. A confined mouse stays inside the window.', color = 'textMuted', font = 'caption'},
             ui.button{id = 'aim', text = 'Aim for 4 seconds', onClick = function() self:aim() end},
             ui.button{id = 'reset', text = 'Reset the wheel totals', onClick = function() self.scrollX, self.scrollY = 0, 0 end},

@@ -24,7 +24,7 @@ function PixelDensity:enter()
         focus = 'cap',
         controls = {
             ui.formField{label = 'Pixels in each point', ui.segmentedControl{id = 'cap', items = PixelDensity.caps, selected = string.format('%g', self.previous), onChange = function(event)
-                window.setMaxPixelDensity(tonumber(event.value))
+                window.setMaxPixelDensity(tonumber(event.selected))
             end}},
         },
     }

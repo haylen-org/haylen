@@ -49,10 +49,10 @@ function Digging:enter()
         hint = 'Dig cuts a ball out of the rock, Pile up adds one and Paint only colors the surface. The blend rounds the seam between the ball and the rock. Surface nets give even triangles with soft edges, and marching cubes keep every detail of the solid.',
         act = 'Change the rock under the pointer',
         controls = {
-            ui.formField{label = 'Tool', ui.stepper{id = 'tool', items = Digging.tools, selected = self.edit.operation, onChange = function(event) self.edit.operation = event.value end}},
+            ui.formField{label = 'Tool', ui.stepper{id = 'tool', items = Digging.tools, selected = self.edit.operation, onChange = function(event) self.edit.operation = event.selected end}},
             ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.3, max = 1.5, step = 0.1, value = self.edit.radius, showValue = true, onChange = function(event) self.edit.radius = event.value end}},
             ui.formField{label = 'Blend in meters', ui.slider{id = 'blend', min = 0, max = 0.8, step = 0.1, value = self.edit.blend, showValue = true, onChange = function(event) self.edit.blend = event.value end}},
-            ui.formField{label = 'Method', ui.stepper{id = 'method', items = Digging.methods, selected = self.method, onChange = function(event) self:setMethod(event.value) end}},
+            ui.formField{label = 'Method', ui.stepper{id = 'method', items = Digging.methods, selected = self.method, onChange = function(event) self:setMethod(event.selected) end}},
             ui.button{id = 'restart', text = 'New rock', onClick = function() self:restart() end},
         },
     })

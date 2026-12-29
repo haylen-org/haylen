@@ -31,7 +31,7 @@ function MaterialFiles:enter()
         hint = 'The script never changes a value of the material, it only loads another file. In development, a saved file changes the teapot at once.',
         act = 'Show the next file',
         controls = {
-            ui.formField{label = 'File', ui.stepper{id = 'file', items = MaterialFiles.files, selected = self.looks[1].id, wrap = true, onChange = function(event) self:showFile(event.value) end}},
+            ui.formField{label = 'File', ui.stepper{id = 'file', items = MaterialFiles.files, selected = self.looks[1].id, wrap = true, onChange = function(event) self:showFile(event.selected) end}},
         },
     })
 end

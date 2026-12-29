@@ -44,7 +44,7 @@ function Resizable:enter()
         hint = 'Drag with the mouse or a finger on the play area, or with the right stick and the right trigger. The arrows, WASD, the directional pad and the left stick resize the panel.',
         play = true,
         controls = {
-            ui.formField{label = 'Fill', ui.segmentedControl{id = 'fill', items = Resizable.fills, selected = 'stretch', onChange = function(event) self.slice.fill = event.value end}},
+            ui.formField{label = 'Fill', ui.segmentedControl{id = 'fill', items = Resizable.fills, selected = 'stretch', onChange = function(event) self.slice.fill = event.selected end}},
             ui.formField{label = 'Border scale', ui.slider{id = 'scale', min = 0.5, max = 2, value = 1, step = 0.1, showValue = true, onChange = function(event) self.scale = event.value end}},
             ui.button{id = 'reset', text = 'Reset', onClick = function() self:center() end},
         },

@@ -11,7 +11,7 @@ Choices.code = [[
 ui.checkbox{text = 'Show hints', checked = true, onChange = function(event) hints = event.checked end}
 ui.toggle{text = 'Music', checked = true, onChange = function(event) music = event.checked end}
 ui.radioGroup{items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = 'normal',
-    onChange = function(event) difficulty = event.value end}
+    onChange = function(event) difficulty = event.selected end}
 ui.radioGroup{items = {{id = 'left', text = 'Left hand'}, {id = 'right', text = 'Right hand'}}, selected = 'right', horizontal = true}]]
 
 function Choices:init(entry)
@@ -68,7 +68,7 @@ function Choices:change(key)
         if event.checked ~= nil then
             self.values[key] = event.checked
         else
-            self.values[key] = event.value
+            self.values[key] = event.selected
         end
         local values = self.values
         local switch = function(on) return on and 'on' or 'off' end

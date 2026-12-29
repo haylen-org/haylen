@@ -46,10 +46,10 @@ function Lock:enter()
             ui.card{width = 760, align = 'stretch', gap = 12,
                 ui.sectionTitle{text = 'Lock'},
                 ui.segmentedControl{id = 'lock', accessibilityLabel = 'Lock', items = {{id = 'portrait', text = 'Portrait'}, {id = 'landscape', text = 'Landscape'}, {id = 'any', text = 'Any'}}, selected = self.lock, onChange = function(event)
-                    self.lock = event.value
+                    self.lock = event.selected
                     self.answer = 'The system has not answered yet.'
                     haylen.spawn(function()
-                        local _, refusal = window.lockOrientationAsync(event.value):await()
+                        local _, refusal = window.lockOrientationAsync(event.selected):await()
                         self.answer = refusal or 'The system took the lock.'
                     end, {owner = self})
                     self:turnPhone()

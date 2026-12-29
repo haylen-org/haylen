@@ -74,9 +74,9 @@ function Animators:enter()
         act = 'Pick the robot there',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Clip of the picked robot', ui.stepper{id = 'clip', items = Animators.clipItems, selected = 'wave', wrap = true, onChange = function(event) self:setClip(event.value) end}},
+            ui.formField{label = 'Clip of the picked robot', ui.stepper{id = 'clip', items = Animators.clipItems, selected = 'wave', wrap = true, onChange = function(event) self:setClip(event.selected) end}},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = -2, max = 2, step = 0.25, value = 1, showValue = true, onChange = function(event) self.selected.animator.speed = event.value end}},
-            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Animators.loops, selected = 'loop', wrap = true, onChange = function(event) self.selected.animator.loop = event.value end}},
+            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Animators.loops, selected = 'loop', wrap = true, onChange = function(event) self.selected.animator.loop = event.selected end}},
             ui.toggle{id = 'paused', text = 'Paused', checked = false, onChange = function(event) self.selected.animator.paused = event.checked end},
             ui.button{id = 'clone', text = 'Clone the picked robot', onClick = function() self:cloneSelected() end},
         },

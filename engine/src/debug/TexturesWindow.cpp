@@ -290,16 +290,16 @@ void TexturesWindow::draw(ui::Gui& gui, const graphics::Texture& texture) {
 void TexturesWindow::hear(ui::Gui& gui, const ui::NodeEvent& event) {
     const std::string& id = event.getId();
     if (const auto* picked = event.as<ui::Combo::Changed>(); picked != nullptr && id == "texture") {
-        pick(picked->value);
+        pick(picked->selected);
         return;
     }
 
     if (const auto* segment = event.as<ui::SegmentedControl::Changed>(); segment != nullptr) {
         if (id == "channels") {
-            display.channels = core::EnumNames<graphics::TextureDisplay::Channels>::fromName(segment->value);
+            display.channels = core::EnumNames<graphics::TextureDisplay::Channels>::fromName(segment->selected);
         } else if (id == "face") {
             const int cube = display.place.layer / kFaces;
-            display.place.layer = cube * kFaces + (segment->value.front() - '0');
+            display.place.layer = cube * kFaces + (segment->selected.front() - '0');
         }
 
         controlsChanged = true;

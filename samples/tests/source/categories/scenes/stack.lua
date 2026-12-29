@@ -58,7 +58,7 @@ function Stack:enter()
         code = Stack.code,
         controls = {
             ui.formField{label = 'Transition', ui.combo{id = 'transition', selected = 'slide', items = {{id = 'none', text = 'Instant'}, {id = 'slide', text = 'Slide'}, {id = 'fade', text = 'Fade'}}, onChange = function(event)
-                self.transition = Stack.transitions[event.value]
+                self.transition = Stack.transitions[event.selected]
             end}},
             self:operation('push', 'Push', function() scene.push(self:card(), self:arrival()) end),
             self:operation('pop', 'Pop', function() if scene.size() > self.depth then scene.pop(self.transition.leave) end end),

@@ -88,7 +88,7 @@ function Finding:enter()
         code = self:source(),
         overlay = {ui.panel{id = 'foundPanel', anchor = 'topLeft', anchorTo = 'parent', margin = 16, padding = {10, 14}, ui.richText{id = 'found', text = self:foundText(), font = 'monospace', wrap = false}}},
         controls = {
-            ui.formField{label = 'Find the tag', ui.stepper{id = 'tag', items = Finding.tagItems, selected = self.tag, wrap = true, onChange = function(event) self:stopTour() self:setTag(event.value) end}},
+            ui.formField{label = 'Find the tag', ui.stepper{id = 'tag', items = Finding.tagItems, selected = self.tag, wrap = true, onChange = function(event) self:stopTour() self:setTag(event.selected) end}},
             ui.button{id = 'water', text = 'Water the picked plant', onClick = function() self:stopTour() self:water() end},
             ui.button{id = 'pull', text = 'Pull out the picked plant', onClick = function() self:stopTour() self:pull() end},
             ui.toggle{id = 'bed', text = 'Bed B is on', checked = true, onChange = function(event) self:stopTour() self:setBed(event.checked) end},

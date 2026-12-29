@@ -62,8 +62,8 @@ function LinesAndPoints:enter()
         act = 'Find a line or a point',
         controls = {
             ui.formField{label = 'Width of the chart', ui.slider{id = 'width', min = 1, max = 24, step = 1, value = LinesAndPoints.width, showValue = true, onChange = function(event) self:styleChart({width = event.value}) end}},
-            ui.formField{label = 'Joints', ui.stepper{id = 'join', items = LinesAndPoints.joins, selected = 'round', wrap = true, onChange = function(event) self:styleChart({join = event.value}) end}},
-            ui.formField{label = 'Ends', ui.stepper{id = 'cap', items = LinesAndPoints.caps, selected = 'round', wrap = true, onChange = function(event) self:styleChart({cap = event.value}) end}},
+            ui.formField{label = 'Joints', ui.stepper{id = 'join', items = LinesAndPoints.joins, selected = 'round', wrap = true, onChange = function(event) self:styleChart({join = event.selected}) end}},
+            ui.formField{label = 'Ends', ui.stepper{id = 'cap', items = LinesAndPoints.caps, selected = 'round', wrap = true, onChange = function(event) self:styleChart({cap = event.selected}) end}},
             ui.toggle{id = 'dashes', text = 'Dash the chart', onChange = function(event) self:styleChart({dashed = event.checked}) end},
             ui.toggle{id = 'meters', text = 'Width in meters', onChange = function(event) self:styleChart({inMeters = event.checked}) end},
         },

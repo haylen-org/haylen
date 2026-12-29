@@ -50,8 +50,8 @@ function Particles:enter()
     self:frame({
         hint = 'The sparks brighten what lies behind them and fall back, the smoke meets the plinth without a hard line while soft and cuts into it when hard, the trail of the comet faces the camera as it circles, and the tire marks lie flat and fade behind the kart.',
         controls = {
-            ui.formField{label = 'Smoke', ui.stepper{id = 'smoke', items = Particles.softness, selected = '0.6', onChange = function(event) self.fumes:configure({softDistance = tonumber(event.value)}) end}},
-            ui.formField{label = 'Sparks', ui.stepper{id = 'sparks', items = Particles.modes, selected = 'stream', onChange = function(event) self:fire(event.value) end}},
+            ui.formField{label = 'Smoke', ui.stepper{id = 'smoke', items = Particles.softness, selected = '0.6', onChange = function(event) self.fumes:configure({softDistance = tonumber(event.selected)}) end}},
+            ui.formField{label = 'Sparks', ui.stepper{id = 'sparks', items = Particles.modes, selected = 'stream', onChange = function(event) self:fire(event.selected) end}},
         },
     })
 end

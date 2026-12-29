@@ -56,7 +56,7 @@ function Sign:frame(actions)
         ui.label{text = 'Who lives here', font = 'heading', wrap = false},
         ui.row{justify = 'spaceBetween', children = faces},
         ui.label{text = 'Lift the land, hold the cloud, move the sun and take a seed.', color = 'textMuted', grow = 1},
-        ui.segmentedControl{id = 'turning', items = {{id = 'snap', text = 'Turn in steps'}, {id = 'smooth', text = 'Smoothly'}}, selected = 'snap', accessibilityLabel = 'Turning', onChange = function(event) actions.setTurning(event.value) end},
+        ui.segmentedControl{id = 'turning', items = {{id = 'snap', text = 'Turn in steps'}, {id = 'smooth', text = 'Smoothly'}}, selected = 'snap', accessibilityLabel = 'Turning', onChange = function(event) actions.setTurning(event.selected) end},
         ui.toggle{id = 'seated', text = 'I am sitting', onChange = function(event) actions.setSeated(event.checked) end},
         ui.button{id = 'move', text = 'Move the island', onClick = function() actions.move() end},
         ui.button{id = 'leave', text = 'Leave', variant = 'primary', onClick = function() actions.leave() end},

@@ -38,7 +38,7 @@ function StencilLens:enter()
     self:frame({
         hint = 'The glass draws first and writes 1 to the stencil of the pixels it covers, and nothing else. The paper then draws only where its comparison with the stencil passes, so the duck and the inside of the box show through the hole.',
         controls = {
-            ui.formField{label = 'The lens', ui.stepper{id = 'look', items = StencilLens.looks, selected = 'notEqual', wrap = true, onChange = function(event) self:show(event.value) end}},
+            ui.formField{label = 'The lens', ui.stepper{id = 'look', items = StencilLens.looks, selected = 'notEqual', wrap = true, onChange = function(event) self:show(event.selected) end}},
         },
     })
 end

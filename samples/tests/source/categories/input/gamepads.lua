@@ -65,7 +65,7 @@ function Gamepads:enter()
                 input.setGamepadDeadzone(event.value)
             end}},
             ui.label{text = 'Movement inside the dead zone reads 0 and does not make the gamepad the last device. The rest is rescaled to the full range, and sticks apply it to their radius, which keeps diagonals smooth.', color = 'textMuted', font = 'caption'},
-            ui.formField{label = 'Labels of the gamepad in hand', ui.combo{id = 'labels', items = kChoices, selected = 'system', onChange = function(event) self:mapLabels(event.value) end}},
+            ui.formField{label = 'Labels of the gamepad in hand', ui.combo{id = 'labels', items = kChoices, selected = 'system', onChange = function(event) self:mapLabels(event.selected) end}},
             ui.label{text = 'Rumble every connected gamepad', font = 'caption', color = 'textMuted'},
             ui.column{gap = 8, alignItems = 'stretch', children = self:rumbleButtons()},
         },

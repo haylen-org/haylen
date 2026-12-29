@@ -43,7 +43,7 @@ function Seeking:enter()
         hint = 'Jump to the end and back to the start, and watch how long the sound takes to play on.',
         focus = 'end',
         controls = {
-            ui.formField{label = 'Format', ui.segmentedControl{id = 'format', items = sounds.items(kFormats), selected = self.format.id, onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Format', ui.segmentedControl{id = 'format', items = sounds.items(kFormats), selected = self.format.id, onChange = function(event) self:choose(event.selected) end}},
             ui.button{id = 'end', text = 'Jump near the end', variant = 'primary', onClick = function() self:jump(self.track.duration - 8) end},
             ui.button{id = 'start', text = 'Jump near the start', variant = 'primary', onClick = function() self:jump(2) end},
             ui.grid{columns = 2, gap = 12, alignItems = 'stretch',

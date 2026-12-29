@@ -23,13 +23,13 @@ namespace haylen::ui {
 class Tabs final : public Component {
   public:
     // The tab that the person picked.
-    struct Selected {
-        static constexpr std::string_view kName = "select";
+    struct Changed {
+        static constexpr std::string_view kName = "change";
 
-        std::string item;
+        std::string selected;
 
-        static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("TabsSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+        static void describe(core::TypeBuilder<Changed>& type) {
+            type.name("TabsChanged").category(core::TypeDescriptor::Category::Event).field<&Changed::selected>("selected");
         }
     };
 

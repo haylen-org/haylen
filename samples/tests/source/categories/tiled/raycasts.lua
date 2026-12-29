@@ -30,7 +30,7 @@ function Raycasts:enter()
         hint = 'The ray aims at the pointer, and tapping or clicking moves the eye. Tile hits show the cell and its tile, object hits the name of the object. R or the X button puts the eye back.',
         code = Raycasts.code,
         controls = {
-            ui.radioGroup{id = 'mode', items = {{id = 'single', text = 'One ray'}, {id = 'fan', text = 'A fan of rays'}}, selected = 'single', onChange = function(event) self.mode = event.value end},
+            ui.radioGroup{id = 'mode', items = {{id = 'single', text = 'One ray'}, {id = 'fan', text = 'A fan of rays'}}, selected = 'single', onChange = function(event) self.mode = event.selected end},
             ui.checkbox{id = 'water', text = 'Water stops rays', onChange = function(event) self.waterBlocks = event.checked end},
             ui.checkbox{id = 'fences', text = 'Fences stop rays', checked = true, onChange = function(event) self.fencesBlock = event.checked end},
         },

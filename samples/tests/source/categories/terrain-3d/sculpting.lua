@@ -35,7 +35,7 @@ function Sculpting:enter()
         hint = 'Raise piles the ground up under the brush, Lower digs it out, Smooth rounds off what the brush covers and Flatten pulls it toward the height where the brush lands. A falloff of 0 cuts a hard step, and a falloff of 1 fades the whole stroke into the ground around it. Undo and Redo bring the samples back as they were.',
         act = 'Sculpt the ground under the brush',
         controls = {
-            ui.formField{label = 'Brush', ui.stepper{id = 'brush', items = Sculpting.brushes, selected = 'raise', onChange = function(event) self.brush.kind = event.value end}},
+            ui.formField{label = 'Brush', ui.stepper{id = 'brush', items = Sculpting.brushes, selected = 'raise', onChange = function(event) self.brush.kind = event.selected end}},
             ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.5, max = 4, step = 0.1, value = 1.5, showValue = true, onChange = function(event) self.brush.radius = event.value end}},
             ui.formField{label = 'Strength', ui.slider{id = 'strength', min = 0.05, max = 1, step = 0.05, value = 0.4, showValue = true, onChange = function(event) self.brush.strength = event.value end}},
             ui.formField{label = 'Falloff', ui.slider{id = 'falloff', min = 0, max = 1, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self.brush.falloff = event.value end}},

@@ -52,7 +52,7 @@ function Actions:enter()
                 input.setPressThreshold(event.value)
             end}},
             ui.formField{label = 'Gamepad the bindings read', ui.segmentedControl{id = 'pad', items = kIndices, selected = 'all', onChange = function(event)
-                self:readGamepad(tonumber(event.value))
+                self:readGamepad(tonumber(event.selected))
             end}},
             ui.formField{label = 'Touch controls', ui.toggle{id = 'touchOnly', text = 'Only after a touch', checked = true, onChange = function(event)
                 for _, id in ipairs({'stick', 'jump', 'dash'}) do

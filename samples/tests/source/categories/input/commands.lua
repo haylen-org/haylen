@@ -69,7 +69,7 @@ function Commands:enter()
         play = true,
         controls = {
             ui.formField{label = 'Facing', ui.segmentedControl{id = 'facing', items = kFacings, selected = '1', onChange = function(event)
-                input.actions().facing = tonumber(event.value)
+                input.actions().facing = tonumber(event.selected)
             end}},
             ui.formField{label = 'Hit stop', ui.toggle{id = 'frozen', text = 'Freeze the buffers', onChange = function(event)
                 input.actions().frozen = event.checked

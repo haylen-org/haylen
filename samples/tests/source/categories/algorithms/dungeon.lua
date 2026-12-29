@@ -35,7 +35,7 @@ function Dungeon:enter()
         hint = 'Pick a method and room sizes. The lines join the rooms the corridors connect, so every room reaches every other one, and the runner crosses from the fire of the first room to the treasure of the last. R or the X button takes a new seed.',
         code = self:describe(),
         controls = {
-            ui.formField{label = 'Rooms', ui.radioGroup{id = 'method', items = {{id = 'bsp', text = 'Binary space partitioning'}, {id = 'placement', text = 'Random placement'}}, selected = 'bsp', onChange = function(event) self:change('method', event.value) end}},
+            ui.formField{label = 'Rooms', ui.radioGroup{id = 'method', items = {{id = 'bsp', text = 'Binary space partitioning'}, {id = 'placement', text = 'Random placement'}}, selected = 'bsp', onChange = function(event) self:change('method', event.selected) end}},
             ui.formField{label = 'Largest room side', ui.slider{id = 'size', value = 8, min = 6, max = 14, step = 1, showValue = true, decimals = 0, onChange = function(event) self:change('size', event.value) end}},
             ui.checkbox{id = 'links', text = 'Show the connections', checked = true, onChange = function(event) self.showLinks = event.checked end},
             ui.button{id = 'seed', text = 'New seed', onClick = function() self:change('seed', self.options.seed + 1) end},

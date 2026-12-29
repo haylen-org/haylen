@@ -80,7 +80,7 @@ function Dissolve:enter()
             end}},
             ui.formField{label = 'Edge color', ui.combo{id = 'color', items = colors, selected = Dissolve.edgeColors[1].id, onChange = function(event)
                 for _, edge in ipairs(Dissolve.edgeColors) do
-                    if edge.id == event.value then
+                    if edge.id == event.selected then
                         self:configure('dissolveColor', edge.color)
                     end
                 end

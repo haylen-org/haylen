@@ -97,12 +97,12 @@ function Shadows:enter()
         act = 'Put a crate on the plinth',
         controls = {
             ui.row{gap = 12, wrap = true, children = toggles},
-            ui.formField{label = 'Shadow method', ui.stepper{id = 'shadowMethod', items = Shadows.methods, selected = 'map', onChange = function(event) self:setMethod(event.value) end}},
+            ui.formField{label = 'Shadow method', ui.stepper{id = 'shadowMethod', items = Shadows.methods, selected = 'map', onChange = function(event) self:setMethod(event.selected) end}},
             ui.formField{label = 'Glass ball', ui.stepper{id = 'glass', items = Shadows.glasses, selected = 'caustics', onChange = function(event)
-                self.glassLook = event.value
+                self.glassLook = event.selected
                 self:showGlass()
             end}},
-            ui.formField{label = 'Cascades', ui.stepper{id = 'cascades', items = Shadows.cascades, selected = '4', onChange = function(event) self.lights.sun.shadowCascades = tonumber(event.value) end}},
+            ui.formField{label = 'Cascades', ui.stepper{id = 'cascades', items = Shadows.cascades, selected = '4', onChange = function(event) self.lights.sun.shadowCascades = tonumber(event.selected) end}},
             ui.formField{label = 'Cascade split', ui.slider{id = 'cascadeSplit', min = 0, max = 1, step = 0.05, value = 0.75, showValue = true, decimals = 2, onChange = function(event) self.lights.sun.shadowCascadeSplit = event.value end}},
             ui.formField{label = 'Cascade blend', ui.slider{id = 'cascadeBlend', min = 0, max = 1, step = 0.05, value = 0.1, showValue = true, decimals = 2, onChange = function(event) self.lights.sun.shadowCascadeBlend = event.value end}},
             ui.toggle{id = 'plinthShadows', text = 'Shadows fall on the plinth', checked = true, onChange = function(event) self.plinth.receivesShadows = event.checked end},

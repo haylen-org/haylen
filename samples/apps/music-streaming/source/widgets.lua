@@ -129,7 +129,7 @@ function PickPlaylist:build()
         ui.label{text = 'Add to a playlist', font = 'heading'},
         ui.label{text = 'Add ' .. self.track.name .. ' to a playlist.', color = 'textMuted'},
         ui.radioGroup{id = 'playlistChoice', items = items, selected = items[1].id, autofocus = true, onChange = function(event)
-            self.chosen = event.value
+            self.chosen = event.selected
         end},
         ui.row{gap = space.s,
             ui.button{id = 'cancel', text = 'Cancel', grow = 1, onClick = function() self.presentation:dismiss() end},

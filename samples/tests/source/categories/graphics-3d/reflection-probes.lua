@@ -76,7 +76,7 @@ function ReflectionProbes:enter()
                 self:placeProbes()
             end}},
             ui.formField{label = 'Captures', ui.stepper{id = 'update', items = ReflectionProbes.updates, selected = self.mode, wrap = true, onChange = function(event)
-                self.mode = event.value
+                self.mode = event.selected
                 self:placeProbes()
             end}},
             ui.toggle{id = 'red', text = 'Lamp of the red room', checked = true, onChange = function(event) self:switchLamp('red', event.checked) end},

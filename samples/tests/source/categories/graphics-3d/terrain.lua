@@ -49,8 +49,8 @@ function Terrain:enter()
         hint = 'Grass covers the hills, stones show through the dirt of the path before it covers them, and the cliff keeps its level layers of rock along the axes of the world, while textures from above stretch into long streaks down its face. Repeated tiles show the grid of the pale and dark patches of the grass, and stochastic tiling scatters them. The chunks near the camera gain detail as it swings without cracks between them.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Tiling', ui.stepper{id = 'tiling', items = kTilings, selected = '3', onChange = function(event) self:choose('cell', tonumber(event.value)) end}},
-            ui.formField{label = 'Cliffs', ui.stepper{id = 'cliffs', items = kSlopes, selected = 'axes', onChange = function(event) self:choose('slopes', event.value) end}},
+            ui.formField{label = 'Tiling', ui.stepper{id = 'tiling', items = kTilings, selected = '3', onChange = function(event) self:choose('cell', tonumber(event.selected)) end}},
+            ui.formField{label = 'Cliffs', ui.stepper{id = 'cliffs', items = kSlopes, selected = 'axes', onChange = function(event) self:choose('slopes', event.selected) end}},
         },
         focus = 'tiling',
     })

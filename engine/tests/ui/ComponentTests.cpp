@@ -128,7 +128,7 @@ TEST_F(ComponentTest, ReportsButtonsAndChoices) {
 
     const math::Rect2D level = getBounds(*gui, "level");
     click({level.x + 20.0F, level.y + level.height * 0.75F});
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"value", "hard"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"selected", "hard"}}));
     click({level.x + 20.0F, level.y + level.height * 0.75F});
 
     const math::Rect2D tag = getBounds(*gui, "tag");
@@ -216,7 +216,7 @@ TEST_F(ComponentTest, SelectsInContainersAndCollections) {
     const math::Rect2D tabs = getBounds(*gui, "tabs");
     const float tab = Typography::measure(getUi().getContext(), Theme::Font::Button, "Same").x + getUi().getTheme().getMetric(Theme::Metric::TabPaddingX) * 2.0F;
     click({tabs.x + tab * 1.5F, tabs.y + 10.0F});
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "two"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"selected", "two"}}));
 
     const math::Rect2D list = getBounds(*gui, "list");
     click({list.getCenter().x, list.y + row * 1.5F});
@@ -244,7 +244,7 @@ TEST_F(ComponentTest, SelectsInContainersAndCollections) {
     frames(2);
     EXPECT_EQ(getLastEvent().name, "resize");
     EXPECT_LT(getLastEvent().value.at("sizes").at(0).get<double>(), 0.4);
-    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"tabs:select", "list:select", "tree:toggle", "tree:select", "table:select", "split:resize"}));
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"tabs:change", "list:select", "tree:toggle", "tree:select", "table:select", "split:resize"}));
 
     for (const double width : {std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN(), 1e300}) {
         core::Json columns = core::Json::array();
@@ -274,7 +274,7 @@ TEST_F(ComponentTest, RunsDialogsAndPopups) {
     const math::Rect2D size = getBounds(*gui, "size");
     click(size.getCenter());
     click({size.x + padding + 20.0F, size.getBottom() + 4.0F + padding + item * 0.5F});
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"value", "small"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"selected", "small"}}));
 
     const math::Rect2D menu = getBounds(*gui, "menu");
     click(menu.getCenter());
@@ -871,7 +871,7 @@ TEST_F(ComponentTest, FocusesChipsAndRadioGroups) {
     key(input::Key::Enter);
     frames();
     EXPECT_EQ(getLastEvent().id, "level");
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"value", "hard"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"selected", "hard"}}));
 }
 
 TEST_F(ComponentTest, ShowsTheTextAreaPlaceholderWhileEmpty) {

@@ -53,7 +53,7 @@ function GameControls:report(name)
             self:set('status', {text = string.format('The %s spans %g to %g.', name, event.low, event.high)})
             return
         end
-        local value = type(event.value) == 'number' and string.format('%g', event.value) or '"' .. event.value .. '"'
+        local value = event.selected and '"' .. event.selected .. '"' or string.format('%g', event.value)
         self:set('status', {text = string.format('The %s changed to %s.', name, value)})
     end
 end

@@ -45,7 +45,7 @@ function Tiles:enter()
         code = self:source(),
         controls = {
             ui.toggle{id = 'bridge', text = 'Bridge over the river', checked = self.bridged, onChange = function(event) self:setBridge(event.checked) end},
-            ui.formField{label = 'Tile size', ui.stepper{id = 'tileSize', items = Tiles.sizes, selected = tostring(self.tileSize), wrap = true, onChange = function(event) self:setTileSize(tonumber(event.value)) end}},
+            ui.formField{label = 'Tile size', ui.stepper{id = 'tileSize', items = Tiles.sizes, selected = tostring(self.tileSize), wrap = true, onChange = function(event) self:setTileSize(tonumber(event.selected)) end}},
             ui.button{id = 'saveLoad', text = 'Save and load the mesh', onClick = function() self:saveAndLoad() end},
         },
     })

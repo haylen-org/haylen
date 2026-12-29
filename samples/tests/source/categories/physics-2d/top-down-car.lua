@@ -47,7 +47,7 @@ function TopDownCar:enter()
         hint = 'Drive with W and S or the triggers, steer with A and D or the left stick, and drift with Space or the south button. Touch screens show pedals. R or the X button puts the car back on the start line.',
         controls = {
             ui.radioGroup{id = 'drive', items = {{id = 'rear', text = 'Rear wheel drive'}, {id = 'front', text = 'Front wheel drive'}, {id = 'all', text = 'All wheel drive'}}, selected = 'rear', onChange = function(event)
-                self.drive = event.value
+                self.drive = event.selected
                 self:place()
             end},
             ui.label{text = 'Grip of the tires', font = 'caption', color = 'textMuted'},

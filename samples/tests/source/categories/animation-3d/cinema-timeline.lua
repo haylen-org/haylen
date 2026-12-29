@@ -105,9 +105,9 @@ function Cinema:enter()
                 ui.button{id = 'stop', text = 'Stop', onClick = function() self:control('stop') end},
             },
             ui.formField{label = 'Time of the sequence (s)', ui.slider{id = 'time', min = 0, max = self.timeline.duration, step = 0.1, value = 0, showValue = true, decimals = 1, onChange = function(event) self:scrub(event.value) end}},
-            ui.formField{label = 'Direction', ui.stepper{id = 'speed', items = Cinema.speedItems, selected = '1', wrap = true, onChange = function(event) self:setSpeed(tonumber(event.value)) end}},
-            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Cinema.loopItems, selected = 'once', wrap = true, onChange = function(event) self:setLoop(event.value) end}},
-            ui.formField{label = 'View', ui.stepper{id = 'view', items = Cinema.viewItems, selected = self.seenFrom, wrap = true, onChange = function(event) self.seenFrom = event.value end}},
+            ui.formField{label = 'Direction', ui.stepper{id = 'speed', items = Cinema.speedItems, selected = '1', wrap = true, onChange = function(event) self:setSpeed(tonumber(event.selected)) end}},
+            ui.formField{label = 'Loop', ui.stepper{id = 'loop', items = Cinema.loopItems, selected = 'once', wrap = true, onChange = function(event) self:setLoop(event.selected) end}},
+            ui.formField{label = 'View', ui.stepper{id = 'view', items = Cinema.viewItems, selected = self.seenFrom, wrap = true, onChange = function(event) self.seenFrom = event.selected end}},
         },
     })
 end

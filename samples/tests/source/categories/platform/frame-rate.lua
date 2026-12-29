@@ -31,7 +31,7 @@ function FrameRate:enter()
         focus = 'rate',
         controls = {
             ui.formField{label = 'Frame rate', ui.segmentedControl{id = 'rate', items = FrameRate.rates, selected = tostring(self.previous), onChange = function(event)
-                window.setFrameRate(tonumber(event.value))
+                window.setFrameRate(tonumber(event.selected))
                 self.frames = {}
             end}},
             ui.toggle{id = 'film', text = 'A film asks for 60', onChange = function(event) self:playFilm(event.checked) end},

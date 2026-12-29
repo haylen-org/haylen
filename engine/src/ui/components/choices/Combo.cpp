@@ -69,7 +69,7 @@ void Combo::render(Context& context, const math::Rect2D&) {
         selected = *picked;
         invalidatePaint();
         context.playSound(Theme::Sound::Toggle);
-        context.emit(*this, Changed{.value = selected});
+        context.emit(*this, Changed{.selected = selected});
     }
 }
 

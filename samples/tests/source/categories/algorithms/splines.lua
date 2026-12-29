@@ -31,7 +31,7 @@ function Splines:enter()
         hint = 'Drag the numbered control points to bend the track. The white dots lie at even distances along it. Bezier curves pass through every third point and bend toward the others, and a closed Bezier uses the first six points.',
         code = Splines.code,
         controls = {
-            ui.formField{label = 'Curve', ui.radioGroup{id = 'kind', items = {{id = 'catmullRom', text = 'Catmull-Rom'}, {id = 'bezier', text = 'Bezier'}, {id = 'bSpline', text = 'B-spline'}}, selected = 'catmullRom', onChange = function(event) self:change('kind', event.value) end}},
+            ui.formField{label = 'Curve', ui.radioGroup{id = 'kind', items = {{id = 'catmullRom', text = 'Catmull-Rom'}, {id = 'bezier', text = 'Bezier'}, {id = 'bSpline', text = 'B-spline'}}, selected = 'catmullRom', onChange = function(event) self:change('kind', event.selected) end}},
             ui.checkbox{id = 'closed', text = 'Closed curve', checked = true, onChange = function(event) self:change('closed', event.checked) end},
             ui.formField{label = 'Sample spacing', ui.slider{id = 'spacing', value = 60, min = 20, max = 200, step = 5, showValue = true, decimals = 0, onChange = function(event) self:change('spacing', event.value) end}},
         },

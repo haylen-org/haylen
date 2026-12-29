@@ -34,7 +34,7 @@ function Settings:enter()
                     preferences.set('effects', event.value)
                 end}},
                 ui.settingsRow{label = widgets.text('settings.language'), ui.combo{id = 'language', items = Settings.languages, selected = preferences.get('language'), width = 480, onChange = function(event)
-                    preferences.set('language', event.value)
+                    preferences.set('language', event.selected)
                 end}},
                 ui.settingsRow{label = widgets.text('settings.help'), ui.toggle{id = 'help', checked = preferences.get('help'), onChange = function(event)
                     preferences.set('help', event.checked)

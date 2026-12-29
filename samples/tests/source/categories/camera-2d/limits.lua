@@ -51,8 +51,8 @@ function Limits:enter()
                 self.rig.smoothing = event.checked and 'positionAndLimits' or 'position'
             end},
             ui.formField{label = 'Limits', ui.radioGroup{id = 'size', selected = 'wide', items = {{id = 'wide', text = 'Wider than the view'}, {id = 'narrow', text = 'Narrower, so the view centers'}}, onChange = function(event)
-                self.size = event.value
-                self.camera.limits = Limits.sizes[event.value]
+                self.size = event.selected
+                self.camera.limits = Limits.sizes[event.selected]
             end}},
         },
     }

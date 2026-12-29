@@ -55,8 +55,8 @@ function SurfaceShaders:enter()
     self:frame({
         hint = 'The cracks glow and the crust drifts across the pool and the left ball, which share one material, while the right ball keeps the standard surface. Holding the time still freezes the crust and the heave, and a cold glow leaves dark rock.',
         controls = {
-            ui.formField{label = 'Time', ui.stepper{id = 'time', items = SurfaceShaders.times, selected = '1', wrap = true, onChange = function(event) world.timeScale = tonumber(event.value) end}},
-            ui.formField{label = 'Glow', ui.stepper{id = 'glow', items = SurfaceShaders.glows, selected = '6', wrap = true, onChange = function(event) self.lava:set('lava_glow', {1, 0.3, 0.05, tonumber(event.value)}) end}},
+            ui.formField{label = 'Time', ui.stepper{id = 'time', items = SurfaceShaders.times, selected = '1', wrap = true, onChange = function(event) world.timeScale = tonumber(event.selected) end}},
+            ui.formField{label = 'Glow', ui.stepper{id = 'glow', items = SurfaceShaders.glows, selected = '6', wrap = true, onChange = function(event) self.lava:set('lava_glow', {1, 0.3, 0.05, tonumber(event.selected)}) end}},
         },
     })
 end

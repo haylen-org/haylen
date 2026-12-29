@@ -95,8 +95,8 @@ function Attachments:enter()
         act = 'Walk the puppet there',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Attachments.clipItems, selected = 'march', wrap = true, onChange = function(event) self.animator.clip = event.value end}},
-            ui.formField{label = 'Bone of the flag', ui.stepper{id = 'bone', items = Attachments.boneItems, selected = self.bone, wrap = true, onChange = function(event) self:setBone(event.value) end}},
+            ui.formField{label = 'Clip', ui.stepper{id = 'clip', items = Attachments.clipItems, selected = 'march', wrap = true, onChange = function(event) self.animator.clip = event.selected end}},
+            ui.formField{label = 'Bone of the flag', ui.stepper{id = 'bone', items = Attachments.boneItems, selected = self.bone, wrap = true, onChange = function(event) self:setBone(event.selected) end}},
             ui.formField{label = 'Lift of the flag (m)', ui.slider{id = 'lift', min = -0.3, max = 0.3, step = 0.01, value = 0, showValue = true, decimals = 2, onChange = function(event) self:setOffset(event.value, self.turn) end}},
             ui.formField{label = 'Turn of the flag (degrees)', ui.slider{id = 'turn', min = -180, max = 180, step = 5, value = 0, showValue = true, onChange = function(event) self:setOffset(self.lift, event.value) end}},
             ui.toggle{id = 'hello', text = 'Wave the left hand on a layer', checked = false, onChange = function(event) self:setWaving(event.checked) end},

@@ -43,7 +43,7 @@ function Terrain:enter()
         code = Terrain.code,
         hint = 'Tap, click or hold on the ground with the selected tool. Bombs also push the crates away. R or the X button grows new hills.',
         controls = {
-            ui.radioGroup{id = 'tool', items = {{id = 'bomb', text = 'Bomb'}, {id = 'dig', text = 'Dig with a shovel'}, {id = 'fill', text = 'Fill with a trowel'}}, selected = 'bomb', onChange = function(event) self.tool = event.value end},
+            ui.radioGroup{id = 'tool', items = {{id = 'bomb', text = 'Bomb'}, {id = 'dig', text = 'Dig with a shovel'}, {id = 'fill', text = 'Fill with a trowel'}}, selected = 'bomb', onChange = function(event) self.tool = event.selected end},
             ui.button{id = 'crates', text = 'Drop crates', onClick = function() self:dropCrates() end},
             ui.button{id = 'bombs', text = 'Bomb at random', onClick = function() self:bombAtRandom() end},
             ui.button{id = 'reset', text = 'New hills', onClick = function() self:build() end},

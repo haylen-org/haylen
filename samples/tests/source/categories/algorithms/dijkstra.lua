@@ -35,7 +35,7 @@ function Dijkstra:enter()
         code = Dijkstra.code,
         controls = {
             ui.formField{label = 'Colors of the floor', ui.radioGroup{id = 'view', items = {{id = 'chase', text = 'Distances of the chase'}, {id = 'flee', text = 'Distances of the flight'}, {id = 'none', text = 'No distances'}}, selected = 'chase', onChange = function(event)
-                self.shownMap = event.value
+                self.shownMap = event.selected
                 self:paint()
             end}},
             ui.checkbox{id = 'gold', text = 'The coin pulls the slimes', onChange = function(event)

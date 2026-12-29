@@ -360,7 +360,7 @@ ui.mount(ui.column{
 
 #### ui.tabs(properties)
 
-Tabs show a strip of tabs over the child of the selected tab. Give the node one child per item, in the order of the items. Only the child of the selected tab shows. Picking another tab reports `select`, with the item id as `item`.
+Tabs show a strip of tabs over the child of the selected tab. Give the node one child per item, in the order of the items. Only the child of the selected tab shows. Picking another tab reports `change`, with the item id as `selected`.
 
 Tabs wider than their node scroll sideways with a finger, the wheel and a trackpad. The strip shows no bar and fades along each edge where more tabs follow. The selected tab and the tab with the focus glide into view, or jump there when the system reduces motion.
 
@@ -376,8 +376,8 @@ ui.mount(ui.tabs{
     id = 'journal',
     items = {{id = 'quests', text = 'Quests'}, {id = 'map', text = 'Map'}},
     selected = 'quests',
-    onSelect = function(event)
-        print('Switched ' .. event.id .. ' to ' .. event.item .. '.')
+    onChange = function(event)
+        print('Switched ' .. event.id .. ' to ' .. event.selected .. '.')
     end,
     ui.label{text = 'Find the lighthouse'},
     ui.image{image = 'ui/map.png'},
@@ -874,7 +874,7 @@ end})
 
 #### ui.radioGroup(properties)
 
-A radio group is a set of options of which the player picks one. The labels of a vertical group wrap at its width, like the label of a check box. Picking another option reports `change`, with the item id as `value`. The focus goes to the selected option. The theme `radio` and `radioSelected` surfaces draw the marks when the theme has them.
+A radio group is a set of options of which the player picks one. The labels of a vertical group wrap at its width, like the label of a check box. Picking another option reports `change`, with the item id as `selected`. The focus goes to the selected option. The theme `radio` and `radioSelected` surfaces draw the marks when the theme has them.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -890,14 +890,14 @@ ui.mount(ui.radioGroup{
     selected = 'easy',
     horizontal = true,
     onChange = function(event)
-        print('Difficulty ' .. event.value .. '.')
+        print('Difficulty ' .. event.selected .. '.')
     end,
 })
 ```
 
 #### ui.combo(properties)
 
-A combo is a field that shows the selected item and opens a list of the others. Picking another item reports `change`, with the item id as `value`. The list opens below the field. It opens above instead when the room below is too short for it and the room above is larger. It stays inside the screen, and a list taller than its room scrolls with the wheel, the trackpad, a finger and the focus, without a scroll bar, and fades out along the edges where more items continue. The menus of `menuButton` and `contextMenu` and the popups of `colorField`, `datePicker` and `timePicker` open and scroll the same way.
+A combo is a field that shows the selected item and opens a list of the others. Picking another item reports `change`, with the item id as `selected`. The list opens below the field. It opens above instead when the room below is too short for it and the room above is larger. It stays inside the screen, and a list taller than its room scrolls with the wheel, the trackpad, a finger and the focus, without a scroll bar, and fades out along the edges where more items continue. The menus of `menuButton` and `contextMenu` and the popups of `colorField`, `datePicker` and `timePicker` open and scroll the same way.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -913,14 +913,14 @@ ui.mount(ui.combo{
     items = {{id = 'en', text = 'English'}, {id = 'pt-BR', text = 'Português'}},
     placeholder = 'Language',
     onChange = function(event)
-        print('Language ' .. event.value .. '.')
+        print('Language ' .. event.selected .. '.')
     end,
 })
 ```
 
 #### ui.segmentedControl(properties)
 
-A segmented control is a row of joined segments of which one is selected, such as a switch between views. A click or a tap picks a segment and reports `change`, with the item id as `value`. It takes the focus as a whole. Left and right move the selection and skip disabled segments. Accept moves the selection to the next segment and starts over after the last one. Without a selection, accept picks the first segment that can be picked.
+A segmented control is a row of joined segments of which one is selected, such as a switch between views. A click or a tap picks a segment and reports `change`, with the item id as `selected`. It takes the focus as a whole. Left and right move the selection and skip disabled segments. Accept moves the selection to the next segment and starts over after the last one. Without a selection, accept picks the first segment that can be picked.
 
 The segments fit their labels into the room they get, so every label shows whole:
 
@@ -944,7 +944,7 @@ ui.mount(ui.segmentedControl{
     items = {{id = 'daily', text = 'Daily'}, {id = 'weekly', text = 'Weekly'}, {id = 'all', text = 'All time'}},
     selected = 'daily',
     onChange = function(event)
-        print('Leaderboard ' .. event.value .. '.')
+        print('Leaderboard ' .. event.selected .. '.')
     end,
 })
 ```
@@ -1309,7 +1309,7 @@ end})
 
 #### ui.stepper(properties)
 
-A stepper shows a value between two arrows that step it, the way console settings pick a difficulty. The value is a number or one of a list of options. The arrows are chevrons of two strokes with round ends, like the arrows of combos, carousels, accordions and trees. The arrows are as wide as a control of the theme is high, however tall the stepper is, and give up width on a narrow one, so the value always keeps a quarter of it. A click or a tap on the value moves to the next one. A change reports `change`, with the number or the item id as `value`. It takes the focus as a whole. Left and right step it, and accept moves to the next value, starting over after the last one.
+A stepper shows a value between two arrows that step it, the way console settings pick a difficulty. The value is a number or one of a list of options. The arrows are chevrons of two strokes with round ends, like the arrows of combos, carousels, accordions and trees. The arrows are as wide as a control of the theme is high, however tall the stepper is, and give up width on a narrow one, so the value always keeps a quarter of it. A click or a tap on the value moves to the next one. A change reports `change`, with the number as `value`, or the item id as `selected` for a stepper with items. It takes the focus as a whole. Left and right step it, and accept moves to the next value, starting over after the last one.
 
 The stepper is as wide as its longest option needs, or as the number it shows, `min` and `max` need. An end of more than six digits before the point takes no room, as in a `numberField`.
 
@@ -1334,7 +1334,7 @@ ui.mount(ui.column{
         print('Players ' .. event.value .. '.')
     end},
     ui.stepper{items = {{id = 'easy', text = 'Easy'}, {id = 'normal', text = 'Normal'}, {id = 'hard', text = 'Hard'}}, selected = 'normal', wrap = true, onChange = function(event)
-        print('Difficulty ' .. event.value .. '.')
+        print('Difficulty ' .. event.selected .. '.')
     end},
 })
 ```
@@ -2381,7 +2381,7 @@ gui = ui.mount(ui.column{
     ui.segmentedControl{id = 'channel', selected = 'all', items = {
         {id = 'all', text = 'All'}, {id = 'red', text = 'Red'}, {id = 'green', text = 'Green'}, {id = 'blue', text = 'Blue'}, {id = 'alpha', text = 'Alpha'},
     }, onChange = function(event)
-        gui:set('texture', {channel = event.value})
+        gui:set('texture', {channel = event.selected})
     end},
     ui.label{id = 'where', text = 'Pixel'},
 })

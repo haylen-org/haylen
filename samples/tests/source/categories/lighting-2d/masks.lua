@@ -57,10 +57,10 @@ function Masks:enter()
         controls = {
             ui.formField{label = 'The lamp reaches', ui.column{gap = 8, children = checks}},
             ui.formField{label = 'Lowest layer', ui.combo{id = 'layerMin', items = Masks.layers, selected = '1', onChange = function(event)
-                self:setLayers(tonumber(event.value), math.max(tonumber(event.value), self.lamp.layerMax))
+                self:setLayers(tonumber(event.selected), math.max(tonumber(event.selected), self.lamp.layerMax))
             end}},
             ui.formField{label = 'Highest layer', ui.combo{id = 'layerMax', items = Masks.layers, selected = '2', onChange = function(event)
-                self:setLayers(math.min(tonumber(event.value), self.lamp.layerMin), tonumber(event.value))
+                self:setLayers(math.min(tonumber(event.selected), self.lamp.layerMin), tonumber(event.selected))
             end}},
         },
     }

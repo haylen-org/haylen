@@ -59,7 +59,7 @@ function OwnTools:enter()
                 ui.button{id = 'window', text = 'Open the window of the app', onClick = function() self:openWindow() end},
             }),
             layout.section('A preview of the app', {grow = 1, align = 'stretch',
-                ui.segmentedControl{id = 'files', items = OwnTools.files, selected = OwnTools.files[1].id, onChange = function(event) self:set('preview', {file = event.value}) end},
+                ui.segmentedControl{id = 'files', items = OwnTools.files, selected = OwnTools.files[1].id, onChange = function(event) self:set('preview', {file = event.selected}) end},
                 ui.filePreview{id = 'preview', file = OwnTools.files[1].id, grow = 1, minHeight = 240},
             }),
         }},

@@ -75,7 +75,7 @@ function AmbientOcclusion:enter()
         controls = {
             ui.formField{label = 'Radius in meters', ui.slider{id = 'radius', min = 0.1, max = 1.5, step = 0.05, value = 0.5, showValue = true, onChange = function(event) self.occlusion.radius, self.corners.radius = event.value, event.value end}},
             ui.formField{label = 'Strength', ui.slider{id = 'intensity', min = 0, max = 2, step = 0.1, value = 1, showValue = true, onChange = function(event) self.occlusion.intensity, self.corners.strength = event.value, event.value end}},
-            ui.formField{label = 'Method', ui.stepper{id = 'method', items = AmbientOcclusion.methods, selected = 'horizons', wrap = true, onChange = function(event) self:choose(event.value) end}},
+            ui.formField{label = 'Method', ui.stepper{id = 'method', items = AmbientOcclusion.methods, selected = 'horizons', wrap = true, onChange = function(event) self:choose(event.selected) end}},
         },
     })
 end

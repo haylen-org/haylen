@@ -65,8 +65,8 @@ function LensEffects:enter()
         hint = 'Each camera runs its chain in order on its light. A warm glow after the flares spreads the glow of their ghosts too, and before them it glows only around the lamps and the sun. Both cameras share the offered effects by name, so tuning the warm glow or the flares changes every camera that names them. A paused effect stays offered and every camera skips it, and a withdrawn effect leaves the chains of the cameras.',
         code = self:source(),
         controls = {
-            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = LensEffects.chainItems, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.value) end}},
-            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = LensEffects.chainItems, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.value) end}},
+            ui.formField{label = 'Left camera', ui.stepper{id = 'left', items = LensEffects.chainItems, selected = self.picks[1], wrap = true, onChange = function(event) self:pick(1, event.selected) end}},
+            ui.formField{label = 'Right camera', ui.stepper{id = 'right', items = LensEffects.chainItems, selected = self.picks[2], wrap = true, onChange = function(event) self:pick(2, event.selected) end}},
             ui.formField{label = 'Warm glow intensity', ui.slider{id = 'intensity', min = 0, max = 0.3, step = 0.01, value = self.warm.intensity, showValue = true, decimals = 2, onChange = function(event) self.warm.intensity = event.value end}},
             ui.formField{label = 'Warm glow threshold', ui.slider{id = 'threshold', min = 0, max = 4, step = 0.1, value = self.warm.threshold, showValue = true, decimals = 1, onChange = function(event) self.warm.threshold = event.value end}},
             ui.formField{label = 'Flares intensity', ui.slider{id = 'flares', min = 0, max = 3, step = 0.1, value = self.flares.intensity, showValue = true, decimals = 1, onChange = function(event) self.flares.intensity = event.value end}},

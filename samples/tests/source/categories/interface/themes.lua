@@ -48,7 +48,7 @@ function Themes:nodes()
     local slots = {{id = 'a', accessibilityLabel = 'Sword', image = 'interface/icons/sword.png'}, {id = 'b', accessibilityLabel = 'Apple', image = 'interface/icons/apple.png', count = 3}, {id = 'c', accessibilityLabel = 'Empty slot'}, {id = 'd', accessibilityLabel = 'Gem', image = 'interface/themes/fantasy/icons/gem.png'}}
     return {
         ui.row{wrap = true, gap = 24, ui.label{text = 'Theme', font = 'heading'}, ui.segmentedControl{id = 'theme', accessibilityLabel = 'Theme', width = 720, items = themes, selected = ui.theme(), onChange = function(event)
-            ui.setTheme(event.value)
+            ui.setTheme(event.selected)
             self:describe()
         end}},
         layout.columns{
