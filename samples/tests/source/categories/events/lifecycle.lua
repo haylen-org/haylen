@@ -75,7 +75,7 @@ local kEvents = {
     {'guiUnmounted', 'gui', 'a GUI unmounted'},
     {'gamepadConnected', 'device', 'gamepad $gamepad, "$name", connected'},
     {'gamepadDisconnected', 'device', 'gamepad $gamepad, "$name", disconnected'},
-    {'audioInterrupted', 'device', 'the system took the audio, so every voice paused'},
+    {'audioInterrupted', 'device', 'the system took the audio, so every voice that played paused'},
     {'audioResumed', 'device', 'the system gave the audio back'},
     {'audioRouteChanged', 'device', 'the sound moved to another output'},
     {'systemThemeChanged', 'device', 'the system switched to $theme colors'},

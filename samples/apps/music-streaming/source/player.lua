@@ -89,7 +89,8 @@ function Player.load(startAt)
         audio.stopMusic({fadeOut = 0.25})
         Player.voice = audio.playMusic(sound, {loop = Player.loops(), fade = 0.25, startAt = startAt or 0})
         Player.voiceTrack = track
-        if not Player.playing then
+        -- A song that starts while a call or another app has the sound would play unheard, so it waits at its place for the sound.
+        if not Player.audible() then
             Player.voice:pause()
         end
         Player.changed()
@@ -161,7 +162,7 @@ function Player.setPlaying(playing)
     end
     Player.playing = playing
     if Player.voice then
-        if Player.playing then
+        if Player.audible() then
             Player.voice:play()
         else
             Player.voice:pause()
@@ -340,6 +341,11 @@ end
 
 -- The buttons and the controls show a song as paused while the system keeps the sound, so their play asks for it back.
 events.on('audioInterrupted', Player.changed, {owner = Player})
-events.on('audioResumed', Player.changed, {owner = Player})
+events.on('audioResumed', function()
+    if Player.playing and Player.voice then
+        Player.voice:play()
+    end
+    Player.changed()
+end, {owner = Player})
 
 return Player

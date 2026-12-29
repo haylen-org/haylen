@@ -437,7 +437,7 @@ class Mixer final {
     // Queues an event from any thread for the next update, which emits it through `deviceEventReceived`. The device of the mixer reports its own events, and platform code reports what the device cannot see.
     void reportDeviceEvent(DeviceEvent event);
 
-    // Stops the output and pauses every voice for the interruption, also the voices that start while it lasts. Ending it resumes the voices and opens the device again, which reactivates the iOS audio session and restarts the output unless the app is in the background. When the system refuses the audio, the interruption ends all the same and the output stays unavailable, with one warning in the log. Ending an interruption while the output is unavailable, even without one in progress, tries to open the device again.
+    // Stops the output and pauses every voice for the interruption, while the time of the mix goes on without sound, so a voice that starts while it lasts plays unheard from its start and ends in its time. Ending it resumes the voices that it paused and opens the device again, which reactivates the iOS audio session and restarts the output unless the app is in the background. When the system refuses the audio, the interruption ends all the same and the output stays unavailable, with one warning in the log. Ending an interruption while the output is unavailable, even without one in progress, tries to open the device again.
     void beginInterruption();
     void endInterruption();
     [[nodiscard]] bool isInterrupted() const noexcept;
@@ -469,7 +469,7 @@ class Mixer final {
     // Mixes the next frames into interleaved samples, or silence while the output is stopped. Only a mixer without a device that keeps no time renders this way, which tests and offline tools use.
     void render(std::span<float> samples);
 
-    // Opens a tap on the master bus that holds `capacityFrames` frames between two reads and hears every frame the mix makes from then on, which is what the output plays, its mute included, and nothing while the output is stopped. Several taps hear the same frames. Throws `std::invalid_argument` for a capacity of 0 and `std::length_error` while `kMaxTaps` taps are open.
+    // Opens a tap on the master bus that holds `capacityFrames` frames between two reads and hears every frame the mix makes from then on, which is what the output plays, its mute included, or the mix that plays unheard without an output or during an interruption, and nothing while the output is suspended. Several taps hear the same frames. Throws `std::invalid_argument` for a capacity of 0 and `std::length_error` while `kMaxTaps` taps are open.
     [[nodiscard]] std::shared_ptr<Tap> openTap(std::size_t capacityFrames);
 
     // Reports a bus that `addBus` added, besides one that takes the place of the bus of reloaded code and keeps its volume.

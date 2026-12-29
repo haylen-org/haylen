@@ -53,6 +53,7 @@ void Device::stop() noexcept {
 
     shared->engine.store(nullptr, std::memory_order_release);
     running = false;
+    advancing = false;
 }
 
 void Device::suspend() {
@@ -492,7 +493,8 @@ void Device::disconnect() noexcept {
 // A device that plays other channels than the engine mixes waits until the mix takes its layout.
 void Device::apply() {
     ma_engine* engine = shared->engine.load(std::memory_order_acquire);
-    running = engine != nullptr && !suspended && !interrupted;
+    advancing = engine != nullptr && !suspended;
+    running = advancing && !interrupted;
     const bool matches = connection != nullptr && engine != nullptr && ma_engine_get_channels(engine) == connection->device.playback.channels;
     if (connection == nullptr || running == started || (running && !matches)) {
         return;

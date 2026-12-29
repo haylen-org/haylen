@@ -45,20 +45,22 @@ TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
     EXPECT_EQ(refused.getVoiceCount(), 1U);
     EXPECT_TRUE(refused.isActive(night));
 
-    // No time passes while the app is in the background or an interruption holds the audio, and an interruption that ends while the system still refuses the audio ends all the same.
+    // No time passes while the app is in the background, an interruption pauses the voice once its short fade ended with the block of the mix that it ends in, which is over within the frame, and one that ends while the system still refuses the audio ends all the same.
     const double cursor = refused.getTime(night);
     refused.suspendOutput();
     play(refused, 0.5F);
+    EXPECT_DOUBLE_EQ(refused.getTime(night), cursor);
     refused.resumeOutput();
     refused.beginInterruption();
     play(refused, 0.5F);
-    EXPECT_DOUBLE_EQ(refused.getTime(night), cursor);
+    const double paused = refused.getTime(night);
+    EXPECT_NEAR(paused, cursor, kFrameSeconds);
     refused.endInterruption();
     EXPECT_FALSE(refused.isInterrupted());
     ASSERT_TRUE(settle(refused));
     EXPECT_FALSE(refused.isOutputAvailable());
     play(refused, 0.5F);
-    EXPECT_NEAR(refused.getTime(night), cursor + 0.5F, 0.01F);
+    EXPECT_NEAR(refused.getTime(night), paused + 0.5F, 0.01F);
     EXPECT_EQ(getWarnings().size(), 1U);
 }
 

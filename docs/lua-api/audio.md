@@ -800,7 +800,7 @@ The `sound3d` component of a [3D node](nodes3d.md#components-of-a-node) plays a 
 | `innerAngle`, `outerAngle`, `outerGain`, `outerHighGain` | number | every direction | The cone of the voice, as [cones](#cones) describes. |
 | `doppler` | boolean | `true` | Whether the mixer measures the speed of the node for the Doppler effect. |
 
-A sound that begins while an [interruption](#audiointerrupted) holds the audio waits for its end, as every voice does, and a sound whose node or component goes away stops with the short fade that keeps a stop from clicking.
+A sound that begins while an [interruption](#audiointerrupted) holds the audio plays unheard, as every voice that starts then does, and a sound whose node or component goes away stops with the short fade that keeps a stop from clicking.
 
 A bus that does not exist raises `The audio bus "<bus>" of a "sound3d" component does not exist. Add the bus first or name another one.`, and values that a play or a cone refuses raise the errors of [`audio.play`](#audioplaysound-options) and of the [emitter](#voiceemitter).
 
@@ -1108,7 +1108,7 @@ print(audio.background() and 'The music plays on in the background.' or 'The mus
 
 #### audio.interrupted()
 
-Returns `true` while the system holds the audio, such as during a phone call, an alarm or Siri, or while another Android app has the audio focus. The engine pauses every voice meanwhile, also the voices that start while it lasts, and publishes the [events](#events). An interruption that ends while the system still refuses the audio ends all the same, and the app goes on without an output, as `audio.outputAvailable()` tells.
+Returns `true` while the system holds the audio, such as during a phone call, an alarm or Siri, or while another Android app has the audio focus. The engine pauses the voices that play when it begins, while a voice that starts later [plays unheard](../audio/audio.md#playing-on-without-sound) and ends in its time, and publishes the [events](#events). An interruption that ends while the system still refuses the audio ends all the same, and the app goes on without an output, as `audio.outputAvailable()` tells.
 
 ```lua
 local audio = require('haylen.audio')
@@ -2092,8 +2092,8 @@ The engine publishes these events on [`haylen.events`](events.md). Their listene
 
 | Event | When |
 | --- | --- |
-| `audioInterrupted` | The system took the audio, for a phone call, an alarm, Siri or another Android app with the audio focus. Every voice is paused, and `audio.interrupted()` returns `true`. |
-| `audioResumed` | The interruption ended while the app is active or plays in the background, or the app became active after it ended. The voices resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
+| `audioInterrupted` | The system took the audio, for a phone call, an alarm, Siri or another Android app with the audio focus. Every voice that plays pauses, and `audio.interrupted()` returns `true`. |
+| `audioResumed` | The interruption ended while the app is active or plays in the background, or the app became active after it ended. The voices that it paused resume. The audio session is active again unless the system still refuses it, which `audio.outputAvailable()` tells. |
 | `audioRouteChanged` | The output moved to another device, such as headphones that were unplugged. |
 | `audioUnlocked` | A browser let the output play after the first tap, click or key on the page. |
 | `audioBuffering` | A voice of a [remote sound](../audio/audio.md#remote-sounds) waits for the network with `buffering` set to `true`, or plays again with `false`. Its table holds `voice`, the [`Voice`](#voice), and `buffering`. A voice that ends while it waits tells `false` as it ends. |

@@ -15,6 +15,7 @@
 #include "haylen/audio/OutputProvider.hpp"
 #include "haylen/audio/PlaybackProvider.hpp"
 #include "haylen/audio/SessionClient.hpp"
+#include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -23,6 +24,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/test/FakePlatformAudioSession.hpp"
+#include "runtime/Player.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/ProcessServices.hpp"
 
@@ -128,20 +130,48 @@ TEST_F(AudioInterruptionTest, InterruptionsStopTheOutputUntilTheyEnd) {
     EXPECT_FALSE(mixer.isInterrupted());
 }
 
-// A voice that starts while the system holds the audio waits with the others for the end of the interruption.
-TEST_F(AudioInterruptionTest, VoicesThatStartDuringAnInterruptionWaitForItsEnd) {
+// A game that goes on without sound starts its effects and its music as always, so they play unheard and end in their time, while the voices that played when the interruption began wait where they were.
+TEST_F(AudioInterruptionTest, VoicesThatStartDuringAnInterruptionPlayUnheard) {
+    const Mixer::VoiceId before = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.loop = true});
+    peak(toFrames(0.2F));
     mixer.beginInterruption();
-    const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.loop = true});
-    std::vector<Mixer::BusStats> buses;
-    mixer.readBusStats(buses);
-    EXPECT_EQ(buses[Mixer::kSfx.value].paused, 1U);
-    EXPECT_EQ(peak(256), 0.0F);
+    peak(toFrames(0.05F));
+    const double held = mixer.getTime(before);
+
+    const Mixer::VoiceId effect = mixer.play(makeTone(toFrames(0.1F), 0.25F));
+    const Mixer::VoiceId music = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.loop = true});
+    const Mixer::VoiceId paused = mixer.play(makeTone(toFrames(1.0F), 0.25F), {.loop = true});
+    mixer.setPaused(paused, true);
+    EXPECT_TRUE(mixer.isActive(effect));
+    EXPECT_EQ(peak(toFrames(0.3F)), 0.0F);
+    mixer.update(0.0F);
+    EXPECT_FALSE(mixer.isActive(effect));
+    EXPECT_NEAR(mixer.getTime(music), 0.3, 0.01);
+    EXPECT_EQ(mixer.getTime(before), held);
 
     mixer.endInterruption();
-    mixer.readBusStats(buses);
-    EXPECT_EQ(buses[Mixer::kSfx.value].paused, 0U);
-    EXPECT_NEAR(settledPeak(256), 0.25F, 0.01F);
-    EXPECT_FALSE(mixer.isPaused(voice));
+    EXPECT_NEAR(settledPeak(256), 0.5F, 0.01F);
+    EXPECT_TRUE(mixer.isPaused(paused));
+    EXPECT_GT(mixer.getTime(music), 0.3);
+    EXPECT_GT(mixer.getTime(before), held);
+}
+
+// The effects of the minutes that another app kept the sound are over once it comes back, instead of playing all at once.
+TEST_F(AudioInterruptionTest, NoEffectOfALongInterruptionPlaysAtItsEnd) {
+    test::EngineFixture fixture;
+    Mixer& audio = fixture.engine().getService<Audio>().getMixer();
+    const Sound hit = makeTone(toFrames(0.05F), 0.25F);
+    fixture.engine().handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    fixture.frames(1);
+    for (int count = 0; count < 50; ++count) {
+        audio.play(hit);
+        fixture.frames(10);
+    }
+
+    EXPECT_EQ(audio.getVoiceCount(), 0U);
+    fixture.engine().handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    fixture.frames(1);
+    EXPECT_FALSE(audio.isPlaying());
 }
 
 TEST_F(AudioInterruptionTest, AnInactiveAppTakesTheAudioBackOnceItIsActive) {
@@ -187,18 +217,53 @@ TEST_F(AudioInterruptionTest, AnAppThatPlaysInTheBackgroundTakesTheAudioBackTher
     core::Engine& engine = fixture.engine();
     Mixer& audio = engine.getService<Audio>().getMixer();
     engine.setBackgroundAudio(true);
+    engine.setLifecycle({.halt = core::AppConfig::Lifecycle::Halt::Never});
     listen(engine);
+    const Mixer::VoiceId music = audio.play(makeTone(toFrames(4.0F)), {.bus = Mixer::kMusic, .loop = true});
+    fixture.frames(2);
     engine.handleEvent({.type = platform::Event::Type::Suspended});
     ASSERT_EQ(engine.getAppState(), core::Engine::AppState::Background);
 
     audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
-    fixture.frames(1);
+    fixture.frames(5);
     EXPECT_TRUE(audio.isInterrupted());
+    const double held = audio.getTime(music);
+    fixture.frames(20);
+    EXPECT_EQ(audio.getTime(music), held);
 
     audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
-    fixture.frames(1);
+    fixture.frames(5);
     EXPECT_FALSE(audio.isInterrupted());
+    EXPECT_GT(audio.getTime(music), held);
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
+}
+
+// The app itself halts in the background, so its output alone tells that the music of a player is heard again after a call.
+TEST_F(AudioInterruptionTest, TheOutputPlaysAgainInTheBackgroundOnceACallEnds) {
+    HeldOutput output;
+    test::EngineFixture fixture({}, nullptr, {.audioOutput = output.getClient()});
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    const auto plays = [&audio] { return audio.getOutputState() == Mixer::OutputState::Running; };
+    engine.setBackgroundAudio(true);
+    audio.play(makeTone(toFrames(4.0F)), {.bus = Mixer::kMusic, .loop = true});
+    ASSERT_TRUE(fixture.frameUntil(plays));
+    engine.handleEvent({.type = platform::Event::Type::Suspended});
+    fixture.frames(2);
+    ASSERT_TRUE(plays());
+
+    output.held = true;
+    fixture.frames(30);
+    EXPECT_TRUE(audio.isInterrupted());
+    EXPECT_FALSE(plays());
+
+    output.held = false;
+    EXPECT_TRUE(fixture.frameUntil(plays));
+    EXPECT_FALSE(audio.isInterrupted());
+    std::vector<Mixer::BusStats> buses;
+    audio.readBusStats(buses);
+    EXPECT_EQ(buses[Mixer::kMusic.value].playing, 1U);
+    EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Background);
 }
 
 TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
@@ -287,7 +352,8 @@ TEST_F(AudioInterruptionTest, EveryResumeFollowsItsInterruption) {
 // The platform tells a loss of the audio focus once, so an app that starts while another app has it hears that from the state that the process keeps.
 TEST_F(AudioInterruptionTest, AnAppThatStartsWithoutTheAudioFocusStartsInterrupted) {
     test::EngineFixture fixture;
-    fixture.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    platform::Player::postEvent({.type = platform::Event::Type::InterruptionBegan});
+    fixture.frames(1);
     ASSERT_TRUE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
 
     fixture.restart();
@@ -296,7 +362,7 @@ TEST_F(AudioInterruptionTest, AnAppThatStartsWithoutTheAudioFocusStartsInterrupt
 
     fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}});
     EXPECT_TRUE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
-    fixture.handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    platform::Player::postEvent({.type = platform::Event::Type::InterruptionEnded});
     fixture.frames(1);
     EXPECT_FALSE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
 }

@@ -823,7 +823,7 @@ A system that refuses the session, such as a session that records on a device wi
 
 The system can take the audio away, for a phone call, an alarm, Siri or another app. An interruption goes through these steps:
 
-1. The engine stops the output and pauses every voice, for a reason of its own. A voice that starts while the interruption lasts, such as a sound of a node that comes on, waits with the others.
+1. The engine stops the output and pauses every voice, for a reason of its own. A voice that starts while the interruption lasts, music included, [plays unheard](#playing-on-without-sound) and ends in its time.
 2. It publishes the event `audioInterrupted`, and `audio.interrupted()` returns `true` until the interruption ends.
 3. When the interruption ends, the engine applies the audio session again, which makes it active again on iOS, and opens the audio device again.
 4. The engine starts the output again unless the app is in the background and does not play there, resumes the voices and publishes `audioResumed`.
@@ -832,7 +832,7 @@ On the web, the audio session of the browser tells the interruptions, such as a 
 
 An interruption that ends while the app is in the background ends at once in an app that [plays there](#playing-in-the-background), so the music of a player goes on after a phone call while the person uses another app. In any other app that is not active it waits until the app is active again, because iOS gives the audio back to such an app only then. When the system still refuses the audio at that moment, the interruption ends all the same. The app then goes on [without an audio output](#without-an-audio-output) until the system gives the audio back.
 
-Some interruptions never end by themselves. On Android, music that the person starts in another app takes the audio focus for good. The system never gives it back by itself, so the voices of the app wait until the app comes back from the background or asks for the sound. Closing the notification shade is neither, so the music that the person started there goes on over the game. iOS does not always tell the end of an interruption, and the voices then wait until the app becomes active again. A person who presses play, in the app or in the controls of the system, wants the sound now, so the app [asks for it back](#asking-for-the-sound).
+Some interruptions never end by themselves. On Android, music that the person starts in another app takes the audio focus for good. The system never gives it back by itself, so the app stays without sound until it comes back from the background or asks for the sound. Closing the notification shade is neither, so the music that the person started there goes on over the game. iOS does not always tell the end of an interruption, and the sound then comes back once the app becomes active again. A person who presses play, in the app or in the controls of the system, wants the sound now, so the app [asks for it back](#asking-for-the-sound).
 
 When the output moves to another device, such as headphones that are unplugged, the engine publishes `audioRouteChanged`. A music player pauses its track there. Every output tells the moves of its route the same way, the system outputs through the audio library of the engine and the audio outputs of a page or a port through the count of moves of `haylen.audio.Output`, and the engine opens the output again in the same frame where the new route has other speakers for the mix. The first speakers that an output learns are no move, such as those that a page reads once the first output of the app made its audio context, since the app heard no route before them. The [events by platform](../core/lifecycle.md#events-by-platform) list what each platform reports. When iOS, tvOS or Mac Catalyst reset their media services, every audio output of the app falls silent. The engine publishes this as the event `audioServicesReset` and opens the audio device again, as `audio.restartOutput()` does.
 
@@ -864,7 +864,12 @@ On Android the activity reports the audio focus that way. A loss of focus, lasti
 
 ### Playing on without sound
 
-An interruption takes the sound alone. The app keeps its state and goes on, so a game stays playable while the person listens to music of another app. Show that the sound is off, and let the person bring it back:
+An interruption takes the sound alone. The app keeps its state and goes on, so a game stays playable while the person listens to music of another app. Its voices follow two rules:
+
+- A voice that plays when the interruption begins pauses, and goes on from its place at the end. One that `voice:pause()` paused stays paused afterwards.
+- A voice that starts while the interruption lasts plays unheard. Its [`time`](../lua-api/audio.md#voicetime) runs, `voice.active` turns `false` once it ended, and code that waits for its end goes on. Its time stands still only while the app [halts](../core/lifecycle.md#halting-the-app), as in the background. So an effect of the game is over when the sound comes back, and a song that loops is heard from where it would be by then.
+
+Show that the sound is off, and let the person bring it back:
 
 ```lua
 local audio = require('haylen.audio')
@@ -899,23 +904,80 @@ end
 scene.push(Game)
 ```
 
+Code that waits for the end of a voice that was playing, such as a line of a character, would wait for as long as the other app keeps the sound. Stop the line in `audioInterrupted`, so the story goes on, and show its text:
+
+```lua
+local assets = require('haylen.assets')
+local audio = require('haylen.audio')
+local events = require('haylen.events')
+local haylen = require('haylen')
+local timer = require('haylen.timer')
+
+local Story = {}
+
+function Story.say(path, text)
+    print(text)
+    Story.line = audio.play(assets.load(path), {bus = 'voice'})
+    while Story.line.active do
+        timer.waitAsync(0.1):await()
+    end
+end
+
+events.on('audioInterrupted', function()
+    if Story.line then
+        Story.line:stop()
+    end
+end)
+
+audio.addBus('voice')
+haylen.spawn(function()
+    Story.say('voices/guard-1.ogg', 'Who goes there?')
+    Story.say('voices/guard-2.ogg', 'Only the wind again.')
+end)
+```
+
 A game that should wait instead, such as for a call, pauses itself in `audioInterrupted`, as the example above does.
 
 ### Asking for the sound
 
-The function `audio.endInterruptionAsync()` asks the system for the sound that an interruption took. Call it when the person asks to hear the app, such as at the play button of a player or at the play of the lock screen, the headphones or the car. It also works while the app plays in the background. The promise resolves once the system gave the sound: the interruption is over, the voices play on and `audioResumed` was published. It rejects with the code `denied` while the system keeps the sound, such as during a phone call, and the interruption goes on as before. It resolves at once when nothing interrupts the app, so a player calls it at every play without a check.
+The function `audio.endInterruptionAsync()` asks the system for the sound that an interruption took. Call it when the person asks to hear the app, such as at the play button of a player or at the play of the lock screen, the headphones or the car. It also works while the app plays in the background. An app that plays for the person, such as a music player, calls it at every press of play, since a song that it starts without the call while another app keeps the sound plays unheard. The promise resolves once the system gave the sound: the interruption is over, the voices play on and `audioResumed` was published. It rejects with the code `denied` while the system keeps the sound, such as during a phone call, and the interruption goes on as before. It resolves at once when nothing interrupts the app, so a player calls it at every play without a check.
 
 ```lua
-local async = require('async')
 local audio = require('haylen.audio')
+local events = require('haylen.events')
+local haylen = require('haylen')
 
 local Player = {}
 
--- The play button of the app and the play of the controls of the system both come here.
-function Player.play()
-    Player.voice:play()
+function Player.start(song)
+    Player.voice = audio.playMusic(song)
+    Player.play()
+end
 
-    async.spawn(function()
+-- The play button of the app and the play of the controls of the system both come here. A song waits while another app has the sound, since it would play unheard.
+function Player.play()
+    Player.waiting = audio.interrupted()
+    if Player.waiting then
+        Player.voice:pause()
+        Player.askForSound()
+    else
+        Player.voice:play()
+    end
+end
+
+function Player.pause()
+    Player.waiting = false
+    Player.voice:pause()
+end
+
+events.on('audioResumed', function()
+    if Player.waiting then
+        Player.play()
+    end
+end)
+
+function Player.askForSound()
+    haylen.spawn(function()
         local _, message, failure = audio.endInterruptionAsync({owner = Player}):await()
         if failure and failure.code == 'denied' then
             print('The music waits for the end of the call.', message)
@@ -1022,7 +1084,7 @@ input.stream:play({bus = 'ui'})
 
 A tap hears the mix of the master bus, the sound that the output plays, so an app records its own sound together with a capture of its screen, or hands its sound to a plugin that streams or saves it. [`audio.openTap`](../lua-api/audio.md#audioopentapoptions) opens one.
 
-- **What a tap hears.** The mix as it leaves the master bus for the output, after the effects of every bus and the mute of the output. A tap hears the same frames on every platform: the audio device of a desktop or a phone, the output of a browser page or of a port, and the time that a mixer without an output keeps. While the output is stopped, such as in the background, no frames arrive. The tap hears each block when the mix makes it, a little before the output plays it, so the part of the last block that the output still holds when it stops never plays.
+- **What a tap hears.** The mix as it leaves the master bus for the output, after the effects of every bus and the mute of the output. A tap hears the same frames on every platform: the audio device of a desktop or a phone, the output of a browser page or of a port, and the time that a mixer keeps without an output or while an interruption holds it. While that time stands still, such as in the background, no frames arrive. The tap hears each block when the mix makes it, a little before the output plays it, so the part of the last block that the output still holds when it stops never plays.
 - **How the frames cross.** The thread that mixes writes every block into a ring of the tap, which the tap allocates once when it opens. It never allocates, locks or waits there. A reader that falls behind loses the newest frames, which the tap counts in `dropped`, and the mix goes on.
 - **How Lua reads them.** The app reads a tap once per frame, and one call takes every frame that arrived since the last read, as a string of float samples or into a float buffer. So the sound never reaches Lua one block at a time.
 - **What it costs.** Nothing while no tap is open, besides one check for each block the mix makes. Each open tap costs one copy of the mix.
@@ -1109,7 +1171,7 @@ An app never stops because it has no audio output. These cases leave the mixer w
 
 The app runs as usual. The log writes one warning, and `audio.outputAvailable()` returns `false`, so an app can tell the player that its sound is off. The warning says that the app could not open the audio output and runs without sound until the system allows it, and then what the person can check for the problem that the system reported: no audio device, a system that denied the output, another app that holds the output for itself, an output that does not play the sample rate or the channels of the app, a system out of memory, or another failure of the system. The audio output of a browser or a port gives its own sentence, such as the page that the browser served over plain `http`.
 
-Without an output the mixer keeps time by itself. Every frame it mixes the time that passed and throws the samples away. So everything goes on exactly as it would out loud. Voices play to their end, loops repeat, and fades and crossfades finish. Effect tails ring out, the voice limit stops the voice with the lowest priority, and positional voices follow the listener. Time stands still for the audio while the app is in the background or an interruption holds it, as it does with an output.
+Without an output the mixer keeps time by itself. Every frame it mixes the time that passed and throws the samples away. So everything goes on exactly as it would out loud. Voices play to their end, loops repeat, and fades and crossfades finish. Effect tails ring out, the voice limit stops the voice with the lowest priority, and positional voices follow the listener. Time stands still for the audio while the app is in the background, as it does with an output.
 
 An interruption that ends while the system still refuses the audio ends all the same. The voices resume, the engine publishes `audioResumed`, the log warns once and the app goes on without an output. Whenever the app becomes active and whenever an interruption ends, the engine tries again to open the output, without a new warning. So the sound comes back as soon as the system offers it.
 

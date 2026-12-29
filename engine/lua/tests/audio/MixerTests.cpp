@@ -64,6 +64,26 @@ TEST_F(MixerTest, PausesEveryVoiceAndReportsInterruptions) {
     EXPECT_EQ(fixture->lua("return tostring(audio.interrupted()) .. ' ' .. table.concat(heard, ',')"), "false audioInterrupted,audioResumed,audioRouteChanged");
 }
 
+// A line that plays when the interruption begins waits with its voice, so an app that waits for its end skips it.
+TEST_F(MixerTest, SkipsALineThatAnInterruptionHolds) {
+    const auto fixture = makeEngine();
+    // clang-format off
+    fixture->runLua(R"(
+        line = audio.play(hit, {loop = true})
+        events.on('audioInterrupted', function() line:stop() end)
+        haylen.spawn(function()
+            while line.active do require('haylen.timer').waitAsync(0.01):await() end
+            wentOn = audio.interrupted()
+        end)
+    )");
+    // clang-format on
+    fixture->frames(3);
+    EXPECT_EQ(fixture->lua("return tostring(wentOn)"), "nil");
+    fixture->engine().getService<haylen::audio::Audio>().getMixer().reportDeviceEvent(haylen::audio::Mixer::DeviceEvent::InterruptionBegan);
+    fixture->frames(5);
+    EXPECT_EQ(fixture->lua("return tostring(wentOn)"), "true");
+}
+
 TEST_F(MixerTest, RefusesFadesThatAreNotSeconds) {
     const auto fixture = makeEngine();
     fixture->runLua("voice = audio.play(hit, {loop = true})");

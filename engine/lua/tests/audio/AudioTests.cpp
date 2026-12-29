@@ -149,21 +149,22 @@ TEST_F(AudioTest, MakesSoundsFromBytes) {
     EXPECT_NE(fixture.lua("audio.newSound(wav, {loop = true})").find("Unknown option \"loop\""), std::string::npos);
 }
 
-// A sound of a 3D node that begins while the system holds the audio waits for the end of the interruption, and one whose node goes away stops.
-TEST_F(AudioTest, SoundsOfNodesWaitForTheEndOfAnInterruption) {
+// A sound of a 3D node that begins while the system holds the audio plays unheard and ends in its time, and one whose node goes away stops.
+TEST_F(AudioTest, SoundsOfNodesPlayUnheardDuringAnInterruption) {
     const std::vector<std::uint8_t> tone = test::TestFiles::wav(kRate, 1, makeSignal(4800, 1, 0.5F));
     test::LuaFixture fixture({{"content/audio/tone.wav", std::string(tone.begin(), tone.end())}});
     haylen::audio::Mixer& sound = fixture.engine().getService<haylen::audio::Audio>().getMixer();
     fixture.runLua("audio = require('haylen.audio') nodes3d = require('haylen.nodes3d') m = require('haylen.math') world = require('haylen.nodes').newWorld() tree = nodes3d.tree(world)");
 
     sound.beginInterruption();
-    fixture.runLua("radio = tree:add({position = m.vec3(2, 0, 0), components = {sound3d = {sound = 'audio/tone.wav'}}})");
+    fixture.runLua("bell = tree:add({components = {sound3d = {sound = 'audio/tone.wav', loop = false}}}) radio = tree:add({position = m.vec3(2, 0, 0), components = {sound3d = {sound = 'audio/tone.wav'}}})");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("local sfx = audio.busStats()[3] return sfx.name .. ' ' .. sfx.voices .. ' ' .. sfx.paused"), "sfx 1 1");
+    EXPECT_EQ(fixture.lua("local sfx = audio.busStats()[3] return sfx.name .. ' ' .. sfx.playing .. ' ' .. sfx.paused"), "sfx 2 0");
+    fixture.frames(120);
+    EXPECT_EQ(fixture.lua("return audio.voiceCount()"), "1");
 
     sound.endInterruption();
-    EXPECT_EQ(fixture.lua("local sfx = audio.busStats()[3] return sfx.voices .. ' ' .. sfx.paused .. ' ' .. sfx.playing"), "1 0 1");
-
+    EXPECT_EQ(fixture.lua("local sfx = audio.busStats()[3] return sfx.voices .. ' ' .. sfx.playing"), "1 1");
     fixture.runLua("radio:destroy()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return audio.voiceCount()"), "0");

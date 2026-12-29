@@ -360,7 +360,9 @@ void AudioPlugin::followBackground(const core::Engine& engine) {
         return;
     }
 
-    const bool playing = engine.isBackgroundAudio() && getMixer().isPlaying();
+    // An interruption pauses the voices, so an app that played when it began waits for its end with the output that it had.
+    const bool waiting = backgroundPlaying && getMixer().isInterrupted();
+    const bool playing = engine.isBackgroundAudio() && (waiting || getMixer().isPlaying());
     if (playing == backgroundPlaying) {
         return;
     }

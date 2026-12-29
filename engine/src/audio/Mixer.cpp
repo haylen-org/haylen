@@ -1109,14 +1109,15 @@ void Mixer::render(std::span<float> samples) {
         throw std::logic_error("A mixer with a device or one that keeps time renders on its own.");
     }
 
-    if (!state->output.isRunning()) {
-        std::ranges::fill(samples, 0.0F);
-        return;
+    if (state->output.isAdvancing()) {
+        const ma_uint64 frames = samples.size() / getChannels();
+        ma_engine_read_pcm_frames(&state->engine, samples.data(), frames, nullptr);
+        state->taps.deliver(samples.data(), frames);
     }
 
-    const ma_uint64 frames = samples.size() / getChannels();
-    ma_engine_read_pcm_frames(&state->engine, samples.data(), frames, nullptr);
-    state->taps.deliver(samples.data(), frames);
+    if (!state->output.isRunning()) {
+        std::ranges::fill(samples, 0.0F);
+    }
 }
 
 std::shared_ptr<Tap> Mixer::openTap(std::size_t capacityFrames) {

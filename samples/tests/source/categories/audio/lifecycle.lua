@@ -32,7 +32,7 @@ local kEvents = {
 local kOrder = {'audioInterrupted', 'audioResumed', 'audioRouteChanged', 'appActive', 'appInactive', 'appBackground'}
 local kNotes = {
     'Background: an app that does not play in the background stops its output there, and every voice keeps its place. The output starts again when the app comes back, unless an interruption still holds it. An app that declares to the system that it plays in the background, as every app on a desktop or a page, keeps its output there while a voice plays.',
-    'Interruption: a phone call, an alarm, a voice assistant or another app that takes the audio focus pauses every voice and sends "audioInterrupted", while the app keeps its state and plays on. The event "audioResumed" follows once it ends, at once while the app plays in the background and otherwise when the app is active again.',
+    'Interruption: a phone call, an alarm, a voice assistant or another app that takes the audio focus pauses every voice that plays and sends "audioInterrupted", while the app keeps its state and plays on, and a voice that starts meanwhile plays unheard. The event "audioResumed" follows once it ends, at once while the app plays in the background and otherwise when the app is active again.',
     'Route change: unplugging headphones sends "audioRouteChanged", where a music player would pause.',
     'Web: the browser keeps the sound silent until the first click, tap or key on the page, and a hidden tab goes to the background.',
 }
@@ -114,7 +114,7 @@ function Lifecycle.sound()
     if AudioTest.locked() then
         return 'The browser holds the sound until the first click, tap or key on the page.'
     elseif audio.interrupted() then
-        return 'An interruption holds the sound, and every voice waits for it to end.'
+        return 'An interruption holds the sound, and the voices that played wait for it to end.'
     elseif not audio.hasDevice() then
         return 'No audio device is open, so the voices play in silence.'
     elseif not audio.outputAvailable() then

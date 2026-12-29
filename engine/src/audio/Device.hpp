@@ -102,9 +102,14 @@ class Device final {
         return connection != nullptr && (started || !running);
     }
 
-    // Tells whether the output runs while no device plays it, which leaves the mixer to mix the time that passes.
+    // Tells whether the time of the mix goes on, which it does until the app goes to the background, also while an interruption holds the output.
+    [[nodiscard]] bool isAdvancing() const noexcept {
+        return advancing;
+    }
+
+    // Tells whether the time of the mix goes on while no device plays it, which leaves the mixer to mix the time that passes.
     [[nodiscard]] bool isSilent() const noexcept {
-        return running && (setup.device ? !started : setup.keepsTime);
+        return advancing && (setup.device ? !started : setup.keepsTime);
     }
 
     // Whether the output that runs waits for the user before it plays, as the audio output of the host reports.
@@ -193,6 +198,7 @@ class Device final {
     bool suspended = false;
     bool interrupted = false;
     bool running = false;
+    bool advancing = false;
 };
 
 } // namespace haylen::audio
