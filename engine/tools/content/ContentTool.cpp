@@ -144,6 +144,10 @@ void ContentTool::runBuild(common::CommandLine& arguments) {
     const std::optional<std::filesystem::path> previous = earlier ? std::optional<std::filesystem::path>(*earlier) : std::nullopt;
     const haylen::content::ReleaseBuilder::Result result = builder.build(*package, compiler, folder, previous, options);
     output << "Built the release of \"" << config.identifier << "\" for the profile \"" << options.profile << "\" in \"" << folder.generic_string() << "\".\n";
+    if (result.startsAnew) {
+        output << "Another version of Haylen made the release in \"" << previous->generic_string() << "\", so this release keeps nothing of it, and a device that has it downloads its content whole.\n";
+    }
+
     printStatistics(haylen::content::Manifest::Domain::App, result.app.statistics);
     printStatistics(haylen::content::Manifest::Domain::Content, result.content.statistics);
 }

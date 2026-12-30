@@ -36,6 +36,8 @@ class ReleaseBuilderTest : public ::testing::Test {
     using Files = std::map<std::string, std::vector<std::uint8_t>>;
 
     static constexpr std::size_t kMegabyte = 1024 * 1024;
+    // Where a manifest holds the version of its format, after the eight bytes that name its kind.
+    static constexpr std::uintmax_t kVersionOffset = 8;
     static constexpr std::string_view kManifest = R"({"name": "Release Test", "identifier": "com.haylen.app.tests", "version": "1.0.0", "plugins": {"ads": {}}})";
 
     // A package whose files read as other bytes the second time they open, like files that change while a release builds.
@@ -320,6 +322,20 @@ TEST_F(ReleaseBuilderTest, StopsOnADamagedEarlierRelease) {
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string(error.what()).find("damaged shard"), std::string::npos) << error.what();
     }
+}
+
+// The build folder of an app keeps its last release while Haylen updates, so the first build after an update finds one of another format there.
+TEST_F(ReleaseBuilderTest, StartsAnewAfterAReleaseOfAnotherVersion) {
+    const io::MemoryPackage source("source", makeFiles());
+    const ReleaseBuilder::Result base = build(source, "base");
+    ASSERT_FALSE(base.startsAnew);
+    test::TestFiles::damage(directory.getPath() / "base" / ReleasePackage::kContentManifestFile, kVersionOffset);
+
+    const ReleaseBuilder::Result update = build(source, "update", "base");
+    EXPECT_TRUE(update.startsAnew);
+    EXPECT_EQ(update.app.keptShards, 0U);
+    EXPECT_EQ(update.content.keptShards, 0U);
+    EXPECT_EQ(open("update")->read("content/world/terrain.bin"), makeFiles().at("content/world/terrain.bin"));
 }
 
 TEST_F(ReleaseBuilderTest, RefusesEarlierReleasesItCannotReuse) {

@@ -12,6 +12,7 @@
 #include "content/format/Catalog.hpp"
 #include "content/format/ManifestWriter.hpp"
 #include "graphics/ShaderPackage.hpp"
+#include "haylen/content/Error.hpp"
 #include "haylen/gpu/Language.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/io/Path.hpp"
@@ -28,9 +29,31 @@ ReleaseBuilder::Result ReleaseBuilder::build(const io::Package& app, const Modul
         throw std::invalid_argument("The release folder \"" + output.generic_string() + "\" exists already. Build into a new folder.");
     }
 
-    const EarlierFiles files = earlier ? findEarlierFiles(*earlier) : EarlierFiles{};
+    EarlierFiles files = earlier ? findEarlierFiles(*earlier) : EarlierFiles{};
+    const bool startsAnew = !files.empty() && !hasThisFormat(files);
+    if (startsAnew) {
+        files.clear();
+    }
+
     std::filesystem::create_directories(output);
-    return {.app = buildRelease(app, compiler, config, Manifest::Domain::App, output, files, options), .content = buildRelease(app, compiler, config, Manifest::Domain::Content, output, files, options)};
+    return {.app = buildRelease(app, compiler, config, Manifest::Domain::App, output, files, options), .content = buildRelease(app, compiler, config, Manifest::Domain::Content, output, files, options), .startsAnew = startsAnew};
+}
+
+// The manifests name the formats of the shards and of the catalog too, so they tell for the whole release.
+bool ReleaseBuilder::hasThisFormat(const EarlierFiles& files) const {
+    try {
+        for (const std::string_view manifest : {ReleasePackage::kAppManifestFile, ReleasePackage::kContentManifestFile}) {
+            static_cast<void>(readManifest(files.at(std::string(manifest))));
+        }
+    } catch (const Error& error) {
+        if (error.getCode() == Error::Code::UnsupportedVersion) {
+            return false;
+        }
+
+        throw;
+    }
+
+    return true;
 }
 
 ReleaseBuilder::EarlierFiles ReleaseBuilder::findEarlierFiles(const std::filesystem::path& folder) {

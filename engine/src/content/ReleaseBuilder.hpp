@@ -50,6 +50,8 @@ class ReleaseBuilder final {
     struct Result {
         Domain app;
         Domain content;
+        // Whether another version of Haylen made the earlier release in a format of its own, whose shards this release cannot keep, so it follows none.
+        bool startsAnew = false;
     };
 
     // The shards of one domain and its signed manifest.
@@ -72,6 +74,9 @@ class ReleaseBuilder final {
 
     // Finds the manifests and the shard files of an earlier release anywhere under a folder. Throws `std::invalid_argument` for a folder that does not exist, holds no manifests of a release or holds a manifest twice.
     [[nodiscard]] static EarlierFiles findEarlierFiles(const std::filesystem::path& folder);
+
+    // Whether the manifests of an earlier release are of the formats that this version of Haylen reads.
+    [[nodiscard]] bool hasThisFormat(const EarlierFiles& files) const;
 
     // Reads a manifest of an earlier release that the signing key of this builder signed.
     [[nodiscard]] Manifest readManifest(const std::filesystem::path& file) const;
