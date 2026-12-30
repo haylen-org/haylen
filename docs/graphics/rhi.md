@@ -93,7 +93,7 @@ A pipeline whose description names a `compileQueue` compiles in the background, 
 | --- | --- |
 | Metal | In the compiler service, through `newRenderPipelineStateWithDescriptor:completionHandler:` and `newComputePipelineStateWithFunction:completionHandler:`, up to four pipelines side by side and one at a time on a device with 2 GB of memory or less. It never starts more than the system runs at once, which `maximumConcurrentCompilationTaskCount` tells and which is two on a system without it, since a pipeline that a frame makes in place would wait behind the others. The others wait in their order, since the system ends the service when all that it compiles together takes too much memory. |
 | WebGPU | In the GPU process of the browser, through `wgpuDeviceCreateRenderPipelineAsync` and `wgpuDeviceCreateComputePipelineAsync`, many pipelines side by side. |
-| Vulkan and Direct3D 12 | On the queue, one after another, since their calls compile on the thread that makes them. |
+| Vulkan and Direct3D 12 | On the queue, since their calls compile on the thread that makes them. The function `getPipelineQueue` spreads the pipelines over up to four queues, one for every two processors, and over one alone on a device with 2 GB of memory or less, so a scene of many surfaces shows sooner and half of the processors stay free for the frame. |
 | OpenGL, OpenGL ES and WebGL2 | In the driver, with `GL_KHR_parallel_shader_compile` or `GL_ARB_parallel_shader_compile`. The device asks whether the program linked without waiting for it. Without the extension, the pipeline compiles when it is made. |
 | Direct3D 11 | When the pipeline is made, since it only makes small state objects there. The [shaders compile ahead](direct3d.md#shaders). |
 

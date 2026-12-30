@@ -575,6 +575,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ImageOutlineTests.cpp
   graphics/ImagePaletteTests.cpp
   graphics/MemoryTrimTests.cpp
+  graphics/PipelineQueuesTests.cpp
   graphics/PipelineWritesTests.cpp
   graphics/ShaderLocationsTests.cpp
   graphics/ShaderTests.cpp

@@ -42,6 +42,9 @@ class SerialQueue final {
     // Returns once every work posted so far finished, running the ones that no worker started on the calling thread, and returns the first failure that did not reach the error handler yet, so a stop that drains the queue still hears it.
     [[nodiscard]] std::exception_ptr drain();
 
+    // Whether every work posted so far finished, so the next one starts as soon as a worker is free.
+    [[nodiscard]] bool isIdle() const noexcept;
+
   private:
     // The failures that did not reach the error handler yet, which outlive the queue while its work runs.
     class Failures final {
@@ -61,7 +64,7 @@ class SerialQueue final {
     std::shared_ptr<Failures> shared = std::make_shared<Failures>();
 
     // Guards the last work, which the next one runs after.
-    std::mutex appending;
+    mutable std::mutex appending;
     TaskHandle last;
 };
 

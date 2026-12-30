@@ -14,6 +14,7 @@
 #include "graphics/CaptureRequest.hpp"
 #include "graphics/DeviceObjects.hpp"
 #include "graphics/ImageClears.hpp"
+#include "graphics/PipelineQueues.hpp"
 #include "graphics/QueuedWork.hpp"
 #include "graphics/Readbacks.hpp"
 #include "graphics/ResourceGraveyard.hpp"
@@ -45,7 +46,7 @@ struct ShaderResource;
 
 // The private state of a graphics device: the GPU device, the queues of the preparations of its programs and of the compilations of its pipelines, the graveyard of its objects, its samplers, the uploads of dynamic textures, the levels of streamed ones, the conversions of the frames of streams, the reads with the textures they draw first, the images that start at zero, the capture, the textures that renderers keep for the frame, the white textures and the memory it holds for later, with the steps that make the images of textures and render targets.
 struct DeviceState {
-    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& workers) : jobs(workers), gpu(std::move(device)), preparations(workers, core::JobSystem::Pool::Task), pipelineCompiles(workers, core::JobSystem::Pool::Task), pipelineWrites(workers, core::JobSystem::Pool::Io), samplers(*gpu), objects(workers), streaming(workers) {}
+    DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& workers) : jobs(workers), gpu(std::move(device)), preparations(workers, core::JobSystem::Pool::Task), pipelineCompiles(workers), pipelineWrites(workers, core::JobSystem::Pool::Io), samplers(*gpu), objects(workers), streaming(workers) {}
 
     core::JobSystem& jobs;
     gpu::DeviceOwner gpu;
@@ -61,8 +62,8 @@ struct DeviceState {
     // The drivers of some GPU devices keep memory for every thread that calls them, which the end of the thread never gives back, so programs prepare one at a time on the workers of the task pool, which live as long as the engine, and never on the I/O pool, whose idle workers end and whose bursts start a worker for each waiting job.
     core::SerialQueue preparations;
 
-    // The pipelines that compile in the background take a queue of their own, since the frame thread waits for decodes on the queue of preparations and would otherwise wait behind slow pipelines.
-    core::SerialQueue pipelineCompiles;
+    // The pipelines that compile in the background take queues of their own, since the frame thread waits for decodes on the queue of preparations and would otherwise wait behind slow pipelines.
+    PipelineQueues pipelineCompiles;
 
     // The writes of the compiled pipelines into their file, which wait for the disk.
     core::SerialQueue pipelineWrites;

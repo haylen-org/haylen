@@ -13,6 +13,11 @@ std::exception_ptr SerialQueue::drain() {
     return shared->take();
 }
 
+bool SerialQueue::isIdle() const noexcept {
+    const std::scoped_lock lock(appending);
+    return last.isDone();
+}
+
 void SerialQueue::Failures::keep(const std::shared_ptr<Failures>& failures, JobSystem& jobs, std::exception_ptr failure) {
     {
         const std::scoped_lock lock(failures->mutex);

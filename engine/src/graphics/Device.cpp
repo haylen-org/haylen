@@ -268,7 +268,10 @@ std::vector<std::exception_ptr> Device::releaseObjects(gpu::Device& standIn) {
     state->retained.clear();
     state->nativeScopeOpen = false;
     failures.add(state->preparations.drain());
-    failures.add(state->pipelineCompiles.drain());
+    for (std::exception_ptr& failure : state->pipelineCompiles.drain()) {
+        failures.add(std::move(failure));
+    }
+
     failures.add(state->pipelineWrites.drain());
     state->graveyard->collect(*state->gpu, state->objects);
     return failures.take();
@@ -434,8 +437,12 @@ core::SerialQueue& Device::getPreparations() noexcept {
     return state->preparations;
 }
 
+void Device::setPipelineMemory(std::uint64_t memory) {
+    state->pipelineCompiles.setCount(PipelineQueues::countAtOnce(memory, state->jobs.getWorkerCount()));
+}
+
 core::SerialQueue& Device::getPipelineQueue() noexcept {
-    return state->pipelineCompiles;
+    return state->pipelineCompiles.getNext();
 }
 
 void Device::prepareDecoded(const std::shared_ptr<ShaderResource>& shader, std::string program, core::TaskHandle decode) {

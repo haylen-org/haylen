@@ -33,6 +33,8 @@
 #include "haylen/graphics/VideoFile.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemInfo.hpp"
 
 namespace haylen::graphics {
 
@@ -60,6 +62,7 @@ void GraphicsPlugin::define(core::PluginDefinition& definition) {
 void GraphicsPlugin::start(core::Engine& engine) {
     assets::Manager& assets = engine.getAssets();
     Device& device = engine.getGraphics();
+    device.setPipelineMemory(engine.getSystem().getInfo().memoryBytes);
     const core::AppConfig& config = engine.getConfig();
     if (const auto section = config.sections.find(kSection); section != config.sections.end()) {
         const core::JsonReader reader = core::JsonReader::fromSection(section->second, io::Path::kAppConfigFile, kSection);

@@ -411,7 +411,7 @@ class Device final {
     // The queue on which the GPU device prepares programs ahead, one at a time on the workers of the task pool, which live as long as the engine, so the threads that call the driver to prepare stay as few as those workers however many programs the shaders hold.
     [[nodiscard]] core::SerialQueue& getPreparations() noexcept;
 
-    // The queue that `gpu::Device::PipelineDesc::compileQueue` names for the pipelines of a renderer that draws without them until they compiled, which runs one compilation at a time on the workers of the task pool.
+    // The queue that `gpu::Device::PipelineDesc::compileQueue` names for the next pipeline of a renderer that draws without it until it compiled. The device spreads the pipelines over a few queues on the workers of the task pool, each of which runs one compilation at a time, so a renderer asks for the queue of each pipeline.
     [[nodiscard]] core::SerialQueue& getPipelineQueue() noexcept;
 
     // Hands every program whose code decoded since the last call to the GPU device to prepare, on the frame thread once a frame.
@@ -521,6 +521,12 @@ class Device final {
     // The composer and the algorithms count the passes and dispatches that wait for a frame of the GPU next to the writes of buffers.
     friend class FrameComposer;
     friend class GpuAlgorithms;
+
+    // The plugin tells the memory of the device, which the system knows only once the platform runs.
+    friend class GraphicsPlugin;
+
+    // Compiles as many pipelines side by side in the background as the workers and the memory of the device in bytes carry.
+    void setPipelineMemory(std::uint64_t memory);
 
     // Keeps a compute program until its compile in the background ended, once however many frames ask for it.
     void followCompile(const ComputeProgram& program);

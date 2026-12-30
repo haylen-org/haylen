@@ -2125,6 +2125,7 @@ haylen::core::SerialQueue class
 haylen::core::SerialQueue::SerialQueue(JobSystem &, JobSystem::Pool) -> void
 haylen::core::SerialQueue::SerialQueue(const SerialQueue &) -> void
 haylen::core::SerialQueue::drain() -> std::exception_ptr
+haylen::core::SerialQueue::isIdle() -> bool const
 haylen::core::SerialQueue::operator=(const SerialQueue &) -> SerialQueue &
 haylen::core::SerialQueue::post(Work &&, Lifetime) -> TaskHandle
 haylen::core::SerialQueue::post(Work &&, Lifetime) -> TaskHandle default 2 { }
