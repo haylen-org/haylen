@@ -62,7 +62,9 @@ class ContentStartTest : public test::ContentAppFixture {
         return std::ranges::find(targets, test::ShaderPackages::kGlsl430) != targets.end() ? test::ShaderPackages::kGlsl430 : test::ShaderPackages::kMetalMacos;
     }
 
+    // The target that the packages draw with, and the other one that they hold, which nobody asks for.
     const std::uint8_t drawn = findDrawnTarget();
+    const std::uint8_t other = drawn == test::ShaderPackages::kGlsl430 ? test::ShaderPackages::kMetalMacos : test::ShaderPackages::kGlsl430;
 
     // What the app reads in its languages as it starts.
     std::string greeting;
@@ -163,7 +165,7 @@ TEST_F(ContentStartTest, BringsTheShadersOfTheLanguageOfItsDevice) {
     ASSERT_TRUE(frameUntil([&later, &target] { return !later->isWaiting(target); }));
     EXPECT_NO_THROW(later->checkCode(target));
     EXPECT_FALSE(later->getSource(later->getSources().size() - 1).code.empty());
-    EXPECT_TRUE(later->isWaiting(drawn == test::ShaderPackages::kGlsl430 ? test::ShaderPackages::kMetalMacos : test::ShaderPackages::kGlsl430)) << "Nobody asked for the code of another language.";
+    EXPECT_TRUE(later->isWaiting(other)) << "Nobody asked for the code of another language.";
 }
 
 // The shader that the app needs is there before it starts and loads at once, one that a rule delivers later loads at once as soon as it is on the device, and a load in the background brings its shader first, while none of them reads or downloads the code of a language that the device does not run.
@@ -200,7 +202,7 @@ TEST_F(ContentStartTest, LoadsTheShadersOfTheAppWithTheCodeOfItsDeviceAlone) {
 
     for (const std::string_view path : {"content/shaders/sea.shader", "content/levels/storm.shader", "content/levels/snow.shader"}) {
         EXPECT_TRUE(package->isLocal(path, language)) << path;
-        EXPECT_FALSE(package->isLocal(path, gpu::Language::MetalMacos)) << path;
+        EXPECT_FALSE(package->isLocal(path, graphics::ShaderResource::getLanguage(other))) << path;
     }
 }
 

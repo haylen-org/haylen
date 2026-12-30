@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <thread>
 
@@ -57,8 +58,10 @@ TEST_F(HeadlessSystemEventsTest, RunATaskThatAnotherTaskSent) {
     });
     // clang-format on
 
-    for (int frame = 0; frame < 3; ++frame) {
+    // The system wakes the main queue again between two frames, so the frames follow each other as those of a display do, up to two seconds.
+    for (int frame = 0; frame < 120 && record->tasks < 2; ++frame) {
         SystemEvents::deliver();
+        std::this_thread::sleep_for(std::chrono::microseconds(16667));
     }
 
     EXPECT_EQ(record->tasks, 2);
