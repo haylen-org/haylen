@@ -137,12 +137,7 @@ function HttpStreaming:largeDownload(url)
     local download = {received = 0, pieces = 0}
     self.download = download
 
-    local done, failure = http.client.stream({
-        url = url .. '/download',
-        onResponse = function(status, headers)
-            download.expected = tonumber(headers['content-length'])
-        end,
-    }, function(chunk)
+    local done, failure = http.client.stream({url = url .. '/download'}, function(chunk)
         download.received = download.received + #chunk
         download.pieces = download.pieces + 1
     end):await()
@@ -151,8 +146,7 @@ function HttpStreaming:largeDownload(url)
         self:check('download', 'A download in pieces', false, 'The stream failed: ' .. tostring(failure))
         return
     end
-    local length = download.expected and string.format('the %d bytes the head announced', download.expected) or 'a length the head did not announce'
-    self:check('download', 'A download in pieces', download.received == localServer.downloadSize and download.pieces > 1, string.format('Received %d bytes in %d pieces, of %s.', download.received, download.pieces, length))
+    self:check('download', 'A download in pieces', download.received == localServer.downloadSize and download.pieces > 1, string.format('Received %d bytes in %d pieces, of the %d bytes of the server.', download.received, download.pieces, localServer.downloadSize))
 end
 
 function HttpStreaming:draw(area)
@@ -190,8 +184,8 @@ end
 function HttpStreaming:drawDownload(left, right, y)
     local download = self.download
     local bar = HttpStreaming.bar
-    local fraction = download.expected and download.received / download.expected or 0
-    local text = download.expected and string.format('Downloaded %.1f of %.1f MB in %d pieces', download.received / 1048576, download.expected / 1048576, download.pieces) or string.format('Downloaded %.1f MB in %d pieces', download.received / 1048576, download.pieces)
+    local fraction = download.received / localServer.downloadSize
+    local text = string.format('Downloaded %.1f of %.1f MB in %d pieces', download.received / 1048576, localServer.downloadSize / 1048576, download.pieces)
     graphics2d.drawText(nil, text, left, y, {size = 20, color = Test.ink, layer = 2})
     graphics2d.drawShape({left, y + 34, right - left, bar}, {radius = bar / 2, color = Test.line})
     if fraction > 0 then

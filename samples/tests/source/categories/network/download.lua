@@ -1,4 +1,4 @@
--- The function `http.client.stream` hands the body over chunk by chunk as it arrives, after `onResponse` has given the status and the headers, whose `content-length` tells how much is coming. The finished file goes to the user folder with Varn `fs`. The browser streams through `fetch` the same way, with the headers that the CORS rules of the service expose to the page.
+-- The function `http.client.open` resolves once the status and the headers are there, with `contentLength`, which tells how much is coming, and `response:read()` hands the body over chunk by chunk. The finished file goes to the user folder with Varn `fs`. The browser streams through `fetch` the same way, with the headers that the CORS rules of the service expose to the page.
 local fs = require('fs')
 local haylen = require('haylen')
 local http = require('http')
@@ -13,9 +13,8 @@ local Download = haylen.class('Download', Test)
 
 Download.code = [[
 async.spawn(function()
-    local done, failure = http.client.stream({url = url, timeoutSeconds = 30, onResponse = function(status, headers)
-        expected = tonumber(headers['content-length'])
-    end}, function(chunk) chunks[#chunks + 1] = chunk end):await()
+    local response <close> = http.client.open({url = url, timeoutSeconds = 30}):await()
+    for chunk in function() return response:read():await() end do chunks[#chunks + 1] = chunk end
     fs.writeFile(storage.root() .. '/downloads/large-file.bin', table.concat(chunks)):await()
 end)]]
 
@@ -125,21 +124,31 @@ function Download:stream()
     self:begin('Streaming')
     local chunks = {}
     haylen.spawn(function()
-        local done, failure = http.client.stream({url = self.choice.url, timeoutSeconds = 30, onResponse = function(status, headers)
-            self.answer = status
-            self.expected = tonumber(headers['content-length'])
-        end}, function(chunk)
-            chunks[#chunks + 1] = chunk
-            self.received = self.received + #chunk
-        end):await()
-        if done == nil then
+        local response <close>, failure = http.client.open({url = self.choice.url, timeoutSeconds = 30}):await()
+        if response == nil then
             self:finish(nil, failure)
-        elseif self.answer and self.answer >= 400 then
-            local refusal = services.refusal(self.answer)
+            return
+        end
+        if not response.ok then
+            local refusal = services.refusal(response.status)
             if refusal then
                 self:notRun(refusal)
             end
-            self:finish(nil, 'the server answered ' .. self.answer)
+            self:finish(nil, 'the server answered ' .. response.status)
+            return
+        end
+
+        self.expected = response.contentLength
+        local chunk
+        repeat
+            chunk, failure = response:read():await()
+            if chunk then
+                chunks[#chunks + 1] = chunk
+                self.received = self.received + #chunk
+            end
+        until chunk == nil
+        if failure then
+            self:finish(nil, failure)
         else
             self:finish(table.concat(chunks))
         end
