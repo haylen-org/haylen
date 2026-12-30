@@ -11,6 +11,7 @@
 
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedObject.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/Effect.hpp"
 #include "haylen/text/Layout.hpp"
@@ -46,6 +47,9 @@ class RichText final {
         return options;
     }
     void setMaxWidth(float value);
+
+    // Draws the text in another color where its markup names none, without laying it out again, so a color that changes in every frame costs no layout.
+    void setColor(math::Color value);
     void setScale(float value);
 
     // Moves the effects and the reveal forward.
@@ -70,6 +74,11 @@ class RichText final {
     // Return the payload of the link or the text of the hint under a point of the text block, once the reveal has reached its first character.
     [[nodiscard]] std::optional<std::string> getLinkAt(math::Vec2 point);
     [[nodiscard]] std::optional<std::string> getHintAt(math::Vec2 point);
+
+    // Counts how many times the text was laid out, which grows only when its markup, its options besides the color, its width or its fonts change.
+    [[nodiscard]] std::uint64_t getLayoutCount() const noexcept {
+        return builds;
+    }
 
     [[nodiscard]] std::size_t getCharacterCount();
     [[nodiscard]] std::size_t getVisibleCharacters();
@@ -151,6 +160,9 @@ class RichText final {
     std::optional<std::size_t> visibleCharacters;
     std::uint64_t builds = 0;
     std::uint64_t framedGeneration = 0;
+
+    // The layout that `getFrame` returned last as it is, without a reveal or an effect, or 0 when it returned another frame since or the layout changed its colors.
+    std::uint64_t wholeGeneration = 0;
     std::uint64_t frameRevision = 0;
     std::uint64_t timedGeneration = 0;
     float revealClock = 0.0F;

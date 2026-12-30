@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -13,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -22,8 +25,13 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
+#include "haylen/text/Shaper.hpp"
+#include "haylen/text/Shapers.hpp"
 #include "haylen/text/TextPlugin.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "support/TestFiles.hpp"
 #include "support/UiFixture.hpp"
@@ -33,6 +41,18 @@ namespace haylen::ui {
 class RichTextComponentTest : public ::testing::Test, public test::UiFixture {
   protected:
     RichTextComponentTest() : UiFixture(imageFiles()) {}
+
+    // Counts the runs that reach it and leaves each one to the shaper of the engine.
+    class CountingShaper final : public text::Shaper {
+      public:
+        [[nodiscard]] bool shape(const Source&, const text::Font::Run&, std::vector<Glyph>&) override {
+            ++runs;
+            return false;
+        }
+        void releaseFont(std::uint64_t) noexcept override {}
+
+        std::size_t runs = 0;
+    };
 
     [[nodiscard]] static std::map<std::string, std::string> imageFiles() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU);
@@ -70,6 +90,23 @@ TEST_F(RichTextComponentTest, EntersALinkBeforeAQuickTapOpensIt) {
     frames(3);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"story:linkHover", "story:link", "story:focus", "story:linkHover"}));
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
+}
+
+// A transition moves the color of a text in every frame, which shapes none of its letters again.
+TEST_F(RichTextComponentTest, KeepsItsLayoutWhileItsColorChanges) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "Go [b]on[/b] now", "color": "accent"}]})");
+    const auto shaper = std::make_shared<CountingShaper>();
+    core::LifetimeSource owner;
+    static_cast<void>(getEngine().getService<text::FontLibrary>().getTypesetter()->getShapers().add(shaper, owner.getLifetime()));
+    frames(2);
+    const std::size_t shaped = shaper->runs;
+    EXPECT_GT(shaped, 0U);
+    for (const std::string_view color : {"danger", "text", "accent"}) {
+        gui->set("story", core::Json{{"color", color}});
+        frames(2);
+    }
+
+    EXPECT_EQ(shaper->runs, shaped);
 }
 
 // A text that changes under the pointer takes its links along, so the app hears at once that the pointer left the one it was on, and of the link that comes to lie under the mouse at rest once it rests there.

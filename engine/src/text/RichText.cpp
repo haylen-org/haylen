@@ -131,6 +131,23 @@ void RichText::setMaxWidth(float value) {
     frameDirty = true;
 }
 
+// Every layout keeps its places and takes the color, so the reveal and the effects go on over the same characters.
+void RichText::setColor(math::Color value) {
+    requireIdle();
+    math::ColorCheck::check(value, "color", "rich text");
+    if (value == options.color) {
+        return;
+    }
+
+    options.color = value;
+    for (CachedLayout& entry : layouts) {
+        LayoutBuilder::recolor(document, value, entry.layout);
+    }
+
+    wholeGeneration = 0;
+    frameDirty = true;
+}
+
 void RichText::setScale(float value) {
     requireIdle();
 
@@ -479,6 +496,11 @@ const Layout& RichText::getFrame() {
     const CachedLayout& current = getCachedLayout(options.maxWidth);
     const bool revealing = visible < current.layout.characters.size();
     if (effects.empty() && !revealing) {
+        if (wholeGeneration != current.generation) {
+            wholeGeneration = current.generation;
+            ++frameRevision;
+        }
+
         return current.layout;
     }
 
@@ -510,6 +532,7 @@ const Layout& RichText::getFrame() {
     }
 
     framedGeneration = current.generation;
+    wholeGeneration = 0;
     ++frameRevision;
     frameDirty = false;
     return frame;

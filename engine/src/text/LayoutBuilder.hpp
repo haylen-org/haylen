@@ -41,6 +41,9 @@ class LayoutBuilder final {
     // Lays plain text out into the layout with a family, or with a lone font when there is no family, where every paragraph separator of the text ends a paragraph and CRLF counts as one.
     static void layoutPlainText(std::string_view text, const Style& style, const FontFamily* baseFamily, Font* baseFont, Workspace& storage, Layout& laid);
 
+    // Draws a laid out document in another color where its markup names none, in the places it has.
+    static void recolor(const RichTextDocument& document, math::Color color, Layout& laid);
+
   private:
     // One unit a line holds in reading order: a cluster of glyphs, an inline image or icon, a line break, or a pause of the reveal before the next character. Code points count in the text of the paragraph, the glyphs of a cluster stand in visual order from its left edge, and the break before it is what the Unicode rules allow there.
     struct Piece {
@@ -239,7 +242,11 @@ class LayoutBuilder final {
 
     [[nodiscard]] const StyleFont& getStyleFont(std::size_t style);
     [[nodiscard]] std::size_t getLook(std::size_t style, const FontFamily::Selection& face);
-    [[nodiscard]] math::Color getColor(std::size_t style) const;
+    // The color of the text of a style, which is the color of the whole text where the markup names none.
+    [[nodiscard]] static math::Color getColor(const RichTextDocument::Style& style, math::Color color) noexcept;
+
+    // Colors the rules of the paragraphs and of the cells of their tables, whose boxes the layout holds in the order of the document.
+    static void recolorRules(const RichTextDocument& document, const std::vector<RichTextDocument::Paragraph>& paragraphs, math::Color color, Layout& laid, std::size_t& box);
     [[nodiscard]] bool isCode(std::size_t style) const noexcept;
     [[nodiscard]] float getIndentUnit() const noexcept;
     [[nodiscard]] Direction getDirection(const RichTextDocument::Paragraph& paragraph) const noexcept;

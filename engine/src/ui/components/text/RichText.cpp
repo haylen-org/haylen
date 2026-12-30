@@ -46,7 +46,7 @@ void RichText::completeProperties(const PropertyReader& reader) {
     counted = counted || reader.has("visibleCharacters");
 }
 
-// The theme gives the family, size, style, ligatures and color and the node its language and the side start and end name, so a change of them lays the text out again and leaves its reveal where it stands. Text in the monospace role lays out as code. Paragraphs read in the direction of their first strong letter unless their markup sets one, and tables lay their columns in the direction of the node. The text takes the size of its role, so it lines up with labels in the same font. Fonts and images resolve through the context the options were made with.
+// The theme gives the family, size, style, ligatures and color and the node its language and the side start and end name, so a change of them lays the text out again and leaves its reveal where it stands, while a change of the color alone, such as one that a transition moves in every frame, keeps the layout. Text in the monospace role lays out as code. Paragraphs read in the direction of their first strong letter unless their markup sets one, and tables lay their columns in the direction of the node. The text takes the size of its role, so it lines up with labels in the same font. Fonts and images resolve through the context the options were made with.
 text::RichText& RichText::refreshText(Context& context) {
     const std::string_view markup = context.getText(text);
     std::shared_ptr<text::FontFamily> family = context.getFontFamily(font);
@@ -61,7 +61,7 @@ text::RichText& RichText::refreshText(Context& context) {
     const bool sided = textAlign == text::Alignment::Start || textAlign == text::Alignment::End;
     const text::Alignment align = sided ? ((textAlign == text::Alignment::Start) != rightToLeft ? text::Alignment::Left : text::Alignment::Right) : textAlign;
     const text::RichTextOptions* current = richText ? &richText->getOptions() : nullptr;
-    const bool sameOptions = current != nullptr && preparedFor == &context && current->family == family && current->size == size && current->bold == bold && current->italic == italic && current->color == ink && current->align == align && current->tableDirection == direction && current->language == context.getLanguage() && current->revealSpeed == revealSpeed && current->ligatures == ligatures && current->code == code;
+    const bool sameOptions = current != nullptr && preparedFor == &context && current->family == family && current->size == size && current->bold == bold && current->italic == italic && current->align == align && current->tableDirection == direction && current->language == context.getLanguage() && current->revealSpeed == revealSpeed && current->ligatures == ligatures && current->code == code;
 
     // The same message in another language keeps the share of it that shows, which is read before anything lays the text out anew.
     const bool shown = richText != nullptr;
@@ -80,6 +80,8 @@ text::RichText& RichText::refreshText(Context& context) {
             richText = std::make_shared<text::RichText>(std::string(), std::move(options), context.getTextRegistry());
             showMarkup(markup);
         }
+    } else {
+        richText->setColor(ink);
     }
 
     if (changed) {

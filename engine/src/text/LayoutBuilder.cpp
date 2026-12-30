@@ -245,11 +245,42 @@ float LayoutBuilder::getSyntheticWeight(const Font& font, float size) noexcept {
     return counter > 0.0F ? std::min(size * kSyntheticWeight, counter * kCounterShare) : size * kSyntheticWeight;
 }
 
-math::Color LayoutBuilder::getColor(std::size_t style) const {
-    const RichTextDocument::Style& described = document.styles[style];
-    math::Color color = described.color.value_or(options.color);
-    color.a *= described.alpha;
-    return color;
+math::Color LayoutBuilder::getColor(const RichTextDocument::Style& style, math::Color color) noexcept {
+    math::Color drawn = style.color.value_or(color);
+    drawn.a *= style.alpha;
+    return drawn;
+}
+
+// An underline or a strike covers characters of one style, so its first character names the style that colors it.
+void LayoutBuilder::recolor(const RichTextDocument& document, math::Color color, Layout& laid) {
+    for (Layout::Glyph& glyph : laid.glyphs) {
+        glyph.color = getColor(document.styles[glyph.style], color);
+    }
+
+    for (Layout::Box& box : laid.boxes) {
+        if (box.kind == Layout::Box::Kind::Underline || box.kind == Layout::Box::Kind::Strike) {
+            box.color = getColor(document.styles[laid.characters[box.firstCharacter].style], color);
+        }
+    }
+
+    std::size_t box = 0;
+    recolorRules(document, document.paragraphs, color, laid, box);
+}
+
+void LayoutBuilder::recolorRules(const RichTextDocument& document, const std::vector<RichTextDocument::Paragraph>& paragraphs, math::Color color, Layout& laid, std::size_t& box) {
+    for (const RichTextDocument::Paragraph& paragraph : paragraphs) {
+        if (paragraph.kind == RichTextDocument::Paragraph::Kind::Table) {
+            for (const RichTextDocument::Cell& cell : document.tables[paragraph.table].cells) {
+                recolorRules(document, cell.paragraphs, color, laid, box);
+            }
+        } else if (paragraph.kind == RichTextDocument::Paragraph::Kind::Rule) {
+            while (laid.boxes[box].kind != Layout::Box::Kind::Rule) {
+                ++box;
+            }
+
+            laid.boxes[box++].color = paragraph.ruleColor.value_or(color);
+        }
+    }
 }
 
 // Shapes one run of a font, script and direction. The glyphs come in visual order, so the clusters of a right-to-left run count down, and every cluster becomes a piece in reading order that keeps its glyphs in visual order. A cluster whose code points draw nothing, such as a tab or another control character, keeps no glyph and takes no room.
@@ -1371,7 +1402,7 @@ void LayoutBuilder::emitPiece(const Flow& flow, std::u32string_view text, const 
             .baseline = pen.y + placed.offset.y,
             .source = placed.glyph.source,
             .page = placed.glyph.page,
-            .color = getColor(piece.style),
+            .color = getColor(document.styles[piece.style], options.color),
             .image = placed.glyph.image,
         });
     }
@@ -1421,7 +1452,7 @@ void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const st
             const float size = getStyleFont(style).size;
             const float thickness = std::max(1.0F, size * kDecorationThickness);
             const float y = underline ? baseline + size * kUnderlineOffset : baseline - size * kStrikeOffset;
-            addBox(underline ? Layout::Box::Kind::Underline : Layout::Box::Kind::Strike, {rect.x, y - thickness * 0.5F, rect.width, thickness}, getColor(style), first, last, rightToLeft);
+            addBox(underline ? Layout::Box::Kind::Underline : Layout::Box::Kind::Strike, {rect.x, y - thickness * 0.5F, rect.width, thickness}, getColor(document.styles[style], options.color), first, last, rightToLeft);
         });
     };
     // clang-format on

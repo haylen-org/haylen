@@ -104,6 +104,7 @@ class RichTextBinding final {
     static int setMarkup(lua_State* L);
     static int getMaxWidth(lua_State* L);
     static int setMaxWidth(lua_State* L);
+    static int setColor(lua_State* L);
     static int getScale(lua_State* L);
     static int setScale(lua_State* L);
     template <auto Option> static int getOption(lua_State* L);

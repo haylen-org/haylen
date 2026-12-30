@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -677,6 +679,36 @@ TEST_F(RichTextLayoutTest, KeepsItsRevealWhenItsOptionsChange) {
     joined.setOptions(std::move(apart));
     EXPECT_GT(joined.getCharacterCount(), count);
     EXPECT_FALSE(joined.isRevealing());
+}
+
+// A color that changes in every frame colors the letters, the lines and the rules in the places they have, as a text made in that color, and leaves the colors of the markup alone.
+TEST_F(RichTextLayoutTest, KeepsItsLayoutWhileItsColorChanges) {
+    const std::string markup = "[u]ab[/u] [s][color=red]cd[/color][/s] [alpha=0.5]ef[/alpha]\n[hr]\n[table=2][cell][hr color=blue][/cell][cell]x\n[hr][/cell][/table]";
+    RichText animated = make(markup);
+    ASSERT_FALSE(animated.getLayout().glyphs.empty());
+    static_cast<void>(animated.getFrame());
+    const std::uint64_t revision = animated.getFrameRevision();
+    for (int step = 1; step <= 10; ++step) {
+        animated.setColor({static_cast<float>(step) * 0.1F, 0.25F, 0.5F, 1.0F});
+        static_cast<void>(animated.getFrame());
+    }
+
+    EXPECT_EQ(animated.getLayoutCount(), 1U);
+    EXPECT_EQ(animated.getFrameRevision(), revision + 10U);
+
+    RichText made = make(markup, {.color = {1.0F, 0.25F, 0.5F, 1.0F}});
+    const Layout& expected = made.getLayout();
+    const Layout& laid = animated.getLayout();
+    ASSERT_EQ(laid.glyphs.size(), expected.glyphs.size());
+    for (std::size_t index = 0; index < laid.glyphs.size(); ++index) {
+        EXPECT_EQ(laid.glyphs[index].color, expected.glyphs[index].color) << index;
+    }
+
+    ASSERT_EQ(laid.boxes.size(), expected.boxes.size());
+    EXPECT_EQ(std::ranges::count(laid.boxes, Layout::Box::Kind::Rule, &Layout::Box::kind), 3);
+    for (std::size_t index = 0; index < laid.boxes.size(); ++index) {
+        EXPECT_EQ(laid.boxes[index].color, expected.boxes[index].color) << index;
+    }
 }
 
 TEST_F(RichTextLayoutTest, SelectsFallbackGlyphsAndSynthesizesStyles) {

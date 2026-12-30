@@ -793,6 +793,7 @@ haylen::text::RichText::getFrameRevision() -> std::uint64_t const
 haylen::text::RichText::getHintAt(math::Vec2) -> std::optional<std::string>
 haylen::text::RichText::getLayout() -> const Layout &
 haylen::text::RichText::getLayout(float) -> const Layout &
+haylen::text::RichText::getLayoutCount() -> std::uint64_t const
 haylen::text::RichText::getLinkAt(math::Vec2) -> std::optional<std::string>
 haylen::text::RichText::getMarkup() -> const std::string & const
 haylen::text::RichText::getOptions() -> const RichTextOptions & const
@@ -803,6 +804,7 @@ haylen::text::RichText::getVisibleRatio() -> float
 haylen::text::RichText::isAnimating() -> bool
 haylen::text::RichText::isRevealing() -> bool
 haylen::text::RichText::parse(std::string_view) -> RichTextDocument static
+haylen::text::RichText::setColor(math::Color) -> void
 haylen::text::RichText::setMarkup(std::string) -> void
 haylen::text::RichText::setMaxWidth(float) -> void
 haylen::text::RichText::setOptions(RichTextOptions) -> void

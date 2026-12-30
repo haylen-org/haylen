@@ -884,7 +884,7 @@ A `RichText` is BBCode markup laid out with a font family. It caches its layout 
 | `revealing` | boolean | read | Whether the reveal still has characters to show. |
 | `time` | number | read | The seconds the text has run, which drive its effects. |
 
-The option properties take the values of the [rich text options](#rich-text-options). Setting one to another value lays the text out again, while its effects keep their time and its reveal keeps the count that shows. A text that shows whole stays whole, so a `revealSpeed` set later reveals it only once `visibleCharacters` moves back, and a `revealSpeed` of 0 shows the rest at once. The base `size` and the `fonts` of `[font]` tags stay the ones the text was made with, and `scale` resizes the whole text.
+The option properties take the values of the [rich text options](#rich-text-options). Setting one to another value lays the text out again, while its effects keep their time and its reveal keeps the count that shows. Only `color` keeps the layout, so a tween may move it in every frame at no cost. A text that shows whole stays whole, so a `revealSpeed` set later reveals it only once `visibleCharacters` moves back, and a `revealSpeed` of 0 shows the rest at once. The base `size` and the `fonts` of `[font]` tags stay the ones the text was made with, and `scale` resizes the whole text.
 
 ```lua
 local text = require('haylen.text')
