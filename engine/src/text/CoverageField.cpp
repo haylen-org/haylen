@@ -20,7 +20,6 @@ CoverageField::CoverageField() : raster(hb_raster_draw_create_or_fail(), &hb_ras
 
 CoverageField::~CoverageField() = default;
 
-// A pixel away from the edge lies as far from it as from the nearest edge pixel, and then the way from the middle of that pixel to the edge. The edge pixels beside the nearest one may lie nearer to the edge, so the three columns around it give the least.
 void CoverageField::write(const FontFile& font, std::uint32_t glyph, float scale, int spread, const DistanceField& box, std::span<std::uint16_t> image, int rowPixels) {
     width = box.width;
     height = box.height;
@@ -28,32 +27,57 @@ void CoverageField::write(const FontFile& font, std::uint32_t glyph, float scale
     cover(font, glyph, scale, box);
     findEdges();
     sweepColumns();
-
-    const float share = 0.5F / static_cast<float>(spread);
     for (int y = 0; y < height; ++y) {
-        const std::span<std::uint16_t> row = image.subspan(static_cast<std::size_t>(y) * static_cast<std::size_t>(rowPixels), static_cast<std::size_t>(width));
         findNearest(y);
-        for (int x = 0; x < width; ++x) {
-            const bool inside = coverage[getIndex(x, y)] >= kHalf;
-            if (squares[static_cast<std::size_t>(x)] > farthest) {
-                row[static_cast<std::size_t>(x)] = inside ? kInside : std::uint16_t{0};
-                continue;
-            }
+        gatherWays(y);
+        writeRow(y, static_cast<float>(spread), image.subspan(static_cast<std::size_t>(y) * static_cast<std::size_t>(rowPixels), static_cast<std::size_t>(width)));
+    }
+}
 
-            const int nearest = x + nearestColumns[static_cast<std::size_t>(x)];
-            float away = static_cast<float>(spread);
-            for (int column = std::max(nearest - 1, 0); column <= std::min(nearest + 1, width - 1); ++column) {
-                const int square = ((x - column) * (x - column)) + rises[static_cast<std::size_t>(column + reach)];
-                if (square <= farthest) {
-                    const float way = ways[static_cast<std::size_t>(square)];
-                    const float edge = edges[getIndex(column, nearestRows[getIndex(column, y)])];
-                    away = std::min(away, inside ? way + edge : way - edge);
-                }
-            }
-
-            const float distance = inside ? away : -away;
-            row[static_cast<std::size_t>(x)] = math::HalfFloat::fromFloat(std::clamp(0.5F + (distance * share), 0.0F, 1.0F));
+// The edge pixels beside the nearest one may lie nearer to the edge, so each pixel takes the ways to the three columns around it, with the way from the middle of each edge pixel to the edge. A column out of reach has a way longer than the spread. The columns past both ends hold no edge pixel.
+void CoverageField::gatherWays(int row) {
+    const std::size_t across = static_cast<std::size_t>(width);
+    const std::size_t ahead = static_cast<std::size_t>(reach);
+    borders.assign(across + 2, 0.0F);
+    for (std::size_t column = 0; column < across; ++column) {
+        if (rises[column + ahead] <= farthest) {
+            borders[column + 1] = edges[getIndex(static_cast<int>(column), nearestRows[getIndex(static_cast<int>(column), row)])];
         }
+    }
+
+    for (std::size_t side = 0; side < kSides; ++side) {
+        sideWays[side].resize(across);
+        sideBorders[side].resize(across);
+        const int beside = static_cast<int>(side) - 1;
+        for (std::size_t x = 0; x < across; ++x) {
+            const int offset = nearestColumns[x] + beside;
+            const std::ptrdiff_t column = static_cast<std::ptrdiff_t>(x) + offset;
+            const int square = (offset * offset) + rises[static_cast<std::size_t>(column + reach)];
+            sideWays[side][x] = ways[static_cast<std::size_t>(std::min(square, farthest + 1))];
+            sideBorders[side][x] = borders[static_cast<std::size_t>(column + 1)];
+        }
+    }
+}
+
+// A pixel lies as far from the edge as the way to an edge pixel and then the way from the middle of that pixel to the edge, and the nearest of its three edge pixels counts. No step branches, so several pixels take theirs at once.
+void CoverageField::writeRow(int row, float spread, std::span<std::uint16_t> image) const {
+    const float share = 0.5F / spread;
+    const std::uint8_t* covered = coverage.data() + getIndex(0, row);
+    const int* nearest = squares.data();
+    const float* before = sideWays[0].data();
+    const float* middle = sideWays[1].data();
+    const float* after = sideWays[2].data();
+    const float* beforeBorder = sideBorders[0].data();
+    const float* middleBorder = sideBorders[1].data();
+    const float* afterBorder = sideBorders[2].data();
+    std::uint16_t* out = image.data();
+    for (std::size_t x = 0; x < image.size(); ++x) {
+        const float side = covered[x] >= kHalf ? 1.0F : -1.0F;
+        float away = std::min(spread, before[x] + (side * beforeBorder[x]));
+        away = std::min(away, middle[x] + (side * middleBorder[x]));
+        away = std::min(away, after[x] + (side * afterBorder[x]));
+        const float distance = nearest[x] > farthest ? side * kFarAway : side * away * share;
+        out[x] = math::HalfFloat::fromFloat(std::clamp(0.5F + distance, 0.0F, 1.0F));
     }
 }
 
@@ -64,10 +88,12 @@ void CoverageField::measureWays(int pixels) {
 
     reach = pixels;
     farthest = reach * reach;
-    ways.resize(static_cast<std::size_t>(farthest) + 1);
+    ways.resize(static_cast<std::size_t>(farthest) + 2);
     for (std::size_t square = 0; square < ways.size(); ++square) {
         ways[square] = std::sqrt(static_cast<float>(square));
     }
+
+    ways.back() = static_cast<float>(reach + 1);
 }
 
 // HarfBuzz rasterizes with y pointing up, in rows from the bottom, and fills contours that overlap whole.
