@@ -23,8 +23,8 @@ class GraphicsBinding final {
     static void install(lua_State* L);
 
   private:
-    // The memory of the streamed textures crosses in megabytes, up to one terabyte.
-    static constexpr std::size_t kMaxStreamingBudget = std::size_t{1} << 40U;
+    // The largest budget of what streams, one terabyte, which the memory of a page never reaches.
+    static constexpr std::uint64_t kMaxStreamingBudget = std::uint64_t{1} << 40U;
 
     static constexpr std::array<std::string_view, 8> kTextureContentFields{"fill", "pixels", "dynamic", "kind", "layers", "depth", "keepContent", "announcesLoss"};
     static constexpr std::array<std::string_view, 3> kImageTextureFields{"dynamic", "keepContent", "announcesLoss"};

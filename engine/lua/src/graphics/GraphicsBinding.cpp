@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -466,13 +467,14 @@ int GraphicsBinding::trim(lua_State* L) {
 
 // Sets the most memory that the levels of the streamed textures and meshes take with `graphics.setStreaming({budget})`, in bytes.
 int GraphicsBinding::setStreaming(lua_State* L) {
-    std::size_t budget = haylen::graphics::Device::kStreamingBudget;
+    std::uint64_t budget = haylen::graphics::Device::kStreamingBudget;
     lua::Options(L, 1, {kStreamingFields}).read("budget", budget);
     if (budget > kMaxStreamingBudget) {
         throw std::invalid_argument(std::format("The \"budget\" of the streamed textures and meshes must be from 0 to {} bytes.", kMaxStreamingBudget));
     }
 
-    lua::Runtime::getEngine(L).getGraphics().setStreamingBudget(budget);
+    // A page addresses 4 GB, so a larger budget leaves out nothing there.
+    lua::Runtime::getEngine(L).getGraphics().setStreamingBudget(static_cast<std::size_t>(std::min<std::uint64_t>(budget, std::numeric_limits<std::size_t>::max())));
     return 0;
 }
 
