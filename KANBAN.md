@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (87 tasks) | DOING (66 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (169 tasks) | DONE (620 tasks, 30 days) |
+| TODO (88 tasks) | DOING (66 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (169 tasks) | DONE (620 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-1030 · Um chão de blocos com formas que passam um pouco da sua casa não fica com um buraco](#kb-1030)**<br>🟠 high · `bug` · 4/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-1029 · No Android, o leitor de tela não perde o lugar quando a pessoa sai de uma vista nativa ou de um campo](#kb-1029)**<br>🟠 high · `bug` · 2/10/10 |
@@ -91,7 +91,7 @@
 | **[KB-1052 · Dar o mesmo nome duas vezes a um tipo do Lua falha e diz o nome](#kb-1052)**<br>🟢 low · `bug` · 2/10 | — | — | — | **[KB-1043 · Uma passada que joga fora o conteúdo antigo não some mais no OpenGL ES do Android 10](#kb-1043)**<br>🟠 high · `bug` · 3/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 |
 | **[KB-1053 · As imagens dos samples na web esperam um quadro completo](#kb-1053)**<br>🟢 low · `bug` · 2/10 | — | — | — | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 |
 | **[KB-1054 · Os samples não repetem o filtro que já é o padrão](#kb-1054)**<br>🟢 low · `refactor` · 2/10 | — | — | — | **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | **[KB-123 · Modelo de material graphics3d::Material3D](#kb-123)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 |
+| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 |
 | — | — | — | — | **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 |
 | — | — | — | — | **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 |
@@ -28002,6 +28002,24 @@ A textura sem filtro escolhido agora é suave. Os samples ainda escrevem `filter
 
 - [ ] As linhas saíram dos samples e das receitas, e nenhuma imagem mudou.
 
+### KB-1055
+
+- **Title:** A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos
+- **Status:** todo
+- **Type:** bug
+- **Priority:** low
+- **Complexity:** 2
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Compilar o motor para o Mac de processador Intel mostra 400 linhas de aviso, todas dos arquivos em assembly da OpenSSL: dez opções do compilador que não servem para assembly, em 40 arquivos. O código é da OpenSSL e quem passa as opções é o Varn. Um registro cheio de avisos conhecidos esconde um aviso novo que importa.
+
+#### Acceptance criteria
+
+- [ ] A compilação para o Mac de processador Intel não mostra aviso nenhum, porque o Varn passa a esses arquivos só as opções que valem para eles.
+- [ ] Se sobrar um aviso que só a OpenSSL pode resolver, ele está desligado pela opção mais estreita e escrito em `docs/tools/build.md` com o motivo.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -28026,7 +28044,7 @@ A textura sem filtro escolhido agora é suave. Os samples ainda escrevem `filter
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1055. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1056. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
