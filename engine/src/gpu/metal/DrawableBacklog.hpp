@@ -6,7 +6,7 @@
 namespace haylen::gpu::metal {
 
 // Finds out that the frames of the window reach the screen one refresh later than they could. The frames start at the refreshes of the display, and the thread rests between the end of one and the start of the next. A frame that comes late takes that rest away: the next frame finds every drawable taken, waits for the one that the display gives back at the next refresh, and ends as the frame after it is due, which waits in turn. Nothing ends that by itself, so the input of every later frame shows one refresh later. In that state a frame waits longer for its drawable than the thread rested before it, while the GPU has nothing left to draw. One refresh without a frame gives the thread its rest back, and the screen changes in it too, since the display shows a drawable that waited.
-// An app whose work on the processor takes about a whole refresh falls back into that state by itself, so a frame left out buys it nothing and costs a picture. The rule therefore measures how long each one helped, and waits longer before the next after one that did not.
+// An app whose work on the processor takes about a whole refresh falls back into that state by itself, so a frame left out buys it nothing and costs a picture. The rule therefore measures how long each one helped, and waits longer before the next after one that did not. A thread that works for less than two fifths of the time between two frames is behind only because of late frames, such as the first ones of a scene, so it waits a small part of that pause.
 class DrawableBacklog final {
   public:
     using Duration = std::chrono::steady_clock::duration;
@@ -21,9 +21,15 @@ class DrawableBacklog final {
     static constexpr int kPause = 240;
     static constexpr int kLongestPause = 1920;
 
-    // Counts a frame by its wait for its drawable and by the rest of the thread before it, with whether the GPU had finished every earlier frame as the wait ended, since a GPU that is slow holds the drawables as well and still draws the last frame then.
-    void count(Duration wait, Duration rest, bool gpuIdle) noexcept {
-        waited = wait > rest && gpuIdle ? std::min(waited + 1, kFrames) : 0;
+    // The part of that pause that an app waits whose thread is free for most of the time, half a second at 60 refreshes after the first one that did not help.
+    static constexpr int kFreeShare = 8;
+
+    // Counts a frame by its wait for its drawable, by the rest of the thread before it and by the time since the last frame got its drawable, with whether the GPU had finished every earlier frame as the wait ended, since a GPU that is slow holds the drawables as well and still draws the last frame then.
+    void count(Duration wait, Duration rest, Duration interval, bool gpuIdle) noexcept {
+        const bool late = wait > rest && gpuIdle;
+        const bool free = (wait + rest) * 5 > interval * 3;
+        waited = late ? std::min(waited + 1, kFrames) : 0;
+        waitedFree = late && free ? std::min(waitedFree + 1, kFrames) : 0;
         passed = std::min(passed + 1, kLongestPause);
         behind = behind || waited == kFrames;
         if (!behind) {
@@ -38,7 +44,8 @@ class DrawableBacklog final {
         }
 
         waited = 0;
-        if (passed < pause) {
+        const int wait = waitedFree == kFrames ? pause / kFreeShare : pause;
+        if (passed < wait) {
             return false;
         }
 
@@ -53,6 +60,9 @@ class DrawableBacklog final {
 
   private:
     int waited = 0;
+
+    // The frames in a row that waited while the thread was free for most of the time.
+    int waitedFree = 0;
 
     // The frames since the last one left out, and how many of them the next one has to wait for.
     int passed = kLongestPause;

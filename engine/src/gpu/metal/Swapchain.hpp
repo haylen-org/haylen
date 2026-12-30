@@ -72,7 +72,7 @@ class Swapchain final {
 
     // Counts the wait of the last call of `acquire` beside the rest of the thread before the frame, with whether the GPU had finished every earlier frame as the wait ended.
     void countBacklog(std::chrono::steady_clock::duration rest, bool gpuIdle) noexcept {
-        backlog.count(waited, rest, gpuIdle);
+        backlog.count(waited, rest, interval, gpuIdle);
     }
 
     // Whether the app leaves out the frame of this refresh, so the frames after a late one reach the refresh that they start for again.
@@ -133,6 +133,10 @@ class Swapchain final {
     std::chrono::steady_clock::duration waited{};
     DrawableWaits waits;
     DrawableBacklog backlog;
+
+    // The end of the last wait for a drawable and the time from the one before it.
+    std::chrono::steady_clock::time_point answered;
+    std::chrono::steady_clock::duration interval{};
 
     id<MTLTexture> multisample = nil;
     id<MTLTexture> depth = nil;

@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <random>
 #include <ratio>
+#include <span>
 #include <vector>
 
 #include "gpu/metal/DrawableBacklog.hpp"
@@ -39,6 +41,7 @@ class DrawableBacklogTest : public testing::Test {
         std::vector<int> shown;
         Milliseconds end{-10.0};
         Milliseconds drawn{0.0};
+        Milliseconds last{-kRefresh};
         for (int refresh = 0; refresh < refreshes; ++refresh) {
             const Milliseconds start = std::max(refresh * kRefresh - kLinkLead, end);
             refresh = std::max(refresh, static_cast<int>((start + kLinkLead) / kRefresh));
@@ -50,7 +53,8 @@ class DrawableBacklogTest : public testing::Test {
             const Milliseconds asked = start + work(refresh);
             const Milliseconds given = shown.size() < 2 ? asked : shown[shown.size() - 2] * kRefresh;
             const Milliseconds got = std::max(asked, given);
-            backlog.count(toDuration(got - asked), toDuration(start - end), drawn <= got);
+            backlog.count(toDuration(got - asked), toDuration(start - end), toDuration(got - last), drawn <= got);
+            last = got;
 
             end = got + kCommit;
             drawn = std::max(drawn, end) + screen.gpu;
@@ -61,6 +65,10 @@ class DrawableBacklogTest : public testing::Test {
 
         played.pictures = static_cast<int>(std::ranges::count_if(shown, [refreshes](int refresh) { return refresh < refreshes; }));
         return played;
+    }
+
+    static std::ptrdiff_t countOld(const Played& played) {
+        return std::ranges::count_if(played.ages, [](Milliseconds age) { return age > kOld; });
     }
 
     static DrawableBacklog::Duration toDuration(Milliseconds value) {
@@ -98,13 +106,35 @@ TEST_F(DrawableBacklogTest, KeepsTheInputYoungAfterEachLateFrame) {
         return found == late.end() ? Milliseconds(3.0) : found->second;
     };
     // clang-format on
-    const auto countOld = [](const Played& played) { return std::ranges::count_if(played.ages, [](Milliseconds age) { return age > kOld; }); };
-
     const Played without = play(kRefreshes, work, kPhone, false);
     const Played with = play(kRefreshes, work, kPhone, true);
     EXPECT_GT(countOld(without), kRefreshes / 2);
     EXPECT_LE(countOld(with), 6 * 6);
     EXPECT_EQ(with.leftOut, 6);
+}
+
+// Late frames close together, such as the first ones of a scene, each take the help of the one left out before them, and the input is young again half a second after the last of them.
+TEST_F(DrawableBacklogTest, KeepsTheInputYoungAfterABurstOfLateFrames) {
+    // clang-format off
+    const Work work = [](int refresh) { return Milliseconds(refresh >= 100 && refresh <= 220 && refresh % 30 == 10 ? 21 : 3); };
+    // clang-format on
+    const Played played = play(kRefreshes, work, kPhone, true);
+    const std::span<const Milliseconds> rest = std::span(played.ages).subspan(250);
+    EXPECT_TRUE(std::ranges::all_of(rest, [](Milliseconds age) { return age < kOld; }));
+    EXPECT_LE(played.leftOut, 5);
+}
+
+// A thread that is free for most of the time and still finds every drawable taken, for a reason that no frame left out ends, loses no more than one picture in a hundred over a long time.
+TEST_F(DrawableBacklogTest, KeepsThePicturesOfAFreeThreadThatStaysBehind) {
+    DrawableBacklog backlog;
+    int leftOut = 0;
+    for (int frame = 0; frame < 10 * kRefreshes; ++frame) {
+        leftOut += backlog.leaveOut() ? 1 : 0;
+        backlog.count(std::chrono::milliseconds(12), std::chrono::milliseconds(1), std::chrono::milliseconds(17), true);
+    }
+
+    EXPECT_GT(leftOut, 0);
+    EXPECT_LE(leftOut, 10 * kRefreshes / 100);
 }
 
 // An app whose work on the processor takes about a whole refresh falls behind by itself, so a frame left out buys it nothing. It keeps its pictures, whatever its work, its GPU and the lead of the display, all but about one in a hundred.
@@ -143,7 +173,7 @@ TEST_F(DrawableBacklogTest, KeepsThePicturesOfAnAppWhoseProcessorIsBusy) {
 TEST_F(DrawableBacklogTest, LeavesOutNoFrameWhileTheGpuIsWhatIsSlow) {
     DrawableBacklog backlog;
     for (int frame = 0; frame < kRefreshes; ++frame) {
-        backlog.count(std::chrono::milliseconds(12), std::chrono::milliseconds(1), false);
+        backlog.count(std::chrono::milliseconds(12), std::chrono::milliseconds(1), std::chrono::milliseconds(17), false);
         ASSERT_FALSE(backlog.leaveOut());
     }
 }
@@ -159,7 +189,7 @@ TEST_F(DrawableBacklogTest, CountsOnlyTheFramesThatPresent) {
     };
     const auto presentLateFrames = [&backlog](int frames) {
         for (int frame = 0; frame < frames; ++frame) {
-            backlog.count(std::chrono::milliseconds(12), std::chrono::milliseconds(1), true);
+            backlog.count(std::chrono::milliseconds(4), std::chrono::milliseconds(1), std::chrono::milliseconds(17), true);
         }
     };
     // clang-format on

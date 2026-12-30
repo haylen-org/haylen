@@ -101,7 +101,9 @@ bool Swapchain::acquire() {
         drawable = [layer nextDrawable];
     }
 
-    waited = std::chrono::steady_clock::now() - start;
+    const std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
+    waited = end - start;
+    interval = end - std::exchange(answered, end);
     drawn = drawable != nil;
     if (drawn) {
         makeAttachments(drawable.texture.width, drawable.texture.height);
