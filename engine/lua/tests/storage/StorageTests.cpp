@@ -41,10 +41,12 @@ class StorageTest : public ::testing::Test {
         void define(haylen::core::PluginDefinition& definition) override {
             definition.setId("test.keeper");
             definition.wrap<haylen::storage::SharedContainerProvider>(container);
+            // clang-format off
             container.answers.getAccess = [this](std::string_view) {
                 access = {.state = haylen::platform::SystemAnswer::State::Unsupported, .missing = {{.kind = "entitlement", .name = "groups", .file = "haylen.json", .snippet = "{}"}}, .message = "No team signs the app."};
                 return haylen::platform::ContractAnswers::write(access, missing);
             };
+            // clang-format on
         }
 
       private:
