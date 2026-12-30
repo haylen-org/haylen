@@ -37,6 +37,23 @@ Drivers keep the shaders they compiled in a cache on the disk, so a problem that
 
 The windowed runs of the test project need a desktop session that nobody is using, since the app opens a window. GPU tests draw offscreen and need none, except OpenGL on Windows, whose hidden window needs an interactive session.
 
+### What a Linux machine needs
+
+[Building](build.md#requirements) lists what the builds need. The checks take more packages, and a check without its packages does not fail everywhere: some tests skip, with a sentence that says what the system lacks. CTest counts a suite whose tests all skipped as passed, so install everything before a full round:
+
+| Check | Packages of Debian and Ubuntu | Without them |
+| --- | --- | --- |
+| The engine tests in the tree of the machine | `libx11-dev`, `libxext-dev`, `libxrandr-dev`, `libxcursor-dev`, `libxfixes-dev`, `libxi-dev`, `libxss-dev`, `libxtst-dev`, `libgl1-mesa-dev`, `libegl-dev`, `libwayland-dev`, `libxkbcommon-dev`, `libdecor-0-dev`, `libdbus-1-dev`, `libibus-1.0-dev`, `libudev-dev` | The tree does not configure or does not compile. |
+| The windows of Wayland | `sway`, a compositor that runs without a screen | The tests skip that drive a window of Wayland. They need the socket of a running compositor in the variable `HAYLEN_TEST_WAYLAND_DISPLAY`. |
+| Videos | `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, `gstreamer1.0-libav` | The tests of the video decoder skip, and the pages of videos of the test project report an error. |
+| The GPU tests without a GPU | `xvfb`, `mesa-vulkan-drivers`, `libvulkan1`, `vulkan-validationlayers`, `libegl-mesa0`, `libgl1-mesa-dri` | Vulkan and OpenGL do not start, or Vulkan draws without its validation, which finds wrong calls. |
+| The UI tests of apps | `xvfb`, `xauth`, `dbus`, `at-spi2-core`, `libxtst6`, `ibus-mozc` | The command `haylen app test` stops and names what to install. |
+| The warnings of GCC and the rules of the code | `g++`, `clang-tidy` | The commands `haylen engine build --compiler gcc` and `haylen engine tidy` stop. |
+| The installers | `dpkg-dev`, `desktop-file-utils` | The installer of Debian packages does not build, and nothing checks the desktop entry. |
+| The checks of the web | Google Chrome, from its own package | The commands with `--target web` find no browser. |
+
+The logs of a round tell which tests skipped. Search them for `[  SKIPPED ]`, since only a test that belongs to another system may skip on a machine that has every package.
+
 ### Simulators and emulators
 
 | Target | Command |
