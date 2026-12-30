@@ -56,11 +56,13 @@ end
 
 -- Adds a rock whose radius waves around its center with a few slow waves, so its outline is smooth and its distance stays close to the true one.
 function Cave:addRock(random, x, y, radius)
-    local waves = {}
+    local waves, reach = {}, 1
     for order = 2, 5 do
-        waves[#waves + 1] = {order, random:range(0, 0.16) / order * 2, random:range(0, math.pi * 2)}
+        local height = random:range(0, 0.16) / order * 2
+        waves[#waves + 1] = {order, height, random:range(0, math.pi * 2)}
+        reach = reach + height
     end
-    self.rocks[#self.rocks + 1] = {x = x, y = y, radius = radius, waves = waves}
+    self.rocks[#self.rocks + 1] = {x = x, y = y, radius = radius, reach = radius * reach, waves = waves}
 end
 
 function Cave.rockOutline(rock)
@@ -122,7 +124,7 @@ function Cave.blendMin(a, b)
     return b + (a - b) * h - Cave.blend * h * (1 - h)
 end
 
--- Returns how far a point is from the nearest rock or wall, negative inside them.
+-- Returns how far a point is from the nearest rock or wall, negative inside them. A rock whose farthest wave lies more than the fillet beyond the distance so far changes nothing, so only the rocks near the point read their waves.
 function Cave:distance(x, y)
     local inset = Cave.wallRadius
     local qx, qy = math.abs(x) - (self.halfWidth - inset), math.abs(y) - (self.halfHeight - inset)
@@ -130,7 +132,10 @@ function Cave:distance(x, y)
     local distance = -(outside + math.min(math.max(qx, qy), 0) - inset)
     for _, rock in ipairs(self.rocks) do
         local dx, dy = x - rock.x, y - rock.y
-        distance = Cave.blendMin(distance, math.sqrt(dx * dx + dy * dy) - Cave.rockRadius(rock, math.atan(dy, dx)))
+        local center = math.sqrt(dx * dx + dy * dy)
+        if center - rock.reach < distance + Cave.blend then
+            distance = Cave.blendMin(distance, center - Cave.rockRadius(rock, math.atan(dy, dx)))
+        end
     end
     return distance
 end
