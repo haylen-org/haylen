@@ -806,7 +806,7 @@ TEST(Renderer2DTest, MapsTheTonesOfACanvasLastAfterItsMaterials) {
                 std::memcpy(flags.data(), block.data() + 4 * kVector, kVector);
                 std::memcpy(grain.data(), block.data() + 10 * kVector, kVector);
                 std::memcpy(tone.data(), block.data() + 11 * kVector, kVector);
-                found.push_back({flags[3], grain[1], tone[0], tone[1], tone[2], tone[3]});
+                found.push_back({flags[1], grain[1], tone[0], tone[1], tone[2], tone[3]});
             }
         }
         return found;

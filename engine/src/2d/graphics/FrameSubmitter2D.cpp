@@ -1298,6 +1298,28 @@ FrameSubmitter2D::CompositeImages FrameSubmitter2D::getCompositeImages(const Can
     return images;
 }
 
+// The steps that read textures and that a canvas skips stay out of its program: the distortion and the split of the colors belong to the image before bloom and blur, and the lookup texture to what follows them.
+std::uint8_t FrameSubmitter2D::getCompositeFeatures(Stage stage, bool effects, bool lookup, bool finishes) noexcept {
+    const std::uint8_t before = effects ? RendererState2D::kEffectsFeature : 0U;
+    const std::uint8_t after = lookup ? RendererState2D::kLookupFeature : 0U;
+    switch (stage) {
+    case Stage::First:
+        return static_cast<std::uint8_t>(RendererState2D::kFirstFeature | before);
+    case Stage::Finish:
+        return static_cast<std::uint8_t>(RendererState2D::kFinishFeature | after);
+    case Stage::Tones:
+        return 0;
+    case Stage::Whole:
+        break;
+    }
+
+    if (!effects && !lookup && !finishes) {
+        return RendererState2D::kPlainFeature;
+    }
+
+    return static_cast<std::uint8_t>(before | after);
+}
+
 // The textures a stage leaves out bind the image it draws, which the shader never reads there.
 void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stage stage) {
     const CompositeImages images = getCompositeImages(canvas, stage);
@@ -1308,9 +1330,6 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     const bool grades = post.colorLut.isValid() && (stage == Stage::Whole || stage == Stage::Finish);
     const auto viewOf = [this, &images](const GraphImage2D* used) { return getGraph().getImage((used != nullptr ? used : images.image)->version); };
 
-    // A canvas without distortion, chromatic aberration, bloom, blur or a lookup texture takes the program without those steps, and one without lighting also the program without the light map.
-    const bool effects = distorts || blooms || grades || (stage != Stage::Whole && stage != Stage::Tones) || post.chromaticAberration > 0.0F;
-    const Program2D program = effects ? Program2D::Composite : (lit ? Program2D::LitComposite : Program2D::PlainComposite);
     gpu::Device::Bindings bindings;
     bindings.textures[RendererState2D::kCompositeScene] = viewOf(images.image);
     bindings.textures[RendererState2D::kCompositeLight] = viewOf(images.light);
@@ -1320,7 +1339,6 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     bindings.textures[RendererState2D::kCompositeLut] = grades ? post.colorLut.getResource()->getImage() : viewOf(images.image);
     bindings.samplers[0] = state.device.getSampler({.filter = graphics::Texture::Filter::Linear});
 
-    const float stageFlag = stage == Stage::First ? 1.0F : (stage == Stage::Finish ? 2.0F : 0.0F);
     // The pass that writes the destination maps the tones and adds the grain, and a composite that materials read keeps the light above 1 of a canvas of high dynamic range.
     const bool tones = stage == Stage::Tones || (stage != Stage::First && !canvas.hasPostMaterials());
     const bool grains = stage == Stage::Tones || !(canvas.options.mapsTones() && canvas.hasPostMaterials());
@@ -1331,8 +1349,8 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     // An image that nothing grades and whose tones, grain and pixels stay as they are takes the program without those steps.
     const bool graded = post.saturation != 1.0F || post.brightness != 1.0F || post.contrast != 1.0F || post.colorVision != graphics::ColorVision::Kind::Normal;
     const bool finishes = graded || post.pixelate > 0.0F || (grains && (post.grain > 0.0F || post.dither)) || (tones && options.mapsTones()) || keepsRange || stage == Stage::Tones;
-    const std::uint8_t features = effects || finishes ? 0U : RendererState2D::kPlainFeature;
-    state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout, features));
+    const std::uint8_t features = getCompositeFeatures(stage, distorts || post.chromaticAberration > 0.0F, grades, finishes);
+    state.getGpu().applyPipeline(state.getPipeline(lit ? Program2D::LitComposite : Program2D::Composite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout, features));
     state.getGpu().applyBindings(bindings);
 
     const CompositeParams params{
@@ -1340,7 +1358,7 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
         .fade = {post.fade.r, post.fade.g, post.fade.b, post.fade.a},
         .grading = {post.saturation, post.brightness, post.contrast, grades ? post.colorLutStrength : 0.0F},
         .vignette = {post.vignetteStrength, post.vignetteRadius, std::max(post.vignetteSoftness, kSharpestVignette), blooms ? post.bloomStrength : 0.0F},
-        .flags = {lit ? 1.0F : 0.0F, stageFlag, distorts ? 1.0F : 0.0F, keepsRange ? 1.0F : 0.0F},
+        .flags = {distorts ? 1.0F : 0.0F, keepsRange ? 1.0F : 0.0F, 0.0F, 0.0F},
         .view = {canvas.viewSize.x, canvas.viewSize.y, post.distortion, post.chromaticAberration},
         .shape = {post.pixelate, grades ? post.colorLut.getSize().y : 0.0F, distorts ? post.distortion * kBendDeviation : 0.0F, 0.0F},
         .visionRed = {vision[0][0], vision[0][1], vision[0][2], 0.0F},
@@ -1962,7 +1980,6 @@ std::size_t FrameSubmitter2D::getStride(const Command2D& command) noexcept {
     case Program2D::Backdrop:
     case Program2D::Glass:
     case Program2D::LitComposite:
-    case Program2D::PlainComposite:
     case Program2D::ShadowedLight:
     case Program2D::UniformLight:
     case Program2D::ShadowedUniformLight:
@@ -2341,7 +2358,6 @@ std::optional<math::Rect2D> FrameSubmitter2D::getCommandBounds(const Command2D& 
     case Program2D::Backdrop:
     case Program2D::Glass:
     case Program2D::LitComposite:
-    case Program2D::PlainComposite:
     case Program2D::ShadowedLight:
     case Program2D::UniformLight:
     case Program2D::ShadowedUniformLight:

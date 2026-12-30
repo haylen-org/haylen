@@ -33,7 +33,7 @@ const std::array<RendererState2D::ProgramSource, RendererState2D::kProgramCount>
     {.package = 1, .program = "text", .lit = "text_lit"},
     {.package = 2, .program = "mesh", .lit = "mesh_lit"},
     {.package = 3, .program = "blend", .lit = "blend_lit"},
-    {.package = 4, .program = "composite_lighting_effects", .lit = ""},
+    {.package = 4, .program = "composite", .lit = ""},
     {.package = 5, .program = "light", .lit = ""},
     {.package = 6, .program = "metaball", .lit = "metaball_lit"},
     {.package = 7, .program = "recolor", .lit = "recolor_lit"},
@@ -45,7 +45,6 @@ const std::array<RendererState2D::ProgramSource, RendererState2D::kProgramCount>
     {.package = 1, .program = "text_gradient", .lit = "text_gradient_lit"},
     {.package = 11, .program = "glass", .lit = ""},
     {.package = 4, .program = "composite_lighting", .lit = ""},
-    {.package = 4, .program = "composite", .lit = ""},
     {.package = 5, .program = "light_shadowed", .lit = ""},
     {.package = 5, .program = "light_uniform", .lit = ""},
     {.package = 5, .program = "light_uniform_shadowed", .lit = ""},
@@ -69,6 +68,18 @@ const std::array<std::string_view, 4> RendererState2D::kBoxShadowVariants{"box_s
 const std::array<std::string_view, 6> RendererState2D::kBatchVariants{"sprite_batch8", "sprite_batch4", "sprite_batch2", "sprite_batch8_lit", "sprite_batch4_lit", "sprite_batch2_lit"};
 
 const std::array<std::array<std::string_view, 2>, 3> RendererState2D::kFastVariants{{{"sprite_direct", "sprite_solid"}, {"mesh_direct", "mesh_solid"}, {"shape_direct", "shape_solid"}}};
+
+const std::array<RendererState2D::CompositeVariant, 9> RendererState2D::kCompositeVariants{{
+    {0, "composite", "composite_lighting"},
+    {kEffectsFeature, "composite_effects", "composite_lighting_effects"},
+    {kLookupFeature, "composite_lookup", "composite_lighting_lookup"},
+    {kEffectsFeature | kLookupFeature, "composite_effects_lookup", "composite_lighting_effects_lookup"},
+    {kFirstFeature, "composite_first", "composite_lighting_first"},
+    {kFirstFeature | kEffectsFeature, "composite_effects_first", "composite_lighting_effects_first"},
+    {kFinishFeature, "composite_finish", ""},
+    {kFinishFeature | kLookupFeature, "composite_finish_lookup", ""},
+    {kPlainFeature, "composite_plain", "composite_lighting_plain"},
+}};
 // clang-format on
 
 // The vertex layouts below read these records at fixed offsets.
@@ -1370,7 +1381,6 @@ RendererState2D::Layout RendererState2D::describeLayout(Program2D program, std::
         return layout;
     case Program2D::Composite:
     case Program2D::LitComposite:
-    case Program2D::PlainComposite:
     case Program2D::Filter:
     case Program2D::ProgressiveBlur:
     case Program2D::MappedBlur:
@@ -1533,7 +1543,7 @@ void RendererState2D::loadPrograms() {
     }
 }
 
-// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade and the plain glyphs one, the composites without effects one more for an image that nothing grades, the filter one for each of its steps, and every other program has one.
+// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade and the plain glyphs one, the composites one for each set of their steps, the filter one for each of its steps, and every other program has one.
 std::string_view RendererState2D::getProgramName(Program2D program, bool lit, std::uint8_t features) {
     const std::size_t half = lit ? 1U : 0U;
     if (program == Program2D::Box) {
@@ -1560,12 +1570,14 @@ std::string_view RendererState2D::getProgramName(Program2D program, bool lit, st
         return "glass_mesh";
     }
 
-    if ((features & kPlainFeature) != 0 && program == Program2D::LitComposite) {
-        return "composite_lighting_plain";
-    }
+    if (program == Program2D::Composite || program == Program2D::LitComposite) {
+        const auto variant = std::ranges::find(kCompositeVariants, features, &CompositeVariant::features);
+        const std::string_view name = variant == kCompositeVariants.end() ? std::string_view{} : (program == Program2D::Composite ? variant->program : variant->lighting);
+        if (name.empty()) {
+            throw std::logic_error("The composite has no program for these steps.");
+        }
 
-    if ((features & kPlainFeature) != 0 && program == Program2D::PlainComposite) {
-        return "composite_plain";
+        return name;
     }
 
     if (features != 0 && program == Program2D::Filter) {
@@ -1653,7 +1665,6 @@ std::size_t RendererState2D::materialVariant(Program2D program, PassTarget2D tar
     case Program2D::Backdrop:
     case Program2D::Composite:
     case Program2D::LitComposite:
-    case Program2D::PlainComposite:
     case Program2D::Light:
     case Program2D::ShadowedLight:
     case Program2D::UniformLight:
