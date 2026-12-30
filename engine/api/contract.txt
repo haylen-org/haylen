@@ -20337,6 +20337,15 @@ haylen.ui.Guis function listen on frame parameter 5 owner owner required
 haylen.ui.Guis function listen on frame required
 haylen.ui.Guis function listen on frame returns handle<Listener>
 haylen.ui.Guis function listen on frame returns handle<Listener> required
+haylen.ui.Guis function listenAll on frame
+haylen.ui.Guis function listenAll on frame error stale
+haylen.ui.Guis function listenAll on frame error unsupported
+haylen.ui.Guis function listenAll on frame parameter 1 listener callback<Event>
+haylen.ui.Guis function listenAll on frame parameter 1 listener callback<Event> required
+haylen.ui.Guis function listenAll on frame parameter 2 owner owner
+haylen.ui.Guis function listenAll on frame parameter 2 owner owner required
+haylen.ui.Guis function listenAll on frame returns handle<Listener>
+haylen.ui.Guis function listenAll on frame returns handle<Listener> required
 haylen.ui.Guis function mount on frame
 haylen.ui.Guis function mount on frame error invalid
 haylen.ui.Guis function mount on frame error stale
@@ -20729,6 +20738,12 @@ haylen.ui.Navigation enum SheetSize value page
 haylen.ui.Navigation enum SplitLayout
 haylen.ui.Navigation enum SplitLayout value collapsed
 haylen.ui.Navigation enum SplitLayout value expanded
+haylen.ui.Navigation event ScreenAppeared
+haylen.ui.Navigation event ScreenAppeared field location string
+haylen.ui.Navigation event ScreenAppeared field name string
+haylen.ui.Navigation event ScreenDisappeared
+haylen.ui.Navigation event ScreenDisappeared field location string
+haylen.ui.Navigation event ScreenDisappeared field name string
 haylen.ui.Navigation function canGoBack on frame
 haylen.ui.Navigation function canGoBack on frame error failed
 haylen.ui.Navigation function canGoBack on frame required
@@ -21467,6 +21482,9 @@ haylen.ui.Screen function build on frame returns variant
 haylen.ui.Screen function build on frame returns variant required
 haylen.ui.Screen function disappear on frame
 haylen.ui.Screen function disappeared on frame
+haylen.ui.Screen function getName on frame
+haylen.ui.Screen function getName on frame returns string
+haylen.ui.Screen function getName on frame returns string required
 haylen.ui.Screen function remove on frame
 haylen.ui.Screen function update on frame
 haylen.ui.Screen function update on frame parameter 1 deltaSeconds f32

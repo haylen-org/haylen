@@ -295,6 +295,7 @@ end, {owner = self})
 | `windowDisplayChanged` | The window moved to another display, as [`display.current()`](display.md#displaycurrent) reports it. | `{display}`, the id of the display. |
 | `keyboardShown` | The on-screen keyboard appeared or changed its frame, such as when a suggestion bar shows. | `{x, y, width, height}`, the area it covers in design units, like `viewport.safeRect()`. |
 | `keyboardHidden` | The on-screen keyboard went away. | None. |
+| `screenAppeared`, `screenDisappeared` | A screen of the [navigation](../ui/navigation.md) of `haylen.ui` shows and its transition ended, or it no longer shows, right before its own hook of that name. | `{name, location}`, the `name` of the screen and the location that a router showed it for, each an empty text without one. |
 | `guiMounted`, `guiUnmounted` | A GUI of [`haylen.ui`](ui.md) was mounted or unmounted. | `{gui}` |
 
 ```lua

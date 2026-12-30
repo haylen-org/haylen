@@ -2903,12 +2903,14 @@ haylen::ui::Screen::build(core::Engine &, Placement) -> std::shared_ptr<Gui> req
 haylen::ui::Screen::disappear(core::Engine &) -> void
 haylen::ui::Screen::disappeared(core::Engine &) -> void
 haylen::ui::Screen::getGui() -> const std::shared_ptr<Gui> & const
+haylen::ui::Screen::getName() -> const std::string & const
 haylen::ui::Screen::getPresentation() -> std::shared_ptr<Presentation> const
 haylen::ui::Screen::getStack() -> std::shared_ptr<NavigationStack> const
 haylen::ui::Screen::getState() -> State const
 haylen::ui::Screen::placed(core::Engine &) -> void
 haylen::ui::Screen::remove(core::Engine &) -> void
 haylen::ui::Screen::render(core::Engine &) -> void
+haylen::ui::Screen::setName(std::string) -> void
 haylen::ui::Screen::update(core::Engine &, float) -> void
 haylen::ui::ScrollPhysics enum
 haylen::ui::ScrollPhysics::Auto value

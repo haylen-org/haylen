@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5189b77c15f57427cb8f59da589130c570c54897606d4124e9ee7409d097f11a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5da6e99ca53f225ecbd85c6687c7641211f4103de7ba82e525be3d05679b30e8`.
 #pragma once
 
 #include <exception>
@@ -149,8 +149,28 @@ class ScriptedScreenProvider final : public haylen::ui::ScreenProvider, public h
         }
     }
 
+    [[nodiscard]] std::string_view getName() noexcept override {
+        results.clear();
+        std::string_view result{};
+        try {
+            // clang-format off
+            const bool given = tryMethod("getName", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+            });
+            // clang-format on
+            if (!given) {
+                return haylen::ui::ScreenProvider::getName();
+            }
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
+    }
+
   private:
     haylen::core::Variant buildResult;
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::ui

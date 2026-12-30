@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b46b6c5ffc700518acdda7a785b5ad36f9b6eacd59ba1312ea4bf61efcf8193d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `358a364a9146bc59fc7035942ec3e5b5c2fee506d0bee2d97ccd5fb850cea702`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -70,6 +71,13 @@ class GuisProvider {
     virtual void removeListener(HaylenHandle listener) = 0;
     [[nodiscard]] virtual haylen::math::Rect2D getBounds(HaylenHandle gui, std::string_view node) = 0;
     [[nodiscard]] virtual std::uint32_t getCount() noexcept = 0;
+    [[nodiscard]] virtual HaylenHandle listenAll(HaylenCallback listener, HaylenOwner owner) {
+        if (inner.table != nullptr) {
+            return getInner().listenAll(listener, owner);
+        }
+        haylen::core::ContractArguments::release(listener);
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The service hears the events of one GUI at a time.");
+    }
 
   protected:
     GuisProvider() = default;
@@ -157,8 +165,19 @@ class GuisProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<GuisProvider*>(self)->getCount(); });
     }
 
+    static HaylenResult listenAllEntry(void* self, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "listenAll", {}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(listener);
+        }, [&](auto& handed) {
+            handed.pass();
+            *result = static_cast<GuisProvider*>(self)->listenAll(listener, owner);
+        });
+        // clang-format on
+    }
+
     [[nodiscard]] static const HaylenUiGuisTable& getTable() noexcept {
-        static constexpr HaylenUiGuisTable table{.mount = &GuisProvider::mountEntry, .unmount = &GuisProvider::unmountEntry, .set = &GuisProvider::setEntry, .get = &GuisProvider::getEntry, .replaceChildren = &GuisProvider::replaceChildrenEntry, .command = &GuisProvider::commandEntry, .show = &GuisProvider::showEntry, .hide = &GuisProvider::hideEntry, .isVisible = &GuisProvider::isVisibleEntry, .setAnchor = &GuisProvider::setAnchorEntry, .clearAnchor = &GuisProvider::clearAnchorEntry, .listen = &GuisProvider::listenEntry, .removeListener = &GuisProvider::removeListenerEntry, .getBounds = &GuisProvider::getBoundsEntry, .getCount = &GuisProvider::getCountEntry};
+        static constexpr HaylenUiGuisTable table{.mount = &GuisProvider::mountEntry, .unmount = &GuisProvider::unmountEntry, .set = &GuisProvider::setEntry, .get = &GuisProvider::getEntry, .replaceChildren = &GuisProvider::replaceChildrenEntry, .command = &GuisProvider::commandEntry, .show = &GuisProvider::showEntry, .hide = &GuisProvider::hideEntry, .isVisible = &GuisProvider::isVisibleEntry, .setAnchor = &GuisProvider::setAnchorEntry, .clearAnchor = &GuisProvider::clearAnchorEntry, .listen = &GuisProvider::listenEntry, .removeListener = &GuisProvider::removeListenerEntry, .getBounds = &GuisProvider::getBoundsEntry, .getCount = &GuisProvider::getCountEntry, .listenAll = &GuisProvider::listenAllEntry};
         return table;
     }
 };

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b2c7dbea256d7bdb0563a6d64d4dda24a143030a1515eeb56e8cbb0ebc008db0`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `44d995a49de11819373a4a5251a8758895abf5cbff63a427efa81f4c9411d1dd`.
 #pragma once
 
 #include <cstdint>
@@ -6,6 +6,8 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenUi.h"
+#include "haylen/core/ContractArguments.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -206,6 +208,23 @@ class GuisClient final {
 
     [[nodiscard]] std::uint32_t getCount() const noexcept {
         return table->getCount(self);
+    }
+
+    [[nodiscard]] HaylenHandle listenAll(HaylenCallback listener, HaylenOwner owner) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(listener);
+        });
+        // clang-format on
+        if (table->listenAll == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The service hears the events of one GUI at a time.");
+        }
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        handed.pass();
+        const HaylenResult code = table->listenAll(self, listener, owner, &result, failure.getError());
+        failure.check(code, kName, "listenAll");
+        return result;
     }
 
   private:

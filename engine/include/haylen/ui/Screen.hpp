@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -58,6 +59,14 @@ class Screen {
     // The screen left its stack or its presentation for good, and its GUI unmounts right after.
     virtual void remove(core::Engine& engine);
 
+    // The name of the screen that the events `screenAppeared` and `screenDisappeared` tell, such as `checkout`, or an empty text for a screen without one. A screen names itself as it is made, before it joins a stack or a presentation.
+    [[nodiscard]] const std::string& getName() const noexcept {
+        return name;
+    }
+    void setName(std::string value) noexcept {
+        name = std::move(value);
+    }
+
     [[nodiscard]] State getState() const noexcept {
         return state;
     }
@@ -87,6 +96,7 @@ class Screen {
     friend class Presentation;
 
     State state = State::Created;
+    std::string name;
     std::shared_ptr<Gui> gui;
     std::weak_ptr<NavigationStack> stack;
     std::weak_ptr<Presentation> presentation;

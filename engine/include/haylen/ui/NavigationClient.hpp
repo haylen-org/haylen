@@ -1,16 +1,22 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `69ccd05046b2138f5163f9d3002af27d175d83e663f10cc7f4659c1047b81b20`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dd2684a82c827805d7da27e7dc8821f7ef598842161f1141f604420e3cf80838`.
 #pragma once
 
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenUi.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/EventsClient.hpp"
+#include "haylen/core/TypeAccessorsClient.hpp"
+#include "haylen/core/TypeAccessorsProvider.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/ui/ScreenClient.hpp"
@@ -394,6 +400,158 @@ class NavigationClient final {
             result.reason = static_cast<NavigationClient::MessageReason>(value.reason);
             result.next = value.header.next;
             return result;
+        }
+    };
+
+    // A screen of a stack, a tab, a split or a presentation shows and its transition ended, whoever made it. It arrives right before the screen hears `appeared`.
+    struct ScreenAppeared {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_SCREEN_APPEARED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.ScreenAppeared";
+
+        std::string_view name{};
+        std::string_view location{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiNavigationScreenAppeared toC(const ScreenAppeared& value) noexcept {
+            HaylenUiNavigationScreenAppeared result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.location = haylen::core::ContractValues::toC(value.location);
+            return result;
+        }
+        [[nodiscard]] static ScreenAppeared fromC(const HaylenUiNavigationScreenAppeared& value) noexcept {
+            ScreenAppeared result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.location = haylen::core::ContractValues::fromC(value.location);
+            result.next = value.header.next;
+            return result;
+        }
+
+        // The name of the type of the event in the type registry, by which plugins hear it and scripts hear it with a lowercase first letter.
+        static constexpr std::string_view kName = "ScreenAppeared";
+
+        // Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.
+        class Accessors final : public haylen::core::TypeAccessorsProvider {
+          public:
+            [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+                const auto& event = *static_cast<const HaylenUiNavigationScreenAppeared*>(target.pointer);
+                switch (property) {
+                case 0:
+                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.name)));
+                    break;
+                case 1:
+                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.location)));
+                    break;
+                default:
+                    throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"ScreenAppeared\" has no property at that place.");
+                }
+                return value;
+            }
+            void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"ScreenAppeared\" are read-only.");
+            }
+            [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"ScreenAppeared\" has no methods.");
+            }
+            [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
+                return true;
+            }
+
+          private:
+            haylen::core::Variant value;
+        };
+
+        // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
+        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
+            static const std::array<HaylenCoreTypesProperty, 2> properties{{
+                haylen::core::TypesClient::Property::toC({.name = "name", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "location", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
+            }};
+            static Accessors& accessors = *new Accessors();
+            return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
+        }
+
+        // Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.
+        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const ScreenAppeared& published, std::string_view channel) {
+            HaylenUiNavigationScreenAppeared form = toC(published);
+            return events.emit({.type = type, .pointer = &form}, channel);
+        }
+    };
+
+    // A screen no longer shows, as another one covers it, its tab hides or it left. It arrives right before the screen hears `disappeared`.
+    struct ScreenDisappeared {
+        static constexpr std::uint64_t kType = HAYLEN_UI_NAVIGATION_SCREEN_DISAPPEARED_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.Navigation.ScreenDisappeared";
+
+        std::string_view name{};
+        std::string_view location{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiNavigationScreenDisappeared toC(const ScreenDisappeared& value) noexcept {
+            HaylenUiNavigationScreenDisappeared result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.location = haylen::core::ContractValues::toC(value.location);
+            return result;
+        }
+        [[nodiscard]] static ScreenDisappeared fromC(const HaylenUiNavigationScreenDisappeared& value) noexcept {
+            ScreenDisappeared result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.location = haylen::core::ContractValues::fromC(value.location);
+            result.next = value.header.next;
+            return result;
+        }
+
+        // The name of the type of the event in the type registry, by which plugins hear it and scripts hear it with a lowercase first letter.
+        static constexpr std::string_view kName = "ScreenDisappeared";
+
+        // Reads the fields of the event for the type registry by their places, so the inspector, the listeners of every plugin and the scripts read it, while nothing writes it.
+        class Accessors final : public haylen::core::TypeAccessorsProvider {
+          public:
+            [[nodiscard]] const haylen::core::Variant& read(HaylenInstance target, std::uint32_t property) override {
+                const auto& event = *static_cast<const HaylenUiNavigationScreenDisappeared*>(target.pointer);
+                switch (property) {
+                case 0:
+                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.name)));
+                    break;
+                case 1:
+                    value = haylen::core::Variant::fromString(std::string(haylen::core::ContractValues::fromC(event.location)));
+                    break;
+                default:
+                    throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"ScreenDisappeared\" has no property at that place.");
+                }
+                return value;
+            }
+            void write(HaylenInstance, std::uint32_t, const haylen::core::Variant&) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The fields of the event \"ScreenDisappeared\" are read-only.");
+            }
+            [[nodiscard]] const haylen::core::Variant& invoke(HaylenInstance, std::uint32_t, std::span<const HaylenVariant>) override {
+                throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, "The event \"ScreenDisappeared\" has no methods.");
+            }
+            [[nodiscard]] bool isValid(HaylenInstance) noexcept override {
+                return true;
+            }
+
+          private:
+            haylen::core::Variant value;
+        };
+
+        // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
+        [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
+            static const std::array<HaylenCoreTypesProperty, 2> properties{{
+                haylen::core::TypesClient::Property::toC({.name = "name", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "location", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
+            }};
+            static Accessors& accessors = *new Accessors();
+            return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());
+        }
+
+        // Publishes the event through `haylen.core.Events` as the type that `addType` returned, on a channel or on none for an empty text, and tells whether a listener consumed it.
+        [[nodiscard]] static bool emit(const haylen::core::EventsClient& events, std::uint32_t type, const ScreenDisappeared& published, std::string_view channel) {
+            HaylenUiNavigationScreenDisappeared form = toC(published);
+            return events.emit({.type = type, .pointer = &form}, channel);
         }
     };
 

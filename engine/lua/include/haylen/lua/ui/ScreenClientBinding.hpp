@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f49641ecf41ef7af0808b8a244d11cf30cef3fd6471c04bc52780dfb537cd5dc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `71866c760062eaa26ea8fce980edd4c73e606cce8886a32e7019c8c61d14e58a`.
 #pragma once
 
 #include <array>
@@ -20,7 +20,7 @@ class ScreenClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 9> methods{{
+        static constexpr std::array<luaL_Reg, 10> methods{{
             {"build", &build},
             {"appear", &appear},
             {"appeared", &appeared},
@@ -29,6 +29,7 @@ class ScreenClientBinding final {
             {"update", &update},
             {"back", &back},
             {"remove", &remove},
+            {"getName", &getName},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -114,6 +115,17 @@ class ScreenClientBinding final {
             const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.remove();
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int getName(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::ScreenClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.getName();
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

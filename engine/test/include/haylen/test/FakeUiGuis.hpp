@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ced5017d73209d0fd91a53fabf0eb9b1d560f2c5392d7ae7d7174df7cce98e7a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7b766108c9077790d23dd03ecfcb98cb79f02f8d1861ccf9401974afa990b48e`.
 #pragma once
 
 #include <functional>
@@ -29,6 +29,7 @@ class FakeUiGuis final : public haylen::ui::GuisProvider {
         std::function<void(HaylenHandle listener)> removeListener;
         std::function<haylen::math::Rect2D(HaylenHandle gui, std::string_view node)> getBounds;
         std::function<std::uint32_t()> getCount;
+        std::function<HaylenHandle(HaylenCallback listener, HaylenOwner owner)> listenAll;
     };
 
     Answers answers;
@@ -142,6 +143,14 @@ class FakeUiGuis final : public haylen::ui::GuisProvider {
             return answers.getCount();
         }
         return {};
+    }
+
+    [[nodiscard]] HaylenHandle listenAll(HaylenCallback listener, HaylenOwner owner) override {
+        calls.emplace_back("listenAll");
+        if (answers.listenAll) {
+            return answers.listenAll(listener, owner);
+        }
+        return haylen::ui::GuisProvider::listenAll(listener, owner);
     }
 
   private:

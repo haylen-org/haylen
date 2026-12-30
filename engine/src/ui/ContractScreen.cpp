@@ -1,6 +1,7 @@
 #include "ui/ContractScreen.hpp"
 
 #include <stdexcept>
+#include <string>
 
 #include "core/VariantJson.hpp"
 #include "haylen/core/Json.hpp"
@@ -8,6 +9,10 @@
 #include "haylen/ui/Ui.hpp"
 
 namespace haylen::ui {
+
+ContractScreen::ContractScreen(Ui& owner, ScreenClient client) : ui(owner), screen(client) {
+    setName(std::string(screen.getName()));
+}
 
 // The GUI of the screen shares the focus with the GUIs around it, such as the bars of the app, as the screens of every language do.
 std::shared_ptr<Gui> ContractScreen::build(core::Engine&, Placement placement) {

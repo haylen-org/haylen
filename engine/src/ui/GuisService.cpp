@@ -55,13 +55,7 @@ HaylenHandle GuisService::mount(const core::Variant& tree, const GuisClient::Mou
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
-    // The handles of GUIs that unmounted in other ways leave with the next GUI that mounts.
-    // clang-format off
-    made.removeIf([this](const std::weak_ptr<Gui>& entry) {
-        const std::shared_ptr<Gui> held = entry.lock();
-        return held == nullptr || !ui.isMounted(*held);
-    });
-    // clang-format on
+    dropUnmounted();
     return made.add(gui);
 }
 
@@ -175,22 +169,62 @@ HaylenHandle GuisService::listen(HaylenHandle gui, std::string_view node, std::s
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A node reports the event \"{}\" only while somebody listens to it, so the listener needs the id of the node.", event));
     }
 
-    // clang-format off
-    entry->connection = ui.events.connect([heard = std::weak_ptr<Listener>(entry)](const Gui& source, const NodeEvent& reported) {
-        // The listener may remove itself or unmount its GUI while it runs.
-        if (const std::shared_ptr<Listener> hearing = heard.lock()) {
-            hear(*hearing, source, reported);
-        }
-    });
-    // clang-format on
-
     if (entry->notice) {
         found->listen(node, *entry->notice, true);
     }
 
-    listening.push_back(entry);
-    entry->id = listeners.add(entry, lifetime);
+    connect(entry, lifetime);
     return entry->id;
+}
+
+HaylenHandle GuisService::listenAll(HaylenCallback listener, HaylenOwner owner) {
+    const auto entry = std::make_shared<Listener>();
+    entry->callback = core::ContractCallback(listener);
+    connect(entry, owners->toLifetime(owner));
+    return entry->id;
+}
+
+void GuisService::connect(const std::shared_ptr<Listener>& listener, const core::Lifetime& lifetime) {
+    // clang-format off
+    listener->connection = ui.events.connect([this, heard = std::weak_ptr<Listener>(listener)](Gui& source, const NodeEvent& reported) {
+        // The listener may remove itself or unmount its GUI while it runs.
+        const std::shared_ptr<Listener> hearing = heard.lock();
+        if (hearing && (hearing->handle == 0 || hearing->gui.lock().get() == &source)) {
+            hear(*hearing, hearing->handle != 0 ? hearing->handle : getHandle(source), reported);
+        }
+    });
+    // clang-format on
+    listening.push_back(listener);
+    listener->id = listeners.add(listener, lifetime);
+}
+
+HaylenHandle GuisService::getHandle(Gui& gui) {
+    HaylenHandle found = 0;
+    // clang-format off
+    made.forEach([&gui, &found](HaylenHandle handle, const std::weak_ptr<Gui>& entry) {
+        if (entry.lock().get() == &gui) {
+            found = handle;
+        }
+    });
+    // clang-format on
+    if (found != 0) {
+        return found;
+    }
+
+    dropUnmounted();
+    std::vector<std::shared_ptr<Gui>> mounted;
+    ui.collectMounted(mounted);
+    const auto shared = std::ranges::find(mounted, &gui, [](const std::shared_ptr<Gui>& entry) { return entry.get(); });
+    return shared != mounted.end() ? made.add(*shared) : 0;
+}
+
+void GuisService::dropUnmounted() {
+    // clang-format off
+    made.removeIf([this](const std::weak_ptr<Gui>& entry) {
+        const std::shared_ptr<Gui> held = entry.lock();
+        return held == nullptr || !ui.isMounted(*held);
+    });
+    // clang-format on
 }
 
 // A listener without a node hears every node of the GUI, now and later, so it takes the event of any kind.
@@ -228,13 +262,13 @@ void GuisService::removeListener(HaylenHandle listener) {
     listeners.remove(listener, std::format("The listener {} to the events of a GUI", listener));
 }
 
-void GuisService::hear(const Listener& listener, const Gui& gui, const NodeEvent& event) {
+void GuisService::hear(const Listener& listener, HaylenHandle gui, const NodeEvent& event) {
     const bool wanted = (listener.node.empty() || listener.node == event.getId()) && (listener.event.empty() || listener.event == event.getName());
-    if (!wanted || listener.gui.lock().get() != &gui) {
+    if (!wanted) {
         return;
     }
 
-    GuisClient::Event heard{.gui = listener.handle, .node = event.getId(), .name = event.getName(), .value = readFields(event)};
+    GuisClient::Event heard{.gui = gui, .node = event.getId(), .name = event.getName(), .value = readFields(event)};
     if (const NodeEvent::Cell* cell = event.getCell()) {
         heard.part = cell->part;
         heard.item = cell->item;

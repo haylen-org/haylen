@@ -7,11 +7,13 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/TweenManager.hpp"
+#include "haylen/core/TypesClient.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/NavigationClient.hpp"
 #include "haylen/ui/NavigationEffect.hpp"
 #include "haylen/ui/NavigationStack.hpp"
 #include "haylen/ui/Screen.hpp"
@@ -26,6 +28,11 @@ Navigation::Navigation(core::Engine& owner, Ui& plugin) : engine(owner), ui(plug
     linkConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::LinkOpened>([this](const core::Engine::LinkOpened& link, core::EventBus::Event&) {
         launchLink = link.url;
     }));
+
+    events = engine.getClient<core::EventsClient>();
+    const auto types = engine.getClient<core::TypesClient>();
+    appearedType = NavigationClient::ScreenAppeared::addType(types);
+    disappearedType = NavigationClient::ScreenDisappeared::addType(types);
 }
 // clang-format on
 
@@ -189,6 +196,26 @@ template <typename Hook> void Navigation::notify(Screen& screen, Hook&& hook) {
     engine.runReporting([&] { hook(screen); });
 }
 
+void Navigation::tellShown(Screen& screen, bool shown) {
+    // clang-format off
+    notify(screen, [&](Screen& target) {
+        std::string location;
+        for (const std::shared_ptr<Router>& router : routers) {
+            if (std::optional<std::string> found = router->getLocation(target)) {
+                location = std::move(*found);
+                break;
+            }
+        }
+
+        if (shown) {
+            static_cast<void>(NavigationClient::ScreenAppeared::emit(events, appearedType, {.name = target.getName(), .location = location}, ""));
+        } else {
+            static_cast<void>(NavigationClient::ScreenDisappeared::emit(events, disappearedType, {.name = target.getName(), .location = location}, ""));
+        }
+    });
+    // clang-format on
+}
+
 bool Navigation::askBack(Screen& screen) {
     bool kept = false;
     notify(screen, [&](Screen& target) { kept = target.back(engine); });
@@ -275,6 +302,7 @@ void Navigation::beginAppear(Screen& screen) {
 
 void Navigation::endAppear(Screen& screen) {
     screen.state = Screen::State::Shown;
+    tellShown(screen, true);
     notify(screen, [&](Screen& target) { target.appeared(engine); });
 }
 
@@ -285,6 +313,7 @@ void Navigation::beginDisappear(Screen& screen) {
 
 void Navigation::endDisappear(Screen& screen) {
     screen.state = Screen::State::Hidden;
+    tellShown(screen, false);
     notify(screen, [&](Screen& target) { target.disappeared(engine); });
     showHosted(screen, false);
 }

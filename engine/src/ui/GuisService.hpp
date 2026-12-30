@@ -50,6 +50,7 @@ class GuisService final : public GuisProvider {
     void setAnchor(HaylenHandle gui, GuiAnchorClient anchor) override;
     void clearAnchor(HaylenHandle gui) override;
     HaylenHandle listen(HaylenHandle gui, std::string_view node, std::string_view event, HaylenCallback listener, HaylenOwner owner) override;
+    HaylenHandle listenAll(HaylenCallback listener, HaylenOwner owner) override;
     void removeListener(HaylenHandle listener) override;
     [[nodiscard]] math::Rect2D getBounds(HaylenHandle gui, std::string_view node) override;
     [[nodiscard]] std::uint32_t getCount() noexcept override;
@@ -58,7 +59,7 @@ class GuisService final : public GuisProvider {
     [[nodiscard]] std::shared_ptr<Gui> find(HaylenHandle gui) const;
 
   private:
-    // What a plugin hears of the nodes of a GUI, with its own handle, that of the GUI and the notice of an event that its node reports only while somebody listens.
+    // What a plugin hears of the nodes of a GUI, with its own handle, that of the GUI, or 0 for every GUI of the app, and the notice of an event that its node reports only while somebody listens.
     struct Listener {
         core::ContractCallback callback;
         HaylenHandle id = 0;
@@ -74,7 +75,16 @@ class GuisService final : public GuisProvider {
 
     // The fields of an event by their names, without the ones that only native code reads.
     [[nodiscard]] static core::Variant readFields(const NodeEvent& event);
-    static void hear(const Listener& listener, const Gui& gui, const NodeEvent& event);
+    static void hear(const Listener& listener, HaylenHandle gui, const NodeEvent& event);
+
+    // Connects a listener to the events of the UI and keeps it until its owner ends.
+    void connect(const std::shared_ptr<Listener>& listener, const core::Lifetime& lifetime);
+
+    // The handle of a mounted GUI, which gets one the first time a plugin hears it, such as a GUI of the app, or 0 for a GUI that already unmounted.
+    [[nodiscard]] HaylenHandle getHandle(Gui& gui);
+
+    // Lets go of the handles of the GUIs that unmounted in other ways than through this service.
+    void dropUnmounted();
     static void requireNode(const Gui& gui, std::string_view node);
 
     // Fails for an event that the node never reports, or that no kind of node reports when the name of the node is empty.

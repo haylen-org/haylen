@@ -5630,6 +5630,8 @@ The base class of screens, for [`haylen.class`](haylen.md). A screen is a table 
 | `back(self)` | The person is about to take the screen away: the system back, or for a presented screen a tap on the backdrop or a drag that dismisses it, or a [link](../ui/navigation.md#unsaved-work) that opens elsewhere. Returning `true` keeps it, such as to ask first whether to drop unsaved work. |
 | `remove(self)` | The screen left its stack or its presentation for good. Everything it owns ends right after, and its GUI unmounts. |
 
+A screen names itself with the field `name`, a text such as `'checkout'` that its table holds before the screen joins a stack or a presentation, which the events [`screenAppeared` and `screenDisappeared`](events.md) tell.
+
 The engine sets these fields on the table:
 
 | Field | Value |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1cd2f08ae098e5ee14e9b79be4d51a05fda894da036b8115deafcbc4dbf62bd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `717b7a172372b41f95e19082e29d5e0c2c9460a62cde0ffe660ab55d3d209f4c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -651,6 +651,32 @@ typedef struct HaylenUiNavigationMessageReport {
 // The id of the type of `HaylenUiNavigationMessageReport`, the hash of `haylen.ui.Navigation.MessageReport`.
 static const uint64_t HAYLEN_UI_NAVIGATION_MESSAGE_REPORT_TYPE = 0xAE33C35B677384A3ULL;
 
+// A screen of a stack, a tab, a split or a presentation shows and its transition ended, whoever made it. It arrives right before the screen hears `appeared`.
+typedef struct HaylenUiNavigationScreenAppeared {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString location;
+} HaylenUiNavigationScreenAppeared;
+
+// The id of the type of `HaylenUiNavigationScreenAppeared`, the hash of `haylen.ui.Navigation.ScreenAppeared`.
+static const uint64_t HAYLEN_UI_NAVIGATION_SCREEN_APPEARED_TYPE = 0x3EA3776E90223EDEULL;
+
+// The name of the type of `HaylenUiNavigationScreenAppeared` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
+static const char HAYLEN_UI_NAVIGATION_SCREEN_APPEARED_NAME[] = "ScreenAppeared";
+
+// A screen no longer shows, as another one covers it, its tab hides or it left. It arrives right before the screen hears `disappeared`.
+typedef struct HaylenUiNavigationScreenDisappeared {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenString location;
+} HaylenUiNavigationScreenDisappeared;
+
+// The id of the type of `HaylenUiNavigationScreenDisappeared`, the hash of `haylen.ui.Navigation.ScreenDisappeared`.
+static const uint64_t HAYLEN_UI_NAVIGATION_SCREEN_DISAPPEARED_TYPE = 0xC22CF1DE684FF65AULL;
+
+// The name of the type of `HaylenUiNavigationScreenDisappeared` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
+static const char HAYLEN_UI_NAVIGATION_SCREEN_DISAPPEARED_NAME[] = "ScreenDisappeared";
+
 // What the text of a parameter reads as.
 enum HaylenUiRoutersParameterType { HAYLEN_UI_ROUTERS_PARAMETER_TYPE_STRING = 0, HAYLEN_UI_ROUTERS_PARAMETER_TYPE_INTEGER = 1, HAYLEN_UI_ROUTERS_PARAMETER_TYPE_NUMBER = 2, HAYLEN_UI_ROUTERS_PARAMETER_TYPE_BOOLEAN = 3 };
 
@@ -860,6 +886,9 @@ typedef struct HaylenUiScreenTable {
     // The screen left its stack or its presentation for good, and its GUI unmounts right after.
     // The pointer may be null. A call then does nothing.
     void (*remove)(void* self);
+    // Returns the name of the screen that `ScreenAppeared` and `ScreenDisappeared` tell, such as `checkout`, which the navigation asks once as it takes the screen.
+    // The pointer may be null. The screen has no name.
+    HaylenString (*getName)(void* self);
 } HaylenUiScreenTable;
 
 // What makes the screens of the routes of a router of `haylen.ui.Routers`.
@@ -1016,6 +1045,9 @@ typedef struct HaylenUiGuisTable {
     HaylenResult (*getBounds)(void* self, HaylenHandle gui, HaylenString node, HaylenRect* result, HaylenError* error);
     // Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation.
     uint32_t (*getCount)(void* self);
+    // Listens to the events that the nodes of every GUI of the app report by themselves, those that the app, its scripts and other plugins mounted among them, now and later, such as an analytics or a tutorial does. Each event names its GUI by a handle that every function of the service takes. An event that a node reports only while somebody listens, such as `hover` or `key`, needs `listen` with the id of its node. The listener ends with its owner and with `removeListener`.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The service hears the events of one GUI at a time."
+    HaylenResult (*listenAll)(void* self, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
 } HaylenUiGuisTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiSurfacesTable`.

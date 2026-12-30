@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1b14cadedf2bec4a3f60e5dfe3a166197826f6b1ac0a102f3066e98c00cdba2f`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c4c40eb727c4ae1004cac2eeb9495a2600a858c9d3755f97ddca9c4400b0f445`.
 #pragma once
 
 #include <functional>
@@ -21,6 +21,7 @@ class FakeUiScreen final : public haylen::ui::ScreenProvider {
         std::function<void(float deltaSeconds)> update;
         std::function<bool()> back;
         std::function<void()> remove;
+        std::function<std::string_view()> getName;
     };
 
     Answers answers;
@@ -92,6 +93,14 @@ class FakeUiScreen final : public haylen::ui::ScreenProvider {
             return;
         }
         haylen::ui::ScreenProvider::remove();
+    }
+
+    [[nodiscard]] std::string_view getName() noexcept override {
+        calls.emplace_back("getName");
+        if (answers.getName) {
+            return answers.getName();
+        }
+        return haylen::ui::ScreenProvider::getName();
     }
 
   private:

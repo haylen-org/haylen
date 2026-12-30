@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9676d14d449ee095b0f468c566eb3a890b3c2f8b7a499fc23276f435849403e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `12d15a961eee6a284f9a91bc93dd9660002878454e73ea13296416c02928f827`.
 #pragma once
 
 #include <string_view>
@@ -89,6 +89,13 @@ class ScreenClient final {
             return;
         }
         table->remove(self);
+    }
+
+    [[nodiscard]] std::string_view getName() const noexcept {
+        if (table->getName == nullptr) {
+            return {};
+        }
+        return haylen::core::ContractValues::fromC(table->getName(self));
     }
 
   private:

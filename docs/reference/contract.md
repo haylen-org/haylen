@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 630 of the contract.
+The engine follows version 633 of the contract.
 
 ## The context ai
 
@@ -22279,6 +22279,7 @@ In Lua: the module `haylen.plugins` reaches it.
 | `update(deltaSeconds: f32)` | Nothing | `frame` | None | Runs every frame in which the screen draws, on real time. **Optional.** Without it, a call does nothing. |
 | `back()` | `bool` | `frame` | None | Hears that the system back is about to take the screen away, such as to ask first whether to drop a draft. **Optional.** Without it, a call answers `false`. The system back takes the screen away at once. |
 | `remove()` | Nothing | `frame` | None | The screen left its stack or its presentation for good, and its GUI unmounts right after. **Optional.** Without it, a call does nothing. |
+| `getName()` | `string` | `frame` | None | Returns the name of the screen that `ScreenAppeared` and `ScreenDisappeared` tell, such as `checkout`, which the navigation asks once as it takes the screen. **Optional.** Without it, a call answers an empty value. The screen has no name. |
 
 ### `haylen.ui.RouteScreens`
 
@@ -22863,6 +22864,7 @@ In Lua: the module `haylen.ui` reaches it.
 | `removeListener(listener: handle<Listener>)` | Nothing | `frame` | `stale` | Removes a listener. |
 | `getBounds(gui: handle<Gui>, node: string)` | `rect` | `frame` | `notFound`, `stale` | Returns the box of a node in design units, as the last layout placed it. |
 | `getCount()` | `u32` | `frame` | None | Counts the mounted GUIs, those that the app mounts in any language and those of the screens of the navigation. |
+| `listenAll(listener: callback<Event>, owner: owner)` | `handle<Listener>` | `frame` | `stale`, `unsupported` | Listens to the events that the nodes of every GUI of the app report by themselves, those that the app, its scripts and other plugins mounted among them, now and later, such as an analytics or a tutorial does. Each event names its GUI by a handle that every function of the service takes. An event that a node reports only while somebody listens, such as `hover` or `key`, needs `listen` with the id of its node. The listener ends with its owner and with `removeListener`. **Optional.** Without it, a call fails with `unsupported`: "The service hears the events of one GUI at a time." |
 
 #### The struct `Guis.Mount` of ui
 
@@ -23201,6 +23203,24 @@ What happened to a message.
 | `message` | `handle<Message>` | The message, whose handle is stale in every event but `appeared`. |
 | `event` | `enum<MessageEvent>` | The kind of the event. |
 | `reason` | `enum<MessageReason>` | Why the message left, for every event but `appeared`, which gives `timeout`. |
+
+#### The event `Navigation.ScreenAppeared` of ui
+
+A screen of a stack, a tab, a split or a presentation shows and its transition ended, whoever made it. It arrives right before the screen hears `appeared`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the screen, or an empty text for a screen without one. |
+| `location` | `string` | The location that a router showed the screen for, such as `artist/7`, or an empty text for a screen that no router showed. |
+
+#### The event `Navigation.ScreenDisappeared` of ui
+
+A screen no longer shows, as another one covers it, its tab hides or it left. It arrives right before the screen hears `disappeared`.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the screen, or an empty text for a screen without one. |
+| `location` | `string` | The location that a router showed the screen for, such as `artist/7`, or an empty text for a screen that no router showed. |
 
 ### `haylen.ui.Routers`
 

@@ -12,7 +12,7 @@ class Ui;
 // A screen of a plugin that reaches the navigation through `haylen.ui.Navigation`, which builds its GUI from the tree that the plugin returns and hands the plugin each step of its life.
 class ContractScreen final : public Screen {
   public:
-    ContractScreen(Ui& owner, ScreenClient client) noexcept : ui(owner), screen(client) {}
+    ContractScreen(Ui& owner, ScreenClient client);
 
     [[nodiscard]] std::shared_ptr<Gui> build(core::Engine& engine, Placement placement) override;
     void appear(core::Engine& engine) override;

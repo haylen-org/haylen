@@ -941,6 +941,15 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
+        },
+        {
+          "name": "getName",
+          "optional": {"answers": null, "documentation": "The screen has no name."},
+          "documentation": "Returns the name of the screen that `ScreenAppeared` and `ScreenDisappeared` tell, such as `checkout`, which the navigation asks once as it takes the screen.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "string", "documentation": "The name, or an empty text for a screen without one."}
         }
       ]
     },
@@ -3176,6 +3185,18 @@
             "type": "u32",
             "documentation": "The number of mounted GUIs."
           }
+        },
+        {
+          "name": "listenAll",
+          "optional": {"fails": "The service hears the events of one GUI at a time."},
+          "documentation": "Listens to the events that the nodes of every GUI of the app report by themselves, those that the app, its scripts and other plugins mounted among them, now and later, such as an analytics or a tutorial does. Each event names its GUI by a handle that every function of the service takes. An event that a node reports only while somebody listens, such as `hover` or `key`, needs `listen` with the id of its node. The listener ends with its owner and with `removeListener`.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "listener", "type": "callback<Event>", "documentation": "Hears each event on the frame thread, at the same time as `listen`."},
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end removes the listener, or 0 for a listener that lasts as long as the UI."}
+          ],
+          "returns": {"type": "handle<Listener>", "documentation": "The handle of the listener, which `removeListener` takes."}
         }
       ]
     },
@@ -3726,6 +3747,24 @@
       "lua": {
         "module": "haylen.ui"
       },
+      "events": [
+        {
+          "name": "ScreenAppeared",
+          "documentation": "A screen of a stack, a tab, a split or a presentation shows and its transition ended, whoever made it. It arrives right before the screen hears `appeared`.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the screen, or an empty text for a screen without one."},
+            {"name": "location", "type": "string", "documentation": "The location that a router showed the screen for, such as `artist/7`, or an empty text for a screen that no router showed."}
+          ]
+        },
+        {
+          "name": "ScreenDisappeared",
+          "documentation": "A screen no longer shows, as another one covers it, its tab hides or it left. It arrives right before the screen hears `disappeared`.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the screen, or an empty text for a screen without one."},
+            {"name": "location", "type": "string", "documentation": "The location that a router showed the screen for, such as `artist/7`, or an empty text for a screen that no router showed."}
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "canGoBack",

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7c33991eadd34d1265dddeee4ba8e53f89fa85d7aea7432f63ded59a15f995da`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `cd3bf7fc67e70240c0085da43a42935f196a28f924ab633d1df0a211efcae5b2`.
 #pragma once
 
 #include <array>
@@ -28,7 +28,7 @@ class GuisClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 16> methods{{
+        static constexpr std::array<luaL_Reg, 17> methods{{
             {"mount", &mount},
             {"unmount", &unmount},
             {"set", &set},
@@ -44,6 +44,7 @@ class GuisClientBinding final {
             {"removeListener", &removeListener},
             {"getBounds", &getBounds},
             {"getCount", &getCount},
+            {"listenAll", &listenAll},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -239,6 +240,21 @@ class GuisClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getCount();
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int listenAll(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::GuisClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto listener = haylen::lua::ContractValues::readCallback(L, 2, &pushCUiGuisEvent, storage);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 3);
+            storage.handCallbacks();
+            const auto result = client.listenAll(listener, owner);
             haylen::lua::Stack::push(L, result);
             return 1;
         });

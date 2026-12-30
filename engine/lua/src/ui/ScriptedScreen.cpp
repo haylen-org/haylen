@@ -181,10 +181,13 @@ void ScriptedScreen::remove(haylen::core::Engine& engine) {
     }
 }
 
+// The table names its screen before it joins, and only a text in the field is a name.
 void ScriptedScreen::placed(haylen::core::Engine&) {
     // clang-format off
     lua::Runtime::protectedRun(table.getState(), [this](lua_State* L) {
         table.push(L);
+        setName(lua_getfield(L, -1, "name") == LUA_TSTRING ? lua_tostring(L, -1) : "");
+        lua_pop(L, 1);
         NavigationBinding::pushStack(L, getStack());
         lua_setfield(L, -2, "stack");
         NavigationBinding::pushPresentation(L, getPresentation());

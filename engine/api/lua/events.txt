@@ -243,6 +243,12 @@ haylen.events module event sceneUncovered
 haylen.events module event sceneUncovered gives {scene}
 haylen.events module event sceneUnloaded
 haylen.events module event sceneUnloaded gives {scene}
+haylen.events module event screenAppeared
+haylen.events module event screenAppeared gives name
+haylen.events module event screenAppeared gives {name, location}
+haylen.events module event screenDisappeared
+haylen.events module event screenDisappeared gives name
+haylen.events module event screenDisappeared gives {name, location}
 haylen.events module event systemLanguagesChanged
 haylen.events module event systemLanguagesChanged gives {languages}
 haylen.events module event systemThemeChanged

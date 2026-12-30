@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/EventsClient.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 
@@ -241,6 +242,9 @@ class Navigation final {
 
     // Runs a hook of a screen and reports its failure to the error screen as a failure of the lifecycle.
     template <typename Hook> void notify(Screen& screen, Hook&& hook);
+
+    // Tells the event bus that a screen appeared or disappeared, before the hook of the screen, which may show another one.
+    void tellShown(Screen& screen, bool shown);
     [[nodiscard]] bool askBack(Screen& screen);
 
     // Whether the GUI of a screen laid out in an earlier frame with every picture it shows, or the screen has no GUI to wait for.
@@ -313,6 +317,9 @@ class Navigation final {
     // The last link that opened the app before it created a router that opens links, such as the link that launched it while its first scene loads, which that router opens in its first update.
     std::optional<std::string> launchLink;
     core::ScopedConnection linkConnection;
+    core::EventsClient events;
+    std::uint32_t appearedType = 0;
+    std::uint32_t disappearedType = 0;
     bool routed = false;
 
     // The containers and screens that an update or a render walks, kept between frames so they allocate nothing.

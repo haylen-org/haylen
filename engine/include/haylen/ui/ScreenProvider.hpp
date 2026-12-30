@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `03372db1cb5d50056bfb20966956d1bb449b5d7d612b65435d602bf973f96966`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `31f235ce17ecb20a7c5d8a750cda560d156d2d1f4181815437e16782a45a8252`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
@@ -50,6 +51,9 @@ class ScreenProvider {
         return false;
     }
     virtual void remove() noexcept {}
+    [[nodiscard]] virtual std::string_view getName() noexcept {
+        return {};
+    }
 
   protected:
     ScreenProvider() = default;
@@ -87,8 +91,12 @@ class ScreenProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ScreenClient::kName, "remove", {}}, [&]() noexcept { static_cast<ScreenProvider*>(self)->remove(); });
     }
 
+    static HaylenString getNameEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ScreenClient::kName, "getName", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<ScreenProvider*>(self)->getName()); });
+    }
+
     [[nodiscard]] static const HaylenUiScreenTable& getTable() noexcept {
-        static constexpr HaylenUiScreenTable table{.build = &ScreenProvider::buildEntry, .appear = &ScreenProvider::appearEntry, .appeared = &ScreenProvider::appearedEntry, .disappear = &ScreenProvider::disappearEntry, .disappeared = &ScreenProvider::disappearedEntry, .update = &ScreenProvider::updateEntry, .back = &ScreenProvider::backEntry, .remove = &ScreenProvider::removeEntry};
+        static constexpr HaylenUiScreenTable table{.build = &ScreenProvider::buildEntry, .appear = &ScreenProvider::appearEntry, .appeared = &ScreenProvider::appearedEntry, .disappear = &ScreenProvider::disappearEntry, .disappeared = &ScreenProvider::disappearedEntry, .update = &ScreenProvider::updateEntry, .back = &ScreenProvider::backEntry, .remove = &ScreenProvider::removeEntry, .getName = &ScreenProvider::getNameEntry};
         return table;
     }
 };

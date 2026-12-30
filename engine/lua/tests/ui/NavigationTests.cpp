@@ -299,6 +299,25 @@ TEST_F(NavigationTest, LetsGoOfTheFactoriesOfWhatCloses) {
     EXPECT_EQ(getFixture().lua("return tostring(next(held))"), "nil");
 }
 
+// The app and its scripts hear every screen that comes and goes, by the name that its table gives it.
+TEST_F(NavigationTest, TellsTheScreensThatAppearAndDisappear) {
+    // clang-format off
+    getFixture().runLua(R"(
+        ui = require('haylen.ui')
+        events = require('haylen.events')
+        seen = {}
+        events.on('screenAppeared', function(event) seen[#seen + 1] = '+' .. event.name .. event.location end)
+        events.on('screenDisappeared', function(event) seen[#seen + 1] = '-' .. event.name .. event.location end)
+        frame = ui.mount(ui.column{ui.column{id = 'middle', grow = 1}}, {placement = 'screen'})
+        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = {name = 'home', build = function() return ui.label{text = 'Home'} end}}
+    )");
+    // clang-format on
+    frames(20);
+    getFixture().runLua("stack:push({name = 'checkout', build = function() return ui.label{text = 'Checkout'} end}, {effect = 'none'})");
+    frames(5);
+    EXPECT_EQ(getFixture().lua("table.sort(seen) return table.concat(seen, ',')"), "+checkout,+home,-home");
+}
+
 // A presentation dismissed while it arrives tells its screen that it appeared first, and a dismissal from that hook is the one that stands.
 TEST_F(NavigationTest, KeepsTheDismissalOfTheHookThatTellsTheScreenItAppeared) {
     // clang-format off
