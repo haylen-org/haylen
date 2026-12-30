@@ -463,9 +463,9 @@ void ShadowPlanner3D::setSlot(Block& block, std::size_t index, const Slot& slot)
     block.filters[index] = slot.filter;
 }
 
-// The view of a light looks along its direction, with an up that stays clear of it.
+// The view of a light turns from straight down onto its direction by the shortest way, so a light that moves turns its texels around as little as it can. An up of the world would spin them as a sun passes overhead and make the edges of its shadows flicker.
 math::Mat4 ShadowPlanner3D::lookFrom(math::Vec3 eye, math::Vec3 direction) {
-    const math::Vec3 up = std::abs(direction.y) > 0.99F ? math::Vec3::forward() : math::Vec3::up();
+    const math::Vec3 up = math::Quat::between(-math::Vec3::up(), direction).rotate(math::Vec3::forward());
     return math::Mat4::lookAt(eye, eye + direction, up);
 }
 

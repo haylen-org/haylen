@@ -332,6 +332,33 @@ TEST_F(ShadowPlanner3DTest, KeepsTheTexelsOfTheSunInPlaceAsTheCameraTurns) {
     EXPECT_GT(compared, kTurns * static_cast<int>(ShadowPlanner3D::kCascades));
 }
 
+// The texels of a sun that passes near the zenith turn no faster than the sun itself, so the edges of the shadows do not flicker around noon.
+TEST_F(ShadowPlanner3DTest, TurnsTheTexelsOfTheSunNoFasterThanTheSunMoves) {
+    constexpr int kSteps = 100;
+    constexpr float kLean = 0.2F;
+    static_cast<void>(addAt(opaque, 0.0F));
+    Camera3D camera;
+    camera.position = {0.0F, 3.0F, 8.0F};
+    const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
+    math::Vec3 beforeAxis{};
+    math::Vec3 beforeDirection{};
+    for (int step = 0; step <= kSteps; ++step) {
+        const float angle = math::Math::kPi * (0.3F + 0.4F * static_cast<float>(step) / static_cast<float>(kSteps));
+        const math::Vec3 direction = math::Vec3{std::cos(angle), -std::sin(angle), -kLean}.getNormalized();
+        const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = direction, .castsShadows = true};
+        ShadowPlanner3D::Plan plan;
+        planner.begin(plan, camera, Quality3D::Shadows{}, {});
+        ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
+        const math::Vec3 axis = plan.cascades[0].viewProjection.getRow(0).getXyz().getNormalized();
+        if (step > 0) {
+            EXPECT_LE(math::Vec3::distance(axis, beforeAxis), math::Vec3::distance(direction, beforeDirection) * 1.1F) << "Step " << step;
+        }
+
+        beforeAxis = axis;
+        beforeDirection = direction;
+    }
+}
+
 // The part of a cascade that blends into the next one lies inside the tile of the next one too, at every edge of the view, so the blend mixes two shadows of the same place.
 TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
     const lighting3d::Light3D sun{.type = lighting3d::Light3D::Type::Directional, .direction = {0.0F, -1.0F, 0.0F}, .castsShadows = true, .shadowCascades = 3, .shadowCascadeBlend = 0.5F};
