@@ -250,7 +250,9 @@ function PartsOf3D:walk(dt)
         target = distance > PartsOf3D.runDistance and 2 or m.clamp(distance / PartsOf3D.slowDistance, 0.15, 1)
         target = math.abs(turn) < 1 and target or 0
     end
-    self.pace = self.pace + m.clamp(target - self.pace, -PartsOf3D.paceChange * dt, PartsOf3D.paceChange * dt)
+    -- The last step lands on the target itself, since a pace that passes it by a rounding error weighs a gait below nothing.
+    local change, rest = PartsOf3D.paceChange * dt, target - self.pace
+    self.pace = math.abs(rest) <= change and target or self.pace + (rest > 0 and change or -change)
 
     local _, walk, run = self:gaitWeights()
     local gaits = Puppet.gaits
