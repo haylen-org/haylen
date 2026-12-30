@@ -48,6 +48,18 @@ using haylen::platform::TextInput;
 }
 #endif
 
+#if !TARGET_OS_OSX
+// The password service of iOS fills the field that edits and, of the other fields of the form, only those that are neither hidden nor transparent. So the field shows behind an empty mask, which lets nothing of it reach the screen, takes no touch and no focus, and stays out of accessibility, where the GUI describes the field.
++ (UITextField*)makeField {
+    UITextField* field = [[UITextField alloc] initWithFrame:CGRectMake(0.0, 0.0, 1.0, 1.0)];
+    field.maskView = [UIView new];
+    field.userInteractionEnabled = NO;
+    field.isAccessibilityElement = NO;
+    field.accessibilityElementsHidden = YES;
+    return field;
+}
+#endif
+
 - (void)show:(std::span<const TextInput::Field>)fields editing:(std::uint64_t)edited {
     gone.clear();
     for (const auto& [field, view] : views) {
@@ -114,8 +126,7 @@ using haylen::platform::TextInput;
     UIView* host = ((__bridge UIWindow*)haylen::platform::NativeWindow::getHandle()).rootViewController.view;
     UITextField* view = views[field.id];
     if (view == nil) {
-        view = [[UITextField alloc] initWithFrame:CGRectMake(0.0, 0.0, 1.0, 1.0)];
-        view.hidden = YES;
+        view = [HaylenFormFields makeField];
         [view addTarget:self action:@selector(textChanged:) forControlEvents:UIControlEventEditingChanged];
         views[field.id] = view;
         [host addSubview:view];

@@ -1,6 +1,8 @@
 import XCTest
 
 #if os(iOS)
+import notify
+
 // TXT-019: the fields of a form open the keyboard of what they hold, its return keys walk the form and send it, the fields keep what the person typed once the form is sent, and a password that the Passwords app keeps fills the email and the password of the sign in form.
 class FormTests: TestProjectCase {
     // The Passwords app of the system, which keeps the saved sign in of the test.
@@ -16,6 +18,19 @@ class FormTests: TestProjectCase {
     // The most saved sign ins that runs which ended half way may have left, and the most screens of the Passwords app between a category and its first screen.
     static let mostEntries = 10
     static let mostScreens = 5
+
+    // The notifications of a simulator that say whether a face is enrolled and that show it the enrolled face, as the menu "Face ID" of the Simulator app does.
+    static let enrollment = "com.apple.BiometricKit.enrollmentChanged"
+    static let matchingFace = "com.apple.BiometricKit_Sim.pearl.match"
+
+    // Whether the test can answer the Face ID that guards the saved passwords, which only a simulator lets it do.
+    static var answersFaceId: Bool {
+#if targetEnvironment(simulator)
+        true
+#else
+        false
+#endif
+    }
 
     override var code: String {
         "TXT-019"
@@ -43,20 +58,33 @@ class FormTests: TestProjectCase {
         guard #available(iOS 18, *) else {
             throw XCTSkip("The Passwords app, where the test keeps its sign in, comes with iOS 18.")
         }
+        try XCTSkipUnless(Self.answersFaceId, "A device shows its saved passwords only to the face, the finger or the passcode of the person.")
 
         removeSavedPassword()
         addTeardownBlock { [self] in
             removeSavedPassword()
         }
         savePassword()
+
+        // The list of the saved passwords closes by itself on a simulator without an enrolled face. The Passwords app asks for the face too, so the face is enrolled only while the form fills.
+        let enrolled = setFaceEnrolled(true)
+        addTeardownBlock { [self] in
+            setFaceEnrolled(enrolled)
+        }
         app.activate()
 
-        // The app has no associated domain, so the keyboard offers every saved password behind its Passwords button, and the person picks the sign in of the test there.
+        // The app has no associated domain, so the keyboard offers every saved password behind its Passwords button. The person shows their face, picks the sign in of the test there and allows the app to use the password of a site.
         let email = waitFor(element("Email"))
         email.tap()
         waitFor(app.keyboards.firstMatch)
         waitFor(app.descendants(matching: .button).matching(NSPredicate(format: "label ==[c] %@", "Passwords")).firstMatch).tap()
-        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch).tap()
+        let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch
+        waitUntil("The list of the saved passwords does not show the sign in of the test.") {
+            notify_post(Self.matchingFace)
+            return saved.exists && saved.isHittable
+        }
+        saved.tap()
+        waitFor(app.buttons["Use Password Once"].firstMatch).tap()
 
         let password = element("Password")
         let bullets = String(repeating: "\u{2022}", count: Self.password.count)
@@ -64,6 +92,19 @@ class FormTests: TestProjectCase {
             email.value as? String == Self.username && password.value as? String == bullets
         }
         try saveScreenshot("form-autofilled")
+    }
+
+    // Enrolls a face on the simulator or takes it away, and returns whether one was enrolled before.
+    @discardableResult
+    func setFaceEnrolled(_ enrolled: Bool) -> Bool {
+        var token: Int32 = 0
+        var before: UInt64 = 0
+        notify_register_check(Self.enrollment, &token)
+        notify_get_state(token, &before)
+        notify_set_state(token, enrolled ? 1 : 0)
+        notify_post(Self.enrollment)
+        notify_cancel(token)
+        return before != 0
     }
 
     // Keeps the sign in of the test in the Passwords app, as a person adds a password there by hand.
