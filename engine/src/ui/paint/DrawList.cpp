@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <span>
+#include <utility>
 #include <variant>
 
 namespace haylen::ui {
@@ -29,12 +30,34 @@ bool DrawList::hasLayer(PaintLayer layer) const noexcept {
     return false;
 }
 
+void DrawList::addNested(Nested value) {
+    draws.add<graphics2d::DrawList2D::Mark>().value = kFirstNested + static_cast<std::uint32_t>(nested.size());
+    nested.push_back(std::move(value));
+}
+
+math::Rect2D DrawList::getBounds() const {
+    math::Rect2D bounds = draws.getBounds();
+    for (const Nested& entry : nested) {
+        const math::Rect2D painted = entry.list->getBounds();
+        if (!painted.isEmpty()) {
+            const math::Rect2D placed = painted.translated(entry.origin);
+            bounds = bounds.isEmpty() ? placed : bounds.merged(placed);
+        }
+    }
+
+    return bounds;
+}
+
+const DrawList::Nested* DrawList::findNested(const graphics2d::DrawList2D::Mark& mark) const noexcept {
+    return mark.value >= kFirstNested ? &nested[mark.value - kFirstNested] : nullptr;
+}
+
 std::uint32_t DrawList::getLayerMark(PaintLayer layer) noexcept {
     return kFirstLayer + static_cast<std::uint32_t>(layer);
 }
 
 std::optional<PaintLayer> DrawList::findLayer(const graphics2d::DrawList2D::Mark& mark) noexcept {
-    if (mark.value < kFirstLayer) {
+    if (mark.value < kFirstLayer || mark.value >= kFirstNested) {
         return std::nullopt;
     }
 

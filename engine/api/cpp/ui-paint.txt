@@ -1,8 +1,17 @@
 haylen::ui::DrawList class
+haylen::ui::DrawList::Nested class
+haylen::ui::DrawList::Nested::list field std::shared_ptr<const graphics2d::DrawList2D>
+haylen::ui::DrawList::Nested::list field std::shared_ptr<const graphics2d::DrawList2D> default { }
+haylen::ui::DrawList::Nested::origin field math::Vec2
+haylen::ui::DrawList::Nested::origin field math::Vec2 default { }
+haylen::ui::DrawList::Nested::tint field math::Color
+haylen::ui::DrawList::Nested::tint field math::Color default math :: Color :: white ( )
+haylen::ui::DrawList::addNested(Nested) -> void
 haylen::ui::DrawList::clear() -> void
 haylen::ui::DrawList::empty() -> bool const
 haylen::ui::DrawList::findChildren() -> std::size_t const
 haylen::ui::DrawList::findLayer(const graphics2d::DrawList2D::Mark &) -> std::optional<PaintLayer> static
+haylen::ui::DrawList::findNested(const graphics2d::DrawList2D::Mark &) -> const Nested * const
 haylen::ui::DrawList::getBounds() -> math::Rect2D const
 haylen::ui::DrawList::getDraws() -> const graphics2d::DrawList2D & const
 haylen::ui::DrawList::getDraws() -> graphics2d::DrawList2D &
@@ -14,6 +23,8 @@ haylen::ui::DrawList::kEndReplaceClip field const std::uint32_t
 haylen::ui::DrawList::kEndReplaceClip field const std::uint32_t default 2
 haylen::ui::DrawList::kFirstLayer field const std::uint32_t
 haylen::ui::DrawList::kFirstLayer field const std::uint32_t default 16
+haylen::ui::DrawList::kFirstNested field const std::uint32_t
+haylen::ui::DrawList::kFirstNested field const std::uint32_t default 1024
 haylen::ui::DrawList::kReplaceClip field const std::uint32_t
 haylen::ui::DrawList::kReplaceClip field const std::uint32_t default 1
 haylen::ui::DrawList::size() -> std::size_t const
@@ -188,6 +199,7 @@ haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, 
 haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, math::Color, math::Rect2D, float) -> void default 4 { }
 haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, math::Color, math::Rect2D, float) -> void default 5 0.0F
 haylen::ui::Painter::drawLayer(PaintLayer) -> void
+haylen::ui::Painter::drawList(std::shared_ptr<const graphics2d::DrawList2D>, math::Vec2) -> void
 haylen::ui::Painter::drawNineSlice(const graphics2d::NineSlice2D &, const math::Rect2D &, math::Color, float) -> void
 haylen::ui::Painter::drawOutline(const math::Rect2D &, float, float, math::Color) -> void
 haylen::ui::Painter::drawPolygon(std::span<const math::Vec2>, math::Color) -> void

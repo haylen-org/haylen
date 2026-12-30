@@ -1111,6 +1111,7 @@ haylen::ui::ComponentRegistry::operator=(const ComponentRegistry &) -> Component
 haylen::ui::ComponentRegistry::removeAdded() -> void
 haylen::ui::Context class
 haylen::ui::Context::Context(Backend &, FocusNavigator &, DragSession &, ItemStack &, GuiInspector &, localization::CatalogsClient, const input::Input &, core::JobSystem &, Sources, std::shared_ptr<text::RichTextRegistry>) -> void
+haylen::ui::Context::DrawListSource alias std::function<std::shared_ptr<const graphics2d::DrawList2D> (HaylenHandle)>
 haylen::ui::Context::EventRedirect class
 haylen::ui::Context::EventRedirect::EventRedirect(Context &, Collection &, CollectionCell &) -> void
 haylen::ui::Context::EventRedirect::EventRedirect(const EventRedirect &) -> void
@@ -1155,6 +1156,7 @@ haylen::ui::Context::SoundLoader alias std::function<void (std::string_view)>
 haylen::ui::Context::SoundPlayer alias std::function<void (Theme::Sound, const Theme::Cue &)>
 haylen::ui::Context::Sources class
 haylen::ui::Context::Sources::closedVideos field VideoCloser
+haylen::ui::Context::Sources::drawLists field DrawListSource
 haylen::ui::Context::Sources::fonts field FontSource
 haylen::ui::Context::Sources::formatter field localization::FormatterClient
 haylen::ui::Context::Sources::imageFailures field ImageFailureSource
@@ -1243,6 +1245,7 @@ haylen::ui::Context::getDeltaSeconds() -> float const
 haylen::ui::Context::getDirection() -> text::Direction const
 haylen::ui::Context::getDisplayList() -> DisplayList * const
 haylen::ui::Context::getDrag() -> DragSession & const
+haylen::ui::Context::getDrawList(HaylenHandle) -> std::shared_ptr<const graphics2d::DrawList2D> const
 haylen::ui::Context::getDrawingNode() -> Component * const
 haylen::ui::Context::getElevation(float) -> Theme::Elevation const
 haylen::ui::Context::getEventQueue() -> EventQueue * const

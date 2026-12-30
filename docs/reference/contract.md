@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 633 of the contract.
+The engine follows version 630 of the contract.
 
 ## The context ai
 
@@ -22177,6 +22177,43 @@ In Lua: the module `haylen.plugins` reaches it.
 | `getTextColor(part: string)` | `color` | `frame` | `invalid` | Returns the text color of the node or of a part of its kind, as the style of the node resolves it in its states, or the text color of the theme when the style sets none. Only the painter of a kind of node has a style, so the painter of a layer fails. |
 | `getStyleColor(part: string, property: string)` | `color` | `frame` | `invalid` | Returns the value of a style property of the kind that holds a color, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a number. |
 | `getStyleNumber(part: string, property: string)` | `f32` | `frame` | `invalid` | Returns the value of a style property of the kind that holds a number, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a color. |
+| `drawParagraph(bounds: rect, text: string, font: enum<FontRole>, color: color, align: enum<TextAlignment>)` | Nothing | `frame` | `failed`, `unsupported` | Draws a text in a font of the theme from the top of the bounds, in lines that wrap at their width, as `paint` of a kind of a script draws one. **Optional.** Without it, a call fails with `unsupported`: "The painter draws text only as one line in the body font." |
+| `getFont(font: enum<FontRole>)` | `struct<Font>` | `frame` | `unsupported` | Returns a font of the theme, such as to write the texts of a draw list in the font of the UI. A change of the font paints the node again. **Optional.** Without it, a call fails with `unsupported`: "The painter tells no font of the theme." |
+| `drawList(list: handle<graphics2d.DrawLists2D.DrawList2D>, origin: vec2)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Draws a list of `haylen.graphics2d.DrawLists2D` with its origin at a point, with its shapes, glass, polygons, lines, paths, texts, images and meshes, inside the clips of the painter. The node keeps the list and shows it as it is in every frame, so a plugin that records the list again changes what the node shows without a new paint. Fails with `invalid` for a list that left a clip, a fade or a filter open. **Optional.** Without it, a call fails with `unsupported`: "The painter draws no draw list." |
+
+#### The enum `Painter.FontRole` of ui
+
+A font of the theme by what it writes.
+
+| Value | Description |
+| --- | --- |
+| `body` | The text of the UI. |
+| `caption` | Small text, such as the marks of a chart. |
+| `button` | The labels of buttons. |
+| `heading` | The heads of sections. |
+| `title` | The titles of screens. |
+| `monospace` | Text whose characters are all as wide, such as code. |
+
+#### The enum `Painter.TextAlignment` of ui
+
+Where the lines of a paragraph lie in the width of their bounds.
+
+| Value | Description |
+| --- | --- |
+| `start` | At the side where the text of the UI starts. |
+| `center` | In the middle. |
+| `end` | At the side where the text of the UI ends. |
+
+#### The struct `Painter.Font` of ui
+
+A font of the theme as the node around it resolves it.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `family` | `string` | The name of the family, which `haylen.graphics2d.DrawLists2D` and `haylen.text.FontFamilies` take, valid until the call that paints returns. |
+| `size` | `f32` | The size in units of the UI, with the text scale of the system. |
+| `bold` | `bool` | Whether the text is bold. |
+| `italic` | `bool` | Whether the text is italic. |
 
 ### `haylen.ui.ComponentKind`
 

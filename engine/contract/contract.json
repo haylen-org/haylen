@@ -1,6 +1,6 @@
 {
-  "version": 633,
-  "digest": "539d040e82b1d99e067bdcdf5b1ba49b14c90816af0420bab0314bab61c5fddd",
+  "version": 630,
+  "digest": "6aaa59aeb238cc3878bc8c6135a9a8ea5741c23913025f7c80726975531ecfcf",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -938,6 +938,7 @@
     "haylen.ui.Navigation.Transition": 2,
     "haylen.ui.NavigationEffect.Frame": 5,
     "haylen.ui.NavigationEffect.Pose": 4,
+    "haylen.ui.Painter.Font": 4,
     "haylen.ui.PresentationStyle.Frame": 18,
     "haylen.ui.PresentationStyle.Layout": 12,
     "haylen.ui.PresentationStyle.Traits": 4,

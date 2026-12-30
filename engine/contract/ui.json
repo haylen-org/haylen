@@ -102,6 +102,84 @@
       "lua": {
         "module": "haylen.plugins"
       },
+      "enums": [
+        {
+          "name": "FontRole",
+          "documentation": "A font of the theme by what it writes.",
+          "values": [
+            {
+              "name": "body",
+              "documentation": "The text of the UI."
+            },
+            {
+              "name": "caption",
+              "documentation": "Small text, such as the marks of a chart."
+            },
+            {
+              "name": "button",
+              "documentation": "The labels of buttons."
+            },
+            {
+              "name": "heading",
+              "documentation": "The heads of sections."
+            },
+            {
+              "name": "title",
+              "documentation": "The titles of screens."
+            },
+            {
+              "name": "monospace",
+              "documentation": "Text whose characters are all as wide, such as code."
+            }
+          ]
+        },
+        {
+          "name": "TextAlignment",
+          "documentation": "Where the lines of a paragraph lie in the width of their bounds.",
+          "values": [
+            {
+              "name": "start",
+              "documentation": "At the side where the text of the UI starts."
+            },
+            {
+              "name": "center",
+              "documentation": "In the middle."
+            },
+            {
+              "name": "end",
+              "documentation": "At the side where the text of the UI ends."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Font",
+          "documentation": "A font of the theme as the node around it resolves it.",
+          "fields": [
+            {
+              "name": "family",
+              "type": "string",
+              "documentation": "The name of the family, which `haylen.graphics2d.DrawLists2D` and `haylen.text.FontFamilies` take, valid until the call that paints returns."
+            },
+            {
+              "name": "size",
+              "type": "f32",
+              "documentation": "The size in units of the UI, with the text scale of the system."
+            },
+            {
+              "name": "bold",
+              "type": "bool",
+              "documentation": "Whether the text is bold."
+            },
+            {
+              "name": "italic",
+              "type": "bool",
+              "documentation": "Whether the text is italic."
+            }
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "fillRect",
@@ -368,6 +446,77 @@
             "type": "f32",
             "documentation": "The number."
           }
+        },
+        {
+          "name": "drawParagraph",
+          "optional": {"fails": "The painter draws text only as one line in the body font."},
+          "documentation": "Draws a text in a font of the theme from the top of the bounds, in lines that wrap at their width, as `paint` of a kind of a script draws one.",
+          "thread": "frame",
+          "errors": ["failed", "unsupported"],
+          "parameters": [
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "Where the lines draw, which run past the bottom when they need more room."
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "documentation": "The text."
+            },
+            {
+              "name": "font",
+              "type": "enum<FontRole>",
+              "documentation": "The font of the theme."
+            },
+            {
+              "name": "color",
+              "type": "color",
+              "documentation": "The color."
+            },
+            {
+              "name": "align",
+              "type": "enum<TextAlignment>",
+              "documentation": "Where the lines lie in the width of the bounds."
+            }
+          ]
+        },
+        {
+          "name": "getFont",
+          "optional": {"fails": "The painter tells no font of the theme."},
+          "documentation": "Returns a font of the theme, such as to write the texts of a draw list in the font of the UI. A change of the font paints the node again.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {
+              "name": "font",
+              "type": "enum<FontRole>",
+              "documentation": "The font of the theme."
+            }
+          ],
+          "returns": {
+            "type": "struct<Font>",
+            "documentation": "The font."
+          }
+        },
+        {
+          "name": "drawList",
+          "optional": {"fails": "The painter draws no draw list."},
+          "documentation": "Draws a list of `haylen.graphics2d.DrawLists2D` with its origin at a point, with its shapes, glass, polygons, lines, paths, texts, images and meshes, inside the clips of the painter. The node keeps the list and shows it as it is in every frame, so a plugin that records the list again changes what the node shows without a new paint. Fails with `invalid` for a list that left a clip, a fade or a filter open.",
+          "thread": "frame",
+          "errors": ["stale", "invalid", "unsupported"],
+          "parameters": [
+            {
+              "name": "list",
+              "type": "handle<graphics2d.DrawLists2D.DrawList2D>",
+              "documentation": "The list."
+            },
+            {
+              "name": "origin",
+              "type": "vec2",
+              "documentation": "Where the origin of the list lies, such as the top left of the bounds of the node."
+            }
+          ]
         }
       ]
     },

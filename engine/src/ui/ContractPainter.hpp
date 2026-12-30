@@ -2,9 +2,11 @@
 
 #include <string_view>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/ui/PainterClient.hpp"
 #include "haylen/ui/PainterProvider.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
 #include "haylen/ui/style/StyleProperty.hpp"
@@ -40,6 +42,9 @@ class ContractPainter final : public PainterProvider {
     [[nodiscard]] math::Color getTextColor(std::string_view part) override;
     [[nodiscard]] math::Color getStyleColor(std::string_view part, std::string_view property) override;
     [[nodiscard]] float getStyleNumber(std::string_view part, std::string_view property) override;
+    void drawParagraph(math::Rect2D bounds, std::string_view text, PainterClient::FontRole font, math::Color color, PainterClient::TextAlignment align) override;
+    [[nodiscard]] PainterClient::Font getFont(PainterClient::FontRole font) override;
+    void drawList(HaylenHandle list, math::Vec2 origin) override;
 
   private:
     [[nodiscard]] const ResolvedStyle::Part& findPart(std::string_view part) const;

@@ -526,6 +526,10 @@ std::shared_ptr<platform::EmbeddedRuntime> Context::findRuntime(std::uint64_t id
     return sources.runtimes(id);
 }
 
+std::shared_ptr<const graphics2d::DrawList2D> Context::getDrawList(HaylenHandle list) const {
+    return sources.drawLists(list);
+}
+
 std::shared_ptr<text::FontFamily> Context::getFontFamily(Theme::Font role) const {
     return getFontFamily(getFontName(role));
 }

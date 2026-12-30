@@ -633,7 +633,7 @@ The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWor
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
 | `haylen.ui.AccessibilityProviders` | What screen readers read for what a plugin draws. | `contributes` | [Below](#elements-for-screen-readers) |
-| `haylen.ui.ComponentKinds` | Kinds of nodes of a GUI, with events of their own. | `ui.addComponent`, `contributes` | [`haylen.ui`](../lua-api/ui.md#uiaddcomponentkind-definition-options) |
+| `haylen.ui.ComponentKinds` | Kinds of nodes of a GUI, with events of their own, whose painter takes draw lists and the fonts of the theme. | `ui.addComponent`, `contributes` | [`haylen.ui`](../lua-api/ui.md#uiaddcomponentkind-definition-options) |
 | `haylen.ui.FilePreviews` | Views of the files of a type. | `ui.addFilePreview` | [File previews](../ui/tools.md#file-previews) |
 | `haylen.ui.LanguageProviders` | Language services of the code editor. | `ui.addLanguageProvider`, `contributes` | [`haylen.ui`](../lua-api/ui.md#uiaddlanguageproviderdefinition) |
 | `haylen.ui.Layers` | Layers under and over the GUIs. | `contributes` | [A plugin of Lua](#a-plugin-of-lua) |

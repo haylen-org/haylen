@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `911151f145676e2543bec67e7a926b37a3d0a6b4019fb807faddbaa6a30daf53`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f0db3813f96112cfcc9aed17bb595c4427ebace4e5c7979ac70e04b3a56e953b`.
 #pragma once
 
 #include <exception>
@@ -10,6 +10,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/ui/PainterClient.hpp"
 #include "haylen/ui/PainterProvider.hpp"
 
 namespace haylen::lua::ui {
@@ -182,6 +183,65 @@ class ScriptedPainterProvider final : public haylen::ui::PainterProvider, public
         // clang-format on
         return result;
     }
+
+    void drawParagraph(haylen::math::Rect2D bounds, std::string_view text, haylen::ui::PainterClient::FontRole font, haylen::math::Color color, haylen::ui::PainterClient::TextAlignment align) override {
+        // clang-format off
+        const bool given = tryMethod("drawParagraph", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, bounds);
+            haylen::lua::Stack::push(L, text);
+            haylen::lua::Stack::push(L, font);
+            haylen::lua::Stack::push(L, color);
+            haylen::lua::Stack::push(L, align);
+            callMethod(L, 5, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::ui::PainterProvider::drawParagraph(bounds, text, font, color, align);
+        }
+    }
+
+    [[nodiscard]] haylen::ui::PainterClient::Font getFont(haylen::ui::PainterClient::FontRole font) override {
+        results.clear();
+        haylen::ui::PainterClient::Font result{};
+        // clang-format off
+        const bool given = tryMethod("getFont", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, font);
+            callMethod(L, 1, 1);
+            result = readUiPainterFont(L, -1, results);
+        });
+        // clang-format on
+        if (!given) {
+            return haylen::ui::PainterProvider::getFont(font);
+        }
+        return result;
+    }
+
+    void drawList(HaylenHandle list, haylen::math::Vec2 origin) override {
+        // clang-format off
+        const bool given = tryMethod("drawList", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, list);
+            haylen::lua::Stack::push(L, origin);
+            callMethod(L, 2, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::ui::PainterProvider::drawList(list, origin);
+        }
+    }
+
+  private:
+    [[nodiscard]] static haylen::ui::PainterClient::Font readUiPainterFont(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::PainterClient::Font result;
+        haylen::lua::ContractValues::readField(L, table, "family", [&] { result.family = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "size", [&] { result.size = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bold", [&] { result.bold = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "italic", [&] { result.italic = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
+    }
+
+    haylen::lua::ContractValues::Storage results;
 };
 
 } // namespace haylen::lua::ui

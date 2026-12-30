@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/ConnectionScope.hpp"
 #include "haylen/core/FunctionRef.hpp"
@@ -65,6 +66,10 @@ struct SceneView;
 namespace haylen::graphics {
 class Viewport;
 }
+
+namespace haylen::graphics2d {
+class DrawList2D;
+} // namespace haylen::graphics2d
 
 namespace haylen::platform {
 class EmbeddedRuntime;
@@ -471,6 +476,9 @@ class Ui final {
 
     // Answers a read of a pixel of a picture from the pixels of the `image` asset that the app keeps, or reads it back from the texture that the UI draws.
     void readPixel(std::string_view path, int x, int y, ui::Context::PixelRead done, core::Lifetime lifetime);
+
+    // Returns the commands of a draw list of a plugin, and throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` in an app without the 2D graphics of the engine.
+    [[nodiscard]] static std::shared_ptr<const haylen::graphics2d::DrawList2D> getDrawList(core::Engine& engine, HaylenHandle list);
 
     // Returns the embedded app of a number among those of the app, where an app without the plugin of embedded apps has none.
     [[nodiscard]] static std::shared_ptr<platform::EmbeddedRuntime> findRuntime(core::Engine& engine, std::uint64_t id);

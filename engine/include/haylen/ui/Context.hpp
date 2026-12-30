@@ -63,6 +63,10 @@ namespace haylen::core {
 class JobSystem;
 }
 
+namespace haylen::graphics2d {
+class DrawList2D;
+} // namespace haylen::graphics2d
+
 namespace haylen::input {
 class Input;
 class VirtualInput;
@@ -205,6 +209,9 @@ class Context final {
     // Returns the family of a font name of the font library, which `text.addFontFamily` adds and themes name, or null for a name that no family answers.
     using FontSource = std::function<std::shared_ptr<text::FontFamily>(std::string_view name)>;
 
+    // Returns the commands of a draw list that a plugin made through `haylen.graphics2d.DrawLists2D`.
+    using DrawListSource = std::function<std::shared_ptr<const graphics2d::DrawList2D>(HaylenHandle list)>;
+
     // Returns the provider of the language services of a language that `LanguageProviders` holds, or null for a language that none answers.
     using LanguageSource = std::function<std::shared_ptr<LanguageProvider>(std::string_view language)>;
 
@@ -240,12 +247,13 @@ class Context final {
     // Returns the embedded app of a number that `platform::EmbeddedRuntime::getId` gives, or null for a number that names none.
     using RuntimeSource = std::function<std::shared_ptr<platform::EmbeddedRuntime>(std::uint64_t id)>;
 
-    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the player of the sounds of the UI, the sound files, the voices and the videos of the views that play them, the embedded apps that views show, and the formatter that writes the dates and the names of the calendar of pickers.
+    // The sources a context reads images, fonts, the providers of languages, themes and the textures of styles from, the draw lists of plugins, the player of the sounds of the UI, the sound files, the voices and the videos of the views that play them, the embedded apps that views show, and the formatter that writes the dates and the names of the calendar of pickers.
     struct Sources {
         ImageSource images;
         ImageSizeSource imageSizes;
         ImageFailureSource imageFailures;
         FontSource fonts;
+        DrawListSource drawLists;
         LanguageSource languages;
         ThemeSource themes;
         Theme::TextureLoader textures;
@@ -495,6 +503,9 @@ class Context final {
     // Returns the family of a theme font role, or of a UI font name, which throws for a name the UI does not know.
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(Theme::Font role) const;
     [[nodiscard]] std::shared_ptr<text::FontFamily> getFontFamily(std::string_view name) const;
+
+    // Returns the commands of a draw list of a plugin, which `Painter::drawList` places in the paint of a node. Throws `core::ContractError` for a list that was released, that left a clip, a fade or a filter open or in an app without the 2D graphics of the engine.
+    [[nodiscard]] std::shared_ptr<const graphics2d::DrawList2D> getDrawList(HaylenHandle list) const;
     [[nodiscard]] std::shared_ptr<LanguageProvider> findLanguageProvider(std::string_view language) const {
         return sources.languages(language);
     }

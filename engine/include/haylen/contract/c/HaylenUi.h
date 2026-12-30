@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5474a931f3b12d05e1679c1c6ef09407b8925b1e71b56e97a33bf4f0ccf7a8de`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1cd2f08ae098e5ee14e9b79be4d51a05fda894da036b8115deafcbc4dbf62bd7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -15,6 +15,24 @@ enum HaylenUiPlacement { HAYLEN_UI_PLACEMENT_SAFE = 0, HAYLEN_UI_PLACEMENT_SCREE
 
 // A state of a node that picks the styles of its parts, which a kind of a plugin reports as the bit `1 << value`.
 enum HaylenUiNodeState { HAYLEN_UI_NODE_STATE_HOVERED = 0, HAYLEN_UI_NODE_STATE_PRESSED = 1, HAYLEN_UI_NODE_STATE_FOCUSED = 2, HAYLEN_UI_NODE_STATE_FOCUS_VISIBLE = 3, HAYLEN_UI_NODE_STATE_FOCUS_WITHIN = 4, HAYLEN_UI_NODE_STATE_SELECTED = 5, HAYLEN_UI_NODE_STATE_CHECKED = 6, HAYLEN_UI_NODE_STATE_INDETERMINATE = 7, HAYLEN_UI_NODE_STATE_EXPANDED = 8, HAYLEN_UI_NODE_STATE_DISABLED = 9, HAYLEN_UI_NODE_STATE_READ_ONLY = 10, HAYLEN_UI_NODE_STATE_INVALID = 11, HAYLEN_UI_NODE_STATE_EDITING = 12, HAYLEN_UI_NODE_STATE_EMPTY = 13, HAYLEN_UI_NODE_STATE_DRAGGING = 14, HAYLEN_UI_NODE_STATE_DROP_TARGET = 15, HAYLEN_UI_NODE_STATE_LOADING = 16 };
+
+// A font of the theme by what it writes.
+enum HaylenUiPainterFontRole { HAYLEN_UI_PAINTER_FONT_ROLE_BODY = 0, HAYLEN_UI_PAINTER_FONT_ROLE_CAPTION = 1, HAYLEN_UI_PAINTER_FONT_ROLE_BUTTON = 2, HAYLEN_UI_PAINTER_FONT_ROLE_HEADING = 3, HAYLEN_UI_PAINTER_FONT_ROLE_TITLE = 4, HAYLEN_UI_PAINTER_FONT_ROLE_MONOSPACE = 5 };
+
+// Where the lines of a paragraph lie in the width of their bounds.
+enum HaylenUiPainterTextAlignment { HAYLEN_UI_PAINTER_TEXT_ALIGNMENT_START = 0, HAYLEN_UI_PAINTER_TEXT_ALIGNMENT_CENTER = 1, HAYLEN_UI_PAINTER_TEXT_ALIGNMENT_END = 2 };
+
+// A font of the theme as the node around it resolves it.
+typedef struct HaylenUiPainterFont {
+    HaylenStruct header;
+    HaylenString family;
+    float size;
+    bool bold;
+    bool italic;
+} HaylenUiPainterFont;
+
+// The id of the type of `HaylenUiPainterFont`, the hash of `haylen.ui.Painter.Font`.
+static const uint64_t HAYLEN_UI_PAINTER_FONT_TYPE = 0x7C6190D15676481CULL;
 
 // What the UI tells of a node that a kind makes.
 typedef struct HaylenUiComponentKindNode {
@@ -760,6 +778,15 @@ typedef struct HaylenUiPainterTable {
     HaylenResult (*getStyleColor)(void* self, HaylenString part, HaylenString property, HaylenColor* result, HaylenError* error);
     // Returns the value of a style property of the kind that holds a number, for the node or one of its parts, as the style of the node resolves it in its states. A change of the value paints the node again. Only the painter of a kind of node has a style, so the painter of a layer fails, as does a property that the kind does not declare or that holds a color.
     HaylenResult (*getStyleNumber)(void* self, HaylenString part, HaylenString property, float* result, HaylenError* error);
+    // Draws a text in a font of the theme from the top of the bounds, in lines that wrap at their width, as `paint` of a kind of a script draws one.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The painter draws text only as one line in the body font."
+    HaylenResult (*drawParagraph)(void* self, HaylenRect bounds, HaylenString text, uint32_t font, HaylenColor color, uint32_t align, HaylenError* error);
+    // Returns a font of the theme, such as to write the texts of a draw list in the font of the UI. A change of the font paints the node again.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The painter tells no font of the theme."
+    HaylenResult (*getFont)(void* self, uint32_t font, HaylenUiPainterFont* result, HaylenError* error);
+    // Draws a list of `haylen.graphics2d.DrawLists2D` with its origin at a point, with its shapes, glass, polygons, lines, paths, texts, images and meshes, inside the clips of the painter. The node keeps the list and shows it as it is in every frame, so a plugin that records the list again changes what the node shows without a new paint. Fails with `invalid` for a list that left a clip, a fade or a filter open.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The painter draws no draw list."
+    HaylenResult (*drawList)(void* self, HaylenHandle list, HaylenVec2 origin, HaylenError* error);
 } HaylenUiPainterTable;
 
 // A kind of node that a plugin adds to the UI, such as a gauge, a waveform or a container that lays its children out in a way of its own, whose nodes lay out and paint with the nodes of the built-in kinds. Each node holds an object of the registered type of the kind, which the kind makes and destroys, and whose properties the trees of the GUIs set through the accessors of the type. The object of the kind stays usable until it destroyed the last node it made.

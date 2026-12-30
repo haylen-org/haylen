@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `744128fd96b6dfafacf9133072fb0d73792f8e907b6eeddbf67295b198104355`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `55eefa7096974b6e4c9cc459472929c30ea68bb814fe191ad38cfe281422ef40`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Color.hpp"
@@ -55,6 +56,15 @@ class PainterProvider {
     [[nodiscard]] virtual haylen::math::Color getTextColor(std::string_view part) = 0;
     [[nodiscard]] virtual haylen::math::Color getStyleColor(std::string_view part, std::string_view property) = 0;
     [[nodiscard]] virtual float getStyleNumber(std::string_view part, std::string_view property) = 0;
+    virtual void drawParagraph(haylen::math::Rect2D /*bounds*/, std::string_view /*text*/, PainterClient::FontRole /*font*/, haylen::math::Color /*color*/, PainterClient::TextAlignment /*align*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The painter draws text only as one line in the body font.");
+    }
+    [[nodiscard]] virtual PainterClient::Font getFont(PainterClient::FontRole /*font*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The painter tells no font of the theme.");
+    }
+    virtual void drawList(HaylenHandle /*list*/, haylen::math::Vec2 /*origin*/) {
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The painter draws no draw list.");
+    }
 
   protected:
     PainterProvider() = default;
@@ -108,8 +118,20 @@ class PainterProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "getStyleNumber", {}}, [&] { *result = static_cast<PainterProvider*>(self)->getStyleNumber(haylen::core::ContractValues::fromC(part), haylen::core::ContractValues::fromC(property)); });
     }
 
+    static HaylenResult drawParagraphEntry(void* self, HaylenRect bounds, HaylenString text, uint32_t font, HaylenColor color, uint32_t align, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "drawParagraph", {}}, [&] { static_cast<PainterProvider*>(self)->drawParagraph(haylen::core::ContractValues::fromC(bounds), haylen::core::ContractValues::fromC(text), static_cast<PainterClient::FontRole>(font), haylen::core::ContractValues::fromC(color), static_cast<PainterClient::TextAlignment>(align)); });
+    }
+
+    static HaylenResult getFontEntry(void* self, uint32_t font, HaylenUiPainterFont* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "getFont", {}}, [&] { *result = PainterClient::Font::toC(static_cast<PainterProvider*>(self)->getFont(static_cast<PainterClient::FontRole>(font))); });
+    }
+
+    static HaylenResult drawListEntry(void* self, HaylenHandle list, HaylenVec2 origin, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PainterClient::kName, "drawList", {}}, [&] { static_cast<PainterProvider*>(self)->drawList(list, haylen::core::ContractValues::fromC(origin)); });
+    }
+
     [[nodiscard]] static const HaylenUiPainterTable& getTable() noexcept {
-        static constexpr HaylenUiPainterTable table{.fillRect = &PainterProvider::fillRectEntry, .strokeRect = &PainterProvider::strokeRectEntry, .fillCircle = &PainterProvider::fillCircleEntry, .drawLine = &PainterProvider::drawLineEntry, .drawText = &PainterProvider::drawTextEntry, .drawImage = &PainterProvider::drawImageEntry, .pushClip = &PainterProvider::pushClipEntry, .popClip = &PainterProvider::popClipEntry, .drawBox = &PainterProvider::drawBoxEntry, .getTextColor = &PainterProvider::getTextColorEntry, .getStyleColor = &PainterProvider::getStyleColorEntry, .getStyleNumber = &PainterProvider::getStyleNumberEntry};
+        static constexpr HaylenUiPainterTable table{.fillRect = &PainterProvider::fillRectEntry, .strokeRect = &PainterProvider::strokeRectEntry, .fillCircle = &PainterProvider::fillCircleEntry, .drawLine = &PainterProvider::drawLineEntry, .drawText = &PainterProvider::drawTextEntry, .drawImage = &PainterProvider::drawImageEntry, .pushClip = &PainterProvider::pushClipEntry, .popClip = &PainterProvider::popClipEntry, .drawBox = &PainterProvider::drawBoxEntry, .getTextColor = &PainterProvider::getTextColorEntry, .getStyleColor = &PainterProvider::getStyleColorEntry, .getStyleNumber = &PainterProvider::getStyleNumberEntry, .drawParagraph = &PainterProvider::drawParagraphEntry, .getFont = &PainterProvider::getFontEntry, .drawList = &PainterProvider::drawListEntry};
         return table;
     }
 };

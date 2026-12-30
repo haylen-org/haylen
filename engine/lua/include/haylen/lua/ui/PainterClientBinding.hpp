@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `763569b2a93502fc7988f9daaa4d66892939f103cd5160ac8a7698c8b909c68f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b13323ae84e7edd00eb1585536080978d98d22df1456db642683287df5e054e8`.
 #pragma once
 
 #include <array>
@@ -19,7 +19,7 @@ class PainterClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 13> methods{{
+        static constexpr std::array<luaL_Reg, 16> methods{{
             {"fillRect", &fillRect},
             {"strokeRect", &strokeRect},
             {"fillCircle", &fillCircle},
@@ -32,6 +32,9 @@ class PainterClientBinding final {
             {"getTextColor", &getTextColor},
             {"getStyleColor", &getStyleColor},
             {"getStyleNumber", &getStyleNumber},
+            {"drawParagraph", &drawParagraph},
+            {"getFont", &getFont},
+            {"drawList", &drawList},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -194,6 +197,58 @@ class PainterClientBinding final {
             return 1;
         });
         // clang-format on
+    }
+
+    static int drawParagraph(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto bounds = haylen::lua::Stack::read<haylen::math::Rect2D>(L, 2);
+            const auto text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto font = haylen::lua::Stack::read<haylen::ui::PainterClient::FontRole>(L, 4);
+            const auto color = haylen::lua::Stack::read<haylen::math::Color>(L, 5);
+            const auto align = haylen::lua::Stack::read<haylen::ui::PainterClient::TextAlignment>(L, 6);
+            client.drawParagraph(bounds, text, font, color, align);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int getFont(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto font = haylen::lua::Stack::read<haylen::ui::PainterClient::FontRole>(L, 2);
+            const auto result = client.getFont(font);
+            pushUiPainterFont(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int drawList(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::PainterClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto list = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            const auto origin = haylen::lua::Stack::read<haylen::math::Vec2>(L, 3);
+            client.drawList(list, origin);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static void pushUiPainterFont(lua_State* L, const haylen::ui::PainterClient::Font& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.family);
+        lua_setfield(L, -2, "family");
+        haylen::lua::Stack::push(L, value.size);
+        lua_setfield(L, -2, "size");
+        haylen::lua::Stack::push(L, value.bold);
+        lua_setfield(L, -2, "bold");
+        haylen::lua::Stack::push(L, value.italic);
+        lua_setfield(L, -2, "italic");
     }
 };
 

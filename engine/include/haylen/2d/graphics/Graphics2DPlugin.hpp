@@ -27,6 +27,7 @@ namespace haylen::graphics2d {
 
 class AnimatedBatches2DService;
 class Canvases2DService;
+class DrawList2D;
 class DrawLists2DService;
 class Drawables2DService;
 class Lighting2DService;
@@ -86,6 +87,9 @@ class Graphics2DPlugin final : public core::Plugin {
 
     // Hands the nodes of a tree a pointer that the app aims at a point of the world, such as the cursor of a gamepad, and returns whether a `pointer2d` component took it. The nodes lie over each other by their layers and then in the order of the tree. An event of the kind `Leave` tells that the aim went away.
     bool point(nodes2d::NodeTree2D& tree, const ui::PointerEvent& event, math::Vec2 point) const;
+
+    // Returns the commands of a draw list that a plugin made through `haylen.graphics2d.DrawLists2D`, which the caller keeps and draws in every frame, also after the plugin released the list. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` for a list that was released or whose owner ended and with `HAYLEN_RESULT_INVALID` for one that left a clip, a fade or a filter open.
+    [[nodiscard]] std::shared_ptr<const DrawList2D> getDrawList(HaylenHandle list) const;
 
   private:
     void beginFrame(core::Engine& engine, const core::Plugin::StageContext& context);

@@ -21027,6 +21027,17 @@ haylen.ui.NavigationEffects function remove on frame parameter 1 effect handle<N
 haylen.ui.NavigationEffects function remove on frame parameter 1 effect handle<NavigationEffect> required
 haylen.ui.NavigationEffects function remove on frame required
 haylen.ui.NavigationEffects service registry
+haylen.ui.Painter enum FontRole
+haylen.ui.Painter enum FontRole value body
+haylen.ui.Painter enum FontRole value button
+haylen.ui.Painter enum FontRole value caption
+haylen.ui.Painter enum FontRole value heading
+haylen.ui.Painter enum FontRole value monospace
+haylen.ui.Painter enum FontRole value title
+haylen.ui.Painter enum TextAlignment
+haylen.ui.Painter enum TextAlignment value center
+haylen.ui.Painter enum TextAlignment value end
+haylen.ui.Painter enum TextAlignment value start
 haylen.ui.Painter function drawBox on frame
 haylen.ui.Painter function drawBox on frame error invalid
 haylen.ui.Painter function drawBox on frame parameter 1 part string
@@ -21053,6 +21064,27 @@ haylen.ui.Painter function drawLine on frame parameter 3 width f32 required
 haylen.ui.Painter function drawLine on frame parameter 4 color color
 haylen.ui.Painter function drawLine on frame parameter 4 color color required
 haylen.ui.Painter function drawLine on frame required
+haylen.ui.Painter function drawList on frame
+haylen.ui.Painter function drawList on frame error invalid
+haylen.ui.Painter function drawList on frame error stale
+haylen.ui.Painter function drawList on frame error unsupported
+haylen.ui.Painter function drawList on frame parameter 1 list handle<graphics2d.DrawLists2D.DrawList2D>
+haylen.ui.Painter function drawList on frame parameter 1 list handle<graphics2d.DrawLists2D.DrawList2D> required
+haylen.ui.Painter function drawList on frame parameter 2 origin vec2
+haylen.ui.Painter function drawList on frame parameter 2 origin vec2 required
+haylen.ui.Painter function drawParagraph on frame
+haylen.ui.Painter function drawParagraph on frame error failed
+haylen.ui.Painter function drawParagraph on frame error unsupported
+haylen.ui.Painter function drawParagraph on frame parameter 1 bounds rect
+haylen.ui.Painter function drawParagraph on frame parameter 1 bounds rect required
+haylen.ui.Painter function drawParagraph on frame parameter 2 text string
+haylen.ui.Painter function drawParagraph on frame parameter 2 text string required
+haylen.ui.Painter function drawParagraph on frame parameter 3 font enum<FontRole>
+haylen.ui.Painter function drawParagraph on frame parameter 3 font enum<FontRole> required
+haylen.ui.Painter function drawParagraph on frame parameter 4 color color
+haylen.ui.Painter function drawParagraph on frame parameter 4 color color required
+haylen.ui.Painter function drawParagraph on frame parameter 5 align enum<TextAlignment>
+haylen.ui.Painter function drawParagraph on frame parameter 5 align enum<TextAlignment> required
 haylen.ui.Painter function drawText on frame
 haylen.ui.Painter function drawText on frame error failed
 haylen.ui.Painter function drawText on frame parameter 1 bounds rect
@@ -21078,6 +21110,12 @@ haylen.ui.Painter function fillRect on frame parameter 2 radius f32 required
 haylen.ui.Painter function fillRect on frame parameter 3 color color
 haylen.ui.Painter function fillRect on frame parameter 3 color color required
 haylen.ui.Painter function fillRect on frame required
+haylen.ui.Painter function getFont on frame
+haylen.ui.Painter function getFont on frame error unsupported
+haylen.ui.Painter function getFont on frame parameter 1 font enum<FontRole>
+haylen.ui.Painter function getFont on frame parameter 1 font enum<FontRole> required
+haylen.ui.Painter function getFont on frame returns struct<Font>
+haylen.ui.Painter function getFont on frame returns struct<Font> required
 haylen.ui.Painter function getStyleColor on frame
 haylen.ui.Painter function getStyleColor on frame error invalid
 haylen.ui.Painter function getStyleColor on frame parameter 1 part string
@@ -21123,6 +21161,11 @@ haylen.ui.Painter function strokeRect on frame parameter 4 color color
 haylen.ui.Painter function strokeRect on frame parameter 4 color color required
 haylen.ui.Painter function strokeRect on frame required
 haylen.ui.Painter interface
+haylen.ui.Painter struct Font
+haylen.ui.Painter struct Font field bold bool
+haylen.ui.Painter struct Font field family string
+haylen.ui.Painter struct Font field italic bool
+haylen.ui.Painter struct Font field size f32
 haylen.ui.PresentationStyle enum Drag
 haylen.ui.PresentationStyle enum Drag value detents
 haylen.ui.PresentationStyle enum Drag value down

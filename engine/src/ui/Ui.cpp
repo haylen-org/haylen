@@ -12,9 +12,11 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/FrameClock.hpp"
@@ -206,6 +208,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .imageSizes = [this](std::string_view path) { return images->getSize(path, getImageFilter()); },
         .imageFailures = [this](std::string_view path) { return images->findFailure(path, getImageFilter()); },
         .fonts = [&library](std::string_view name) { return library.findFamily(name); },
+        .drawLists = [&engine](HaylenHandle list) { return getDrawList(engine, list); },
         .languages = [this](std::string_view language) { return languageProviders.find(language); },
         .themes = [this](std::string_view name) { return findTheme(name); },
         .textures = [this](std::string_view path, graphics::Texture::Options options) { return images->isVector(path) ? std::nullopt : std::optional(images->getTexture(path, options.filter.value_or(owner->getGraphics().getDefaultFilter()), 1.0F)); },
@@ -791,6 +794,16 @@ void Ui::readPixel(std::string_view path, int x, int y, ui::Context::PixelRead d
         done(color, true);
     }, std::move(lifetime));
     // clang-format on
+}
+
+// A plugin that replaces the 2D graphics of the engine keeps its draw lists itself.
+std::shared_ptr<const haylen::graphics2d::DrawList2D> Ui::getDrawList(core::Engine& engine, HaylenHandle list) {
+    const auto* graphics = engine.findService<haylen::graphics2d::Graphics2DPlugin>();
+    if (graphics == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "This app leaves out the plugin \"haylen.graphics2d\", so the UI draws no draw list.");
+    }
+
+    return graphics->getDrawList(list);
 }
 
 std::shared_ptr<platform::EmbeddedRuntime> Ui::findRuntime(core::Engine& engine, std::uint64_t id) {

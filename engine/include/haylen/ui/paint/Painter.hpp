@@ -106,6 +106,9 @@ class Painter final {
     void drawImage(const graphics::Texture& texture, const math::Rect2D& area, math::Color tint = math::Color::white(), math::Rect2D source = {}, float radius = 0.0F);
     void drawNineSlice(const graphics2d::NineSlice2D& slice, const math::Rect2D& area, math::Color color, float borderScale);
 
+    // Draws a draw list that its owner keeps with its origin at the point, as the list is in each frame that shows the node, so a list that its owner records again, such as a chart, shows without a new paint of the node. The owner leaves no clip, fade or filter of the list open.
+    void drawList(std::shared_ptr<const graphics2d::DrawList2D> draws, math::Vec2 origin);
+
     // Clips what follows until `popClip`, through a mask of its shape when its corners round. A clip that replaces the clips around it needs no clip of the list open around it, and the list closes every clip and fade it opens before its children draw.
     void pushClip(const math::Rect2D& rect, float radius = 0.0F, ClipMode mode = ClipMode::Intersect);
     void popClip();

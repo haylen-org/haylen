@@ -141,9 +141,12 @@ class DrawListPlayer final {
     static void end(Replay& replay);
     static void playCommands(Replay& replay, const DrawList& list, Range range);
     static void playLayer(Replay& replay, PaintLayer layer);
-    static void playMark(Replay& replay, const graphics2d::DrawList2D::Mark& mark);
+    static void playMark(Replay& replay, const DrawList& list, const graphics2d::DrawList2D::Mark& mark);
+    static void playNested(Replay& replay, const DrawList::Nested& nested);
     static void collect(const Segment& segment, const DrawList& list, Drawn& drawn);
     static void collect(const Segment& segment, const DrawList& list, Range range, Drawn& drawn);
+    static void collectMark(const Segment& segment, const DrawList& list, const graphics2d::DrawList2D::Mark& mark, Drawn& drawn);
+    static void collectDraw(const Segment& segment, const graphics2d::DrawList2D::Command& command, Drawn& drawn);
     [[nodiscard]] static graphics2d::Shape2D transformShape(const Segment& segment, const graphics2d::Shape2D& shape) noexcept;
     [[nodiscard]] static math::Rect2D transformRect(const math::Transform2D& transform, const math::Rect2D& rect) noexcept;
     [[nodiscard]] static graphics2d::Renderer2D::Fade transformFade(const math::Transform2D& transform, const graphics2d::Renderer2D::Fade& fade) noexcept;

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -16,13 +17,18 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
+#include "haylen/text/Alignment.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/Model.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/Owners.hpp"
 #include "support/RecordedEvent.hpp"
@@ -38,6 +44,11 @@ class KindEventTest : public ::testing::Test, public test::UiFixture {
     [[nodiscard]] HaylenResult emit(const char* event, const char* field) {
         const HaylenObject object = getEngine().findObject(core::Names::intern(TEST_KNOBS_SERVICE));
         return static_cast<const TestKnobsTable*>(object.table)->emit(object.self, event, field, nullptr);
+    }
+
+    void plot(float height) {
+        const HaylenObject object = getEngine().findObject(core::Names::intern(TEST_KNOBS_SERVICE));
+        ASSERT_EQ(static_cast<const TestKnobsTable*>(object.table)->plot(object.self, height, nullptr), HAYLEN_RESULT_OK);
     }
 
     [[nodiscard]] std::uint32_t countNodes() {
@@ -110,6 +121,39 @@ TEST_F(KindEventTest, JoinsTheEventLogOfTheInspector) {
     EXPECT_EQ(logged->node, "volume");
     EXPECT_EQ(logged->value, core::Json({{"value", 0.75}}));
     inspector.setInspecting(false);
+    getUi().unmount(*gui);
+}
+
+// The chart of a plugin lies on its node and writes in the fonts of the theme, and what the plugin records into it later shows without a new paint of the node.
+TEST_F(KindEventTest, PaintsADrawListAndAParagraphInTheFontsOfTheTheme) {
+    const auto gui = mount(R"({"kind": "column", "padding": 24, "children": [{"kind": "knob", "id": "volume", "style": {"opacity": 0.5}, "width": 200, "height": 40}]})");
+    const math::Rect2D bounds = getBounds(*gui, "volume");
+    const float size = getUi().getContext().getFontSize(Theme::Font::Caption);
+    const std::size_t lines = inspect(getUi()).polylines.size();
+    for (const float height : {10.0F, 30.0F}) {
+        plot(height);
+        frames(1);
+        const DrawListPlayer::Drawn drawn = inspect(getUi());
+        ASSERT_EQ(drawn.polylines.size(), lines + 1);
+        EXPECT_EQ(drawn.polylines.back().points, std::vector<math::Vec2>({{bounds.x, bounds.y + height}, {bounds.x + 20.0F, bounds.y}, {bounds.x + 40.0F, bounds.y + height}}));
+        EXPECT_FLOAT_EQ(drawn.polylines.back().color.a, 0.5F);
+
+        const auto caption = std::ranges::find(drawn.texts, "Level", &DrawListPlayer::DrawnText::content);
+        const auto peak = std::ranges::find(drawn.texts, "Peak", &DrawListPlayer::DrawnText::content);
+        ASSERT_NE(caption, drawn.texts.end());
+        ASSERT_NE(peak, drawn.texts.end());
+        EXPECT_EQ(caption->style.align, text::Alignment::Center);
+        EXPECT_FLOAT_EQ(caption->style.maxWidth, bounds.width);
+        EXPECT_FLOAT_EQ(caption->style.size, size);
+        EXPECT_FLOAT_EQ(peak->style.size, size);
+        EXPECT_EQ(peak->family, caption->family);
+        EXPECT_EQ(peak->origin, math::Vec2(bounds.x, bounds.y + height));
+    }
+
+    frames(3);
+    const test::AllocationTracker tracker;
+    frames(5);
+    EXPECT_EQ(tracker.getTotal(), 0U);
     getUi().unmount(*gui);
 }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `43e1a04e2222ea2748904e6ebed06ef707b32eab60b3cecac4d9c090ae9be59a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `c2d33958783e3d5200bf537b09d5876e8941a7c0b5e33e4dceec5d4e5b3e854a`.
 #pragma once
 
 #include <functional>
@@ -25,6 +25,9 @@ class FakeUiPainter final : public haylen::ui::PainterProvider {
         std::function<haylen::math::Color(std::string_view part)> getTextColor;
         std::function<haylen::math::Color(std::string_view part, std::string_view property)> getStyleColor;
         std::function<float(std::string_view part, std::string_view property)> getStyleNumber;
+        std::function<void(haylen::math::Rect2D bounds, std::string_view text, haylen::ui::PainterClient::FontRole font, haylen::math::Color color, haylen::ui::PainterClient::TextAlignment align)> drawParagraph;
+        std::function<haylen::ui::PainterClient::Font(haylen::ui::PainterClient::FontRole font)> getFont;
+        std::function<void(HaylenHandle list, haylen::math::Vec2 origin)> drawList;
     };
 
     Answers answers;
@@ -115,6 +118,32 @@ class FakeUiPainter final : public haylen::ui::PainterProvider {
             return answers.getStyleNumber(part, property);
         }
         return {};
+    }
+
+    void drawParagraph(haylen::math::Rect2D bounds, std::string_view text, haylen::ui::PainterClient::FontRole font, haylen::math::Color color, haylen::ui::PainterClient::TextAlignment align) override {
+        calls.emplace_back("drawParagraph");
+        if (answers.drawParagraph) {
+            answers.drawParagraph(bounds, text, font, color, align);
+            return;
+        }
+        haylen::ui::PainterProvider::drawParagraph(bounds, text, font, color, align);
+    }
+
+    [[nodiscard]] haylen::ui::PainterClient::Font getFont(haylen::ui::PainterClient::FontRole font) override {
+        calls.emplace_back("getFont");
+        if (answers.getFont) {
+            return answers.getFont(font);
+        }
+        return haylen::ui::PainterProvider::getFont(font);
+    }
+
+    void drawList(HaylenHandle list, haylen::math::Vec2 origin) override {
+        calls.emplace_back("drawList");
+        if (answers.drawList) {
+            answers.drawList(list, origin);
+            return;
+        }
+        haylen::ui::PainterProvider::drawList(list, origin);
     }
 };
 

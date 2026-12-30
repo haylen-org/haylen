@@ -244,6 +244,11 @@ void Painter::drawNineSlice(const graphics2d::NineSlice2D& slice, const math::Re
     recorded.borderScale = borderScale;
 }
 
+void Painter::drawList(std::shared_ptr<const graphics2d::DrawList2D> draws, math::Vec2 origin) {
+    requireNoFilter();
+    list.addNested({.list = std::move(draws), .origin = origin, .tint = applyOpacity(math::Color::white())});
+}
+
 void Painter::pushClip(const math::Rect2D& rect, float radius, ClipMode mode) {
     requireNoFilter();
     const bool replace = mode == ClipMode::Replace;

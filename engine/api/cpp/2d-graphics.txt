@@ -469,6 +469,7 @@ haylen::graphics2d::DrawList2D::count() -> std::size_t const
 haylen::graphics2d::DrawList2D::empty() -> bool const
 haylen::graphics2d::DrawList2D::getBounds() -> math::Rect2D const
 haylen::graphics2d::DrawList2D::getCommands() -> std::span<const Command> const
+haylen::graphics2d::DrawList2D::isClosed() -> bool const
 haylen::graphics2d::DrawList2D::releaseTextures() -> bool
 haylen::graphics2d::DrawList2D::reserve(std::size_t) -> void
 haylen::graphics2d::DrawList2D::size() -> std::size_t const
@@ -607,6 +608,7 @@ haylen::graphics2d::Graphics2DPlugin::LightQuery::shadows field bool
 haylen::graphics2d::Graphics2DPlugin::LightQuery::shadows field bool default true
 haylen::graphics2d::Graphics2DPlugin::define(core::PluginDefinition &) -> void
 haylen::graphics2d::Graphics2DPlugin::drawTree(nodes2d::NodeTree2D &) -> NodeDrawer2D::Result
+haylen::graphics2d::Graphics2DPlugin::getDrawList(HaylenHandle) -> std::shared_ptr<const DrawList2D> const
 haylen::graphics2d::Graphics2DPlugin::getPointerType() -> std::shared_ptr<const nodes::ComponentType> const
 haylen::graphics2d::Graphics2DPlugin::getSprite(const nodes::Component &) -> const Sprite2D & const
 haylen::graphics2d::Graphics2DPlugin::getSpriteType() -> const std::shared_ptr<const nodes::ComponentType> & const

@@ -191,6 +191,7 @@ class DrawList2D final {
     // Forgets the commands and keeps the storage they used.
     void clear() noexcept {
         used = 0;
+        open = 0;
     }
 
     // Lets go of the textures of every command, those that the list keeps as storage among them, such as once what recorded the list no longer draws. A list whose commands held one forgets them all and keeps their storage. Returns whether it forgot them, so its owner records it again before it draws.
@@ -200,6 +201,11 @@ class DrawList2D final {
     }
     [[nodiscard]] std::size_t size() const noexcept {
         return used;
+    }
+
+    // Returns whether every clip, fade and filter that the list opened ends in it.
+    [[nodiscard]] bool isClosed() const noexcept {
+        return open == 0;
     }
     [[nodiscard]] std::span<const Command> getCommands() const noexcept {
         return std::span(commands).first(used);
@@ -220,6 +226,12 @@ class DrawList2D final {
 
     // Returns the next command as a command of the kind, which keeps the values and the storage a command of that kind left in its place, so the caller sets every field it records.
     template <typename Kind> [[nodiscard]] Kind& add() {
+        if constexpr (std::is_same_v<Kind, PushClip> || std::is_same_v<Kind, PushFade> || std::is_same_v<Kind, PushFilter>) {
+            ++open;
+        } else if constexpr (std::is_same_v<Kind, PopClip> || std::is_same_v<Kind, PopFade> || std::is_same_v<Kind, PopFilter>) {
+            --open;
+        }
+
         if (used == commands.size()) {
             commands.emplace_back(std::in_place_type<Kind>);
         } else if (!std::holds_alternative<Kind>(commands[used])) {
@@ -262,6 +274,7 @@ class DrawList2D final {
     std::vector<Command> commands;
     std::vector<Box> spareBoxes;
     std::size_t used = 0;
+    std::ptrdiff_t open = 0;
 };
 
 } // namespace haylen::graphics2d

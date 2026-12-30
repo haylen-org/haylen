@@ -218,6 +218,12 @@ void Graphics2DPlugin::setSprite(const nodes::Component& component, const Sprite
     SpriteComponent2D::setSprite(component, sprite);
 }
 
+std::shared_ptr<const DrawList2D> Graphics2DPlugin::getDrawList(HaylenHandle list) const {
+    std::shared_ptr<const DrawLists2DService::List> shared = drawLists->share(list);
+    const DrawList2D& draws = DrawLists2DService::getClosed(*shared);
+    return {std::move(shared), &draws};
+}
+
 void Graphics2DPlugin::requireType(const nodes::Component& component, const std::shared_ptr<const nodes::ComponentType>& type) {
     if (component.getType() != type) {
         throw std::invalid_argument("This call needs a component of the type \"" + std::string(type->getName()) + "\".");

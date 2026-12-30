@@ -10,6 +10,7 @@
 
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/ui/Alignment.hpp"
 #include "haylen/ui/Component.hpp"
@@ -79,6 +80,19 @@ math::Color ContractPainter::getStyleColor(std::string_view part, std::string_vi
 
 float ContractPainter::getStyleNumber(std::string_view part, std::string_view property) {
     return findProperty(part, property, false).number;
+}
+
+void ContractPainter::drawParagraph(math::Rect2D bounds, std::string_view text, PainterClient::FontRole font, math::Color color, PainterClient::TextAlignment align) {
+    Typography::drawParagraph(painter, context, core::ContractEnums::convert<Theme::Font>(font, "font role"), bounds, color, text, core::ContractEnums::convert<Alignment>(align, "text alignment"));
+}
+
+PainterClient::Font ContractPainter::getFont(PainterClient::FontRole font) {
+    const auto role = core::ContractEnums::convert<Theme::Font>(font, "font role");
+    return {.family = context.getFontName(role), .size = context.getFontSize(role), .bold = context.isFontBold(role), .italic = context.isFontItalic(role)};
+}
+
+void ContractPainter::drawList(HaylenHandle list, math::Vec2 origin) {
+    painter.drawList(context.getDrawList(list), origin);
 }
 
 // An empty name is the node itself, and any other name is a part of its kind, at its place among the parts of the kind.

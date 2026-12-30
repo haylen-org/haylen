@@ -5,11 +5,12 @@
 
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenGraphics2D.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/contract/c/HaylenUi.h"
 
 // The services that the plugin requires.
-enum { KNOBS_REQUIREMENTS = 3 };
+enum { KNOBS_REQUIREMENTS = 4 };
 
 // The object of one node: its value from 0 to 1, where its content lies and whether a pointer turns it.
 typedef struct Knob {
@@ -18,14 +19,19 @@ typedef struct Knob {
     bool turning;
 } Knob;
 
-// What the plugin keeps for one engine, which its definition points to: the service that it provides, the ones that it requires, the type of its nodes, the node made last and the nodes that live.
+// What the plugin keeps for one engine, which its definition points to: the service that it provides, the ones that it requires, the type of its nodes, the node made last, the nodes that live, the draw list of the chart and the font of its name, whose family it copies.
 typedef struct KnobsState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[KNOBS_REQUIREMENTS];
     HaylenObject lifetimes;
     HaylenObject types;
     HaylenObject kinds;
+    HaylenObject lists;
     HaylenOwner owner;
+    HaylenHandle chart;
+    char family[64];
+    size_t familySize;
+    float fontSize;
     uint32_t type;
     Knob* last;
     uint32_t nodes;
@@ -110,15 +116,39 @@ static HaylenResult knobsArrange(void* self, HaylenInstance node, HaylenRect bou
     return HAYLEN_RESULT_OK;
 }
 
-// The bar of the value grows from the left, so a change of the value shows in what the node paints.
+static HaylenResult knobsReadFont(KnobsState* state, const HaylenUiPainterTable* table, void* painter, HaylenError* error) {
+    HaylenUiPainterFont font;
+    HaylenResult result = HAYLEN_RESULT_OK;
+    memset(&font, 0, sizeof font);
+    font.header.type = HAYLEN_UI_PAINTER_FONT_TYPE;
+    result = table->getFont(painter, HAYLEN_UI_PAINTER_FONT_ROLE_CAPTION, &font, error);
+    if (result != HAYLEN_RESULT_OK || font.family.size > sizeof state->family) {
+        return result != HAYLEN_RESULT_OK ? result : HAYLEN_RESULT_FAILED;
+    }
+
+    memcpy(state->family, font.family.data, font.family.size);
+    state->familySize = font.family.size;
+    state->fontSize = font.size;
+    return HAYLEN_RESULT_OK;
+}
+
+// The bar of the value grows from the left, so a change of the value shows in what the node paints, and the chart draws over it from the top left of the node.
 static HaylenResult knobsPaint(void* self, HaylenInstance node, HaylenObject painter, HaylenRect bounds, HaylenError* error) {
     const HaylenUiPainterTable* table = (const HaylenUiPainterTable*)painter.table;
     const HaylenColor color = {0.2F, 0.6F, 0.9F, 1.0F};
-    (void)self;
-    (void)error;
-    bounds.width *= (float)((const Knob*)node.pointer)->value;
-    table->fillRect(painter.self, bounds, 0.0F, color);
-    return HAYLEN_RESULT_OK;
+    const HaylenColor white = {1.0F, 1.0F, 1.0F, 1.0F};
+    const HaylenVec2 origin = {bounds.x, bounds.y};
+    KnobsState* state = (KnobsState*)self;
+    HaylenRect bar = bounds;
+    HaylenResult result = knobsReadFont(state, table, painter.self, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    bar.width *= (float)((const Knob*)node.pointer)->value;
+    table->fillRect(painter.self, bar, 0.0F, color);
+    result = table->drawParagraph(painter.self, bounds, knobsText("Level"), HAYLEN_UI_PAINTER_FONT_ROLE_CAPTION, white, HAYLEN_UI_PAINTER_TEXT_ALIGNMENT_CENTER, error);
+    return result != HAYLEN_RESULT_OK ? result : table->drawList(painter.self, state->chart, origin, error);
 }
 
 static HaylenResult knobsTell(const KnobsState* state, Knob* knob, HaylenString event, const char* field, HaylenError* error) {
@@ -188,6 +218,29 @@ static uint32_t knobsCountNodes(void* self) {
     return ((const KnobsState*)self)->nodes;
 }
 
+static HaylenResult knobsPlot(void* self, float height, HaylenError* error) {
+    const KnobsState* state = (const KnobsState*)self;
+    const HaylenGraphics2DDrawLists2DTable* lists = (const HaylenGraphics2DDrawLists2DTable*)state->lists.table;
+    const HaylenVec2 points[3] = {{0.0F, height}, {20.0F, 0.0F}, {40.0F, height}};
+    const HaylenColor white = {1.0F, 1.0F, 1.0F, 1.0F};
+    HaylenGraphics2DDrawLists2DLine line;
+    HaylenGraphics2DDrawLists2DText text;
+    HaylenResult result = lists->clear(state->lists.self, state->chart, error);
+    memset(&line, 0, sizeof line);
+    line.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_LINE_TYPE;
+    line.width = 2.0F;
+    line.color = white;
+    memset(&text, 0, sizeof text);
+    text.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_TEXT_TYPE;
+    text.family.data = state->family;
+    text.family.size = state->familySize;
+    text.size = state->fontSize;
+    text.color = white;
+    text.position.y = height;
+    result = result == HAYLEN_RESULT_OK ? lists->addPolyline(state->lists.self, state->chart, points, 3, &line, error) : result;
+    return result == HAYLEN_RESULT_OK ? lists->addText(state->lists.self, state->chart, knobsText("Peak"), &text, error) : result;
+}
+
 static HaylenResult knobsAddType(KnobsState* state, HaylenError* error) {
     static const HaylenCoreTypeAccessorsTable accessorsTable = {knobsRead, knobsWrite, knobsInvoke, knobsIsValid};
     const HaylenCoreTypesTable* types = (const HaylenCoreTypesTable*)state->types.table;
@@ -215,6 +268,8 @@ static HaylenResult knobsStart(void* self, const HaylenKernel* kernel, HaylenErr
     const HaylenString events[2] = {knobsText("change"), knobsText("settle")};
     const HaylenString turned = knobsText("value");
     const HaylenObject kind = {&kindTable, state};
+    const HaylenGraphics2DDrawLists2DTable* lists = (const HaylenGraphics2DDrawLists2DTable*)state->lists.table;
+    HaylenGraphics2DDrawLists2DOptions room;
     HaylenUiComponentKindsDescription description;
     HaylenCoreLifetimesOptions options;
     HaylenHandle added = 0;
@@ -223,6 +278,13 @@ static HaylenResult knobsStart(void* self, const HaylenKernel* kernel, HaylenErr
     memset(&options, 0, sizeof options);
     options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
     result = lifetimes->create(state->lifetimes.self, &options, &state->owner, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
+    }
+
+    memset(&room, 0, sizeof room);
+    room.header.type = HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE;
+    result = lists->create(state->lists.self, state->owner, &room, &state->chart, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }
@@ -261,7 +323,7 @@ static void knobsRelease(void* self) {
 }
 
 HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_knobs(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static const TestKnobsTable table = {knobsEmit, knobsCountNodes};
+    static const TestKnobsTable table = {knobsEmit, knobsCountNodes, knobsPlot};
     KnobsState* state = (KnobsState*)calloc(1, sizeof *state);
     (void)kernel;
     if (state == NULL) {
@@ -278,6 +340,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_knobs(const HaylenKernel* kern
     state->requirements[1].resolved = &state->types;
     state->requirements[2].service = knobsText(HAYLEN_UI_COMPONENT_KINDS_SERVICE);
     state->requirements[2].resolved = &state->kinds;
+    state->requirements[3].service = knobsText(HAYLEN_GRAPHICS2D_DRAW_LISTS2D_SERVICE);
+    state->requirements[3].resolved = &state->lists;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
