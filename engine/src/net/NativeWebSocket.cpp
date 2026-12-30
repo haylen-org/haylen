@@ -67,6 +67,13 @@ void NativeWebSocket::close(int code, std::string reason) {
     // clang-format on
 }
 
+void NativeWebSocket::abandon() {
+    connection->stopped = true;
+    if (!std::exchange(connection->finished, true)) {
+        hangUp(connection);
+    }
+}
+
 void NativeWebSocket::resume() {
     connection->held = 0;
     if (std::exchange(connection->paused, false) && !connection->finished) {

@@ -106,23 +106,37 @@ class WebSocketTest : public WebSocketFixture {
         test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
     };
 
-    // Opens the connection and then reads without a word, like a server behind a network that the phone left.
+    // Opens the connection and then reads without a word, like a server behind a network that the phone left, and records whether the client said goodbye before it hung up.
     class FrozenServer final {
       public:
         [[nodiscard]] std::string getUrl() const {
             return server.getUrl("ws");
         }
-
-      private:
-        static void serve(test::LoopbackPeer& peer) {
-            test::LoopbackWebSocket socket(peer);
-            const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
-            if (request && socket.accept(*request)) {
-                while (peer.read()) {}
-            }
+        [[nodiscard]] bool hasHungUp() const noexcept {
+            return hungUp;
+        }
+        [[nodiscard]] bool heardGoodbye() const noexcept {
+            return goodbye;
         }
 
-        test::LoopbackServer server{[](test::LoopbackPeer& peer) { serve(peer); }};
+      private:
+        void serve(test::LoopbackPeer& peer) {
+            test::LoopbackWebSocket socket(peer);
+            const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+            if (!request || !socket.accept(*request)) {
+                return;
+            }
+
+            while (const std::optional<test::LoopbackWebSocket::Frame> frame = socket.receive()) {
+                goodbye = goodbye || frame->opcode == test::LoopbackWebSocket::Opcode::Close;
+            }
+
+            hungUp = true;
+        }
+
+        std::atomic<bool> goodbye = false;
+        std::atomic<bool> hungUp = false;
+        test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
     };
 
     // Waits for the first message of a client and then sends it a few large binary messages before it reads anything more, while the client still sends, the way two sides that both stream do, and finally reports what the client sent.
@@ -467,6 +481,10 @@ void WebSocketTest::expectLostAfter(float keepAlive, int seconds) {
     EXPECT_EQ(socket.getState(), WebSocket::State::Reconnecting);
     EXPECT_EQ(ends, std::vector<int>{1006});
     EXPECT_NE(failure.find(std::format("did not answer for {} seconds", seconds)), std::string::npos) << failure;
+
+    // A goodbye that the network delivers late would tell the server that the client left on purpose, so its player could not come back.
+    ASSERT_TRUE(pumpUntil(socket, [&server] { return server.hasHungUp(); }));
+    EXPECT_FALSE(server.heardGoodbye());
 }
 
 TEST_F(WebSocketTest, KeepsAQuietConnectionWhoseServerAnswers) {

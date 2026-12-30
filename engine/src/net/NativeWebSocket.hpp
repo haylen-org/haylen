@@ -31,6 +31,7 @@ class NativeWebSocket final : public WebSocketTransport {
     void send(std::string data, bool binary) override;
     void ping(std::string payload) override;
     void close(int code, std::string reason) override;
+    void abandon() override;
     void resume() override;
     void flush() override;
     [[nodiscard]] std::size_t getBufferedAmount() const noexcept override;

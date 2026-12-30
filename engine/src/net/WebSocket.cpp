@@ -363,6 +363,7 @@ void WebSocket::checkSilence(bool heard, core::FailureList& failures) {
 
     // The abandoned transport may still deliver into the inbox it was given, which a fresh inbox leaves behind.
     inbox = std::make_shared<Inbox>();
+    transport->abandon();
     transport.reset();
     const std::string sentence = FailureHint::append(std::format("The server of the WebSocket \"{}\" did not answer for {:g} seconds, so the connection counts as lost.", url, keepAlive + answerTime), failureHint);
     failures.add(failed.emitCollecting(Failure{.code = Failure::Code::Timeout, .message = sentence}));

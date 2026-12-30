@@ -44,6 +44,9 @@ class WebSocketTransport {
     virtual void ping(std::string payload) = 0;
     virtual void close(int code, std::string reason) = 0;
 
+    // Ends a connection whose other side fell silent, without a goodbye. The network may still deliver one much later, and a server would take it for a client that left on purpose and give its place away. A transport that finds a silent connection by itself, such as the one of a page, has nothing to do.
+    virtual void abandon() {}
+
     // The owner of the sink took everything that was reported, so a transport that stopped reading once too much waited reads on.
     virtual void resume() {}
 
