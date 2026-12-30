@@ -9,14 +9,18 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/StreamedResource.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/LogListener.hpp"
 
 namespace haylen::graphics {
 
@@ -57,8 +61,14 @@ class StreamingTest : public ::testing::Test {
             return std::exchange(requested, false) ? std::optional<std::size_t>(0) : std::nullopt;
         }
         [[nodiscard]] std::unique_ptr<Load> makeLoad(std::size_t) const override {
-            return std::make_unique<Levels>(bytesArrive);
+            return std::make_unique<Levels>(bytesArrive, failures);
         }
+
+        // Lets the next reads fail, as those of a file on a server that does not answer.
+        void failReads(int count) noexcept {
+            *failures = count;
+        }
+
         void show(Device&, std::size_t start, Load&) override {
             shown = start;
             worst = std::max(worst, start);
@@ -75,9 +85,14 @@ class StreamingTest : public ::testing::Test {
       private:
         class Levels final : public Load {
           public:
-            explicit Levels(std::shared_ptr<const std::atomic<bool>> gate) noexcept : bytesArrive(std::move(gate)) {}
+            Levels(std::shared_ptr<const std::atomic<bool>> gate, std::shared_ptr<std::atomic<int>> refused) noexcept : bytesArrive(std::move(gate)), failures(std::move(refused)) {}
 
             void read() override {
+                if (*failures > 0) {
+                    --*failures;
+                    throw std::runtime_error("The file could not be read.");
+                }
+
                 if (!*bytesArrive) {
                     throw io::PackageReader::Waiting("The bytes wait for the test.", 0);
                 }
@@ -89,10 +104,12 @@ class StreamingTest : public ::testing::Test {
 
           private:
             std::shared_ptr<const std::atomic<bool>> bytesArrive;
+            std::shared_ptr<std::atomic<int>> failures;
         };
 
         std::array<Start, 3> starts;
         std::shared_ptr<const std::atomic<bool>> bytesArrive;
+        std::shared_ptr<std::atomic<int>> failures = std::make_shared<std::atomic<int>>(0);
         std::size_t shown = 2;
         std::size_t worst = 2;
         bool requested = false;
@@ -138,6 +155,27 @@ TEST_F(StreamingTest, KeepsTheLevelsThatOneCrowdedFrameAskedToShrink) {
     }));
     // clang-format on
     EXPECT_EQ(wall->takeWorst(), 0U);
+}
+
+// A file on a server that does not answer for a moment is not damaged, so its thing draws with the small levels, tries again after a pause and then shows the large ones, while the log names the file once.
+TEST_F(StreamingTest, LoadsTheLargerLevelsAgainAfterReadsThatFailed) {
+    const auto wall = std::make_shared<Resource>(kMegabyte, std::make_shared<std::atomic<bool>>(true));
+    wall->failReads(2);
+    test::EngineFixture app;
+    std::atomic<int> told = 0;
+    // clang-format off
+    const test::LogListener listener([&told](core::Log::Level, std::string_view line) {
+        told += line.find("The larger levels of \"resource\" did not load") != std::string_view::npos ? 1 : 0;
+    });
+    // clang-format on
+    app.engine().getGraphics().addStreamedResource(wall);
+    // clang-format off
+    ASSERT_TRUE(app.frameUntil([&] {
+        wall->request();
+        return wall->getShown() == 0;
+    }));
+    // clang-format on
+    EXPECT_EQ(told, 1);
 }
 
 } // namespace haylen::graphics

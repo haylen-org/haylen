@@ -68,7 +68,12 @@ class Streaming final {
         std::shared_ptr<StreamedResource::Load> load{};
         std::optional<std::uint64_t> waitingAt{};
         bool arrived = false;
-        bool failed = false;
+
+        // How many loads failed since the last one that arrived, and whether the entry pauses until the time to load again, keeping what it holds meanwhile. An entry whose smallest start a new GPU device still lacks holds nothing that draws.
+        int failures = 0;
+        bool paused = false;
+        std::chrono::steady_clock::time_point pauseEnd{};
+        bool missing = false;
     };
 
     // The bytes of the levels that others replaced, and the update that did, since the frames that the GPU still runs read them.
@@ -85,6 +90,10 @@ class Streaming final {
     static constexpr std::uint64_t kLeavingUpdates = 3;
 
     static constexpr double kMegabyte = 1024.0 * 1024.0;
+
+    // The pause after a load that failed, which doubles with each failure that follows, up to the longest one.
+    static constexpr std::chrono::milliseconds kFirstPause{250};
+    static constexpr std::chrono::milliseconds kLongestPause{64'000};
 
     // How long the resources keep to half of the memory after a warning of the system.
     static constexpr std::chrono::seconds kCaution{30};
@@ -116,6 +125,9 @@ class Streaming final {
     void startLoads(Device& device);
     void takeArrived(Device& device);
     void resumeReads();
+
+    // Lets the entries whose pause ended load again, and returns whether one did, which asks for a frame that plans its load.
+    [[nodiscard]] bool endPauses() noexcept;
     void read(const std::shared_ptr<Entry>& entry);
     void decode(const std::shared_ptr<Entry>& entry);
     static void fail(Entry& entry, const std::string& error);

@@ -40,7 +40,8 @@ void Streaming::update(Device& device, bool drew) {
     }
 
     resumeReads();
-    busy = !leaving.empty() || countLoads() > 0;
+    const bool resumed = endPauses();
+    busy = resumed || !leaving.empty() || countLoads() > 0;
     letGo();
 }
 
@@ -60,7 +61,7 @@ void Streaming::plan() {
     std::size_t room = 0;
     for (const std::shared_ptr<Entry>& entry : entries) {
         const std::size_t kept = std::min(entry->held, entry->coming.value_or(entry->held));
-        entry->target = entry->seen == frame && !entry->failed ? std::min(entry->held, entry->wanted) : kept;
+        entry->target = entry->seen == frame && !entry->paused ? std::min(entry->held, entry->wanted) : kept;
         total += getBytes(*entry, entry->target);
         room = std::max(room, getRoom(*entry));
     }
@@ -124,10 +125,16 @@ void Streaming::startLoads(Device& device) {
             return;
         }
 
-        const std::size_t bytes = getBytes(*entry, entry->target);
-        if (entry->target != entry->held && !entry->coming && !entry->failed && held + bytes <= limit) {
-            entry->coming = entry->target;
-            entry->load = entry->resource->makeLoad(entry->target);
+        if (entry->coming || entry->paused) {
+            continue;
+        }
+
+        // The start that a new GPU device lacks comes first, which counts as held already.
+        const std::size_t place = entry->missing ? entry->held : entry->target;
+        const std::size_t bytes = entry->missing ? 0 : getBytes(*entry, place);
+        if (entry->missing || (place != entry->held && held + bytes <= limit)) {
+            entry->coming = place;
+            entry->load = entry->resource->makeLoad(place);
             read(entry);
             held += bytes;
             ++loads;
@@ -156,7 +163,7 @@ void Streaming::dropLevels(Device& device, std::size_t limit) {
         }
 
         const std::size_t before = getBytes(*entry, entry->held);
-        if (entry->target == getSmallest(*entry) || entry->failed || held + getBytes(*entry, entry->target) > limit) {
+        if (entry->target == getSmallest(*entry) || entry->paused || held + getBytes(*entry, entry->target) > limit) {
             showSmallest(device, *entry);
             held -= before - getBytes(*entry, entry->held);
         }
@@ -182,6 +189,8 @@ void Streaming::takeArrived(Device& device) {
         dropLoad(*entry);
         entry->resource->show(device, place, *load);
         entry->held = place;
+        entry->failures = 0;
+        entry->missing = false;
     }
 }
 
@@ -240,15 +249,34 @@ void Streaming::decode(const std::shared_ptr<Entry>& entry) {
     // clang-format on
 }
 
-// A file that is damaged or gone for good keeps drawing with the levels that it holds, while bytes that a reader still brings only make their load wait.
+bool Streaming::endPauses() noexcept {
+    bool resumed = false;
+    const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    for (const std::shared_ptr<Entry>& entry : entries) {
+        if (entry->paused && now >= entry->pauseEnd) {
+            entry->paused = false;
+            resumed = true;
+        }
+    }
+
+    return resumed;
+}
+
+// A resource whose file does not read keeps drawing with the levels that it holds and tries again after a pause, since a read may fail for a moment, such as one over the network. The log tells the first failure alone, until a load arrives. Bytes that a reader still brings only make their load wait.
 void Streaming::fail(Entry& entry, const std::string& error) {
-    const bool restoring = isRestoring(entry);
     dropLoad(entry);
-    entry.failed = true;
-    if (restoring) {
-        core::Log::error("The levels of \"{}\" did not load again after the graphics device was lost, so it does not draw. {}", entry.resource->getFile(), error);
+    const auto pause = std::min(kLongestPause, kFirstPause * (1 << std::min(entry.failures, 10)));
+    entry.paused = true;
+    entry.pauseEnd = std::chrono::steady_clock::now() + pause;
+    ++entry.failures;
+    if (entry.failures > 1) {
+        return;
+    }
+
+    if (entry.missing) {
+        core::Log::error("The levels of \"{}\" did not load again after the graphics device was lost, so it does not draw until they do. {}", entry.resource->getFile(), error);
     } else {
-        core::Log::error("The larger levels of \"{}\" did not load, so it draws with the smaller ones. {}", entry.resource->getFile(), error);
+        core::Log::error("The larger levels of \"{}\" did not load, so it draws with the smaller ones until they do. {}", entry.resource->getFile(), error);
     }
 }
 
@@ -295,7 +323,10 @@ void Streaming::restore(Device& device) {
         dropLoad(*entry);
         entry->held = getSmallest(*entry);
         entry->target = entry->held;
-        if (!entry->resource->restore(device)) {
+        entry->paused = false;
+        entry->failures = 0;
+        entry->missing = !entry->resource->restore(device);
+        if (entry->missing) {
             entry->coming = entry->held;
             entry->load = entry->resource->makeLoad(entry->held);
             read(entry);
@@ -331,7 +362,7 @@ Device::StreamingStats Streaming::getStats() const noexcept {
         stats.wantedBytes += getBytes(*entry, entry->seen == frame ? entry->wanted : getSmallest(*entry));
         ++(entry->resource->getKind() == StreamedResource::Kind::Texture ? stats.textures : stats.meshes);
         stats.loading += entry->coming ? 1U : 0U;
-        stats.reduced += entry->seen == frame && !entry->failed && entry->target > entry->wanted ? 1U : 0U;
+        stats.reduced += entry->seen == frame && !entry->paused && entry->target > entry->wanted ? 1U : 0U;
     }
 
     return stats;

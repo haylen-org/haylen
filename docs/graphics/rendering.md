@@ -633,7 +633,7 @@ In C++ a plugin of a renderer streams a resource of its own, such as the tiles o
 
 ### Streaming the levels of a texture
 
-A texture of 4096 by 4096 pixels takes about 22 MB in a compressed format, and most of that memory holds its largest mip level, which shows only while the texture covers thousands of pixels of the screen. The option `stream = true` of the asset types `texture` and `model3d` loads such a texture by its mip levels: the asset is ready as soon as its small levels are, the ones of at most 64 pixels along each side, and the larger levels arrive while the app draws it, read from the package by their ranges and decoded on the workers. A game with hundreds of large textures starts sooner that way and holds only the levels that its frames show.
+A texture of 4096 by 4096 pixels takes about 22 MB in a compressed format, and most of that memory holds its largest mip level, which shows only while the texture covers thousands of pixels of the screen. The option `stream = true` of the asset types `texture` and `model3d` loads such a texture by its mip levels: the asset is ready as soon as its small levels are, the ones of at most 64 pixels along each side, and the larger levels arrive while the app draws it, read from the package by their ranges and decoded on the workers. A game with hundreds of large textures starts sooner that way and holds only the levels that its frames show. A read that fails, such as one over the network, leaves the texture with the levels that it holds. It tries again after a quarter of a second and doubles the pause with every failure, up to about a minute, and the log names the file once.
 
 ```lua
 local assets = require('haylen.assets')
