@@ -7,7 +7,7 @@
 EM_JS_DEPS(haylen_web_gl_context_loss, "$GL");
 
 EM_JS(void, haylen_js_watch_context_loss, (EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context), {
-    Module.haylenRuntime.contextLoss.watch(GL.getContext(context).GLctx.canvas);
+    Module.haylenRuntime.contextLoss.watch(GL.getContext(context).GLctx);
 });
 
 EM_JS(int, haylen_js_context_losses, (EMSCRIPTEN_WEBGL_CONTEXT_HANDLE context), {

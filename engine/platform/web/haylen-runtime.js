@@ -333,6 +333,7 @@ class HaylenEditorHost {
         Module._haylen_web_dispose();
         const runtime = this.runtime;
         return ended
+            .then(() => runtime.contextLoss.release())
             .then(() => (runtime.hostedInWorker ? undefined : runtime.page.release("disposed", "The runtime was disposed of, so it takes no more requests.")))
             .then(() => runtime.userData.save())
             .finally(() => runtime.userData.release())
@@ -2563,6 +2564,7 @@ class HaylenTextFieldsLink {
 class HaylenContextLoss {
     constructor() {
         this.losses = new WeakMap();
+        this.contexts = new Set();
         // One listener for every canvas, so a canvas whose context the engine makes again holds it once.
         this.keep = (event) => {
             event.preventDefault();
@@ -2570,8 +2572,19 @@ class HaylenContextLoss {
         };
     }
 
-    watch(canvas) {
-        canvas.addEventListener("webglcontextlost", this.keep);
+    watch(context) {
+        this.contexts.add(context);
+        context.canvas.addEventListener("webglcontextlost", this.keep);
+    }
+
+    // Hands the contexts back to the browser once the runtime ended, as its device of WebGPU goes. A page keeps only a few contexts, 16 in Chrome, which takes the oldest one away for the next, and a context without a device otherwise lives as long as its canvas. A context that the browser already took away has no extensions.
+    release() {
+        for (const context of this.contexts) {
+            context.canvas.removeEventListener("webglcontextlost", this.keep);
+            context.getExtension("WEBGL_lose_context")?.loseContext();
+        }
+
+        this.contexts.clear();
     }
 
     count(canvas) {

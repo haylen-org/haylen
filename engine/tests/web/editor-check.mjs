@@ -1,4 +1,4 @@
-// Opens the page of the editor check in a headless browser over its debugging protocol and drives the editor contract of the generic web player: it sets a log point and looks at the stack that an error left, reads the error of a failed start once, loads the web module of a plugin by its bytes before two runs, starts the editor module of a plugin, whose inspector, property editor, gizmo, panel and command the editor lists until the module stops, builds a project file by file, runs it, reloads a module, rejects a syntax error, restores the code that runs, applies a failing batch atomically, stops code and a finalizer that never end through the execution budget while the page answers, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, hands the mirror of screen readers a reorder around the element with the focus of the page, which keeps the focus without a focus event, and a menu, whose items stay its items, and then loads a page that names a development server without asking for development, whose app runs outside development. It prints what happened as JSON, with every error that the page logged, since the audio output must open and close again without one.
+// Opens the page of the editor check in a headless browser over its debugging protocol and drives the editor contract of the generic web player: it sets a log point and looks at the stack that an error left, reads the error of a failed start once, loads the web module of a plugin by its bytes before two runs, starts the editor module of a plugin, whose inspector, property editor, gizmo, panel and command the editor lists until the module stops, builds a project file by file, runs it, reloads a module, rejects a syntax error, restores the code that runs, applies a failing batch atomically, stops code and a finalizer that never end through the execution budget while the page answers, pauses and resumes the app, inspects the app, runs it again in place while its audio output opens, stops it early and disposes of the runtime, hands the mirror of screen readers a reorder around the element with the focus of the page, which keeps the focus without a focus event, and a menu, whose items stay its items, and then loads a page that names a development server without asking for development, whose app runs outside development, and a page that draws through WebGL2, whose context the browser gets back with the dispose. It prints what happened as JSON, with every error that the page logged, since the audio output must open and close again without one.
 // In the Worker mode, with the mode "worker" and a page address that asks for it, the runtime runs in a dedicated worker: `hello` reports it, an audio context that the browser refuses leaves the app without an output, a key and a click of the browser reach the app through the page, a controller that the page reports once the app runs reaches the app, an app that starts while the controller holds a button sees that button up, the mirror of screen readers shows a button of the app and activates it, the web module of a plugin answers a call, opens a screen and pushes a video and an audio stream, a video of the package plays, on a second load of the page the editor terminates a worker that code of the app holds while the page and its heartbeat tell it stopped answering, and on a third load it terminates the runtime before its worker started, which then never starts.
 // Run it with Node: `node editor-check.mjs <debugging port> <page address> [worker]`.
 import { readFileSync } from "node:fs";
@@ -271,6 +271,14 @@ class EditorCheck {
         await this.step("stayed outside development", `${EditorCheck.readyScript(this.worker).replace(/return hello\.protocol.*$/, "")} await editor.request('clearFiles'); await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.outsideApp }, { op: 'write', path: 'source/main.lua', content: check.outside }] }); const ran = await editor.request('run'); const globals = await editor.request('inspect', { path: 'globals' }); const outside = globals.entries.find((entry) => entry.key === 'outside'); return !hello.capabilities.developmentReload && !hello.capabilities.cancellation && ran.error === null && outside?.value === 'true' || JSON.stringify({ capabilities: hello.capabilities, error: ran.error, outside });`, 60);
     }
 
+    // The runtime of a page that draws through WebGL2 hands the context of its canvas back to the browser as the editor disposes of it, while the canvas of the Worker mode belongs to the worker, which ends with its context.
+    async followContext() {
+        const drawn = new URL(this.url);
+        drawn.searchParams.set("graphicsApi", "webGl2");
+        await this.navigate(drawn.href);
+        await this.step("handed the WebGL2 context back", `${EditorCheck.readyScript(this.worker).replace(/return hello\.protocol.*$/, "")} await editor.request('clearFiles'); await editor.request('edit', { operations: [{ op: 'write', path: 'haylen.json', content: check.app }, { op: 'write', path: 'source/main.lua', content: "require('haylen.scene').push({})" }] }); const ran = await editor.request('run'); const context = Module.canvas.getContext('webgl2'); const drew = context !== null && !context.isContextLost(); await editor.request('dispose'); return ran.error === null && drew && context.isContextLost();`, 60);
+    }
+
     static async run([port, url, mode]) {
         const session = await DevtoolsSession.attach(port);
         const check = new EditorCheck(session, url, mode === "worker");
@@ -300,6 +308,10 @@ class EditorCheck {
 
         if (ready) {
             await check.followOutside();
+        }
+
+        if (ready && !check.worker) {
+            await check.followContext();
         }
 
         // The errors that the page heard through "onError" join the log, since a runtime in a worker logs to a console of its own.
