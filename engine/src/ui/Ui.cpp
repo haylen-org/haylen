@@ -567,15 +567,30 @@ void Ui::perform(const platform::Accessibility::Request& request) {
     forEachSurface([&performed, &request](ui::SurfaceRunner& runner) { performed = performed || runner.perform(request); });
 }
 
-// The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it. A frame that showed a GUI for the first time or left a place of a picture that is still loading empty is incomplete, so the splash screen stays until the next frame.
+// The tree goes to the platform once every plugin drew its UI, so the windows of the debug tools join the GUIs of the app in it. A frame that showed a GUI for the first time or that waits for a picture is incomplete, so the splash screen stays until the next frame.
 void Ui::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     if (std::exchange(currentDrawn, false)) {
         publishAccessibility(engine);
     }
 
-    if (host->hasAppeared() || images->isWaiting()) {
+    const bool awaiting = isAwaitingPictures();
+    if (host->hasAppeared() || awaiting) {
         engine.getFrames().markIncomplete();
     }
+}
+
+// A picture that takes longer than the bound, such as one of a slow network, shows once it arrives, so it never holds the splash screen of an app that is ready.
+bool Ui::isAwaitingPictures() noexcept {
+    if (!images->isWaiting()) {
+        awaitedSince.reset();
+        return false;
+    }
+
+    if (!awaitedSince) {
+        awaitedSince = elapsed;
+    }
+
+    return elapsed - *awaitedSince < kPictureWait;
 }
 
 // The tree goes to the platform in framebuffer pixels, which screen readers outline on the screen, and the offsets of the areas that scroll take the same scale without the move of the origin. The elements of the surfaces that the app shows on the screen join it where they show, and the focus of the surface that holds the keys is the focus of the tree.

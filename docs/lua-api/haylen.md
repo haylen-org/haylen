@@ -352,7 +352,7 @@ print('Drawing: ' .. tostring(haylen.drawing()) .. '.')
 
 #### haylen.frameComplete()
 
-Returns `true` when the frame that drew last showed the app complete, with its first scene loaded and nothing that it draws still loading. It returns `false` before the first frame drew and after a frame that left something out, such as a view of 3D whose programs still compile or whose shaders still arrive, a picture of the UI that has not arrived or a point cloud whose first points still load. A frame that draws nothing leaves the answer of the frame before. The splash screen of the platform gives way to the first complete frame, and an app that shows a new world behind a cover of its own can take the cover away the same way.
+Returns `true` when the frame that drew last showed the app complete, with its first scene loaded and nothing that it draws still loading. It returns `false` before the first frame drew and after a frame that left something out, such as a view of 3D whose programs still compile or whose shaders still arrive, a picture of the UI that is on its way, for three seconds at most, or a point cloud whose first points still load. A frame that draws nothing leaves the answer of the frame before. The splash screen of the platform gives way to the first complete frame, and an app that shows a new world behind a cover of its own can take the cover away the same way.
 
 ```lua
 local haylen = require('haylen')

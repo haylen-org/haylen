@@ -373,6 +373,9 @@ class Ui final {
     [[nodiscard]] bool isCovering(math::Vec2 point) const;
 
   private:
+    // The longest that the splash screen waits for the pictures of the GUIs, in seconds, after which a picture that is still on its way shows once it arrives.
+    static constexpr double kPictureWait = 3.0;
+
     struct ShownFamily final {
         std::weak_ptr<text::FontFamily> family;
         std::uint64_t revision = 0;
@@ -444,6 +447,9 @@ class Ui final {
     // Performs an action that a screen reader asked of an element of the last frame, and hands the elements of this frame to the platform.
     void perform(const platform::Accessibility::Request& request);
     void publishAccessibility(core::Engine& engine);
+
+    // Whether the frame still counts as incomplete for a picture of a GUI that is on its way.
+    [[nodiscard]] bool isAwaitingPictures() noexcept;
     void publishNativeViews(core::Engine& engine);
     [[nodiscard]] math::Rect2D toFramebuffer(const graphics::Viewport& viewport, const math::Rect2D& rect) const;
     void deliverEvents();
@@ -571,6 +577,9 @@ class Ui final {
     std::optional<std::uint64_t> libraryRevision;
     std::uint64_t layoutSources = 0;
     double elapsed = 0.0;
+
+    // When the frames began to wait for the pictures of the GUIs, until one waits for none.
+    std::optional<double> awaitedSince;
     text::Direction direction = text::Direction::LeftToRight;
     bool safeAreaVisible = false;
     ui::Scaling scaling;

@@ -16,6 +16,8 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/assets/Source.hpp"
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/ScopedConnection.hpp"
@@ -260,6 +262,28 @@ TEST_F(ImageLibraryTest, LaysOutOnceForAPictureThatIsLongOnItsWay) {
     arrive({});
     ASSERT_TRUE(getFixture().frameUntil([&] { return getBounds(*gui, "late").width == 24.0F; }));
     ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().isFrameComplete(); }));
+}
+
+// A picture that takes longer than three seconds holds the splash screen no longer, and it still shows once it arrives.
+TEST_F(ImageLibraryTest, CompletesTheFrameWithoutAPictureThatTakesTooLong) {
+    assets::Source::Completion arrive;
+    // clang-format off
+    const auto source = std::make_shared<test::FakeAssetSource>([](std::string_view path) { return path != "icons/badge.svg"; }, [&arrive](const std::vector<std::string>&, const assets::Source::Progress&, assets::Source::Completion done) {
+        arrive = std::move(done);
+    });
+    // clang-format on
+    const core::ScopedConnection added(getEngine().getAssets().addSource(source));
+    const auto gui = mount(R"({"kind": "column", "children": [{"kind": "image", "id": "late", "image": "icons/badge.svg"}]})");
+    frames(1);
+    const double start = getEngine().getFrames().getTime();
+    while (!getEngine().isFrameComplete() && getEngine().getFrames().getTime() - start < 10.0) {
+        getFixture().frames(1, 0.125);
+    }
+
+    EXPECT_NEAR(getEngine().getFrames().getTime() - start, 3.0, 0.3);
+    ASSERT_TRUE(getFixture().frameUntil([&] { return arrive != nullptr; }));
+    arrive({});
+    ASSERT_TRUE(getFixture().frameUntil([&] { return getBounds(*gui, "late").width == 24.0F; }));
 }
 
 TEST_F(ImageLibraryTest, ReleasesThePicturesThatNothingShowsPastTheBudget) {
