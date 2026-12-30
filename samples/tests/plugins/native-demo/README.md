@@ -268,7 +268,7 @@ end)
 
 ### demo.captureFrameAsync(width, height)
 
-Fills a frame of `width` by `height` RGBA pixels, from 1 to 2048, whose colors move with the index of the frame, the way a camera hands over its frames, and answers with `{frame, width, height, index, language}`. The value `frame` is a [data view](../../../../docs/platform/platform-bridge.md#data-views) that the native part made, whose memory the app reads in place: with `VarnDataView(length:)` in Swift, `VarnDataView.allocate` in Kotlin, `context.VarnDataView.allocate` in JavaScript and `allocate` of `haylen.platform.DataViews` in C++. Another size fails with the code `invalidParams`.
+Fills a frame of `width` by `height` RGBA pixels, from 1 to 2048, whose colors move with the index of the frame, the way a camera hands over its frames, and answers with `{frame, width, height, index, language}`. The value `frame` is a [data view](../../../../docs/platform/platform-bridge.md#data-views) that the native part made, whose memory the app reads in place: with `VarnDataView(length:)` in Swift, `VarnDataView.allocate` in Kotlin, `context.VarnDataView.allocate` in JavaScript and `allocate` of `haylen.platform.DataViews` in C++. Another size fails with the code `invalidParams`. In the Worker mode of the web, both calls with data views fail with the code `unsupported`, since the memory of the engine stays in its worker.
 
 ```lua
 local async = require('async')
