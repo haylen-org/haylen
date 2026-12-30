@@ -29,9 +29,9 @@ class ApplePackages:
         return (AppleExport.IPA,) if self.target.device else ()
 
     @property
-    def team(self) -> str:
-        """The team that signs, whose name the project asks for as for every build of a device."""
-        return AppleProject(self.context, self.product, self.target, ProductFolders.of(self.product.app.folder, self.product.identity)).team()
+    def project(self) -> AppleProject:
+        """The project of the app, which knows the team that signs and what Xcode may change in its account, as for every build of a device."""
+        return AppleProject(self.context, self.product, self.target, ProductFolders.of(self.product.app.folder, self.product.identity))
 
     def check(self, request: PackageRequest) -> None:
         """Fails for a format that the target has not, for a build that no package ships and for an option or a credential that the format lacks."""
@@ -50,10 +50,11 @@ class ApplePackages:
             return
         AppleExport.method(request.format, dict(request.options))
         self.product.app.require_identifier(f'The format "{request.format}" needs an identifier that Apple registers for your team')
-        assert self.team
+        assert self.project.team()
+        assert self.project.provisioning()
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
         if request.format == AppleDiskImage.FORMAT:
             return (str(AppleDiskImage(self.context, self.credentials).package(product, request.output)),)
         method = AppleExport.method(request.format, dict(request.options))
-        return (str(AppleExport(self.context, self.credentials, self.target, self.team).package(product, request.format, method, request.output)),)
+        return (str(AppleExport(self.context, self.credentials, self.target, self.project).package(product, request.format, method, request.output)),)

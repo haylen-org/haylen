@@ -20,6 +20,8 @@ from haylen.pipeline.apple_ui_runner import AppleUiRunner
 from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.pipeline.ui_test_folder import UiTestFolder
 from haylen.pipeline.ui_test_run import UiTestRun
+from haylen.platforms.apple.apple_platform import ApplePlatform
+from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.mac_keyboard import MacKeyboard
 from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
@@ -29,6 +31,7 @@ from haylen.platforms.apple.unified_log import UnifiedLog
 from haylen.platforms.apple.watch_app import WatchApp
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_simulators import AppleSimulators
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 
 
 class AppleUiTests:
@@ -381,7 +384,8 @@ class AppleUiTests:
         signature = self.signature(product.path)
         project = (runner / "HaylenUITests.xcodeproj", AppleUiTests.DEVICES[platform], f"id={target.identifier}", runner / "derived")
         self.context.terminal.step(f'Building the UI test runner for "{target.name}"')
-        self.context.process.run([*AppleUiRunner.command("build-for-testing", *project), *AppleUiRunner.signing(AppleUiTests.team(signature))])
+        team = AppleUiTests.team(signature)
+        self.provisioning(product).run([*AppleUiRunner.command("build-for-testing", *project), *AppleUiRunner.signing(team)], team)
         devicectl = ["xcrun", "devicectl", "device"]
         self.context.terminal.step(f'Installing the app on "{target.name}"')
         self.context.process.run([*devicectl, "install", "app", "--device", target.identifier, product.path])
@@ -400,9 +404,14 @@ class AppleUiTests:
         results.discard()
         return target.name
 
+    def provisioning(self, product: BuildProduct) -> XcodeProvisioning:
+        """What Xcode may change in the account of the team while it signs the runner, which the app chooses for its own signing."""
+        prepared = product.prepared
+        return AppleProject(self.context, prepared.product, ApplePlatform.named(prepared.product.target_name), prepared.folders).provisioning()
+
     def run_on_farm(self, product: BuildProduct, runner: Path, devices: Sequence[str], output: Path) -> dict[str, object]:
         """Runs the tests on the iPhones and iPads of Device Farm: the runner builds for any iOS device with the team of the app, and the app and the runner go to Device Farm as IPA files."""
-        built = AppleUiRunner.build_for_any_device(self.context, runner, AppleUiTests.team(self.signature(product.path)))
+        built = AppleUiRunner.build_for_any_device(self.context, runner, AppleUiTests.team(self.signature(product.path)), self.provisioning(product))
         packages = AppleUiRunner.packages(runner)
         app = AppleUiRunner.package(product.path, packages / "app.ipa")
         tests = AppleUiRunner.package(built, packages / "runner.ipa")

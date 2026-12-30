@@ -187,7 +187,7 @@ The section `platforms` holds the settings and files of the generated project of
 
 | Section | Platforms | Keys |
 | --- | --- | --- |
-| `apple` | Every Apple platform. | `team`: the development team that signs the apps of devices. `buildSettings`: Xcode build settings of the app target, as [the Apple project](../tools/distribution.md#the-apple-project) describes. `privacy`: keys of the privacy manifest. |
+| `apple` | Every Apple platform. | `team`: the development team that signs the apps of devices. `provisioning`: `update` by default, which lets Xcode create profiles, app identifiers and certificates in the account of the team, or `existing`, which signs with what the Mac has, as [the Apple project](../tools/distribution.md#the-apple-project) describes. `buildSettings`: Xcode build settings of the app target, as [the Apple project](../tools/distribution.md#the-apple-project) describes. `privacy`: keys of the privacy manifest. |
 | `ios` | iPhones and iPads. | `devices`: the devices that the app runs on, as [iOS devices](../tools/distribution.md#ios-devices) describe. `infoPlist`: keys of the `Info.plist`. `entitlements`: the entitlements that the app is signed with. |
 | `catalyst`, `tvos`, `visionos`, `macos` | That platform. | `infoPlist`: keys of the `Info.plist`. `entitlements`: the entitlements that the app is signed with. |
 | `android` | Android. | `manifest`: `permissions` to add, `removedPermissions` that the merged manifest leaves out, `applicationAttributes` of the `<application>` element, `activityAttributes` of the activity, the `features` of the device and whether it is `profileable`. `targetSdkVersion`, `xrStart`, `minify` and `gradleProperties`, as [the Android project](../tools/distribution.md#the-android-project) describes. |

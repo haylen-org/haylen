@@ -13,6 +13,7 @@ from haylen.engine.benchmark_results import BenchmarkResults
 from haylen.engine.benchmark_runs import BenchmarkRuns
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 
 
 class AppleDeviceBenchmarks:
@@ -45,7 +46,7 @@ class AppleDeviceBenchmarks:
         options = AppleSdk.cmake_options(AppleDeviceGpuTests.SLICES[target], "arm64")
         tree.ensure(tree.command(BenchmarkRuns.CONFIGURATION, "-G", "Xcode", *options, f"-DCMAKE_XCODE_ATTRIBUTE_DEVELOPMENT_TEAM={tests.team()}", *EngineTree.ONLY_BENCHMARKS))
         program = BenchmarkRuns.target(suite)
-        tree.build([program], BenchmarkRuns.CONFIGURATION, "-allowProvisioningUpdates")
+        tree.build([program], BenchmarkRuns.CONFIGURATION, *XcodeProvisioning(self.context).options(tests.team()))
         return tree, program, BenchmarkRuns.graphics_apis(tree, api, every_api)
 
     @staticmethod

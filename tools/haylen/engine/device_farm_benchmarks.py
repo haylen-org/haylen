@@ -22,6 +22,7 @@ from haylen.engine.benchmark_runs import BenchmarkRuns
 from haylen.pipeline.apple_ui_runner import AppleUiRunner
 from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.toolchains.android_ndk import AndroidNdk
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 
 
 class DeviceFarmBenchmarks:
@@ -120,7 +121,7 @@ class DeviceFarmBenchmarks:
 
         self.context.terminal.step(f"Generating the UI test runner in `{Repository.shown(runner)}`")
         AppleUiRunner.generate(self.context, runner, AppleUiRunner.environment(self.context.environment, tests, runner, AppleDeviceGpuTests.APP, ""))
-        built = AppleUiRunner.build_for_any_device(self.context, runner, AppleDeviceGpuTests(self.context).team())
+        built = AppleUiRunner.build_for_any_device(self.context, runner, AppleDeviceGpuTests(self.context).team(), XcodeProvisioning(self.context))
         packages = AppleUiRunner.packages(runner)
         app = AppleUiRunner.package(AppleDeviceBenchmarks.app(tree, program), packages / "app.ipa")
         package = AppleUiRunner.package(built, packages / "runner.ipa")

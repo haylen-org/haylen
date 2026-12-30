@@ -5,6 +5,7 @@ from pathlib import Path
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 from haylen.toolchains.xcodegen import XcodeGen
 
 
@@ -46,8 +47,8 @@ class AppleUiRunner:
 
     @staticmethod
     def signing(team: str) -> list[str]:
-        """The settings that sign the runner of a device for the development team of the app, whose profiles Xcode makes as it builds."""
-        return ["-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
+        """The settings that sign the runner of a device for the development team of the app."""
+        return [f"DEVELOPMENT_TEAM={team}", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
 
     @staticmethod
     def environment(
@@ -74,12 +75,12 @@ class AppleUiRunner:
         context.process.run(command, env=environment)
 
     @staticmethod
-    def build_for_any_device(context: ToolingContext, runner: Path, team: str) -> Path:
+    def build_for_any_device(context: ToolingContext, runner: Path, team: str, provisioning: XcodeProvisioning) -> Path:
         """Builds the iOS runner of a generated project for any iOS device, signed for the team, and returns its app."""
         derived = runner / "derived"
         build = ["xcodebuild", "build-for-testing", "-project", runner / "HaylenUITests.xcodeproj", "-scheme", "iOS", "-destination", "generic/platform=iOS", "-derivedDataPath", derived]
         context.terminal.step("Building the UI test runner for any iOS device")
-        context.process.run([*build, *AppleUiRunner.signing(team)])
+        provisioning.run([*build, *AppleUiRunner.signing(team)], team)
         return next((derived / "Build" / "Products").glob("*-iphoneos/*-Runner.app"))
 
     @staticmethod

@@ -42,6 +42,7 @@ from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.platforms.apple.watch_app import WatchApp
 from haylen.platforms.apple.xcode_target import XcodeTarget
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 from haylen.toolchains.xcodegen import XcodeGen
 
 
@@ -441,6 +442,10 @@ class AppleProject:
                 origin=self.product.app.origin,
             )
         return str(team)
+
+    def provisioning(self) -> XcodeProvisioning:
+        """What Xcode may change in the account of the team while it signs the app, which the `provisioning` of the `apple` section of `haylen.json` and the environment choose."""
+        return XcodeProvisioning(self.context, self.project.setting(AppleContributions.APPLE_SECTION, "provisioning"))
 
     def sources(self, package: str, info_plist: str, entitlements: str | None) -> list[dict]:
         """The sources of the app or its App Clip, which compile the same code and carry the package, the Info.plist and the entitlements that the project names for each."""

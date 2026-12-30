@@ -208,7 +208,7 @@ class AppleUiTestsTest:
     def test_the_runner_of_a_device_is_signed_for_the_team_that_signed_the_app(self):
         description = "Executable=/build/App.app/App\nAuthority=Apple Development: Someone (ABCDE12345)\nTeamIdentifier=FGHIJ67890\n"
         assert AppleUiTests.team(description) == "FGHIJ67890"
-        assert AppleUiRunner.signing("FGHIJ67890") == ["-allowProvisioningUpdates", "DEVELOPMENT_TEAM=FGHIJ67890", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
+        assert AppleUiRunner.signing("FGHIJ67890") == ["DEVELOPMENT_TEAM=FGHIJ67890", "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
         with pytest.raises(BuildError, match="carries no signature of a development team"):
             AppleUiTests.team("Executable=/build/App.app/App\nSignature=adhoc\nTeamIdentifier=not set\n")
 

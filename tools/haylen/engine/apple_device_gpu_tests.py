@@ -12,6 +12,7 @@ from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 
 
 class AppleDeviceGpuTests:
@@ -51,7 +52,7 @@ class AppleDeviceGpuTests:
             raise UnsupportedTargetError(f'Name the device with "--device". {UnsupportedTargetError.DEVICES_HINT}')
         tree = EngineTree(self.context, f"{platform}-gpu-tests-{configuration.lower()}")
         tree.ensure(self.configure_command(tree, platform, configuration))
-        tree.build([DesktopGpuTests.TARGET], configuration, "-allowProvisioningUpdates")
+        tree.build([DesktopGpuTests.TARGET], configuration, *XcodeProvisioning(self.context).options(self.team()))
 
         output = tree.folder / "gpu-test-output"
         Folders.remove(output)

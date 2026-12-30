@@ -433,6 +433,15 @@ A visionOS app whose `xr.modes` names `immersiveVr` or `immersiveAr` compiles th
 
 Device builds sign the app, its App Clip, its watch app and its app extensions automatically with the development team of `platforms.apple.team`, or of the `DEVELOPMENT_TEAM` of `buildSettings`, or else with the team that the variable `HAYLEN_APPLE_TEAM` names, such as in continuous integration, and a device build without any stops with a sentence that names them.
 
+An automatic signing needs a provisioning profile, an app identifier that Apple knows and a certificate. The key `platforms.apple.provisioning` says whether Xcode may make them:
+
+| Value | What Xcode does |
+| --- | --- |
+| `update`, the default | It reaches the developer account of the team and creates or renews what the signing lacks: the profiles, the app identifiers, with the capabilities of the entitlements, and the certificates, of which an account holds only a few. The command says so before it starts Xcode. |
+| `existing` | It signs with what this Mac has, as `xcodebuild` does by itself, and reaches no account. The command fails with the kind of the profile or the certificate that is missing. |
+
+The variable `HAYLEN_APPLE_PROVISIONING` takes the same values for a machine, such as one of continuous integration or of a person whose role in the team may create nothing, and `existing` wins wherever one of the two says it. The choice counts for `haylen app build` and `haylen app run` of a device, for the formats `ipa` and `pkg` of `haylen app package`, and for `haylen app test` on a device or on Device Farm, which signs a runner with an app identifier of its own, `<identifier>.uitests.xctrunner`. No command asks a question about it. The default creates what is missing, so the first run on a phone needs no visit to the site of Apple, and it never does so without a line in the terminal.
+
 The `Info.plist` of each platform in the template is complete. It holds `$(HAYLEN_DISPLAY_NAME)`, `$(MARKETING_VERSION)` and the other build settings for the values of `haylen.json`, and visible defaults such as `ITSAppUsesNonExemptEncryption`, the statement on export compliance that App Store Connect asks about, and `UIApplicationSupportsIndirectInputEvents`, through which UIKit hands the mouse and the trackpad of an iPad or a Mac to the app as a pointer. Those defaults are choices of the app, which the `apple.infoPlist` of the plugins and the app replace, such as `CFBundleDisplayName` for a shorter name on the Home Screen. The keys that the engine needs hold their values: the identity and the versions of `CFBundleExecutable`, `CFBundleIdentifier`, `CFBundleName`, `CFBundlePackageType`, `CFBundleShortVersionString`, `CFBundleVersion` and `CFBundleInfoDictionaryVersion`, the scene manifest, since the engine runs the app in scenes, which the scenes of the `apple.scene` contributions of plugins join, `UILaunchStoryboardName`, since the App Store requires a launch screen from iOS 27, `NSPrincipalClass` of macOS and `LSMinimumSystemVersion`, which `minimumSystemVersion` settles. A value that contradicts one of them stops the preparation with both owners. The keys of the engine join them:
 
 - The orientations of the app, for each device of [iOS devices](#ios-devices). An iPhone lists the orientations of `orientation` in `haylen.json`: both landscape orientations for `landscape`, portrait for `portrait` and every orientation but portrait upside down for `any`. The system picks the orientation that an iPhone app launches in from that list and the orientation of the device, before any code of the app runs, so a landscape app on an iPhone held upright opens in landscape, with its launch screen, without turning. A foldable iPhone shows an app that lists fewer than every orientation in a box of the size of its outer screen on its inner screen, as it does for every app. An iPad lists every orientation, since iPadOS turns and resizes the window of every app with the device and the person, whatever the app lists, and the App Store asks every iPad app to declare them all. While the app runs, its application delegate answers UIKit with the same orientations, or with those of the lock of [`window.lockOrientationAsync`](../lua-api/window.md#windowlockorientationasyncorientation-options) on an iPhone.
@@ -1071,6 +1080,7 @@ The environment names what signs, and the command prints none of it:
 | `HAYLEN_APPLE_API_KEY_ID` | The key ID of that key. |
 | `HAYLEN_APPLE_API_ISSUER` | The issuer ID of the team. |
 | `HAYLEN_APPLE_TEAM` | The team, unless `platforms.apple.team` of `haylen.json` names it. |
+| `HAYLEN_APPLE_PROVISIONING` | `existing` for a machine that signs only with the profiles and certificates it has, as [the Apple project](#the-apple-project) describes. |
 
 | Format | What the command does |
 | --- | --- |
@@ -1078,7 +1088,7 @@ The environment names what signs, and the command prints none of it:
 | `pkg` | Hands Xcode the app as an archive with its symbols, which exports the package for the Mac App Store and signs it with the certificates of the team. |
 | `ipa` | Does the same for a device. The option `method` says where the app goes, and the command stops without it: `app-store-connect` for TestFlight and the App Store, `release-testing` for the registered devices of testers, `enterprise` for the devices of a company, or `debugging` for the registered devices of the team. |
 
-With the API key Xcode signs in the cloud, and without it Xcode signs with the account that it knows on this Mac. No command uploads a package to a store.
+With the API key Xcode signs in the cloud, and without it Xcode signs with the account that it knows on this Mac. Both may create profiles, app identifiers and certificates in the account of the team, unless `platforms.apple.provisioning` or the variable is `existing`, and then the key stays unused and Xcode signs with what this Mac has. No command uploads a package to a store.
 
 Without an identity the format `dmg` packs the app as this Mac built it, signed ad hoc. The command warns, since other Macs refuse such an app until the person allows it in the settings of the system. The other two formats always need the team. An identity without the API key stops before the build, since macOS opens what the identity signs only once Apple notarized it.
 

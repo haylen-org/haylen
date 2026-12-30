@@ -132,8 +132,10 @@ class AppleBackend(PlatformBackend):
             "build",
         ]
         if target.device:
-            command.append("-allowProvisioningUpdates")
-        self.context.process.run(command)
+            project = AppleProject(self.context, product, target, prepared.folders)
+            project.provisioning().run(command, project.team())
+        else:
+            self.context.process.run(command)
 
         products = derived / "Build" / "Products" / f"{configuration}{target.products}"
         path = products / f"{AppleProject.product_name(product.app)}.app"

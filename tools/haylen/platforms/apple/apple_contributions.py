@@ -11,6 +11,7 @@ from haylen.model.override_section import OverrideSection
 from haylen.model.plugin_part import PluginPart
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.resolution.toolchain_requirements import ToolchainRequirements
+from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 from haylen.toolchains.xcode_tools import XcodeTools
 
 
@@ -204,6 +205,10 @@ class AppleContributions:
             "additionalProperties": False,
             "properties": {
                 "team": {"type": "string", "pattern": "^[A-Z0-9]{10}$", "description": "The development team that signs the apps of devices."},
+                "provisioning": {
+                    "enum": list(XcodeProvisioning.CHOICES),
+                    "description": "Whether Xcode may create and renew profiles, app identifiers and certificates in the account of the team as it signs, `update`, or signs only with what this Mac has, `existing`.",
+                },
                 "buildSettings": settings,
                 "privacy": {"type": "object", "description": "Keys of the privacy manifest of the app."},
             },
