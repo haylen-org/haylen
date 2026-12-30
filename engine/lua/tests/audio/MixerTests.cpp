@@ -212,12 +212,12 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     // clang-format on
 
     fixture->runLua("voice = audio.play(hit, {loop = true, position = {2, 0, 0}})");
-    EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f %.2f %.2f %.2f', mix.gain, mix.pan, mix.left, mix.right, mix.azimuth, mix.spread)"), "0.50 1.00 0.00 0.50 1.57 0.00");
+    EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f %.2f %.2f %.2f', mix.gain, mix.pan, mix.left, mix.right, mix.azimuth, mix.spread)"), "0.50 1.00 0.18 0.50 1.57 0.00");
     fixture->runLua("voice.lowFrequencySend = 0.5");
     EXPECT_EQ(fixture->lua("return voice.lowFrequencySend"), "0.5");
     EXPECT_NE(fixture->lua("voice.lowFrequencySend = 2").find("Audio needs a low-frequency send from 0 to 1."), std::string::npos);
     fixture->runLua("voice.position = m.vec3(-2, 0, 0)");
-    EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f', mix.pan, mix.left, mix.right) .. ' ' .. voice.emitter.space"), "-1.00 0.50 0.00 world");
+    EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f', mix.pan, mix.left, mix.right) .. ' ' .. voice.emitter.space"), "-1.00 0.50 0.18 world");
 
     // The speaker faces away from the listener, which hears its outer gains, with highs that the air between them muffles too, and it comes closer at a tenth of the speed of sound.
     fixture->runLua("voice.emitter = {space = 'world', position = {0, 0, -10}, direction = {0, 0, -1}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.25, outerHighGain = 0.5}, velocity = {0, 0, 34.3}}");

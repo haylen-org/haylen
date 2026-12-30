@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <exception>
+#include <span>
 #include <thread>
 #include <utility>
 
@@ -57,6 +59,22 @@ void Device::suspend() {
 void Device::resume() {
     suspended = false;
     apply();
+}
+
+void Device::rest() {
+    resting = true;
+    apply();
+}
+
+void Device::wake() {
+    if (std::exchange(resting, false)) {
+        apply();
+    }
+}
+
+float Device::getQuietSeconds() const noexcept {
+    const bool rests = started && setup.latency != OutputSettings::Latency::Low && !isLocked() && (!connection->hosted || connection->hosted->canRest());
+    return rests ? static_cast<float>(connection->quietFrames.load(std::memory_order_relaxed)) / static_cast<float>(connection->device.sampleRate) : 0.0F;
 }
 
 void Device::interrupt() {
@@ -241,12 +259,19 @@ void Device::onData(ma_device* playback, void* output, const void*, ma_uint32 fr
         ma_engine* source = target.engine;
         if (source != nullptr) {
             ma_engine_read_pcm_frames(source, output, frames, nullptr);
-            target.taps->deliver(Mixer::kMaster, static_cast<const float*>(output), frames);
+            const float* const samples = static_cast<const float*>(output);
+            target.taps->deliver(Mixer::kMaster, samples, frames);
+            const bool quiet = isQuiet({samples, static_cast<std::size_t>(frames) * playback->playback.channels});
+            target.quietFrames.store(quiet ? target.quietFrames.load(std::memory_order_relaxed) + frames : 0, std::memory_order_relaxed);
         } else {
             std::fill_n(static_cast<float*>(output), static_cast<std::size_t>(frames) * playback->playback.channels, 0.0F);
         }
     });
     // clang-format on
+}
+
+bool Device::isQuiet(std::span<const float> samples) noexcept {
+    return std::ranges::all_of(samples, [](float sample) { return std::abs(sample) < kInaudible; });
 }
 
 void Device::onNotification(const ma_device_notification* notification) noexcept {
@@ -452,6 +477,7 @@ void Device::connect(bool warn) {
     next->shared = shared;
     next->voice = setup.voice;
     opening = next;
+    resting = false;
     waited = 0.0F;
     warnRefusal = warn;
     warnedWaiting = false;
@@ -502,6 +528,7 @@ void Device::disconnect() noexcept {
 }
 
 void Device::play() {
+    connection->quietFrames = 0;
     connection->taps = taps;
     connection->engine = engine;
     started = true;
@@ -528,11 +555,12 @@ void Device::apply() {
     advancing = engine != nullptr && !suspended;
     running = advancing && !interrupted;
     const bool matches = connection != nullptr && engine != nullptr && ma_engine_get_channels(engine) == connection->device.playback.channels;
-    if (connection == nullptr || running == started || (running && !matches)) {
+    const bool playing = running && !resting;
+    if (connection == nullptr || playing == started || (playing && !matches)) {
         return;
     }
 
-    if (running) {
+    if (playing) {
         play();
     } else {
         pause();

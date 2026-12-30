@@ -402,6 +402,7 @@ set(HAYLEN_TEST_SOURCES
   audio/MixerTests.cpp
   audio/OggPageIndexTests.cpp
   audio/OpusStreamTests.cpp
+  audio/OutputRestTests.cpp
   audio/PulledOutputTests.cpp
   audio/RemoteSoundTests.cpp
   audio/SoundEffectsServiceTests.cpp

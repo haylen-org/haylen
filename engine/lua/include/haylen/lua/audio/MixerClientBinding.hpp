@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6536d6c8f2ae64b21b7db11d8b1ebbd25ff9b53928ad25635fbbb1d5305fb917`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8d5617b2323a766b805a6e14b75e147f720657c6bc5cf93bf551255bcefb489e`.
 #pragma once
 
 #include <array>
@@ -1226,7 +1226,7 @@ class MixerClientBinding final {
     }
 
     static void pushAudioSpatializerSpatialMix(lua_State* L, const haylen::audio::SpatializerClient::SpatialMix& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 9);
         haylen::lua::Stack::push(L, value.gain);
         lua_setfield(L, -2, "gain");
         haylen::lua::Stack::push(L, value.pan);
@@ -1243,6 +1243,8 @@ class MixerClientBinding final {
         lua_setfield(L, -2, "elevation");
         haylen::lua::Stack::push(L, value.distance);
         lua_setfield(L, -2, "distance");
+        haylen::lua::Stack::push(L, value.farEarGain);
+        lua_setfield(L, -2, "farEarGain");
     }
 
     static void pushAudioSpatializerSpatialization(lua_State* L, const haylen::audio::SpatializerClient::Spatialization& value) {

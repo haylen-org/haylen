@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `eabe2598e7e8e1a5fb6ab59d0d67a175a6385d0de191a7fa27f1af46b769cb55`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d6670e87f3a068171d53e9873c10d68e787f4f680b4b63cc5da9674ae820761a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -140,6 +140,7 @@ typedef struct HaylenAudioSpatializerSpatialMix {
     float spread;
     float elevation;
     float distance;
+    float farEarGain;
 } HaylenAudioSpatializerSpatialMix;
 
 // The id of the type of `HaylenAudioSpatializerSpatialMix`, the hash of `haylen.audio.Spatializer.SpatialMix`.
@@ -505,6 +506,9 @@ typedef struct HaylenAudioPlaybackTable {
     // Returns whether the system holds the sound of the playback now, such as for a phone call or an alarm, which the frame thread asks once per frame. The mixer pauses every voice once the answer turns true and resumes them once it turns false, as it does for an interruption of an output of the system.
     // The pointer may be null. The system never takes the sound of the playback away, or the platform reports its interruptions itself.
     bool (*isInterrupted)(void* self);
+    // Returns whether the mixer may stop the playback once the app played no sound for some seconds, and start it again with the next sound or the next input of the person, which saves the power of the output. A playback that starts only inside an input of the person, such as the one of a page, answers false.
+    // The pointer may be null. The playback plays until the app goes to the background or closes it.
+    bool (*canRest)(void* self);
     // Closes the playback, which reads the mix no more.
     void (*release)(void* self);
 } HaylenAudioPlaybackTable;

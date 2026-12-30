@@ -33,6 +33,7 @@
 #include "haylen/core/Owners.hpp"
 #include "haylen/core/Snapshots.hpp"
 #include "haylen/core/Stages.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/platform/AudioSessionClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
@@ -53,6 +54,7 @@ void AudioPlugin::define(core::PluginDefinition& definition) {
     definition.provide(EffectsClient::kName, effectsService->getObject());
     definition.provide(SoundsClient::kName, soundsService->getObject());
     definition.provide(SessionClient::kName, sessionService->getObject());
+    definition.require(input::Input::kService, inputObject, core::PluginDefinition::Need::Optional);
     definition.require(storage::SettingsSectionsClient::kName, sectionsObject, core::PluginDefinition::Need::Optional);
     definition.require(OutputClient::kName, outputObject, core::PluginDefinition::Need::Optional);
     definition.require(platform::AudioSessionClient::kName, systemSessionObject, core::PluginDefinition::Need::Optional);
@@ -242,10 +244,15 @@ void AudioPlugin::applyBus(Mixer& target, Mixer::BusId bus, const core::Json& st
     }
 }
 
-// Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays.
+// Browsers keep the output locked until the user interacts with the page, so an app can show a sound hint until it plays. Most sounds of an app that was quiet answer the person, so the first press already starts an output that rests, before the sound that the app plays for it.
 void AudioPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     mixerService->update(engine);
     const Mixer::OutputState current = getMixer().getOutputState();
+    const auto* const input = engine.findService<input::Input>();
+    if (current == Mixer::OutputState::Running && input != nullptr && input->isActive()) {
+        getMixer().resumeOutput();
+    }
+
     if (std::exchange(outputState, current) == Mixer::OutputState::Locked && current == Mixer::OutputState::Running) {
         engine.getEvents().emit(Mixer::AudioUnlocked{});
     }

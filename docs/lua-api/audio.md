@@ -1014,7 +1014,7 @@ Returns what the output does now.
 
 | State | Meaning |
 | --- | --- |
-| `'running'` | The output plays. |
+| `'running'` | The output plays, or [rests](../audio/audio.md#loudness-and-latency) until the next sound while the app plays nothing. |
 | `'locked'` | A browser waits for the first tap, click or key on the page before it plays, so an app can show a hint to turn the sound on. The event `audioUnlocked` tells when it plays. |
 | `'suspended'` | The app is in the background, or an interruption holds the sound. |
 | `'unavailable'` | There is no output, as [`audio.outputAvailable`](#audiooutputavailable) tells. |
@@ -1035,7 +1035,7 @@ end)
 
 Returns the seconds of sound that the buffers of the device hold between the mix and the speaker, or `0` without an output. The key `audio.latency` of `haylen.json` trades this delay for power:
 
-- `'low'` asks for short buffers and, on Android, the low latency mode of AAudio.
+- `'low'` asks for short buffers and, on Android, the low latency mode of AAudio, and the output never [rests](../audio/audio.md#loudness-and-latency).
 - `'balanced'`, the default, keeps the default of the platform.
 - `'powerSaving'` asks for long buffers, which wake the processor less often.
 
@@ -1551,7 +1551,7 @@ What the place of a positional voice does to it, as the engine worked it out in 
 | `spread` | number | How evenly a surround layout plays the voice from every speaker, from `0` for a point between two speakers to `1` for every speaker alike, which a voice within the pan distance or right above the listener reaches. |
 | `elevation` | number | The direction of the voice above the ears of the listener in radians, `0` level with them and growing upward, which a binaural voice plays from. A voice on the plane is always level. |
 | `distance` | number | The distance of the voice from the listener in meters, which a binaural voice nearby plays louder in the near ear by. A voice on the plane measures it through the `speedOfSound` of its settings, at 343 meters per second. |
-| `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. |
+| `left`, `right` | number | The gain that each ear hears. The pan lowers only the ear away from its side, so a voice on the right keeps its full gain in the right ear. The other ear keeps at least 35 percent of it, unless the platform names speakers as the output. |
 
 ```lua
 local assets = require('haylen.assets')

@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -59,6 +60,9 @@ class Device final {
     // The seconds that a device which ends waits for its outputs to close, so the next app and the next output of the system never meet one that is half closed. A system that takes longer closes them on the thread that it holds.
     static constexpr std::chrono::seconds kCloseSeconds{2};
 
+    // The loudest sample that counts as silence, half a step of a sample of 16 bits.
+    static constexpr float kInaudible = 1.0F / 65536.0F;
+
     // Starts the output, which reads the engine from then on and hands every block it read to the taps, and `stop` lets the engine go before the mixer destroys it.
     void start(ma_engine& source, TapSet& taps);
     void stop() noexcept;
@@ -102,10 +106,17 @@ class Device final {
         return opening != nullptr;
     }
 
-    // Tells whether an open device plays the output, or plays it again once the output runs.
+    // Tells whether an open device plays the output, or plays it again once the output runs or ends its rest.
     [[nodiscard]] bool isAvailable() const noexcept {
-        return connection != nullptr && (started || !running);
+        return connection != nullptr && (started || !running || resting);
     }
+
+    // Stops the output while the app plays nothing, so the system lets the audio hardware sleep, and `wake` starts it again. The time of the mix goes on meanwhile, and an output that opens again starts awake.
+    void rest();
+    void wake();
+
+    // The seconds that the output played nothing that anyone hears, 0 for one that must not rest: while it stops, waits for the person or belongs to an app that asked for low latency, and where the output of the host never rests.
+    [[nodiscard]] float getQuietSeconds() const noexcept;
 
     // Tells whether the time of the mix goes on, which it does until the app goes to the background, also while an interruption holds the output.
     [[nodiscard]] bool isAdvancing() const noexcept {
@@ -157,6 +168,9 @@ class Device final {
         std::atomic<ma_engine*> engine = nullptr;
         TapSet* taps = nullptr;
         std::atomic<bool> reading = false;
+
+        // The frames since the last one that anyone could hear, which the audio thread counts.
+        std::atomic<std::uint64_t> quietFrames = 0;
         bool voice = false;
         std::uint32_t routeChannels = 0;
         std::optional<HostedOutput> hosted;
@@ -182,6 +196,7 @@ class Device final {
     };
 
     static void onData(ma_device* playback, void* output, const void* input, ma_uint32 frames);
+    [[nodiscard]] static bool isQuiet(std::span<const float> samples) noexcept;
     static void onNotification(const ma_device_notification* notification) noexcept;
 
     // Opens the context and the device of the connection.
@@ -234,6 +249,7 @@ class Device final {
     bool suspended = false;
     bool interrupted = false;
     bool running = false;
+    bool resting = false;
     bool advancing = false;
 };
 

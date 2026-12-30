@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f3f34c54b48a3c756613783422f5ad651e825b6f4258e92794174ce634da6b2b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `dff6605c1dac3951ddb91f1bcd403c6a178e6cba12b2ee63c7c452c42c9a3c3f`.
 #pragma once
 
 #include <array>
@@ -227,6 +227,7 @@ class SpatializerClient final {
         float spread{};
         float elevation{};
         float distance{};
+        float farEarGain{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioSpatializerSpatialMix toC(const SpatialMix& value) noexcept {
@@ -241,6 +242,7 @@ class SpatializerClient final {
             result.spread = value.spread;
             result.elevation = value.elevation;
             result.distance = value.distance;
+            result.farEarGain = value.farEarGain;
             return result;
         }
         [[nodiscard]] static SpatialMix fromC(const HaylenAudioSpatializerSpatialMix& value) noexcept {
@@ -253,6 +255,7 @@ class SpatializerClient final {
             result.spread = value.spread;
             result.elevation = value.elevation;
             result.distance = value.distance;
+            result.farEarGain = value.farEarGain;
             result.next = value.header.next;
             return result;
         }

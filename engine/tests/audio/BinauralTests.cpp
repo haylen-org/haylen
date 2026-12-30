@@ -118,6 +118,7 @@ TEST_F(BinauralTest, PlaysAVoiceOnTheRightEarlierAndLouderInTheRightEar) {
 }
 
 TEST_F(BinauralTest, PansToTheSpeakersUnlessHeadphonesPlayTheMixOrTheVoiceAsks) {
+    mixer.setHeadphones(Mixer::Headphones::Disconnected);
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .emitter = at(2.0F, 0.0F, 0.0F)});
     EXPECT_EQ(mixer.getPanningModel(voice), Mixer::PanningModel::Inherit);
     EXPECT_EQ(mixer.getBusPanningModel(Mixer::kMaster), Mixer::PanningModel::Inherit);
@@ -130,12 +131,13 @@ TEST_F(BinauralTest, PansToTheSpeakersUnlessHeadphonesPlayTheMixOrTheVoiceAsks) 
     settle(mixer, 2048);
     EXPECT_GT(energy(hear(mixer, 1024).left), kSilent);
 
-    // A voice that played binaural pans back through the same balance.
+    // A voice that played binaural pans back through the same balance, which leaves the far ear of headphones its share.
     mixer.setPanningModel(voice, Mixer::PanningModel::Inherit);
     mixer.setBusPanningModel(Mixer::kSfx, Mixer::PanningModel::Speakers);
     mixer.setHeadphones(Mixer::Headphones::Connected);
     settle(mixer, 2048);
-    EXPECT_LT(energy(hear(mixer, 1024).left), kSilent);
+    const Ears balanced = hear(mixer, 1024);
+    EXPECT_NEAR(std::sqrt(energy(balanced.left) / energy(balanced.right)), Mixer::kFarEarGain, 1.0e-3);
 
     mixer.setBusPanningModel(Mixer::kSfx, Mixer::PanningModel::Inherit);
     settle(mixer, 2048);
@@ -171,14 +173,18 @@ TEST_F(BinauralTest, PlaysTheQuietVoicesBeyondTheBinauralVoicesAsABalance) {
     const Mixer::VoiceId quiet = limited.play(makeSine(3000.0F, 0.1F), {.loop = true, .emitter = at(2.0F, 0.0F, 0.0F)});
     limited.update(0.01F);
 
-    // The quiet voice on the right pans fully to the right ear, so the left ear hears none of it.
+    // Only a balance leaves the far ear exactly its share, first of the quiet voice on the right and then of the one on the left, which the quiet one passes.
     settle(limited, 4800);
-    EXPECT_LT(magnitude(hear(limited, 4800).left, 3000.0F), 1.0e-5);
+    Ears ears = hear(limited, 4800);
+    EXPECT_NEAR(magnitude(ears.left, 3000.0F) / magnitude(ears.right, 3000.0F), Mixer::kFarEarGain, 1.0e-3);
+    EXPECT_GT(std::abs(magnitude(ears.right, 1000.0F) / magnitude(ears.left, 1000.0F) - Mixer::kFarEarGain), 1.0e-2);
 
     limited.setVolume(quiet, 20.0F);
     limited.update(0.01F);
     settle(limited, 4800);
-    EXPECT_GT(magnitude(hear(limited, 4800).left, 3000.0F), 1.0e-3);
+    ears = hear(limited, 4800);
+    EXPECT_GT(std::abs(magnitude(ears.left, 3000.0F) / magnitude(ears.right, 3000.0F) - Mixer::kFarEarGain), 1.0e-2);
+    EXPECT_NEAR(magnitude(ears.right, 1000.0F) / magnitude(ears.left, 1000.0F), Mixer::kFarEarGain, 1.0e-3);
 }
 
 TEST_F(BinauralTest, PlaysTheResponsesThatTheAppGivesToTheVoicesThatStartAfterwards) {

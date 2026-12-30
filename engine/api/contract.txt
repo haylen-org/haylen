@@ -2766,6 +2766,9 @@ haylen.audio.Output struct Request
 haylen.audio.Output struct Request field channels u32
 haylen.audio.Output struct Request field latency enum<Latency>
 haylen.audio.Output struct Request field sampleRate u32
+haylen.audio.Playback function canRest on any
+haylen.audio.Playback function canRest on any returns bool
+haylen.audio.Playback function canRest on any returns bool required
 haylen.audio.Playback function getFailure on any
 haylen.audio.Playback function getFailure on any returns string
 haylen.audio.Playback function getFailure on any returns string required
@@ -2992,6 +2995,7 @@ haylen.audio.Spatializer struct SpatialMix
 haylen.audio.Spatializer struct SpatialMix field azimuth f32
 haylen.audio.Spatializer struct SpatialMix field distance f32
 haylen.audio.Spatializer struct SpatialMix field elevation f32
+haylen.audio.Spatializer struct SpatialMix field farEarGain f32
 haylen.audio.Spatializer struct SpatialMix field gain f32
 haylen.audio.Spatializer struct SpatialMix field highGain f32
 haylen.audio.Spatializer struct SpatialMix field pan f32

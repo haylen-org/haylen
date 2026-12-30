@@ -44,11 +44,11 @@ SpatializerClient::Spatialization MixerValues::fromSpatialization(const Spatiali
 }
 
 Spatializer::Mix MixerValues::toMix(const SpatializerClient::SpatialMix& value) noexcept {
-    return {.gain = value.gain, .pan = value.pan, .pitch = value.pitch, .highGain = value.highGain, .azimuth = value.azimuth, .spread = value.spread, .elevation = value.elevation, .distance = value.distance};
+    return {.gain = value.gain, .pan = value.pan, .pitch = value.pitch, .highGain = value.highGain, .azimuth = value.azimuth, .spread = value.spread, .elevation = value.elevation, .distance = value.distance, .farEarGain = value.farEarGain};
 }
 
 SpatializerClient::SpatialMix MixerValues::fromMix(const Spatializer::Mix& value) noexcept {
-    return {.gain = value.gain, .pan = value.pan, .pitch = value.pitch, .highGain = value.highGain, .azimuth = value.azimuth, .spread = value.spread, .elevation = value.elevation, .distance = value.distance, .next = nullptr};
+    return {.gain = value.gain, .pan = value.pan, .pitch = value.pitch, .highGain = value.highGain, .azimuth = value.azimuth, .spread = value.spread, .elevation = value.elevation, .distance = value.distance, .farEarGain = value.farEarGain, .next = nullptr};
 }
 
 Mixer::Limit MixerValues::toLimit(const MixerClient::Limit& value) noexcept {

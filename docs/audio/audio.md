@@ -705,6 +705,8 @@ Latency is the time from a tap to its sound. The key `audio.latency` of `haylen.
 }
 ```
 
+An output that runs keeps the processor and the audio hardware awake, also while it plays silence. So the output rests once the app played nothing for 10 seconds, a paused voice included, and the battery of an app that is quiet lasts longer. The app notices nothing: `audio.outputState()` stays `'running'` and every voice keeps its place. The next voice starts the output again and plays from its first frame. Starting takes the system a moment, so the first press of a key, a button or a finger already starts the output, and the click that answers it comes in time. A sound that nothing announces, such as an alarm after a quiet minute, waits for that moment. An app that cannot wait sets `audio.latency` to `'low'`, whose output never rests. The output also goes on while a [tap](#recording-the-mix) is open, and the output of a page always does, since a browser starts sound again only inside an input of the person.
+
 Browsers keep sound locked until the first tap, click or key on the page. Until then `audio.outputState()` returns `'locked'`, and the event `audioUnlocked` tells when the sound starts. A web app can show a hint to turn the sound on meanwhile.
 
 ```lua

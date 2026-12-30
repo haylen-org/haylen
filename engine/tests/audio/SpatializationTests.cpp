@@ -167,8 +167,34 @@ TEST_F(SpatializationTest, TheListenerHearsFromItsPlaceAndMovesAtItsVelocity) {
     EXPECT_NEAR(mixer.getTime(voice) - start, 0.625F, 0.02F);
 }
 
-// A voice of the world to the right of the listener sounds in the right ear only, and one to its left in the left ear, at the gain of its distance.
-TEST_F(SpatializationTest, EachEarHearsTheVoicesOnItsSide) {
+// The ear away from a voice at the side hears it 9 decibels quieter where the output may be headphones, in both spaces, while speakers and the pan of the app itself leave that side silent.
+TEST_F(SpatializationTest, TheFarEarHearsAVoiceAtTheSideUnlessSpeakersPlayIt) {
+    mixer.setSpatialization(Emitter::Space::Plane, {.maxDistance = 2000.0F, .panDistance = 400.0F});
+    for (const Emitter& side : {Emitter{.position = {2.0F, 0.0F, 0.0F}}, Emitter::onPlane({800.0F, 0.0F})}) {
+        mixer.stopAll();
+        mixer.setHeadphones(Mixer::Headphones::Unknown);
+        const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .emitter = side});
+        const std::array<float, 2> ears = settledEars(256);
+        ASSERT_GT(ears[1], 0.05F);
+        EXPECT_NEAR(20.0F * std::log10(ears[0] / ears[1]), -9.1F, 0.1F);
+        const std::optional<Spatializer::Mix> mix = mixer.getSpatialMix(voice);
+        ASSERT_TRUE(mix.has_value());
+        EXPECT_NEAR(mix->pan, 1.0F, 1e-6F);
+        EXPECT_NEAR(mix->getLeftGain(), mix->getRightGain() * Mixer::kFarEarGain, 1e-6F);
+
+        mixer.setHeadphones(Mixer::Headphones::Disconnected);
+        EXPECT_NEAR(settledEars(256)[0], 0.0F, 1e-4F);
+    }
+
+    mixer.stopAll();
+    mixer.setHeadphones(Mixer::Headphones::Unknown);
+    mixer.play(makeTone(toFrames(1.0F)), {.pan = 1.0F, .loop = true});
+    EXPECT_NEAR(settledEars(256)[0], 0.0F, 1e-4F);
+}
+
+// A voice of the world to the right of the listener sounds in the right speaker only, and one to its left in the left one, at the gain of its distance.
+TEST_F(SpatializationTest, EachSpeakerPlaysTheVoicesOnItsSide) {
+    mixer.setHeadphones(Mixer::Headphones::Disconnected);
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .emitter = Emitter{.position = {2.0F, 0.0F, 0.0F}}});
     std::array<float, 2> ears = settledEars(256);
     EXPECT_NEAR(ears[0], 0.0F, 1e-4F);
@@ -322,6 +348,7 @@ TEST_F(SpatializationTest, DopplerInTheWorldMovesAtTheSpeedOfSoundOfAir) {
 
 // A spatializer of a plugin replaces the default one, and every voice sounds as it says from then on.
 TEST_F(SpatializationTest, APluginSpatializerReplacesTheDefaultOne) {
+    mixer.setHeadphones(Mixer::Headphones::Disconnected);
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)), {.loop = true, .emitter = Emitter{.position = {2.0F, 0.0F, 0.0F}}});
     EXPECT_NEAR(settledEars(256)[1], 0.25F, 0.01F);
 

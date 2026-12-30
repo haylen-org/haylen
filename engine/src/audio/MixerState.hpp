@@ -187,6 +187,9 @@ struct MixerState {
     // How long a mix that nobody hears goes on after its last voice, longer than any room rings.
     static constexpr float kSettleSeconds = 10.0F;
 
+    // How long the output goes on after the last sound that anyone heard, longer than any room rings too.
+    static constexpr float kRestSeconds = kSettleSeconds;
+
     // The corner of the high shelf of a positional voice, the frequency that the gain of its highs refers to.
     static constexpr float kHighShelfCutoff = 5000.0F;
 
@@ -310,6 +313,15 @@ struct MixerState {
     // Mixes and discards the frames of the elapsed seconds while the output runs without a device to play it, so voices, fades and effect tails move on in real time without sound. While none of them moves, only the time of the mix goes on.
     void advance(float deltaSeconds);
 
+    // Whether any voice moves on now, which one that is paused, stopped or finished does not.
+    [[nodiscard]] bool isPlaying() const noexcept;
+
+    // Lets the output rest once the app played nothing and the person did nothing for `kRestSeconds`, unless a tap hears the mix, and keeps it awake otherwise.
+    void followRest();
+
+    // Starts an output that rests again, and keeps it awake for `kRestSeconds`.
+    void wakeOutput();
+
     // Keeps the mix without a device going for the seconds of a fade and until the effects of the buses rang out.
     void stayAwake(float seconds) noexcept;
 
@@ -354,6 +366,9 @@ struct MixerState {
     Mixer::ZoneId nextZone = 1;
     double clock = 0.0;
     double restsAt = 0.0;
+
+    // The clock from which an output that plays nothing may rest.
+    double outputRestsAt = 0.0;
     Mixer::VoiceId nextVoice = 1;
 
     // Whether `play` starts nothing, while the snapshots play steps again.

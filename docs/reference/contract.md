@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 615 of the contract.
+The engine follows version 616 of the contract.
 
 ## The context ai
 
@@ -1863,6 +1863,7 @@ What the mix applies to a positional voice on top of its own volume, pan and pit
 | `spread` | `f32` | How wide the voice sounds, from 0 to 1. |
 | `elevation` | `f32` | The angle above the plane of the ears in radians. |
 | `distance` | `f32` | The distance from the listener in meters. |
+| `farEarGain` | `f32` | The share of its sound that the ear away from a voice right at its side still hears, from 0 to 1, which the mixer raises for headphones. With 0, the spatializer leaves that share to the mixer. |
 
 ### `haylen.audio.Tap`
 
@@ -1902,6 +1903,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `isLocked()` | `bool` | `any` | None | Returns whether the playback waits for the person before it plays, where the platform keeps sound locked until a gesture. **Optional.** Without it, a call answers `false`. The sound plays as soon as the output starts. |
 | `getFailure()` | `string` | `any` | None | Returns the sentence that says why the playback stopped working, which leaves the app without sound until the output opens again. **Optional.** Without it, a call answers an empty value. The output counts as working. |
 | `isInterrupted()` | `bool` | `any` | None | Returns whether the system holds the sound of the playback now, such as for a phone call or an alarm, which the frame thread asks once per frame. The mixer pauses every voice once the answer turns true and resumes them once it turns false, as it does for an interruption of an output of the system. **Optional.** Without it, a call answers `false`. The system never takes the sound of the playback away, or the platform reports its interruptions itself. |
+| `canRest()` | `bool` | `any` | None | Returns whether the mixer may stop the playback once the app played no sound for some seconds, and start it again with the next sound or the next input of the person, which saves the power of the output. A playback that starts only inside an input of the person, such as the one of a page, answers false. **Optional.** Without it, a call answers `false`. The playback plays until the app goes to the background or closes it. |
 | `release()` | Nothing | `any` | None | Closes the playback, which reads the mix no more. |
 
 #### The struct `Playback.Format` of audio

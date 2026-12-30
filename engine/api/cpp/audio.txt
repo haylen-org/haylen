@@ -748,6 +748,8 @@ haylen::audio::Mixer::kDuckSeconds field const float
 haylen::audio::Mixer::kDuckSeconds field const float default 0.25F
 haylen::audio::Mixer::kDuckVolume field const float
 haylen::audio::Mixer::kDuckVolume field const float default 0.25F
+haylen::audio::Mixer::kFarEarGain field const float
+haylen::audio::Mixer::kFarEarGain field const float default 0.35F
 haylen::audio::Mixer::kMaster field const BusId
 haylen::audio::Mixer::kMaxFadeSeconds field const float
 haylen::audio::Mixer::kMaxFadeSeconds field const float default 86400.0F
@@ -1086,8 +1088,11 @@ haylen::audio::Spatializer::Mix::distance field float
 haylen::audio::Spatializer::Mix::distance field float default 0.0F
 haylen::audio::Spatializer::Mix::elevation field float
 haylen::audio::Spatializer::Mix::elevation field float default 0.0F
+haylen::audio::Spatializer::Mix::farEarGain field float
+haylen::audio::Spatializer::Mix::farEarGain field float default 0.0F
 haylen::audio::Spatializer::Mix::gain field float
 haylen::audio::Spatializer::Mix::gain field float default 1.0F
+haylen::audio::Spatializer::Mix::getBalance() -> float const
 haylen::audio::Spatializer::Mix::getLeftGain() -> float const
 haylen::audio::Spatializer::Mix::getRightGain() -> float const
 haylen::audio::Spatializer::Mix::highGain field float

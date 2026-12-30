@@ -27,6 +27,10 @@ bool HostedOutput::isInterrupted() const noexcept {
     return playback.isPresent() && playback.isInterrupted();
 }
 
+bool HostedOutput::canRest() const noexcept {
+    return playback.isPresent() && playback.canRest();
+}
+
 std::optional<std::string> HostedOutput::getFailure() const {
     if (!playback.isPresent()) {
         return std::nullopt;

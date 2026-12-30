@@ -442,10 +442,12 @@ void MixerState::refresh(Voice& voice) {
 
     if (std::exchange(voice.everStarted, true)) {
         voice.level->resume(toFrames(Mixer::kDeclickSeconds));
-        return;
+    } else {
+        ma_sound_start(&voice.handle);
     }
 
-    ma_sound_start(&voice.handle);
+    // The voice waits in the mix for an output that rested, which plays it from its first frame.
+    wakeOutput();
 }
 
 void MixerState::refreshAll() {
@@ -468,7 +470,7 @@ void MixerState::apply(Voice& voice) {
     }
 
     const bool balanced = surround || voice.binaural != nullptr;
-    voice.level->place(voice.volume * voice.spatial.gain, balanced ? 0.0F : std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
+    voice.level->place(voice.volume * voice.spatial.gain, balanced ? 0.0F : std::clamp(voice.pan + voice.spatial.getBalance(), -1.0F, 1.0F));
     ma_sound_set_pitch(&voice.handle, voice.pitch * voice.spatial.pitch);
 
     const bool placed = voice.emitter.has_value() || voice.pan != 0.0F;
@@ -500,7 +502,7 @@ void MixerState::apply(Voice& voice) {
 // The direction already turns a binaural voice toward its side, so only the pan of the voice itself lowers the ear away from it. Each ear hears a voice nearby by its own distance from it, with the ears a head radius to each side of the center.
 void MixerState::placeBinaural(Voice& voice) const {
     if (!voice.binauralSlot || !isBinaural(voice)) {
-        const float pan = std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F);
+        const float pan = std::clamp(voice.pan + voice.spatial.getBalance(), -1.0F, 1.0F);
         voice.binaural->balance(1.0F - std::max(pan, 0.0F), 1.0F + std::min(pan, 0.0F));
         return;
     }
@@ -524,6 +526,11 @@ void MixerState::place(Voice& voice) const {
     const Emitter& emitter = *voice.emitter;
     const math::Vec3 velocity = emitter.velocity.value_or(voice.measuredVelocity);
     voice.spatial = spatializer->spatialize(listener, emitter, velocity, getSpatialization(emitter.space).withFalloff(emitter.falloff));
+
+    // Both ears hear both speakers, while headphones leave the ear away from the voice without any of it, so the mix hands that ear its share unless the platform names speakers.
+    if (headphones != Mixer::Headphones::Disconnected) {
+        voice.spatial.farEarGain = std::max(voice.spatial.farEarGain, Mixer::kFarEarGain);
+    }
 
     // What blocks the direct sound lowers it and takes its highs away faster, as a wall does.
     const float open = 1.0F - voice.occlusion.direct;
@@ -712,7 +719,7 @@ void MixerState::advance(float deltaSeconds) {
     silentFrames += static_cast<double>(std::max(deltaSeconds, 0.0F)) * static_cast<double>(ma_engine_get_sample_rate(&engine));
     auto frames = static_cast<ma_uint64>(silentFrames);
     silentFrames -= static_cast<double>(frames);
-    if (!voices.empty() || !tails.empty() || taps.size() > 0) {
+    if (isPlaying() || !tails.empty() || taps.size() > 0) {
         stayAwake(0.0F);
     }
 
@@ -728,6 +735,23 @@ void MixerState::advance(float deltaSeconds) {
         taps.deliver(Mixer::kMaster, silentBlock.data(), block);
         frames -= block;
     }
+}
+
+bool MixerState::isPlaying() const noexcept {
+    return std::ranges::any_of(voices, [](const std::unique_ptr<Voice>& voice) { return ma_sound_is_playing(&voice->handle) == MA_TRUE; });
+}
+
+void MixerState::followRest() {
+    if (isPlaying() || !tails.empty() || taps.size() > 0) {
+        wakeOutput();
+    } else if (clock >= outputRestsAt && output.getQuietSeconds() >= kRestSeconds) {
+        output.rest();
+    }
+}
+
+void MixerState::wakeOutput() {
+    outputRestsAt = clock + static_cast<double>(kRestSeconds);
+    output.wake();
 }
 
 void MixerState::stayAwake(float seconds) noexcept {

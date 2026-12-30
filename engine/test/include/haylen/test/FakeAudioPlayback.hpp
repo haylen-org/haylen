@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `45b3c1faf4ca32e950c6929f8096009a94be15cfe50e4cb4f5463ff2022ebc58`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f6c4d66f668d480f0872d23b0a71418d072ab0ea7561c57890d4820646c5de18`.
 #pragma once
 
 #include <functional>
@@ -19,6 +19,7 @@ class FakeAudioPlayback final : public haylen::audio::PlaybackProvider {
         std::function<bool()> isLocked;
         std::function<std::string_view()> getFailure;
         std::function<bool()> isInterrupted;
+        std::function<bool()> canRest;
         std::function<void()> release;
     };
 
@@ -69,6 +70,14 @@ class FakeAudioPlayback final : public haylen::audio::PlaybackProvider {
             return answers.isInterrupted();
         }
         return haylen::audio::PlaybackProvider::isInterrupted();
+    }
+
+    [[nodiscard]] bool canRest() noexcept override {
+        calls.emplace_back("canRest");
+        if (answers.canRest) {
+            return answers.canRest();
+        }
+        return haylen::audio::PlaybackProvider::canRest();
     }
 
     void release() noexcept override {

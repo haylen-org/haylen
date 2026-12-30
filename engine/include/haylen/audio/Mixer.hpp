@@ -124,6 +124,9 @@ class Mixer final {
 
     // The share of the volume of the master bus that the mixer keeps while it ducks under the player of a request of the audio session, and the seconds of the fade to it and back.
     static constexpr float kDuckVolume = 0.25F;
+
+    // The share of its sound that the ear away from a voice right at its side hears where the output may be headphones, 9 decibels under the near ear, which is about what the head takes from the sound of the other side.
+    static constexpr float kFarEarGain = 0.35F;
     static constexpr float kDuckSeconds = 0.25F;
 
     // Why every voice pauses at once. Each reason holds voices on its own, so ending one pause never resumes a voice that another reason or the app still holds.
@@ -432,6 +435,8 @@ class Mixer final {
 
     // Stops the output while the app is in the background, unless the app plays in the background, and then whenever no voice plays there.
     void suspendOutput();
+
+    // Plays the output again, also one that rests because the app played nothing for some seconds, so a sound that comes soon plays without waiting for the output to start. A voice that starts ends the rest by itself.
     void resumeOutput();
 
     // Queues an event from any thread for the next update, which emits it through `deviceEventReceived`. The device of the mixer reports its own events, and platform code reports what the device cannot see.

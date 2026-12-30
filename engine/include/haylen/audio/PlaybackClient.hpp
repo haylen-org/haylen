@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a0e60bdfdd434e1d76fb5adbfe200b658f39ae5cdc8de2bfef683b65d7d65169`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `705dafcdbb0841d314dfd6798922782c8799552cfd273e755f0301a34cd66b0b`.
 #pragma once
 
 #include <cstdint>
@@ -108,6 +108,13 @@ class PlaybackClient final {
             return false;
         }
         return table->isInterrupted(self);
+    }
+
+    [[nodiscard]] bool canRest() const noexcept {
+        if (table->canRest == nullptr) {
+            return false;
+        }
+        return table->canRest(self);
     }
 
     void release() const noexcept {
