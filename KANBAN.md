@@ -32,7 +32,7 @@
 | **[KB-1132 · Um plugin fechado desenha um componente de cena 2D no meio dos outros](#kb-1132)**<br>🟠 high · `feature` · 5/10 | **[KB-1118 · Com o iPhone deitado, o app recebe só o recorte da câmera, e não o lado inteiro da tela](#kb-1118)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1072 · Um valor escrito pela metade no inspetor não para o app](#kb-1072)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-1133 · Um plugin fechado desenha gráficos, curvas e texturas dentro da interface](#kb-1133)**<br>🟠 high · `feature` · 3/10 | **[KB-1123 · Uma tecla depois do Tab entra no campo seguinte, mesmo num quadro atrasado](#kb-1123)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1071 · O menu por baixo de uma página guarda o seu foco quando a página pede o foco num botão desligado](#kb-1071)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-1134 · Um plugin ouve qual tela aparece e os eventos de interface do app](#kb-1134)**<br>🟠 high · `feature` · 4/10 | **[KB-1127 · Uma lista diz o que um plugin ainda não troca na engine, e cada item vira um cartão](#kb-1127)**<br>🟠 high · `spike` · 4/10 | — | — | — | **[KB-1070 · Um botão pequeno é fácil de acertar com o dedo](#kb-1070)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-1135 · Um efeito de tela 2D de um plugin fechado usa o próprio shader, com ordem e luz](#kb-1135)**<br>🟠 high · `bug` · 4/10 | **[KB-1147 · Cada app escolhe o nome da variável que guarda o segredo de um plugin](#kb-1147)**<br>🟠 high · `feature` · 3/10 | — | — | — | **[KB-1069 · O fundo da lista nativa não pisca na página que compara as duas listas](#kb-1069)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1135 · Um efeito de tela 2D de um plugin fechado usa o próprio shader, com ordem e luz](#kb-1135)**<br>🟠 high · `bug` · 4/10 | **[KB-1147 · Qualquer valor do haylen.json e do plugin.json vem do ambiente com $ENV{NOME}](#kb-1147)**<br>🟠 high · `feature` · 5/10 | — | — | — | **[KB-1069 · O fundo da lista nativa não pisca na página que compara as duas listas](#kb-1069)**<br>🔴 critical · `bug` · 3/10 |
 | **[KB-1136 · Um plugin fechado decide quais contatos a física aceita, em 2D e em 3D](#kb-1136)**<br>🟠 high · `feature` · 4/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | — | **[KB-1063 · A nossa lista acompanha o dedo com a mesma leveza da lista do sistema](#kb-1063)**<br>🔴 critical · `bug` · 5/10 |
 | **[KB-1141 · Um plugin que troca uma parte que não aceita troca é avisado](#kb-1141)**<br>🟠 high · `bug` · 2/10 | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | — | **[KB-1062 · Um app de macOS sem equipe da Apple monta e abre no próprio Mac](#kb-1062)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-1146 · Um jogo na web pede o seu conteúdo enquanto a engine ainda baixa](#kb-1146)**<br>🟠 high · `performance` · 3/10 | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | — | **[KB-1061 · Um plugin diz de quais bibliotecas do sistema a sua parte de Linux precisa](#kb-1061)**<br>🟠 high · `feature` · 5/10 |
@@ -29419,23 +29419,25 @@ O projeto de testes abre o menu em 4,6 segundos, contra 18,8 antes. Os jogos peq
 
 ### KB-1147
 
-- **Title:** Cada app escolhe o nome da variável que guarda o segredo de um plugin
+- **Title:** Qualquer valor do haylen.json e do plugin.json vem do ambiente com $ENV{NOME}
 - **Status:** doing
 - **Type:** feature
 - **Priority:** high
-- **Complexity:** 3
+- **Complexity:** 5
 - **Parent:** [KB-280](#kb-280)
 
 #### Description
 
-O nome da variável de um segredo é fixo no plugin. Quem tem dois jogos com o mesmo serviço precisa de dois segredos no mesmo computador, e hoje um toma o lugar do outro. Os códigos públicos do produto já ficam fixos no haylen.json de cada app.
+Pedido do dono: um valor escrito como `$ENV{NOME}` é trocado pelo valor daquela variável de ambiente. Serve para qualquer chave dos dois arquivos, como o segredo de um serviço, o endereço de um servidor ou o número da versão numa máquina de CI. Assim dois jogos com o mesmo serviço têm cada um o seu segredo no mesmo computador, sem um objeto só para isso.
 
 #### Acceptance criteria
 
-- [ ] O haylen.json do app dá o nome da variável de um parâmetro secreto, e sem isso vale o nome do plugin.
-- [ ] O valor do segredo escrito no haylen.json é recusado com uma frase que diz onde ele vai.
+- [ ] `$ENV{NOME}` vale como valor inteiro e no meio de um texto, em qualquer chave dos dois arquivos, com um só lugar da ferramenta que resolve.
+- [ ] Um parâmetro secreto só aceita `$ENV{NOME}`, e o valor nunca aparece no pacote, num log, num erro ou no `project inspect`.
+- [ ] Uma variável que falta para a compilação com o arquivo, a chave e o nome dela.
+- [ ] Os comandos que gravam o `haylen.json` mantêm o texto `$ENV{NOME}`.
 - [ ] Dois apps com o mesmo plugin compilam no mesmo computador, cada um com o seu segredo, num teste da ferramenta.
-- [ ] A mensagem de um segredo que falta diz o nome que o app escolheu.
+- [ ] A documentação diz que um valor que não é secreto vai dentro do app, e qualquer pessoa pode ler.
 
 ### KB-1148
 
