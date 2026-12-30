@@ -1,10 +1,15 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <stop_token>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -148,6 +153,63 @@ class WindowsAccessibilityTest : public ::testing::Test {
         return found;
     }
 
+    // Counts an answer that is neither a value nor that the element left the tree, and tells whether it is a value.
+    [[nodiscard]] static bool isValue(HRESULT answer, std::atomic<int>& wrong) {
+        wrong += FAILED(answer) && answer != AccessibilityElement::kElementNotAvailable ? 1 : 0;
+        return SUCCEEDED(answer);
+    }
+
+    // Reads the properties, the place and the text of a fragment, as a reader that shows it does.
+    static void readFragment(IRawElementProviderFragment* fragment, std::atomic<int>& wrong) {
+        Microsoft::WRL::ComPtr<IRawElementProviderSimple> simple;
+        if (!isValue(fragment->QueryInterface(IID_PPV_ARGS(&simple)), wrong)) {
+            return;
+        }
+
+        for (const PROPERTYID property : {UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_HasKeyboardFocusPropertyId, UIA_IsEnabledPropertyId, UIA_PositionInSetPropertyId}) {
+            VARIANT value{};
+            if (isValue(simple->GetPropertyValue(property, &value), wrong)) {
+                VariantClear(&value);
+            }
+        }
+
+        UiaRect bounds{};
+        static_cast<void>(isValue(fragment->get_BoundingRectangle(&bounds), wrong));
+        Microsoft::WRL::ComPtr<IRawElementProviderFragmentRoot> top;
+        static_cast<void>(isValue(fragment->get_FragmentRoot(&top), wrong));
+
+        Microsoft::WRL::ComPtr<IUnknown> pattern;
+        Microsoft::WRL::ComPtr<ITextProvider> text;
+        Microsoft::WRL::ComPtr<ITextRangeProvider> document;
+        if (!isValue(simple->GetPatternProvider(UIA_TextPatternId, &pattern), wrong) || !pattern || FAILED(pattern.As(&text)) || !isValue(text->get_DocumentRange(&document), wrong)) {
+            return;
+        }
+
+        BSTR content = nullptr;
+        if (isValue(document->GetText(-1, &content), wrong)) {
+            SysFreeString(content);
+        }
+    }
+
+    // Reads the whole tree from its root down, where an element that leaves ends its branch.
+    static void readBranch(IRawElementProviderFragment* parent, std::atomic<int>& wrong) {
+        Fragment child;
+        if (!isValue(parent->Navigate(NavigateDirection_FirstChild, &child), wrong)) {
+            return;
+        }
+
+        while (child) {
+            readFragment(child.Get(), wrong);
+            readBranch(child.Get(), wrong);
+            Fragment next;
+            if (!isValue(child->Navigate(NavigateDirection_NextSibling, &next), wrong)) {
+                return;
+            }
+
+            child = next;
+        }
+    }
+
     std::vector<platform::Accessibility::Request> requests;
     std::shared_ptr<AccessibilityElements> elements = std::make_shared<AccessibilityElements>();
     std::shared_ptr<AccessibilityHosts> hosts = std::make_shared<AccessibilityHosts>();
@@ -208,6 +270,63 @@ TEST_F(WindowsAccessibilityTest, PutsTheWindowOfANativeViewInsideTheElementOfIts
 
     hosts->remove(9);
     EXPECT_EQ(readName(navigate(group.Get(), NavigateDirection_LastChild).Get()), L"Volume");
+}
+
+// UI Automation reads from threads of its own while the frame thread changes the elements, takes them away and closes the tree, so every answer is a value or that the element left.
+TEST_F(WindowsAccessibilityTest, AnswersReadersOnThreadsOfTheirOwnWhileTheElementsChange) {
+    constexpr int kReaders = 4;
+    constexpr int kWalks = 300;
+    constexpr int kUpdates = 200000;
+    std::atomic<int> wrong = 0;
+    std::array<std::atomic<int>, kReaders> walks{};
+    ProviderOptions options{};
+    ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->get_ProviderOptions(&options));
+    EXPECT_EQ(options & ProviderOptions_UseComThreading, 0) << "A reader waits for the thread of the window.";
+
+    {
+        std::vector<std::jthread> readers;
+        for (std::atomic<int>& walk : walks) {
+            // clang-format off
+            readers.emplace_back([this, &wrong, &walk](const std::stop_token& stop) {
+                const Microsoft::WRL::ComPtr<AccessibilityRoot> root = tree->getRoot();
+                while (!stop.stop_requested()) {
+                    readBranch(root.Get(), wrong);
+                    Fragment found;
+                    static_cast<void>(isValue(root->ElementProviderFromPoint(20.0, 20.0, &found), wrong));
+                    static_cast<void>(isValue(root->GetFocus(&found), wrong));
+                    ++walk;
+                }
+            });
+            // clang-format on
+        }
+
+        // Every update shows other elements, as a new screen does, so the readers ask for providers that the tree makes and lets go of all the time.
+        const auto isDone = [&walks] { return std::ranges::all_of(walks, [](const std::atomic<int>& walk) { return walk >= kWalks; }); };
+        for (int update = 0; update < kUpdates && !isDone(); ++update) {
+            std::vector<platform::AccessibilityElement> shown = makeElements(update % 2 == 0);
+            shown.push_back(makeField(0));
+            shown[0].nativeView = 9;
+            const std::uint64_t screen = static_cast<std::uint64_t>(update % 50) * 10;
+            for (platform::AccessibilityElement& element : shown) {
+                element.id += screen;
+                element.parent += element.parent != 0 ? screen : 0;
+            }
+
+            show(shown, screen + (update % 3 == 0 ? 2 : 5));
+            if (update % 2 == 0) {
+                hosts->add(9, GetDesktopWindow());
+            } else {
+                hosts->remove(9);
+            }
+
+            if (update % 100 == 99) {
+                tree->disconnect();
+            }
+        }
+    }
+
+    EXPECT_EQ(wrong, 0);
+    EXPECT_TRUE(std::ranges::all_of(walks, [](const std::atomic<int>& walk) { return walk >= kWalks; })) << "A reader read the tree too few times.";
 }
 
 TEST_F(WindowsAccessibilityTest, GivesEachKindItsControlTypeAndPatterns) {

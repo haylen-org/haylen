@@ -40,7 +40,7 @@ IFACEMETHODIMP_(ULONG) AccessibilityHostedWindow::Release() {
 
 // The provider overrides the one that UI Automation keeps for the window. Without that option UI Automation never finds the end of the element, so Narrator and every other client that reads the view waits for an answer that does not come.
 IFACEMETHODIMP AccessibilityHostedWindow::get_ProviderOptions(ProviderOptions* options) {
-    *options = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_OverrideProvider | ProviderOptions_UseComThreading);
+    *options = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_OverrideProvider);
     return S_OK;
 }
 

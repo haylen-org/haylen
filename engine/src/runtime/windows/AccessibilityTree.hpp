@@ -31,7 +31,7 @@ class AccessibilityElement;
 class AccessibilityHostedWindow;
 class AccessibilityRoot;
 
-// The tree of accessible elements of a window as UI Automation reads it, through a root provider for the window and one provider for each element that keeps its id across frames. The providers read the elements that the provider of the contract keeps, which take calls from any thread, and the tree keeps of each element only what it last told clients, so an update raises the events of the elements that it changed alone. UI Automation calls the providers from any thread, so the tree guards what it keeps with a lock, and it raises the events of UI Automation outside the lock, since a client may call a provider back while an event goes out.
+// The tree of accessible elements of a window as UI Automation reads it, through a root provider for the window and one provider for each element that keeps its id across frames. The providers read the elements that the provider of the contract keeps, which take calls from any thread, and the tree keeps of each element only what it last told clients, so an update raises the events of the elements that it changed alone. UI Automation calls the providers from threads of its own, since none of them asks for the thread of the window, so a reader never waits for a frame and the tree guards what it keeps with a lock, and it raises the events of UI Automation outside the lock, since a client may call a provider back while an event goes out.
 class AccessibilityTree final : public std::enable_shared_from_this<AccessibilityTree> {
   public:
     using Performer = std::function<void(const platform::Accessibility::Request&)>;

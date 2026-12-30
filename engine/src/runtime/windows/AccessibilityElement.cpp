@@ -67,7 +67,7 @@ IFACEMETHODIMP_(ULONG) AccessibilityElement::Release() {
 }
 
 IFACEMETHODIMP AccessibilityElement::get_ProviderOptions(ProviderOptions* options) {
-    *options = static_cast<ProviderOptions>(ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading);
+    *options = ProviderOptions_ServerSideProvider;
     return S_OK;
 }
 
