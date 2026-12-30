@@ -89,8 +89,8 @@ endif()
 # The engine links the static core of Varn, which the `cli` target builds, and Varn picks the HTTP driver of every platform itself: the URL Loading System on iOS, tvOS and Mac Catalyst, the Android stack on Android and the fetch of the browser on the web.
 CPMAddPackage(
   NAME varn
-  URL "https://github.com/varn-org/varn/archive/1ffefe60196f55b35dba5889b30fbc84c8c3cd6d.tar.gz"
-  URL_HASH SHA256=fc09a1d1f320443b1fb081d827ea3bfeaaa2ee50213cf54231c5d639becc3514
+  URL "https://github.com/varn-org/varn/archive/e13a1b8bbf9e7602de26ca0ace16b115aea342ce.tar.gz"
+  URL_HASH SHA256=8b5d4cafcb9f430c7734c77c8a71839e2e83a42a375db01078c6fb61d1eafd6a
   OPTIONS "VARN_TARGET ${HAYLEN_VARN_TARGET}" "VARN_BUILD_TESTS OFF" "VARN_SANITIZE ${HAYLEN_VARN_SANITIZE}"
   EXCLUDE_FROM_ALL YES
   SYSTEM YES
