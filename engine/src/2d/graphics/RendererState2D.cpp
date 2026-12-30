@@ -1,6 +1,7 @@
 #include "2d/graphics/RendererState2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <stdexcept>
@@ -16,6 +17,7 @@
 #include "haylen/2d/lighting/Light2D.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "math/HalfFloat.hpp"
 
 namespace haylen::graphics2d {
 
@@ -950,11 +952,70 @@ void RendererState2D::writeCorner(math::Vec2 corner, SpriteFlip2D flip) {
 
 void RendererState2D::addShape(const Shape2D& shape, const DrawOrder2D& order) {
     const graphics::Texture& texture = shape.texture.isValid() ? shape.texture : white;
-    const GpuInstance2D packed = GpuInstance2D::makeShape(shape, getPixelSize() + shape.softness * 0.5F);
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     const float lowest = shape.bounds.getCenter().y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y;
-    if (DrawItem2D* const item = addInstances(Program2D::Shape, order, texture, std::span(&packed, 1), lowest)) {
+    if (DrawItem2D* const item = addShapeInstance(shape, texture, getPixelSize() + shape.softness * 0.5F, order, lowest)) {
         item->part = getPart(shape);
+    }
+}
+
+// The rectangle and the band share no pixel, so their order never shows.
+DrawItem2D* RendererState2D::addShapeInstance(const Shape2D& shape, const graphics::Texture& texture, float margin, const DrawOrder2D& order, float standingY) {
+    const std::optional<math::Rect2D> middle = getMiddle(shape, order);
+    if (middle) {
+        const GpuInstance2D filled = GpuInstance2D::make(*white.getResource(), {.position = middle->getMin(), .size = middle->getSize(), .pivot = {}, .color = shape.color});
+        addInstances(Program2D::Sprite, order, white, std::span(&filled, 1), standingY);
+    }
+
+    const GpuInstance2D packed = GpuInstance2D::makeShape(shape, margin);
+    DrawItem2D* const item = addInstances(Program2D::Shape, order, texture, std::span(&packed, 1), standingY);
+    if (item != nullptr && middle) {
+        addBand(*item, shape, margin, *middle);
+    }
+
+    return item;
+}
+
+// The middle lies past the border, the fade of the edge and the corners. Its sides move in to the edges of pixels, so the rectangle and the band meet between pixels and each pixel draws once.
+std::optional<math::Rect2D> RendererState2D::getMiddle(const Shape2D& shape, const DrawOrder2D& order) {
+    const bool plain = shape.kind == Shape2D::Kind::Rectangle && !shape.texture.isValid() && shape.rotation == 0.0F && shape.sweep >= math::Math::kTau;
+    const bool opaque = order.blend == graphics::BlendMode::Type::Alpha && shape.color.a >= 1.0F && tint.a >= 1.0F;
+    if (!plain || !opaque || order.material.isValid() || order.distortion > 0.0F || getCanvas().isLit()) {
+        return std::nullopt;
+    }
+
+    const std::optional<TextPainter2D::PixelGrid> grid = getPixelGrid();
+    if (!grid || grid->scale.x <= 0.0F || grid->scale.y <= 0.0F) {
+        return std::nullopt;
+    }
+
+    const float inset = std::max(std::ranges::max(shape.radii), shape.borderWidth + std::max(getPixelSize(), shape.softness) * 0.5F);
+    const math::Rect2D covered = shape.bounds.expanded(-inset);
+    const math::Vec2 low = covered.getMin() * grid->scale + grid->offset;
+    const math::Vec2 high = covered.getMax() * grid->scale + grid->offset;
+    const math::Vec2 first{std::ceil(low.x), std::ceil(low.y)};
+    const math::Vec2 last{std::floor(high.x), std::floor(high.y)};
+    const math::Vec2 pixels = last - first;
+    if (pixels.x <= 0.0F || pixels.y <= 0.0F || pixels.x * pixels.y < kLeastMiddlePixels) {
+        return std::nullopt;
+    }
+
+    return math::Rect2D::fromMinMax((first - grid->offset) / grid->scale, (last - grid->offset) / grid->scale);
+}
+
+// The strip runs around the quad between its corners and those of the middle, as shares of the quad, whose margin the instance holds as a half float.
+void RendererState2D::addBand(DrawItem2D& item, const Shape2D& shape, float margin, const math::Rect2D& middle) {
+    const float reach = math::HalfFloat::toFloat(math::HalfFloat::fromFloat(margin));
+    const math::Rect2D reached = shape.bounds.expanded(reach);
+    const math::Vec2 low = (middle.getMin() - reached.getMin()) / reached.getSize();
+    const math::Vec2 high = (middle.getMax() - reached.getMin()) / reached.getSize();
+    const std::array<math::Vec2, kRingCorners> corners{{{0.0F, 0.0F}, low, {1.0F, 0.0F}, {high.x, low.y}, {1.0F, 1.0F}, high, {0.0F, 1.0F}, {low.x, high.y}, {0.0F, 0.0F}, low}};
+
+    item.cornerFirst = static_cast<std::uint32_t>(outlineStrips.size() / 2);
+    item.cornerCount = kRingCorners;
+    FrameStorage2D::reserveFor(outlineStrips, outlineStrips.size() + corners.size() * 2);
+    for (const math::Vec2 corner : corners) {
+        writeCorner(corner, {});
     }
 }
 
@@ -1011,8 +1072,7 @@ void RendererState2D::addBox(const math::Rect2D& rect, const Box2D& box, const D
 // A part that the shape program draws records the instance of its shape, as `drawShape` does, and any other part records the records of the variant of its features, with the ramps of its gradients as its texture.
 void RendererState2D::addBoxPart(const BoxInstance2D::Part& part, float margin, const DrawOrder2D& order, float standingY) {
     if (const std::optional<Shape2D> shape = BoxInstance2D::asShape(part)) {
-        const GpuInstance2D packed = GpuInstance2D::makeShape(*shape, margin);
-        addInstances(Program2D::Shape, order, white, std::span(&packed, 1), standingY);
+        addShapeInstance(*shape, white, margin, order, standingY);
         return;
     }
 

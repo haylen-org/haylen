@@ -94,6 +94,9 @@ struct RendererState2D {
     static constexpr int kRingCorners = 10;
     static constexpr std::size_t kProgramCount = 27;
 
+    // The middle of a shape draws apart from its edge once it covers this many pixels of the destination. On an Adreno 610 a middle of 28,000 pixels saves the GPU about nothing, since its draw call costs as much, and one of 54,000 saves a quarter of the time of its card.
+    static constexpr float kLeastMiddlePixels = 49152.0F;
+
     // How the programs write the colors of a draw: straight for a blend that takes them so, premultiplied by the shader for a blend that expects them so, and as they are for a draw whose colors hold their alpha already, whose tint, coverage and fade then scale every channel.
     enum class OutputColors : std::uint8_t {
         Straight,
@@ -431,6 +434,15 @@ struct RendererState2D {
 
     // Records a shape whose quad reaches a pixel of the destination past its edge, where the edge fades out, and half its softness further. A shape stands on the lowest point of its turned rectangle.
     void addShape(const Shape2D& shape, const DrawOrder2D& order);
+
+    // Records the instance of a shape. A modest GPU pays for the whole edge of a shape at every pixel that its program draws, so a large opaque shape draws its middle as a rectangle of one color and only the band around it with the shape program.
+    DrawItem2D* addShapeInstance(const Shape2D& shape, const graphics::Texture& texture, float margin, const DrawOrder2D& order, float standingY);
+
+    // The rectangle of whole pixels that the fill of a shape covers in one opaque color, or nothing for a shape that draws whole.
+    [[nodiscard]] std::optional<math::Rect2D> getMiddle(const Shape2D& shape, const DrawOrder2D& order);
+
+    // Makes the instance of the item draw the band between the quad and the middle of its shape.
+    void addBand(DrawItem2D& item, const Shape2D& shape, float margin, const math::Rect2D& middle);
 
     // The part of its texture that a shape shows, in texture coordinates.
     [[nodiscard]] static math::Rect2D getTexturePart(const Shape2D& shape) noexcept;

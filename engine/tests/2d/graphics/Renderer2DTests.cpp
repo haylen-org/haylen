@@ -92,6 +92,28 @@ TEST(Renderer2DTest, BatchesSpritesByTextureAndLayer) {
     EXPECT_EQ(stats.canvases, 1U);
 }
 
+// The middle of a large opaque shape draws apart from its edge, while a shape that is small, turned, see-through or an ellipse draws whole.
+TEST(Renderer2DTest, DrawsTheMiddleOfALargeOpaqueShapeApart) {
+    test::EngineFixture fixture;
+    const math::Rect2D large{10.0F, 10.0F, 400.0F, 300.0F};
+    const math::Color color = math::Color::fromHex(0xFF123A6BU);
+    // clang-format off
+    const auto count = [&](const Shape2D& shape) {
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginScreen();
+            renderer.drawShape(shape);
+        }).instances;
+    };
+    // clang-format on
+
+    EXPECT_EQ(count({.bounds = large, .radii = {24.0F, 24.0F, 24.0F, 24.0F}, .color = color, .borderWidth = 2.0F}), 2U);
+    EXPECT_EQ(count({.bounds = {10.0F, 10.0F, 200.0F, 100.0F}, .color = color}), 1U);
+    EXPECT_EQ(count({.bounds = large, .rotation = 0.1F, .color = color}), 1U);
+    EXPECT_EQ(count({.bounds = large, .color = color.withAlpha(0.5F)}), 1U);
+    EXPECT_EQ(count({.kind = Shape2D::Kind::Ellipse, .bounds = large, .color = color}), 1U);
+}
+
 // A frame that asks for more sprites than the memory of the GPU holds fails alone: the frames after it draw as before, and the same sprites draw once the memory is there.
 TEST(Renderer2DTest, DrawsAgainAfterAFrameThatFoundNoMemory) {
     test::EngineFixture fixture;

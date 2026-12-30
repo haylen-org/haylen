@@ -2129,6 +2129,80 @@ TEST_P(GpuRenderer2DTest, DrawsAPartOfATextureInAShape) {
     }
 }
 
+// The middle of a large opaque shape draws as a rectangle of whole pixels and only the band around it with the shape program. The two show what the shape program draws alone, as it does for a sweep that lacks the smallest part of a turn, wherever a scale puts the edges between the pixels and with a turn, a clip or a group around the shape. The GPU finds the place of a pixel from the triangle around it, so the fade of an edge may round to the next of the 255 steps, while no other pixel differs.
+TEST_P(GpuRenderer2DTest, DrawsTheMiddleOfALargeShapeWithoutASeam) {
+    constexpr int kSide = 400;
+    constexpr float kEdge = static_cast<float>(kSide);
+    using Around = std::function<void(graphics2d::Renderer2D&, const std::function<void()>&)>;
+    // clang-format off
+    const std::array<std::pair<std::string_view, Around>, 7> cases{{
+        {"plain", [](graphics2d::Renderer2D&, const std::function<void()>& shape) { shape(); }},
+        {"larger", [](graphics2d::Renderer2D& renderer, const std::function<void()>& shape) {
+            renderer.pushTransform(math::Transform2D::compose({-3.1F, 2.3F}, 0.0F, {1.37F, 1.21F}));
+            shape();
+            renderer.popTransform();
+        }},
+        {"smaller", [](graphics2d::Renderer2D& renderer, const std::function<void()>& shape) {
+            renderer.pushTransform(math::Transform2D::compose({7.7F, 9.2F}, 0.0F, {0.83F, 0.91F}));
+            shape();
+            renderer.popTransform();
+        }},
+        {"turned", [](graphics2d::Renderer2D& renderer, const std::function<void()>& shape) {
+            renderer.pushTransform(math::Transform2D::compose({40.0F, -20.0F}, 0.2F, {1.0F, 1.0F}));
+            shape();
+            renderer.popTransform();
+        }},
+        {"clipped", [](graphics2d::Renderer2D& renderer, const std::function<void()>& shape) {
+            renderer.pushClip({30.5F, 20.2F, 300.0F, 310.0F}, 40.0F);
+            shape();
+            renderer.popClip();
+        }},
+        {"grouped", [](graphics2d::Renderer2D& renderer, const std::function<void()>& shape) {
+            renderer.beginGroup({.opacity = 0.6F});
+            shape();
+            renderer.endGroup();
+        }},
+        {"tinted", [](graphics2d::Renderer2D& renderer, const std::function<void()>& shape) {
+            renderer.pushTint({0.7F, 0.9F, 0.8F, 1.0F});
+            shape();
+            renderer.popTint();
+        }},
+    }};
+    // clang-format on
+
+    target = fixture->engine().getGraphics().createRenderTarget(kSide, kSide);
+    for (const auto& [name, around] : cases) {
+        SCOPED_TRACE(name);
+        // clang-format off
+        const auto draw = [&](float sweep, std::optional<graphics::Image>& image) {
+            readScene("large shape", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+                renderer.beginTarget(into, topLeft(), {.clear = math::Color::white()});
+                around(renderer, [&] {
+                    renderer.drawShape({.bounds = {3.3F, 5.7F, kEdge - 9.1F, kEdge - 12.4F}, .radii = {24.0F, 8.0F, 0.0F, 15.5F}, .sweep = sweep, .color = math::Color::fromHex(0xFF123A6BU), .borderWidth = 1.3F, .borderColor = math::Color::fromHex(0xFFFFC040U)});
+                });
+            }, image);
+        };
+        // clang-format on
+
+        std::optional<graphics::Image> split;
+        std::optional<graphics::Image> whole;
+        draw(math::Math::kTau, split);
+        draw(std::nextafter(math::Math::kTau, 0.0F), whole);
+        ASSERT_TRUE(split && whole);
+
+        // The pixels of the fill and those outside have the colors of their neighbors in the whole shape, and only the others lie on the fade.
+        for (int y = 0; y < kSide; ++y) {
+            for (int x = 0; x < kSide; ++x) {
+                const math::Color wanted = whole->getPixel(x, y);
+                const bool even = wanted == whole->getPixel(std::max(x - 1, 0), y) && wanted == whole->getPixel(x, std::max(y - 1, 0)) && wanted == whole->getPixel(std::min(x + 1, kSide - 1), y) && wanted == whole->getPixel(x, std::min(y + 1, kSide - 1));
+                const math::Color drawn = split->getPixel(x, y);
+                const float strayed = std::max({std::abs(drawn.r - wanted.r), std::abs(drawn.g - wanted.g), std::abs(drawn.b - wanted.b)});
+                ASSERT_LE(strayed, even ? 0.0F : 1.5F / 255.0F) << x << ", " << y;
+            }
+        }
+    }
+}
+
 INSTANTIATE_TEST_SUITE_P(Devices, GpuRenderer2DTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuRenderer2DTest);
 
