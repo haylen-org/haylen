@@ -46,7 +46,7 @@ function Road:render()
     graphics2d.drawPolyline(self.hills, 10, '#6FA352')
 
     local place, rotation = self.car.body:renderTransform()
-    graphics2d.pushTransform(m.transform2d({x = place.x, y = place.y, rotation = rotation}))
+    graphics2d.pushTransform(m.transform2d(place, rotation))
     graphics2d.drawRect({-60, -15, 120, 30}, '#D8432F')
     graphics2d.drawRect({-30, -40, 55, 26}, '#F0A090')
     graphics2d.popTransform()

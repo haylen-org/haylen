@@ -73,7 +73,7 @@ function Yard:render()
     for _, thing in ipairs(self.things) do
         local place, rotation = thing.body:renderTransform()
         local color = thing.flash > 0 and '#FFFFFF' or thing.round and '#4AA3F0' or '#D89A4A'
-        graphics2d.pushTransform(m.transform2d({x = place.x, y = place.y, rotation = rotation}))
+        graphics2d.pushTransform(m.transform2d(place, rotation))
         if thing.round then
             graphics2d.drawCircle(0, 0, 40, color)
         else
