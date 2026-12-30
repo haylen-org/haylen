@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (84 tasks) | DOING (32 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (20 tasks) | DONE (836 tasks, 30 days) |
+| TODO (87 tasks) | DOING (32 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (20 tasks) | DONE (836 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | **[KB-1078 · A lista volta para perto do dedo logo depois de dois quadros atrasados seguidos](#kb-1078)**<br>🔴 critical · `bug` · 2/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-966 · O SDK Release do Windows compila todos os programas da placa de vídeo](#kb-966)**<br>🔴 critical · `bug` · 3/10 | **[KB-1072 · Um valor escrito pela metade no inspetor não para o app](#kb-1072)**<br>🟠 high · `bug` · 2/10 |
@@ -35,62 +35,62 @@
 | **[KB-1076 · Um pacote `.deb` feito num Ubuntu novo instala num mais antigo](#kb-1076)**<br>🟠 high · `bug` · 2/10 | **[KB-924 · A cor do app é a mesma da tela nativa numa tela de cores largas, e o recorte segue o giro do iPhone](#kb-924)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 |
 | **[KB-1079 · Um plugin fechado roda na web, no macOS e no Windows, e os plugins com pacotes da Apple rodam em um app](#kb-1079)**<br>🟠 high · `feature` · 5/10 | **[KB-976 · O arco do sol da ilha de mesa fica reto e liso de qualquer lado](#kb-976)**<br>🟡 medium · `bug` · 2/10 | — | — | — | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-1082 · Uma rodada de testes diz no fim quais testes pulou e por quê](#kb-1082)**<br>🟠 high · `improvement` · 2/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 |
-| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1049 · Uma transformação feita de uma tabela com rotação ou escala avisa em vez de ignorar](#kb-1049)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1046 · Um editor na web devolve a placa de vídeo quando fecha um app](#kb-1046)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1043 · Uma passada que joga fora o conteúdo antigo não some mais no OpenGL ES do Android 10](#kb-1043)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | **[KB-1035 · Uma textura grande comprimida em vários quadros sai inteira no Android 10](#kb-1035)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | — | — | — | — | **[KB-1034 · Uma cópia entre dois cálculos da placa lê o valor certo no Android 10](#kb-1034)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | **[KB-1033 · Uma imagem suavizada chega na camada certa de uma textura no Android 10](#kb-1033)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-1032 · Uma textura em camadas recebe todos os seus blocos comprimidos no OpenGL](#kb-1032)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-1031 · A imagem da câmera ou do vídeo de um plugin aparece no OpenGL ES do Android 10](#kb-1031)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-915 · Neblina com volume, nuvens que andam e nuvens de pontos cabem num celular](#kb-915)**<br>🟡 medium · `performance` · 5/10 | — | — | — | — | **[KB-1030 · Um chão de blocos com formas que passam um pouco da sua casa não fica com um buraco](#kb-1030)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-918 · Gráficos de área que cruzam o zero pintam certo, e gráficos, tabelas e árvores custam pouco](#kb-918)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1029 · No Android, o leitor de tela não perde o lugar quando a pessoa sai de uma vista nativa ou de um campo](#kb-1029)**<br>🟠 high · `bug` · 2/10/10 |
-| **[KB-937 · No Windows, os testes completos na placa simulada e os modelos oficiais de glTF passam](#kb-937)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-1028 · Trocar um item de lugar numa lista funciona também quando o gesto cabe num quadro lento](#kb-1028)**<br>🟡 medium · `bug` · 2/10/10 |
-| **[KB-940 · Um aperto logo depois do teclado fechar não se perde na Apple TV](#kb-940)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1026 · Mudar um tile de um mapa isométrico ou hexagonal grande não trava o jogo](#kb-1026)**<br>🟠 high · `performance` · 4/10/10 |
-| **[KB-941 · Um leitor de tela rola as listas de um app no Mac](#kb-941)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-1025 · No Android, o gerenciador de senhas preenche o e-mail e também a senha](#kb-1025)**<br>🟠 high · `bug` · 2/10/10 |
-| **[KB-943 · A câmera de uma cena 3D não vira sozinha](#kb-943)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1021 · No OpenGL ES do Android, uma página simples nunca aparece vazia](#kb-1021)**<br>🔴 critical · `bug` · 5/10/10 |
-| **[KB-948 · Marble carrega sons e pistas atrás da tela de carregamento](#kb-948)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1020 · No Android, desfazer tira a palavra digitada, e não letra por letra](#kb-1020)**<br>🟠 high · `bug` · 4/10/10 |
-| **[KB-985 · Um app abre num Windows sem os componentes de mídia](#kb-985)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1019 · No OpenGL, uma imagem que muda nunca escreve seus pontos em outra imagem](#kb-1019)**<br>🔴 critical · `bug` · 4/10/10 |
-| **[KB-988 · Uma captura de 3D em pedaços é igual à captura inteira no Direct3D 12](#kb-988)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1018 · O app não cai quando a pessoa rola rápido uma lista longa](#kb-1018)**<br>🔴 critical · `bug` · 6/10/10 |
-| **[KB-992 · A cache de compilação nunca entrega em silêncio o objeto de outro arquivo](#kb-992)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1014 · Texturas em camadas e o cache de programas funcionam no OpenGL ES do Android](#kb-1014)**<br>🟠 high · `bug` · 4/10/10 |
-| **[KB-1006 · No Direct3D 11 da Intel, um desenho lê os valores novos de um buffer de uniformes](#kb-1006)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-1009 · Um servidor dedicado com poucos passos por segundo não anda em câmera lenta](#kb-1009)**<br>🟡 medium · `bug` · 3/10/10 |
-| **[KB-1010 · Uma linha 3D com cantos cobre toda a sua largura](#kb-1010)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-1008 · Um efeito de partículas sem fim que ninguém vê descansa até aparecer](#kb-1008)**<br>🟡 medium · `performance` · 4/10/10 |
-| **[KB-1011 · O pé de uma caixa escurece no navegador como nas outras placas](#kb-1011)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-1007 · Um filho `nil` numa interface não esconde os que vêm depois](#kb-1007)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-1012 · Muitos desenhos novos de uma vez não param um app no Chrome do Mac](#kb-1012)**<br>🟡 medium · `performance` · 5/10/10 | — | — | — | — | **[KB-1005 · A sombra de uma caixa em forma de polígono divide a imagem com as outras](#kb-1005)**<br>🟢 low · `improvement` · 3/10 |
-| **[KB-1015 · O impostor de um modelo 3D sai certo no WebGL2 de um Mac](#kb-1015)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-1001 · No Android, a música de outro app não deixa o jogo parado para sempre](#kb-1001)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-1016 · O primeiro uso da compressão BC7 no Vulkan da AMD não deixa o app esperando onze segundos](#kb-1016)**<br>🟡 medium · `performance` · 3/10/10 | — | — | — | — | **[KB-1000 · Trocar os filhos de um nó da interface custa só o que mudou](#kb-1000)**<br>🟠 high · `improvement` · 3/10 |
-| **[KB-1017 · O compilador de shaders grava blocos do tamanho que um celular lê sem espera](#kb-1017)**<br>🟡 medium · `performance` · 6/10/10 | — | — | — | — | **[KB-999 · Um caminho desenhado sob uma câmera com zoom não é refeito em cada quadro](#kb-999)**<br>🟡 medium · `improvement` · 4/10 |
-| **[KB-1022 · No Windows, o Vulkan abre a janela na placa Intel UHD 620 sem derrubar o programa](#kb-1022)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-998 · O código que liga a engine ao Lua ocupa menos](#kb-998)**<br>🟡 medium · `improvement` · 5/10 |
-| **[KB-1023 · No Vulkan da placa Intel UHD 620, os tiles ficam sem pixels errados entre eles](#kb-1023)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-997 · Um app 2D novo não leva o código do 3D](#kb-997)**<br>🟠 high · `improvement` · 3/10 |
-| **[KB-1037 · Um dedo que rola a tela não muda o foco](#kb-1037)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-996 · O app aparece na primeira abertura do teste BackgroundTurnTests](#kb-996)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1039 · Três páginas de 3D do projeto de testes cabem no limite de passadas, ou dizem por que precisam de mais](#kb-1039)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-995 · Os testes do Android fazem o gesto que um dedo faz, também quando o app está lento](#kb-995)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-1044 · Um app na web baixa os próprios shaders só para a API gráfica em uso](#kb-1044)**<br>🟡 medium · `performance` · 4/10 | — | — | — | — | **[KB-993 · O servidor dedicado não monta imagem nem mistura som](#kb-993)**<br>🟡 medium · `improvement` · 3/10 |
-| **[KB-1047 · Um efeito de partículas 3D parado fora da vista acorda quando muda](#kb-1047)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-990 · A tela não fica esticada quando o aparelho Android vira logo antes de a janela abrir](#kb-990)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-1083 · O vidro do modelo oficial TransmissionTest desenha a tempo no OpenGL por processador](#kb-1083)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-987 · O aparelho de Direct3D 12 termina sem falha de memória com mil pipelines em preparo](#kb-987)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-1084 · A lista nativa de demonstração do iPhone abre e fecha sem segurar a tela](#kb-1084)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-986 · A barra de carregamento de um app na web nunca anda para trás](#kb-986)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-1086 · Uma página de texto novo em chinês, japonês ou coreano aparece sem um tropeço](#kb-1086)**<br>🟡 medium · `performance` · 3/10 | — | — | — | — | **[KB-984 · Uma tela que o roteador abriu sai junto com a cena que a abriu](#kb-984)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-983 · Num iPad com teclado físico, um campo de texto continua editando depois do toque](#kb-983)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-981 · Uma sala tem tudo o que um jogo precisa antes da partida](#kb-981)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-980 · Um jogador que joga pelo navegador volta como o mesmo jogador depois de uma queda da conexão](#kb-980)**<br>🔴 critical · `feature` · 5/10 |
-| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | — | — | — | — | **[KB-979 · A API do 2D, do núcleo, da interface, da rede e dos plugins fica congelada antes de o 3D continuar](#kb-979)**<br>🔴 critical · `task` · 5/10 |
-| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-978 · O botão de som da ilha de mesa mostra se o som está ligado](#kb-978)**<br>🟡 medium · `bug` · 1/10 |
-| **[KB-944 · O teste da GUI-016 no Android não falha sem explicação](#kb-944)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-974 · No iPhone, terminar a edição de um campo nunca segura o app](#kb-974)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-945 · A sombra de um diálogo não calcula o que o diálogo cobre](#kb-945)**<br>🟢 low · `performance` · 3/10 | — | — | — | — | **[KB-973 · No Android, o leitor de tela passa pela página inteira com um gesto atrás do outro](#kb-973)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-970 · A janela de um app 2D não carrega profundidade nem estêncil que ninguém usa](#kb-970)**<br>🟢 low · `performance` · 5/10 | — | — | — | — | **[KB-972 · O Haylen Marble abre sempre no navegador, e a pausa mostra o mundo atrás dela](#kb-972)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-971 · O Haylen Aces num site sem servidor começa contra robôs](#kb-971)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-1024 · Um teste das sondas de luz 3D não falha quando a máquina está cheia](#kb-1024)**<br>🟢 low · `test` · 2/10/10 | — | — | — | — | **[KB-967 · Um app leva só os programas de desenho que a plataforma dele lê](#kb-967)**<br>🟠 high · `performance` · 3/10 |
-| **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-965 · Com pouca memória, o app solta os programas de desenho que ninguém usa](#kb-965)**<br>🟡 medium · `performance` · 2/10 |
-| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-960 · O menu continua respondendo depois de voltar de uma página que abre num campo de texto](#kb-960)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-958 · Um app instalado abre em qualquer computador limpo, com um ícone só para fazer](#kb-958)**<br>🔴 critical · `bug` · 8/10 |
-| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-956 · Carros, juntas, bonecos e agentes se comportam como as bibliotecas mandam](#kb-956)**<br>🟠 high · `bug` · 5/10 |
-| — | — | — | — | — | **[KB-955 · O que um jogador faz chega aos outros sem esperar um quadro a mais](#kb-955)**<br>🔴 critical · `bug` · 5/10 |
-| — | — | — | — | — | **[KB-954 · Os componentes grandes não gastam em repouso, e o editor de código aguenta um arquivo longo](#kb-954)**<br>🟠 high · `performance` · 5/10 |
-| — | — | — | — | — | **[KB-953 · Uma troca de tela começa do começo, mesmo quando a tela nova demorou a montar](#kb-953)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-1088 · No Vulkan de um celular modesto, uma variante de shader que só muda uma constante desenha o que pede](#kb-1088)**<br>🟠 high · `bug` · 3/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-1089 · No Vulkan de um celular modesto, texturas em camadas têm os níveis menores e a junção certos](#kb-1089)**<br>🟠 high · `bug` · 3/10 | — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | — | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | — | — | — | — | **[KB-1049 · Uma transformação feita de uma tabela com rotação ou escala avisa em vez de ignorar](#kb-1049)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1046 · Um editor na web devolve a placa de vídeo quando fecha um app](#kb-1046)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1043 · Uma passada que joga fora o conteúdo antigo não some mais no OpenGL ES do Android 10](#kb-1043)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1035 · Uma textura grande comprimida em vários quadros sai inteira no Android 10](#kb-1035)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1034 · Uma cópia entre dois cálculos da placa lê o valor certo no Android 10](#kb-1034)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | **[KB-1033 · Uma imagem suavizada chega na camada certa de uma textura no Android 10](#kb-1033)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | — | — | — | — | **[KB-1032 · Uma textura em camadas recebe todos os seus blocos comprimidos no OpenGL](#kb-1032)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | **[KB-1031 · A imagem da câmera ou do vídeo de um plugin aparece no OpenGL ES do Android 10](#kb-1031)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-1030 · Um chão de blocos com formas que passam um pouco da sua casa não fica com um buraco](#kb-1030)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-1029 · No Android, o leitor de tela não perde o lugar quando a pessoa sai de uma vista nativa ou de um campo](#kb-1029)**<br>🟠 high · `bug` · 2/10/10 |
+| **[KB-915 · Neblina com volume, nuvens que andam e nuvens de pontos cabem num celular](#kb-915)**<br>🟡 medium · `performance` · 5/10 | — | — | — | — | **[KB-1028 · Trocar um item de lugar numa lista funciona também quando o gesto cabe num quadro lento](#kb-1028)**<br>🟡 medium · `bug` · 2/10/10 |
+| **[KB-918 · Gráficos de área que cruzam o zero pintam certo, e gráficos, tabelas e árvores custam pouco](#kb-918)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1026 · Mudar um tile de um mapa isométrico ou hexagonal grande não trava o jogo](#kb-1026)**<br>🟠 high · `performance` · 4/10/10 |
+| **[KB-937 · No Windows, os testes completos na placa simulada e os modelos oficiais de glTF passam](#kb-937)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-1025 · No Android, o gerenciador de senhas preenche o e-mail e também a senha](#kb-1025)**<br>🟠 high · `bug` · 2/10/10 |
+| **[KB-940 · Um aperto logo depois do teclado fechar não se perde na Apple TV](#kb-940)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1021 · No OpenGL ES do Android, uma página simples nunca aparece vazia](#kb-1021)**<br>🔴 critical · `bug` · 5/10/10 |
+| **[KB-941 · Um leitor de tela rola as listas de um app no Mac](#kb-941)**<br>🟡 medium · `feature` · 3/10 | — | — | — | — | **[KB-1020 · No Android, desfazer tira a palavra digitada, e não letra por letra](#kb-1020)**<br>🟠 high · `bug` · 4/10/10 |
+| **[KB-943 · A câmera de uma cena 3D não vira sozinha](#kb-943)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1019 · No OpenGL, uma imagem que muda nunca escreve seus pontos em outra imagem](#kb-1019)**<br>🔴 critical · `bug` · 4/10/10 |
+| **[KB-948 · Marble carrega sons e pistas atrás da tela de carregamento](#kb-948)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1018 · O app não cai quando a pessoa rola rápido uma lista longa](#kb-1018)**<br>🔴 critical · `bug` · 6/10/10 |
+| **[KB-985 · Um app abre num Windows sem os componentes de mídia](#kb-985)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1014 · Texturas em camadas e o cache de programas funcionam no OpenGL ES do Android](#kb-1014)**<br>🟠 high · `bug` · 4/10/10 |
+| **[KB-988 · Uma captura de 3D em pedaços é igual à captura inteira no Direct3D 12](#kb-988)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1009 · Um servidor dedicado com poucos passos por segundo não anda em câmera lenta](#kb-1009)**<br>🟡 medium · `bug` · 3/10/10 |
+| **[KB-992 · A cache de compilação nunca entrega em silêncio o objeto de outro arquivo](#kb-992)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1008 · Um efeito de partículas sem fim que ninguém vê descansa até aparecer](#kb-1008)**<br>🟡 medium · `performance` · 4/10/10 |
+| **[KB-1006 · No Direct3D 11 da Intel, um desenho lê os valores novos de um buffer de uniformes](#kb-1006)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-1007 · Um filho `nil` numa interface não esconde os que vêm depois](#kb-1007)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-1010 · Uma linha 3D com cantos cobre toda a sua largura](#kb-1010)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-1005 · A sombra de uma caixa em forma de polígono divide a imagem com as outras](#kb-1005)**<br>🟢 low · `improvement` · 3/10 |
+| **[KB-1011 · O pé de uma caixa escurece no navegador como nas outras placas](#kb-1011)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-1001 · No Android, a música de outro app não deixa o jogo parado para sempre](#kb-1001)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1012 · Muitos desenhos novos de uma vez não param um app no Chrome do Mac](#kb-1012)**<br>🟡 medium · `performance` · 5/10/10 | — | — | — | — | **[KB-1000 · Trocar os filhos de um nó da interface custa só o que mudou](#kb-1000)**<br>🟠 high · `improvement` · 3/10 |
+| **[KB-1015 · O impostor de um modelo 3D sai certo no WebGL2 de um Mac](#kb-1015)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-999 · Um caminho desenhado sob uma câmera com zoom não é refeito em cada quadro](#kb-999)**<br>🟡 medium · `improvement` · 4/10 |
+| **[KB-1016 · O primeiro uso da compressão BC7 no Vulkan da AMD não deixa o app esperando onze segundos](#kb-1016)**<br>🟡 medium · `performance` · 3/10/10 | — | — | — | — | **[KB-998 · O código que liga a engine ao Lua ocupa menos](#kb-998)**<br>🟡 medium · `improvement` · 5/10 |
+| **[KB-1017 · O compilador de shaders grava blocos do tamanho que um celular lê sem espera](#kb-1017)**<br>🟡 medium · `performance` · 6/10/10 | — | — | — | — | **[KB-997 · Um app 2D novo não leva o código do 3D](#kb-997)**<br>🟠 high · `improvement` · 3/10 |
+| **[KB-1022 · No Windows, o Vulkan abre a janela na placa Intel UHD 620 sem derrubar o programa](#kb-1022)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-996 · O app aparece na primeira abertura do teste BackgroundTurnTests](#kb-996)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1023 · No Vulkan da placa Intel UHD 620, os tiles ficam sem pixels errados entre eles](#kb-1023)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-995 · Os testes do Android fazem o gesto que um dedo faz, também quando o app está lento](#kb-995)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1037 · Um dedo que rola a tela não muda o foco](#kb-1037)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-993 · O servidor dedicado não monta imagem nem mistura som](#kb-993)**<br>🟡 medium · `improvement` · 3/10 |
+| **[KB-1039 · Três páginas de 3D do projeto de testes cabem no limite de passadas, ou dizem por que precisam de mais](#kb-1039)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-990 · A tela não fica esticada quando o aparelho Android vira logo antes de a janela abrir](#kb-990)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-1044 · Um app na web baixa os próprios shaders só para a API gráfica em uso](#kb-1044)**<br>🟡 medium · `performance` · 4/10 | — | — | — | — | **[KB-987 · O aparelho de Direct3D 12 termina sem falha de memória com mil pipelines em preparo](#kb-987)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1047 · Um efeito de partículas 3D parado fora da vista acorda quando muda](#kb-1047)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-986 · A barra de carregamento de um app na web nunca anda para trás](#kb-986)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-1083 · O vidro do modelo oficial TransmissionTest desenha a tempo no OpenGL por processador](#kb-1083)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-984 · Uma tela que o roteador abriu sai junto com a cena que a abriu](#kb-984)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-1084 · A lista nativa de demonstração do iPhone abre e fecha sem segurar a tela](#kb-1084)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-983 · Num iPad com teclado físico, um campo de texto continua editando depois do toque](#kb-983)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1086 · Uma página de texto novo em chinês, japonês ou coreano aparece sem um tropeço](#kb-1086)**<br>🟡 medium · `performance` · 3/10 | — | — | — | — | **[KB-981 · Uma sala tem tudo o que um jogo precisa antes da partida](#kb-981)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-980 · Um jogador que joga pelo navegador volta como o mesmo jogador depois de uma queda da conexão](#kb-980)**<br>🔴 critical · `feature` · 5/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-979 · A API do 2D, do núcleo, da interface, da rede e dos plugins fica congelada antes de o 3D continuar](#kb-979)**<br>🔴 critical · `task` · 5/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-978 · O botão de som da ilha de mesa mostra se o som está ligado](#kb-978)**<br>🟡 medium · `bug` · 1/10 |
+| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | — | — | — | — | **[KB-974 · No iPhone, terminar a edição de um campo nunca segura o app](#kb-974)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-973 · No Android, o leitor de tela passa pela página inteira com um gesto atrás do outro](#kb-973)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-944 · O teste da GUI-016 no Android não falha sem explicação](#kb-944)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-972 · O Haylen Marble abre sempre no navegador, e a pausa mostra o mundo atrás dela](#kb-972)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-945 · A sombra de um diálogo não calcula o que o diálogo cobre](#kb-945)**<br>🟢 low · `performance` · 3/10 | — | — | — | — | **[KB-971 · O Haylen Aces num site sem servidor começa contra robôs](#kb-971)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-970 · A janela de um app 2D não carrega profundidade nem estêncil que ninguém usa](#kb-970)**<br>🟢 low · `performance` · 5/10 | — | — | — | — | **[KB-967 · Um app leva só os programas de desenho que a plataforma dele lê](#kb-967)**<br>🟠 high · `performance` · 3/10 |
+| **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-965 · Com pouca memória, o app solta os programas de desenho que ninguém usa](#kb-965)**<br>🟡 medium · `performance` · 2/10 |
+| **[KB-1024 · Um teste das sondas de luz 3D não falha quando a máquina está cheia](#kb-1024)**<br>🟢 low · `test` · 2/10/10 | — | — | — | — | **[KB-960 · O menu continua respondendo depois de voltar de uma página que abre num campo de texto](#kb-960)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-958 · Um app instalado abre em qualquer computador limpo, com um ícone só para fazer](#kb-958)**<br>🔴 critical · `bug` · 8/10 |
+| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-956 · Carros, juntas, bonecos e agentes se comportam como as bibliotecas mandam](#kb-956)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-955 · O que um jogador faz chega aos outros sem esperar um quadro a mais](#kb-955)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-954 · Os componentes grandes não gastam em repouso, e o editor de código aguenta um arquivo longo](#kb-954)**<br>🟠 high · `performance` · 5/10 |
+| **[KB-1090 · Um teste de vídeo pula com uma frase onde o aparelho não aceita aquele vídeo](#kb-1090)**<br>🟢 low · `test` · 1/10 | — | — | — | — | **[KB-953 · Uma troca de tela começa do começo, mesmo quando a tela nova demorou a montar](#kb-953)**<br>🔴 critical · `bug` · 5/10 |
 | — | — | — | — | — | **[KB-952 · As partes que faltam da comparação com outras engines estão lidas passo a passo](#kb-952)**<br>🟠 high · `task` · 5/10 |
 | — | — | — | — | — | **[KB-939 · Os consertos do texto no iPhone entram sem travar um teste](#kb-939)**<br>🟠 high · `bug` · 3/10 |
 | — | — | — | — | — | **[KB-936 · A verificação de tarefas simultâneas roda os dois programas de teste inteiros](#kb-936)**<br>🟠 high · `test` · 3/10 |
@@ -28239,6 +28239,61 @@ Uma página com 400 letras que o app ainda não desenhou custa de 34 a 36 milés
 - [ ] O tempo de uma página de 400 letras novas está medido no Moto e no iPad.
 - [ ] A página aparece sem letra em branco e sem passar do tempo de um quadro mais de uma vez.
 
+### KB-1088
+
+- **Title:** No Vulkan de um celular modesto, uma variante de shader que só muda uma constante desenha o que pede
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+- **Parent:** [KB-1065](#kb-1065)
+
+#### Description
+
+No Moto, com a placa Adreno 610, o teste `SpecializesTheConstantsOfEachVariant` falha em três de três rodadas: uma variante que só muda a constante da parte que pinta os pontos sai com o desenho da variante anterior. No OpenGL ES passa.
+
+#### Acceptance criteria
+
+- [ ] A causa está escrita, com a fonte do defeito do driver ou o erro nosso.
+- [ ] O teste passa no Moto, ou o app usa o OpenGL ES nessa versão do driver.
+- [ ] O card diz qual desenho de um app mostraria o defeito.
+
+### KB-1089
+
+- **Title:** No Vulkan de um celular modesto, texturas em camadas têm os níveis menores e a junção certos
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+- **Parent:** [KB-1065](#kb-1065)
+
+#### Description
+
+No Moto, com a placa Adreno 610, os testes `GeneratesEveryMipLevel` e `ResolvesIntoAMipLevelAndALayer` falham em três de três rodadas: os níveis menores e a junção das amostras de uma textura em camadas saem errados. No OpenGL ES passam.
+
+#### Acceptance criteria
+
+- [ ] A causa está escrita, com a fonte.
+- [ ] Os dois testes passam no Moto, ou o app usa o OpenGL ES nessa versão do driver.
+
+### KB-1090
+
+- **Title:** Um teste de vídeo pula com uma frase onde o aparelho não aceita aquele vídeo
+- **Status:** todo
+- **Type:** test
+- **Priority:** low
+- **Complexity:** 1
+- **Parent:** [KB-1065](#kb-1065)
+
+#### Description
+
+Dois testes de imagens de vídeo falham no Moto, cujo driver não aceita esse tipo de imagem, em vez de pular com o motivo. E nenhum programa de desenho pronto fica guardado de uma rodada para a outra ali, o que o card também confere.
+
+#### Acceptance criteria
+
+- [ ] Os dois testes pulam com a frase que diz o que falta ao aparelho.
+- [ ] O card diz por que nada fica guardado entre as rodadas, e um app guarda os seus programas no Moto.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -28263,7 +28318,7 @@ Uma página com 400 letras que o app ainda não desenhou custa de 34 a 36 milés
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1087. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1091. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
