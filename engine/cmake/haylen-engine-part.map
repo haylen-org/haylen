@@ -1,0 +1,7 @@
+# The engine part of a plugin exports its entries alone, whatever its sources and the libraries that it holds define.
+{
+  global:
+    haylen_plugin_*;
+  local:
+    *;
+};
