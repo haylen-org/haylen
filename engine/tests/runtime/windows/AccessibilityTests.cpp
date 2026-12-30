@@ -197,7 +197,11 @@ TEST_F(WindowsAccessibilityTest, PutsTheWindowOfANativeViewInsideTheElementOfIts
 
     Microsoft::WRL::ComPtr<IRawElementProviderSimple> overridden;
     ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->GetOverrideProviderForHwnd(window, &overridden));
-    EXPECT_TRUE(overridden);
+    ASSERT_TRUE(overridden);
+    // UI Automation reads the window without an end unless the provider says that it overrides the one of the window.
+    ProviderOptions options{};
+    ASSERT_HRESULT_SUCCEEDED(overridden->get_ProviderOptions(&options));
+    EXPECT_NE(options & ProviderOptions_OverrideProvider, 0);
     Microsoft::WRL::ComPtr<IRawElementProviderSimple> other;
     ASSERT_HRESULT_SUCCEEDED(tree->getRoot()->GetOverrideProviderForHwnd(nullptr, &other));
     EXPECT_FALSE(other);
