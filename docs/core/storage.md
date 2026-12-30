@@ -299,11 +299,13 @@ Each platform keeps the files of a group in its own place, which the service `ha
 
 | Platform | Folder of a group | Who shares it |
 | --- | --- | --- |
-| Apple platforms | The container of the application group, which the system answers for a group of `com.apple.security.application-groups` of the entitlements. The Apple backend adds the groups of `storage.appGroups` there, and an app extension of a plugin lists the same groups in its own entitlements. | The apps and the extensions whose entitlements and signing profiles hold the group. A Mac app needs the [signature of a team](../tools/distribution.md#signing-on-this-mac) for a group. |
+| Apple platforms | The container of the application group, or its folder `Library/Caches` on tvOS, which the system answers for a group of `com.apple.security.application-groups` of the entitlements. The Apple backend adds the groups of `storage.appGroups` there, and an app extension of a plugin lists the same groups in its own entitlements. | The apps and the extensions whose entitlements and signing profiles hold the group. A Mac app needs the [signature of a team](../tools/distribution.md#signing-on-this-mac) for a group. |
 | Android | The folder `app_groups/<group>` beside the files of the app, the folder of `Context.getDir("groups")`. | The app with its own widgets, services and other components, since Android shares no private files between apps. |
 | Windows | The folder `AppGroups\<group>` of `%LOCALAPPDATA%`. | Every app of the user that lists the group. |
 | Linux | The folder `app-groups/<group>` of the data folder of the user, `$XDG_DATA_HOME` or `~/.local/share`. | Every app of the user that lists the group. |
 | Web | A database of IndexedDB in the folder `/groups/<group>`, which the page loads before the app starts under a lock of the Web Locks API, as it loads the user data. | The apps of the site that list the group, one tab at a time. |
+
+An Apple TV lets an app write only into the caches of a group, and the simulator of tvOS, which allows every folder, shows nothing of it. The system may delete those files while no app of the group runs, as it may delete the [user data](../lua-api/storage.md) of an app of tvOS. So keep there only what the app writes again by itself, such as the titles that an extension shows, write it at every start, and keep what the person made on a server or in the saves that a plugin of the cloud carries. An extension of tvOS reads the same folder, `Library/Caches` of what `containerURLForSecurityApplicationGroupIdentifier` answers.
 
 A group writes and commits its files like the storage folder of the app, and the storage plugin commits them too when the app goes to the background and when it stops. In C++, `StoragePlugin::getSharedStorage(group)` returns the `storage::UserStorage` of a group, and plugins of every language read the folder of a group through `haylen.storage.SharedContainer`.
 

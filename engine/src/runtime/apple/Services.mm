@@ -370,6 +370,10 @@ std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
         throw core::ContractError(HAYLEN_RESULT_DENIED, "The app group \"" + std::string(group) + "\" is not among the application groups of the entitlements of the app. List it in \"storage.appGroups\" of \"haylen.json\", which adds it to \"com.apple.security.application-groups\", and sign the app with a profile that holds the group.");
     }
 
+#if TARGET_OS_TV
+    // An Apple TV lets an app write only into the caches of the container, while a simulator lets it write everywhere.
+    container = [container URLByAppendingPathComponent:@"Library/Caches" isDirectory:YES];
+#endif
     return std::filesystem::path(container.fileSystemRepresentation);
 }
 
