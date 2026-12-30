@@ -116,6 +116,11 @@ struct RendererState2D {
     static constexpr std::uint8_t kPlainFeature = 16;
     static constexpr std::uint8_t kTonesFeature = 32;
 
+    // The variant of the light programs for directional lights, which shine alike on every pixel.
+    static constexpr std::uint8_t kDirectionalFeature = 1;
+    using DirectionalVariant = std::pair<Program2D, std::string_view>;
+    static constexpr std::array<DirectionalVariant, 4> kDirectionalVariants{{{Program2D::Light, "light_directional"}, {Program2D::ShadowedLight, "light_shadowed_directional"}, {Program2D::UniformLight, "light_uniform_directional"}, {Program2D::ShadowedUniformLight, "light_uniform_shadowed_directional"}}};
+
     // The variants of the filter program, which copies an image without them, by the reads of `BlurKernel2D` for a blur, and the shrink of an image of exactly twice the size.
     static constexpr std::uint8_t kShrinkFeature = 1;
     static constexpr std::uint8_t kBlurFeature = 2;

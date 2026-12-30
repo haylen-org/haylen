@@ -1100,15 +1100,16 @@ void FrameSubmitter2D::drawLights(const Canvas2D& canvas) {
         const lighting2d::Light2D& light = state.lights[first].light;
         const graphics::TextureResource& shape = getLightShape(light);
         const bool shadowed = state.lights[first].shadowRow >= 0;
+        const bool directional = light.type == lighting2d::Light2D::Type::Directional;
         const std::int32_t bufferDraw = state.lights[first].bufferDraw;
         std::size_t end = first + 1;
-        while (bufferDraw < 0 && end < canvas.lightEnd && state.lights[end].bufferDraw < 0 && state.lights[end].light.blend == light.blend && &getLightShape(state.lights[end].light) == &shape && (state.lights[end].shadowRow >= 0) == shadowed && (!uniform || state.lights[end].light.affects(kBackgroundLightMask, kBackgroundLayer))) {
+        while (bufferDraw < 0 && end < canvas.lightEnd && state.lights[end].bufferDraw < 0 && state.lights[end].light.blend == light.blend && &getLightShape(state.lights[end].light) == &shape && (state.lights[end].shadowRow >= 0) == shadowed && (state.lights[end].light.type == lighting2d::Light2D::Type::Directional) == directional && (!uniform || state.lights[end].light.affects(kBackgroundLightMask, kBackgroundLayer))) {
             ++end;
         }
 
         const Program2D shaded = shadowed ? Program2D::ShadowedLight : Program2D::Light;
         const Program2D program = uniform ? (shadowed ? Program2D::ShadowedUniformLight : Program2D::UniformLight) : shaded;
-        state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(light.blend), PassTarget2D::LightMap, passLayout));
+        state.getGpu().applyPipeline(state.getPipeline(program, static_cast<std::uint8_t>(light.blend), PassTarget2D::LightMap, passLayout, directional ? RendererState2D::kDirectionalFeature : std::uint8_t{0}));
         gpu::Device::Bindings bindings;
         bindings.vertexBuffers[0] = state.quad.get();
         bindings.vertexBuffers[1] = bufferDraw >= 0 ? state.bufferDraws[static_cast<std::size_t>(bufferDraw)].vertices.getGpuBuffer() : state.lightBuffer.get();

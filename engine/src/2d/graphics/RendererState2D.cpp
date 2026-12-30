@@ -1567,7 +1567,7 @@ void RendererState2D::loadPrograms() {
     }
 }
 
-// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade and the plain glyphs one, the composites one for each set of their steps, the filter one for each of its steps, and every other program has one.
+// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade and the plain glyphs one, the composites one for each set of their steps, the filter one for each of its steps, the lights one for those that shine from a place and one for directional ones, and every other program has one.
 std::string_view RendererState2D::getProgramName(Program2D program, PassTarget2D target, std::uint8_t features) {
     const bool lit = isLitPass(target);
     const std::size_t outputs = lit ? (target == PassTarget2D::LitScene ? 1U : 2U) : 0U;
@@ -1607,6 +1607,10 @@ std::string_view RendererState2D::getProgramName(Program2D program, PassTarget2D
 
     if (features != 0 && program == Program2D::Filter) {
         return kFilterVariants.at(features);
+    }
+
+    if (const auto directional = std::ranges::find(kDirectionalVariants, program, &DirectionalVariant::first); features == kDirectionalFeature && directional != kDirectionalVariants.end()) {
+        return directional->second;
     }
 
     if (isSmall(program, features)) {
