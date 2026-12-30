@@ -601,11 +601,11 @@ class GpuRenderer3DTest : public ::testing::TestWithParam<Api> {
     static constexpr std::string_view kNoFogGrid = "The device runs no compute programs, which fill the grid of a volumetric fog.";
     static constexpr std::string_view kNoSplats = "The device samples no images of floats or of half floats, which hold the splats of a cloud.";
 
-    // Gives the grids of the volumetric fog the smallest cells, 8 by 8 pixels.
-    void takeSmallestFogCells() {
+    // Gives the grids of the volumetric fog cells of as many pixels along each side, whatever the quality that the device starts with, since a mobile GPU starts with larger cells.
+    void takeFogCells(int side) {
         graphics3d::Renderer3D& renderer = fixture->engine().getService<haylen::graphics3d::Renderer3D>();
         graphics3d::Quality3D quality = renderer.getQuality();
-        quality.fog = {.resolution = graphics3d::Quality3D::Fog::kMaxResolution, .slices = 64};
+        quality.fog = {.resolution = 1.0F / static_cast<float>(side), .slices = 64};
         renderer.setQuality(quality);
     }
 
@@ -1288,7 +1288,7 @@ TEST_P(GpuRenderer3DTest, ShowsShadowsAndLampsInAVolumetricFog) {
 
     constexpr int kLeft = kSize / 4;
     constexpr int kRight = kSize - kSize / 4;
-    takeSmallestFogCells();
+    takeFogCells(8);
     addAt(makeWall(false), 0.0F, math::Color::black());
     world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = 0.1F, .scattering = 1.0F, .anisotropy = 0.0F, .volumetric = true, .volumetricDistance = 12.0F}));
     if (castsShadows()) {
@@ -1327,7 +1327,7 @@ TEST_P(GpuRenderer3DTest, KeepsTheLightOfABeamNarrowerThanACellOfTheFog) {
     constexpr float kInnerAngle = 0.05F;
     constexpr float kMeters = 2.0F;
     constexpr float kCellPixels = 8.0F;
-    takeSmallestFogCells();
+    takeFogCells(8);
     addAt(makeWall(false), 0.0F, math::Color::black());
     world->setFog(lighting3d::Fog3D::create({.color = math::Color::black(), .density = kDensity, .scattering = 1.0F, .anisotropy = 0.0F, .volumetric = true, .volumetricDistance = 12.0F}));
 
@@ -1463,6 +1463,7 @@ TEST_P(GpuRenderer3DTest, ShowsAVolumeOfFogAtItsPlaceInAnOrthographicView) {
     camera.lookAt({});
     camera.clearColor = math::Color::black();
     const float expected = 1.0F - std::exp(-kDensity * 2.0F);
+    takeFogCells(16);
 
     // The fog of a grid blends between the middles of its cells of 16 pixels, a meter wide here, and the cells go on past the edges of the view. The volume covers the cells around the corner of the view, so the bright point blends only cells that it fills, and every dark point only cells that it leaves empty.
     for (const float scattering : {0.0F, 1.0F}) {
@@ -1508,7 +1509,7 @@ TEST_P(GpuRenderer3DTest, ShowsLampsInAVolumeOfFogAlone) {
         GTEST_SKIP() << kNoFogGrid;
     }
 
-    takeSmallestFogCells();
+    takeFogCells(8);
     addAt(makeWall(false), 0.0F, math::Color::black());
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .intensity = 2.0F, .position = {0.0F, 0.0F, 1.0F}, .range = 10.0F}));
     static_cast<void>(world->addFogVolume({.position = {-1.5F, 0.0F, 1.0F}, .size = {2.0F, 3.0F, 2.0F}, .density = 0.3F, .fadeDistance = 0.0F, .color = math::Color::black(), .scattering = 1.0F, .tint = math::Color::fromLinear({.r = 0.0F, .g = 1.0F, .b = 0.0F, .a = 1.0F})}));
@@ -8804,7 +8805,7 @@ TEST_P(GpuRenderer3DTest, ShinesThroughTheCausticsIntoTheFogUnderTheWater) {
         GTEST_SKIP() << support.reason;
     }
 
-    takeSmallestFogCells();
+    takeFogCells(8);
     const graphics3d::Mesh3D box = graphics3d::Mesh3D::create(fixture->engine().getGraphics(), graphics3d::Primitives3D::box({}));
     const graphics3d::Material3D black = graphics3d::Material3D::create({.model = graphics3d::Material3D::Model::Unlit, .baseColor = math::Color::black()});
     static_cast<void>(world->add({.mesh = box, .materials = {black}, .transform = math::Mat4::compose({0.0F, -4.5F, 0.0F}, math::Quat::identity(), {40.0F, 1.0F, 40.0F})}));
