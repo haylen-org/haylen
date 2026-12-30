@@ -29479,6 +29479,7 @@ A parte de um plugin que começa com o processo entra em cada app antes de a red
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 3
+- **Progress:** Um aperto no controle da Apple chega ao app por dois caminhos, primeiro pelo sistema e 6 milissegundos depois pelo leitor de controles, como um registro da TV do dono mostra. Os dois sempre chegaram, e a interface contava um só. Desde que ela conta cada aperto entre dois quadros, conta os dois. O conserto deixa um caminho só para os três botões. Falta provar o par do botão de voltar na própria tela e o conserto na TV.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -29487,7 +29488,7 @@ O dono viu na Apple TV dele: um aperto no botão de voltar volta duas vezes. O a
 
 #### Acceptance criteria
 
-- [ ] A causa está no card.
+- [x] A causa está no card.
 - [ ] Um aperto volta uma tela, com o controle da Apple TV e com um gamepad, também com o teclado aberto, durante a troca de tela e ao chegar no menu.
 - [ ] Um teste da engine falha sem o conserto, e o teste de tela da Apple TV passa.
 - [ ] O dono testou na TV dele.
