@@ -96,6 +96,7 @@ name = "haylen"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
+    { name = "clang" },
     { name = "comtypes", marker = "sys_platform == 'win32'" },
     { name = "jeepney", marker = "sys_platform == 'linux'" },
     { name = "jsonschema" },
@@ -105,7 +106,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "clang" },
     { name = "clang-format" },
     { name = "cmake" },
     { name = "ninja" },
@@ -116,6 +116,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "clang", specifier = "==21.1.7" },
     { name = "comtypes", marker = "sys_platform == 'win32'", specifier = "==1.5.0" },
     { name = "jeepney", marker = "sys_platform == 'linux'", specifier = "==0.9.0" },
     { name = "jsonschema", specifier = "==4.26.0" },
@@ -125,7 +126,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "clang", specifier = "==21.1.7" },
     { name = "clang-format", specifier = "==23.1.8" },
     { name = "cmake", specifier = "==4.5.1" },
     { name = "ninja", specifier = "==1.13.2" },

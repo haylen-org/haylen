@@ -1,5 +1,9 @@
 import ast
 import builtins
+import re
+import sys
+import tomllib
+from importlib.metadata import packages_distributions
 
 from haylen.core.repository import Repository
 from tests.support.tracked_files import TrackedFiles
@@ -22,6 +26,8 @@ class ArchitectureTest:
     )
     PROCESS_MODULES = frozenset({"tools/haylen/core/process.py", "tools/haylen/core/child.py", "tools/haylen/core/clock.py"})
     PROCESS_FOLDERS = ("tools/haylen/", "engine/tests/data/port/testport/")
+    # The Python of Blender, whose own interpreter runs the scripts that import it.
+    BLENDER = frozenset({"bpy", "pxr"})
 
     @staticmethod
     def raised_builtins(name: str, text: str) -> list[str]:
@@ -59,6 +65,27 @@ class ArchitectureTest:
             elif isinstance(node, ast.ImportFrom) and node.module is not None:
                 found += [f"{name}:{node.lineno} imports {node.module}.{alias.name}" for alias in node.names if (node.module, alias.name) in ArchitectureTest.DIRECT]
         return found
+
+    @staticmethod
+    def imported_modules(text: str) -> set[str]:
+        """Returns the first names of the modules that a Python file imports, wherever it does."""
+        names = set()
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Import):
+                names |= {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module is not None:
+                names.add(node.module.split(".")[0])
+        return names
+
+    def test_the_tooling_imports_only_the_packages_that_an_installation_brings(self):
+        project = tomllib.loads((Repository.ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        installed = {re.split(r"[=;\s]", entry, maxsplit=1)[0] for entry in project["dependencies"]}
+        packages = packages_distributions()
+        found = []
+        for name in (name for name in TrackedFiles.names("*.py") if name.startswith("tools/haylen/")):
+            foreign = ArchitectureTest.imported_modules((Repository.ROOT / name).read_text(encoding="utf-8")) - sys.stdlib_module_names - ArchitectureTest.BLENDER - {"haylen"}
+            found += [f"{name} imports {module}" for module in sorted(foreign) if installed.isdisjoint(packages.get(module, []))]
+        assert found == []
 
     def test_no_python_file_breaks_at_import_or_runs_the_tests_of_another_file(self):
         problems = []
