@@ -10,6 +10,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/BufferReadTests.cpp"
   "${haylen_tests_dir}/gpu/BufferTests.cpp"
   "${haylen_tests_dir}/gpu/Cloth3DTests.cpp"
+  "${haylen_tests_dir}/gpu/ChartImageTests.cpp"
   "${haylen_tests_dir}/gpu/ComputeTests.cpp"
   "${haylen_tests_dir}/gpu/ContractDevice3DTests.cpp"
   "${haylen_tests_dir}/gpu/ContractPictures3DTests.cpp"

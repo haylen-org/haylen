@@ -1,33 +1,22 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 #include "gpu/support/GpuFixture.hpp"
-#include "gpu/support/LoggedErrors.hpp"
-#include "gpu/support/OffscreenSurface.hpp"
+#include "gpu/support/GpuUiTest.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/core/Engine.hpp"
-#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Json.hpp"
-#include "haylen/core/LifetimeSource.hpp"
-#include "haylen/core/Result.hpp"
-#include "haylen/gpu/Api.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -35,19 +24,12 @@
 #include "haylen/ui/OverlayCollector.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
-#include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
 
-class GpuFloatingSurfaceTest : public ::testing::TestWithParam<gpu::Api> {
+class GpuFloatingSurfaceTest : public test::GpuUiTest {
   protected:
-    // The GUIs of an engine that draws with the device of the test.
-    class App final : public test::UiFixture {
-      public:
-        explicit App(std::unique_ptr<test::EngineFixture> engineFixture) : test::UiFixture(std::move(engineFixture)) {}
-    };
-
     // How a surface comes on screen: with its GUI, with a click, with the pointer resting on its node, as the menu of a node or as a message.
     enum class Opening : std::uint8_t {
         Mounted,
@@ -62,41 +44,6 @@ class GpuFloatingSurfaceTest : public ::testing::TestWithParam<gpu::Api> {
         Opening opening = Opening::Click;
         std::string_view node;
     };
-
-    void SetUp() override {
-        if (GetParam() == gpu::Api::None) {
-            FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names no graphics API.";
-        }
-
-        errors = std::make_unique<test::LoggedErrors>();
-
-        // clang-format off
-        const auto makeDevice = [this]() -> std::unique_ptr<gpu::Device> {
-            return test::GpuFixture::makeDevice(GetParam(), surface);
-        };
-        // clang-format on
-        try {
-            app = std::make_unique<App>(std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice}));
-        } catch (const std::runtime_error& error) {
-            const std::string_view api = core::EnumNames<gpu::Api>::name(GetParam());
-            if (test::GpuFixture::isApiRequired()) {
-                FAIL() << "The device of \"" << api << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
-            }
-
-            GTEST_SKIP() << "The device of \"" << api << "\" cannot start on this machine: " << error.what();
-        }
-
-        app->getUi().setTheme("light");
-    }
-
-    // The engine and its device go before the surface they draw into.
-    void TearDown() override {
-        app.reset();
-        surface.reset();
-        if (errors && !IsSkipped()) {
-            errors->reportAsFailures();
-        }
-    }
 
     // Mounts the node on a white page, away from its edges, and opens what floats over it until it rests.
     [[nodiscard]] std::shared_ptr<Gui> open(const Floating& floating) {
@@ -135,34 +82,6 @@ class GpuFloatingSurfaceTest : public ::testing::TestWithParam<gpu::Api> {
 
         return opening == Opening::Mounted ? app->getBounds(gui, "node") : casters.front().rect;
     }
-
-    void readScreen(std::optional<graphics::Image>& image) {
-        bool done = false;
-        const core::LifetimeSource reading;
-        // clang-format off
-        app->getEngine().captureScreen([&](core::Result<graphics::Image> read) {
-            if (read.isOk()) {
-                image = std::move(read).getValue();
-            }
-
-            done = true;
-        }, reading.getLifetime());
-        // clang-format on
-        ASSERT_TRUE(app->getFixture().frameUntil([&done] { return done; })) << "The screen never arrived.";
-        ASSERT_TRUE(image.has_value());
-    }
-
-    // How much darker than the white page the screen is at a point of the UI, in 255ths.
-    [[nodiscard]] float getShade(const graphics::Image& image, math::Vec2 point) {
-        const float scale = static_cast<float>(image.getWidth()) / app->getUi().getBackend().getDisplayRect().width;
-        const int x = std::clamp(static_cast<int>(std::floor(point.x * scale)), 0, image.getWidth() - 1);
-        const int y = std::clamp(static_cast<int>(std::floor(point.y * scale)), 0, image.getHeight() - 1);
-        return (1.0F - image.getPixel(x, y).g) * 255.0F;
-    }
-
-    std::unique_ptr<test::LoggedErrors> errors;
-    std::unique_ptr<test::OffscreenSurface> surface;
-    std::unique_ptr<App> app;
 };
 
 // Whatever floats over the GUIs shows its shadow on the page around it, past the area of its pane, on every side.
