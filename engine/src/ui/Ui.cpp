@@ -256,8 +256,13 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
         .guiLayer = *guiLayer,
         .debugLayer = *debugLayer,
     });
+    // A press that comes before the person saw where the one before it led goes nowhere, neither to another screen nor to the app.
     // clang-format off
     focus.setBackHandler([this] {
+        if (navigation->isShowingBack()) {
+            return true;
+        }
+
         if (!navigation->canGoBack()) {
             return false;
         }
@@ -641,7 +646,7 @@ void Ui::update(core::Engine& engine, const core::Plugin::StageContext&) {
     unmountEnded();
     deliverEvents();
     if (std::exchange(backRequested, false)) {
-        navigation->goBack();
+        navigation->goBackByPress();
     }
 
     const ui::PresentationView::Requests requests = presentationView->takeRequests();
@@ -1603,9 +1608,9 @@ void Ui::syncFonts(core::Engine& engine) {
     }
 }
 
-// Back closes the overlay on top or a dialog, which the UI does itself, and goes back in the navigation of the app while it can.
+// Back closes the overlay on top or a dialog, which the UI does itself, and goes back in the navigation of the app while it can. The back of a platform leaves the app only from a screen that the person saw.
 bool Ui::isTakingBack() const {
-    return !focus.getOverlays().isEmpty() || navigation->canGoBack();
+    return !focus.getOverlays().isEmpty() || navigation->isShowingBack() || navigation->canGoBack();
 }
 
 // What rests until a known moment asks for the frame of that moment alone.

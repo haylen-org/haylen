@@ -173,6 +173,9 @@ class Navigation final {
     // The longest that a change waits for the GUI of the screen it shows to lay out with every picture, in seconds, after which it plays and a late picture shows when it arrives.
     static constexpr float kReadyWait = 0.5F;
 
+    // How long the screen that a back brought shows before another press of the back goes on from it, in seconds. A button that bounces presses again within a few hundredths of a second, before the person saw where the first press led, and nobody presses twice on purpose that fast.
+    static constexpr float kBackShownTime = 0.1F;
+
     // The section of the resume store of `haylen.storage.ResumeStore` where a router that restores keeps the locations of the navigation.
     static constexpr std::string_view kResumeSection = "navigation";
 
@@ -208,8 +211,19 @@ class Navigation final {
     // Moves the transitions on, runs the update hook of the screens that draw and tells the app what its messages did.
     void update(float deltaSeconds);
 
-    // Whether a transition plays, a presentation moves or the app has still to hear what its messages did, which the next frames move on.
+    // Whether a transition plays, a presentation moves, the screen of a back waits to be seen or the app has still to hear what its messages did, which the next frames move on.
     [[nodiscard]] bool isAnimating() const;
+
+    // Goes back for a press of the person, whose screen then has to show before the next press goes on from it.
+    void goBackByPress();
+
+    // Whether the screen that the last press of the back brought has not shown long enough for the person to see it, so a press now stays with the navigation and changes nothing.
+    [[nodiscard]] bool isShowingBack() const noexcept {
+        return backShown.has_value();
+    }
+
+    // Counts the time that the screen of the last press shows, from the frame that starts to draw it.
+    void followBack(float deltaSeconds);
 
     // Tells the app that its messages came on screen, that the person tapped them or pressed their actions, and that they left, and lets a snackbar or a banner that waits replace the one of its style and position that shows with a lower priority.
     void updateMessages();
@@ -321,6 +335,9 @@ class Navigation final {
     std::uint32_t appearedType = 0;
     std::uint32_t disappearedType = 0;
     bool routed = false;
+
+    // How long the screen that the last press of the back brought has shown, negative until the frame that starts to draw it, or none once the person saw it.
+    std::optional<float> backShown;
 
     // The containers and screens that an update or a render walks, kept between frames so they allocate nothing.
     std::vector<std::shared_ptr<NavigationStack>> walkedStacks;

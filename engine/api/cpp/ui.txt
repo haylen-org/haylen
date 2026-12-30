@@ -2277,6 +2277,8 @@ haylen::ui::Navigation::getMessages() -> const std::vector<std::shared_ptr<Messa
 haylen::ui::Navigation::getPresentationStyles() -> PresentationStyles &
 haylen::ui::Navigation::getPresentations() -> const std::vector<std::shared_ptr<Presentation>> & const
 haylen::ui::Navigation::goBack() -> bool
+haylen::ui::Navigation::kBackShownTime field const float
+haylen::ui::Navigation::kBackShownTime field const float default 0.1F
 haylen::ui::Navigation::kReadyWait field const float
 haylen::ui::Navigation::kReadyWait field const float default 0.5F
 haylen::ui::Navigation::kResumeSection field const std::string_view

@@ -578,6 +578,30 @@ bool Navigation::goBack() {
     return goBackIn(nullptr);
 }
 
+void Navigation::goBackByPress() {
+    if (goBack()) {
+        backShown = -1.0F;
+    }
+}
+
+// A change waits for the GUI of the screen that comes, so its time counts only once it moves. The frame that starts it draws the first of it, so the time counts from the next one.
+void Navigation::followBack(float deltaSeconds) {
+    if (!backShown) {
+        return;
+    }
+
+    const bool waiting = std::ranges::any_of(stacks, [](const std::shared_ptr<NavigationStack>& stack) { return stack->change && !stack->change->moving; });
+    const bool arriving = std::ranges::any_of(presentations, [](const std::shared_ptr<Presentation>& presentation) { return presentation->phase == Presentation::Phase::Arriving && !presentation->moving; });
+    if (waiting || arriving) {
+        return;
+    }
+
+    backShown = *backShown < 0.0F ? 0.0F : *backShown + deltaSeconds;
+    if (*backShown >= kBackShownTime) {
+        backShown.reset();
+    }
+}
+
 Navigation::Look Navigation::getLook(const Screen& screen) const {
     Look look;
     const Screen::State state = screen.getState();
@@ -645,6 +669,7 @@ void Navigation::update(float deltaSeconds) {
     }
 
     walkedPresentations.clear();
+    followBack(deltaSeconds);
     collectDrawn(walkedScreens);
     for (const std::shared_ptr<Screen>& screen : walkedScreens) {
         if (isDrawn(*screen)) {
@@ -701,6 +726,10 @@ void Navigation::collectLeaving(const std::shared_ptr<Screen>& screen, std::vect
 }
 
 bool Navigation::isAnimating() const {
+    if (isShowingBack()) {
+        return true;
+    }
+
     if (std::ranges::any_of(stacks, [](const std::shared_ptr<NavigationStack>& stack) { return stack->isTransitioning(); })) {
         return true;
     }

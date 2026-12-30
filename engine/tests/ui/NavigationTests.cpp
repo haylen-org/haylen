@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -9,7 +10,9 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/scenes/ViewsClient.hpp"
@@ -69,6 +72,21 @@ class NavigationTest : public ::testing::Test, public test::UiFixture {
 
     [[nodiscard]] bool hasEntry(const std::string& entry) const {
         return std::ranges::find(log, entry) != log.end();
+    }
+
+    // Presses and lifts the back within one frame, more than once for a button that bounces.
+    void pressBack(int presses = 1) {
+        for (int press = 0; press < presses; ++press) {
+            getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Escape, .fromBackButton = true});
+            getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::Escape, .fromBackButton = true});
+        }
+
+        frames(1);
+    }
+
+    // How often the back reached the root of a GUI, which it does once nothing goes back.
+    [[nodiscard]] std::ptrdiff_t countCancels() const {
+        return std::ranges::count_if(getEventNames(), [](const std::string& name) { return name.ends_with(":cancel"); });
     }
 
     // Runs the frames of a transition of the default duration and one more.
@@ -499,6 +517,66 @@ TEST_F(NavigationTest, GoesBackThroughEveryLayerFromTheTop) {
     EXPECT_FALSE(getEngine().isBackCaptured());
     EXPECT_EQ(heard, 1);
     EXPECT_FALSE(beside->isDismissed());
+}
+
+// A button that bounces presses again before the person saw the screen that the first press brought, in the same frame or in the next ones, and takes no other screen away and never leaves the app.
+TEST_F(NavigationTest, APressBeforeTheScreenOfTheLastBackShowedChangesNothing) {
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("middle"), .root = make("home")});
+    for (const char* name : {"list", "detail", "photo"}) {
+        stack->push(make(name));
+        settle();
+    }
+
+    for (const std::size_t left : {3U, 2U, 1U}) {
+        pressBack(2);
+        pressBack();
+        EXPECT_EQ(stack->size(), left);
+        frames(1);
+        pressBack();
+        EXPECT_EQ(stack->size(), left);
+        EXPECT_TRUE(getEngine().isBackCaptured());
+
+        // The person presses again on purpose while the transition of the first press still plays.
+        frames(7);
+        EXPECT_TRUE(stack->isTransitioning());
+    }
+
+    EXPECT_FALSE(getEngine().isBackCaptured());
+    EXPECT_EQ(countCancels(), 0);
+}
+
+// The first press pops the screen of a tab, and the second one, which comes before the root of the tab shows, never leaves the tab.
+TEST_F(NavigationTest, APressBeforeTheRootOfATabShowedKeepsTheTab) {
+    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs({.region = getArea("middle"), .tabs = {{.id = "home", .root = [this] { return make("home"); }}, {.id = "search", .root = [this] { return make("search"); }}}, .selected = "search"});
+    tabs->getCurrent()->push(make("found"), NavigationTransition::instant());
+    settle();
+
+    pressBack(2);
+    pressBack();
+    EXPECT_EQ(tabs->getSelected(), "search");
+    EXPECT_EQ(tabs->getCurrent()->size(), 1U);
+    settle();
+    pressBack();
+    EXPECT_EQ(tabs->getSelected(), "home");
+}
+
+// A game goes back nowhere, so it hears every press of the button that it shares with the back.
+TEST_F(NavigationTest, AnAppThatGoesBackNowhereHearsEveryPress) {
+    int presses = 0;
+    core::LifetimeSource owner;
+    // clang-format off
+    getEngine().getService<input::Input>().on([&presses](const platform::Event& event) {
+        presses += event.type == platform::Event::Type::KeyDown && event.key == input::Key::Escape ? 1 : 0;
+    }, owner.getLifetime());
+    // clang-format on
+    clearEvents();
+    for (int press = 0; press < 3; ++press) {
+        pressBack();
+    }
+
+    frames(1);
+    EXPECT_EQ(presses, 3);
+    EXPECT_EQ(countCancels(), 3);
 }
 
 // A finger from the edge takes the top screen with it and goes back past half of the way, and every hook has its pair.
