@@ -57,10 +57,23 @@ class DrawList2D final {
         graphics2d::Box2D box;
     };
 
+    // The path through the points of a command, whose triangles stay between the frames that replay the list, so a polygon or a line that did not change is not worked out again. A copy of a command keeps triangles of its own.
+    class KeptPath final {
+      public:
+        // Returns the path of the points, made again only once they changed, and an empty path for points that are not finite.
+        [[nodiscard]] const Path2D& follow(std::span<const math::Vec2> value, bool isClosed) const;
+
+      private:
+        mutable std::optional<Path2D> path{};
+        mutable std::vector<math::Vec2> points{};
+        mutable bool closed = false;
+    };
+
     // A filled polygon, whose outline fades over a fringe one pixel wide, with its points kept in storage that the next recording of the command reuses.
     struct Polygon {
         std::vector<math::Vec2> points;
         math::Color color;
+        KeptPath kept{};
     };
 
     // A line through the points, whose segments meet at the joins of one stroke and whose edges fade over one pixel, joined back to its first point when it is closed, with its points kept in storage that the next recording of the command reuses.
@@ -71,6 +84,7 @@ class DrawList2D final {
         Stroke2D::Join join = Stroke2D::Join::Round;
         Stroke2D::Cap cap = Stroke2D::Cap::Round;
         bool closed = false;
+        KeptPath kept{};
     };
 
     // The inside of a path that its owner shares with the list, which draws it from the triangles that the path keeps, as it is when the list draws.

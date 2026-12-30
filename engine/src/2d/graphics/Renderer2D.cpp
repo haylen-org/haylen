@@ -383,9 +383,9 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Box>) {
                 drawBox(drawn.rect, drawn.box);
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Polygon>) {
-                drawPolygon(drawn.points, drawn.color);
+                fillPath(drawn.kept.follow(drawn.points, true), {.color = drawn.color});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Polyline>) {
-                drawStroke(drawn.points, {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap, .closed = drawn.closed});
+                strokePath(drawn.kept.follow(drawn.points, drawn.closed), {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PathFill>) {
                 fillPath(*drawn.path, drawn.fill, {.order = {.blend = drawn.blend, .material = drawn.material}, .transform = drawn.transform});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PathStroke>) {
