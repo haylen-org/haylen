@@ -5435,10 +5435,10 @@ TEST_F(Renderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItReadsTh
     quad.normals.assign(4, {0.0F, 0.0F, 1.0F});
     quad.uv0 = {{0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}, {0.0F, 0.0F}};
     quad.indices = {0, 1, 2, 0, 2, 3};
-    const Mesh3D shown = Mesh3D::create(fixture.engine().getGraphics(), quad);
+    const Mesh3D panel = Mesh3D::create(fixture.engine().getGraphics(), quad);
     Material3D::Options blended{.alphaMode = Material3D::AlphaMode::Blend};
     blended.shader = particle;
-    static_cast<void>(world->add({.mesh = shown, .materials = {Material3D::create(blended)}}));
+    static_cast<void>(world->add({.mesh = panel, .materials = {Material3D::create(blended)}}));
     static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Ambient}));
     camera.effects = {"recording"};
     renderWorldEachFrame();
@@ -5447,7 +5447,7 @@ TEST_F(Renderer3DTest, HoldsAViewStillWhileTheTimeGoesOnUnlessAShaderOfItReadsTh
 
     Material3D::Options opaque;
     opaque.shader = foliage;
-    static_cast<void>(world->add({.mesh = shown, .materials = {Material3D::create(opaque)}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
+    static_cast<void>(world->add({.mesh = panel, .materials = {Material3D::create(opaque)}, .transform = placedAt({1.0F, 0.0F, 0.0F})}));
     fixture.frames(3);
     EXPECT_EQ(effect->stillFrames, 0U);
 }

@@ -181,7 +181,7 @@ TEST_F(InspectorTest, KeepsTheLastValueWhileAPersonTypesTheNextOne) {
             ASSERT_EQ(getFixture().engine().getError(), nullptr) << text.substr(0, length);
             core::Json shown;
             gui->getCollection("inspector").getSource()->readValue(row, field, shown);
-            EXPECT_EQ(shown, text.substr(0, length));
+            EXPECT_EQ(shown.get<std::string>(), text.substr(0, length));
         }
     };
     // clang-format on
