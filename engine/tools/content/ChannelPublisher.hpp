@@ -19,6 +19,7 @@
 #include "content/format/ChannelDescriptor.hpp"
 #include "content/format/Manifest.hpp"
 #include "content/format/ShardReference.hpp"
+#include "haylen/content/Error.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::tools::content {
@@ -62,9 +63,14 @@ class ChannelPublisher final {
   private:
     static constexpr std::string_view kStagingFolder = "staging";
 
+    // Reads the content manifest of the release that ships with the app, and fails with what to do for one that another version of Haylen made.
+    [[nodiscard]] haylen::content::Manifest readRelease(const std::filesystem::path& folder) const;
+
+    // Returns the failure of a file of a tree, which for a file of another version of Haylen says what to do with the whole tree.
+    [[nodiscard]] static haylen::content::Error explainFailure(const haylen::content::Error& error, const std::filesystem::path& tree);
     [[nodiscard]] std::optional<haylen::content::ChannelDescriptor> readChannel(const std::filesystem::path& tree, std::string_view channel) const;
     [[nodiscard]] haylen::content::Manifest readManifest(const std::filesystem::path& tree, const haylen::content::Digest& manifest) const;
-    [[nodiscard]] haylen::content::Manifest readManifestFile(const std::filesystem::path& file, std::string_view id) const;
+    [[nodiscard]] haylen::content::Manifest readManifestFile(const std::filesystem::path& tree, const std::filesystem::path& file, std::string_view id) const;
 
     // Adds the file of the manifest and every pack that it names to what a compaction keeps.
     static void keepManifest(const haylen::content::Manifest& manifest, std::string file, std::set<std::filesystem::path>& kept);
