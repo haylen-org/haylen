@@ -753,6 +753,106 @@ TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
     // clang-format on
 }
 
+// A directional light whose shadows blur over a wide window, a lamp behind a wall, a narrow spot light that casts a shadow and one that mixes its color in, over occluders that leave lit, half-lit and dark pixels.
+TEST_P(GpuRenderer2DTest, DrawsSoftShadowsAndNarrowSpotLights) {
+    // clang-format off
+    expectScene("lighting-soft", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        using lighting2d::Light2D;
+        renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.12F, 0.14F, 0.2F, 1.0F}, .clear = math::Color::black()});
+        renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xFFC8C0B0U));
+        for (const math::Vec2 corner : {math::Vec2{24.0F, 28.0F}, math::Vec2{76.0F, 20.0F}, math::Vec2{48.0F, 76.0F}, math::Vec2{100.0F, 92.0F}}) {
+            renderer.drawOccluder({.points = {corner, corner + math::Vec2{12.0F, 0.0F}, corner + math::Vec2{12.0F, 12.0F}, corner + math::Vec2{0.0F, 12.0F}}});
+        }
+
+        renderer.drawLight({.type = Light2D::Type::Directional, .color = math::Color::fromHex(0xFFFFE6C0U), .intensity = 0.5F, .rotation = 0.7F, .castsShadows = true, .shadowFilter = Light2D::ShadowFilter::Pcf13, .shadowSmoothness = 1.0F});
+        renderer.drawLight({.position = {64.0F, 56.0F}, .radius = 60.0F, .color = math::Color::fromHex(0xFFFFA860U), .castsShadows = true, .shadowFilter = Light2D::ShadowFilter::Pcf5});
+        renderer.drawLight({.type = Light2D::Type::Spot, .position = {4.0F, 120.0F}, .radius = 130.0F, .color = math::Color::fromHex(0xFF60C8FFU), .intensity = 1.5F, .rotation = -0.5F, .innerConeAngle = 0.08F, .outerConeAngle = 0.16F, .castsShadows = true, .shadowFilter = Light2D::ShadowFilter::Pcf5});
+        renderer.drawLight({.type = Light2D::Type::Spot, .position = {120.0F, 4.0F}, .radius = 100.0F, .color = math::Color::fromHex(0xFFFF60C0U), .rotation = 2.2F, .innerConeAngle = 0.1F, .outerConeAngle = 0.3F, .blend = Light2D::Blend::Mix});
+    });
+    // clang-format on
+}
+
+// A lit canvas and an unlit one through each set of steps that the composite and the filters compile apart: bloom over a high range with its tones, a blur, a lookup texture, the split of the colors with a draw that bends the image, and all of them in one chain.
+TEST_P(GpuRenderer2DTest, DrawsEveryStepOfPostProcessing) {
+    using graphics2d::PostProcess2D;
+    constexpr int kCells = 8;
+    graphics::Image grades(kCells * kCells, kCells);
+    for (int y = 0; y < kCells; ++y) {
+        for (int x = 0; x < kCells * kCells; ++x) {
+            const float red = static_cast<float>(x % kCells) / (kCells - 1);
+            const float green = static_cast<float>(y) / (kCells - 1);
+            const float blue = static_cast<float>(x / kCells) / (kCells - 1);
+            grades.setPixel(x, y, {0.2F + 0.8F * red, green * green, 1.0F - 0.7F * blue, 1.0F});
+        }
+    }
+
+    const graphics::Texture lookup = fixture->engine().getGraphics().createTexture(grades);
+
+    struct Case {
+        std::string_view name;
+        PostProcess2D post;
+        bool lit = false;
+        bool bends = false;
+        bool wide = false;
+    };
+
+    const std::array<Case, 6> cases{{
+        {.name = "composite-bloom", .post = {.bloomStrength = 0.8F, .bloomThreshold = 0.5F, .bloomRadius = 14.0F}, .lit = true, .wide = true},
+        {.name = "composite-blur", .post = {.contrast = 1.2F, .blur = 9.0F}},
+        {.name = "composite-lookup", .post = {.colorLut = lookup, .colorLutStrength = 0.8F}, .lit = true},
+        {.name = "composite-split", .post = {.distortion = 18.0F, .chromaticAberration = 6.0F}, .lit = true, .bends = true},
+        {.name = "composite-bend", .post = {.saturation = 0.5F, .distortion = 18.0F}, .bends = true},
+        {.name = "composite-chain", .post = {.vignetteStrength = 0.5F, .distortion = 18.0F, .chromaticAberration = 4.0F, .blur = 3.0F, .bloomStrength = 0.6F, .bloomThreshold = 0.4F, .colorLut = lookup, .colorLutStrength = 0.6F}, .lit = true, .bends = true},
+    }};
+
+    for (const Case& shown : cases) {
+        SCOPED_TRACE(shown.name);
+        // clang-format off
+        expectScene(shown.name, [&shown](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            graphics2d::Renderer2D::CanvasOptions options{.postProcess = shown.post, .clear = math::Color::fromHex(0xFF1B2A41U)};
+            if (shown.lit) {
+                options.ambientLight = math::Color{0.4F, 0.4F, 0.5F, 1.0F};
+            }
+
+            if (shown.wide) {
+                options.highDynamicRange = true;
+                options.toneMapping = graphics2d::Renderer2D::ToneMapping::Agx;
+                options.exposure = 1.3F;
+            }
+
+            renderer.beginTarget(into, topLeft(), options);
+            renderer.drawRect({0.0F, 88.0F, 128.0F, 40.0F}, math::Color::fromHex(0xFF3FA45BU));
+            renderer.drawCircle({40.0F, 48.0F}, 26.0F, math::Color::fromHex(0xFFF5D547U));
+            renderer.drawRect({78.0F, 30.0F, 30.0F, 70.0F}, math::Color::fromHex(0xFFE4572EU));
+            if (shown.bends) {
+                renderer.drawCircle({64.0F, 72.0F}, 20.0F, math::Color::white(), {.distortion = 1.0F});
+            }
+
+            if (shown.lit) {
+                renderer.drawLight({.position = {48.0F, 48.0F}, .radius = 70.0F, .color = math::Color::fromHex(0xFFFFE2A8U), .intensity = 1.6F});
+            }
+        });
+        // clang-format on
+    }
+}
+
+// A lit canvas whose draws take the lights alike while some of them shine by themselves: an unshaded shape, one that lets the lit floor through, a sign with an emission of its own, an additive glow and a multiplying shade over both.
+TEST_P(GpuRenderer2DTest, DrawsShiningShapesOverALitFloor) {
+    // clang-format off
+    expectScene("lighting-emission", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        using Mode = graphics::BlendMode::Type;
+        renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}, .clear = math::Color::fromHex(0xFF406080U)});
+        renderer.drawRect({8.0F, 8.0F, 112.0F, 112.0F}, math::Color::fromHex(0xFFC8C0B0U));
+        renderer.drawCircle({36.0F, 36.0F}, 18.0F, math::Color::fromHex(0xFFF5D547U), {.layer = 1, .unshaded = true});
+        renderer.drawCircle({92.0F, 36.0F}, 18.0F, math::Color::fromHex(0x80E4572EU), {.layer = 1, .unshaded = true});
+        renderer.drawRect({20.0F, 72.0F, 40.0F, 24.0F}, math::Color::fromHex(0xFF3A86FFU), {.layer = 1, .emission = 0.7F});
+        renderer.drawCircle({92.0F, 88.0F}, 20.0F, math::Color::fromHex(0x8060FFC0U), {.layer = 2, .blend = Mode::Additive, .emission = 0.5F});
+        renderer.drawRect({28.0F, 28.0F, 72.0F, 72.0F}, math::Color::fromHex(0xFFB0A0D0U), {.layer = 3, .blend = Mode::Multiply});
+        renderer.drawLight({.position = {64.0F, 64.0F}, .radius = 80.0F, .color = math::Color::fromHex(0xFFFFE2A8U), .intensity = 1.3F});
+    });
+    // clang-format on
+}
+
 // Particles of an emitter with a fixed seed, after a second of simulation, drawn additively.
 TEST_P(GpuRenderer2DTest, DrawsParticles) {
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
