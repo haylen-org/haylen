@@ -46,8 +46,8 @@ function Placement:enter()
     self.footprints = true
     self.map = {entities = {}, missing = {0, 0, 0}}
     self.art = Art()
-    self.tree = assets.texture('sprites/images/tree.png', {filter = 'linear', mipmaps = true})
-    self.places = assets.texture('algorithms/places.png', {filter = 'linear', mipmaps = true})
+    self.tree = assets.texture('sprites/images/tree.png', {mipmaps = true})
+    self.places = assets.texture('algorithms/places.png', {mipmaps = true})
     self.treeOptions = {width = 54, height = 81, pivotY = 1, layer = 0}
     self.houseOptions = {source = {256, 0, 256, 256}, width = 150, height = 150, pivotY = 0.82, layer = 0}
     self.outline = {}

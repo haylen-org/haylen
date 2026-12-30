@@ -37,7 +37,7 @@ end
 
 function Resizable:enter()
     local border = Resizable.border
-    self.slice = graphics2d.newNineSlice(assets.texture('nine-slice/parchment.png', {filter = 'linear'}), {borders = {border, border, border, border}})
+    self.slice = graphics2d.newNineSlice(assets.texture('nine-slice/parchment.png'), {borders = {border, border, border, border}})
     self:loadActions(Resizable.actions)
     self:frame{
         code = Resizable.code,

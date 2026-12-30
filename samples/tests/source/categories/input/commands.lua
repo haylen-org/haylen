@@ -61,7 +61,7 @@ function Commands:enter()
     self:loadActions(kActions)
     self.history = {}
     self.shown, self.age = nil, 0
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
     self.time = 0
     self:frame({
         code = Commands.code,

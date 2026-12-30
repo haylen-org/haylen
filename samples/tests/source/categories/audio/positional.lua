@@ -64,12 +64,11 @@ function Positional:enter()
         {name = 'Woodcutter', kind = 'cutter', x = 320, y = -420},
         {name = 'Hum', kind = 'hum', x = kOrbit, y = 0, voice = audio.play(sounds.get('audio/generated/hum-loop.wav'), {loop = true, volume = 0.5, x = kOrbit, y = 0})},
     }
-    local linear = {filter = 'linear'}
     self.art = {
-        tree = assets.texture('sprites/images/tree.png', linear),
-        walker = assets.texture('sprites/sheets/walker.png', linear),
-        knight = assets.texture('sprites/images/hero.png', linear),
-        orb = assets.texture('sprites/images/bullets.png', linear),
+        tree = assets.texture('sprites/images/tree.png'),
+        walker = assets.texture('sprites/sheets/walker.png'),
+        knight = assets.texture('sprites/images/hero.png'),
+        orb = assets.texture('sprites/images/bullets.png'),
     }
     self.flames = {}
     for index = 1, 2 do

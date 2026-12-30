@@ -16,7 +16,7 @@ function Glow.texture(power, rim)
                 bytes[#bytes + 1] = string.char(255, 255, 255, math.floor(255 * inside + 0.5))
             end
         end
-        Glow.textures[key] = graphics.newTexture(side, side, {pixels = table.concat(bytes), filter = 'linear'})
+        Glow.textures[key] = graphics.newTexture(side, side, {pixels = table.concat(bytes)})
     end
     return Glow.textures[key]
 end

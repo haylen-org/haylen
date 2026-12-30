@@ -164,7 +164,7 @@ function AugmentedReality.shadowTexture()
             bytes[#bytes + 1] = string.char(0, 0, 0, math.floor(fade * fade * 150 + 0.5))
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes)})
 end
 
 function AugmentedReality:openRoom()

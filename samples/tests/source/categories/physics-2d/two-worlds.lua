@@ -84,7 +84,7 @@ function TwoWorlds:enter()
     self.camera.position = {0, 35}
     self.showPath = true
     self.moonPull = TwoWorlds.planets.moon.pull
-    self.pictures = {home = assets.texture(TwoWorlds.planets.home.picture, {filter = 'linear'}), moon = assets.texture(TwoWorlds.planets.moon.picture, {filter = 'linear'})}
+    self.pictures = {home = assets.texture(TwoWorlds.planets.home.picture), moon = assets.texture(TwoWorlds.planets.moon.picture)}
     self.poofs = Burst('explosions/poof', {count = 4, scale = 0.6, layer = 30})
     self.dots = {}
     self.trailStroke = {width = 1, color = '#66FFFFFF', join = 'round', cap = 'round', layer = 1}

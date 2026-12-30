@@ -31,8 +31,8 @@ local kFeet = 248 / 256
 function Players:enter()
     self:loadActions(controls.actions())
     self.document = controls.actions()
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
-    self.icons = {keyboard = assets.texture('input/keyboard.png', {filter = 'linear'}), gamepad = assets.texture('input/gamepad.png', {filter = 'linear'})}
+    self.walker = assets.texture('sprites/sheets/walker.png')
+    self.icons = {keyboard = assets.texture('input/keyboard.png'), gamepad = assets.texture('input/gamepad.png')}
     self.time = 0
     self.seats = {{title = 'Keyboard and touch', user = input.addUser({keyboard = true, mouse = true, virtual = true, virtualPrefix = 'seat.', actions = self.document, owner = self}), joined = true, x = 0, y = 0, facing = 1, moving = false}}
     for pad = 1, kSeats - 1 do

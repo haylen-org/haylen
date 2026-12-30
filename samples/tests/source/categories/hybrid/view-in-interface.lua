@@ -37,7 +37,7 @@ ViewInInterface.actions = {
 }
 
 ViewInInterface.code = [[
-local target = graphics.newRenderTarget(256, 256, {filter = 'linear'})
+local target = graphics.newRenderTarget(256, 256)
 local camera = graphics3d.newCamera({clear = 'depth'})
 graphics.beginCapture(target, {clear = '#FF2A3550'})
 graphics3d.render(world, camera)
@@ -83,7 +83,7 @@ end
 
 -- Makes the render target of the size and gives it to the UI by its name, in place of the one before it.
 function ViewInInterface:makeTarget()
-    self.target = graphics.newRenderTarget(self.size, self.size, {filter = 'linear'})
+    self.target = graphics.newRenderTarget(self.size, self.size)
     ui.addImage('@preview', self.target, {owner = self})
 end
 
@@ -137,7 +137,7 @@ end
 -- The card follows the size of the target, its clear and the tilt of the picture.
 function ViewInInterface:showCode()
     local text = table.concat({
-        string.format("local target = graphics.newRenderTarget(%d, %d, {filter = 'linear'})", self.size, self.size),
+        string.format("local target = graphics.newRenderTarget(%d, %d)", self.size, self.size),
         "local camera = graphics3d.newCamera({clear = 'depth'})",
         string.format("graphics.beginCapture(target, {clear = '%s'})", self.clearsAlpha and ViewInInterface.clear or ViewInInterface.backdrop),
         'graphics3d.render(world, camera)',

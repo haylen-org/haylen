@@ -10,7 +10,7 @@ local ParticleTest = require('categories.particles-2d.particle-test')
 local HighDynamicRange = haylen.class('HighDynamicRange', ParticleTest)
 
 HighDynamicRange.code = [[
-local sun = assets.texture('effects/hdr-sun.hdr', {filter = 'linear'})  -- Linear light up to 16.
+local sun = assets.texture('effects/hdr-sun.hdr')  -- Linear light up to 16.
 graphics2d.beginWorld(camera, {ambientLight = '#FF181C2C', highDynamicRange = graphics2d.hdrLighting(),
     toneMapping = 'agx', exposure = 1, postProcess = {bloomStrength = 0.6, bloomThreshold = 1, bloomRadius = 28}})
 graphics2d.drawShape({320, -40, 240, 80}, {radius = 40, color = '#00000000', borderWidth = 10, borderColor = '#FFFF4FA8', emission = 8})
@@ -34,7 +34,7 @@ HighDynamicRange.signs = {
 
 function HighDynamicRange:init(entry)
     HighDynamicRange.super.init(self, entry)
-    self.sun = assets.texture('effects/hdr-sun.hdr', {filter = 'linear'})
+    self.sun = assets.texture('effects/hdr-sun.hdr')
     self.supported = graphics2d.hdrLighting()
     self.highDynamicRange = self.supported
     self.post = {bloomStrength = 0.6, bloomThreshold = 1, bloomRadius = 28}

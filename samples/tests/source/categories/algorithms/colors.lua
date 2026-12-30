@@ -69,12 +69,12 @@ function Colors:analyze()
         end
     end
     local image = assets.load(path, 'image')
-    self.texture = graphics.newTexture(image, {filter = 'linear'})
+    self.texture = graphics.newTexture(image)
     self.aspect = image.width / image.height
     self.palette = image:palette(self.count)
     self.swatches = image:swatches()
     self.code = image:placeholder({columns = self.columns, rows = self.rows})
-    self.blurred = graphics.newTexture(graphics.decodePlaceholder(self.code, 32, math.max(1, math.floor(32 / self.aspect))), {filter = 'linear'})
+    self.blurred = graphics.newTexture(graphics.decodePlaceholder(self.code, 32, math.max(1, math.floor(32 / self.aspect))))
     self:status(string.format('The placeholder "%s" holds %d characters, and the palette %d colors.', self.code, #self.code, #self.palette))
 end
 

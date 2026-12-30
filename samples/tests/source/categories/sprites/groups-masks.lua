@@ -11,7 +11,7 @@ local Terrain = require('categories.sprites.terrain')
 
 local GroupsMasks = haylen.class('GroupsMasks', SpriteTest)
 
-GroupsMasks.propOptions = {filter = 'linear', mipmaps = true}
+GroupsMasks.propOptions = {mipmaps = true}
 GroupsMasks.columns = 12
 GroupsMasks.rows = 10
 -- The props of the island from the back to the front: a tile of the terrain image or a tall tree of the props image, its place as a share of the map and its height in cells.
@@ -46,7 +46,7 @@ function GroupsMasks:enter()
     self.images = {tree = assets.texture('tiled/tiles/props.png', GroupsMasks.propOptions), terrain = assets.texture('tiled/tiles/terrain.png', GroupsMasks.propOptions)}
     local sky = graphics.newImage(4, 128)
     sky:fillGradient({angle = math.pi / 2, stops = {{0, '#FF4A90D9'}, {0.75, '#FF9ED3F0'}, {1, '#FFF6E2A8'}}})
-    self.sky = graphics.newTexture(sky, {filter = 'linear'})
+    self.sky = graphics.newTexture(sky)
     self.opacity = 0.5
     self.time = 0
     self.layout = GroupsMasks.layouts.landscape

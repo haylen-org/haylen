@@ -3,8 +3,7 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
-local linear = {filter = 'linear'}
-local repeating = {filter = 'linear', wrapU = 'repeat'}
+local repeating = {wrapU = 'repeat'}
 
 local Backdrop = haylen.class('Backdrop')
 
@@ -20,12 +19,12 @@ Backdrop.haze = '#50DCEBF5'
 function Backdrop:init()
     local sky = graphics.newImage(4, 256)
     sky:fillGradient({angle = math.pi / 2, stops = {{0, '#FF5FB4EC'}, {0.75, '#FFAEDDF6'}, {1, '#FFE4F5FB'}}})
-    self.sky = graphics.newTexture(sky, linear)
+    self.sky = graphics.newTexture(sky)
     self.clouds = assets.texture('camera-2d/clouds.png', repeating)
     self.hills = assets.texture('camera-2d/hills.png', repeating)
     self.cloudsDraw = {source = {0, 0, Backdrop.cloudsSize[1], Backdrop.cloudsSize[2]}, width = 0, height = 0, pivotX = 0, pivotY = 1, color = '#E6FFFFFF', layer = -30}
     self.hillsDraw = {source = {0, 0, Backdrop.hillsSize[1], Backdrop.hillsSize[2]}, width = 0, height = 0, pivotX = 0, pivotY = 1, layer = -29}
-    self.ground = assets.texture('camera-2d/ground.png', linear)
+    self.ground = assets.texture('camera-2d/ground.png')
 end
 
 -- Fits a world of `size` around the origin into the play area of a test and puts the line `ground` at `share` of the height the view shows, so a tall play area shows more sky and a wide one more land.

@@ -65,7 +65,7 @@ function Cannon:enter()
     }
     self.camera.position = {0, 80}
     self.angle, self.power = 20, 1300
-    self.barrelTexture = assets.texture('physics-2d/cannon.png', {filter = 'linear'})
+    self.barrelTexture = assets.texture('physics-2d/cannon.png')
     self.flash = Burst('combat/muzzle-flash', {count = 3, scale = 0.7, layer = 30})
     self.impacts = Burst('combat/bullet-impact', {count = 6, scale = 0.6, layer = 30})
     self:build()

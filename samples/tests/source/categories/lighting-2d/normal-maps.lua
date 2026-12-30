@@ -42,7 +42,7 @@ function NormalMaps.generate(height, color, shine)
             normals[index] = string.char(math.floor((nx / length * 0.5 + 0.5) * 255), math.floor((ny / length * 0.5 + 0.5) * 255), math.floor((nz / length * 0.5 + 0.5) * 255), shine(x, y))
         end
     end
-    local options = {filter = 'linear', wrap = 'repeat'}
+    local options = {wrap = 'repeat'}
     options.pixels = table.concat(colors)
     local texture = graphics.newTexture(size, size, options)
     options.pixels = table.concat(normals)

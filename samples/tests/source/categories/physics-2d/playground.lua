@@ -39,7 +39,7 @@ Playground.cardLines = 7
 function Playground:enter()
     self.tool = 'drop'
     self.kind = 'box'
-    self.barrel = assets.texture('physics-2d/cannon.png', {filter = 'linear'})
+    self.barrel = assets.texture('physics-2d/cannon.png')
     self.aim = -0.3
     self.rampShape = Look.newShape(Playground.ramp, 'stone')
     self.cardShape = {radius = 10, color = '#EE2F3352', borderWidth = 2, borderColor = '#FF15172A', layer = 30}

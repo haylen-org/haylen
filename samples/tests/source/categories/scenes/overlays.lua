@@ -82,7 +82,7 @@ function Overlays:init(entry)
     Overlays.super.init(self, entry)
     self.updates = 0
     self.scenery = Scenery()
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
     self.walkers = {}
     for index = 1, 4 do
         self.walkers[index] = {x = -900 + index * 420, speed = 140 + index * 45, time = index * 0.3}

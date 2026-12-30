@@ -25,7 +25,7 @@ EventsTest.logSize = 24
 
 function EventsTest:frame(options)
     self.font = assets.font('text/fonts/lilita-one-regular.ttf')
-    self.icons = assets.texture('events/icons.png', {filter = 'linear'})
+    self.icons = assets.texture('events/icons.png')
     self.iconSources = {}
     for index, name in ipairs(EventsTest.iconNames) do
         local cell = EventsTest.iconCell

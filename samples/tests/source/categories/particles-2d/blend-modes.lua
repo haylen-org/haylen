@@ -31,7 +31,7 @@ function BlendModes:init(entry)
     BlendModes.super.init(self, entry)
     self.festival = Festival()
     self.stone = Cover('stone')
-    self.clouds = assets.texture('camera-2d/clouds.png', {filter = 'linear'})
+    self.clouds = assets.texture('camera-2d/clouds.png')
     self.emitters = {}
     for index, mode in ipairs(BlendModes.modes) do
         local look = mode == 'premultiplied' and BlendModes.premultiplied or BlendModes.straight

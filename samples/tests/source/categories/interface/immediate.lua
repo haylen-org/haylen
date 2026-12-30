@@ -22,7 +22,7 @@ function Immediate:init(toStage, toScreen)
     self.active, self.focus, self.order, self.focusIndex = nil, nil, {}, 1
     self.typed, self.edits = {}, nil
     self.leanX, self.leanY, self.stickX, self.stickY = 0, 0, 0, 0
-    self.slice = graphics2d.newNineSlice(assets.texture('interface/themes/fantasy/atlas.png', {filter = 'linear'}), {source = {324, 144, 360, 120}, borders = {56, 44, 56, 40}})
+    self.slice = graphics2d.newNineSlice(assets.texture('interface/themes/fantasy/atlas.png'), {source = {324, 144, 360, 120}, borders = {56, 44, 56, 40}})
 end
 
 -- Reads the pointer, the wheel and the navigation keys once per frame, before any control draws.

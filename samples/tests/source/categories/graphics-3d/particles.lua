@@ -77,7 +77,7 @@ function Particles.blob(size, billows)
             bytes[#bytes + 1] = string.char(255, 255, 255, math.floor(255 * fade * fade * billow + 0.5))
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes)})
 end
 
 -- Switches the fountain between a steady stream and bursts of sparks every half second.

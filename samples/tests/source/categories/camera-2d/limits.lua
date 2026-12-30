@@ -36,8 +36,8 @@ function Limits:init(entry)
     local across, down = graphics.newImage(64, 4), graphics.newImage(4, 64)
     across:fillGradient({angle = 0, stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
     down:fillGradient({angle = math.pi / 2, stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
-    self.glowAcross = graphics.newTexture(across, {filter = 'linear'})
-    self.glowDown = graphics.newTexture(down, {filter = 'linear'})
+    self.glowAcross = graphics.newTexture(across)
+    self.glowDown = graphics.newTexture(down)
 end
 
 function Limits:enter()

@@ -35,15 +35,15 @@ function Town.flames(atlas, size, rate)
 end
 
 function Town:init()
-    self.scenery = assets.load(Town.atlas, 'spriteAtlas2d', {filter = 'linear'})
-    self.props = assets.texture(Town.propTiles, {filter = 'linear'})
-    self.hills = assets.texture('camera-2d/hills.png', {filter = 'linear', wrapU = 'repeat'})
-    self.ground = assets.texture('camera-2d/ground.png', {filter = 'linear', wrapU = 'repeat'})
+    self.scenery = assets.load(Town.atlas, 'spriteAtlas2d')
+    self.props = assets.texture(Town.propTiles)
+    self.hills = assets.texture('camera-2d/hills.png', {wrapU = 'repeat'})
+    self.ground = assets.texture('camera-2d/ground.png', {wrapU = 'repeat'})
 
     -- A white sky that fades out toward the horizon, which the color of the hour tints over the color of the horizon.
     local fade = graphics.newImage(4, 256)
     fade:fillGradient({angle = math.pi / 2, stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
-    self.fade = graphics.newTexture(fade, {filter = 'linear'})
+    self.fade = graphics.newTexture(fade)
 end
 
 -- Returns the size of a frame of the atlas.

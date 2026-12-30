@@ -127,7 +127,7 @@ function Cape.newSkeleton()
         end
     end
     skins.default.cape = {cape = Cape.mesh(cape, length)}
-    local atlas = assets.load('animation-2d/puppet.json', 'spriteAtlas2d', AnimationTest.linear)
+    local atlas = assets.load('animation-2d/puppet.json', 'spriteAtlas2d')
     return animation2d.newSkeleton({bones = bones, slots = document.slots, skins = skins, ik = document.ik, clips = {walk = document.clips.walk, idle = document.clips.idle}}, atlas)
 end
 

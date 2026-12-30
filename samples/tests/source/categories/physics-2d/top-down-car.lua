@@ -71,9 +71,9 @@ function TopDownCar:enter()
     }
     self.drive = 'rear'
     self.grip = 1400
-    self.racer = assets.texture('physics-2d/race-car.png', {filter = 'linear'})
-    self.asphalt = assets.texture('physics-2d/asphalt.png', {filter = 'linear', wrap = 'repeat'})
-    self.lawn = assets.texture('physics-2d/lawn.png', {filter = 'linear', wrap = 'repeat'})
+    self.racer = assets.texture('physics-2d/race-car.png')
+    self.asphalt = assets.texture('physics-2d/asphalt.png', {wrap = 'repeat'})
+    self.lawn = assets.texture('physics-2d/lawn.png', {wrap = 'repeat'})
     self.lawnSource = {0, 0, 0, 0}
     self.lawnOptions = {width = 0, height = 0, pivotX = 0, pivotY = 0, source = self.lawnSource, layer = -20}
     self:buildGround()

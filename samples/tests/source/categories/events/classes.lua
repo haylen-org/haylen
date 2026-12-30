@@ -102,7 +102,7 @@ function Classes:enter()
     self.meadowShape = function() graphics2d.drawShape(self.meadow, {radius = 18}) end
     self.sheets = {}
     for name, look in pairs(kLooks) do
-        self.sheets[name] = assets.texture(look.sheet, {filter = 'linear'})
+        self.sheets[name] = assets.texture(look.sheet)
     end
     self:frame({
         hint = 'Spawn units and run the checks. Walkers pace the ground, flyers bob in the air, and the dragon does both.',

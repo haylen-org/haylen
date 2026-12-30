@@ -41,7 +41,7 @@ tree:writeTransforms(moving, transforms)  -- Tanks, wheels, barrels and pennants
 local drawn, culled = tree:draw()  -- One call that culls and batches every node.
 local copy = tree:load(tank:save())]]
 
-assets.defineGroups({groups = {nodes = {'nodes-2d/', {path = 'tiled/tiles/terrain.png', options = {filter = 'linear'}}, {path = 'tiled/tiles/transitions.png', options = {filter = 'linear'}}}}})
+assets.defineGroups({groups = {nodes = {'nodes-2d/', 'tiled/tiles/terrain.png', 'tiled/tiles/transitions.png'}}})
 
 -- Spreads the slots of a lane in the order that keeps the tanks farthest apart: halves, then quarters, then eighths.
 function NodeTree.slotOrder()
@@ -114,10 +114,10 @@ end
 -- The meadow is a layer of grass with a few flowers, and the roads are a second layer of the corner tiles of a path, so their edges wander into the grass.
 function NodeTree:buildGround()
     local cell = NodeTree.cell
-    self.grass = graphics2d.newTileLayer(assets.texture('tiled/tiles/terrain.png', {filter = 'linear'}), {cellWidth = cell, cellHeight = cell})
+    self.grass = graphics2d.newTileLayer(assets.texture('tiled/tiles/terrain.png'), {cellWidth = cell, cellHeight = cell})
     self.grass:defineFrame(1, {source = NodeTree.grass, width = cell, height = cell})
     self.grass:defineFrame(2, {source = NodeTree.flowers, width = cell, height = cell})
-    self.roads = graphics2d.newTileLayer(assets.texture('tiled/tiles/transitions.png', {filter = 'linear'}), {cellWidth = cell, cellHeight = cell})
+    self.roads = graphics2d.newTileLayer(assets.texture('tiled/tiles/transitions.png'), {cellWidth = cell, cellHeight = cell})
     self.roads:defineFrame(1, {source = NodeTree.roadTop, width = cell, height = cell})
     self.roads:defineFrame(2, {source = NodeTree.roadBottom, width = cell, height = cell})
 

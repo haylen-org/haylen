@@ -581,7 +581,7 @@ function OrbitView.backdropTexture()
     if not OrbitView.backdropImage then
         local sweep = graphics.newImage(4, 256)
         sweep:fillGradient({angle = math.pi / 2, stops = OrbitView.backdropLight})
-        OrbitView.backdropImage = graphics.newTexture(sweep, {filter = 'linear'})
+        OrbitView.backdropImage = graphics.newTexture(sweep)
     end
     return OrbitView.backdropImage
 end

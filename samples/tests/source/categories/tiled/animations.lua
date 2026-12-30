@@ -9,7 +9,7 @@ local MapTest = require('categories.tiled.map-test')
 local Animations = haylen.class('Animations', MapTest)
 
 Animations.code = [[
-local map = tiled.newMap(assets.load('tiled/maps/animations.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/animations.tmj', nil))
 local renderer = graphics2d.newTileMapRenderer(map)
 renderer:update(dt * speed)  -- Advances the time of every animated tile.
 local info = map:tileInfo(map:tile('ground', column, row))

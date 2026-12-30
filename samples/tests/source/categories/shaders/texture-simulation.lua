@@ -11,7 +11,7 @@ local TextureSimulation = haylen.class('TextureSimulation', ShaderTest)
 TextureSimulation.code = [[
 local pool = graphics.newTextureSimulation(assets.shader('shaders/ripples.shader'), {
     width = 243, height = 178, uniforms = {motion = {0.9, 0.994}},
-    states = {height = {format = 'rgba16Float', filter = 'linear'}, velocity = {format = 'rgba16Float'}},
+    states = {height = {format = 'rgba16Float'}, velocity = {format = 'rgba16Float'}},
 })
 pool:set('drop', {x, y, 3, 0.25})  -- A drop at a texel of the pool.
 pool:step({programs = {velocity = 'velocity'}})
@@ -37,7 +37,7 @@ function TextureSimulation:init(entry)
     local shader = assets.shader('shaders/ripples.shader')
     local made, simulation = pcall(graphics.newTextureSimulation, shader, {
         width = self.columns, height = self.rows, uniforms = {motion = {0.9, 0.994}},
-        states = {height = {format = 'rgba16Float', filter = 'linear'}, velocity = {format = 'rgba16Float', filter = 'linear'}},
+        states = {height = {format = 'rgba16Float'}, velocity = {format = 'rgba16Float'}},
     })
     if not made then
         self.refusal = simulation.message

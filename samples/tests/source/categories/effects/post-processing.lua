@@ -13,7 +13,7 @@ local Scenery = require('categories.effects.scenery')
 local PostProcessing = haylen.class('PostProcessing', ParticleTest)
 
 PostProcessing.code = [[
-local lut = graphics.newTexture(256, 16, {pixels = strip, filter = 'linear'})  -- One 16 by 16 cell per step of blue.
+local lut = graphics.newTexture(256, 16, {pixels = strip})  -- One 16 by 16 cell per step of blue.
 graphics2d.beginWorld(camera, {postProcess = {
     bloomStrength = 0.7, bloomThreshold = 0.75, bloomRadius = 20, vignetteStrength = 0.3,
     saturation = 1.2, colorLut = lut, colorLutStrength = 0.8, chromaticAberration = 3,
@@ -67,7 +67,7 @@ function PostProcessing.lut(grade)
             end
         end
     end
-    return graphics.newTexture(steps * steps, steps, {pixels = table.concat(pixels), filter = 'linear'})
+    return graphics.newTexture(steps * steps, steps, {pixels = table.concat(pixels)})
 end
 
 function PostProcessing.newSystem(name)
@@ -77,9 +77,9 @@ end
 function PostProcessing:init(entry)
     PostProcessing.super.init(self, entry)
     self.scenery = Scenery()
-    self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
+    self.knight = assets.texture('sprites/images/hero.png')
     self.wood = Campfire('embers', 256)
-    self.torchImage = assets.texture('effects/torch.png', {filter = 'linear'})
+    self.torchImage = assets.texture('effects/torch.png')
     self.luts = {}
     for _, grade in ipairs(PostProcessing.grades) do
         if grade.grade then

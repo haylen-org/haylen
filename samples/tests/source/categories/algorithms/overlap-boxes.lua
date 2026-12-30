@@ -43,7 +43,7 @@ function OverlapBoxes:enter()
     self.floor = Cover('planks')
     self.sheets = {}
     for team, rule in ipairs(kTeams) do
-        self.sheets[team] = assets.texture(rule.sheet, {filter = 'linear'})
+        self.sheets[team] = assets.texture(rule.sheet)
     end
     self.order = {source = nil, width = 117, height = 97, pivotY = 0.988, flipHorizontal = false, flash = {1, 1, 1, 0}, layer = 0}
     self.world = spatial2d.newOverlapWorld({kinds = {'body', 'hit'}, cellSize = 160})

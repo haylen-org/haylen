@@ -32,9 +32,9 @@ graphics2d.addDebugDrawer('centers', function(kind) graphics2d.drawCircle(x, y, 
 debugging.setStatsMode('full')  -- The overlay lists the scenes and the drawings.]]
 
 function DebugDrawings:enter()
-    self.crate = assets.texture('physics-2d/crate.png', {filter = 'linear'})
-    self.barrel = assets.texture('physics-2d/barrel.png', {filter = 'linear'})
-    self.coin = assets.texture('physics-2d/coin.png', {filter = 'linear'})
+    self.crate = assets.texture('physics-2d/crate.png')
+    self.barrel = assets.texture('physics-2d/barrel.png')
+    self.coin = assets.texture('physics-2d/coin.png')
     self.results = Results(self.entry.code)
     self.drawings = debugging.drawings()
     self.mode = debugging.statsMode()

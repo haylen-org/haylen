@@ -54,8 +54,8 @@ function NavMesh:enter()
     self.art = Art()
     self.lawn, self.hedge = Cover('lawn'), Cover('hedge')
     self.hedge:addOutlines(m.polygon.subtract(Cover.rounded(kYard, 4), kBoundary))
-    self.roofs = assets.texture('tiled/tiles/roofs.png', {filter = 'linear', mipmaps = true})
-    self.crate = assets.texture('physics-2d/crate.png', {filter = 'linear', mipmaps = true})
+    self.roofs = assets.texture('tiled/tiles/roofs.png', {mipmaps = true})
+    self.crate = assets.texture('physics-2d/crate.png', {mipmaps = true})
     self.agent = {x = -680, y = -340, facing = 1}
     self.ring = {}
     self:build()

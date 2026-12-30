@@ -23,15 +23,15 @@ Scenery.nightTint = '#FF5C6A9E'
 Scenery.starCount = 70
 
 function Scenery:init()
-    local linear, repeating = {filter = 'linear'}, {filter = 'linear', wrapU = 'repeat'}
-    self.clouds = assets.texture('camera-2d/clouds.png', linear)
+    local repeating = {wrapU = 'repeat'}
+    self.clouds = assets.texture('camera-2d/clouds.png')
     self.mountains = assets.texture('camera-2d/mountains.png', repeating)
     self.hills = assets.texture('camera-2d/hills.png', repeating)
-    self.grass = assets.texture('camera-2d/grass.png', linear)
-    self.earthStrip = assets.texture('camera-2d/ground.png', linear)
-    self.tree = assets.texture('sprites/images/tree.png', linear)
-    self.sunImage = assets.texture('effects/sun.png', linear)
-    self.moonImage = assets.texture('effects/moon.png', linear)
+    self.grass = assets.texture('camera-2d/grass.png')
+    self.earthStrip = assets.texture('camera-2d/ground.png')
+    self.tree = assets.texture('sprites/images/tree.png')
+    self.sunImage = assets.texture('effects/sun.png')
+    self.moonImage = assets.texture('effects/moon.png')
     self.time = 0
     -- The stars keep their places, picked once from a small generator of their own.
     self.stars = {}

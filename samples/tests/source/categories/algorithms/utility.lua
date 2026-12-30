@@ -73,7 +73,7 @@ function Utility:enter()
         focus = 'hungry',
     }
     self.art = Art()
-    self.places = assets.texture('algorithms/places.png', {filter = 'linear', mipmaps = true})
+    self.places = assets.texture('algorithms/places.png', {mipmaps = true})
     self.grass = {source = self.art.sources.grass, width = 256, height = 256, pivotX = 0, pivotY = 0, layer = -10}
     self.random = m.random(103)
     self.brain = Utility.selector()

@@ -130,7 +130,7 @@ end
 
 -- The properties of the sprite of a part of an image at the share of its painted size.
 function CrittersByHand.sprite(texture, kind)
-    return {texture = CrittersByHand.textures[texture], filter = 'linear', source = kind.source, size = {kind.source[3] * kind.scale, kind.source[4] * kind.scale}}
+    return {texture = CrittersByHand.textures[texture], source = kind.source, size = {kind.source[3] * kind.scale, kind.source[4] * kind.scale}}
 end
 
 -- Adds a critter that hears the pointers with the options of its component `pointer2d`, that the pointer outlines and that a press brings over the others.

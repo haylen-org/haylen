@@ -25,7 +25,7 @@ end
 
 -- Returns an icon of the fantasy theme, such as `coin`, `gem`, `star`, `heart`, `potion`, `key` or `shield`, painted in high definition.
 function TweenTest.icon(name)
-    return assets.texture('interface/themes/fantasy/icons/' .. name .. '.png', {filter = 'linear'})
+    return assets.texture('interface/themes/fantasy/icons/' .. name .. '.png')
 end
 
 -- Splits the area into `count` lanes no taller than `laneHeight`, centered on its height, and returns their rectangles, top to bottom, with the room of the labels on their left, `labelWidth` wide unless `label` says otherwise.

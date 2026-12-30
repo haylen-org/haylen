@@ -55,11 +55,11 @@ function Planets:enter()
         focus = 'dock',
     }
     self.dockSpeed, self.showFields = 1, true
-    self.ship = assets.texture('physics-2d/ship.png', {filter = 'linear'})
-    self.moon = assets.texture('physics-2d/planet-ice.png', {filter = 'linear'})
+    self.ship = assets.texture('physics-2d/ship.png')
+    self.moon = assets.texture('physics-2d/planet-ice.png')
     self.pictures = {}
     for index, spec in ipairs(Planets.worlds) do
-        self.pictures[index] = assets.texture(spec.picture, {filter = 'linear'})
+        self.pictures[index] = assets.texture(spec.picture)
     end
     self.glow = Scenery.glow()
     self.blasts = Burst('explosions/explosion-small', {count = 4, scale = 0.45, layer = 30})

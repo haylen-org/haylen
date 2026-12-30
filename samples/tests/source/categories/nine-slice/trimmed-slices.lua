@@ -17,7 +17,7 @@ local slice = atlas:slice('card')  -- Bounds 16, 16, 96 by 96 on a frame trimmed
 local frame = atlas:frame('card')  -- The pixels the slice must read: frame.source.]]
 
 function TrimmedSlices:enter()
-    self.atlas = assets.load('nine-slice/cards.json', 'spriteAtlas2d', {filter = 'linear'})
+    self.atlas = assets.load('nine-slice/cards.json', 'spriteAtlas2d')
     self.fromAtlas = self.atlas:slice('card')
     self.frameOfCard = self.atlas:frame('card')
     local source = self.frameOfCard.source

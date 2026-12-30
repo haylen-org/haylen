@@ -38,7 +38,7 @@ function MovingEmitters:init(entry)
     self.festival = Festival()
     self.planetTextures = {}
     for index, planet in ipairs(MovingEmitters.planets) do
-        self.planetTextures[index] = assets.texture('physics-2d/planet-' .. planet.name .. '.png', {filter = 'linear', mipmaps = true})
+        self.planetTextures[index] = assets.texture('physics-2d/planet-' .. planet.name .. '.png', {mipmaps = true})
     end
     self.inherit = 0.8
     self.scale = 1

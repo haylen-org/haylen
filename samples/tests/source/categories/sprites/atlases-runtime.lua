@@ -32,9 +32,9 @@ RuntimeAtlases.layouts = {
 RuntimeAtlases.code = [[
 local builder = animation2d.newAtlasBuilder()
 builder:add('hero', assets.loadAsync('sprites/images/hero.png', 'image'):await())
-local atlas = builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}):await()
+local atlas = builder:buildAsync({padding = 4, extrude = 2}):await()
 badge = badge:blitAsync(hero, 74, 46, {blend = true}):await()  -- Composed on the task pool.
-graphics.newTexture(paper, {filter = 'linear', mipmaps = true})]]
+graphics.newTexture(paper, {mipmaps = true})]]
 
 -- Graph paper with thin lines every 4 pixels and bold ones every 32, whose fine lines break into stripes and moiré when drawn small without mipmaps.
 function RuntimeAtlases.paper()
@@ -69,8 +69,8 @@ function RuntimeAtlases:enter()
         self.textures[index] = SpriteTest.texture('images/' .. name .. '.png')
     end
     local paper = RuntimeAtlases.paper()
-    self.plain = graphics.newTexture(paper, {filter = 'linear'})
-    self.mipmapped = graphics.newTexture(paper, {filter = 'linear', mipmaps = true})
+    self.plain = graphics.newTexture(paper)
+    self.mipmapped = graphics.newTexture(paper, {mipmaps = true})
     self.time = 0
     self.layout = RuntimeAtlases.layouts.landscape
 
@@ -101,7 +101,7 @@ function RuntimeAtlases:enter()
             images[name] = assets.loadAsync('sprites/images/' .. name .. '.png', 'image'):await()
             builder:add(name, images[name])
         end
-        self.packedAtlas = builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}):await()
+        self.packedAtlas = builder:buildAsync({padding = 4, extrude = 2}):await()
 
         local parts = assets.loadAsync('sprites/images/badge-parts.png', 'image'):await()
         local badge = graphics.newImage(340, 350)
@@ -109,7 +109,7 @@ function RuntimeAtlases:enter()
         badge = badge:blitAsync(images.hero, 74, 46, {blend = true}):await()
         badge = badge:blitAsync(parts, 8, 251, {source = RuntimeAtlases.ribbon, blend = true}):await()
         badge:bleed()
-        self.badge = graphics.newTexture(badge, {filter = 'linear', mipmaps = true})
+        self.badge = graphics.newTexture(badge, {mipmaps = true})
     end, {owner = self})
 end
 

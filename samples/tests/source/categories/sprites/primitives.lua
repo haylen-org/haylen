@@ -47,7 +47,7 @@ function Primitives:enter()
     self.hero = SpriteTest.texture('images/hero.png')
     local gradient = graphics.newImage(8, 128)
     gradient:fillGradient({angle = math.pi / 2, stops = {{0, '#FF3A4E8C'}, {0.55, '#FF233056'}, {1, '#FF141A2E'}}})
-    self.gradient = graphics.newTexture(gradient, {filter = 'linear'})
+    self.gradient = graphics.newTexture(gradient)
     self.titles = {}
     for index, name in ipairs(Primitives.names) do
         self.titles[index] = '[code]' .. name .. '[/code]'

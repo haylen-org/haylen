@@ -47,7 +47,7 @@ function Engine:enter()
     self.snapshot = settings.snapshot()
     settings.start(self)
     self.landscape = self.landscape or Landscape()
-    self.bunny = self.bunny or assets.texture('sprites/images/bunny.png', {filter = 'linear'})
+    self.bunny = self.bunny or assets.texture('sprites/images/bunny.png')
     local rows = {}
     for _, bus in ipairs(settings.buses) do
         rows[#rows + 1] = ui.row{gap = 16,

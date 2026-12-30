@@ -40,7 +40,7 @@ function Debug:init(entry)
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', dragHorizontal = true, dragVertical = true, dragMargins = {0.4, 0.3, 0.4, 0.3}, lookAheadTime = 0.2})
     self.rig:snapTo(self.walker.x, self.walker.y)
     local bounds = World.bounds
-    self.target = graphics.newRenderTarget(bounds.width * Debug.zoom, bounds.height * Debug.zoom, {filter = 'linear'})
+    self.target = graphics.newRenderTarget(bounds.width * Debug.zoom, bounds.height * Debug.zoom)
     self.overview = graphics2d.newCamera({zoom = {Debug.zoom, Debug.zoom}, position = {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2}})
     self.onMain = false
 end

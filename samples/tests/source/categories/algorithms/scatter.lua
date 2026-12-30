@@ -46,8 +46,8 @@ function Scatter:enter()
     self.options = {method = 'poisson', density = 1, exclude = true, biomes = true, seed = 1}
     self.points = {}
     self.art = Art()
-    self.tree = assets.texture('sprites/images/tree.png', {filter = 'linear', mipmaps = true})
-    self.places = assets.texture('algorithms/places.png', {filter = 'linear', mipmaps = true})
+    self.tree = assets.texture('sprites/images/tree.png', {mipmaps = true})
+    self.places = assets.texture('algorithms/places.png', {mipmaps = true})
     self.treeOptions = {width = 0, height = 0, pivotY = 1, layer = 0}
     self.islandStroke = {}
     for _, point in ipairs(kIsland) do

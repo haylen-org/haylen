@@ -70,7 +70,7 @@ function WorldMap:generate()
         local world = job.promise:await()
         if world then
             world.milliseconds = (haylen.elapsed() - started) * 1000
-            world.texture = graphics.newTexture(WorldMap.columns, WorldMap.rows, {pixels = world.pixels, filter = 'linear'})
+            world.texture = graphics.newTexture(WorldMap.columns, WorldMap.rows, {pixels = world.pixels})
             world.pixels = nil
             self.world = world
             self:log('World %d: %d%% land, %d rivers, %d towns, ready in %.0f ms.', options.seed, world.land, #world.rivers, #world.towns, world.milliseconds)

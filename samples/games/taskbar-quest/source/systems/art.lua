@@ -7,7 +7,7 @@ local art = {}
 art.heroClips = {'idle', 'walk', 'attack', 'hurt', 'fall', 'rest', 'rise'}
 
 function art.loadHero()
-    local atlas = assets.load('images/hero.json', 'spriteAtlas2d', {filter = 'linear'})
+    local atlas = assets.load('images/hero.json', 'spriteAtlas2d')
     local clips = {}
     for _, name in ipairs(art.heroClips) do
         clips[name] = atlas:animation(name)
@@ -16,7 +16,7 @@ function art.loadHero()
 end
 
 function art.load()
-    local atlas = assets.load('images/quest.json', 'spriteAtlas2d', {filter = 'linear'})
+    local atlas = assets.load('images/quest.json', 'spriteAtlas2d')
     local texture = atlas.texture
     return {
         texture = texture,

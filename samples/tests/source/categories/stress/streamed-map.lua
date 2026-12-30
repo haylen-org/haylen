@@ -39,7 +39,7 @@ StreamedMap.actions = {actions = {
 }}
 
 function StreamedMap:enter()
-    self.atlas = assets.texture('stress/terrain/terrain.png', {filter = 'linear'})
+    self.atlas = assets.texture('stress/terrain/terrain.png')
     self.startedBudget = jobs.budget()
     jobs.setBudget(StreamedMap.startBudget / 1000)
     self.chunks = Chunks.new(self, self.atlas, StreamedMap.firstSeed)

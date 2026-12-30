@@ -53,8 +53,6 @@ function Decals.paint(pixel, options)
             image:setPixel(column, row, {r = r, g = g, b = b, a = a})
         end
     end
-    options = options or {}
-    options.filter = 'linear'
     return graphics.newTexture(image, options)
 end
 

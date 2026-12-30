@@ -6,7 +6,6 @@ local graphics2d = require('haylen.graphics2d')
 local art = {}
 
 -- The art is painted in high definition, so every image is smoothed when the screen scales it.
-art.options = {filter = 'linear'}
 
 -- How large each character is drawn and where the ground is in its frames, as a fraction of the frame height.
 local characters = {
@@ -42,10 +41,10 @@ function art.pack()
     end
     local builder = animation2d.newAtlasBuilder()
     for _, path in ipairs(packedAtlases) do
-        local atlas = art.awaited(assets.loadAsync(path .. '.json', 'spriteAtlas2d', art.options))
+        local atlas = art.awaited(assets.loadAsync(path .. '.json', 'spriteAtlas2d'))
         builder:addAtlas(path .. '/', atlas, art.awaited(assets.loadAsync(path .. '.png', 'image')))
     end
-    packed = art.awaited(builder:buildAsync({padding = 4, extrude = 2, filter = 'linear'}))
+    packed = art.awaited(builder:buildAsync({padding = 4, extrude = 2}))
     assets.releaseUnused()
 end
 
@@ -57,7 +56,7 @@ function art.atlas(path)
 end
 
 function art.texture(path)
-    return assets.texture(path, art.options)
+    return assets.texture(path)
 end
 
 function art.props()

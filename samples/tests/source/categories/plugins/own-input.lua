@@ -46,15 +46,14 @@ end, {owner = self})
 input.addGlyphSet(function(request) return pictures[request.binding] end, {owner = self})]]
 
 function OwnInput:enter()
-    local linear = {filter = 'linear', mipmaps = true}
     -- The strips repeat across alone, since their smaller copies would otherwise mix their bottom row into their top edge.
-    local strip = {filter = 'linear', wrapU = 'repeat'}
+    local strip = {wrapU = 'repeat'}
     self.clouds, self.mountains = assets.texture('camera-2d/clouds.png', strip), assets.texture('camera-2d/mountains.png', strip)
     self.hills, self.grass = assets.texture('camera-2d/hills.png', strip), assets.texture('camera-2d/ground.png', strip)
-    self.tower, self.sail = assets.texture('plugins/windmill-tower.png', linear), assets.texture('plugins/windmill-sail.png', linear)
+    self.tower, self.sail = assets.texture('plugins/windmill-tower.png'), assets.texture('plugins/windmill-sail.png')
     local air = graphics.newImage(4, 256)
     air:fillGradient({angle = math.pi / 2, colors = OwnInput.sky})
-    self.air = graphics.newTexture(air, {filter = 'linear'})
+    self.air = graphics.newTexture(air)
     self.props = Props()
     self.time = 0
     self.angle, self.speed = 0, 1

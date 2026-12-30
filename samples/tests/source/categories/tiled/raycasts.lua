@@ -38,7 +38,7 @@ function Raycasts:enter()
         focus = 'mode',
     }
     self.mode, self.waterBlocks, self.fencesBlock = 'single', false, true
-    self.rope = assets.texture('sprites/images/rope.png', {filter = 'linear', wrap = 'repeat'})
+    self.rope = assets.texture('sprites/images/rope.png', {wrap = 'repeat'})
     self.eye = {bounds.width * 0.42, bounds.height * 0.55}
     self.objects = self.map:objects('obstacles')
     self.camera:snapTo(bounds.width / 2, bounds.height / 2)

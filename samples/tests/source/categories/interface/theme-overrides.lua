@@ -23,9 +23,9 @@ ThemeOverrides.cursors = {'pointingHand', 'iBeam', 'crosshair', 'resizeHorizonta
 -- The short names the cursor buttons show.
 ThemeOverrides.cursorNames = {pointingHand = 'Hand', iBeam = 'Text', crosshair = 'Crosshair', resizeHorizontal = 'Resize', resizeAll = 'Move', notAllowed = 'Blocked'}
 -- The primary button of the fantasy atlas, which the painted button takes in place of the surfaces of its theme.
-ThemeOverrides.painted = {image = 'interface/themes/fantasy/atlas.png', source = {0, 392, 360, 120}, slice = {44, 56, 40, 56}, scale = 0.6, filter = 'linear'}
-ThemeOverrides.paintedHover = {image = 'interface/themes/fantasy/atlas.png', source = {0, 392, 360, 120}, slice = {44, 56, 40, 56}, scale = 0.6, filter = 'linear', tint = '#FFE4EEFF'}
-ThemeOverrides.paintedPressed = {image = 'interface/themes/fantasy/atlas.png', source = {364, 392, 360, 120}, slice = {44, 56, 40, 56}, scale = 0.6, filter = 'linear'}
+ThemeOverrides.painted = {image = 'interface/themes/fantasy/atlas.png', source = {0, 392, 360, 120}, slice = {44, 56, 40, 56}, scale = 0.6}
+ThemeOverrides.paintedHover = {image = 'interface/themes/fantasy/atlas.png', source = {0, 392, 360, 120}, slice = {44, 56, 40, 56}, scale = 0.6, tint = '#FFE4EEFF'}
+ThemeOverrides.paintedPressed = {image = 'interface/themes/fantasy/atlas.png', source = {364, 392, 360, 120}, slice = {44, 56, 40, 56}, scale = 0.6}
 
 function ThemeOverrides:init(entry)
     ThemeOverrides.super.init(self, entry)

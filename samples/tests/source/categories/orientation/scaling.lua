@@ -32,9 +32,9 @@ function Scaling:init(entry)
     Scaling.super.init(self, entry)
     self.policy = viewport.scaling()
     self.screen = Scaling.screens[2]
-    self.scenery = assets.texture('interface/images/landscape.png', {filter = 'linear'})
-    self.heart = assets.texture('interface/themes/fantasy/icons/heart.png', {filter = 'linear'})
-    self.coin = assets.texture('interface/themes/fantasy/icons/coin.png', {filter = 'linear'})
+    self.scenery = assets.texture('interface/images/landscape.png')
+    self.heart = assets.texture('interface/themes/fantasy/icons/heart.png')
+    self.coin = assets.texture('interface/themes/fantasy/icons/coin.png')
 end
 
 function Scaling:enter()

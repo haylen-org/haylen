@@ -54,7 +54,7 @@ end
 function Crowd.shadow()
     local image = graphics.newImage(64, 64)
     image:fillGradient({kind = 'radial', stops = {{0, '#70203018'}, {0.6, '#40203018'}, {1, '#00203018'}}})
-    return graphics.newTexture(image, {filter = 'linear'})
+    return graphics.newTexture(image)
 end
 
 -- Lays the crowd out in staggered rows that keep the shape of the play area, with the last row centered under the others, each fighter a little off its place so the crowd never reads as a grid.

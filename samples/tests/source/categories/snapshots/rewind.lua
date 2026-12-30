@@ -70,7 +70,7 @@ snapshots.restore(self.step - 180)  -- Three seconds back, into the same tables.
 
 function Rewind:enter()
     self:loadActions(Rewind.actions)
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
     self.backdrop = Backdrop()
     for side, path in pairs(Rewind.arrows) do
         ui.addImage('@rewind-' .. side, graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="' .. path .. '" fill="#FFFFFF" stroke="#15172A" stroke-width="4" stroke-linejoin="round"/></svg>'), {owner = self})

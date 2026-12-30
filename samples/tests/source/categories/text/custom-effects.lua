@@ -13,7 +13,7 @@ local CustomEffects = haylen.class('CustomEffects', TextTest)
 CustomEffects.code = [[
 text.addEffect('bounce', {stagger = 0.08, keys = {
     {time = 0, ease = 'sineOut'}, {time = 0.3, offsetY = -20, ease = 'sineIn'}, {time = 0.6}, {time = 1.2}}}, {owner = self})
-text.addIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
+text.addIcon('coin', assets.texture('text/coin.png'), {owner = self})
 local line = text.newRichText('[bounce]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
 
 -- The text starts this far below its tag, and the tag and the text take this much height together.
@@ -110,8 +110,8 @@ function CustomEffects:init(entry)
     for _, name in ipairs({'ghost', 'bounce', 'glitch', 'heartbeat', 'drop', 'blink', 'sparkle'}) do
         text.addEffect(name, CustomEffects[name], {owner = self})
     end
-    text.addIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
-    text.addIcon('heart', assets.texture('text/heart.png', {filter = 'linear'}), {owner = self})
+    text.addIcon('coin', assets.texture('text/coin.png'), {owner = self})
+    text.addIcon('heart', assets.texture('text/heart.png'), {owner = self})
 
     local family = fonts.family('lilita')
     self.mono = fonts.load('mono')

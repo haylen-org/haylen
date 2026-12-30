@@ -43,8 +43,8 @@ function Strokes:enter()
         self.widths[index] = 3 + math.sin(share * math.pi) * 34
     end
     -- The rope repeats its texture along its length, which takes a texture that wraps.
-    self.rope = assets.texture('sprites/images/rope.png', {filter = 'linear', wrap = 'repeat', mipmaps = true})
-    self.terrain = assets.texture('tiled/tiles/terrain.png', {filter = 'linear', mipmaps = true})
+    self.rope = assets.texture('sprites/images/rope.png', {wrap = 'repeat', mipmaps = true})
+    self.terrain = assets.texture('tiled/tiles/terrain.png', {mipmaps = true})
     local tree = SpriteTest.texture('images/tree.png')
     self.treeWidth, self.treeHeight = tree.width, tree.height
     self.tree = graphics2d.newGridMesh(tree, 12, 12, {x = 0, y = 0, width = tree.width, height = tree.height})

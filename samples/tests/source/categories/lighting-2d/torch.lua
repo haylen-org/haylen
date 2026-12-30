@@ -123,7 +123,7 @@ function Torch:addProp(name, prop)
         points[#points + 1] = {flat[index], flat[index + 1]}
     end
     self.tree:add({name = name, x = prop.x, y = prop.y, layer = 2, components = {
-        sprite2d = {texture = Room.tileset, filter = 'linear', source = Room.sources[prop.kind], size = {size, size}},
+        sprite2d = {texture = Room.tileset, source = Room.sources[prop.kind], size = {size, size}},
         occluder2d = {points = points, cull = 'counterClockwise'},
     }})
 end
@@ -139,7 +139,7 @@ function Torch:addHero()
     local start = Torch.round[#Torch.round]
     self.hero = self.tree:add({name = 'hero', x = start[1], y = start[2], scaleX = Torch.scale, scaleY = Torch.scale, layer = 5, components = {skeleton2d = {}, animator2d = {}}})
     self.animator = animation2d.animator(self.hero:component('animator2d'))
-    self.animator.skeleton = assets.load('animation-2d/puppet.skeleton2d', 'skeleton2d', {filter = 'linear', mipmaps = true})
+    self.animator.skeleton = assets.load('animation-2d/puppet.skeleton2d', 'skeleton2d', {mipmaps = true})
     self.animator.speed = Torch.speed / (Torch.stride * Torch.scale)
     self.animator:addLayer('flap', {clip = 'flap'})
     self.gait = animation.newStateGraph(Torch.gait):newPlayer(self.animator)
@@ -148,11 +148,11 @@ function Torch:addHero()
     self.animator.pose:setAttachment('frontHand', 'fist')
 
     self.torch = self.hero:add({name = 'torch', x = Torch.grip[1], y = Torch.grip[2], layer = 1, components = {
-        sprite2d = {texture = 'lighting-2d/scenery.png', filter = 'linear', source = {1807, 4, 109, 312}, size = {28, 80}, pivot = {0.5, 0.6}},
+        sprite2d = {texture = 'lighting-2d/scenery.png', source = {1807, 4, 109, 312}, size = {28, 80}, pivot = {0.5, 0.6}},
         light2d = {radius = Torch.radius, color = '#FFFFB060', intensity = Torch.light, castsShadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1},
     }})
     self.light = self.torch:component('light2d')
-    local effects = assets.load(Town.effects, 'spriteAtlas2d', {filter = 'linear'})
+    local effects = assets.load(Town.effects, 'spriteAtlas2d')
     local flames = Town.flames(effects, 34, 22)
     flames.layer = 1
     particles2d.setEmitter(self.torch:add({name = 'flames', y = -44, components = {particles2d = {}}}):component('particles2d'), flames)

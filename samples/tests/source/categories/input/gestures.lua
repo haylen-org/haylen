@@ -43,7 +43,7 @@ function Gestures:enter()
     self.angle, self.baseAngle = 0, 0
     self.offsetX, self.offsetY, self.baseX, self.baseY = 0, 0, 0, 0
     self.journal = Journal(30)
-    self.picture = assets.texture('interface/images/landscape.png', {filter = 'linear'})
+    self.picture = assets.texture('interface/images/landscape.png')
 
     local controls = {}
     for _, setting in ipairs(kSettings) do

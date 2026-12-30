@@ -41,7 +41,7 @@ function LoadTime:uniforms(name)
     local values = {
         blur = {direction = {texel[1], 0}, radius = 16},
         crt = {curvature = 0.12, scanlines = 0.3, split = 0.004},
-        dissolve = {amount = 0.45, edge_color = '#FFFFB347', edge_width = 0.1, noise_scale = 1, noise_texture = assets.texture('shaders/images/noise.png', {filter = 'linear', wrap = 'repeat'})},
+        dissolve = {amount = 0.45, edge_color = '#FFFFB347', edge_width = 0.1, noise_scale = 1, noise_texture = assets.texture('shaders/images/noise.png', {wrap = 'repeat'})},
         flash = {flash_color = '#FFFFFFFF', amount = 0.6},
         grading = {shadows = '#FF2A6A80', highlights = '#FFFFB070', strength = 0.9, contrast = 1.2},
         hologram = {tint = '#FF9CF6FF', lines = 1.2, texel = texel},
@@ -49,7 +49,7 @@ function LoadTime:uniforms(name)
         palette = {source_colors = LoadTime.colors({'#FF2F7FE0', '#FF5DBB3A', '#FFFFFFFF', '#FF000000'}), target_colors = LoadTime.colors({'#FFC04CE0', '#FFF0A030', '#FFFFFFFF', '#FF000000'})},
         pixelate = {blocks = {16, 16}},
         rainbow = {spread = 0.004},
-        ['texture-map'] = {ramp_texture = assets.texture('shaders/images/ramp-fire.png', {filter = 'linear'}), pattern_texture = assets.texture('shaders/images/pattern.png', {filter = 'linear', wrap = 'repeat'}), pattern_strength = 0.2, pattern_scale = 3},
+        ['texture-map'] = {ramp_texture = assets.texture('shaders/images/ramp-fire.png'), pattern_texture = assets.texture('shaders/images/pattern.png', {wrap = 'repeat'}), pattern_strength = 0.2, pattern_scale = 3},
         wave = {amplitude = 0.03, frequency = 12, speed = 4},
     }
     return values[name] or {}
@@ -57,7 +57,7 @@ end
 
 function LoadTime:enter()
     self.results = Results(self.entry.code)
-    self.texture = assets.texture('shaders/images/planet.png', {filter = 'linear'})
+    self.texture = assets.texture('shaders/images/planet.png')
     self.font = assets.font('text/fonts/lilita-one-regular.ttf')
     self.materials = {}
     self.started = haylen.frameIndex()

@@ -48,9 +48,9 @@ function Occluders:init(entry)
     self.walls = Occluders.shadeBehind(lighting2d.occludersFromMap(self.map, 'walls'))
     self.lamp = lighting2d.newLight({radius = 1100, color = '#FFFFE4B8', intensity = 1.3, castsShadows = true, shadowFilter = 'pcf5', shadowSmoothness = 1})
     self.bricks = Room.bricks()
-    self.stone = assets.texture(Room.floor, {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    self.stone = assets.texture(Room.floor, {wrap = 'repeat', mipmaps = true})
     self.plank = Occluders.plank()
-    self.crateTexture = assets.texture(Room.tileset, {filter = 'linear'})
+    self.crateTexture = assets.texture(Room.tileset)
     self.floorTop = self:findFloorTop()
     self.ground = {vertices = {{}, {}, {}, {}}, indices = {1, 2, 3, 1, 3, 4}, edge = {0, 0, 0, 0}, stroke = {width = 6, color = '#FF1E1B33', layer = 2}}
 end
@@ -148,7 +148,7 @@ function Occluders.plank()
     image:fill('#FF9A6236', {0, 13, 38, 2})
     image:fill('#FF9A6236', {26, 19, 38, 2})
     image:fill('#FF7E4C2A', {0, 25, 64, 7})
-    return graphics.newTexture(image, {filter = 'linear', wrap = 'repeat'})
+    return graphics.newTexture(image, {wrap = 'repeat'})
 end
 
 -- Draws a closed occluder as stone that repeats across it, with a dark outline, and an open one as a wooden beam.

@@ -35,7 +35,7 @@ end
 
 -- Loads a map of the Tiled tests with the `linear` filter, because their tiles are painted in high definition and drawn at the size of the grid.
 function MapTest.loadMap(path)
-    return tiled.newMap(assets.load(path, nil, {filter = 'linear'}))
+    return tiled.newMap(assets.load(path, nil))
 end
 
 -- Mounts the frame of the harness around the map and loads the actions of every Tiled test and the pointer, which updates once the zoom of the map is set.

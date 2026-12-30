@@ -6,20 +6,19 @@ local Test = require('harness.test')
 
 local AnimationTest = haylen.class('AnimationTest', Test)
 
-AnimationTest.linear = {filter = 'linear'}
-AnimationTest.mipmapped = {filter = 'linear', mipmaps = true}
+AnimationTest.mipmapped = {mipmaps = true}
 
 assets.defineGroups({groups = {animation = {
-    {path = 'animation-2d/fighter.json', type = 'spriteAtlas2d', options = AnimationTest.linear},
+    {path = 'animation-2d/fighter.json', type = 'spriteAtlas2d'},
     {path = 'animation-2d/fighter.json', type = 'spriteAtlas2d', options = AnimationTest.mipmapped},
-    {path = 'animation-2d/dummy.png', options = AnimationTest.linear},
-    {path = 'animation-2d/puppet.skeleton2d', options = AnimationTest.linear},
+    {path = 'animation-2d/dummy.png'},
+    {path = 'animation-2d/puppet.skeleton2d'},
     {path = 'animation-2d/puppet.skeleton2d', type = 'json'},
-    {path = 'sprites/sheets/walker.png', options = AnimationTest.linear},
-    {path = 'camera-2d/clouds.png', options = AnimationTest.linear},
-    {path = 'camera-2d/hills.png', options = AnimationTest.linear},
-    {path = 'camera-2d/ground.png', options = AnimationTest.linear},
-    {path = 'tiled/tiles/terrain.png', options = AnimationTest.linear},
+    {path = 'sprites/sheets/walker.png'},
+    {path = 'camera-2d/clouds.png'},
+    {path = 'camera-2d/hills.png'},
+    {path = 'camera-2d/ground.png'},
+    {path = 'tiled/tiles/terrain.png'},
 }}})
 
 function AnimationTest:load(context)
@@ -31,7 +30,7 @@ function AnimationTest:unload()
 end
 
 function AnimationTest.atlas()
-    return assets.load('animation-2d/fighter.json', 'spriteAtlas2d', AnimationTest.linear)
+    return assets.load('animation-2d/fighter.json', 'spriteAtlas2d')
 end
 
 return AnimationTest

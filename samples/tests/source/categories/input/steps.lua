@@ -42,7 +42,7 @@ function Steps:enter()
     self:loadActions(actions)
     self.counts = {frame = 0, fixedFrame = 0, fixedStep = 0}
     self.hopper = {y = 0, velocity = 0, jumps = 0}
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
     self.backdrop = Backdrop()
     self.meadowShape = function() graphics2d.drawShape(self.meadow, {radius = 18}) end
     self:frame({

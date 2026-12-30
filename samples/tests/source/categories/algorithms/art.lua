@@ -32,11 +32,10 @@ Art.teams = {
 }
 
 function Art:init()
-    local linear = {filter = 'linear', mipmaps = true}
-    self.terrain = assets.texture('tiled/tiles/terrain.png', linear)
-    self.person = assets.texture('sprites/images/outfit-base.png', linear)
-    self.personMask = assets.texture('sprites/images/outfit-mask.png', linear)
-    self.runnerSheet = assets.texture('sprites/sheets/walker.png', linear)
+    self.terrain = assets.texture('tiled/tiles/terrain.png')
+    self.person = assets.texture('sprites/images/outfit-base.png')
+    self.personMask = assets.texture('sprites/images/outfit-mask.png')
+    self.runnerSheet = assets.texture('sprites/sheets/walker.png')
     self.sources = {}
     for name, id in pairs(Art.tileIds) do
         self.sources[name] = {16 + id % 8 * 160, 16 + id // 8 * 160, Art.tileSize, Art.tileSize}

@@ -59,7 +59,7 @@ function Collision:init(entry)
     self.festival = Festival()
     self.result = 'bounce'
     self.bounce = 0.5
-    self.ballTexture = graphics.newTexture(Collision.ballImage(), {filter = 'linear'})
+    self.ballTexture = graphics.newTexture(Collision.ballImage())
 
     self.sparks = particles2d.newEmitter(ParticleTest.look('spark-streak', {rate = 90, lifetime = {1.8, 2.6}, speed = {300, 650}, direction = 1.5708, spread = 1.8, gravity = {0, 1200}, startSize = 40, endSize = 20, alignToVelocity = true, stretch = 0.02, colors = {'#FFFFFFE0', '#FFFFC860', '#FFFF7A28', '#00A02000'}, collision = self:floorCollision(), blend = 'additive', maxParticles = 512, layer = 2, seed = 231}))
     self.sparks.x, self.sparks.y = -640, Collision.spout

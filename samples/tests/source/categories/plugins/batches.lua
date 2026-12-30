@@ -25,7 +25,7 @@ Batches.bars = 30
 
 function Batches:enter()
     self.sizes = {}
-    self.chartTarget = graphics.newRenderTarget(Batches.chartSize[1], Batches.chartSize[2], {filter = 'linear'})
+    self.chartTarget = graphics.newRenderTarget(Batches.chartSize[1], Batches.chartSize[2])
     self.chartCamera = graphics2d.newCamera({anchor = 'topLeft'})
     ui.addImage(Batches.chart, self.chartTarget, {owner = self})
     self.connections = {

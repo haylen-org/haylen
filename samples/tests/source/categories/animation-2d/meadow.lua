@@ -13,7 +13,7 @@ Meadow.flowerShare = 0.07
 -- Covers `rect` of the world with cells of `cell` units, and more cells around it so a view a little wider than the rectangle shows grass too. The optional rectangle `clear` keeps plain grass, such as under a crowd, and the share of cells with flowers is `flowerShare`, or a few of them without it.
 function Meadow:init(rect, cell, clear, flowerShare)
     flowerShare = flowerShare or Meadow.flowerShare
-    self.layer = graphics2d.newTileLayer(assets.texture('tiled/tiles/terrain.png', {filter = 'linear'}), {cellWidth = cell, cellHeight = cell})
+    self.layer = graphics2d.newTileLayer(assets.texture('tiled/tiles/terrain.png'), {cellWidth = cell, cellHeight = cell})
     self.layer:defineFrame(1, {source = Meadow.grass, width = cell, height = cell})
     self.layer:defineFrame(2, {source = Meadow.flowers, width = cell, height = cell})
     local random = m.random(5)

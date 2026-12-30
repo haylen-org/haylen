@@ -7,7 +7,7 @@ local Textures = {size = 64}
 -- A texture array of square layers, each filled by the function of its layer, which answers the red, green, blue and alpha bytes of a texel.
 function Textures.array(layers, colorSpace)
     local size = Textures.size
-    local texture = graphics.newTexture(size, size, {kind = 'array', layers = #layers, dynamic = true, mipmaps = true, filter = 'linear', wrap = 'repeat', colorSpace = colorSpace})
+    local texture = graphics.newTexture(size, size, {kind = 'array', layers = #layers, dynamic = true, mipmaps = true, wrap = 'repeat', colorSpace = colorSpace})
     for index, texel in ipairs(layers) do
         local bytes = {}
         for y = 0, size - 1 do
@@ -57,7 +57,7 @@ function Textures.puff(softness)
             bytes[#bytes + 1] = string.char(255, 255, 255, math.floor(255 * inside + 0.5))
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes)})
 end
 
 return Textures

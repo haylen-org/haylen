@@ -28,7 +28,7 @@ Billboards.drum = {center = m.vec3(0, 0.3, 0.95), radius = 0.42, height = 0.6}
 Billboards.drumSpeed = 0.12
 
 Billboards.code = [[
-local punch = assets.load('animation-2d/fighter.json', 'spriteAtlas2d', {filter = 'linear', mipmaps = true}):animation('punch')
+local punch = assets.load('animation-2d/fighter.json', 'spriteAtlas2d', {mipmaps = true}):animation('punch')
 local boxer = world:addSprite({texture = punch.texture, frame = punch:frameData(1), pixelsPerMeter = 290, billboard = 'cylindrical'})
 boxer.frame = punch:frameData(punch:frameAt(time))  -- The next frame of the sheet.
 local name = world:addText({text = 'Ada', style = {size = 22, outlineWidth = 3}, billboard = 'spherical', screenSize = true, transform = m.compose({-1.15, 1.62, 0})})
@@ -37,7 +37,7 @@ local words = world:addText({text = 'Round one', style = {size = 24}, path = rim
 rim.offset = time * 0.12
 words.path = rim  -- The words run around the drum.]]
 
-Billboards.sheet = {filter = 'linear', mipmaps = true}
+Billboards.sheet = {mipmaps = true}
 
 assets.defineGroups({groups = {billboards = {{path = 'animation-2d/fighter.json', type = 'spriteAtlas2d', options = Billboards.sheet}}}})
 

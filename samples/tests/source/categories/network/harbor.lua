@@ -27,9 +27,8 @@ Harbor.still = 24
 Harbor.jump = 60
 
 function Harbor:init()
-    local linear = {filter = 'linear', mipmaps = true}
-    self.boats = assets.texture('interface/images/boat-top.png', linear)
-    self.toys = assets.texture('stress/playroom/playroom.png', linear)
+    self.boats = assets.texture('interface/images/boat-top.png')
+    self.toys = assets.texture('stress/playroom/playroom.png')
     self.sea = Cover('water')
     self.props = Props()
     self.boatOptions = {source = Harbor.boatSource, width = 0, height = 0, rotation = 0, color = nil, layer = 0}

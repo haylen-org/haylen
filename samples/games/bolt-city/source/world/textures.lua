@@ -18,7 +18,7 @@ function Textures.scorch()
             bytes[#bytes + 1] = string.char(tone, tone, tone + 8, math.floor(230 * m.clamp((1 - reach) / 0.25, 0, 1) + 0.5))
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes)})
 end
 
 -- A soft round spot, whose edge fades over the share `softness` of its radius.
@@ -32,7 +32,7 @@ function Textures.puff(softness)
             bytes[#bytes + 1] = string.char(255, 255, 255, math.floor(255 * inside + 0.5))
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes)})
 end
 
 return Textures

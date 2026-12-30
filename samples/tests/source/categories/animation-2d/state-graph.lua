@@ -83,7 +83,7 @@ player:on('stateChanged', function(event) self:record(event.from, event.to) end,
 player:update(dt)]]
 
 function StateGraph:enter()
-    local sheet = assets.texture('sprites/sheets/walker.png', AnimationTest.linear)
+    local sheet = assets.texture('sprites/sheets/walker.png')
     self.walker = graphics2d.newSprite(sheet, {scaleX = StateGraph.scale, scaleY = StateGraph.scale})
     self.animator = animation2d.newSpriteAnimator(self.walker)
     self.animator.pivotY = StateGraph.feet
@@ -94,13 +94,13 @@ function StateGraph:enter()
     self.animator:add('attack', animation2d.fromGrid(sheet, {frameWidth = 256, frameHeight = 256, cells = {17, 18, 19, 20, 21, 22}, framesPerSecond = 12, loop = 'once'}))
     self.player = animation.newStateGraph(StateGraph.graph):newPlayer(self.animator)
     self.player:on('stateChanged', function(event) self:record(event.from, event.to) end, {owner = self})
-    self.terrain = assets.texture('tiled/tiles/terrain.png', AnimationTest.linear)
+    self.terrain = assets.texture('tiled/tiles/terrain.png')
     self.pointer = Pointer()
     self.history = {}
     self.fired = nil
     self.firedTime = 0
 
-    self.target = graphics.newRenderTarget(StateGraph.box[1] * StateGraph.density, StateGraph.box[2] * StateGraph.density, {filter = 'linear'})
+    self.target = graphics.newRenderTarget(StateGraph.box[1] * StateGraph.density, StateGraph.box[2] * StateGraph.density)
     self.targetCamera = graphics2d.newCamera({position = {StateGraph.box[1] / 2, StateGraph.box[2] / 2}, zoom = {StateGraph.density, StateGraph.density}})
     ui.addImage(StateGraph.image, self.target, {owner = self})
     self.edgeColor, self.firedColor = m.color(StateGraph.colors.edge), m.color(StateGraph.colors.fired)

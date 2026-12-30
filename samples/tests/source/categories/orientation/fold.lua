@@ -33,8 +33,8 @@ function Folds:enter()
     self.previous = window.foldSimulation()
     self.changes = 0
     self.time = 0
-    self.map = assets.texture('interface/images/island-map.png', {filter = 'linear'})
-    self.boat = assets.texture('interface/images/boat-top.png', {filter = 'linear'})
+    self.map = assets.texture('interface/images/island-map.png')
+    self.boat = assets.texture('interface/images/boat-top.png')
     -- The test opens on a book, so a fold shows from the first frame.
     window.setFoldSimulation('book')
     events.on('windowFoldChanged', function(change)

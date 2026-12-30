@@ -89,7 +89,7 @@ function ClipPlanes.stripes()
             bytes[#bytes + 1] = string.char(level, level, level, 255)
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear', wrap = 'repeat', mipmaps = true})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes), wrap = 'repeat', mipmaps = true})
 end
 
 function ClipPlanes:enter()

@@ -69,8 +69,8 @@ function Thrusters:enter()
     }
     self.thrust = 300
     self.random = m.random(56)
-    self.picture = assets.texture(Thrusters.picture.path, {filter = 'linear'})
-    self.earth = assets.texture('physics-2d/planet-grass.png', {filter = 'linear'})
+    self.picture = assets.texture(Thrusters.picture.path)
+    self.earth = assets.texture('physics-2d/planet-grass.png')
     local fill = {{-1600, 200}}
     for index = 2, #Thrusters.terrain - 1 do
         fill[#fill + 1] = Thrusters.terrain[index]

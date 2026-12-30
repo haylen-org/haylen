@@ -31,7 +31,7 @@ Hits.knockDistance = 46
 function Hits:init(entry)
     Hits.super.init(self, entry)
     self.scenery = Scenery()
-    self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
+    self.knight = assets.texture('sprites/images/hero.png')
     self.camera.maxShakeOffset = 48
     self.camera.maxShakeAngle = 0.05
     self.kind = Hits.kinds[2]

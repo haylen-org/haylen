@@ -78,7 +78,7 @@ function Skies:enter()
     self.sun.shadowCascades = 2
     self.sun.shadowDistance = 14
     self.environment = lighting3d.newEnvironment({
-        texture = assets.texture('lighting-3d/sunset.hdr', {filter = 'linear'}),
+        texture = assets.texture('lighting-3d/sunset.hdr'),
         color = Skies.color,
         ambientColor = Skies.ambientColor,
         groundColor = Skies.belowColor,
@@ -163,7 +163,7 @@ function Skies:showCode()
         local direction = self.sun.direction
         lines[#lines + 1] = string.format('sun.direction = m.vec3(%.2f, %.2f, %.2f)', direction.x, direction.y, direction.z)
     elseif sky.sky == 'panorama' then
-        lines[1] = string.format("local sunset = assets.texture('lighting-3d/sunset.hdr', {filter = 'linear'})\nlocal sky = lighting3d.newEnvironment({sky = 'panorama', texture = sunset, intensity = %.1f})", sky.intensity)
+        lines[1] = string.format("local sunset = assets.texture('lighting-3d/sunset.hdr')\nlocal sky = lighting3d.newEnvironment({sky = 'panorama', texture = sunset, intensity = %.1f})", sky.intensity)
     elseif sky.sky == 'color' then
         lines[#lines + 1] = string.format("sky.color = '%s'", Skies.color)
     end

@@ -24,8 +24,8 @@ PostProcessing.passes = {{'vignette', 'Built-in vignette'}, {'blur', 'Blur, two 
 function PostProcessing:init(entry)
     PostProcessing.super.init(self, entry)
     self.scenery = Scenery()
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
-    self.coin = assets.texture('physics-2d/coin.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
+    self.coin = assets.texture('physics-2d/coin.png')
     self.enabled = {vignette = true, blur = false, grading = true, crt = true}
     self.radius = 1.5
     self.blurX = ShaderTest.material('blur')

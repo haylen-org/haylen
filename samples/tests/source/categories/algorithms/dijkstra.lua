@@ -51,15 +51,15 @@ function Dijkstra:enter()
     self.board = Board(kColumns, kRows, kCell, 0, -30)
     self.art = Art()
     self.floor, self.walls = Cover('stone'), Cover('cave')
-    self.slime = assets.load('sprites/atlases/slime.json', 'spriteAtlas2d', {filter = 'linear'})
-    self.bunny = assets.texture('sprites/images/bunny.png', {filter = 'linear'})
+    self.slime = assets.load('sprites/atlases/slime.json', 'spriteAtlas2d')
+    self.bunny = assets.texture('sprites/images/bunny.png')
     local ramp = graphics.newImage(256, 4)
     local stops = {}
     for step = 0, 4 do
         stops[#stops + 1] = {step / 4, picture.heat(step / 4)}
     end
     ramp:fillGradient({stops = stops})
-    self.ramp = graphics.newTexture(ramp, {filter = 'linear'})
+    self.ramp = graphics.newTexture(ramp)
     self:build()
     timer.every(kStepTime, function() self:stepMonsters() end, {owner = self})
 end

@@ -9,7 +9,7 @@ local MapTest = require('categories.tiled.map-test')
 local Orientations = haylen.class('Orientations', MapTest)
 
 Orientations.code = [[
-local map = tiled.newMap(assets.load('tiled/maps/' .. name .. '.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/' .. name .. '.tmj', nil))
 print(map.orientation, map.width, map.height, map.tileWidth, map.tileHeight)
 print(map.staggerAxis, map.staggerIndex, map.hexSideLength, map.skewX)  -- What staggered, hexagonal and oblique maps add.
 local column, row = map:worldToCell(x, y)  -- The nearest cell center on staggered and hexagonal maps.

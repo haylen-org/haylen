@@ -14,7 +14,7 @@ local picture = assets.load('interface/images/landscape.png', 'image')
 local copy = picture:applyAsync({  -- On the task pool, so the frame never waits.
     {effect = 'blur', radius = 3}, {effect = 'adjust', brightness = 0, contrast = 1.15, saturation = 1.4, hue = 0},
 }):await()
-texture = graphics.newTexture(copy, {filter = 'linear'})
+texture = graphics.newTexture(copy)
 local outlined = sprite:applyAsync({{effect = 'outline', color = '#FF1E2A44', thickness = 4}}):await()]]
 
 ImageEffects.view = {1600, 860}
@@ -54,8 +54,8 @@ function ImageEffects:enter()
     }
     self.picture = assets.load('interface/images/landscape.png', 'image')
     self.sprite = assets.load('sprites/images/hero.png', 'image')
-    self.original = graphics.newTexture(self.picture, {filter = 'linear'})
-    self.spriteTexture = graphics.newTexture(self.sprite, {filter = 'linear'})
+    self.original = graphics.newTexture(self.picture)
+    self.spriteTexture = graphics.newTexture(self.sprite)
     self.waiting = 0
     self:apply()
 end
@@ -80,8 +80,8 @@ function ImageEffects:apply()
         local sprite = self.sprite:applyAsync({{effect = 'outline', color = '#FF1E2A44', thickness = values.outline}, {effect = 'outline', color = '#FFFFD54F', thickness = values.outline > 0 and 1 or 0}}):await()
         self.waiting = self.waiting - 1
         if request == self.request then
-            self.result = graphics.newTexture(picture, {filter = 'linear'})
-            self.outlined = graphics.newTexture(sprite, {filter = 'linear'})
+            self.result = graphics.newTexture(picture)
+            self.outlined = graphics.newTexture(sprite)
         end
     end, {owner = self})
 end

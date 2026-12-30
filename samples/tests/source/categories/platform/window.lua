@@ -60,7 +60,7 @@ function Window:enter()
     self.network = 'Online until the platform says otherwise'
     self.lines = {}
     self.logged = 0
-    self.previewTarget = graphics.newRenderTarget(Window.previewSize[1], Window.previewSize[2], {filter = 'linear'})
+    self.previewTarget = graphics.newRenderTarget(Window.previewSize[1], Window.previewSize[2])
     self.previewCamera = graphics2d.newCamera({anchor = 'topLeft'})
     ui.addImage(Window.preview, self.previewTarget, {owner = self})
     for _, name in ipairs(Window.events) do

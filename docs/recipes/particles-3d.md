@@ -40,7 +40,7 @@ function Camp:load()
     -- A soft white dot, painted in code. A file loads with `assets.texture('effects/dot.png')`.
     local dot = graphics.newImage(64, 64)
     dot:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
-    local texture = graphics.newTexture(dot, {filter = 'linear'})
+    local texture = graphics.newTexture(dot)
 
     self.noise = m.noise2d(1)
     self.fire = particles3d.newEmitter({

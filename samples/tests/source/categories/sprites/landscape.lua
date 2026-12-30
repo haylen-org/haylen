@@ -6,7 +6,7 @@ local haylen = require('haylen')
 
 local Landscape = haylen.class('Landscape')
 
-Landscape.textureOptions = {filter = 'linear', mipmaps = true}
+Landscape.textureOptions = {mipmaps = true}
 Landscape.sky = {{0, '#FF4FA8EC'}, {0.7, '#FFA8DCF8'}, {1, '#FFE2F4FF'}}
 -- The row of the ground image that things stand on, in its pixels, and the color of the soil under the image.
 Landscape.surface = 80
@@ -19,7 +19,7 @@ Landscape.smallestCloud = 40
 function Landscape:init()
     local sky = graphics.newImage(4, 256)
     sky:fillGradient({angle = math.pi / 2, stops = Landscape.sky})
-    self.skyTexture = graphics.newTexture(sky, {filter = 'linear'})
+    self.skyTexture = graphics.newTexture(sky)
     self.clouds = assets.texture('camera-2d/clouds.png', Landscape.textureOptions)
     self.mountains = assets.texture('camera-2d/mountains.png', Landscape.textureOptions)
     self.hills = assets.texture('camera-2d/hills.png', Landscape.textureOptions)

@@ -77,7 +77,7 @@ end
 function Mouse.gradient(top, bottom)
     local image = graphics.newImage(4, 128)
     image:fillGradient({angle = math.pi / 2, stops = {{0, top}, {1, bottom}}})
-    return graphics.newTexture(image, {filter = 'linear'})
+    return graphics.newTexture(image)
 end
 
 -- The platform answers each mode, and the choice goes back to the mode the mouse keeps when it refuses one, with its reason in the log.

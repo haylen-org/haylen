@@ -32,7 +32,7 @@ function BlendModes:enter()
     self.hero = SpriteTest.texture('images/hero.png')
     local sky = graphics.newImage(4, 128)
     sky:fillGradient({angle = math.pi / 2, stops = {{0, '#FF4A90D9'}, {0.7, '#FF9ED3F0'}, {1, '#FFE8F4D8'}}})
-    self.sky = graphics.newTexture(sky, {filter = 'linear'})
+    self.sky = graphics.newTexture(sky)
     self.pictureCamera = graphics2d.newCamera()
     self.opacity = 1
     self.time = 0
@@ -69,7 +69,7 @@ function BlendModes:resize(area)
         end
     end
     local scale = BlendModes.pictureScale
-    self.picture = graphics.newRenderTarget(math.ceil(best.width * scale), math.ceil(best.height * scale), {filter = 'linear'})
+    self.picture = graphics.newRenderTarget(math.ceil(best.width * scale), math.ceil(best.height * scale))
     self.pictureDirty = true
 end
 

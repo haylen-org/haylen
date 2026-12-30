@@ -45,11 +45,11 @@ BehindTrees.trees = {
 
 function BehindTrees:init(entry)
     BehindTrees.super.init(self, entry)
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
-    self.tiles = assets.texture(ParticleTest.tiles, {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
+    self.tiles = assets.texture(ParticleTest.tiles)
     self.trees = {}
     for index, tree in ipairs(BehindTrees.trees) do
-        local texture = assets.texture(tree.image, {filter = 'linear'})
+        local texture = assets.texture(tree.image)
         local width = tree.height * texture.width / texture.height
         self.trees[index] = {texture = texture, x = tree.x, y = tree.y, width = width, height = tree.height, canopy = m.rect2d(tree.x - width / 2, tree.y - tree.height, width, tree.height * 0.78), reveal = 0}
     end

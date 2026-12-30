@@ -2,7 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 
-local Art = {options = {filter = 'linear', mipmaps = true}, tints = {}}
+local Art = {options = {mipmaps = true}, tints = {}}
 
 -- Returns the region of a sprite in the atlas, which stays the same for the whole run.
 function Art.region(name)

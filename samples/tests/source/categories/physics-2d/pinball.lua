@@ -91,7 +91,7 @@ function Pinball:enter()
     self.best = 0
     self.glow = Scenery.glow()
     self.art = Cutout('physics-2d/tables.json')
-    self.fieldPicture = assets.texture('physics-2d/pinball-field.png', {filter = 'linear', mipmaps = true})
+    self.fieldPicture = assets.texture('physics-2d/pinball-field.png', {mipmaps = true})
     self:build()
     self.autoPull = Pinball.pullTime
 end

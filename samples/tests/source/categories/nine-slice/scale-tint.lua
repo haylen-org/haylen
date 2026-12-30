@@ -20,16 +20,16 @@ ScaleTint.tints = {
     {id = 'ghost', text = 'Ghost', color = '#70FFFFFF', panel = '#70F8F0DC'},
 }
 ScaleTint.code = [[
-local woodTexture = assets.texture('nine-slice/parchment.png', {filter = 'linear'})
-local whiteTexture = assets.texture('nine-slice/frame-white.png', {filter = 'linear'})
+local woodTexture = assets.texture('nine-slice/parchment.png')
+local whiteTexture = assets.texture('nine-slice/frame-white.png')
 local wood = graphics2d.newNineSlice(woodTexture, {borders = {50, 50, 50, 50}})
 local white = graphics2d.newNineSlice(whiteTexture, {borders = {46, 46, 46, 46}})
 graphics2d.drawNineSlice(wood, {x, y, 300, 180}, '#FFFFFFFF', {borderScale = 0.5})  -- Borders at half their size.
 graphics2d.drawNineSlice(white, {x, y, 300, 180}, '#FF2FB3C4', {borderScale = 2})  -- Tinted, borders twice as large.]]
 
 function ScaleTint:enter()
-    self.wood = graphics2d.newNineSlice(assets.texture('nine-slice/parchment.png', {filter = 'linear'}), {borders = {50, 50, 50, 50}})
-    self.white = graphics2d.newNineSlice(assets.texture('nine-slice/frame-white.png', {filter = 'linear'}), {borders = {46, 46, 46, 46}})
+    self.wood = graphics2d.newNineSlice(assets.texture('nine-slice/parchment.png'), {borders = {50, 50, 50, 50}})
+    self.white = graphics2d.newNineSlice(assets.texture('nine-slice/frame-white.png'), {borders = {46, 46, 46, 46}})
     self.scale, self.tint = 1, ScaleTint.tints[3]
     local items = {}
     for index, tint in ipairs(ScaleTint.tints) do

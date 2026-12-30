@@ -62,7 +62,7 @@ function Refraction.paintHoles()
             image:setPixel(x, y, {r = 1, g = 1, b = 1, a = alpha})
         end
     end
-    return graphics.newTexture(image, {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    return graphics.newTexture(image, {wrap = 'repeat', mipmaps = true})
 end
 
 function Refraction:enter()

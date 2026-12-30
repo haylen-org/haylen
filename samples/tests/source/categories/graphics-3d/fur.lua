@@ -90,7 +90,7 @@ function Fur:addCarpet(world)
             pixels[#pixels + 1] = line and string.char(255, 236, 200, 90) or ring < 5 and string.char(122, 84, 190, 255) or string.char(62, 128, 190, 255)
         end
     end
-    local pattern = graphics.newTexture(side, side, {pixels = table.concat(pixels), filter = 'linear'})
+    local pattern = graphics.newTexture(side, side, {pixels = table.concat(pixels)})
     local pile = graphics3d.newMaterial({shader = graphics3d.surfaceShader('fur'), alphaMode = 'mask', shells = 24})
     graphics3d.setFur(pile, {length = 0.05, lengthVariation = 0.15, density = m.vec2(150, 150), thickness = 0.95, droop = 0.05, windInfluence = 0.1, texture = pattern, rootShade = 0.6})
     local carpet = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = Fur.carpetSize, radius = 0.025, segments = 4}))

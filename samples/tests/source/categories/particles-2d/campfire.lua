@@ -41,7 +41,7 @@ Campfire.pictures = {
 function Campfire:init(picture, width)
     local spec = Campfire.pictures[picture]
     local source, heart = spec.source, spec.heart
-    self.texture = assets.texture(spec.path, {filter = 'linear'})
+    self.texture = assets.texture(spec.path)
     self.unit = width / source[3]
     self.below = (source[4] - heart[2]) * self.unit
     self.back = {source = source, pivotX = heart[1] / source[3], pivotY = heart[2] / source[4]}
@@ -84,7 +84,7 @@ end
 -- Gives the fire flames of its own, for the scenes that show it as one of their props, with its lower edge on `ground`.
 function Campfire:kindle(x, ground, seed)
     local size = self.back.width * 0.7
-    local options = Town.flames(assets.load(Town.effects, 'spriteAtlas2d', {filter = 'linear'}), size, 24)
+    local options = Town.flames(assets.load(Town.effects, 'spriteAtlas2d'), size, 24)
     options.layer, options.seed, options.maxParticles, options.shapeSize = 0, seed, 24, {size * 0.12, size * 0.03}
     options.colors = {'#00FFE7A8', '#FFFFD24A', '#F0FF8A1F', '#A0E8481F', '#00801010'}
     self.flames = particles2d.newEmitter(options)

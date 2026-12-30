@@ -104,7 +104,7 @@ end
 
 -- A texture array of square layers of the size, each filled by the function of its layer, which answers the red, green, blue and alpha bytes of a texel.
 function outdoors.array(size, layers, colorSpace)
-    local texture = graphics.newTexture(size, size, {kind = 'array', layers = #layers, dynamic = true, mipmaps = true, filter = 'linear', wrap = 'repeat', colorSpace = colorSpace})
+    local texture = graphics.newTexture(size, size, {kind = 'array', layers = #layers, dynamic = true, mipmaps = true, wrap = 'repeat', colorSpace = colorSpace})
     for index, texel in ipairs(layers) do
         local bytes = {}
         for y = 0, size - 1 do
@@ -158,7 +158,7 @@ function outdoors.treeAtlas(frames, width, height)
             end
         end
     end
-    return graphics.newTexture(frames * width, height, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(frames * width, height, {pixels = table.concat(bytes)})
 end
 
 -- Draws the world through the camera over the play area of the test, whose place on the screen the camera takes as a share of the visible area.

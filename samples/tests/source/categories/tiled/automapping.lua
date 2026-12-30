@@ -10,8 +10,8 @@ local MapTest = require('categories.tiled.map-test')
 local Automapping = haylen.class('Automapping', MapTest)
 
 Automapping.code = [[
-local rules = assets.load('tiled/rules/rules.txt', 'tiledRules', {filter = 'linear'})
-local map = tiled.newMap(assets.load('tiled/maps/garden.tmj', nil, {filter = 'linear'}))
+local rules = assets.load('tiled/rules/rules.txt', 'tiledRules')
+local map = tiled.newMap(assets.load('tiled/maps/garden.tmj', nil))
 local matches = map:automap(rules, {seed = 7})  -- The same seed gives the same garden.
 local renderer = graphics2d.newTileMapRenderer(map)
 renderer:draw(camera)]]
@@ -21,7 +21,7 @@ Automapping.rulesPath = 'tiled/rules/rules.txt'
 Automapping.size = {26, 13}
 
 function Automapping:enter()
-    self.rules = assets.load(Automapping.rulesPath, 'tiledRules', {filter = 'linear'})
+    self.rules = assets.load(Automapping.rulesPath, 'tiledRules')
     self.seed = 1
     self.plain = false
     self:automap()

@@ -130,7 +130,7 @@ function BehaviorTree:enter()
     end
     local glow = graphics.newImage(128, 128)
     glow:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
-    self.glow = graphics.newTexture(glow, {filter = 'linear'})
+    self.glow = graphics.newTexture(glow)
     self.fires = {}
     for index, bed in ipairs(kRest) do
         self.fires[index] = Campfire('embers', 130)

@@ -53,7 +53,7 @@ function Gamepads:enter()
             self.journal:add('Gamepad ' .. index .. ' was connected already: ' .. input.gamepadName(index) .. '.', Test.muted)
         end
     end
-    self.silhouette = assets.texture('input/gamepad.png', {filter = 'linear'})
+    self.silhouette = assets.texture('input/gamepad.png')
     events.on('gamepadConnected', function(pad) self.journal:add('Gamepad ' .. pad.gamepad .. ' connects: ' .. pad.name .. '.', Test.green) end, {owner = self})
     events.on('gamepadDisconnected', function(pad) self.journal:add('Gamepad ' .. pad.gamepad .. ' disconnects: ' .. pad.name .. '.', Test.red) end, {owner = self})
     self:frame({

@@ -76,7 +76,7 @@ function Panoramas:enter()
     self.layout = 'mono'
     self:loadValley()
     -- The images repeat across, so the two ends of the whole turn join behind the camera.
-    local smooth = {filter = 'linear', wrapU = 'repeat'}
+    local smooth = {wrapU = 'repeat'}
     self.single = graphics.newRenderTarget(Panoramas.width, Panoramas.height, smooth)
     self.stacked = graphics.newRenderTarget(Panoramas.width, Panoramas.height * 2, smooth)
     self.canvasCamera = graphics2d.newCamera({x = Panoramas.width / 2, y = Panoramas.height / 2})
@@ -104,21 +104,20 @@ end
 
 -- The painted pictures of the valley and the gradients of its sky and its grass.
 function Panoramas:loadValley()
-    local linear = {filter = 'linear', mipmaps = true}
     self.stripTextures = {}
     for index, strip in ipairs(Panoramas.strips) do
-        self.stripTextures[index] = assets.texture(strip.path, linear)
+        self.stripTextures[index] = assets.texture(strip.path)
     end
-    self.cloudStrip = assets.texture('camera-2d/clouds.png', linear)
-    self.sunDisc = assets.texture('effects/sun.png', linear)
-    self.balloon = assets.texture('graphics-3d/balloon.png', linear)
+    self.cloudStrip = assets.texture('camera-2d/clouds.png')
+    self.sunDisc = assets.texture('effects/sun.png')
+    self.balloon = assets.texture('graphics-3d/balloon.png')
     self.sky, self.grass = Panoramas.gradient(Panoramas.sky), Panoramas.gradient(Panoramas.grass)
 end
 
 function Panoramas.gradient(stops)
     local image = graphics.newImage(4, 256)
     image:fillGradient({angle = math.pi / 2, stops = stops})
-    return graphics.newTexture(image, {filter = 'linear'})
+    return graphics.newTexture(image)
 end
 
 -- The terrace that the camera stands on, a round floor of cobbles inside a wooden rail, with a table that holds a lamp and an apple, whose shadows fall on it, and the dome around it, which shows only when the test picks it.
@@ -133,7 +132,7 @@ function Panoramas:buildTerrace(world)
         world:add(instance)
     end
 
-    local cobbles = assets.texture('materials-3d/cobbles.png', {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    local cobbles = assets.texture('materials-3d/cobbles.png', {wrap = 'repeat', mipmaps = true})
     add(primitives.cylinder({topRadius = 3, bottomRadius = 3, height = 0.2, radialSegments = 96}), graphics3d.newMaterial({baseColorTexture = cobbles, roughness = 0.85}), 0, -0.1, 0)
 
     local post = graphics3d.newMesh(primitives.cylinder({topRadius = 0.045, bottomRadius = 0.055, height = rail.height, radialSegments = 24}))
@@ -181,7 +180,7 @@ end
 -- The card shows the calls of the panorama as the test picks it.
 function Panoramas:showCode()
     local size = self.layout == 'topAndBottom' and '2048, 2048' or '2048, 1024'
-    local lines = {string.format("local valley = graphics.newRenderTarget(%s, {filter = 'linear', wrapU = 'repeat'})", size), "graphics2d.beginTarget(valley, canvasCamera)  -- Every frame, in render."}
+    local lines = {string.format("local valley = graphics.newRenderTarget(%s, {wrapU = 'repeat'})", size), "graphics2d.beginTarget(valley, canvasCamera)  -- Every frame, in render."}
     if self.show == 'dome' then
         lines[#lines + 1] = 'local dome = graphics3d.primitives.sphere({radius = 30, inward = true})'
         lines[#lines + 1] = string.format("world:add({mesh = graphics3d.newMesh(dome), materials = {graphics3d.newMaterial({model = 'unlit', baseColorTexture = valley.texture, imageLayout = '%s'})}})", self.layout)

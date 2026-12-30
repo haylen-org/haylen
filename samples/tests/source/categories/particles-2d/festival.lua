@@ -25,8 +25,8 @@ Festival.glows = {['lantern-red'] = '#50FF5A38', ['lantern-yellow'] = '#50FFC24A
 function Festival:init()
     self.town = Town()
     self.cobbles = Cover('stone')
-    self.clouds = assets.texture('camera-2d/clouds.png', {filter = 'linear'})
-    self.pieces = assets.load(Festival.atlas, 'spriteAtlas2d', {filter = 'linear'})
+    self.clouds = assets.texture('camera-2d/clouds.png')
+    self.pieces = assets.load(Festival.atlas, 'spriteAtlas2d')
     self.time = 0
     local random = m.random(17)
     self.stars = {}

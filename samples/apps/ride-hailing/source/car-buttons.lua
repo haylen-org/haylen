@@ -87,7 +87,7 @@ function CarButtons:render()
 
     self.pending = nil
     local cell = self:imageSize('map')
-    local target = graphics.newRenderTarget(cell * #CarButtons.buttons, cell * #CarButtons.styles, {filter = 'linear'})
+    local target = graphics.newRenderTarget(cell * #CarButtons.buttons, cell * #CarButtons.styles)
     local camera = self.camera
     camera.x, camera.y = target.width * 0.5, target.height * 0.5
     graphics2d.beginTarget(target, camera)

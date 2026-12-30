@@ -134,7 +134,7 @@ function StreamedWorld.skyTexture()
     if not StreamedWorld.skyImage then
         local sweep = graphics.newImage(4, 256)
         sweep:fillGradient({angle = math.pi / 2, stops = StreamedWorld.skyLight})
-        StreamedWorld.skyImage = graphics.newTexture(sweep, {filter = 'linear'})
+        StreamedWorld.skyImage = graphics.newTexture(sweep)
     end
     return StreamedWorld.skyImage
 end

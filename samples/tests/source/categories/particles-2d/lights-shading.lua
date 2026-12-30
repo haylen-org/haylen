@@ -45,8 +45,8 @@ function LightsShading:init(entry)
     self.fireflies.x, self.fireflies.y = -640, 80
     self.runes = particles2d.newEmitter({texture = ParticleTest.library('rune-sheet'), frameGrid = {columns = 4, rows = 1}, frameMode = 'random', rate = 3, prewarm = 3, lifetime = 3, speed = {30, 50}, spread = 0.3, startSize = 54, endSize = 54, colors = {'#0080C0FF', '#FF80C0FF', '#FF80C0FF', '#0080C0FF'}, colorTimes = {0, 0.2, 0.8, 1}, shape = 'rectangle', shapeSize = {120, 10}, unshaded = self.unshaded, maxParticles = 32, layer = 3, seed = 314})
     self.runes.x, self.runes.y = 660, 240
-    self.tiles = assets.texture('tiled/tiles/props.png', {filter = 'linear'})
-    self.terrain = assets.texture(ParticleTest.tiles, {filter = 'linear'})
+    self.tiles = assets.texture('tiled/tiles/props.png')
+    self.terrain = assets.texture(ParticleTest.tiles)
     self.emitters = {self.flames, self.embers, self.fireflies, self.runes}
 end
 

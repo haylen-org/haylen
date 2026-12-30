@@ -24,7 +24,7 @@ local kStart = {574, 340}
 function YSort:enter()
     self.map = MapTest.loadMap('tiled/maps/ysort.tmj')
     self.renderer = graphics2d.newTileMapRenderer(self.map)
-    self.hero = graphics2d.newSprite(assets.texture('tiled/sprites/hero.png', {filter = 'linear'}), {pivotY = 1, width = 32, height = 48, layer = 1})
+    self.hero = graphics2d.newSprite(assets.texture('tiled/sprites/hero.png'), {pivotY = 1, width = 32, height = 48, layer = 1})
     local bounds = self.map.pixelBounds
     self:frame{
         hint = 'Walk with WASD, the arrows, the directional pad, the left stick or the touch stick, or tap or click where the hero should go. Switch y sorting off to see the hero drawn over everything.',

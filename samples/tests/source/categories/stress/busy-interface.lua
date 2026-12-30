@@ -127,7 +127,7 @@ function BusyInterface:dashboard()
 end
 
 function BusyInterface:enter()
-    self.logo = assets.texture('stress/dashboard/logo.png', {filter = 'linear', mipmaps = true})
+    self.logo = assets.texture('stress/dashboard/logo.png', {mipmaps = true})
     self.icons = {
         throughput = assets.vectorImage('stress/dashboard/icon-moves.svg'),
         berthChart = assets.vectorImage('stress/dashboard/icon-berths.svg'),

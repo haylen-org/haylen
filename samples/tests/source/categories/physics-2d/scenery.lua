@@ -37,7 +37,7 @@ local textures = {}
 -- Loads a painted image once. The images drawn whole clamp at their edges, since their smaller copies would otherwise blend the opposite edge into a line along each side, and only the surfaces that repeat across a shape take `wrap = 'repeat'`.
 function Scenery.texture(name, path, wrap)
     if not textures[name] then
-        textures[name] = assets.texture(path, {filter = 'linear', wrap = wrap or 'clamp'})
+        textures[name] = assets.texture(path, {wrap = wrap or 'clamp'})
     end
     return textures[name]
 end
@@ -46,7 +46,7 @@ function Scenery.gradient(name, stops)
     if not textures[name] then
         local image = graphics.newImage(4, 256)
         image:fillGradient({angle = math.pi / 2, stops = stops})
-        textures[name] = graphics.newTexture(image, {filter = 'linear'})
+        textures[name] = graphics.newTexture(image)
     end
     return textures[name]
 end
@@ -58,7 +58,7 @@ function Scenery.band(name, top, height)
         local image = graphics.newImage(1076, height + padding * 2)
         image:blit(assets.load('camera-2d/ground.png', 'image'), 0, padding, {source = {0, top, 1076, height}})
         image:bleed()
-        textures[name] = graphics.newTexture(image, {filter = 'linear', wrap = 'repeat'})
+        textures[name] = graphics.newTexture(image, {wrap = 'repeat'})
     end
     return textures[name]
 end
@@ -272,7 +272,7 @@ function Scenery.glow()
     if not textures.glow then
         local image = graphics.newImage(128, 128)
         image:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {1, '#00FFFFFF'}}})
-        textures.glow = graphics.newTexture(image, {filter = 'linear'})
+        textures.glow = graphics.newTexture(image)
     end
     return textures.glow
 end

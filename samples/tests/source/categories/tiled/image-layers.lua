@@ -10,7 +10,7 @@ local Pan = require('categories.tiled.pan')
 local ImageLayers = haylen.class('ImageLayers', MapTest)
 
 ImageLayers.code = [[
-local map = tiled.newMap(assets.load('tiled/maps/parallax.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/parallax.tmj', nil))
 local renderer = graphics2d.newTileMapRenderer(map)
 camera.x = camera.x + 160 * dt
 renderer:draw(camera)  -- Image layers repeat and scroll by the parallax factor of their layer.

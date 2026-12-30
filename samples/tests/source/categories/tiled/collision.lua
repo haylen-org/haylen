@@ -42,7 +42,7 @@ function Collision:enter()
     }
     self.showBodies = true
     self.random = m.random(113)
-    self.rope = assets.texture('sprites/images/rope.png', {filter = 'linear', wrap = 'repeat'})
+    self.rope = assets.texture('sprites/images/rope.png', {wrap = 'repeat'})
     self.shapes = self.map:objects('shapes')
     self.camera:snapTo(bounds.width / 2, bounds.height / 2)
     self:build()

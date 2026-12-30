@@ -30,7 +30,7 @@ Streams.waveSize = {960, 200}
 
 function Streams:enter()
     self.samples = collections.newFloatBuffer(1024)
-    self.waveTarget = graphics.newRenderTarget(Streams.waveSize[1], Streams.waveSize[2], {filter = 'linear'})
+    self.waveTarget = graphics.newRenderTarget(Streams.waveSize[1], Streams.waveSize[2])
     self.waveCamera = graphics2d.newCamera({anchor = 'topLeft'})
     ui.addImage(Streams.wave, self.waveTarget, {owner = self})
     self:frame{

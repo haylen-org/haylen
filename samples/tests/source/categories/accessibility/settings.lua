@@ -35,7 +35,7 @@ function Settings:init(entry)
     self.changes = 0
     self.icons = {}
     for index, lane in ipairs(Settings.lanes) do
-        self.icons[index] = assets.texture(lane.icon, {filter = 'linear'})
+        self.icons[index] = assets.texture(lane.icon)
     end
 end
 

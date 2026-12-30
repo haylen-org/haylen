@@ -62,7 +62,7 @@ function Pool:enter()
         },
     }
     self.art = Cutout('physics-2d/tables.json')
-    self.picture = assets.texture('physics-2d/pool-table.png', {filter = 'linear', mipmaps = true})
+    self.picture = assets.texture('physics-2d/pool-table.png', {mipmaps = true})
     self.circle = physics2d.newCircle(Pool.radius)
     self:build()
     self.breaking = true

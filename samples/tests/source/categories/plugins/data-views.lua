@@ -26,7 +26,7 @@ DataViews.framesName = 'Frames arrive in data views that update a texture in pla
 DataViews.sharedName = 'The native part reads and writes a view of the app'
 
 function DataViews:enter()
-    self.texture = graphics.newTexture(DataViews.width, DataViews.height, {dynamic = true, filter = 'linear'})
+    self.texture = graphics.newTexture(DataViews.width, DataViews.height, {dynamic = true})
     ui.addImage(DataViews.picture, self.texture, {owner = self})
     self:frame{
         hint = 'The frames start when the test opens. Run the check of a shared view again to see that it holds.',

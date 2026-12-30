@@ -61,8 +61,8 @@ function Spatial:enter()
     self.rect = {0, 0, 0, 0}
     self.plainBox = {radius = 5, color = '#00000000', borderWidth = 1.5, borderColor = '#58E8FBFF', layer = 1}
     self.litBox = {radius = 5, color = '#70FFE07A', borderWidth = 3, borderColor = '#FFFFD84A', layer = 3}
-    self.floor = assets.texture('stress/pond/pond-floor.png', {filter = 'linear', wrap = 'repeat'})
-    self.pond = assets.texture('stress/pond/pond.png', {filter = 'linear', mipmaps = true})
+    self.floor = assets.texture('stress/pond/pond-floor.png', {wrap = 'repeat'})
+    self.pond = assets.texture('stress/pond/pond.png', {mipmaps = true})
     self.sprite = {source = {0, 0, kFrame[1], kFrame[2]}, width = 0, height = 0, rotation = 0, flipHorizontal = false, color = nil, layer = 0}
     self.time = 0
     self.entities = {}

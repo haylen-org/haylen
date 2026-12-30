@@ -85,7 +85,7 @@ end
 -- Lays the floor, the walls and the pedestals of the museum. The list `blocks` holds the rectangles of all that blocks the way and the sight, and `sides` their sides, which cut the light of the lanterns.
 function Senses:build()
     self.art, self.props = Art(), Props()
-    self.icons = assets.texture('events/icons.png', {filter = 'linear', mipmaps = true})
+    self.icons = assets.texture('events/icons.png', {mipmaps = true})
     self.floor, self.walls, self.lights = Cover('stone'), Cover('rock'), Cover('stone')
     self.blocks, self.sides = {}, {}
     for _, box in ipairs(kWallBoxes) do

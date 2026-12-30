@@ -30,9 +30,9 @@ function Virtual:enter()
     self.shots = {}
     self.boost = 0
     self.journal = Journal(12)
-    self.ship = assets.texture('physics-2d/ship.png', {filter = 'linear'})
-    self.orbs = assets.texture('sprites/images/bullets.png', {filter = 'linear'})
-    self.planet = assets.texture('physics-2d/planet-gas.png', {filter = 'linear'})
+    self.ship = assets.texture('physics-2d/ship.png')
+    self.orbs = assets.texture('sprites/images/bullets.png')
+    self.planet = assets.texture('physics-2d/planet-gas.png')
     self.time = 0
     -- The stars keep their places, picked once from a small generator of their own.
     self.stars = {}

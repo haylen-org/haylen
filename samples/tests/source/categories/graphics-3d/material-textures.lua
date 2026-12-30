@@ -85,10 +85,10 @@ function MaterialTextures.paint()
         end
     end
     return {
-        color = graphics.newTexture(color, {filter = 'linear'}),
-        surface = graphics.newTexture(surface, {filter = 'linear', colorSpace = 'linear'}),
-        bumps = graphics.newTexture(bumps, {filter = 'linear', colorSpace = 'linear'}),
-        glow = graphics.newTexture(glow, {filter = 'linear'}),
+        color = graphics.newTexture(color),
+        surface = graphics.newTexture(surface, {colorSpace = 'linear'}),
+        bumps = graphics.newTexture(bumps, {colorSpace = 'linear'}),
+        glow = graphics.newTexture(glow),
     }
 end
 

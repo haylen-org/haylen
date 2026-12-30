@@ -9,7 +9,7 @@ local CampsiteFire = haylen.class('CampsiteFire')
 
 -- Lights the fire in a render world at the foot of the campfire of the model, `scale` times its size.
 function CampsiteFire:init(world, foot, scale)
-    local atlas = assets.load(Town.effects, 'spriteAtlas2d', {filter = 'linear'})
+    local atlas = assets.load(Town.effects, 'spriteAtlas2d')
     local frames = {}
     for index = 1, 4 do
         frames[index] = atlas:source('flame-' .. index)

@@ -47,7 +47,7 @@ function Bullets.glows()
         image:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {0.16, '#FFFFFFFF'}, {0.32, kind.rim}, {0.5, halo}, {0.68, faint}, {1, clear}}}, {(index - 1) * cell, 0, cell, cell})
         sources[index] = {(index - 1) * cell, 0, cell, cell}
     end
-    return graphics.newTexture(image, {filter = 'linear'}), sources
+    return graphics.newTexture(image), sources
 end
 
 -- The light of the crystal on the ground and the darkness at the edges of the clearing, as two gradients.
@@ -56,7 +56,7 @@ function Bullets.shades()
     light:fillGradient({kind = 'radial', stops = {{0, '#FFFFFFFF'}, {0.45, '#66FFFFFF'}, {1, '#00FFFFFF'}}})
     local vignette = graphics.newImage(128, 128)
     vignette:fillGradient({kind = 'radial', radius = 0.72, stops = {{0, '#00000000'}, {0.6, '#00000000'}, {1, '#B0080A14'}}})
-    return graphics.newTexture(light, {filter = 'linear'}), graphics.newTexture(vignette, {filter = 'linear'})
+    return graphics.newTexture(light), graphics.newTexture(vignette)
 end
 
 function Bullets:enter()

@@ -17,7 +17,7 @@ Hero.runSpeed = 300
 
 -- The argument `height` is how tall the hero stands in world units.
 function Hero:init(height)
-    self.texture = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.texture = assets.texture('sprites/sheets/walker.png')
     self.size = Hero.cell * height / Hero.tall
     self.time = 0
     self.facing = 1

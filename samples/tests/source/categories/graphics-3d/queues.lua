@@ -53,7 +53,7 @@ function Queues:enter()
     pane.sky.intensity = 0.8
     pane.sun.color = {r = 1, g = 0.82, b = 0.62, a = 1}
     pane.sun.direction = m.vec3(-0.6, -0.5, -0.8)
-    self.sunset = assets.texture('safe-area/sunset-sea.png', {filter = 'linear'})
+    self.sunset = assets.texture('safe-area/sunset-sea.png')
     local eye = self:eye()
     eye.clear = 'image'
     eye.clearColor = {r = 0.09, g = 0.11, b = 0.15, a = 1}

@@ -39,7 +39,7 @@ Critters.shadow = '#4D2B2338'
 
 function Critters:enter()
     self.cutout = Cutout('procedural-2d/critters.json')
-    self.ground = assets.texture('procedural-2d/garden-ground.png', {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    self.ground = assets.texture('procedural-2d/garden-ground.png', {wrap = 'repeat', mipmaps = true})
     self.seed = 4
     self.count = 14
     self.bounds = {-760, -400, 1520, 800}

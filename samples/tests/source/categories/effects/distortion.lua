@@ -30,7 +30,7 @@ end
 function Distortion:init(entry)
     Distortion.super.init(self, entry)
     self.scenery = Scenery()
-    self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
+    self.knight = assets.texture('sprites/images/hero.png')
     self.wood = Campfire('embers', 256)
     self.bubble = ParticleTest.look('hard-dot', {})
     self.campfire = Distortion.newSystem('fire/campfire-realistic')

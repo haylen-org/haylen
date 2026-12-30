@@ -20,7 +20,7 @@ RenderTargets.labels = {'As it is', 'Turned and scaled', 'Tinted and flipped', '
 RenderTargets.travel = 90
 
 RenderTargets.code = [[
-local target = graphics.newRenderTarget(240, 320, {filter = 'linear'})
+local target = graphics.newRenderTarget(240, 320)
 graphics2d.beginTarget(target, targetCamera, {clear = '#FF203040'})  -- Any drawing, every frame or once.
 graphics2d.beginWorld(camera)
 graphics2d.draw(target.texture, x, y, {width = 210, height = 280, rotation = 0.3})
@@ -29,7 +29,7 @@ graphics2d.drawMesh(target.texture, vertices, indices)  -- The same texture on a
 
 function RenderTargets:enter()
     local columns = RenderTargets.columns
-    self.target = graphics.newRenderTarget(RenderTargets.width, RenderTargets.height, {filter = 'linear'})
+    self.target = graphics.newRenderTarget(RenderTargets.width, RenderTargets.height)
     self.targetCamera = graphics2d.newCamera({position = {RenderTargets.width / 2, RenderTargets.height / 2}})
     self.landscape = Landscape()
     local sheet = SpriteTest.texture('sheets/walker.png')

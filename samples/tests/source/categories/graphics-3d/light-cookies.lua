@@ -92,7 +92,7 @@ end
 -- A render target of the size with the camera that shows it whole.
 function LightCookies.newPicture(size)
     local camera = graphics2d.newCamera({x = size.x / 2, y = size.y / 2})
-    return {target = graphics.newRenderTarget(size.x, size.y, {filter = 'linear'}), camera = camera, size = size}
+    return {target = graphics.newRenderTarget(size.x, size.y), camera = camera, size = size}
 end
 
 -- Dims the rig of a pane, so its own light shows alone.

@@ -50,7 +50,7 @@ areas.band = '#66F0473E'
 
 -- Loads the picture that the screens of the devices show, a painted island seen from its shore.
 function areas.wallpaper()
-    return assets.texture('interface/images/landscape.png', {filter = 'linear'})
+    return assets.texture('interface/images/landscape.png')
 end
 
 -- Draws a device of the kind held sideways around the rectangle `bounds`, with a screen of the shape of the visible screen that shows the picture `wallpaper`, the bands outside the safe area of the visible screen shaded and its safe area outlined, and returns the screen and the safe area of the preview.

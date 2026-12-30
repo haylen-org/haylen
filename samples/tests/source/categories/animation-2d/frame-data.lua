@@ -55,7 +55,7 @@ function FrameData:enter()
     self.tickTime = 0
     self.hits = 0
     self.fighter = graphics2d.newSprite(atlas.texture, {y = FrameData.ground, scaleX = FrameData.scale, scaleY = FrameData.scale})
-    self.dummyTexture = assets.texture('animation-2d/dummy.png', AnimationTest.linear)
+    self.dummyTexture = assets.texture('animation-2d/dummy.png')
     self.dummies = {}
     for side = -1, 1, 2 do
         self.dummies[#self.dummies + 1] = {x = side * FrameData.reach, side = side, angle = 0, spin = 0, flash = 0}

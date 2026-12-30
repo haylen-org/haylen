@@ -142,7 +142,7 @@ function Camera:takePhoto()
             self.results:failure('photo', Camera.photoName, failure)
             return
         end
-        local decoded, texture = pcall(graphics.newTexture, photo.jpeg, {filter = 'linear'})
+        local decoded, texture = pcall(graphics.newTexture, photo.jpeg)
         if not decoded then
             self.results:set('photo', 'fail', Camera.photoName, 'The JPEG of the photo did not decode: ' .. tostring(texture))
             return

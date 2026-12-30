@@ -50,7 +50,7 @@ animator.pose:setIkTarget('reach', knight:toLocal(point):unpack())
 animator:on('event', function(event) self:record(event) end, {owner = self})]]
 
 function Skeletons:enter()
-    self.skeleton = assets.load('animation-2d/puppet.skeleton2d', 'skeleton2d', AnimationTest.linear)
+    self.skeleton = assets.load('animation-2d/puppet.skeleton2d', 'skeleton2d')
     self.backdrop = Backdrop()
     self.tree = nodes2d.tree(scene.world(self))
     self.puppet = self.tree:add({name = 'puppet', x = -170, y = Skeletons.ground, scaleX = Skeletons.scale, scaleY = Skeletons.scale, components = {skeleton2d = {layer = 1}, animator2d = {}}})

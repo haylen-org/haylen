@@ -14,8 +14,8 @@ MapView.waterFrames, MapView.waterSeconds = 4, 0.18
 MapView.terrains = {['~'] = 'water', ['.'] = 'sand', ['"'] = 'grass', ['^'] = 'rock'}
 
 function MapView:init()
-    self.terrain = assets.texture('tiled/tiles/terrain.png', {filter = 'linear'})
-    self.transitions = assets.texture('tiled/tiles/transitions.png', {filter = 'linear'})
+    self.terrain = assets.texture('tiled/tiles/terrain.png')
+    self.transitions = assets.texture('tiled/tiles/transitions.png')
     self.frame = 0
 end
 

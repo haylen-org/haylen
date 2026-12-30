@@ -21,7 +21,7 @@ function TripDetail:tree()
     self.trip = trip
     local from, to = Places.find(trip.from), Places.find(trip.to)
     self.route = Rides.route(from, to)
-    self.target = graphics.newRenderTarget(TripDetail.mapSize[1], TripDetail.mapSize[2], {filter = 'linear'})
+    self.target = graphics.newRenderTarget(TripDetail.mapSize[1], TripDetail.mapSize[2])
     self.mapName = '@route-' .. trip.id
     ui.addImage(self.mapName, self.target, {owner = self})
     self.map = MapView()

@@ -29,7 +29,7 @@ local kGreeting = 'Hello from the autopilot!'
 
 function Autopilot:enter()
     self.journal = Journal(12)
-    self.ship = assets.texture('physics-2d/ship.png', {filter = 'linear'})
+    self.ship = assets.texture('physics-2d/ship.png')
     self.flying = true
     self.clock = 0
     self.shake = 0

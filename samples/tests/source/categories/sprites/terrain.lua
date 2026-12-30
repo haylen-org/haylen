@@ -12,7 +12,7 @@ Terrain.path = 2
 Terrain.water = 3
 Terrain.rows = {[Terrain.sand] = 4, [Terrain.path] = 5, [Terrain.water] = 0}
 
-Terrain.textureOptions = {filter = 'linear', mipmaps = true}
+Terrain.textureOptions = {mipmaps = true}
 -- The share of grass cells that the hash picks for the grass with flowers, of which those beside another one stay plain.
 Terrain.flowers = 0.12
 

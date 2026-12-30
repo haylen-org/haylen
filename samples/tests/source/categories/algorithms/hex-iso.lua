@@ -76,7 +76,7 @@ function HexIso:enter()
     self.runner = Runner(self.art, kRunnerHeight, kRunnerSpeed)
     self.tiles = {}
     for _, tiles in ipairs({kHexTiles, kDiamondTiles}) do
-        self.tiles[tiles] = assets.texture(tiles.path, {filter = 'linear', mipmaps = true})
+        self.tiles[tiles] = assets.texture(tiles.path, {mipmaps = true})
     end
     self.tileOptions = {source = {0, 0, 0, 0}, width = 0, height = 0, rotation = 0, layer = 0}
     self:build('hexRows')

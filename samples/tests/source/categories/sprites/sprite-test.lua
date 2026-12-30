@@ -7,13 +7,12 @@ local Test = require('harness.test')
 local SpriteTest = haylen.class('SpriteTest', Test)
 
 -- The art of the category is smooth, so every image filters linearly.
-SpriteTest.textureOptions = {filter = 'linear'}
 
 assets.defineGroups({groups = {sprites = {
-    {path = 'sprites/images/', options = SpriteTest.textureOptions},
-    {path = 'sprites/sheets/', options = SpriteTest.textureOptions},
-    {path = 'sprites/atlases/gems.json', type = 'spriteAtlas2d', options = SpriteTest.textureOptions},
-    {path = 'sprites/atlases/slime.json', type = 'spriteAtlas2d', options = SpriteTest.textureOptions},
+    {path = 'sprites/images/'},
+    {path = 'sprites/sheets/'},
+    {path = 'sprites/atlases/gems.json', type = 'spriteAtlas2d'},
+    {path = 'sprites/atlases/slime.json', type = 'spriteAtlas2d'},
 }}})
 
 function SpriteTest:load(context)
@@ -25,11 +24,11 @@ function SpriteTest:unload()
 end
 
 function SpriteTest.texture(path)
-    return assets.texture('sprites/' .. path, SpriteTest.textureOptions)
+    return assets.texture('sprites/' .. path)
 end
 
 function SpriteTest.atlas(path)
-    return assets.load('sprites/' .. path, 'spriteAtlas2d', SpriteTest.textureOptions)
+    return assets.load('sprites/' .. path, 'spriteAtlas2d')
 end
 
 return SpriteTest

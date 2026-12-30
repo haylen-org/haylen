@@ -135,7 +135,7 @@ function Model:sampling(source)
     end
     local sampler = source.sampler
     if not sampler then
-        return {filter = 'linear', wrap = 'repeat', mipmaps = true}
+        return {wrap = 'repeat', mipmaps = true}
     end
     return {filter = Model.filters[sampler.magFilter or 'linear'], wrap = Model.wraps[sampler.wrapS or 'repeat'], mipmaps = Model.mipmapFilters[sampler.minFilter or 'linearMipmapLinear'] == true}
 end

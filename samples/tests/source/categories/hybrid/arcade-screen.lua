@@ -46,7 +46,7 @@ function ArcadeScreen:enter()
     self.pictureCamera = graphics2d.newCamera()
     self.pictureCamera.x, self.pictureCamera.y = StarGame.width / 2, StarGame.height / 2
     self.signCamera = graphics2d.newCamera()
-    self.signTarget = graphics.newRenderTarget(560, 170, {filter = 'linear', mipmaps = true})
+    self.signTarget = graphics.newRenderTarget(560, 170, {mipmaps = true})
     self.lean = 0
     self.pointed = nil
     self.glassMaterial = graphics3d.newMaterial({model = 'unlit'})

@@ -29,8 +29,8 @@ function Cockpit:enter()
     Style.load()
     Console.installIcons(self.consoleIcons, self)
     local images = {
-        rear = assets.texture('images/car-rear.png', {filter = 'linear', mipmaps = true}),
-        top = assets.texture('images/car-top.png', {filter = 'linear', mipmaps = true}),
+        rear = assets.texture('images/car-rear.png', {mipmaps = true}),
+        top = assets.texture('images/car-top.png', {mipmaps = true}),
     }
     local icons = {}
     for _, name in ipairs(iconNames) do

@@ -14,7 +14,7 @@ local actions = require('categories.camera-2d.actions')
 local Parallax = haylen.class('Parallax', CameraTest)
 
 Parallax.code = [[
-local texture = assets.texture('camera-2d/hills.png', {filter = 'linear', wrapU = 'repeat'})
+local texture = assets.texture('camera-2d/hills.png', {wrapU = 'repeat'})
 local hills = graphics2d.newParallax(texture, {position = {0, -224}, size = {1096, 538}, scrollScale = {0.45, 1}, repeatX = true})
 local clouds = graphics2d.newParallax(cloudTexture, {scrollScale = {0.05, 1}, repeatX = true, autoscroll = {-60, 0}})
 clouds:update(dt)  -- Advances the autoscroll.
@@ -26,7 +26,7 @@ Parallax.height = 1080
 Parallax.fence = {source = {1136, 16, 128, 128}, size = 150}
 
 function Parallax.texture(name)
-    return assets.texture('camera-2d/' .. name .. '.png', {filter = 'linear', wrapU = 'repeat'})
+    return assets.texture('camera-2d/' .. name .. '.png', {wrapU = 'repeat'})
 end
 
 function Parallax:init(entry)

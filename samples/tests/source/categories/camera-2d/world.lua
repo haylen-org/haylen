@@ -122,7 +122,7 @@ end
 function World:shade()
     local image = graphics.newImage(64, 64)
     image:fillGradient({kind = 'radial', stops = {{0, '#70102010'}, {0.55, '#48102010'}, {1, '#00102010'}}})
-    local shadows = graphics2d.newSpriteBatch(graphics.newTexture(image, {filter = 'linear'}))
+    local shadows = graphics2d.newSpriteBatch(graphics.newTexture(image))
     for _, prop in ipairs(self.placed) do
         local shadow = prop.spec.shadow
         if shadow then

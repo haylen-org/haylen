@@ -28,7 +28,7 @@ Emission.signposts = {-1080, -300, 1180}
 function Emission:init(entry)
     Emission.super.init(self, entry)
     self.town = Town()
-    self.tiles = assets.texture(Room.tileset, {filter = 'linear'})
+    self.tiles = assets.texture(Room.tileset)
     self.ambientLight = '#FF141A30'
     self.emission = 1
     self.unshaded = true

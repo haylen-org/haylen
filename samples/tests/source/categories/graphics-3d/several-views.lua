@@ -70,7 +70,7 @@ function SeveralViews:enter()
     self.second = OrbitView.newEye()
     self.rear = OrbitView.newEye({fieldOfView = 0.8})
     -- The map looks straight down on the ring through an orthographic projection, with the negative z axis at its top.
-    self.map = graphics.newRenderTarget(SeveralViews.mapPixels, SeveralViews.mapPixels, {filter = 'linear'})
+    self.map = graphics.newRenderTarget(SeveralViews.mapPixels, SeveralViews.mapPixels)
     self.above = OrbitView.newEye({projection = 'orthographic', orthographicSize = 21, position = m.vec3(0, 30, 0), clear = 'color', clearColor = OrbitView.backdropColor(3)})
     self.above.rotation = m.fromAxisAngle(m.right(), -math.pi / 2)
     self:every(0)

@@ -36,7 +36,7 @@ end
 
 -- Returns a texture of the library that tests draw whole, such as the glow line of a ribbon and the sheet of runes that "frameGrid" cuts.
 function ParticleTest.library(name)
-    return assets.texture('particles-2d/library/textures/' .. name .. '.png', {filter = 'linear'})
+    return assets.texture('particles-2d/library/textures/' .. name .. '.png')
 end
 
 -- Updates every emitter, system or trail of a list and returns how many live particles or points they hold.
@@ -63,7 +63,7 @@ function ParticleTest.backdrop(top, bottom)
     if not texture then
         local image = graphics.newImage(4, 256)
         image:fillGradient({angle = math.pi / 2, colors = {{top[1], top[2], top[3], 1}, {bottom[1], bottom[2], bottom[3], 1}}})
-        texture = graphics.newTexture(image, {filter = 'linear'})
+        texture = graphics.newTexture(image)
         ParticleTest.gradients[key] = texture
     end
     local area = graphics2d.canvasBounds()
@@ -72,7 +72,7 @@ end
 
 -- Covers the canvas below `y` with a floor of painted tiles, `stone`, `grass`, `flowers`, `dirt` or `sand`, of `size` world units, with a dark rim along its top edge.
 function ParticleTest.paveFloor(kind, y, size, color)
-    local tiles = assets.texture(ParticleTest.tiles, {filter = 'linear'})
+    local tiles = assets.texture(ParticleTest.tiles)
     local area = graphics2d.canvasBounds()
     size = size or 160
     for row = y, area:bottom(), size do
@@ -86,9 +86,9 @@ end
 -- Draws a painted prop of the particle scenes, such as the confetti cannon, the fountain, the spaceship, the grinder or the campfire, or of the lighting scenery, such as a cottage, with its pivot at `x`, `y`.
 function ParticleTest.prop(name, x, y, scale, options)
     options = options or {}
-    local atlas = assets.load(ParticleTest.atlases.props, 'spriteAtlas2d', {filter = 'linear'})
+    local atlas = assets.load(ParticleTest.atlases.props, 'spriteAtlas2d')
     if not atlas:hasFrame(name) then
-        atlas = assets.load(ParticleTest.atlases.scenery, 'spriteAtlas2d', {filter = 'linear'})
+        atlas = assets.load(ParticleTest.atlases.scenery, 'spriteAtlas2d')
     end
     local source = atlas:source(name)
     options.source = source

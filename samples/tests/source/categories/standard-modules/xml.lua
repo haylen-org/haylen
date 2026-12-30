@@ -97,7 +97,7 @@ function Xml:draw(area)
         return
     end
 
-    self.cove = self.cove or assets.texture(Xml.sheet, {filter = 'linear'})
+    self.cove = self.cove or assets.texture(Xml.sheet)
     local scale = math.min(width / Xml.world[1], height / Xml.world[2])
     local left = margin + (width - Xml.world[1] * scale) / 2
     for _, shape in ipairs(self.shapes) do

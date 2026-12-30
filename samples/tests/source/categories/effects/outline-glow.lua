@@ -66,7 +66,7 @@ function OutlineGlow:init(entry)
     for index, subject in ipairs(OutlineGlow.subjects) do
         self.subjectStates[index] = {
             subject = subject,
-            texture = assets.texture(subject.path, {filter = 'linear'}),
+            texture = assets.texture(subject.path),
             glowing = subject.glowing == true,
             options = {source = subject.source, scaleX = subject.scale, scaleY = subject.scale, pivotY = subject.pivotY or 1, layer = 2, effect = {}},
         }

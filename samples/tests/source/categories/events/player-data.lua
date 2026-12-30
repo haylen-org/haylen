@@ -36,7 +36,7 @@ function playerData:ui()
     if not self.counterShown or not corner then
         return
     end
-    self.coin = self.coin or assets.texture('physics-2d/coin.png', {filter = 'linear'})
+    self.coin = self.coin or assets.texture('physics-2d/coin.png')
     self.font = self.font or assets.font('text/fonts/lilita-one-regular.ttf')
     local content = self.coins .. (self.coins == 1 and ' coin' or ' coins')
     local width = text.measure(self.font, content, {size = 30})

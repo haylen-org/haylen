@@ -38,7 +38,7 @@ function EdgeCases.sheet(frame)
     end
     -- The sheet keeps no mipmaps, whose smaller copies would average the magenta gaps into the pieces, so a pink seam shows only what the sampling of a piece reads.
     image:bleed()
-    return graphics.newTexture(image, {filter = 'linear', mipmaps = false}), pieces
+    return graphics.newTexture(image, {mipmaps = false}), pieces
 end
 
 function EdgeCases:enter()

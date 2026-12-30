@@ -16,16 +16,15 @@ Props.placeFoot = 0.94
 Props.harborFoot = 0.97
 
 function Props:init()
-    local linear = {filter = 'linear', mipmaps = true}
     self.kinds = {}
     for name, kind in pairs(World.kinds) do
-        self.kinds[name] = {texture = assets.texture(World.textures[kind.texture], linear), source = kind.source, foot = kind.pivotY or 0.9}
+        self.kinds[name] = {texture = assets.texture(World.textures[kind.texture]), source = kind.source, foot = kind.pivotY or 0.9}
     end
-    local places = assets.texture('algorithms/places.png', linear)
+    local places = assets.texture('algorithms/places.png')
     for index, name in ipairs(Props.places) do
         self.kinds[name] = {texture = places, source = {(index - 1) * Props.placeCell, 0, Props.placeCell, Props.placeCell}, foot = Props.placeFoot}
     end
-    local harbor = assets.load('algorithms/harbor.json', 'spriteAtlas2d', linear)
+    local harbor = assets.load('algorithms/harbor.json', 'spriteAtlas2d')
     for _, name in ipairs(harbor:frameNames()) do
         local source = harbor:source(name)
         self.kinds[name] = {texture = harbor.texture, source = {source.x, source.y, source.width, source.height}, foot = Props.harborFoot}

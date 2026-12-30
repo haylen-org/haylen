@@ -13,7 +13,6 @@ local ShaderTest = haylen.class('ShaderTest', Test)
 -- The least size of the layout, and how much wider than that a wide play area makes it.
 ShaderTest.layout = {1340, 760}
 ShaderTest.widest = 1.5
-ShaderTest.linear = {filter = 'linear'}
 -- The pictures the materials shade: a path, the region of the picture in it, and where the subject stands in that region, on its feet or on its middle.
 ShaderTest.pictures = {
     knight = {path = 'sprites/images/hero.png', source = {0, 0, 192, 192}, feet = 0.97},
@@ -30,9 +29,9 @@ ShaderTest.ink = '#FF15172A'
 ShaderTest.feet = 0.8
 ShaderTest.footing = 70 / 256
 
--- Returns the texture of a picture, loaded once with the linear filter.
+-- Returns the texture of a picture, loaded once.
 function ShaderTest.texture(name)
-    return assets.texture(ShaderTest.pictures[name].path, ShaderTest.linear)
+    return assets.texture(ShaderTest.pictures[name].path)
 end
 
 function ShaderTest.planet()
@@ -40,15 +39,15 @@ function ShaderTest.planet()
 end
 
 function ShaderTest.noise()
-    return assets.texture('shaders/images/noise.png', {filter = 'linear', wrap = 'repeat'})
+    return assets.texture('shaders/images/noise.png', {wrap = 'repeat'})
 end
 
 function ShaderTest.pattern()
-    return assets.texture('shaders/images/pattern.png', {filter = 'linear', wrap = 'repeat'})
+    return assets.texture('shaders/images/pattern.png', {wrap = 'repeat'})
 end
 
 function ShaderTest.ramp(name)
-    return assets.texture('shaders/images/ramp-' .. name .. '.png', {filter = 'linear'})
+    return assets.texture('shaders/images/ramp-' .. name .. '.png')
 end
 
 function ShaderTest.material(name, uniforms)
@@ -69,7 +68,7 @@ function ShaderTest.sky(night)
         local colors = ShaderTest.skies[key]
         local image = graphics.newImage(4, 128)
         image:fillGradient({angle = math.pi / 2, stops = {{0, colors[1]}, {0.7, colors[2]}, {1, colors[3]}}})
-        ShaderTest.skyTextures[key] = graphics.newTexture(image, ShaderTest.linear)
+        ShaderTest.skyTextures[key] = graphics.newTexture(image)
     end
     return ShaderTest.skyTextures[key]
 end
@@ -101,7 +100,7 @@ function ShaderTest:drawCard(cell, title, night)
     self.maskCard = self.maskCard or function() graphics2d.drawShape(self.cardRect, self.cardShape) end
     graphics2d.pushMask(self.maskCard, {layer = 0})
     graphics2d.drawShape(rect, {texture = ShaderTest.sky(night)})
-    self.ground = self.ground or assets.texture('camera-2d/ground.png', ShaderTest.linear)
+    self.ground = self.ground or assets.texture('camera-2d/ground.png')
     -- The strip reaches past the bottom edge of the card, which the mask cuts, so no sky shows under it.
     local groundHeight = rect[4] * 0.29
     local groundWidth = groundHeight * self.ground.width / self.ground.height

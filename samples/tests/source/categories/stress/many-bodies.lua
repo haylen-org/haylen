@@ -42,8 +42,8 @@ ManyBodies.actions = {actions = {
 }}
 
 function ManyBodies:enter()
-    self.atlas = assets.texture('stress/playroom/playroom.png', {filter = 'linear', mipmaps = true})
-    self.wallpaper = assets.texture('stress/playroom/wallpaper.png', {filter = 'linear', wrap = 'repeat'})
+    self.atlas = assets.texture('stress/playroom/playroom.png', {mipmaps = true})
+    self.wallpaper = assets.texture('stress/playroom/wallpaper.png', {wrap = 'repeat'})
     self.bin = ToyBin.new(scene.world(self), self.atlas, m.random(11))
     self.bin:pour(ManyBodies.start)
     self.planks = graphics2d.newNineSlice(self.atlas, {source = ManyBodies.plankSource, borders = {40, 40, 40, 40}, fill = 'tile'})

@@ -104,7 +104,7 @@ end
 
 -- Bakes the clouds and their shadows, which stay on the ground. The clouds of one map width repeat on both sides, so the drift wraps around without a jump, and reach past the bottom of the map for the parallax.
 function StaticBatches:sky()
-    local texture = assets.texture('tiled/images/clouds.png', {filter = 'linear'})
+    local texture = assets.texture('tiled/images/clouds.png')
     local clouds, shadows = graphics2d.newSpriteBatch(texture), graphics2d.newSpriteBatch(texture)
     local mapWidth, mapHeight = StaticBatches.columns * StaticBatches.tile, StaticBatches.rows * StaticBatches.tile
     local points = m.poissonDisk2d({area = {0, -300, mapWidth, mapHeight * 1.6}, minDistance = 700, seed = 4})

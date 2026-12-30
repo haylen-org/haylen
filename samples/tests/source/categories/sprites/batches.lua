@@ -39,7 +39,7 @@ function Batches:enter()
     -- The gems lie on a tray of dark velvet that glows a little in the middle.
     local velvet = graphics.newImage(128, 128)
     velvet:fillGradient({kind = 'radial', radius = 0.75, stops = {{0, '#FF2E3558'}, {0.7, '#FF1C2036'}, {1, '#FF131626'}}})
-    self.velvet = graphics.newTexture(velvet, {filter = 'linear'})
+    self.velvet = graphics.newTexture(velvet)
     self.batch = graphics2d.newSpriteBatch(self.gems.texture)
     self.batch:reserve(4000)
     -- The y of every gem by its index in the batch, so the wave finds the gems it passes without reading the batch back.

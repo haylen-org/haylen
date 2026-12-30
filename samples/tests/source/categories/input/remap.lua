@@ -54,7 +54,7 @@ end
 function Remap:enter()
     self:loadActions(controls.actions())
     self.x, self.y, self.hop, self.facing, self.time = nil, nil, 0, 1, 0
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
     local rows = {ui.row{gap = 16, ui.spacer{width = 180}, ui.label{text = 'Keyboard or mouse', width = 260, color = 'textMuted'}, ui.label{text = 'Gamepad', width = 260, color = 'textMuted'}}}
     for index, entry in ipairs(controls.remappable) do
         local row = {gap = 16, ui.label{text = entry.title, width = 180}}

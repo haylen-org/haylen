@@ -35,7 +35,7 @@ function flame.new(x, y)
     self.source = self.atlas:source('campfire')
     self.front = flame.cut(self.atlas.texture, self.source)
     for index, spec in ipairs(layers) do
-        local emitter = particles2d.newEmitter(assets.load(spec.effect, nil, art.options), {depth = y + spec.order})
+        local emitter = particles2d.newEmitter(assets.load(spec.effect), {depth = y + spec.order})
         emitter.x = x
         emitter.y = y - spec.lift
         self.emitters[index] = emitter

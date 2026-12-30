@@ -80,7 +80,7 @@ function ScreenCapture:capture()
         local png = shot:encodePngAsync():await()
         storage.writeTextAsync(ScreenCapture.path, png):await()
         local back = graphics.decodeImage(storage.readText(ScreenCapture.path))
-        self.shot = graphics.newTexture(shot, {filter = 'linear', mipmaps = true})
+        self.shot = graphics.newTexture(shot, {mipmaps = true})
         self.message = string.format('Captured %d by %d pixels %d %s later, saved %.0f KB as a PNG file and read it back at %d by %d.', shot.width, shot.height, frames, frames == 1 and 'frame' or 'frames', #png / 1024, back.width, back.height)
     end, {owner = self})
 end

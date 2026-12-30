@@ -11,7 +11,7 @@ local StretchTile = haylen.class('StretchTile', Test)
 
 StretchTile.border = 50
 StretchTile.code = [[
-local texture = assets.texture('nine-slice/panel.png', {filter = 'linear'})
+local texture = assets.texture('nine-slice/panel.png')
 local stretched = graphics2d.newNineSlice(texture, {borders = {50, 50, 50, 50}})
 local tiled = graphics2d.newNineSlice(texture, {borders = {50, 50, 50, 50}, fill = 'tile'})
 graphics2d.drawNineSlice(stretched, {x, y, width, height})  -- The corners keep their size.
@@ -19,7 +19,7 @@ graphics2d.drawNineSlice(tiled, {x, y, width, height})]]
 
 function StretchTile:enter()
     local border = StretchTile.border
-    self.texture = assets.texture('nine-slice/panel.png', {filter = 'linear'})
+    self.texture = assets.texture('nine-slice/panel.png')
     self.stretched = graphics2d.newNineSlice(self.texture, {borders = {border, border, border, border}})
     self.tiled = graphics2d.newNineSlice(self.texture, {borders = {border, border, border, border}, fill = 'tile'})
     self.grow = {amount = 0}

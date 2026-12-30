@@ -26,7 +26,7 @@ local kFlash = 0.6
 function Owners:enter()
     self.journal = Journal()
     self.alarm = signal.newSignal('demo.alarm')
-    self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
+    self.knight = assets.texture('sprites/images/hero.png')
     self.guards = {}
     self.names = 0
     self.flash = 0

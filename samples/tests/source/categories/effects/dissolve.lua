@@ -43,7 +43,7 @@ function Dissolve:init(entry)
         local effect = {dissolve = 0, dissolveEdge = 0.08, dissolveSize = 10, dissolveColor = Dissolve.edgeColors[1].color}
         self.subjectStates[index] = {
             subject = subject,
-            texture = assets.texture(subject.path, {filter = 'linear'}),
+            texture = assets.texture(subject.path),
             target = 0,
             options = {source = subject.source, scaleX = subject.scale, scaleY = subject.scale, pivotY = subject.pivotY or 1, layer = 2, effect = effect},
         }

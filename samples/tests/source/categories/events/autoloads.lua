@@ -45,7 +45,7 @@ end
 
 function Autoloads:enter()
     self.journal = Journal()
-    self.coin = assets.texture('physics-2d/coin.png', {filter = 'linear'})
+    self.coin = assets.texture('physics-2d/coin.png')
     events.on('autoloadStarted', function(info) self.journal:add('The event "autoloadStarted" names "' .. info.name .. '".', Test.accent) end, {owner = self})
     self:frame({
         hint = 'Earn coins here and spend them in the shop. The autoload draws the coin counter in the corner of this test, and the shop reads the same coins.',

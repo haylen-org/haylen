@@ -46,7 +46,7 @@ function ReadyMade:enter()
     tween.addMotion('tests.loop', {evaluate = ReadyMade.loop}, {owner = self})
     self.sprites = {}
     for index, entry in ipairs(kKinds) do
-        local texture = entry.image and assets.texture(entry.image, {filter = 'linear'}) or TweenTest.icon(entry.icon)
+        local texture = entry.image and assets.texture(entry.image) or TweenTest.icon(entry.icon)
         self.sprites[index] = graphics2d.newSprite(texture, {layer = 2})
     end
     self:frame({

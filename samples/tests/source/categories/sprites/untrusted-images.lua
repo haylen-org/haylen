@@ -70,7 +70,7 @@ function UntrustedImages:decodeAll()
             if maxSize ~= self.maxSize then
                 return
             end
-            self.pictures[index] = image and {texture = graphics.newTexture(image, {filter = 'linear'}), width = image.width, height = image.height} or {failure = tostring(failure)}
+            self.pictures[index] = image and {texture = graphics.newTexture(image), width = image.width, height = image.height} or {failure = tostring(failure)}
             self:report()
         end, {owner = self})
     end

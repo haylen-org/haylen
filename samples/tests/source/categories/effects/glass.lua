@@ -37,7 +37,7 @@ Glass.sliders = {
 function Glass:init(entry)
     Glass.super.init(self, entry)
     self.scenery = Scenery()
-    self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
+    self.knight = assets.texture('sprites/images/hero.png')
     self.look = {blur = 24, saturation = 1.6, brightness = 1.05, tint = 0.2, rim = 0.6, refraction = 12}
     self.options = {}
     self.interfaceGlass = true

@@ -114,8 +114,8 @@ function Raycasts:enter()
     end
     self.cast = {rays = {}}
     self.art, self.props = Art(), Props()
-    self.boat = assets.texture('interface/images/boat-top.png', {filter = 'linear', mipmaps = true})
-    self.crate = assets.texture('physics-2d/crate.png', {filter = 'linear', mipmaps = true})
+    self.boat = assets.texture('interface/images/boat-top.png', {mipmaps = true})
+    self.crate = assets.texture('physics-2d/crate.png', {mipmaps = true})
     self:buildSea()
 end
 

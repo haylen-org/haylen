@@ -23,7 +23,7 @@ OwnEffects.lensRadius = 180
 function OwnEffects:init(entry)
     OwnEffects.super.init(self, entry)
     self.scenery = Scenery()
-    self.knight = assets.texture('sprites/images/hero.png', {filter = 'linear'})
+    self.knight = assets.texture('sprites/images/hero.png')
     self.cell, self.lines, self.zoom = 32, 0.1, 1.8
     self.mosaic = graphics2d.newMaterial(assets.shader('shaders/glass-mosaic.shader'), {cell = self.cell, lines = self.lines})
     self.lens = graphics2d.newMaterial(assets.shader('shaders/glass-lens.shader'), {radius = OwnEffects.lensRadius, zoom = self.zoom})

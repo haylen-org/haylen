@@ -64,7 +64,7 @@ function Photos.closeArea(photo)
 end
 
 function Photos.texture(image)
-    return graphics.newTexture(image, {filter = 'linear', mipmaps = true})
+    return graphics.newTexture(image, {mipmaps = true})
 end
 
 -- Decodes a picture on the task pool and returns a promise of its image, which the asset cache does not keep.

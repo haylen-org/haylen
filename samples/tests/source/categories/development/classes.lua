@@ -44,8 +44,8 @@ end
 
 function Classes:enter()
     Classes.super.enter(self)
-    self.sheet = assets.texture('sprites/sheets/walker.png', {filter = 'linear', mipmaps = true})
-    self.terrain = assets.texture('tiled/tiles/terrain.png', {filter = 'linear', mipmaps = true})
+    self.sheet = assets.texture('sprites/sheets/walker.png', {mipmaps = true})
+    self.terrain = assets.texture('tiled/tiles/terrain.png', {mipmaps = true})
 end
 
 -- What every walker asks the class, which changes for all of them once the file is saved.

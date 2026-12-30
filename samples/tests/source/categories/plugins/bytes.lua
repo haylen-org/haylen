@@ -96,7 +96,7 @@ function Bytes:image()
         self.results:failure('image', name, failure)
         return
     end
-    local decoded, texture = pcall(graphics.newTexture, image.png, {filter = 'linear'})
+    local decoded, texture = pcall(graphics.newTexture, image.png)
     if not decoded then
         self.results:set('image', 'fail', name, 'The PNG of the native part did not decode: ' .. tostring(texture))
         return

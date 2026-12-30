@@ -40,7 +40,7 @@ function Ropes:enter()
     }
     local glow = graphics.newImage(128, 128)
     glow:fillGradient({kind = 'radial', stops = {{0, '#FFFFE9A0'}, {0.4, '#80FFD060'}, {1, '#00FFB040'}}})
-    self.glow = graphics.newTexture(glow, {filter = 'linear'})
+    self.glow = graphics.newTexture(glow)
     self:build()
 end
 

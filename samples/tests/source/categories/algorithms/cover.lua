@@ -27,7 +27,7 @@ local kMask = {color = '#FFFFFFFF'}
 -- The cover takes the name of a ground of `Cover.grounds`.
 function Cover:init(ground)
     local painted = Cover.grounds[ground]
-    local options = {filter = 'linear', wrap = 'repeat', mipmaps = true}
+    local options = {wrap = 'repeat', mipmaps = true}
     if painted.area then
         local tile = graphics.newImage(painted.area[3], painted.area[4])
         tile:blit(assets.load(painted.path, 'image'), 0, 0, {source = painted.area})

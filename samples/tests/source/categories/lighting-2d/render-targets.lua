@@ -12,7 +12,7 @@ local Room = require('categories.lighting-2d.room')
 local RenderTargets = haylen.class('RenderTargets', LightingTest)
 
 RenderTargets.code = [[
-local garden = graphics.newRenderTarget(800, 450, {filter = 'linear'})
+local garden = graphics.newRenderTarget(800, 450)
 local options = {ambientLight = '#FF303C5C', postProcess = {vignetteStrength = 0.7}}
 graphics2d.beginTarget(garden, camera, options)
 graphics2d.drawLight(firefly)  -- Lit offscreen.
@@ -29,9 +29,9 @@ RenderTargets.fireflyGlow = m.color('#FFE8FF90')
 function RenderTargets:init(entry)
     RenderTargets.super.init(self, entry)
     local width, height = RenderTargets.width, RenderTargets.height
-    self.tiles = assets.texture(Room.tileset, {filter = 'linear'})
-    self.cellar = graphics.newRenderTarget(width, height, {filter = 'linear'})
-    self.garden = graphics.newRenderTarget(width, height, {filter = 'linear'})
+    self.tiles = assets.texture(Room.tileset)
+    self.cellar = graphics.newRenderTarget(width, height)
+    self.garden = graphics.newRenderTarget(width, height)
     self.screens = {{target = self.cellar, title = 'Cellar', x = -880, y = -250}, {target = self.garden, title = 'Garden', x = 80, y = -250}}
     self.targetCamera = graphics2d.newCamera({position = {width / 2, height / 2}})
     self.torch = lighting2d.newLight({x = 400, y = 225, radius = 520, color = '#FFFFB060', intensity = 1.4, castsShadows = true, shadowFilter = 'pcf13', shadowSmoothness = 1})

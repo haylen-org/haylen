@@ -60,7 +60,7 @@ end
 
 -- Registers the gamepad prompts that `[icon=name]` shows, cut from one image, before the rich texts lay out.
 function RichText:enter()
-    local prompts = assets.texture('text/prompts.png', {filter = 'linear'})
+    local prompts = assets.texture('text/prompts.png')
     for index, name in ipairs(RichText.prompts) do
         text.addIcon(name, prompts, {source = {(index - 1) * 64, 0, 64, 64}, owner = self})
     end

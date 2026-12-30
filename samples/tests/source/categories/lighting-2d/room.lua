@@ -46,8 +46,8 @@ function Room.outline(prop)
 end
 
 function Room:init()
-    self.texture = assets.texture(Room.tileset, {filter = 'linear'})
-    self.courtyard = assets.texture(Room.floor, {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    self.texture = assets.texture(Room.tileset)
+    self.courtyard = assets.texture(Room.floor, {wrap = 'repeat', mipmaps = true})
 
     -- The props shade their own sides, so only what lies behind them falls in shadow.
     self.occluders = {}
@@ -81,7 +81,7 @@ end
 -- Returns the bricks of the tileset as a texture of their own that repeats along a wall.
 function Room.bricks()
     local tiles = assets.load(Room.tileset, 'image')
-    return graphics.newTexture(tiles:crop(Room.sources.bricks), {filter = 'linear', wrap = 'repeat'})
+    return graphics.newTexture(tiles:crop(Room.sources.bricks), {wrap = 'repeat'})
 end
 
 -- Draws a wall of bricks along the points, a flat list of x and y pairs, with square ends and the outline of the props.

@@ -19,7 +19,7 @@ Style.color = {
 function Style.gradient(width, height, options)
     local image = graphics.newImage(width, height)
     image:fillGradient(options)
-    return graphics.newTexture(image, {filter = 'linear'})
+    return graphics.newTexture(image)
 end
 
 function Style.load()

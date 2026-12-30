@@ -66,7 +66,7 @@ function Masks.holes()
             bytes[#bytes + 1] = string.char(math.floor(176 * grain), math.floor(122 * grain), math.floor(69 * grain), math.floor(alpha * 255 + 0.5))
         end
     end
-    return graphics.newTexture(size, size, {pixels = table.concat(bytes), filter = 'linear'})
+    return graphics.newTexture(size, size, {pixels = table.concat(bytes)})
 end
 
 -- Sets one property of the material of both screens.

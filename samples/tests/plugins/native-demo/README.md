@@ -261,7 +261,7 @@ local graphics = require('haylen.graphics')
 
 async.spawn(function()
     local image = demo.generatedImageAsync(384, 216):await()
-    local texture = graphics.newTexture(image.png, {filter = 'linear'})
+    local texture = graphics.newTexture(image.png)
     print(image.drawnWith, #image.png, texture.width, texture.height)
 end)
 ```

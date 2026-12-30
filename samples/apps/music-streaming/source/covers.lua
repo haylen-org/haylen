@@ -81,7 +81,7 @@ function Covers.glow(genreId, reach)
     local night = math2d.color(Style.color.night)
     local image = graphics.newImage(4, 256)
     image:fillGradient({angle = math.pi / 2, stops = {{0, Covers.deep(genreId, 0.55)}, {reach, night}, {1, night}}})
-    ui.addImage(name, graphics.newTexture(image, {filter = 'linear'}))
+    ui.addImage(name, graphics.newTexture(image))
     Covers.glows[name] = true
     return name
 end

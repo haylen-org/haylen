@@ -20,7 +20,7 @@ Cave.layer = 4
 function Cave:init(seed, width, height)
     local random = m.random(seed)
     self.halfWidth, self.halfHeight = width / 2, height / 2
-    self.stone = assets.texture('procedural-2d/cave-rock.png', {filter = 'linear', wrap = 'repeat'})
+    self.stone = assets.texture('procedural-2d/cave-rock.png', {wrap = 'repeat'})
     self.rocks = {}
     -- Rocks bulge from the walls all around the room, one every few hundred units with a random size and spacing, so no stretch of wall runs straight.
     for side = 1, 4 do

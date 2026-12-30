@@ -54,7 +54,7 @@ function TileSeams:enter()
         focus = 'speed',
     }
     self.speed = 700
-    self.tiles = assets.texture('tiled/tiles/terrain.png', {filter = 'linear', mipmaps = true})
+    self.tiles = assets.texture('tiled/tiles/terrain.png', {mipmaps = true})
     self.slabs = {}
     for index = 0, 3 do
         self.slabs[index + 1] = {source = {TileSeams.stoneTile[1] + index % 2 * TileSeams.slab, TileSeams.stoneTile[2] + index // 2 * TileSeams.slab, TileSeams.slab, TileSeams.slab}, width = TileSeams.tile, height = TileSeams.tile, pivotX = 0, pivotY = 0, layer = 0}

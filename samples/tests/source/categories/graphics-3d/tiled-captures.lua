@@ -118,7 +118,7 @@ function TiledCaptures:showLoupe()
     local x = math.floor(m.clamp(middleX - width / 2, 0, image.width - width))
     local y = math.floor(m.clamp(middleY - height / 2, 0, image.height - height))
     self.loupeArea = {x = x, y = y, width = width, height = height}
-    self.loupeTexture = graphics.newTexture(image:crop({x, y, width, height}), {filter = 'linear'})
+    self.loupeTexture = graphics.newTexture(image:crop({x, y, width, height}))
     self.loupeStage = {width = self.stage.width, height = self.stage.height}
 end
 

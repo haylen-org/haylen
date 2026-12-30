@@ -49,7 +49,7 @@ function Tunneling:enter()
         focus = 'speed',
     }
     self.speed = 6000
-    self.cannon = assets.texture('physics-2d/cannon.png', {filter = 'linear'})
+    self.cannon = assets.texture('physics-2d/cannon.png')
     self:build()
 end
 

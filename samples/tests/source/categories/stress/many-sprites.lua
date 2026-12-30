@@ -78,9 +78,9 @@ ManySprites.actions = {actions = {
 }}
 
 function ManySprites:enter()
-    self.atlas = assets.texture('stress/pond/pond.png', {filter = 'linear', mipmaps = true})
-    self.floorTexture = assets.texture('stress/pond/pond-floor.png', {filter = 'linear'})
-    self.lightTexture = assets.texture('stress/pond/caustics.png', {filter = 'linear'})
+    self.atlas = assets.texture('stress/pond/pond.png', {mipmaps = true})
+    self.floorTexture = assets.texture('stress/pond/pond-floor.png')
+    self.lightTexture = assets.texture('stress/pond/caustics.png')
     self.floor = graphics2d.newParallax(self.floorTexture, {size = {256, 256}, repeatX = true, repeatY = true})
     self.lights = {
         graphics2d.newParallax(self.lightTexture, {size = {320, 320}, repeatX = true, repeatY = true, autoscroll = {16, 9}, color = '#24FFFFFF'}),

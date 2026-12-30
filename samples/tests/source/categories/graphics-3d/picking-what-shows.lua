@@ -171,7 +171,7 @@ function PickingWhatShows:buildGrille()
             image:setPixel(column, row, {r = 1, g = 1, b = 1, a = cover})
         end
     end
-    local metal = graphics3d.newMaterial({baseColor = Stage3D.palette.metal.color, baseColorTexture = graphics.newTexture(image, {filter = 'linear', mipmaps = true}), roughness = 0.45, metallic = 0.4, alphaMode = 'mask', doubleSided = true})
+    local metal = graphics3d.newMaterial({baseColor = Stage3D.palette.metal.color, baseColorTexture = graphics.newTexture(image, {mipmaps = true}), roughness = 0.45, metallic = 0.4, alphaMode = 'mask', doubleSided = true})
     local side, middle = PickingWhatShows.grilleSide, PickingWhatShows.grillePoint
     local plate = graphics3d.newMesh(graphics3d.primitives.quad({size = m.vec2(side, side)}), {pickable = true})
     self:subject('the grille', self.world:add({mesh = plate, materials = {metal}, transform = m.compose(middle)}))
@@ -196,7 +196,7 @@ function PickingWhatShows:buildCoin()
     local place, height = PickingWhatShows.postPoint, PickingWhatShows.postHeight
     local post = graphics3d.newMesh(graphics3d.primitives.cylinder({topRadius = 0.05, bottomRadius = 0.09, height = height}), {pickable = true})
     self:subject('the post', self.world:add({mesh = post, materials = {self:material('wood')}, transform = m.compose({place.x, height / 2, place.z})}))
-    self.coin = self.world:addSprite({texture = assets.texture('physics-2d/coin.png', {filter = 'linear', mipmaps = true}), pivot = m.vec2(0.5, 1), pixelsPerMeter = PickingWhatShows.coinPixelsPerMeter, billboard = 'spherical', pickable = true, transform = m.compose({place.x, height, place.z})})
+    self.coin = self.world:addSprite({texture = assets.texture('physics-2d/coin.png', {mipmaps = true}), pivot = m.vec2(0.5, 1), pixelsPerMeter = PickingWhatShows.coinPixelsPerMeter, billboard = 'spherical', pickable = true, transform = m.compose({place.x, height, place.z})})
     self:subject('the coin', nil, {part = self.coin})
 end
 

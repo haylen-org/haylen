@@ -77,7 +77,7 @@ function Look.material(material)
     local picture = Look.pictures[material]
     if picture then
         if not picture.texture then
-            picture.texture = assets.texture(picture.path, {filter = 'linear'})
+            picture.texture = assets.texture(picture.path)
             picture.material = Look.material(picture.fallback)
         end
         return picture
@@ -617,7 +617,7 @@ local ropeStroke = {width = 1, texture = nil, textureMode = 'tile', textureLengt
 -- Draws a braided rope through `points`, a list `{x1, y1, x2, y2, ...}`, `width` units thick, with its painted braid repeating along it.
 function Look.rope(points, width, layer)
     if not ropeStroke.texture then
-        ropeStroke.texture = assets.texture('sprites/images/rope.png', {filter = 'linear', wrap = 'repeat'})
+        ropeStroke.texture = assets.texture('sprites/images/rope.png', {wrap = 'repeat'})
     end
     ropeStroke.width, ropeStroke.textureLength, ropeStroke.layer = width, width * 512 / 44, layer or 0
     graphics2d.drawStroke(points, ropeStroke)

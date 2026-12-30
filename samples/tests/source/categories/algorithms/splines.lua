@@ -39,7 +39,7 @@ function Splines:enter()
     }
     self.options = {kind = 'catmullRom', closed = true, spacing = 60}
     self.lawn, self.road = Cover('lawn'), Cover('asphalt')
-    self.car = assets.texture('physics-2d/race-car.png', {filter = 'linear', mipmaps = true})
+    self.car = assets.texture('physics-2d/race-car.png', {mipmaps = true})
     self.points = {}
     for index, point in ipairs(kPoints) do
         self.points[index] = {point[1], point[2]}

@@ -36,7 +36,7 @@ function Flicker:init(entry)
     self.room = Room()
     self.town = Town()
     self.bricks = Room.bricks()
-    local effects = assets.load(Town.effects, 'spriteAtlas2d', {filter = 'linear'})
+    local effects = assets.load(Town.effects, 'spriteAtlas2d')
     self.ambientLight = '#FF0E1016'
     self.speed = 8
     self.amount = 0.35

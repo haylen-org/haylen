@@ -14,13 +14,13 @@ TextureUniforms.code = [[
 local material = graphics2d.newMaterial(assets.shader('shaders/texture-map.shader'), {pattern_scale = 3})
 material:set('ramp_texture', assets.texture('shaders/images/ramp-fire.png'))
 material:set('pattern_texture', stripes)
-local live = graphics.newRenderTarget(256, 4, {filter = 'linear'})
+local live = graphics.newRenderTarget(256, 4)
 material:set('ramp_texture', live.texture)  -- A render target redrawn every frame.
 graphics2d.draw(planet, x, y, {width = 300, height = 300, material = material})]]
 
 function TextureUniforms:init(entry)
     TextureUniforms.super.init(self, entry)
-    self.live = graphics.newRenderTarget(256, 4, {filter = 'linear'})
+    self.live = graphics.newRenderTarget(256, 4)
     self.liveCamera = graphics2d.newCamera({position = {128, 2}})
     self.ramps = {fire = ShaderTest.ramp('fire'), ice = ShaderTest.ramp('ice'), toxic = ShaderTest.ramp('toxic'), live = self.live.texture}
     self.patterns = {stripes = ShaderTest.pattern(), noise = ShaderTest.noise()}

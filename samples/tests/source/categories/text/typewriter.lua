@@ -47,7 +47,7 @@ function Typewriter:init(entry)
     for index, effect in ipairs(Typewriter.effects) do
         self.samples[index] = {label = effect[1], text = text.newRichText(effect[2], {family = self.family, size = 44, color = Test.ink})}
     end
-    local atlas = assets.texture('interface/themes/fantasy/atlas.png', {filter = 'linear'})
+    local atlas = assets.texture('interface/themes/fantasy/atlas.png')
     self.panel = graphics2d.newNineSlice(atlas, {source = {0, 0, 320, 320}, borders = {60, 60, 60, 60}})
     self.plate = graphics2d.newNineSlice(atlas, {source = {0, 516, 480, 112}, borders = {40, 48, 40, 48}})
     self.speakerText = text.newRichText('[b]' .. Typewriter.speaker .. '[/b]', {family = self.family, size = 34, color = '#FFFFFFFF'})

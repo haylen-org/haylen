@@ -49,7 +49,7 @@ function Replay:enter()
     self:loadActions(kActions)
     ui.addImage('@replayLeft', graphics.newVectorImage(kArrowLeft), {owner = self})
     ui.addImage('@replayRight', graphics.newVectorImage(kArrowRight), {owner = self})
-    self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.walker = assets.texture('sprites/sheets/walker.png')
     self.backdrop = Backdrop()
     self.time = 0
     self:startRecording()

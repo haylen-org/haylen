@@ -93,7 +93,7 @@ function Properties:enter()
         view = {bounds.width + 64, bounds.height + 64},
         focus = 'properties',
     }
-    self.guard = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
+    self.guard = assets.texture('sprites/sheets/walker.png')
     self.camera:snapTo(bounds.width / 2, bounds.height / 2)
 end
 

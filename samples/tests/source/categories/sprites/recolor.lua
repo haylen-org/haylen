@@ -13,7 +13,7 @@ local Test = require('harness.test')
 local Recolor = haylen.class('Recolor', Test)
 
 Recolor.crowdSize = 120
-Recolor.textureOptions = {filter = 'linear', mipmaps = true}
+Recolor.textureOptions = {mipmaps = true}
 Recolor.outfits = {
     {name = 'Ranger', colors = {red = '#FF3F7D3A', green = '#FFE9DDB8', blue = '#FF6B4A2E', yellow = '#FF4A3426'}},
     {name = 'Sailor', colors = {red = '#FF1F3A5F', green = '#FFF4F1E8', blue = '#FF2F86F6', yellow = '#FF3B2A20'}},
@@ -32,7 +32,7 @@ Recolor.walkerHeight = 100
 Recolor.meadowRadius = 12
 
 Recolor.code = [[
-local mask = assets.texture('sprites/images/outfit-mask.png', {filter = 'linear', mipmaps = true})
+local mask = assets.texture('sprites/images/outfit-mask.png', {mipmaps = true})
 local royal = {red = '#FF8E44AD', green = '#FFFFC93C', blue = '#FF2F3352', yellow = '#FF5B2C83'}
 graphics2d.draw(base, x, y, {partMask = mask, partColors = royal})
 crowd:add({x = x, y = y, width = 48, height = 76, partColors = royal})

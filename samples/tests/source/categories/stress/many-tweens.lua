@@ -28,7 +28,7 @@ ManyTweens.tag = 'stars'
 function ManyTweens:enter()
     self.count = ManyTweens.start
     self.sprites = {}
-    self.star = assets.texture('interface/themes/fantasy/icons/star.png', {filter = 'linear', mipmaps = true})
+    self.star = assets.texture('interface/themes/fantasy/icons/star.png', {mipmaps = true})
     self.readout = Readout(self, {
         {id = 'sprites', label = 'Sprites'},
         {id = 'tweens', label = 'Tweens'},

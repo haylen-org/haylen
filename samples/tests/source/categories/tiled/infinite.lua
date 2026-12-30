@@ -11,7 +11,7 @@ local Pan = require('categories.tiled.pan')
 local Infinite = haylen.class('Infinite', MapTest)
 
 Infinite.code = [[
-local map = tiled.newMap(assets.load('tiled/maps/infinite.tmj', nil, {filter = 'linear'}))
+local map = tiled.newMap(assets.load('tiled/maps/infinite.tmj', nil))
 for _, chunk in ipairs(map:layer('ground').chunks) do print(chunk.x, chunk.y, chunk.width, chunk.height) end
 local column, row = map:worldToCell(x, y)  -- Negative left of and above the origin.
 local gid = tiled.tileId(map:tile('ground', column, row))

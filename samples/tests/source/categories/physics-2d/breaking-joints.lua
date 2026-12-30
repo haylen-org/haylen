@@ -69,7 +69,7 @@ function BreakingJoints:enter()
     self.sparks = Burst('combat/bullet-impact', {count = 6, scale = 0.7, layer = 30})
     local glow = graphics.newImage(128, 128)
     glow:fillGradient({kind = 'radial', stops = {{0, '#C0FFE9A0'}, {0.5, '#50FFD060'}, {1, '#00FFB040'}}})
-    self.glow = graphics.newTexture(glow, {filter = 'linear'})
+    self.glow = graphics.newTexture(glow)
     self.chain = {}
     self.beam = {{x = 0, y = 0, color = '#70FFE9A0'}, {x = 0, y = 0, color = '#70FFE9A0'}, {x = 0, y = 0, color = '#00FFD070'}, {x = 0, y = 0, color = '#00FFD070'}}
     self.beamIndices = {1, 2, 3, 1, 3, 4}

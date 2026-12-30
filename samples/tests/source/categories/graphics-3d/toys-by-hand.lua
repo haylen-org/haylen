@@ -235,7 +235,7 @@ function ToysByHand.stripes()
             image:setPixel(column, row, color)
         end
     end
-    return graphics.newTexture(image, {filter = 'linear', mipmaps = true})
+    return graphics.newTexture(image, {mipmaps = true})
 end
 
 -- Sizes the ball and rests it on the tube of the ring, which a larger ball touches farther up its side.

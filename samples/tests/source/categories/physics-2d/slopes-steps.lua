@@ -69,7 +69,7 @@ function SlopesSteps:enter()
     self.camera.position = {0, 60}
     self.maxSlope = math.rad(50)
     self.heroes = {Hero(SlopesSteps.height), Hero(SlopesSteps.height)}
-    self.bush = assets.texture('tiled/tiles/terrain.png', {filter = 'linear', mipmaps = true})
+    self.bush = assets.texture('tiled/tiles/terrain.png', {mipmaps = true})
     self.bushOptions = {source = SlopesSteps.bush, width = 76, height = 76, pivotX = 0.5, pivotY = 0.92, layer = -7}
     self.scenery = {}
     for index = 1, 2 do

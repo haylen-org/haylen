@@ -110,7 +110,7 @@ function ReliefMaps:addMaterials()
         ReliefMaps.bake(ReliefMaps.floorPanel, m.up(), ReliefMaps.floorSky),
         ReliefMaps.bake(ReliefMaps.wallPanel, m.vec3(0, 0, 1), ReliefMaps.wallSky),
     })
-    local cobbles = assets.texture('materials-3d/cobbles.png', {filter = 'linear', wrap = 'repeat', mipmaps = true})
+    local cobbles = assets.texture('materials-3d/cobbles.png', {wrap = 'repeat', mipmaps = true})
     self.floor = graphics3d.newMaterial({baseColorTexture = cobbles, roughness = 0.8, mapTexture = maps, lightMapRange = ReliefMaps.lightRange})
     self.wall = graphics3d.newMaterial({baseColor = '#FFD9C6A6', roughness = 0.85, mapTexture = maps, bumpScale = ReliefMaps.carvingHeight, lightMapRange = ReliefMaps.lightRange})
     self.leather = graphics3d.newMaterial({baseColor = '#FF9A4F2C', roughness = 0.5, mapTexture = maps})

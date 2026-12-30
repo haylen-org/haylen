@@ -33,8 +33,8 @@ end
 -- The HUD is a GUI of its own under the frame, anchored to the safe area and kept inside the region of the test, and the label outside it sits against the screen, in the band of the notch of a phone held sideways.
 function EdgeToEdge:enter()
     self.simulation = areas.simulate()
-    self.sea = assets.texture('safe-area/sunset-sea.png', {filter = 'linear'})
-    self.boat = assets.texture('safe-area/sailboat.png', {filter = 'linear'})
+    self.sea = assets.texture('safe-area/sunset-sea.png')
+    self.boat = assets.texture('safe-area/sailboat.png')
     self:frame{
         hint = 'Turn edge to edge off to box the world into the safe area, which leaves the edges of the screen empty. The HUD stays in the safe area either way, and one label sits against the screen on purpose.',
         code = EdgeToEdge.code,

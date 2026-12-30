@@ -143,7 +143,7 @@ end
 function Erosion:build()
     local painting, ground = self:noise(256), self:noise(Erosion.side)
     local picture = assert(painting:await()):image({stops = {{0.2, '#FF000000'}, {0.8, '#FFFFFFFF'}}})
-    self.painted.baseColorTexture = graphics.newTexture(picture, {filter = 'linear', mipmaps = true})
+    self.painted.baseColorTexture = graphics.newTexture(picture, {mipmaps = true})
     self.computed:set('board_noise', {self.options.features, Erosion.octaves, Erosion.gain, self.seed})
 
     self.heights = assert(ground:await()):values()

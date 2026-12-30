@@ -103,7 +103,7 @@ end
 
 -- Adds the surface to the layer of the world with an unlit material that shows the texture of its render target, tinted by the color. The target holds the linear light of its view in floats, before the exposure and the tone mapping that the camera of the stage gives the surface with the rest of the world, so the view through the surface keeps the brightness of the world.
 function PlanarViews:addSurface(world, layer, corners, uLeft, width, height, tint)
-    local target = graphics.newRenderTarget(width, height, {filter = 'linear', colorFormats = {'rgba16Float'}})
+    local target = graphics.newRenderTarget(width, height, {colorFormats = {'rgba16Float'}})
     local material = graphics3d.newMaterial({model = 'unlit', baseColor = tint, baseColorTexture = target.texture})
     world:add({mesh = PlanarViews.surfaceMesh(corners, uLeft), materials = {material}, layers = layer})
     return target

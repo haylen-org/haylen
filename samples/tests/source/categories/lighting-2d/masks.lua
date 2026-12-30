@@ -33,7 +33,7 @@ Masks.center = {90, 50}
 
 function Masks:init(entry)
     Masks.super.init(self, entry)
-    self.tiles = assets.texture(Room.tileset, {filter = 'linear'})
+    self.tiles = assets.texture(Room.tileset)
     self.room = Room()
     self.ambientLight = '#FF2A3046'
     self.bits = {true, false, true}

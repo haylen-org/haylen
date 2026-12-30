@@ -29,7 +29,7 @@ camp = tree:load(save, {onMissing = function(missing)  -- A node that an update 
     print(missing.path .. ' is not in ' .. missing.prefab)
 end})]]
 
-assets.defineGroups({groups = {prefabs = {'nodes-2d/', {path = 'tiled/tiles/terrain.png', options = {filter = 'linear'}}}}})
+assets.defineGroups({groups = {prefabs = {'nodes-2d/', 'tiled/tiles/terrain.png'}}})
 
 function Prefabs:load(context)
     context:preloadAsync('prefabs'):await()
@@ -69,7 +69,7 @@ end
 
 function Prefabs:buildGround()
     local cell = Prefabs.cell
-    self.ground = graphics2d.newTileLayer(assets.texture('tiled/tiles/terrain.png', {filter = 'linear'}), {cellWidth = cell, cellHeight = cell})
+    self.ground = graphics2d.newTileLayer(assets.texture('tiled/tiles/terrain.png'), {cellWidth = cell, cellHeight = cell})
     self.ground:defineFrame(1, {source = Prefabs.grass, width = cell, height = cell})
     self.ground:defineFrame(2, {source = Prefabs.flowers, width = cell, height = cell})
     local random = m.random(7)

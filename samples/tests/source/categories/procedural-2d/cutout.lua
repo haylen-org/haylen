@@ -10,7 +10,7 @@ Cutout.shade = '#FFA79CBA'
 Cutout.plain = '#FFFFFFFF'
 
 function Cutout:init(path)
-    local atlas = assets.load(path, 'spriteAtlas2d', {filter = 'linear', mipmaps = true})
+    local atlas = assets.load(path, 'spriteAtlas2d', {mipmaps = true})
     self.texture = atlas.texture
     self.sources = {}
     for _, name in ipairs(atlas:frameNames()) do
