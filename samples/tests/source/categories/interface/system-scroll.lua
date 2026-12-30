@@ -82,9 +82,8 @@ function SystemScroll:enter()
                     ui.column{grow = 1, align = 'center', justify = 'center', ui.label{text = 'Waiting for the view', color = 'textMuted'}},
                 },
                 ui.label{id = 'systemFling', text = 'The list of the system waits for a flick.', color = 'accentText'},
-                ui.label{id = 'pause', text = 'The app plays on while the system scrolls.', color = 'textMuted'},
             }),
-        }},
+        }, ui.label{id = 'pause', text = 'The app plays on while the system scrolls.', color = 'textMuted'}},
     }
     self.frameTime, self.longestPause = datetime.now():millis(), 0
     self.list = self.gui:collection('rows')
