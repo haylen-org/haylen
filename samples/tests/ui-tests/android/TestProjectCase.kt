@@ -35,6 +35,9 @@ abstract class TestProjectCase : HaylenUiTestCase() {
     // The code of the test that the app opens, such as "PLG-016".
     abstract val code: String
 
+    // Whether the look for a check dragged the list of checks.
+    private var dragged = false
+
     override val launchArguments: List<String>
         get() = listOf("--test", code)
 
@@ -86,16 +89,34 @@ abstract class TestProjectCase : HaylenUiTestCase() {
         return element(pattern) ?: revealCheck(pattern)
     }
 
-    // Waits until the check with the name reaches the state with a line that holds the text, and fails at once when the check fails instead. It returns the line of the check.
+    // Waits until the check with the name reaches the state with a line that holds the text, and fails at once when the check fails instead. It returns the line of the check. The list of checks drags the content of a test that is taller than its region along, so a check that took a drag to find leaves the content at its start again, where it lay before.
     fun expectCheck(name: String, state: String = "Pass", containing: String = "", timeout: Long = TIMEOUT): String {
         val expected = "$state: $name."
         var line = ""
+        dragged = false
         val settled = poll(timeout) {
             line = labelOf(check(name)) ?: ""
             line.startsWith("Fail: ") || (line.startsWith(expected) && line.contains(containing))
         }
         assertTrue("The check \"$name\" does not reach \"$state\" with \"$containing\". It reads \"$line\".", settled && line.startsWith(expected))
+        if (dragged) {
+            dragToStart()
+        }
         return line
+    }
+
+    // Drags the list of checks toward its start until it stops moving.
+    private fun dragToStart() {
+        var shown = visibleChecks()
+        for (drag in 1..MAX_DRAGS) {
+            dragChecks(areaOf(shown) ?: return, false)
+            val moved = settledChecks()
+            if (moved == shown) {
+                return
+            }
+
+            shown = moved
+        }
     }
 
     // Drags the list of checks toward its end and then toward its start until the check shows or the list stops moving, and returns its node, or null when the list holds no such check yet or shows no check at all, such as while a native screen covers the app.
@@ -162,6 +183,7 @@ abstract class TestProjectCase : HaylenUiTestCase() {
 
     // Drags a finger up the list to bring the checks after the ones that show into view, or down to bring the ones before them.
     private fun dragChecks(area: Rect, towardEnd: Boolean) {
+        dragged = true
         val distance = (area.height() * DRAG_SHARE).toInt()
         val top = area.centerY() - distance / 2
         val bottom = top + distance
