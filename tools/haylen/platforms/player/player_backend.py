@@ -121,9 +121,8 @@ class PlayerBackend(PlatformBackend):
             )
         package = prepared.folders.package
         components = tuple(ProductComponent(target=entry.target, path=package, kind="package") for entry in prepared.product.projects)
-        return BuildProduct(
-            prepared=prepared, path=package, kind="package", components=components, auxiliary=(player, HostNativeLibraries.folder(prepared.folders), HostEngineParts.file(prepared.folders))
-        )
+        auxiliary = (player, HostNativeLibraries.folder(prepared.folders), HostEngineParts.file(prepared.folders))
+        return BuildProduct(prepared=prepared, path=package, kind="package", components=components, auxiliary=auxiliary, libraries=HostEngineParts.folder(prepared.folders))
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         """Checks the staged package: its manifest, its entry point, which is the Lua entry or the entry of the language runtime of its kind as its source or as the code of its compiler, and every plugin at `plugins/<id>/` with its manifest and Lua modules."""

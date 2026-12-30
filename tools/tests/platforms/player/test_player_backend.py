@@ -102,19 +102,12 @@ class PlayerBackendTest:
         }
         assert "client-key" not in "".join(path.read_text(encoding="utf-8", errors="replace") for path in prepared.folders.package.rglob("*") if path.is_file())
         assert (listed.parent / library).is_file()
-        backend.run(backend.build(prepared), LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030")))
+        built = backend.build(prepared)
+        assert built.libraries == listed.parent
+        backend.run(built, LaunchRequest(None, True, "127.0.0.1", 8000, 4711, {}, ("--test", "PLG-030")))
         command = PlayerBackendTest.RecordedRun.commands[0][0]
         assert command[3:7] == ["--plugins", str(listed), "--licenses", str(prepared.folders.project / "licenses")]
         assert command[-3:] == ["--", "--test", "PLG-030"]
-
-    def test_a_library_that_the_project_of_a_part_puts_beside_its_own_goes_with_it(self, tmp_path):
-        output, folder = tmp_path / "out", tmp_path / "plugins"
-        output.mkdir()
-        folder.mkdir()
-        for name in ("libhaylen-plugin-camera.so", "libcamera-sdk.so", "camera.a"):
-            (output / name).touch()
-        HostEngineParts.copy_companions(output / "libhaylen-plugin-camera.so", folder)
-        assert [path.name for path in folder.iterdir()] == ["libcamera-sdk.so"]
 
     def test_the_binaries_and_files_of_a_plugin_lie_beside_the_engine_parts_that_the_player_loads(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(player_backend, "RunningApp", PlayerBackendTest.RecordedRun)

@@ -38,9 +38,8 @@ class ToolSteps:
 
     def build(self, product: BuildProduct) -> None:
         request = {"product": str(product.path)}
-        for component in product.components:
-            if component.kind == "executable":
-                request["executable"] = str(component.path)
+        if product.libraries is not None:
+            request["libraries"] = str(product.libraries)
         for extension in self.extensions("buildStep"):
             self.run(extension, "buildStep", request)
 

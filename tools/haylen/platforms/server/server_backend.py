@@ -192,7 +192,7 @@ class ServerBackend(PlatformBackend):
         if prepared.product.configuration is Configuration.RELEASE:
             built = sorted(path for path in (tree.folder / "symbols").glob("*/*") if path.suffix == ".debug")
             auxiliary = (SymbolFiles.place(folders.symbols, {path.name: path for path in built}),)
-        return BuildProduct(prepared=prepared, path=folders.products, kind="app", components=components, auxiliary=auxiliary)
+        return BuildProduct(prepared=prepared, path=folders.products, kind="app", components=components, auxiliary=auxiliary, libraries=executable.parent)
 
     def verify(self, product: BuildProduct) -> VerificationReport:
         return ServerVerifier(self.context).verify(product)

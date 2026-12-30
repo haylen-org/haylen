@@ -9,7 +9,6 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.package_request import PackageRequest
 from haylen.model.preparation_state import PreparationState
 from haylen.model.prepared_project import PreparedProject
-from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
 from haylen.pipeline.tool_steps import ToolSteps
 from tests.support.fake_extension import FakeExtension
@@ -34,7 +33,7 @@ elif kind == "packageFormat":
         sys.exit(3)
     result = {"files": ["app.pak"]}
 elif kind == "buildStep":
-    folder = pathlib.Path(request["executable"]).parent if "executable" in request else pathlib.Path(request["product"])
+    folder = pathlib.Path(request.get("libraries", request["product"]))
     (folder / "store-library").touch()
 elif kind == "signer":
     with open(request["file"], "a") as file:
@@ -53,15 +52,15 @@ print(json.dumps({"message": "result", "result": result}), flush=True)
         FakeExtension.add(fixture, app, "store", fields, ToolStepsTest.SCRIPT, contributions=contributions)
         return ToolSteps(fixture.context, fixture.resolve(app))
 
-    @pytest.mark.parametrize(("kind", "path", "library"), [("executable", "lib/game/game", "lib/game/store-library"), ("package", "", "store-library")])
-    def test_a_build_step_learns_the_executable_that_the_app_loads_its_libraries_beside(self, tmp_path, kind, path, library):
+    @pytest.mark.parametrize(("libraries", "library"), [("lib/game", "lib/game/store-library"), (None, "store-library")])
+    def test_a_build_step_learns_the_folder_that_the_app_opens_its_libraries_from(self, tmp_path, libraries, library):
         steps = self.steps(tmp_path)
         folders = ProductFolders(tmp_path / "product")
         (folders.products / "lib" / "game").mkdir(parents=True)
         state = PreparationState("", "fake", "", "", "", None, "", "", {})
-        component = ProductComponent(target=steps.product.primary.target, path=folders.products / path, kind=kind)
         prepared = PreparedProject(steps.product, folders, folders.project, "fake", state, False)
-        steps.build(BuildProduct(prepared=prepared, path=folders.products, kind="app", components=(component,), auxiliary=()))
+        folder = folders.products / libraries if libraries else None
+        steps.build(BuildProduct(prepared=prepared, path=folders.products, kind="app", components=(), auxiliary=(), libraries=folder))
         assert (folders.products / library).is_file()
 
     def test_a_format_of_a_plugin_packages_and_signs_the_product_after_its_package_steps(self, tmp_path):
