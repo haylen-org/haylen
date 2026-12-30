@@ -2,6 +2,7 @@
 
 #if TARGET_OS_OSX
 #import "runtime/apple/HaylenAccessibilityElement.h"
+#import "runtime/apple/Strings.hpp"
 
 using haylen::platform::AccessibilityElement;
 
@@ -29,6 +30,7 @@ using haylen::platform::AccessibilityElement;
     place = position;
     self.accessibilityOrientation = element.has(AccessibilityElement::Sideways) ? NSAccessibilityOrientationHorizontal : NSAccessibilityOrientationVertical;
     [super setAccessibilityValue:@(position)];
+    self.accessibilityValueDescription = element.itemsShown.empty() ? nil : haylen::platform::apple::Strings::toNSString(element.itemsShown);
     if (moved) {
         NSAccessibilityPostNotification(self, NSAccessibilityValueChangedNotification);
     }
