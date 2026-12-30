@@ -491,6 +491,9 @@ struct RendererState2D {
     // Returns the pipeline blend of a blend mode, which mixes what the shader wrote with the target, so every mode but `premultiplied` blends the straight colors of a draw.
     [[nodiscard]] static gpu::Device::Blend blendState(graphics::BlendMode::Type mode) noexcept;
 
+    // Tells whether the pass draws the lit programs, whose light map comes after it.
+    [[nodiscard]] static bool isLitPass(PassTarget2D target) noexcept;
+
     // Tells whether a draw takes a small program of its kind, whose vertex stage finds the whole color of the draw, so its fragment stage reads no block of the draw.
     [[nodiscard]] static bool isSmall(Program2D program, std::uint8_t features) noexcept;
 

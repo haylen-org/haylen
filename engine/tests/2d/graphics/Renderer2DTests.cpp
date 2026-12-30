@@ -281,7 +281,7 @@ TEST(Renderer2DTest, BlendsEveryColorOfALitPassAlike) {
     EXPECT_GE(stats.drawCalls, 6U);
 }
 
-// A lit canvas whose draws all take the lights as its background does draws its scene into one image and skips the lights that miss the background, while a draw with emission, a normal map, unshaded colors or a light mask that a light reaches unlike the background fills the four images of a lit pass.
+// A lit canvas whose draws all take the lights as its background does draws its scene into one image and skips the lights that miss the background, a draw with emission or unshaded colors adds the image of the emission, and a normal map or a light mask that a light reaches unlike the background fills the four images of a lit pass.
 TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     test::EngineFixture fixture;
     graphics::Device& device = fixture.engine().getGraphics();
@@ -311,11 +311,18 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
     EXPECT_EQ(gpu.getLastFrame().passes[0].colors, 1U);
     EXPECT_EQ(gpu.getLastFrame().passes[1].draws, 0);
 
-    for (const DrawOrder2D& order : {DrawOrder2D{.emission = 1.0F}, DrawOrder2D{.normalMap = normals}, DrawOrder2D{.unshaded = true}, DrawOrder2D{.lightMask = 2}}) {
+    const std::array<std::pair<DrawOrder2D, std::size_t>, 5> orders{{
+        {{.emission = 1.0F}, 2},
+        {{.unshaded = true}, 2},
+        {{.normalMap = normals}, 4},
+        {{.lightMask = 2}, 4},
+        {{.lightMask = 2, .unshaded = true}, 4},
+    }};
+    for (const auto& [order, colors] : orders) {
         render(order, light);
         ASSERT_EQ(fixture.engine().getError(), nullptr);
         ASSERT_FALSE(gpu.getLastFrame().passes.empty());
-        EXPECT_EQ(gpu.getLastFrame().passes[0].colors, 4U);
+        EXPECT_EQ(gpu.getLastFrame().passes[0].colors, colors);
     }
 }
 

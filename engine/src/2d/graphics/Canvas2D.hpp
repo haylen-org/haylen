@@ -80,8 +80,10 @@ struct Canvas2D {
 
     // Whether the canvas holds glass draws, which read what its destination holds behind them.
     bool glass = false;
-    // Whether every draw of a lit canvas takes the lights as its background does, so its scene draws alone, without the emission, the surfaces and the light masks and layers of its pixels, which its lights skip.
+
+    // Whether every draw of a lit canvas takes the lights as its background does, so its scene draws without the surfaces and the light masks and layers of its pixels, which its lights skip, and whether a draw of such a canvas shines by itself, which its emission holds.
     bool uniformLighting = false;
+    bool emits = false;
     std::size_t lightBegin = 0;
     std::size_t lightEnd = 0;
     std::size_t segmentBegin = 0;

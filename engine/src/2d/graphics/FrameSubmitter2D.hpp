@@ -348,6 +348,9 @@ class FrameSubmitter2D final {
 
     // Tells whether every draw of a lit canvas takes the lights as its background does: without a material, a normal map, emission or unshaded colors, and with a light mask and a layer that every light of the canvas reaches or misses as it does the background.
     [[nodiscard]] bool takesLightsAlike(const Canvas2D& canvas) const;
+
+    // Tells whether a draw of the canvas is unshaded or shines by itself.
+    [[nodiscard]] bool hasEmission(const Canvas2D& canvas) const;
     void castShadows();
     void buildCommands();
     void append(const DrawItem2D& item);
