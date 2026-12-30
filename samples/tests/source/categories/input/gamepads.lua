@@ -24,6 +24,7 @@ input.rumble(2, {low = 0.7, high = 0.7, duration = 0.4})
 input.setGamepadDeadZone(0.2)]]
 
 local kButtons = {'south', 'east', 'west', 'north', 'leftShoulder', 'rightShoulder', 'leftStick', 'rightStick', 'back', 'start', 'guide', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'}
+local kTriggers = {'leftTrigger', 'rightTrigger'}
 local kFace = {north = {0, -1}, south = {0, 1}, west = {-1, 0}, east = {1, 0}}
 local kPad = {dpadUp = {0, -1}, dpadDown = {0, 1}, dpadLeft = {-1, 0}, dpadRight = {1, 0}}
 local kFlash = 0.3
@@ -152,7 +153,31 @@ function Gamepads:update(dt)
         Gamepads.super.cancel(self)
     end
     local count = connected == 0 and 'No gamepad is connected' or (connected == 1 and '1 gamepad is connected' or connected .. ' gamepads are connected')
-    self:status(string.format('%s, the dead zone is %.2f, and the last input came from %s.', count, input.gamepadDeadZone(), prompts.lastDevice()))
+    local held = self:heldControls()
+    self:status(string.format('%s, the dead zone is %.2f, and the last input came from %s. %s', count, input.gamepadDeadZone(), prompts.lastDevice(), held and 'Held now: ' .. held .. '.' or 'Nothing is held.'))
+end
+
+-- The buttons and the triggers that the first gamepad with one down holds, by the names that the API gives them.
+function Gamepads:heldControls()
+    for index = 1, kPads do
+        if input.gamepadConnected(index) then
+            local held = {}
+            for _, button in ipairs(kButtons) do
+                if input.gamepadDown(button, index) then
+                    held[#held + 1] = button
+                end
+            end
+            for _, trigger in ipairs(kTriggers) do
+                if input.gamepadAxis(trigger, index) > 0.5 then
+                    held[#held + 1] = trigger
+                end
+            end
+            if #held > 0 then
+                return table.concat(held, ', ')
+            end
+        end
+    end
+    return nil
 end
 
 function Gamepads:drawStick(index, side, x, y, radius)
