@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -246,10 +247,25 @@ TEST_F(ShadowMap2DTest, KeepsTheNearestOccluderInEverySmallerCopy) {
         width /= 2;
     }
 
-    EXPECT_LE(from + width, row.size());
+    EXPECT_LE(from + width, 2U * ShadowMap2D::kResolution);
 
-    // The occluder a texel thin above the light still shows in the smallest copy, whose texel above the light is as near as the occluder.
-    const std::size_t above = from + width / 4;
+    // The last copy holds one texel, the nearest occluder of every direction.
+    EXPECT_EQ(width, 1U);
+
+    // The farthest occluders of the map follow, 16 texels of the map in each texel of the first copy.
+    std::size_t farthest = 2 * ShadowMap2D::kResolution;
+    for (std::size_t texels = ShadowMap2D::kFarTexels; texels > 0; texels /= 2) {
+        const std::size_t share = ShadowMap2D::kResolution / texels;
+        for (std::size_t texel = 0; texel < texels; ++texel) {
+            ASSERT_EQ(row[farthest + texel], std::ranges::max(std::span(row).subspan(texel * share, share))) << texels;
+        }
+
+        farthest += texels;
+    }
+
+    // The occluder a texel thin above the light still shows in the copy of 16 texels, whose texel above the light is as near as the occluder.
+    constexpr std::size_t kSmall = 16;
+    const std::size_t above = 2 * (ShadowMap2D::kResolution - kSmall) + kSmall / 4;
     EXPECT_NEAR(row[above], 300.0F / 400.0F, 0.01F);
 }
 

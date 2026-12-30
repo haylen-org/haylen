@@ -1329,12 +1329,13 @@ The functions `graphics2d.drawLight` and `Renderer2D::drawLight(const lighting2d
 
 Shadows come from occluders, which become edges in world space when they are drawn:
 
-- Before the passes, every light with shadows gets one row of a shadow atlas. The atlas is an `R32F` image 2048 texels wide that the frame writes once. A row holds the map of the light, which is 1024 texels wide, and then six smaller copies of it. Each copy is half as wide as the one before it, and each of its texels keeps the nearer edge of the two that it covers.
+- Before the passes, every light with shadows gets one row of a shadow atlas. The atlas is an `R32F` image 2176 texels wide that the frame writes once. A row holds the map of the light, which is 1024 texels wide, and then ten smaller copies of it. Each copy is half as wide as the one before it, down to one texel, and each of its texels keeps the nearer edge of the two that it covers. The last 128 texels hold the farthest edges of the map the same way, in copies from 64 texels down to one.
 - The class `lighting2d::ShadowMap2D` casts the rows on the task pool, from the edges of the canvas of each light.
 - A point or spot light stores in each texel the distance to the nearest edge in that direction, as a share of its radius. A directional light stores, at each point across the view of the canvas, the depth along the light of the nearest edge.
 - Every texel that an edge touches takes it, so the outlines of occluders that overlap leave no gaps.
 - The light shader looks at a window of texels around the direction of the pixel. The window is 1, 5 or 13 texels wide for the filters `none`, `pcf5` and `pcf13`, the smoothness widens it, and it is never narrower than the pixel itself. The shadow is the share of the window that lies more than 1.5 world units in front of the pixel, so an edge fades without steps.
 - A wide window reads the smallest copy that still gives it at most 16 texels, so a soft shadow costs about the same as a hard one.
+- Two reads of a copy whose texels are as wide as the window tell first whether any edge stands before the pixel, and two of the copy of the farthest edges whether all of them do. Most pixels of a scene are fully lit or fully dark, so they skip the window, and a pixel outside the falloff or the cone of the light skips the shadow map.
 - The method `lighting2d::Light2D::isShadowedAt` answers the same question exactly on the CPU, for gameplay.
 
 Every lit canvas owns its targets. They are created before the first pass of the frame, and created again when the pixel size of the canvas changes.

@@ -43,7 +43,7 @@ ShadowMap2D::Axis ShadowMap2D::cast(const Light2D& light, std::span<const Segmen
     return axis;
 }
 
-// Each copy starts where the copy before it ends, and each of its texels keeps the nearer occluder of the two texels it covers.
+// Each copy starts where the copy before it ends, and each of its texels keeps the nearer occluder of the two texels it covers, or the farther one in the copies that follow them.
 void ShadowMap2D::reduce(std::span<float> row) noexcept {
     std::size_t from = 0;
     std::size_t width = kResolution;
@@ -55,6 +55,22 @@ void ShadowMap2D::reduce(std::span<float> row) noexcept {
 
         from = to;
         width /= 2;
+    }
+
+    constexpr std::size_t kShare = kResolution / kFarTexels;
+    const std::span<float> farthest = row.subspan(2 * kResolution);
+    for (std::size_t texel = 0; texel < kFarTexels; ++texel) {
+        farthest[texel] = std::ranges::max(row.subspan(texel * kShare, kShare));
+    }
+
+    std::size_t start = 0;
+    for (std::size_t halved = kFarTexels / 2; halved > 0; halved /= 2) {
+        const std::size_t to = start + halved * 2;
+        for (std::size_t texel = 0; texel < halved; ++texel) {
+            farthest[to + texel] = std::max(farthest[start + texel * 2], farthest[start + texel * 2 + 1]);
+        }
+
+        start = to;
     }
 }
 

@@ -98,6 +98,7 @@ const float PI = 3.14159265;
 
 #ifdef HAYLEN_SHADOWS
 // The 1D shadow map of point and spot lights stores the nearest occluder of each direction around the light, and the map of directional lights the nearest occluder along the light at each point across it, both as a fraction of their range. After the base row come smaller copies, each half as wide as the one before, whose texels keep the nearest occluder of the two texels they cover.
+// Copies go on down to one texel, and the one whose texels are as wide as the window tells with two reads whether any occluder stands before the point, so a point that is lit costs no more. The copies of the farthest occluders from 64 texels down follow them, and tell the same way that every occluder of the window stands before the point.
 // The shadow is the share of a window centered on the point that lies behind its occluders, where every texel counts by how much of it the window covers, so the edge moves smoothly with the point instead of in steps of whole texels. The window is as wide as the filter and never narrower than the texels one pixel spans, and the smallest copy that still gives it at most 16 texels carries it, so a wide soft edge costs as little as a sharp one.
 float shadow_amount(vec2 offset, float reach_distance, float pixel) {
     float width = shadow_map.x;
@@ -122,6 +123,23 @@ float shadow_amount(vec2 offset, float reach_distance, float pixel) {
     float start = 2.0 * (width - texels);
     float low = (coordinate - 0.5 * window) / scale;
     float high = (coordinate + 0.5 * window) / scale;
+    float coarse_texels = texels / 16.0;
+    float coarse_start = 2.0 * (width - coarse_texels);
+    vec2 coarse = floor(vec2(low, high) / 16.0);
+    coarse = directional ? clamp(coarse, 0.0, coarse_texels - 1.0) : mod(coarse, coarse_texels);
+    float nearest = texelFetch(sampler2D(shadow_texture, shadow_sampler), ivec2(int(coarse_start + coarse.x), int(shape.w)), 0).x;
+    nearest = min(nearest, texelFetch(sampler2D(shadow_texture, shadow_sampler), ivec2(int(coarse_start + coarse.y), int(shape.w)), 0).x);
+    if (depth <= nearest + shadow_map.y) {
+        return 0.0;
+    }
+
+    float far_start = 2.0 * width + 128.0 - 2.0 * coarse_texels;
+    float farthest = texelFetch(sampler2D(shadow_texture, shadow_sampler), ivec2(int(far_start + coarse.x), int(shape.w)), 0).x;
+    farthest = max(farthest, texelFetch(sampler2D(shadow_texture, shadow_sampler), ivec2(int(far_start + coarse.y), int(shape.w)), 0).x);
+    if (depth > farthest + shadow_map.y) {
+        return 1.0;
+    }
+
     float blocked = 0.0;
     for (int tap = 0; tap < 18; tap++) {
         float cell = floor(low) + float(tap);
@@ -155,10 +173,17 @@ void main() {
     float kind = shape.x;
     vec2 offset = world - origin.xy;
     float along = length(offset);
-    vec4 shaped = kind > 1.5 ? vec4(1.0) : texture(sampler2D(shape_texture, shape_sampler), shape_uv);
-    float falloff = shaped.a;
+    mediump vec4 shaped = kind > 1.5 ? vec4(1.0) : texture(sampler2D(shape_texture, shape_sampler), shape_uv);
+    mediump float falloff = shaped.a;
     if (kind > 0.5 && kind < 1.5) {
         falloff *= smoothstep(cone.w, cone.z, dot(offset / max(along, 0.0001), cone.xy));
+    }
+
+    // A pixel that the light leaves out adds nothing, whatever stands before it.
+    bool mixes = color.a > 1.5 && color.a < 2.5;
+    if (falloff <= 0.0) {
+        frag_color = vec4(0.0, 0.0, 0.0, mixes ? 0.0 : 1.0);
+        return;
     }
 
     // Normal-mapped pixels have a shininess and receive light by the angle it reaches them at, with a highlight toward the viewer.
@@ -184,7 +209,7 @@ void main() {
     float shadowed = 0.0;
 #endif
     vec3 tint = color.rgb * shaped.rgb;
-    if (color.a > 1.5 && color.a < 2.5) {
+    if (mixes) {
         frag_color = vec4(tint, clamp(falloff * (diffuse + specular) * (1.0 - shadowed), 0.0, 1.0));
         return;
     }
