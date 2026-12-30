@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `5070427c6a023e290d010c7a6b0d9bfb0876a58825e770bfeac869a7ff72f711`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `2872a5db277ce2938483c9260c2b0f34b1681758ee40f803636ce9303c4992f0`.
 #pragma once
 
 #include <cstdint>
@@ -43,6 +43,9 @@ class TransitionProvider {
     [[nodiscard]] virtual float ease(float progress) = 0;
     virtual void render(const TransitionClient::Frames& frames) = 0;
     virtual void release() noexcept = 0;
+    [[nodiscard]] virtual TransitionClient::Placement getPlacement(TransitionClient::Image /*image*/, float /*progress*/) {
+        return {};
+    }
 
   protected:
     TransitionProvider() = default;
@@ -69,8 +72,12 @@ class TransitionProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TransitionClient::kName, "release", {}}, [&]() noexcept { static_cast<TransitionProvider*>(self)->release(); });
     }
 
+    static HaylenResult getPlacementEntry(void* self, uint32_t image, float progress, HaylenScenesTransitionPlacement* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransitionClient::kName, "getPlacement", {}}, [&] { *result = TransitionClient::Placement::toC(static_cast<TransitionProvider*>(self)->getPlacement(static_cast<TransitionClient::Image>(image), progress)); });
+    }
+
     [[nodiscard]] static const HaylenScenesTransitionTable& getTable() noexcept {
-        static constexpr HaylenScenesTransitionTable table{.getNeeds = &TransitionProvider::getNeedsEntry, .ease = &TransitionProvider::easeEntry, .render = &TransitionProvider::renderEntry, .release = &TransitionProvider::releaseEntry};
+        static constexpr HaylenScenesTransitionTable table{.getNeeds = &TransitionProvider::getNeedsEntry, .ease = &TransitionProvider::easeEntry, .render = &TransitionProvider::renderEntry, .release = &TransitionProvider::releaseEntry, .getPlacement = &TransitionProvider::getPlacementEntry};
         return table;
     }
 };

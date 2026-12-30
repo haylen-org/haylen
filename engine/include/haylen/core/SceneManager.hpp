@@ -315,6 +315,9 @@ class SceneManager final {
     // Draws the effect of the transition for a view that has one. While the loading view fades out, the current view renders the view over the covered frame into an image of its own, and the effect blends that image over the covered frame of the screen.
     void renderTransition(const SceneView& view);
 
+    // How the image of a view shows on the screen in this frame, which the native views of its GUIs follow, or nothing while they have to stay hidden, as `TransitionEffect::getPlacement` tells. A view that draws straight onto the screen fills it.
+    [[nodiscard]] std::optional<TransitionEffect::Placement> getPlacement(const SceneView& view) const;
+
     // Marks the code that the scene on top runs in every frame while it lives: the update hooks of the scene and the components of its world. Such code asks for a change in every frame in which its condition holds, such as a level whose player died, and gets it once: while a change that takes the scene off the stack waits or runs, no later frame asks for another one, and while a push does, no later frame asks for another push. What it asks for beyond that is dropped, its completion hears `Dropped` and the log says it once for each scene. Scopes nest.
     class FrameScope final {
       public:
@@ -472,6 +475,7 @@ class SceneManager final {
     void endTransition() noexcept;
     [[nodiscard]] std::size_t getKeptLevel(const Change& change) const noexcept;
     [[nodiscard]] float getProgress(const Change& change) const;
+    [[nodiscard]] float getEffectProgress(const Change& change) const;
     [[nodiscard]] bool isFinished(const Change& change) const;
     [[nodiscard]] bool isAlive(const Scene& scene) const noexcept;
     [[nodiscard]] bool isEffectShown() const noexcept;

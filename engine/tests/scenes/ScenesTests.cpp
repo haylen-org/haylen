@@ -4,6 +4,7 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -17,6 +18,9 @@
 #include "haylen/core/MotionReduction.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/core/SceneView.hpp"
+#include "haylen/core/TransitionEffect.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/RenderTargetsClient.hpp"
 #include "haylen/math/Color.hpp"
@@ -386,7 +390,7 @@ TEST_F(ScenesTest, AsksASceneWhenItRunsAndWhatShowsBelowIt) {
     EXPECT_EQ(menus.entries.back(), std::format("{} paused", menu));
 }
 
-// The theater of C opens a show that loads over frames behind its own curtain, which draws the images of the scenes, with a poster of its own that hears the progress, and the engine lets go of the curtain and the poster once the change ended.
+// The theater of C opens a show that loads over frames behind its own curtain, which draws the images of the scenes and cuts what lies over them at its hem, with a poster of its own that hears the progress, and the engine lets go of the curtain and the poster once the change ended.
 TEST_F(ScenesTest, PlaysTheTransitionAndTheLoadingViewOfAPlugin) {
     static_cast<void>(scenes.push("test.Journal", change()));
     fixture.frames(1);
@@ -404,7 +408,20 @@ TEST_F(ScenesTest, PlaysTheTransitionAndTheLoadingViewOfAPlugin) {
     EXPECT_EQ(record.held, 2U);
     EXPECT_EQ(record.finished, 0U);
 
-    fixture.frames(12, 0.1);
+    std::uint32_t cut = 0;
+    std::uint32_t hidden = 0;
+    const core::SceneManager& manager = engine->getService<core::SceneManager>();
+    for (int frame = 0; frame < 24; ++frame) {
+        fixture.frames(1, 0.05);
+        for (const core::SceneView& view : manager.getViews()) {
+            const std::optional<core::TransitionEffect::Placement> placement = manager.getPlacement(view);
+            cut += placement && placement->shown.y > 0.0F && placement->shown.y < 1.0F ? 1U : 0U;
+            hidden += placement ? 0U : 1U;
+        }
+    }
+
+    EXPECT_GT(cut, 0U);
+    EXPECT_GT(hidden, 0U);
     EXPECT_EQ(engine->getError(), nullptr);
     EXPECT_EQ(tell(record.show).state, State::Active);
     EXPECT_FALSE(scenes.isTransitioning());

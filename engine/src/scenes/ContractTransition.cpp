@@ -43,6 +43,11 @@ void ContractTransition::readNeeds() {
     depthFormat = format;
 }
 
+std::optional<core::TransitionEffect::Placement> ContractTransition::getPlacement(Image image, float progress) const {
+    const TransitionClient::Placement placement = client.getPlacement(image == Image::Outgoing ? TransitionClient::Image::Outgoing : TransitionClient::Image::Incoming, progress);
+    return placement.visible ? std::optional(Placement{.area = placement.area, .shown = placement.shown, .opacity = placement.opacity}) : std::nullopt;
+}
+
 void ContractTransition::render(core::Engine&, const Frames& frames, float progress) {
     const HaylenHandle before = share(outgoing, frames.outgoing);
     const HaylenHandle after = share(incoming, frames.incoming);

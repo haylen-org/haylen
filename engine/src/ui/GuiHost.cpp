@@ -42,6 +42,7 @@
 #include "ui/editing/TextEditMenuView.hpp"
 #include "ui/editing/TextHandlesView.hpp"
 #include "ui/layers/DebugLayer.hpp"
+#include "ui/native/NativeViewCompositor.hpp"
 
 namespace haylen::ui {
 
@@ -476,11 +477,19 @@ void GuiHost::drawLeaving(core::Engine& engine, const core::SceneView& view) {
     context.beginPane({.id = kLeavingPane, .area = backend.getDisplayRect(), .input = false, .inert = true, .group = &kLeavingPane});
     focus.suspendTargets(true);
     collectGuis(engine, &view, false);
+    followScenes(&view);
     drawGuis(0, drawnGuis.size(), false);
+    followScenes(nullptr);
     drawnGuis.clear();
     focus.suspendTargets(false);
     context.endPane();
     backend.renderPanes(engine.getService<haylen::graphics2d::Renderer2D>(), &kLeavingPane);
+}
+
+void GuiHost::followScenes(const core::SceneView* view) {
+    if (NativeViewCompositor* views = context.getNativeViews()) {
+        views->follow(view);
+    }
 }
 
 // The GUIs of the scenes that a loading view covers draw before it, in the pane of the GUIs that draw over it, so they keep their input and their focus while their scenes keep running.
@@ -584,6 +593,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView* view, boo
     }
 
     collectGuis(engine, view, !aboveTransition);
+    followScenes(view);
     const std::size_t under = countUnderPresentation();
     if (under > 0) {
         drawUnder(engine, under);
@@ -591,6 +601,7 @@ void GuiHost::drawCurrent(core::Engine& engine, const core::SceneView* view, boo
 
     context.beginPane({.id = kGuisPane, .area = backend.getDisplayRect()});
     drawGuis(under, drawnGuis.size(), false);
+    followScenes(nullptr);
     drawnGuis.clear();
     textHandlesView.draw(backend.getLiftedSafeRect());
     textEditMenuView.draw(backend.getLiftedSafeRect());

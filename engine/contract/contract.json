@@ -1,6 +1,6 @@
 {
-  "version": 616,
-  "digest": "3d67dc039baa5945ff744ded91d77f8a6f3c3674b9b28802adf212d677ec0fa2",
+  "version": 617,
+  "digest": "40f6dd18c355521f7f4cd727a272e6704274f3c5e1dbba5d8b6f10d566aa5a84",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -827,6 +827,7 @@
     "haylen.scenes.Scenes.Loading": 5,
     "haylen.scenes.Transition.Frames": 3,
     "haylen.scenes.Transition.Needs": 4,
+    "haylen.scenes.Transition.Placement": 4,
     "haylen.scenes.Views.View": 3,
     "haylen.spatial2d.Indexes2D.Entry": 1,
     "haylen.spatial2d.Indexes2D.Hit": 4,

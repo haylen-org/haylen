@@ -11,6 +11,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/TransitionEffect.hpp"
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -25,6 +26,7 @@
 namespace haylen::core {
 
 class Engine;
+struct SceneView;
 
 } // namespace haylen::core
 
@@ -98,6 +100,9 @@ class NativeViewCompositor final {
     // The texture of the frames of a video stream of a plugin, which the engine uploads at the start of every frame from then on, or nothing when the plugin has not opened the stream.
     [[nodiscard]] std::optional<graphics::Texture> findPicture(std::string_view plugin, std::string_view stream);
 
+    // The views placed from here on belong to the GUIs of a view of the scenes, so they show as its image does while a transition draws it, moved, clipped and faded with it, or hidden where they cannot follow the effect. Without a view they show as their nodes do, as the GUIs do that draw straight onto the screen.
+    void follow(const core::SceneView* view) noexcept;
+
     // Starts the frame, which forgets the lists and the views of the last one.
     void beginFrame() noexcept;
 
@@ -130,6 +135,7 @@ class NativeViewCompositor final {
         const Component* node = nullptr;
         Placement placement;
         std::size_t list = 0;
+        std::optional<core::TransitionEffect::Placement> scene{};
     };
 
     // An overlay that the platform opened, with the surface of the GPU device that shows it and the render target that the content over its view draws into, which the frames reuse while their sizes stay.
@@ -145,6 +151,13 @@ class NativeViewCompositor final {
     [[nodiscard]] math::Rect2D toPixels(const math::Rect2D& rect) const noexcept;
     [[nodiscard]] platform::NativeViewClient::Frame makeFrame(const Placement& placement) const;
 
+    // Moves, clips and fades a frame as the image of its scene shows on the screen, or hides it for a scene that it cannot follow.
+    void followScene(platform::NativeViewClient::Frame& frame, const std::optional<core::TransitionEffect::Placement>& scene) const;
+    [[nodiscard]] math::Rect2D moveWithScene(const math::Rect2D& pixels, const core::TransitionEffect::Placement& scene) const;
+
+    // Where the UI lands while the image of a scene shows in an area of the screen.
+    [[nodiscard]] Mapping mapScene(const core::TransitionEffect::Placement& scene) const;
+
     // Gathers the parts of the view that the content over it keeps from the pointer into the touch regions of the frame, and returns whether anything draws over it.
     [[nodiscard]] bool collectCovers(const Placed& entry, const Backend& backend);
     [[nodiscard]] static bool isOver(const Placed& entry, std::size_t list, std::size_t index, std::optional<Panes::Id> pane, const Backend& backend) noexcept;
@@ -158,7 +171,7 @@ class NativeViewCompositor final {
     void addTouchRegion(const math::Rect2D& pixels);
 
     // Draws the content of the GUIs over the view of a layer into an overlay, the overlays of the frame taken in order and opened by the platform the first time, and hides the overlays that no view used in the frame.
-    void drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend);
+    void drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, const core::TransitionEffect::Placement& scene, graphics2d::Renderer2D& renderer, Backend& backend);
     void hideOverlays(std::size_t used);
 
     // Lets go of the surfaces of the overlays with a GPU device that was lost, which the next frame opens again on the one that replaced it.
@@ -178,6 +191,10 @@ class NativeViewCompositor final {
     bool overlaysFailed = false;
     std::vector<Overlay> overlays;
     Mapping mapping;
+
+    // The view of the scenes that the GUIs draw into, with how it shows in this frame once a native view asked, since an effect of a script answers through Lua.
+    const core::SceneView* sceneView = nullptr;
+    std::optional<std::optional<core::TransitionEffect::Placement>> scenePlacement;
     std::vector<Noted> lists;
     std::vector<math::Rect2D> layerCovers;
     std::vector<Placed> placed;

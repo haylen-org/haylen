@@ -7,6 +7,8 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/graphics/Viewport.hpp"
+#include "haylen/platform/NativeViewClient.hpp"
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "support/RecordingNativeViews.hpp"
@@ -67,6 +69,43 @@ TEST_F(NativeViewTest, CallsThePluginOfTheViewAndHearsItsEvents) {
     EXPECT_NE(script.lua("map:callAsync('setZoom', {view = 2})").find("hold no \"view\""), std::string::npos);
     script.runLua("label = ui.mount(ui.label{id = 'title', text = 'Map'}, {placement = 'screen'})");
     EXPECT_NE(script.lua("label:node('title'):callAsync('setZoom')").find("Only a \"nativeView\" node has \"callAsync\"."), std::string::npos);
+}
+
+// An effect of a script tells how its images show, so the view of a page moves, clips and fades with it, and an answer of nothing hides the view.
+TEST_F(NativeViewTest, FollowsTheSceneOfItsPageThroughAnEffectOfAScript) {
+    test::LuaFixture& script = getFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        scene = require('haylen.scene')
+        scene.push({name = 'menu'})
+        answers = {half = {area = {0.5, 0, 1, 1}, shown = {0, 0, 1, 1}, opacity = 0.25}}
+        effect = {switchProgress = 0, render = function() end, place = function(self, image, progress)
+            asked = image .. ' ' .. type(progress)
+            return answers[answer]
+        end}
+        page = {name = 'page', enter = function(self)
+            self.gui = ui.mount(ui.column{ui.nativeView{plugin = 'maps', view = 'map', width = 200, height = 100}}, {placement = 'screen', owner = self})
+        end}
+        answer = 'half'
+    )");
+    script.frames(2);
+    script.runLua("scene.push(page, {duration = 1, effect = effect})");
+    // clang-format on
+    script.frames(10);
+    ASSERT_EQ(getEngine().getError(), nullptr);
+    ASSERT_EQ(script.lua("return tostring(scene.transitioning())"), "true");
+    EXPECT_EQ(script.lua("return asked"), "incoming number");
+    const haylen::platform::NativeViewClient::Frame& frame = getViews().getLast().getFrame();
+    EXPECT_TRUE(frame.visible);
+    EXPECT_FLOAT_EQ(frame.opacity, 0.25F);
+    const float width = getEngine().getService<haylen::graphics::Viewport>().getPixelRect().width;
+    EXPECT_FLOAT_EQ(frame.translation.x, width * 0.5F);
+
+    script.runLua("answer = 'none'");
+    script.frames(2);
+    EXPECT_FALSE(getViews().getLast().getFrame().visible);
+    EXPECT_NE(script.lua("scene.push({name = 'other'}, {duration = 1, effect = {render = print, place = 3}})").find("The \"place\" of a transition effect must be a method."), std::string::npos);
 }
 
 // The element of a view that the platform shows itself names the view by the number that its calls carry.

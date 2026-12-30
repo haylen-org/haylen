@@ -1338,6 +1338,7 @@ haylen::graphics2d::SceneTransition2D::SceneTransition2D(Kind, const Options &) 
 haylen::graphics2d::SceneTransition2D::fade(float, math::Color) -> core::SceneManager::Transition static
 haylen::graphics2d::SceneTransition2D::fade(float, math::Color) -> core::SceneManager::Transition static default 2 math :: Color :: black ( )
 haylen::graphics2d::SceneTransition2D::getExitProgress() -> float const
+haylen::graphics2d::SceneTransition2D::getPlacement(Image, float) -> std::optional<Placement> const
 haylen::graphics2d::SceneTransition2D::getSwitchProgress() -> float const
 haylen::graphics2d::SceneTransition2D::render(core::Engine &, const Frames &, float) -> void
 haylen::graphics2d::ScreenCanvas2D class

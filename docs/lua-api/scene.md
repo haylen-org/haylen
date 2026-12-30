@@ -373,11 +373,44 @@ The option `effect` also takes a table that draws the effect itself, which may b
 | --- | --- | --- |
 | `render` | none | The method that draws the effect, which every custom effect needs. |
 | `switchProgress` | `0.5` | The progress, from `0` to `1`, where the effect covers the whole screen. The stack changes there, and the effect holds there while the next scene loads. The value `0` makes an effect that shows both scenes from start to end, which starts once the next scene loaded. |
+| `place` | none | An optional method that tells how an image shows as a whole, for the [native views](../ui/native-views.md#transitions-of-scenes) of its scenes, which lie over the images. |
 | `exitProgress` | `1` | The progress, from `0` to `1`, where the leaving scenes exit. Only an effect with a `switchProgress` of `0` takes it, since an effect that covers the screen exits at its `switchProgress`. |
 
 The engine calls `effect:render(frame)` every frame of the transition, with one table. Its `progress` is the eased progress, from `0` to `1`, and it stays at `switchProgress` while the screen is covered. Its `outgoing` and `incoming` are [textures](graphics.md#texture) that hold the scenes before and after the change, each with the pixel size of the viewport. The method draws over the whole frame, usually on a screen canvas of [`haylen.graphics2d`](graphics2d.md) that it begins itself, whose visible area covers each image exactly. The image `incoming` stays empty until the next scene enters. The image `outgoing` keeps the last frame of the scenes before the change once they stop rendering, such as during the hold of an effect that covers the screen or after the exit point.
 
-An effect that breaks these rules raises one of these messages when the change is asked for: `A transition effect needs a "render" method.`, `A transition effect needs a "switchProgress" between 0 and 1.`, `A transition effect that covers the screen at its "switchProgress" takes no "exitProgress".` or `A transition effect needs an "exitProgress" between 0 and 1.`. A change that gives a custom effect together with the option `color` or `direction` raises `A custom transition effect takes no color or direction.`, and an `effect` that is neither a string nor a table raises `The transition effect must be the name of a built-in effect or a table with a "render" method.`.
+The engine calls `effect:place(image, progress)` in a frame in which a scene of the image shows a native view, with `'outgoing'` or `'incoming'` and the eased progress. The method answers a table, whose rectangles `{x, y, width, height}` count in the size of the visible area of the screen, so `{0, 0, 1, 1}` fills it. It answers `nil` for an image that no view can follow. The views of the scenes then stay hidden until their scenes stand alone, which is also what an effect without the method gets.
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `area` | `{0, 0, 1, 1}` | Where the whole image lies, which moves and scales the views. |
+| `shown` | `{0, 0, 1, 1}` | The part of the screen that shows the image, which clips the views. |
+| `opacity` | `1` | The opacity of the image, from `0` to `1`. |
+
+```lua
+local scene = require('haylen.scene')
+local graphics2d = require('haylen.graphics2d')
+
+-- The incoming scene drops in from the top over the outgoing one, and the native views of both follow.
+local drop = {
+    switchProgress = 0,
+    render = function(self, frame)
+        graphics2d.beginScreen()
+        local area = graphics2d.canvasBounds()
+        graphics2d.draw(frame.outgoing, area.x, area.y, {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
+        graphics2d.draw(frame.incoming, area.x, area.y - area.height * (1 - frame.progress), {pivotX = 0, pivotY = 0, width = area.width, height = area.height})
+    end,
+    place = function(self, image, progress)
+        if image == 'incoming' then
+            return {area = {0, progress - 1, 1, 1}}
+        end
+        return {shown = {0, progress, 1, 1 - progress}}
+    end,
+}
+
+scene.push({name = 'map'}, {duration = 0.5, effect = drop})
+```
+
+An effect that breaks these rules raises one of these messages when the change is asked for: `The "place" of a transition effect must be a method.`, `A transition effect needs a "render" method.`, `A transition effect needs a "switchProgress" between 0 and 1.`, `A transition effect that covers the screen at its "switchProgress" takes no "exitProgress".` or `A transition effect needs an "exitProgress" between 0 and 1.`. A change that gives a custom effect together with the option `color` or `direction` raises `A custom transition effect takes no color or direction.`, and an `effect` that is neither a string nor a table raises `The transition effect must be the name of a built-in effect or a table with a "render" method.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -956,6 +989,7 @@ These messages come from the functions and methods of the module.
 | `Another transition effect already has the name "<name>". Give the effect another name.` | The name of `addEffect` belongs to another effect. |
 | `The factory of a transition effect must return the table of the effect.` | The factory of an effect of `addEffect` returned something other than a table. |
 | `A transition effect needs a "render" method.` | A custom effect has no `render` method. |
+| `The "place" of a transition effect must be a method.` | The `place` of a custom effect is no function. |
 | `A transition effect needs a "switchProgress" between 0 and 1.` | The `switchProgress` of a custom effect is out of range. |
 | `A transition effect that covers the screen at its "switchProgress" takes no "exitProgress".` | A custom effect with a `switchProgress` above `0` has an `exitProgress`. |
 | `A transition effect needs an "exitProgress" between 0 and 1.` | The `exitProgress` of a custom effect is out of range. |

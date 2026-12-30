@@ -165,6 +165,9 @@ class GuiHost final {
     [[nodiscard]] std::size_t countUnderPresentation() const;
     void drawUnder(core::Engine& engine, std::size_t count);
     void drawAbove(core::Engine& engine);
+
+    // Tells the native views of the GUIs that draw next which view of the scenes shows them, or none for GUIs that draw straight onto the screen.
+    void followScenes(const core::SceneView* view);
     void drawGui(const Mounted& entry, bool inert);
     void drawPresented(const Mounted& entry, Presentation& presentation, const Navigation::Look& look, bool inert);
     void drawScreenGui(const Mounted& entry, const Navigation::Look& look, const math::Rect2D& area, const Transform& pose, const std::optional<math::Rect2D>& clip, float lift, bool inert);

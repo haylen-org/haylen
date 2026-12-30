@@ -118,6 +118,8 @@ haylen.scene module event transitionInFinished
 haylen.scene module event transitionInStarted
 haylen.scene module event transitionOutFinished
 haylen.scene module event transitionOutStarted
+haylen.scene module field area
+haylen.scene module field area default {0, 0, 1, 1}
 haylen.scene module field covered
 haylen.scene module field enter
 haylen.scene module field enterTransitionFinished
@@ -129,10 +131,15 @@ haylen.scene module field fixedUpdate
 haylen.scene module field lateUpdate
 haylen.scene module field load
 haylen.scene module field name
+haylen.scene module field opacity
+haylen.scene module field opacity default 1
 haylen.scene module field paused
+haylen.scene module field place
 haylen.scene module field processMode
 haylen.scene module field reloaded
 haylen.scene module field render
+haylen.scene module field shown
+haylen.scene module field shown default {0, 0, 1, 1}
 haylen.scene module field switchProgress
 haylen.scene module field switchProgress default 0.5
 haylen.scene module field transparent

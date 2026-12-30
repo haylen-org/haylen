@@ -919,6 +919,7 @@ set(HAYLEN_TEST_SOURCES
   ui/GestureArenaTests.cpp
   ui/GridLayoutTests.cpp
   ui/MountLinkTests.cpp
+  ui/NativeViewSceneTests.cpp
   ui/NativeViewTests.cpp
   ui/NavigationResumeTests.cpp
   ui/NodeGestureTests.cpp

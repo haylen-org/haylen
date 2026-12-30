@@ -41,6 +41,44 @@ ScriptedTransition::ScriptedTransition(lua_State* L, int index) : table(L, index
     if (!drawable) {
         throw std::invalid_argument("A transition effect needs a \"render\" method.");
     }
+
+    const int placing = lua_getfield(L, effect, "place");
+    lua_pop(L, 1);
+    if (placing != LUA_TNIL && placing != LUA_TFUNCTION) {
+        throw std::invalid_argument("The \"place\" of a transition effect must be a method.");
+    }
+
+    places = placing == LUA_TFUNCTION;
+}
+
+// The script answers a table with the `area`, the `shown` part and the `opacity` of the image, or nothing for an image that nothing over it can follow.
+std::optional<haylen::core::TransitionEffect::Placement> ScriptedTransition::getPlacement(Image image, float progress) const {
+    if (!places) {
+        return std::nullopt;
+    }
+
+    std::optional<Placement> placement;
+    // clang-format off
+    Runtime::protectedRun(table.getState(), [this, image, progress, &placement](lua_State* L) {
+        table.push(L);
+        lua_getfield(L, -1, "place");
+        lua_insert(L, -2);
+        lua_pushstring(L, image == Image::Outgoing ? "outgoing" : "incoming");
+        lua_pushnumber(L, progress);
+        lua_call(L, 3, 1);
+        if (lua_isnil(L, -1)) {
+            return;
+        }
+
+        const lua::Options fields(L, -1, {kPlacementFields});
+        Placement read;
+        fields.read("area", read.area);
+        fields.read("shown", read.shown);
+        fields.read("opacity", read.opacity);
+        placement = read;
+    });
+    // clang-format on
+    return placement;
 }
 
 // The effect draws through `haylen.graphics2d`, which reaches the same renderer.

@@ -83,6 +83,27 @@ The view lies in the window, over the content of the GUI that draws before its n
 
 So the view moves with the scroll, the layout and the transitions of its GUI in the same frame. A frame that moves, shows or hides a view asks the GPU device to present with the window, through `presentWithWindow` of the [render hardware interface](../graphics/rhi.md#presents-with-the-window), so where the platform shows the frame of the GPU and the changes of its views together, the view never lies a frame apart from the GUI around it, and the frames that leave every view in its place present as always.
 
+## Transitions of scenes
+
+A transition between scenes draws the scenes into two images and works on those images, as the [2D graphics guide](../2d/graphics.md#scene-transitions) describes. A native view lies over them in the window, so the engine gives each view of the `layered` mode the place that the effect gives the image of its scene. The view then moves, scales, clips and fades with its scene, both as the scene comes and as it leaves, and the content of the GUI over the view goes with it.
+
+| Effect | What a view does |
+| --- | --- |
+| `fade`, `crossFade` | It fades with its scene. |
+| `push` | It moves with its scene. |
+| `moveIn`, `slideIn` | It moves with its scene. In the scene underneath it shows only beside the scene that comes over it, and it stays hidden there for a diagonal direction. |
+| `wipe` | It shows through the part of its scene that shows, and it stays hidden for a diagonal direction. |
+| `jumpZoom` | It moves and scales with its scene. |
+| `shrinkGrow` | In the scene that comes it scales with the scene. In the scene that leaves it stays hidden, since the other one draws over it. |
+| `inOut`, `outIn` | In the scene that shows through the rectangle it shows there too. In the other one it stays hidden. |
+| Every other effect, which turns a scene, spins it, breaks it into pieces or shows it through another shape | It stays hidden. |
+
+A view that stays hidden comes back with the first frame in which its scene stands alone on the screen. The picture of a view of the `texture` or the `stream` mode draws into the image of its scene, so it takes part in every effect.
+
+An effect of your own hides the views too until it tells how its images show. In Lua the method [`place`](../lua-api/scene.md#custom-effects) of the effect does it, in C++ `core::TransitionEffect::getPlacement`, and in a plugin the function `getPlacement` of `haylen.scenes.Transition`.
+
+The transitions of the [navigation](navigation.md) between screens, sheets and dialogs are motions of nodes, so a view follows them as it follows its node.
+
 ## Content over a view
 
 A layered view is a view of the system, which the GPU of the app cannot draw over. So the platform says how it stacks its views with the content of the GUIs, and the engine follows it:

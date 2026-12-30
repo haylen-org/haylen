@@ -2057,6 +2057,7 @@ haylen::core::SceneManager::find(const Scene &) -> std::optional<std::size_t> co
 haylen::core::SceneManager::findView(bool) -> const SceneView *
 haylen::core::SceneManager::fixedUpdate(const FrameClock &) -> void
 haylen::core::SceneManager::getLoadingViewOpacity() -> float const
+haylen::core::SceneManager::getPlacement(const SceneView &) -> std::optional<TransitionEffect::Placement> const
 haylen::core::SceneManager::getProcessMode(std::size_t) -> ProcessMode const
 haylen::core::SceneManager::getTop() -> Scene * const
 haylen::core::SceneManager::getViews() -> const std::vector<SceneView> & const
@@ -2324,14 +2325,26 @@ haylen::core::TransitionEffect class
 haylen::core::TransitionEffect::Frames class
 haylen::core::TransitionEffect::Frames::incoming field graphics::RenderTarget
 haylen::core::TransitionEffect::Frames::outgoing field graphics::RenderTarget
+haylen::core::TransitionEffect::Image enum
+haylen::core::TransitionEffect::Image::Incoming value
+haylen::core::TransitionEffect::Image::Outgoing value
 haylen::core::TransitionEffect::Options class
 haylen::core::TransitionEffect::Options::color field math::Color
 haylen::core::TransitionEffect::Options::color field math::Color default math :: Color :: black ( )
 haylen::core::TransitionEffect::Options::direction field scenes::Direction
 haylen::core::TransitionEffect::Options::direction field scenes::Direction default scenes :: Direction :: Left
+haylen::core::TransitionEffect::Placement class
+haylen::core::TransitionEffect::Placement::area field math::Rect2D
+haylen::core::TransitionEffect::Placement::area field math::Rect2D default { 0.0F , 0.0F , 1.0F , 1.0F }
+haylen::core::TransitionEffect::Placement::opacity field float
+haylen::core::TransitionEffect::Placement::opacity field float default 1.0F
+haylen::core::TransitionEffect::Placement::operator==(const Placement &) -> bool const
+haylen::core::TransitionEffect::Placement::shown field math::Rect2D
+haylen::core::TransitionEffect::Placement::shown field math::Rect2D default { 0.0F , 0.0F , 1.0F , 1.0F }
 haylen::core::TransitionEffect::getDepthFormat() -> std::optional<gpu::Device::PixelFormat> const
 haylen::core::TransitionEffect::getExitProgress() -> float const
 haylen::core::TransitionEffect::getExitProgress() -> float const required
+haylen::core::TransitionEffect::getPlacement(Image, float) -> std::optional<Placement> const
 haylen::core::TransitionEffect::getSwitchProgress() -> float const
 haylen::core::TransitionEffect::getSwitchProgress() -> float const required
 haylen::core::TransitionEffect::render(Engine &, const Frames &, float) -> void

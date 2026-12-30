@@ -491,6 +491,32 @@
               "documentation": "The eased progress of the transition, which a curve that overshoots carries past 0 and 1."
             }
           ]
+        },
+        {
+          "name": "Placement",
+          "documentation": "How an image of a transition shows on the screen as a whole, which the native views of its scenes follow, since they lie over the images. The rectangles count in the size of the visible area of the screen, from 0 to 1, so an image that fills it lies at 0, 0 with the size 1, 1.",
+          "fields": [
+            {
+              "name": "visible",
+              "type": "bool",
+              "documentation": "Whether anything over the image can follow it. The native views of the scenes stay hidden while it is `false`, until their scenes stand alone on the screen."
+            },
+            {
+              "name": "area",
+              "type": "rect",
+              "documentation": "Where the whole image lies, which moves and scales the views."
+            },
+            {
+              "name": "shown",
+              "type": "rect",
+              "documentation": "The part of the screen that shows the image, which clips the views."
+            },
+            {
+              "name": "opacity",
+              "type": "f32",
+              "documentation": "The opacity of the image, from 0 to 1."
+            }
+          ]
         }
       ],
       "functions": [
@@ -548,6 +574,50 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
+        },
+        {
+          "name": "getPlacement",
+          "documentation": "Tells how an image shows at a progress, which the engine asks in each frame of the transition in which a scene of the image shows a native view of the platform.",
+          "thread": "frame",
+          "errors": [
+            "failed"
+          ],
+          "optional": {
+            "answers": null,
+            "documentation": "The native views of the scenes stay hidden until their scenes stand alone on the screen."
+          },
+          "parameters": [
+            {
+              "name": "image",
+              "type": "enum<Image>",
+              "documentation": "The image."
+            },
+            {
+              "name": "progress",
+              "type": "f32",
+              "documentation": "The eased progress of the transition."
+            }
+          ],
+          "returns": {
+            "type": "struct<Placement>",
+            "documentation": "How the image shows."
+          }
+        }
+      ],
+      "enums": [
+        {
+          "name": "Image",
+          "documentation": "One of the two images of a transition.",
+          "values": [
+            {
+              "name": "outgoing",
+              "documentation": "The image of the scenes before the change."
+            },
+            {
+              "name": "incoming",
+              "documentation": "The image of the scenes after the change."
+            }
+          ]
         }
       ]
     },

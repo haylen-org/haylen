@@ -18270,6 +18270,9 @@ haylen.scenes.Scenes struct Loading field fadeOut f32
 haylen.scenes.Scenes struct Loading field minTime f32
 haylen.scenes.Scenes struct Loading field unloadBeforeLoad bool
 haylen.scenes.Scenes struct Loading field view object<LoadingView> or none
+haylen.scenes.Transition enum Image
+haylen.scenes.Transition enum Image value incoming
+haylen.scenes.Transition enum Image value outgoing
 haylen.scenes.Transition function ease on frame
 haylen.scenes.Transition function ease on frame error failed
 haylen.scenes.Transition function ease on frame parameter 1 progress f32
@@ -18282,6 +18285,14 @@ haylen.scenes.Transition function getNeeds on frame error failed
 haylen.scenes.Transition function getNeeds on frame required
 haylen.scenes.Transition function getNeeds on frame returns struct<Needs>
 haylen.scenes.Transition function getNeeds on frame returns struct<Needs> required
+haylen.scenes.Transition function getPlacement on frame
+haylen.scenes.Transition function getPlacement on frame error failed
+haylen.scenes.Transition function getPlacement on frame parameter 1 image enum<Image>
+haylen.scenes.Transition function getPlacement on frame parameter 1 image enum<Image> required
+haylen.scenes.Transition function getPlacement on frame parameter 2 progress f32
+haylen.scenes.Transition function getPlacement on frame parameter 2 progress f32 required
+haylen.scenes.Transition function getPlacement on frame returns struct<Placement>
+haylen.scenes.Transition function getPlacement on frame returns struct<Placement> required
 haylen.scenes.Transition function release on frame
 haylen.scenes.Transition function release on frame required
 haylen.scenes.Transition function render on frame
@@ -18300,6 +18311,11 @@ haylen.scenes.Transition struct Needs field depth bool
 haylen.scenes.Transition struct Needs field depthFormat enum<gpu.PixelFormat>
 haylen.scenes.Transition struct Needs field exitProgress f32
 haylen.scenes.Transition struct Needs field switchProgress f32
+haylen.scenes.Transition struct Placement
+haylen.scenes.Transition struct Placement field area rect
+haylen.scenes.Transition struct Placement field opacity f32
+haylen.scenes.Transition struct Placement field shown rect
+haylen.scenes.Transition struct Placement field visible bool
 haylen.scenes.Views function beginView on frame
 haylen.scenes.Views function beginView on frame error invalid
 haylen.scenes.Views function beginView on frame parameter 1 index u32

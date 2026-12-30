@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `51f544bbb07f40239e7acb2beebf69ff9c9a3793667fc44ab40417bd573130dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `1d7cf96465d7eb7a3eef68a7ef0f58057997eed5b2025d9f9272999543273210`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -19,6 +19,9 @@ enum HaylenScenesDirection { HAYLEN_SCENES_DIRECTION_LEFT = 0, HAYLEN_SCENES_DIR
 
 // Where a scene is in the life that every scene passes through. A scene that unloaded can load again.
 enum HaylenScenesState { HAYLEN_SCENES_STATE_CREATED = 0, HAYLEN_SCENES_STATE_LOADING = 1, HAYLEN_SCENES_STATE_LOADED = 2, HAYLEN_SCENES_STATE_ENTERING = 3, HAYLEN_SCENES_STATE_ACTIVE = 4, HAYLEN_SCENES_STATE_COVERED = 5, HAYLEN_SCENES_STATE_EXITING = 6, HAYLEN_SCENES_STATE_EXITED = 7, HAYLEN_SCENES_STATE_UNLOADED = 8 };
+
+// One of the two images of a transition.
+enum HaylenScenesTransitionImage { HAYLEN_SCENES_TRANSITION_IMAGE_OUTGOING = 0, HAYLEN_SCENES_TRANSITION_IMAGE_INCOMING = 1 };
 
 // What a transition needs from the change that plays it.
 typedef struct HaylenScenesTransitionNeeds {
@@ -42,6 +45,18 @@ typedef struct HaylenScenesTransitionFrames {
 
 // The id of the type of `HaylenScenesTransitionFrames`, the hash of `haylen.scenes.Transition.Frames`.
 static const uint64_t HAYLEN_SCENES_TRANSITION_FRAMES_TYPE = 0x3D91349C294398C0ULL;
+
+// How an image of a transition shows on the screen as a whole, which the native views of its scenes follow, since they lie over the images. The rectangles count in the size of the visible area of the screen, from 0 to 1, so an image that fills it lies at 0, 0 with the size 1, 1.
+typedef struct HaylenScenesTransitionPlacement {
+    HaylenStruct header;
+    bool visible;
+    HaylenRect area;
+    HaylenRect shown;
+    float opacity;
+} HaylenScenesTransitionPlacement;
+
+// The id of the type of `HaylenScenesTransitionPlacement`, the hash of `haylen.scenes.Transition.Placement`.
+static const uint64_t HAYLEN_SCENES_TRANSITION_PLACEMENT_TYPE = 0xE55BCB4F954D3E75ULL;
 
 // How far the load of the next scene is.
 typedef struct HaylenScenesLoadingViewProgress {
@@ -199,6 +214,9 @@ typedef struct HaylenScenesTransitionTable {
     HaylenResult (*render)(void* self, const HaylenScenesTransitionFrames* frames, HaylenError* error);
     // Lets go of the transition, which the service calls once it refused the transition or the change that plays it ended.
     void (*release)(void* self);
+    // Tells how an image shows at a progress, which the engine asks in each frame of the transition in which a scene of the image shows a native view of the platform.
+    // The pointer may be null. The native views of the scenes stay hidden until their scenes stand alone on the screen.
+    HaylenResult (*getPlacement)(void* self, uint32_t image, float progress, HaylenScenesTransitionPlacement* result, HaylenError* error);
 } HaylenScenesTransitionTable;
 
 // A view that its maker built whole, which shows while the next scene of a change loads, such as a view of a plugin or of scripts. It runs on real time, so it animates while the game is paused, and draws over the covered screen or over the scenes that still show.

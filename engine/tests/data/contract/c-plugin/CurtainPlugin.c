@@ -191,12 +191,27 @@ static HaylenResult curtainsRenderCurtain(void* self, const HaylenScenesTransiti
     return result == HAYLEN_RESULT_OK ? curtainsDraw(state, error) : result;
 }
 
+// A show stands still while the curtain hangs before it, so what lies over the show is cut at the hem of the curtain, and the other show does not show at all.
+static HaylenResult curtainsGetPlacement(void* self, uint32_t image, float progress, HaylenScenesTransitionPlacement* result, HaylenError* error) {
+    const bool falls = progress <= 0.5F;
+    const float hem = falls ? 2.0F * progress : 2.0F - 2.0F * progress;
+    const HaylenRect whole = {0.0F, 0.0F, 1.0F, 1.0F};
+    const HaylenRect under = {0.0F, hem, 1.0F, 1.0F - hem};
+    (void)self;
+    (void)error;
+    result->visible = image == (falls ? HAYLEN_SCENES_TRANSITION_IMAGE_OUTGOING : HAYLEN_SCENES_TRANSITION_IMAGE_INCOMING);
+    result->area = whole;
+    result->shown = under;
+    result->opacity = 1.0F;
+    return HAYLEN_RESULT_OK;
+}
+
 static void curtainsLetGo(void* self) {
     --((CurtainsState*)self)->record.held;
 }
 
 static HaylenResult curtainsMake(void* self, const HaylenScenesScenesEffectOptions* options, HaylenObject* result, HaylenError* error) {
-    static const HaylenScenesTransitionTable table = {curtainsGetNeeds, curtainsEase, curtainsRenderCurtain, curtainsLetGo};
+    static const HaylenScenesTransitionTable table = {curtainsGetNeeds, curtainsEase, curtainsRenderCurtain, curtainsLetGo, curtainsGetPlacement};
     (void)options;
     (void)error;
     ++((CurtainsState*)self)->record.held;

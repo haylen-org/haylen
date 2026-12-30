@@ -12,10 +12,13 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/SceneManager.hpp"
+#include "haylen/core/SceneView.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/platform/PlatformPlugin.hpp"
 #include "haylen/platform/PluginStreams.hpp"
@@ -88,6 +91,11 @@ void NativeViewCompositor::beginFrame() noexcept {
     layerCovers.clear();
 }
 
+void NativeViewCompositor::follow(const core::SceneView* view) noexcept {
+    sceneView = view;
+    scenePlacement.reset();
+}
+
 void NativeViewCompositor::noteLayer(const math::Rect2D& painted) {
     if (!painted.isEmpty()) {
         layerCovers.push_back(painted);
@@ -105,7 +113,17 @@ void NativeViewCompositor::place(const std::shared_ptr<PlatformView>& view, cons
         return;
     }
 
-    placed.push_back({.view = view, .node = &node, .placement = placement, .list = static_cast<std::size_t>(noted - lists.begin())});
+    // A picture draws into the image of its scene, so it already shows as the image does.
+    std::optional<core::TransitionEffect::Placement> scene = core::TransitionEffect::Placement{};
+    if (sceneView != nullptr && !placement.picture) {
+        if (!scenePlacement) {
+            scenePlacement = engine.getService<core::SceneManager>().getPlacement(*sceneView);
+        }
+
+        scene = *scenePlacement;
+    }
+
+    placed.push_back({.view = view, .node = &node, .placement = placement, .list = static_cast<std::size_t>(noted - lists.begin()), .scene = scene});
 }
 
 // The lists belong to the GUIs that drew this frame, so the views read them before any GUI changes again. Each view takes the layer of its place among the views in the order they drew, and a view that content of the GUIs draws over gets the overlay of its layer.
@@ -121,6 +139,7 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
         }
 
         platform::NativeViewClient::Frame frame = makeFrame(entry.placement);
+        followScene(frame, entry.scene);
         frame.layer = static_cast<std::uint32_t>(layer);
         touchRegions.clear();
         const bool covered = frame.visible && !entry.placement.picture && collectCovers(entry, backend);
@@ -131,10 +150,11 @@ void NativeViewCompositor::publish(const Mapping& value, graphics2d::Renderer2D&
             engine.getFrameComposer().cutWindow();
         }
 
+        // The content over a view of a scene that moves moves with it, so it draws where the image of the scene shows it.
         const bool overlaid = covered && stacking == platform::NativeViewsClient::Stacking::Overlays && !overlaysFailed;
-        view->setOverlayBand(overlaid ? frame.rect.intersection(frame.clip) : math::Rect2D());
+        view->setOverlayBand(overlaid ? moveWithScene(frame.rect, *entry.scene).intersection(frame.clip) : math::Rect2D());
         if (overlaid) {
-            drawOverlay(used, frame.layer, view->getOverlayBand(), entry.placement.cut, renderer, backend);
+            drawOverlay(used, frame.layer, view->getOverlayBand(), entry.placement.cut, *entry.scene, renderer, backend);
             ++used;
         }
     }
@@ -185,6 +205,39 @@ platform::NativeViewClient::Frame NativeViewCompositor::makeFrame(const Placemen
     const math::Rect2D placedRect = toPixels(placement.reshape.apply(placement.bounds));
     frame.visible = frame.opacity > 0.0F && !placedRect.intersection(frame.clip).isEmpty();
     return frame;
+}
+
+// The image of a scene fills the visible area of the screen before its effect places it, so a point of it goes to the same share of the area that the effect gives the image.
+NativeViewCompositor::Mapping NativeViewCompositor::mapScene(const core::TransitionEffect::Placement& scene) const {
+    const math::Rect2D& screen = engine.getService<graphics::Viewport>().getPixelRect();
+    const math::Vec2 scale = scene.area.getSize();
+    return {.origin = screen.getMin() * (math::Vec2{1.0F, 1.0F} - scale) + scene.area.getMin() * screen.getSize(), .scale = scale};
+}
+
+math::Rect2D NativeViewCompositor::moveWithScene(const math::Rect2D& pixels, const core::TransitionEffect::Placement& scene) const {
+    const Mapping moved = mapScene(scene);
+    return {moved.origin.x + pixels.x * moved.scale.x, moved.origin.y + pixels.y * moved.scale.y, pixels.width * moved.scale.x, pixels.height * moved.scale.y};
+}
+
+void NativeViewCompositor::followScene(platform::NativeViewClient::Frame& frame, const std::optional<core::TransitionEffect::Placement>& scene) const {
+    if (!scene) {
+        frame.visible = false;
+        return;
+    }
+
+    if (*scene == core::TransitionEffect::Placement{}) {
+        return;
+    }
+
+    const Mapping moved = mapScene(*scene);
+    const math::Rect2D& screen = engine.getService<graphics::Viewport>().getPixelRect();
+    const math::Rect2D shown{screen.x + scene->shown.x * screen.width, screen.y + scene->shown.y * screen.height, scene->shown.width * screen.width, scene->shown.height * screen.height};
+    frame.linear = {frame.linear.x * moved.scale.x, frame.linear.y * moved.scale.y, frame.linear.z * moved.scale.x, frame.linear.w * moved.scale.y};
+    frame.translation = moved.origin + frame.translation * moved.scale;
+    frame.clip = moveWithScene(frame.clip, *scene).intersection(shown);
+    frame.opacity *= scene->opacity;
+    const math::Rect2D place{frame.translation.x + frame.rect.x * frame.linear.x, frame.translation.y + frame.rect.y * frame.linear.w, frame.rect.width * frame.linear.x, frame.rect.height * frame.linear.w};
+    frame.visible = frame.visible && frame.opacity > 0.0F && !place.intersection(frame.clip).isEmpty();
 }
 
 bool NativeViewCompositor::collectCovers(const Placed& entry, const Backend& backend) {
@@ -269,7 +322,7 @@ void NativeViewCompositor::addTouchRegion(const math::Rect2D& pixels) {
 }
 
 // The overlay spans the whole pixels of the part of the view that shows, and its canvas maps the units of the UI onto those pixels as the window does.
-void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, graphics2d::Renderer2D& renderer, Backend& backend) {
+void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, const math::Rect2D& pixels, const Backend::Cut& cut, const core::TransitionEffect::Placement& scene, graphics2d::Renderer2D& renderer, Backend& backend) {
     const math::Vec2 low{std::floor(pixels.getMin().x), std::floor(pixels.getMin().y)};
     const math::Vec2 high{std::ceil(pixels.getMax().x), std::ceil(pixels.getMax().y)};
     const math::Rect2D area = math::Rect2D::fromMinMax(low, high);
@@ -309,10 +362,17 @@ void NativeViewCompositor::drawOverlay(std::size_t index, std::uint32_t layer, c
     Overlay& overlay = overlays[index];
     graphics2d::Camera2D camera;
     camera.anchor = graphics2d::Camera2D::Anchor::TopLeft;
-    camera.position = {(area.x - mapping.origin.x) / mapping.scale.x, (area.y - mapping.origin.y) / mapping.scale.y};
-    camera.setZoom(mapping.scale);
+    const Mapping moved = mapScene(scene);
+    const math::Vec2 origin = moved.origin + mapping.origin * moved.scale;
+    const math::Vec2 scale = mapping.scale * moved.scale;
+    camera.position = {(area.x - origin.x) / scale.x, (area.y - origin.y) / scale.y};
+    camera.setZoom(scale);
     renderer.beginTarget(overlay.target, camera, {.clear = math::Color::transparent(), .debugDrawings = false});
     backend.replayFrom(renderer, cut);
+    if (scene.opacity < 1.0F) {
+        renderer.drawRect(renderer.getCanvasBounds(), math::Color::black().withAlpha(1.0F - scene.opacity), {.blend = graphics::BlendMode::Type::Erase});
+    }
+
     engine.getFrameComposer().present(overlay.target, overlay.surface, area.getSize(), math::Color::transparent(), true);
 }
 

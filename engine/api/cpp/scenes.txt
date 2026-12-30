@@ -25,6 +25,7 @@ haylen::scenes::TransitionObject::find(const TransitionClient &) -> TransitionOb
 haylen::scenes::TransitionObject::getCurve() -> const math::EasingCurve & const
 haylen::scenes::TransitionObject::getEffect() -> const std::shared_ptr<core::TransitionEffect> & const
 haylen::scenes::TransitionObject::getNeeds() -> TransitionClient::Needs
+haylen::scenes::TransitionObject::getPlacement(TransitionClient::Image, float) -> TransitionClient::Placement
 haylen::scenes::TransitionObject::lend(core::Engine &, std::shared_ptr<core::TransitionEffect>, math::EasingCurve) -> TransitionClient static
 haylen::scenes::TransitionObject::release() -> void
 haylen::scenes::TransitionObject::render(const TransitionClient::Frames &) -> void

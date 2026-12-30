@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `58f65b647921f69b3c718e4ad318deabab435d0d3f2871a90e17ee40bbdf2332`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `899e91376110b7edb21e86902a2a5a83dfbf012e14160dd5c32254ccf83808be`.
 #pragma once
 
 #include <array>
@@ -7,6 +7,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/TypeConverter.hpp"
 #include "haylen/scenes/TransitionClient.hpp"
 
 namespace haylen::lua::scenes {
@@ -18,11 +19,12 @@ class TransitionClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 5> methods{{
+        static constexpr std::array<luaL_Reg, 6> methods{{
             {"getNeeds", &getNeeds},
             {"ease", &ease},
             {"render", &render},
             {"release", &release},
+            {"getPlacement", &getPlacement},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -74,6 +76,19 @@ class TransitionClientBinding final {
         // clang-format on
     }
 
+    static int getPlacement(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::scenes::TransitionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto image = haylen::lua::Stack::read<haylen::scenes::TransitionClient::Image>(L, 2);
+            const auto progress = haylen::lua::Stack::read<float>(L, 3);
+            const auto result = client.getPlacement(image, progress);
+            pushScenesTransitionPlacement(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
     static void pushScenesTransitionNeeds(lua_State* L, const haylen::scenes::TransitionClient::Needs& value) {
         lua_createtable(L, 0, 4);
         haylen::lua::Stack::push(L, value.switchProgress);
@@ -84,6 +99,18 @@ class TransitionClientBinding final {
         lua_setfield(L, -2, "depth");
         haylen::lua::Stack::push(L, value.depthFormat);
         lua_setfield(L, -2, "depthFormat");
+    }
+
+    static void pushScenesTransitionPlacement(lua_State* L, const haylen::scenes::TransitionClient::Placement& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.visible);
+        lua_setfield(L, -2, "visible");
+        haylen::lua::Stack::push(L, value.area);
+        lua_setfield(L, -2, "area");
+        haylen::lua::Stack::push(L, value.shown);
+        lua_setfield(L, -2, "shown");
+        haylen::lua::Stack::push(L, value.opacity);
+        lua_setfield(L, -2, "opacity");
     }
 
     [[nodiscard]] static haylen::scenes::TransitionClient::Frames readScenesTransitionFrames(lua_State* L, int index) {

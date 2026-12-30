@@ -1,19 +1,29 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `ae68b0c8f7965accc12156430500055b2ca650b81b01e6928195d2b7059d6fe4`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `8cb33a45b1bb23e2e0eeb44fdaf5c3395d00148c2367fafdd2f6c31c7c4b3eb8`.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenScenes.h"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/PixelFormat.hpp"
+#include "haylen/math/Rect2D.hpp"
 
 namespace haylen::scenes {
 
 // The client of the interface `haylen.scenes.Transition`, which calls the table of its provider. A transition that its maker built whole, the effect that draws it with the easing curve of its progress, such as a transition of a plugin or of scripts. The service renders the scenes before and after the change into two images and asks the transition to draw them over the frame.
 class TransitionClient final {
   public:
+    // One of the two images of a transition.
+    enum class Image : std::uint32_t {
+        Outgoing,
+        Incoming,
+    };
+
     // What a transition needs from the change that plays it.
     struct Needs {
         static constexpr std::uint64_t kType = HAYLEN_SCENES_TRANSITION_NEEDS_TYPE;
@@ -70,6 +80,38 @@ class TransitionClient final {
             result.outgoing = value.outgoing;
             result.incoming = value.incoming;
             result.progress = value.progress;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How an image of a transition shows on the screen as a whole, which the native views of its scenes follow, since they lie over the images. The rectangles count in the size of the visible area of the screen, from 0 to 1, so an image that fills it lies at 0, 0 with the size 1, 1.
+    struct Placement {
+        static constexpr std::uint64_t kType = HAYLEN_SCENES_TRANSITION_PLACEMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.scenes.Transition.Placement";
+
+        bool visible{};
+        haylen::math::Rect2D area{};
+        haylen::math::Rect2D shown{};
+        float opacity{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenScenesTransitionPlacement toC(const Placement& value) noexcept {
+            HaylenScenesTransitionPlacement result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.visible = value.visible;
+            result.area = haylen::core::ContractValues::toC(value.area);
+            result.shown = haylen::core::ContractValues::toC(value.shown);
+            result.opacity = value.opacity;
+            return result;
+        }
+        [[nodiscard]] static Placement fromC(const HaylenScenesTransitionPlacement& value) noexcept {
+            Placement result;
+            result.visible = value.visible;
+            result.area = haylen::core::ContractValues::fromC(value.area);
+            result.shown = haylen::core::ContractValues::fromC(value.shown);
+            result.opacity = value.opacity;
             result.next = value.header.next;
             return result;
         }
@@ -134,9 +176,28 @@ class TransitionClient final {
         table->release(self);
     }
 
+    [[nodiscard]] TransitionClient::Placement getPlacement(TransitionClient::Image image, float progress) const {
+        if (table->getPlacement == nullptr) {
+            return {};
+        }
+        HaylenScenesTransitionPlacement result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getPlacement(self, static_cast<std::uint32_t>(image), progress, &result, failure.getError());
+        failure.check(code, kName, "getPlacement");
+        return TransitionClient::Placement::fromC(result);
+    }
+
   private:
     const HaylenScenesTransitionTable* table = nullptr;
     void* self = nullptr;
 };
 
 } // namespace haylen::scenes
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::scenes::TransitionClient::Image> : EnumTable<haylen::scenes::TransitionClient::Image> {
+    static constexpr std::array<Entry, 2> kNames{{{"outgoing", Value::Outgoing}, {"incoming", Value::Incoming}}};
+};
+
+} // namespace haylen::core

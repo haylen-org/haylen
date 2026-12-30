@@ -42,6 +42,7 @@ class ContractTransition final : public core::TransitionEffect {
         return depthFormat;
     }
 
+    [[nodiscard]] std::optional<Placement> getPlacement(Image image, float progress) const override;
     void render(core::Engine& engineOfFrame, const Frames& frames, float progress) override;
 
   private:

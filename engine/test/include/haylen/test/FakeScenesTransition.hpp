@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `ce3558add00a6c1db0979375042e9ad78797f58ccea610e9352fb3827ed86bcd`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `3e4abdab97eee8a85b2d888bbcdbdd34bc0b1c86383add240070ce275c920e56`.
 #pragma once
 
 #include <functional>
@@ -17,6 +17,7 @@ class FakeScenesTransition final : public haylen::scenes::TransitionProvider {
         std::function<float(float progress)> ease;
         std::function<void(const haylen::scenes::TransitionClient::Frames& frames)> render;
         std::function<void()> release;
+        std::function<haylen::scenes::TransitionClient::Placement(haylen::scenes::TransitionClient::Image image, float progress)> getPlacement;
     };
 
     Answers answers;
@@ -50,6 +51,14 @@ class FakeScenesTransition final : public haylen::scenes::TransitionProvider {
         if (answers.release) {
             answers.release();
         }
+    }
+
+    [[nodiscard]] haylen::scenes::TransitionClient::Placement getPlacement(haylen::scenes::TransitionClient::Image image, float progress) override {
+        calls.emplace_back("getPlacement");
+        if (answers.getPlacement) {
+            return answers.getPlacement(image, progress);
+        }
+        return haylen::scenes::TransitionProvider::getPlacement(image, progress);
     }
 };
 

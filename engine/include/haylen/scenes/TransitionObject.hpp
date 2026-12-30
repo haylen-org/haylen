@@ -36,6 +36,7 @@ class TransitionObject final : public TransitionProvider {
     [[nodiscard]] TransitionClient::Needs getNeeds() override;
     [[nodiscard]] float ease(float progress) override;
     void render(const TransitionClient::Frames& frames) override;
+    [[nodiscard]] TransitionClient::Placement getPlacement(TransitionClient::Image image, float progress) override;
     void release() noexcept override;
 
   private:

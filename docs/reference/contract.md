@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 616 of the contract.
+The engine follows version 617 of the contract.
 
 ## The context ai
 
@@ -20185,6 +20185,16 @@ In Lua: scripts call its objects and implement none. Scripts describe their tran
 | `ease(progress: f32)` | `f32` | `frame` | `failed` | Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `ease` instead. |
 | `render(frames: struct<Frames>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the transition over the frame, after every scene drew into its image, with the canvases or the passes of a renderer. |
 | `release()` | Nothing | `frame` | None | Lets go of the transition, which the service calls once it refused the transition or the change that plays it ended. |
+| `getPlacement(image: enum<Image>, progress: f32)` | `struct<Placement>` | `frame` | `failed` | Tells how an image shows at a progress, which the engine asks in each frame of the transition in which a scene of the image shows a native view of the platform. **Optional.** Without it, a call answers an empty value. The native views of the scenes stay hidden until their scenes stand alone on the screen. |
+
+#### The enum `Transition.Image` of scenes
+
+One of the two images of a transition.
+
+| Value | Description |
+| --- | --- |
+| `outgoing` | The image of the scenes before the change. |
+| `incoming` | The image of the scenes after the change. |
 
 #### The struct `Transition.Needs` of scenes
 
@@ -20206,6 +20216,17 @@ What a transition draws in one frame. The handles belong to the engine, stay the
 | `outgoing` | `handle<graphics.RenderTargets.RenderTarget>` | The image of the scenes before the change, with the pixels of the screen, which keeps their last frame once they stop. |
 | `incoming` | `handle<graphics.RenderTargets.RenderTarget>` | The image of the scenes after the change, or 0 until the next scene enters. |
 | `progress` | `f32` | The eased progress of the transition, which a curve that overshoots carries past 0 and 1. |
+
+#### The struct `Transition.Placement` of scenes
+
+How an image of a transition shows on the screen as a whole, which the native views of its scenes follow, since they lie over the images. The rectangles count in the size of the visible area of the screen, from 0 to 1, so an image that fills it lies at 0, 0 with the size 1, 1.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `visible` | `bool` | Whether anything over the image can follow it. The native views of the scenes stay hidden while it is `false`, until their scenes stand alone on the screen. |
+| `area` | `rect` | Where the whole image lies, which moves and scales the views. |
+| `shown` | `rect` | The part of the screen that shows the image, which clips the views. |
+| `opacity` | `f32` | The opacity of the image, from 0 to 1. |
 
 ### `haylen.scenes.LoadingView`
 

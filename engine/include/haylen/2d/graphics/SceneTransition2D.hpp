@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -82,6 +83,8 @@ class SceneTransition2D final : public core::TransitionEffect {
 
     [[nodiscard]] float getSwitchProgress() const noexcept override;
     [[nodiscard]] float getExitProgress() const noexcept override;
+    // The images that move, scale, fade or show through a rectangle tell it. A scene that turns, spins, breaks into pieces, shows through another shape or lies behind the other one hides its native views.
+    [[nodiscard]] std::optional<Placement> getPlacement(Image image, float progress) const override;
     // Draws through the 2D renderer of the engine.
     void render(core::Engine& engine, const Frames& frames, float progress) override;
 
@@ -126,6 +129,12 @@ class SceneTransition2D final : public core::TransitionEffect {
 
     void drawGrid(Renderer2D& renderer, const math::Rect2D& area, const graphics::Texture& texture, float progress, bool wave);
     void drawSplit(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, bool columns);
+    // Returns the place of a scene that jumps out or in, in the size of the area.
+    [[nodiscard]] math::Rect2D getJumpPlace(float progress) const noexcept;
+
+    // Returns the part of the unit square that an edge which moves toward the direction left behind, and the rest of the square before the edge. The direction runs along one axis.
+    [[nodiscard]] static math::Rect2D getPassed(math::Vec2 steps, float progress) noexcept;
+    [[nodiscard]] static math::Rect2D getAhead(math::Vec2 steps, float progress) noexcept;
     void drawJump(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const;
     void drawMotion(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const;
     void drawBlend(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress, ImageBlend2D::Pattern pattern) const;

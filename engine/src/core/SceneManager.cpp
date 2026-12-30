@@ -1483,6 +1483,34 @@ void SceneManager::EffectEntry::disconnect() {
 }
 
 // The covered screen draws the effect at its switch progress, where it covers the screen, and the in phase of an effect that covers the screen never goes back below it.
+float SceneManager::getEffectProgress(const Change& change) const {
+    const float progress = getProgress(change);
+    const float covered = change.options.transition.effect->getSwitchProgress();
+    if (change.phase == Phase::Covered) {
+        return covered;
+    }
+
+    return change.covering && change.phase == Phase::In ? std::max(progress, covered) : progress;
+}
+
+std::optional<TransitionEffect::Placement> SceneManager::getPlacement(const SceneView& view) const {
+    if (!isEffectShown() || !view.target.isValid()) {
+        return TransitionEffect::Placement{};
+    }
+
+    if (view.target == loadingImage) {
+        return TransitionEffect::Placement{.opacity = getLoadingViewOpacity()};
+    }
+
+    const TransitionEffect& effect = *pending->options.transition.effect;
+    const float progress = getEffectProgress(*pending);
+    if (view.target == outgoingImage) {
+        return effect.getPlacement(TransitionEffect::Image::Outgoing, progress);
+    }
+
+    return view.target == incomingImage ? effect.getPlacement(TransitionEffect::Image::Incoming, progress) : TransitionEffect::Placement{};
+}
+
 void SceneManager::renderTransition(const SceneView& view) {
     if (!isEffectShown()) {
         return;
@@ -1491,14 +1519,7 @@ void SceneManager::renderTransition(const SceneView& view) {
     // A scripted effect may clear the stack while it renders, which drops the change, so the change stays held until the end.
     const std::shared_ptr<Change> change = pending;
     const std::shared_ptr<TransitionEffect> effect = change->options.transition.effect;
-    float progress = getProgress(*change);
-    if (change->phase == Phase::Covered) {
-        progress = effect->getSwitchProgress();
-    } else if (change->covering && change->phase == Phase::In) {
-        progress = std::max(progress, effect->getSwitchProgress());
-    }
-
-    effect->render(*engine, {.outgoing = outgoingImage, .incoming = incomingImage}, progress);
+    effect->render(*engine, {.outgoing = outgoingImage, .incoming = incomingImage}, getEffectProgress(*change));
 
     if (pending != change || !change->fading || view.current) {
         return;

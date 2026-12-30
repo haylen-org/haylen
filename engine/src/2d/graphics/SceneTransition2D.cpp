@@ -348,9 +348,12 @@ void SceneTransition2D::drawSplit(Renderer2D& renderer, const math::Rect2D& area
 void SceneTransition2D::drawJump(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const {
     const bool before = progress < 0.5F;
     const graphics::Texture& texture = before ? frames.outgoing.getTexture() : frames.incoming.getTexture();
-    const float phase = std::clamp(progress * 4.0F, 0.0F, 4.0F);
-    const math::Vec2 steps = getSteps(options.direction);
+    renderer.drawRect(area, options.color);
+    drawImage(renderer, texture, getPlace(area, getJumpPlace(progress)));
+}
 
+math::Rect2D SceneTransition2D::getJumpPlace(float progress) const noexcept {
+    const float phase = std::clamp(progress * 4.0F, 0.0F, 4.0F);
     float scale = 0.5F;
     float travel = 0.0F;
     if (phase < 1.0F) {
@@ -363,10 +366,79 @@ void SceneTransition2D::drawJump(Renderer2D& renderer, const math::Rect2D& area,
         scale = 0.5F + (phase - 3.0F) * 0.5F;
     }
 
-    const float hop = std::abs(std::sin(travel * math::Math::kTau)) * area.height * 0.25F;
-    const math::Vec2 center = area.getCenter() + steps * area.getSize() * travel - math::Vec2{0.0F, hop};
-    renderer.drawRect(area, options.color);
-    renderer.draw({.texture = texture, .source = getSource(texture, {0.0F, 0.0F, 1.0F, 1.0F}), .position = center, .size = area.getSize() * scale, .order = kCapturedOrder});
+    const float hop = std::abs(std::sin(travel * math::Math::kTau)) * 0.25F;
+    return math::Rect2D::fromCenter(math::Vec2{0.5F, 0.5F - hop} + getSteps(options.direction) * travel, {scale, scale});
+}
+
+math::Rect2D SceneTransition2D::getPassed(math::Vec2 steps, float progress) noexcept {
+    if (steps.x != 0.0F) {
+        return {steps.x < 0.0F ? 1.0F - progress : 0.0F, 0.0F, progress, 1.0F};
+    }
+
+    return {0.0F, steps.y < 0.0F ? 1.0F - progress : 0.0F, 1.0F, progress};
+}
+
+math::Rect2D SceneTransition2D::getAhead(math::Vec2 steps, float progress) noexcept {
+    return getPassed(-steps, 1.0F - progress);
+}
+
+// A native view lies over both images, so the one of a scene that another scene comes over shows only through the part that is still free of it, and hides where that part is no rectangle.
+std::optional<core::TransitionEffect::Placement> SceneTransition2D::getPlacement(Image image, float progress) const {
+    const bool outgoing = image == Image::Outgoing;
+    const bool alone = outgoing == (progress < 0.5F);
+    const float part = math::Math::saturate(progress);
+    const math::Vec2 steps = getSteps(options.direction);
+    const bool straight = steps.x == 0.0F || steps.y == 0.0F;
+    const math::Rect2D whole{0.0F, 0.0F, 1.0F, 1.0F};
+
+    switch (kind) {
+    case Kind::Fade:
+        return alone ? std::optional(Placement{.opacity = 1.0F - options.color.a * (outgoing ? part : 1.0F - part) * 2.0F}) : std::nullopt;
+    case Kind::CrossFade:
+        return Placement{.opacity = outgoing ? 1.0F - part : part};
+    case Kind::MoveIn:
+    case Kind::SlideIn: {
+        if (!outgoing) {
+            return Placement{.area = whole.translated(-steps * (1.0F - progress))};
+        }
+
+        if (!straight) {
+            return std::nullopt;
+        }
+
+        const bool slides = kind == Kind::SlideIn;
+        return Placement{.area = slides ? whole.translated(steps * progress / 3.0F) : whole, .shown = getAhead(steps, part), .opacity = slides ? 1.0F - 0.5F * part : 1.0F};
+    }
+    case Kind::Push:
+        return Placement{.area = whole.translated(outgoing ? steps * progress : -steps * (1.0F - progress))};
+    case Kind::ShrinkGrow:
+        return outgoing || progress <= 0.0F ? std::nullopt : std::optional(Placement{.area = {(1.0F - progress) / 3.0F, (1.0F - progress) * 0.5F, progress, progress}});
+    case Kind::JumpZoom:
+        return alone ? std::optional(Placement{.area = getJumpPlace(progress)}) : std::nullopt;
+    case Kind::Wipe:
+        return straight ? std::optional(Placement{.shown = outgoing ? getAhead(steps, part) : getPassed(steps, part)}) : std::nullopt;
+    case Kind::InOut:
+        return outgoing ? std::nullopt : std::optional(Placement{.shown = math::Rect2D::fromCenter({0.5F, 0.5F}, {part, part})});
+    case Kind::OutIn:
+        return outgoing ? std::optional(Placement{.shown = math::Rect2D::fromCenter({0.5F, 0.5F}, {1.0F - part, 1.0F - part})}) : std::nullopt;
+    case Kind::FlipX:
+    case Kind::FlipY:
+    case Kind::ZoomFlip:
+    case Kind::RotoZoom:
+    case Kind::SplitColumns:
+    case Kind::SplitRows:
+    case Kind::TurnOffTiles:
+    case Kind::FadeTiles:
+    case Kind::PageTurn:
+    case Kind::RadialClockwise:
+    case Kind::RadialCounterclockwise:
+    case Kind::Iris:
+    case Kind::Dissolve:
+    case Kind::Pixelate:
+        break;
+    }
+
+    return std::nullopt;
 }
 
 void SceneTransition2D::drawMotion(Renderer2D& renderer, const math::Rect2D& area, const Frames& frames, float progress) const {

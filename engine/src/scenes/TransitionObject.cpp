@@ -63,6 +63,12 @@ void TransitionObject::render(const TransitionClient::Frames& frames) {
     effect->render(engine, images, frames.progress);
 }
 
+TransitionClient::Placement TransitionObject::getPlacement(TransitionClient::Image image, float progress) {
+    const auto shown = image == TransitionClient::Image::Outgoing ? core::TransitionEffect::Image::Outgoing : core::TransitionEffect::Image::Incoming;
+    const std::optional<core::TransitionEffect::Placement> placement = effect->getPlacement(shown, progress);
+    return placement ? TransitionClient::Placement{.visible = true, .area = placement->area, .shown = placement->shown, .opacity = placement->opacity} : TransitionClient::Placement{};
+}
+
 void TransitionObject::release() noexcept {
     delete this;
 }
