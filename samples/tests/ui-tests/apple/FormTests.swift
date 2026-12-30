@@ -5,6 +5,8 @@ import XCTest
 class FormTests: TestProjectCase {
     // The Passwords app of the system, which keeps the saved sign in of the test.
     static let passwords = XCUIApplication(bundleIdentifier: "com.apple.Passwords")
+    // The identifier of the button of the Passwords app that adds a password.
+    static let newPassword = "NewPasswordButton"
 
     // The saved sign in of the test, which it keeps in the Passwords app before the form fills and removes when it ends.
     static let website = "haylen.dev"
@@ -68,11 +70,11 @@ class FormTests: TestProjectCase {
     func savePassword() {
         let passwords = Self.passwords
         launchPasswords()
-        waitFor(passwords.buttons["Add"]).tap()
-        typeIntoPasswordsField("Website or Label", Self.website)
-        typeIntoPasswordsField("User Name", Self.username)
-        typeIntoPasswordsField("Password", Self.password)
-        waitFor(passwords.buttons["Save"]).tap()
+        waitFor(passwords.buttons[Self.newPassword]).tap()
+        typeIntoPasswordsField("WebsiteTextField", Self.website)
+        typeIntoPasswordsField("UserNameTextField", Self.username)
+        typeIntoPasswordsField("PasswordTextField", Self.password)
+        waitFor(passwords.buttons["SaveButton"]).tap()
         waitFor(passwords.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch)
     }
 
@@ -90,7 +92,7 @@ class FormTests: TestProjectCase {
         let passwords = Self.passwords
         passwords.launch()
         let welcome = passwords.buttons["Continue"].firstMatch
-        let add = passwords.buttons["Add"].firstMatch
+        let add = passwords.buttons[Self.newPassword].firstMatch
         waitUntil("The Passwords app shows neither its categories nor its welcome.") {
             if Self.system.alerts.firstMatch.exists {
                 answerAlert(.deny)
@@ -141,11 +143,14 @@ class FormTests: TestProjectCase {
         XCTAssertTrue(confirmation.waitForNonExistence(timeout: HaylenUiTestCase.timeout), "The Passwords app keeps asking to delete the password of the test.")
     }
 
-    // Types the text into the field of the new password of the Passwords app that the placeholder or the label names.
-    func typeIntoPasswordsField(_ name: String, _ text: String) {
-        let kinds = [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.secureTextField.rawValue]
-        let field = Self.passwords.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@ AND (placeholderValue ==[c] %@ OR label ==[c] %@)", kinds, name, name)).firstMatch
+    // Types the text into the field of the new password of the Passwords app with the identifier, in place of what the app suggests there, such as a strong password.
+    func typeIntoPasswordsField(_ identifier: String, _ text: String) {
+        let field = Self.passwords.textFields[identifier]
         waitFor(field).tap()
+        let suggested = field.value as? String ?? ""
+        if suggested != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: suggested.count))
+        }
         field.typeText(text)
     }
 
