@@ -1,20 +1,16 @@
 from pathlib import Path
 
 from haylen.core.tooling_context import ToolingContext
+from haylen.native.linked_archives import LinkedArchives
 
 
 class AppleArchives:
-    """The static libraries that the CMake project of an engine part or of a native library builds for one architecture: the library of the target and those that it links, such as the parser of a format, which stand beside it in the folder of the outputs. A static library holds the objects of its own target alone, so whoever links it takes the others too."""
-
-    @staticmethod
-    def linked(library: Path) -> list[Path]:
-        """The static libraries beside the library of a target, in the order of their names. One that the target no longer links adds nothing, since the linker takes from it only the objects that something calls."""
-        return sorted(path for path in library.parent.glob("*.a") if path != library)
+    """Joins the static library of a target with those that it links into one file with `libtool`, since Xcode links the one file that it is given."""
 
     @staticmethod
     def join(context: ToolingContext, library: Path) -> Path:
-        """Joins the library of a target with those that it links into one file, or returns the library of a target that links none."""
-        linked = AppleArchives.linked(library)
+        """Joins the libraries of one architecture, or returns the library of a target that links none."""
+        linked = LinkedArchives.of(library)
         if not linked:
             return library
         joined = library.parent / "joined" / library.name

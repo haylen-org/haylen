@@ -8,8 +8,8 @@ from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.prebuilt_library import PrebuiltLibrary
 from haylen.native.engine_part_symbols import EnginePartSymbols
 from haylen.native.library_build import LibraryBuild
+from haylen.native.linked_archives import LinkedArchives
 from haylen.native.prefix_maps import PrefixMaps
-from haylen.platforms.apple.apple_archives import AppleArchives
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.toolchains.apple_sdk import AppleSdk
@@ -33,7 +33,7 @@ class ApplePrebuild:
             maps = PrefixMaps.of_plugin(sdk.manifest.folder, request.plugin, request.id, request.folder)
             options: list[object] = [f"-Dhaylen_DIR={sdk.file(AppleSdkFiles.CMAKE).as_posix()}", *AppleSdk.cmake_options(xcode.slice, architecture), maps.project_include(folder)]
             output = LibraryBuild.build(self.context, request.source, f"haylen-plugin-{request.id}", f'{request.title} for "{request.target}" on "{architecture}"', folder, options, static=True)
-            linked = AppleArchives.linked(output / name)
+            linked = LinkedArchives.of(output / name)
             for archive in (output / name, *linked):
                 EnginePartSymbols.check_bitcode(title, archive)
             joined = folder / "joined.o"
