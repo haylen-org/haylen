@@ -41,6 +41,7 @@ class PluginSet final {
             Stage,
             Id,
             Reserved,
+            ProcessService,
         };
 
         Error(Problem value, const std::string& message) : std::runtime_error(message), problem(value) {}
@@ -159,6 +160,7 @@ class PluginSet final {
     void checkScope(PluginDefinition::Scope scope) const;
     void checkHooks(PluginDefinition::Scope scope) const;
     void checkWrappers() const;
+    void checkProcessServices() const;
     [[nodiscard]] static std::string_view getText(HaylenString text) noexcept;
     [[nodiscard]] static bool isProcess(const Entry& entry) noexcept;
     [[nodiscard]] static bool isOfEngine(const HaylenServiceRequirement& requirement) noexcept;

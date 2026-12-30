@@ -3538,6 +3538,8 @@ How a serial queue runs its jobs.
 
 A singleton service. The threads that run the jobs of every engine of the process, which a plugin of the process provides where a platform or an app keeps pools of threads of its own, such as a console that gives each kind of work cores of its own. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and hands the executor one turn of a pool at a time, in which a thread of the pool runs the next job that waits there. The C++ layer calls it through `core::ExecutorClient` and implements it through `core::ExecutorProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: The job system of each engine runs its jobs on threads of its own: a task worker for each processor, which start with the engine, and I/O workers, which start as their jobs need them.
 
 In Lua: Lua never runs on the threads of the pools, and the executor serves the process before any script runs.
@@ -16804,6 +16806,8 @@ In Lua: the module `haylen.net` reaches it.
 
 A singleton service. The screen reader of the platform, which reads the tree of accessible elements of the interface of the app and says its announcements. The engine hands the platform the elements that changed since the last update, each known by an id that stays the same while it lives, and the platform reports the actions of the reader to the engine. The C++ layer calls it through `platform::AccessibilityClient` and implements it through `platform::AccessibilityProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: This platform has no screen reader that apps reach, so the engine builds no tree of accessible elements.
 
 In Lua: the module `haylen.accessibility` reaches it.
@@ -16946,6 +16950,8 @@ The mirror of the elements of the outputs in the window of the app.
 ### `haylen.platform.BackgroundAudio`
 
 A singleton service. The audio of an app in the background, on a platform that halts apps in the background unless they declare to the system that they play audio there, such as iOS and Android. The runtime of such a platform runs the frames of an app that plays there, so the mixer keeps its streams full. The C++ layer calls it through `platform::BackgroundAudioClient` and implements it through `platform::BackgroundAudioProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: This platform keeps every app running in the background, so the audio of an app keeps playing there without a declaration.
 
@@ -17266,6 +17272,8 @@ In Lua: The screen shows before the app starts, so no script runs yet, and scrip
 
 A singleton service. The size of a window that the app may ask for on a platform without a desktop to place it on, such as a window of visionOS in the space around the person. The C++ layer calls it through `platform::WindowSizeClient` and implements it through `platform::WindowSizeProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: The window of this platform fills its screen and keeps its size, or a desktop places it, so the app asks for no size of its own.
 
 In Lua: the module `haylen.window` reaches it.
@@ -17368,6 +17376,8 @@ A request of a frame rate.
 
 A singleton service. The links of a platform that starts a new process of the app for every link, as Windows and Linux do, whose new process hands its link to the instance of the app that runs. The C++ layer calls it through `platform::LinksClient` and implements it through `platform::LinksProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: This platform hands the links that open the app to the app that runs, so no process of the app forwards a link.
 
 In Lua: The runtime of the platform hands the link of a new process to the instance that runs before any script hears it, and scripts hear every link as the event `linkOpened` of `haylen.events`.
@@ -17403,6 +17413,8 @@ A face of a font of the system.
 ### `haylen.platform.System`
 
 A singleton service. What the platform is and what the device and its operating system are, which the runtime of every platform provides. The C++ layer calls it through `platform::SystemClient` and implements it through `platform::SystemProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 In Lua: the module `haylen.system` reaches it.
 
@@ -17470,6 +17482,8 @@ What the device and its operating system are. A text that the platform does not 
 
 A singleton service. The folders where the platform keeps the files of each app, which the runtime of every platform provides and the storage of the engine reads and writes. The C++ layer calls it through `platform::UserDataClient` and implements it through `platform::UserDataProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 In Lua: the module `haylen.storage` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
@@ -17482,6 +17496,8 @@ In Lua: the module `haylen.storage` reaches it.
 ### `haylen.platform.SystemState`
 
 A singleton service. What the system tells the engine whenever it changes, which the runtime of every platform reports from any thread and the engine reads on the frame thread: the theme, the battery, the power saving mode, the thermal state, the time zone, the languages of the person and the accessibility settings, which belong to the process so every app that starts reads the last report, and the memory warnings, the links that open the app and the actions of the screen reader. The plugin of the runtime provides it. The C++ layer calls it through `platform::SystemStateClient` and implements it through `platform::SystemStateProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 In Lua: the module `haylen.system` reaches it.
 
@@ -17922,6 +17938,8 @@ In Lua: the module `haylen.video` reaches it.
 
 A singleton service. The route of the system audio output: the speakers it plays, on a platform whose audio session opens fewer channels than the route has unless an app asks for them, such as iOS, iPadOS, tvOS and visionOS, and whether headphones play it, which binaural voices follow. The mixer asks for the channels of its layout, or for every channel of the route when its layout follows the output, before it opens the output, opens the output again when a change of the route leaves it with other speakers, and asks for the headphones when it starts, when the app becomes active and whenever the route changes. The C++ layer calls it through `platform::AudioRouteClient` and implements it through `platform::AudioRouteProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: This platform tells nothing of the route of its output, so the output opens with every channel of its route and the mixer does not know whether headphones play it.
 
 In Lua: the module `haylen.audio` reaches it.
@@ -17995,6 +18013,8 @@ In Lua: the module `haylen.ui` reaches it.
 
 A singleton service. The native parts of plugins in the language of the platform, such as Swift, Kotlin or JavaScript, which answer the calls of apps through `haylen.platform.NativeReplies` from any thread. A runtime provides it where its platform runs such parts, and the engine answers every call of a platform without it with the code `noHandler`, after the handlers of `haylen.platform.BridgeHandlers` had their turn. The C++ layer calls it through `platform::NativeCallsClient` and implements it through `platform::NativeCallsProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: This platform runs no native parts of plugins in its own language.
 
 In Lua: the module `haylen.bridge` reaches it.
@@ -18030,6 +18050,8 @@ A call of an app to the native part of a plugin.
 ### `haylen.platform.Screens`
 
 A singleton service. The screens of plugins in the language of the platform, such as a paywall, a sign-in flow or a payment page, which show over the app until they end with one result through `haylen.platform.NativeReplies`. A runtime provides it where its platform shows such screens, and the engine ends every screen of a platform without it with the code `noHandler`. The C++ layer calls it through `platform::ScreensClient` and implements it through `platform::ScreensProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: This platform shows no screens of plugins.
 
@@ -18442,6 +18464,8 @@ In Lua: Scripts share the same views through the module `dataview`.
 
 A singleton service. The displays of the device and where the window of the app shows among them, which the runtime of every platform provides, since every platform has at least the display that shows the app. The engine lists them with the displays that plugins add through `haylen.platform.Displays`. The C++ layer calls it through `platform::SystemDisplaysClient` and implements it through `platform::SystemDisplaysProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 In Lua: the module `haylen.display` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
@@ -18490,6 +18514,8 @@ The displays of the device.
 ### `haylen.platform.DeviceScreen`
 
 A singleton service. What the screen of a phone, a tablet, a watch or a TV holds around the app: the safe area, the orientation and its lock, the status bar, the gestures of the system at its edges, a fold, cutouts, a round shape and the ambient mode. The runtime of a platform provides it where its screen has any of them. The C++ layer calls it through `platform::DeviceScreenClient` and implements it through `platform::DeviceScreenProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: The screen of this platform is a rectangular landscape screen whose whole area is safe, without a status bar, a navigation bar, gestures of the system, a fold, cutouts or an ambient mode, and its window does not turn, so it takes no lock of its orientation.
 
@@ -18592,6 +18618,8 @@ The ambient mode of the screen of a watch, which keeps the app on the screen dim
 ### `haylen.platform.Desktop`
 
 A singleton service. The desktop of a platform where the app runs in a window that moves among other windows, as on Windows, macOS and Linux. The runtime of a platform provides it only where the platform has such a desktop. The C++ layer calls it through `platform::DesktopClient` and implements it through `platform::DesktopProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: This platform has no desktop, so the window of the app fills its screen or the place that the system gives it, takes no style, background, place, passthrough or drag of its own, and gives native libraries no window.
 
@@ -18737,6 +18765,8 @@ In Lua: A hook answers each message as it arrives on the frame thread, and scrip
 
 A singleton service. The clipboard of the system, which the app writes text to and reads text from. The runtime of a platform provides it where the platform has a clipboard that apps reach. The C++ layer calls it through `platform::ClipboardClient` and implements it through `platform::ClipboardProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: This platform has no clipboard that apps reach, so the app can neither copy nor paste, and its clipboard reads as empty.
 
 In Lua: the module `haylen.system` reaches it.
@@ -18759,6 +18789,8 @@ What a read of the clipboard found.
 ### `haylen.platform.Notices`
 
 A singleton service. The notices that the product of the app carries in its folder `licenses/`: the index `haylen-licenses.json`, which lists every license by the name of its software, its SPDX name and its file, and the texts that it lists. The C++ layer calls it through `platform::NoticesClient` and implements it through `platform::NoticesProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: This platform hands the app no file of its notices, so the app cannot read the licenses of what it ships.
 
@@ -18856,6 +18888,8 @@ The slots of gamepads in a frame, which stay valid until the next poll.
 ### `haylen.platform.TextInput`
 
 A singleton service. The text input of the system, which edits the text field that the UI focuses, with the software keyboard and the input methods of the system, and hands back what the person types as the `textEdited` and `textAction` events of `haylen.platform.EventQueue`, the commands of its edit menu as `textCommand` and the values that it fills into the fields of a form as `textAutofilled`. Rectangles are in framebuffer pixels and text ranges count code points. The runtime of a platform provides it where the system has a text input of its own. The C++ layer calls it through `platform::TextInputClient` and implements it through `platform::TextInputProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: This platform has no text input of its own, so the app types through the key and character events of the window.
 
@@ -18979,6 +19013,8 @@ A text field as the UI shows it. The revision grows whenever the UI itself chang
 
 A singleton service. The outputs of the app on the displays that do not show its window, such as a monitor, a TV or a projector, each a surface that the GPU device of the app draws into. The runtime posts `outputChanged` to `haylen.platform.EventQueue` for an output whenever its report changes: once it shows with its surface, when the surface resizes, goes away or comes back, and once it ends. The runtime of a platform provides it where the platform shows an app on other displays. The C++ layer calls it through `platform::OutputsClient` and implements it through `platform::OutputsProvider`.
 
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
+
 Without a provider: This platform shows the app on the display of its window alone.
 
 In Lua: the module `haylen.display` reaches it.
@@ -19068,6 +19104,8 @@ What an output is now.
 ### `haylen.platform.Window`
 
 A singleton service. The window that the app draws into, as the platform shows it: the surface that the GPU device of each graphics API draws into, the size and scale of its framebuffer, fullscreen, the title, the cursor, the mode of the mouse, closing, whether an app may end itself, the splash screen, the halts of the debugger, focus, the screen saver, the frame rate and the pixel density cap. The engine keeps everything else of the window, such as the style it asked for, the orientation and the share of the text input. The runtime of every platform that shows an app provides it. The C++ layer calls it through `platform::WindowClient` and implements it through `platform::WindowProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 Without a provider: This platform shows no window.
 
@@ -19213,6 +19251,8 @@ What happened to a connection, with what it carries.
 ### `haylen.platform.FrameDriver`
 
 A singleton service. Decides when the frames of the app start, which the runtime of every platform and of every port asks whenever the platform offers a frame: at each refresh that the display reports, such as the display link of Apple platforms, the Choreographer of Android and the animation frames of a page, or at each turn of a loop that waits on its own, such as the loop of the headless platform. The process provides the driver of the engine, which plays the offers that the frame rate of the app keeps, as `window.frameRate` of `haylen.json` and the app ask for, and advances each frame by the seconds that the offers measured since the frame before it. A plugin of the process wraps it to start the frames itself, such as a runtime of XR that waits for the frame of the headset and advances each frame by the period of its display, or a pacer of a studio that keeps a fixed step. The C++ layer calls it through `platform::FrameDriverClient` and implements it through `platform::FrameDriverProvider`.
+
+Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start.
 
 In Lua: The frames start before any script of the frame runs, and scripts pick their frame rate with `window.frameRate`.
 

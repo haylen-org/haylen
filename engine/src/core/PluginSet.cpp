@@ -13,6 +13,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Kernel.hpp"
+#include "haylen/core/ProcessServices.hpp"
 
 namespace haylen::core {
 
@@ -189,6 +190,7 @@ void PluginSet::check(PluginDefinition::Scope scope) const {
     checkScope(scope);
     checkHooks(scope);
     checkWrappers();
+    checkProcessServices();
 }
 
 PluginSet::Entry* PluginSet::find(std::string_view id) const noexcept {
@@ -461,6 +463,23 @@ void PluginSet::checkWrappers() const {
             }
 
             static_cast<void>(sortWrappers(service));
+        }
+    }
+}
+
+// The engine took these services from the process before the plugins of the set start, so it would never reach what a plugin of an engine gives in their place.
+void PluginSet::checkProcessServices() const {
+    for (const std::unique_ptr<Entry>& entry : entries) {
+        if (isProcess(*entry)) {
+            continue;
+        }
+
+        for (const HaylenServiceProvision& provision : std::span(entry->definition.provisions, entry->definition.provisionCount)) {
+            const std::string_view service = getText(provision.service);
+            if (ProcessServices::contains(service)) {
+                const std::string_view verb = (provision.flags & HAYLEN_PROVISION_WRAPS) != 0 ? "wraps" : "provides";
+                throw Error(Error::Problem::ProcessService, std::format("The plugin \"{0}\" starts with each engine and {1} the service \"{2}\", which the engine takes from the process before its plugins start, so the app would never use the plugin. Give \"{2}\" from a plugin of the process instead, such as the one that \"processEntry\" of the \"engine\" part of a \"plugin.json\" names.", entry->id, verb, service));
+            }
         }
     }
 }

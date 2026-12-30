@@ -377,6 +377,7 @@ The engine checks the whole set before the first plugin starts, and refuses it w
 | `EngineService` | A plugin of the process requires or wraps a service that only an engine or its plugins provide. |
 | `Cycle` | Plugins require each other, or their wrappers stand before and after each other. |
 | `Scope` | A plugin of the process is in the set of an engine, or a plugin of an engine in the set of the process. |
+| `ProcessService` | A plugin of an engine provides or wraps a [service of the process](#services-of-the-process), which the engine takes before its plugins start. |
 | `Stage` | A plugin hooks a stage or a launch phase that does not exist, or a plugin of an engine hooks a launch phase. |
 | `Id` | A plugin id breaks the grammar of [ids](#ids). |
 | `Reserved` | A plugin outside the engine takes the prefix `haylen.`, or a plugin that the engine adds as a built-in lacks it. |
@@ -876,7 +877,8 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
 
 An app replaces a part of the engine with a plugin of its own that provides or wraps the `haylen.` service of that part under an id of its own, since only the engine takes the prefix `haylen.` and the classes of the built-in plugins are `final`. A plugin that provides the service keeps the built-in in the set, and the app chooses which provider serves it. The plugins of the app always reach the service of the provider or of the wrapper that the set resolves. Who else reaches it depends on what the service is:
 
-- **A part of the engine with one provider.** The engine and the scripts call it through the client that the set resolves too, so the provider or the wrapper of the app answers for the whole app. These are the services that the runtime of a platform provides, such as `haylen.platform.Window`, `haylen.platform.TextInput` and `haylen.localization.Formatter`, and `haylen.audio.Mixer`, `haylen.audio.Session`, `haylen.content.Transport`, `haylen.core.Executor`, `haylen.graphics.Presenter`, `haylen.localization.Catalogs`, `haylen.platform.BridgeHandlers`, `haylen.platform.ScreenOpeners`, `haylen.scenes.Scenes`, `haylen.scenes.Views`, `haylen.storage.FileCodec`, `haylen.storage.Preferences`, `haylen.storage.ResumeStore`, `haylen.timers.Timers`, `haylen.tweens.Tweens` and `haylen.viewport.Viewport`.
+- **A part of the engine with one provider.** The engine and the scripts call it through the client that the set resolves too, so the provider or the wrapper of the app answers for the whole app. These are the services that the runtime of a platform provides, such as `haylen.platform.Gamepads`, `haylen.platform.SystemFonts` and `haylen.localization.Formatter`, and `haylen.audio.Mixer`, `haylen.audio.Session`, `haylen.content.Transport`, `haylen.graphics.Presenter`, `haylen.localization.Catalogs`, `haylen.platform.BridgeHandlers`, `haylen.platform.ScreenOpeners`, `haylen.scenes.Scenes`, `haylen.scenes.Views`, `haylen.storage.FileCodec`, `haylen.storage.Preferences`, `haylen.storage.ResumeStore`, `haylen.timers.Timers`, `haylen.tweens.Tweens` and `haylen.viewport.Viewport`.
+- **A service of the process.** The engine takes some services, such as `haylen.platform.Window`, `haylen.platform.TextInput` and `haylen.core.Executor`, from the process before its own plugins start, so only a plugin of the process provides or wraps them, as [services of the process](#services-of-the-process) lists.
 - **A door for code of any language.** The other services hand plugins the objects that scripts and C++ reach through their own modules and classes, such as `haylen.graphics2d.DrawLists2D`, `haylen.nodes.Trees`, `haylen.input.ActionMaps`, `haylen.ui.Guis` and `haylen.core.Log`. The engine draws, moves and asks those objects many times in a frame, so its own code never goes through the contract, and a wrapper hears the calls of plugins alone. A plugin that changes these parts for the whole app adds to the registry of the subsystem, which [every extension point](extending.md#every-extension-point) lists, such as a kind of component, a filter of the input, a sink of the log or an asset type in the place of one of the engine. A plugin that changes what scripts see gives them its own module with the function `replace` of [`haylen.lua.Modules`](lua.md#a-module-of-a-plugin-of-any-language).
 
 ```cpp
@@ -940,6 +942,15 @@ A plugin of the process provides, wraps or takes the services of the platform, w
     "engine": {"choose": {"haylen.platform.Clipboard": "studio-clipboard"}}
 }
 ```
+
+### Services of the process
+
+The engine takes these services from the process before the plugins of an engine start. A plugin of the engine scope that provides or wraps one would never reach the app, so the plugin set refuses it with the problem `ProcessService` and a sentence that names the plugin and the service. This holds for the engine part of a plugin that names only an `entry`, for a plugin that `Application::configurePlugins` adds and for a Lua plugin whose `parts.lua` of `plugin.json` names one in `provides` or `wraps`. The engine part gives such a service from its `processEntry`, and a C++ app from a plugin that `Application::configureProcess` adds.
+
+- `haylen.core.Executor`.
+- `haylen.platform.Accessibility`, `AudioRoute`, `BackgroundAudio`, `Clipboard`, `Desktop`, `DeviceScreen`, `FrameDriver`, `Links`, `NativeCalls`, `Notices`, `Outputs`, `Screens`, `System`, `SystemDisplays`, `SystemState`, `TextInput`, `UserData`, `Window` and `WindowSize`.
+
+The [reference of the contract](../reference/contract.md) says it under each of them. A plugin of the engine scope still requires every one of these services and calls it.
 
 A plugin of the process that provides `haylen.core.Executor` runs the jobs of every engine of the process on its own threads, such as the cores that a console gives each kind of work. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and posts the executor one turn of a pool at a time, which a thread of the pool runs and then releases, and the job system waits for every release before it stops. Without an executor, the job system runs its jobs on threads of its own.
 

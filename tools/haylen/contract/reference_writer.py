@@ -118,6 +118,8 @@ class ReferenceWriter:
             "",
             f"{kind}. {holder['documentation']}{source} The C++ layer calls it through `{context}::{ContractNames.client(name)}` and implements it through `{context}::{ContractNames.provider(name)}`.",
         ]
+        if "scope" in holder:
+            lines += ["", "Only a plugin of the process provides or wraps it, since the engine takes it from the process before the plugins of an engine start."]
         if "absent" in holder:
             lines += ["", f"Without a provider: {holder['absent']}"]
         reach = holder.get("lua", {})

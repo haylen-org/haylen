@@ -84,6 +84,18 @@ class PluginSetTest : public ::testing::Test {
         return HAYLEN_RESULT_OK;
     }
 
+    // A plugin of the engine scope that defines itself through the C contract alone and provides the clipboard, which belongs to the process.
+    static HaylenResult enterWithTheClipboard(const HaylenKernel*, HaylenPluginDefinition* definition) {
+        static constexpr std::string_view kService = "haylen.platform.Clipboard";
+        static constexpr HaylenServiceProvision kProvision{.service = {kService.data(), kService.size()}, .object = {&kTable, nullptr}, .flags = 0, .wrapped = nullptr, .before = {nullptr, 0}, .after = {nullptr, 0}};
+        std::memset(definition, 0, sizeof *definition);
+        definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+        definition->id = {kOtherId.data(), kOtherId.size()};
+        definition->provisions = &kProvision;
+        definition->provisionCount = 1;
+        return HAYLEN_RESULT_OK;
+    }
+
     static void countRelease(void* self) {
         ++*static_cast<int*>(self);
     }
@@ -291,6 +303,9 @@ TEST_F(PluginSetTest, RefusesASetWhosePluginsDoNotFitTogether) {
         {"a wrapper of a service that no plugin provides", [](PluginSet& plugins) {
             plugins.add(makeWrapper("test.Maps", kEngine));
         }, kEngine, Problem::Missing, {"\"test.wrapper\"", "\"test.Maps\""}},
+        {"a plugin of an engine that provides a service of the process", [](PluginSet& plugins) {
+            plugins.add(kOtherId, &PluginSetTest::enterWithTheClipboard);
+        }, kEngine, Problem::ProcessService, {"\"test.other\"", "provides the service \"haylen.platform.Clipboard\"", "from a plugin of the process"}},
         {"a hook of a stage that does not exist", [](PluginSet& plugins) {
             plugins.add(makeHooked(false));
         }, kEngine, Problem::Stage, {"\"test.hooked\"", "\"haylen.stage.paint\""}},
@@ -305,6 +320,12 @@ TEST_F(PluginSetTest, RefusesASetWhosePluginsDoNotFitTogether) {
         refused.fill(filled);
         expectProblem(filled, refused.scope, refused.problem, refused.texts);
     }
+}
+
+// The engine takes the clipboard from the process, so a plugin of the process gives it to every engine.
+TEST_F(PluginSetTest, TakesAServiceOfTheProcessFromAPluginOfTheProcess) {
+    set.add(makePlugin("test.clipboard", {"haylen.platform.Clipboard"}, {}, PluginDefinition::Scope::Process));
+    EXPECT_NO_THROW(set.check(PluginDefinition::Scope::Process));
 }
 
 TEST_F(PluginSetTest, TakesARequiredServiceOfAPluginOrOfTheEngineItself) {

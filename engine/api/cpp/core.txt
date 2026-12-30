@@ -1777,6 +1777,7 @@ haylen::core::PluginSet::Error::Problem::EngineService value
 haylen::core::PluginSet::Error::Problem::Entry value
 haylen::core::PluginSet::Error::Problem::Id value
 haylen::core::PluginSet::Error::Problem::Missing value
+haylen::core::PluginSet::Error::Problem::ProcessService value
 haylen::core::PluginSet::Error::Problem::Reserved value
 haylen::core::PluginSet::Error::Problem::Scope value
 haylen::core::PluginSet::Error::Problem::Stage value

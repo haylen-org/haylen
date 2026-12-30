@@ -1664,6 +1664,7 @@
     {
       "name": "Executor",
       "kind": "singleton",
+      "scope": "process",
       "documentation": "The threads that run the jobs of every engine of the process, which a plugin of the process provides where a platform or an app keeps pools of threads of its own, such as a console that gives each kind of work cores of its own. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and hands the executor one turn of a pool at a time, in which a thread of the pool runs the next job that waits there.",
       "lua": {
         "reason": "Lua never runs on the threads of the pools, and the executor serves the process before any script runs."

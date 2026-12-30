@@ -188,6 +188,7 @@
       "properties": {
         "name": {"$ref": "#/$defs/typeName"},
         "kind": {"enum": ["singleton", "registry"]},
+        "scope": {"const": "process", "description": "Says that the engine takes the service from the process, before the plugins of an engine start, so only a plugin of the process provides or wraps it. The plugin set refuses a plugin of an engine that does."},
         "source": {"type": "boolean", "description": "Whether only code built from source with the SDK may require the service, which prebuilt binaries cannot."},
         "documentation": {"$ref": "#/$defs/documentation"},
         "lua": {"$ref": "#/$defs/lua"},

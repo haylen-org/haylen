@@ -16,6 +16,7 @@ from haylen.contract.cpp_layer_writer import CppLayerWriter
 from haylen.contract.fake_writer import FakeWriter
 from haylen.contract.lua_client_writer import LuaClientWriter
 from haylen.contract.lua_provider_writer import LuaProviderWriter
+from haylen.contract.process_services_writer import ProcessServicesWriter
 from haylen.contract.reference_writer import ReferenceWriter
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.outdated_contract_error import OutdatedContractError
@@ -36,7 +37,7 @@ class ContractGenerator:
 
     @dataclass(frozen=True)
     class Paths:
-        """Where the description, the hand-written headers of the boundary, the headers it generates, the version header and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`, and the fakes of every service and interface go to the public headers of the test kit in `fakes`. A description of the tests writes every context into one folder and has no Lua providers, no fakes, no version header and no reference page of its own."""
+        """Where the description, the hand-written headers of the boundary, the headers it generates, the version header, the names of the services of the process and the reference page lie, with the root that messages show paths from. The headers of each context go to the public headers of its library, the core in `engine/include` or the Lua layer in `engine/lua/include`, since the core never names Lua, the providers that Lua plugins give go to the public headers of the Lua layer in `scripted`, and the fakes of every service and interface go to the public headers of the test kit in `fakes`. A description of the tests writes every context into one folder and has no Lua providers, no fakes, no version header, no services of the process and no reference page of its own."""
 
         root: Path
         description: Path
@@ -46,6 +47,7 @@ class ContractGenerator:
         scripted: Path | None
         fakes: Path | None
         version: Path | None
+        process: Path | None
         reference: Path | None
 
     def __init__(self, paths: ContractGenerator.Paths, clang_format: str) -> None:
@@ -64,6 +66,7 @@ class ContractGenerator:
             scripted=root / "engine" / "lua" / "include",
             fakes=root / "engine" / "test" / "include",
             version=include / CHeaderWriter.VERSION,
+            process=include / ProcessServicesWriter.HEADER,
             reference=root / "docs" / "reference" / "contract.md",
         )
         return ContractGenerator(paths, clang_format)
@@ -81,6 +84,7 @@ class ContractGenerator:
             scripted=None,
             fakes=None,
             version=None,
+            process=None,
             reference=None,
         )
         return ContractGenerator(paths, clang_format)
@@ -169,6 +173,8 @@ class ContractGenerator:
         if self.paths.version is not None:
             version_source = f"{self.shown(self.paths.description)}/{ContractDescription.VERSION_FILE}"
             sources[self.paths.version] = (version_source, CHeaderWriter(description).version_header())
+        if self.paths.process is not None:
+            sources[self.paths.process] = (self.shown(self.paths.description), ProcessServicesWriter(description).header())
         if self.paths.fakes is not None:
             fakes = FakeWriter(description)
             for file, document in description.contexts:
