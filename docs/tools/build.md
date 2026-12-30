@@ -1046,6 +1046,10 @@ On X11, SDL opens the input method that the variable `XMODIFIERS` names as the a
 
 Xlib writes its messages to a window of the input method, which is gone at once when the input method ends, and Xlib ends a program at the error of such a message by default. The patch lets the app go on, which learns of the end through the callback of Xlib. One wait stays open in Xlib itself: it waits without a bound for the answer to a message, such as the one with the place of the caret, so an app that sent one in the very moment that the input method ends can still stand still.
 
+#### sdl-x11-child-windows.patch
+
+On X11, a native view, such as a web view, is a child window inside the window of the app. While the pointer lies over it, the X server tells the window of the app nothing, and SDL keeps the last place of the pointer in that window. When the pointer comes back, SDL stores the new place before it compares it with the last one, so it finds no change and drops the motion. A click that follows without another motion, such as the one of an assistive tool, a remote desktop or a UI test, then reaches the app at the place where the pointer left its window. The patch stores the new place with the motion, so the app hears the pointer come back.
+
 #### sdl-wayland-output-names.patch
 
 On Wayland, SDL names a display after the description or the model of its monitor, so two monitors of one model have the same name. It reads the name of each output that the compositor gives, such as `DP-1`, which stays with the connector of the monitor, and keeps it to itself. The patch publishes that name as the property `SDL_PROP_DISPLAY_WAYLAND_WL_OUTPUT_NAME_STRING` of the display, where the compositor names its outputs through `wl_output` version 4 or `xdg-output`, and the engine takes it as the id of the display.
