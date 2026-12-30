@@ -71,6 +71,9 @@ class NullDevice final : public Device {
     static constexpr int kImagePoolSize = 4096;
     static constexpr int kBufferPoolSize = 4096;
     static constexpr int kSamplerPoolSize = 256;
+
+    // The share of a refresh within which a moment counts as that refresh, more than the clock of the display loses to rounding.
+    static constexpr double kSameRefresh = 1e-6;
     static constexpr int kProgramPoolSize = 512;
     static constexpr int kPipelinePoolSize = 2048;
     static constexpr int kBundlePoolSize = 1024;
@@ -164,7 +167,7 @@ class NullDevice final : public Device {
     void setPassTiming(bool enabled) override;
     [[nodiscard]] std::span<const PassTime> getPassTimes() const noexcept override;
 
-    // The age of the input that a test sets, since the headless platform shows no frame.
+    // The age of the input that a test sets or that the display of `showFrames` measures, since the headless platform shows no frame by itself.
     [[nodiscard]] std::optional<double> getInputAge() const noexcept override {
         return inputAge;
     }
@@ -465,6 +468,25 @@ class NullDevice final : public Device {
         frameSeconds = seconds;
     }
 
+    // Shows the frames that the device commits from now on at the refreshes of a display with a clock of its own, which stands until `spendTime` or a wait moves it. A frame shows at the first refresh after its commit that shows no other one, and the wait for the display returns once the last frame shows, as the devices that see their frames reach the display do, and `getInputAge` answers how long the input that the platform read after that wait took to the display.
+    void showFrames(double refresh) noexcept {
+        refreshSeconds = refresh;
+    }
+
+    // Moves the clock of the display, as the work of a frame does.
+    void spendTime(double seconds) noexcept {
+        displaySeconds += seconds;
+    }
+
+    [[nodiscard]] double getDisplayTime() const noexcept {
+        return displaySeconds;
+    }
+
+    // When the display showed the frame that was committed last.
+    [[nodiscard]] double getShownTime() const noexcept {
+        return shownSeconds;
+    }
+
     // Hides the draws of the occlusion queries that end from now on or shows them, as something that covers them would, while a query that shows its draws answers whether it ran any.
     void hideQueries(bool value) noexcept {
         queriesHidden = value;
@@ -611,6 +633,12 @@ class NullDevice final : public Device {
     std::optional<GpuFrameTime> frameTime{};
     int pipelineWrites = 0;
     std::optional<double> inputAge;
+
+    // The display of `showFrames`: the time between its refreshes, its clock, when the last frame shows and when the platform read the input of the next one.
+    std::optional<double> refreshSeconds;
+    double displaySeconds = 0.0;
+    double shownSeconds = 0.0;
+    double inputSeconds = 0.0;
 
     // Whether a frame presented since the last wait for the display, and the waits so far.
     bool presentedSinceWait = false;

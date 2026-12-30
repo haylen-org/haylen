@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -1017,6 +1018,12 @@ void NullDevice::commit() {
     const bool presented = std::ranges::any_of(passes, &PassRecord::swapchain);
     presentedSinceWait = presentedSinceWait || presented;
     presents += presented ? 1 : 0;
+    if (presented && refreshSeconds) {
+        const double refresh = std::max(std::floor(displaySeconds / *refreshSeconds + kSameRefresh), std::round(shownSeconds / *refreshSeconds)) + 1.0;
+        shownSeconds = refresh * *refreshSeconds;
+        inputAge = shownSeconds - inputSeconds;
+    }
+
     recordedBarriers = 0;
     recordedPasses = 0;
     std::swap(lastBufferWrites, bufferWrites);
@@ -1054,7 +1061,10 @@ void NullDevice::waitForDisplay() {
     ++displayWaits;
     if (std::exchange(presentedSinceWait, false)) {
         ++presentedWaits;
+        displaySeconds = std::max(displaySeconds, shownSeconds);
     }
+
+    inputSeconds = displaySeconds;
 
     lost = lost || !GpuWait(getAdapterName()).until([this](std::chrono::milliseconds) { return !silent; });
 }

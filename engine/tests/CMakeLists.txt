@@ -733,6 +733,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/FrameDriverServiceTests.cpp
   runtime/FrameRateGateTests.cpp
   runtime/headless/DeviceTests.cpp
+  runtime/InputAgeTests.cpp
   runtime/ProcessorCheckTests.cpp
   platform/PixelDensityCapTests.cpp
   runtime/android/GamepadMappingsTests.cpp
