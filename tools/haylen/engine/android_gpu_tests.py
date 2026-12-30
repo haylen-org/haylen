@@ -17,6 +17,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.android_test_device import AndroidTestDevice
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.android_debug_bridge import AndroidDebugBridge
 from haylen.toolchains.android_ndk import AndroidNdk
@@ -104,12 +105,14 @@ class AndroidGpuTests:
                 self.copy_results(serial, output)
                 self.context.process.run(self.bridge.command(serial, "uninstall", AndroidGpuTests.APP))
 
-        problem = GpuTestResults.problem(output / "results.xml")
+        problem = GpuTestResults.problem(output / SkippedTests.RESULTS)
+        skipped = SkippedTests.read(output)
+        skipped.show(self.context.terminal)
         GpuTestResults.show_images(output, self.context.terminal)
         if problem:
             raise BuildError(problem)
         self.context.terminal.success("The GPU tests of Android passed.")
-        return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "shard": shard.describe() if shard else None, "output": str(output)}
+        return {"tree": str(tree.folder), "abi": abi, "graphicsApi": api, "shard": shard.describe() if shard else None, "output": str(output), "skipped": skipped.describe()}
 
     def package(self, folder: Path, abi: str, library: str | None = LIBRARY) -> Path:
         """Packages the library of the program of the test app, the GPU tests or a benchmark that draws, without its debug information, which the build strips, the reference images and the shader packages of 3D of the tree into the APK of the test app, aligned and signed with a key that the tree keeps. The manifest names the library of the GPU tests, so the library of another program goes into the APK under that name, and an APK without a library, which installs and never starts, stands for the app of a run that only pushes programs, as Device Farm asks for one."""

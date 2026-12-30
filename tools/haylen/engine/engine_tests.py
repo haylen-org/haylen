@@ -2,6 +2,7 @@ from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.build_tools import BuildTools
 
@@ -52,6 +53,6 @@ class EngineTests:
         else:
             self.context.terminal.step(f'Running the shard "{shard.describe()}" of the engine tests')
             command += shard.ctest_arguments()
-        self.context.process.run(command, stream=True)
+        skipped = SkippedTests.run(self.context, command, dict(self.context.environment))
         self.context.terminal.success("The engine tests passed.")
-        return {"tree": str(tree.folder), "configuration": configuration, "sanitizer": sanitizer, "shard": shard.describe() if shard else None}
+        return {"tree": str(tree.folder), "configuration": configuration, "sanitizer": sanitizer, "shard": shard.describe() if shard else None, "skipped": skipped.describe()}

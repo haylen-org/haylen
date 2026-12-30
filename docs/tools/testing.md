@@ -55,7 +55,7 @@ The function `haylen_add_test_suites` of `engine/tests/cmake/test-suites.cmake` 
 
 A link of a test program, a benchmark or the player takes gigabytes of memory, and most with the sanitizers. So every link of a Ninja build runs in the pool of links that [links of large programs](build.md#links-of-large-programs) describes, which the memory of the machine sizes, while the sources still compile with every job. A machine of 16 GB, such as a hosted runner of continuous integration, then never runs out of memory in the links. The test `LinkJobsTest.LinksRunInThePoolOfLinks` reads the Ninja files of its tree and fails when the pool lacks the size that the configure gave it or a link of a program or a shared library runs outside it.
 
-On Windows the target also compiles parts of the runtime that need no window: the video decoder of Media Foundation, the font fallback of DirectWrite, the accessibility tree and the reader of the accessibility settings. So `WindowsVideoDecoderTest` decodes the clip of `data/video`, and `WindowsAccessibilitySettingsTest` reads the accessibility settings of the user. On Linux it compiles the font fallback of fontconfig and the video decoder of GStreamer, whose `LinuxVideoDecoderTest` decodes the same clip and skips with the sentence of what the system lacks where it has no GStreamer or no plugin of the clip, and on Apple platforms the font fallback of CoreText. The suite builds only on desktop platforms, and only when `HAYLEN_BUILD_TESTS` is on. That is the default when the engine or the root of the repository is the top-level project.
+On Windows the target also compiles parts of the runtime that need no window: the video decoder of Media Foundation, the font fallback of DirectWrite, the accessibility tree and the reader of the accessibility settings. So `WindowsVideoDecoderTest` decodes the clip of `data/video`, and `WindowsAccessibilitySettingsTest` reads the accessibility settings of the user. On Linux it compiles the font fallback of fontconfig and the video decoder of GStreamer, whose `LinuxVideoDecoderTest` decodes the same clip and [skips](#tests-that-skip) with the sentence of what the system lacks where it has no GStreamer or no plugin of the clip, and on Apple platforms the font fallback of CoreText. The suite builds only on desktop platforms, and only when `HAYLEN_BUILD_TESTS` is on. That is the default when the engine or the root of the repository is the top-level project.
 
 Every test file lives in the namespace of the context it tests, such as `haylen::input`, `haylen::storage` or `haylen::ui`. The shared helpers live in `haylen::test`, one class per file. A test file has no anonymous namespace, no free functions and no namespace-scope variables. It holds one fixture class, with the types that only it uses nested in it. Its helpers and constants are members of that fixture, and suites that share one fixture name it through an alias, such as `using SpriteAnimator2DTest = SpriteAnimation2DTest;`. Every wait of a test has a bound and fails the test when it runs out, a wait that gives up leaves nothing that calls back into what the test held, since the asynchronous calls of a test take the owner of a `core::LifetimeSource` of their scope or write into what outlives the engine, such as the results of scene changes declared before the engine fixture, a test asserts every optional or pointer that may be empty before it reads through it, and setup that fails fails the test, so a helper that returns a value throws when it cannot. A suite takes the name of its subject with a `Test` suffix, such as `SceneManagerTest` or `Spatial2DTest`, and a suite of a folder of 2D or 3D takes the dimension of its type, while the readers of `2d/tiled` and `3d/gltf` keep their names. The suites of `haylen-lua-tests` never repeat `Lua`, since the whole program runs Lua. A test takes the name of the behavior it checks, such as `RequiresModulesFromThePackageOnly`. A test file sits in the folder of the code it tests and is named `<Subject>Tests.cpp`, a suite that runs for several types names each of them through the class of names of its macro, no test is disabled, a test skips with `GTEST_SKIP()` only where the platform or the hardware lacks what it checks, with the sentence that says what, and every loop that waits by time ends by a deadline or a count. The threads that stand for a device or a server, such as the audio thread of an output, play their periods until the test stops them, and the list of that test names each one with its reason.
 
@@ -322,6 +322,26 @@ Run one suite or one test through CTest or through the executable:
 ctest --test-dir build/engine/macos-debug -R Spatial2DTest --output-on-failure
 build/engine/macos-debug/bin/haylen-lua-tests --gtest_filter='Spatial2DTest.*'
 ```
+
+### Tests that skip
+
+GoogleTest counts a skipped test as no failure, and CTest counts a suite that skipped whole as passed. So `haylen engine test` names every skipped test at the end of a run, also of a run with `--gpu` or `--run-only` and of one that failed. Tests that skip with the same sentence stand together:
+
+```text
+Skipped tests  2
+  ! This system has no fontconfig, so it finds no font of the system. Skipped "LinuxFontsTest.FindsTheFilesOfTheFacesOfCharacters".
+  ○ Only the drivers of Windows read the GPU that a process wants from its executable. Skipped "AdapterPreferenceTest.TurnsTheVariablesOfTheDriversToTheGpuTheAppWants".
+```
+
+A test skips for one of two reasons. A limit of the platform or of the hardware stays, whatever a person installs. A missing package goes away once it is installed, so such a test tells its sentence through `test::MissingPackage`, which marks it in the results:
+
+```cpp
+if (fontconfig == nullptr) {
+    GTEST_SKIP() << test::MissingPackage::report("This system has no fontconfig, so it finds no font of the system.");
+}
+```
+
+The option `--require-packages` fails a run in which a test skipped for a missing package. The job `linux-tests` of continuous integration takes it, since it installs [every package of its tests](hardware-testing.md#what-a-linux-machine-needs).
 
 ## The GPU tests
 

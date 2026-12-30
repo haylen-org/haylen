@@ -180,7 +180,7 @@ jobs:
         with:
           name: linux-programs
       - name: Engine tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --run-only
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --run-only --require-packages
       - name: Save the caches
         uses: ./.github/actions/caches
 
