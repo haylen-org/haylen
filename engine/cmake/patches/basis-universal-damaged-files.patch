@@ -66,7 +66,25 @@ Refuses a damaged KTX2 file wherever the transcoder asserts on what the file hol
  							for (uint32_t y = 0; y < 6; y++)
  							{
  								for (uint32_t x = 0; x < 6; x++)
-@@ -20719,7 +20744,11 @@
+@@ -11447,6 +11472,17 @@
+ 
+ 		// TODO: Optimize this
+ 
++		// The data names the size of its image again after its signature, and the decoder makes room for that size before anything compares it.
++		basist::bitwise_decoder size_decoder;
++		if ((image_data_size <= (2 * 3)) || !size_decoder.init(pImage_data, image_data_size))
++			return false;
++		size_decoder.get_bits(16);
++		if ((size_decoder.get_bits(16) != orig_width) || (size_decoder.get_bits(16) != orig_height))
++		{
++			BASISU_DEVEL_ERROR("basisu_lowlevel_uastc_hdr_6x6_intermediate_transcoder::transcode_slice: unexpected width/height\n");
++			return false;
++		}
++
+ 		basisu::vector2D<astc_helpers::astc_block> decoded_blocks;
+ 		uint32_t dec_width = 0, dec_height = 0;
+ 		bool dec_status = astc_6x6_hdr::decode_6x6_hdr(pImage_data, image_data_size, decoded_blocks, dec_width, dec_height);
+@@ -20719,7 +20755,11 @@
  			const uint32_t num_blocks6_y = (level_height + 5) / 6;
  
  			// Compute length and offset to uncompressed 2D UASTC texture data, given the face/layer indices.
@@ -79,7 +97,7 @@ Refuses a damaged KTX2 file wherever the transcoder asserts on what the file hol
  
  			const uint64_t total_2D_image_size = (uint64_t)num_blocks6_x * num_blocks6_y * sizeof(astc_helpers::astc_block);
  
-@@ -20884,7 +20913,11 @@
+@@ -20884,7 +20924,11 @@
  			// UASTC LDR 4x4 and UASTC HDR 4x4
  			
  			// Compute length and offset to uncompressed 2D UASTC texture data, given the face/layer indices.
@@ -92,20 +110,20 @@ Refuses a damaged KTX2 file wherever the transcoder asserts on what the file hol
  			const uint64_t total_2D_image_size = (uint64_t)num_blocks4_x * num_blocks4_y * KTX2_UASTC_BLOCK_SIZE;
  						
  			const uint64_t uncomp_ofs = (layer_index * m_header.m_face_count + face_index) * total_2D_image_size;
-@@ -21103,6 +21136,12 @@
+@@ -21102,6 +21146,12 @@
+ 		assert(image_count);
  
  		const uint8_t* pSrc = m_pData + m_header.m_sgd_byte_offset.get_uint64();
- 
++
 +		if (m_header.m_sgd_byte_length.get_uint64() < sizeof(ktx2_etc1s_global_data_header))
 +		{
 +			BASISU_DEVEL_ERROR("ktx2_transcoder::decompress_etc1s_global_data: SGD byte length is too small, file is invalid or corrupted\n");
 +			return false;
 +		}
-+
+ 
  		memcpy((void *)&m_etc1s_header, pSrc, sizeof(ktx2_etc1s_global_data_header));
  		pSrc += sizeof(ktx2_etc1s_global_data_header);
- 
-@@ -24595,7 +24634,7 @@
+@@ -24595,7 +24645,7 @@
  				max_g = ((omax_g - omin_g) * 31) / 32 + omin_g;
  				max_b = ((omax_b - omin_b) * 31) / 32 + omin_b;
  
@@ -114,7 +132,7 @@ Refuses a damaged KTX2 file wherever the transcoder asserts on what the file hol
  
  				bc6h_quant_dequant_endpoints(min_r, min_g, min_b, max_r, max_g, max_b, 10);
  
-@@ -24940,7 +24979,10 @@
+@@ -24940,7 +24990,10 @@
  					if (!cur_bx && !cur_by)
  						return false;
  
@@ -126,7 +144,7 @@ Refuses a damaged KTX2 file wherever the transcoder asserts on what the file hol
  
  					uint32_t num_blocks_remaining = total_blocks - (cur_bx + cur_by * num_blocks_x);
  					if (run_len > num_blocks_remaining)
-@@ -25131,6 +25173,10 @@
+@@ -25131,6 +25184,10 @@
  						if (bmd.m_cem != neighbor_blk.m_color_endpoint_modes[0])
  							return false;
  
@@ -137,7 +155,7 @@ Refuses a damaged KTX2 file wherever the transcoder asserts on what the file hol
  						astc_helpers::log_astc_block& log_blk = decoded_log_blocks(cur_bx, calc_row_index(cur_by, cur_by, cur_row_index));
  						astc_helpers::astc_block& phys_blk = decoded_blocks(cur_bx, cur_by);
  
-@@ -25208,6 +25254,10 @@
+@@ -25208,6 +25265,10 @@
  						const uint32_t num_endpoint_values = get_num_endpoint_vals(bmd.m_cem);
  
  						if (bmd.m_cem != neighbor_blk.m_color_endpoint_modes[0])

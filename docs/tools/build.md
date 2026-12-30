@@ -1285,6 +1285,7 @@ The transcoder of Basis Universal checks most of a KTX2 file and refuses a damag
 - A level of UASTC or ASTC HDR whose size unpacked is not the one that the level index declares.
 - A negative color in a solid block of ASTC HDR 6x6, which BC6H cannot hold.
 - Global data of ETC1S shorter than its header, which the transcoder reads past the end of the file.
+- Data of UASTC HDR 6x6 that names another size for its image than the header of the file, for which the transcoder makes up to a gigabyte of room before it compares the two.
 
 It also lets the brightest half float, 65504, into the encoder of BC6H, which asserts that every color of a sound file lies below it. The decoder in the encoder library reads the same numbers of variable length, so `encoder/basisu_astc_hdr_6x6_enc.cpp` follows.
 
