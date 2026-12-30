@@ -84,7 +84,8 @@ TEST_F(SettingsServiceTest, TheSettingsAddedLastAnswerUntilTheirOwnerEnds) {
     const HaylenOwner owner = lifetimes.create({.parent = 0, .next = nullptr});
     core::LifetimeSource scene;
     input.addSettings({.gamepadDeadZone = 0.3F, .scrollSpeed = 2.0F}, scene.getLifetime());
-    const HaylenHandle added = settings.add({.hasGamepadDeadZone = true, .gamepadDeadZone = 0.5F, .hasTouchAsMouse = true, .touchAsMouse = true}, owner);
+    const HaylenHandle added = settings.add({.hasGamepadDeadZone = true, .gamepadDeadZone = 0.5F, .hasTouchAsMouse = true, .touchAsMouse = true, .hasTouchResampling = true}, owner);
+    EXPECT_FALSE(input.isTouchResampling());
     EXPECT_EQ(input.getGamepadDeadZone(), 0.5F);
     EXPECT_EQ(settings.getValues().scrollSpeed, 2.0F);
     EXPECT_TRUE(engine->getService<PointerEmulation>().isTouchAsMouse());
@@ -94,6 +95,7 @@ TEST_F(SettingsServiceTest, TheSettingsAddedLastAnswerUntilTheirOwnerEnds) {
     lifetimes.end(owner);
     EXPECT_EQ(input.getGamepadDeadZone(), 0.3F);
     EXPECT_FALSE(engine->getService<PointerEmulation>().isTouchAsMouse());
+    EXPECT_TRUE(settings.getValues().touchResampling);
     scene.end();
     EXPECT_EQ(input.getGamepadDeadZone(), 0.1F);
     EXPECT_EQ(input.getScrollSpeed(), 1.0F);

@@ -388,6 +388,7 @@ void Engine::frame(double frameSeconds) {
 
     FrameRunner& runner = *current.frameRunner;
     platform::EnginePlatform& platform = *current.platform;
+    handWaitingInput();
     handPostedInput();
 
     // The failures of realtime entries, such as the callbacks of the audio device, reach the log from the frame, since their threads cannot allocate.
@@ -643,6 +644,19 @@ void Engine::postInput(const platform::Event& event) {
 
     state->postedInput.push_back(event);
     state->postedInput.back().posted = true;
+}
+
+// The moves of the fingers go on where the fingers are at the refresh that the frame belongs to. The app around an embedded app placed them already.
+void Engine::handWaitingInput() {
+    EngineState& current = *state;
+    input::PlayerInput* input = findService<input::PlayerInput>();
+    if (input == nullptr) {
+        return;
+    }
+
+    for (const platform::Event& event : input->takeWaiting(current.embedded ? 0 : current.clock.getRefreshTime())) {
+        dispatchEvent(event);
+    }
 }
 
 // The input posted since the last frame reaches the player as the input of the platform does before a frame, also input that its handling posts for the next one.

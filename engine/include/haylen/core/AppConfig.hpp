@@ -138,6 +138,7 @@ struct AppConfig {
 
         bool mouseAsTouch = false;
         bool touchAsMouse = false;
+        bool touchResampling = true;
         float scrollSpeed = 1.0F;
         ReturnHold returnHold{};
     };

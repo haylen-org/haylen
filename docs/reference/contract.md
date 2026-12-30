@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 618 of the contract.
+The engine follows version 619 of the contract.
 
 ## The context ai
 
@@ -9466,6 +9466,8 @@ Settings of the input, each beside whether it is set.
 | `hasTouchAsMouse` | `bool` | Whether `touchAsMouse` is set. |
 | `touchAsMouse` | `bool` | Whether the first finger acts as the mouse. |
 | `gestures` | `struct<Gestures>` | The settings of the gestures of the engine, which belong to the plugin `haylen.input.gestures`. |
+| `hasTouchResampling` | `bool` | Whether `touchResampling` is set. With `false`, the setting stays as it is. |
+| `touchResampling` | `bool` | Whether each frame reads the fingers where they are at its own time, on a platform that hands the touches over between the frames. It counts only with `hasTouchResampling`. |
 
 ## The context io
 

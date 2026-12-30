@@ -23,9 +23,6 @@ class VelocityTracker final {
     void add(double seconds, math::Vec2 position) noexcept;
     void clear() noexcept;
 
-    // How far from its newest place a drag finds the finger in a frame that shows at a refresh, in seconds of the samples, so equal frames of a steady finger take equal steps however the samples fall between them. It is zero for a `refresh` of 0, which the platforms whose samples already come in step with the display tell, while the samples lie too close or too far apart, and once a sample that was due did not come, since the finger then rests.
-    [[nodiscard]] math::Vec2 findDragOffset(double refresh) const noexcept;
-
     // The speed in the units of the positions per second, or zero without two samples of one motion.
     [[nodiscard]] math::Vec2 getVelocity() const noexcept;
 
@@ -36,15 +33,6 @@ class VelocityTracker final {
     [[nodiscard]] math::Vec2 getSettledVelocity(double seconds) const noexcept;
 
   private:
-    // How a drag reads the samples of a screen that reads the finger at times of its own, as Android does: so long before the refresh that a frame shows, between two samples no closer and no farther apart than these, and past the newest one by at most half the way in time between the last two and never more than the last bound, in seconds.
-    static constexpr double kResampleLatency = 0.005;
-    static constexpr double kResampleLeastGap = 0.002;
-    static constexpr double kResampleMostGap = 0.02;
-    static constexpr double kResampleMostAhead = 0.008;
-
-    // The gaps between the last samples whose longest one tells when the next sample is due.
-    static constexpr std::size_t kResampleGaps = 3;
-
     struct Sample {
         double seconds = 0.0;
         math::Vec2 position;

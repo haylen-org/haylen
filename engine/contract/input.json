@@ -2978,6 +2978,18 @@
               "name": "gestures",
               "type": "struct<Gestures>",
               "documentation": "The settings of the gestures of the engine, which belong to the plugin `haylen.input.gestures`."
+            },
+            {
+              "name": "hasTouchResampling",
+              "type": "bool",
+              "zero": "With `false`, the setting stays as it is.",
+              "documentation": "Whether `touchResampling` is set."
+            },
+            {
+              "name": "touchResampling",
+              "type": "bool",
+              "zero": "It counts only with `hasTouchResampling`.",
+              "documentation": "Whether each frame reads the fingers where they are at its own time, on a platform that hands the touches over between the frames."
             }
           ]
         }

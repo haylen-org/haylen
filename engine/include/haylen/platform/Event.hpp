@@ -93,6 +93,8 @@ struct Event {
     input::MouseButton mouseButton = input::MouseButton::Left;
     // Whether a finger drives the mouse event through `input.touchAsMouse`, which reaches the app while the UI follows the finger itself.
     bool fromTouch = false;
+    // Whether the engine placed the fingers of a move where they are at the time of the frame, between the touches of the screen or a little ahead of the last one, instead of the screen. A drawing app that wants the touches alone leaves such a move out.
+    bool resampled = false;
     // Whether a pen that hovers above the screen without touching it moves the pointer, enters or leaves, with what it reports in `pen`. A pen that touches the screen is a touch whose point is from the pen.
     bool fromPen = false;
     Pen pen{};

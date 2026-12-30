@@ -211,6 +211,14 @@ class Input final {
         return findSetting(&Settings::scrollSpeed).value_or(scrollSpeed);
     }
 
+    // Whether each frame reads the fingers where they are at its own time, on a platform that hands the touches over between the frames, as the app sets it or as an owner that added settings asks. Without it, every touch reaches the app at once.
+    void setTouchResampling(bool value) noexcept {
+        touchResampling = value;
+    }
+    [[nodiscard]] bool isTouchResampling() const {
+        return findSetting(&Settings::touchResampling).value_or(touchResampling);
+    }
+
     [[nodiscard]] InputDevice getLastDevice() const noexcept {
         return lastDevice;
     }
@@ -357,6 +365,7 @@ class Input final {
     core::OwnedList<const Settings> settings;
     float deadzone = 0.2F;
     float scrollSpeed = 1.0F;
+    bool touchResampling = true;
     float frameSeconds = 0.0F;
     bool mouseInside = false;
     bool mouseReported = true;

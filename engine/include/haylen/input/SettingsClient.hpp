@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a87bf513dc36c53497214d12e06abf2275deb9908f8c76cdbed98bb9210406fb`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ff801b4eaf2d95155dd8e95c879d459b20db22bb1de9b8915825d9f9711a806b`.
 #pragma once
 
 #include <cstdint>
@@ -108,6 +108,8 @@ class SettingsClient final {
         bool hasTouchAsMouse{};
         bool touchAsMouse{};
         SettingsClient::Gestures gestures{};
+        bool hasTouchResampling{};
+        bool touchResampling{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputSettingsValues toC(const Values& value) noexcept {
@@ -123,6 +125,8 @@ class SettingsClient final {
             result.hasTouchAsMouse = value.hasTouchAsMouse;
             result.touchAsMouse = value.touchAsMouse;
             result.gestures = SettingsClient::Gestures::toC(value.gestures);
+            result.hasTouchResampling = value.hasTouchResampling;
+            result.touchResampling = value.touchResampling;
             return result;
         }
         [[nodiscard]] static Values fromC(const HaylenInputSettingsValues& value) noexcept {
@@ -136,6 +140,8 @@ class SettingsClient final {
             result.hasTouchAsMouse = value.hasTouchAsMouse;
             result.touchAsMouse = value.touchAsMouse;
             result.gestures = SettingsClient::Gestures::fromC(value.gestures);
+            result.hasTouchResampling = value.hasTouchResampling;
+            result.touchResampling = value.touchResampling;
             result.next = value.header.next;
             return result;
         }

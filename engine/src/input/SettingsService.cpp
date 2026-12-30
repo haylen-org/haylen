@@ -54,6 +54,8 @@ input::SettingsClient::Values SettingsService::getValues() noexcept {
         .mouseAsTouch = emulation.isMouseAsTouch(),
         .hasTouchAsMouse = true,
         .touchAsMouse = emulation.isTouchAsMouse(),
+        .hasTouchResampling = true,
+        .touchResampling = input.isTouchResampling(),
     };
 
     if (const auto* recognizer = engine->findService<input::GestureRecognizer>()) {
@@ -97,6 +99,7 @@ input::Settings SettingsService::read(const input::SettingsClient::Values& value
         .scrollSpeed = when(values.hasScrollSpeed, values.scrollSpeed),
         .mouseAsTouch = when(values.hasMouseAsTouch, values.mouseAsTouch),
         .touchAsMouse = when(values.hasTouchAsMouse, values.touchAsMouse),
+        .touchResampling = when(values.hasTouchResampling, values.touchResampling),
         .gestures =
             {
                 .tapMaxDuration = when(gestures.hasTapMaxDuration, gestures.tapMaxDuration),

@@ -11,6 +11,7 @@ local Touch = haylen.class('Touch', Test)
 
 Touch.code = [[
 input.setMouseAsTouch(true)  -- The left button acts as a finger.
+input.setTouchResampling(true)  -- Each finger stands where it is at the time of the frame.
 for _, touch in ipairs(input.touches()) do
     trails[touch.id]:push({touch.x, touch.y})
     local lifted = touch.phase == 'ended' or touch.phase == 'cancelled'
@@ -31,6 +32,7 @@ function Touch:enter()
         focus = 'mouseAsTouch',
         controls = {
             ui.toggle{id = 'mouseAsTouch', text = 'The mouse acts as a finger', checked = input.mouseAsTouch(), onChange = function(event) input.setMouseAsTouch(event.checked) end},
+            ui.toggle{id = 'touchResampling', text = 'Fingers at the time of the frame', checked = input.touchResampling(), onChange = function(event) input.setTouchResampling(event.checked) end},
             ui.button{id = 'clear', text = 'Clear the trails', onClick = function() self.trails = {} end},
         },
     })
@@ -39,10 +41,11 @@ end
 function Touch:exit()
     Touch.super.exit(self)
     input.setMouseAsTouch(false)
+    input.setTouchResampling(true)
 end
 
 function Touch:countTouch(event)
-    if event.type:sub(1, 5) == 'touch' then
+    if event.type:sub(1, 5) == 'touch' and not event.resampled then
         self.events = self.events + 1
     end
 end

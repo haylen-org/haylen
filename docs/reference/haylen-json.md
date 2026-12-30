@@ -102,6 +102,7 @@ These options start the values of [`haylen.lifecycle()`](../lua-api/haylen.md#ha
 | --- | --- | --- | --- |
 | `input.mouseAsTouch` | boolean | `false` | Makes the mouse act as a finger from the start, as [`input.setMouseAsTouch`](../lua-api/input.md#inputsetmouseastouchenabled) describes. |
 | `input.touchAsMouse` | boolean | `false` | Makes a finger act as the mouse from the start, as [`input.setTouchAsMouse`](../lua-api/input.md#inputsettouchasmouseenabled) describes. |
+| `input.touchResampling` | boolean | `true` | Reads each finger where it is at the time of the frame, on a platform that hands the touches over between the frames, as [`input.setTouchResampling`](../lua-api/input.md#inputsettouchresamplingenabled) describes. |
 | `input.scrollSpeed` | number | `1` | Multiplies every scroll of the wheels and the trackpads from the start by a number above 0, as [`input.setScrollSpeed`](../lua-api/input.md#inputsetscrollspeedspeed) describes. |
 | `input.returnHold` | object | none | Turns the gestures of the hold that leaves the app, when another app launches it, on or off whatever the launcher picked, such as `{"escape": false}` for a game whose held Escape aims. Optional keys `escape`, `playPause`, `gamepad`, `fingers` and `back` each take a boolean, and a gesture without one follows the launcher, as [`haylen.launch`](../lua-api/haylen.md#haylenlaunchpath-options) lists. |
 | `ui.scaleMode` | string | `"design"` | How large the interface draws: `"design"` or `"physical"`, as [`ui.setScaleMode`](../lua-api/ui.md#uisetscalemodemode) describes. |

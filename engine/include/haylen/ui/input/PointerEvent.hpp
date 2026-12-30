@@ -55,6 +55,9 @@ struct PointerEvent {
     // The moment the system took the input, in seconds of `platform::InputClock`, which the speed of a finger reads. The input router takes it from the platform event, and a pointer that an app hands a surface of the UI without one takes the moment the surface receives it.
     double inputTime = 0.0;
 
+    // Whether the engine placed a finger that moves where it is at the time of the frame, as `platform::Event::resampled` tells, which is no sample of its speed.
+    bool resampled = false;
+
     // A wheel scrolls by steps and a precise device, such as a trackpad, by points of the screen, with positive values for scrolling up and to the left, in the phase of its gesture.
     math::Vec2 scroll{};
     bool preciseScroll = false;

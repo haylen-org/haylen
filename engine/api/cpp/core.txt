@@ -71,6 +71,8 @@ haylen::core::AppConfig::Input::scrollSpeed field float
 haylen::core::AppConfig::Input::scrollSpeed field float default 1.0F
 haylen::core::AppConfig::Input::touchAsMouse field bool
 haylen::core::AppConfig::Input::touchAsMouse field bool default false
+haylen::core::AppConfig::Input::touchResampling field bool
+haylen::core::AppConfig::Input::touchResampling field bool default true
 haylen::core::AppConfig::Lifecycle class
 haylen::core::AppConfig::Lifecycle::Halt enum
 haylen::core::AppConfig::Lifecycle::Halt::Background value

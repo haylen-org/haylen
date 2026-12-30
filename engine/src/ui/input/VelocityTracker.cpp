@@ -16,38 +16,6 @@ void VelocityTracker::clear() noexcept {
     stored = 0;
 }
 
-math::Vec2 VelocityTracker::findDragOffset(double refresh) const noexcept {
-    if (refresh <= 0.0 || stored < 2) {
-        return {};
-    }
-
-    // The two samples around the moment, or the last two for a moment after the newest one.
-    const double wanted = refresh - kResampleLatency;
-    std::size_t age = 1;
-    while (age + 1 < stored && getRecent(age).seconds > wanted) {
-        ++age;
-    }
-
-    const Sample& newest = getRecent(0);
-    const Sample& older = getRecent(age);
-    const Sample& newer = getRecent(age - 1);
-    const double gap = newer.seconds - older.seconds;
-
-    // The screen reads a moving finger again within the longest of its last gaps.
-    double due = 0.0;
-    for (std::size_t index = 1; index < std::min(stored, kResampleGaps + 1); ++index) {
-        due = std::max(due, getRecent(index - 1).seconds - getRecent(index).seconds);
-    }
-
-    if (gap < kResampleLeastGap || gap > kResampleMostGap || wanted > newest.seconds + due) {
-        return {};
-    }
-
-    const double latest = newest.seconds + std::min(gap * 0.5, kResampleMostAhead);
-    const double share = (std::clamp(wanted, older.seconds, latest) - older.seconds) / gap;
-    return older.position + (newer.position - older.position) * static_cast<float>(share) - newest.position;
-}
-
 std::size_t VelocityTracker::countMotion() const noexcept {
     if (stored == 0) {
         return 0;

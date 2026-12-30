@@ -79,7 +79,6 @@ haylen::ui::Backend::getPointsPerUnit() -> float const
 haylen::ui::Backend::getPopupArea() -> math::Rect2D const
 haylen::ui::Backend::getPressButton(const PointerEvent &) -> input::MouseButton const
 haylen::ui::Backend::getPressCount() -> std::uint64_t const
-haylen::ui::Backend::getRefresh() -> double const
 haylen::ui::Backend::getSafeRect() -> math::Rect2D const
 haylen::ui::Backend::getScale() -> float const
 haylen::ui::Backend::getScrollArbiter() -> ScrollArbiter &
@@ -122,7 +121,6 @@ haylen::ui::Backend::setFocused(bool) -> void
 haylen::ui::Backend::setInputClock(platform::InputClock::Source) -> void
 haylen::ui::Backend::setKeyboardArea(const math::Rect2D &) -> void
 haylen::ui::Backend::setPressSeries(const input::PressSeries &) -> void
-haylen::ui::Backend::setRefresh(double) -> void
 haylen::ui::Backend::setScale(float) -> void
 haylen::ui::Backend::setTouch(const FlingLimits &, float) -> void
 haylen::ui::Backend::takePaneRank() -> std::uint64_t

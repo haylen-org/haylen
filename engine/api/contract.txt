@@ -9381,9 +9381,11 @@ haylen.input.Settings struct Values field hasGamepadDeadZone bool
 haylen.input.Settings struct Values field hasMouseAsTouch bool
 haylen.input.Settings struct Values field hasScrollSpeed bool
 haylen.input.Settings struct Values field hasTouchAsMouse bool
+haylen.input.Settings struct Values field hasTouchResampling bool
 haylen.input.Settings struct Values field mouseAsTouch bool
 haylen.input.Settings struct Values field scrollSpeed f32
 haylen.input.Settings struct Values field touchAsMouse bool
+haylen.input.Settings struct Values field touchResampling bool
 haylen.input.Trigger function press on frame
 haylen.input.Trigger function press on frame error failed
 haylen.input.Trigger function press on frame error unsupported

@@ -1,0 +1,7 @@
+haylen::ui::Backend::getRefresh() -> double const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+haylen::ui::Backend::setRefresh(double) -> void	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+haylen::ui::PointerFrame::getDragOffset(double) -> math::Vec2 const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+haylen::ui::PointerState::Press::dragOffset field math::Vec2	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+haylen::ui::PointerState::Press::dragOffset field math::Vec2 default { }	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+haylen::ui::PointerState::setDragOffset(math::Vec2) -> void	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+haylen::ui::VelocityTracker::findDragOffset(double) -> math::Vec2 const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.

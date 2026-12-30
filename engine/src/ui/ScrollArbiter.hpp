@@ -121,10 +121,6 @@ class ScrollArbiter final {
 
     // The points of the screen in one UI unit, which turn the slop, in points, into the UI units that a finger travels before its drag scrolls instead of pressing.
     void setPointsPerUnit(float value) noexcept;
-    // Takes when the next frame shows on the display, in seconds of `platform::InputClock`, or 0 where the platform tells no time, for `VelocityTracker::findDragOffset`.
-    void setRefresh(double seconds) noexcept {
-        refresh = seconds;
-    }
     void setSlop(float points) noexcept {
         slopPoints = points;
     }
@@ -295,7 +291,7 @@ class ScrollArbiter final {
     [[nodiscard]] double findLiftEnd() const noexcept;
 
     // The press of a held finger in this frame, from where the last frame read it.
-    [[nodiscard]] static Press follow(HeldFinger& finger, math::Vec2 velocity, math::Vec2 offset = {}) noexcept;
+    [[nodiscard]] static Press follow(HeldFinger& finger, math::Vec2 velocity) noexcept;
 
     // Forms the chain of the area that took the drag from the areas that offered along its axis, the innermost first.
     void linkDrag();
@@ -375,7 +371,6 @@ class ScrollArbiter final {
     bool scrollWon = false;
     float frameSeconds = 0.0F;
     double frameTime = 0.0;
-    double refresh = 0.0;
     ItemStack::Id edgeArea = 0;
     float edgeFactor = 0.0F;
     std::vector<EdgeArea> edgeAreas;

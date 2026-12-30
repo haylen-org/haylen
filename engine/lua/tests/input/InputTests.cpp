@@ -522,6 +522,8 @@ TEST_F(InputTest, ChangesTheSettingsOfTheInputForAWhile) {
     EXPECT_EQ(lua("local s = input.gestureSettings() return input.scrollSpeed() .. ' ' .. s.longPressDuration .. ' ' .. s.swipeMinDistance"), "2.0 0.25 60.0");
     lua("change:disconnect()");
     EXPECT_EQ(lua("local s = input.gestureSettings() return input.scrollSpeed() .. ' ' .. s.longPressDuration .. ' ' .. s.swipeMinDistance"), "0.5 0.5 60.0");
+    EXPECT_EQ(lua("change = input.addSettings({touchResampling = false}, {owner = {}}) local during = input.touchResampling() change:disconnect() return tostring(during) .. ' ' .. tostring(input.touchResampling())"), "false true");
+    EXPECT_EQ(lua("input.setTouchResampling(false) return tostring(input.touchResampling())"), "false");
     EXPECT_NE(lua("input.addSettings({deadzone = 0.3})").find("Unknown option \"deadzone\"."), std::string::npos);
     EXPECT_NE(lua("input.addSettings({gestures = {hold = 1}})").find("Unknown option \"hold\"."), std::string::npos);
     EXPECT_NE(lua("input.addSettings({gamepadDeadZone = 1})").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);

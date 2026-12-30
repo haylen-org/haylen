@@ -653,6 +653,8 @@ haylen::platform::Event::rawDelta field math::Vec2
 haylen::platform::Event::rawDelta field math::Vec2 default { }
 haylen::platform::Event::repeat field bool
 haylen::platform::Event::repeat field bool default false
+haylen::platform::Event::resampled field bool
+haylen::platform::Event::resampled field bool default false
 haylen::platform::Event::rotation field float
 haylen::platform::Event::rotation field float default 0.0F
 haylen::platform::Event::scroll field math::Vec2

@@ -117,7 +117,6 @@ void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool ho
     const NavigationInput& navigation = holdsKeys ? frame.navigation : idle;
     const input::Input& devices = engine.getService<input::Input>();
     items.beginFrame();
-    backend.setRefresh(platform::InputClock::toSeconds(engine.getClock().getRefreshTime()));
     router.handleActions(navigation);
     guiLayer->beginFrame(frame.delta, viewport, devices, navigation, router);
     guiLayer->trackPointer(backend.getPointer().getPosition(), backend.getPointer().isFingerLike());

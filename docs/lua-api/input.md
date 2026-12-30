@@ -1191,6 +1191,39 @@ local input = require('haylen.input')
 print(input.touchAsMouse())
 ```
 
+#### input.setTouchResampling(enabled)
+
+Sets whether each frame reads the fingers where they are at its own time. It is `true` by default, and the key `input.touchResampling` of `haylen.json` sets it at start. It changes something only on Android, whose screens hand the touches over between the frames, at times of their own. On the other platforms every touch reaches the app as it comes.
+
+- A move waits for the frame that shows it. The frame then shows the finger 5 ms before its refresh, between the two touches around that moment or a little ahead of the last one, so a steady finger moves by equal steps. The [path of a touch](../input/input.md#the-path-of-a-touch) explains it.
+- The `touchMoved` event of such a place holds `resampled = true`, and the touches of the screen itself come before it, each with `resampled = false`.
+- The places where a finger lands and lifts stay exact, and every touch of the screen that still waits comes before the lift.
+- Everything that follows a finger reads this place: the UI, the touch controls, the gestures, `input.touches`, the mouse of `input.setTouchAsMouse` and the apps that run inside the app.
+
+Turn it off for a screen that wants each touch at once, such as one for drawing. A drawing screen may also keep it on and leave out the events with `resampled`.
+
+```lua
+local input = require('haylen.input')
+
+local canvas = {processMode = 'always', points = {}}
+input.addSettings({touchResampling = false}, {owner = canvas})
+input.on('touchMoved', function(event)
+    for _, touch in ipairs(event.touches) do
+        canvas.points[#canvas.points + 1] = {touch.x, touch.y}
+    end
+end, {owner = canvas})
+```
+
+#### input.touchResampling()
+
+Returns `true` while each frame reads the fingers where they are at its own time, as `input.setTouchResampling` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
+
+```lua
+local input = require('haylen.input')
+
+print(input.touchResampling()) -- true
+```
+
 #### input.addSettings(settings, options)
 
 Changes settings of the input for a while, such as for one scene, and returns a [`Connection`](signal.md#connection) of `haylen.signal` whose `disconnect()` ends the change. Only the keys that `settings` holds change.
@@ -1201,12 +1234,13 @@ Changes settings of the input for a while, such as for one scene, and returns a 
 | `scrollSpeed` | number | The speed of every scroll, as [`input.setScrollSpeed`](#inputsetscrollspeedspeed) takes it. |
 | `mouseAsTouch` | boolean | Whether the mouse acts as a finger, as [`input.setMouseAsTouch`](#inputsetmouseastouchenabled) takes it. |
 | `touchAsMouse` | boolean | Whether a finger acts as the mouse, as [`input.setTouchAsMouse`](#inputsettouchasmouseenabled) takes it. |
+| `touchResampling` | boolean | Whether each frame reads the fingers where they are at its own time, as [`input.setTouchResampling`](#inputsettouchresamplingenabled) takes it. |
 | `gestures` | table | The limits of the gestures, with the keys of [`input.setGestureSettings`](#inputsetgesturesettingssettings). |
 
 The table `options` is optional and takes the key `owner`, whose end ends the change, as [owners](events.md#owners) describe.
 
 - For each setting, the change added last that lasts decides, whether a script or a plugin added it. The one before it decides again once it ends.
-- The value of the app decides while no change lasts. The functions `input.setScrollSpeed`, `input.setGamepadDeadZone`, `input.setMouseAsTouch`, `input.setTouchAsMouse` and `input.setGestureSettings` set the value of the app, also while a change covers it.
+- The value of the app decides while no change lasts. The functions `input.setScrollSpeed`, `input.setGamepadDeadZone`, `input.setMouseAsTouch`, `input.setTouchAsMouse`, `input.setTouchResampling` and `input.setGestureSettings` set the value of the app, also while a change covers it.
 - The functions that read a setting, such as `input.scrollSpeed`, always return the value that acts now.
 
 An unknown key raises `Unknown option "<key>".`, a number out of range raises the error of the function that sets it, and then nothing changes. The key `gestures` needs the plugin `haylen.input.gestures`, as `input.setGestureSettings` does.
@@ -2810,7 +2844,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `deltaX` and `deltaY` are the movement of this event, which keeps coming while the mouse is locked. A pen that hovers above the screen moves the mouse with the field `pen`. |
 | `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, positive to the left and up. They are in points of the screen when `precise` is `true`, as a trackpad reports them, and in steps of a wheel otherwise. |
 | `'rotary'` | The field `rotation` is how far the crown or the bezel of a watch turned, in steps of the device, positive clockwise. |
-| `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. A pen that touches the screen is a finger with the field `pen`. |
+| `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. A pen that touches the screen is a finger with the field `pen`. The field `resampled` is `true` for a move whose places the engine worked out for the frame, as [`input.setTouchResampling`](#inputsettouchresamplingenabled) describes. |
 | `'textEdited'` | The field `field` is the id of the text field, a field of the UI or the one of [`input.editText`](#inputedittextoptions). The field `text` is what its native field holds, `selectionStart` and `selectionEnd` are the selection in code points, and `compositionStart` and `compositionEnd` are the text that an input method still composes, present only while it composes. |
 | `'textAction'` | The field `field` is the id of the text field, and `action` is `'submit'`, `'next'`, `'previous'`, `'cancel'`, `'dismissed'`, or `'previousChoice'`, `'nextChoice'` and `'choose'` while the field of the app is `choosing`, or a move such as `'moveRowUp'` or `'extendRowUp'` while the field has [`rowMoves`](#inputedittextoptions), or `'undo'` and `'redo'` for the history that the UI keeps, or that the app keeps once it gives [`canUndo` or `canRedo`](#inputedittextoptions). |
 | `'textCommand'` | The field `field` is the id of the text field, and `command` is the command that the person picked in the edit menu of the system: `'cut'`, `'copy'`, `'paste'` or `'selectAll'`. |
