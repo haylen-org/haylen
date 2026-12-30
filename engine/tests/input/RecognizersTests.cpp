@@ -10,6 +10,8 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/input/Input.hpp"
@@ -18,6 +20,7 @@
 #include "haylen/input/RecognizersClient.hpp"
 #include "haylen/input/TouchPhase.hpp"
 #include "haylen/platform/Event.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::input {
@@ -115,6 +118,26 @@ TEST_F(RecognizersTest, AddsTheGesturesOfAPluginToTheGesturesOfTheFrame) {
 }
 
 // Each type of gesture belongs to one recognizer, a recognizer emits only its own types, and a recognizer that left emits nothing.
+// The lists of the gestures have their room before the first gesture comes, whichever frame it comes in, so no first tap allocates in the frame that recognizes it.
+TEST_F(RecognizersTest, TakesTheFirstGesturesWithoutAllocating) {
+    const core::LifetimeSource keeper;
+    Recognizers list;
+    const std::array<std::string_view, 1> types{"loop"};
+    list.add({.update = [](const Input&) {}, .cancel = nullptr}, types, keeper.getLifetime());
+    const Input& input = engine->getService<Input>();
+    list.update(input);
+
+    const test::AllocationTracker tracker;
+    for (int frame = 0; frame < 2; ++frame) {
+        list.emit({.type = "loop", .position = {}});
+        list.emit({.type = "loop", .position = {}});
+        list.update(input);
+    }
+
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(list.getGestures().size(), 2U);
+}
+
 TEST_F(RecognizersTest, KeepsEachTypeOfGestureToItsRecognizer) {
     try {
         static_cast<void>(add("tap"));

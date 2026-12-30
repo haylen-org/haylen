@@ -17,6 +17,7 @@ const GestureRecognizer::Settings GestureRecognizer::kDefaultSettings{};
 
 GestureRecognizer::GestureRecognizer(const Settings& value) : app(value), settings(value) {
     app.validate();
+    gestures.reserve(Gesture::kFrameRoom);
 }
 
 GestureRecognizer::Settings GestureRecognizer::Settings::with(const input::Settings::Gestures& changes) const noexcept {

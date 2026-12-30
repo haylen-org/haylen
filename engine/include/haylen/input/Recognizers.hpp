@@ -5,7 +5,6 @@
 #include <functional>
 #include <memory>
 #include <span>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -28,6 +27,8 @@ class Recognizers final {
         // Drops what the recognizer tracks without recognizing it, which the engine does when the window loses the focus or the app leaves the foreground.
         std::function<void()> cancel;
     };
+
+    Recognizers();
 
     // Adds a recognizer of the gestures of the types it names, which run in the order they were added, until the owner ends or the connection is disconnected. Throws `std::invalid_argument` for a type that is not a word in camel case or that another recognizer names.
     core::Connection add(Recognizer recognizer, std::span<const std::string_view> types, core::Lifetime owner);
@@ -52,7 +53,9 @@ class Recognizers final {
   private:
     struct Entry final : core::Connection::Link {
         Recognizer recognizer;
-        std::vector<std::string> types;
+
+        // The texts of the names of the process, which outlive the recognizer as the gestures that it emitted do.
+        std::vector<std::string_view> types;
         core::Lifetime owner;
 
         // The recognizers that took types of this one from its owner, which retires, and recognize in its place while one of them lives.
@@ -75,7 +78,8 @@ class Recognizers final {
         [[nodiscard]] bool isReplaced() const noexcept;
     };
 
-    [[nodiscard]] bool isNamed(std::string_view type) const noexcept;
+    // Returns the text of the type that a recognizer names, which lasts as long as the process, or an empty text for a type that none names.
+    [[nodiscard]] std::string_view findType(std::string_view type) const noexcept;
 
     // Whether a recognizer whose owner does not retire names the type.
     [[nodiscard]] bool isTaken(std::string_view type) const noexcept;

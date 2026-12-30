@@ -2,11 +2,17 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/core/Names.hpp"
 
 namespace haylen::input {
+
+Recognizers::Recognizers() {
+    gestures.reserve(Gesture::kFrameRoom);
+    emitted.reserve(Gesture::kFrameRoom);
+}
 
 core::Connection Recognizers::add(Recognizer recognizer, std::span<const std::string_view> types, core::Lifetime owner) {
     prune();
@@ -20,7 +26,7 @@ core::Connection Recognizers::add(Recognizer recognizer, std::span<const std::st
             throw std::invalid_argument("The gesture type \"" + std::string(type) + "\" belongs to another recognizer already.");
         }
 
-        entry->types.emplace_back(type);
+        entry->types.push_back(core::Names::getText(core::Names::intern(type)));
     }
 
     if (entry->types.empty()) {
@@ -30,7 +36,7 @@ core::Connection Recognizers::add(Recognizer recognizer, std::span<const std::st
     entry->recognizer = std::move(recognizer);
     entry->owner = std::move(owner);
     for (const std::shared_ptr<Entry>& held : entries) {
-        if (std::ranges::any_of(held->types, [&entry](const std::string& type) { return std::ranges::find(entry->types, type) != entry->types.end(); })) {
+        if (std::ranges::any_of(held->types, [&entry](std::string_view type) { return std::ranges::find(entry->types, type) != entry->types.end(); })) {
             std::erase_if(held->successors, [](const std::weak_ptr<Entry>& successor) { return successor.expired(); });
             held->successors.push_back(entry);
         }
@@ -51,12 +57,13 @@ bool Recognizers::Entry::isReplaced() const noexcept {
 
 // The type of an emitted gesture lasts as long as the process, so a gesture outlives the recognizer that emitted it.
 void Recognizers::emit(const Gesture& gesture) {
-    if (!isNamed(gesture.type)) {
+    const std::string_view type = findType(gesture.type);
+    if (type.empty()) {
         throw std::invalid_argument("No recognizer emits gestures of the type \"" + std::string(gesture.type) + "\". Add a recognizer that names it first.");
     }
 
     Gesture kept = gesture;
-    kept.type = core::Names::getText(core::Names::intern(gesture.type));
+    kept.type = type;
     emitted.push_back(kept);
 }
 
@@ -115,12 +122,15 @@ void Recognizers::clear() noexcept {
     emitted.clear();
 }
 
-bool Recognizers::isNamed(std::string_view type) const noexcept {
-    // clang-format off
-    return std::ranges::any_of(entries, [type](const std::shared_ptr<Entry>& entry) {
-        return entry->isConnected() && std::ranges::find(entry->types, type) != entry->types.end();
-    });
-    // clang-format on
+std::string_view Recognizers::findType(std::string_view type) const noexcept {
+    for (const std::shared_ptr<Entry>& entry : entries) {
+        const auto found = std::ranges::find(entry->types, type);
+        if (found != entry->types.end() && entry->isConnected()) {
+            return *found;
+        }
+    }
+
+    return {};
 }
 
 bool Recognizers::isTaken(std::string_view type) const noexcept {
