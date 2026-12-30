@@ -4,19 +4,22 @@
 #include <string.h>
 
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenNet.h"
 
 // The services that the plugin requires.
-enum { KEYS_REQUIREMENTS = 2 };
+enum { KEYS_REQUIREMENTS = 3 };
 
-// What the plugin keeps for one engine, which its definition points to: the service that it provides, the HTTP client and its interceptors, the address of the key, the time of a hold and the request that it holds.
+// What the plugin keeps for one engine, which its definition points to: the service that it provides, the lifetimes, the HTTP client and its interceptors, the owner of its interceptor, the address of the key, the time of a hold and the request that it holds.
 typedef struct KeysState {
     HaylenServiceProvision provisions[1];
     HaylenServiceRequirement requirements[KEYS_REQUIREMENTS];
+    HaylenObject lifetimes;
     HaylenObject http;
     HaylenObject interceptors;
     char address[256];
     double seconds;
+    HaylenOwner owner;
     HaylenHandle interceptor;
     HaylenHandle request;
     HaylenHandle hold;
@@ -101,6 +104,9 @@ static HaylenResult keysStart(void* self, HaylenString address, double seconds, 
     static const HaylenNetHttpInterceptorTable table = {.prepare = keysPrepare, .hearsContent = keysHearsContent, .complete = keysComplete};
     KeysState* state = (KeysState*)self;
     const HaylenObject interceptor = {&table, state};
+    const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+    HaylenCoreLifetimesOptions owner;
+    HaylenResult result = HAYLEN_RESULT_OK;
     if (address.size >= sizeof state->address) {
         return HAYLEN_RESULT_INVALID;
     }
@@ -111,14 +117,17 @@ static HaylenResult keysStart(void* self, HaylenString address, double seconds, 
 
     state->address[address.size] = '\0';
     state->seconds = seconds;
-    return ((const HaylenNetHttpInterceptorsTable*)state->interceptors.table)->add(state->interceptors.self, keysText("c-keys.Renewal"), interceptor, 0, &state->interceptor, error);
+    memset(&owner, 0, sizeof owner);
+    owner.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    result = lifetimes->create(state->lifetimes.self, &owner, &state->owner, error);
+    return result != HAYLEN_RESULT_OK ? result : ((const HaylenNetHttpInterceptorsTable*)state->interceptors.table)->add(state->interceptors.self, keysText("c-keys.Renewal"), interceptor, state->owner, &state->interceptor, error);
 }
 
 static void keysStop(void* self) {
     KeysState* state = (KeysState*)self;
-    if (state->interceptor != 0) {
-        ((const HaylenNetHttpInterceptorsTable*)state->interceptors.table)->remove(state->interceptors.self, state->interceptor, NULL);
-        state->interceptor = 0;
+    if (state->owner != 0) {
+        ((const HaylenCoreLifetimesTable*)state->lifetimes.table)->end(state->lifetimes.self, state->owner);
+        state->owner = 0;
     }
 }
 
@@ -142,6 +151,8 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_keys(const HaylenKernel* kerne
     state->requirements[0].resolved = &state->http;
     state->requirements[1].service = keysText(HAYLEN_NET_HTTP_INTERCEPTORS_SERVICE);
     state->requirements[1].resolved = &state->interceptors;
+    state->requirements[2].service = keysText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[2].resolved = &state->lifetimes;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
