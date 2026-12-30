@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "gpu/ProgramSlots.hpp"
+#include "graphics/MemoryFailure.hpp"
 #include "graphics/ShaderPackageUniformTypes.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
@@ -806,6 +807,16 @@ void ShaderResource::wait(const Decode& decode) {
     decode.outcome->finished.wait(lock, [&decode] { return decode.outcome->done; });
 }
 
+void ShaderResource::throwFailure(std::string_view program, const std::exception_ptr& failure) {
+    if (MemoryFailure::matches(failure)) {
+        if (const auto kept = decodes.find(program); kept != decodes.end()) {
+            decodes.erase(kept);
+        }
+    }
+
+    std::rethrow_exception(failure);
+}
+
 bool ShaderResource::hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept {
     const bool subgroups = (program.requirements & ShaderPackage::kSubgroupsRequirement) == 0 || capabilities.subgroups;
     const bool multiview = (program.requirements & ShaderPackage::kMultiviewRequirement) == 0 || capabilities.multiview;
@@ -919,7 +930,7 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     const Decode decoded = request(device, preparations, program);
     wait(decoded);
     if (decoded.outcome->failure) {
-        std::rethrow_exception(decoded.outcome->failure);
+        throwFailure(program, decoded.outcome->failure);
     }
 
     const ProgramInfo& info = getInfo(program);
@@ -990,7 +1001,7 @@ void ShaderResource::restore(gpu::Device& device, core::SerialQueue& preparation
         const Decode decoded = request(device, preparations, program);
         wait(decoded);
         if (decoded.outcome->failure) {
-            std::rethrow_exception(decoded.outcome->failure);
+            throwFailure(program, decoded.outcome->failure);
         }
 
         const std::string label = std::format("{}/{}", name, program);

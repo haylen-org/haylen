@@ -345,6 +345,9 @@ struct ShaderResource {
     // Starts decoding the code of a program for the language of the device on the queue of preparations, once, and returns the decode. Throws `std::invalid_argument` for a program the package lacks.
     const Decode& request(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 
+    // Throws why the code of a program did not decode. A decode that found no memory leaves with it, so the next call that asks for the program decodes again, while damaged code stays refused.
+    [[noreturn]] void throwFailure(std::string_view program, const std::exception_ptr& failure);
+
     // Hands a program whose code decoded for the language of the device to the device to prepare, once, so making it later waits less.
     void prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program);
 

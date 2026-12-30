@@ -5,11 +5,13 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <limits>
 #include <map>
 #include <memory>
+#include <new>
 #include <optional>
 #include <set>
 #include <span>
@@ -724,6 +726,31 @@ TEST_F(ShaderTest, DecodesTheCodeOfAProgramOnlyWhenItIsAskedFor) {
     EXPECT_EQ(resource->decodes.at("sprite").language, gpu::Language::Glsl430);
     EXPECT_NE(resource->getProgram(replacement, preparations, "sprite").program.get().id, 0U);
     EXPECT_TRUE(resource->decodes.empty());
+}
+
+// A decode that found no memory is tried again by the next draw, while the code of a damaged package stays refused without another decode.
+TEST_F(ShaderTest, DecodesAProgramAgainAfterAMomentWithoutMemory) {
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(test::ShaderPackages::small()));
+    const std::shared_ptr<graphics::ShaderResource>& resource = shader.getResource();
+    gpu::NullDevice device(gpu::Language::MetalMacos);
+    test::EngineFixture fixture;
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    // clang-format off
+    const auto failDecode = [&](const std::exception_ptr& failure) {
+        const graphics::ShaderResource::Decode& decode = resource->request(device, preparations, "sprite");
+        decode.task.wait();
+        decode.outcome->failure = failure;
+    };
+    // clang-format on
+    failDecode(std::make_exception_ptr(std::bad_alloc()));
+    EXPECT_TRUE(resource->isProgramReady(device, preparations, "sprite")) << "Making the program tells why it failed.";
+    EXPECT_THROW(static_cast<void>(resource->getProgram(device, preparations, "sprite")), std::bad_alloc);
+    EXPECT_NE(resource->getProgram(device, preparations, "sprite").program.get().id, 0U);
+
+    resource->compiled.clear();
+    failDecode(std::make_exception_ptr(graphics::ShaderPackageError(graphics::ShaderPackageError::Problem::Code)));
+    EXPECT_THROW(static_cast<void>(resource->getProgram(device, preparations, "sprite")), graphics::ShaderPackageError);
+    EXPECT_THROW(static_cast<void>(resource->getProgram(device, preparations, "sprite")), graphics::ShaderPackageError);
 }
 
 // A package keeps the chunks used last within a bound and lets the others go, which decode again when they are asked for, while whoever holds the code of a source keeps its chunk.
