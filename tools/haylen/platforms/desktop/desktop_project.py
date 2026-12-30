@@ -168,7 +168,7 @@ class DesktopProject:
             values["HAYLEN_APP_DEBIAN_RECOMMENDS"] = ", ".join(packages["Recommends"])
             values["HAYLEN_APP_DEBIAN_SUGGESTS"] = ", ".join(packages["Suggests"])
         if platform == "windows":
-            values["HAYLEN_MSVC_RUNTIME"] = CMakeApp.msvc_runtime(product.request.engine_configuration)
+            values["CMAKE_MSVC_RUNTIME_LIBRARY"] = CMakeApp.msvc_runtime(product.request.engine_configuration)
             values["HAYLEN_APP_FILE_NAME"] = app.file_name
             values["HAYLEN_APP_SIGNED"] = "ON" if self.signed else "OFF"
             values["HAYLEN_APP_MINIMUM_SYSTEM"] = WindowsResources.check_minimum(product.primary.minimum_system_version)

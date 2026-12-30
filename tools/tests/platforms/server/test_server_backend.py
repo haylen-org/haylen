@@ -98,7 +98,7 @@ class ServerBackendTest:
         assert (files / "vendor" / "regions.json").is_file()
         assert (files / "licenses" / "vendor-sdk.txt").read_text(encoding="utf-8") == "License."
         # The engine SDK of the default configuration links the C runtime of a Release, which the Debug server has to link too.
-        assert ("set(HAYLEN_MSVC_RUNTIME [[MultiThreadedDLL]])" in (prepared.project / "app.cmake").read_text(encoding="utf-8")) is runtime
+        assert ("set(CMAKE_MSVC_RUNTIME_LIBRARY [[MultiThreadedDLL]])" in (prepared.project / "app.cmake").read_text(encoding="utf-8")) is runtime
 
     def test_an_image_of_the_app_replaces_the_dockerfile_of_the_template(self, fixture: DesktopFixture):
         app = fixture.app({"platforms": {"server": {"files": {"Dockerfile": "server/Dockerfile"}}}}, "garden")
