@@ -147,6 +147,7 @@ class LuaReachTest:
             "haylen/platform/WindowStyle.hpp": "The platform turns the options of the window into its decorations, which Lua sets through the functions of `haylen.window`.",
             "haylen/platform/native/AppNativeLibraries.hpp": "The executable of an app adds the native libraries it links before any Lua runs.",
             "haylen/storage/ResumeState.hpp": "Lua keeps its resume state with `storage.setResumeState`.",
+            "haylen/storage/SharedStorageError.hpp": "Lua hears the failure as the table `{code, message, data}` of `storage.shared`.",
             "haylen/text/FontAssetOptions.hpp": "Lua passes the options of a font asset as a table.",
             "haylen/text/TrueTypeFont.hpp": "Lua holds a font as its asset.",
             "haylen/ui/AnchoredLayout.hpp": "The GUIs lay themselves out with it, and Lua places a GUI with its anchor.",

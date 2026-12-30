@@ -68,17 +68,22 @@ using haylen::platform::BoundaryGuard;
 
 #if TARGET_OS_OSX || TARGET_OS_MACCATALYST
 // The Security framework reads the entitlements of the process. The runtime loads it the first time a plugin asks, so apps need not link it.
-- (BOOL)hasEntitlement:(NSString*)key {
++ (nullable id)valueOfEntitlement:(NSString*)key {
     static void* const security = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY | RTLD_LOCAL);
     static const auto createTask = reinterpret_cast<decltype(&SecTaskCreateFromSelf)>(dlsym(security, "SecTaskCreateFromSelf"));
     static const auto copyValue = reinterpret_cast<decltype(&SecTaskCopyValueForEntitlement)>(dlsym(security, "SecTaskCopyValueForEntitlement"));
     SecTaskRef task = createTask(kCFAllocatorDefault);
     if (task == nullptr) {
-        return NO;
+        return nil;
     }
 
     id value = CFBridgingRelease(copyValue(task, (__bridge CFStringRef)key, nullptr));
     CFRelease(task);
+    return value;
+}
+
+- (BOOL)hasEntitlement:(NSString*)key {
+    id value = [HaylenRequirements valueOfEntitlement:key];
     return value != nil && ![value isEqual:@NO];
 }
 #endif

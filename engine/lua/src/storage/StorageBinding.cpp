@@ -192,7 +192,7 @@ int StorageBinding::refusal(lua_State* L) {
 // Opens the storage of the group at once, so a group that `storage.appGroups` leaves out or that the platform keeps from the app fails here.
 int StorageBinding::shared(lua_State* L) {
     std::string name = lua::Stack::read<std::string>(L, 1);
-    std::ignore = lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getSharedStorage(name);
+    std::ignore = StorageFailures::run([&]() -> haylen::storage::UserStorage& { return lua::Runtime::getEngine(L).getService<haylen::storage::StoragePlugin>().getSharedStorage(name); });
     lua::Userdata::emplace<SharedStorage>(L, SharedStorage{.group = std::move(name)});
     return 1;
 }

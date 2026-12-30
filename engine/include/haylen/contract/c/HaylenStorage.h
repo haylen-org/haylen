@@ -1,7 +1,8 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `87b9f690263ed1ddd839511d34912764c640e0e100d8a89e8e431d3dcb202d36`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `4accf15f521bbc975b5cae68667419fe5b7938c7e8608da94dc94a16f04bcaf0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -383,8 +384,11 @@ static const char HAYLEN_STORAGE_SHARED_CONTAINER_SERVICE[] = "haylen.storage.Sh
 
 // The folders of the app groups, which the apps of one developer and their extensions, such as a widget, share, so each reads what the others wrote. The runtime of every platform provides it: the container of the application group on Apple platforms, a folder of the app that its own extensions and services share on Android, a folder of each group under the data folder of the user on Windows and Linux, which every app of the user that names the group shares, and a database of each group in the origin of the page on the web, which the apps of one site share.
 typedef struct HaylenStorageSharedContainerTable {
-    // Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks.
+    // Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks, and a Mac app that no development team signed answers `unsupported`.
     HaylenResult (*getFolder)(void* self, HaylenString group, HaylenString* result, HaylenError* error);
+    // Answers whether the app may use an app group, before anything asks for its folder: `granted`, or `unsupported` with what the project of the app lacks, such as a Mac app that no development team signed, which macOS keeps from every application group.
+    // The pointer may be null. The app may use every group, and `getFolder` tells of one that the platform keeps from it.
+    HaylenResult (*getAccess)(void* self, HaylenString group, HaylenPlatformAnswer* result, HaylenError* error);
 } HaylenStorageSharedContainerTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenStorageSaveBackendsTable`.

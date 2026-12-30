@@ -9,7 +9,7 @@
 
 namespace haylen::platform {
 
-SharedContainerService::SharedContainerService(Find find) : findFolder(std::move(find)) {}
+SharedContainerService::SharedContainerService(Find find, Ask ask) : findFolder(std::move(find)), askAccess(std::move(ask)) {}
 
 std::string_view SharedContainerService::getFolder(std::string_view group) {
     storage::ContractRefusal::run([group] { storage::AppGroup::check(group); });
@@ -24,6 +24,13 @@ std::string_view SharedContainerService::getFolder(std::string_view group) {
     const std::u8string text = path.u8string();
     folder.assign(text.begin(), text.end());
     return folder;
+}
+
+Answer SharedContainerService::getAccess(std::string_view group) {
+    storage::ContractRefusal::run([group] { storage::AppGroup::check(group); });
+
+    access = askAccess ? askAccess(group) : SystemAnswer{.state = SystemAnswer::State::Granted};
+    return ContractAnswers::write(access, missing);
 }
 
 } // namespace haylen::platform

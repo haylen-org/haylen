@@ -1,7 +1,6 @@
 -- The app group of the project: a folder that the app shares with its extensions and with the other apps of its developer. The test writes a note there and reads it back, and the widget of the plugin "native-demo" shows the same note on the Home Screen of an iPhone or an iPad.
 local haylen = require('haylen')
 local storage = require('haylen.storage')
-local system = require('haylen.system')
 local ui = require('haylen.ui')
 
 local Results = require('harness.results')
@@ -26,22 +25,26 @@ function AppGroup:init(entry)
 end
 
 function AppGroup:enter()
-    -- Mac Catalyst apps run the iOS platform on a Mac, where the apps that this machine builds hold no signing profile.
-    local asks = system.info().os == 'macOs'
+    -- A Mac app that no development team signed has no app group, and the failure of the storage says what the project lacks.
+    local opened, shared = pcall(storage.shared, AppGroup.group)
+    if not opened and shared.code ~= 'unsupported' then
+        error(shared, 0)
+    end
     self:frame{
-        hint = haylen.platform == 'ios' and not asks and 'Add the widget "Note" of the app to the Home Screen, which shows the note of this test.' or 'Press the button to write another note into the folder of the group.',
-        focus = not asks and 'write' or nil,
+        hint = haylen.platform == 'ios' and opened and 'Add the widget "Note" of the app to the Home Screen, which shows the note of this test.' or 'Press the button to write another note into the folder of the group.',
+        focus = opened and 'write' or nil,
         controls = {
-            ui.button{id = 'write', text = 'Write another note', enabled = not asks, onClick = function() self:write() end},
+            ui.button{id = 'write', text = 'Write another note', enabled = opened, onClick = function() self:write() end},
             ui.label{text = string.format('The group "%s" is a folder that the app shares with its widgets and extensions and with the other apps of its developer that list it.', AppGroup.group), color = 'textMuted', font = 'caption'},
         },
         content = {self.results:view()},
     }
     self.results:show(self.gui)
-    if asks then
-        self.results:set('kept', 'skip', AppGroup.check, 'macOS asks the person before an app without a signing profile of the group reaches its folder.')
+    if not opened then
+        self.results:set('kept', 'skip', AppGroup.check, shared.message)
         return
     end
+    self.shared = shared
     self:write()
 end
 
@@ -49,9 +52,8 @@ end
 function AppGroup:write()
     self.notes = self.notes + 1
     local note = string.format('Note %d of %s', self.notes, os.date('%H:%M:%S'))
-    local shared = storage.shared(AppGroup.group)
-    shared:writeText(AppGroup.file, note)
-    local kept = shared:readText(AppGroup.file)
+    self.shared:writeText(AppGroup.file, note)
+    local kept = self.shared:readText(AppGroup.file)
     self.results:set('kept', kept == note and 'pass' or 'fail', AppGroup.check, string.format('The file "%s" says "%s".', AppGroup.file, kept))
 end
 

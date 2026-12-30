@@ -66,6 +66,7 @@
 #import "runtime/apple/Fonts.hpp"
 #import "runtime/apple/Formatter.hpp"
 #import "runtime/apple/Gamepads.hpp"
+#import "runtime/apple/HaylenRequirements+Runtime.h"
 #import "runtime/apple/Languages.hpp"
 #import "runtime/apple/Memory.hpp"
 #import "runtime/apple/NativeViews.hpp"
@@ -159,7 +160,11 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(deviceScreen));
     runtime.provide(port::Provision::of(system));
     runtime.provide(port::Provision::of(userData));
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+    runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder, &Services::getAppGroupAccess)));
+#else
     runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
+#endif
     runtime.provide(port::Provision::of(displays));
     runtime.provide(port::Provision::of(nativeCalls));
     runtime.provide(port::Provision::of(screens));
@@ -352,6 +357,13 @@ std::filesystem::path Services::getCacheFolder(std::string_view identifier) {
 
 // The container of an application group belongs to the apps and the extensions whose entitlements list the group, and the system answers none for a group that the entitlements of the app leave out.
 std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+    const SystemAnswer access = getAppGroupAccess(group);
+    if (access.state == SystemAnswer::State::Unsupported) {
+        throw core::ContractError(HAYLEN_RESULT_UNSUPPORTED, access.message);
+    }
+#endif
+
     NSString* name = Strings::toNSString(group);
     NSURL* container = [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:name];
     if (container == nil) {
@@ -360,6 +372,21 @@ std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
 
     return std::filesystem::path(container.fileSystemRepresentation);
 }
+
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+// A Mac answers the folder of every group, also to an app without the group, and then asks the person whether the app may read the data of other apps. So the entitlements of the app tell whether the group is its own, which a build that no team signs leaves out.
+SystemAnswer Services::getAppGroupAccess(std::string_view group) {
+    static constexpr std::string_view kEntitlement = "com.apple.security.application-groups";
+    id groups = [HaylenRequirements valueOfEntitlement:Strings::toNSString(kEntitlement)];
+    if ([groups isKindOfClass:NSArray.class] && [groups containsObject:Strings::toNSString(group)]) {
+        return {.state = SystemAnswer::State::Granted};
+    }
+
+    SystemAnswer answer{.state = SystemAnswer::State::Unsupported, .message = "The app is signed without the app group \"" + std::string(group) + "\", which macOS allows only to an app that a development team signs. Name your team in \"platforms.apple.team\" of \"haylen.json\" and build the app again."};
+    answer.missing.push_back({.kind = "entitlement", .name = std::string(kEntitlement), .file = "haylen.json", .snippet = R"({"platforms": {"apple": {"team": "<team id>"}}})"});
+    return answer;
+}
+#endif
 
 // Downloaded content comes back with a download, so it stays out of backups, and tvOS keeps it among the caches, which the system may clear.
 std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {

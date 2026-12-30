@@ -1,12 +1,16 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `29d68d3c4ed35747a3e8c9635c8a59f0dcf03d35a150fdf52704e14c03c14351`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `395eec95cfa30eeab955fecdd2938030b9306b10003cc4c8b348088e429eb693`.
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <lua.hpp>
+#include <span>
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/Answer.hpp"
+#include "haylen/platform/AnswerRequirement.hpp"
 #include "haylen/storage/SharedContainerClient.hpp"
 
 namespace haylen::lua::storage {
@@ -18,8 +22,9 @@ class SharedContainerClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 2> methods{{
+        static constexpr std::array<luaL_Reg, 3> methods{{
             {"getFolder", &getFolder},
+            {"getAccess", &getAccess},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -37,6 +42,49 @@ class SharedContainerClientBinding final {
             return 1;
         });
         // clang-format on
+    }
+
+    static int getAccess(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::storage::SharedContainerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            const auto result = client.getAccess(group);
+            pushPlatformAnswer(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static void pushPlatformAnswer(lua_State* L, const haylen::platform::Answer& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.state);
+        lua_setfield(L, -2, "state");
+        pushPlatformAnswerRequirementList(L, value.missing);
+        lua_setfield(L, -2, "missing");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
+    }
+
+    static void pushPlatformAnswerRequirement(lua_State* L, const haylen::platform::AnswerRequirement& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.kind);
+        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.file);
+        lua_setfield(L, -2, "file");
+        haylen::lua::Stack::push(L, value.snippet);
+        lua_setfield(L, -2, "snippet");
+    }
+
+    static void pushPlatformAnswerRequirementList(lua_State* L, std::span<const HaylenPlatformAnswerRequirement> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            pushPlatformAnswerRequirement(L, haylen::platform::AnswerRequirement::fromC(items[position]));
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
     }
 };
 

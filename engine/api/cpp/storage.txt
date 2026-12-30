@@ -190,6 +190,13 @@ haylen::storage::SaveSlots::write(std::string_view, const core::Json &, const co
 haylen::storage::SaveSlots::write(std::string_view, const core::Json &, const core::Json &) -> Info default 3 core :: Json :: object ( )
 haylen::storage::SaveSlots::writeAsync(std::string, core::Json, core::Json, UserStorage::Done<Info>, core::Lifetime) -> core::TaskHandle
 haylen::storage::SaveSlots::writeAsync(std::string, core::Json, core::Json, UserStorage::Done<Info>, core::Lifetime) -> core::TaskHandle default 5 { }
+haylen::storage::SharedStorageError class
+haylen::storage::SharedStorageError class extends core::FailureSource
+haylen::storage::SharedStorageError class extends std::runtime_error
+haylen::storage::SharedStorageError::SharedStorageError(const platform::Answer &) -> void
+haylen::storage::SharedStorageError::getFailure() -> core::Failure const
+haylen::storage::SharedStorageError::kCode field const std::string_view
+haylen::storage::SharedStorageError::kCode field const std::string_view default "unsupported"
 haylen::storage::StoragePlugin class
 haylen::storage::StoragePlugin class extends core::Plugin
 haylen::storage::StoragePlugin::StoragePlugin() -> void

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8f6c802046e3bcde9f8c2cad670d2cafd2bc0041066e4ee302a65a3578e5e3bf`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `64f48e5ddf03b3d94e19ee3da7b7f5383552c523c46e03ed544c15add8dd46c0`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/Answer.hpp"
 #include "haylen/storage/SharedContainerClient.hpp"
 
 namespace haylen::storage {
@@ -51,6 +52,12 @@ class SharedContainerProvider {
     }
 
     [[nodiscard]] virtual std::string_view getFolder(std::string_view group) = 0;
+    [[nodiscard]] virtual haylen::platform::Answer getAccess(std::string_view group) {
+        if (inner.table != nullptr) {
+            return getInner().getAccess(group);
+        }
+        return {};
+    }
 
   protected:
     SharedContainerProvider() = default;
@@ -62,8 +69,12 @@ class SharedContainerProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SharedContainerClient::kName, "getFolder", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SharedContainerProvider*>(self)->getFolder(haylen::core::ContractValues::fromC(group))); });
     }
 
+    static HaylenResult getAccessEntry(void* self, HaylenString group, HaylenPlatformAnswer* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SharedContainerClient::kName, "getAccess", {}}, [&] { *result = haylen::platform::Answer::toC(static_cast<SharedContainerProvider*>(self)->getAccess(haylen::core::ContractValues::fromC(group))); });
+    }
+
     [[nodiscard]] static const HaylenStorageSharedContainerTable& getTable() noexcept {
-        static constexpr HaylenStorageSharedContainerTable table{.getFolder = &SharedContainerProvider::getFolderEntry};
+        static constexpr HaylenStorageSharedContainerTable table{.getFolder = &SharedContainerProvider::getFolderEntry, .getAccess = &SharedContainerProvider::getAccessEntry};
         return table;
     }
 };

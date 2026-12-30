@@ -5,6 +5,7 @@ import pytest
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.model.app_category import AppCategory
 from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.privacy_manifest import PrivacyManifest
 from haylen.platforms.apple.property_lists import PropertyLists
@@ -98,7 +99,7 @@ class ApplePropertyListsTest:
             apple.prepare(app)
 
     def test_the_entitlements_of_plugins_and_the_app_sign_the_app(self, apple):
-        app = apple.app({"plugins": {"groups": {}}, "platforms": {"macos": {"entitlements": {"com.apple.security.network.client": True}}}})
+        app = apple.app({"plugins": {"groups": {}}, "platforms": {"apple": {"team": "ABCDE12345"}, "macos": {"entitlements": {"com.apple.security.network.client": True}}}})
         values = {"com.apple.security.application-groups": ["group.$(HAYLEN_BUNDLE_IDENTIFIER)"]}
         apple.plugin(app, "groups", {"platforms": ["macos"], "contributions": [{"type": "apple.entitlements", "platforms": ["macos"], "values": values}]})
         prepared = apple.prepare(app, "macos")
@@ -107,11 +108,11 @@ class ApplePropertyListsTest:
         assert not (apple.prepare(apple.app({}, "plain"), "macos").folders.project / AppleProject.ENTITLEMENTS).exists()
 
     def test_the_app_groups_of_the_storage_join_the_application_groups_of_the_plugins(self, apple):
-        app = apple.app({"storage": {"appGroups": ["group.com.example.notes"]}, "plugins": {"groups": {}}})
-        values = {AppleProject.APPLICATION_GROUPS: ["group.com.example.notes", "group.com.example.shared"]}
+        app = apple.app({"storage": {"appGroups": ["group.com.example.notes"]}, "plugins": {"groups": {}}, "platforms": {"apple": {"team": "ABCDE12345"}}})
+        values = {AppleSigning.APPLICATION_GROUPS: ["group.com.example.notes", "group.com.example.shared"]}
         apple.plugin(app, "groups", {"platforms": ["macos"], "contributions": [{"type": "apple.entitlements", "platforms": ["macos"], "values": values}]})
         prepared = apple.prepare(app, "macos")
-        assert AppleFixture.plist(prepared, AppleProject.ENTITLEMENTS) == {AppleProject.APPLICATION_GROUPS: ["group.com.example.notes", "group.com.example.shared"]}
+        assert AppleFixture.plist(prepared, AppleProject.ENTITLEMENTS) == {AppleSigning.APPLICATION_GROUPS: ["group.com.example.notes", "group.com.example.shared"]}
 
     def test_the_reasons_of_an_api_type_join_one_entry(self):
         engine = {"NSPrivacyAccessedAPITypes": [{"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPITypeReasons": ["C617.1"]}]}

@@ -282,11 +282,24 @@ local shared = storage.shared('group.com.example.notes')
 shared:writeJson('widget/today.json', {title = 'Buy bread', done = false})
 ```
 
+macOS keeps the app groups from an app that no development team signed. The call then fails with the code `unsupported`, whose `data.missing` lists what the project lacks, as the [requirements](../platform/plugins.md#requirements) of plugins do. So an app that also runs without a team asks before it relies on the group:
+
+```lua
+local storage = require('haylen.storage')
+
+local opened, shared = pcall(storage.shared, 'group.com.example.notes')
+if not opened and shared.code == 'unsupported' then
+    print(shared.message, shared.data.missing[1].name)
+end
+```
+
+In C++, the same failure is a `storage::SharedStorageError` of `StoragePlugin::getSharedStorage`.
+
 Each platform keeps the files of a group in its own place, which the service `haylen.storage.SharedContainer` of the runtime answers.
 
 | Platform | Folder of a group | Who shares it |
 | --- | --- | --- |
-| Apple platforms | The container of the application group, which the system answers for a group of `com.apple.security.application-groups` of the entitlements. The Apple backend adds the groups of `storage.appGroups` there, and an app extension of a plugin lists the same groups in its own entitlements. | The apps and the extensions whose entitlements and signing profiles hold the group. |
+| Apple platforms | The container of the application group, which the system answers for a group of `com.apple.security.application-groups` of the entitlements. The Apple backend adds the groups of `storage.appGroups` there, and an app extension of a plugin lists the same groups in its own entitlements. | The apps and the extensions whose entitlements and signing profiles hold the group. A Mac app needs the [signature of a team](../tools/distribution.md#signing-on-this-mac) for a group. |
 | Android | The folder `app_groups/<group>` beside the files of the app, the folder of `Context.getDir("groups")`. | The app with its own widgets, services and other components, since Android shares no private files between apps. |
 | Windows | The folder `AppGroups\<group>` of `%LOCALAPPDATA%`. | Every app of the user that lists the group. |
 | Linux | The folder `app-groups/<group>` of the data folder of the user, `$XDG_DATA_HOME` or `~/.local/share`. | Every app of the user that lists the group. |
@@ -445,7 +458,7 @@ Plugins of every language reach the storage through the services of the [plugin 
 | `haylen.storage.SettingsSections` | Adds a section of the settings, an object of the interface `haylen.storage.SettingsSection` with its `capture` and `apply`, under a key of the preferences and an owner, and captures or applies every section. The section ends with its owner or with `remove`, and it runs with the sections of the subsystems of the engine. |
 | `haylen.storage.ResumeStore` | Keeps the resume state of a named section, such as `app`, which `storage.setResumeState` keeps, and `navigation`, which the router of `haylen.ui` keeps, and returns what the run before left with its age. The built-in store writes each section to `resume/<section>.json` of the storage folder. |
 | `haylen.storage.SaveBackends` | Adds a save backend, an object of the interface `haylen.storage.SaveBackend`, under a name with the id of its plugin in front and an owner, and finds one by its name, as [Copies on other devices](#copies-on-other-devices) describes. |
-| `haylen.storage.SharedContainer` | Answers the folder of an app group, which the runtime of every platform provides as [App groups](#app-groups) describes, or `denied` with the sentence of what the app lacks. |
+| `haylen.storage.SharedContainer` | Answers the folder of an app group, which the runtime of every platform provides as [App groups](#app-groups) describes, or `denied` with the sentence of what the app lacks. Its `getAccess` tells beforehand whether the project of the app has what the platform asks for a group, with the list of what is missing. |
 
 A plugin replaces the resume store when it provides `haylen.storage.ResumeStore` and the app chooses it, such as one that keeps the state in the storage of a platform. The scripts and the navigation then keep their state there, and the storage folder holds no file of it.
 

@@ -1,5 +1,7 @@
+import dataclasses
 import functools
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.build_error import BuildError
@@ -19,6 +21,7 @@ from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prebuild_request import PrebuildRequest
 from haylen.model.prebuilt_library import PrebuiltLibrary
+from haylen.model.preparation_state import PreparationState
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.product_component import ProductComponent
 from haylen.model.product_folders import ProductFolders
@@ -39,6 +42,7 @@ from haylen.platforms.apple.apple_packages import ApplePackages
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_prebuild import ApplePrebuild
 from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.apple_ui_tests import AppleUiTests
 from haylen.platforms.apple.apple_verifier import AppleVerifier
 from haylen.platforms.apple.background_asset_packs import BackgroundAssetPacks
@@ -102,7 +106,10 @@ class AppleBackend(PlatformBackend):
         ToolchainRequirements.check(product.primary, AppleContributions.toolchain(self.context))
         project = AppleProject(self.context, product, target, folders)
         preparation = Preparation(self.context, product, folders, AppleBackend.NAME, AppleBackend.VERSION, AppleProject.TEMPLATE)
-        current = product.configuration is Configuration.DEBUG and preparation.is_current()
+        # The team may come from the environment, which is no input of the product, and it decides how the project signs.
+        team = {"team": project.signing.known_team() or ""}
+        preparation.state = dataclasses.replace(preparation.state, extra=MappingProxyType(team))
+        current = product.configuration is Configuration.DEBUG and preparation.is_current() and PreparationState.read(folders).extra == team
         if current and (project.xcode_project / "project.pbxproj").is_file():
             return preparation.unchanged(project.xcode_project)
         prepared = preparation.finish(project.generate(), project.xcode_project)
@@ -131,9 +138,10 @@ class AppleBackend(PlatformBackend):
             *AppleBuildSettings.machine(PrefixMaps.of(product, prepared.folders), prepared.folders.build, product.configuration),
             "build",
         ]
-        if target.device:
-            project = AppleProject(self.context, product, target, prepared.folders)
-            project.provisioning().run(command, project.team())
+        signing = AppleSigning(self.context, product.primary, target)
+        signing.report()
+        if target.device or signing.signs_mac_with_team():
+            signing.provisioning().run(command, signing.team(), signing.without_team())
         else:
             self.context.process.run(command)
 

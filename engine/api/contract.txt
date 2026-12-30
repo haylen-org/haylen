@@ -18959,6 +18959,13 @@ haylen.storage.SettingsSections function remove on frame parameter 1 section han
 haylen.storage.SettingsSections function remove on frame parameter 1 section handle<SettingsSection> required
 haylen.storage.SettingsSections function remove on frame required
 haylen.storage.SettingsSections service registry
+haylen.storage.SharedContainer function getAccess on frame
+haylen.storage.SharedContainer function getAccess on frame error invalid
+haylen.storage.SharedContainer function getAccess on frame error unsupported
+haylen.storage.SharedContainer function getAccess on frame parameter 1 group string
+haylen.storage.SharedContainer function getAccess on frame parameter 1 group string required
+haylen.storage.SharedContainer function getAccess on frame returns struct<platform.Answer>
+haylen.storage.SharedContainer function getAccess on frame returns struct<platform.Answer> required
 haylen.storage.SharedContainer function getFolder on frame
 haylen.storage.SharedContainer function getFolder on frame error denied
 haylen.storage.SharedContainer function getFolder on frame error failed

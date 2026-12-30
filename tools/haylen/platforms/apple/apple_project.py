@@ -34,6 +34,7 @@ from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
 from haylen.platforms.apple.apple_product_files import AppleProductFiles
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.immersive_spaces import ImmersiveSpaces
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.ios_devices import IosDevices
@@ -42,7 +43,6 @@ from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.splash_catalog import SplashCatalog
 from haylen.platforms.apple.watch_app import WatchApp
 from haylen.platforms.apple.xcode_target import XcodeTarget
-from haylen.toolchains.xcode_provisioning import XcodeProvisioning
 from haylen.toolchains.xcodegen import XcodeGen
 
 
@@ -55,7 +55,6 @@ class AppleProject:
     CONFIG = "App.xcconfig"
     INFO_PLIST = "Info.plist"
     ENTITLEMENTS = "App.entitlements"
-    APPLICATION_GROUPS = "com.apple.security.application-groups"
 
     # The targets whose apps open the files of the person where they lie, as every app of the Mac does.
     OPENS_IN_PLACE = ("macos", "catalyst")
@@ -92,6 +91,7 @@ class AppleProject:
         self.sdk = product.primary.sdk
         self.tree = GeneratedTree(folders.project)
         self.product_files = AppleProductFiles(context, product, target, self.tree)
+        self.signing = AppleSigning(context, self.project, target)
 
     @property
     def xcode_project(self) -> Path:
@@ -124,11 +124,11 @@ class AppleProject:
         statics = {library.name: library.symbols for library in native.statics}
         self.tree.write_bytes(LinkedLibraryList.FILE, LinkedLibraryList.source(statics).encode("utf-8"))
         self.tree.write_bytes(EnginePartList.FILE, EnginePartList.source(self.project.engine_parts, self.project.built_in_plugins, self.project.app).encode("utf-8"))
-        extensions = dict(AppExtension.target(self.tree, extension, self.target, self.signing()) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
+        extensions = dict(AppExtension.target(self.tree, extension, self.target, self.signing) for extension in self.project.of_type(AppleContributions.APP_EXTENSION))
         companions = self.project.of_type(CoreContributions.COMPANION_APP)
         if companions:
             icon = WatchApp.phone_icon(files, self.product.app)
-            extensions |= WatchApp(self.tree, companions[0], self.product.app, self.app_groups(), self.signing(), self.in_project(AppleProject.CONFIG), icon).targets()
+            extensions |= WatchApp(self.tree, companions[0], self.product.app, self.app_groups(), self.signing.settings(), self.in_project(AppleProject.CONFIG), icon).targets()
         self.tree.write_bytes(AppleProject.CONFIG, self.xcconfig().encode("utf-8"))
         spec = self.spec(entitlements, native, extensions, clip)
         header = f"# Written by the Apple backend for XcodeGen {XcodeGen.VERSION} from `haylen.json`, the plugins of the app and the engine SDK.\n"
@@ -289,9 +289,10 @@ class AppleProject:
         return classes
 
     def write_entitlements(self, clip: AppClip | None) -> bool:
-        """Writes the entitlements that the plugins and the app contribute, with the application groups of `storage.appGroups` and the App Clip of the app, and returns whether the app has any."""
+        """Writes the entitlements that the plugins and the app contribute, with the application groups of `storage.appGroups` and the App Clip of the app, without those that its signing leaves out, and returns whether the app has any."""
         named = [clip.app_entitlements()] if clip is not None else []
         joined = PropertyLists.join([*self.app_groups(), *named, *self.contributed(AppleContributions.ENTITLEMENTS)], f'the entitlements of "{self.target.name}"')
+        joined = self.signing.kept(joined)
         if not joined:
             return False
         self.tree.write_bytes(AppleProject.ENTITLEMENTS, PropertyLists.dumps(joined))
@@ -300,7 +301,7 @@ class AppleProject:
     def app_groups(self) -> list[tuple[str, Mapping[str, object]]]:
         """The layer of the entitlements of the app, its App Clip and its watch app with the application groups of `storage.appGroups`, none for an app without groups."""
         groups = self.product.app.app_groups
-        return [(f'"storage.appGroups" at `{self.product.app.origin}`', {AppleProject.APPLICATION_GROUPS: list(groups)})] if groups else []
+        return [(f'"storage.appGroups" at `{self.product.app.origin}`', {AppleSigning.APPLICATION_GROUPS: list(groups)})] if groups else []
 
     def write_privacy(self) -> None:
         engine = (f"the engine SDK `{Repository.shown(self.sdk.manifest.folder)}`", PropertyLists.read(self.sdk.file(AppleSdkFiles.PRIVACY)))
@@ -383,17 +384,8 @@ class AppleProject:
             # The scripts of plugins read files of the build that the sandbox of scripts would need listed one by one.
             settings["ENABLE_USER_SCRIPT_SANDBOXING"] = "NO"
 
-        settings |= self.signing()
-        return AppleBuildSettings.join(settings, self.owned_settings(settings, entitlements), self.given_settings(), self.product.app.origin)
-
-    def signing(self) -> dict[str, str]:
-        """The settings that sign the app, its App Clip, its watch app and its app extensions: automatically with the team of the app on devices, and ad hoc on simulators and this Mac."""
-        if self.target.device:
-            return {"CODE_SIGN_STYLE": "Automatic", "DEVELOPMENT_TEAM": self.team()}
-        return {"CODE_SIGN_IDENTITY": "-"}
-
-    def given_settings(self) -> dict[str, object]:
-        return dict(Frozen.thaw(self.project.setting(AppleContributions.APPLE_SECTION, "buildSettings", {})))
+        settings |= self.signing.settings()
+        return AppleBuildSettings.join(settings, self.owned_settings(settings, entitlements), self.signing.given_settings(), self.product.app.origin)
 
     def owned_settings(self, settings: Mapping[str, object], entitlements: bool) -> dict[str, AppleBuildSettings.Owned]:
         """The settings whose values another owner settles, with their values and owners, which a setting of the app may repeat but not contradict."""
@@ -419,7 +411,7 @@ class AppleProject:
                 self.in_project(AppleProject.ENTITLEMENTS) if entitlements else "", 'the entitlements that join the plugins and the "entitlements" of the app'
             ),
         }
-        team = self.named_team()
+        team = self.signing.named_team()
         if team is not None:
             owned["DEVELOPMENT_TEAM"] = AppleBuildSettings.Owned(team, f'"platforms.apple.team" of `{app.origin}`')
         return owned
@@ -428,24 +420,6 @@ class AppleProject:
         if self.target.folder == "ios":
             return f'"platforms.ios.devices" of `{self.product.app.origin}`'
         return f'the target "{self.target.name}"'
-
-    def named_team(self) -> str | None:
-        team = self.project.setting(AppleContributions.APPLE_SECTION, "team")
-        return str(team) if team else None
-
-    def team(self) -> str:
-        """The development team that signs the apps of devices: the `team` of the `apple` section of `haylen.json`, or the `DEVELOPMENT_TEAM` of its `buildSettings`, or else the team of this machine that the variable `HAYLEN_APPLE_TEAM` names, such as in continuous integration."""
-        team = self.named_team() or self.given_settings().get("DEVELOPMENT_TEAM") or self.context.environment.get("HAYLEN_APPLE_TEAM")
-        if not team:
-            raise InvalidManifestError(
-                f'The apps of "{self.target.name}" are signed with a development team. Name it in "platforms.apple.team" of `{self.product.app.origin}`, or in the variable "HAYLEN_APPLE_TEAM".',
-                origin=self.product.app.origin,
-            )
-        return str(team)
-
-    def provisioning(self) -> XcodeProvisioning:
-        """What Xcode may change in the account of the team while it signs the app, which the `provisioning` of the `apple` section of `haylen.json` and the environment choose."""
-        return XcodeProvisioning(self.context, self.project.setting(AppleContributions.APPLE_SECTION, "provisioning"))
 
     def sources(self, package: str, info_plist: str, entitlements: str | None) -> list[dict]:
         """The sources of the app or its App Clip, which compile the same code and carry the package, the Info.plist and the entitlements that the project names for each."""

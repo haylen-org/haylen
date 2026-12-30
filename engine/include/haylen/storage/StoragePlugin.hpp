@@ -54,7 +54,7 @@ class StoragePlugin final : public core::Plugin {
     // The app groups that `storage.appGroups` of `haylen.json` lists.
     [[nodiscard]] std::span<const std::string> getAppGroups() const noexcept;
 
-    // The storage of the files that the app shares with the other apps and the extensions of an app group, such as a widget. Throws `std::invalid_argument` for a group that `storage.appGroups` does not list, and `std::runtime_error` with the sentence of the platform where it keeps the group from the app, such as an Apple app whose entitlements leave the group out.
+    // The storage of the files that the app shares with the other apps and the extensions of an app group, such as a widget. Throws `std::invalid_argument` for a group that `storage.appGroups` does not list, `SharedStorageError` with what is missing where the project of the app lacks what the platform asks for the group, such as a Mac app without a development team, and `std::runtime_error` with the sentence of the platform where it keeps the group from the app for any other reason.
     [[nodiscard]] UserStorage& getSharedStorage(std::string_view group);
 
   private:
