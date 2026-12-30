@@ -107,6 +107,15 @@ class PlayerBackendTest:
         assert command[3:7] == ["--plugins", str(listed), "--licenses", str(prepared.folders.project / "licenses")]
         assert command[-3:] == ["--", "--test", "PLG-030"]
 
+    def test_a_library_that_the_project_of_a_part_puts_beside_its_own_goes_with_it(self, tmp_path):
+        output, folder = tmp_path / "out", tmp_path / "plugins"
+        output.mkdir()
+        folder.mkdir()
+        for name in ("libhaylen-plugin-camera.so", "libcamera-sdk.so", "camera.a"):
+            (output / name).touch()
+        HostEngineParts.copy_companions(output / "libhaylen-plugin-camera.so", folder)
+        assert [path.name for path in folder.iterdir()] == ["libcamera-sdk.so"]
+
     def test_the_binaries_and_files_of_a_plugin_lie_beside_the_engine_parts_that_the_player_loads(self, fixture: DesktopFixture, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(player_backend, "RunningApp", PlayerBackendTest.RecordedRun)
         PlayerBackendTest.RecordedRun.commands = []
