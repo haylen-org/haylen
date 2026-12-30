@@ -1,6 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -8,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <thread>
 #include <utility>
@@ -51,7 +51,9 @@ class OutputRestTest : public MixerFixture {
                 owner.running = true;
             }
 
+            // As the contract of a playback asks, no period is being read once the stop returns.
             void stop() noexcept override {
+                const std::scoped_lock lock(owner.reading);
                 owner.running = false;
             }
 
@@ -86,14 +88,20 @@ class OutputRestTest : public MixerFixture {
             return 0;
         }
 
-        // Plays a period and returns its samples.
+        // Plays a period and returns its samples, or nothing once the playback stopped.
         [[nodiscard]] std::vector<float> play() {
+            const std::scoped_lock lock(reading);
+            if (!running) {
+                return {};
+            }
+
             const std::span<const std::byte> bytes = mix.render(kPeriod);
             const auto* const samples = reinterpret_cast<const float*>(bytes.data());
             return {samples, samples + bytes.size() / sizeof(float)};
         }
 
         MixClient mix;
+        std::mutex reading;
         std::atomic<bool> running = false;
         std::atomic<bool> locked = false;
         std::atomic<bool> rests = true;
@@ -167,15 +175,7 @@ TEST_F(OutputRestTest, RestsWhileNothingPlaysAndPlaysTheNextSoundWhole) {
     ASSERT_TRUE(waitFor([this] { return output.running.load(); }));
     EXPECT_EQ(output.starts, 2);
     quiet->update(kFrameSeconds);
-
-    // An output that just started may ask for a block before the mix is ready, which is silent and takes nothing from the sound.
-    std::vector<float> first;
-    // clang-format off
-    ASSERT_TRUE(waitFor([&] {
-        first = output.play();
-        return std::ranges::any_of(first, [](float sample) { return sample != 0.0F; });
-    }));
-    // clang-format on
+    const std::vector<float> first = output.play();
     ASSERT_EQ(first.size(), std::size_t{kPeriod} * 2U);
     EXPECT_EQ(std::lround(first[0] * 32768.0F), 1);
     EXPECT_EQ(std::lround(first[2] * 32768.0F), 2);
