@@ -223,7 +223,7 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
         const std::optional<PointerState::Press>& press = region->getState().getPress();
         const bool pans = press && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
         if (pans && !press->isHeld() && !press->cancelled && presentation.dragging) {
-            presentation.drag(presentation.dragStart + getDragDistance(drag, press->position - press->origin));
+            presentation.drag(presentation.dragStart + getDragDistance(drag, press->getDragTravel()));
             requests.released = presentation.weak_from_this();
             requests.speed = getDragDistance(drag, press->flick.value_or(backend.getPointer().getVelocity()));
             return;
@@ -237,7 +237,7 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
             presentation.dragStart = presentation.offset;
         }
 
-        presentation.drag(presentation.dragStart + getDragDistance(drag, press->position - press->origin));
+        presentation.drag(presentation.dragStart + getDragDistance(drag, press->getDragTravel()));
         return;
     }
 

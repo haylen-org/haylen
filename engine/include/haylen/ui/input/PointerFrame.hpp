@@ -125,6 +125,9 @@ class PointerFrame final {
     // The travel of the left button to the newest place of the pointer, also in the frame in which a finger landed, which an area that scrolls follows.
     [[nodiscard]] math::Vec2 getLatestTravel() const noexcept;
 
+    // How far from its newest place a drag finds the pointer that holds the left button in a frame that shows at a `refresh`, as `VelocityTracker::findDragOffset` tells.
+    [[nodiscard]] math::Vec2 getDragOffset(double refresh) const noexcept;
+
     // The newest place of the pointer that the frame took, or nothing while it is away.
     [[nodiscard]] std::optional<math::Vec2> getLatestPosition() const noexcept {
         return latest;

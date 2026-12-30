@@ -75,7 +75,7 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
     followPage(count);
     const math::Rect2D area = getPageArea(context, bounds);
 
-    // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. A drag over the pages follows the finger, also once the carousel takes a finger that went down on the content of a page and travelled along the pages, and a flick or a release past a fifth of the width turns the page.
+    // The swipe takes the area of the pages under their content, the arrows and the dots, which win the pointer over it. The pages follow the mouse that drags them, and a finger once it travelled past the slop along them, from there on, wherever it went down, and a flick or a release past a fifth of the width turns the page.
     const bool swipeNavigable = !indicators;
 
     const Widgets::Interaction swipe = Widgets::interact(context, area, 0.0F, "##swipe", swipeNavigable);
@@ -90,9 +90,11 @@ void Carousel::render(Context& context, const math::Rect2D& bounds) {
 
     int target = page;
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    const bool sliding = press && press->isHeld() && (press->part == swipe.id || press->won == GestureArena::Gesture::ScrollHorizontal);
+    const bool scrolls = press && press->won == GestureArena::Gesture::ScrollHorizontal;
+    const bool sliding = press && press->isHeld() && (press->part == swipe.id || scrolls);
     if (sliding) {
-        dragged = press->position.x - press->start.x;
+        const float grabbed = press->fingerLike ? 0.0F : press->position.x - press->start.x;
+        dragged = scrolls ? press->getDragTravel().x : grabbed;
         waited = 0.0F;
     } else if (dragged != 0.0F) {
         const bool cancelled = press && press->cancelled;

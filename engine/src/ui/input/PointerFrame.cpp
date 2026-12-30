@@ -28,6 +28,10 @@ math::Vec2 PointerFrame::getLatestTravel() const noexcept {
     return (left.down || left.lifted) && latest ? *latest - left.start : math::Vec2{};
 }
 
+math::Vec2 PointerFrame::getDragOffset(double refresh) const noexcept {
+    return isDown() ? tracker.findDragOffset(refresh) : math::Vec2{};
+}
+
 bool PointerFrame::isDragging(input::MouseButton button, float distance) const noexcept {
     const Button& state = getButton(button);
     return state.down && state.travelSquared >= distance * distance;

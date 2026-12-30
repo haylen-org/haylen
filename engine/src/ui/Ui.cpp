@@ -484,6 +484,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const platform::SystemInfo& info = engine.getSystem().getInfo();
     const float slopPoints = ui::GestureArena::chooseSlop(info.touchSlop);
     backend->setTouch(ui::FlingLimits::choose(info), slopPoints);
+    backend->setRefresh(platform::InputClock::toSeconds(engine.getClock().getRefreshTime()));
     if (settings.highContrast != shownHighContrast || settings.reducedTransparency != shownOpaque || forced != shownForcedColors) {
         applyTheme({.highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .forcedColors = forced}, {});
     }

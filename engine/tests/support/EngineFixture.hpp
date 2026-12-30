@@ -105,6 +105,11 @@ class EngineFixture {
     [[nodiscard]] TestDevice& device() noexcept {
         return headlessDevice;
     }
+
+    // Whether each frame tells the refresh of the display that it shows at, as a platform does that hands the touches at times of their own.
+    void setTellingRefresh(bool value) noexcept {
+        tellsRefresh = value;
+    }
     [[nodiscard]] io::MemoryPackage& package() noexcept {
         return *memoryPackage;
     }
@@ -175,6 +180,7 @@ class EngineFixture {
     std::unique_ptr<core::Application> firstApplication;
     ApplicationMaker makeApplication;
     bool development = false;
+    bool tellsRefresh = false;
     int launches = 0;
 
     // The moment of the input, which moves with the frames of the fixture, so the times that the engine measures between inputs and frames never depend on how fast the machine plays them.

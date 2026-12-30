@@ -260,6 +260,11 @@ void EngineFixture::play(double seconds) {
     }
 
     advanceInput(seconds);
+    if (tellsRefresh) {
+        platform::Player::frame(seconds, inputTime);
+        return;
+    }
+
     process->getEmbedding().frame(seconds);
 }
 

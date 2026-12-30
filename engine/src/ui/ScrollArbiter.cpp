@@ -458,7 +458,7 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     }
 
     if (held) {
-        press = follow(*held, heldTracker.getVelocity());
+        press = follow(*held, heldTracker.getVelocity(), heldTracker.findDragOffset(refresh));
         return;
     }
 
@@ -475,15 +475,15 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     }
 
     const bool began = frame.hasBegun();
-    const math::Vec2 travel = frame.getLatestTravel();
+    const math::Vec2 travel = frame.getLatestTravel() + frame.getDragOffset(refresh);
     const math::Vec2 motion = down ? travel - (began ? math::Vec2{} : previous.travel) : math::Vec2{};
     const math::Vec2 velocity = down ? frame.getVelocity() : math::Vec2{};
     press = {.start = frame.getButton().start, .travel = travel, .motion = motion, .velocity = velocity, .began = began, .down = down, .touch = frame.isFingerLike()};
 }
 
-ScrollArbiter::Press ScrollArbiter::follow(HeldFinger& finger, math::Vec2 velocity) noexcept {
+ScrollArbiter::Press ScrollArbiter::follow(HeldFinger& finger, math::Vec2 velocity, math::Vec2 offset) noexcept {
     const math::Vec2 motion = finger.position - std::exchange(finger.previous, finger.position);
-    return {.start = finger.start, .travel = finger.position - finger.start, .motion = motion, .velocity = velocity, .began = std::exchange(finger.began, false), .down = true, .touch = true};
+    return {.start = finger.start, .travel = finger.position + offset - finger.start, .motion = motion, .velocity = velocity, .began = std::exchange(finger.began, false), .down = true, .touch = true};
 }
 
 ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered) {

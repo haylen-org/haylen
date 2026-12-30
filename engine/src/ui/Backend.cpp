@@ -412,6 +412,11 @@ std::bitset<NavigationInput::kActionCount> Backend::findUpActions(const input::I
     return up;
 }
 
+void Backend::setRefresh(double seconds) noexcept {
+    refresh = seconds;
+    scrollArbiter->setRefresh(seconds);
+}
+
 void Backend::setTouch(const FlingLimits& flings, float slopPoints) noexcept {
     flingLimits = flings;
     scrollArbiter->setSlop(slopPoints);

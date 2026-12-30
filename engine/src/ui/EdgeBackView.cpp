@@ -44,7 +44,7 @@ void EdgeBackView::follow(NavigationStack& stack, float width, float side) {
     const bool dragged = stack.change && stack.change->dragged;
     if (won && press->isHeld()) {
         backend.getScrollArbiter().withholdPress();
-        const float travel = (press->position.x - press->origin.x) * side;
+        const float travel = press->getDragTravel().x * side;
         if (!std::exchange(stack.edgeAsked, true)) {
             request = Request{.stack = stack.weak_from_this(), .kind = Request::Kind::Begin};
         } else if (dragged) {

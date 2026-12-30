@@ -20,6 +20,7 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
     case Kind::Move:
         if (Press* moved = findPress(event); moved != nullptr && moved->down) {
             moved->position = event.position;
+            moved->dragOffset = {};
             moved->over = part;
         }
 
@@ -31,6 +32,7 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
             return;
         }
 
+        ended->dragOffset = {};
         if (event.kind == Kind::Up) {
             ended->position = event.position;
             ended->over = part;
@@ -87,6 +89,12 @@ void PointerState::win(GestureArena::Gesture gesture) noexcept {
 void PointerState::setDragOrigin(math::Vec2 origin) noexcept {
     if (press && press->down) {
         press->origin = origin;
+    }
+}
+
+void PointerState::setDragOffset(math::Vec2 offset) noexcept {
+    if (press && press->down) {
+        press->dragOffset = offset;
     }
 }
 

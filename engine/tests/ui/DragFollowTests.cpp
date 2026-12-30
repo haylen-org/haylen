@@ -21,6 +21,7 @@
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/ScrollArbiter.hpp"
@@ -167,6 +168,26 @@ TEST_F(DragFollowTest, AListFollowsAFingerThatTurnsBackOverItsStart) {
     frames(kSettleFrames);
 }
 
+// A platform that hands the touches as they come, at times of their own, tells when a frame shows, and the rows then take equal steps under a steady finger, however many touches each frame got.
+TEST_F(DragFollowTest, AListTakesEvenStepsUnderTouchesAtTimesOfTheirOwn) {
+    for (const Screen& screen : {Screen{"90", {1.0 / 90.0}}, Screen{"120", {1.0 / 120.0}}, Screen{"120 in whole milliseconds", {0.008, 0.009, 0.008}}}) {
+        SCOPED_TRACE("On a screen of " + screen.name);
+        auto gui = mountList(R"({"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60})");
+        const Collection& list = gui->getCollection("list");
+        const math::Vec2 from = getBounds(*gui, "list").getCenter() + math::Vec2{0.0F, 350.0F};
+        getFixture().setTellingRefresh(true);
+        const std::vector<Step> steps = drag(from, {0.0F, -1200.0F}, screen, 24, [&list] { return static_cast<float>(list.getScrollOffset()); });
+        getFixture().setTellingRefresh(false);
+        for (std::size_t frame = 3; frame < steps.size(); ++frame) {
+            EXPECT_NEAR(steps[frame].content - steps[frame - 1].content, 1200.0F / 60.0F, 1.6F) << "in frame " << frame + 1;
+        }
+
+        lift();
+        getUi().unmount(*gui);
+        frames(2);
+    }
+}
+
 // A finger that starts on a button lets it go without a click, and one that starts in a field scrolls the page around it, each from the frame that passes the slop.
 TEST_F(DragFollowTest, APageFollowsAFingerThatStartsOnAControl) {
     for (const std::string& child : {R"({"kind": "button", "id": "target", "text": "Go", "width": 500, "height": 200})", R"({"kind": "textField", "id": "target", "width": 500, "height": 200})", R"({"kind": "label", "id": "target", "text": "Text", "width": 500, "height": 200})"}) {
@@ -177,6 +198,37 @@ TEST_F(DragFollowTest, APageFollowsAFingerThatStartsOnAControl) {
         lift();
         EXPECT_EQ(countEvents("target:click"), 0U);
         EXPECT_FALSE(getUi().getBackend().isEditingText());
+        getUi().unmount(*gui);
+        frames(2);
+    }
+}
+
+// The pages of a carousel follow a finger from the end of the slop on, on the page itself, on a control in it and on the arrow over it, and stay under one that scrolls the page around the carousel.
+TEST_F(DragFollowTest, ACarouselFollowsAFingerFromTheEndOfTheSlop) {
+    const Screen screen{"120", {1.0 / 120.0}};
+    for (const std::string& start : {"p1", "press", "arrow"}) {
+        SCOPED_TRACE("The finger starts on " + start);
+        auto gui = mountPage(R"({"kind": "carousel", "id": "target", "page": 2, "indicators": false, "width": 500, "height": 200, "children": [{"kind": "label", "text": "First"}, {"kind": "column", "id": "p1", "alignItems": "center", "children": [{"kind": "label", "text": "Second"}, {"kind": "button", "id": "press", "text": "Go"}]}, {"kind": "label", "text": "Third"}]})");
+        frames(2 * kSettleFrames);
+        const math::Rect2D pages = getBounds(*gui, "target");
+        const float inset = getMetric(Theme::Metric::ItemSpacing) + getMetric(Theme::Metric::ControlHeight) * 0.4F;
+        const math::Vec2 from = start == "arrow" ? math::Vec2{pages.getRight() - inset, pages.getCenter().y} : getBounds(*gui, start).getCenter();
+        const auto readPages = [this, &gui] { return getBounds(*gui, "press").x; };
+        const float before = readPages();
+        for (const Step& step : drag(from, {0.0F, -600.0F}, screen, 8, readPages)) {
+            EXPECT_EQ(step.content, 0.0F);
+        }
+
+        lift();
+        getUi().unmount(*gui);
+        frames(2);
+
+        gui = mountPage(R"({"kind": "carousel", "id": "target", "page": 2, "indicators": false, "width": 500, "height": 200, "children": [{"kind": "label", "text": "First"}, {"kind": "column", "id": "p1", "alignItems": "center", "children": [{"kind": "label", "text": "Second"}, {"kind": "button", "id": "press", "text": "Go"}]}, {"kind": "label", "text": "Third"}]})");
+        frames(2 * kSettleFrames);
+        EXPECT_EQ(readPages(), before);
+        expectFollows(drag(from, {-600.0F, 0.0F}, screen, 8, readPages));
+        lift();
+        EXPECT_EQ(countEvents("press:click"), 0U);
         getUi().unmount(*gui);
         frames(2);
     }

@@ -305,6 +305,7 @@ haylen::ui::PointerFrame::clear() -> void
 haylen::ui::PointerFrame::getButton(input::MouseButton) -> const Button & const
 haylen::ui::PointerFrame::getButton(input::MouseButton) -> const Button & const default 1 input :: MouseButton :: Left
 haylen::ui::PointerFrame::getDevice() -> PointerEvent::Device const
+haylen::ui::PointerFrame::getDragOffset(double) -> math::Vec2 const
 haylen::ui::PointerFrame::getHandover() -> math::Vec2 const
 haylen::ui::PointerFrame::getLastPosition() -> math::Vec2 const
 haylen::ui::PointerFrame::getLatestPosition() -> std::optional<math::Vec2> const
@@ -358,10 +359,13 @@ haylen::ui::PointerState::Press::device field PointerEvent::Device
 haylen::ui::PointerState::Press::device field PointerEvent::Device default PointerEvent :: Device :: Mouse
 haylen::ui::PointerState::Press::down field bool
 haylen::ui::PointerState::Press::down field bool default true
+haylen::ui::PointerState::Press::dragOffset field math::Vec2
+haylen::ui::PointerState::Press::dragOffset field math::Vec2 default { }
 haylen::ui::PointerState::Press::fingerLike field bool
 haylen::ui::PointerState::Press::fingerLike field bool default false
 haylen::ui::PointerState::Press::flick field std::optional<math::Vec2>
 haylen::ui::PointerState::Press::flick field std::optional<math::Vec2> default { }
+haylen::ui::PointerState::Press::getDragTravel() -> math::Vec2 const
 haylen::ui::PointerState::Press::id field std::uint64_t
 haylen::ui::PointerState::Press::id field std::uint64_t default 0
 haylen::ui::PointerState::Press::inScroll field bool
@@ -406,6 +410,7 @@ haylen::ui::PointerState::kPressDelay field const double default 0.1
 haylen::ui::PointerState::kTapLook field const double
 haylen::ui::PointerState::kTapLook field const double default 0.064
 haylen::ui::PointerState::rest() -> void
+haylen::ui::PointerState::setDragOffset(math::Vec2) -> void
 haylen::ui::PointerState::setDragOrigin(math::Vec2) -> void
 haylen::ui::PointerState::setHoveredPart(std::uint32_t) -> void
 haylen::ui::PointerState::setOver(bool) -> void
@@ -434,6 +439,7 @@ haylen::ui::TextEvent::posted field bool default false
 haylen::ui::VelocityTracker class
 haylen::ui::VelocityTracker::add(double, math::Vec2) -> void
 haylen::ui::VelocityTracker::clear() -> void
+haylen::ui::VelocityTracker::findDragOffset(double) -> math::Vec2 const
 haylen::ui::VelocityTracker::getSettledVelocity(double) -> math::Vec2 const
 haylen::ui::VelocityTracker::getVelocity() -> math::Vec2 const
 haylen::ui::VelocityTracker::getVelocity(double) -> math::Vec2 const

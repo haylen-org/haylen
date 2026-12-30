@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <random>
+#include <string>
 #include <vector>
 
 #include "haylen/ui/input/VelocityTracker.hpp"
@@ -34,6 +35,7 @@ class VelocityTrackerTest : public ::testing::Test {
     math::Vec2 origin{100.0F, 200.0F};
     std::mt19937 random{17};
     VelocityTracker tracker;
+    math::Vec2 newest;
 };
 
 TEST_F(VelocityTrackerTest, MeasuresAConstantSpeedFromSamplesAtIrregularTimes) {
@@ -128,6 +130,38 @@ TEST_F(VelocityTrackerTest, StopsAFingerThatRestsBeforeItLifts) {
     tracker.clear();
     tracker.add(1.0, {});
     EXPECT_EQ(tracker.getVelocity().x, 0.0F);
+}
+
+// The frames of a display take equal steps of a steady finger, 5 milliseconds behind it, however the samples of the screen fall between them.
+TEST_F(VelocityTrackerTest, FindsASteadyFingerAtEvenStepsWhateverTheTimesOfItsSamples) {
+    for (const std::vector<double>& gaps : {std::vector<double>{1.0 / 90.0}, {1.0 / 120.0}, {1.0 / 240.0}, {0.008, 0.009, 0.008}}) {
+        SCOPED_TRACE("The first gap is " + std::to_string(gaps.front()));
+        tracker.clear();
+        double sample = 0.0;
+        std::size_t count = 0;
+        for (int frame = 1; frame <= 40; ++frame) {
+            const double refresh = frame / 60.0;
+            for (; sample <= refresh; sample += gaps[count++ % gaps.size()]) {
+                newest = {0.0F, static_cast<float>(1200.0 * sample)};
+                tracker.add(sample, newest);
+            }
+
+            EXPECT_NEAR((newest + tracker.findDragOffset(refresh)).y, 1200.0 * (refresh - 0.005), 0.8) << "in frame " << frame;
+        }
+    }
+}
+
+// Samples in step with the display, a finger that rests and samples too close or too far apart leave the drag at the newest place.
+TEST_F(VelocityTrackerTest, DragsToTheNewestPlaceWithoutSamplesToReadBetween) {
+    tracker.add(1.0, {0.0F, 0.0F});
+    tracker.add(1.01, {0.0F, 12.0F});
+    EXPECT_NE(tracker.findDragOffset(1.012).y, 0.0F);
+    EXPECT_EQ(tracker.findDragOffset(0.0), math::Vec2{});
+    EXPECT_EQ(tracker.findDragOffset(1.03), math::Vec2{});
+    tracker.add(1.011, {0.0F, 13.0F});
+    EXPECT_EQ(tracker.findDragOffset(1.017), math::Vec2{});
+    tracker.add(1.05, {0.0F, 30.0F});
+    EXPECT_EQ(tracker.findDragOffset(1.056), math::Vec2{});
 }
 
 } // namespace haylen::ui

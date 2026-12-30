@@ -28,6 +28,7 @@
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
+#include "haylen/ui/input/VelocityTracker.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 
@@ -200,6 +201,9 @@ class GuiLayer final : public Layer {
         bool swiping = false;
         std::optional<std::size_t> scrolled{};
 
+        // The places of a finger with the times that the system took them, for the drag of the node that it pressed.
+        VelocityTracker track{};
+
         // Whether another button of the pointer went down or up while a node holds the press of its first button.
         [[nodiscard]] bool isJoinedBy(const PointerEvent& event) const noexcept {
             return active && button != event.button && (!holder.isEmpty() || !pressed.isEmpty());
@@ -320,6 +324,9 @@ class GuiLayer final : public Layer {
 
     // Tells a target that it won the arena of the pointer of its press with a gesture, and the innermost target that the mouse or a pen hovers which of its parts it is over.
     void win(const Target& target, GestureArena::Gesture gesture, math::Vec2 origin);
+
+    // Tells the nodes that fingers press where their drags find those fingers in this frame.
+    void placeDrags();
 
     // Where the travel of a drag counts from as a pointer that travelled past the slop starts it.
     [[nodiscard]] math::Vec2 findDragOrigin(const Press& record) const noexcept;

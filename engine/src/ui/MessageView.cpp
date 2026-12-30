@@ -458,7 +458,7 @@ void MessageView::followSwipe(Message& message, float width) {
     if (press && press->isHeld()) {
         message.swiping = press->won == GestureArena::Gesture::PanHorizontal;
         if (message.swiping) {
-            message.swipe = press->position.x - press->origin.x;
+            message.swipe = press->getDragTravel().x;
         }
 
         return;

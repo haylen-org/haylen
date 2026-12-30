@@ -106,6 +106,12 @@ class Backend final {
     }
 
     // Takes what tells the moment that counts as now for the input, which is that of the engine for the UI of an app and `platform::InputClock::now` before.
+    // Takes the refresh of the display that the next frame shows at, in seconds of `platform::InputClock`, or 0 where the platform tells none, which places the drags of a finger whose samples come at times of their own.
+    void setRefresh(double seconds) noexcept;
+    [[nodiscard]] double getRefresh() const noexcept {
+        return refresh;
+    }
+
     void setInputClock(platform::InputClock::Source value) noexcept {
         inputClock = std::move(value);
     }
@@ -393,6 +399,7 @@ class Backend final {
     std::unique_ptr<TextSession> textSession;
     std::unique_ptr<ScrollArbiter> scrollArbiter;
     platform::InputClock::Source inputClock = &platform::InputClock::now;
+    double refresh = 0.0;
     std::unique_ptr<PointerQueue> pointerQueue;
     PointerFrame pointer;
     DrawListPlayer player;
