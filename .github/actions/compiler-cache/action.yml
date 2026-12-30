@@ -1,5 +1,5 @@
 name: Compiler cache
-description: Prints how many compiles of the job came from the compiler cache, how many compiled and why sccache could not cache the others, in the log and in the summary of the job, once sccache was installed. Ninja names every compile it starts, such as "Building CXX object", whether its object comes from the cache or from the compiler, so this step tells them apart.
+description: Prints how many compiles of the job came from the compiler cache, how many compiled and why sccache could not cache the others, in the log and in the summary of the job, once sccache was installed. Ninja names every compile it starts, such as "Building CXX object", whether its object comes from the cache or from the compiler, so this step tells them apart. On Linux it then compares the source that every object of the build trees names inside with its file name, and fails the job on an object of another source.
 
 runs:
   using: composite
@@ -8,3 +8,7 @@ runs:
       if: env.SCCACHE_PATH != ''
       shell: bash
       run: sccache --show-stats --stats-format json | python "$GITHUB_ACTION_PATH/report.py" | tee -a "$GITHUB_STEP_SUMMARY"
+    - name: Compare the objects with their sources
+      if: env.SCCACHE_PATH != '' && runner.os == 'Linux'
+      shell: bash
+      run: python "$GITHUB_ACTION_PATH/objects.py" build | tee -a "$GITHUB_STEP_SUMMARY"
