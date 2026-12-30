@@ -1,9 +1,11 @@
 #include "haylen/graphics/ShaderPipeline.hpp"
 
+#include <algorithm>
 #include <format>
 #include <span>
 #include <utility>
 
+#include "graphics/MemoryFailure.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/GpuObject.hpp"
@@ -27,10 +29,13 @@ gpu::Device::Pipeline ShaderPipeline::get(Device& device) {
     throwFailure();
     const gpu::Device::Pipeline kept = shader.findPipeline(key);
     if (kept.isValid() && device.getGpu().getPipelineState(kept) == gpu::Device::PipelineState::Ready) {
+        settle();
         return kept;
     }
 
-    return compile(device, nullptr);
+    const gpu::Device::Pipeline made = compile(device, nullptr);
+    settle();
+    return made;
 }
 
 // A pipeline that failed in the background compiles once more at once, since only that call says why it failed.
@@ -45,6 +50,10 @@ bool ShaderPipeline::advance(Device& device) {
     const gpu::Device::PipelineState progress = device.getGpu().getPipelineState(pipeline);
     if (progress == gpu::Device::PipelineState::Failed) {
         compile(device, nullptr);
+    }
+
+    if (progress != gpu::Device::PipelineState::Compiling) {
+        settle();
     }
 
     return progress != gpu::Device::PipelineState::Compiling;
@@ -62,14 +71,29 @@ gpu::Device::Pipeline ShaderPipeline::compile(Device& device, core::SerialQueue*
     } catch (...) {
         failure = std::current_exception();
         failedVersion = shader.getVersion();
+        retryCalls = MemoryFailure::matches(failure) ? std::clamp(retryCalls * 2, 1U, kMaxRetryCalls) : 0;
+        callsLeft = retryCalls;
         throw;
     }
 }
 
-void ShaderPipeline::throwFailure() const {
-    if (failure && failedVersion == shader.getVersion()) {
-        std::rethrow_exception(failure);
+void ShaderPipeline::throwFailure() {
+    if (!failure || failedVersion != shader.getVersion()) {
+        return;
     }
+
+    if (retryCalls != 0 && callsLeft == 0) {
+        failure = nullptr;
+        return;
+    }
+
+    callsLeft -= std::min(callsLeft, 1U);
+    std::rethrow_exception(failure);
+}
+
+void ShaderPipeline::settle() noexcept {
+    failure = nullptr;
+    retryCalls = 0;
 }
 
 } // namespace haylen::graphics

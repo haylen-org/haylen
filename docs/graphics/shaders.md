@@ -325,7 +325,7 @@ bool dispatchWhenReady(haylen::core::Engine& engine, const haylen::graphics::Com
 }
 ```
 
-The compile goes on by itself once it started. An app whose `window.redraw` is `onChange` gets frames until it ended, so its update sees the program become ready. The compile runs in the background on the graphics APIs that [compile pipelines there](rhi.md#objects). On the others, such as an OpenGL driver without that extension, the first call compiles the program and answers `true`. A program that does not compile raises an error that names the shader and the program, in `ready` and in a dispatch, until the shader takes new contents. A shader that hot reload changed compiles again, so `ready` is `false` until its new program is there.
+The compile goes on by itself once it started. An app whose `window.redraw` is `onChange` gets frames until it ended, so its update sees the program become ready. The compile runs in the background on the graphics APIs that [compile pipelines there](rhi.md#objects). On the others, such as an OpenGL driver without that extension, the first call compiles the program and answers `true`. A program that does not compile raises an error that names the shader and the program, in `ready` and in a dispatch, until the shader takes new contents. A program that found no memory raises an error too, and compiles again by itself after a few more calls, where the graphics API tells that the memory ran out, as Vulkan and Direct3D do. A shader that hot reload changed compiles again, so `ready` is `false` until its new program is there.
 
 The engine asks for its own compute programs in the same way, so a frame waits for none of them: an emitter of 2D on the GPU [holds its time](../2d/particles.md#gpu-simulation), a simulation in textures [keeps its steps waiting](#steps-that-wait-for-a-program), a compression [keeps its blocks waiting](rendering.md#compressing-textures-while-the-app-runs) and a view of 3D [does the work another way or waits](../3d/performance.md#pipelines-that-compile-in-the-background).
 
@@ -546,7 +546,7 @@ function Erosion.bake(heights)
 end
 ```
 
-A program that does not compile raises an error that names the shader and the program, in the frame whose steps waited for it and in every step after that, until the shader takes new contents. The steps that waited are dropped with it.
+A program that does not compile raises an error that names the shader and the program, in the frame whose steps waited for it and in every step after that, until the shader takes new contents, or until it compiles in a later try when it only found no memory. The steps that waited are dropped with it.
 
 ## Compiling
 

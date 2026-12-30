@@ -16,6 +16,8 @@
 #include "gpu/ProgramSlots.hpp"
 #include "gpu/SamplerRules.hpp"
 #include "gpu/SurfaceRules.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
 namespace haylen::gpu {
@@ -294,6 +296,10 @@ Device::Pipeline NullDevice::makeComputePipeline(const ComputePipelineDesc& desc
 }
 
 Device::PipelineState NullDevice::startPipeline(bool background, bool compute, std::string_view label) const {
+    if (pipelinesExhausted && !background) {
+        throw core::ContractError(HAYLEN_RESULT_OUT_OF_MEMORY, std::format("The graphics device has no memory for the pipeline \"{}\".", label));
+    }
+
     if (pipelinesRefused && !background) {
         throw std::runtime_error(std::format("The graphics device refused the pipeline \"{}\".", label));
     }
@@ -302,7 +308,7 @@ Device::PipelineState NullDevice::startPipeline(bool background, bool compute, s
         return Device::PipelineState::Compiling;
     }
 
-    return pipelinesRefused ? Device::PipelineState::Failed : Device::PipelineState::Ready;
+    return pipelinesRefused || pipelinesExhausted ? Device::PipelineState::Failed : Device::PipelineState::Ready;
 }
 
 Device::Preparation NullDevice::prepareProgram(const ProgramDesc&, core::SerialQueue&) {
@@ -336,7 +342,7 @@ void NullDevice::hold(Held value) {
     // clang-format off
     pipelines.forEach([this](PipelineRecord& record) {
         if (record.progress == Device::PipelineState::Compiling) {
-            record.progress = pipelinesRefused ? Device::PipelineState::Failed : Device::PipelineState::Ready;
+            record.progress = pipelinesRefused || pipelinesExhausted ? Device::PipelineState::Failed : Device::PipelineState::Ready;
         }
     });
     // clang-format on

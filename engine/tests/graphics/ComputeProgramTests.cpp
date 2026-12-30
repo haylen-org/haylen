@@ -292,6 +292,40 @@ TEST_F(ComputeProgramTest, SaysWhyItDoesNotCompileUntilItsShaderChanges) {
     EXPECT_TRUE(fixture.frameUntil([&] { return program.isReady(graphics()); }));
 }
 
+// A program that found no memory says so and compiles by itself once there is room, after a wait that grows while there is none, so a frame seldom pays for a try.
+TEST_F(ComputeProgramTest, CompilesAgainAfterAMomentWithoutMemory) {
+    gpu::NullDevice& device = fixture.device().getGpu();
+    device.exhaustPipelines(true);
+    const ComputeProgram program(graphics(), readShader(), "scatter");
+    // clang-format off
+    const auto isRefused = [&] {
+        try {
+            static_cast<void>(program.isReady(graphics()));
+            return false;
+        } catch (const std::runtime_error& error) {
+            return std::string_view(error.what()).find("no memory") != std::string_view::npos;
+        }
+    };
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil(isRefused));
+    int refusals = 0;
+    for (int call = 0; call < 100; ++call) {
+        refusals += isRefused() ? 1 : 0;
+    }
+
+    EXPECT_GT(refusals, 80);
+    device.exhaustPipelines(false);
+    EXPECT_TRUE(isRefused()) << "The program waits before it tries again.";
+
+    int calls = 0;
+    while (isRefused() && calls < 1000) {
+        ++calls;
+    }
+
+    EXPECT_LE(calls, 64);
+    EXPECT_TRUE(fixture.frameUntil([&] { return program.isReady(graphics()); }));
+}
+
 // Each refusal names the binding and what it takes, before the frame renders.
 TEST_F(ComputeProgramTest, RefusesWhatADispatchBindsAgainstItsBindings) {
     const ComputeProgram program(graphics(), readShader(), "scatter");

@@ -17,7 +17,7 @@ namespace haylen::graphics {
 
 class Device;
 
-// The pipeline of one program of a shader, which compiles in the background or on the spot and stays with the shader until it takes new contents. A program that does not compile keeps why, so every call throws the same sentence until then.
+// The pipeline of one program of a shader, which compiles in the background or on the spot and stays with the shader until it takes new contents. A program that does not compile keeps why, so every call throws the same sentence until then, while one that found no memory compiles again after a wait that grows with each try, since a later moment may have room.
 class ShaderPipeline final {
   public:
     // The pipeline of a compute program, or with a target the one of a program that draws one image of it without a depth. The prefix keeps it apart from the other pipelines of the shader.
@@ -40,7 +40,12 @@ class ShaderPipeline final {
   private:
     // Compiles the pipeline on the queue, or at once without one.
     gpu::Device::Pipeline compile(Device& device, core::SerialQueue* queue);
-    void throwFailure() const;
+    // Throws why the program did not compile, unless the call is the one that tries again after a moment without memory.
+    void throwFailure();
+    void settle() noexcept;
+
+    // The most calls that a program that finds no memory waits between two tries.
+    static constexpr std::uint32_t kMaxRetryCalls = 64;
 
     Shader shader;
     std::string name;
@@ -48,6 +53,9 @@ class ShaderPipeline final {
     std::uint64_t key = 0;
     std::exception_ptr failure;
     std::uint32_t failedVersion = 0;
+    // How many calls the program waits after a moment without memory, 0 for a failure that stays, and how many of them are left.
+    std::uint32_t retryCalls = 0;
+    std::uint32_t callsLeft = 0;
 };
 
 } // namespace haylen::graphics

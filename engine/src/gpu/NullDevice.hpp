@@ -451,6 +451,11 @@ class NullDevice final : public Device {
         pipelinesRefused = value;
     }
 
+    // Finds no memory for any pipeline from now on, as `refusePipelines` refuses them, but throws `core::ContractError` with the result of a failed allocation.
+    void exhaustPipelines(bool value) noexcept {
+        pipelinesExhausted = value;
+    }
+
     // Refuses every buffer from now on with `std::runtime_error`, as a device whose memory ran out does.
     void refuseBuffers(bool value) noexcept {
         buffersRefused = value;
@@ -620,6 +625,7 @@ class NullDevice final : public Device {
     bool framesHeld = false;
     Held pipelinesHeld = Held::None;
     bool pipelinesRefused = false;
+    bool pipelinesExhausted = false;
     bool buffersRefused = false;
     std::shared_ptr<bool> stagesHeld = std::make_shared<bool>(false);
     PipelineCounts pipelineCounts;

@@ -19,6 +19,8 @@
 #include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/Instance.hpp"
 #include "gpu/vulkan/RequestedFeatures.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Log.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -552,9 +554,16 @@ VkResult Context::waitForFence(VkFence fence) const {
 }
 
 void Context::check(VkResult result, std::string_view action) {
-    if (result != VK_SUCCESS) {
-        throw std::runtime_error(std::format("The Vulkan device could not {} ({}).", action, Conversions::describe(result)));
+    if (result == VK_SUCCESS) {
+        return;
     }
+
+    const std::string sentence = std::format("The Vulkan device could not {} ({}).", action, Conversions::describe(result));
+    if (result == VK_ERROR_OUT_OF_HOST_MEMORY || result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+        throw core::ContractError(HAYLEN_RESULT_OUT_OF_MEMORY, sentence);
+    }
+
+    throw std::runtime_error(sentence);
 }
 
 } // namespace haylen::gpu::vulkan
