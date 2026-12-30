@@ -15,6 +15,10 @@ bool TextInputService::isNative() noexcept {
     return find().isNative();
 }
 
+bool TextInputService::isOpenedAtEnd() noexcept {
+    return find().isOpenedAtEnd();
+}
+
 void TextInputService::edit(const TextInputClient::Field& field) {
     ContractTextInput::read(field, edited);
     find().edit(edited);

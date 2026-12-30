@@ -6,6 +6,10 @@ bool ContractTextInput::isNative() const noexcept {
     return client.isNative();
 }
 
+bool ContractTextInput::isOpenedAtEnd() const noexcept {
+    return client.isOpenedAtEnd();
+}
+
 void ContractTextInput::edit(const Field& field) {
     if (client.isPresent()) {
         client.edit(write(field));

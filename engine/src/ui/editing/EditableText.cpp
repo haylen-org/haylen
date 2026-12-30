@@ -305,9 +305,10 @@ void EditableText::begin(Context& context, ItemStack::Id id, const math::Rect2D&
         return;
     }
 
-    // A field that the keyboard, a gamepad or the app starts selects its text, so what the person types replaces it, while a press places the caret where it lands and a field that takes the place of one goes on with its selection.
+    // A field that the keyboard, a gamepad or the app starts selects its text, so what the person types replaces it, or puts the caret after it where the fields of the system do, as on a TV. A press places the caret where it lands, and a field that takes the place of one goes on with its selection.
     const text::Document& document = editing.getDocument();
-    note(context, editing.select(replaced && replaced->fits(document) ? *replaced : text::Selection({{.anchor = 0, .head = document.size()}})));
+    const std::size_t anchor = context.getBackend().getTextSession().isOpenedAtEnd() ? document.size() : 0;
+    note(context, editing.select(replaced && replaced->fits(document) ? *replaced : text::Selection({{.anchor = anchor, .head = document.size()}})));
 }
 
 std::optional<text::Selection> EditableText::getEditedSelection() const {

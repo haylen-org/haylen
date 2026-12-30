@@ -17155,6 +17155,9 @@ haylen.platform.TextInput function isNative on frame
 haylen.platform.TextInput function isNative on frame required
 haylen.platform.TextInput function isNative on frame returns bool
 haylen.platform.TextInput function isNative on frame returns bool required
+haylen.platform.TextInput function isOpenedAtEnd on frame
+haylen.platform.TextInput function isOpenedAtEnd on frame returns bool
+haylen.platform.TextInput function isOpenedAtEnd on frame returns bool required
 haylen.platform.TextInput function setVisibleFields on frame
 haylen.platform.TextInput function setVisibleFields on frame error unsupported
 haylen.platform.TextInput function setVisibleFields on frame parameter 1 fields list<struct<Field>>

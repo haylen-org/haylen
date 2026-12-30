@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `230eebbcc3bf16978aa52f37ebd4a478be5282d4a47f257650e43849f5b006bc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3fb8ccb192882d2af60dc1ff3a32535f763881728659f2d31ae0f28bf1722b8f`.
 #pragma once
 
 #include <cstddef>
@@ -116,6 +116,24 @@ class ScriptedTextInputProvider final : public haylen::platform::TextInputProvid
         } catch (const std::exception& failure) {
             reportFailure(failure);
         }
+    }
+
+    [[nodiscard]] bool isOpenedAtEnd() noexcept override {
+        bool result{};
+        try {
+            // clang-format off
+            const bool given = tryMethod("isOpenedAtEnd", [&](lua_State* L) {
+                callMethod(L, 0, 1);
+                result = haylen::lua::Stack::read<bool>(L, -1);
+            });
+            // clang-format on
+            if (!given) {
+                return haylen::platform::TextInputProvider::isOpenedAtEnd();
+            }
+        } catch (const std::exception& failure) {
+            reportFailure(failure);
+        }
+        return result;
     }
 
   private:

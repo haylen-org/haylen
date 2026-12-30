@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5a386fb88edb2345dd99c7ef9422842cfc49051c7051944a12441732b91b56ac`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a6d3ae4e3cfe1ea7d2418ee27db1f94d98b048b11b3cf32f554c9d790a0a671a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -2442,6 +2442,9 @@ typedef struct HaylenPlatformTextInputTable {
     HaylenResult (*showEditMenu)(void* self, uint64_t field, HaylenRect target, const uint32_t* commands, size_t commandsCount, HaylenError* error);
     // Hides the edit menu of the system.
     void (*hideEditMenu)(void* self);
+    // Whether the fields of the system open with the caret after their text when a key, a gamepad or a remote opens them, as on a TV, so a letter joins the text instead of replacing it.
+    // The pointer may be null. A field that a key, a gamepad or a remote opens selects its text.
+    bool (*isOpenedAtEnd)(void* self);
 } HaylenPlatformTextInputTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformOutputsTable`.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7fdf5e5b65f14fcb772856a786c04c4d698551018859886ceb4101ccce5af158`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `181e66d8071cf8a7d68d49d096adba9f666228376df7ccfc6e40057c41e67260`.
 #pragma once
 
 #include <cstdint>
@@ -58,6 +58,12 @@ class TextInputProvider {
     virtual void submitForm(std::uint64_t form) noexcept = 0;
     virtual void showEditMenu(std::uint64_t field, haylen::math::Rect2D target, std::span<const uint32_t> commands) = 0;
     virtual void hideEditMenu() noexcept = 0;
+    [[nodiscard]] virtual bool isOpenedAtEnd() noexcept {
+        if (inner.table != nullptr) {
+            return getInner().isOpenedAtEnd();
+        }
+        return false;
+    }
 
   protected:
     TextInputProvider() = default;
@@ -98,8 +104,12 @@ class TextInputProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TextInputClient::kName, "hideEditMenu", {}}, [&]() noexcept { static_cast<TextInputProvider*>(self)->hideEditMenu(); });
     }
 
+    static bool isOpenedAtEndEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TextInputClient::kName, "isOpenedAtEnd", {}}, [&]() noexcept { return static_cast<TextInputProvider*>(self)->isOpenedAtEnd(); });
+    }
+
     [[nodiscard]] static const HaylenPlatformTextInputTable& getTable() noexcept {
-        static constexpr HaylenPlatformTextInputTable table{.isNative = &TextInputProvider::isNativeEntry, .edit = &TextInputProvider::editEntry, .finish = &TextInputProvider::finishEntry, .setVisibleFields = &TextInputProvider::setVisibleFieldsEntry, .submitForm = &TextInputProvider::submitFormEntry, .showEditMenu = &TextInputProvider::showEditMenuEntry, .hideEditMenu = &TextInputProvider::hideEditMenuEntry};
+        static constexpr HaylenPlatformTextInputTable table{.isNative = &TextInputProvider::isNativeEntry, .edit = &TextInputProvider::editEntry, .finish = &TextInputProvider::finishEntry, .setVisibleFields = &TextInputProvider::setVisibleFieldsEntry, .submitForm = &TextInputProvider::submitFormEntry, .showEditMenu = &TextInputProvider::showEditMenuEntry, .hideEditMenu = &TextInputProvider::hideEditMenuEntry, .isOpenedAtEnd = &TextInputProvider::isOpenedAtEndEntry};
         return table;
     }
 };

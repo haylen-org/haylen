@@ -10,6 +10,7 @@
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
+#include "runtime/android/Activity.hpp"
 #include "runtime/android/Runtime.hpp"
 
 namespace haylen::platform::android {
@@ -22,6 +23,10 @@ TextInput::TextInput(std::shared_ptr<Jni> value) : jni(std::move(value)) {
     submitFormMethod = jni->findMethod(textInput, "submitForm", "()V");
     showEditMenuMethod = jni->findMethod(textInput, "showEditMenu", "([B)V");
     hideEditMenuMethod = jni->findMethod(textInput, "hideEditMenu", "()V");
+}
+
+bool TextInput::isOpenedAtEnd() const noexcept {
+    return Process::getCurrent().getCapabilities().get<Activity>().isTelevision();
 }
 
 void TextInput::edit(const Field& value) {

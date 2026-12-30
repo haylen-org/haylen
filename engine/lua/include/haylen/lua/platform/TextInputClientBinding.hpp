@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `42cd32d7dc179478be6be3c2308cec609cb3573dd29653d405d8d2487ed494a5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f525506fd928172e14bf1dda940c7f41b73df6b8f36dd66126e1beae025d275b`.
 #pragma once
 
 #include <array>
@@ -21,7 +21,7 @@ class TextInputClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 8> methods{{
+        static constexpr std::array<luaL_Reg, 9> methods{{
             {"isNative", &isNative},
             {"edit", &edit},
             {"finish", &finish},
@@ -29,6 +29,7 @@ class TextInputClientBinding final {
             {"submitForm", &submitForm},
             {"showEditMenu", &showEditMenu},
             {"hideEditMenu", &hideEditMenu},
+            {"isOpenedAtEnd", &isOpenedAtEnd},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -112,6 +113,17 @@ class TextInputClientBinding final {
             const haylen::platform::TextInputClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             client.hideEditMenu();
             return 0;
+        });
+        // clang-format on
+    }
+
+    static int isOpenedAtEnd(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::TextInputClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto result = client.isOpenedAtEnd();
+            haylen::lua::Stack::push(L, result);
+            return 1;
         });
         // clang-format on
     }

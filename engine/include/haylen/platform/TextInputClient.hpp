@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `cf3170a98965e08d67129dd9e180c0cf48e3897c1657b86c832fbbf79ed56326`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa9fac0ffe8993e24e1807f2767dad360c2c63d4257b4387c59605835b496945`.
 #pragma once
 
 #include <array>
@@ -228,6 +228,16 @@ class TextInputClient final {
             return;
         }
         table->hideEditMenu(self);
+    }
+
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        if (table->isOpenedAtEnd == nullptr) {
+            return false;
+        }
+        return table->isOpenedAtEnd(self);
     }
 
   private:

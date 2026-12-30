@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `06ef4ae17ed1415184336e690b1a86e37c139c0c3580b0f0dacb56ee0eb3c227`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0134a0824ebe3cf7062b2f398d927638ae025b0be93a3ccd186fb2b98966caab`.
 #pragma once
 
 #include <functional>
@@ -20,6 +20,7 @@ class FakePlatformTextInput final : public haylen::platform::TextInputProvider {
         std::function<void(std::uint64_t form)> submitForm;
         std::function<void(std::uint64_t field, haylen::math::Rect2D target, std::span<const uint32_t> commands)> showEditMenu;
         std::function<void()> hideEditMenu;
+        std::function<bool()> isOpenedAtEnd;
     };
 
     Answers answers;
@@ -73,6 +74,14 @@ class FakePlatformTextInput final : public haylen::platform::TextInputProvider {
         if (answers.hideEditMenu) {
             answers.hideEditMenu();
         }
+    }
+
+    [[nodiscard]] bool isOpenedAtEnd() noexcept override {
+        calls.emplace_back("isOpenedAtEnd");
+        if (answers.isOpenedAtEnd) {
+            return answers.isOpenedAtEnd();
+        }
+        return haylen::platform::TextInputProvider::isOpenedAtEnd();
     }
 };
 

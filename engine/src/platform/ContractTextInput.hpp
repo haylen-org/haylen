@@ -16,6 +16,7 @@ class ContractTextInput final : public TextInput {
     explicit ContractTextInput(TextInputClient value) noexcept : client(value) {}
 
     [[nodiscard]] bool isNative() const noexcept override;
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept override;
     void edit(const Field& field) override;
     void finish() override;
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;

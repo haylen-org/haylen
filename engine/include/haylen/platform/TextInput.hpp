@@ -172,6 +172,11 @@ class TextInput {
         return false;
     }
 
+    // Returns whether the fields of the system open with the caret after their text when a key, a gamepad or a remote opens them, as on a TV, so a letter joins the text instead of replacing it.
+    [[nodiscard]] virtual bool isOpenedAtEnd() const noexcept {
+        return false;
+    }
+
     // Starts editing a field, or follows the field being edited when it moves or changes.
     virtual void edit(const Field&) {}
 

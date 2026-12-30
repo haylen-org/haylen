@@ -4582,6 +4582,15 @@
           "thread": "frame",
           "errors": [],
           "parameters": []
+        },
+        {
+          "name": "isOpenedAtEnd",
+          "optional": {"answers": false, "documentation": "A field that a key, a gamepad or a remote opens selects its text."},
+          "documentation": "Whether the fields of the system open with the caret after their text when a key, a gamepad or a remote opens them, as on a TV, so a letter joins the text instead of replacing it.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the caret starts after the text."}
         }
       ]
     },

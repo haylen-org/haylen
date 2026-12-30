@@ -236,6 +236,11 @@ class TextSession final {
     [[nodiscard]] bool isNativeEditing() const noexcept {
         return active != 0 && input.isNative();
     }
+
+    // Whether a field that a key, a gamepad or a remote opens starts with the caret after its text, as the fields of the system do on a TV, instead of selecting it.
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept {
+        return input.isOpenedAtEnd();
+    }
     [[nodiscard]] ItemStack::Id getActiveField() const noexcept {
         return active;
     }

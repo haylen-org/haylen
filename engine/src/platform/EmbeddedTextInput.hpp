@@ -25,8 +25,8 @@ class EmbeddedTextInput final : public TextInput {
   public:
     explicit EmbeddedTextInput(std::vector<Event>& appEvents) noexcept : events(appEvents) {}
 
-    // Takes the sessions of the app around it, which may be absent, and the owner that the owner of each session it begins belongs to, as the engine of the embedded app opens.
-    void connect(ui::TextInputSessionsClient value, core::LifetimesService& lifetimes, HaylenOwner parent) noexcept;
+    // Takes the sessions of the app around it, which may be absent, whether the fields there open at the end of their text, and the owner that the owner of each session it begins belongs to, as the engine of the embedded app opens.
+    void connect(ui::TextInputSessionsClient value, bool fromEnd, core::LifetimesService& lifetimes, HaylenOwner parent) noexcept;
 
     // Begins the session of the field that the embedded app edits once it has the input of the player, and ends it once it loses that input.
     void setFocused(bool value);
@@ -39,6 +39,9 @@ class EmbeddedTextInput final : public TextInput {
 
     [[nodiscard]] bool isNative() const noexcept override {
         return sessions.isPresent();
+    }
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept override {
+        return openedAtEnd;
     }
     void edit(const Field& value) override;
     void finish() override;
@@ -70,6 +73,7 @@ class EmbeddedTextInput final : public TextInput {
     ui::TextInputSessionsClient sessions;
     core::LifetimesService* owners = nullptr;
     HaylenOwner owner = 0;
+    bool openedAtEnd = false;
     HaylenOwner sessionOwner = 0;
     Session session{*this};
     std::optional<Field> field;

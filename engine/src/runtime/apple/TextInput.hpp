@@ -29,6 +29,12 @@ class TextInput final : public platform::TextInput {
     [[nodiscard]] bool isNative() const noexcept override {
         return true;
     }
+#if TARGET_OS_TV
+    // The fullscreen keyboard of the system covers the field and shows its text with the caret after it, and no selection.
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept override {
+        return true;
+    }
+#endif
     void edit(const Field& field) override;
     void finish() override;
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;

@@ -8,8 +8,9 @@
 
 namespace haylen::platform {
 
-void EmbeddedTextInput::connect(ui::TextInputSessionsClient value, core::LifetimesService& lifetimes, HaylenOwner parent) noexcept {
+void EmbeddedTextInput::connect(ui::TextInputSessionsClient value, bool fromEnd, core::LifetimesService& lifetimes, HaylenOwner parent) noexcept {
     sessions = value;
+    openedAtEnd = fromEnd;
     owners = &lifetimes;
     owner = parent;
 }

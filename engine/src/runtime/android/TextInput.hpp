@@ -21,6 +21,9 @@ class TextInput final : public platform::TextInput {
     [[nodiscard]] bool isNative() const noexcept override {
         return true;
     }
+
+    // A field of Android puts the caret after its text as it takes the focus, and on a TV, whose person types with the remote, the fields of the UI open the same way.
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept override;
     void edit(const Field& value) override;
     void finish() override;
     void setVisibleFields(std::span<const Field> fields, float tapSlop) override;

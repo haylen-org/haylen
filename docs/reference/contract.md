@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 624 of the contract.
+The engine follows version 625 of the contract.
 
 ## The context ai
 
@@ -18814,6 +18814,7 @@ In Lua: the module `haylen.ui` reaches it.
 | `submitForm(form: u64)` | Nothing | `frame` | None | Tells the system that the person sent the form, so it offers to keep what the fields of the form hold, such as a new account. A system without such a service does nothing. |
 | `showEditMenu(field: u64, target: rect, commands: list<enum<EditCommand>>)` | Nothing | `frame` | `unsupported` | Shows the edit menu of the system over the rectangle with the commands that the field offers, and the command that the person picks comes back as the `textCommand` event of `haylen.platform.EventQueue`. Paste is the exception: the system pastes into its own field, since it reads the clipboard without asking the person only for a paste that the person started in a control of the system, and the text comes back as the `textEdited` event. Fails with `unsupported` where the system has no such menu or shows none for the field, so the UI shows its own. |
 | `hideEditMenu()` | Nothing | `frame` | None | Hides the edit menu of the system. |
+| `isOpenedAtEnd()` | `bool` | `frame` | None | Whether the fields of the system open with the caret after their text when a key, a gamepad or a remote opens them, as on a TV, so a letter joins the text instead of replacing it. **Optional.** Without it, a call answers `false`. A field that a key, a gamepad or a remote opens selects its text. |
 
 #### The enum `TextInput.Keyboard` of platform
 

@@ -683,7 +683,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
     }, current.graphicsFollower.emplace().getLifetime());
     // clang-format on
     current.contributions = current.host.getKernel().getLifetimes().create({});
-    current.textInput.connect(current.host.findClient<ui::TextInputSessionsClient>(), current.host.getKernel().getLifetimes(), current.contributions);
+    current.textInput.connect(current.host.findClient<ui::TextInputSessionsClient>(), current.host.getWindow().getTextInput().isOpenedAtEnd(), current.host.getKernel().getLifetimes(), current.contributions);
     current.textInput.setFocused(current.hasInput());
     // clang-format off
     current.engine->getEvents().on<core::Engine::AppErrorRaised>([&current](const core::Engine::AppErrorRaised& raised, core::EventBus::Event&) {

@@ -66,13 +66,12 @@ class RemotePressTests: TestProjectCase {
     func testPressesAroundTheKeyboardOfTheSystemActOnce() {
         let remote = XCUIRemote.shared
         goBackToTheMenu()
-        for _ in 0..<Self.rounds {
+        for round in 0..<Self.rounds {
             focus(waitFor(element(matching: "Search by code or title.*")), in: app)
             remote.press(.select, forDuration: Self.holdTime)
             let line = app.textViews.matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
             waitUntil("The keyboard of the system does not open after a held Select on the search of the menu.") { line.exists }
-            // A field that the remote opens selects its text, so the word of the round before gives way to the one typed now.
-            line.typeText("containers")
+            line.typeText(round == 0 ? "containers" : " ")
             remote.press(.menu, forDuration: Self.holdTime)
             waitUntil("The keyboard of the system stays after a held Menu.") { !line.exists }
 

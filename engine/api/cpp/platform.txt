@@ -1296,6 +1296,7 @@ haylen::platform::TextInput::getEditedField() -> std::uint64_t const
 haylen::platform::TextInput::getKeyboardField() -> Field static
 haylen::platform::TextInput::hideEditMenu() -> void
 haylen::platform::TextInput::isNative() -> bool const
+haylen::platform::TextInput::isOpenedAtEnd() -> bool const
 haylen::platform::TextInput::kKeyboardField field const std::uint64_t
 haylen::platform::TextInput::kKeyboardField field const std::uint64_t default 0
 haylen::platform::TextInput::setVisibleFields(std::span<const Field>, float) -> void

@@ -23,6 +23,7 @@ class TextInputService final : public TextInputProvider {
     void submitForm(std::uint64_t form) noexcept override;
     void showEditMenu(std::uint64_t field, math::Rect2D target, std::span<const std::uint32_t> commands) override;
     void hideEditMenu() noexcept override;
+    [[nodiscard]] bool isOpenedAtEnd() noexcept override;
 
   private:
     std::function<TextInput&()> find;

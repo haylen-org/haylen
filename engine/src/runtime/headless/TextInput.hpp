@@ -26,6 +26,12 @@ class TextInput final : public platform::TextInput {
     [[nodiscard]] bool isNative() const noexcept override {
         return native;
     }
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept override {
+        return openedAtEnd;
+    }
+    void setOpenedAtEnd(bool value) noexcept {
+        openedAtEnd = value;
+    }
     void edit(const Field& field) override {
         published.push_back(field);
         editing = true;
@@ -84,6 +90,7 @@ class TextInput final : public platform::TextInput {
     std::optional<EditMenu> editMenu;
     float tapSlop = 0.0F;
     const bool& native;
+    bool openedAtEnd = false;
     bool editing = false;
 };
 

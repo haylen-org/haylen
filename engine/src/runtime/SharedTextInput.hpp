@@ -15,6 +15,9 @@ class SharedTextInput final : public TextInput {
     [[nodiscard]] bool isNative() const noexcept override {
         return input.isNative();
     }
+    [[nodiscard]] bool isOpenedAtEnd() const noexcept override {
+        return input.isOpenedAtEnd();
+    }
     void edit(const Field& field) override;
     void finish() override;
     [[nodiscard]] std::uint64_t getEditedField() const noexcept override {

@@ -620,6 +620,27 @@ TEST_F(TextFieldTest, TypesWhatTheNativeFieldAddsAfterTabIntoTheNextField) {
     EXPECT_EQ(getPublished().text, "bc");
 }
 
+// A field that a key, a gamepad or the app opens shows its text selected, while the fields of a TV open with the caret after their text, since the keyboard of the system there may show no selection.
+TEST_F(TextFieldTest, OpensAtTheEndOfItsTextWhereTheFieldsOfTheSystemDo) {
+    struct Case {
+        std::string_view description;
+        bool openedAtEnd;
+        int selectionStart;
+    };
+    constexpr std::array kCases{Case{"a computer", false, 0}, Case{"a TV", true, 4}};
+    for (const Case& entry : kCases) {
+        SCOPED_TRACE(entry.description);
+        getInput().setOpenedAtEnd(entry.openedAtEnd);
+        auto gui = mount(R"({"kind": "textField", "id": "city", "value": "Ilha"})");
+        focus(*gui, "city");
+        EXPECT_EQ(getPublished().text, "Ilha");
+        EXPECT_EQ(getPublished().selectionStart, entry.selectionStart);
+        EXPECT_EQ(getPublished().selectionEnd, 4);
+        getUi().unmount(*gui);
+        fixture.frames(1);
+    }
+}
+
 // A field that edits with its text selected draws the same frames as it does unfocused, without allocating.
 TEST_F(TextFieldTest, DrawsAFieldWithASelectionWithoutAllocating) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "A long name that a person typed into the field", "width": 900}]})");
