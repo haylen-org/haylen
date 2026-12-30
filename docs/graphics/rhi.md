@@ -55,7 +55,7 @@ log.info('This frame draws through ' .. haylen.graphicsApi .. '.')
 Every renderer, the built-in ones and the renderers of plugins, reaches the GPU through the same public API of `graphics`, so a plugin can draw anything the built-in renderers draw. The `graphics::Device` of the engine owns the `gpu::Device` and gives each renderer what it needs besides the RHI itself:
 
 - `getGpu()` returns the `gpu::Device` that the renderer records its passes and draws into.
-- `getSampler(options)` returns the sampler that every texture with the `Texture::Options` shares, checked against the device.
+- `getSampler(options)` returns the sampler that every texture with the `Texture::Options` shares, checked against the device. A sampler goes about a second after the last draw that asked for it once no texture holds it, so ask for it in every frame that binds it, and let a bundle bind the sampler of a texture that lives as long as the bundle or one that `makeSampler` made.
 - `getOffscreenFormat()` names the format of the offscreen images that renderers draw into before the screen.
 - `createRenderTarget(width, height, options, attachments)` makes a render target with its colors, its depth, its samples and its resolves, and `RenderTarget::getColorAttachment`, `getDepthAttachment` and `losesSamples` name the images that a pass draws into.
 - `retain(texture)` keeps a texture alive until the frame ends with `collectGarbage`, once however many draws use it, so a draw recorded in the frame never loses its texture before the frame is submitted.

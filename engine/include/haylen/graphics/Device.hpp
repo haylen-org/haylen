@@ -430,7 +430,7 @@ class Device final {
     // Takes the compute programs that `ComputeProgram::isReady` started to compile one step further, on the frame thread once a frame, and tells whether one of them compiled as the call began, so an app that redraws on change draws the frame that finds it ready. A program that does not compile says why when it is asked for again.
     bool advanceCompiles();
 
-    // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample.
+    // Returns the sampler that every texture with the options shares, checked against the device as the options of a texture are, making it on first use. The renderers bind it with the images they sample and ask for it in every frame that does, since a sampler that no texture holds goes once no draw asked for it for a while.
     [[nodiscard]] gpu::Device::Sampler getSampler(const Texture::Options& options);
 
     // Returns the samples of anisotropic filtering that the texture takes on the device, those that its options ask for or those that the device chose for its filters.

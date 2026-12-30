@@ -12,13 +12,13 @@
 namespace haylen::graphics {
 
 SamplerCache::~SamplerCache() {
-    for (const auto& [options, sampler] : samplers) {
-        gpu->destroy(sampler);
+    for (const Entry& entry : samplers) {
+        gpu->destroy(*entry.sampler);
     }
 }
 
 // A sampler asked for without mipmaps, such as the one of a render target, reads only the image itself, since the textures that keep mipmaps settle them when they are made. The options reach here checked against the device, which gives a texture whose options name no anisotropy its own choice. The color space tells what the values mean and the copy of the content and the notice what a lost device leaves behind, not how the values are read, so textures that differ in them alone share their samplers.
-gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
+SamplerCache::Entry& SamplerCache::find(Texture::Options options) {
     options.mipmaps = options.mipmaps.value_or(false);
     options.minFilter = options.getMinFilter();
     options.mipFilter = *options.mipmaps ? options.getMipFilter() : Texture::Filter::Nearest;
@@ -26,14 +26,46 @@ gpu::Device::Sampler SamplerCache::get(Texture::Options options) {
     options.colorSpace.reset();
     options.keepContent = true;
     options.announcesLoss = true;
-    const auto found = std::ranges::find(samplers, options, &std::pair<Texture::Options, gpu::Device::Sampler>::first);
+    const auto found = std::ranges::find(samplers, options, &Entry::options);
     if (found != samplers.end()) {
-        return found->second;
+        return *found;
     }
 
-    const gpu::Device::Sampler sampler = gpu->makeSampler(describe(options));
-    samplers.emplace_back(options, sampler);
-    return sampler;
+    // The list takes the entry before the device makes the sampler, so a failure of either leaves nothing behind.
+    const auto sampler = std::make_shared<gpu::Device::Sampler>();
+    samplers.push_back({.options = options, .sampler = sampler, .asked = {}});
+    try {
+        *sampler = gpu->makeSampler(describe(options));
+    } catch (...) {
+        samplers.pop_back();
+        throw;
+    }
+
+    return samplers.back();
+}
+
+std::shared_ptr<const gpu::Device::Sampler> SamplerCache::share(const Texture::Options& options) {
+    return find(options).sampler;
+}
+
+gpu::Device::Sampler SamplerCache::get(const Texture::Options& options) {
+    Entry& entry = find(options);
+    entry.asked = frame;
+    return *entry.sampler;
+}
+
+void SamplerCache::collect() {
+    ++frame;
+    // clang-format off
+    std::erase_if(samplers, [this](const Entry& entry) {
+        if (entry.sampler.use_count() > 1 || (entry.asked && frame - *entry.asked <= kIdleFrames)) {
+            return false;
+        }
+
+        gpu->destroy(*entry.sampler);
+        return true;
+    });
+    // clang-format on
 }
 
 gpu::Device::SamplerDesc SamplerCache::describe(const Texture::Options& options) noexcept {
@@ -54,9 +86,9 @@ gpu::Device::SamplerDesc SamplerCache::describe(const Texture::Options& options)
 
 void SamplerCache::restore(gpu::Device& replacement) {
     gpu = &replacement;
-    for (const auto& [options, sampler] : samplers) {
-        gpu::Device::SamplerDesc desc = describe(options);
-        desc.kept = sampler;
+    for (const Entry& entry : samplers) {
+        gpu::Device::SamplerDesc desc = describe(entry.options);
+        desc.kept = *entry.sampler;
         static_cast<void>(gpu->makeSampler(desc));
     }
 }

@@ -567,6 +567,7 @@ set(HAYLEN_TEST_SOURCES
   graphics/ColorLutTests.cpp
   graphics/ComputeProgramTests.cpp
   graphics/ContractTexturesTests.cpp
+  graphics/SamplerCacheTests.cpp
   graphics/ScreenCanvasTests.cpp
   graphics/BasisTextureTests.cpp
   graphics/TextureCompressionTests.cpp

@@ -124,7 +124,7 @@ Texture DeviceState::createStagedTexture(const Device::TextureData& data, Textur
     }
 
     resource->tracked.setBytes(bytes);
-    resource->sampler = samplers.get(options);
+    resource->sampler = samplers.share(options);
     resource->width = data.width;
     resource->height = data.height;
     addTexture(resource);
@@ -161,7 +161,7 @@ Texture DeviceState::createBlockTexture(const gpu::Device::ImageDesc& shape, Tex
     }
 
     resource->tracked.setBytes(bytes);
-    resource->sampler = samplers.get(options);
+    resource->sampler = samplers.share(options);
     resource->width = shape.width;
     resource->height = shape.height;
     addTexture(resource);
@@ -291,7 +291,7 @@ RenderTarget DeviceState::importRenderTarget(const RenderTarget::External& image
     const Texture::Options options{.filter = Texture::Filter::Nearest, .announcesLoss = false};
     auto texture = std::make_shared<TextureResource>(TextureResource::targets);
     texture->image = own(gpu->importImage(images.color));
-    texture->sampler = samplers.get(options);
+    texture->sampler = samplers.share(options);
     texture->width = images.color.width;
     texture->height = images.color.height;
     addTexture(texture);
@@ -322,7 +322,7 @@ Texture DeviceState::createTargetTexture(gpu::Device::ImageDesc shape, Texture::
     texture->tracked.setBytes(bytes);
     texture->mipLevels = levels;
     texture->generatesMipmaps = levels > 1;
-    texture->sampler = samplers.get(options);
+    texture->sampler = samplers.share(options);
     texture->width = shape.width;
     texture->height = shape.height;
     addTexture(texture);

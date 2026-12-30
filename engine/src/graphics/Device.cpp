@@ -530,7 +530,7 @@ Texture Device::createTexture(const Image& image, Texture::Options options) {
     std::size_t bytes = 0;
     resource->image = state->createTextureImage(image, options, bytes, resource->mipLevels);
     resource->tracked.setBytes(bytes);
-    resource->sampler = state->samplers.get(options);
+    resource->sampler = state->samplers.share(options);
     resource->width = image.getWidth();
     resource->height = image.getHeight();
     state->addTexture(resource);
@@ -563,7 +563,7 @@ Texture Device::createTexture(const TextureData& data, Texture::Options options)
     const int layers = DeviceState::getLayers(data);
     resource->image = state->makeImage({.type = data.type, .width = data.width, .height = data.height, .layers = layers, .mipLevels = static_cast<int>(levels.size()), .format = data.format, .kind = gpu::Device::ImageKind::Texture, .levels = levels, .label = "haylen-texture"}, options.keepContent);
     resource->tracked.setBytes(bytes);
-    resource->sampler = state->samplers.get(options);
+    resource->sampler = state->samplers.share(options);
     resource->width = data.width;
     resource->height = data.height;
     state->addTexture(resource);
@@ -700,7 +700,7 @@ Texture Device::createStorageTexture(const TextureData& shape, Texture::Options 
     auto resource = std::make_shared<TextureResource>();
     resource->image = state->makeImage(made);
     resource->tracked.setBytes(bytes);
-    resource->sampler = state->samplers.get(options);
+    resource->sampler = state->samplers.share(options);
     resource->width = shape.width;
     resource->height = shape.height;
     state->addTexture(resource);
@@ -1809,6 +1809,7 @@ void Device::collectGarbage() {
     state->retained.clear();
     ++state->frame;
     state->graveyard->collect(*state->gpu, state->objects);
+    state->samplers.collect();
 }
 
 void Device::followSpareMemory(double seconds) {

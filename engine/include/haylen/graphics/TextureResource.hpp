@@ -40,7 +40,7 @@ class TextureResource final {
         return image.get();
     }
     [[nodiscard]] gpu::Device::Sampler getSampler() const noexcept {
-        return sampler;
+        return *sampler;
     }
 
     [[nodiscard]] int getWidth() const noexcept {
@@ -197,7 +197,9 @@ class TextureResource final {
     // The texture that a view shows a range of, which lives as long as its views and goes to the graveyard after them.
     std::shared_ptr<TextureResource> viewed;
     GpuObject<gpu::Device::Image> image;
-    gpu::Device::Sampler sampler;
+
+    // The sampler that every texture with the same options shares, which the device keeps while one of them holds it.
+    std::shared_ptr<const gpu::Device::Sampler> sampler;
     int width = 0;
     int height = 0;
     std::uint32_t id = 0;

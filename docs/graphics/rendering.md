@@ -869,7 +869,7 @@ The GPU device keeps the objects of each kind in a pool, and `debug.stats().pool
 | --- | --- | --- |
 | `images` | 4096 | Every texture, render target and font atlas. The white, light and metaball textures of the renderer and its shadow atlas. The pages of the vector atlas, the targets of each canvas with lighting or post-processing, and the field of each metaball draw. |
 | `buffers` | 4096 | Every static batch, including each baked region run of a Tiled layer, plus the quad of the renderer and its three streaming buffers. |
-| `samplers` | 256 | One for each mix of filter, wrap and mipmaps that a texture uses, which every texture with the same mix shares. |
+| `samplers` | 256 | One for each mix of filter, wrap and mipmaps that a texture uses, which every texture with the same mix shares and which goes with the last of them. |
 | `programs` | 512 | The programs of the renderer, each made the first time a draw needs it, plus every program of a custom shader that a draw has used, up to ten per shader: its sprite, batch, text, mesh and shape programs and their lit versions. |
 | `pipelines` | 2048 | One for each program, blend mode and kind of target the renderer has drawn with, for its own programs and for the programs of every custom shader. |
 
