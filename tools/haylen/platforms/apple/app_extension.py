@@ -1,9 +1,9 @@
-from collections.abc import Mapping
 from typing import ClassVar
 
 from haylen.core.frozen import Frozen
 from haylen.model.merged_contribution import MergedContribution
 from haylen.pipeline.generated_tree import GeneratedTree
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.xcode_target import XcodeTarget
 
@@ -18,8 +18,8 @@ class AppExtension:
     }
 
     @staticmethod
-    def target(tree: GeneratedTree, extension: MergedContribution, target: XcodeTarget, signing: Mapping[str, str]) -> tuple[str, dict]:
-        """Writes the Info.plist and the entitlements of an extension into `extensions/<name>/` of a generated project and returns its name with its XcodeGen target, which the settings of `signing` sign as the app."""
+    def target(tree: GeneratedTree, extension: MergedContribution, target: XcodeTarget, signing: AppleSigning) -> tuple[str, dict]:
+        """Writes the Info.plist and the entitlements of an extension into `extensions/<name>/` of a generated project and returns its name with its XcodeGen target, which `signing` signs as the app, without the entitlements that it leaves out."""
         fields = Frozen.thaw(extension.fields)
         name = str(fields["name"])
         kind, attributes, point = AppExtension.KINDS[str(fields["kind"])]
@@ -47,10 +47,11 @@ class AppExtension:
             "GENERATE_INFOPLIST_FILE": "NO",
             "SWIFT_OBJC_BRIDGING_HEADER": "",
             "SKIP_INSTALL": "YES",
-            **signing,
+            **signing.settings(),
         }
-        if fields.get("entitlements"):
-            tree.write_bytes(f"{folder}/{name}.entitlements", PropertyLists.dumps(fields["entitlements"]))
+        entitlements = signing.kept(fields.get("entitlements") or {})
+        if entitlements:
+            tree.write_bytes(f"{folder}/{name}.entitlements", PropertyLists.dumps(entitlements))
             settings["CODE_SIGN_ENTITLEMENTS"] = str(tree.root / folder / f"{name}.entitlements")
         spec: dict = {
             "type": kind,

@@ -18,6 +18,7 @@ class XcodeProvisioning:
 
     ALLOW = "-allowProvisioningUpdates"
     MISSING_PROFILE = re.compile(r"No profiles for '(?P<identifier>[^']+)' were found(?:.*? find any (?P<kind>.+?) provisioning profiles)?")
+    UNNAMED_PROFILE = "requires a provisioning profile"
     MISSING_CERTIFICATE = re.compile(r'No signing certificate "(?P<kind>[^"]+)" found')
 
     def __init__(self, context: ToolingContext, app_choice: object = None) -> None:
@@ -37,19 +38,23 @@ class XcodeProvisioning:
         )
         return [XcodeProvisioning.ALLOW]
 
-    def run(self, command: Sequence[object], team: str) -> None:
-        """Runs a command of `xcodebuild` that signs, and names the profile or the certificate that this Mac lacks when Xcode may not create it."""
+    def run(self, command: Sequence[object], team: str, otherwise: str | None = None) -> None:
+        """Runs a command of `xcodebuild` that signs, and names the profile or the certificate that this Mac lacks when Xcode may not or cannot create it, with what the person may do otherwise."""
         lacking: list[str] = []
         try:
             self.context.process.run([*command, *self.options(team)], read=lambda line: lacking.extend(XcodeProvisioning.lacking(line)))
         except BuildError as error:
-            if self.updates or not lacking:
+            if not lacking:
                 raise
-            raise BuildError(
-                f'This Mac has {lacking[0]} for the team "{team}", and Xcode may not create it, since "{XcodeProvisioning.KEY}" of `haylen.json` or the variable "{XcodeProvisioning.VARIABLE}" is "{XcodeProvisioning.EXISTING}". '
-                f'Ask who manages the team for it and install it on this Mac, or set the choice to "{XcodeProvisioning.UPDATE}".',
-                details=error.details,
-            ) from error
+            if self.updates:
+                reason = "and Xcode could not create it. Sign in to Xcode with an account of the team that may create it."
+            else:
+                reason = (
+                    f'and Xcode may not create it, since "{XcodeProvisioning.KEY}" of `haylen.json` or the variable "{XcodeProvisioning.VARIABLE}" is "{XcodeProvisioning.EXISTING}". '
+                    f'Ask who manages the team for it and install it on this Mac, or set the choice to "{XcodeProvisioning.UPDATE}".'
+                )
+            message = f'This Mac has {lacking[0]} for the team "{team}", {reason}'
+            raise BuildError(f"{message} {otherwise}" if otherwise else message, details=error.details) from error
 
     @staticmethod
     def lacking(line: str) -> list[str]:
@@ -59,4 +64,6 @@ class XcodeProvisioning:
             return [f'no provisioning profile{kind} for "{profile["identifier"]}"']
         if (certificate := XcodeProvisioning.MISSING_CERTIFICATE.search(line)) is not None:
             return [f'no signing certificate "{certificate["kind"]}"']
+        if XcodeProvisioning.UNNAMED_PROFILE in line:
+            return ["no provisioning profile"]
         return []

@@ -137,7 +137,8 @@ class LayerIsolationTest:
     # Each subsystem adds the section of its settings to the settings store, so the storage reaches only the core, the paths of files, the store files of the content that its files live in and the services of other contexts through the clients of the contract.
     STORAGE = re.compile(r"engine/(?:include/haylen|src)/storage/")
     STORAGE_HEADER = re.compile(r'#\s*include\s*"((?:haylen/)?[\w/]+\.hpp)"')
-    STORAGE_REACH = re.compile(r"(?:haylen/)?(?:(?:core|io|storage|content)/|\w+/\w+Client\.hpp$)")
+    # The storage reaches a platform through the clients of the plugin contract and the answer that those give, which the contract generates too.
+    STORAGE_REACH = re.compile(r"(?:haylen/)?(?:(?:core|io|storage|content)/|\w+/\w+Client\.hpp$|platform/Answer\.hpp$)")
 
     @staticmethod
     def reaches_another_subsystem(name: str, text: str) -> list[str]:

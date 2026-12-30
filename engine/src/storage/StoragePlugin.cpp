@@ -37,6 +37,7 @@
 #include "haylen/storage/SaveSlotsClient.hpp"
 #include "haylen/storage/SettingsSectionsClient.hpp"
 #include "haylen/storage/SharedContainerClient.hpp"
+#include "haylen/storage/SharedStorageError.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "storage/AppGroup.hpp"
 #include "storage/CloudSavesService.hpp"
@@ -267,6 +268,11 @@ UserStorage& StoragePlugin::getSharedStorage(std::string_view group) {
     const SharedContainerClient container(sharedContainerObject);
     std::string folder;
     try {
+        const platform::Answer access = container.getAccess(group);
+        if (access.state == platform::AnswerState::Unsupported) {
+            throw SharedStorageError(access);
+        }
+
         folder = std::string(container.getFolder(group));
     } catch (const core::ContractError& error) {
         throw std::runtime_error(error.what());

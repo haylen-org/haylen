@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `bfbe926f0533dc30c4395598ad748f7b822e527527afea15b9e913449ab5a047`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `6a60b16de1c2166318025aeb246cf2273864aaa4deef3609e2effe416a09b420`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,7 @@ class FakeStorageSharedContainer final : public haylen::storage::SharedContainer
   public:
     struct Answers {
         std::function<std::string_view(std::string_view group)> getFolder;
+        std::function<haylen::platform::Answer(std::string_view group)> getAccess;
     };
 
     Answers answers;
@@ -25,6 +26,14 @@ class FakeStorageSharedContainer final : public haylen::storage::SharedContainer
             return answers.getFolder(group);
         }
         return {};
+    }
+
+    [[nodiscard]] haylen::platform::Answer getAccess(std::string_view group) override {
+        calls.emplace_back("getAccess");
+        if (answers.getAccess) {
+            return answers.getAccess(group);
+        }
+        return haylen::storage::SharedContainerProvider::getAccess(group);
     }
 };
 

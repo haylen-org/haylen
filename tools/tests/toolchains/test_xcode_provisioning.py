@@ -45,14 +45,17 @@ class XcodeProvisioningTest:
             ),
             ("error: exportArchive No profiles for 'com.haylen.app.garden' were found", 'no provisioning profile for "com.haylen.app.garden"'),
             ('error: exportArchive No signing certificate "iOS Distribution" found', 'no signing certificate "iOS Distribution"'),
+            ('error: "Garden" requires a provisioning profile. Enable development signing in the editor.', "no provisioning profile"),
         ],
     )
-    def test_a_signing_with_what_the_mac_has_names_what_it_lacks(self, tmp_path: Path, line: str, said: str):
+    @pytest.mark.parametrize(("choice", "advice"), [(XcodeProvisioning.EXISTING, "Ask who manages the team"), (XcodeProvisioning.UPDATE, "Sign in to Xcode with an account of the team")])
+    def test_a_signing_names_what_the_mac_lacks_and_what_to_do(self, tmp_path: Path, line: str, said: str, choice: str, advice: str):
         context = RecordedCommands(tmp_path).context
         context.process.run = XcodeProvisioningTest.failing([line])
         with pytest.raises(BuildError) as failure:
-            XcodeProvisioning(context, XcodeProvisioning.EXISTING).run(XcodeProvisioningTest.SIGN, XcodeProvisioningTest.TEAM)
+            XcodeProvisioning(context, choice).run(XcodeProvisioningTest.SIGN, XcodeProvisioningTest.TEAM)
         assert said in failure.value.message
+        assert advice in failure.value.message
         assert failure.value.details == line
 
     def test_a_choice_that_does_not_exist_stops_before_xcode_starts(self, tmp_path: Path):

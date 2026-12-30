@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 619 of the contract.
+The engine follows version 620 of the contract.
 
 ## The context ai
 
@@ -20901,7 +20901,8 @@ In Lua: the module `haylen.storage` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getFolder(group: string)` | `string` | `frame` | `invalid`, `denied`, `failed`, `unsupported` | Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks. |
+| `getFolder(group: string)` | `string` | `frame` | `invalid`, `denied`, `failed`, `unsupported` | Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks, and a Mac app that no development team signed answers `unsupported`. |
+| `getAccess(group: string)` | `struct<platform.Answer>` | `frame` | `invalid`, `unsupported` | Answers whether the app may use an app group, before anything asks for its folder: `granted`, or `unsupported` with what the project of the app lacks, such as a Mac app that no development team signed, which macOS keeps from every application group. **Optional.** Without it, a call answers an empty value. The app may use every group, and `getFolder` tells of one that the platform keeps from it. |
 
 ### `haylen.storage.SaveBackends`
 

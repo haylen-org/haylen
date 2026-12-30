@@ -616,13 +616,24 @@
       "functions": [
         {
           "name": "getFolder",
-          "documentation": "Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks.",
+          "documentation": "Answers the folder of an app group, which the platform creates when it is missing. A platform that keeps the group from the app, such as an Apple app without the group among its application groups or a web page that did not load the database of the group, answers `denied` with the sentence that says what the app lacks, and a Mac app that no development team signed answers `unsupported`.",
           "thread": "frame",
           "errors": ["invalid", "denied", "failed", "unsupported"],
           "parameters": [
             {"name": "group", "type": "string", "documentation": "The identifier of the app group, such as `group.com.example.notes`: 1 to 128 letters, digits, dots, dashes or underscores, starting with a letter or a digit."}
           ],
           "returns": {"type": "string", "documentation": "The path of the folder in UTF-8, which stays valid until the next call."}
+        },
+        {
+          "name": "getAccess",
+          "documentation": "Answers whether the app may use an app group, before anything asks for its folder: `granted`, or `unsupported` with what the project of the app lacks, such as a Mac app that no development team signed, which macOS keeps from every application group.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported"],
+          "optional": {"answers": null, "documentation": "The app may use every group, and `getFolder` tells of one that the platform keeps from it."},
+          "parameters": [
+            {"name": "group", "type": "string", "documentation": "The identifier of the app group."}
+          ],
+          "returns": {"type": "struct<platform.Answer>", "documentation": "The answer, whose texts stay valid until the next call."}
         }
       ]
     },

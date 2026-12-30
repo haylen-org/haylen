@@ -1,13 +1,18 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `726cef5b70919e7a32a50447bbdf919dab82ad30e1656ce05543cd4f16e7366a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `27cd08e31958ecf627bd8e5a5a3101c867d8559a7069afaec803945f7569242b`.
 #pragma once
 
+#include <cstddef>
 #include <lua.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/Answer.hpp"
+#include "haylen/platform/AnswerRequirement.hpp"
+#include "haylen/platform/AnswerState.hpp"
 #include "haylen/storage/SharedContainerProvider.hpp"
 
 namespace haylen::lua::storage {
@@ -44,7 +49,57 @@ class ScriptedSharedContainerProvider final : public haylen::storage::SharedCont
         return result;
     }
 
+    [[nodiscard]] haylen::platform::Answer getAccess(std::string_view group) override {
+        results.clear();
+        haylen::platform::Answer result{};
+        // clang-format off
+        const bool given = tryMethod("getAccess", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, group);
+            callMethod(L, 1, 1);
+            result = readPlatformAnswer(L, -1, results);
+        });
+        // clang-format on
+        if (!given) {
+            return haylen::storage::SharedContainerProvider::getAccess(group);
+        }
+        return result;
+    }
+
   private:
+    [[nodiscard]] static haylen::platform::Answer readPlatformAnswer(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::Answer result;
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::AnswerState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "missing", [&] { result.missing = readPlatformAnswerRequirementList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::platform::AnswerRequirement readPlatformAnswerRequirement(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::AnswerRequirement result;
+        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "file", [&] { result.file = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "snippet", [&] { result.snippet = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static std::span<const HaylenPlatformAnswerRequirement> readPlatformAnswerRequirementList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<HaylenPlatformAnswerRequirement> items = storage.makeItems<HaylenPlatformAnswerRequirement>(count);
+        const std::span<haylen::platform::AnswerRequirement> values = storage.makeItems<haylen::platform::AnswerRequirement>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { values[position] = readPlatformAnswerRequirement(L, -1, storage); });
+            items[position] = haylen::platform::AnswerRequirement::toC(values[position]);
+        }
+        return items;
+    }
+
     haylen::lua::ContractValues::Storage results;
 };
 

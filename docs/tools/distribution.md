@@ -405,7 +405,7 @@ The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS,
 | `main.m` | Calls `haylen_main` once the classes of the plugins loaded, so the bridge handlers that they register as they load are in place. |
 | `HaylenBridging.h` | Makes `HaylenPlugin.h`, which imports every header of the plugin API, visible to the Swift sources of the plugins. The module of the target is `HaylenApp`, so Objective-C reaches Swift classes through `HaylenApp-Swift.h`. |
 | `Info.plist` | The `Info.plist` of the template, or of the app through `files`, joined with the keys of the engine and the `apple.infoPlist` contributions of the plugins and the app. |
-| `App.entitlements` | The application groups of `storage.appGroups` of `haylen.json` in `com.apple.security.application-groups` and the `apple.entitlements` contributions of the plugins and the app, written when there are any. |
+| `App.entitlements` | The application groups of `storage.appGroups` of `haylen.json` in `com.apple.security.application-groups` and the `apple.entitlements` contributions of the plugins and the app, written when there are any. A Mac app without a team [leaves some out](#signing-on-this-mac). |
 | `PrivacyInfo.xcprivacy` | The [privacy manifest](#privacy-manifest) of the app. |
 | `Assets.xcassets` | The app icon of the template, or of the app through `files`. |
 | `LaunchScreen.storyboard`, `Splash.xcassets` | On iOS, iPadOS, Mac Catalyst and tvOS, the launch screen and its image `splash-logo` and color `splash-background`, as [splash screens](#splash-screens) describe. |
@@ -431,7 +431,7 @@ The build settings of the app target come from the backend: C++20, the bridging 
 
 A visionOS app whose `xr.modes` names `immersiveVr` or `immersiveAr` compiles the [immersive space](../xr/visionos.md) of each of those modes from the class `HaylenImmersiveSpace` of the Swift helpers of the SDK, through the conditions `HAYLEN_XR_IMMERSIVE_VR` and `HAYLEN_XR_IMMERSIVE_AR` of `SWIFT_ACTIVE_COMPILATION_CONDITIONS`. Those spaces are scenes that visionOS 26 hosts in a UIKit app, so the preparation stops with a sentence that names `platforms.visionos.minimumSystemVersion` until the app sets it to `26.0` or newer.
 
-Device builds sign the app, its App Clip, its watch app and its app extensions automatically with the development team of `platforms.apple.team`, or of the `DEVELOPMENT_TEAM` of `buildSettings`, or else with the team that the variable `HAYLEN_APPLE_TEAM` names, such as in continuous integration, and a device build without any stops with a sentence that names them.
+Device builds sign the app, its App Clip, its watch app and its app extensions automatically with the development team of `platforms.apple.team`, or of the `DEVELOPMENT_TEAM` of `buildSettings`, or else with the team that the variable `HAYLEN_APPLE_TEAM` names, such as in continuous integration, and a device build without any stops with a sentence that names them. An app for this Mac signs as [Signing on this Mac](#signing-on-this-mac) describes.
 
 An automatic signing needs a provisioning profile, an app identifier that Apple knows and a certificate. The key `platforms.apple.provisioning` says whether Xcode may make them:
 
@@ -463,6 +463,20 @@ Three choices of an app have no key of their own, since only some apps need them
 The join follows the rule of [how values merge](#how-values-merge): a key that the template, the engine, a plugin and the app give with different values stops the preparation with every origin, so an app that words a key in its own way puts it in its own `Info.plist` through `files` and leaves it out of the plugins, or gives the plugin the words through its parameters. The verification reads the built bundle: its architectures, the frameworks it links, the classes of the plugins, the `Info.plist` keys, the entitlements it is signed with, the privacy declarations and the resources of the plugins.
 
 The asset catalogs of the template carry the Haylen icons, which an app with [an icon of its own](#the-icon-of-the-app) replaces, the gradient symbol on the navy `#07112F` of the brand. The iOS icon is an opaque full square that the system masks. The macOS icons put the symbol on a navy rounded plate with a soft drop shadow, on the grid of macOS icons, with every size drawn on its own. The layered tvOS icons have an opaque navy back layer and the symbol on a transparent front layer. The top shelf images show the horizontal logo with its white wordmark on navy.
+
+### Signing on this Mac
+
+An app for macOS or Mac Catalyst signs ad hoc, without an account at Apple, so everybody builds and runs it. Apple allows some entitlements only to an app that a development team signed, and macOS does not start an app that holds one of them without a provisioning profile, [as Apple describes](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles). How the app signs therefore decides what it declares, and a Debug and a Release build declare the same:
+
+| Entitlement | Without a team | With a team |
+| --- | --- | --- |
+| Those of the App Sandbox, of the hardened runtime and of the debugger, whose names start with `com.apple.security.`, such as `com.apple.security.device.camera` | Declared. | Declared. |
+| The application groups in `com.apple.security.application-groups`, from `storage.appGroups` and from plugins | Left out. | Declared. |
+| Every other one, such as `aps-environment` of push messages, `com.apple.developer.icloud-container-identifiers` of iCloud, `com.apple.developer.associated-domains` and `keychain-access-groups` | Left out. | Declared. |
+
+The team is the one that signs the builds of devices. An app that declares one of the last two rows signs with it automatically, where `platforms.apple.provisioning` says what Xcode may create, as for a device, and every other app keeps the ad hoc signature, also with a team. A build that leaves an entitlement out names it in a warning, with the reason and the key of the team that brings it back. While that app runs, the calls that need the entitlement fail with the code `unsupported`, and `data.missing` lists it, as `storage.shared` and the [requirements of plugins](../platform/plugins.md#apple-requirements) do. A build with a team stops with what to do when Xcode has no profile for it. The app extensions of the plugins follow the same rule, and an app on a simulator keeps every entitlement, since a simulator asks for no profile.
+
+The disk image of the format `dmg` carries no provisioning profile, so it takes no app that signs with a team for its entitlements. Package such an app as `pkg`, or build the disk image without the team.
 
 ### iOS devices
 
@@ -827,7 +841,7 @@ Each platform signs its apps with keys that never live in the app repository or 
 
 | Platform | Key | Where it comes from |
 | --- | --- | --- |
-| Apple devices | The development team of Xcode. | `platforms.apple.team`, or the variable `HAYLEN_APPLE_TEAM`. What runs on this Mac and on the simulators signs ad hoc. |
+| Apple devices | The development team of Xcode. | `platforms.apple.team`, or the variable `HAYLEN_APPLE_TEAM`. What runs on the simulators signs ad hoc, and so does what runs on this Mac, unless its entitlements [need the team](#signing-on-this-mac). |
 | Android | The upload key of release builds, and an optional debug key. | `platform/android/keystore/` of the app, which `haylen app sign` writes, or the Gradle properties and variables of continuous integration. |
 | Windows | A code signing certificate. | The variables `HAYLEN_WINDOWS_CERTIFICATE` and its password, or `HAYLEN_WINDOWS_CERTIFICATE_THUMBPRINT`. |
 | Linux | None of its own. | The repositories that publish `.deb` packages sign their indexes. |

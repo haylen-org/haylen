@@ -1,5 +1,7 @@
 #pragma once
 
+#include <TargetConditionals.h>
+
 #import "haylen/platform/apple/HaylenRequirements.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -9,6 +11,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The owner names what needs the requirements at the start of a sentence, such as `The plugin "share-sheet"`.
 - (instancetype)initWithOwner:(NSString*)owner;
+
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
+// The value of an entitlement that the app is signed with, or `nil`.
++ (nullable id)valueOfEntitlement:(NSString*)key;
+#endif
 
 @end
 

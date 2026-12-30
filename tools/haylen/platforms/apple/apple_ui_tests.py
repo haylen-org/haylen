@@ -21,7 +21,7 @@ from haylen.pipeline.device_farm_ui_tests import DeviceFarmUiTests
 from haylen.pipeline.ui_test_folder import UiTestFolder
 from haylen.pipeline.ui_test_run import UiTestRun
 from haylen.platforms.apple.apple_platform import ApplePlatform
-from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.mac_keyboard import MacKeyboard
 from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
@@ -406,8 +406,8 @@ class AppleUiTests:
 
     def provisioning(self, product: BuildProduct) -> XcodeProvisioning:
         """What Xcode may change in the account of the team while it signs the runner, which the app chooses for its own signing."""
-        prepared = product.prepared
-        return AppleProject(self.context, prepared.product, ApplePlatform.named(prepared.product.target_name), prepared.folders).provisioning()
+        resolved = product.prepared.product
+        return AppleSigning(self.context, resolved.primary, ApplePlatform.named(resolved.target_name)).provisioning()
 
     def run_on_farm(self, product: BuildProduct, runner: Path, devices: Sequence[str], output: Path) -> dict[str, object]:
         """Runs the tests on the iPhones and iPads of Device Farm: the runner builds for any iOS device with the team of the app, and the app and the runner go to Device Farm as IPA files."""

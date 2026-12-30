@@ -1,6 +1,7 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `85fb686d16c8b2ee78d9c7f2622d5b2a2bdfe19a59348167762fbf98bae18857`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `3f5a85e844f4d63f2f5e77de29a4447e0efd718834eeeee4bd139edef6e8c4d7`.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -9,6 +10,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/platform/Answer.hpp"
 
 namespace haylen::storage {
 
@@ -37,6 +39,20 @@ class SharedContainerClient final {
         const HaylenResult code = table->getFolder(self, haylen::core::ContractValues::toC(group), &result, failure.getError());
         failure.check(code, kName, "getFolder");
         return haylen::core::ContractValues::fromC(result);
+    }
+
+    [[nodiscard]] haylen::platform::Answer getAccess(std::string_view group) const {
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        if (table->getAccess == nullptr) {
+            return {};
+        }
+        HaylenPlatformAnswer result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getAccess(self, haylen::core::ContractValues::toC(group), &result, failure.getError());
+        failure.check(code, kName, "getAccess");
+        return haylen::platform::Answer::fromC(result);
     }
 
   private:

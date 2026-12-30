@@ -1158,6 +1158,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/SaveSlots.cpp
   src/storage/SaveSlotsService.cpp
   src/storage/SettingsSectionsService.cpp
+  src/storage/SharedStorageError.cpp
   src/storage/StorageFileReader.cpp
   src/storage/StorageFileSystem.cpp
   src/storage/StoragePlugin.cpp

@@ -11,7 +11,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.model.build_product import BuildProduct
 from haylen.platforms.apple.app_bundle import AppBundle
 from haylen.platforms.apple.apple_credentials import AppleCredentials
-from haylen.platforms.apple.apple_project import AppleProject
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.property_lists import PropertyLists
 from haylen.platforms.apple.xcode_target import XcodeTarget
 
@@ -25,12 +25,12 @@ class AppleExport:
     # Where an app of a device goes: the store with TestFlight, the registered devices of testers, the devices of a company and the registered devices of the team with a debugger.
     METHODS = ("app-store-connect", "release-testing", "enterprise", "debugging")
 
-    def __init__(self, context: ToolingContext, credentials: AppleCredentials, target: XcodeTarget, project: AppleProject) -> None:
+    def __init__(self, context: ToolingContext, credentials: AppleCredentials, target: XcodeTarget, signing: AppleSigning) -> None:
         self.context = context
         self.credentials = credentials
         self.target = target
-        self.team = project.team()
-        self.provisioning = project.provisioning()
+        self.team = signing.team()
+        self.provisioning = signing.provisioning()
 
     @staticmethod
     def method(format_name: str, options: dict[str, object]) -> str:

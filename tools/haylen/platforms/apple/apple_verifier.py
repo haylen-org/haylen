@@ -27,6 +27,7 @@ from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_project import AppleProject
 from haylen.platforms.apple.apple_scenes import AppleScenes
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
+from haylen.platforms.apple.apple_signing import AppleSigning
 from haylen.platforms.apple.dsym_symbols import DsymSymbols
 from haylen.platforms.apple.info_plist_keys import InfoPlistKeys
 from haylen.platforms.apple.property_lists import PropertyLists
@@ -94,8 +95,9 @@ class AppleVerifier:
             needed |= Frozen.thaw(contribution.fields["values"])
         checks.append(self.holds("infoPlist", bundle.info, needed, settings, "the Info.plist"))
         signed = bundle.entitlements()
+        signing = AppleSigning(self.context, project, target)
         for contribution in project.of_type(AppleContributions.ENTITLEMENTS):
-            checks.append(self.holds("entitlements", signed, Frozen.thaw(contribution.fields["values"]), settings, "the entitlements it is signed with"))
+            checks.append(self.holds("entitlements", signed, signing.kept(Frozen.thaw(contribution.fields["values"])), settings, "the entitlements it is signed with"))
         privacy = bundle.privacy()
         checks.append(self.holds("privacy", privacy, PropertyLists.read(project.sdk.file(AppleSdkFiles.PRIVACY)), settings, "the privacy manifest"))
         for contribution in project.of_type(AppleContributions.PRIVACY):
