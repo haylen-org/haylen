@@ -218,7 +218,7 @@ function Labels3D.sideOrder(first)
     return order
 end
 
--- Places the labels of the pane `pane` inside the rectangle `free` of the screen, the part of the view that the overlays leave, and hides the labels whose point lies outside it: first the place of the last frame while it stays clear and came from the size of the text, then every place from the nearest out, on each side from the side of the label on, and else the place inside the free view that lies least over the others, which marks the label crowded.
+-- Places the labels of the pane `pane` inside the rectangle `free` of the screen, the part of the view that the overlays leave, and hides the labels whose point lies outside it: first the place of the last frame while it stays clear and came from the size of the text, then every place from the nearest out, on each side from the side of the label on, then the nearest place just past what is taken, and else the place inside the free view that lies least over the others, which marks the label crowded.
 function Labels3D:place(pane, free)
     local shown = {}
     for _, label in ipairs(self.labels) do
@@ -265,7 +265,8 @@ function Labels3D.placeOne(entry, free, taken)
     local last = label.place
     local chosen = last and last.measured and Labels3D.try(search, last.side, last.distance, last.shift)
     if not chosen then
-        chosen = Labels3D.search(search, Labels3D.sideOrder(label.side))
+        local order = Labels3D.sideOrder(label.side)
+        chosen = Labels3D.search(search, order) or Labels3D.searchPast(search, order)
     end
 
     label.crowded = chosen == nil
@@ -292,6 +293,33 @@ function Labels3D.search(search, order)
         end
     end
     return nil
+end
+
+-- The nearest place just past one of the rectangles that are taken, which a label takes where the steps of the distances leave it a little over one or past the edge of the view.
+function Labels3D.searchPast(search, order)
+    local best = nil
+    for _, side in ipairs(order) do
+        for _, other in ipairs(search.taken) do
+            local distance = Labels3D.distancePast(search.entry.keep, other, side)
+            if distance > 0 and (not best or distance < best.distance) then
+                best = Labels3D.try(search, side, distance, 0) or best
+            end
+        end
+    end
+    return best
+end
+
+-- The distance past the gap at which a label on a side of the rectangle `keep` clears the rectangle `other` by the spacing.
+function Labels3D.distancePast(keep, other, side)
+    local room = Labels3D.spacing - Labels3D.gap
+    if side == 'right' then
+        return other.x + other.width - keep.x - keep.width + room
+    elseif side == 'left' then
+        return keep.x - other.x + room
+    elseif side == 'above' then
+        return keep.y - other.y + room
+    end
+    return other.y + other.height - keep.y - keep.height + room
 end
 
 -- The place on a side at a distance and a shift when it lies inside the free view clear of everything taken, and otherwise `nil`, while the search keeps the place inside the free view that lies least over what is taken.
