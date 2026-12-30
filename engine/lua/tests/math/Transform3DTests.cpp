@@ -39,6 +39,18 @@ TEST_F(Transform3DTest, RaisesClearErrors) {
     EXPECT_NE(lua("return m.transform3d({0, 0, 0}, nil, {1, 0, 1}):applyInverse({1, 1, 1})").find("The transform scales an axis to zero or to infinity, so nothing undoes it."), std::string::npos);
 }
 
+TEST_F(Transform3DTest, RefusesAPositionThatHoldsThePartsOfItsTransform) {
+    for (const std::string call : {"m.transform3d(position, rotation, scale)", "m.compose(translation, rotation, scale)"}) {
+        SCOPED_TRACE(call);
+        const std::string name = call.substr(0, call.find('('));
+        const std::string rest = " in the table of the position has no effect. Give it as an argument of its own, as in \"" + call + "\".";
+        EXPECT_NE(lua("return " + name + "({x = 1, y = 2, z = 3, rotation = m.quat()})").find("The \"rotation\"" + rest), std::string::npos);
+        EXPECT_NE(lua("return " + name + "({x = 1, y = 2, z = 3, scale = {2, 2, 2}})").find("The \"scale\"" + rest), std::string::npos);
+        EXPECT_NE(lua("return " + name + "({position = {1, 2, 3}, rotation = m.quat()})").find("The \"rotation\"" + rest), std::string::npos);
+        EXPECT_EQ(lua("local crate = {x = 1, y = 2, z = 3, rotation = m.fromAxisAngle(m.up(), m.pi)} return " + name + "(crate, crate.rotation):apply({1, 0, 0}):approximately({0, 2, 3})"), "true");
+    }
+}
+
 TEST_F(Transform3DTest, BlendsDualQuaternions) {
     EXPECT_EQ(lua("local joint = m.dualQuat(m.fromAxisAngle(m.up(), m.halfPi), {1, 2, 3}) return joint:translation():approximately({1, 2, 3}) and joint:apply(m.right()):approximately({1, 2, 2}) and joint:matrix():approximately(m.compose({1, 2, 3}, m.fromAxisAngle(m.up(), m.halfPi)))"), "true");
     EXPECT_EQ(lua("local lift = m.dualQuat(nil, {0, 5, 0}) local joint = m.dualQuat(m.fromAxisAngle(m.up(), 1), {1, 0, 0}) return (lift * joint):apply({1, 0, 0}):approximately(joint:apply({1, 0, 0}) + {0, 5, 0})"), "true");

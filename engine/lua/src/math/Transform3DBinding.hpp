@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <optional>
+#include <string_view>
 
 #include "haylen/math/DualQuat.hpp"
 #include "haylen/math/Quat.hpp"
@@ -20,6 +22,8 @@ class Transform3DBinding final {
     static void addFunctions(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 2> kTransformParts{"rotation", "scale"};
+
     static int newTransform(lua_State* L);
     [[nodiscard]] static haylen::math::DualQuat newDualQuat(std::optional<haylen::math::Quat> rotation, std::optional<haylen::math::Vec3> translation);
     static int blendDualQuats(lua_State* L);

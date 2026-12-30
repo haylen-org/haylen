@@ -7,6 +7,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/PlacementArguments.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "math/NumberText.hpp"
 
@@ -54,8 +55,14 @@ int MatrixBinding::newMat4(lua_State* L) {
     return 1;
 }
 
-haylen::math::Mat4 MatrixBinding::compose(haylen::math::Vec3 translation, std::optional<haylen::math::Quat> rotation, std::optional<haylen::math::Vec3> scale) {
-    return haylen::math::Mat4::compose(translation, rotation.value_or(haylen::math::Quat::identity()), scale.value_or(haylen::math::Vec3{1.0F, 1.0F, 1.0F}));
+// Makes a matrix with `compose(translation[, rotation[, scale]])`.
+int MatrixBinding::compose(lua_State* L) {
+    lua::PlacementArguments::check(L, 1, kComposeParts, "m.compose(translation, rotation, scale)");
+    const auto translation = lua::Stack::read<haylen::math::Vec3>(L, 1);
+    const auto rotation = lua::Stack::read<std::optional<haylen::math::Quat>>(L, 2);
+    const auto scale = lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 3);
+    lua::Stack::push(L, haylen::math::Mat4::compose(translation, rotation.value_or(haylen::math::Quat::identity()), scale.value_or(haylen::math::Vec3{1.0F, 1.0F, 1.0F})));
+    return 1;
 }
 
 haylen::math::Mat4 MatrixBinding::lookAt(haylen::math::Vec3 eye, haylen::math::Vec3 target, std::optional<haylen::math::Vec3> up) {
@@ -301,7 +308,7 @@ void MatrixBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"mat3", &lua::Binding::native<&newMat3>},
         {"mat4", &lua::Binding::native<&newMat4>},
-        {"compose", &lua::Binding::function<&compose>},
+        {"compose", &lua::Binding::native<&compose>},
         {"lookAt", &lua::Binding::function<&lookAt>},
         {"perspective", &lua::Binding::native<&perspective>},
         {"asymmetricPerspective", &lua::Binding::native<&asymmetricPerspective>},

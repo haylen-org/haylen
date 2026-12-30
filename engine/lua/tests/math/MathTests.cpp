@@ -105,6 +105,19 @@ TEST_F(MathTest, ComposesTransforms) {
     EXPECT_EQ(lua("local s = m.transform2d({0, 0}, 0, {1, 1}, {m.pi / 4, 0}) local p = s:apply({0, 1}) return m.approximately(p.x, -math.sqrt(0.5)) and m.approximately(s:apply({1, 0}).y, 0)"), "true");
 }
 
+TEST_F(MathTest, RefusesAPositionThatHoldsThePartsOfItsTransform) {
+    const std::string call = " has no effect. Give it as an argument of its own, as in \"m.transform2d(position, rotation, scale, skew)\".";
+    for (const std::string part : {"rotation", "scale", "skew"}) {
+        SCOPED_TRACE(part);
+        EXPECT_NE(lua("return m.transform2d({x = 1, y = 2, " + part + " = 1})").find("The \"" + part + "\" in the table of the position" + call), std::string::npos);
+    }
+    EXPECT_NE(lua("return m.transform2d({position = {1, 2}, rotation = 1}, nil, nil)").find("The \"rotation\" in the table of the position" + call), std::string::npos);
+
+    // An object of the app stands as a position, and its own rotation goes beside it.
+    EXPECT_EQ(lua("local touch = {x = 1, y = 2, id = 7} return tostring(m.transform2d(touch):translation())"), "Vec2(1.0, 2.0)");
+    EXPECT_EQ(lua("local crate = {x = 1, y = 2, rotation = m.pi, scale = 3} local p = m.transform2d(crate, crate.rotation):apply({1, 0}) return m.approximately(p.x, 0) and m.approximately(p.y, 2)"), "true");
+}
+
 TEST_F(MathTest, GeneratesDeterministicRandomValuesAndNoise) {
     EXPECT_EQ(lua("local a, b = m.random(7), m.random(7) return a:nextFloat() == b:nextFloat() and a:integer(1, 6) == b:integer(1, 6)"), "true");
     EXPECT_EQ(lua("local r = m.random(1) for i = 1, 100 do local v = r:range(2, 3) if v < 2 or v > 3 then return false end end return true"), "true");

@@ -333,6 +333,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/Modules.cpp
   src/toolkit/NativeProperty.cpp
   src/toolkit/ObjectEvents.cpp
+  src/toolkit/PlacementArguments.cpp
   src/toolkit/Promise.cpp
   src/toolkit/Reference.cpp
   src/toolkit/RegisteredObjects.cpp

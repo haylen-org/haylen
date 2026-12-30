@@ -5,6 +5,7 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/PlacementArguments.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -24,6 +25,7 @@ int Transform3DBinding::newTransform(lua_State* L) {
         return 1;
     }
 
+    lua::PlacementArguments::check(L, 1, kTransformParts, "m.transform3d(position, rotation, scale)");
     haylen::math::Transform3D transform;
     if (!lua_isnoneornil(L, 1)) {
         transform.position = lua::Stack::read<haylen::math::Vec3>(L, 1);

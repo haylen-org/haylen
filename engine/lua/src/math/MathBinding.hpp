@@ -40,6 +40,7 @@ class MathBinding final {
     static constexpr std::size_t kMaxGridSide = 16384;
     static constexpr std::size_t kMaxGridSamples = std::size_t{1} << 24U;
     static constexpr int kMaxOctaves = 16;
+    static constexpr std::array<std::string_view, 3> kTransformParts{"rotation", "scale", "skew"};
     static constexpr std::size_t kGridGrain = 4096;
     static constexpr std::array<std::string_view, 8> kPoissonFields{"area", "minDistance", "maxDistance", "attempts", "random", "seed", "accept", "distance"};
     static constexpr std::array<std::string_view, 6> kPoisson3Fields{"volume", "minDistance", "attempts", "random", "seed", "accept"};
@@ -79,7 +80,7 @@ class MathBinding final {
     static int colorFromRgba8(lua_State* L);
     static int colorFromHex(lua_State* L);
 
-    [[nodiscard]] static haylen::math::Transform2D transformCompose(std::optional<haylen::math::Vec2> position, std::optional<float> rotation, std::optional<haylen::math::Vec2> scale, std::optional<haylen::math::Vec2> skew);
+    static int transformNew(lua_State* L);
     static int transformMultiply(lua_State* L);
     [[nodiscard]] static haylen::math::Vec2 transformApply(const haylen::math::Transform2D& self, haylen::math::Vec2 point);
     [[nodiscard]] static haylen::math::Vec2 transformApplyVector(const haylen::math::Transform2D& self, haylen::math::Vec2 vector);

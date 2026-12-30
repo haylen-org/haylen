@@ -53,7 +53,11 @@ Every function of every engine module accepts plain tables wherever it expects o
 | `Rect2D` | A `Rect2D`, `{x = 0, y = 0, width = 100, height = 50}` or `{0, 0, 100, 50}`. |
 | `Color` | A `Color`, `'#AARRGGBB'` or `'#RRGGBB'` text where the `#` is optional, `{r = 1, g = 0.5, b = 0, a = 1}` or `{1, 0.5, 0}`. Components go from `0` to `1`, and alpha is `1` when a table leaves it out. |
 
-The functions `m.vec2`, `m.vec3`, `m.dvec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.quat`, `m.rect2d` and `m.color` take the same forms as a single argument, which also copies an existing value. These errors come from wrong values:
+The functions `m.vec2`, `m.vec3`, `m.dvec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.quat`, `m.rect2d` and `m.color` take the same forms as a single argument, which also copies an existing value.
+
+A vector reads its components from the table and ignores every other key, so a touch or any object of an app with `x` and `y` stands as a point. The makers of transforms, [`m.transform2d`](#mtransform2dposition-rotation-scale-skew), [`m.transform3d`](#mtransform3dposition-rotation-scale) and [`m.compose`](#mcomposetranslation-rotation-scale), take the rotation and the scale as arguments of their own, so a call that hands them only a table that holds `rotation`, `scale` or `skew` raises an error that shows the right call.
+
+These errors come from wrong values:
 
 - A table with a missing component or one that is not a number raises `Expected a number in field "y".`, with the name of the field.
 - A value of another type raises an error such as `bad argument #2 to 'drawRect' (Color, color text or table with r, g and b expected, got number)`.
@@ -6603,6 +6607,7 @@ These messages come from the functions and methods of the module. Messages that 
 
 | Message | Cause |
 | --- | --- |
+| `The "<part>" in the table of the position has no effect. Give it as an argument of its own, as in "<call>".` | The only argument of `m.transform2d`, `m.transform3d` or `m.compose` is a table that holds `rotation`, `scale` or, in 2D, `skew`. |
 | `Expected a number in field "<field>".` | A table given as a `Vec2`, a `Vec3`, a `DVec3`, a `Vec4`, a `Quat`, a `Plane3D`, a `Rect2D`, a `Color` or a circle misses a number. |
 | `bad argument #<n> to '<function>' (Vec3 or table with x, y and z expected, got <type>)` | A `Vec3` argument has another type. |
 | `bad argument #<n> to '<function>' (DVec3, Vec3 or table with x, y and z expected, got <type>)` | A `DVec3` argument has another type. |

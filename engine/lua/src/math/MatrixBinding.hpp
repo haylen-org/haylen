@@ -34,10 +34,11 @@ class MatrixBinding final {
     static constexpr std::array<std::string_view, 6> kPerspectiveFields{"fieldOfView", "aspect", "nearPlane", "farPlane", "depthRange", "reversedDepth"};
     static constexpr std::array<std::string_view, 8> kBoundsFields{"left", "right", "bottom", "top", "nearPlane", "farPlane", "depthRange", "reversedDepth"};
     static constexpr std::array<std::string_view, 2> kDepthFields{"depthRange", "reversedDepth"};
+    static constexpr std::array<std::string_view, 2> kComposeParts{"rotation", "scale"};
 
     static int newMat3(lua_State* L);
     static int newMat4(lua_State* L);
-    [[nodiscard]] static haylen::math::Mat4 compose(haylen::math::Vec3 translation, std::optional<haylen::math::Quat> rotation, std::optional<haylen::math::Vec3> scale);
+    static int compose(lua_State* L);
     [[nodiscard]] static haylen::math::Mat4 lookAt(haylen::math::Vec3 eye, haylen::math::Vec3 target, std::optional<haylen::math::Vec3> up);
     static int perspective(lua_State* L);
     static int asymmetricPerspective(lua_State* L);
