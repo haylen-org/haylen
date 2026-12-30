@@ -142,12 +142,12 @@ TEST_F(AccessibilityTreeTest, KeepsTheIdOfAnElementWhileItsNodeLives) {
 
 // A scroll changes the offset of the area alone, and its content keeps the boxes it had in the area, which the screen reader cuts to what the area shows.
 TEST_F(AccessibilityTreeTest, ScrollsTheContentOfAnAreaByItsOffset) {
-    std::string rows;
+    std::string buttons;
     for (int row = 1; row <= 10; ++row) {
-        rows += std::string(row > 1 ? ", " : "") + R"({"kind": "button", "text": "Row )" + std::to_string(row) + R"(", "height": 40})";
+        buttons += std::string(row > 1 ? ", " : "") + R"({"kind": "button", "text": "Row )" + std::to_string(row) + R"(", "height": 40})";
     }
 
-    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [)" + rows + "]}]}]}");
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "list", "height": 100, "accessibilityLabel": "List", "children": [{"kind": "column", "gap": 0, "children": [)" + buttons + "]}]}]}");
     frames(2);
     const Element list = get("List");
     const math::Rect2D third = get("Row 3").box;

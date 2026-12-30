@@ -184,13 +184,13 @@ TEST_F(NetRedrawTest, SendsWhatAFrameWroteThatDrawsNothing) {
     ASSERT_TRUE(app.frameUntil([&host] { return host->getPort() > 0; }));
 
     // The player runs on a loop of its own, so it hears the host without another frame of the app.
-    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
-    const std::shared_ptr<UdpSession> player = UdpSession::create(jobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = host->getPort()});
+    core::JobSystem playerJobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    const std::shared_ptr<UdpSession> player = UdpSession::create(playerJobs, {.role = Peer::Role::Client, .host = "127.0.0.1", .port = host->getPort()});
     const Peer playerPeer = player->addPeer();
     std::string heard;
     // clang-format off
     const auto play = [&] {
-        static_cast<void>(jobs.poll(std::chrono::milliseconds(5)));
+        static_cast<void>(playerJobs.poll(std::chrono::milliseconds(5)));
         player->update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count());
         playerPeer.receive([&heard](const Peer::Event& event) {
             heard += event.kind == Peer::EventKind::Joined ? "joined " : "";
