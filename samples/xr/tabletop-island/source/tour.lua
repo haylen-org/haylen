@@ -4,6 +4,7 @@ local input = require('haylen.input')
 local log = require('haylen.log')
 local m = require('haylen.math')
 local timer = require('haylen.timer')
+local viewport = require('haylen.viewport')
 
 local Tour = {}
 
@@ -36,6 +37,26 @@ function Tour.press(point, seconds)
     Tour.wait(Tour.beat)
 end
 
+-- Drags the mouse sideways from a place beside the island, which turns the table.
+function Tour.drag(x, y, way)
+    input.emit({{type = 'mouseMove', x = x, y = y}, {type = 'mouseDown', button = 'left', x = x, y = y}})
+    Tour.wait(Tour.beat)
+    input.emit({{type = 'mouseMove', x = x + way, y = y}})
+    Tour.wait(Tour.beat)
+    input.emit({{type = 'mouseUp', button = 'left', x = x + way, y = y}})
+end
+
+-- Turns the table with the mouse and turns it back.
+function Tour.turn()
+    local camera, visible = Tour.atoll.camera, viewport.visibleRect()
+    local x, y, way = visible.x + visible.width * 0.12, visible.y + visible.height * 0.4, visible.width * 0.1
+    local before = m.vec3(camera.position)
+    Tour.drag(x, y, way)
+    Tour.waitFor('the table turned under the mouse', 2, function() return (camera.position - before):length() > 0.05 end)
+    Tour.drag(x + way, y, -way)
+    Tour.wait(1)
+end
+
 function Tour.landAt(x, z)
     return m.vec3(x, math.max(0, Tour.atoll.island.land:heightAt(x, z)), z)
 end
@@ -44,6 +65,7 @@ function Tour.run()
     local atoll = Tour.atoll
     Tour.waitFor('the island shows', 5, function() return atoll.visit ~= nil end)
     local island, hud = atoll.island, atoll.hud
+    Tour.turn()
 
     local place = Tour.landAt(0.22, 0.1)
     Tour.press(place, 1)

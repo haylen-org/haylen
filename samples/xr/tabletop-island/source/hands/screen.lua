@@ -104,7 +104,7 @@ function Screen:followMouse(dt)
     local dx, dy = input.mouseDelta()
     local _, scroll = input.mouseScroll()
     local isOver = ui.usingPointer()
-    local turn = self:follow(x, y, input.mousePressed('left') and not isOver, input.mouseDown('left'), {dx = dx, dy = dy}, dt)
+    local turn = self:follow(x, y, input.mousePressed('left') and not isOver, input.mouseDown('left'), {deltaX = dx, deltaY = dy}, dt)
     if input.mouseDown('right') or input.mouseDown('middle') then
         turn = m.vec2(dx, dy)
     end
