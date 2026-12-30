@@ -244,7 +244,9 @@ The command [`haylen engine api --check`](../reference/commands.md#engine-api) r
 - Something new that every caller has to give fails, such as a required argument of a function that exists, a required key or a pure function of an interface, since apps and plugins without it would break.
 - Only the owner of Haylen decides that a line goes. The line then stands in `engine/api/except.txt` with its reason.
 
-The list cannot see a changed meaning, such as another unit or another order of calls. A review looks for it, and the tests of the engine hold the behavior.
+The Lua part of the list comes from the reference pages, so the test `LuaOptionsTest` checks that the name of every option, key, property and field of it also stands in the code of its context.
+
+Neither of them sees a changed meaning, such as another unit or another order of calls, or a default that changed in the code of a binding alone. A review looks for it, and the tests of the engine hold the behavior.
 
 ## How deprecation is avoided
 
