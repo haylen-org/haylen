@@ -51,8 +51,8 @@ class PlatformView final {
     // Hands the view the parameters of its node once they differ from those it holds, since a GUI that builds its node again sets the same ones. A view that takes none fails with the reason.
     void setParams(std::string_view value);
 
-    // Follows the focus of the GUI on the node of the view, at the entry that moved it onto the node or nothing while the node does not hold it: the focus that comes gives the view the keyboard, unless the view took it by itself, such as by a click, and the focus that leaves takes the keyboard back from the view.
-    void followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry) noexcept;
+    // Follows the focus of the GUI on the node of the view, at the entry that moved it onto the node or nothing while the node does not hold it: the focus that comes gives the view the keyboard, unless the view took it by itself, such as by a click, and the focus that leaves takes the keyboard back from the view. A platform takes the keyboard from its views as the person presses outside them, such as Android under a finger, so a view without it takes it again once the ring of the GUI shows on its node again.
+    void followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry, bool ringVisible) noexcept;
 
     // Hands a view that the platform shows as a picture the input that its node took. A pointer lands in framebuffer pixels from the top left of the view by the last frame that the view took, and a call that the platform refuses fails the view.
     void sendPointer(platform::NativeViewClient::Pointer pointer, math::Vec2 windowPosition);
@@ -157,9 +157,10 @@ class PlatformView final {
     bool sizeChanged = false;
     bool shown = false;
 
-    // Whether the view holds the focus of the keyboard of the platform, and whether the focus of the GUI was on its node in the last frame it drew.
+    // Whether the view holds the focus of the keyboard of the platform, and whether the focus of the GUI and its ring were on its node in the last frame it drew.
     bool keyboard = false;
     bool guiFocused = false;
+    bool ringShown = false;
 };
 
 } // namespace haylen::ui

@@ -568,6 +568,36 @@ TEST_F(NativeViewTest, TabsThroughAFocusableViewInTheOrderOfItsGui) {
     EXPECT_EQ(view.getFocusMoves(), (std::vector<std::string>{"first", "last", "first", "blur"}));
 }
 
+// A finger outside a view takes the keyboard from it on Android while the focus of the GUI stays on its node without its ring, and the first arrow shows the focus where it is, so the view takes the keyboard again, once.
+TEST_F(NativeViewTest, GivesAViewTheKeyboardAgainWithTheFirstArrowAfterAFinger) {
+    using Kind = platform::NativeViewsClient::EventKind;
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "id": "before", "text": "Before", "autofocus": true},
+        {"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "focusable": true, "width": 200, "height": 100},
+        {"kind": "label", "id": "title", "text": "Title"}
+    ]})");
+    // clang-format on
+    frames(2);
+    test::RecordingNativeViews::View& view = getViews().getLast();
+    key(input::Key::Tab);
+    view.report({.kind = Kind::Focused});
+    frames();
+
+    const math::Vec2 outside = getComponent(*gui, "title").getBounds().getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, outside);
+    view.report({.kind = Kind::Blurred});
+    frames();
+    touch(platform::Event::Type::TouchEnded, 1, outside);
+    frames(2);
+    ASSERT_TRUE(isFocused(*gui, "map"));
+    EXPECT_EQ(view.getFocusMoves(), (std::vector<std::string>{"first"}));
+
+    key(input::Key::Down);
+    EXPECT_TRUE(isFocused(*gui, "map"));
+    EXPECT_EQ(view.getFocusMoves(), (std::vector<std::string>{"first", "first"}));
+}
+
 // A screen reader reaches the elements of a view that the platform shows itself inside the element of its node, between the elements of the nodes around it.
 TEST_F(NativeViewTest, IsAnElementThatHoldsItsViewAmongTheElementsOfItsGui) {
     // clang-format off

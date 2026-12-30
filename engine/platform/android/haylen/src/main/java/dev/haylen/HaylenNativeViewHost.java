@@ -404,6 +404,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         return layer.surface();
     }
 
+    // A finger outside the view takes the focus from it and gives it to no other, and Android would then keep the first arrow for itself to find a focus, so the surface takes it and the app hears that arrow.
     private void focusChanged(View oldFocus, View newFocus) {
         boolean had = oldFocus != null && contains(oldFocus);
         boolean has = newFocus != null && contains(newFocus);
@@ -411,6 +412,9 @@ final class HaylenNativeViewHost extends FrameLayout {
             request.report(HaylenNativeViews.FOCUSED, 0, 0, null, null);
         } else if (had && !has) {
             request.report(HaylenNativeViews.BLURRED, 0, 0, null, null);
+            if (newFocus == null) {
+                layer.surface().requestFocus();
+            }
         }
     }
 

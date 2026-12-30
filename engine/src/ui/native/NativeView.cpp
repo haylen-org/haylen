@@ -213,7 +213,7 @@ void NativeView::drawingStopped(Context& context) {
         views->noteHidden();
     }
 
-    platformView->followFocus(std::nullopt);
+    platformView->followFocus(std::nullopt, false);
     platformView->hide();
 }
 
@@ -393,7 +393,7 @@ void NativeView::followFocus(Context& context) {
 
     const bool held = takesFocus && focus.getFocusedTarget() == target;
     const auto entry = focus.isTabbedBackward(target) ? platform::NativeViewClient::FocusEntry::Last : platform::NativeViewClient::FocusEntry::First;
-    platformView->followFocus(held ? std::optional(entry) : std::nullopt);
+    platformView->followFocus(held ? std::optional(entry) : std::nullopt, focus.isRingVisible());
 }
 
 bool NativeView::asksFor(const Request& request) const noexcept {

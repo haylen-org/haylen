@@ -85,8 +85,11 @@ void PlatformView::sendKey(const platform::NativeViewClient::Key& key) {
     guard([&] { client.key(key); });
 }
 
-void PlatformView::followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry) noexcept {
-    if (entry && !guiFocused && !keyboard) {
+void PlatformView::followFocus(std::optional<platform::NativeViewClient::FocusEntry> entry, bool ringVisible) noexcept {
+    const bool shows = entry && ringVisible;
+    const bool arrived = entry && !guiFocused;
+    const bool shownAgain = shows && !ringShown;
+    if ((arrived || shownAgain) && !keyboard) {
         keyboard = true;
         client.focus(*entry);
     } else if (!entry && guiFocused && keyboard) {
@@ -95,6 +98,7 @@ void PlatformView::followFocus(std::optional<platform::NativeViewClient::FocusEn
     }
 
     guiFocused = entry.has_value();
+    ringShown = shows;
 }
 
 void PlatformView::fail(const core::Failure& failure) {
