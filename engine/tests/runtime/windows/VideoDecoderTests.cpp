@@ -3,10 +3,13 @@
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/ContractError.hpp"
 #include "io/FileReader.hpp"
+#include "runtime/windows/MediaFoundation.hpp"
 #include "runtime/windows/VideoDecoder.hpp"
 #include "support/TestPaths.hpp"
 #include "support/TurnedVideo.hpp"
@@ -21,11 +24,13 @@ class WindowsVideoDecoderTest : public ::testing::Test {
     [[nodiscard]] static std::shared_ptr<io::PackageReader> open(const char* name) {
         return std::make_shared<io::FileReader>(test::TestPaths::getData() / "video" / name, name);
     }
+
+    std::shared_ptr<MediaFoundation> foundation = std::make_shared<MediaFoundation>();
 };
 
 // The clip made for the tests plays through Media Foundation: its size and length, pictures in order as RGBA rows, the sound and a seek.
 TEST_F(WindowsVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
-    VideoDecoder decoder(open("clip.mp4"), "clip.mp4");
+    VideoDecoder decoder(foundation, open("clip.mp4"), "clip.mp4");
     const NativeVideoDecoder::Info& info = decoder.getInfo();
     ASSERT_GT(info.width, 0);
     ASSERT_GT(info.height, 0);
@@ -66,7 +71,21 @@ TEST_F(WindowsVideoDecoderTest, ShowsAVideoThatAPhoneRecordedTurnedUpright) {
 }
 
 TEST_F(WindowsVideoDecoderTest, RefusesFilesThatAreNoVideo) {
-    EXPECT_THROW(VideoDecoder(std::make_shared<io::FileReader>(test::TestPaths::getData() / "audio" / "tone.ogg", "tone.ogg"), "tone.ogg"), std::runtime_error);
+    EXPECT_THROW(VideoDecoder(foundation, std::make_shared<io::FileReader>(test::TestPaths::getData() / "audio" / "tone.ogg", "tone.ogg"), "tone.ogg"), std::runtime_error);
+}
+
+// An N edition of Windows lacks Media Foundation, so a video there answers with what to install, each time it opens, and nothing else of the app needs those libraries.
+TEST_F(WindowsVideoDecoderTest, SaysWhatToInstallOnAWindowsWithoutMediaFoundation) {
+    const auto missing = std::make_shared<MediaFoundation>(L"haylen-missing.dll");
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        try {
+            const VideoDecoder decoder(missing, open("clip.mp4"), "clip.mp4");
+            FAIL() << "The video opened without Media Foundation.";
+        } catch (const core::ContractError& error) {
+            EXPECT_EQ(error.getResult(), HAYLEN_RESULT_UNSUPPORTED);
+            EXPECT_NE(std::string_view(error.what()).find(MediaFoundation::kInstall), std::string_view::npos);
+        }
+    }
 }
 
 } // namespace haylen::platform::windows

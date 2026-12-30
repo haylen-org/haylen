@@ -23,30 +23,30 @@ void VideoDecoder::enterThread() {
     static_cast<void>(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
 }
 
-VideoDecoder::VideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_view filePath) : path(filePath) {
+VideoDecoder::VideoDecoder(const std::shared_ptr<MediaFoundation>& foundation, std::shared_ptr<io::PackageReader> file, std::string_view filePath) : owner(foundation), media(owner->open()), path(filePath) {
     enterThread();
-    check(MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET), "Media Foundation did not start");
+    check(media.start(MF_VERSION, MFSTARTUP_NOSOCKET), "Media Foundation did not start");
 
     try {
         ComPtr<IStream> stream;
         stream.Attach(new PackageStream(std::move(file)));
         ComPtr<IMFByteStream> bytes;
-        check(MFCreateMFByteStreamOnStream(stream.Get(), &bytes), "its bytes could not be read");
+        check(media.createByteStream(stream.Get(), &bytes), "its bytes could not be read");
         ComPtr<IMFAttributes> attributes;
-        check(MFCreateAttributes(&attributes, 1), "the source reader could not be made");
+        check(media.createAttributes(&attributes, 1), "the source reader could not be made");
         check(attributes->SetUINT32(MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, TRUE), "the source reader could not be made");
-        check(MFCreateSourceReaderFromByteStream(bytes.Get(), attributes.Get(), &reader), "it is no file that this platform plays");
+        check(media.createSourceReader(bytes.Get(), attributes.Get(), &reader), "it is no file that this platform plays");
         chooseFormats();
     } catch (...) {
         reader.Reset();
-        MFShutdown();
+        media.shutdown();
         throw;
     }
 }
 
 VideoDecoder::~VideoDecoder() {
     reader.Reset();
-    MFShutdown();
+    media.shutdown();
 }
 
 void VideoDecoder::check(HRESULT result, std::string_view what) const {
@@ -58,7 +58,7 @@ void VideoDecoder::check(HRESULT result, std::string_view what) const {
 // The picture comes as 32-bit RGB and the sound as floats, and the duration comes from the presentation of the source.
 void VideoDecoder::chooseFormats() {
     ComPtr<IMFMediaType> picture;
-    check(MFCreateMediaType(&picture), "the format of its picture could not be made");
+    check(media.createMediaType(&picture), "the format of its picture could not be made");
     picture->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
     picture->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_RGB32);
     check(reader->SetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), nullptr, picture.Get()), "it holds no picture that this platform plays");
@@ -79,7 +79,7 @@ void VideoDecoder::chooseFormats() {
     PropVariantClear(&duration);
 
     ComPtr<IMFMediaType> sound;
-    check(MFCreateMediaType(&sound), "the format of its sound could not be made");
+    check(media.createMediaType(&sound), "the format of its sound could not be made");
     sound->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
     sound->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_Float);
 

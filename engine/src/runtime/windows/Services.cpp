@@ -52,6 +52,7 @@
 #include "runtime/windows/Formatter.hpp"
 #include "runtime/windows/Languages.hpp"
 #include "runtime/windows/Links.hpp"
+#include "runtime/windows/MediaFoundation.hpp"
 #include "runtime/windows/Memory.hpp"
 #include "runtime/windows/Messages.hpp"
 #include "runtime/windows/Network.hpp"
@@ -109,7 +110,12 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(userData));
     runtime.provide(port::Provision::of(std::make_shared<SharedContainerService>(&Services::getAppGroupFolder)));
     runtime.provide(port::Provision::of(displays));
-    runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>(&Services::openVideo)));
+    const auto mediaFoundation = std::make_shared<MediaFoundation>();
+    // clang-format off
+    runtime.provide(port::Provision::of(std::make_shared<SystemVideoDecodersService>([mediaFoundation](std::shared_ptr<io::PackageReader> file, std::string_view path) {
+        return std::make_unique<VideoDecoder>(mediaFoundation, std::move(file), path);
+    })));
+    // clang-format on
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<AccessibilityService>(
         [accessibility] { return accessibility->isWanted(); },
@@ -229,9 +235,5 @@ std::filesystem::path Services::getContentStoreDirectory(std::string_view identi
 
 // Windows shows the frames that the app drew, so the window needs no color of its own.
 void Services::setWindowBackground(const math::Color&) {}
-
-std::unique_ptr<NativeVideoDecoder> Services::openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path) {
-    return std::make_unique<VideoDecoder>(std::move(file), path);
-}
 
 } // namespace haylen::platform::windows
