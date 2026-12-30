@@ -461,6 +461,50 @@ TEST(Physics2DTest, FollowsTheCollisionOfATiledMap) {
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }
 
+// Everything that a world keeps for the app ends with it, whether or not the app holds it, and leaves nothing for the collector to keep.
+TEST(Physics2DTest, EndsEverySenseAndHelperWithTheEndOfItsWorld) {
+    test::LuaFixture fixture(test::TiledMaps::packageFiles());
+    // clang-format off
+    fixture.runLua(R"(
+        local physics2d = require('haylen.physics2d')
+        nodesWorld = require('haylen.nodes').newWorld()
+        world = physics2d.world(nodesWorld, {gravity = {0, 500}})
+        local guard = world:addBody({type = 'kinematic', shape = physics2d.newBox({20, 20})})
+        local standing = physics2d.newCapsule({0, -44}, {0, -12}, 12)
+        holding = {
+            sight = guard:addSight({range = 300}),
+            hearing = guard:addHearing({range = 300}),
+            vehicle = world:addVehicle({position = {0, -500}}),
+            topDownVehicle = world:addTopDownVehicle({position = {500, -500}}),
+            character = world:addCharacter({shape = standing, position = {1000, 0}}),
+            rigidCharacter = world:addRigidCharacter({shape = standing, position = {1500, 0}}),
+            grabber = world:addGrabber({pickRadius = 30}),
+            forceField = world:addForceField({kind = 'directional', position = {0, 500}, radius = 200, direction = {1, 0}, strength = 400}),
+            terrain = world:addTerrain({columns = 33, rows = 17, position = {2000, 0}}),
+            fluid = world:addFluid({radius = 4, smoothingRadius = 16, maxParticles = 100}),
+            tileCollision = world:addTileCollision(require('haylen.tiled').newMap(require('haylen.assets').load('maps/island.tmj'))),
+            soundOcclusion = world:addSoundOcclusion(),
+            rope = world:addRope({from = {3000, 0}, to = {3100, 0}, segments = 4}),
+            ragdoll = world:addRagdoll({position = {4000, 0}}),
+        }
+        kept = setmetatable({}, {__mode = 'v'})
+        for kind, each in pairs(holding) do kept[kind] = each end
+        function valid()
+            local kinds = {}
+            for kind, each in pairs(holding) do kinds[#kinds + 1] = each.valid and kind or nil end
+            table.sort(kinds)
+            return table.concat(kinds, ' ')
+        end
+        world:step(1 / 60)
+    )");
+    // clang-format on
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    ASSERT_EQ(fixture.lua("return valid()"), "character fluid forceField grabber hearing ragdoll rigidCharacter rope sight soundOcclusion terrain tileCollision topDownVehicle vehicle");
+
+    EXPECT_EQ(fixture.lua("world:destroy() return valid()"), "");
+    EXPECT_EQ(fixture.lua("holding = nil collectgarbage() collectgarbage() return tostring(next(kept) == nil)"), "true");
+}
+
 TEST(Physics2DTest, JoinsTheSnapshotsAsAPartThatRollsBackItsSteps) {
     test::LuaFixture fixture;
     // clang-format off
