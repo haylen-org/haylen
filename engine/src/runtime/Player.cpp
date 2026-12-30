@@ -618,7 +618,7 @@ void Player::initialize() {
 }
 
 // A lost device gives way at every frame, before the device answers whether it takes the frame, since the frames in flight on a context that the platform lost and restored never end. An app that waits for the next device plays no frame.
-void Player::frame(double seconds) {
+void Player::frame(double seconds, std::uint64_t refreshTime) {
     Player& runtime = getCurrent();
     runtime.replaceLostDevice();
     if (runtime.reported.isPaused() || runtime.recovering) {
@@ -644,7 +644,7 @@ void Player::frame(double seconds) {
         return;
     }
 
-    runtime.play(std::exchange(runtime.heldSeconds, 0.0) + seconds);
+    runtime.play(std::exchange(runtime.heldSeconds, 0.0) + seconds, refreshTime);
     if (!runtime.engine->isRunning()) {
         if (runtime.launches.isLaunched()) {
             runtime.returnToLauncher();
@@ -669,7 +669,7 @@ void Player::frame(double seconds) {
 }
 
 // The events that wait run before the frame, and the frame decides whether another app takes over.
-void Player::play(double seconds) {
+void Player::play(double seconds, std::uint64_t refreshTime) {
     desktop.updateWindow();
 
     Process& process = Process::getCurrent();
@@ -686,6 +686,7 @@ void Player::play(double seconds) {
     }
 
     endSplashScreenWhenDue();
+    engine->getClock().setRefreshTime(refreshTime);
     engine->frame(seconds);
     played = true;
     if (engine->isDrawing()) {

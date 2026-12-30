@@ -66,6 +66,16 @@ class FrameClock final {
         return frameIndex;
     }
 
+    // The refresh of the display that the current frame belongs to, in nanoseconds of the clock of `platform::Event::time`, or 0 where the platform does not tell it. The input that waited for the frame lies before and after it, and the time in which the frame happens to start says nothing about it.
+    [[nodiscard]] std::uint64_t getRefreshTime() const noexcept {
+        return refreshTime;
+    }
+
+    // Tells the refresh of the next frame before it plays.
+    void setRefreshTime(std::uint64_t value) noexcept {
+        refreshTime = value;
+    }
+
     // Counts the fixed steps consumed since the frame began.
     [[nodiscard]] std::uint32_t getFixedStepCount() const noexcept {
         return fixedSteps;
@@ -108,6 +118,7 @@ class FrameClock final {
     double dropped = 0.0;
     double elapsed = 0.0;
     std::uint64_t frameIndex = 0;
+    std::uint64_t refreshTime = 0;
     std::uint32_t fixedSteps = 0;
     std::uint32_t owedSteps = 0;
     // Whether a step whose edge the frame ends on runs in this frame.

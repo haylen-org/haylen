@@ -157,8 +157,8 @@ class Runtime final {
     [[nodiscard]] float getHighestRefreshRate() const;
     void startApp();
     // Offers the frame driver of the process the frame of the time and draws the frame that it starts.
-    void offerFrame(double now);
-    void drawFrame(double seconds);
+    void offerFrame(double now, std::uint64_t refreshTime = 0);
+    void drawFrame(double seconds, std::uint64_t refreshTime = 0);
     [[nodiscard]] int tick();
     void finishFrame();
     void reportBack();

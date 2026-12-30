@@ -1221,6 +1221,7 @@ haylen::core::FrameClock::getFrameIndex() -> std::uint64_t const
 haylen::core::FrameClock::getInterpolation() -> double const
 haylen::core::FrameClock::getMaxFixedSteps() -> std::uint32_t const
 haylen::core::FrameClock::getOwedFixedSteps() -> std::uint32_t const
+haylen::core::FrameClock::getRefreshTime() -> std::uint64_t const
 haylen::core::FrameClock::getTimeScale() -> double const
 haylen::core::FrameClock::getUnscaledDelta() -> double const
 haylen::core::FrameClock::isPaused() -> bool const
@@ -1229,6 +1230,7 @@ haylen::core::FrameClock::kDefaultMaxFixedSteps field const std::uint32_t defaul
 haylen::core::FrameClock::kMaxFixedSteps field const std::uint32_t
 haylen::core::FrameClock::kMaxFixedSteps field const std::uint32_t default 240
 haylen::core::FrameClock::setPaused(bool) -> void
+haylen::core::FrameClock::setRefreshTime(std::uint64_t) -> void
 haylen::core::FrameClock::setTimeScale(double) -> void
 haylen::core::FrameClock::skipFixedSteps() -> void
 haylen::core::FrameClock::skipNextDelta() -> void

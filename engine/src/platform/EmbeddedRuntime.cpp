@@ -522,6 +522,7 @@ void EmbeddedRuntime::frame(double seconds) {
             current.engine->handleEvent(event);
         }
 
+        current.engine->getClock().setRefreshTime(current.host.getClock().getRefreshTime());
         current.engine->frame(seconds);
     }
 

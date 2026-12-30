@@ -110,8 +110,8 @@ class Player final {
     // Starts the app once the window of the platform layer is open.
     static void initialize();
 
-    // Plays one frame of the app, the seconds since the last one. A GPU device that stopped working gives way to a new one first, on which the app goes on. A frame that the GPU cannot take yet, because it still runs as many frames as the device keeps in flight, which only a device whose frame thread may never wait for them reports, such as the one of a web page, plays nothing and hands its seconds to the next frame that plays.
-    static void frame(double seconds);
+    // Plays one frame of the app, the seconds since the last one. A GPU device that stopped working gives way to a new one first, on which the app goes on. A frame that the GPU cannot take yet, because it still runs as many frames as the device keeps in flight, which only a device whose frame thread may never wait for them reports, such as the one of a web page, plays nothing and hands its seconds to the next frame that plays. A platform that tells the refresh of the display that the frame belongs to hands it on in the clock of `Event::time`.
+    static void frame(double seconds, std::uint64_t refreshTime = 0);
 
     // Ends the app as the window closes.
     static void cleanup();
@@ -216,7 +216,7 @@ class Player final {
     void pressBack();
 
     [[nodiscard]] std::shared_ptr<io::Package> withOverlay(std::shared_ptr<io::Package> source) const;
-    void play(double seconds);
+    void play(double seconds, std::uint64_t refreshTime);
     void replaceLostDevice();
     void restoreGraphics();
     void endSplashScreenWhenDue();

@@ -741,6 +741,16 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
             setDefaultFocusHighlightEnabled(false);
         }
 
+        // Android gathers the samples of a finger until the next refresh and hands them over from the main thread, while the frame thread of the app starts its frame at that same refresh, so whether a frame saw them would be a race. Each sample of a press therefore comes at once, and the engine places the finger at the time of each frame, as Android does for its own views.
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                requestUnbufferedDispatch(event);
+            }
+
+            return super.dispatchTouchEvent(event);
+        }
+
         // Screen readers that explore by touch hover over the elements of the UI, and a pen that hovers above the screen reaches the app, since the views hand hover events to no listener of motion events.
         @Override
         public boolean dispatchHoverEvent(MotionEvent event) {

@@ -272,7 +272,7 @@ void Runtime::onFrameCallback(std::int64_t frameNanoseconds, void* data) {
 
         runtime.requestFrame();
         const double now = static_cast<double>(frameNanoseconds) / 1.0e9;
-        runtime.offerFrame(now);
+        runtime.offerFrame(now, InputEvents::toEngineTime(frameNanoseconds));
     });
     // clang-format on
 }
@@ -616,15 +616,15 @@ double Runtime::takeElapsed(double now) noexcept {
 }
 
 // The offers that play no frame keep their time in the driver for the frame that plays next.
-void Runtime::offerFrame(double now) {
+void Runtime::offerFrame(double now, std::uint64_t refreshTime) {
     const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(now, takeElapsed(now));
     if (start.plays) {
-        drawFrame(start.seconds);
+        drawFrame(start.seconds, refreshTime);
     }
 }
 
 // The app of an activity starts with the first frame, when the activity first shows its window.
-void Runtime::drawFrame(double seconds) {
+void Runtime::drawFrame(double seconds, std::uint64_t refreshTime) {
     if (ended) {
         return;
     }
@@ -634,7 +634,7 @@ void Runtime::drawFrame(double seconds) {
     }
 
     parts.outputs->beginFrame();
-    Player::frame(seconds);
+    Player::frame(seconds, refreshTime);
     parts.outputs->endFrame();
     finishFrame();
 }
