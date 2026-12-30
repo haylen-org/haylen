@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <span>
 
-#include <SDL3/SDL_error.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_iostream.h>
 
@@ -15,7 +14,7 @@ namespace haylen::platform::sdl {
 void KnownGamepads::add() {
     const std::span<const std::uint8_t> list = core::EmbeddedFiles::getGamepadMappings();
     if (SDL_AddGamepadMappingsFromIO(SDL_IOFromConstMem(list.data(), list.size()), true) < 0) {
-        core::Log::warning("The list of known controllers could not load, so a controller that few people use may do nothing: {}", SDL_GetError());
+        core::Log::warning("The list of known controllers that this version of Haylen holds could not load, so the app takes a controller only when the system or Haylen knows it by itself. Start the app again, and build it again if this comes back.");
     }
 }
 

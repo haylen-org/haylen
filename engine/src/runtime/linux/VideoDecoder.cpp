@@ -312,7 +312,6 @@ void VideoDecoder::fail(void* message) {
     gst.parseError(message, &error, &debug);
     gst.unrefMiniObject(message);
     gst.freeMemory(debug);
-    const std::string reason = error != nullptr && error->message != nullptr ? error->message : "";
     const bool missingPlugin = error != nullptr && ((error->domain == gst.coreErrorQuark() && error->code == Gstreamer::kCoreMissingPlugin) || (error->domain == gst.streamErrorQuark() && error->code == Gstreamer::kStreamCodecNotFound));
     const bool noMedia = error != nullptr && error->domain == gst.streamErrorQuark() && error->code == Gstreamer::kStreamTypeNotFound;
     if (error != nullptr) {
@@ -328,7 +327,7 @@ void VideoDecoder::fail(void* message) {
         throw std::runtime_error(std::format("The video \"{}\" could not be played, since it is no video file that GStreamer knows.", path));
     }
 
-    throw std::runtime_error(std::format("The video \"{}\" could not be played, since GStreamer stopped with \"{}\".", path, reason));
+    throw std::runtime_error(std::format("The video \"{}\" could not be played, since GStreamer could not decode it. The file may be damaged, so play it in another app, and write it again when it does not play there either.", path));
 }
 
 // The rows of RGBA come without padding, since every row of four bytes a pixel is aligned, and the size of the picture is read from every sample, since a stream may change it.
