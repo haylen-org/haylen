@@ -232,6 +232,32 @@ TEST_F(FrameComposerTest, AnswersTheReadsOfAFailedFrameWithTheNextOne) {
     EXPECT_EQ(answers, 1);
 }
 
+// The image that a frame reads the screen from is as large as the window, so it leaves once the picture was read, while an app that reads every second frame, such as a recording, keeps it.
+TEST_F(FrameComposerTest, LetsGoOfTheImageOfAScreenReadOnceItWasRead) {
+    core::Engine& engine = fixture.engine();
+    fixture.frames(5);
+    const std::size_t images = getGpu().getImageCount();
+    int answers = 0;
+    const auto capture = [&] { engine.getFrameComposer().readScreen([&answers](core::Result<Image>) { ++answers; }); };
+    capture();
+    fixture.frames(1);
+    EXPECT_GT(getGpu().getImageCount(), images);
+    ASSERT_TRUE(fixture.frameUntil([&answers] { return answers == 1; }));
+    fixture.frames(5);
+    EXPECT_EQ(getGpu().getImageCount(), images);
+
+    capture();
+    fixture.frames(2);
+    const std::uint64_t made = getGpu().getMadeImageCount();
+    for (int picture = 0; picture < 5; ++picture) {
+        capture();
+        fixture.frames(2);
+    }
+
+    EXPECT_EQ(getGpu().getMadeImageCount(), made);
+    ASSERT_TRUE(fixture.frameUntil([&answers] { return answers == 7; }));
+}
+
 // A group pushed between passes reaches the device with the next pass, so a group around no pass never shows, and the screen stands in a group of its own.
 TEST_F(FrameComposerTest, NamesThePassesByTheDebugGroupsAroundThemAndHidesGroupsWithoutPasses) {
     const RenderTarget target = fixture.engine().getGraphics().createRenderTarget(16, 16);

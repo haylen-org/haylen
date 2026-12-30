@@ -112,6 +112,9 @@ struct FrameComposer::State {
     static constexpr int kTurnBlock = 1;
     static constexpr int kSourceImage = 0;
 
+    // The frames without a read after which the image that the screen is read from leaves, so an app that reads every second frame makes no image for each.
+    static constexpr int kKeptUnreadFrames = 2;
+
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
     State(FrameComposer& owner, Device& graphics, core::JobSystem& workers) : device(graphics), jobs(workers), graph(graphics), waits(graphics), algorithms(owner), extendedRange(graphics.getGpu().getDynamicRange().extended), displayP3(graphics.getGpu().getGamut().displayP3), convertsToDisplayP3(displayP3 && !extendedRange), enginePresenter(owner), presenter(enginePresenter.getObject()) {}
@@ -204,6 +207,9 @@ struct FrameComposer::State {
     std::vector<Device::ReadCallback> frameReads;
     bool committed = false;
 
+    // The frames since the last one that read the screen.
+    int unreadFrames = 0;
+
     std::optional<Shader> filter;
     bool passOpen = false;
     bool computePassOpen = false;
@@ -268,7 +274,7 @@ ScreenCanvas& FrameComposer::getScreenCanvas() const {
     return *state->screenCanvas;
 }
 
-// A frame that reads the screen back sends every entry into an image of the visible area, which then covers the screen. It also answers the reads that the frame before it left, since that frame failed, was dropped or drew on a device that was lost.
+// A frame that reads the screen back sends every entry into an image of the visible area, which then covers the screen and leaves once a few frames read nothing, since it takes as much memory as the window. It also answers the reads that the frame before it left, since that frame failed, was dropped or drew on a device that was lost.
 void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor) {
     state->needs = state->presenter.getNeeds();
     state->viewport = viewport;
@@ -284,8 +290,14 @@ void FrameComposer::beginFrame(const Viewport& viewport, math::Color clearColor)
     std::ranges::move(state->waitingReads, std::back_inserter(state->frameReads));
     state->waitingReads.clear();
     if (state->frameReads.empty()) {
+        if (state->readImage.isValid() && ++state->unreadFrames >= State::kKeptUnreadFrames) {
+            state->readImage = {};
+        }
+
         return;
     }
+
+    state->unreadFrames = 0;
 
     const math::Vec2 size = viewport.getPixelRect().getSize();
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
