@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs the whole test programs for the lines and, between them, the jobs of its queue that wait since 2026-12-25 | €333.62 before tax by the consumption of Scaleway of 2026-12-30: €191 of Linux machines with their volumes and addresses and €142 of Macs | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web at every push to main, and the GPU tests of the web and of Linux and the browsers by hand on a branch | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-30 12:05, with every rented Linux machine and the second Mac deleted and the quota of new machines, addresses and security groups of Scaleway at 0 since that hour, which only the owner can look at
+Last updated: 2026-12-30 13:10, with every rented Linux machine and the second Mac deleted, while the quotas of Scaleway for new machines, addresses and security groups, which stood at 0 at 11:20, are back at their usual values
 
 ## 🏃 Running Now
 
