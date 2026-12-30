@@ -129,6 +129,50 @@ class Knock final {
 } // namespace app
 ```
 
+### The path of a touch
+
+A finger moves over the glass, and a moment later a list moves under it. This section follows one touch from the system to the display on phones and tablets.
+
+| Step | iOS and iPadOS | Android |
+| --- | --- | --- |
+| The system hands the touch over | UIKit [delivers touches at about 60 times a second](https://developer.apple.com/documentation/uikit/getting-high-fidelity-input-with-coalesced-touches) on the main thread, which also plays the frames. | Android [batches the samples](https://developer.android.com/reference/android/view/MotionEvent) of a moving finger for its own views. The engine asks for each one as it comes, with [`requestUnbufferedDispatch`](https://developer.android.com/reference/android/view/View#requestUnbufferedDispatch(android.view.MotionEvent)), from the press until the finger lifts. |
+| Samples between two frames | A screen that reads the finger more often joins the extra samples into one touch that holds the last place. The engine takes that place. | Each sample is an input of its own with its own time, also where Android still batched some. |
+| The frame that takes it | The first frame that starts after the touch arrived. A frame starts at a refresh of the display and takes every touch that waits. | The same. |
+| The place that a drag shows | The newest one. | The place of the finger 5 ms before the refresh of the frame, between the two samples around that moment. When the newest sample is older, the engine goes on in the same direction, by half the time between the last two samples and never by more than 8 ms. So a steady finger moves a list by equal steps, although the screen and the display keep different times. |
+| The distance before a list moves | 10 points, as `system.info().touchSlop` tells. The lists of the system left out the same 10 points in our films. | The distance that the system tells, [`getScaledTouchSlop`](https://developer.android.com/reference/android/view/ViewConfiguration#getScaledTouchSlop()). |
+| Pictures between the frame and the display | The layer of the window keeps three drawables, [the default of the system](https://developer.apple.com/documentation/quartzcore/cametallayer/maximumdrawablecount): one shows, and the others wait or are being drawn. | A Vulkan window has four images, and the Android Frame Pacing library decides at which refresh each one shows, as [paced frames on Android](../graphics/rhi.md#paced-frames-on-android) explains. |
+
+The distance before a list moves comes off once. After it, the list keeps the same distance to the finger until the finger lifts, as [scroll areas](../ui/ui.md#scrolling-with-wheels-and-trackpads) describes.
+
+These are our measurements, all on displays of 60 refreshes a second. One refresh lasts 16.7 ms.
+
+| Device | Measured | Haylen | List of the system |
+| --- | --- | --- | --- |
+| iPhone 13 | The age of the input on the screen, `frame.inputAge`, with little work in each frame | 36 to 37 ms | No number, since the system tells none. |
+| iPad 6 | The same | 31 to 33 ms | No number, since the system tells none. |
+| iPhone 13 and iPad 6 | How far the list stays behind the finger in a film of both lists, at 150 and 400 points a second | 0 pictures | 0 pictures |
+| Phone with an Adreno 610 and Android 10 | The time from the touch to the picture that shows it, at 600 pixels a second | 54 ms | 38 ms |
+
+The touches of these measurements came from a program that hands them to the system, at the same speed each time. So the numbers leave out the time that the glass itself takes. On that Android phone, a finished picture waits one refresh longer than one of the system, since the library plans each picture two refreshes ahead for frames that take the processor and the GPU more than about 11 ms together.
+
+What an app can do about it:
+
+- Keep the work of a frame short. A frame that ends after its refresh shows its touch one refresh later, and [a late frame on Metal](../graphics/rhi.md#a-late-frame-on-metal) can keep the frames after it late too. The function [`debug.stats`](../lua-api/debug.md#debugstats) tells the time of the frames.
+- Leave `window.frameRate` out while the person drags. An app that asks for 30 frames a second takes a touch up to 33 ms after it came, instead of up to 17 ms.
+- Read `frame.inputAge` of `debug.stats` on your own device. It counts from the moment when the frame read its input until the display showed it.
+
+```lua
+local debug = require('haylen.debug')
+local timer = require('haylen.timer')
+
+timer.every(1, function()
+    local frame = debug.stats().frame
+    if frame.inputAge then
+        print(string.format('Frame %.1f ms, input on the screen after %.1f ms.', frame.average * 1000, frame.inputAge * 1000))
+    end
+end)
+```
+
 ## The action map
 
 The action map names the gameplay actions and binds each one to any number of inputs. The engine updates the actions once at the start of every frame, in the order they were defined, so every scene of that frame sees the same state.
