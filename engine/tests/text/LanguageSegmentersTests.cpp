@@ -169,8 +169,8 @@ TEST_F(LanguageSegmentersTest, RefusesPlacesThatStartNoCharacterAndRunsThatLeave
 // Lays text out through an engine that runs the plugin of C that hyphenates words.
 class HyphenationTest : public ::testing::Test {
   protected:
-    [[nodiscard]] std::shared_ptr<const Layout> lay(std::string_view text, float width) {
-        return fixture.engine().getService<FontLibrary>().getDefaultFont()->layout(text, {.size = 20.0F, .maxWidth = width, .balance = Balance::None});
+    [[nodiscard]] std::shared_ptr<const Layout> lay(std::string_view text, float width, Balance balance = Balance::None) {
+        return fixture.engine().getService<FontLibrary>().getDefaultFont()->layout(text, {.size = 20.0F, .maxWidth = width, .balance = balance});
     }
     [[nodiscard]] float measure(std::string_view text) {
         return lay(text, 0.0F)->size.x;
@@ -206,21 +206,25 @@ TEST_F(HyphenationTest, SplitsAWordWithAHyphenOnlyWhereTheLineBreaks) {
     EXPECT_EQ(lay("tomato banana", std::max(measure("tomato"), measure("banana")) + 1.0F)->lines[0].end, 7U);
 }
 
-// Every width that holds the widest syllable with its hyphen keeps each line inside it, and the narrowest width of the text counts the hyphen.
+// Every width that holds the widest syllable with its hyphen keeps each line inside it and shows a hyphen at every place that splits a word, also in a word that is wider than a whole line and follows others, and the narrowest width of the text counts the hyphen.
 TEST_F(HyphenationTest, KeepsEveryLineInsideItsWidth) {
     const std::string text = "tomato banana go potato melodi";
+    const std::size_t glyphs = lay(text, 0.0F)->glyphs.size();
     const float narrowest = lay(text, 0.0F)->minWidth;
     EXPECT_LT(narrowest, measure("tomato"));
     EXPECT_GE(narrowest, measure("ma-"));
-    for (float width = narrowest; width < measure(text); width += 3.0F) {
-        const std::shared_ptr<const Layout> layout = lay(text, width);
-        std::size_t hyphens = 0;
-        for (std::size_t index = 0; index < layout->lines.size(); ++index) {
-            EXPECT_LE(layout->lines[index].box.width, width + 0.01F) << width;
-            hyphens += index > 0 && text[layout->lines[index].begin - 1] != ' ' ? 1U : 0U;
-        }
+    for (const Balance balance : {Balance::None, Balance::LastLine, Balance::AllLines}) {
+        for (float width = narrowest; width < measure(text); width += 3.0F) {
+            SCOPED_TRACE(testing::Message() << "The width " << width << " and the balance " << static_cast<int>(balance));
+            const std::shared_ptr<const Layout> layout = lay(text, width, balance);
+            std::size_t hyphens = 0;
+            for (std::size_t index = 0; index < layout->lines.size(); ++index) {
+                EXPECT_LE(layout->lines[index].box.width, width + 0.01F);
+                hyphens += index > 0 && text[layout->lines[index].begin - 1] != ' ' ? 1U : 0U;
+            }
 
-        EXPECT_EQ(layout->glyphs.size(), lay(text, 0.0F)->glyphs.size() + hyphens) << width;
+            EXPECT_EQ(layout->glyphs.size(), glyphs + hyphens);
+        }
     }
 }
 

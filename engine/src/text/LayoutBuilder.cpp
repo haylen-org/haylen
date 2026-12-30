@@ -727,7 +727,7 @@ bool LayoutBuilder::isVisible(const Piece& piece) noexcept {
     return (piece.kind == Piece::Kind::Cluster && !piece.space) || piece.kind == Piece::Kind::Image;
 }
 
-// Greedy wrapping between segments, the runs of pieces from one break opportunity to the next, which also ends a line before every forced break. A segment wider than a whole line wraps at the last overflow break that fits, such as after a slash of a path, or between its clusters where it has none, and every line keeps at least one piece. A segment that does not fit in the rest of its line splits at the last hyphenated break whose hyphen still fits there. A mandatory break, such as the one after a vertical tab or a form feed, ends the line. Lines beside a drop cap and the lines after the first of a hanging indent are shorter. The narrowest the paragraph can get is its widest run of pieces between breaks of any kind, overflow breaks included, with the hyphen of a hyphenated one.
+// Greedy wrapping between segments, the runs of pieces from one break opportunity to the next, which also ends a line before every forced break. A segment wider than a whole line wraps at the last overflow break that fits, such as after a slash of a path, or between its clusters where it has none, and every line keeps at least one piece. A segment that does not fit in the rest of its line splits at the last hyphenated break whose hyphen still fits there, or moves to the next line and splits there when it is wider than that line too. A mandatory break, such as the one after a vertical tab or a form feed, ends the line. Lines beside a drop cap and the lines after the first of a hanging indent are shorter. The narrowest the paragraph can get is its widest run of pieces between breaks of any kind, overflow breaks included, with the hyphen of a hyphenated one.
 void LayoutBuilder::wrapLines(Flow& flow, float available, std::span<const std::size_t> forced) {
     const std::vector<Piece>& pieces = flow.pieces;
     const bool bounded = available > 0.0F;
@@ -816,6 +816,11 @@ void LayoutBuilder::wrapLines(Flow& flow, float available, std::span<const std::
             line.wrapped = true;
             closeLine(flow, line, top);
             start(cursor);
+
+            // A segment wider than its new line too looks for its hyphenated breaks again, which have the whole line now.
+            if (visible > available - line.shift) {
+                continue;
+            }
         }
 
         if (bounded && line.end == line.begin && visible > available - line.shift) {

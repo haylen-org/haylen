@@ -102,7 +102,7 @@ TEST_F(TextTest, HyphenatesWordsByTheRulesOfAScript) {
         connection = text.addLanguageSegmenter({segmentLines = function(self, value, language, found, write)
             local at = value:find('xyz', 1, true)
             if at then
-                write({offset = at + 2, kind = 'hyphenated'})
+                write({offset = at + 1, kind = 'hyphenated'})
             end
             return at ~= nil
         end}, {owner = owner}))");
