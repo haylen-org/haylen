@@ -1053,11 +1053,26 @@ On X11, SDL hears every press and release of a mouse twice, once from the device
 
 On X11, SDL opens the input method that the variable `XMODIFIERS` names as the app starts, and asks Xlib to tell it when one comes later, such as one that starts again. Xlib finds the input method by the locale and the locale modifiers that are set at the moment of that question. SDL asks with those of the program, by which Xlib never finds it, so an app that starts before IBus, or that runs while IBus starts again, takes plain letters until it starts again itself, and nobody types Japanese, Chinese or Korean in it. The patch asks with the locale and the modifiers of the user, as SDL does when it opens the input method. SDL also hands the focus to the context of the input method only when the window gains it, so the patch hands it over when the context comes to a window that already has the focus.
 
-Xlib writes its messages to a window of the input method, which is gone at once when the input method ends, and Xlib ends a program at the error of such a message by default. The patch lets the app go on, which learns of the end through the callback of Xlib. One wait stays open in Xlib itself: it waits without a bound for the answer to a message, such as the one with the place of the caret, so an app that sent one in the very moment that the input method ends can still stand still.
+Xlib writes its messages to a window of the input method, which is gone at once when the input method ends, and Xlib ends a program at the error of such a message by default. The patch lets the app go on, which learns of the end through the callback of Xlib. IBus and Fcitx, which most desktops use, talk to the app over D-Bus instead, as the patch `sdl-x11-dbus-input-method.patch` describes.
 
 #### sdl-x11-child-windows.patch
 
 On X11, a native view, such as a web view, is a child window inside the window of the app. While the pointer lies over it, the X server tells the window of the app nothing, and SDL keeps the last place of the pointer in that window. When the pointer comes back, SDL stores the new place before it compares it with the last one, so it finds no change and drops the motion. A click that follows without another motion, such as the one of an assistive tool, a remote desktop or a UI test, then reaches the app at the place where the pointer left its window. The patch stores the new place with the motion, so the app hears the pointer come back.
+
+#### sdl-x11-dbus-input-method.patch
+
+On X11, SDL hands the keys to an input method through XIM. Xlib waits there for the answer to each message without a bound, so an app stands still for good when IBus or Fcitx ends between a message and its answer, such as while it updates or starts again. Both of them also take the keys over D-Bus, the way that the known toolkits use. SDL has a client for it, which it uses on Wayland alone, and which held the app up to 300 milliseconds at each key, looked for the input method only as the app started, read the address of IBus from a file that IBus names in another way in a session of Wayland and sent the text of a key after the key that followed.
+
+The patch gives X11 that client when `XMODIFIERS` names IBus or Fcitx, and makes nothing in it wait:
+
+- The connection, the input context and each key are calls whose answers come while the messages of the bus run. SDL looks for the input method four times a second while it is not there, so one that starts later, or starts again, takes the next keys.
+- A key that waits for its answer holds back the events behind it in the queue of Xlib, so the text, the keys, the modifiers and the clicks keep their order. All the keys of one frame together wait up to 4 milliseconds, and the rest go on in the next frame. An input method that does not answer a key within 300 milliseconds leaves it to the app and connects again.
+- The text of the keys before one comes before that one.
+- A key that the input method makes itself, such as the Backspace of a Vietnamese one, reaches the app.
+- On Wayland, where the client serves the compositors that have no text input protocol, a key that the input method took never reaches the app, as on X11, so the Escape that drops a composition does not also leave the field. The repeats of such a key go to the input method too.
+- An app outside a sandbox takes the bus of IBus itself, as the toolkits do, and the portal only inside one or with `IBUS_USE_PORTAL`.
+
+Xlib still composes the dead keys and the Compose key of the locale, and any other input method of X11 goes on through XIM.
 
 #### sdl-wayland-output-names.patch
 

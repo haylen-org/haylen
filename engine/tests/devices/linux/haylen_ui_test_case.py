@@ -1,3 +1,4 @@
+import signal
 import time
 
 from accessible_tree import AccessibleTree
@@ -19,7 +20,7 @@ class HaylenUiTestCase(DesktopUiTestCase):
         self.composer = InputMethod(self.input_method, self.display) if self.input_method else None
 
     def environment(self) -> dict[str, str]:
-        return {**super().environment(), "XMODIFIERS": InputMethod.MODIFIERS} if self.composer else super().environment()
+        return {**super().environment(), **self.composer.app_environment()} if self.composer else super().environment()
 
     def teardown_method(self) -> None:
         super().teardown_method()
@@ -90,9 +91,22 @@ class HaylenUiTestCase(DesktopUiTestCase):
         """Starts the input method again while the app runs, as an update of it or the settings of a desktop do, and waits until it takes keys."""
         self.composer.restart()
 
+    def crash_input_method(self) -> None:
+        """Ends the input method at once, without a word to the apps, and starts it again."""
+        self.composer.restart(signal.SIGKILL)
+
     def wait_for_composition(self, text: str) -> None:
         """Waits until the window of the input method shows the text that it composes, which reaches no field before the person commits it."""
         self.wait_until(f'The input method does not compose "{text}".', lambda: text in self.tree.shown(InputMethod.PANEL), 10)
+
+    def composes(self, text: str) -> bool:
+        """Whether the window of the input method shows the text that it composes within a second, for a test that does not know yet whether the input method takes the keys."""
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline:
+            if text in self.tree.shown(InputMethod.PANEL):
+                return True
+            time.sleep(DesktopUiTestCase.POLL)
+        return False
 
     def wait_for_no_composition(self) -> None:
         """Waits until the input method shows no window anymore, once it committed or dropped what it composed."""
