@@ -155,7 +155,14 @@ TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
                     points.push_back(lattice.place(corner));
                 }
 
-                tiles.setCell(column, 0, merged ? TileLayerCollision2D::Cell{.full = true} : TileLayerCollision2D::Cell{.parts = {{.shape = CollisionShape2D::make(CollisionShape2D::Polygon{points})}}});
+                TileLayerCollision2D::Cell cell;
+                if (merged) {
+                    cell.full = true;
+                } else {
+                    cell.parts.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{points})});
+                }
+
+                tiles.setCell(column, 0, cell);
             }
 
             tiles.update();

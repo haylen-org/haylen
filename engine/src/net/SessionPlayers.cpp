@@ -33,7 +33,10 @@ std::string SessionPlayers::renew(std::uint32_t player) {
     }
 
     Player& entry = players.at(player);
-    away -= std::exchange(entry.until, std::nullopt) ? 1 : 0;
+    if (std::exchange(entry.until, std::nullopt)) {
+        --away;
+    }
+
     entry.previousKey = std::exchange(entry.key, core::Hex::encode(core::Crypto::randomBytes(kKeyBytes)));
     return entry.key;
 }
@@ -68,7 +71,10 @@ void SessionPlayers::remove(std::uint32_t player) {
         return;
     }
 
-    away -= found->second.until ? 1 : 0;
+    if (found->second.until) {
+        --away;
+    }
+
     players.erase(found);
 }
 

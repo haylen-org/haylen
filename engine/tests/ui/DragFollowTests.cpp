@@ -131,7 +131,7 @@ class DragFollowTest : public ::testing::Test, public test::UiFixture {
 
 // The rows lie under the finger in every frame, from the first one that shows it past the slop, whatever they hold, how fast it goes and how often its screen reads it.
 TEST_F(DragFollowTest, AListFollowsTheFingerFromTheFrameThatPassesTheSlop) {
-    for (const std::string& cell : {R"({"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60})", R"({"kind": "button", "part": "title", "bind": {"text": "title"}, "height": 60})"}) {
+    for (const std::string cell : {R"({"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60})", R"({"kind": "button", "part": "title", "bind": {"text": "title"}, "height": 60})"}) {
         for (const Screen& screen : getScreens()) {
             for (const float speed : {300.0F, 1200.0F, 3000.0F}) {
                 SCOPED_TRACE(cell + " at " + std::to_string(speed) + " on a screen of " + screen.name);
@@ -246,7 +246,7 @@ TEST_F(DragFollowTest, AFlickThrowsTheListAsFarWhateverTheEnginePlaces) {
 
 // A finger that starts on a button lets it go without a click, and one that starts in a field scrolls the page around it, each from the frame that passes the slop.
 TEST_F(DragFollowTest, APageFollowsAFingerThatStartsOnAControl) {
-    for (const std::string& child : {R"({"kind": "button", "id": "target", "text": "Go", "width": 500, "height": 200})", R"({"kind": "textField", "id": "target", "width": 500, "height": 200})", R"({"kind": "label", "id": "target", "text": "Text", "width": 500, "height": 200})"}) {
+    for (const std::string child : {R"({"kind": "button", "id": "target", "text": "Go", "width": 500, "height": 200})", R"({"kind": "textField", "id": "target", "width": 500, "height": 200})", R"({"kind": "label", "id": "target", "text": "Text", "width": 500, "height": 200})"}) {
         SCOPED_TRACE(child);
         auto gui = mountPage(child);
         const math::Vec2 from = getBounds(*gui, "target").getCenter();
@@ -262,7 +262,7 @@ TEST_F(DragFollowTest, APageFollowsAFingerThatStartsOnAControl) {
 // The pages of a carousel follow a finger from the end of the slop on, on the page itself, on a control in it and on the arrow over it, and stay under one that scrolls the page around the carousel.
 TEST_F(DragFollowTest, ACarouselFollowsAFingerFromTheEndOfTheSlop) {
     const Screen screen{"120", {1.0 / 120.0}};
-    for (const std::string& start : {"p1", "press", "arrow"}) {
+    for (const std::string start : {"p1", "press", "arrow"}) {
         SCOPED_TRACE("The finger starts on " + start);
         auto gui = mountPage(R"({"kind": "carousel", "id": "target", "page": 2, "indicators": false, "width": 500, "height": 200, "children": [{"kind": "label", "text": "First"}, {"kind": "column", "id": "p1", "alignItems": "center", "children": [{"kind": "label", "text": "Second"}, {"kind": "button", "id": "press", "text": "Go"}]}, {"kind": "label", "text": "Third"}]})");
         frames(2 * kSettleFrames);

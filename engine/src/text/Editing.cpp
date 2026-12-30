@@ -442,7 +442,9 @@ std::size_t Editing::countTaken(std::string_view value, std::size_t codePoints) 
     std::size_t count = 0;
     std::size_t offset = 0;
     for (std::size_t passed = 0; passed < codePoints && offset < value.size(); ++passed) {
-        count += takes(core::Utf8::decode(value, offset)) ? 1 : 0;
+        if (takes(core::Utf8::decode(value, offset))) {
+            ++count;
+        }
     }
 
     return count;

@@ -1105,7 +1105,7 @@ TEST_F(FocusTest, SkipsControlsThatCannotTakeTheFocus) {
 
 // A finger that scrolls an area from a control in it leaves the focus where it was, so the next key still acts there, and a tap on that control takes the focus without the ring of the keyboard.
 TEST_F(FocusTest, LeavesTheFocusToAFingerThatScrollsFromAControl) {
-    for (const std::string& control : {R"({"kind": "button", "id": "target", "text": "Go", "width": 300, "height": 100})", R"({"kind": "checkbox", "id": "target", "text": "Option", "width": 300, "height": 100})", R"({"kind": "list", "id": "target", "width": 300, "items": [{"id": "a", "text": "A"}]})"}) {
+    for (const std::string control : {R"({"kind": "button", "id": "target", "text": "Go", "width": 300, "height": 100})", R"({"kind": "checkbox", "id": "target", "text": "Option", "width": 300, "height": 100})", R"({"kind": "list", "id": "target", "width": 300, "items": [{"id": "a", "text": "A"}]})"}) {
         SCOPED_TRACE(control);
         auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "home", "text": "Home"}, {"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "id": "content", "children": [{"kind": "spacer", "height": 150}, )" + control + R"(, {"kind": "spacer", "height": 1500}]}]}]})");
         gui->command(getUi().getContext(), "home", "focus", core::Json::object());
@@ -1139,7 +1139,7 @@ TEST_F(FocusTest, LeavesTheFocusToAFingerThatScrollsFromAControl) {
 TEST_F(FocusTest, TakesTheFocusAtThePressThatNoAreaMayTake) {
     using Type = platform::Event::Type;
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "home", "text": "Home"}, {"kind": "button", "id": "outside", "text": "Outside"}, {"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "children": [{"kind": "slider", "id": "volume", "width": 300, "value": 0.5}, {"kind": "button", "id": "inside", "text": "Inside"}, {"kind": "spacer", "height": 1500}]}]}]})");
-    for (const std::string& id : {"volume", "outside"}) {
+    for (const std::string id : {"volume", "outside"}) {
         SCOPED_TRACE(id);
         gui->command(getUi().getContext(), "home", "focus", core::Json::object());
         frames();

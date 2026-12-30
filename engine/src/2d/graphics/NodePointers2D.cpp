@@ -95,9 +95,9 @@ std::optional<PointerSpace2D::Hit> NodePointers2D::findHit(math::Vec2 point, con
     std::optional<Candidate> best;
     // clang-format off
     const auto leave = [this, &best] {
-        Candidate& left = around.back();
-        if (left.rank && (!best || *best->rank < *left.rank)) {
-            best = std::move(left);
+        Candidate& last = around.back();
+        if (last.rank && (!best || *best->rank < *last.rank)) {
+            best = std::move(last);
         }
 
         around.pop_back();
