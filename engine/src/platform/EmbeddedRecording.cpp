@@ -10,6 +10,7 @@
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/platform/Window.hpp"
 
 namespace haylen::platform {
 
@@ -38,6 +39,10 @@ std::string EmbeddedRecording::encode() const {
     core::Json list = core::Json::array();
     for (const Frame& frame : frames) {
         core::Json item{{"seconds", frame.seconds}};
+        if (frame.hostFrameRate) {
+            item["hostFrameRate"] = *frame.hostFrameRate;
+        }
+
         for (const Event& event : frame.events) {
             item["events"].push_back(writeEvent(event));
         }
@@ -65,11 +70,18 @@ EmbeddedRecording EmbeddedRecording::decode(std::string_view bytes) {
     const core::JsonReader list = reader.at("frames").requireList();
     for (std::size_t index = 0; index < list.size(); ++index) {
         const core::JsonReader item = list.item(index);
-        item.requireObject({"seconds", "events", "gamepads"});
+        item.requireObject({"seconds", "hostFrameRate", "events", "gamepads"});
         Frame frame;
         frame.seconds = item.at("seconds").readNumber();
         if (frame.seconds < 0.0) {
             item.at("seconds").fail("a number of seconds from 0");
+        }
+
+        if (const std::optional<core::JsonReader> rate = item.find("hostFrameRate")) {
+            frame.hostFrameRate = rate->readWhole<int>();
+            if (*frame.hostFrameRate < 1 || *frame.hostFrameRate > Window::kMaxFrameRate) {
+                rate->fail(std::format("a whole number of frames per second from 1 to {}", Window::kMaxFrameRate));
+            }
         }
 
         if (const std::optional<core::JsonReader> events = item.find("events")) {

@@ -27,6 +27,11 @@ class EmbeddedWindow final : public Window {
         takingFrames = value;
     }
 
+    // Sets the frames that the app around it asks for in a second, which the embedded app plays at most, or none for every refresh of the display.
+    void setHostFrameRate(std::optional<int> value) noexcept {
+        hostFrameRate = value;
+    }
+
     [[nodiscard]] const EmbeddedRuntime::WindowRequests& getRequests() const noexcept {
         return hostRequests;
     }
@@ -87,6 +92,7 @@ class EmbeddedWindow final : public Window {
     void applyNavigationBar(bool visible) override;
     void applyCursor(Cursor value) override;
     void applyFrameRate(std::optional<int> value) override;
+    [[nodiscard]] std::optional<int> pickFrameRate(std::optional<int> asked) const noexcept override;
 
   private:
     [[nodiscard]] static SystemAnswer refuse(std::string message);
@@ -97,6 +103,7 @@ class EmbeddedWindow final : public Window {
     EmbeddedRuntime::WindowRequests hostRequests;
     SystemGestures systemGestures = SystemGestures::System;
     std::optional<float> maxPixelDensity{};
+    std::optional<int> hostFrameRate{};
     bool vsync = true;
     bool takingFrames = true;
     bool resizable = false;

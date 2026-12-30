@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -35,11 +36,12 @@ class EmbeddedRecording final {
         [[nodiscard]] bool operator==(const Gamepad&) const = default;
     };
 
-    // What the app heard in a frame: the seconds the frame advanced, the input in its order and the gamepads that changed since the frame before. The time of an event counts from `kStart`, the moment the recording started, so the speeds of fingers come out the same whenever it plays.
+    // What the app heard in a frame: the seconds the frame advanced, the input in its order, the gamepads that changed since the frame before and the frames that the app around it asked for in a second, which tell how much of a long frame the app plays. The time of an event counts from `kStart`, the moment the recording started, so the speeds of fingers come out the same whenever it plays.
     struct Frame {
         double seconds = 0.0;
         std::vector<Event> events{};
         std::vector<Gamepad> gamepads{};
+        std::optional<int> hostFrameRate{};
     };
 
     // The moment the recording started in the times of its events, an hour in nanoseconds, so input that the system took shortly before still has a time.

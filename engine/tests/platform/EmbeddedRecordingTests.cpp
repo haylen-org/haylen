@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <initializer_list>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -36,7 +37,7 @@ TEST_F(EmbeddedRecordingTest, KeepsTheInputOfEveryFrame) {
     finger.touchCount = 1;
     finger.touches[0] = {.id = std::numeric_limits<std::uint64_t>::max(), .position = {7.0F, 8.0F}, .changed = true};
     Event wheel{.type = Event::Type::MouseScroll, .scroll = {0.0F, -3.5F}, .preciseScroll = true, .scrollPhase = Event::ScrollPhase::Changed};
-    recording.add({.seconds = 0.02, .events = {press, finger, wheel, {.type = Event::Type::KeyDown, .key = input::Key::A, .posted = true}}});
+    recording.add({.seconds = 0.02, .events = {press, finger, wheel, {.type = Event::Type::KeyDown, .key = input::Key::A, .posted = true}}, .hostFrameRate = 50});
 
     const EmbeddedRecording read = copy(recording);
     EXPECT_EQ(read.getWidth(), 640);
@@ -44,6 +45,8 @@ TEST_F(EmbeddedRecordingTest, KeepsTheInputOfEveryFrame) {
     EXPECT_DOUBLE_EQ(read.getDuration(), 1.0 / 60.0 + 0.02);
     ASSERT_EQ(read.getFrames().size(), 2U);
     EXPECT_TRUE(read.getFrames()[0].events.empty());
+    EXPECT_EQ(read.getFrames()[0].hostFrameRate, std::nullopt);
+    EXPECT_EQ(read.getFrames()[1].hostFrameRate, 50);
     ASSERT_EQ(read.getFrames()[1].events.size(), 4U);
 
     const Event& readPress = read.getFrames()[1].events[0];
@@ -122,6 +125,7 @@ TEST_F(EmbeddedRecordingTest, RefusesWhatIsNoRecording) {
         R"({"version": 1, "width": 64, "height": 64, "frames": []})",
         R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": -1}]})",
         R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "extra": 1}]})",
+        R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "hostFrameRate": 0}]})",
         R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "resized"}]}]})",
         R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "nothing"}]}]})",
         R"({"version": 2, "width": 64, "height": 64, "frames": [{"seconds": 0, "events": [{"type": "touchBegan", "touches": [1]}]}]})",

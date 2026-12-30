@@ -85,6 +85,9 @@ class EmbeddedRuntimeTest : public ::testing::Test {
                 test.onStart(engine);
             }
         }
+        void step(core::Engine&, const StageContext&) {
+            test.onStep();
+        }
         void update(core::Engine& engine, const StageContext&) {
             ++test.updates;
             if (test.onUpdate) {
@@ -140,6 +143,7 @@ class EmbeddedRuntimeTest : public ::testing::Test {
     std::function<void(core::PluginDefinition&)> onDefine;
     std::function<void(core::Engine&)> onStart;
     std::function<void(core::Engine&)> onUpdate;
+    std::function<void()> onStep;
     int updates = 0;
 };
 
@@ -157,6 +161,34 @@ TEST_F(EmbeddedRuntimeTest, RunsTheAppInsideTheFramesOfTheAppAroundIt) {
 
     app.frames(5);
     EXPECT_GE(updates, 4);
+}
+
+// An app that asks for 4 frames in a second hands the embedded app frames of a quarter of a second, whose every step it plays, also from a recording that another app plays at its own rate. A pause that nobody asked for stays bounded.
+TEST_F(EmbeddedRuntimeTest, KeepsItsWholeTimeInAnAppOfFewFrames) {
+    int steps = 0;
+    onDefine = [](core::PluginDefinition& definition) { definition.hook<&Child::step>(core::Stages::kFixedUpdate); };
+    onStep = [&steps] { ++steps; };
+    app.engine().getWindow().setFrameRate(4);
+    const std::shared_ptr<EmbeddedRuntime> runtime = create();
+    runtime->start();
+    ASSERT_NE(runtime->getEngine(), nullptr);
+    EXPECT_EQ(runtime->getEngine()->getWindow().getFrameRate(), 4);
+    app.frames(300 * 4, 0.25);
+    EXPECT_NEAR(runtime->getEngine()->getClock().getElapsed(), 300.0, 0.5);
+    EXPECT_NEAR(steps, 300 * 60, 30);
+
+    const double before = runtime->getEngine()->getClock().getElapsed();
+    app.frames(1, 60.0);
+    EXPECT_LE(runtime->getEngine()->getClock().getElapsed() - before, 0.5);
+
+    runtime->startRecording();
+    app.frames(8, 0.25);
+    const std::shared_ptr<EmbeddedRecording> recording = runtime->stopRecording();
+    app.engine().getWindow().setFrameRate(std::nullopt);
+    runtime->play(recording, [](bool) {});
+    steps = 0;
+    app.frames(8);
+    EXPECT_NEAR(steps, 120, 1);
 }
 
 TEST_F(EmbeddedRuntimeTest, ReachesNoServiceOfTheWindowOfTheAppAroundIt) {

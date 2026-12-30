@@ -1,5 +1,6 @@
 #include "platform/EmbeddedWindow.hpp"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -226,6 +227,15 @@ void EmbeddedWindow::applyCursor(Cursor value) {
 
 // The frames of the embedded app follow the frames of the app around it.
 void EmbeddedWindow::applyFrameRate(std::optional<int>) {}
+
+// The app plays one frame in each frame of the app around it, so the slower of the two rates is the pace that its clock counts with.
+std::optional<int> EmbeddedWindow::pickFrameRate(std::optional<int> asked) const noexcept {
+    if (!asked || !hostFrameRate) {
+        return asked ? asked : hostFrameRate;
+    }
+
+    return std::min(*asked, *hostFrameRate);
+}
 
 SystemAnswer EmbeddedWindow::refuse(std::string message) {
     return {.state = SystemAnswer::State::Unsupported, .missing = {}, .message = std::move(message)};

@@ -499,6 +499,7 @@ void EmbeddedRuntime::frame(double seconds) {
     }
 
     const bool playing = current.playback && !current.isSuspended();
+    current.window.setHostFrameRate(current.host.getWindow().getFrameRate());
     if (playing) {
         seconds = takeRecordedFrame();
     } else if (!current.playback) {
@@ -623,6 +624,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
         session->setOverlay(std::dynamic_pointer_cast<io::OverlayPackage>(current.package));
     }
 
+    current.window.setHostFrameRate(current.host.getWindow().getFrameRate());
     core::Engine::Setup setup = current.getSetup();
     const core::Kernel::Program& program = current.host.getKernel().getProgram();
     std::unique_ptr<core::Application> application;
@@ -818,7 +820,7 @@ bool EmbeddedRuntime::isRecording() const noexcept {
 void EmbeddedRuntime::recordFrame(double seconds) {
     Internals& current = *state;
     Internals::Recorder& recorder = *current.recorder;
-    EmbeddedRecording::Frame frame{.seconds = seconds};
+    EmbeddedRecording::Frame frame{.seconds = seconds, .hostFrameRate = current.host.getWindow().getFrameRate()};
     for (const Event& event : current.events) {
         if (EmbeddedRecording::keeps(event)) {
             Event& kept = frame.events.emplace_back(event);
@@ -878,7 +880,7 @@ bool EmbeddedRuntime::isPlaying() const noexcept {
     return state->playback.has_value();
 }
 
-// Hands the app the input of the next frame of the recording, with its times moved to the moment the recording started to play, and returns the seconds that the frame advances.
+// Hands the app the input of the next frame of the recording, with its times moved to the moment the recording started to play and the frame rate that the app around it had, and returns the seconds that the frame advances.
 double EmbeddedRuntime::takeRecordedFrame() {
     Internals& current = *state;
     Internals::Playback& playback = *current.playback;
@@ -890,6 +892,7 @@ double EmbeddedRuntime::takeRecordedFrame() {
     }
 
     current.gamepads.play(frame.gamepads);
+    current.window.setHostFrameRate(frame.hostFrameRate);
     return frame.seconds;
 }
 

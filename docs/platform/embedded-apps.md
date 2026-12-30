@@ -31,6 +31,8 @@ The app around it is the host, and the embedded app sees the host only through t
 
 The plugin `haylen.platform.embedded-runtimes` of the host runs one frame of every embedded app that runs at the start of each frame of the host, in the stage `haylen.stage.preUpdate`, on the frame thread. An app whose `window.redraw` is `onChange` keeps drawing while an embedded app runs, and an embedded app draws only in the frames that the host draws.
 
+An embedded app plays one frame in each frame of the host. So `window.frameRate()` of the embedded app tells the slower of the rate that it asked for and the rate of the host. A host that asks for few frames, such as `window.setFrameRate(4)`, hands the embedded app long frames, and the embedded app plays the whole time of each one, so both run at their usual speed. A frame that takes longer than that, such as the first one after a pause, stays bounded by `maxFrameTime` and `maxFixedSteps`, as it does in the host.
+
 A GPU device takes the images of a frame in one call, before the first pass. So the frame of an embedded app only records what it draws in that stage, and it renders inside the frame of the host:
 
 1. The images that both apps changed, such as the glyphs of their fonts, go to the GPU together.

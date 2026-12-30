@@ -219,7 +219,7 @@ end, {owner = self})
 
 ### runtime:startRecording()
 
-Records the input that the app hears from its next frame on, with the seconds of each frame, until [`runtime:stopRecording()`](#runtimestoprecording): its keys, characters, presses, fingers, pens, wheels and edits of text fields, the focus that it gains and loses, and its gamepads. A recording that starts right after `runtime:start()` or `runtime:restart()` plays back from the same place. Raises an error while the app does not run, records already or plays a recording.
+Records the input that the app hears from its next frame on, with the seconds of each frame and the frame rate of the app around it, until [`runtime:stopRecording()`](#runtimestoprecording): its keys, characters, presses, fingers, pens, wheels and edits of text fields, the focus that it gains and loses, and its gamepads. A recording that starts right after `runtime:start()` or `runtime:restart()` plays back from the same place. Raises an error while the app does not run, records already or plays a recording.
 
 ```lua
 runtime:restart()
