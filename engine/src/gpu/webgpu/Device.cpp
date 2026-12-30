@@ -1073,7 +1073,7 @@ std::size_t Device::getLastSlot() const noexcept {
     return std::max({buffers.getLastSlot(), images.getLastSlot(), samplers.getLastSlot(), programs.getLastSlot(), pipelines.getLastSlot(), querySets.getLastSlot(), bundles.getLastSlot()});
 }
 
-// A destroyed object may hand its address to the next one, so the state the pass encoder holds is sent again. The commands that recorded a bind group keep what it points at, so the groups of a destroyed buffer go away at once.
+// A destroyed object may hand its address to the next one, so the state the pass encoder holds is sent again. The commands that recorded a bind group keep what it points at, so the groups of the uniform blocks of a destroyed buffer go away at once and those of the resources at the end of the frame.
 void Device::destroy(Buffer buffer) noexcept {
     if (std::optional<BufferRecord> record = buffers.remove(buffer.id)) {
         releaseBlockGroups([id = buffer.id](const BlockGroupKey& key) { return std::ranges::find(key.buffers, id) != key.buffers.end(); });
@@ -1918,7 +1918,7 @@ void Device::bindImages(const ProgramRecord& program) {
 
     imagesDirty = false;
 
-    BindGroupCache::Key key{.layout = program.images};
+    BindGroupCache::Key key = BindGroupCache::makeKey(program.images);
     for (const StorageBinding& storage : program.storageBuffers) {
         key.buffers[static_cast<std::size_t>(storage.slot)] = bindings.storageBuffers[static_cast<std::size_t>(storage.slot)].id;
     }
@@ -2245,7 +2245,7 @@ void Device::applyComputeBindings(const ComputeBindings& value) {
 
     wgpuComputePassEncoderSetBindGroup(computePass, 0, getBlockGroup(*program.blocks, blocks), program.blockCount, offsets.data());
 
-    BindGroupCache::Key key{.layout = program.images};
+    BindGroupCache::Key key = BindGroupCache::makeKey(program.images);
     for (const StorageBinding& storage : program.storageBuffers) {
         const auto slot = static_cast<std::size_t>(storage.slot);
         key.buffers[slot] = value.storageBuffers[slot].id;
@@ -2404,9 +2404,9 @@ void Device::commit() {
         }
     }
 
+    imageGroups.endFrame(frame);
     releaseRetired();
     mipmaps.releaseOutgrown();
-    imageGroups.trim(frame);
     uniforms.fill({});
     ++frame;
 }
