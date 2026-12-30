@@ -23,6 +23,9 @@ class CMakeTree:
     COMPILERS = ("CMAKE_C_COMPILER", "CMAKE_CXX_COMPILER")
     # Apps and plugins use no C++ modules, like the engine, so their trees compile without the scan for modules, which CMake would pair with a module `std` read from the standard library that it finds, the one of the host even for a cross compiler such as the one of the Android NDK.
     WITHOUT_MODULE_SCAN = "-DCMAKE_CXX_SCAN_FOR_MODULES=OFF"
+    # The file in the tree that gives CMake the launchers of the compiles, such as a compiler cache, and the variables of the environment that name them.
+    LAUNCHER_FILE = "haylen-launchers.cmake"
+    LAUNCHERS = tuple(f"CMAKE_{language}_COMPILER_LAUNCHER" for language in ("C", "CXX", "OBJC", "OBJCXX"))
     # The Microsoft compiler writes the line of each header that "/showIncludes" prints, whose prefix Ninja reads the dependencies of an object from, in the language and the code page of its installation, which the prefix that CMake detects as text never matches for a language with accents, so every tree asks it for English, the language that Microsoft documents "VSLANG" with.
     MICROSOFT_LANGUAGE = MappingProxyType({"VSLANG": "1033"})
 
@@ -52,10 +55,29 @@ class CMakeTree:
     def configure(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / CMakeTree.CONFIGURED).unlink(missing_ok=True)
-        self.context.process.run(command, env=self.environment(env))
+        launchers, probed = self.launchers(env)
+        if launchers:
+            place = command.index("cmake") + 1
+            command = [*command[:place], "-C", self.write_launchers(launchers), *command[place:]]
+        self.context.process.run(command, env=self.environment(probed))
         compilers = [compiler for compiler in map(self.cache_value, CMakeTree.COMPILERS) if compiler]
         ToolchainIdentity.of(self.context, compilers).save(self.folder / CMakeTree.TOOLCHAIN)
         (self.folder / CMakeTree.CONFIGURED).write_text("", encoding="utf-8")
+
+    def launchers(self, env: Mapping[str, str] | None) -> tuple[dict[str, str], Mapping[str, str] | None]:
+        """Takes the launchers of the compiles out of the environment of a configure, and returns both. CMake would hand those of its environment to the probes of the compiler too, and a compiler cache answers a probe with what the compiler printed when another tree stored it, whose folders of system headers are not those of this tree."""
+        named = env if env is not None else self.context.environment
+        launchers = {name: named[name] for name in CMakeTree.LAUNCHERS if named.get(name)}
+        if not launchers:
+            return {}, env
+        return launchers, {name: value for name, value in named.items() if name not in launchers}
+
+    def write_launchers(self, launchers: Mapping[str, str]) -> Path:
+        """Writes the launchers into a file that fills the cache of the tree before its project, whose compiles alone read them from there, and which, unlike an option, names one of a language that the project lacks without a warning."""
+        file = self.folder / CMakeTree.LAUNCHER_FILE
+        lines = [f'set({name} [==[{value}]==] CACHE STRING "The launcher of the compiles.")\n' for name, value in launchers.items()]
+        file.write_text("".join(lines), encoding="utf-8")
+        return file
 
     def configure_for_web(self, command: Sequence[object], env: Mapping[str, str] | None = None) -> None:
         """Configures a web build tree through `emcmake` of the pinned Emscripten, deleting the tree first when another version configured it, and records the version once the configure succeeded."""
