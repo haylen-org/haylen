@@ -3012,6 +3012,8 @@ haylen::ui::Surfaces::drawBox(Painter &, Context &, const math::Rect2D &, const 
 haylen::ui::Surfaces::drawBox(Painter &, Context &, const math::Rect2D &, const ResolvedStyle::Part &, const std::shared_ptr<const graphics2d::PolygonShape2D> &) -> void static
 haylen::ui::Surfaces::drawGlass(Painter &, Context &, const math::Rect2D &, std::optional<math::Color>, float) -> void static
 haylen::ui::Surfaces::drawNineSlice(Painter &, Context &, const Theme::Image &, const math::Rect2D &, math::Color) -> void static
+haylen::ui::Surfaces::drawShadow(Painter &, Context &, const math::Rect2D &, const std::array<float, 4> &, float) -> void static
+haylen::ui::Surfaces::drawShadow(Painter &, Context &, const math::Rect2D &, const std::array<float, 4> &, float) -> void static default 5 1.0F
 haylen::ui::Surfaces::drawShadow(Painter &, Context &, const math::Rect2D &, float, float) -> void static
 haylen::ui::Surfaces::drawShadow(Painter &, Context &, const math::Rect2D &, float, float) -> void static default 5 1.0F
 haylen::ui::Surfaces::fill(Painter &, const math::Rect2D &, math::Color, const std::array<float, 4> &) -> void static

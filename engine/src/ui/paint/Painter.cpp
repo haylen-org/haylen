@@ -110,17 +110,35 @@ graphics2d::Box2D& Painter::recordBox(const math::Rect2D& rect, const graphics2d
     return recorded.box;
 }
 
-// Each shadow is the box moved by its offset, with an edge that fades over twice its size centered on the edge of the box, as a blur does, so it starts at half its color along that edge and clears the size away from it.
+// Each shadow is the shadow of a box without a body, which draws as a ring around the box, so nothing of it shows through a surface that fades in.
 void Painter::drawShadows(const math::Rect2D& bounds, float radius, std::span<const Shadow> shadows) {
+    drawShadows(bounds, {radius, radius, radius, radius}, shadows);
+}
+
+void Painter::drawShadows(const math::Rect2D& bounds, const std::array<float, 4>& radii, std::span<const Shadow> shadows) {
     for (const Shadow& shadow : shadows) {
         if (shadow.size <= 0.0F || shadow.color.a <= 0.0F) {
             continue;
         }
 
-        const math::Rect2D cast = bounds.translated(shadow.offset);
-        pushClip(cast.expanded(shadow.size), 0.0F, ClipMode::Replace);
-        drawShape({.bounds = cast, .radii = {radius, radius, radius, radius}, .color = shadow.color, .softness = shadow.size * 2.0F});
+        pushClip(bounds.translated(shadow.offset).expanded(shadow.size * kShadowReach), 0.0F, ClipMode::Replace);
+        recordShadow(bounds, radii, shadow);
         popClip();
+    }
+}
+
+// The box takes the storage of the shadows that the command held, so a surface that records again in every frame, such as an item that follows a finger, allocates nothing.
+void Painter::recordShadow(const math::Rect2D& bounds, const std::array<float, 4>& radii, const Shadow& shadow) {
+    graphics2d::DrawList2D::Box& recorded = list.getDraws().add<graphics2d::DrawList2D::Box>();
+    std::vector<graphics2d::Box2D::Shadow> shadows = std::move(recorded.box.shadows);
+    shadows.clear();
+    shadows.push_back({.offset = shadow.offset, .blur = shadow.size, .color = applyOpacity(shadow.color)});
+
+    recorded.rect = bounds;
+    recorded.box = {};
+    recorded.box.shadows = std::move(shadows);
+    for (std::size_t index = 0; index < radii.size(); ++index) {
+        recorded.box.corners[index].radius = {radii[index], radii[index]};
     }
 }
 

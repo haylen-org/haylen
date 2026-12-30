@@ -6,7 +6,10 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <vector>
 
+#include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Engine.hpp"
@@ -27,6 +30,13 @@ class SmoothEdgeTest : public ::testing::Test, public test::UiFixture {
         const DrawListPlayer::Drawn drawn = inspect(getUi());
         const auto found = std::find_if(drawn.shapes.rbegin(), drawn.shapes.rend(), match);
         return found != drawn.shapes.rend() ? std::optional(*found) : std::nullopt;
+    }
+
+    // The boxes of the frame that cast a shadow.
+    [[nodiscard]] std::vector<graphics2d::DrawList2D::Box> findCasters() {
+        std::vector<graphics2d::DrawList2D::Box> casters = inspect(getUi()).boxes;
+        std::erase_if(casters, [](const graphics2d::DrawList2D::Box& box) { return box.box.shadows.empty(); });
+        return casters;
     }
 
     [[nodiscard]] math::Color getColor(Theme::Color role) {
@@ -190,27 +200,37 @@ TEST_F(SmoothEdgeTest, RoundsTheFocusRingAroundTheCornersOfItsControl) {
     EXPECT_EQ(ring->color.a, 0.0F);
 }
 
-// A floating surface casts the shape of the surface, moved down by the offset, whose edge fades over twice the size of the shadow centered on its edge, as a blur does, so the shadow starts at half its color along the edge of the surface instead of a dark band.
-TEST_F(SmoothEdgeTest, CastsOneSoftShadowUnderFloatingSurfaces) {
+// A floating surface casts one shadow, the surface moved down by the offset and blurred by the size of the shadow, as the shadow of a box that draws around the surface alone, so nothing of it shows through a dialog that fades in.
+TEST_F(SmoothEdgeTest, CastsOneSoftShadowAroundFloatingSurfaces) {
     const std::shared_ptr<Gui> gui = mount(R"({"kind": "dialog", "id": "quit", "title": "Quit?", "message": "Progress is saved.", "buttons": [{"id": "no", "text": "Stay"}]})");
     frames(30);
-    const float size = getMetric(Theme::Metric::ShadowSize);
-    const std::optional<graphics2d::Shape2D> shadow = findShape([size](const graphics2d::Shape2D& shape) { return shape.softness == size * 2.0F; });
-    ASSERT_TRUE(shadow.has_value());
-    EXPECT_EQ(shadow->color, getColor(Theme::Color::Shadow));
-    EXPECT_EQ(shadow->bounds, getBounds(*gui, "quit").translated({0.0F, getMetric(Theme::Metric::ShadowOffset)}));
-    EXPECT_EQ(shadow->radii, round(getMetric(Theme::Metric::PanelRadius)));
+    const std::vector<graphics2d::DrawList2D::Box> casters = findCasters();
+    ASSERT_EQ(casters.size(), 1U);
+    EXPECT_EQ(casters[0].rect, getBounds(*gui, "quit"));
+    EXPECT_FALSE(casters[0].box.background.color.a > 0.0F);
+    for (const graphics2d::Box2D::Corner& corner : casters[0].box.corners) {
+        EXPECT_EQ(corner.radius, (math::Vec2{getMetric(Theme::Metric::PanelRadius), getMetric(Theme::Metric::PanelRadius)}));
+    }
+
+    const graphics2d::Box2D::Shadow& shadow = casters[0].box.shadows.front();
+    EXPECT_FALSE(shadow.inset);
+    EXPECT_EQ(shadow.color, getColor(Theme::Color::Shadow));
+    EXPECT_EQ(shadow.blur, getMetric(Theme::Metric::ShadowSize));
+    EXPECT_EQ(shadow.offset, (math::Vec2{0.0F, getMetric(Theme::Metric::ShadowOffset)}));
+    EXPECT_FALSE(findShape([](const graphics2d::Shape2D& shape) { return shape.softness > 0.0F; }).has_value());
 }
 
 // A message floats lower than dialogs and windows, so it casts a smaller, nearer and lighter shadow than theirs.
-TEST_F(SmoothEdgeTest, CastsALowShadowUnderAMessage) {
+TEST_F(SmoothEdgeTest, CastsALowShadowAroundAMessage) {
     static_cast<void>(getUi().getNavigation().showMessage({{"text", "Saved"}, {"duration", 0}}));
     frames(30);
-    const float softness = getMetric(Theme::Metric::ShadowSize) * 2.0F;
-    const std::optional<graphics2d::Shape2D> shadow = findShape([softness](const graphics2d::Shape2D& shape) { return shape.softness > 0.0F && shape.softness < softness; });
-    ASSERT_TRUE(shadow.has_value());
-    EXPECT_LT(shadow->color.a, getColor(Theme::Color::Shadow).a);
-    EXPECT_FALSE(findShape([softness](const graphics2d::Shape2D& shape) { return shape.softness == softness; }).has_value());
+    const std::vector<graphics2d::DrawList2D::Box> casters = findCasters();
+    ASSERT_EQ(casters.size(), 1U);
+    const graphics2d::Box2D::Shadow& shadow = casters[0].box.shadows.front();
+    EXPECT_GT(shadow.blur, 0.0F);
+    EXPECT_LT(shadow.blur, getMetric(Theme::Metric::ShadowSize));
+    EXPECT_LT(shadow.offset.y, getMetric(Theme::Metric::ShadowOffset));
+    EXPECT_LT(shadow.color.a, getColor(Theme::Color::Shadow).a);
 }
 
 // A switch shades its track the way buttons shade their fill: with the hover color under the pointer and with the pressed color while it is held, in both of its states.

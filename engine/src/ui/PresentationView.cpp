@@ -6,7 +6,6 @@
 #include <optional>
 #include <utility>
 
-#include "haylen/2d/graphics/Box2D.hpp"
 #include "haylen/2d/graphics/Glass2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -161,10 +160,8 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
         painter.drawGlass({.bounds = surface, .radii = layout.radii}, {.blur = blur});
     }
 
-    if (layout.shadow && translucent) {
-        paintOuterShadow(painter, surface, layout.radii);
-    } else if (layout.shadow) {
-        Surfaces::drawShadow(painter, context, surface, layout.radii[0]);
+    if (layout.shadow) {
+        Surfaces::drawShadow(painter, context, surface, layout.radii);
     }
 
     painter.drawShape({.bounds = surface, .radii = layout.radii, .color = color});
@@ -179,17 +176,6 @@ void PresentationView::paintSurface(Painter& painter, const Presentation& presen
         const math::Rect2D grabber = layout.grabber.translated(offset);
         Surfaces::fill(painter, grabber, ink.withAlpha(ink.a * 0.5F), grabber.height * 0.5F);
     }
-}
-
-// A surface that shows what lies behind it casts the shadow of the theme only outside its edge, where a shadow under it would darken what shows through.
-void PresentationView::paintOuterShadow(Painter& painter, const math::Rect2D& surface, const std::array<float, 4>& radii) {
-    graphics2d::Box2D box;
-    for (std::size_t index = 0; index < radii.size(); ++index) {
-        box.corners[index].radius = {radii[index], radii[index]};
-    }
-
-    box.shadows.push_back({.offset = {0.0F, context.getMetric(Theme::Metric::ShadowOffset)}, .blur = context.getMetric(Theme::Metric::ShadowSize), .color = context.getColor(Theme::Color::Shadow)});
-    painter.drawBox(surface, box);
 }
 
 // The arrow is a triangle from the edge of the popover to the middle of its anchor, overlapping the surface by a unit so no seam shows between them, while a translucent one ends at the edge, since the colors of the two would add up where they overlap. Its sides meet at a right angle at the tip, so it is the half of a square turned by 45 degrees that the clip keeps between the tip and the base.

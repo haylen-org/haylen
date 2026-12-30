@@ -45,8 +45,11 @@ class Surfaces final {
     // Paints a surface of glass with the look of the theme, the theme `glass` color as its tint and the border inside its edge, over what lies behind it. A theme whose glass color is opaque, as reduced transparency makes it, paints a plain surface of that color instead, which shows nothing behind it.
     static void drawGlass(Painter& painter, Context& context, const math::Rect2D& bounds, std::optional<math::Color> border, float radius);
 
-    // Paints the soft shadow of the theme under a floating surface, such as a dialog or a menu, reaching past the clip of its pane. A lift below one casts a smaller, nearer and lighter shadow for a surface that floats lower.
+    // Paints the soft shadow of the theme around a floating surface, such as a dialog or a menu, reaching past the clip of its pane. Nothing of it lies under the surface, so a surface that fades in or that shows what lies behind it never shows its own shadow. A lift below one casts a smaller, nearer and lighter shadow for a surface that floats lower.
     static void drawShadow(Painter& painter, Context& context, const math::Rect2D& bounds, float radius, float lift = 1.0F);
+
+    // Paints the soft shadow of the theme around a floating surface whose corners round by their own radii, from the top left one clockwise.
+    static void drawShadow(Painter& painter, Context& context, const math::Rect2D& bounds, const std::array<float, 4>& radii, float lift = 1.0F);
 
     // Returns the radii of a rectangle that rounds every corner alike, from the top-left one clockwise.
     [[nodiscard]] static std::array<float, 4> getRadii(float radius) noexcept;

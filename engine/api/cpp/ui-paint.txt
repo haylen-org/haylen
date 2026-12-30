@@ -193,6 +193,7 @@ haylen::ui::Painter::drawPolygon(std::span<const math::Vec2>, math::Color) -> vo
 haylen::ui::Painter::drawPolyline(std::span<const math::Vec2>, const Line &) -> void
 haylen::ui::Painter::drawRichText(std::shared_ptr<text::RichText>, math::Vec2, math::Color) -> void
 haylen::ui::Painter::drawRichText(std::shared_ptr<text::RichText>, math::Vec2, math::Color) -> void default 3 math :: Color :: white ( )
+haylen::ui::Painter::drawShadows(const math::Rect2D &, const std::array<float, 4> &, std::span<const Shadow>) -> void
 haylen::ui::Painter::drawShadows(const math::Rect2D &, float, std::span<const Shadow>) -> void
 haylen::ui::Painter::drawShape(const graphics2d::Shape2D &) -> void
 haylen::ui::Painter::drawText(std::shared_ptr<const text::Layout>, std::shared_ptr<text::FontFamily>, std::string_view, math::Vec2, const text::Style &, std::span<const text::ColorRun>) -> void

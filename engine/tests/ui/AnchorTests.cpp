@@ -171,11 +171,13 @@ TEST_F(AnchorTest, KeepsWindowsInsideTheSafeAreaOnADeepShadow) {
     const float shadow = getUi().getTheme().getMetric(Theme::Metric::ShadowSize);
     float deepest = 0.0F;
     const DrawListPlayer::Drawn drawn = inspect(getUi());
-    for (const graphics2d::Shape2D& shape : drawn.shapes) {
-        deepest = std::max(deepest, shape.softness);
+    for (const graphics2d::DrawList2D::Box& box : drawn.boxes) {
+        for (const graphics2d::Box2D::Shadow& cast : box.box.shadows) {
+            deepest = std::max(deepest, cast.blur);
+        }
     }
 
-    EXPECT_GT(deepest, shadow * 2.0F);
+    EXPECT_GT(deepest, shadow);
 }
 
 } // namespace haylen::ui

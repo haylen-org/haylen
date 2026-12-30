@@ -86,8 +86,11 @@ class Painter final {
     // Draws a box with the radii of the corners, from the top left one clockwise, and the polygon given here in place of its own, so a style draws at the size of each node without a copy of its box.
     void drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon);
 
-    // Draws the shadows of a box whose corners round by the radius under it, each clipped to its reach alone, so it shows past the clip of the window it draws in, as the shadow of a dialog does.
+    // Draws the shadows of a box whose corners round by the radius around it, and nothing under it, each clipped to its reach alone, so it shows past the clip of the window it draws in, as the shadow of a dialog does.
     void drawShadows(const math::Rect2D& bounds, float radius, std::span<const Shadow> shadows);
+
+    // Draws the shadows around a box whose corners round by their own radii, from the top left one clockwise.
+    void drawShadows(const math::Rect2D& bounds, const std::array<float, 4>& radii, std::span<const Shadow> shadows);
 
     // Draws a border of the width inside a rectangle whose corners round by the radius.
     void drawOutline(const math::Rect2D& bounds, float radius, float width, math::Color color);
@@ -121,12 +124,16 @@ class Painter final {
   private:
     static constexpr std::size_t kMaxOpacities = 8;
 
+    // How far a shadow shows past the edge that casts it, in sizes of the shadow: three deviations of a blur whose deviation is half its size.
+    static constexpr float kShadowReach = 1.5F;
+
     [[nodiscard]] math::Color applyOpacity(math::Color color) const noexcept {
         return color.withAlpha(color.a * opacity);
     }
 
     void recordShape(const graphics2d::Shape2D& shape, graphics::BlendMode::Type blend);
     [[nodiscard]] graphics2d::Box2D& recordBox(const math::Rect2D& rect, const graphics2d::Box2D& box);
+    void recordShadow(const math::Rect2D& bounds, const std::array<float, 4>& radii, const Shadow& shadow);
     void requireNoFilter() const;
 
     DrawList& list;

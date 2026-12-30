@@ -59,7 +59,6 @@ class PresentationView final {
   private:
     void paintBackdrop(Painter& painter, float shown);
     void paintSurface(Painter& painter, const Presentation& presentation, const PresentationStyle::Layout& layout, math::Vec2 offset);
-    void paintOuterShadow(Painter& painter, const math::Rect2D& surface, const std::array<float, 4>& radii);
     static void paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color, float blur, bool translucent);
     void followDrag(Presentation& presentation, PresentationStyle::Drag drag, const math::Rect2D& surface);
 

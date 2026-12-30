@@ -200,8 +200,12 @@ float Surfaces::getInnerRadius(float radius, float inset) noexcept {
     return std::max(0.0F, radius - inset);
 }
 
-// The shadow is the surface moved down by the offset, with an edge that fades over twice the size of the shadow centered on the edge of the surface, as a blur does, so it starts at half its color along that edge and clears the size away from it.
 void Surfaces::drawShadow(Painter& painter, Context& context, const math::Rect2D& bounds, float radius, float lift) {
+    drawShadow(painter, context, bounds, getRadii(radius), lift);
+}
+
+// The shadow is the surface moved down by the offset and blurred by the size of the shadow, so it starts at half its color along the edge of the surface that casts it.
+void Surfaces::drawShadow(Painter& painter, Context& context, const math::Rect2D& bounds, const std::array<float, 4>& radii, float lift) {
     const float size = context.getMetric(Theme::Metric::ShadowSize) * lift;
     const math::Color shade = context.getColor(Theme::Color::Shadow);
     const math::Color color = shade.withAlpha(shade.a * lift);
@@ -210,7 +214,7 @@ void Surfaces::drawShadow(Painter& painter, Context& context, const math::Rect2D
     }
 
     const std::array<Painter::Shadow, 1> shadows{{{.offset = {0.0F, context.getMetric(Theme::Metric::ShadowOffset) * lift}, .size = size, .color = color}}};
-    painter.drawShadows(bounds, radius, shadows);
+    painter.drawShadows(bounds, radii, shadows);
 }
 
 math::Insets Surfaces::getPadding(Context& context, Theme::Surface role) {
