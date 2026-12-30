@@ -48,15 +48,16 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
     return contents;
 }
 
-graphics::ShaderPackageWriter::Contents ShaderPackages::withStages(std::size_t count) {
+graphics::ShaderPackageWriter::Contents ShaderPackages::withStages(std::size_t count, std::uint8_t target) {
     constexpr std::size_t kStageBytes = 4096;
     graphics::ShaderPackageWriter::Contents contents = small();
+    const auto place = static_cast<std::size_t>(std::ranges::find(contents.targets, target) - contents.targets.begin());
     for (std::size_t stage = 0; stage < count; ++stage) {
         const std::vector<std::uint8_t> code = TestFiles::randomBytes(kStageBytes, stage + 1);
         const std::span<const std::byte> bytes = std::as_bytes(std::span(code));
-        contents.sources.push_back({.target = kGlsl430, .code = {bytes.begin(), bytes.end()}});
+        contents.sources.push_back({.target = target, .code = {bytes.begin(), bytes.end()}});
         graphics::ShaderPackage::Program program{.name = contents.names.emplace_back("stage_" + std::to_string(stage)), .program = "sprite"};
-        program.codes.push_back({.target = kGlsl430, .vertex = 1, .fragment = contents.sources.size() - 1, .interfaceIndex = 1});
+        program.codes.push_back({.target = target, .vertex = place, .fragment = contents.sources.size() - 1, .interfaceIndex = place});
         contents.programs.push_back(std::move(program));
     }
 

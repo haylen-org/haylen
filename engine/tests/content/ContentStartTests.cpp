@@ -6,11 +6,13 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 #include "content/ContentBuilder.hpp"
 #include "content/UpdateTexts.hpp"
+#include "core/EmbeddedFiles.hpp"
 #include "graphics/ShaderPackage.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/assets/Handle.hpp"
@@ -51,6 +53,16 @@ class ContentStartTest : public test::ContentAppFixture {
     [[nodiscard]] std::string getServer() const {
         return R"("updates": {"baseUrl": ")" + server.getUrl() + R"(", "enabled": false})";
     }
+
+    // The target of the packages that the app draws with: desktop GLSL where the shaders of 2D that this build embeds hold it, and Metal on Apple platforms, whose builds hold no GLSL.
+    [[nodiscard]] static std::uint8_t findDrawnTarget() {
+        const std::span<const std::uint8_t> embedded = core::EmbeddedFiles::getSpriteShader();
+        const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::read({embedded.begin(), embedded.end()});
+        const std::vector<std::uint8_t>& targets = package->getTargets();
+        return std::ranges::find(targets, test::ShaderPackages::kGlsl430) != targets.end() ? test::ShaderPackages::kGlsl430 : test::ShaderPackages::kMetalMacos;
+    }
+
+    const std::uint8_t drawn = findDrawnTarget();
 
     // What the app reads in its languages as it starts.
     std::string greeting;
@@ -124,13 +136,13 @@ TEST_F(ContentStartTest, ExpandsTheGroupsOfItsRulesOnceTheGroupManifestDownloads
 // A page brings the shaders in the language of its graphics API alone, exactly the bytes that the bar of its loading page counts: those that the app starts with before it starts, and those of the engine that it draws with later once it asks for them.
 TEST_F(ContentStartTest, BringsTheShadersOfTheLanguageOfItsDevice) {
     constexpr std::size_t kStages = 32;
-    game["content/shaders/sea.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages));
-    game["haylen-shaders/first.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages + 1));
-    game["haylen-shaders/later.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages + 2));
+    game["content/shaders/sea.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages, drawn));
+    game["haylen-shaders/first.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages + 1, drawn));
+    game["haylen-shaders/later.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages + 2, drawn));
     release.build(io::MemoryPackage("source", game), ContentBuilder::kDefaultShardTarget, {"haylen-shaders/first.shader"});
     const std::filesystem::path page = shipped.getPath() / "page";
     const tools::content::ReleaseStager::Start start = shipToPage(page);
-    language = gpu::Language::Glsl430;
+    language = graphics::ShaderResource::getLanguage(drawn);
     run(page);
 
     std::uint64_t announced = 0;
@@ -140,9 +152,9 @@ TEST_F(ContentStartTest, BringsTheShadersOfTheLanguageOfItsDevice) {
         return hasStarted();
     })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
     // clang-format on
-    ASSERT_TRUE(start.languages.contains(gpu::Language::Glsl430));
-    EXPECT_GT(start.languages.at(gpu::Language::Glsl430), std::uint64_t{kStages * 4096});
-    EXPECT_EQ(announced, start.bytes + start.languages.at(gpu::Language::Glsl430));
+    ASSERT_TRUE(start.languages.contains(language));
+    EXPECT_GT(start.languages.at(language), std::uint64_t{kStages * 4096});
+    EXPECT_EQ(announced, start.bytes + start.languages.at(language));
     EXPECT_TRUE(engine->getContent().isLocal("shaders/sea.shader"));
 
     const std::shared_ptr<const graphics::ShaderPackage> later = graphics::ShaderPackage::open(engine->getPackage().openReader("haylen-shaders/later.shader"));
@@ -151,19 +163,19 @@ TEST_F(ContentStartTest, BringsTheShadersOfTheLanguageOfItsDevice) {
     ASSERT_TRUE(frameUntil([&later, &target] { return !later->isWaiting(target); }));
     EXPECT_NO_THROW(later->checkCode(target));
     EXPECT_FALSE(later->getSource(later->getSources().size() - 1).code.empty());
-    EXPECT_TRUE(later->isWaiting(graphics::ShaderResource::findTarget(gpu::Language::MetalMacos))) << "Nobody asked for the code of another language.";
+    EXPECT_TRUE(later->isWaiting(drawn == test::ShaderPackages::kGlsl430 ? test::ShaderPackages::kMetalMacos : test::ShaderPackages::kGlsl430)) << "Nobody asked for the code of another language.";
 }
 
 // The shader that the app needs is there before it starts and loads at once, one that a rule delivers later loads at once as soon as it is on the device, and a load in the background brings its shader first, while none of them reads or downloads the code of a language that the device does not run.
 TEST_F(ContentStartTest, LoadsTheShadersOfTheAppWithTheCodeOfItsDeviceAlone) {
     for (const std::string path : {"shaders/sea.shader", "levels/storm.shader", "levels/snow.shader"}) {
-        game["content/" + path] = test::ShaderPackages::write(test::ShaderPackages::withStages(2 + path.size()));
+        game["content/" + path] = test::ShaderPackages::write(test::ShaderPackages::withStages(2 + path.size(), drawn));
     }
 
     release.build(io::MemoryPackage("source", game));
     const std::filesystem::path page = shipped.getPath() / "page";
     static_cast<void>(shipToPage(page));
-    language = gpu::Language::Glsl430;
+    language = graphics::ShaderResource::getLanguage(drawn);
     std::vector<graphics::Shader> shaders;
     onStart = [&shaders](core::Engine& running) { shaders.push_back(running.getAssets().load<graphics::Shader>("shader", "shaders/sea.shader")); };
     run(page);
