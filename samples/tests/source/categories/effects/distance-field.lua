@@ -1,4 +1,4 @@
--- Distance field: `graphics2d.newDistanceField` measures three turning crates, a pillar and an orb at the cursor every frame, `graphics2d.drawDistanceField` draws their soft shadows from a lamp that circles them, their glow, outline and fill, and drops of water that `emitter:setCollisionField` gives the same field bounce off every shape. The field covers what the play area shows, whatever the shape of the window, so no shadow ends before the edge of the view.
+-- Distance field: `graphics2d.newDistanceField` measures three turning crates, a pillar and an orb at the cursor over and over on the workers, `graphics2d.drawDistanceField` draws their soft shadows from a lamp that circles them, their glow, outline and fill, and drops of water that `emitter:setCollisionField` gives the same field bounce off every shape. The field covers what the play area shows, whatever the shape of the window, so no shadow ends before the edge of the view.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local lighting2d = require('haylen.lighting2d')
@@ -11,7 +11,7 @@ local DistanceField = haylen.class('DistanceField', ParticleTest)
 
 DistanceField.code = [[
 local field = graphics2d.newDistanceField({area = {%d, %d, %d, %d}, columns = %d, rows = %d})
-field:build({occluders = crates, circles = {{center = {x, y}, radius = 90}}, boxes = {pillar}})
+field:buildAsync({occluders = crates, circles = {{center = {x, y}, radius = 90}}, boxes = {pillar}}):await()
 graphics2d.drawDistanceField(field, {light = lamp, softness = 0.125, glowRadius = 40, outlineWidth = 4})
 drops:setCollisionField(field)  -- Water bounces off the same shapes.]]
 
@@ -49,6 +49,7 @@ function DistanceField:cover(width, height)
     local rows = math.ceil(height / cell / 2 + DistanceField.border) * 2
     local area = {-columns * cell // 2, -rows * cell // 2, columns * cell, rows * cell}
     self.field = graphics2d.newDistanceField({area = area, columns = columns, rows = rows})
+    self.field:build(self.shapes)
     self.drops:setCollisionField(self.field)
     self.source = string.format(DistanceField.code, area[1], area[2], area[3], area[4], columns, rows)
 end
@@ -75,6 +76,19 @@ function DistanceField:enter()
     }
 end
 
+-- Measures the shapes where they are now on the workers, one build after the other, so a field of many cells never holds a frame up.
+function DistanceField:measure()
+    if self.measuring then
+        return
+    end
+
+    self.measuring = true
+    haylen.spawn(function()
+        self.field:buildAsync(self.shapes, {owner = self}):await()
+        self.measuring = false
+    end, {owner = self})
+end
+
 function DistanceField:update(dt)
     DistanceField.super.update(self, dt)
     if self.stage and self:pressed() then
@@ -90,9 +104,9 @@ function DistanceField:update(dt)
     local orb = self.orbs[1].center
     orb[1], orb[2] = self.cursorX, self.cursorY
     self.style.light[1], self.style.light[2] = math.cos(self.time * 0.6) * 760, -380 + math.sin(self.time * 0.6) * 120
-    self.field:build(self.shapes)
+    self:measure()
     self.drops:update(dt)
-    self:report('The field measures 5 shapes in %d by %d cells every frame, and %d drops of water bounce off them.', self.field.columns, self.field.rows, self.drops.count)
+    self:report('The field measures 5 shapes in %d by %d cells over and over on the workers, and %d drops of water bounce off them.', self.field.columns, self.field.rows, self.drops.count)
 end
 
 function DistanceField:draw(area)
