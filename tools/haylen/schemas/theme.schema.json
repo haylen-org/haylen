@@ -270,6 +270,7 @@
                 "disabledOpacity",
                 "tooltipDelay",
                 "longPressDuration",
+                "touchTarget",
                 "shadowSize",
                 "shadowOffset",
                 "chipHeight",

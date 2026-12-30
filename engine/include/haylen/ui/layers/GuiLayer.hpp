@@ -47,7 +47,18 @@ class GuiLayer final : public Layer {
         float swipeMinDistance = 0.0F;
         float swipeMaxDuration = 0.0F;
         float slopPoints = GestureArena::kSlopPoints;
+
+        // The least side of what a finger presses, in UI units.
+        float touchTarget = 0.0F;
     };
+
+    // The points of the smallest control for a finger where the system names none, as the accessibility guidelines of the web ask for.
+    static constexpr float kTouchTarget = 44.0F;
+
+    // Returns the points of the smallest control for a finger, those of the system or the ones of the engine for a system that names none.
+    [[nodiscard]] static float chooseTouchTarget(float told) noexcept {
+        return told > 0.0F ? told : kTouchTarget;
+    }
 
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.
     struct Decision {
@@ -247,7 +258,13 @@ class GuiLayer final : public Layer {
     [[nodiscard]] std::optional<Panes::Id> findReachedPane(math::Vec2 point) const;
 
     // Fills the targets under a point, from the innermost out, and returns how many there are: the nodes of the topmost GUI that takes the point in the pane under it, or the topmost region there. A node appears once, with the part the point lies on.
-    std::size_t findPath(math::Vec2 point, std::span<Target> found) const;
+    std::size_t findPath(math::Vec2 point, std::span<Target> found, bool finger) const;
+
+    // Writes the nodes of a GUI from an entry of its display list out, and returns how many there are.
+    [[nodiscard]] static std::size_t writePath(const std::shared_ptr<Gui>& gui, std::size_t entry, std::span<Target> found);
+
+    // Whether a node of a GUI takes a press as its own, as a control does and an area that scrolls or a play area does not.
+    [[nodiscard]] bool takesPresses(const std::shared_ptr<Gui>& gui, const DisplayList::Entry& entry) const;
 
     // Whether a point lies on a pane that draws right over the pane of an open overlay, such as the edit menu of a field in a popup.
     [[nodiscard]] bool isOverOverlay(math::Vec2 point) const;
@@ -259,7 +276,7 @@ class GuiLayer final : public Layer {
     [[nodiscard]] Hover* findHover(PointerEvent::Device device, std::uint64_t id) noexcept;
 
     // Returns the part of a target under a point, or 0 when the point lies on the target as a whole or off it.
-    [[nodiscard]] std::uint32_t findPart(const Target& target, math::Vec2 point);
+    [[nodiscard]] std::uint32_t findPart(const Target& target, math::Vec2 point, bool finger);
 
     // Returns the innermost node under a point that takes sliding pointers, or an empty target.
     [[nodiscard]] Target findSlideTarget(const PointerEvent& event);

@@ -120,13 +120,16 @@ void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool ho
     router.handleActions(navigation);
     guiLayer->beginFrame(frame.delta, viewport, devices, navigation, router);
     guiLayer->trackPointer(backend.getPointer().getPosition(), backend.getPointer().isFingerLike());
-    guiLayer->configure(backend.getPointsPerUnit(), frame.gestures);
     focus.setLongPressDuration(frame.gestures.longPressDuration);
     router.setTime(frame.elapsed);
 
     context->setTextScale(frame.textCurve);
     context->setSystemConditions(frame.conditions);
     context->noticeScreen(backend.getDensity(), backend.getPointsPerUnit());
+    context->setTouchTarget(frame.touchTarget);
+    GuiLayer::Settings gestures = frame.gestures;
+    gestures.touchTarget = context->getTouchTarget();
+    guiLayer->configure(backend.getPointsPerUnit(), gestures);
     context->beginFrame(frame.elapsed, frame.delta);
     context->setBaseWriting(frame.direction, std::string(frame.language));
     focus.update(navigation, backend.getKeys(), guiLayer->getWithheldActions(), devices.getLastDevice(), engine.getWindow().hasPointerDevice(), backend.getPointer());

@@ -29,7 +29,7 @@ System::System(core::Kernel& kernel, core::JobSystem& jobs, core::EventBus& bus,
     info.gpuName = std::move(gpuName);
 
     // A 0 says that the system tells nothing.
-    const std::array<std::pair<const SystemValue::Range*, float*>, 4> numbers{{{&SystemValue::kScrollFriction, &info.scrollFriction}, {&SystemValue::kTouchSlop, &info.touchSlop}, {&SystemValue::kMinimumFlingSpeed, &info.minimumFlingSpeed}, {&SystemValue::kMaximumFlingSpeed, &info.maximumFlingSpeed}}};
+    const std::array<std::pair<const SystemValue::Range*, float*>, 5> numbers{{{&SystemValue::kScrollFriction, &info.scrollFriction}, {&SystemValue::kTouchSlop, &info.touchSlop}, {&SystemValue::kMinimumFlingSpeed, &info.minimumFlingSpeed}, {&SystemValue::kMaximumFlingSpeed, &info.maximumFlingSpeed}, {&SystemValue::kTouchTarget, &info.touchTarget}}};
     for (const auto& [range, number] : numbers) {
         *number = *number != 0.0F ? SystemValue::check(*range, *number) : 0.0F;
     }

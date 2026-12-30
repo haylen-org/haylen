@@ -28,9 +28,12 @@ haylen::ui::GuiLayer::Settings::swipeMaxDuration field float
 haylen::ui::GuiLayer::Settings::swipeMaxDuration field float default 0.0F
 haylen::ui::GuiLayer::Settings::swipeMinDistance field float
 haylen::ui::GuiLayer::Settings::swipeMinDistance field float default 0.0F
+haylen::ui::GuiLayer::Settings::touchTarget field float
+haylen::ui::GuiLayer::Settings::touchTarget field float default 0.0F
 haylen::ui::GuiLayer::advance(double) -> void
 haylen::ui::GuiLayer::beginFrame(float, const graphics::Viewport &, const input::Input &, const NavigationInput &, const InputRouter &) -> void
 haylen::ui::GuiLayer::beginShowing() -> void
+haylen::ui::GuiLayer::chooseTouchTarget(float) -> float static
 haylen::ui::GuiLayer::configure(float, const Settings &) -> void
 haylen::ui::GuiLayer::endShowing(std::uint64_t) -> void
 haylen::ui::GuiLayer::findFileTarget(math::Vec2) -> FileTarget const
@@ -52,6 +55,8 @@ haylen::ui::GuiLayer::isUsingPointer(bool) -> bool const
 haylen::ui::GuiLayer::isUsingPress(const PointerEvent &) -> bool const
 haylen::ui::GuiLayer::kKeptDecisions field const std::size_t
 haylen::ui::GuiLayer::kKeptDecisions field const std::size_t default 16
+haylen::ui::GuiLayer::kTouchTarget field const float
+haylen::ui::GuiLayer::kTouchTarget field const float default 44.0F
 haylen::ui::GuiLayer::reset() -> void
 haylen::ui::GuiLayer::setActionAnswer(ActionAnswer) -> void
 haylen::ui::GuiLayer::setFront(const Layer *) -> void

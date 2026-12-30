@@ -35,6 +35,8 @@ SystemInfo DeviceInfo::toSystemInfo(std::string_view json) {
     info.cpuCores = device.value("cpuCores", 0);
     info.memoryBytes = device.value("memoryBytes", std::uint64_t{0});
 
+    info.touchTarget = info.deviceKind == SystemInfo::DeviceKind::Car ? kCarTouchTarget : kTouchTarget;
+
     // Android always tells these numbers, so a 0 is one that its maker set and no list works with.
     const std::array<std::tuple<const char*, const SystemValue::Range*, float*>, 4> numbers{{{"scrollFriction", &SystemValue::kScrollFriction, &info.scrollFriction}, {"touchSlop", &SystemValue::kTouchSlop, &info.touchSlop}, {"minimumFlingSpeed", &SystemValue::kMinimumFlingSpeed, &info.minimumFlingSpeed}, {"maximumFlingSpeed", &SystemValue::kMaximumFlingSpeed, &info.maximumFlingSpeed}}};
     for (const auto& [key, range, number] : numbers) {

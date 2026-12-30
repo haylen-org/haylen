@@ -69,6 +69,9 @@ struct SystemInfo {
     float minimumFlingSpeed = 0.0F;
     float maximumFlingSpeed = 0.0F;
 
+    // The least side of what a finger presses in points of the screen, as the guidelines of the system ask for.
+    float touchTarget = 0.0F;
+
     // The info as `haylen.system` reports it, with the enums as their names and every value the platform left empty left out.
     [[nodiscard]] core::Json toJson() const;
 

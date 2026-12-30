@@ -170,6 +170,9 @@ class Component {
         // The largest share that the text scale of the system grows the text of the node and of the nodes inside it by, such as a label in a bar of fixed height.
         std::optional<float> maxTextScale;
 
+        // The least side of the area where a finger presses the node, in UI units, instead of the one of the theme or the system, where 0 keeps the finger to what the node draws.
+        std::optional<float> touchTarget;
+
         // The registered theme the node and its children read from, the variant of the kind and the classes of the theme that style the node, and its own style, whose theme roles the node and its children read on top of the theme around them.
         std::string theme;
         std::string variant;

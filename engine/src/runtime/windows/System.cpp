@@ -19,6 +19,7 @@ SystemInfo System::getInfo() {
         .cpuName = readMachineText(kProcessorKey, L"ProcessorNameString"),
         .cpuCores = static_cast<int>(GetActiveProcessorCount(ALL_PROCESSOR_GROUPS)),
         .memoryBytes = getMemory(),
+        .touchTarget = kTouchTarget,
     };
 }
 

@@ -1,5 +1,8 @@
 #include "haylen/ui/DisplayList.hpp"
 
+#include <algorithm>
+#include <limits>
+
 namespace haylen::ui {
 
 void DisplayList::begin() noexcept {
@@ -18,7 +21,7 @@ void DisplayList::enter(const Node& node) {
     }
 
     openEntries.push_back(static_cast<std::int32_t>(entries.size()));
-    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .pane = node.pane, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims, .polygon = node.polygon, .clipsContent = node.clipsContent});
+    entries.push_back({.node = node.handle, .parent = parent, .clip = clip, .rect = node.rect, .pane = node.pane, .coverage = node.coverage, .ignoresPointer = ignoresPointer, .enabled = enabled, .part = node.part, .claims = node.claims, .touchTarget = node.touchTarget, .polygon = node.polygon, .clipsContent = node.clipsContent});
 }
 
 void DisplayList::leave() noexcept {
@@ -105,6 +108,57 @@ std::optional<std::size_t> DisplayList::findCovering(math::Vec2 point, std::opti
     }
 
     return std::nullopt;
+}
+
+bool DisplayList::isInside(std::size_t index, std::size_t outer) const noexcept {
+    std::int32_t around = entries[index].parent;
+    while (around > static_cast<std::int32_t>(outer)) {
+        around = entries[static_cast<std::size_t>(around)].parent;
+    }
+
+    return around == static_cast<std::int32_t>(outer);
+}
+
+std::optional<float> DisplayList::findTouchDistance(const math::Rect2D& rect, float side, math::Vec2 point) noexcept {
+    const math::Vec2 size = math::Vec2::max(rect.getSize(), {side, side});
+    if (rect.isEmpty() || size == rect.getSize() || !math::Rect2D::fromCenter(rect.getCenter(), size).contains(point)) {
+        return std::nullopt;
+    }
+
+    return (point - rect.clamp(point)).getLengthSquared();
+}
+
+std::size_t DisplayList::findNearestPart(std::size_t node, math::Vec2 point) const {
+    const Entry& entry = entries[node];
+    const math::Rect2D shown = getShownRect(entry);
+    const float inset = std::min({kEdgeInset, shown.width * 0.5F, shown.height * 0.5F});
+    const std::optional<std::size_t> inner = hitTest(shown.expanded(-inset).clamp(point), entry.pane);
+    return inner && isInside(*inner, node) ? *inner : node;
+}
+
+// The list lies in paint order, so of two nodes as near as each other the one on top takes the finger.
+std::optional<std::size_t> DisplayList::findNear(math::Vec2 point, std::optional<Panes::Id> pane, std::optional<std::size_t> covering, float side, core::FunctionRef<bool(const Entry&)> presses) const {
+    const bool held = covering && presses(entries[*covering]);
+    const std::size_t end = covering ? *covering + 1 : 0;
+    std::optional<std::size_t> nearest;
+    float least = std::numeric_limits<float>::max();
+    for (std::size_t index = entries.size(); index > end; --index) {
+        const Entry& entry = entries[index - 1];
+        const bool pressable = entry.pane == pane && entry.coverage == PointerCoverage::Take && entry.enabled && !entry.ignoresPointer && entry.part == 0;
+        if (!pressable || !isInsideClip(entry, point)) {
+            continue;
+        }
+
+        const std::optional<float> distance = findTouchDistance(getShownRect(entry), entry.touchTarget.value_or(side), point);
+        if (!distance || *distance >= least || (held && !isInside(index - 1, *covering)) || !presses(entry)) {
+            continue;
+        }
+
+        nearest = index - 1;
+        least = *distance;
+    }
+
+    return nearest ? std::optional(findNearestPart(*nearest, point)) : std::nullopt;
 }
 
 std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point) const {

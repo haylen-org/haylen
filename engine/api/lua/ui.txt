@@ -2969,6 +2969,9 @@ haylen.ui module property theme
 haylen.ui module property theme type string
 haylen.ui module property tooltip
 haylen.ui module property tooltip type text
+haylen.ui module property touchTarget
+haylen.ui module property touchTarget default touchTarget
+haylen.ui module property touchTarget type number from 0
 haylen.ui module property transitionId
 haylen.ui module property transitionId type string
 haylen.ui module property variant

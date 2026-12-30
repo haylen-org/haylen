@@ -1919,7 +1919,8 @@
             {"name": "scrollFriction", "type": "f32", "documentation": "The friction by which the lists of the system slow a fling, as its maker set it, or 0 where the system tells none.", "zero": "With 0, the lists slow by the friction of the engine, 0.015."},
             {"name": "touchSlop", "type": "f32", "documentation": "The points of the screen that a finger travels before a press becomes a drag in the system, or 0 where the system tells none.", "zero": "With 0, a finger travels the 12 points of the engine before it drags."},
             {"name": "minimumFlingSpeed", "type": "f32", "documentation": "The slowest fling of the lists of the system in points of the screen per second, or 0 where the system tells none.", "zero": "With 0, a list flings from the 12 points per second of the engine on."},
-            {"name": "maximumFlingSpeed", "type": "f32", "documentation": "The fastest fling of the lists of the system in points of the screen per second, or 0 where the system tells none.", "zero": "With 0, no fling is faster than the 12000 points per second of the engine."}
+            {"name": "maximumFlingSpeed", "type": "f32", "documentation": "The fastest fling of the lists of the system in points of the screen per second, or 0 where the system tells none.", "zero": "With 0, no fling is faster than the 12000 points per second of the engine."},
+            {"name": "touchTarget", "type": "f32", "documentation": "The least side of what a finger presses in points of the screen, as the guidelines of the system ask for, or 0 where the system names none.", "zero": "With 0, the UI takes the 44 points of the engine."}
           ]
         }
       ],

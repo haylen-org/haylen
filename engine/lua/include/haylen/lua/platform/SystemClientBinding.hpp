@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f895d51138fd0903099296c275da041d5c21dd76890f51f61b8ec21a2d60d885`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4d7518b4619df9ba8a59fa7cd78f8d3328b97ed38346796d96b5b7349b66852e`.
 #pragma once
 
 #include <array>
@@ -86,7 +86,7 @@ class SystemClientBinding final {
     }
 
     static void pushPlatformSystemInfo(lua_State* L, const haylen::platform::SystemClient::Info& value) {
-        lua_createtable(L, 0, 12);
+        lua_createtable(L, 0, 13);
         haylen::lua::Stack::push(L, value.os);
         lua_setfield(L, -2, "os");
         haylen::lua::Stack::push(L, value.osVersion);
@@ -111,6 +111,8 @@ class SystemClientBinding final {
         lua_setfield(L, -2, "minimumFlingSpeed");
         haylen::lua::Stack::push(L, value.maximumFlingSpeed);
         lua_setfield(L, -2, "maximumFlingSpeed");
+        haylen::lua::Stack::push(L, value.touchTarget);
+        lua_setfield(L, -2, "touchTarget");
     }
 };
 

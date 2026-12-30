@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4da9aaab94f254164ad6cecc34495a215e2717210b9d1d509ac4cea9f77cc0c7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5a386fb88edb2345dd99c7ef9422842cfc49051c7051944a12441732b91b56ac`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -627,6 +627,7 @@ typedef struct HaylenPlatformSystemInfo {
     float touchSlop;
     float minimumFlingSpeed;
     float maximumFlingSpeed;
+    float touchTarget;
 } HaylenPlatformSystemInfo;
 
 // The id of the type of `HaylenPlatformSystemInfo`, the hash of `haylen.platform.System.Info`.

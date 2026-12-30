@@ -26,6 +26,9 @@ haylen.system function system.info field deviceKind type string
 haylen.system function system.info field deviceModel
 haylen.system function system.info field deviceModel type nil
 haylen.system function system.info field deviceModel type string
+haylen.system function system.info field gpuName
+haylen.system function system.info field gpuName type nil
+haylen.system function system.info field gpuName type string
 haylen.system function system.info field manufacturer
 haylen.system function system.info field manufacturer type nil
 haylen.system function system.info field manufacturer type string
@@ -49,6 +52,9 @@ haylen.system function system.info field scrollFriction type number
 haylen.system function system.info field touchSlop
 haylen.system function system.info field touchSlop type nil
 haylen.system function system.info field touchSlop type number
+haylen.system function system.info field touchTarget
+haylen.system function system.info field touchTarget type nil
+haylen.system function system.info field touchTarget type number
 haylen.system function system.languages
 haylen.system function system.licensesAsync
 haylen.system function system.licensesAsync argument 1 options

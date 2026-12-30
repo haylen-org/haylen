@@ -23,7 +23,7 @@ core::Json SystemInfo::toJson() const {
         json["memoryBytes"] = memoryBytes;
     }
 
-    const std::array<std::pair<const char*, float>, 4> numbers{{{"scrollFriction", scrollFriction}, {"touchSlop", touchSlop}, {"minimumFlingSpeed", minimumFlingSpeed}, {"maximumFlingSpeed", maximumFlingSpeed}}};
+    const std::array<std::pair<const char*, float>, 5> numbers{{{"scrollFriction", scrollFriction}, {"touchSlop", touchSlop}, {"minimumFlingSpeed", minimumFlingSpeed}, {"maximumFlingSpeed", maximumFlingSpeed}, {"touchTarget", touchTarget}}};
     for (const auto& [key, number] : numbers) {
         if (number > 0.0F) {
             json[key] = core::JsonNumber::fromFloat(number);

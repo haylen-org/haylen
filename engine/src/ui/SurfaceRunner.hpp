@@ -61,6 +61,9 @@ class SurfaceRunner final {
         text::Direction direction = text::Direction::LeftToRight;
         std::string_view language;
         GuiLayer::Settings gestures{};
+
+        // The points of the smallest control for a finger that the system asks for.
+        float touchTarget = 0.0F;
     };
 
     // The native views of the platform, which the GUIs of the surface show in the window of its output or as pictures in its render target, and the counter that numbers every view of the UI.

@@ -34,6 +34,7 @@ class DisplayList final {
         bool enabled = true;
         std::uint32_t part = 0;
         bool claims = false;
+        std::optional<float> touchTarget{};
         std::shared_ptr<const graphics2d::PolygonShape2D> polygon{};
         bool clipsContent = false;
     };
@@ -48,6 +49,7 @@ class DisplayList final {
         bool enabled = true;
         std::uint32_t part = 0;
         bool claims = false;
+        std::optional<float> touchTarget{};
         std::shared_ptr<const graphics2d::PolygonShape2D> polygon{};
         bool clipsContent = false;
     };
@@ -75,6 +77,9 @@ class DisplayList final {
     // Returns the place of the topmost node that takes a point in any pane of the list, where the panes of its nodes, such as a popup, lie above the pane of the GUI, which its first node drew in.
     [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const;
 
+    // Returns the place of the node that a finger presses at a point in UI units of a pane that `covering`, the node that `hitTest` found there, leaves to a small node near it, or nothing. A node that takes the pointer and is smaller than `side`, or than the `touchTarget` of its own, takes the finger in an area of that size around its middle, inside its clips and where nothing that presses lies over it, and the nearest node wins. A node that presses keeps the finger from every node but those inside it, and `presses` tells which nodes press.
+    [[nodiscard]] std::optional<std::size_t> findNear(math::Vec2 point, std::optional<Panes::Id> pane, std::optional<std::size_t> covering, float side, core::FunctionRef<bool(const Entry&)> presses) const;
+
     // Whether a point in UI units lies inside the clips of an entry.
     [[nodiscard]] bool isInsideClip(const Entry& entry, math::Vec2 point) const noexcept;
 
@@ -92,10 +97,22 @@ class DisplayList final {
     }
 
   private:
+    // How far inside the edge of a node a finger that lands beside it presses, in UI units, so the point lies on the node.
+    static constexpr float kEdgeInset = 0.5F;
+
     struct Clip {
         math::Rect2D rect;
         std::optional<Panes::Id> pane;
     };
+
+    // Whether an entry lies inside another one.
+    [[nodiscard]] bool isInside(std::size_t index, std::size_t outer) const noexcept;
+
+    // The squared distance from a point to the rectangle of an entry, or nothing where the area that a finger presses around it leaves the point out.
+    [[nodiscard]] static std::optional<float> findTouchDistance(const math::Rect2D& rect, float side, math::Vec2 point) noexcept;
+
+    // The innermost entry of a node at the place of the node that lies nearest to a point.
+    [[nodiscard]] std::size_t findNearestPart(std::size_t node, math::Vec2 point) const;
 
     // The innermost clip still open in a pane, or none.
     [[nodiscard]] std::int32_t findOpenClip(std::optional<Panes::Id> pane) const noexcept;

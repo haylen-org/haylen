@@ -385,6 +385,12 @@ class Context final {
         longPressDuration = system;
     }
 
+    // The least side of what a finger presses, in UI units: the `touchTarget` that the theme names, or that of the system for a theme that names none.
+    [[nodiscard]] float getTouchTarget() const noexcept;
+    void setTouchTarget(float points) noexcept {
+        touchTarget = points;
+    }
+
     // How much larger the text of the UI draws than the sizes of the theme and the styles, a curve for each family of text, such as the text size the user set in the system.
     void setTextScale(const platform::TextCurve& value) noexcept {
         if (textCurve != value) {
@@ -986,6 +992,9 @@ class Context final {
     double time = 0.0;
     float deltaSeconds = 0.0F;
     float longPressDuration = input::PressTimes::kLongPress;
+
+    // The points of the smallest control for a finger that the system asks for.
+    float touchTarget = 0.0F;
     platform::TextCurve textCurve;
     float maxTextScale = std::numeric_limits<float>::infinity();
     Theme::Tokens* reading = nullptr;

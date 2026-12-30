@@ -177,6 +177,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.choice<&Component::common, &Common::direction>("direction", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.property<&Component::common, &Common::language>("language", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.property<&Component::common, &Common::maxTextScale>("maxTextScale", {.invalidation = Invalidation::kStyle, .min = 1.0, .flags = inspected});
+    builder.property<&Component::common, &Common::touchTarget>("touchTarget", {.invalidation = Invalidation::kPaint, .min = 0.0, .flags = inspected});
     builder.property<&Component::common, &Common::theme>("theme", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.property<&Component::common, &Common::variant>("variant", {.invalidation = Invalidation::kStyle, .flags = inspected});
     builder.custom<&Component::readClasses, &Component::writeClasses>("class", {.invalidation = Invalidation::kStyle});
@@ -1221,7 +1222,7 @@ void Component::draw(Context& context) {
     DisplayList* displayList = context.getDisplayList();
     const bool ignoresPointer = common.pointer == Pointer::None || lifted.has_value() || leaving;
     if (displayList != nullptr) {
-        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = enabled, .polygon = getPolygon(), .clipsContent = getStyle().getNode().clip == Effects::Clip::Shape});
+        displayList->enter({.handle = handle, .rect = bounds, .pane = context.getPointerPane(), .coverage = getPointerCoverage(), .ignoresPointer = ignoresPointer, .enabled = enabled, .touchTarget = common.touchTarget, .polygon = getPolygon(), .clipsContent = getStyle().getNode().clip == Effects::Clip::Shape});
     }
 
     if (ignoresPointer) {

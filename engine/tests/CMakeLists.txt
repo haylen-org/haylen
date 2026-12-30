@@ -964,6 +964,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ThemesServiceTests.cpp
   ui/TimePickerTests.cpp
   ui/TimelineTests.cpp
+  ui/TouchTargetTests.cpp
   ui/TreeTableTests.cpp
   ui/tools/FuzzyMatchTests.cpp
   ui/tools/GuiInspectorTests.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a486dcaf39714718fec55623502881d568a30ad41d1e373c14fbdc99bbec4e44`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6cb437fb0b515ce09b31b9a16ce4a4397121e7710731710c709d4de618235ab1`.
 #pragma once
 
 #include <array>
@@ -59,6 +59,7 @@ class SystemClient final {
         float touchSlop{};
         float minimumFlingSpeed{};
         float maximumFlingSpeed{};
+        float touchTarget{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformSystemInfo toC(const Info& value) noexcept {
@@ -77,6 +78,7 @@ class SystemClient final {
             result.touchSlop = value.touchSlop;
             result.minimumFlingSpeed = value.minimumFlingSpeed;
             result.maximumFlingSpeed = value.maximumFlingSpeed;
+            result.touchTarget = value.touchTarget;
             return result;
         }
         [[nodiscard]] static Info fromC(const HaylenPlatformSystemInfo& value) noexcept {
@@ -93,6 +95,7 @@ class SystemClient final {
             result.touchSlop = value.touchSlop;
             result.minimumFlingSpeed = value.minimumFlingSpeed;
             result.maximumFlingSpeed = value.maximumFlingSpeed;
+            result.touchTarget = value.touchTarget;
             result.next = value.header.next;
             return result;
         }

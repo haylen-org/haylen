@@ -27,11 +27,13 @@ SystemInfo System::getInfo() {
 #elif TARGET_OS_VISION
     info.os = SystemInfo::Os::VisionOs;
     info.deviceKind = SystemInfo::DeviceKind::Headset;
+    info.touchTarget = kVisionTouchTarget;
 #else
     const bool tablet = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
     info.os = tablet ? SystemInfo::Os::IpadOs : SystemInfo::Os::Ios;
     info.deviceKind = tablet ? SystemInfo::DeviceKind::Tablet : SystemInfo::DeviceKind::Phone;
     info.touchSlop = kTouchSlop;
+    info.touchTarget = kTouchTarget;
 #endif
     info.osVersion = UIDevice.currentDevice.systemVersion.UTF8String;
 #if TARGET_OS_SIMULATOR

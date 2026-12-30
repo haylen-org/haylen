@@ -155,6 +155,11 @@ float Context::getLongPressDuration() const noexcept {
     return named ? getMetric(Theme::Metric::LongPressDuration) : longPressDuration;
 }
 
+float Context::getTouchTarget() const noexcept {
+    const bool named = getTheme().namesMetric(Theme::Metric::TouchTarget);
+    return named ? getMetric(Theme::Metric::TouchTarget) : touchTarget / screenPointsPerUnit;
+}
+
 float Context::getWidthGrowth() const noexcept {
     const float base = getBaseFontSize(Theme::Font::Body);
     return getTextScale() == 1.0F || base <= 0.0F ? 1.0F : std::max(1.0F, getFontSize(Theme::Font::Body) / base);

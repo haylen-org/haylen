@@ -91,13 +91,13 @@ SystemClient::Info SystemService::toContract(const SystemInfo& value) noexcept {
         break;
     }
 
-    return {.os = os, .osVersion = value.osVersion, .deviceModel = value.deviceModel, .manufacturer = value.manufacturer, .deviceKind = kind, .cpuName = value.cpuName, .cpuCores = static_cast<std::uint32_t>(value.cpuCores), .memoryBytes = value.memoryBytes, .scrollFriction = value.scrollFriction, .touchSlop = value.touchSlop, .minimumFlingSpeed = value.minimumFlingSpeed, .maximumFlingSpeed = value.maximumFlingSpeed};
+    return {.os = os, .osVersion = value.osVersion, .deviceModel = value.deviceModel, .manufacturer = value.manufacturer, .deviceKind = kind, .cpuName = value.cpuName, .cpuCores = static_cast<std::uint32_t>(value.cpuCores), .memoryBytes = value.memoryBytes, .scrollFriction = value.scrollFriction, .touchSlop = value.touchSlop, .minimumFlingSpeed = value.minimumFlingSpeed, .maximumFlingSpeed = value.maximumFlingSpeed, .touchTarget = value.touchTarget};
 }
 
 SystemInfo SystemService::fromContract(const SystemClient::Info& value) {
     using Os = SystemClient::Os;
     using DeviceKind = SystemClient::DeviceKind;
-    SystemInfo result{.osVersion = std::string(value.osVersion), .deviceModel = std::string(value.deviceModel), .manufacturer = std::string(value.manufacturer), .cpuName = std::string(value.cpuName), .cpuCores = static_cast<int>(value.cpuCores), .memoryBytes = value.memoryBytes, .scrollFriction = value.scrollFriction, .touchSlop = value.touchSlop, .minimumFlingSpeed = value.minimumFlingSpeed, .maximumFlingSpeed = value.maximumFlingSpeed};
+    SystemInfo result{.osVersion = std::string(value.osVersion), .deviceModel = std::string(value.deviceModel), .manufacturer = std::string(value.manufacturer), .cpuName = std::string(value.cpuName), .cpuCores = static_cast<int>(value.cpuCores), .memoryBytes = value.memoryBytes, .scrollFriction = value.scrollFriction, .touchSlop = value.touchSlop, .minimumFlingSpeed = value.minimumFlingSpeed, .maximumFlingSpeed = value.maximumFlingSpeed, .touchTarget = value.touchTarget};
     switch (value.os) {
     case Os::MacOs:
         result.os = SystemInfo::Os::MacOs;

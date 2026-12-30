@@ -1135,6 +1135,8 @@ haylen::platform::SystemInfo::scrollFriction field float default 0.0F
 haylen::platform::SystemInfo::toJson() -> core::Json const
 haylen::platform::SystemInfo::touchSlop field float
 haylen::platform::SystemInfo::touchSlop field float default 0.0F
+haylen::platform::SystemInfo::touchTarget field float
+haylen::platform::SystemInfo::touchTarget field float default 0.0F
 haylen::platform::TextCurve class
 haylen::platform::TextCurve::Family enum
 haylen::platform::TextCurve::Family::Body value

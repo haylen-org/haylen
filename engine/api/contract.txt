@@ -16864,6 +16864,7 @@ haylen.platform.System struct Info field os enum<Os>
 haylen.platform.System struct Info field osVersion string
 haylen.platform.System struct Info field scrollFriction f32
 haylen.platform.System struct Info field touchSlop f32
+haylen.platform.System struct Info field touchTarget f32
 haylen.platform.SystemDisplays function getDisplays on frame
 haylen.platform.SystemDisplays function getDisplays on frame error failed
 haylen.platform.SystemDisplays function getDisplays on frame required

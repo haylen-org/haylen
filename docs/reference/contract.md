@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 621 of the contract.
+The engine follows version 622 of the contract.
 
 ## The context ai
 
@@ -17408,6 +17408,7 @@ What the device and its operating system are. A text that the platform does not 
 | `touchSlop` | `f32` | The points of the screen that a finger travels before a press becomes a drag in the system, or 0 where the system tells none. With 0, a finger travels the 12 points of the engine before it drags. |
 | `minimumFlingSpeed` | `f32` | The slowest fling of the lists of the system in points of the screen per second, or 0 where the system tells none. With 0, a list flings from the 12 points per second of the engine on. |
 | `maximumFlingSpeed` | `f32` | The fastest fling of the lists of the system in points of the screen per second, or 0 where the system tells none. With 0, no fling is faster than the 12000 points per second of the engine. |
+| `touchTarget` | `f32` | The least side of what a finger presses in points of the screen, as the guidelines of the system ask for, or 0 where the system names none. With 0, the UI takes the 44 points of the engine. |
 
 ### `haylen.platform.UserData`
 

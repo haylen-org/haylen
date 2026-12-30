@@ -24,6 +24,9 @@ class SystemValue final {
     static constexpr Range kMinimumFlingSpeed{.name = "the points per second of the slowest fling", .least = 1.0F, .most = 1000.0F};
     static constexpr Range kMaximumFlingSpeed{.name = "the points per second of the fastest fling", .least = 1000.0F, .most = 100000.0F};
 
+    // The tip of a finger covers about 20 points, and a target larger than 100 would reach over its neighbors.
+    static constexpr Range kTouchTarget{.name = "the points of what a finger presses", .least = 20.0F, .most = 100.0F};
+
     // A press shorter than a tenth of a second is a tap to every person, and one that waits longer than ten seconds never comes.
     static constexpr Range kDoubleClickInterval{.name = "the seconds between two clicks", .least = 0.1F, .most = 10.0F};
     static constexpr Range kDoubleTapInterval{.name = "the seconds between two taps", .least = 0.1F, .most = 10.0F};

@@ -490,6 +490,7 @@ haylen::ui::Component::CommonProperties::position field Position default Positio
 haylen::ui::Component::CommonProperties::style field std::shared_ptr<const ComponentStyle>
 haylen::ui::Component::CommonProperties::theme field std::string
 haylen::ui::Component::CommonProperties::tooltip field TextValue
+haylen::ui::Component::CommonProperties::touchTarget field std::optional<float>
 haylen::ui::Component::CommonProperties::transitionId field std::string
 haylen::ui::Component::CommonProperties::variant field std::string
 haylen::ui::Component::CommonProperties::visible field bool
@@ -1297,6 +1298,7 @@ haylen::ui::Context::getTextScale() -> float const
 haylen::ui::Context::getTheme() -> const Theme & const
 haylen::ui::Context::getThemeImageSize(std::string_view) -> math::Vec2 const
 haylen::ui::Context::getTime() -> double const
+haylen::ui::Context::getTouchTarget() -> float const
 haylen::ui::Context::getTranslation() -> math::Vec2 const
 haylen::ui::Context::getType(Theme::TypeRole) -> const Theme::TypeStyle & const
 haylen::ui::Context::getUnliftedTranslation() -> math::Vec2 const
@@ -1356,6 +1358,7 @@ haylen::ui::Context::setStick(std::string_view, math::Vec2) -> void
 haylen::ui::Context::setSystemConditions(StyleKey) -> void
 haylen::ui::Context::setTextScale(const platform::TextCurve &) -> void
 haylen::ui::Context::setTheme(const Theme &) -> void
+haylen::ui::Context::setTouchTarget(float) -> void
 haylen::ui::Context::takeDrag(ItemStack::Id, const math::Rect2D &, bool) -> bool
 haylen::ui::Context::takeEdgeScroll(ItemStack::Id, const math::Rect2D &, bool, double, double) -> float
 haylen::ui::Context::takeWheel(ItemStack::Id, const math::Rect2D &, bool, double, double, bool) -> WheelScroll
@@ -1385,6 +1388,8 @@ haylen::ui::DisplayList::Entry::part field std::uint32_t default 0
 haylen::ui::DisplayList::Entry::polygon field std::shared_ptr<const graphics2d::PolygonShape2D>
 haylen::ui::DisplayList::Entry::polygon field std::shared_ptr<const graphics2d::PolygonShape2D> default { }
 haylen::ui::DisplayList::Entry::rect field math::Rect2D
+haylen::ui::DisplayList::Entry::touchTarget field std::optional<float>
+haylen::ui::DisplayList::Entry::touchTarget field std::optional<float> default { }
 haylen::ui::DisplayList::Node class
 haylen::ui::DisplayList::Node::claims field bool
 haylen::ui::DisplayList::Node::claims field bool default false
@@ -1405,10 +1410,13 @@ haylen::ui::DisplayList::Node::part field std::uint32_t default 0
 haylen::ui::DisplayList::Node::polygon field std::shared_ptr<const graphics2d::PolygonShape2D>
 haylen::ui::DisplayList::Node::polygon field std::shared_ptr<const graphics2d::PolygonShape2D> default { }
 haylen::ui::DisplayList::Node::rect field math::Rect2D
+haylen::ui::DisplayList::Node::touchTarget field std::optional<float>
+haylen::ui::DisplayList::Node::touchTarget field std::optional<float> default { }
 haylen::ui::DisplayList::begin() -> void
 haylen::ui::DisplayList::clear() -> void
 haylen::ui::DisplayList::enter(const Node &) -> void
 haylen::ui::DisplayList::findCovering(math::Vec2, std::optional<Panes::Id>, core::FunctionRef<bool (const Entry &)>) -> std::optional<std::size_t> const
+haylen::ui::DisplayList::findNear(math::Vec2, std::optional<Panes::Id>, std::optional<std::size_t>, float, core::FunctionRef<bool (const Entry &)>) -> std::optional<std::size_t> const
 haylen::ui::DisplayList::getEntries() -> std::span<const Entry> const
 haylen::ui::DisplayList::getShownRect(const Entry &) -> math::Rect2D const
 haylen::ui::DisplayList::hitTest(math::Vec2) -> std::optional<std::size_t> const
@@ -3257,6 +3265,7 @@ haylen::ui::Theme::Metric::ToggleWidth value
 haylen::ui::Theme::Metric::ToneBarWidth value
 haylen::ui::Theme::Metric::TooltipDelay value
 haylen::ui::Theme::Metric::TooltipWidth value
+haylen::ui::Theme::Metric::TouchTarget value
 haylen::ui::Theme::Metric::TransitionDuration value
 haylen::ui::Theme::Metric::WindowTitleHeight value
 haylen::ui::Theme::NamedStyles alias std::map<std::string, std::shared_ptr<const ComponentStyle>, std::less<>>

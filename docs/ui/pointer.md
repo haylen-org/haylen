@@ -40,6 +40,40 @@ scene.push({
 
 The GUIs of the app lie in the order they draw. The layer of the GUIs hit tests them from the top, skips a GUI that takes no input, such as one under a modal presentation, and skips a GUI where the point lies outside the clip it drew in, such as a screen that slides in.
 
+## Touch targets
+
+A finger is less precise than a mouse, so every system asks for a least size of what a finger presses. The UI gives a smaller control that size by itself. The control looks the same, and the mouse still presses only what shows.
+
+| System | Least size |
+| --- | --- |
+| Android, with Wear OS | 48 points |
+| Android Automotive OS | 76 points |
+| Apple Vision Pro | 60 points |
+| iPhone and iPad | 44 points |
+| Windows | 40 points |
+| Every other system and the web | 44 points |
+
+The area grows evenly around the middle of the control. A button 30 points wide on an iPhone takes a finger up to 7 points past its left and its right edge. These rules decide who gets a finger:
+
+- A control under the finger always takes it. So a small button never takes a finger from the button beside it.
+- Between small controls, the nearest one takes the finger. So two small neighbors share the space between them.
+- A play area, a panel and an area that scrolls leave the finger to a small control that lies on them. So a small pause button over a game is easy to press.
+- A control takes a finger only inside the clip that cuts it, and never where a panel or another node that takes the pointer covers the place.
+
+A theme sets another size for the whole app with the metric `touchTarget`, and a node sets its own with the property `touchTarget`. Both are in design units, and `0` keeps the finger to what shows.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addTheme({name = 'game', metrics = {touchTarget = 72}})
+ui.setTheme('game')
+
+ui.mount(ui.row{gap = 8,
+    ui.button{id = 'pause', icon = 'icons/pause.png', width = 36, height = 36},
+    ui.button{id = 'erase', text = 'Erase', width = 48, height = 24, touchTarget = 0},
+})
+```
+
 ## The gesture arena
 
 A finger never holds quite still, so a small movement is no drag. The slop is the distance that a pointer may travel and still count as still, 12 points of the screen, the same on every display and at every scale of the UI. On iPhones and iPads it is the 10 points after which the scroll views of the system follow a finger, and on Android the slop of the device, 8 points unless its maker set another one, as [`system.info()`](../lua-api/system.md#systeminfo) tells.

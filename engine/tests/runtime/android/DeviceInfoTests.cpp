@@ -20,6 +20,7 @@ TEST(AndroidDeviceInfoTest, ReadsWhatTheJavaSideTells) {
     EXPECT_FLOAT_EQ(info.touchSlop, 8.0F);
     EXPECT_FLOAT_EQ(info.minimumFlingSpeed, 50.0F);
     EXPECT_FLOAT_EQ(info.maximumFlingSpeed, 8000.0F);
+    EXPECT_FLOAT_EQ(info.touchTarget, 48.0F);
 }
 
 TEST(AndroidDeviceInfoTest, TellsTheKindOfDeviceAndLeavesTheRestUnknown) {
@@ -35,9 +36,10 @@ TEST(AndroidDeviceInfoTest, TellsTheKindOfDeviceAndLeavesTheRestUnknown) {
     EXPECT_TRUE(empty.cpuName.empty());
     EXPECT_EQ(empty.memoryBytes, 0U);
     const core::Json json = empty.toJson();
-    EXPECT_EQ(json.size(), 4U);
+    EXPECT_EQ(json.size(), 5U);
     EXPECT_EQ(json["deviceKind"], "phone");
     EXPECT_EQ(json["os"], "android");
+    EXPECT_EQ(json["touchTarget"], 48.0F);
 }
 
 // A maker may set a number that no list works with, which counts as none, so the engine goes on with its own.

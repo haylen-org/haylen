@@ -507,7 +507,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     router.setTime(elapsed);
 
     context->setLongPressDuration(pressTimes.longPressDuration);
-    const ui::GuiLayer::Settings made{.longPressDuration = context->getLongPressDuration(), .swipeMinDistance = recognized.swipeMinDistance, .swipeMaxDuration = recognized.swipeMaxDuration, .slopPoints = slopPoints};
+    context->setTouchTarget(ui::GuiLayer::chooseTouchTarget(info.touchTarget));
+    const ui::GuiLayer::Settings made{.longPressDuration = context->getLongPressDuration(), .swipeMinDistance = recognized.swipeMinDistance, .swipeMaxDuration = recognized.swipeMaxDuration, .slopPoints = slopPoints, .touchTarget = context->getTouchTarget()};
     guiLayer->configure(backend->getPointsPerUnit(), made);
     focus.setLongPressDuration(made.longPressDuration);
 
@@ -524,7 +525,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     context->setBaseWriting(resolved, std::string(language));
     focus.update(screenNavigation, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
-    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .gestures = made};
+    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .gestures = made, .touchTarget = ui::GuiLayer::chooseTouchTarget(info.touchTarget)};
     forEachSurface([this, &engine, &frame](ui::SurfaceRunner& runner) { runner.beginFrame(engine, frame, &runner == focusedSurface); });
 
     // The actions of screen readers reach the elements of the last frame, of the screen and of the surfaces, once the focus of each started its frame, and the trees forget them once they start the elements of this one.

@@ -159,7 +159,7 @@ void GuiLayer::trackPointer(const std::optional<math::Vec2>& position, bool touc
         setOver(tracked[index], false);
     }
 
-    trackedCount = position ? findPath(*position, tracked) : 0;
+    trackedCount = position ? findPath(*position, tracked, touch) : 0;
     trackedTouch = touch;
     for (std::size_t index = 0; index < trackedCount; ++index) {
         setOver(tracked[index], true);
@@ -192,7 +192,7 @@ void GuiLayer::hoverAgain(const std::optional<math::Vec2>& position) {
 
     PointerEvent event = latest->last;
     event.time = clock;
-    const std::span<const Target> under = resting ? std::span<const Target>(tracked).first(trackedCount) : std::span<const Target>(path).first(findPath(event.position, path));
+    const std::span<const Target> under = resting ? std::span<const Target>(tracked).first(trackedCount) : std::span<const Target>(path).first(findPath(event.position, path, false));
     const std::size_t shared = countShared(*latest, under);
     const bool left = shared < latest->depth || (latest->depth > 0 && latest->path[0].part != 0);
     const bool reached = shared < under.size() || (!under.empty() && under[0].part != 0);
@@ -263,7 +263,7 @@ bool GuiLayer::keepsPointer(std::span<const Target> targets) const {
 
 bool GuiLayer::hitTest(math::Vec2 point) const {
     std::array<Target, Gui::kMaxDepth> found{};
-    const std::size_t depth = findPath(point, found);
+    const std::size_t depth = findPath(point, found, false);
     return keepsPointer(std::span(found).first(depth));
 }
 
@@ -438,45 +438,80 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
 }
 
 // What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the pane under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the pane under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup, and while an overlay is open no pane but an overlay takes it.
-std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
+// A finger that lands beside a small control presses the nearest one, unless what it landed on takes the press itself.
+std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found, bool finger) const {
     const std::optional<Panes::Id> pane = findReachedPane(point);
     if (!pane) {
         return 0;
     }
 
-    std::size_t count = 0;
-    auto place = shown.rbegin();
-    for (; place != shown.rend() && count == 0; ++place) {
-        if (place->inert || place->edge || (place->clip && !place->clip->contains(point))) {
+    std::shared_ptr<Gui> nearGui;
+    std::size_t nearEntry = 0;
+    for (const Shown& place : shown | std::views::reverse) {
+        if (place.inert || place.edge || (place.clip && !place.clip->contains(point))) {
             continue;
         }
 
-        if (const std::shared_ptr<PointerRegion> region = place->region.lock()) {
-            if (place->pane == pane && place->area.contains(point)) {
-                found[count++] = {.region = region, .part = PointerRegion::kWhole};
+        if (const std::shared_ptr<PointerRegion> region = place.region.lock()) {
+            if (place.pane == pane && place.area.contains(point)) {
+                found[0] = {.region = region, .part = PointerRegion::kWhole};
+                return 1;
             }
 
             continue;
         }
 
-        const std::shared_ptr<Gui> gui = place->gui.lock();
-        const std::optional<std::size_t> hit = gui ? gui->getDisplayList().hitTest(point, pane) : std::nullopt;
+        const std::shared_ptr<Gui> gui = place.gui.lock();
+        if (!gui) {
+            continue;
+        }
+
+        const DisplayList& list = gui->getDisplayList();
+        const std::optional<std::size_t> hit = list.hitTest(point, pane);
+        const auto taking = [this, &gui](const DisplayList::Entry& entry) { return takesPresses(gui, entry); };
+        if (finger && nearGui == nullptr) {
+            if (const std::optional<std::size_t> near = list.findNear(point, pane, hit, settings.touchTarget, taking)) {
+                nearGui = gui;
+                nearEntry = *near;
+            }
+        }
+
         if (!hit) {
             continue;
         }
 
-        const std::span<const DisplayList::Entry> entries = gui->getDisplayList().getEntries();
-        for (auto index = static_cast<std::int32_t>(*hit); index != DisplayList::kNone && count < found.size(); index = entries[static_cast<std::size_t>(index)].parent) {
-            const DisplayList::Entry& entry = entries[static_cast<std::size_t>(index)];
-            if (entry.node.isNull() || entry.pane != pane || (count > 0 && found[count - 1].node == entry.node)) {
-                continue;
-            }
-
-            found[count++] = {.gui = gui, .node = entry.node, .part = entry.part, .claims = entry.claims, .enabled = entry.enabled};
+        const bool yields = nearGui != nullptr && (nearGui == gui || !taking(list.getEntries()[*hit]));
+        if (const std::size_t count = yields ? writePath(nearGui, nearEntry, found) : writePath(gui, *hit, found); count > 0) {
+            return count;
         }
     }
 
+    return nearGui != nullptr ? writePath(nearGui, nearEntry, found) : 0;
+}
+
+std::size_t GuiLayer::writePath(const std::shared_ptr<Gui>& gui, std::size_t entry, std::span<Target> found) {
+    const std::span<const DisplayList::Entry> entries = gui->getDisplayList().getEntries();
+    const std::optional<Panes::Id> pane = entries[entry].pane;
+    std::size_t count = 0;
+    for (auto index = static_cast<std::int32_t>(entry); index != DisplayList::kNone && count < found.size(); index = entries[static_cast<std::size_t>(index)].parent) {
+        const DisplayList::Entry& drawn = entries[static_cast<std::size_t>(index)];
+        if (drawn.node.isNull() || drawn.pane != pane || (count > 0 && found[count - 1].node == drawn.node)) {
+            continue;
+        }
+
+        found[count++] = {.gui = gui, .node = drawn.node, .part = drawn.part, .claims = drawn.claims, .enabled = drawn.enabled};
+    }
+
     return count;
+}
+
+bool GuiLayer::takesPresses(const std::shared_ptr<Gui>& gui, const DisplayList::Entry& entry) const {
+    if (entry.coverage != PointerCoverage::Take || !entry.enabled) {
+        return false;
+    }
+
+    const GestureInterest interest = getInterest({.gui = gui, .node = entry.node, .part = entry.part, .claims = entry.claims}, {.device = PointerEvent::Device::Touch});
+    return !interest.appPress && (interest.tap || interest.claim);
 }
 
 std::optional<Panes::Id> GuiLayer::findReachedPane(math::Vec2 point) const {
@@ -557,13 +592,13 @@ GuiLayer::Hover* GuiLayer::findHover(PointerEvent::Device device, std::uint64_t 
 }
 
 // Parts are the innermost entries of their nodes and a region is a part of its own, so only the innermost target under the point can lie on a part.
-std::uint32_t GuiLayer::findPart(const Target& target, math::Vec2 point) {
-    const std::size_t depth = findPath(point, path);
+std::uint32_t GuiLayer::findPart(const Target& target, math::Vec2 point, bool finger) {
+    const std::size_t depth = findPath(point, path, finger);
     return depth > 0 && path[0].isSame(target) ? path[0].part : 0;
 }
 
 GuiLayer::Target GuiLayer::findSlideTarget(const PointerEvent& event) {
-    const std::size_t depth = findPath(event.position, path);
+    const std::size_t depth = findPath(event.position, path, event.isFingerLike());
     for (std::size_t index = 0; index < depth; ++index) {
         if (path[index].enabled && getInterest(path[index], event).slideIn) {
             return path[index];
@@ -700,7 +735,7 @@ bool GuiLayer::press(const PointerEvent& event) {
     // A pen that touches the screen scrolls the areas as a finger does, unless an area under it turns that off, which makes it a precise pointer for the whole press.
     // A finger that lands before a frame showed the fling of the finger before it catches the content too, since the person aimed at what the screen still showed.
     const bool catches = event.isFingerLike() && !flung.isEmpty() && backend.isFlingWaiting();
-    const std::size_t depth = findPath(event.position, path);
+    const std::size_t depth = findPath(event.position, path, event.isFingerLike());
     std::size_t count = addEdges(event, depth);
     const bool edged = count > 0;
     bool penScrolls = true;
@@ -829,7 +864,7 @@ bool GuiLayer::startPinch(Press& record, const PointerEvent& down, std::size_t c
 bool GuiLayer::move(const PointerEvent& event) {
     Press* record = findPress(event.device, event.id);
     if (record == nullptr) {
-        const std::size_t depth = findPath(event.position, path);
+        const std::size_t depth = findPath(event.position, path, event.isFingerLike());
         const bool kept = keepsPointer(std::span(path).first(depth));
         backend.handlePointer(event);
         hover(event, depth, kept);
@@ -857,7 +892,7 @@ bool GuiLayer::move(const PointerEvent& event) {
         return record->taken;
     }
 
-    if (!record->pressed.isEmpty() && !deliver(record->pressed, moved, findPart(record->pressed, moved.position))) {
+    if (!record->pressed.isEmpty() && !deliver(record->pressed, moved, findPart(record->pressed, moved.position, moved.isFingerLike()))) {
         record->pressed = {};
     }
 
@@ -899,7 +934,7 @@ bool GuiLayer::end(const PointerEvent& event) {
     } else {
         endSwipe(*record, lifted);
         if (!record->pressed.isEmpty()) {
-            static_cast<void>(deliver(record->pressed, lifted, findPart(record->pressed, lifted.position)));
+            static_cast<void>(deliver(record->pressed, lifted, findPart(record->pressed, lifted.position, lifted.isFingerLike())));
         }
 
         forward(*record, lifted);
@@ -907,7 +942,7 @@ bool GuiLayer::end(const PointerEvent& event) {
 
     *record = Press{};
     if (event.kind == PointerEvent::Kind::Up && event.device != PointerEvent::Device::Touch) {
-        const std::size_t depth = findPath(event.position, path);
+        const std::size_t depth = findPath(event.position, path, event.isFingerLike());
         hover(event, depth, keepsPointer(std::span(path).first(depth)));
     }
 
@@ -916,7 +951,7 @@ bool GuiLayer::end(const PointerEvent& event) {
 
 // The wheel over what the GUIs drew reaches the innermost node under it when that node takes the wheel, and otherwise the areas that scroll through the pointer frame of the UI alone.
 bool GuiLayer::wheel(const PointerEvent& event) {
-    const std::size_t depth = findPath(event.position, path);
+    const std::size_t depth = findPath(event.position, path, event.isFingerLike());
     if (depth == 0) {
         return passOn(event);
     }
@@ -1154,7 +1189,7 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
     const bool drags = made.reason == GestureArena::Reason::Slop && takesPress(made.gesture);
     const math::Vec2 from = record.swiping ? record.start : (drags ? findDragOrigin(record) : record.position);
     const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = from, .clicks = record.clicks, .time = record.time, .precise = record.precise};
-    if (!deliver(record.pressed, down, findPart(record.pressed, record.position))) {
+    if (!deliver(record.pressed, down, findPart(record.pressed, record.position, down.isFingerLike()))) {
         record.pressed = {};
         return;
     }
