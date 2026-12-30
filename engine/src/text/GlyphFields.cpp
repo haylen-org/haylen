@@ -55,11 +55,15 @@ void GlyphFields::remove(const GlyphAtlas& atlas) noexcept {
     std::erase(atlases, &atlas);
 }
 
-// The pages that a change of the screen took beyond the budget go here, once the pages of the screen before it rested.
+// The pages that a change of the screen took beyond the budget go here, once the pages of the screen before it rested. The painters go once no glyph came for a while, since a single large glyph leaves buffers of many megabytes in each of them.
 void GlyphFields::beginFrame(graphics::FrameComposer&) {
     spent = 0;
     ++frame;
     makeRoom(0);
+    if (frame - painted > kPainterFrames) {
+        const std::scoped_lock lock(mutex);
+        painters.clear();
+    }
 }
 
 void GlyphFields::prepare(graphics::FrameComposer&) {
@@ -77,6 +81,11 @@ void GlyphFields::fill(GlyphAtlas& atlas) {
 void GlyphFields::finish(GlyphAtlas& atlas) {
     GlyphAtlas* const only = &atlas;
     make(std::span(&only, 1), true);
+}
+
+bool GlyphFields::keepsPainters() {
+    const std::scoped_lock lock(mutex);
+    return !painters.empty();
 }
 
 bool GlyphFields::isWaiting() const noexcept {
@@ -107,6 +116,7 @@ void GlyphFields::make(std::span<GlyphAtlas* const> from, bool urgentOnly) {
         return;
     }
 
+    painted = frame;
     jobs.parallelFor(0, pending.size(), 1, [this](std::size_t begin, std::size_t end) { draw(std::span<const Work>(pending).subspan(begin, end - begin)); });
     for (const Work& work : pending) {
         work.atlas->markChanged(*work.glyph);

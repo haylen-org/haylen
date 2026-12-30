@@ -52,6 +52,8 @@ All fonts share one bound of memory, which counts both copies and follows the de
 - A text whose page went is not laid out again. Its glyphs take new places as it draws, in the same frame, so a text that scrolls back shows at once.
 - A page keeps its number for good, and no other page takes it later.
 
+The buffers that draw new glyphs grow with the largest one. They go once no new glyph came for two seconds, so a screen with one huge title leaves nothing behind.
+
 The glyphs of a text that lie on several pages, or in several fonts of a family, draw page by page. So a paragraph that mixes Chinese and Latin letters costs one draw call for each page, and not one each time the script changes.
 
 The class `text::BitmapFont` draws BMFont files and grids of equal cells from their own RGBA pages, pixel for pixel at their native size, through the sprite program.

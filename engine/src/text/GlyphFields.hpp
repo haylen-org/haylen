@@ -26,6 +26,9 @@ class GlyphFields final : public graphics::FrameSource {
     static constexpr std::size_t kUsualBudget = std::size_t{64} * 1024U * 1024U;
     static constexpr std::size_t kMostBudget = std::size_t{256} * 1024U * 1024U;
 
+    // The frames without a new glyph after which the buffers that drew the last ones go.
+    static constexpr std::uint64_t kPainterFrames = 120;
+
     explicit GlyphFields(core::JobSystem& jobSystem, std::size_t pageBudget = kUsualBudget);
     ~GlyphFields() override;
 
@@ -48,6 +51,9 @@ class GlyphFields final : public graphics::FrameSource {
     void fill(GlyphAtlas& atlas);
     // Builds the exact fields of the glyphs of an atlas that are marked urgent, whatever work they take.
     void finish(GlyphAtlas& atlas);
+
+    // Whether buffers that drew glyphs wait for the next ones.
+    [[nodiscard]] bool keepsPainters();
 
     // Whether a glyph waits for its exact field.
     [[nodiscard]] bool isWaiting() const noexcept;
@@ -96,7 +102,8 @@ class GlyphFields final : public graphics::FrameSource {
     std::vector<core::TaskHandle> lanes;
     std::size_t nextLane = 0;
 
-    // The painters that no thread uses, each with the buffers that it grew.
+    // The painters that no thread uses, each with the buffers that it grew to its largest glyph, and the frame that last drew with them.
+    std::uint64_t painted = 0;
     std::mutex mutex;
     std::vector<std::unique_ptr<CoverageField>> painters;
 };

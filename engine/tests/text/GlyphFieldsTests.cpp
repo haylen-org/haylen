@@ -257,6 +257,20 @@ TEST_F(GlyphFieldsTest, KeepsEveryPageThatTheScreenShows) {
     EXPECT_EQ(font->getPageCount(), pages);
 }
 
+// The buffers that drew the glyphs of a screen grew to its largest glyph, so they go once the text rests, and the next glyphs draw as before.
+TEST_F(GlyphFieldsTest, LetsGoOfItsBuffersOnceNoGlyphComes) {
+    const std::unique_ptr<TrueTypeFont> font = makeLargeFont();
+    const std::shared_ptr<const Layout> screen = font->layout(write(0, 40), {.size = 24.0F});
+    ASSERT_TRUE(draw(*font, *screen));
+    EXPECT_TRUE(fields->keepsPainters());
+    for (std::uint64_t frame = 0; frame <= GlyphFields::kPainterFrames; ++frame) {
+        ASSERT_TRUE(draw(*font, *screen));
+    }
+
+    EXPECT_FALSE(fields->keepsPainters());
+    EXPECT_TRUE(draw(*font, *font->layout(write(40, 40), {.size = 24.0F})));
+}
+
 // The bound follows the memory of the device within its limits, and a device that does not tell its memory takes the usual one.
 TEST_F(GlyphFieldsTest, BoundsThePagesByTheMemoryOfTheDevice) {
     constexpr std::uint64_t kGigabyte = std::uint64_t{1024} * 1024U * 1024U;
