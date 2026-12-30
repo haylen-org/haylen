@@ -1,6 +1,9 @@
-// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles once for each set of steps that a canvas needs, since a modest GPU pays for the steps that a branch guards even where the branch does not run: `composite_lighting_effects` with every step, `composite_lighting` with the light map and the emission alone and `composite` with neither. The feature `plain` leaves out what grades the image, its tones, the grain and the pixelation, so `composite_lighting_plain` and `composite_plain` only light, tint, shade the corners and fade.
+// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles once for each set of steps that a canvas needs, since a modest GPU pays for the steps that a branch guards even where the branch does not run. The feature `lighting` reads the light map and the emission, `effects` the distortion map and splits the colors, and `lookup` grades through a lookup texture. Bloom and blur split the composite into two passes: `first` writes the lit image before them and nothing after it, and `finish` starts from the image that they left. The feature `plain` leaves out what grades the image, its tones, the grain and the pixelation, so it only lights, tints, shades the corners and fades.
 @feature lighting HAYLEN_COMPOSITE_LIGHTING
 @feature effects HAYLEN_COMPOSITE_EFFECTS
+@feature first HAYLEN_COMPOSITE_FIRST
+@feature finish HAYLEN_COMPOSITE_FINISH
+@feature lookup HAYLEN_COMPOSITE_LOOKUP
 @feature plain HAYLEN_COMPOSITE_PLAIN
 @include haylen/screen.glsl
 @include haylen/tone.glsl
@@ -11,7 +14,7 @@ layout(binding=0) uniform composite_fs_params {
     vec4 fade;
     vec4 grading;
     vec4 vignette;
-    // Flags: x enables the light map and the emission, y picks the stage, 0 for everything, 1 for the image before bloom and blur and 2 for the rest, z enables the distortion map, and w keeps the light above 1 of an image that materials read.
+    // Flags: x enables the distortion map and y keeps the light above 1 of an image that materials read.
     vec4 flags;
     vec4 view;
     vec4 shape;
@@ -37,12 +40,10 @@ out vec4 frag_color;
 mediump vec4 lit_scene(vec2 at) {
     mediump vec4 scene = texture(sampler2D(scene_texture, composite_sampler), at);
 #ifdef HAYLEN_COMPOSITE_LIGHTING
-    if (flags.x > 0.5) {
-        mediump vec3 emission = texture(sampler2D(emission_texture, composite_sampler), at).rgb;
-        mediump vec3 light = texture(sampler2D(light_texture, composite_sampler), at).rgb;
-        scene.rgb = scene.rgb * light + emission;
-        scene.a = max(scene.a, max(emission.r, max(emission.g, emission.b)));
-    }
+    mediump vec3 emission = texture(sampler2D(emission_texture, composite_sampler), at).rgb;
+    mediump vec3 light = texture(sampler2D(light_texture, composite_sampler), at).rgb;
+    scene.rgb = scene.rgb * light + emission;
+    scene.a = max(scene.a, max(emission.r, max(emission.g, emission.b)));
 #endif
     return scene;
 }
@@ -60,14 +61,14 @@ void main() {
 }
 #else
 // The image before bloom and blur: pixelated into blocks of `shape.x` units, moved down the slope of the blurred coverage of the distortion draws by up to `view.z` units, and split into its colors by `view.w` units toward the corners.
-vec4 first_stage() {
+mediump vec4 first_stage() {
     vec2 point = uv;
     if (shape.x > 0.0) {
         vec2 cells = max(view.xy / shape.x, vec2(1.0));
         point = (floor(point * cells) + 0.5) / cells;
     }
 #ifdef HAYLEN_COMPOSITE_EFFECTS
-    if (flags.z > 0.5) {
+    if (flags.x > 0.5) {
         // The slope of the coverage across the deviation `shape.z` of its blur on each side, which spans 0.6827 of the step where a draw goes from nothing to full coverage, so the bend reaches `view.z` units at that edge and fades smoothly around it.
         vec2 reach = max(shape.z, 1.0) / view.xy;
         float right = texture(sampler2D(distortion_texture, composite_sampler), point + vec2(reach.x, 0.0)).a;
@@ -78,15 +79,20 @@ vec4 first_stage() {
     }
     if (view.w > 0.0) {
         vec2 shift = (uv - 0.5) * 2.0 * view.w / view.xy;
-        vec4 red = lit_scene(point + shift);
-        vec4 green = lit_scene(point);
-        vec4 blue = lit_scene(point - shift);
+        mediump vec4 red = lit_scene(point + shift);
+        mediump vec4 green = lit_scene(point);
+        mediump vec4 blue = lit_scene(point - shift);
         return vec4(red.r, green.g, blue.b, max(green.a, max(red.a, blue.a)));
     }
 #endif
     return lit_scene(point);
 }
 
+#ifdef HAYLEN_COMPOSITE_FIRST
+void main() {
+    frag_color = first_stage();
+}
+#else
 @include_block haylen_srgb
 @include_block haylen_encode
 @include_block haylen_tone
@@ -132,13 +138,13 @@ vec4 finished(vec3 color, float alpha) {
         color += (pixel_noise(gl_FragCoord.xy) - 0.5) / 255.0 * alpha;
     }
 
-    if (flags.w > 0.5) {
+    if (flags.y > 0.5) {
         return vec4(max(color, vec3(0.0)), alpha);
     }
     return vec4(clamp(color, vec3(0.0), vec3(alpha)), alpha);
 }
 
-#ifdef HAYLEN_COMPOSITE_EFFECTS
+#ifdef HAYLEN_COMPOSITE_LOOKUP
 // Looks the color up in a lookup texture of `shape.y` square cells side by side, one cell for each step of blue, with red across a cell and green down it.
 vec3 graded(vec3 color) {
     float cells = shape.y;
@@ -154,25 +160,21 @@ vec3 graded(vec3 color) {
 #endif
 
 void main() {
+#ifdef HAYLEN_COMPOSITE_FINISH
+    vec4 image = texture(sampler2D(scene_texture, composite_sampler), uv);
+#else
     if (tone.w > 0.5) {
         vec4 drawn = texture(sampler2D(scene_texture, composite_sampler), uv);
         frag_color = finished(drawn.rgb, drawn.a);
         return;
     }
 
-#ifdef HAYLEN_COMPOSITE_EFFECTS
-    vec4 image = flags.y > 1.5 ? texture(sampler2D(scene_texture, composite_sampler), uv) : first_stage();
-    if (flags.y > 0.5 && flags.y < 1.5) {
-        frag_color = image;
-        return;
-    }
-#else
     vec4 image = first_stage();
 #endif
     vec3 color = image.rgb;
     float alpha = image.a;
 
-#ifdef HAYLEN_COMPOSITE_EFFECTS
+#ifdef HAYLEN_COMPOSITE_FINISH
     // Bloom adds the bright parts of the image, blurred, by `vignette.w`, and covers the pixel as far as it glows.
     if (vignette.w > 0.0) {
         vec3 glow = texture(sampler2D(bloom_texture, composite_sampler), uv).rgb * vignette.w;
@@ -187,8 +189,8 @@ void main() {
     color = (color - 0.5 * alpha) * grading.z + 0.5 * alpha;
     color *= grading.y;
     color *= tint.rgb;
-#ifdef HAYLEN_COMPOSITE_EFFECTS
-    if (grading.w > 0.0 && alpha > 0.0) {
+#ifdef HAYLEN_COMPOSITE_LOOKUP
+    if (alpha > 0.0) {
         color = mix(color, graded(color / alpha) * alpha, grading.w);
     }
 #endif
@@ -208,9 +210,11 @@ void main() {
     frag_color = finished(color, alpha);
 }
 #endif
+#endif
 @end
 
-
 @program composite screen_vs composite_fs
-@variants composite [lighting|lighting effects]
+@variants composite [lighting] [effects] [lookup]
+@variants composite [lighting] [effects] (first)
+@variants composite [lookup] (finish)
 @variants composite [lighting] (plain)

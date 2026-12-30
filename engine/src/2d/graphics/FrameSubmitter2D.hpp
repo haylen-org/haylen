@@ -440,6 +440,7 @@ class FrameSubmitter2D final {
     [[nodiscard]] static std::optional<Stage> getFinalStage(const Canvas2D& canvas) noexcept;
     void drawFinal(const Canvas2D& canvas, PassTarget2D pass);
     void composite(const Canvas2D& canvas, PassTarget2D pass, Stage stage);
+    [[nodiscard]] static std::uint8_t getCompositeFeatures(Stage stage, bool effects, bool lookup, bool finishes) noexcept;
     [[nodiscard]] const GraphImage2D& getCompositeImage(const Canvas2D& canvas, Stage stage) const;
     [[nodiscard]] CompositeImages getCompositeImages(const Canvas2D& canvas, Stage stage) const;
 
