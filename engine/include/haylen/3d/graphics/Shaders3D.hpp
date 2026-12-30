@@ -44,8 +44,8 @@ class Shaders3D final {
         {"water", "water3d"},
     }};
 
-    // Reads the packages from the package of the app through the I/O pool of the job system, which both outlive it.
-    Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers);
+    // Reads the packages from the package of the app through the I/O pool of the job system for the graphics device, which all outlive it.
+    Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers, graphics::Device& graphicsDevice);
 
     // Starts reading every package that the features need on the I/O pool, once: the renderer calls it for its first view, group, capture or anchor, and the module `haylen.graphics3d` when a script first requires it, so an app reads the packages while it loads its 3D and a C++ app may call it while it loads.
     void preload() const;
@@ -105,12 +105,13 @@ class Shaders3D final {
     [[nodiscard]] static bool isSurface(std::string_view name) noexcept;
 
     // Asks after the code of a read package and tells whether it is there, with the reason in the entry when it could not come.
-    [[nodiscard]] static bool bringCode(Entry& entry);
+    [[nodiscard]] bool bringCode(Entry& entry) const;
     [[nodiscard]] const graphics::Shader& find(std::string_view name, bool draws) const;
 
     Features3D features;
     const io::Package& package;
     core::JobSystem& jobs;
+    graphics::Device& device;
     std::shared_ptr<State> state = std::make_shared<State>();
     core::LifetimeSource lifetime;
 };

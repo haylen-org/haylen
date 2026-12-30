@@ -158,6 +158,8 @@ haylen.events module event gamepadDisconnected
 haylen.events module event gamepadDisconnected gives gamepad
 haylen.events module event gamepadDisconnected gives haylen.input
 haylen.events module event gamepadDisconnected gives {gamepad, name}
+haylen.events module event graphicsChanged
+haylen.events module event graphicsChanged gives {api}
 haylen.events module event graphicsRestored
 haylen.events module event graphicsRestored gives {textures, renderTargets, buffers}
 haylen.events module event guiMounted

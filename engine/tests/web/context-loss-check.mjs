@@ -1,5 +1,5 @@
-// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, and the check expects the app to wait while the context is lost, to go on with its state once the browser restored the context, without a new start, and to draw the four on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must go on once the page shows.
-// Run it with Node: `node context-loss-check.mjs <debugging port> <page address> <page|worker|background>`.
+// Opens the page of the context loss check in a headless browser over its debugging protocol, makes the browser lose the WebGL2 context of the canvas of the app through the extension "WEBGL_lose_context" and restore it, then prints what happened as JSON. The app clears to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, and the check expects the app to wait while the context is lost, to go on with its state once the browser restored the context, without a new start, and to draw the four on the new device. With "page" the module runs on the page, with "worker" in the dedicated worker of the Worker mode, whose `OffscreenCanvas` holds the context, and with "background" the page hides while the browser loses and restores the context, so no frame of the app runs in between, and the app must go on once the page shows. The modes "gone", "goneWorker" and "nothing" start on WebGPU, destroy its device and let the browser give no other one. With "gone" and "goneWorker" the app must hear it before it starts again on WebGL2, find what it saved then and draw the four in the canvas that took the place of the one before, on the page and in the Worker mode, and with "nothing" the browser gives no WebGL2 either, so the splash must come back with the reason and its button.
+// Run it with Node: `node context-loss-check.mjs <debugging port> <page address> <page|worker|background|gone|goneWorker|nothing>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 import { Screenshot } from "./support/screenshot.mjs";
 
@@ -16,6 +16,25 @@ class ContextLossCheck {
     static kRestored = "The app goes on: render target empty true, texture empty false.";
     // The device that finds its context lost says so as an error, which this check expects.
     static kLost = "was lost, so the device stops drawing.";
+    static kLostWebGpu = "The WebGPU device was lost: ";
+    static kChanged = "The app starts again on webGl2.";
+    static kCameBack = "The app found its place on webGl2.";
+    static kGivesUp = "The graphics of this page stopped and did not start again.";
+    // The device of the app makes a command encoder in its next frame, which hands the check the device to destroy, once the browser gives no adapter any more.
+    static kDestroy = `new Promise((resolve) => {
+        const make = GPUDevice.prototype.createCommandEncoder;
+        GPU.prototype.requestAdapter = async () => null;
+        GPUDevice.prototype.createCommandEncoder = function (...values) {
+            GPUDevice.prototype.createCommandEncoder = make;
+            setTimeout(() => {
+                this.destroy();
+                resolve(true);
+            });
+            return make.apply(this, values);
+        };
+    })`;
+    static kRefuseCanvas = "HTMLCanvasElement.prototype.getContext = () => null";
+    static kFailed = 'document.getElementById("splash").checkVisibility({ opacityProperty: true }) && document.getElementById("splash-retry").checkVisibility()';
     // The extension stays with the canvas for the restore, since a lost context answers no extension.
     static kLose = `(async () => {
         const canvas = Module.canvas;
@@ -69,7 +88,7 @@ class ContextLossCheck {
 
     // In the Worker mode the context belongs to the worker of the runtime, which holds the canvas, while the worker of the content store holds none.
     async findCanvas() {
-        if (this.mode !== "worker") {
+        if (this.mode !== "worker" && this.mode !== "goneWorker") {
             return true;
         }
 
@@ -117,6 +136,30 @@ class ContextLossCheck {
         }
     }
 
+    // The browser destroys the device of the app and gives no other one, so WebGL2 takes over in a canvas of its own.
+    async followGone() {
+        const session = this.session;
+        const since = session.log.length;
+        if (!session.step("lost WebGPU for good", (await this.run(ContextLossCheck.kDestroy)) === true)) {
+            return;
+        }
+
+        const told = await session.waitForLine(ContextLossCheck.kChanged, { since });
+        if (session.step("told the app before it started again", told && (await session.waitForLine(ContextLossCheck.kCameBack, { since, seconds: 60 })))) {
+            session.step("drew again", await this.draws());
+        }
+    }
+
+    async followNothing() {
+        const session = this.session;
+        const since = session.log.length;
+        await session.evaluate(ContextLossCheck.kRefuseCanvas);
+        if (session.step("lost WebGPU for good", (await this.run(ContextLossCheck.kDestroy)) === true)) {
+            const told = await session.waitForLine(ContextLossCheck.kGivesUp, { since });
+            session.step("told why and offered to try again", told && (await session.evaluate(ContextLossCheck.kFailed)));
+        }
+    }
+
     // A hidden page runs no frame of the app, so the engine hears of the loss from the page once it shows again, after the browser already restored the context.
     async followBackground() {
         const session = this.session;
@@ -140,13 +183,18 @@ class ContextLossCheck {
 
     async follow() {
         const session = this.session;
-        const ready = (await session.waitForLine(ContextLossCheck.kReady, { seconds: 60, since: 0 })) && (await session.waitForLine('The app draws through "webGl2".', { since: 0 }));
+        const api = ["gone", "goneWorker", "nothing"].includes(this.mode) ? "webGpu" : "webGl2";
+        const ready = (await session.waitForLine(ContextLossCheck.kReady, { seconds: 60, since: 0 })) && (await session.waitForLine(`The app draws through "${api}".`, { since: 0 }));
         if (!session.step("ready", ready && (await this.findCanvas()) && (await this.draws()))) {
             return;
         }
 
         if (this.mode === "background") {
             await this.followBackground();
+        } else if (this.mode === "nothing") {
+            await this.followNothing();
+        } else if (this.mode !== "page" && this.mode !== "worker") {
+            await this.followGone();
         } else {
             await this.followShown();
         }
@@ -161,7 +209,8 @@ class ContextLossCheck {
 
     static async run([port, url, mode]) {
         const session = await DevtoolsSession.attach(port);
-        session.failsOn = (entry) => (entry.type === "error" && !entry.text.includes(ContextLossCheck.kLost) ? entry.text : null);
+        const expected = [ContextLossCheck.kLost, ContextLossCheck.kLostWebGpu, ...(mode === "nothing" ? [ContextLossCheck.kGivesUp] : [])];
+        session.failsOn = (entry) => (entry.type === "error" && !expected.some((text) => entry.text.includes(text)) ? entry.text : null);
         await ContextLossCheck.followRefusedCalls(session);
         await session.send("Emulation.setDeviceMetricsOverride", { width: ContextLossCheck.kWidth, height: ContextLossCheck.kHeight, deviceScaleFactor: 1, mobile: false });
         await session.navigate(url);

@@ -29,6 +29,11 @@
 
 namespace haylen::content {
 
+struct ContentManager::Lacking {
+    std::shared_ptr<const ShardSet> shards;
+    std::vector<Catalog::Chunk> chunks;
+};
+
 std::string_view ContentManager::getStatusName(Status value) noexcept {
     return core::EnumNames<Status>::name(value);
 }
@@ -87,7 +92,7 @@ bool ContentManager::isLocal(std::string_view path) const {
         return settings.getDelivery(asset) == Delivery::Required || broughtInDevelopment.contains(asset);
     }
 
-    return release->isLocal(file);
+    return release->isLocal(file, language);
 }
 
 bool ContentManager::isGroupLocal(std::string_view group) const {
@@ -128,8 +133,13 @@ bool ContentManager::hasServer() const noexcept {
 }
 
 std::string ContentManager::locate(const ShardReference& pack) const {
-    const std::vector<ShardReference>& shipped = release->getBundledContent()->manifest->getEnvelope().shards;
-    if (!release->getRemoteAddress().empty() && std::ranges::find(shipped, pack) != shipped.end()) {
+    // clang-format off
+    const auto ships = [&pack](const ReleasePackage::Content& domain) {
+        const std::vector<ShardReference>& shipped = domain.manifest->getEnvelope().shards;
+        return std::ranges::find(shipped, pack) != shipped.end();
+    };
+    // clang-format on
+    if (!release->getRemoteAddress().empty() && (ships(*release->getBundledContent()) || ships(*release->getApp()))) {
         return release->getRemoteAddress() + pack.getFileName();
     }
 
@@ -188,9 +198,10 @@ void ContentManager::start(Transport& network) {
         return;
     }
 
+    language = engine.getGraphics().getGpu().getLanguage();
     if (release->getStore()) {
         downloader = std::make_unique<Downloader>(engine.getJobs(), network, release->getStore());
-        updater = std::make_unique<Updater>(release, engine.getJobs(), network, *downloader, settings);
+        updater = std::make_unique<Updater>(release, engine.getJobs(), network, *downloader, settings, language);
     }
 
     if (downloader && hasServer()) {
@@ -280,7 +291,7 @@ void ContentManager::bringBackLost() {
 
     const std::shared_ptr<const ReleasePackage::Content> content = release->getContent();
     // clang-format off
-    engine.getJobs().run([store = release->getStore(), content, wanted = lostWanted, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings)] {
+    engine.getJobs().run([store = release->getStore(), content, wanted = lostWanted, chunks = Updater::getChunks(*content->catalog, Delivery::Required, settings, language)] {
         const std::size_t lost = store->forgetLostRecords();
         return std::pair(lost, lost > 0 || wanted ? Downloader::findMissing(*content->shards, chunks) : std::vector<Catalog::Chunk>{});
     }, [this, owner = lifetime.getLifetime(), content, wanted = lostWanted](core::Result<std::pair<std::size_t, std::vector<Catalog::Chunk>>> found) {
@@ -394,13 +405,11 @@ void ContentManager::bringRequired() {
         return;
     }
 
-    const std::shared_ptr<const ReleasePackage::Content> content = release->getContent();
-
     // Finding what the device lacks opens the shard files it looks into, so it runs away from the frame thread.
     // clang-format off
-    engine.getJobs().run([content, rules = settings, store = release->getStore()] {
-        return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Required, rules)), store->getAvailableSpace());
-    }, [this, owner = lifetime.getLifetime(), content](core::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
+    engine.getJobs().run([held = std::shared_ptr<const ReleasePackage>(release), rules = settings, device = language] {
+        return std::pair(findRequired(*held, rules, device), held->getStore()->getAvailableSpace());
+    }, [this, owner = lifetime.getLifetime()](core::Result<std::pair<std::vector<Lacking>, std::uint64_t>> found) {
         if (owner.isEnded()) {
             return;
         }
@@ -410,8 +419,8 @@ void ContentManager::bringRequired() {
             return;
         }
 
-        const std::vector<Catalog::Chunk>& missing = found.getValue().first;
-        if (missing.empty()) {
+        const auto& [lacking, available] = found.getValue();
+        if (lacking.empty()) {
             bringStartFiles();
             return;
         }
@@ -421,38 +430,79 @@ void ContentManager::bringRequired() {
             return;
         }
 
-        const std::uint64_t downloadBytes = Downloader::measure(missing, *release->getStore());
-        if (const std::optional<Error> lacking = checkRoom(downloadBytes, missing.size(), found.getValue().second)) {
-            fail(*lacking);
+        std::uint64_t downloadBytes = 0;
+        std::uint64_t records = 0;
+        for (const Lacking& domain : lacking) {
+            downloadBytes += Downloader::measure(domain.chunks, *release->getStore());
+            records += domain.chunks.size();
+        }
+
+        if (const std::optional<Error> room = checkRoom(downloadBytes, records, available)) {
+            fail(*room);
             return;
         }
 
         progress = {.totalBytes = downloadBytes};
-        downloader->fetch(content->shards, missing, [this](const ShardReference& pack) { return locate(pack); }, {
-            .onProgress = [this](const Downloader::Progress& received) { progress = {.receivedBytes = received.receivedBytes, .totalBytes = received.totalBytes}; },
-            .onComplete = [this, owner](const core::Result<void, Error>& result) {
-                if (owner.isEnded()) {
-                    return;
-                }
-
-                if (result.isOk()) {
-                    bringStartFiles();
-                    return;
-                }
-
-                // Downloaded content that cannot come back in full never keeps the app from starting while the content it ships with can play.
-                if (release->getContent() != release->getBundledContent()) {
-                    core::Log::warning("The content of the app could not be brought back, so it plays the content it ships with: {}", result.getFailure().what());
-                    release->mount(release->getBundledContent());
-                    bringRequired();
-                    return;
-                }
-
-                fail(result.getFailure());
-            },
-        }, Downloader::Priority::Foreground, Downloader::Use::Read);
+        fetchRequired(lacking, 0);
     });
     // clang-format on
+}
+
+std::vector<ContentManager::Lacking> ContentManager::findRequired(const ReleasePackage& package, const core::AppConfig::Content& rules, gpu::Language device) {
+    std::vector<Lacking> lacking;
+    for (const std::shared_ptr<const ReleasePackage::Content>& domain : {package.getApp(), package.getContent()}) {
+        std::vector<Catalog::Chunk> missing = Downloader::findMissing(*domain->shards, Updater::getChunks(*domain->catalog, Delivery::Required, rules, device));
+        if (!missing.empty()) {
+            lacking.push_back({.shards = domain->shards, .chunks = std::move(missing)});
+        }
+    }
+
+    return lacking;
+}
+
+// The domains come one after the other, and the progress counts both.
+void ContentManager::fetchRequired(std::vector<Lacking> lacking, std::size_t index) {
+    if (index == lacking.size()) {
+        finishRequired({});
+        return;
+    }
+
+    const std::shared_ptr<const ShardSet> shards = lacking[index].shards;
+    const std::vector<Catalog::Chunk> chunks = lacking[index].chunks;
+    // clang-format off
+    downloader->fetch(shards, chunks, [this](const ShardReference& pack) { return locate(pack); }, {
+        .onProgress = [this, before = progress.receivedBytes](const Downloader::Progress& received) { progress.receivedBytes = std::min(progress.totalBytes, before + received.receivedBytes); },
+        .onComplete = [this, owner = lifetime.getLifetime(), lacking = std::move(lacking), index](const core::Result<void, Error>& result) mutable {
+            if (owner.isEnded()) {
+                return;
+            }
+
+            if (result.isOk()) {
+                fetchRequired(std::move(lacking), index + 1);
+                return;
+            }
+
+            finishRequired(result);
+        },
+    }, Downloader::Priority::Foreground, Downloader::Use::Read);
+    // clang-format on
+}
+
+void ContentManager::finishRequired(const core::Result<void, Error>& brought) {
+    if (brought.isOk()) {
+        bringStartFiles();
+        return;
+    }
+
+    // Downloaded content that cannot come back in full never keeps the app from starting while the content it ships with can play.
+    if (release->getContent() != release->getBundledContent()) {
+        core::Log::warning("The content of the app could not be brought back, so it plays the content it ships with: {}", brought.getFailure().what());
+        release->mount(release->getBundledContent());
+        bringRequired();
+        return;
+    }
+
+    fail(brought.getFailure());
 }
 
 void ContentManager::bringGroupManifest() {
@@ -522,8 +572,10 @@ void ContentManager::finishStart() {
 
     // The required content stays readable for the whole run, which matters where the store reads records in from elsewhere, as on the web.
     std::vector<Digest> required;
-    for (const Catalog::Chunk& chunk : Updater::getChunks(*release->getContent()->catalog, Delivery::Required, settings)) {
-        required.push_back(chunk.storedId);
+    for (const std::shared_ptr<const ReleasePackage::Content>& domain : {release->getApp(), release->getContent()}) {
+        for (const Catalog::Chunk& chunk : Updater::getChunks(*domain->catalog, Delivery::Required, settings, language)) {
+            required.push_back(chunk.storedId);
+        }
     }
 
     release->getStore()->pin(required);
@@ -557,8 +609,8 @@ void ContentManager::prefetchRules() {
     prefetching = true;
     const std::shared_ptr<const ReleasePackage::Content> content = release->getContent();
     // clang-format off
-    engine.getJobs().run([content, rules = settings, store = release->getStore()] {
-        return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Prefetch, rules)), store->getAvailableSpace());
+    engine.getJobs().run([content, rules = settings, device = language, store = release->getStore()] {
+        return std::pair(Downloader::findMissing(*content->shards, Updater::getChunks(*content->catalog, Delivery::Prefetch, rules, device)), store->getAvailableSpace());
     }, [this, owner = lifetime.getLifetime(), content](core::Result<std::pair<std::vector<Catalog::Chunk>, std::uint64_t>> found) {
         if (owner.isEnded()) {
             return;
@@ -827,7 +879,10 @@ void ContentManager::fetchFromServer(std::vector<std::string> wanted, ProgressCa
     for (const std::string& path : wanted) {
         const Catalog::File file = content->catalog->getFile(*content->catalog->findFile(toPackagePath(path)));
         for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
-            chunks.push_back(content->catalog->getChunk(content->catalog->getPart(part).chunk));
+            const Catalog::Chunk chunk = content->catalog->getChunk(content->catalog->getPart(part).chunk);
+            if (chunk.isFor(language)) {
+                chunks.push_back(chunk);
+            }
         }
     }
 
@@ -1070,7 +1125,7 @@ void ContentManager::startSurvey() {
     surveyWanted = false;
     surveying = true;
     // clang-format off
-    engine.getJobs().run([release = std::shared_ptr<const ReleasePackage>(release), content = release->getContent(), rules = settings] {
+    engine.getJobs().run([release = std::shared_ptr<const ReleasePackage>(release), content = release->getContent(), rules = settings, device = language] {
         const std::vector<bool> contentShards = release->findInstalledShards(*content);
         const std::vector<bool> appShards = release->findInstalledShards(*release->getApp());
         const LocalStore* store = release->getStore().get();
@@ -1079,10 +1134,11 @@ void ContentManager::startSurvey() {
         counted.installedShards = static_cast<std::uint64_t>(std::ranges::count(contentShards, true) + std::ranges::count(appShards, true));
         counted.remoteShards = contentShards.size() + appShards.size() - counted.installedShards;
         for (std::uint64_t index = 0; index < content->catalog->getChunkCount(); ++index) {
-            counted.missingChunks += isLocal(content->catalog->getChunk(index)) ? 0U : 1U;
+            const Catalog::Chunk chunk = content->catalog->getChunk(index);
+            counted.missingChunks += !chunk.isFor(device) || isLocal(chunk) ? 0U : 1U;
         }
 
-        for (const Catalog::Chunk& chunk : Updater::getChunks(*content->catalog, Delivery::Prefetch, rules)) {
+        for (const Catalog::Chunk& chunk : Updater::getChunks(*content->catalog, Delivery::Prefetch, rules, device)) {
             counted.pendingPrefetch += isLocal(chunk) ? 0U : 1U;
         }
 

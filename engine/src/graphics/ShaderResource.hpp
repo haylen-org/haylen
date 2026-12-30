@@ -361,6 +361,9 @@ struct ShaderResource {
     // The shader language of a target of a package, which the targets number from the first language after `None`.
     [[nodiscard]] static gpu::Language getLanguage(std::uint8_t target) noexcept;
 
+    // The target of a package for a shader language, or nothing for the language of a device that runs none.
+    [[nodiscard]] static std::optional<std::uint8_t> findTarget(gpu::Language language) noexcept;
+
   private:
     // The descriptions of a program for a device point into these, which live as long as the call that makes the program.
     struct Described {

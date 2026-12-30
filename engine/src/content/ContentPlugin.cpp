@@ -24,6 +24,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/StartScreenClient.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
@@ -38,6 +39,7 @@ void ContentPlugin::define(core::PluginDefinition& definition) {
     definition.require(input::Input::kService, inputObject);
     definition.require(graphics::Viewport::kService, viewportObject);
     definition.require(text::FontLibrary::kService, fontsObject);
+    definition.require(platform::StartScreenClient::kName, startScreenObject, core::PluginDefinition::Need::Optional);
     definition.provide(DownloadsClient::kName, downloads.getObject());
     definition.provide(UpdateScreensClient::kName, screens.getObject());
     definition.hook<&ContentPlugin::requestFrames>(core::Stages::kPlatform);
@@ -83,6 +85,9 @@ void ContentPlugin::start(core::Engine& engine) {
             event.consume();
         }
     }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
+    engine.getEvents().on<core::Engine::AppStarted>([this](const core::Engine::AppStarted&, core::EventBus::Event&) {
+        appStarted = true;
+    }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = true, .owner = getLifetime(), .filter = {}});
     // clang-format on
 }
 
@@ -94,13 +99,14 @@ void ContentPlugin::stop(core::Engine& engine) {
     screen.reset();
 }
 
-// The update screen shows while the app waits for required content that downloads, or after such a download failed, and never for the moment it takes to find the content on the device. The downloads advance every frame.
+// The update screen shows while the app waits for required content that downloads and no screen of the platform shows the progress, or after such a download failed, and never for the moment it takes to find the content on the device. The downloads advance every frame.
 void ContentPlugin::update(core::Engine& engine, const core::Plugin::StageContext&) {
     ContentManager& manager = engine.getContent();
     transport->update();
     manager.update();
-    const bool waiting = manager.getProgress().totalBytes > 0 || manager.getStatus() == ContentManager::Status::Failed;
-    if (!manager.isHoldingStart() || !waiting) {
+    const bool waiting = manager.isHoldingStart() && (manager.getProgress().totalBytes > 0 || manager.getStatus() == ContentManager::Status::Failed);
+    covered = waiting && showOnStartScreen(manager);
+    if (!waiting || covered) {
         screens.hide();
         screen.reset();
         return;
@@ -148,14 +154,28 @@ void ContentPlugin::AssetSource::acquire(std::vector<std::string> paths, Progres
 }
 
 bool ContentPlugin::isMoving() const {
-    return screen != nullptr;
+    return screen != nullptr || covered;
 }
 
-void ContentPlugin::renderOverlay(core::Engine&, const core::Plugin::StageContext&) {
+// A failure shows on the update screen, which gives its reason and tries again.
+bool ContentPlugin::showOnStartScreen(const ContentManager& manager) const {
+    const platform::StartScreenClient startScreen(startScreenObject);
+    if (!startScreen.isPresent() || screens.hasScreens() || manager.getStatus() == ContentManager::Status::Failed) {
+        return false;
+    }
+
+    const ContentManager::Progress& progress = manager.getProgress();
+    return startScreen.showProgress(progress.receivedBytes, progress.totalBytes);
+}
+
+// Until the app starts, a frame without an update screen holds nothing for a person to see, so the screen of the platform stays over it.
+void ContentPlugin::renderOverlay(core::Engine& engine, const core::Plugin::StageContext&) {
     if (screens.isShowing()) {
         screens.render();
     } else if (screen) {
         screen->render();
+    } else if (!appStarted) {
+        engine.getFrames().markIncomplete();
     }
 }
 

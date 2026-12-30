@@ -1206,6 +1206,17 @@ class HaylenDownloads {
         this.runtime.page.reportLoadProgress({ loaded, total: known ? total : 0 });
     }
 
+    // Follows a download that the engine makes itself, which tells its bytes.
+    follow(name, loaded, total) {
+        const known = this.downloads.get(name);
+        if (known !== undefined && known.loaded === loaded && known.total === total) {
+            return;
+        }
+
+        this.downloads.set(name, { loaded, total, ended: loaded >= total });
+        this.report();
+    }
+
     static track(download, response, downloads) {
         const length = Number(response.headers.get("Content-Length"));
         download.total = !response.headers.get("Content-Encoding") && length > 0 ? length : 0;
@@ -1982,6 +1993,9 @@ class HaylenPageLink {
         this.runtime = runtime;
         this.state = state;
         this.outputCanvases = new Map();
+        // The graphics API that the canvas of the worker holds a context of, and the one that it asked the page for a new canvas for.
+        this.canvasApi = null;
+        this.askedApi = null;
         this.roomTimer = null;
         this.audio = new HaylenPageAudioLink(this);
         this.audioSession = new HaylenAudioSessionLink(this);
@@ -2035,6 +2049,20 @@ class HaylenPageLink {
         return locateFile(HaylenPage.addressOf(this.runtime.options, name));
     }
 
+    // Asks the page for a new canvas once for a graphics API that the canvas of the worker gives no context of, and returns whether the worker holds a canvas for it.
+    readyCanvas(api) {
+        if (this.canvasApi === null) {
+            this.canvasApi = api;
+        }
+
+        if (this.canvasApi !== api && this.askedApi !== api) {
+            this.askedApi = api;
+            this.callPage("worker.renewCanvas", []);
+        }
+
+        return this.canvasApi === api;
+    }
+
     // The canvas stays an element of the page, whose selector the worker hands the engine parts of plugins.
     canvasSelector() {
         return this.state.canvasSelector;
@@ -2055,6 +2083,10 @@ class HaylenPageLink {
 
     reportSplashEnded(fadeOut) {
         this.callPage("reportSplashEnded", [fadeOut]);
+    }
+
+    followsLoadProgress() {
+        return this.state.followsLoadProgress;
     }
 
     reportReloaded(report) {
@@ -2264,7 +2296,7 @@ class HaylenPageLink {
         );
     }
 
-    // The page posts the calls of its page side into the engine, its input, the state that the engine reads during a frame, the requests of the editor, the engine parts of its plugins, the ports and the failures of the audio outputs, the pushes of streams, the pictures, state and sound of videos and the canvases of outputs.
+    // The page posts the calls of its page side into the engine, its input, the state that the engine reads during a frame, the requests of the editor, the engine parts of its plugins, the ports and the failures of the audio outputs, the pushes of streams, the pictures, state and sound of videos, the canvases of outputs and the canvas that takes the place of the one before.
     receive(message) {
         const runtime = this.runtime;
         switch (message.type) {
@@ -2296,6 +2328,10 @@ class HaylenPageLink {
             return;
         case "output":
             this.outputCanvases.set(message.number, message.canvas);
+            return;
+        case "canvas":
+            Module.canvas = message.canvas;
+            this.canvasApi = this.askedApi;
             return;
         default:
             throw new Error("The page and the worker of the runtime come from different builds of Haylen, since the worker does not know the message \"" + message.type + "\" of the page. Upload every file of the runtime from one build and load the page again.");
@@ -2788,6 +2824,8 @@ class HaylenRuntime {
         this.contentStore = new HaylenContentStoreLink(this);
         this.downloads = new HaylenDownloads(this);
         this.shaderFiles = new HaylenShaderFiles(this);
+        // Whether the splash of the page went away, after which the engine shows every download itself.
+        this.splashEnded = false;
         this.mixer = new HaylenMixer(this);
         this.videoDecoder = new HaylenVideoDecoder(this);
         this.videoFrames = new HaylenVideoFrames();
@@ -2825,6 +2863,21 @@ class HaylenRuntime {
         }
 
         return budget;
+    }
+
+    // Counts the content that the start of the app waits for among the downloads of the page, and returns whether the page shows them, on a splash that follows `onLoadProgress`.
+    showStartProgress(loaded, total) {
+        const shows = !this.splashEnded && this.page.followsLoadProgress();
+        if (shows) {
+            this.downloads.follow("haylen-content", loaded, total);
+        }
+
+        return shows;
+    }
+
+    endSplash(fadeOut) {
+        this.splashEnded = true;
+        this.page.reportSplashEnded(fadeOut);
     }
 
     // The page side on the page, which the runtime calls from then on.

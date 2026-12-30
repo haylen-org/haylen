@@ -22,6 +22,7 @@
 #include "content/ShaderLanguages.hpp"
 #include "content/ShaderStripper.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+#include "haylen/3d/graphics/Shaders3D.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonValidator.hpp"
@@ -137,6 +138,7 @@ void ContentTool::runBuild(common::CommandLine& arguments) {
         throw std::invalid_argument("The app \"" + config.identifier + "\" cannot build with the keys of \"" + store.getIdentifier() + "\".");
     }
 
+    options.startShaders = listStartShaders(app);
     const lua::content::BytecodeCompiler compiler;
     const haylen::content::ReleaseBuilder builder(store.getContentKeys(), store.getActiveKeyId(), store.getSigningKey(), cache ? std::make_shared<const haylen::content::RecordCache>(*cache) : nullptr);
     const std::optional<std::filesystem::path> previous = earlier ? std::optional<std::filesystem::path>(*earlier) : std::nullopt;
@@ -144,6 +146,24 @@ void ContentTool::runBuild(common::CommandLine& arguments) {
     output << "Built the release of \"" << config.identifier << "\" for the profile \"" << options.profile << "\" in \"" << folder.generic_string() << "\".\n";
     printStatistics(haylen::content::Manifest::Domain::App, result.app.statistics);
     printStatistics(haylen::content::Manifest::Domain::Content, result.content.statistics);
+}
+
+// An app that names features of 3D draws in 3D, so the renderer comes before it starts, while the surface shaders of the engine, which few apps draw with, come once a material asks for one. An app without the list may draw no 3D at all, so its shaders come with its first view.
+std::set<std::string, std::less<>> ContentTool::listStartShaders(const std::filesystem::path& app) {
+    const graphics3d::Features3D features = readFeatures(app);
+    std::set<std::string, std::less<>> paths;
+    if (!features.isDeclared()) {
+        return paths;
+    }
+
+    for (const auto& [name, needed] : graphics3d::Features3D::kPackages) {
+        const bool surface = std::ranges::find(graphics3d::Shaders3D::kSurfaces, name, &std::pair<std::string_view, std::string_view>::second) != graphics3d::Shaders3D::kSurfaces.end();
+        if (!surface && !features.findMissingPackage(name)) {
+            paths.insert(std::format("{}/{}.shader", io::Path::kShadersFolder, name));
+        }
+    }
+
+    return paths;
 }
 
 void ContentTool::printStatistics(haylen::content::Manifest::Domain domain, const haylen::content::ContentBuilder::Statistics& statistics) {
@@ -181,12 +201,23 @@ void ContentTool::runStage(common::CommandLine& arguments) {
     const std::optional<std::string> packs = arguments.takeOptional("packs");
     const std::optional<std::string> app = arguments.takeOptional("app");
     const bool appOnly = arguments.takeFlag("app-only");
+    const bool json = arguments.takeFlag("json");
     const ReleaseStager::Content content = arguments.takeFlag("ship-deferred") ? ReleaseStager::Content::All : appOnly ? ReleaseStager::Content::None : ReleaseStager::Content::Required;
     arguments.finish();
     const ReleaseInspector inspector = makeInspector(store);
     const core::AppConfig::Content rules = app ? readDeliveryRules(*app) : core::AppConfig::Content{};
     const auto folderOf = [](const std::optional<std::string>& path) { return path ? std::optional<std::filesystem::path>(*path) : std::nullopt; };
     const ReleaseStager::Layout layout = ReleaseStager(inspector, rules).stage(folder, shipped, folderOf(deferred), folderOf(packs), content);
+    if (json) {
+        core::Json languages = core::Json::object();
+        for (const auto& [language, bytes] : layout.start.languages) {
+            languages[std::string(ShaderLanguages::name(language))] = bytes;
+        }
+
+        output << core::Json{{"shipped", layout.shipped}, {"start", {{"bytes", layout.start.bytes}, {"languages", languages}}}}.dump() << '\n';
+        return;
+    }
+
     output << std::format("Staged the release \"{}\": {} files ship with the app in \"{}\", {} shards stay for the server and {} packs go to their stores.\n", folder.generic_string(), layout.shipped.size(), shipped.generic_string(), layout.deferred.size(), layout.packs.size());
 }
 

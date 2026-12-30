@@ -53,6 +53,8 @@ class HostileInputTest : public ::testing::Test {
         catalog.addChunk({.storedId = Digest::of(plain), .contentId = Digest::of(header), .plainSize = 5, .encodedSize = 5, .shard = 3});
         catalog.addFile("content/a.txt", Delivery::Prefetch, std::vector{Digest::of(plain), Digest::of(plain)});
         catalog.addFile("content/b/c.txt", Delivery::Required, {});
+        catalog.addChunk({.storedId = Digest::of(header), .contentId = Digest::of(plain), .plainSize = 7, .encodedSize = 7, .shard = 1, .language = gpu::Language::Glsl300es});
+        catalog.addFile("content/sea.shader", Delivery::Required, std::vector{Digest::of(plain), Digest::of(header)});
         seeds.push_back(withParser(3, catalog.write()));
 
         seeds.push_back(withParser(4, test::TestFiles::read(release.getFolder() / ReleasePackage::kContentManifestFile)));

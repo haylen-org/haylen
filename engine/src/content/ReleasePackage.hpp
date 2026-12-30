@@ -22,6 +22,7 @@
 #include "content/format/Manifest.hpp"
 #include "haylen/content/Bootstrap.hpp"
 #include "haylen/content/StoreFiles.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/io/Package.hpp"
 
 namespace haylen::content {
@@ -46,8 +47,8 @@ class ReleasePackage final : public io::Package {
         std::string reason;
     };
 
-    // The key provider, when the release has one, gives the keys that later content needs, such as the key of an update that the service of an online game hands out.
-    ReleasePackage(std::shared_ptr<const io::Package> releaseFiles, std::shared_ptr<const KeyRing> contentKeys, std::span<const VerifyingKey> trustedKeys, Compatibility releaseCompatibility, std::shared_ptr<LocalStore> localStore, std::shared_ptr<const KeyProvider> keyProvider = nullptr);
+    // The key provider, when the release has one, gives the keys that later content needs, such as the key of an update that the service of an online game hands out. The remote address, when the device holds only a part of the release, is where the rest of it downloads from, the parts of the app domain that only some devices read included.
+    ReleasePackage(std::shared_ptr<const io::Package> releaseFiles, std::shared_ptr<const KeyRing> contentKeys, std::span<const VerifyingKey> trustedKeys, Compatibility releaseCompatibility, std::shared_ptr<LocalStore> localStore, std::shared_ptr<const KeyProvider> keyProvider = nullptr, std::string remoteAddress = {});
 
     // Opens a release from its files, with the local store of its downloads or without one.
     [[nodiscard]] static std::unique_ptr<ReleasePackage> open(std::shared_ptr<const io::Package> files, std::shared_ptr<const KeyRing> keys, std::span<const VerifyingKey> trustedKeys, const Compatibility& compatibility, std::shared_ptr<LocalStore> store = nullptr);
@@ -112,8 +113,8 @@ class ReleasePackage final : public io::Package {
         return std::exchange(recovery, std::nullopt);
     }
 
-    // Whether every chunk of a file of the package is on the device. Throws `std::runtime_error` for a file that does not exist.
-    [[nodiscard]] bool isLocal(std::string_view path) const;
+    // Whether every chunk of a file of the package that a GPU device of the shader language needs is on the device. Throws `std::runtime_error` for a file that does not exist.
+    [[nodiscard]] bool isLocal(std::string_view path, gpu::Language language) const;
 
     // Reads shards also from a folder where a store installed the shards of a pack while the app runs, so the assets of the pack load from then on. A shard is verified against its manifest like any other, so a folder never brings content that the release does not name. Throws `std::runtime_error` for a path that is no folder.
     void addPackFolder(const std::filesystem::path& folder);

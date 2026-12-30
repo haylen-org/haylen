@@ -7,6 +7,7 @@
 #include <string_view>
 #include <unordered_map>
 
+#include "haylen/gpu/Api.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
@@ -22,6 +23,9 @@ class Page final {
 
     // Returns the CSS selector of the canvas the page handed to the runtime as `Module.canvas`.
     [[nodiscard]] static std::string getCanvasSelector();
+
+    // Puts a new canvas in the place of one that held the context of another graphics API, which gives none of this one, and returns whether the canvas takes the graphics API now, which in the Worker mode a later frame answers.
+    [[nodiscard]] static bool readyCanvas(gpu::Api api);
 
     // Whether the element that holds the canvas and the overlay of the page is fullscreen. SDL follows only a fullscreen of the canvas itself, so the page reports it.
     [[nodiscard]] static bool isFullscreen() noexcept;

@@ -27,6 +27,7 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/math/Random.hpp"
 
 namespace haylen::core {
@@ -264,6 +265,9 @@ class ContentManager final {
         bool cancelled = false;
     };
 
+    // What the app needs of a domain of its release before it starts and that the device lacks.
+    struct Lacking;
+
     // Files that the engine reads before the app starts, and what reads them once they are on the device.
     struct StartFiles {
         std::vector<std::string> paths;
@@ -283,6 +287,11 @@ class ContentManager final {
     void installOffer(ProgressCallback onProgress, Completion done);
     void finishInstall(Install& install, const core::Result<void, Error>& installed);
     void bringRequired();
+
+    // What the device lacks of the files that the app needs before it starts: of the app domain, whose shaders of the engine a page brings for its shader language alone, and of the content.
+    [[nodiscard]] static std::vector<Lacking> findRequired(const ReleasePackage& package, const core::AppConfig::Content& rules, gpu::Language device);
+    void fetchRequired(std::vector<Lacking> lacking, std::size_t index);
+    void finishRequired(const core::Result<void, Error>& brought);
     void bringGroupManifest();
     void bringStartFiles();
     void finishStart();
@@ -321,6 +330,9 @@ class ContentManager final {
     const io::MountedPackage& mounted;
     std::shared_ptr<ReleasePackage> release;
     core::AppConfig::Content settings;
+
+    // The shader language of the GPU device, whose parts of the shader packages the manager brings, which a device that replaces a lost one shares.
+    gpu::Language language = gpu::Language::None;
     std::unique_ptr<Downloader> downloader;
     std::unique_ptr<Updater> updater;
     std::unique_ptr<ContentRestorer> restorer;

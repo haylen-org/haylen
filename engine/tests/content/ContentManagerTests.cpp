@@ -50,6 +50,8 @@
 #include "haylen/io/MountsClient.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/StartScreenClient.hpp"
+#include "haylen/test/FakePlatformStartScreen.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -147,6 +149,17 @@ class ContentManagerTest : public test::ContentAppFixture {
 
       private:
         HaylenObject screensObject{};
+    };
+
+    // The screen of the platform that covers the start of the app, such as the splash of a page, provided by a plugin.
+    class StartScreenPlugin final : public core::Plugin {
+      public:
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("tests.start-screen");
+            definition.provide(platform::StartScreenClient::kName, screen.getObject());
+        }
+
+        test::FakePlatformStartScreen screen;
     };
 
     // Counts the runs that it hears of and leaves them to the shaper of the engine.
@@ -260,6 +273,42 @@ TEST_F(ContentManagerTest, ShowsTheWaitOnTheUpdateScreenOfAPlugin) {
     screen->getScreens().perform(UpdateScreensClient::Action::Retry);
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_FALSE(screen->showing);
+}
+
+// The screen of the platform that still covers the app goes on with the progress, so one screen shows the whole start, while a download that fails shows its reason on the update screen of the engine.
+TEST_F(ContentManagerTest, ShowsTheWaitOnTheStartScreenOfThePlatform) {
+    test::FakePlatformStartScreen* screen = nullptr;
+    std::uint64_t announced = 0;
+    // clang-format off
+    configurePlugins = [&screen, &announced](core::PluginSet& plugins) {
+        auto plugin = std::make_unique<StartScreenPlugin>();
+        plugin->screen.answers.showProgress = [&announced](std::uint64_t, std::uint64_t totalBytes) {
+            announced = totalBytes;
+            return true;
+        };
+        screen = &plugin->screen;
+        plugins.add(std::move(plugin));
+    };
+    // clang-format on
+    setPacksStatus(503);
+    run(shipWithoutContent());
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
+    engine->frame(1.0 / 60.0);
+    EXPECT_GT(engine->getService<graphics2d::Renderer2D>().getStats().sprites, 0U);
+
+    setPacksStatus(0);
+    screen->calls.clear();
+    engine->getContent().retry();
+    bool uncovered = false;
+    // clang-format off
+    ASSERT_TRUE(frameUntil([this, &screen, &uncovered] {
+        uncovered = uncovered || (!screen->calls.empty() && !hasStarted() && engine->isFrameComplete());
+        screen->calls.clear();
+        return hasStarted();
+    }));
+    // clang-format on
+    EXPECT_GT(announced, 0U);
+    EXPECT_FALSE(uncovered) << "A frame under the screen of the platform never counts as the first one of the app.";
 }
 
 // The update screen of the engine draws with the font of the engine alone, whatever family an app or a plugin adds under `default` and whatever shapes its text.

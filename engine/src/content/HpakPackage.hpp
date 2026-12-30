@@ -27,6 +27,7 @@ class HpakPackage final : public io::Package {
 
   private:
     [[nodiscard]] Catalog::File find(std::string_view path) const;
+    // Whether what every device needs of the file came to the device, while the parts of one shader language may come once its device asks for them.
     [[nodiscard]] bool isKept(const Catalog::File& file) const;
 
     std::string name;

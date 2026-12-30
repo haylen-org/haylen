@@ -2044,10 +2044,11 @@ end)
 
 ## Events
 
-The engine publishes this event on [`haylen.events`](events.md#engine-events).
+The engine publishes these events on [`haylen.events`](events.md#engine-events).
 
 | Event | When | Value |
 | --- | --- | --- |
+| `graphicsChanged` | Another GPU, another graphics API or the same GPU with other capabilities took the place of a lost one, so the app [starts again](../graphics/rhi.md#another-graphics-api) right after its listeners ran. Save the place of the person here. The names are those of [`graphics.apiName()`](#graphicsapiname). | `{api}`, the name of the graphics API that the app starts on. |
 | `graphicsRestored` | The GPU lost everything it held, such as when its driver reset, and another device replaced it. The engine already brought back what it keeps, as the [RHI guide](../graphics/rhi.md#the-app-goes-on) lists. | `{textures, renderTargets, buffers}`, the lists of the [`Texture`](#texture), [`RenderTarget`](#rendertarget) and [`Buffer`](#buffer) values that came back empty, with the size and the options that they had. |
 
 The app writes a texture or a buffer of the lists again, and draws a render target again unless it draws it in every frame anyway. Each value compares equal to the one that the app holds. The textures of a [`TextureSimulation`](#texturesimulation) are in the lists too, since its states start at zero again. The lists leave out what the engine draws by itself and what was made with `announcesLoss = false`, and a render target stands for its textures.

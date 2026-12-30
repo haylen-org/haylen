@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e71ba73160b178864c4e71fdd2956a31f3bb6ffec51bf75ac9bfe2072e017223`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4da9aaab94f254164ad6cecc34495a215e2717210b9d1d509ac4cea9f77cc0c7`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1843,6 +1843,15 @@ typedef struct HaylenPlatformTurnScreenTable {
     // Removes the screen from the window.
     void (*hide)(void* self);
 } HaylenPlatformTurnScreenTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPlatformStartScreenTable`.
+static const char HAYLEN_PLATFORM_START_SCREEN_SERVICE[] = "haylen.platform.StartScreen";
+
+// The screen of a platform that covers an app from its launch to its first complete frame and shows how much of the start downloaded, such as the loading page of a site. The content that the app needs before it starts then goes on in the bar that the person already looks at, instead of in a second one.
+typedef struct HaylenPlatformStartScreenTable {
+    // Shows how much of the content that the start waits for came, and answers whether the screen still covers the app and shows it, since the engine otherwise shows the progress itself. The engine asks in every frame while the content downloads, and stops once a download failed, when the person has something to read and to decide.
+    bool (*showProgress)(void* self, uint64_t receivedBytes, uint64_t totalBytes);
+} HaylenPlatformStartScreenTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPlatformWindowSizeTable`.
 static const char HAYLEN_PLATFORM_WINDOW_SIZE_SERVICE[] = "haylen.platform.WindowSize";

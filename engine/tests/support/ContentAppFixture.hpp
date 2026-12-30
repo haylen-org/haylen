@@ -13,9 +13,11 @@
 #include <vector>
 
 #include "content/ReleasePackage.hpp"
+#include "content/ReleaseStager.hpp"
 #include "haylen/content/ModuleCompiler.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/PluginSet.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/io/Package.hpp"
 #include "support/ContentServer.hpp"
 #include "support/EngineFixture.hpp"
@@ -45,6 +47,9 @@ class ContentAppFixture : public ::testing::Test {
 
     // The release of an app on a platform that holds none of its content, such as a web page or a device that cleared its downloads: only the manifests and the app domain.
     [[nodiscard]] std::filesystem::path shipWithoutContent();
+
+    // Lays out the release the way a page serves it, which hands the app the manifests with what every device needs of the app domain from the folder and serves the rest, and returns what the app downloads of it before it starts.
+    [[nodiscard]] tools::content::ReleaseStager::Start shipToPage(const std::filesystem::path& folder);
 
     // Makes the server answer every pack with a status, or serve them again with 0.
     void setPacksStatus(int status);
@@ -79,6 +84,12 @@ class ContentAppFixture : public ::testing::Test {
     std::optional<std::uint64_t> storeRoom;
     bool storePersistent = true;
     bool storeRefused = false;
+
+    // The address that a page serves the rest of the release from, empty for an app that holds the release or downloads from its content server.
+    std::string remoteAddress;
+
+    // The shader language of the GPU device of the app.
+    gpu::Language language = gpu::Language::None;
     std::shared_ptr<content::ReleasePackage> package;
 
     // The player of the release that runs, whose engine the frames of the tests run on directly.

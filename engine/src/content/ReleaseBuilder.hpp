@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -35,6 +36,8 @@ class ReleaseBuilder final {
         std::uint64_t shardTarget = ContentBuilder::kDefaultShardTarget;
         // The suffixes of the code that the compilers of the language runtimes of the app wrote, such as `.tinyc`, whose files under `source` the catalog holds as compiled code.
         std::vector<std::string> compiledCode{};
+        // The shader packages of the engine, by their paths, whose code the app needs before it starts. The code of the others comes once the app draws with it, where the release does not ship whole.
+        std::set<std::string, std::less<>> startShaders{};
     };
 
     struct Domain {
@@ -73,7 +76,7 @@ class ReleaseBuilder final {
     // Reads a manifest of an earlier release that the signing key of this builder signed.
     [[nodiscard]] Manifest readManifest(const std::filesystem::path& file) const;
 
-    // Lists the files of an app package that a domain holds, with the delivery that the rules of `haylen.json` give each asset, without the files that file managers leave in folders.
+    // Lists the files of an app package that a domain holds, with the delivery that the rules of `haylen.json` give each asset and the languages of each shader package apart, without the files that file managers leave in folders.
     [[nodiscard]] static std::vector<ContentBuilder::Input> listFiles(const io::Package& app, const core::AppConfig& config, Manifest::Domain domain);
 
   private:
@@ -83,6 +86,8 @@ class ReleaseBuilder final {
 
     // Turns the modules of the app domain into bytecode and marks them so, marks the files of the source folder of the app with a suffix of compiled code, and keeps every other file as it is.
     [[nodiscard]] static std::unique_ptr<io::MemoryPackage> compileModules(const io::Package& app, const ModuleCompiler& compiler, std::span<const std::string> compiledCode, std::vector<ContentBuilder::Input>& inputs);
+    // Where the code of each shader language of a shader package lies, so a device downloads its own alone. A package with the code of one language travels whole.
+    [[nodiscard]] static std::vector<ContentBuilder::Section> findSections(const io::Package& app, const std::string& path);
     static void keepShard(const std::filesystem::path& source, const std::filesystem::path& output, const ShardReference& shard);
 
     std::shared_ptr<const KeyRing> keys;

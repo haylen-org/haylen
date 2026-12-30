@@ -378,6 +378,17 @@ class WebChecks:
         "worker": "runs the app in the Worker mode",
         "background": "hides the page while it loses and restores the context",
     }
+    # The modes in which the browser takes WebGPU away for good, which start on WebGPU.
+    GRAPHICS_CHANGE_STEPS: ClassVar[dict[str, list[str]]] = {
+        "gone": ["ready", "lost WebGPU for good", "told the app before it started again", "drew again"],
+        "goneWorker": ["ready", "lost WebGPU for good", "told the app before it started again", "drew again"],
+        "nothing": ["ready", "lost WebGPU for good", "told why and offered to try again"],
+    }
+    GRAPHICS_CHANGE_BROWSERS: ClassVar[dict[str, str]] = {
+        "gone": "takes WebGPU away from an app on the page",
+        "goneWorker": "takes WebGPU away from an app in the Worker mode",
+        "nothing": "takes every graphics API away",
+    }
     # The loading check: the page of the template, with its logo, a page of the app without "#splash-logo", which shows the bar alone, and the default shell of "haylen_add_app" of the web player, which plays the zipped package of its address.
     LOADING_APPS: ClassVar[dict[str, str]] = {"web-loading": "with the logo of the template", "web-loading-bar": "without a logo"}
     # The start steps check: the console of the page of the template names each step of the start, so the log of a page whose app never starts names the step it stopped at. A page that starts names them all, also after its server refused a download once, and a page whose browser fails its configuration logs the failure that its splash shows and offers to try again.
@@ -461,6 +472,7 @@ class WebChecks:
             "loading": self.loading,
             "update": self.update,
             "contextLoss": self.context_loss,
+            "graphicsChange": self.graphics_change,
             "nativeViews": self.native_views,
             "audioRoute": self.audio_route,
             "calendar": self.calendar,
@@ -686,6 +698,24 @@ class WebChecks:
                 WebChecks.check_steps(report, steps, f"The page of the context loss check in a browser that {browser}")
         self.context.terminal.success(
             "The app waited while the browser held the WebGL2 context of its canvas lost and went on with its state on the context that the browser restored, which drew its texture, its render target and its lit box of 3D, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
+        )
+
+    def graphics_change(self, api: str | None) -> None:
+        """Only an app that draws through WebGPU has another graphics API to go on with, so a run on WebGL2 alone leaves the check to the runs of WebGPU."""
+        each = GraphicsApi.WEB[0]
+        if api not in (None, each):
+            self.context.terminal.step(f'Leaving the graphics change check of the web to the runs on "{each}", since it takes that API away')
+            return
+        site = self.site(WebChecks.DATA / "web-context-loss")
+        with ServedSite(site) as served:
+            for mode, steps in WebChecks.GRAPHICS_CHANGE_STEPS.items():
+                browser = WebChecks.GRAPHICS_CHANGE_BROWSERS[mode]
+                query = WebChecks.query(each, *([WebChecks.WORKER_HOSTING] if mode == "goneWorker" else []))
+                self.context.terminal.step(f"Running the graphics change check of the web in a headless browser that {browser}")
+                report = self.drive("context-loss-check.mjs", HeadlessBrowser.software_gpu(), "the graphics change check of the web", served.page(query), mode)
+                WebChecks.check_steps(report, steps, f"The page of the graphics change check in a browser that {browser}")
+        self.context.terminal.success(
+            "The app heard that WebGPU was gone, saved its place, started again on WebGL2 in a new canvas and found its place there, on the page and in the Worker mode, and the splash came back with the reason and its button where the browser gave no graphics API at all."
         )
 
     def screens(self, api: str | None) -> None:

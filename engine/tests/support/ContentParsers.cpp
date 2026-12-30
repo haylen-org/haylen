@@ -1,5 +1,8 @@
 #include "support/ContentParsers.hpp"
 
+#include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "content/crypto/SigningKey.hpp"
@@ -65,6 +68,12 @@ void ContentParsers::parse(std::span<const std::uint8_t> input) {
 
                 if (file.size > 0) {
                     static_cast<void>(catalog.findPart(file, file.size - 1));
+                }
+
+                for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
+                    if (!catalog.getChunk(catalog.getPart(part).chunk).isFor(gpu::Language::Port) && !file.path.ends_with(content::Catalog::kShaderSuffix)) {
+                        throw std::logic_error("The catalog leaves a part of the file \"" + std::string(file.path) + "\" out on some devices, and only shader packages have such parts.");
+                    }
                 }
             }
 

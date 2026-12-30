@@ -386,6 +386,11 @@ bool Runtime::openWindow() {
 void Runtime::openFor(gpu::Api api) {
     const core::AppConfig& config = Player::getOpeningConfig();
     const DesktopClient desktop = RuntimeServices::find<DesktopClient>(Player::getKernel());
+    if (const Parts& parts = getLayer().parts; parts.readyWindow) {
+        window.close();
+        parts.readyWindow(api);
+    }
+
     window.open(config.window, api);
     if (const std::optional<math::Rect2D> frame = Player::getOpeningFrame()) {
         desktop.setWindowFrame(*frame);

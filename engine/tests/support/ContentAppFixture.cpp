@@ -7,7 +7,7 @@
 #include "content/FolderStoreFiles.hpp"
 #include "content/PublicationLayout.hpp"
 #include "content/ReleaseInspector.hpp"
-#include "content/ReleaseStager.hpp"
+#include "gpu/NullDevice.hpp"
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/io/MemoryPackage.hpp"
@@ -67,6 +67,14 @@ std::filesystem::path ContentAppFixture::shipWithoutContent() {
     return folder;
 }
 
+tools::content::ReleaseStager::Start ContentAppFixture::shipToPage(const std::filesystem::path& folder) {
+    const tools::content::ReleaseInspector inspector(release.getKeys(), {release.getSigningKey().getVerifyingKey()});
+    tools::content::ReleaseStager::Layout layout = tools::content::ReleaseStager(inspector, {}).stage(release.getFolder(), folder, std::nullopt, std::nullopt, tools::content::ReleaseStager::Content::None);
+    std::filesystem::copy(release.getFolder(), tree.getPath() / "page");
+    remoteAddress = server.getUrl() + "page/";
+    return std::move(layout.start);
+}
+
 void ContentAppFixture::setPacksStatus(int status) {
     for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(tree.getPath() / content::PublicationLayout::kPacksFolder)) {
         if (entry.is_regular_file()) {
@@ -114,8 +122,8 @@ void ContentAppFixture::run(std::shared_ptr<const io::Package> files) {
     }
 
     auto store = storeRefused ? nullptr : std::make_shared<content::LocalStore>(std::move(storeFiles), release.getCompatibility().application, ReleaseFixture::kAppBuild);
-    package = content::ReleasePackage::open(std::move(files), release.getKeys(), std::span(&trusted, 1), release.getCompatibility(), std::move(store));
-    app = play({.wrapPackage = [this](const std::shared_ptr<io::Package>&) { return package; }});
+    package = std::make_shared<content::ReleasePackage>(std::move(files), release.getKeys(), std::span(&trusted, 1), release.getCompatibility(), std::move(store), nullptr, remoteAddress);
+    app = play({.gpuDevice = [this] { return std::make_unique<gpu::NullDevice>(language); }, .wrapPackage = [this](const std::shared_ptr<io::Package>&) { return package; }});
     engine = &app->engine();
 }
 

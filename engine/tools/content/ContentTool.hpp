@@ -3,8 +3,10 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <ostream>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -59,6 +61,8 @@ class ContentTool final {
     // The delivery rules of the app folder, with the rules that name preload groups replaced by the entries of the groups.
     [[nodiscard]] static core::AppConfig::Content readDeliveryRules(const std::filesystem::path& app);
     [[nodiscard]] static graphics3d::Features3D readFeatures(const std::filesystem::path& app);
+    // The shader packages of 3D, by their paths, whose code an app needs before it starts, by the features of 3D of its `haylen.json`.
+    [[nodiscard]] static std::set<std::string, std::less<>> listStartShaders(const std::filesystem::path& app);
     // Reads the languages that an app needs of its shader packages from `--languages`, the names of the shader compiler joined by commas, as the numbers of their targets, or nothing for every language.
     [[nodiscard]] static std::optional<std::vector<std::uint8_t>> takeTargets(common::CommandLine& arguments);
     // Reads the suffixes of compiled code of `--compiled-code`.

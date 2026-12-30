@@ -20,7 +20,7 @@
 
 namespace haylen::graphics3d {
 
-Shaders3D::Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers) : features(declared), package(source), jobs(workers) {}
+Shaders3D::Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers, graphics::Device& graphicsDevice) : features(declared), package(source), jobs(workers), device(graphicsDevice) {}
 
 std::string Shaders3D::getPath(std::string_view name) {
     return std::format("{}/{}.shader", io::Path::kShadersFolder, name);
@@ -85,12 +85,12 @@ void Shaders3D::read(State& shared, const io::Package& source, const std::string
     shared.finished.notify_all();
 }
 
-bool Shaders3D::bringCode(Entry& entry) {
+bool Shaders3D::bringCode(Entry& entry) const {
     if (entry.arrived || !entry.failure.empty()) {
         return true;
     }
 
-    if (entry.shader.isWaiting()) {
+    if (entry.shader.isWaiting(device)) {
         entry.remote = true;
         return false;
     }
@@ -98,7 +98,7 @@ bool Shaders3D::bringCode(Entry& entry) {
     // Only a file that was on its way can fail to come, so a file that is always there is never read here.
     if (entry.remote) {
         try {
-            entry.shader.checkCode();
+            entry.shader.checkCode(device);
         } catch (const std::exception& exception) {
             entry.failure = core::ExceptionText::describe(exception);
             return true;

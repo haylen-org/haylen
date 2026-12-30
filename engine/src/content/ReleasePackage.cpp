@@ -18,7 +18,7 @@
 
 namespace haylen::content {
 
-ReleasePackage::ReleasePackage(std::shared_ptr<const io::Package> releaseFiles, std::shared_ptr<const KeyRing> contentKeys, std::span<const VerifyingKey> trustedKeys, Compatibility releaseCompatibility, std::shared_ptr<LocalStore> localStore, std::shared_ptr<const KeyProvider> keyProvider) : files(std::move(releaseFiles)), trusted(trustedKeys.begin(), trustedKeys.end()), compatibility(std::move(releaseCompatibility)), store(std::move(localStore)) {
+ReleasePackage::ReleasePackage(std::shared_ptr<const io::Package> releaseFiles, std::shared_ptr<const KeyRing> contentKeys, std::span<const VerifyingKey> trustedKeys, Compatibility releaseCompatibility, std::shared_ptr<LocalStore> localStore, std::shared_ptr<const KeyProvider> keyProvider, std::string remoteAddress) : files(std::move(releaseFiles)), trusted(trustedKeys.begin(), trustedKeys.end()), compatibility(std::move(releaseCompatibility)), store(std::move(localStore)), remote(std::move(remoteAddress)) {
     keys->ring = std::move(contentKeys);
     keys->provider = std::move(keyProvider);
     app = load(files->read(kAppManifestFile), Manifest::Domain::App);
@@ -68,9 +68,7 @@ std::unique_ptr<ReleasePackage> ReleasePackage::open(std::shared_ptr<const io::P
         core::Log::warning("The content store of the app could not be opened, so the app plays the content it ships with: {}", error.what());
     }
 
-    auto package = std::make_unique<ReleasePackage>(std::move(files), std::move(keys), trusted, compatibility, std::move(store), provider);
-    package->remote = std::move(remoteAddress);
-    return package;
+    return std::make_unique<ReleasePackage>(std::move(files), std::move(keys), trusted, compatibility, std::move(store), provider, std::move(remoteAddress));
 }
 
 std::shared_ptr<const KeyRing> ReleasePackage::getKeys() const {
@@ -171,6 +169,8 @@ std::shared_ptr<const ReleasePackage::Content> ReleasePackage::load(std::vector<
         throw;
     }
 
+    // A device that holds the app domain whole reads it from its files alone, while a page brings the parts that only its shader language reads.
+    const bool arrives = domain == Manifest::Domain::Content || !remote.empty();
     // clang-format off
     auto shards = std::make_shared<const ShardSet>(manifest->getEnvelope().shards, ring, [releaseFiles = files, packFolders = packs](const ShardReference& reference) -> std::unique_ptr<io::PackageReader> {
         const std::string name = reference.getFileName();
@@ -186,9 +186,9 @@ std::shared_ptr<const ReleasePackage::Content> ReleasePackage::load(std::vector<
         }
 
         return nullptr;
-    }, domain == Manifest::Domain::Content ? store : nullptr);
+    }, arrives ? store : nullptr);
     // clang-format on
-    auto package = std::make_shared<const HpakPackage>(std::string(getManifestFile(domain)), catalog, shards, domain == Manifest::Domain::Content ? lost : nullptr);
+    auto package = std::make_shared<const HpakPackage>(std::string(getManifestFile(domain)), catalog, shards, arrives ? lost : nullptr);
     return std::make_shared<const Content>(Content{.manifest = std::move(manifest), .catalog = std::move(catalog), .shards = std::move(shards), .package = std::move(package)});
 }
 
@@ -310,7 +310,7 @@ bool ReleasePackage::isModuleBytecode(std::string_view path) const {
     return getDomain(path)->isModuleBytecode(path);
 }
 
-bool ReleasePackage::isLocal(std::string_view path) const {
+bool ReleasePackage::isLocal(std::string_view path, gpu::Language language) const {
     const std::shared_ptr<const Content> shown = io::Path::isContent(io::Path::normalize(path)) ? getContent() : app;
     const std::optional<std::uint64_t> index = shown->catalog->findFile(io::Path::normalize(path));
     if (!index) {
@@ -319,7 +319,8 @@ bool ReleasePackage::isLocal(std::string_view path) const {
 
     const Catalog::File file = shown->catalog->getFile(*index);
     for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
-        if (!shown->shards->hasChunk(shown->catalog->getChunk(shown->catalog->getPart(part).chunk))) {
+        const Catalog::Chunk chunk = shown->catalog->getChunk(shown->catalog->getPart(part).chunk);
+        if (chunk.isFor(language) && !shown->shards->hasChunk(chunk)) {
             return false;
         }
     }

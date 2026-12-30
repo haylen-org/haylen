@@ -1,15 +1,26 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
+#include "content/ContentBuilder.hpp"
 #include "content/UpdateTexts.hpp"
+#include "graphics/ShaderPackage.hpp"
+#include "graphics/ShaderResource.hpp"
 #include "haylen/content/ContentManager.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "support/ContentAppFixture.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::content {
@@ -102,6 +113,39 @@ TEST_F(ContentStartTest, ExpandsTheGroupsOfItsRulesOnceTheGroupManifestDownloads
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
     EXPECT_TRUE(engine->getContent().isLocal("data/config.json"));
     EXPECT_FALSE(engine->getContent().isLocal("levels/forest.json")) << "The group delivers the level on demand, so the start never downloaded it.";
+}
+
+// A page brings the shaders in the language of its graphics API alone, exactly the bytes that the bar of its loading page counts: those that the app starts with before it starts, and those of the engine that it draws with later once it asks for them.
+TEST_F(ContentStartTest, BringsTheShadersOfTheLanguageOfItsDevice) {
+    constexpr std::size_t kStages = 32;
+    game["content/shaders/sea.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages));
+    game["haylen-shaders/first.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages + 1));
+    game["haylen-shaders/later.shader"] = test::ShaderPackages::write(test::ShaderPackages::withStages(kStages + 2));
+    release.build(io::MemoryPackage("source", game), ContentBuilder::kDefaultShardTarget, {"haylen-shaders/first.shader"});
+    const std::filesystem::path page = shipped.getPath() / "page";
+    const tools::content::ReleaseStager::Start start = shipToPage(page);
+    language = gpu::Language::Glsl430;
+    run(page);
+
+    std::uint64_t announced = 0;
+    // clang-format off
+    ASSERT_TRUE(frameUntil([this, &announced] {
+        announced = std::max(announced, engine->getContent().getProgress().totalBytes);
+        return hasStarted();
+    })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
+    // clang-format on
+    ASSERT_TRUE(start.languages.contains(gpu::Language::Glsl430));
+    EXPECT_GT(start.languages.at(gpu::Language::Glsl430), std::uint64_t{kStages * 4096});
+    EXPECT_EQ(announced, start.bytes + start.languages.at(gpu::Language::Glsl430));
+    EXPECT_TRUE(engine->getContent().isLocal("shaders/sea.shader"));
+
+    const std::shared_ptr<const graphics::ShaderPackage> later = graphics::ShaderPackage::open(engine->getPackage().openReader("haylen-shaders/later.shader"));
+    const std::optional<std::uint8_t> target = graphics::ShaderResource::findTarget(language);
+    EXPECT_TRUE(later->isWaiting(target));
+    ASSERT_TRUE(frameUntil([&later, &target] { return !later->isWaiting(target); }));
+    EXPECT_NO_THROW(later->checkCode(target));
+    EXPECT_FALSE(later->getSource(later->getSources().size() - 1).code.empty());
+    EXPECT_TRUE(later->isWaiting(graphics::ShaderResource::findTarget(gpu::Language::MetalMacos))) << "Nobody asked for the code of another language.";
 }
 
 } // namespace haylen::content

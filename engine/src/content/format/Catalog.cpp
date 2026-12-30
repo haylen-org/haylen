@@ -103,7 +103,8 @@ void Catalog::validate(std::uint64_t shardCount) const {
         const std::size_t row = chunkTable + static_cast<std::size_t>(index) * kChunkSize;
         const auto codec = load<std::uint8_t>(row + ChunkLayout::kCodec);
         const auto profile = load<std::uint8_t>(row + ChunkLayout::kProfile);
-        if (!Compression::isSupported(codec, profile) || load<std::uint16_t>(row + ChunkLayout::kReserved) != 0) {
+        const auto language = load<std::uint8_t>(row + ChunkLayout::kLanguage);
+        if (!Compression::isSupported(codec, profile) || language > static_cast<std::uint8_t>(gpu::Language::Port) || load<std::uint8_t>(row + ChunkLayout::kReserved) != 0) {
             fail();
         }
 
@@ -154,7 +155,13 @@ void Catalog::validate(std::uint64_t shardCount) const {
                 fail();
             }
 
-            const std::uint64_t plainSize = getChunk(piece.chunk).plainSize;
+            // A device leaves out what other languages read, so only a shader package may lack a part.
+            const Chunk chunk = getChunk(piece.chunk);
+            if (chunk.language != gpu::Language::None && !file.path.ends_with(kShaderSuffix)) {
+                fail();
+            }
+
+            const std::uint64_t plainSize = chunk.plainSize;
             if (plainSize > std::numeric_limits<std::uint64_t>::max() - expected) {
                 fail();
             }
@@ -197,6 +204,7 @@ Catalog::Chunk Catalog::getChunk(std::uint64_t index) const noexcept {
         .shard = load<std::uint32_t>(row + ChunkLayout::kShard),
         .codec = static_cast<Compression::Codec>(load<std::uint8_t>(row + ChunkLayout::kCodec)),
         .profile = load<std::uint8_t>(row + ChunkLayout::kProfile),
+        .language = static_cast<gpu::Language>(load<std::uint8_t>(row + ChunkLayout::kLanguage)),
     };
 }
 

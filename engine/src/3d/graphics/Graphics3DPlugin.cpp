@@ -212,7 +212,7 @@ void Graphics3DPlugin::start(core::Engine& engine) {
     engine.getTypes().add<lighting3d::LightProfile3D>();
     engine.getTypes().add<RenderWorld3D>();
     engine.getTypes().add<Camera3D>();
-    shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs());
+    shaders = std::make_unique<Shaders3D>(settings.features, engine.getPackage(), engine.getJobs(), engine.getGraphics());
 
     // A script asks for the shaders of its materials as it starts, before any frame, which only the index of the packages answers.
     if (shaders->isWaitingForIndex()) {

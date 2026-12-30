@@ -39,6 +39,11 @@ class UpdateScreensService final : public UpdateScreensProvider {
         return showing.has_value();
     }
 
+    // Whether a plugin added a screen, which then shows the wait whatever screen the platform has.
+    [[nodiscard]] bool hasScreens() const noexcept {
+        return !order.empty();
+    }
+
     void update(const UpdateScreenClient::Progress& progress);
     void render();
 

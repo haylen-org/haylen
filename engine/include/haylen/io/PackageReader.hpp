@@ -38,6 +38,9 @@ class PackageReader {
     // Tells whether some of the `kReadyBytes` after the offset, up to the end of the file, have not arrived yet, such as those of a file of the network, and starts bringing them, so a reader that must never wait, such as the decoder of a voice, reads at most that much at once and only once it is there. A file whose bytes are always there answers false.
     [[nodiscard]] virtual bool isWaiting(std::uint64_t offset) noexcept;
 
+    // Tells the same of a whole range of the file, up to the end of the file, and starts bringing all of it. A reader that brings a range with one request answers it itself, and any other asks `isWaiting` along the range.
+    [[nodiscard]] virtual bool isRangeWaiting(std::uint64_t offset, std::uint64_t length) noexcept;
+
     // Fills the whole target from an offset, and throws `std::runtime_error` when the file ends first.
     void readExactly(std::uint64_t offset, std::span<std::uint8_t> target);
 

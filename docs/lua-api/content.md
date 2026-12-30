@@ -144,7 +144,7 @@ end
 
 Returns whether every byte of an asset is on the device, by its path relative to the `content` folder, so loading it never waits for a download. An asset that does not exist counts as on the device, and loading it reports that it is missing. An asset that a package mounted over the app replaces, such as one of a mod, and a file of a file system that a plugin mounts count as on the device too.
 
-On the web the content store lives in the browser. There an asset counts once the page read its bytes in during the visit. The calls `assets.loadAsync`, `content.prefetchAsync` and a preload group read them in without a download when the store holds them, and the required content is always read in before the app starts.
+On the web the content store lives in the browser. There an asset counts once the page read its bytes in during the visit. The calls `assets.loadAsync`, [`assets.acquireAsync`](assets.md#assetsacquireasyncpaths-options) and a preload group read them in without a download when the store holds them, while `content.prefetchAsync` only makes sure that the store holds them, and the required content is always read in before the app starts.
 
 ```lua
 local content = require('haylen.content')

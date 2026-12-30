@@ -1,6 +1,7 @@
 #include "content/ContentBuilder.hpp"
 
 #include <algorithm>
+#include <set>
 #include <stdexcept>
 #include <tuple>
 #include <unordered_set>
@@ -50,17 +51,10 @@ ContentBuilder::Result ContentBuilder::build(const io::Package& source, std::vec
 
     keepEarlierShards(files);
 
-    for (std::size_t index = 0; index < files.size(); ++index) {
-        const Input& previous = index > 0 ? files[index - 1].input : files[index].input;
-        if (writer && (files[index].input.delivery != previous.delivery || files[index].input.pack != previous.pack)) {
-            closeShard();
-        }
-
-        storeFile(source, files[index]);
-    }
-
-    if (writer) {
-        closeShard();
+    for (auto group = files.begin(); group != files.end();) {
+        const auto next = std::find_if(group, files.end(), [&group](const File& file) { return file.input.delivery != group->input.delivery || file.input.pack != group->input.pack; });
+        storeGroup(source, std::span(group, next));
+        group = next;
     }
 
     std::unordered_map<Digest, const Catalog::Chunk*, Digest::Hash> chunksByStored;
@@ -68,10 +62,23 @@ ContentBuilder::Result ContentBuilder::build(const io::Package& source, std::vec
         chunksByStored.try_emplace(chunk.storedId, &chunk);
     }
 
+    // A chunk that the parts of several languages or of a file for every device share belongs to every device.
+    std::unordered_map<Digest, gpu::Language, Digest::Hash> languages;
+    for (const File& file : files) {
+        for (const Piece& piece : file.pieces) {
+            const auto [known, added] = languages.try_emplace(piece.contentId, piece.language);
+            if (!added && known->second != piece.language) {
+                known->second = gpu::Language::None;
+            }
+        }
+    }
+
     CatalogWriter catalog;
     for (const File& file : files) {
         for (const Digest& part : file.parts) {
-            catalog.addChunk(*chunksByStored.at(part));
+            Catalog::Chunk chunk = *chunksByStored.at(part);
+            chunk.language = languages.at(chunk.contentId);
+            catalog.addChunk(chunk);
         }
 
         catalog.addFile(file.input.path, file.input.delivery, file.parts, file.input.kind);
@@ -84,7 +91,9 @@ ContentBuilder::File ContentBuilder::identify(const io::Package& source, Input i
     const std::unique_ptr<io::PackageReader> reader = source.openReader(input.path);
     File file{.input = std::move(input), .size = reader->getSize()};
 
-    // The window holds the next bytes of the file, at most one maximum chunk of them, and slides forward chunk by chunk.
+    // The window holds the next bytes of the file, at most one maximum chunk of them, and slides forward chunk by chunk. A chunk ends where its section does, so no language carries bytes of another one.
+    const std::vector<Section>& sections = file.input.sections;
+    std::size_t section = 0;
     std::vector<std::uint8_t> window(static_cast<std::size_t>(std::min<std::uint64_t>(file.size, Chunker::kMaximumSize)));
     std::size_t begin = 0;
     std::size_t end = 0;
@@ -98,9 +107,16 @@ ContentBuilder::File ContentBuilder::identify(const io::Package& source, Input i
             end = needed;
         }
 
-        const std::span<const std::uint8_t> available = std::span(window).subspan(begin, end - begin);
-        const std::size_t cut = Chunker::isSingleChunk(file.size) ? available.size() : Chunker::findCut(available);
-        file.pieces.push_back({.offset = offset, .size = cut, .contentId = ChunkRecord::identifyContent(available.first(cut))});
+        while (section + 1 < sections.size() && sections[section + 1].offset <= offset) {
+            ++section;
+        }
+
+        const std::uint64_t sectionStart = sections.empty() ? 0 : sections[section].offset;
+        const std::uint64_t sectionEnd = section + 1 < sections.size() ? sections[section + 1].offset : file.size;
+        const std::span<const std::uint8_t> available = std::span(window).subspan(begin, static_cast<std::size_t>(std::min<std::uint64_t>(end - begin, sectionEnd - offset)));
+        const std::size_t cut = Chunker::isSingleChunk(sectionEnd - sectionStart) ? available.size() : Chunker::findCut(available);
+        const gpu::Language language = sections.empty() ? gpu::Language::None : sections[section].language;
+        file.pieces.push_back({.offset = offset, .size = cut, .contentId = ChunkRecord::identifyContent(available.first(cut)), .language = language});
         begin += cut;
         offset += cut;
     }
@@ -149,14 +165,38 @@ void ContentBuilder::keepEarlierShards(const std::vector<File>& files) {
     }
 }
 
-void ContentBuilder::storeFile(const io::Package& source, File& file) {
+void ContentBuilder::storeGroup(const io::Package& source, std::span<File> files) {
+    std::set<gpu::Language> languages;
+    for (File& file : files) {
+        file.parts.resize(file.pieces.size());
+        std::ranges::for_each(file.pieces, [&languages](const Piece& piece) { languages.insert(piece.language); });
+    }
+
+    // The language of every device sorts before the others.
+    for (const gpu::Language language : languages) {
+        for (File& file : files) {
+            storeParts(source, file, language);
+        }
+
+        if (writer) {
+            closeShard();
+        }
+    }
+}
+
+void ContentBuilder::storeParts(const io::Package& source, File& file, gpu::Language language) {
     std::unique_ptr<io::PackageReader> reader;
     std::vector<std::uint8_t> plain;
     fileInShard = false;
 
-    for (const Piece& piece : file.pieces) {
+    for (std::size_t index = 0; index < file.pieces.size(); ++index) {
+        const Piece& piece = file.pieces[index];
+        if (piece.language != language) {
+            continue;
+        }
+
         if (const auto found = chunksByContent.find(piece.contentId); found != chunksByContent.end()) {
-            file.parts.push_back(found->second.storedId);
+            file.parts[index] = found->second.storedId;
             ++statistics.reusedChunks;
             statistics.reusedBytes += piece.size;
             continue;
@@ -166,7 +206,7 @@ void ContentBuilder::storeFile(const io::Package& source, File& file) {
             reader = source.openReader(file.input.path);
         }
 
-        file.parts.push_back(storePiece(*reader, file, piece, plain));
+        file.parts[index] = storePiece(*reader, file, piece, plain);
     }
 }
 

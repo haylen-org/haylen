@@ -106,16 +106,16 @@ class WebBackend(PlatformBackend):
         folders = prepared.folders
         runtime = WebRuntime(self.context)
         release = None
-        release_files: tuple[str, ...] = ()
+        start = None
         page_runtime = runtime.files(prepared)
         if resolved.configuration is Configuration.RELEASE:
             releases = ReleaseTool.of(self.context, resolved)
             source = ReleasePackage.of(resolved)
             release = ReleaseTool.last(resolved.app, WebPlatform.RELEASE_PROFILE)
-            release_files = releases.app_files(source, release)
+            start = releases.start(source, release)
 
         site = WebSite(self.context, prepared.project, folders.products)
-        site.assemble(page_runtime, release, release_files)
+        site.assemble(page_runtime, release, start)
         if release is not None:
             site.minify()
             WebAddresses(folders.products).write()

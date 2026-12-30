@@ -75,8 +75,16 @@ bool Shader::isWaiting() const {
     return getChecked().package->isWaiting();
 }
 
+bool Shader::isWaiting(Device& device) const {
+    return getChecked().package->isWaiting(ShaderResource::findTarget(device.getGpu().getLanguage()));
+}
+
 void Shader::checkCode() const {
     getChecked().package->checkCode();
+}
+
+void Shader::checkCode(Device& device) const {
+    getChecked().package->checkCode(ShaderResource::findTarget(device.getGpu().getLanguage()));
 }
 
 const ShaderResource& Shader::getChecked() const {

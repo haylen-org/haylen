@@ -14,6 +14,7 @@
 #include "content/format/Catalog.hpp"
 #include "content/format/Manifest.hpp"
 #include "haylen/content/Delivery.hpp"
+#include "haylen/gpu/Language.hpp"
 
 namespace haylen::tools::content {
 
@@ -27,6 +28,8 @@ class ReleaseInspector final {
         std::uint64_t plainSize = 0;
         std::uint64_t encodedSize = 0;
         std::uint32_t shard = 0;
+        // The only shader language whose devices read the chunk, or none for a chunk of every device.
+        gpu::Language language = gpu::Language::None;
     };
 
     struct File {

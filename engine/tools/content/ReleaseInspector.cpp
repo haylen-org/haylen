@@ -47,7 +47,7 @@ ReleaseInspector::Domain ReleaseInspector::inspectDomain(const std::filesystem::
     Domain result{.manifest = manifest.getId(), .envelope = manifest.getEnvelope()};
     for (std::uint64_t index = 0; index < catalog.getChunkCount(); ++index) {
         const haylen::content::Catalog::Chunk chunk = catalog.getChunk(index);
-        result.chunks.emplace(chunk.storedId, Chunk{.storedId = chunk.storedId, .contentId = chunk.contentId, .plainSize = chunk.plainSize, .encodedSize = chunk.encodedSize, .shard = chunk.shard});
+        result.chunks.emplace(chunk.storedId, Chunk{.storedId = chunk.storedId, .contentId = chunk.contentId, .plainSize = chunk.plainSize, .encodedSize = chunk.encodedSize, .shard = chunk.shard, .language = chunk.language});
     }
 
     for (std::uint64_t index = 0; index < catalog.getFileCount(); ++index) {

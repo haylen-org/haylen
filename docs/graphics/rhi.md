@@ -892,7 +892,25 @@ end)
 
 The copies cost memory, which `memory.copies` of [`debug.stats()`](../lua-api/debug.md#debugstats) shows. The option `keepContent = false` of [`graphics.newTexture`](../lua-api/graphics.md#graphicsnewtexturewidth-height-options), [`graphics.newBuffer`](../lua-api/graphics.md#graphicsnewbuffersize-options) and [`graphics3d.newMesh`](../lua-api/graphics3d.md#graphics3dnewmeshoptions) keeps none, and the event then names the texture or the buffer too.
 
-An object belongs to the features and the formats of the GPU that it was made for. So an app starts again when another GPU or another graphics API takes the place of the lost one, such as OpenGL ES after a Vulkan device that cannot start again. It also starts again when the same GPU comes back with other capabilities, such as after an update of its driver.
+### Another graphics API
+
+An object belongs to the features and the formats of the GPU that it was made for. So an app starts again when another GPU or another graphics API takes the place of the lost one, such as OpenGL ES after a Vulkan device that cannot start again, or WebGL2 on a page whose browser gives WebGPU no more. It also starts again when the same GPU comes back with other capabilities, such as after an update of its driver.
+
+The new start is a restart of the app with a fresh script state, so what the app holds in memory is gone and what it saved is there. The app hears of it before: `graphics::Device::GraphicsChanged`, the event `graphicsChanged` in Lua, names the graphics API that the app starts on. The app starts again right after its listeners ran, and then stops as at any restart, with the event `appStopping`, the preferences and the resume state written. So an app that wants the person back in the same place saves it in the listener:
+
+```lua
+local events = require('haylen.events')
+local storage = require('haylen.storage')
+
+local Place = {level = 'harbor', coins = 12}
+
+events.on('graphicsChanged', function(changed)
+    print('The app goes on with ' .. changed.api .. '.')
+    storage.writeSlot('place', Place)
+end)
+```
+
+A page opens every graphics API in a canvas of its own, since a canvas that gave one context gives no other. So the page puts a new canvas in the place of the one before, with its attributes, its style and its focus, before the next API opens. A page that opens no graphics API at all shows its splash again with the reason and a button that loads the page anew.
 
 A renderer of a plugin that makes its objects through the `make` calls of `graphics::Device` gets them back under [the handles they had](#objects-that-come-back). One that writes into them only once, such as a table that it computed, follows the device with `graphics::Device::follow` and writes them again in `refill`, and one that made objects on the `gpu::Device` by itself lets go of them in `released` and makes them again in `restored`:
 

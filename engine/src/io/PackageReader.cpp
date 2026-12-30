@@ -1,5 +1,6 @@
 #include "haylen/io/PackageReader.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -9,6 +10,16 @@ namespace haylen::io {
 
 bool PackageReader::isWaiting(std::uint64_t) noexcept {
     return false;
+}
+
+bool PackageReader::isRangeWaiting(std::uint64_t offset, std::uint64_t length) noexcept {
+    const std::uint64_t end = std::min(getSize(), offset + length);
+    bool waiting = false;
+    for (std::uint64_t at = offset; at < end; at += kReadyBytes) {
+        waiting = isWaiting(at) || waiting;
+    }
+
+    return waiting;
 }
 
 void PackageReader::readExactly(std::uint64_t offset, std::span<std::uint8_t> target) {

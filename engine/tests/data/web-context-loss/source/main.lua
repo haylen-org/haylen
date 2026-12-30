@@ -1,4 +1,4 @@
--- The app of the context loss check of the web: it clears the canvas to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so `haylen engine test --target web` sees that the app goes on with its state on the context that the browser restored, with its texture and its box back and its render target drawn again.
+-- The app of the context loss check of the web: it clears the canvas to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so `haylen engine test --target web` sees that the app goes on with its state on the context that the browser restored, with its texture and its box back and its render target drawn again. When another graphics API takes over, it saves its place before it starts again and tells that it found it.
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
@@ -6,6 +6,7 @@ local graphics3d = require('haylen.graphics3d')
 local log = require('haylen.log')
 local m = require('haylen.math')
 local scene = require('haylen.scene')
+local storage = require('haylen.storage')
 
 local size = 256
 local target = graphics.newRenderTarget(size, size)
@@ -30,6 +31,16 @@ end
 local view = graphics3d.newCamera({position = m.vec3(0, 0, 2), viewport = {x = 0, y = 0.75, width = 0.25, height = 0.25}, samples = 1, post = {toneMapping = 'none'}})
 
 log.info('The context loss check is ready.')
+
+local place = storage.slotExists('place') and storage.readSlot('place')
+if place and place.api == graphics.apiName() then
+    log.info(string.format('The app found its place on %s.', place.api))
+end
+
+events.on('graphicsChanged', function(changed)
+    storage.writeSlot('place', {api = changed.api})
+    log.info(string.format('The app starts again on %s.', changed.api))
+end)
 
 events.on('graphicsRestored', function(restored)
     drawn = false

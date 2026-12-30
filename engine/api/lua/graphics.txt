@@ -1060,6 +1060,8 @@ haylen.graphics function vectorImage:rasterizeImageAsync option owner
 haylen.graphics function vectorImage:rasterizeImageAsync option owner type table
 haylen.graphics function vectorImage:rasterizeImageAsync option owner type userdata
 haylen.graphics module
+haylen.graphics module event graphicsChanged
+haylen.graphics module event graphicsChanged gives {api}
 haylen.graphics module event graphicsRestored
 haylen.graphics module event graphicsRestored gives Buffer
 haylen.graphics module event graphicsRestored gives RenderTarget

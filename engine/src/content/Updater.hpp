@@ -22,6 +22,7 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Result.hpp"
+#include "haylen/gpu/Language.hpp"
 
 namespace haylen::core {
 class JobSystem;
@@ -46,8 +47,8 @@ class Updater final {
     // Receives the end of an install, without an error once the new state is durable.
     using Installed = std::function<void(core::Result<void, Error> result)>;
 
-    // The updates of the settings name the publication tree, with its address ending in a slash, and the channel, and their rules name the packs, which updates leave to the stores that deliver them. The settings outlive the updater, which reads their rules at every check, so rules whose preload groups expand later reach the next check.
-    Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings);
+    // The updates of the settings name the publication tree, with its address ending in a slash, and the channel, and their rules name the packs, which updates leave to the stores that deliver them. The settings outlive the updater, which reads their rules at every check, so rules whose preload groups expand later reach the next check. An update brings the shaders of the language of the device alone.
+    Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings, gpu::Language deviceLanguage = gpu::Language::None);
     ~Updater();
 
     Updater(const Updater&) = delete;
@@ -71,8 +72,8 @@ class Updater final {
     // The address of a pack of the publication tree.
     [[nodiscard]] std::string locate(const ShardReference& pack) const;
 
-    // The chunks of the files of a catalog with a delivery that belong to no pack, each once, since a store installs the packs on its own.
-    [[nodiscard]] static std::vector<Catalog::Chunk> getChunks(const Catalog& catalog, Delivery delivery, const core::AppConfig::Content& rules);
+    // The chunks of the files of a catalog with a delivery that belong to no pack and that a device of the shader language needs, each once, since a store installs the packs on its own.
+    [[nodiscard]] static std::vector<Catalog::Chunk> getChunks(const Catalog& catalog, Delivery delivery, const core::AppConfig::Content& rules, gpu::Language language = gpu::Language::None);
 
   private:
     // The way of an answer of a key provider to the frame thread. The answer comes from any thread and maybe after the app ended, so the job system leaves it as the updater goes away.
@@ -97,6 +98,7 @@ class Updater final {
     Transport& transport;
     Downloader& downloader;
     const core::AppConfig::Content& settings;
+    gpu::Language language;
     std::string baseUrl;
     std::string channel;
     core::LifetimeSource lifetime;

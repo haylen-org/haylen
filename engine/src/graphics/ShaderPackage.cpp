@@ -1,10 +1,12 @@
 #include "graphics/ShaderPackage.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <memory>
 #include <new>
+#include <set>
 
 #include <zstd.h>
 
@@ -676,13 +678,96 @@ void ShaderPackage::letGo() const noexcept {
     decodedBytes = 0;
 }
 
-bool ShaderPackage::isWaiting() const noexcept {
-    return reader->isWaiting(chunkArea);
+const std::vector<ShaderPackage::Range>& ShaderPackage::getRanges() const {
+    const std::scoped_lock lock(decoding);
+    if (ranges.empty()) {
+        ranges = findRanges();
+    }
+
+    return ranges;
 }
 
-// A read of no bytes past the index fails as any read of the code would, and needs no byte that a package cut to one graphics API may lack.
-void ShaderPackage::checkCode() const {
+// A part belongs to a target while the programs of no other target read it, as those of the Metal targets share theirs.
+std::vector<ShaderPackage::Range> ShaderPackage::findRanges() const {
+    std::vector<std::set<std::uint8_t>> chunkTargets(chunks.size());
+    for (const Program& program : programs) {
+        for (const Code& code : program.codes) {
+            const std::vector<std::size_t> used = program.kind == kComputeKind ? std::vector{code.compute} : std::vector{code.vertex, code.fragment};
+            for (const std::size_t source : used) {
+                chunkTargets[sources[source].chunk].insert(code.target);
+            }
+        }
+    }
+
+    std::vector<std::set<std::uint8_t>> dictionaryTargets(dictionaries.size());
+    std::vector<Range> pieces{{.offset = 0, .size = chunkArea}};
+    const auto add = [this, &pieces](const Part& part, const std::set<std::uint8_t>& targetsOfPart) { pieces.push_back({.offset = chunkArea + part.offset, .size = part.size, .target = targetsOfPart.size() == 1 ? std::optional(*targetsOfPart.begin()) : std::nullopt}); };
+    for (std::size_t index = 0; index < chunks.size(); ++index) {
+        add(chunks[index].part, chunkTargets[index]);
+        if (chunks[index].dictionary > 0) {
+            dictionaryTargets[chunks[index].dictionary - 1U].insert(chunkTargets[index].begin(), chunkTargets[index].end());
+        }
+    }
+
+    for (std::size_t index = 0; index < dictionaries.size(); ++index) {
+        add(dictionaries[index], dictionaryTargets[index]);
+    }
+
+    // Bytes that no part names belong to every target, so the ranges cover the file whatever its parts leave out or share.
+    std::ranges::sort(pieces, {}, &Range::offset);
+    std::vector<Range> joined;
+    std::uint64_t end = 0;
+    // clang-format off
+    const auto join = [&joined, &end](std::uint64_t next, const std::optional<std::uint8_t>& target) {
+        if (next <= end) {
+            return;
+        }
+
+        if (!joined.empty() && joined.back().target == target) {
+            joined.back().size += next - end;
+        } else {
+            joined.push_back({.offset = end, .size = next - end, .target = target});
+        }
+
+        end = next;
+    };
+    // clang-format on
+
+    for (const Range& piece : pieces) {
+        join(piece.offset, std::nullopt);
+        join(piece.offset + piece.size, piece.target);
+    }
+
+    join(reader->getSize(), std::nullopt);
+    return joined;
+}
+
+bool ShaderPackage::isWaiting(std::optional<std::uint8_t> target) const {
+    bool waiting = false;
+    for (const Range& range : getRanges()) {
+        const std::uint64_t start = std::max(range.offset, chunkArea);
+        const std::uint64_t end = range.offset + range.size;
+        if (end > start && (!target || !range.target || range.target == target)) {
+            waiting = reader->isRangeWaiting(start, end - start) || waiting;
+        }
+    }
+
+    return waiting;
+}
+
+void ShaderPackage::checkCode(std::optional<std::uint8_t> target) const {
+    // A read of no bytes past the index fails as any read of the code would, and needs no byte that a package cut to one graphics API may lack.
     static_cast<void>(reader->read(chunkArea, {}));
+    if (!target) {
+        return;
+    }
+
+    const std::vector<Range>& known = getRanges();
+    const auto code = std::ranges::find(known, target, &Range::target);
+    if (code != known.end()) {
+        std::array<std::uint8_t, 1> first{};
+        reader->readExactly(code->offset, first);
+    }
 }
 
 // A property keeps the numbers of its range only when its flags give it one, and its flags hold no bit that the format does not know.

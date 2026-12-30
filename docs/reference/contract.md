@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 620 of the contract.
+The engine follows version 621 of the contract.
 
 ## The context ai
 
@@ -17193,6 +17193,18 @@ What the screen shows.
 | `orientation` | `enum<DeviceScreen.Orientation>` | The orientation of the app, which the person turns the device to, `landscape` or `portrait`. |
 | `background` | `color` | The background of the splash of the app. |
 | `darkBackground` | `color` | The background while the system uses dark colors, which is the background for an app without one of its own. |
+
+### `haylen.platform.StartScreen`
+
+A singleton service. The screen of a platform that covers an app from its launch to its first complete frame and shows how much of the start downloaded, such as the loading page of a site. The content that the app needs before it starts then goes on in the bar that the person already looks at, instead of in a second one. The C++ layer calls it through `platform::StartScreenClient` and implements it through `platform::StartScreenProvider`.
+
+Without a provider: The launch screen of this platform shows no progress, so the engine shows the content that the start waits for on its update screen.
+
+In Lua: The screen shows before the app starts, so no script runs yet, and scripts read their own downloads through `haylen.content`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `showProgress(receivedBytes: u64, totalBytes: u64)` | `bool` | `frame` | None | Shows how much of the content that the start waits for came, and answers whether the screen still covers the app and shows it, since the engine otherwise shows the progress itself. The engine asks in every frame while the content downloads, and stops once a download failed, when the person has something to read and to decide. |
 
 ### `haylen.platform.WindowSize`
 

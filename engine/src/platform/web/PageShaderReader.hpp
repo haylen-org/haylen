@@ -22,6 +22,7 @@ class PageShaderReader final : public io::PackageReader {
 
     [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) override;
     [[nodiscard]] bool isWaiting(std::uint64_t offset) noexcept override;
+    [[nodiscard]] bool isRangeWaiting(std::uint64_t offset, std::uint64_t length) noexcept override;
 
   private:
     // Throws `Waiting` while the file with the code is on its way, and `std::runtime_error` with the reason once it did not come.

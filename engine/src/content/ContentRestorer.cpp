@@ -45,6 +45,15 @@ void ContentRestorer::bring(LostChunks::Request request) {
 
 void ContentRestorer::finish(LostChunks::Request request, const core::Result<void, Error>& brought) {
     if (brought.isOk()) {
+        // The code of a shader decodes in a later frame, and again when another program needs it, so it stays readable for the whole run.
+        std::vector<Digest> shaders;
+        for (const Catalog::Chunk& chunk : request.chunks) {
+            if (chunk.language != gpu::Language::None) {
+                shaders.push_back(chunk.storedId);
+            }
+        }
+
+        request.shards->getStore()->pin(shaders);
         lost->finish(request);
         return;
     }

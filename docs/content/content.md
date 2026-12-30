@@ -37,7 +37,7 @@ A release has two domains, each with its own manifest.
 - The app domain, `app.hmanifest`, holds `haylen.json`, the index of the [ids of the assets](loading.md#asset-ids) `haylen-asset-ids.json`, the Lua modules and the code of [language runtimes](../core/languages.md) under `source`, the shader packages of 3D under `haylen-shaders` and the manifest and Lua modules of every plugin under `plugins`. They belong to one build of the app, and every Lua module is compiled into bytecode.
 - The content domain, `content.hmanifest`, holds the assets under `content`, which updates may replace.
 
-Reading a catalog checks that every file belongs to the domain of its manifest, so a content manifest can never carry code. It also checks that every file of the app domain is required.
+Reading a catalog checks that every file belongs to the domain of its manifest, so a content manifest can never carry code. It also checks that every file of the app domain is required, besides the shader packages of the engine, whose code a page may bring later.
 
 ## Reading a release
 
@@ -115,7 +115,9 @@ content::ReleaseBuilder builder(keys, activeKeyId, signingKey, std::make_shared<
 content::ReleaseBuilder::Result result = builder.build(*io::Package::openFolder(appFolder), compiler, releaseFolder, earlierReleaseFolder, {.profile = "apple", .appBuild = 14});
 ```
 
-The app domain takes `haylen.json`, the index `haylen-asset-ids.json` of the ids of the assets, every file under `source`, every shader package of 3D under `haylen-shaders` and, for every plugin that `haylen.json` lists, its `plugin.json` and the files under its `source`. The content domain takes every file under `content`. Nothing else of the package folder takes part, so native sources, notes, plugins that the app does not list and the `.DS_Store` files of file managers never reach a release. The builder decides the domain of every file by its folder, so no file of `source` can ever become content. The file `haylen.json` must be valid, as the engine reads it.
+The app domain takes `haylen.json`, the index `haylen-asset-ids.json` of the ids of the assets, every file under `source`, every shader package of 3D under `haylen-shaders` and, for every plugin that `haylen.json` lists, its `plugin.json` and the files under its `source`. The content domain takes every file under `content`. Nothing else of the package folder takes part, so native sources, notes, plugins that the app does not list and the `.DS_Store` files of file managers never reach a release. The builder decides the domain of every file by its folder, so no file of `source` can ever become content.
+
+A shader package holds the code of a program in the shader language of every graphics API of its platform, and a device runs one of them. So the builder cuts each `.shader` file of more than one language where the code of a language starts and ends, and keeps the parts of each language in shards of their own. The header, the index and the code that several languages share go with the other files. The catalog names the language of each part, and the file reads as one file with the bytes that it had. An app that holds its whole release reads the parts of its language and ignores the others. [A page](#the-web) downloads the parts of its language alone. The option `startShaders` of `ReleaseBuilder::Options` names the shader packages of the engine that the app needs before it starts, and the code of the others is delivered on demand. The content tool names the packages of the [features of 3D](../3d/rendering.md#features-of-3d) that the app lists, besides those of the surfaces of the engine, such as water, which come with the first material that draws with one. The file `haylen.json` must be valid, as the engine reads it.
 
 The output folder must not exist yet. A release that ships with an app serves its build alone. So both manifests name that build as their whole range of app builds, with generation 1 and no channel.
 
@@ -376,7 +378,7 @@ The plain catalog is a header of 64 bytes followed by four tables, in this order
 | Offset | Size | Header field |
 | --- | --- | --- |
 | 0 | 4 | Magic: `HCAT`. |
-| 4 | 2 | Catalog version, 1. |
+| 4 | 2 | Catalog version, 2. |
 | 6 | 2 | Reserved. |
 | 8 | 8 | Number of files. |
 | 16 | 8 | Number of chunks. |
@@ -404,7 +406,8 @@ The plain catalog is a header of 64 bytes followed by four tables, in this order
 | 80 | 4 | Shard, its position in the shard list of the manifest. |
 | 84 | 1 | Codec. |
 | 85 | 1 | Profile. |
-| 86 | 2 | Reserved. |
+| 86 | 1 | Shader language whose devices alone read the chunk, by its number in `gpu::Language`, or 0 for a chunk that every device reads. Only a file that ends in `.shader` may hold a chunk with a language. |
+| 87 | 1 | Reserved. |
 
 | Offset | Size | Part, 16 bytes |
 | --- | --- | --- |
@@ -499,11 +502,12 @@ The profile of a release names the platform family it was made for, which every 
 
 ### Staging and the bootstrap
 
-The command `content build` of an app with a content server also lays out the part of the release that ships with the app in `build/apps/<app>-<hash>/release/<profile>.shipped/`, which the release builds of the platforms ship. It does so with `haylen-content stage <release> --keys <folder> --output <folder> [--deferred <folder>] [--packs <folder>] [--app <folder>] [--ship-deferred | --app-only]`:
+The command `content build` of an app with a content server also lays out the part of the release that ships with the app in `build/apps/<app>-<hash>/release/<profile>.shipped/`, which the release builds of the platforms ship. It does so with `haylen-content stage <release> --keys <folder> --output <folder> [--deferred <folder>] [--packs <folder>] [--app <folder>] [--ship-deferred | --app-only] [--json]`:
 
 - It reads the packs from the `haylen.json` of `--app` and puts the shards of each pack into a folder of the pack under `--packs`.
 - With `--ship-deferred`, for an app without a server, it ships the deferred shards too.
-- With `--app-only`, for a web page, it ships only the manifests and the app domain.
+- With `--app-only`, for a web page, it ships only the manifests and the shards of the app domain that every device reads.
+- With `--json`, it prints one JSON document in place of its sentence. The list `shipped` names the files that ship, and `start` counts what a device without any other file downloads before the app starts: `bytes` for every device, and `languages` with the bytes that each shader language adds.
 
 The whole release stays for `content publish`, which puts the shards that stay behind on the server. The tool also writes the bootstrap of an app with `haylen-content bootstrap --keys <folder> --profile <profile> --build <number> --output <file>`, which the release builds of every backend run on their own. It writes a file that only its owner reads and that keeps its bytes when nothing changed.
 
@@ -786,7 +790,9 @@ The manager publishes `contentUpdateAvailable`, `contentUpdateReady`, `contentUp
 
 ### The update screen
 
-While the app waits for required content that downloads, the engine draws the update screen in the background color of the [splash screen](../tools/distribution.md) of `haylen.json`, with the name of the app. It draws no logo, because the launch screen of each platform shows the logo at a place of its own and fades out into the update screen, so no logo moves as one hands over to the other. A round bar fills as the download goes on, with the bytes received and the size of the download under it. After a failure, the screen gives the reason in plain words, such as an offline device, or a device without room and the room it needs. It then offers a button that tries again and a button that quits where the window of the platform lets an app close itself, which iOS, iPadOS and tvOS never do.
+A platform whose own screen still covers the start of the app shows the progress there through the service `haylen.platform.StartScreen` of the plugin contract, so one screen goes from the first byte to the first frame. The loading page of the web does so with [its bar](../tools/distribution.md#web-loader). A download that fails, an app whose cover already went away and an app whose plugin brings an update screen of its own show the update screen.
+
+While the app waits for required content that downloads and no such screen covers it, the engine draws the update screen in the background color of the [splash screen](../tools/distribution.md) of `haylen.json`, with the name of the app. It draws no logo, because the launch screen of each platform shows the logo at a place of its own and fades out into the update screen, so no logo moves as one hands over to the other. A round bar fills as the download goes on, with the bytes received and the size of the download under it. After a failure, the screen gives the reason in plain words, such as an offline device, or a device without room and the room it needs. It then offers a button that tries again and a button that quits where the window of the platform lets an app close itself, which iOS, iPadOS and tvOS never do.
 
 The screen writes its texts in the language of the app, which the languages of the system pick as they do for the app. Each text has a key of the catalog, such as `haylen.content.tryAgain`, that the [localization guide](../core/localization.md#texts-of-the-update-screen) lists, and shows in English while the catalog lacks the key. A language file reads as soon as it is on the device, before the first frame when it ships with the app. So keep the folder of the languages in the package: languages that are themselves among what downloads leave the screen in English until they arrive. A failure that the person can do nothing about reads as one general sentence, and the log of the app names its reason.
 
@@ -818,9 +824,9 @@ const HaylenHandle handle = screens.add(waiting.getClient(), owner);
 
 ## The web
 
-A web page ships the same protected release as every other platform, built for the `web` profile, and nothing of the package as it is. The [loading guide](loading.md#web) lists the files of the site. The page downloads the runtime, the two manifests and the shards of the app domain before the app starts. Those shards hold `haylen.json`, the Lua bytecode and, for an app with 3D, its shader packages of 3D. They are small for an app without 3D, while the shaders of an app with 3D weigh a few megabytes, or tens of megabytes when its `haylen.json` names no [`graphics3d.features`](../3d/rendering.md#features-of-3d). Everything else comes through the content manager, the content that the engine reads before any Lua runs included, as [what the manager does on its own](#what-the-manager-does-on-its-own) describes.
+A web page ships the same protected release as every other platform, built for the `web` profile, and nothing of the package as it is. The [loading guide](loading.md#web) lists the files of the site. The page downloads the runtime, the two manifests and the shards of the app domain that every device reads before the runtime starts. Those shards hold `haylen.json`, the Lua bytecode and, for an app with 3D, the index of its shader packages of 3D, so they are small. The code of the shaders, of the engine and of the app alike, comes through the content manager in the shader language of the graphics API that the page opened, WGSL for WebGPU or GLSL ES 3.00 for WebGL2, and the page never downloads the other one. An app that lists its [`graphics3d.features`](../3d/rendering.md#features-of-3d) gets the code that it starts with before it starts, and an app without the list gets it with its first view of 3D. Everything else comes through the content manager too, the content that the engine reads before any Lua runs included, as [what the manager does on its own](#what-the-manager-does-on-its-own) describes.
 
-The content never downloads whole. The content manager reads the encrypted index of each shard it needs, and then only the records of the assets that the app needs, by byte range from `app/`. So a page of a game of many gigabytes starts after a download of a few megabytes, once its [delivery rules](loading.md#delivery) let most of the content come later, since every asset without a rule is required. The required content comes down while the update screen shows, the prefetched content follows in the background, and on-demand assets come when the app loads them, exactly as on the other platforms. WebGPU and WebGL2 share the same release and the same store, since only the runtime differs.
+The content never downloads whole. The content manager reads the encrypted index of each shard it needs, and then only the records of the assets that the app needs, by byte range from `app/`. So a page of a game of many gigabytes starts after a download of a few megabytes, once its [delivery rules](loading.md#delivery) let most of the content come later, since every asset without a rule is required. The required content comes down while the loading page still shows its bar, which counts it from the first byte on, the prefetched content follows in the background, and on-demand assets come when the app loads them, exactly as on the other platforms. WebGPU and WebGL2 share the same release and the same store. When a page [loses WebGPU for good](../graphics/rhi.md#another-graphics-api), the app starts again on WebGL2 and brings the code of that language, like content that a device lacks.
 
 ### The content store of the browser
 

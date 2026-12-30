@@ -57,6 +57,7 @@ haylen::io::PackageReader::Waiting::Waiting(const std::string &, std::uint64_t) 
 haylen::io::PackageReader::Waiting::getOffset() -> std::uint64_t const
 haylen::io::PackageReader::getSize() -> std::uint64_t const
 haylen::io::PackageReader::getSize() -> std::uint64_t const required
+haylen::io::PackageReader::isRangeWaiting(std::uint64_t, std::uint64_t) -> bool
 haylen::io::PackageReader::isWaiting(std::uint64_t) -> bool
 haylen::io::PackageReader::kReadyBytes field const std::uint64_t
 haylen::io::PackageReader::kReadyBytes field const std::uint64_t default std :: uint64_t { 64 } * 1024

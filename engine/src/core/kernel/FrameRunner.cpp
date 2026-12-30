@@ -274,11 +274,7 @@ void FrameRunner::renderViews() {
 }
 
 bool FrameRunner::checkFrameComplete() const {
-    if (state.errorScreen || state.applicationPending) {
-        return true;
-    }
-
-    return !state.frames.isIncomplete();
+    return state.errorScreen || !state.frames.isIncomplete();
 }
 
 void FrameRunner::requestRedraw() noexcept {

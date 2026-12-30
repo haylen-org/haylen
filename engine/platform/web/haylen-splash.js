@@ -95,8 +95,9 @@ class HaylenSplash {
         }
     }
 
-    // Fades the splash out over the seconds of the fade out of `haylen.json`.
+    // Fades the splash out over the seconds of the fade out of `haylen.json`, with a bar that tells that the start is over, also when the browser already held a part of it.
     hide(fadeOut) {
+        this.progress({ loaded: 1, total: 1 });
         this.splash.style.transitionDuration = fadeOut + "s";
         this.splash.classList.add("hidden");
     }
@@ -136,11 +137,11 @@ class HaylenSplash {
         }
     }
 
-    // Follows the runtime through the callbacks of `Module.haylen`: its downloads, the end of the splash, the turn screen and the errors that keep the app from starting, which replace the bar, while the runtime shows the errors of an app that runs on its error screen. The runtime script that does not load or that the browser cannot run tells no callback, so the splash hears it from the page, by the absolute address of the script on a page that holds scripts of others too.
-    follow(haylen, script = null) {
+    // Follows the runtime through the callbacks of `Module.haylen`: its downloads, which go on from what the page itself downloaded in `before`, the end of the splash, the turn screen and the errors that keep the app from starting, which replace the bar, while the runtime shows the errors of an app that runs on its error screen, but for the loss of its graphics. The runtime script that does not load or that the browser cannot run tells no callback, so the splash hears it from the page, by the absolute address of the script on a page that holds scripts of others too.
+    follow(haylen, script = null, before = { loaded: 0, total: 0 }) {
         this.haylen = haylen;
         window.addEventListener("error", (event) => this.hearScript(event, script), true);
-        haylen.onLoadProgress = (progress) => this.progress(progress);
+        haylen.onLoadProgress = ({ loaded, total }) => this.progress({ loaded: before.loaded + loaded, total: total > 0 ? before.total + total : 0 });
         haylen.onStarted = () => {
             this.started = true;
         };
@@ -167,8 +168,14 @@ class HaylenSplash {
         }
     }
 
+    // The engine shows the errors of an app that runs on its error screen, while an app that lost its graphics for good has no screen left, so the splash comes back for it.
     failStart(error) {
         const traceback = error.traceback ? "\n\n" + error.traceback : "";
+        if (error.phase === "graphics") {
+            this.fail("The graphics of this page stopped and did not start again. Try again, or start the browser again if that does not help.", error.message);
+            return;
+        }
+
         if (this.started) {
             console.error(error.message + traceback);
             return;

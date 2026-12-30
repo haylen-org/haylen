@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/UserDataClient.hpp"
@@ -41,7 +42,7 @@ EM_JS(void, haylen_js_resize_canvas, (int width, int height, int drawableWidth),
 });
 
 EM_JS(void, haylen_js_end_splash, (float fadeOut), {
-    Module.haylenRuntime.page.reportSplashEnded(fadeOut);
+    Module.haylenRuntime.endSplash(fadeOut);
 });
 
 EM_JS(void, haylen_js_set_fullscreen, (double id, int value, const char* display), {
@@ -88,6 +89,10 @@ EM_JS(char*, haylen_js_clipboard, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.clipboardText());
 });
 
+EM_JS(int, haylen_js_ready_canvas, (const char* api), {
+    return Module.haylenRuntime.page.readyCanvas(UTF8ToString(api)) ? 1 : 0;
+});
+
 EM_JS(char*, haylen_js_canvas_selector, (), {
     return stringToNewUTF8(Module.haylenRuntime.page.canvasSelector());
 });
@@ -99,6 +104,10 @@ Page::Page(std::function<void(bool raw)> listener) : rawMouseListener(std::move(
 
 bool Page::isFullscreen() noexcept {
     return haylen_js_fullscreen() != 0;
+}
+
+bool Page::readyCanvas(gpu::Api api) {
+    return haylen_js_ready_canvas(std::string(core::EnumNames<gpu::Api>::name(api)).c_str()) != 0;
 }
 
 std::uint64_t Page::takeFrameAge() noexcept {

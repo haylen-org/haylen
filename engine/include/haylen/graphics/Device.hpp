@@ -502,6 +502,15 @@ class Device final {
     };
     [[nodiscard]] GraphicsRestored describeRestored() const;
 
+    // The app hears it once another GPU, another graphics API or the same GPU with other capabilities took the place of a lost device, for which the objects of the app were not made. The app starts again right after its listeners ran, so they save the place of the person, and `api` is the graphics API that it starts on.
+    struct GraphicsChanged {
+        gpu::Api api = gpu::Api::None;
+
+        static void describe(core::TypeBuilder<GraphicsChanged>& type) {
+            type.name("GraphicsChanged").category(core::TypeDescriptor::Category::Event).field<&GraphicsChanged::api>("api");
+        }
+    };
+
     // Wraps an object that a renderer made or imported on the GPU device by itself in its owner, which hands it to the graveyard of the device when it goes, so the device destroys it once no frame in flight uses it.
     template <typename Handle> [[nodiscard]] GpuObject<Handle> own(Handle handle) const noexcept;
 

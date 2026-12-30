@@ -167,7 +167,7 @@ Catalog Manifest::decryptCatalog(const KeyRing& keys) const {
 void Manifest::checkFiles(const Catalog& catalog) const {
     for (std::uint64_t index = 0; index < catalog.getFileCount(); ++index) {
         const Catalog::File file = catalog.getFile(index);
-        if (!belongsToDomain(file.path, envelope.domain) || (envelope.domain == Domain::App && file.delivery != Delivery::Required)) {
+        if (!belongsToDomain(file.path, envelope.domain) || (envelope.domain == Domain::App && file.delivery != Delivery::Required && !io::Path::isInside(file.path, io::Path::kShadersFolder))) {
             throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
         }
 

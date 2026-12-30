@@ -908,6 +908,37 @@ TEST_F(ShaderTest, CopiesTheChunksOfTheLanguagesThatStay) {
     EXPECT_THROW(static_cast<void>(graphics::ShaderPackageWriter::strip(*full, every, std::vector{test::ShaderPackages::kPort})), std::invalid_argument);
 }
 
+// The parts of a package that a language alone reads lie together, so a device plays with its own part and with what several share, whatever stands in the place of the others.
+TEST_F(ShaderTest, NamesTheBytesThatEachLanguageReadsAlone) {
+    const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "water3d.shader");
+    const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
+    const std::vector<graphics::ShaderPackage::Range>& ranges = full->getRanges();
+    std::uint64_t end = 0;
+    for (const graphics::ShaderPackage::Range& range : ranges) {
+        EXPECT_EQ(range.offset, end);
+        end += range.size;
+    }
+
+    EXPECT_EQ(end, bytes.size());
+    EXPECT_FALSE(ranges.front().target) << "Every device reads the index.";
+    EXPECT_LE(ranges.size(), 2 * full->getTargets().size() + 1);
+    for (const std::uint8_t target : full->getTargets()) {
+        std::vector<std::uint8_t> partial = bytes;
+        for (const graphics::ShaderPackage::Range& range : ranges) {
+            if (range.target && *range.target != target) {
+                std::fill_n(partial.begin() + static_cast<std::ptrdiff_t>(range.offset), static_cast<std::ptrdiff_t>(range.size), std::uint8_t{0});
+            }
+        }
+
+        const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(partial);
+        for (std::size_t source = 0; source < full->getSources().size(); ++source) {
+            if (full->getSources()[source].target == target) {
+                EXPECT_TRUE(std::ranges::equal(read->getSource(source).code, full->getSource(source).code)) << source;
+            }
+        }
+    }
+}
+
 // Leaving one program out decodes only the chunk that held its code beside the code of others, and copies every other chunk.
 TEST_F(ShaderTest, CompressesOnlyTheChunksThatLoseAProgram) {
     const Contents contents = test::ShaderPackages::withStages(64);

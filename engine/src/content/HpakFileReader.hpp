@@ -27,6 +27,7 @@ class HpakFileReader final : public io::PackageReader {
     }
     [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) override;
     [[nodiscard]] bool isWaiting(std::uint64_t offset) noexcept override;
+    [[nodiscard]] bool isRangeWaiting(std::uint64_t offset, std::uint64_t length) noexcept override;
 
   private:
     // Asks for the chunks from the offset to the end that the device lacks, and returns whether any of them is on its way.

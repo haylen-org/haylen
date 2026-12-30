@@ -17,7 +17,7 @@
 
 namespace haylen::content {
 
-Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings) : release(std::move(releasePackage)), jobs(jobSystem), transport(contentTransport), downloader(recordDownloader), settings(contentSettings) {
+Updater::Updater(std::shared_ptr<ReleasePackage> releasePackage, core::JobSystem& jobSystem, Transport& contentTransport, Downloader& recordDownloader, const core::AppConfig::Content& contentSettings, gpu::Language deviceLanguage) : release(std::move(releasePackage)), jobs(jobSystem), transport(contentTransport), downloader(recordDownloader), settings(contentSettings), language(deviceLanguage) {
     answers->jobs = &jobs;
     if (settings.updates) {
         baseUrl = settings.updates->baseUrl;
@@ -40,7 +40,7 @@ std::string Updater::locate(const ShardReference& pack) const {
     return baseUrl + PublicationLayout::getPackPath(pack);
 }
 
-std::vector<Catalog::Chunk> Updater::getChunks(const Catalog& catalog, Delivery delivery, const core::AppConfig::Content& rules) {
+std::vector<Catalog::Chunk> Updater::getChunks(const Catalog& catalog, Delivery delivery, const core::AppConfig::Content& rules, gpu::Language language) {
     std::vector<Catalog::Chunk> chunks;
     std::unordered_set<std::uint64_t> listed;
     for (std::uint64_t index = 0; index < catalog.getFileCount(); ++index) {
@@ -50,9 +50,10 @@ std::vector<Catalog::Chunk> Updater::getChunks(const Catalog& catalog, Delivery 
         }
 
         for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
-            const std::uint64_t chunk = catalog.getPart(part).chunk;
-            if (listed.insert(chunk).second) {
-                chunks.push_back(catalog.getChunk(chunk));
+            const std::uint64_t position = catalog.getPart(part).chunk;
+            const Catalog::Chunk chunk = catalog.getChunk(position);
+            if (chunk.isFor(language) && listed.insert(position).second) {
+                chunks.push_back(chunk);
             }
         }
     }
@@ -131,7 +132,7 @@ void Updater::check(Found done) {
 void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, Found done) {
     // Verifying, decrypting and measuring the offer runs on the task pool, which also opens the shard files the measure looks into.
     // clang-format off
-    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), releasePackage = release, channelName = channel, rules = settings, generation, manifest, bytes = std::move(bytes), keyRequested, started = cancels, done = std::move(done)]() mutable {
+    jobs.schedule([this, &pool = jobs, owner = lifetime.getLifetime(), releasePackage = release, channelName = channel, rules = settings, shaderLanguage = language, generation, manifest, bytes = std::move(bytes), keyRequested, started = cancels, done = std::move(done)]() mutable {
         // The files of the release that the measure opens can fail to read, such as a pack folder that went away.
         core::Result<std::optional<UpdateOffer>, Error> read{std::nullopt};
         try {
@@ -142,7 +143,7 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
                 throw Error(Error::Code::CorruptManifest, "The manifest \"" + manifest.toHex() + "\" is not the one its channel names.");
             }
 
-            const std::vector<Catalog::Chunk> required = getChunks(*offer.content->catalog, Delivery::Required, rules);
+            const std::vector<Catalog::Chunk> required = getChunks(*offer.content->catalog, Delivery::Required, rules, shaderLanguage);
             offer.missing = Downloader::findMissing(*offer.content->shards, required);
             offer.downloadBytes = Downloader::measure(offer.missing, *releasePackage->getStore());
 
@@ -366,6 +367,7 @@ void Updater::collect(std::function<void(core::Result<Collection, Error> collect
 LocalStore::Retained Updater::retain(const ReleasePackage& releasePackage, const StoreState& state) {
     LocalStore::Retained retained;
     retain(*releasePackage.getBundledContent(), retained);
+    retain(*releasePackage.getApp(), retained);
 
     for (const Digest& id : {state.active, state.previous, state.pending}) {
         if (id.isZero()) {

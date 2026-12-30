@@ -183,6 +183,10 @@ haylen::graphics::Device::Follower::released field std::function<void (gpu::Devi
 haylen::graphics::Device::Follower::released field std::function<void (gpu::Device &)> default { }
 haylen::graphics::Device::Follower::restored field std::function<void (gpu::Device &)>
 haylen::graphics::Device::Follower::restored field std::function<void (gpu::Device &)> default { }
+haylen::graphics::Device::GraphicsChanged class
+haylen::graphics::Device::GraphicsChanged::api field gpu::Api
+haylen::graphics::Device::GraphicsChanged::api field gpu::Api default gpu :: Api :: None
+haylen::graphics::Device::GraphicsChanged::describe(core::TypeBuilder<GraphicsChanged> &) -> void static
 haylen::graphics::Device::GraphicsRestored class
 haylen::graphics::Device::GraphicsRestored::buffers field std::vector<Buffer>
 haylen::graphics::Device::GraphicsRestored::describe(core::TypeBuilder<GraphicsRestored> &) -> void static
@@ -1480,6 +1484,7 @@ haylen::graphics::Shader::UniformType::Vec2 value
 haylen::graphics::Shader::UniformType::Vec3 value
 haylen::graphics::Shader::UniformType::Vec4 value
 haylen::graphics::Shader::checkCode() -> void const
+haylen::graphics::Shader::checkCode(Device &) -> void const
 haylen::graphics::Shader::findAttribute(Device &, std::string_view, std::string_view) -> std::optional<int> const
 haylen::graphics::Shader::findPipeline(std::uint64_t) -> gpu::Device::Pipeline const
 haylen::graphics::Shader::findProperty(std::string_view) -> const Property * const
@@ -1511,6 +1516,7 @@ haylen::graphics::Shader::hasProgram(std::string_view) -> bool const
 haylen::graphics::Shader::isProgramReady(Device &, std::string_view) -> bool const
 haylen::graphics::Shader::isValid() -> bool const
 haylen::graphics::Shader::isWaiting() -> bool const
+haylen::graphics::Shader::isWaiting(Device &) -> bool const
 haylen::graphics::Shader::keepPipeline(std::uint64_t, GpuObject<gpu::Device::Pipeline>) -> gpu::Device::Pipeline const
 haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static
 haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static default 2 { }

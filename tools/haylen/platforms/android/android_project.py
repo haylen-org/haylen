@@ -81,7 +81,7 @@ class AndroidProject:
         bootstrap = releases.bootstrap_source(product.app, AndroidPlatform.RELEASE_PROFILE)
         kept: tuple[str, ...] = ()
         if ProtectedRelease.size(release.shipped) > AndroidAssetPacks.BASE_RELEASE_LIMIT:
-            kept = releases.app_files(source, release)
+            kept = releases.start(source, release).files
             context.terminal.info("The protected release is larger than the share of the base module of Google Play that the app leaves it, so its content shards go into install-time asset packs.")
         return AndroidProject.Release(release, bootstrap, kept)
 

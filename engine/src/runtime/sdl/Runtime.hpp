@@ -103,6 +103,8 @@ class Runtime final {
         std::function<void()> raiseWindow{};
         // Puts a new Metal layer in the place of the one that the window draws into and returns it, for the device that replaces a lost one, on Apple platforms, or returns null while that layer still offers drawables.
         std::function<void*(SDL_MetalView view)> renewMetalLayer{};
+        // Readies what the window opens in for a graphics API, once the window before it closed, such as the canvas of a page, which gives the context of one graphics API alone.
+        std::function<void(gpu::Api api)> readyWindow{};
     };
 
     // Plays the command line with the parts of the platform that the layer of the process holds until the window closes, once the entry of the platform started the process with the layer among the capabilities of its runtime, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.

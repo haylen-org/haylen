@@ -9,7 +9,11 @@
 #include <utility>
 
 #include "content/ReleasePackage.hpp"
+#include "content/format/Catalog.hpp"
 #include "content/format/ManifestWriter.hpp"
+#include "graphics/ShaderPackage.hpp"
+#include "haylen/gpu/Language.hpp"
+#include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::content {
@@ -69,6 +73,12 @@ ReleaseBuilder::Domain ReleaseBuilder::buildRelease(const io::Package& app, cons
     std::unique_ptr<io::MemoryPackage> compiled;
     if (domain == Manifest::Domain::App) {
         compiled = compileModules(app, compiler, options.compiledCode, inputs);
+        for (ContentBuilder::Input& input : inputs) {
+            if (!input.sections.empty() && io::Path::isInside(input.path, io::Path::kShadersFolder) && !options.startShaders.contains(input.path)) {
+                input.delivery = Delivery::OnDemand;
+            }
+        }
+
         envelope.moduleAbi = compiler.getAbi();
     }
 
@@ -168,18 +178,41 @@ std::vector<ContentBuilder::Input> ReleaseBuilder::listFiles(const io::Package& 
             continue;
         }
 
+        std::vector<ContentBuilder::Section> sections = findSections(app, path);
         if (domain == Manifest::Domain::App) {
-            inputs.push_back({.path = std::move(path)});
+            inputs.push_back({.path = std::move(path), .sections = std::move(sections)});
             continue;
         }
 
         const std::string asset = io::Path::findAsset(path);
         const Delivery delivery = config.content.getDelivery(asset);
         std::string pack(config.content.getPack(asset));
-        inputs.push_back({.path = std::move(path), .delivery = delivery, .pack = std::move(pack)});
+        inputs.push_back({.path = std::move(path), .delivery = delivery, .pack = std::move(pack), .sections = std::move(sections)});
     }
 
     return inputs;
+}
+
+std::vector<ContentBuilder::Section> ReleaseBuilder::findSections(const io::Package& app, const std::string& path) {
+    if (!path.ends_with(Catalog::kShaderSuffix)) {
+        return {};
+    }
+
+    std::vector<ContentBuilder::Section> sections;
+    std::set<std::uint8_t> targets;
+    try {
+        const std::shared_ptr<const graphics::ShaderPackage> package = graphics::ShaderPackage::open(app.openReader(path));
+        for (const graphics::ShaderPackage::Range& range : package->getRanges()) {
+            sections.push_back({.offset = range.offset, .language = range.target ? static_cast<gpu::Language>(*range.target + 1U) : gpu::Language::None});
+            if (range.target) {
+                targets.insert(*range.target);
+            }
+        }
+    } catch (const graphics::ShaderPackageError& error) {
+        throw graphics::ShaderPackageError(error.getProblem(), path);
+    }
+
+    return targets.size() > 1 ? sections : std::vector<ContentBuilder::Section>{};
 }
 
 void ReleaseBuilder::keepShard(const std::filesystem::path& source, const std::filesystem::path& output, const ShardReference& shard) {

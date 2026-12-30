@@ -1,6 +1,6 @@
 {
-  "version": 620,
-  "digest": "b17dd16a59fdb7ecb3e764866b1d979f08d08b5624eea82d83c88d5987ab14de",
+  "version": 621,
+  "digest": "35eb2031cf58c7860510462febf43ba80e1eaec8647c98e7a25b56dd5cf8f2e9",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -3698,6 +3698,9 @@
     ],
     "haylen.platform.Sockets": [
       "connect"
+    ],
+    "haylen.platform.StartScreen": [
+      "showProgress"
     ],
     "haylen.platform.Streams": [
       "openVideo",

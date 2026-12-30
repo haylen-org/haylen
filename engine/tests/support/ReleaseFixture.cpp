@@ -48,10 +48,10 @@ void ReleaseFixture::build(const std::map<std::string, std::string>& files, std:
     build(io::MemoryPackage("source", std::move(contents), "https://example.com/apps/release"), shardTarget);
 }
 
-void ReleaseFixture::build(const io::Package& source, std::uint64_t shardTarget) {
+void ReleaseFixture::build(const io::Package& source, std::uint64_t shardTarget, std::set<std::string, std::less<>> startShaders) {
     const std::optional<std::filesystem::path> earlier = builds > 0 ? std::optional(folder) : std::nullopt;
     folder = directory.getPath() / ("release-" + std::to_string(++builds));
-    result = makeBuilder().build(source, *compiler, folder, earlier, {.profile = std::string(kProfile), .appBuild = kAppBuild, .shardTarget = shardTarget});
+    result = makeBuilder().build(source, *compiler, folder, earlier, {.profile = std::string(kProfile), .appBuild = kAppBuild, .shardTarget = shardTarget, .startShaders = std::move(startShaders)});
 }
 
 std::shared_ptr<const io::Package> ReleaseFixture::getFiles() const {

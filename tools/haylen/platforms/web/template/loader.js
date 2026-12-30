@@ -158,6 +158,10 @@ class HaylenLoader {
         this.files = new HaylenSiteFiles((slow) => this.splash.tell(slow ? HaylenLoader.kSlow : ""));
         this.address = new URLSearchParams(location.search);
         this.config = null;
+        // What the page downloaded itself, which the bar goes on from once the runtime downloads the content that the app needs before it starts.
+        this.downloaded = { loaded: 0, total: 0 };
+        // The bytes of that content, which depend on the graphics API that the page opens.
+        this.contentBytes = 0;
     }
 
     async load() {
@@ -175,6 +179,8 @@ class HaylenLoader {
             return;
         }
 
+        // Until the page knows its graphics API, the bar counts the larger content, so it only ever goes ahead.
+        this.contentBytes = Math.max(0, ...Object.values(this.config.release?.content ?? {}));
         document.title = this.config.name;
         this.followTheme();
 
@@ -203,7 +209,7 @@ class HaylenLoader {
 
         // The page shows the error screen of the runtime once the app runs, so only failures before that replace the splash, which fades out once the runtime ends it.
         try {
-            this.splash.follow(Module.haylen, new URL(this.addressOf(this.runtimeScript()), document.baseURI).href);
+            this.splash.follow(Module.haylen, new URL(this.addressOf(this.runtimeScript()), document.baseURI).href, this.downloaded);
             await graphics;
             await this.startRuntime(await downloads);
         } catch (error) {
@@ -288,6 +294,11 @@ class HaylenLoader {
         if (requested) {
             Module.haylen.graphicsApi = requested;
         }
+
+        const content = this.config.release?.content;
+        if (content !== undefined) {
+            this.contentBytes = content[adapter === null || requested === "webGl2" ? "webGl2" : "webGpu"];
+        }
     }
 
     // Downloads one file, counting what arrived into `received` at its place, and takes the length of the actual bytes as its total when the server tells it.
@@ -301,12 +312,14 @@ class HaylenLoader {
         };
         const receive = (chunk) => {
             received[index] += chunk.length;
-            this.splash.progress({ loaded: received.reduce((sum, size) => sum + size, 0), total: totals.reduce((sum, size) => sum + size, 0) });
+            this.downloaded.loaded = received.reduce((sum, size) => sum + size, 0);
+            this.downloaded.total = totals.reduce((sum, size) => sum + size, 0);
+            this.splash.progress({ loaded: this.downloaded.loaded, total: this.downloaded.total + this.contentBytes });
         };
         return this.files.download(url, { begin, receive, read, priority: "low" });
     }
 
-    // Downloads every file while one bar shows the progress of all of them. Compressed responses report their compressed length, so the sizes of `config.json` give the total whenever the length of the actual bytes is unknown.
+    // Downloads every file while one bar shows the progress of all of them and of the content that the runtime brings after them. Compressed responses report their compressed length, so the sizes of `config.json` give the total whenever the length of the actual bytes is unknown.
     downloadAll(files) {
         const received = new Array(files.length).fill(0);
         const totals = files.map((file) => file.size || 0);

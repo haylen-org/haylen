@@ -358,11 +358,21 @@ class ShaderPackage final {
     // Lets go of every decoded chunk and dictionary, once the programs that need them were made, which decode again when a source asks for them.
     void letGo() const noexcept;
 
-    // Whether the chunks of code are still on their way, such as those of a file of the network, and starts bringing them. The chunks of a file whose bytes are always there never are.
-    [[nodiscard]] bool isWaiting() const noexcept;
+    // Bytes of the file that follow each other and that only the code of one target needs, or no target for those that several need, such as the header with the index.
+    struct Range {
+        std::uint64_t offset = 0;
+        std::uint64_t size = 0;
+        std::optional<std::uint8_t> target{};
+    };
 
-    // Reads the first byte of the chunks, which throws the reason when they could not come.
-    void checkCode() const;
+    // The whole file as ranges in their order, so a package that travels in parts carries each target apart.
+    [[nodiscard]] const std::vector<Range>& getRanges() const;
+
+    // Whether the chunks of code of the target, or of every target without one, are still on their way, such as those of a file of the network, and starts bringing them. The chunks of a file whose bytes are always there never are.
+    [[nodiscard]] bool isWaiting(std::optional<std::uint8_t> target = std::nullopt) const;
+
+    // Reads the start of the code of the target, or of the chunks without one, which throws the reason when they could not come.
+    void checkCode(std::optional<std::uint8_t> target = std::nullopt) const;
 
     // The names of the features that a key holds, in the order of the features.
     [[nodiscard]] std::vector<std::string_view> getFeatureNames(std::uint64_t key) const;
@@ -420,6 +430,7 @@ class ShaderPackage final {
     [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> keepChunk(const Part& part, std::shared_ptr<const std::vector<std::byte>> bytes) const;
     [[nodiscard]] static Part readPart(Cursor& index, std::uint64_t area, std::size_t limit);
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
+    [[nodiscard]] std::vector<Range> findRanges() const;
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static std::uint32_t readCount(Cursor& index, std::size_t entrySize);
@@ -468,6 +479,9 @@ class ShaderPackage final {
     mutable std::vector<Decoded> decoded;
     mutable std::size_t decodedBytes = 0;
     mutable std::size_t decodedChunks = 0;
+
+    // The ranges of the file, empty until something asks for them.
+    mutable std::vector<Range> ranges;
 };
 
 } // namespace haylen::graphics

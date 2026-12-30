@@ -63,7 +63,7 @@ std::vector<std::uint8_t> CatalogWriter::write() const {
 
     for (const auto& [storedId, chunk] : chunks) {
         writer.writeDigest(chunk.storedId).writeDigest(chunk.contentId).write(chunk.plainSize).write(chunk.encodedSize);
-        writer.write(chunk.shard).write(static_cast<std::uint8_t>(chunk.codec)).write(chunk.profile).writeZeros(sizeof(std::uint16_t));
+        writer.write(chunk.shard).write(static_cast<std::uint8_t>(chunk.codec)).write(chunk.profile).write(static_cast<std::uint8_t>(chunk.language)).writeZeros(sizeof(std::uint8_t));
     }
 
     for (const auto& [path, file] : files) {

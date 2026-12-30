@@ -36,7 +36,8 @@ std::unique_ptr<io::PackageReader> HpakPackage::openReader(std::string_view path
 
 bool HpakPackage::isKept(const Catalog::File& file) const {
     for (std::uint64_t part = file.firstPart; part < file.firstPart + file.partCount; ++part) {
-        if (!shards->keepsChunk(catalog->getChunk(catalog->getPart(part).chunk))) {
+        const Catalog::Chunk chunk = catalog->getChunk(catalog->getPart(part).chunk);
+        if (chunk.language == gpu::Language::None && !shards->keepsChunk(chunk)) {
             return false;
         }
     }

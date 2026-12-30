@@ -5,6 +5,7 @@
 #include <system_error>
 
 #include "content/ReleasePackage.hpp"
+#include "content/format/ChunkRecord.hpp"
 #include "haylen/io/Path.hpp"
 
 namespace haylen::tools::content {
@@ -28,9 +29,20 @@ ReleaseStager::Layout ReleaseStager::plan(const std::filesystem::path& release, 
     }
 
     Layout layout{.shipped = {std::string(haylen::content::ReleasePackage::kAppManifestFile), std::string(haylen::content::ReleasePackage::kContentManifestFile)}};
-    for (const haylen::content::ShardReference& shard : report.app.envelope.shards) {
-        layout.shipped.push_back(shard.getFileName());
+    // A page lacks only the shards of the app domain that the devices of one shader language alone read.
+    std::set<std::uint32_t> shippedApp;
+    for (const auto& [storedId, chunk] : report.app.chunks) {
+        if (content != Content::None || chunk.language == gpu::Language::None) {
+            shippedApp.insert(chunk.shard);
+        }
     }
+
+    for (const std::uint32_t shard : shippedApp) {
+        layout.shipped.push_back(report.app.envelope.shards[shard].getFileName());
+    }
+
+    measureStart(report.app, shippedApp, layout.start);
+    measureStart(report.content, required, layout.start);
 
     const std::vector<haylen::content::ShardReference>& shards = report.content.envelope.shards;
     for (std::uint32_t index = 0; index < shards.size(); ++index) {
@@ -47,6 +59,24 @@ ReleaseStager::Layout ReleaseStager::plan(const std::filesystem::path& release, 
     }
 
     return layout;
+}
+
+void ReleaseStager::measureStart(const ReleaseInspector::Domain& domain, const std::set<std::uint32_t>& shipped, Start& start) const {
+    std::set<haylen::content::Digest> counted;
+    for (const ReleaseInspector::File& file : domain.files) {
+        if (file.delivery != haylen::content::Delivery::Required || !settings.getPack(io::Path::findAsset(file.path)).empty()) {
+            continue;
+        }
+
+        for (const ReleaseInspector::Chunk& chunk : file.chunks) {
+            if (shipped.contains(chunk.shard) || !counted.insert(chunk.storedId).second) {
+                continue;
+            }
+
+            const std::uint64_t bytes = haylen::content::ChunkRecord::kHeaderSize + chunk.encodedSize;
+            (chunk.language == gpu::Language::None ? start.bytes : start.languages[chunk.language]) += bytes;
+        }
+    }
 }
 
 ReleaseStager::Layout ReleaseStager::stage(const std::filesystem::path& release, const std::filesystem::path& shipped, const std::optional<std::filesystem::path>& deferred, const std::optional<std::filesystem::path>& packs, Content content) const {

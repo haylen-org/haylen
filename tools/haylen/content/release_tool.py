@@ -10,6 +10,7 @@ from haylen.content.package_assets import PackageAssets
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
+from haylen.content.release_start import ReleaseStart
 from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.core.folders import Folders
@@ -163,14 +164,14 @@ class ReleaseTool:
             return ProtectedRelease(profile, release, release, MappingProxyType({}))
         return ProtectedRelease(profile, release, shipped, ReleaseTool.pack_folders(root / f"{profile}.packs"))
 
-    def app_files(self, source: ReleasePackage, release: ProtectedRelease) -> tuple[str, ...]:
-        """The names of the files of a release that its app domain needs to start, the manifests and the shards of the code of the app, which the content tool finds in the manifests."""
+    def start(self, source: ReleasePackage, release: ProtectedRelease) -> ReleaseStart:
+        """What a page downloads of a release before the app starts, which the content tool finds in the manifests."""
         boot = ReleaseTool.root(source.app) / "app-files"
         Folders.remove(boot)
-        self.tool.run(["stage", release.folder, "--keys", self.keys(source.app), "--output", boot, "--app-only"])
-        names = tuple(sorted(path.name for path in boot.iterdir()))
+        package = ReleaseTool.staged(source.app, ReleaseTool.release_name(source, release.profile))
+        staged = json.loads(self.tool.capture(["stage", release.folder, "--keys", self.keys(source.app), "--output", boot, "--app", package, "--app-only", "--json"]))
         Folders.remove(boot)
-        return names
+        return ReleaseStart(tuple(sorted(staged["shipped"])), staged["start"]["bytes"], staged["start"]["languages"])
 
     def bootstrap_source(self, app: AppManifest, profile: str) -> bytes:
         """Returns the source of the bootstrap that the release build of an app compiles in, with its identity, its build, its public signing key and its content keys sealed. It is the same for the same keys, so a generated tree writes it only when the keys change, with `BOOTSTRAP_MODE`."""

@@ -51,10 +51,14 @@ std::size_t HpakFileReader::read(std::uint64_t offset, std::span<std::uint8_t> t
     return count;
 }
 
-// A shard that does not open answers false, so the read that follows throws why.
 bool HpakFileReader::isWaiting(std::uint64_t offset) noexcept {
+    return isRangeWaiting(offset, kReadyBytes);
+}
+
+// A shard that does not open answers false, so the read that follows throws why.
+bool HpakFileReader::isRangeWaiting(std::uint64_t offset, std::uint64_t length) noexcept {
     try {
-        return offset < file.size && bringBack(offset, std::min(file.size, offset + kReadyBytes));
+        return offset < file.size && bringBack(offset, offset + std::min(length, file.size - offset));
     } catch (const std::exception&) {
         return false;
     }

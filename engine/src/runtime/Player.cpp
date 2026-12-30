@@ -311,6 +311,7 @@ void Player::replaceLostDevice() {
 void Player::restoreGraphics() {
     if (!engine->getGraphics().canRestore(*openedDevice)) {
         core::Log::warning("The app starts again, since the GPU that took the place of the lost one is another one, runs another graphics API or has other capabilities.");
+        engine->reportGraphicsChanged(openedDevice->getApi());
         restartApp();
         return;
     }
@@ -360,7 +361,9 @@ void Player::fail(std::string_view reason) {
     Player& runtime = getCurrent();
     runtime.close();
     core::Log::error("{}", reason);
-    reportFailure(core::AppError(std::string(reason)).toJson());
+    core::Json report = core::AppError(std::string(reason)).toJson();
+    report["phase"] = "graphics";
+    reportFailure(report);
     runtime.closeAfterFailure();
 }
 

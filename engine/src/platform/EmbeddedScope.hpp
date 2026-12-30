@@ -22,7 +22,7 @@ class EmbeddedScope final {
     static void provide(core::ServiceRegistry& services, const core::Engine::Setup& setup);
 
   private:
-    static const std::array<std::string_view, 25> kWithheld;
+    static const std::array<std::string_view, 26> kWithheld;
 };
 
 } // namespace haylen::platform

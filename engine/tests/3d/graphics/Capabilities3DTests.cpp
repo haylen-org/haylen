@@ -17,6 +17,8 @@
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "support/EngineFixture.hpp"
@@ -150,7 +152,7 @@ TEST_F(Capabilities3DTest, DrawsTheViewsAsTheCapabilitiesTell) {
     }
 }
 
-// The renderer chooses its tier, its shadow atlas and its programs by the capabilities of the device, so an app whose device comes back with other ones starts again and draws by the new ones.
+// The renderer chooses its tier, its shadow atlas and its programs by the capabilities of the device, so an app whose device comes back with other ones hears it, starts again and draws by the new ones.
 TEST_F(Capabilities3DTest, DrawsByTheCapabilitiesOfTheDeviceThatReplacesALostOne) {
     bool weaker = false;
     // clang-format off
@@ -168,11 +170,15 @@ TEST_F(Capabilities3DTest, DrawsByTheCapabilitiesOfTheDeviceThatReplacesALostOne
     ASSERT_TRUE(fixture->readShaders3D());
     ASSERT_EQ(fixture->engine().getService<Renderer3D>().getCapabilities().tier, Tier3D::Modern);
 
+    int told = 0;
+    const core::LifetimeSource listener;
+    fixture->engine().getEvents().on<graphics::Device::GraphicsChanged>([&told](const graphics::Device::GraphicsChanged&, core::EventBus::Event&) { ++told; }, {.owner = listener.getLifetime()});
     weaker = true;
     dynamic_cast<gpu::NullDevice&>(fixture->engine().getGraphics().getGpu()).lose();
     fixture->frames(2);
     ASSERT_TRUE(fixture->readShaders3D());
     EXPECT_EQ(fixture->engine().getService<Renderer3D>().getCapabilities().tier, Tier3D::Portable);
+    EXPECT_EQ(told, 1);
 
     test::FeatureViews3D views(*fixture);
     for (const std::string& disagreement : views.findDisagreements()) {

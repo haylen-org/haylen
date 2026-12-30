@@ -52,8 +52,11 @@ class ContentPlugin final : public core::Plugin {
         ContentManager& manager;
     };
 
-    // Whether the update screen shows the progress of the content that the start of the app waits for.
+    // Whether a screen shows the progress of the content that the start of the app waits for.
     [[nodiscard]] bool isMoving() const;
+
+    // Hands the progress to the screen of the platform that still covers the app, unless a plugin brings an update screen of its own, and answers whether it shows there.
+    [[nodiscard]] bool showOnStartScreen(const ContentManager& manager) const;
 
     // The progress that the screen of a plugin receives, from the content manager.
     [[nodiscard]] static UpdateScreenClient::Progress describe(core::Engine& engine, const std::string& status);
@@ -63,8 +66,13 @@ class ContentPlugin final : public core::Plugin {
     HaylenObject inputObject{};
     HaylenObject viewportObject{};
     HaylenObject fontsObject{};
+    HaylenObject startScreenObject{};
     std::optional<ContractTransport> transport;
     std::unique_ptr<UpdateScreen> screen;
+
+    // Whether the screen of the platform shows the progress, which asks for the frames that move it.
+    bool covered = false;
+    bool appStarted = false;
     UpdateScreensService screens;
     DownloadsService downloads;
 };

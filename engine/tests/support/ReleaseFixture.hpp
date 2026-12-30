@@ -3,8 +3,10 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -31,7 +33,7 @@ class ReleaseFixture {
     // Builds releases with the modules that the compiler compiles.
     explicit ReleaseFixture(std::shared_ptr<const content::ModuleCompiler> moduleCompiler);
 
-    void build(const io::Package& source, std::uint64_t shardTarget = content::ContentBuilder::kDefaultShardTarget);
+    void build(const io::Package& source, std::uint64_t shardTarget = content::ContentBuilder::kDefaultShardTarget, std::set<std::string, std::less<>> startShaders = {});
     void build(const std::map<std::string, std::string>& files, std::uint64_t shardTarget = content::ContentBuilder::kDefaultShardTarget);
 
     [[nodiscard]] std::unique_ptr<io::Package> open(std::shared_ptr<const io::Package> files) const;

@@ -67,7 +67,12 @@ std::size_t PageShaderReader::readPart(std::uint64_t offset, std::span<std::uint
 }
 
 bool PageShaderReader::isWaiting(std::uint64_t offset) noexcept {
-    return std::min(entry.size, offset + kReadyBytes) > entry.headSize && PageShaderFiles::request(entry.file, entry.version) == PageShaderFiles::State::Waiting;
+    return isRangeWaiting(offset, kReadyBytes);
+}
+
+// One file holds the code of a package, so any byte past the head waits for all of it.
+bool PageShaderReader::isRangeWaiting(std::uint64_t offset, std::uint64_t length) noexcept {
+    return std::min(entry.size, offset + length) > entry.headSize && PageShaderFiles::request(entry.file, entry.version) == PageShaderFiles::State::Waiting;
 }
 
 } // namespace haylen::platform::web

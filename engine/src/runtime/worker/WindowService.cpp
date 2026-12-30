@@ -30,8 +30,15 @@ namespace haylen::platform::worker {
 
 WindowService::WindowService(std::shared_ptr<platform::web::Page> value) : page(std::move(value)) {}
 
+// The page hands the worker the canvas for another graphics API a moment later, until which the window stays closed and the runtime asks again.
 void WindowService::openFor(gpu::Api api) {
-    Runtime::find()->getWindow().open(Player::getOpeningConfig().window, api);
+    Window& window = Runtime::find()->getWindow();
+    if (!platform::web::Page::readyCanvas(api)) {
+        window.close();
+        return;
+    }
+
+    window.open(Player::getOpeningConfig().window, api);
 }
 
 gpu::Api WindowService::getApi() noexcept {
@@ -41,7 +48,7 @@ gpu::Api WindowService::getApi() noexcept {
 bool WindowService::hasArea() noexcept {
     Window& window = Runtime::find()->getWindow();
     window.refresh();
-    return window.getSurfaceSize().hasArea();
+    return Window::isOpen() && window.getSurfaceSize().hasArea();
 }
 
 GpuSurface WindowService::getSurface() {

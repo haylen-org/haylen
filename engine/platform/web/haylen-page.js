@@ -1842,12 +1842,21 @@ class HaylenAccessibilityMirror {
         // The window of an output closes long before the runtime ends, so the layer ends what follows its window itself.
         this.following = new AbortController();
         const { signal } = this.following;
-        const sizes = new this.host.window.ResizeObserver(place);
-        sizes.observe(canvas);
-        signal.addEventListener("abort", () => sizes.disconnect());
+        this.sizes = new this.host.window.ResizeObserver(place);
+        this.sizes.observe(canvas);
+        signal.addEventListener("abort", () => this.sizes.disconnect());
         this.host.window.addEventListener("resize", place, { signal });
         this.host.window.addEventListener("scroll", place, { capture: true, signal });
         return layer;
+    }
+
+    // The layer stays beside the canvas that takes the place of the one before.
+    followCanvas() {
+        if (this.layer !== null) {
+            this.sizes.disconnect();
+            this.sizes.observe(this.host.canvas());
+            this.place();
+        }
     }
 
     createNode(element) {
@@ -5167,6 +5176,12 @@ class HaylenNativeViews {
         return shown === undefined ? [] : [shown.layer, shown.regions];
     }
 
+    // The canvas of the page gives way to another one, whose graphics API may stack the views another way, so the next view lays a layer out anew.
+    leaveCanvas() {
+        this.windows.get(0)?.remove();
+        this.windows.delete(0);
+    }
+
     // The views of an output that closes fail, since their elements went with its window.
     closeWindow(output) {
         const closed = this.windows.get(output);
@@ -7302,6 +7317,13 @@ class HaylenWorkerBridge {
         this.readGamepads();
     }
 
+    // The worker draws through another graphics API, for which the page hands it a new canvas.
+    renewCanvas() {
+        this.page.renewCanvas();
+        const canvas = Module.canvas.transferControlToOffscreen();
+        this.post({ type: "canvas", canvas }, [canvas]);
+    }
+
     // Ends the worker with every request that waits for it, and the page side with it.
     release(ending, message) {
         this.ended = ending;
@@ -7473,7 +7495,7 @@ class HaylenWorkerBridge {
         };
         delete options.wasmModule;
         const packageBytes = HaylenWorkerBridge.bytesOf(options.packageData);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), handheld: page.isHandheld(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), audioSession: page.audioSession.state(), gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), followsLoadProgress: page.followsLoadProgress(), systemInfo: page.device.systemInfo(), handheld: page.isHandheld(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), audioSession: page.audioSession.state(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(page.runtimeFile("haylen-worker.js"));
         this.thread.onmessage = (event) => this.receive(event.data);
@@ -7514,6 +7536,9 @@ class HaylenPage {
         this.hostedInWorker = options.hosting === "worker";
         this.runtimeReady = false;
         this.waiting = [];
+        // The graphics API that the canvas holds a context of, and what follows the canvas, which moves along when another canvas takes its place.
+        this.canvasApi = null;
+        this.canvasFollowers = [];
         this.device = new HaylenDevice(this);
         this.payloads = new HaylenPayloads(this.hostedInWorker ? null : Module.VarnDataView);
         this.bridge = new HaylenBridge(this);
@@ -7636,15 +7661,58 @@ class HaylenPage {
         this.ending.signal.addEventListener("abort", work);
     }
 
-    // Listens until the runtime ends to what outlives it: the document, the window, the canvas or a part of the browser.
+    // Listens until the runtime ends to what outlives it: the document, the window, the canvas or a part of the browser. What listens to the canvas goes along to the one that takes its place.
     listen(target, type, listener, options = {}) {
-        target.addEventListener(type, listener, { ...options, signal: this.ending.signal });
+        const kept = { ...options, signal: this.ending.signal };
+        target.addEventListener(type, listener, kept);
+        if (target === Module.canvas) {
+            this.canvasFollowers.push({
+                leave: (canvas) => canvas.removeEventListener(type, listener, kept),
+                follow: (canvas) => canvas.addEventListener(type, listener, kept),
+            });
+        }
+    }
+
+    // A canvas that held the context of one graphics API gives none of another, so a window that opens for another one draws into a new canvas. Returns whether the canvas takes the graphics API now.
+    readyCanvas(api) {
+        if (this.canvasApi !== null && this.canvasApi !== api) {
+            this.renewCanvas();
+        }
+
+        this.canvasApi = api;
+        return true;
+    }
+
+    // Puts a new canvas in the place of the one that held the context of another graphics API, with its attributes and its style, everything that listens to it and the focus.
+    renewCanvas() {
+        const before = Module.canvas;
+        const canvas = before.cloneNode(false);
+        const focused = document.activeElement === before;
+        this.nativeViews.leaveCanvas();
+        for (const follower of this.canvasFollowers) {
+            follower.leave(before);
+        }
+
+        before.replaceWith(canvas);
+        Module.canvas = canvas;
+        for (const follower of this.canvasFollowers) {
+            follower.follow(canvas);
+        }
+
+        this.accessibility.followCanvas();
+        if (focused) {
+            canvas.focus({ preventScroll: true });
+        }
     }
 
     // Follows the size of an element of the page until the runtime ends.
     observeSize(element, changed, options = {}) {
         const observer = new ResizeObserver(changed);
         observer.observe(element, options);
+        if (element === Module.canvas) {
+            this.canvasFollowers.push({ leave: (canvas) => observer.unobserve(canvas), follow: (canvas) => observer.observe(canvas, options) });
+        }
+
         this.whenEnded(() => observer.disconnect());
         return observer;
     }
@@ -7765,6 +7833,11 @@ class HaylenPage {
     // The app ended, with the status that its quit named, 0 unless it named another.
     reportStopped(status) {
         this.notify("onStopped", { status });
+    }
+
+    // Whether the page shows the progress of what the start of the app downloads.
+    followsLoadProgress() {
+        return typeof this.options.onLoadProgress === "function";
     }
 
     // The splash of the page ends once the app drew its first frame and the splash of `haylen.json` lasted its duration, fading out over the seconds it gives.

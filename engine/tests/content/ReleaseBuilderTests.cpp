@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -17,12 +18,14 @@
 #include "content/format/Catalog.hpp"
 #include "haylen/content/Error.hpp"
 #include "haylen/content/ModuleCompiler.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/io/MemoryReader.hpp"
 #include "support/Failure.hpp"
 #include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -106,7 +109,8 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
         app.write(path, std::string(bytes.begin(), bytes.end()));
     }
 
-    app.write("haylen-shaders/mesh3d.shader", "shader package");
+    const std::vector<std::uint8_t> shader = test::ShaderPackages::write(test::ShaderPackages::small());
+    app.write("haylen-shaders/mesh3d.shader", std::string(shader.begin(), shader.end()));
     app.write("haylen-asset-ids.json", R"({"ids": {"config": "data/config.json"}})");
     app.write("plugins/unused/plugin.json", R"({"contract": 1, "id": "unused", "version": "1.0.0", "platforms": ["ios"]})");
     app.write("plugins/unused/source/init.lua", "return {}");
@@ -141,6 +145,31 @@ TEST_F(ReleaseBuilderTest, CompilesTheModulesWithItsCompiler) {
     Compatibility compatibility = fixture.getCompatibility();
     compatibility.moduleAbi = "marked-2";
     EXPECT_THROW(static_cast<void>(ReleasePackage::open(io::Package::openFolder(directory.getPath() / "compiled"), fixture.getKeys(), std::span(&trusted, 1), compatibility)), Error);
+}
+
+// The code of each shader language lies in shards of its own, so a page downloads its language alone, while the package reads back as it was.
+TEST_F(ReleaseBuilderTest, KeepsTheCodeOfEachShaderLanguageInShardsOfItsOwn) {
+    Files files = makeFiles();
+    const std::vector<std::uint8_t> shader = test::ShaderPackages::write(test::ShaderPackages::withStages(16));
+    files["content/shaders/sea.shader"] = shader;
+    static_cast<void>(build(io::MemoryPackage("source", files), "release"));
+    EXPECT_EQ(open("release")->read("content/shaders/sea.shader"), shader);
+
+    const ReleaseBuilder builder(fixture.getKeys(), fixture.getContentKey()->getId(), std::make_shared<const SigningKey>(test::ReleaseFixture::makeKey(101)));
+    const Catalog catalog = builder.readManifest(directory.getPath() / "release" / ReleasePackage::kContentManifestFile).decryptCatalog(*fixture.getKeys());
+    std::map<std::uint32_t, std::set<gpu::Language>> languages;
+    for (std::uint64_t index = 0; index < catalog.getChunkCount(); ++index) {
+        const Catalog::Chunk chunk = catalog.getChunk(index);
+        languages[chunk.shard].insert(chunk.language);
+    }
+
+    std::set<gpu::Language> found;
+    for (const auto& [shard, held] : languages) {
+        EXPECT_EQ(held.size(), 1U) << "The shard " << shard << " holds the code of several languages.";
+        found.insert(held.begin(), held.end());
+    }
+
+    EXPECT_EQ(found, (std::set{gpu::Language::None, gpu::Language::MetalMacos, gpu::Language::Glsl430}));
 }
 
 // The code that the compiler of a language runtime wrote under the source folder of the app reaches the release encrypted as it is, marked as compiled code, while the same suffix elsewhere stays data.

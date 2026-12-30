@@ -16764,6 +16764,15 @@ haylen.platform.Sockets struct Options
 haylen.platform.Sockets struct Options field connectTimeout f32
 haylen.platform.Sockets struct Options field noDelay bool
 haylen.platform.Sockets struct Options field security enum<Security>
+haylen.platform.StartScreen function showProgress on frame
+haylen.platform.StartScreen function showProgress on frame parameter 1 receivedBytes u64
+haylen.platform.StartScreen function showProgress on frame parameter 1 receivedBytes u64 required
+haylen.platform.StartScreen function showProgress on frame parameter 2 totalBytes u64
+haylen.platform.StartScreen function showProgress on frame parameter 2 totalBytes u64 required
+haylen.platform.StartScreen function showProgress on frame required
+haylen.platform.StartScreen function showProgress on frame returns bool
+haylen.platform.StartScreen function showProgress on frame returns bool required
+haylen.platform.StartScreen service singleton
 haylen.platform.Streams enum PixelFormat
 haylen.platform.Streams enum PixelFormat value bgra8
 haylen.platform.Streams enum PixelFormat value rgba8

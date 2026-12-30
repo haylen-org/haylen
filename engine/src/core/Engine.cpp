@@ -502,6 +502,12 @@ void Engine::restoreGraphics(std::unique_ptr<gpu::Device> device) {
     refillGraphics();
 }
 
+void Engine::reportGraphicsChanged(gpu::Api api) {
+    const EntryScope entry(*this, "event");
+    EngineState& current = *state;
+    runReporting([&current, api] { current.events.emit(graphics::Device::GraphicsChanged{.api = api}); });
+}
+
 void Engine::refillGraphics() {
     EngineState& current = *state;
     current.restoringGraphics = true;
@@ -1235,6 +1241,7 @@ void Engine::addEvents(TypeRegistry& types) {
     types.add<BackRequested>();
     types.add<PackageChanged>();
     types.add<graphics::Device::GraphicsRestored>();
+    types.add<graphics::Device::GraphicsChanged>();
     platform::Displays::addEvents(types);
     platform::Outputs::addEvents(types);
     platform::System::addEvents(types);

@@ -26,6 +26,10 @@ gpu::Language ShaderResource::getLanguage(std::uint8_t target) noexcept {
     return static_cast<gpu::Language>(target + 1U);
 }
 
+std::optional<std::uint8_t> ShaderResource::findTarget(gpu::Language language) noexcept {
+    return language == gpu::Language::None ? std::nullopt : std::optional(static_cast<std::uint8_t>(static_cast<std::uint32_t>(language) - 1U));
+}
+
 bool ShaderResource::isBinary(gpu::Language language) noexcept {
     return language == gpu::Language::Spirv || language == gpu::Language::Dxil || language == gpu::Language::Port;
 }

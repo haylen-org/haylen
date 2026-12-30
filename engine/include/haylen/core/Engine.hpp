@@ -578,6 +578,9 @@ class Engine final {
     // Takes the GPU device that replaces the lost one, as `graphics::Device::restore` does, and brings back what the engine draws with. The app stands still and draws nothing until its files loaded again, and then hears `graphics::Device::GraphicsRestored`. Throws what the new device refuses, which leaves nothing for the app to go on with.
     void restoreGraphics(std::unique_ptr<gpu::Device> device);
 
+    // Tells the app that the device that took the place of the lost one cannot bring its objects back, as `graphics::Device::GraphicsChanged` describes. The player starts the app again right after it.
+    void reportGraphicsChanged(gpu::Api api);
+
     // The two steps for the engine of an embedded app, whose GPU device forwards to the one of the app around it: the first as that app lets go of its device, and the second once every object of both apps came back.
     void loseGraphicsObjects(gpu::Device& standIn);
     void refillGraphics();

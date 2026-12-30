@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from haylen.content.content_profile import ContentProfile
+from haylen.content.release_start import ReleaseStart
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.model.product_folders import ProductFolders
@@ -137,12 +138,12 @@ class ReleaseToolTest:
         assert command[command.index("--build") + 1] == "3"
         assert command[command.index("--keys") + 1] == str(fixture.releases.keys(source.app))
 
-    def test_the_app_files_are_what_the_tool_stages_for_the_app_domain(self, tmp_path, monkeypatch):
+    def test_the_start_of_a_page_is_what_the_tool_stages_for_the_app_domain(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)
         source = fixture.source()
         release = fixture.releases.build(source, "fake")
 
-        assert fixture.releases.app_files(source, release) == ("app.hmanifest",)
+        assert fixture.releases.start(source, release) == ReleaseStart(("app.hmanifest",), 7, {"wgsl": 2, "glsl300es": 5})
         assert "--app-only" in fixture.commands("stage")[0]
         assert not (release.folder.parent / "app-files").exists()
 

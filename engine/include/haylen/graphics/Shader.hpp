@@ -108,8 +108,12 @@ class Shader final {
     // Whether the code of the programs is still on its way, such as that of a package of the network whose index came first, and starts bringing it, while the uniforms, the textures and the programs of the shader already answer.
     [[nodiscard]] bool isWaiting() const;
 
+    // The same of the code that the device runs alone, which is all that a device needs of a shader whose languages arrive apart.
+    [[nodiscard]] bool isWaiting(Device& device) const;
+
     // Throws `std::runtime_error` with the reason when the code of the programs could not come.
     void checkCode() const;
+    void checkCode(Device& device) const;
 
     // Returns how many numbers one element of the type holds, and the bytes from one element of an array of the type to the next, which the std140 layout rounds up to whole vectors of four numbers.
     [[nodiscard]] static int getComponentCount(UniformType type) noexcept;

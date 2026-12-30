@@ -21,6 +21,7 @@
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/OutputsClient.hpp"
 #include "haylen/platform/ScreensClient.hpp"
+#include "haylen/platform/StartScreenClient.hpp"
 #include "haylen/platform/StreamsClient.hpp"
 #include "haylen/platform/TextInputClient.hpp"
 #include "haylen/platform/TurnScreenClient.hpp"
@@ -33,7 +34,7 @@
 
 namespace haylen::platform {
 
-const std::array<std::string_view, 25> EmbeddedScope::kWithheld{WindowClient::kName, WindowSizeClient::kName, DeviceScreenClient::kName, DesktopClient::kName, TextInputClient::kName, TurnScreenClient::kName, OutputsClient::kName, NativeViewsClient::kName, NativeViewMakersClient::kName, NativeCallsClient::kName, ScreensClient::kName, CoversClient::kName, LinksClient::kName, AccessibilityClient::kName, AudioRouteClient::kName, AudioSessionClient::kName, BackgroundAudioClient::kName, GamepadsClient::kName, CrashReportsClient::kName, EventQueueClient::kName, StreamsClient::kName, core::EmbeddingClient::kName, audio::OutputClient::kName, audio::InputClient::kName, xr::SystemRuntimeClient::kName};
+const std::array<std::string_view, 26> EmbeddedScope::kWithheld{WindowClient::kName, WindowSizeClient::kName, DeviceScreenClient::kName, DesktopClient::kName, TextInputClient::kName, TurnScreenClient::kName, StartScreenClient::kName, OutputsClient::kName, NativeViewsClient::kName, NativeViewMakersClient::kName, NativeCallsClient::kName, ScreensClient::kName, CoversClient::kName, LinksClient::kName, AccessibilityClient::kName, AudioRouteClient::kName, AudioSessionClient::kName, BackgroundAudioClient::kName, GamepadsClient::kName, CrashReportsClient::kName, EventQueueClient::kName, StreamsClient::kName, core::EmbeddingClient::kName, audio::OutputClient::kName, audio::InputClient::kName, xr::SystemRuntimeClient::kName};
 
 void EmbeddedScope::withhold(core::PluginSet& set) {
     for (const std::string_view service : kWithheld) {

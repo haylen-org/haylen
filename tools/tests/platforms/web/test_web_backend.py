@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from haylen.content.protected_release import ProtectedRelease
+from haylen.content.release_start import ReleaseStart
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -177,6 +179,19 @@ class WebBackendTest:
 
         build = content.commands("build")[0]
         assert build[build.index("--previous") + 1] == str(shipped.resolve())
+
+    def test_a_release_site_counts_the_content_of_each_graphics_api(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        project, runtime, shipped = (tmp_path / name for name in ("project", "runtime", "shipped"))
+        for path, text in ((project / "config.json", "{}"), (runtime / "haylen.wasm", "module"), (shipped / "app.hmanifest", "manifest"), (shipped / "ab.hpak", "shard")):
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        fixture = DesktopFixture(tmp_path / "fixture", monkeypatch)
+        release = ProtectedRelease("web", shipped, shipped, {})
+        WebSite(fixture.context, project, tmp_path / "site").assemble(runtime, release, ReleaseStart(("app.hmanifest",), 7, {"wgsl": 2, "glsl300es": 5}))
+
+        config = json.loads((tmp_path / "site" / "config.json").read_text(encoding="utf-8"))
+        assert config["release"] == {"files": ["app.hmanifest"], "content": {"webGpu": 9, "webGl2": 12}}
+        assert config["sizes"] == {"app/app.hmanifest": len("manifest"), "haylen.wasm": len("module")}, "The rest of the release comes through the runtime."
 
     def test_a_release_site_minifies_its_page_scripts_and_leaves_the_runtime(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         site = tmp_path / "site"

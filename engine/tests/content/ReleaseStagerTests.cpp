@@ -10,10 +10,12 @@
 #include "content/ReleaseInspector.hpp"
 #include "content/ReleaseStager.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TemporaryDirectory.hpp"
 #include "support/TestFiles.hpp"
 
@@ -69,6 +71,18 @@ TEST_F(ReleaseStagerTest, ShipsTheRequiredContentAndGivesEachPackItsOwnShards) {
     test::TemporaryDirectory web;
     const tools::content::ReleaseStager::Layout page = stage(web.getPath(), tools::content::ReleaseStager::Content::None);
     EXPECT_EQ(page.shipped.size(), layout.shipped.size() - 1) << "A web page downloads the manifests and the app domain alone.";
+}
+
+// The site of a page tells the bar of its loading page how much the app downloads before it starts, which depends on the shader language that the browser runs.
+TEST_F(ReleaseStagerTest, CountsWhatAPageDownloadsBeforeTheAppStarts) {
+    files.emplace("content/shaders/sea.shader", test::ShaderPackages::write(test::ShaderPackages::withStages(16)));
+    release.build(io::MemoryPackage("source", files));
+    const tools::content::ReleaseStager::Start start = stage(work.getPath(), tools::content::ReleaseStager::Content::None).start;
+    EXPECT_GT(start.bytes, 300U * 1024) << "The picture is required.";
+    EXPECT_LT(start.bytes, 400U * 1024) << "The pack and the prefetched music come later.";
+    ASSERT_EQ(start.languages.size(), 2U);
+    EXPECT_GT(start.languages.at(gpu::Language::Glsl430), 16U * 4096);
+    EXPECT_LT(start.languages.at(gpu::Language::MetalMacos), 4096U);
 }
 
 TEST_F(ReleaseStagerTest, ChangesOnlyTheShardsOfWhatAnUpdateChanged) {

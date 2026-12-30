@@ -1064,6 +1064,7 @@ haylen::core::Engine::recover() -> void
 haylen::core::Engine::refillGraphics() -> void
 haylen::core::Engine::reportError(const std::exception &) -> void
 haylen::core::Engine::reportError(const std::string &) -> void
+haylen::core::Engine::reportGraphicsChanged(gpu::Api) -> void
 haylen::core::Engine::requestLaunch(Launch) -> void
 haylen::core::Engine::requestRedraw() -> void
 haylen::core::Engine::requestRestart() -> void

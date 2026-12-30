@@ -4,6 +4,6 @@
     "version": "1.0.0",
     "category": "developer",
     "graphics3d": {
-        "features": []
+        "features": ["shadows"]
     }
 }

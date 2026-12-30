@@ -100,6 +100,42 @@ TEST_F(ContentCatalogTest, KeepsTheKindOfEveryFile) {
     expectCorrupt(bytes, 1);
 }
 
+// A device leaves out the parts that other shader languages read, so the catalog refuses such a part of any file but a shader package, a language that nobody knows and a byte that means nothing.
+TEST_F(ContentCatalogTest, KeepsTheLanguageOfThePartsOfAShaderPackage) {
+    const Catalog::Chunk shared = makeChunk(1, 10);
+    Catalog::Chunk page = makeChunk(2, 20, 1);
+    page.language = gpu::Language::Wgsl;
+    // clang-format off
+    const auto write = [&shared, &page](const std::string& path) {
+        CatalogWriter writer;
+        writer.addChunk(shared);
+        writer.addChunk(page);
+        writer.addFile(path, Delivery::Required, std::vector{shared.storedId, page.storedId});
+        return writer.write();
+    };
+    // clang-format on
+    const std::vector<std::uint8_t> bytes = write("content/shaders/sea.shader");
+    const Catalog catalog = Catalog::parse(bytes, 2);
+    const Catalog::File file = catalog.getFile(0);
+    const Catalog::Chunk first = catalog.getChunk(catalog.getPart(file.firstPart).chunk);
+    const std::uint64_t place = catalog.getPart(file.firstPart + 1).chunk;
+    const Catalog::Chunk second = catalog.getChunk(place);
+    EXPECT_TRUE(first.isFor(gpu::Language::Glsl300es));
+    EXPECT_EQ(second.language, gpu::Language::Wgsl);
+    EXPECT_TRUE(second.isFor(gpu::Language::Wgsl));
+    EXPECT_FALSE(second.isFor(gpu::Language::Glsl300es));
+    EXPECT_TRUE(second.isFor(gpu::Language::None)) << "A device that runs no language, such as a server, keeps every part.";
+
+    expectCorrupt(write("content/maps/sea.tmj"));
+    const std::size_t row = Catalog::kHeaderSize + Catalog::kFileSize + static_cast<std::size_t>(place) * Catalog::kChunkSize;
+    std::vector<std::uint8_t> unknown = bytes;
+    unknown[row + 86] = static_cast<std::uint8_t>(gpu::Language::Port) + 1;
+    expectCorrupt(unknown);
+    std::vector<std::uint8_t> reserved = bytes;
+    reserved[row + 87] = 1;
+    expectCorrupt(reserved);
+}
+
 TEST_F(ContentCatalogTest, FindsFilesAndFolders) {
     const Catalog catalog = Catalog::parse(makeBytes(), 2);
     EXPECT_FALSE(catalog.findFile("content/maps").has_value());

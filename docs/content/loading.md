@@ -688,7 +688,7 @@ A 3D scene brings the largest files of an app, so they gain the most from the bu
 
 - **Models.** The engine reads glTF files. A model of another format, such as `.fbx`, becomes a GLB file when the app builds, and a profile of `models` welds, compresses and simplifies its meshes and cuts its animations, as [preparing a model](../3d/models.md#preparing-a-model) explains.
 - **Textures.** A profile of `textures` encodes the images of the app and of its models into the compressed formats of the platform, as [encoding textures](../graphics/rendering.md#encoding-textures) explains. A phone then holds ASTC blocks and a desktop BC blocks, which stay compressed in the memory of the GPU.
-- **Shaders.** Every build puts the shader packages of 3D into the package with the variants that the [features](../3d/rendering.md#features-of-3d) of the app keep, so an app that lists its features ships a smaller package. They belong to the app domain, so they never download later.
+- **Shaders.** Every build puts the shader packages of 3D into the package with the variants that the [features](../3d/rendering.md#features-of-3d) of the app keep, so an app that lists its features ships a smaller package. They belong to the app domain, so they ship with the app on every platform but the web, where a page downloads their code [in the language of its graphics API alone](content.md#the-web).
 
 A delivery rule that names the folder of a model covers the buffers and images beside a `.gltf` file too, and a load of the model brings them all. The next example prepares every model, encodes its images and downloads the models of a second city only when the app asks for them:
 

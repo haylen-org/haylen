@@ -61,6 +61,7 @@
 #include "runtime/web/Outputs.hpp"
 #include "runtime/web/Page.hpp"
 #include "runtime/web/PeerConnections.hpp"
+#include "runtime/web/StartScreen.hpp"
 #include "runtime/web/StoreFiles.hpp"
 #include "runtime/web/Streams.hpp"
 #include "runtime/web/TextInput.hpp"
@@ -262,6 +263,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     // clang-format on
     runtime.provide(std::move(window));
     runtime.provide(port::Provision::of(deviceScreen));
+    runtime.provide(port::Provision::of(std::make_shared<StartScreen>()));
     runtime.provide(port::Provision::of(std::make_shared<TurnScreen>()));
     runtime.provide(port::Provision::of(clipboard));
     runtime.provide(port::Provision::of(std::make_shared<Notices>(page)));
