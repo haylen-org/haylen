@@ -113,12 +113,12 @@ void VideoDecoder::start() {
 // The first picture and sound wait in their sinks, which keep them for the first reads.
 void VideoDecoder::readFormats() {
     checkStreaming();
-    const std::scoped_lock guard(streaming);
-    if (pictureSink == nullptr) {
+    const Sinks sinks = getSinks();
+    if (sinks.picture == nullptr) {
         throw std::runtime_error(std::format("The video \"{}\" could not be played, since it holds no picture.", path));
     }
 
-    void* picture = gst.pullPreroll(pictureSink, 0);
+    void* picture = gst.pullPreroll(sinks.picture, 0);
     if (picture != nullptr) {
         const void* format = gst.getStructure(gst.getSampleCaps(picture), 0);
         gst.getStructureInt(format, "width", &info.width);
@@ -130,8 +130,8 @@ void VideoDecoder::readFormats() {
         throw std::runtime_error(std::format("The video \"{}\" could not be played, since its picture has no size.", path));
     }
 
-    readTurn();
-    void* sound = soundSink != nullptr ? gst.pullPreroll(soundSink, 0) : nullptr;
+    readTurn(sinks.picture);
+    void* sound = sinks.sound != nullptr ? gst.pullPreroll(sinks.sound, 0) : nullptr;
     if (sound == nullptr) {
         return;
     }
@@ -149,8 +149,8 @@ void VideoDecoder::readFormats() {
 }
 
 // The tag reads as `rotate-90` or `flip-rotate-90`, a mirroring left to right before a clockwise turn in degrees. A pad keeps a tag event for the stream and one for the file, and the one of the stream names the turn.
-void VideoDecoder::readTurn() {
-    void* pad = gst.getStaticPad(pictureSink, "sink");
+void VideoDecoder::readTurn(void* sink) {
+    void* pad = gst.getStaticPad(sink, "sink");
     for (unsigned int index = 0; void* event = gst.getStickyEvent(pad, Gstreamer::kEventTag, index); ++index) {
         void* tags = nullptr;
         gst.parseTags(event, &tags);
@@ -191,15 +191,7 @@ void VideoDecoder::addPad(void*, void* pad, void* data) {
 
 // Hands the demuxer the bytes it asks for at the offset it moved to, and ends the stream at the end of the file or at a read that fails, whose failure the next read of the decoder reports.
 void VideoDecoder::feed(unsigned int length) {
-    const std::scoped_lock guard(streaming);
-    chunk.resize(std::min(length, kMostRead));
-    std::size_t count = 0;
-    try {
-        count = file->read(readOffset, std::span(chunk));
-    } catch (const std::exception& failure) {
-        readFailure = core::ExceptionText::describe(failure);
-    }
-
+    const std::size_t count = readChunk(length);
     if (count == 0) {
         gst.endStream(source);
         return;
@@ -207,8 +199,20 @@ void VideoDecoder::feed(unsigned int length) {
 
     void* buffer = gst.newBuffer(nullptr, count, nullptr);
     gst.fillBuffer(buffer, 0, chunk.data(), count);
-    readOffset += count;
     gst.pushBuffer(source, buffer);
+}
+
+std::size_t VideoDecoder::readChunk(unsigned int length) {
+    const std::scoped_lock guard(streaming);
+    chunk.resize(std::min(length, kMostRead));
+    try {
+        const std::size_t count = file->read(readOffset, std::span(chunk));
+        readOffset += count;
+        return count;
+    } catch (const std::exception& failure) {
+        readFailure = core::ExceptionText::describe(failure);
+        return 0;
+    }
 }
 
 // The first stream of pictures and the first stream of sound each join a branch that converts them to the format of its sink, and the other streams stay unlinked, so `decodebin` drops them.
@@ -223,20 +227,26 @@ void VideoDecoder::link(void* pad) {
     const bool sound = kind.starts_with("audio/");
     gst.unrefMiniObject(caps);
 
-    const std::scoped_lock guard(streaming);
-    if (picture && pictureSink == nullptr) {
-        pictureSink = addBranch("videoconvert", kPictureCaps, kPictureSamples, pad);
-    } else if (sound && soundSink == nullptr) {
-        soundSink = addBranch("audioconvert", kSoundCaps, kSoundSamples, pad);
+    const Sinks sinks = getSinks();
+    if (picture && sinks.picture == nullptr) {
+        addBranch("videoconvert", kPictureCaps, kPictureSamples, pad, pictureSink);
+    } else if (sound && sinks.sound == nullptr) {
+        addBranch("audioconvert", kSoundCaps, kSoundSamples, pad, soundSink);
     }
 }
 
-void* VideoDecoder::addBranch(const char* convertName, const char* caps, unsigned int samples, void* pad) {
+// The pads come one after the other. The branch keeps its sink before anything reaches it, so the thread that waits for the first picture finds it.
+void VideoDecoder::addBranch(const char* convertName, const char* caps, unsigned int samples, void* pad, void*& kept) {
     void* convert = addElement(convertName);
     void* sink = addElement("appsink");
-    if (convert == nullptr || sink == nullptr) {
-        missingElement = convert == nullptr ? convertName : "appsink";
-        return nullptr;
+    {
+        const std::scoped_lock guard(streaming);
+        if (convert == nullptr || sink == nullptr) {
+            missingElement = convert == nullptr ? convertName : "appsink";
+            return;
+        }
+
+        kept = sink;
     }
 
     void* format = gst.capsFromString(caps);
@@ -251,7 +261,11 @@ void* VideoDecoder::addBranch(const char* convertName, const char* caps, unsigne
     gst.unrefObject(input);
     gst.syncStateWithParent(sink);
     gst.syncStateWithParent(convert);
-    return sink;
+}
+
+VideoDecoder::Sinks VideoDecoder::getSinks() {
+    const std::scoped_lock guard(streaming);
+    return {.picture = pictureSink, .sound = soundSink};
 }
 
 // Waits for the next sample of a sink and returns it, or null once the sink took every sample of the stream, and reports an error of the pipeline, a failed read of the file or a decoding that stalled.

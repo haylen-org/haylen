@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -44,6 +45,12 @@ class VideoDecoder final : public NativeVideoDecoder {
     static constexpr std::uint64_t kPullStep = 100'000'000;
     static constexpr std::uint64_t kStallWait = 10'000'000'000;
 
+    // The ends of the branches, which stay null until `decodebin` finds a stream of their kind.
+    struct Sinks {
+        void* picture = nullptr;
+        void* sound = nullptr;
+    };
+
     static void needData(void* source, unsigned int length, void* data);
     static int seekData(void* source, std::uint64_t offset, void* data);
     static void addPad(void* element, void* pad, void* data);
@@ -52,11 +59,13 @@ class VideoDecoder final : public NativeVideoDecoder {
     [[nodiscard]] void* addElement(const char* factory);
     void start();
     void feed(unsigned int length);
+    [[nodiscard]] std::size_t readChunk(unsigned int length);
     void link(void* pad);
-    [[nodiscard]] void* addBranch(const char* convertName, const char* caps, unsigned int samples, void* pad);
+    void addBranch(const char* convertName, const char* caps, unsigned int samples, void* pad, void*& kept);
+    [[nodiscard]] Sinks getSinks();
     void readFormats();
     // Reads the way that the pictures show upright from the tags of their stream, which reach the sink before its first picture.
-    void readTurn();
+    void readTurn(void* sink);
     [[nodiscard]] void* pull(void* sink);
     void checkPipeline(std::uint64_t timeout);
     void checkStreaming();
@@ -75,7 +84,7 @@ class VideoDecoder final : public NativeVideoDecoder {
     Signal padAdded;
     Gstreamer::SourceCallbacks callbacks{.needData = &VideoDecoder::needData, .enoughData = nullptr, .seekData = &VideoDecoder::seekData, .reserved = {}};
 
-    // The branches that the threads of the pipeline link as `decodebin` finds the streams of the file, with the plugin that the system lacks for one, and the reads of the source with the failure of the last one.
+    // The branches that the threads of the pipeline link as `decodebin` finds the streams of the file, with the plugin that the system lacks for one, and the reads of the source with the failure of the last one. No call of GStreamer runs under the lock, since its threads hold locks of their own as they call back and would wait for each other.
     std::mutex streaming;
     void* pictureSink = nullptr;
     void* soundSink = nullptr;
