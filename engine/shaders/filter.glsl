@@ -1,59 +1,72 @@
-// Shrinks, blurs and copies images over the whole viewport.
+// Copies, shrinks and blurs images over the whole viewport. The program compiles once for each of them, since a modest GPU pays for the reads that a branch guards even where the branch does not run: `filter` copies an image as it is, `filter_display_p3` takes its colors to Display P3, `filter_shrink` halves its size and `filter_blur` blurs it along one axis.
+@feature display_p3 HAYLEN_FILTER_DISPLAY_P3
+@feature shrink HAYLEN_FILTER_SHRINK
+@feature blur HAYLEN_FILTER_BLUR
 @include haylen/screen.glsl
 @include haylen/tone.glsl
 
 @fs filter_fs
 @include_block haylen_srgb
 @include_block haylen_encode
-layout(binding=0) uniform filter_fs_params {
-    vec4 settings;
-    vec4 offset;
-};
 layout(binding=0) uniform texture2D source_texture;
 layout(binding=0) uniform sampler filter_sampler;
 
 in vec2 uv;
 out vec4 frag_color;
 
+#if defined(HAYLEN_FILTER_SHRINK) || defined(HAYLEN_FILTER_BLUR)
+layout(binding=0) uniform filter_fs_params {
+    // The step between the taps of a blur or half a texel of the image that shrinks in xy, and the threshold of a shrink in z, which is negative when it keeps every color.
+    vec4 taps;
+};
+#endif
+
 vec4 read_source(vec2 point) {
     return texture(sampler2D(source_texture, filter_sampler), point);
 }
 
+#if defined(HAYLEN_FILTER_SHRINK)
+// Averages the four texels around each point and keeps only what passes the threshold.
+void main() {
+    vec4 sum = read_source(uv - taps.xy) + read_source(uv + vec2(taps.x, -taps.y)) + read_source(uv + vec2(-taps.x, taps.y)) + read_source(uv + taps.xy);
+    vec4 average = sum * 0.25;
+    if (taps.z >= 0.0) {
+        float brightness = max(average.r, max(average.g, average.b));
+        average *= max(brightness - taps.z, 0.0) / max(brightness, 0.0001);
+    }
+    frag_color = average;
+}
+#elif defined(HAYLEN_FILTER_BLUR)
+// Weighs nine taps of a Gaussian curve along the step.
+void main() {
+    vec4 sum = read_source(uv) * 0.2270270;
+    sum += (read_source(uv + taps.xy) + read_source(uv - taps.xy)) * 0.1945946;
+    sum += (read_source(uv + taps.xy * 2.0) + read_source(uv - taps.xy * 2.0)) * 0.1216216;
+    sum += (read_source(uv + taps.xy * 3.0) + read_source(uv - taps.xy * 3.0)) * 0.0540540;
+    sum += (read_source(uv + taps.xy * 4.0) + read_source(uv - taps.xy * 4.0)) * 0.0162162;
+    frag_color = sum;
+}
+#elif defined(HAYLEN_FILTER_DISPLAY_P3)
 // Takes encoded colors of sRGB, whose curve continues below 0 and above 1 for the colors beyond sRGB, to the encoded colors of Display P3 that a swapchain of that space shows, through the primaries of both spaces in linear light. The columns of the matrix are the primaries of sRGB seen in Display P3.
 vec3 to_display_p3(vec3 encoded) {
     mat3 srgb_to_display_p3 = mat3(0.8224620, 0.0331942, 0.0170826, 0.1775379, 0.9668059, 0.0723974, 0.0, 0.0, 0.9105199);
     return haylen_encode_srgb(clamp(srgb_to_display_p3 * haylen_decode_srgb(encoded), 0.0, 1.0));
 }
 
-// Settings: x is 0 to shrink the image to half its size, keeping only what passes the threshold in y when y is not negative, 1 to blur it along `offset.xy` or 2 to copy it, taking its colors to Display P3 when y is 1. A shrink averages the four texels around each point, half a texel away in `offset.zw`, and a blur weighs nine taps of a Gaussian curve. The copy takes premultiplied colors to Display P3 without their alpha.
+// The colors are premultiplied, so they convert without their alpha.
 void main() {
-    if (settings.x > 1.5) {
-        vec4 color = read_source(uv);
-        if (settings.y > 0.5) {
-            vec3 straight = color.a > 0.0 ? color.rgb / color.a : vec3(0.0);
-            color.rgb = to_display_p3(straight) * color.a;
-        }
-        frag_color = color;
-        return;
-    }
-    if (settings.x < 0.5) {
-        vec2 texel = offset.zw;
-        vec4 sum = read_source(uv + vec2(-texel.x, -texel.y)) + read_source(uv + vec2(texel.x, -texel.y)) + read_source(uv + vec2(-texel.x, texel.y)) + read_source(uv + texel);
-        vec4 average = sum * 0.25;
-        if (settings.y >= 0.0) {
-            float brightness = max(average.r, max(average.g, average.b));
-            average *= max(brightness - settings.y, 0.0) / max(brightness, 0.0001);
-        }
-        frag_color = average;
-        return;
-    }
-    vec4 sum = read_source(uv) * 0.2270270;
-    sum += (read_source(uv + offset.xy) + read_source(uv - offset.xy)) * 0.1945946;
-    sum += (read_source(uv + offset.xy * 2.0) + read_source(uv - offset.xy * 2.0)) * 0.1216216;
-    sum += (read_source(uv + offset.xy * 3.0) + read_source(uv - offset.xy * 3.0)) * 0.0540540;
-    sum += (read_source(uv + offset.xy * 4.0) + read_source(uv - offset.xy * 4.0)) * 0.0162162;
-    frag_color = sum;
+    vec4 color = read_source(uv);
+    vec3 straight = color.a > 0.0 ? color.rgb / color.a : vec3(0.0);
+    frag_color = vec4(to_display_p3(straight) * color.a, color.a);
 }
+#else
+// A color of 8 bits or of a half float keeps its value in the medium precision that a modest GPU computes twice as fast.
+void main() {
+    mediump vec4 color = read_source(uv);
+    frag_color = color;
+}
+#endif
 @end
 
 @program filter screen_vs filter_fs
+@variants filter [display_p3|shrink|blur]

@@ -27,7 +27,7 @@ namespace haylen::graphics2d {
 const PostProcess2D FrameSubmitter2D::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter2D::applyBlock(int slot, const Block& block) {
-    static_assert(sizeof(VertexParams) == RendererState2D::kVertexBlockSize && sizeof(DrawParams) == RendererState2D::kDrawBlockSize && sizeof(LitParams) == RendererState2D::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
+    static_assert(sizeof(VertexParams) == RendererState2D::kVertexBlockSize && sizeof(DrawParams) == RendererState2D::kDrawBlockSize && sizeof(LitParams) == RendererState2D::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 16 && sizeof(TurnParams) == 16);
     static_assert(sizeof(BlendVertexParams) == 144 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 128 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
@@ -1356,11 +1356,13 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
 }
 
 void FrameSubmitter2D::addFilter(const GraphImage2D& source, GraphImage2D& destination, float threshold, math::Vec2 step, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
-    addFilterPass("haylen-blur2d", {.source = source, .params = getFilterParams(source, threshold, step), .region = region}, destination, load);
+    FilterDraw draw = makeFilter(source, threshold, step);
+    draw.region = region;
+    addFilterPass("haylen-blur2d", draw, destination, load);
 }
 
 void FrameSubmitter2D::addCopy(const GraphImage2D& source, GraphImage2D& destination, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
-    addFilterPass("haylen-copy2d", {.source = source, .params = {.settings = {2.0F, 0.0F, 0.0F, 0.0F}, .offset = {}}, .sampling = graphics::Texture::Filter::Nearest, .region = region}, destination, load);
+    addFilterPass("haylen-copy2d", {.source = source, .sampling = graphics::Texture::Filter::Nearest, .region = region}, destination, load);
 }
 
 void FrameSubmitter2D::addFilterPass(std::string_view name, FilterDraw draw, GraphImage2D& destination, gpu::Device::Load load) {
@@ -1371,18 +1373,19 @@ void FrameSubmitter2D::addFilterPass(std::string_view name, FilterDraw draw, Gra
     FrameStorage2D::append(filterDraws, draw);
 }
 
-FrameSubmitter2D::FilterParams FrameSubmitter2D::getFilterParams(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept {
+// A step blurs along it, and no step shrinks the image to half its size.
+FrameSubmitter2D::FilterDraw FrameSubmitter2D::makeFilter(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept {
     const math::Vec2 size = source.getSize();
-    const bool shrinks = step.isZero();
-    return {
-        .settings = {shrinks ? 0.0F : 1.0F, threshold, 0.0F, 0.0F},
-        .offset = {step.x / size.x, step.y / size.y, 0.5F / size.x, 0.5F / size.y},
-    };
+    if (step.isZero()) {
+        return {.source = source, .features = RendererState2D::kShrinkFeature, .params = {.taps = {0.5F / size.x, 0.5F / size.y, threshold, 0.0F}}};
+    }
+
+    return {.source = source, .features = RendererState2D::kBlurFeature, .params = {.taps = {step.x / size.x, step.y / size.y, 0.0F, 0.0F}}};
 }
 
 void FrameSubmitter2D::drawFilter(const FilterDraw& draw) {
     beginDraws(draw.layout);
-    state.getGpu().applyPipeline(state.getPipeline(Program2D::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout));
+    state.getGpu().applyPipeline(state.getPipeline(Program2D::Filter, static_cast<std::uint8_t>(graphics::BlendMode::Type::Opaque), PassTarget2D::Offscreen, passLayout, draw.features));
     if (draw.viewport) {
         state.getGpu().applyViewport(*draw.viewport);
     }
@@ -1396,7 +1399,10 @@ void FrameSubmitter2D::drawFilter(const FilterDraw& draw) {
     bindings.samplers[0] = state.device.getSampler({.filter = draw.sampling});
     state.getGpu().applyBindings(bindings);
     applyTurn();
-    applyBlock(0, draw.params);
+    if (draw.features != 0) {
+        applyBlock(0, draw.params);
+    }
+
     state.getGpu().draw(0, 3, 1);
     ++state.stats.drawCalls;
 }
@@ -1667,7 +1673,9 @@ GraphImage2D FrameSubmitter2D::addBlurAtlas(const GraphImage2D& image, const Blu
         const math::Rect2D slot = BlurPyramid2D::getSlot(image.width, image.height, index);
         const std::optional<math::Rect2D> part = getChainRegion(around, chain, index);
         const math::Rect2D covered = part ? math::Rect2D{slot.x + part->x, slot.y + part->y, part->width, part->height} : slot;
-        const FilterDraw draw{.source = blurred, .params = getFilterParams(blurred, -1.0F, {0.0F, BlurPyramid2D::kSpacing}), .region = covered, .viewport = slot};
+        FilterDraw draw = makeFilter(blurred, -1.0F, {0.0F, BlurPyramid2D::kSpacing});
+        draw.region = covered;
+        draw.viewport = slot;
         addFilterPass("haylen-blur-atlas2d", draw, atlas, index == 0 ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep);
     }
 

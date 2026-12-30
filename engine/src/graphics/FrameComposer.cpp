@@ -103,24 +103,14 @@ struct FrameComposer::State {
         bool transparent = false;
     };
 
-    // The uniform blocks of the copy of the filter program, laid out under the std140 rules: the turn of the pass in clip space for the vertex stage, and the settings and offsets of the fragment stage.
+    // The uniform block of the copies of the filter program, laid out under the std140 rules: the turn of the pass in clip space for the vertex stage.
     struct TurnParams {
         std::array<float, 4> turn{};
     };
 
-    struct CopyParams {
-        std::array<float, 4> settings{};
-        std::array<float, 4> offset{};
-    };
-
-    // The slots of the uniform blocks and of the source image of the filter program.
-    static constexpr int kCopyBlock = 0;
+    // The slots of the uniform block and of the source image of the filter program.
     static constexpr int kTurnBlock = 1;
     static constexpr int kSourceImage = 0;
-
-    // The filter program copies an image when the first of its settings is 2, and takes its colors to encoded colors of Display P3 when the second is 1.
-    static constexpr float kCopyMode = 2.0F;
-    static constexpr float kToDisplayP3 = 1.0F;
 
     static constexpr gpu::SurfaceTurn::Matrix kIdentity{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F};
 
@@ -1424,15 +1414,12 @@ void FrameComposer::copy(const RenderTarget& image, const math::Rect2D& area, co
 
     const gpu::SurfaceTurn::Matrix turned = gpu::SurfaceTurn::turnClip(State::kIdentity, gpu.getPassTurns());
     const State::TurnParams turn{.turn = {turned[0], turned[1], turned[4], turned[5]}};
-    const bool converts = current.convertsToDisplayP3 && pass.kind == FramePass::Kind::Swapchain;
-    const State::CopyParams params{.settings = {State::kCopyMode, converts ? State::kToDisplayP3 : 0.0F, 0.0F, 0.0F}};
     gpu.applyUniforms(State::kTurnBlock, std::as_bytes(std::span(&turn, 1)));
-    gpu.applyUniforms(State::kCopyBlock, std::as_bytes(std::span(&params, 1)));
     gpu.draw(0, 3, 1);
     ++current.stats.drawCalls;
 }
 
-// The pipelines of the copy live with the filter program, one for each kind of swapchain and each blend, and the program is made the first time a frame needs it.
+// The pipelines of the copy live with the filter program, one for each kind of swapchain, each blend and each space of its colors, and the program is made the first time a frame needs it.
 gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool over) {
     State& current = *state;
     if (!current.filter) {
@@ -1440,7 +1427,8 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
         current.filter->prepare(current.device);
     }
 
-    const std::uint64_t key = (pass.transparent ? 2U : 0U) | (over ? 1U : 0U);
+    const bool converts = current.convertsToDisplayP3 && pass.kind == FramePass::Kind::Swapchain;
+    const std::uint64_t key = (converts ? 4U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 1U : 0U);
     if (const gpu::Device::Pipeline found = current.filter->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -1451,7 +1439,7 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
         color.blend = {.enabled = true, .sourceColor = Factor::One, .destinationColor = Factor::OneMinusSourceAlpha, .sourceAlpha = Factor::One, .destinationAlpha = Factor::OneMinusSourceAlpha};
     }
 
-    const Shader::Program& program = current.filter->getProgram(current.device, "filter");
+    const Shader::Program& program = current.filter->getProgram(current.device, converts ? "filter_display_p3" : "filter");
     GpuObject<gpu::Device::Pipeline> made = current.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .swapchain = true, .label = "haylen-composer-copy"});
     return current.filter->keepPipeline(key, std::move(made));
 }
