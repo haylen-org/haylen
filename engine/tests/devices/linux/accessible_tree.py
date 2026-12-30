@@ -14,6 +14,9 @@ class AccessibleTree:
     DESKTOP = "/org/a11y/atspi/accessible/root"
     ACCESSIBLE = "org.a11y.atspi.Accessible"
     COMPONENT = "org.a11y.atspi.Component"
+    TEXT = "org.a11y.atspi.Text"
+    # The character that stands for each child inside the text of an element.
+    CHILD = "\N{OBJECT REPLACEMENT CHARACTER}"
     # The coordinates of the screen, as AT-SPI numbers them.
     SCREEN = 0
     # The bits of the focus and of an element that shows in the states of an element, as AT-SPI numbers them.
@@ -68,9 +71,16 @@ class AccessibleTree:
         return [AccessibleTree.Element(connection, path) for connection, path in children]
 
     def name(self, element: Element) -> str:
+        """The name of the element, or the text of one that has no name, such as a paragraph of a page."""
         address = DBusAddress(element.path, element.connection, AccessibleTree.ACCESSIBLE)
         ((_, name),) = AccessibleTree.answer(self.bus, Properties(address).get("Name"))
-        return name
+        if name:
+            return name
+        (interfaces,) = self.call(element, AccessibleTree.ACCESSIBLE, "GetInterfaces")
+        if AccessibleTree.TEXT not in interfaces:
+            return ""
+        (text,) = self.call(element, AccessibleTree.TEXT, "GetText", "ii", (0, -1))
+        return text.replace(AccessibleTree.CHILD, "")
 
     def bounds(self, element: Element) -> tuple[int, int, int, int]:
         """The left edge, the top edge, the width and the height of the element in the pixels of the screen."""

@@ -1,0 +1,29 @@
+Moves the pointer of the app when it comes back from a child window of the window, such as a web view, so the first click after it carries the place where the person clicked instead of the place where the pointer left.
+
+--- a/src/video/x11/SDL_x11events.c
++++ b/src/video/x11/SDL_x11events.c
+@@ -1511,9 +1511,6 @@
+ #endif
+         SDL_SetMouseFocus(data->window);
+ 
+-        mouse->last_x = xevent->xcrossing.x;
+-        mouse->last_y = xevent->xcrossing.y;
+-
+ #ifdef SDL_VIDEO_DRIVER_X11_XFIXES
+         {
+             // Only create the barriers if we have input focus
+@@ -1524,7 +1521,13 @@
+         }
+ #endif
+ 
+-        if (!mouse->relative_mode) {
++        /* The motion compares the new place with the last one, so the last one keeps its value until the motion took it. A pointer
++         * that comes back from a child window, such as a web view, still has a place in the window, and would not move otherwise.
++         */
++        if (mouse->relative_mode) {
++            mouse->last_x = xevent->xcrossing.x;
++            mouse->last_y = xevent->xcrossing.y;
++        } else {
+             SDL_SendMouseMotion(0, data->window, SDL_GLOBAL_MOUSE_ID, false, (float)xevent->xcrossing.x, (float)xevent->xcrossing.y);
+         }
+ 
