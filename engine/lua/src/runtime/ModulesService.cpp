@@ -2,9 +2,15 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
+#include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
@@ -12,6 +18,7 @@
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/RegisteredObjects.hpp"
 #include "haylen/lua/Runtime.hpp"
+#include "toolkit/ModuleReplacement.hpp"
 
 namespace haylen::lua {
 
@@ -22,15 +29,20 @@ void ModulesService::start(haylen::core::LifetimesClient lifetimes) {
 
 void ModulesService::attach(lua_State* L) {
     state = L;
-    for (auto& [name, placed] : names) {
-        place(name, placed, *entries->find(placed.handle));
+    for (auto& [name, layers] : names) {
+        for (Layer& layer : layers) {
+            place(name, layer, *entries->find(layer.handle));
+        }
     }
 }
 
 void ModulesService::detach() noexcept {
-    for (auto& [name, placed] : names) {
-        placed.replaced.reset();
-        placed.inState = false;
+    for (auto& [name, layers] : names) {
+        for (Layer& layer : layers) {
+            layer.loader.reset();
+            layer.inner.reset();
+            layer.inState = false;
+        }
     }
 
     state = nullptr;
@@ -48,13 +60,15 @@ HaylenHandle ModulesService::replace(std::string_view name, ModuleClient module,
 
 HaylenHandle ModulesService::enter(std::string_view name, ModuleClient module, HaylenOwner owner, bool replacement) {
     const HaylenHandle handle = entries->add(module, owner);
-    const auto [placed, added] = names.emplace(std::string(name), Placed{.handle = handle, .replacement = replacement, .inState = false, .replaced = {}});
+    const std::string key(name);
+    std::vector<Layer>& layers = names[key];
+    layers.push_back({.handle = handle, .replacement = replacement, .inState = false, .loader = {}, .inner = {}});
     if (state == nullptr) {
         return handle;
     }
 
     try {
-        place(placed->first, placed->second, module);
+        place(key, layers.back(), module);
     } catch (...) {
         entries->remove(handle);
         throw;
@@ -85,10 +99,6 @@ void ModulesService::checkReplaced(std::string_view name) const {
     if (name != "haylen" && !name.starts_with("haylen.")) {
         throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, std::format("The Lua module \"{}\" is no module of the engine, so there is nothing to replace. Add it with \"add\".", name));
     }
-
-    if (names.contains(name)) {
-        throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, std::format("Another plugin replaces the Lua module \"{}\" already. Remove its module first.", name));
-    }
 }
 
 // A name that the engine or Varn gives a module of their own, such as `dataview`, is in the loaders or the loaded modules of the state.
@@ -105,81 +115,99 @@ bool ModulesService::isInState(std::string_view name, const char* table) const {
     return found;
 }
 
-// A module of source compiles at once, so a mistake in it fails the call that added it, and its chunk becomes the loader that `require` calls with the name of the module. A module of objects gets a loader that builds its table. A replacement keeps the loader of the module of the engine and drops the value that scripts required, so the next `require` gets the module of the plugin.
-void ModulesService::place(const std::string& name, Placed& placed, const ModuleClient& module) {
+// A module of source compiles at once, so a mistake in it fails the call that added it, and its chunk becomes the loader that `require` calls with the name of the module. A module of objects gets a loader that builds its table. A replacement stands in front of what the module held, which its function receives as `inner`, and drops the value that scripts required, so the next `require` gets the module of the plugin.
+void ModulesService::place(const std::string& name, Layer& layer, const ModuleClient& module) {
     lua_State* L = state;
-    if (placed.replacement && !isInState(name, "preload")) {
+    if (layer.replacement && !isInState(name, "preload")) {
         throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, std::format("The Lua module \"{}\" is no module of the engine of this app, so there is nothing to replace.", name));
     }
 
-    lua_getglobal(L, "package");
-    lua_getfield(L, -1, "preload");
     const std::string_view source = module.getSource();
     if (source.empty()) {
         lua_pushlightuserdata(L, this);
-        lua_pushcclosure(L, &Binding::native<&ModulesService::buildObjects>, 1);
+        lua_pushinteger(L, static_cast<lua_Integer>(layer.handle));
+        lua_pushcclosure(L, &Binding::native<&ModulesService::buildObjects>, 2);
     } else {
         const std::string chunk = "=" + name;
         if (luaL_loadbufferx(L, source.data(), source.size(), chunk.c_str(), "t") != LUA_OK) {
             std::string message = lua_tostring(L, -1);
-            lua_pop(L, 3);
+            lua_pop(L, 1);
             throw haylen::core::ContractError(HAYLEN_RESULT_INVALID, std::format("The source of the Lua module \"{}\" does not compile: {}", name, message));
         }
     }
 
-    if (placed.replacement) {
-        lua_getfield(L, -2, name.c_str());
-        placed.replaced = Reference(L, -1);
+    if (layer.replacement) {
+        ModuleReplacement::push(L, name.c_str());
+        layer.inner = Reference(L, -1);
         lua_pop(L, 1);
-        lua_getfield(L, -3, "loaded");
-        lua_pushnil(L);
-        lua_setfield(L, -2, name.c_str());
-        lua_pop(L, 1);
+        layer.loader = Reference(L, -1);
     }
 
-    lua_setfield(L, -2, name.c_str());
-    lua_pop(L, 2);
-    placed.inState = true;
+    ModuleReplacement::setLoader(L, name.c_str());
+    layer.inState = true;
 }
 
-// A module that leaves takes its loader and the value that scripts required out of the state, while the scripts that hold the value keep it, and a replacement puts the loader of the module of the engine back. A module that never reached the state, such as one that did not compile, leaves what is there under its name alone.
+// A module that never reached the state, such as one that did not compile, leaves what is there under its name alone.
 void ModulesService::forget(HaylenHandle handle) {
     for (auto entry = names.begin(); entry != names.end(); ++entry) {
-        if (entry->second.handle != handle) {
+        auto& [name, layers] = *entry;
+        const auto leaving = std::ranges::find(layers, handle, &Layer::handle);
+        if (leaving == layers.end()) {
             continue;
         }
 
-        if (entry->second.inState) {
-            lua_getglobal(state, "package");
-            lua_getfield(state, -1, "preload");
-            if (entry->second.replaced.isValid()) {
-                entry->second.replaced.push(state);
-            } else {
-                lua_pushnil(state);
-            }
-
-            lua_setfield(state, -2, entry->first.c_str());
-            lua_getfield(state, -2, "loaded");
-            lua_pushnil(state);
-            lua_setfield(state, -2, entry->first.c_str());
-            lua_pop(state, 3);
+        if (leaving->inState) {
+            takeOut(name, layers, static_cast<std::size_t>(leaving - layers.begin()));
         }
 
-        names.erase(entry);
+        layers.erase(leaving);
+        if (layers.empty()) {
+            names.erase(entry);
+        }
+
         return;
     }
+}
+
+// A module that leaves takes its loader and the value that scripts required out of the state, while the scripts that hold the value keep it. The last replacement gives the name back to what it stood in front of. One that leaves from between others hands what it stood in front of to the next one, and the ones above it build their modules again at the next `require`.
+void ModulesService::takeOut(const std::string& name, std::vector<Layer>& layers, std::size_t index) {
+    Layer& leaving = layers[index];
+    if (!leaving.replacement) {
+        lua_pushnil(state);
+        ModuleReplacement::setLoader(state, name.c_str());
+        return;
+    }
+
+    leaving.inner.push(state);
+    if (index + 1 == layers.size()) {
+        ModuleReplacement::restore(state, name.c_str());
+        return;
+    }
+
+    Layer& above = layers[index + 1];
+    above.loader.push(state);
+    lua_insert(state, -2);
+    ModuleReplacement::setInner(state);
+    above.inner = std::move(leaving.inner);
+    for (std::size_t upper = index + 2; upper < layers.size(); ++upper) {
+        layers[upper].inner.push(state);
+        ModuleReplacement::dropValue(state);
+    }
+
+    layers.back().loader.push(state);
+    ModuleReplacement::setLoader(state, name.c_str());
 }
 
 // The loader of a module of objects, which `require` calls with the name of the module.
 int ModulesService::buildObjects(lua_State* L) {
     const auto& service = *static_cast<const ModulesService*>(lua_touserdata(L, lua_upvalueindex(1)));
     const std::string_view name = luaL_checkstring(L, 1);
-    const auto found = service.names.find(name);
-    if (found == service.names.end()) {
+    const std::optional<ModuleClient> found = service.entries->find(static_cast<HaylenHandle>(lua_tointeger(L, lua_upvalueindex(2))));
+    if (!found) {
         throw std::runtime_error(std::format("The Lua module \"{}\" left with the plugin that added it.", name));
     }
 
-    const ModuleClient module = *service.entries->find(found->second.handle);
+    const ModuleClient& module = *found;
     const haylen::core::TypeRegistry& types = Runtime::getEngine(L).getTypes();
     const std::uint32_t count = module.getFieldCount();
     lua_createtable(L, 0, static_cast<int>(count));

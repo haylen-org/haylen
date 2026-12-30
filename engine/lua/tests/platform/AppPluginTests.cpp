@@ -113,7 +113,7 @@ class AppPluginTest : public ::testing::Test {
         std::vector<std::string>& order;
     };
 
-    // A module of a plugin that replaces the module `game.counter`, whose `updates` answers a fixed count.
+    // A module of a plugin that replaces the module `game.counter`, whose `updates` answers ten more than the module that it stands in front of.
     class CounterReplacement final : public lua::Module {
       public:
         explicit CounterReplacement(std::string pluginId) : plugin(std::move(pluginId)) {}
@@ -133,13 +133,18 @@ class AppPluginTest : public ::testing::Test {
 
       private:
         static int getUpdates(lua_State* L) {
-            lua_pushinteger(L, 42);
+            lua_getfield(L, lua_upvalueindex(1), "updates");
+            lua_call(L, 0, 1);
+            lua_pushinteger(L, lua_tointeger(L, -1) + 10);
             return 1;
         }
 
         static int open(lua_State* L) {
-            const luaL_Reg functions[] = {{"updates", &getUpdates}, {nullptr, nullptr}};
-            lua::Binding::newModule(L, functions);
+            lua_newtable(L);
+            lua_pushvalue(L, 2);
+            lua_call(L, 0, 1);
+            lua_pushcclosure(L, &lua::Binding::native<&getUpdates>, 1);
+            lua_setfield(L, -2, "updates");
             return 1;
         }
 
@@ -441,7 +446,7 @@ TEST_F(AppPluginTest, PlaysTheEffectThatThePluginOfTheScenesDrawsWithTheCurveOfT
     EXPECT_EQ(theater.held, 0);
 }
 
-// A module that declares that it replaces another takes its place, while a script keeps the module it required before, and a module that takes a name already added or that another replaces already is refused.
+// A module that declares that it replaces another takes its place and reaches it, another one stands in front of both, a script keeps the module it required before, and a module that takes a name already added is refused.
 TEST_F(AppPluginTest, AReplacementTakesThePlaceOfTheModuleOfItsName) {
     std::vector<std::string> installed;
     test::LuaFixture fixture({}, std::make_unique<PluginApplication>());
@@ -450,9 +455,10 @@ TEST_F(AppPluginTest, AReplacementTakesThePlaceOfTheModuleOfItsName) {
     fixture.runLua("first = require('game.counter')");
 
     script.addModule(std::make_unique<CounterReplacement>("game.counter"));
-    EXPECT_EQ(fixture.lua("return require('game.counter').updates() .. ' ' .. first.updates()"), "42 1");
+    EXPECT_EQ(fixture.lua("return require('game.counter').updates() .. ' ' .. first.updates()"), "11 1");
 
-    EXPECT_THROW(script.addModule(std::make_unique<CounterReplacement>("game.counter")), std::invalid_argument);
+    script.addModule(std::make_unique<CounterReplacement>("game.counter"));
+    EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "21");
     EXPECT_THROW(script.addModule(std::make_unique<OrderModule>("game.counter", "game.counter", installed)), std::invalid_argument);
 }
 

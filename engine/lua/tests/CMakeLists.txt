@@ -267,6 +267,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   text/TextTests.cpp
   toolkit/ContractValuesTests.cpp
   toolkit/FrozenAppsTests.cpp
+  toolkit/ModuleLayersTests.cpp
   toolkit/ObjectEventsTests.cpp
   toolkit/PluginModulesTests.cpp
   toolkit/RecipeTests.cpp
@@ -302,9 +303,16 @@ set(HAYLEN_LUA_TEST_SOURCES
   xr/XrTests.cpp
 )
 
+# The plugins of C that reach the Lua layer through its contract alone.
+add_library(haylen-test-lua-c-plugin STATIC data/c-plugin/AccentPlugin.c)
+set_target_properties(haylen-test-lua-c-plugin PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+target_include_directories(haylen-test-lua-c-plugin PUBLIC "${CMAKE_CURRENT_LIST_DIR}/data/c-plugin" PRIVATE "${HAYLEN_ENGINE_DIR}/include" "${HAYLEN_ENGINE_DIR}/lua/include")
+target_link_libraries(haylen-test-lua-c-plugin PRIVATE varn-runtime)
+haylen_enable_warnings(haylen-test-lua-c-plugin)
+
 add_executable(haylen-lua-tests ${HAYLEN_LUA_TEST_SOURCES} "${HAYLEN_ENGINE_DIR}/src/runtime/headless/Player.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/headless/${HAYLEN_SYSTEM_API}/DataFolder.cpp")
 set_target_properties(haylen-lua-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-target_link_libraries(haylen-lua-tests PRIVATE haylen-test-support haylen::test haylen-built-in-plugins haylen-built-in-modules haylen::headless haylen::lua haylen::player haylen-content-tool haylen-test-native-plugin haylen-test-c-plugin)
+target_link_libraries(haylen-lua-tests PRIVATE haylen-test-support haylen::test haylen-built-in-plugins haylen-built-in-modules haylen::headless haylen::lua haylen::player haylen-content-tool haylen-test-native-plugin haylen-test-c-plugin haylen-test-lua-c-plugin)
 # The tests of the Lua layer reach into its private headers and those of the core on purpose, and find their own helpers before the shared ones.
 target_include_directories(haylen-lua-tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${HAYLEN_ENGINE_DIR}/lua/src")
 haylen_enable_warnings(haylen-lua-tests)

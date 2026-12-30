@@ -10,6 +10,7 @@
 #include "haylen/lua/MissingMember.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
+#include "toolkit/ModuleReplacement.hpp"
 #include "varn/runtime/Runtime.h"
 
 namespace haylen::lua {
@@ -39,20 +40,17 @@ void Binding::preload(lua_State* L, const char* name, lua_CFunction opener) {
 }
 
 void Binding::replace(lua_State* L, const char* name, lua_CFunction opener) {
-    lua_getglobal(L, "package");
-    lua_getfield(L, -1, "preload");
-    if (lua_getfield(L, -1, name) == LUA_TNIL) {
-        lua_pop(L, 3);
+    lua_getfield(L, LUA_REGISTRYINDEX, LUA_PRELOAD_TABLE);
+    const bool added = lua_getfield(L, -1, name) != LUA_TNIL;
+    lua_pop(L, 2);
+    if (!added) {
         throw std::runtime_error("The Lua module \"" + std::string(name) + "\" cannot replace a module of the engine, because no module of the engine has its name. Add it as a module of its own.");
     }
 
-    lua_pop(L, 1);
     pushOpener(L, name, opener);
-    lua_setfield(L, -2, name);
-    lua_getfield(L, -2, "loaded");
-    lua_pushnil(L);
-    lua_setfield(L, -2, name);
-    lua_pop(L, 3);
+    ModuleReplacement::push(L, name);
+    lua_pop(L, 1);
+    ModuleReplacement::setLoader(L, name);
 }
 
 void Binding::pushOpener(lua_State* L, const char* name, lua_CFunction opener) {

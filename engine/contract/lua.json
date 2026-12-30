@@ -45,7 +45,7 @@
         },
         {
           "name": "replace",
-          "documentation": "Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, or of a plugin of the engine that the app leaves out, such as `haylen.graphics3d` of an app that removes the 3D renderer, under an owner whose end brings the module of the engine back. A script that required the module of the engine before keeps it, and the next `require` gets the module of the plugin.",
+          "documentation": "Adds a module that takes the place of the module of the engine of the same name, such as `haylen.ui`, or of a plugin of the engine that the app leaves out, such as `haylen.graphics3d` of an app that removes the 3D renderer, under an owner whose end gives the name back. A script that required the module before keeps it, and the next `require` gets the module of the plugin. Several plugins replace one module, each in front of the ones that replaced it before. The source of the module receives the name and, as its second argument, a function without arguments that returns the module that it stands in front of, built at its first call.",
           "registration": "service",
           "thread": "frame",
           "errors": [
@@ -56,7 +56,7 @@
             {
               "name": "name",
               "type": "string",
-              "documentation": "The name of the module of the engine that the module replaces, such as `haylen.ui`, which no other plugin replaces."
+              "documentation": "The name of the module of the engine that the module replaces, such as `haylen.ui`."
             },
             {
               "name": "module",

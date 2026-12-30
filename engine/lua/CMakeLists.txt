@@ -331,6 +331,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/JsonConverter.cpp
   src/toolkit/MissingMember.cpp
   src/toolkit/Module.cpp
+  src/toolkit/ModuleReplacement.cpp
   src/toolkit/Modules.cpp
   src/toolkit/NativeProperty.cpp
   src/toolkit/ObjectEvents.cpp

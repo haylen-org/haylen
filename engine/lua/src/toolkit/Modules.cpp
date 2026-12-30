@@ -1,6 +1,5 @@
 #include "haylen/lua/Modules.hpp"
 
-#include <cstddef>
 #include <stdexcept>
 #include <string>
 
@@ -13,7 +12,7 @@ void Modules::clear() noexcept {
 }
 
 void Modules::checkName(std::string_view name, bool replacement) const {
-    std::size_t taken = 0;
+    bool taken = false;
     for (const Entry& entry : entries) {
         if (entry.module->getName() != name) {
             continue;
@@ -23,14 +22,10 @@ void Modules::checkName(std::string_view name, bool replacement) const {
             throw std::invalid_argument("The Lua module \"" + std::string(name) + "\" is already added. Give each module a name of its own, or make the module a replacement of that one.");
         }
 
-        if (entry.module->isReplacement()) {
-            throw std::invalid_argument("Another module replaces the Lua module \"" + std::string(name) + "\" already.");
-        }
-
-        ++taken;
+        taken = true;
     }
 
-    if (replacement && taken == 0) {
+    if (replacement && !taken) {
         throw std::invalid_argument("The Lua module \"" + std::string(name) + "\" replaces no module of the engine, since none has its name. Make it a module of its own.");
     }
 }

@@ -1162,7 +1162,25 @@ A plugin of any language, C, C++ or another language that calls C, adds a Lua mo
 
 A name is taken once: no module of the engine, of Varn or of another plugin may share it, and the prefix `haylen.` belongs to the engine. A module that leaves takes its name out of the Lua state, so a later `require` of it fails, while a script keeps the value that it already required.
 
-A plugin that gives scripts its own version of a module of the engine, such as a `haylen.ui` of a UI of its own, says so with `replace` instead of `add`. The name must be the name of a module of the engine, also one that `require` refuses because the app [leaves its plugin out](plugins.md#removing-and-choosing-plugins), such as `haylen.graphics3d` of a renderer that takes the place of the one of the engine. One plugin replaces a module at a time. A script that required the module of the engine before keeps it, the next `require` of the name gets the module of the plugin, and the end of the owner of the replacement brings back what the name had before. A module of C++ replaces a module of the engine the same way: its `isReplacement` returns `true`, it takes the name of the module it replaces, and its `install` calls `lua::Binding::replace` instead of `lua::Binding::preload`. A replacement whose plugin the app leaves out keeps the module of the engine.
+A plugin that gives scripts its own version of a module of the engine, such as a `haylen.ui` of a UI of its own, says so with `replace` instead of `add`. The name must be the name of a module of the engine, also one that `require` refuses because the app [leaves its plugin out](plugins.md#removing-and-choosing-plugins), such as `haylen.graphics3d` of a renderer that takes the place of the one of the engine. A script that required the module before keeps it, the next `require` of the name gets the module of the plugin, and the end of the owner of the replacement gives the name back to what it had before.
+
+The source of a replacement receives a second argument after its name, a function that takes nothing and returns the module that the replacement stands in front of. The first call builds that module, so a replacement that never calls it never loads it. For a module whose plugin the app leaves out, the call raises an error with the name of that plugin. So a plugin changes one function and leaves the rest as it is:
+
+```lua
+local name, inner = ...
+local audio = inner()
+local Louder = {}
+
+function Louder.setBusVolume(bus, volume)
+    audio.setBusVolume(bus, math.min(volume * 1.2, 1))
+end
+
+return setmetatable(Louder, {__index = audio})
+```
+
+Several plugins replace one module. Each one stands in front of the ones that replaced it before, so the order is the order in which the plugins start, which is the order of `haylen.json`, and the module of the last one is the one that `require` returns. A replacement that leaves from between hands what it stood in front of to the next one, and the next `require` builds the modules above it again. A module of objects receives nothing, so a plugin that keeps the rest of a module gives its source and adds its objects as a module of its own, which that source requires.
+
+A module of C++ replaces a module of the engine the same way: its `isReplacement` returns `true`, it takes the name of the module it replaces, its `install` calls `lua::Binding::replace` instead of `lua::Binding::preload`, and its opener finds the function that returns the module under it as its second argument. A replacement whose plugin the app leaves out keeps the module of the engine.
 
 ```cpp
 class MapsModule final : public haylen::lua::ModuleProvider {
