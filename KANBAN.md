@@ -27988,6 +27988,7 @@ Na rodada 52599867103 da CI, no commit d3774d4fb1, o teste `GpuRenderer3DTest.Ke
 - **Type:** performance
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** Medido na `main`: a nossa lista mostra o dedo 54 milésimos depois e a do sistema 38, um quadro de diferença, com os passos já iguais. Começar o quadro mais tarde ganha de 4 a 6 desses 16. O resto vem quando o trabalho do processador e da placa juntos cabem num quadro, o que é parte do [KB-1027](#kb-1027).
 - **Parent:** [KB-871](#kb-871)
 
 #### Description
