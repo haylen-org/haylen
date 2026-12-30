@@ -39,9 +39,15 @@ haylen::debug::Counters class
 haylen::debug::Counters::Counter class
 haylen::debug::Counters::Counter::label field std::string_view
 haylen::debug::Counters::Counter::name field std::string_view
+haylen::debug::Counters::Counter::unit field Unit
+haylen::debug::Counters::Counter::unit field Unit default Unit :: Count
 haylen::debug::Counters::Counter::value field std::uint64_t
 haylen::debug::Counters::Counter::value field std::uint64_t default 0
+haylen::debug::Counters::Unit enum
+haylen::debug::Counters::Unit::Bytes value
+haylen::debug::Counters::Unit::Count value
 haylen::debug::Counters::add(std::string_view, std::string_view, std::uint64_t) -> void
+haylen::debug::Counters::add(std::string_view, std::string_view, std::uint64_t, Unit) -> void
 haylen::debug::Counters::clear() -> void
 haylen::debug::Counters::get(std::string_view) -> std::uint64_t const
 haylen::debug::Counters::getCounters() -> std::span<const Counter> const

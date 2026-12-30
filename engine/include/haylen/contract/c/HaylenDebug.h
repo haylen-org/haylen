@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `e7d7440343f8f03bc3892018595fd580fbbee4c96d8073000080baf8f552d33f`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `308b7bddb2c7b8299fac28d9080e67147b72e0f5c82404c1316d65a0fbaec5d6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -7,10 +7,24 @@
 extern "C" {
 #endif
 
-// The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
+// The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the statistics of the engine, the developer console with its commands, the inspector of values and the windows of the debug tools.
 
 // The kind of the canvas or view that a debug drawing draws into, which a drawer reads to draw only where it belongs, such as the shapes of a world never on the screen.
 enum HaylenDebugDrawingDestination { HAYLEN_DEBUG_DRAWING_DESTINATION_WORLD = 0, HAYLEN_DEBUG_DRAWING_DESTINATION_SCREEN = 1, HAYLEN_DEBUG_DRAWING_DESTINATION_TARGET = 2, HAYLEN_DEBUG_DRAWING_DESTINATION_VIEW = 3 };
+
+// What the number of a value counts.
+enum HaylenDebugStatisticsUnit { HAYLEN_DEBUG_STATISTICS_UNIT_COUNT = 0, HAYLEN_DEBUG_STATISTICS_UNIT_SECONDS = 1, HAYLEN_DEBUG_STATISTICS_UNIT_BYTES = 2, HAYLEN_DEBUG_STATISTICS_UNIT_FRAMES_PER_SECOND = 3, HAYLEN_DEBUG_STATISTICS_UNIT_FLAG = 4 };
+
+// One number of the statistics.
+typedef struct HaylenDebugStatisticsValue {
+    HaylenStruct header;
+    HaylenString name;
+    double number;
+    uint32_t unit;
+} HaylenDebugStatisticsValue;
+
+// The id of the type of `HaylenDebugStatisticsValue`, the hash of `haylen.debug.Statistics.Value`.
+static const uint64_t HAYLEN_DEBUG_STATISTICS_VALUE_TYPE = 0x456FC074EB3843D1ULL;
 
 // What a line of the console did.
 typedef struct HaylenDebugConsoleResult {
@@ -149,6 +163,15 @@ typedef struct HaylenDebugConsoleCommandsTable {
     // Removes a command.
     HaylenResult (*remove)(void* self, HaylenHandle command, HaylenError* error);
 } HaylenDebugConsoleCommandsTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenDebugStatisticsTable`.
+static const char HAYLEN_DEBUG_STATISTICS_SERVICE[] = "haylen.debug.Statistics";
+
+// The statistics of the engine, the numbers that the statistics window shows and that `debug.stats` hands scripts, such as the draw calls, the memory of the GPU and the slowest frames, which a plugin that follows the performance on the devices of the players reads when it needs them.
+typedef struct HaylenDebugStatisticsTable {
+    // Hands every number of the statistics to the sink, whose texts stay valid for the call of the sink. The numbers of rendering describe the last frame that the frame composer finished. A number that the app has nothing to tell of, such as the age of the input on a device that does not report it, is left out.
+    HaylenResult (*read)(void* self, HaylenSink values, HaylenError* error);
+} HaylenDebugStatisticsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenDebugConsoleTable`.
 static const char HAYLEN_DEBUG_CONSOLE_SERVICE[] = "haylen.debug.Console";

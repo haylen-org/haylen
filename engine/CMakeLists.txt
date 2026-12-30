@@ -620,6 +620,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/debug/SelectionSurface.cpp
   src/debug/Stats.cpp
   src/debug/StatsDisplay.cpp
+  src/debug/StatisticsService.cpp
   src/debug/StatsWindow.cpp
   src/debug/TexturesWindow.cpp
   src/debug/TraceRecorder.cpp

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `95e32248144063662462494f328a7506df6b142cb6ce5c0ee850171a0c7117f1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `76b1ad2eb84e76ad3597b24312754e6dd98a3ab546c85b152636b3f8ed8c1531`.
 #pragma once
 
 #include <array>
@@ -80,6 +80,7 @@
 #include "haylen/lua/debug/InspectorClientBinding.hpp"
 #include "haylen/lua/debug/MonitorClientBinding.hpp"
 #include "haylen/lua/debug/MonitorsClientBinding.hpp"
+#include "haylen/lua/debug/StatisticsClientBinding.hpp"
 #include "haylen/lua/debug/WindowClientBinding.hpp"
 #include "haylen/lua/debug/WindowsClientBinding.hpp"
 #include "haylen/lua/input/ActionMapsClientBinding.hpp"
@@ -305,6 +306,7 @@ class ContractClients final {
         ContractValues::installObject(L, haylen::lua::debug::DrawingsClientBinding::kMetatable, haylen::lua::debug::DrawingsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::MonitorsClientBinding::kMetatable, haylen::lua::debug::MonitorsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::ConsoleCommandsClientBinding::kMetatable, haylen::lua::debug::ConsoleCommandsClientBinding::getMethods());
+        ContractValues::installObject(L, haylen::lua::debug::StatisticsClientBinding::kMetatable, haylen::lua::debug::StatisticsClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::ConsoleClientBinding::kMetatable, haylen::lua::debug::ConsoleClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::InspectorClientBinding::kMetatable, haylen::lua::debug::InspectorClientBinding::getMethods());
         ContractValues::installObject(L, haylen::lua::debug::WindowsClientBinding::kMetatable, haylen::lua::debug::WindowsClientBinding::getMethods());

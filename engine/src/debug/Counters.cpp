@@ -5,9 +5,13 @@
 namespace haylen::debug {
 
 void Counters::add(std::string_view name, std::string_view label, std::uint64_t value) {
+    add(name, label, value, Unit::Count);
+}
+
+void Counters::add(std::string_view name, std::string_view label, std::uint64_t value, Unit unit) {
     const auto found = std::ranges::find(counters, name, &Counter::name);
     if (found == counters.end()) {
-        counters.push_back({.name = name, .label = label, .value = value});
+        counters.push_back({.name = name, .label = label, .value = value, .unit = unit});
         return;
     }
 

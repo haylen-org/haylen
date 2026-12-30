@@ -1,6 +1,6 @@
 {
-  "version": 629,
-  "digest": "8982b6fb0d366d28fd2fb933c490d9468ae3bb33b1bcdb0feb941aa7de6a5420",
+  "version": 630,
+  "digest": "c84bf6929a400ed7045a727d7ee6cc7630479066fc8e0e0c9f3147d206feba9b",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -168,6 +168,7 @@
     "haylen.core.Types.PropertyDescription": 7,
     "haylen.core.Types.Range": 3,
     "haylen.debug.Console.Result": 2,
+    "haylen.debug.Statistics.Value": 3,
     "haylen.gltf.ExtensionDocument3D.Accessor": 8,
     "haylen.gltf.ExtensionDocument3D.Attribute": 2,
     "haylen.gltf.ExtensionReader3D.Use": 3,
@@ -1823,6 +1824,9 @@
     "haylen.debug.Monitors": [
       "add",
       "remove"
+    ],
+    "haylen.debug.Statistics": [
+      "read"
     ],
     "haylen.debug.Window": [
       "getTitle",

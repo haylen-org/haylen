@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 629 of the contract.
+The engine follows version 630 of the contract.
 
 ## The context ai
 
@@ -3843,7 +3843,7 @@ What a kind of apps is.
 
 ## The context debug
 
-The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the developer console with its commands, the inspector of values and the windows of the debug tools.
+The debug tools of the app, which the built-in plugin `haylen.debug` provides: the debug drawings over every canvas and view, the monitors that the statistics graph, the statistics of the engine, the developer console with its commands, the inspector of values and the windows of the debug tools.
 
 The Lua modules that bind the context through its clients, whose names follow the verbs of the Lua API: `haylen.debug`.
 
@@ -3984,6 +3984,38 @@ In Lua: the module `haylen.debug` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(name: string, help: string, parameters: list<string>, command: object<ConsoleCommand>, owner: owner)` | `handle<ConsoleCommand>` | `frame` | `invalid`, `stale` | Adds a command under an owner whose end removes it, which takes the place of the command of the same name until it leaves, so the command that it replaced answers again. |
 | `remove(command: handle<ConsoleCommand>)` | Nothing | `frame` | `stale` | Removes a command. |
+
+### `haylen.debug.Statistics`
+
+A singleton service. The statistics of the engine, the numbers that the statistics window shows and that `debug.stats` hands scripts, such as the draw calls, the memory of the GPU and the slowest frames, which a plugin that follows the performance on the devices of the players reads when it needs them. The C++ layer calls it through `debug::StatisticsClient` and implements it through `debug::StatisticsProvider`.
+
+In Lua: the module `haylen.debug` reaches it.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `read(values: sink<Value>)` | Nothing | `frame` | `failed` | Hands every number of the statistics to the sink, whose texts stay valid for the call of the sink. The numbers of rendering describe the last frame that the frame composer finished. A number that the app has nothing to tell of, such as the age of the input on a device that does not report it, is left out. |
+
+#### The enum `Statistics.Unit` of debug
+
+What the number of a value counts.
+
+| Value | Description |
+| --- | --- |
+| `count` | A number of things, such as draw calls. |
+| `seconds` | Seconds. |
+| `bytes` | Bytes. |
+| `framesPerSecond` | Frames per second. |
+| `flag` | Whether something holds, 1 for yes and 0 for no. |
+
+#### The struct `Statistics.Value` of debug
+
+One number of the statistics.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The path of the number in the table of `debug.stats`, with a dot between its parts, such as `frame.fps`, `rendering.drawCalls` or `memory.textures`. |
+| `number` | `f64` | The number. |
+| `unit` | `enum<Unit>` | What the number counts. |
 
 ### `haylen.debug.Console`
 

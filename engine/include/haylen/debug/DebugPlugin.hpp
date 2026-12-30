@@ -72,6 +72,7 @@ class InspectorService;
 class InspectorWindow;
 class MonitorsService;
 class SelectionOverlay;
+class StatisticsService;
 class StatsWindow;
 class TexturesWindow;
 
@@ -459,6 +460,7 @@ class DebugPlugin final : public core::Plugin {
     std::unique_ptr<MonitorsService> monitorsService;
     std::unique_ptr<ConsoleCommandsService> consoleCommandsService;
     std::unique_ptr<ConsoleService> consoleService;
+    std::unique_ptr<StatisticsService> statisticsService;
     std::unique_ptr<InspectorService> inspectorService;
     std::unique_ptr<InspectorRootsService> inspectorRootsService;
     std::unique_ptr<WindowsService> windowsService;

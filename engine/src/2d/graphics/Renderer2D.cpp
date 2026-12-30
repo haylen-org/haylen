@@ -1988,7 +1988,7 @@ void Renderer2D::reportStats(debug::Counters& counters) const {
     counters.add("occluders", "Occluders", stats.occluders);
     counters.add("shadows", "Shadow maps", stats.shadows);
     counters.add("textureSwitches", "Texture switches", stats.textureSwitches);
-    counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
+    counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes, debug::Counters::Unit::Bytes);
 }
 
 math::Rect2D Renderer2D::getCanvasBounds() const noexcept {

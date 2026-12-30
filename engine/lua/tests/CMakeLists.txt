@@ -172,6 +172,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   debug/Picking3DTests.cpp
   debug/PickingTests.cpp
   debug/ScriptInspectorTests.cpp
+  debug/StatisticsServiceTests.cpp
   debug/StatsTests.cpp
   debug/TexturesWindowTests.cpp
   debug/TraceRecorderTests.cpp

@@ -100,6 +100,28 @@ class QueuePlugin final : public core::Plugin, public debug::MonitorProvider {
 
 The same numbers reach Lua through [`debug.stats`](../lua-api/debug.md#debugstats), so a test or a benchmark reads them, and an app draws its own readout with them.
 
+### The statistics of a plugin
+
+A plugin of any language reads these numbers through the service `haylen.debug.Statistics` of the plugin contract, in every build of the app, such as a service that follows how an app performs on the devices of its players. The function `read` hands each number to a sink with its name, which is its path in the table of `debug.stats`, such as `frame.onePercentLow` or `rendering.drawCalls`, and with its unit: `count`, `seconds`, `bytes`, `framesPerSecond` or `flag`, which is 1 for yes and 0 for no. A number that the app has nothing to tell of is left out. The monitors that the app and its plugins add stay in the window, since only the code that adds one knows what its number counts.
+
+Each read takes a new snapshot, so a plugin reads once in a while, such as every ten seconds, and not in every frame:
+
+```c
+static void reportSee(void* user, const void* item) {
+    Report* report = (Report*)user;
+    const HaylenDebugStatisticsValue* value = (const HaylenDebugStatisticsValue*)item;
+    if (reportWants(report, value->name)) {
+        reportAdd(report, value->name, value->number, value->unit);
+    }
+}
+
+static HaylenResult reportSample(Report* report, HaylenError* error) {
+    const HaylenDebugStatisticsTable* statistics = (const HaylenDebugStatisticsTable*)report->statistics.table;
+    const HaylenSink sink = {reportSee, report};
+    return statistics->read(report->statistics.self, sink, error);
+}
+```
+
 ## The profiler and traces
 
 The profiler splits every frame into named scopes, such as `update`, `render`, `ui` inside `render` for the GUIs, and `submit`, and shows how long each took in the statistics window. The app opens scopes of its own inside them with [`debug.profile`](../lua-api/debug.md#debugprofilename-fn-) or with a pair of `debug.beginScope` and `debug.endScope`. Scopes with the same name add up within a frame and count their calls, so a scope inside a loop shows its total.

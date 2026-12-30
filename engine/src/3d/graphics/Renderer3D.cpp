@@ -1322,7 +1322,7 @@ void Renderer3D::reportStats(debug::Counters& counters) const {
     counters.add("shadowTilesCached3D", "3D shadow tiles kept", stats.shadowTilesCached);
     counters.add("pipelineChanges3D", "3D pipeline changes", stats.pipelineChanges);
     counters.add("waitingDraws3D", "3D draws waiting for their pipelines", stats.waitingDraws);
-    counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes);
+    counters.add("uploadedBytes", "Uploaded bytes", stats.uploadedBytes, debug::Counters::Unit::Bytes);
     counters.add("stereoViews3D", "3D views of two eyes in one pass", stats.stereoViews);
     counters.add("degraded3D", "3D features drawn with less", state->shared.degradations.getEntries().size());
 }

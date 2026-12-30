@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a04bf995c744b430f21b4d25b8f19261a4b6bd08e1d864b5dad97d1d8946d032`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8b0803f5e3f6b3a8855890ed1c3d47bdb20010ad7a7b2bafe145f7695116390e`.
 #pragma once
 
 #include <array>
@@ -49,6 +49,7 @@
 #include "haylen/lua/debug/ScriptedDrawingsProvider.hpp"
 #include "haylen/lua/debug/ScriptedInspectorProvider.hpp"
 #include "haylen/lua/debug/ScriptedMonitorsProvider.hpp"
+#include "haylen/lua/debug/ScriptedStatisticsProvider.hpp"
 #include "haylen/lua/debug/ScriptedWindowsProvider.hpp"
 #include "haylen/lua/input/ScriptedActionMapsProvider.hpp"
 #include "haylen/lua/input/ScriptedFiltersProvider.hpp"
@@ -225,6 +226,9 @@ class ScriptedProviders final {
         }
         if (service == "haylen.debug.ConsoleCommands") {
             return std::make_unique<haylen::lua::debug::ScriptedConsoleCommandsProvider>();
+        }
+        if (service == "haylen.debug.Statistics") {
+            return std::make_unique<haylen::lua::debug::ScriptedStatisticsProvider>();
         }
         if (service == "haylen.debug.Console") {
             return std::make_unique<haylen::lua::debug::ScriptedConsoleProvider>();

@@ -4908,6 +4908,22 @@ haylen.debug.Monitors function remove on frame parameter 1 monitor handle<Monito
 haylen.debug.Monitors function remove on frame parameter 1 monitor handle<Monitor> required
 haylen.debug.Monitors function remove on frame required
 haylen.debug.Monitors service registry
+haylen.debug.Statistics enum Unit
+haylen.debug.Statistics enum Unit value bytes
+haylen.debug.Statistics enum Unit value count
+haylen.debug.Statistics enum Unit value flag
+haylen.debug.Statistics enum Unit value framesPerSecond
+haylen.debug.Statistics enum Unit value seconds
+haylen.debug.Statistics function read on frame
+haylen.debug.Statistics function read on frame error failed
+haylen.debug.Statistics function read on frame parameter 1 values sink<Value>
+haylen.debug.Statistics function read on frame parameter 1 values sink<Value> required
+haylen.debug.Statistics function read on frame required
+haylen.debug.Statistics service singleton
+haylen.debug.Statistics struct Value
+haylen.debug.Statistics struct Value field name string
+haylen.debug.Statistics struct Value field number f64
+haylen.debug.Statistics struct Value field unit enum<Unit>
 haylen.debug.Window function close on frame
 haylen.debug.Window function close on frame required
 haylen.debug.Window function getBody on frame

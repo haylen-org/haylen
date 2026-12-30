@@ -23,6 +23,7 @@
 #include "debug/MonitorsService.hpp"
 #include "debug/RuntimeCommands.hpp"
 #include "debug/SelectionOverlay.hpp"
+#include "debug/StatisticsService.hpp"
 #include "debug/StatsWindow.hpp"
 #include "debug/TexturesWindow.hpp"
 #include "debug/WindowFrame.hpp"
@@ -70,6 +71,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.provide(MonitorsClient::kName, monitorsService->getObject());
     definition.provide(ConsoleCommandsClient::kName, consoleCommandsService->getObject());
     definition.provide(ConsoleClient::kName, consoleService->getObject());
+    definition.provide(StatisticsClient::kName, statisticsService->getObject());
     definition.provide(InspectorClient::kName, inspectorService->getObject());
     definition.provide(InspectorRootsClient::kName, inspectorRootsService->getObject());
     definition.provide(WindowsClient::kName, windowsService->getObject());
@@ -86,7 +88,7 @@ void DebugPlugin::define(core::PluginDefinition& definition) {
     definition.hook<&DebugPlugin::endFrame>(core::Stages::kEndFrame);
 }
 
-DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorRootsService(std::make_unique<InspectorRootsService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), audioDrawing(std::make_unique<AudioDrawing>()), development(developmentSession != nullptr) {}
+DebugPlugin::DebugPlugin(platform::DevelopmentSession* developmentSession, platform::ConsoleRelay& consoleRelay) : session(developmentSession), relay(consoleRelay), drawingsService(std::make_unique<DrawingsService>(*this)), monitorsService(std::make_unique<MonitorsService>(*this)), consoleCommandsService(std::make_unique<ConsoleCommandsService>(*this)), consoleService(std::make_unique<ConsoleService>(*this)), statisticsService(std::make_unique<StatisticsService>(*this)), inspectorService(std::make_unique<InspectorService>(*this)), inspectorRootsService(std::make_unique<InspectorRootsService>(*this)), windowsService(std::make_unique<WindowsService>(*this)), selectionOverlay(std::make_unique<debug::SelectionOverlay>()), audioDrawing(std::make_unique<AudioDrawing>()), development(developmentSession != nullptr) {}
 
 DebugPlugin::~DebugPlugin() = default;
 
@@ -101,6 +103,7 @@ void DebugPlugin::start(core::Engine& engine) {
     inspectorRootsService->start(engine);
     windowsService->start(engine);
     consoleCommandsService->start(engine);
+    statisticsService->start(engine);
     consoleEnabled = development || engine.getConfig().debug.console || relay.isOpen();
     addBuiltInCommands(engine);
 
