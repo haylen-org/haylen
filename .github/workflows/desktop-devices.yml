@@ -234,7 +234,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
-          packages: xvfb xauth dbus at-spi2-core libxtst6 ibus-mozc mesa-vulkan-drivers libvulkan1 libegl-mesa0 libgl1-mesa-dri
+          packages: xvfb xauth dbus at-spi2-core libxtst6 ibus-mozc mesa-vulkan-drivers libvulkan1 libegl-mesa0 libgl1-mesa-dri gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
       - name: Take the Linux SDK
         uses: ./.github/actions/sdk
         with:

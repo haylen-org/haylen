@@ -172,7 +172,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
-          packages: ${{ env.MESA_PACKAGES }} sway
+          packages: ${{ env.MESA_PACKAGES }} sway gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Take the programs
