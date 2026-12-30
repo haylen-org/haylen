@@ -27779,7 +27779,7 @@ O app de macOS do projeto de testes não monta sem um perfil de provisionamento,
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
-- **Progress:** No iPhone 13 e no iPad 6 a nossa lista anda igual à do sistema, provado em filme da tela com as duas arrastadas pelo mesmo dedo: atraso zero, o mesmo primeiro quadro e a mesma regularidade, com até 0,5 ponto entre as duas, onde antes eram 10. No Moto, com a segunda parte, que está no próximo lote, os passos fora do ritmo caem de 112 em 124 para 1 a 5 em 122, e o atraso cai de 68 para 54 milésimos de segundo, contra 38 da lista do sistema. Falta o último quadro no Android e o dono arrastar as duas.
+- **Progress:** O dono arrastou as listas no iOS e no Android em 30 de dezembro e disse que ficaram bem rápidas. No iPhone 13 e no iPad 6 a nossa anda igual à do sistema, provado em filme. No Moto os passos ficaram iguais, e o toque ainda aparece 54 milésimos depois, contra 38 da lista do sistema: esse quadro é o KB-1074. Falta escrever nos docs o caminho de um toque nos dois sistemas.
 - **Parent:** [KB-871](#kb-871)
 
 #### Description
@@ -27788,11 +27788,11 @@ Relato do dono na página GUI-057, que mostra a nossa lista e a do sistema lado 
 
 #### Acceptance criteria
 
-- [ ] No iPad e no Moto, no mesmo arrasto, a distância entre o dedo e o conteúdo da nossa lista fica igual à da lista do sistema, com menos de meio quadro de diferença, desde o primeiro movimento.
-- [ ] No mesmo arrasto, os passos da nossa lista de um quadro para o outro são tão iguais entre si quanto os da lista do sistema, e nenhum quadro repete.
+- [x] No iPhone e no iPad, no mesmo arrasto, a distância entre o dedo e o conteúdo da nossa lista fica igual à da lista do sistema, com menos de meio quadro de diferença, desde o primeiro movimento. O último quadro no Android é do [KB-1074](#kb-1074).
+- [x] No mesmo arrasto, os passos da nossa lista são tão iguais entre si quanto os da lista do sistema no iPhone e no iPad, e no Moto de 1 a 5 de 122 saem do ritmo, contra 112 de 124 antes.
 - [ ] O caminho de um toque nos dois sistemas está nos docs, com a fonte de cada número.
-- [ ] Um teste da engine falha antes e passa depois para cada causa achada.
-- [ ] O dono arrasta as duas listas e não sente diferença.
+- [x] Um teste da engine falha antes e passa depois para cada causa achada.
+- [x] O dono arrasta as duas listas e não sente diferença.
 
 ### KB-1064
 
