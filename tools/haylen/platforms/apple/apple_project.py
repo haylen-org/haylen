@@ -21,6 +21,7 @@ from haylen.model.plugin_part import PluginPart
 from haylen.model.product_folders import ProductFolders
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.model.resolved_product import ResolvedProduct
+from haylen.model.resolved_project import ResolvedProject
 from haylen.native.engine_part_list import EnginePartList
 from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.native.prefix_maps import PrefixMaps
@@ -65,6 +66,7 @@ class AppleProject:
     MODULE = "HaylenApp"
     BRIDGING_HEADER = "HaylenBridging.h"
     SPLASH_LOGO = "splash-logo.svg"
+    APP_INTENTS = "AppIntents.framework"
     # The SDK that the project names for each platform of Xcode, whose simulator the destination of a build picks.
     SDKROOTS: ClassVar[dict[str, str]] = {"macOS": "macosx", "iOS": "iphoneos", "tvOS": "appletvos", "visionOS": "xros"}
     # The setting of the oldest system version of each platform of Xcode.
@@ -372,6 +374,9 @@ class AppleProject:
             settings["DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER"] = "NO"
         if target.folder == "macos":
             settings["ENABLE_HARDENED_RUNTIME"] = "YES"
+        if not self.uses_app_intents(self.project):
+            # Xcode reads the intents of an app out of its Swift code only for an app that links AppIntents, which a plugin names.
+            settings["LM_SKIP_METADATA_EXTRACTION"] = "YES"
         spaces = ImmersiveSpaces.conditions(self.product.app, target)
         if spaces:
             settings["SWIFT_ACTIVE_COMPILATION_CONDITIONS"] = ["$(inherited)", *spaces]
@@ -386,6 +391,11 @@ class AppleProject:
 
         settings |= self.signing.settings()
         return AppleBuildSettings.join(settings, self.owned_settings(settings, entitlements), self.signing.given_settings(), self.product.app.origin)
+
+    @staticmethod
+    def uses_app_intents(project: ResolvedProject) -> bool:
+        """Whether a plugin of the app names the framework AppIntents, whose intents Xcode then lists in the app for the system."""
+        return any(contribution.fields["name"] == AppleProject.APP_INTENTS for contribution in project.of_type(AppleContributions.FRAMEWORK))
 
     def owned_settings(self, settings: Mapping[str, object], entitlements: bool) -> dict[str, AppleBuildSettings.Owned]:
         """The settings whose values another owner settles, with their values and owners, which a setting of the app may repeat but not contradict."""

@@ -182,6 +182,13 @@ class AppleProjectTest:
         with pytest.raises(InvalidManifestError, match=re.escape('"platforms.apple.buildSettings.SWIFT_ENABLE_EXPLICIT_MODULES" is "YES", while the Release configuration')):
             apple.prepare(app)
 
+    @pytest.mark.parametrize(("framework", "skipped"), [("StoreKit.framework", "YES"), ("AppIntents.framework", None)])
+    def test_xcode_looks_for_intents_only_in_an_app_whose_plugin_names_their_framework(self, apple, framework: str, skipped: str | None):
+        app = apple.app({"plugins": {"store": {}}})
+        apple.plugin(app, "store", {"platforms": ["ios"], "parts": {"lua": {}}, "contributions": [{"type": "apple.framework", "platforms": ["ios"], "name": framework}]})
+        settings = AppleFixture.spec(apple.prepare(app))["targets"]["App"]["settings"]["base"]
+        assert settings.get("LM_SKIP_METADATA_EXTRACTION") == skipped
+
     def test_a_build_setting_that_contradicts_its_owner_stops_with_both_owners(self, apple):
         settings = {"SWIFT_VERSION": "5.0", "ARCHS": "x86_64", "IPHONEOS_DEPLOYMENT_TARGET": "12.0", "PRODUCT_BUNDLE_IDENTIFIER": "com.other", "STRIP_STYLE": "debugging"}
         # The devices of iOS build arm64 alone, so the architectures of the target never follow the machine that runs the test.

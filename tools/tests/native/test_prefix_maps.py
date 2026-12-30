@@ -55,7 +55,8 @@ class PrefixMapsTest:
         assert settings[0] == f'OTHER_CFLAGS=$(inherited) "-fdebug-prefix-map={tmp_path.as_posix()}/build=." "-ffile-prefix-map={tmp_path}/My Apps/sky/=app/"'
         assert settings[1] == f'OTHER_SWIFT_FLAGS=$(inherited) "-file-compilation-dir" "." "-prefix-serialized-debugging-options" "-file-prefix-map" "{tmp_path}/My Apps/sky=app"'
 
-    def test_a_release_keeps_the_options_and_the_explicit_modules_out_of_the_swift_modules_of_every_target(self, tmp_path: Path):
+    def test_a_release_points_its_debug_information_at_no_module_of_the_machine(self, tmp_path: Path):
         settings = AppleBuildSettings.machine(PrefixMaps(((f"{tmp_path}/sky", "app"),)), tmp_path / "build", Configuration.RELEASE)
 
-        assert settings[2:] == ["SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO", "SWIFT_ENABLE_EXPLICIT_MODULES=NO"]
+        assert settings[1].endswith('"-Xfrontend" "-no-clang-module-breadcrumbs"')
+        assert settings[2:] == ["SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO", "SWIFT_ENABLE_EXPLICIT_MODULES=NO", "CLANG_ENABLE_MODULE_DEBUGGING=NO"]

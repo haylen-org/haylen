@@ -77,6 +77,16 @@ class AppleVerifier:
         absent = [f'"{name}" of {owner}' for name, owner in frameworks.items() if name not in linked]
         checks.append(self.check("frameworks", not absent, "The app links every system framework of the engine and its plugins.", f"The app does not link {', '.join(absent)}."))
 
+        listed = AppleProject.APP_INTENTS not in linked or AppleProject.uses_app_intents(project)
+        checks.append(
+            self.check(
+                "appIntents",
+                listed,
+                "The system finds the intents of the app.",
+                f'The app uses "{AppleProject.APP_INTENTS}", which no plugin names, so the system finds none of its intents. Add {{"type": "apple.framework", "name": "{AppleProject.APP_INTENTS}"}} to the "contributions" of the `plugin.json` of the plugin that brings them.',
+            )
+        )
+
         classes = bundle.classes()
         lost = [f'"{name}" of the plugin "{owner}"' for owner, name in AppleProject.plugin_classes(project.plugins).items() if name not in classes]
         checks.append(self.check("classes", not lost, "The app holds the class of every plugin.", f"The app lacks the classes {', '.join(lost)}, so those plugins do not load."))

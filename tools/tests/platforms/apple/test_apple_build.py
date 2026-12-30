@@ -119,6 +119,12 @@ class AppleBuildTest:
         assert '"NSCameraUsageDescription"' in failed["infoPlist"]
         assert '"UIApplicationSceneManifest"' in failed["infoPlist"]
 
+    def test_an_app_with_intents_names_their_framework(self, apple):
+        product = self.built(apple, {}, "Test App:\n\t/System/Library/Frameworks/AppIntents.framework/AppIntents (compat)\n", "")
+        report = AppleVerifier(apple.context).verify(product, ApplePlatform.named("ios-simulator"))
+        failed = {check.name: check.detail for check in report.checks if check.outcome is VerificationCheck.Outcome.FAILED}
+        assert 'The app uses "AppIntents.framework", which no plugin names, so the system finds none of its intents.' in failed["appIntents"]
+
     def test_the_verification_checks_the_identity_of_the_watch_app_that_the_app_embeds(self, apple):
         product = self.complete(apple)
         app = product.prepared.product.app

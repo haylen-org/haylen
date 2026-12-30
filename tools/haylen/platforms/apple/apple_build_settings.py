@@ -22,8 +22,10 @@ class AppleBuildSettings:
 
     KEY = "platforms.apple.buildSettings"
     JOINED = ("OTHER_CFLAGS", "OTHER_LDFLAGS", "SWIFT_ACTIVE_COMPILATION_CONDITIONS")
-    # The settings that keep the folders of the machine out of the Swift modules that the dSYM of a release carries for the debugger, which the command line of xcodebuild gives every target, the Swift packages of the plugins included: a module keeps neither the search paths and options of its compile nor the files of the modules that Xcode builds explicitly for it, whose folders no option of the Swift compiler maps.
-    SWIFT_MODULES: ClassVar[dict[str, str]] = {"SWIFT_SERIALIZE_DEBUGGING_OPTIONS": "NO", "SWIFT_ENABLE_EXPLICIT_MODULES": "NO"}
+    # The settings that keep the folders of the machine out of the Swift modules that the dSYM of a release carries for the debugger, which the command line of xcodebuild gives every target, the Swift packages of the plugins included: a module keeps neither the search paths and options of its compile nor the files of the modules that Xcode builds explicitly for it, whose folders no option of the Swift compiler maps, and the Objective-C code describes its types itself instead of pointing at the modules of Clang in the derived data.
+    MODULES: ClassVar[dict[str, str]] = {"SWIFT_SERIALIZE_DEBUGGING_OPTIONS": "NO", "SWIFT_ENABLE_EXPLICIT_MODULES": "NO", "CLANG_ENABLE_MODULE_DEBUGGING": "NO"}
+    # The option that keeps the Swift compiler from pointing the debug information at the modules of Clang in the derived data, which no device and no crash report has.
+    WITHOUT_CLANG_MODULES = ("-Xfrontend", "-no-clang-module-breadcrumbs")
     # The settings of the Release configuration: a release ships without symbols, which stay in a dSYM next to the app for crash reports, and strips the app as it builds, so a release that runs is the one that ships.
     # The engine and its dependencies hold sources of one name, such as two `Path.cpp`, whose objects the deterministic mode of the linker gives one name and one time, so `dsymutil` would leave the lines of all of them out of the dSYM. Without that mode the linker gives each one a time of its own.
     RELEASE: ClassVar[dict[str, str]] = {
@@ -32,7 +34,7 @@ class AppleBuildSettings:
         "LD_DETERMINISTIC_MODE": "NO",
         "STRIP_INSTALLED_PRODUCT": "YES",
         "STRIP_STYLE": "all",
-        **SWIFT_MODULES,
+        **MODULES,
     }
     RELEASE_OWNER = "the Release configuration, whose apps ship without symbols and without the folders of the machine,"
 
@@ -74,10 +76,11 @@ class AppleBuildSettings:
 
     @staticmethod
     def machine(maps: PrefixMaps, compile_folder: Path, configuration: Configuration) -> list[str]:
-        """The settings of the command line that keep the folders of the machine out of every compile of Xcode, the targets of the project and the Swift packages of the plugins alike, which only the command line reaches: the maps, after the flags that the targets give themselves through `$(inherited)`, and in Release the settings of the Swift modules that the dSYM carries. Xcode splits a setting at every space that no quotes hold, so each flag keeps its quotes."""
+        """The settings of the command line that keep the folders of the machine out of every compile of Xcode, the targets of the project and the Swift packages of the plugins alike, which only the command line reaches: the maps, after the flags that the targets give themselves through `$(inherited)`, and in Release the settings of the modules that the debug information reads. Xcode splits a setting at every space that no quotes hold, so each flag keeps its quotes."""
         clang = " ".join(f'"{flag}"' for flag in maps.clang(compile_folder))
-        swift = " ".join(f'"{flag}"' for flag in maps.swift())
+        release = configuration is Configuration.RELEASE
+        swift = " ".join(f'"{flag}"' for flag in [*maps.swift(), *(AppleBuildSettings.WITHOUT_CLANG_MODULES if release else ())])
         settings = [f"OTHER_CFLAGS=$(inherited) {clang}", f"OTHER_SWIFT_FLAGS=$(inherited) {swift}"]
-        if configuration is Configuration.RELEASE:
-            settings += [f"{name}={value}" for name, value in AppleBuildSettings.SWIFT_MODULES.items()]
+        if release:
+            settings += [f"{name}={value}" for name, value in AppleBuildSettings.MODULES.items()]
         return settings
