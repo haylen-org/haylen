@@ -1,7 +1,8 @@
--- A raw WebTransport session of "haylen.net" with a server that runs inside the app on 127.0.0.1. The client speaks the protocol of the server by itself: its first two bidirectional streams carry messages, each after its length and the byte of its channel, and its datagrams carry one message each after the byte of its channel. The server sends every message back.
+-- A raw WebTransport session of "haylen.net" with a server that runs inside the app on 127.0.0.1. The client speaks the protocol of the server by itself: it greets the server on its first stream and waits for the welcome, then its first two bidirectional streams carry messages, each after its length and the byte of its channel, and its datagrams carry one message each after the byte of its channel. The server sends every message back.
 local datetime = require('datetime')
 local haylen = require('haylen')
 local net = require('haylen.net')
+local json = require('json')
 local timer = require('haylen.timer')
 
 local ModuleTest = require('categories.standard-modules.module-test')
@@ -69,6 +70,9 @@ function WebTransportTest:run()
     end
 
     local first, second = transport:openStream(), transport:openStream()
+    if not self:greet(first) then
+        return
+    end
     self:streams(first, second)
     self:datagram(transport)
     self:refusedStream(transport)
@@ -98,6 +102,22 @@ function WebTransportTest:waitFor(condition)
         timer.waitAsync(0.005):await()
     end
     return true
+end
+
+-- The greeting of a session of players: the client says that it is a new player, the server welcomes it with its ID, and the client tells that it heard so. The server ends a session that sends anything else first.
+function WebTransportTest:greet(stream)
+    local name = 'A greeting'
+    self.results:set('greeting', 'waiting', name, 'Saying hello as a new player.')
+    local reply = ''
+    local listening = stream:on('data', function(bytes) reply = reply .. bytes end, {owner = self})
+    stream:write(WebTransportTest.pack(WebTransportTest.ordered, '{}'))
+    local welcomed = self:waitFor(function() return reply:find('}', 1, true) ~= nil end)
+    listening:disconnect()
+    self:check('greeting', name, welcomed, welcomed and string.format('The server welcomed the player %d.', json.decode(reply:match('{.*}')).player) or 'The server said nothing.')
+    if welcomed then
+        stream:write(WebTransportTest.pack(WebTransportTest.ordered, '{}'))
+    end
+    return welcomed
 end
 
 -- A large message on the first stream and a small one on the second, which waits for nothing of the first.
