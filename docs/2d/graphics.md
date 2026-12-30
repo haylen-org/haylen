@@ -1471,7 +1471,7 @@ scene.push({
 
 Metaballs draw liquids and blobs from many points: nearby circles merge into one smooth shape. The function `graphics2d.drawMetaballs`, `Renderer2D::drawMetaballs(points, radius, style, order)` in C++, draws them in two steps:
 
-1. Each call gets a field target at half the resolution of its canvas. Before the canvas renders, one instanced draw of the sprite program adds a soft circle for every point into the field, with additive blending. The kernel is `(1 - d^2)^2` over 1.85 times the radius, which reaches 0.5 exactly at the radius.
+1. Each call gets a field at half the resolution of its canvas, as large as the area of its points on the screen. The fields of a canvas lie side by side in one image, or in a few when they need more room than the canvas, so fifty small slimes fill their fields in one pass. Before the canvas renders, one instanced draw of the sprite program adds a soft circle for every point into the field, with additive blending. A call whose points lie out of the view draws nothing. The kernel is `(1 - d^2)^2` over 1.85 times the radius, which reaches 0.5 exactly at the radius.
 2. The draw item of the call then draws a quad over the area of the points, which reads the field with linear filtering. It shows the surface where the field reaches the threshold, and the outline in the band above it. Both are smoothed over the screen-space change of the field.
 
 The field saturates at 1 in the offscreen format, which the threshold never needs to reach. The item sorts and blends like any draw, and lit canvases light the surface.

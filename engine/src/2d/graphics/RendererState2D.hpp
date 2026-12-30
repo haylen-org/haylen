@@ -265,6 +265,7 @@ struct RendererState2D {
     std::vector<int> savedLayerOffsets;
     std::vector<GroupImage2D> groupImages;
     GroupAtlas2D groupAtlas;
+    GroupAtlas2D fieldAtlas;
     std::vector<std::size_t> groupOrder;
     std::vector<std::size_t> blurOrder;
     std::vector<math::Rect2D> blurRegions;

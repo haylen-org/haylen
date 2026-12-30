@@ -1812,6 +1812,55 @@ TEST_P(GpuRenderer2DTest, BlursGroupsBesideEachOtherAsAlone) {
     EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
+// The fields of metaballs that lie beside each other in one image show each surface as it looks alone, turned and cut by the edge of the canvas too.
+TEST_P(GpuRenderer2DTest, DrawsMetaballsBesideEachOtherAsAlone) {
+    const std::array<math::Vec2, 4> places{math::Vec2{28.3F, 30.7F}, math::Vec2{95.6F, 33.2F}, math::Vec2{1.5F, 90.0F}, math::Vec2{84.0F, 100.4F}};
+    const math::Color ground = math::Color::fromHex(0xFF457B9DU);
+    // clang-format off
+    const auto read = [&](std::optional<std::size_t> alone, std::optional<graphics::Image>& image) {
+        readScene("metaballs", [&, alone](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = ground});
+            for (std::size_t index = 0; index < places.size(); ++index) {
+                if (alone && *alone != index) {
+                    continue;
+                }
+
+                const std::array<math::Vec2, 3> points{math::Vec2{-6.0F, 0.0F}, math::Vec2{5.0F, 3.0F}, math::Vec2{1.0F, -7.0F}};
+                renderer.pushTransform(math::Transform2D::translation(places[index]) * math::Transform2D::rotation(static_cast<float>(index) * 0.7F));
+                renderer.drawMetaballs(points, 5.0F, {.color = math::Color::fromHex(0xFFFFB703U), .outlineColor = math::Color::fromHex(0xFFE63946U), .outlineWidth = 0.15F});
+                renderer.popTransform();
+            }
+        }, image);
+    };
+    // clang-format on
+    std::optional<graphics::Image> together;
+    read(std::nullopt, together);
+    ASSERT_TRUE(together);
+    std::vector<std::uint8_t> wanted;
+    int covered = 0;
+    for (std::size_t index = 0; index < places.size(); ++index) {
+        std::optional<graphics::Image> alone;
+        read(index, alone);
+        ASSERT_TRUE(alone);
+        const std::span<const std::uint8_t> pixels = alone->getPixels();
+        if (wanted.empty()) {
+            wanted.assign(pixels.begin(), pixels.end());
+            continue;
+        }
+
+        // The surfaces lie apart, so a pixel that is no ground belongs to one of them.
+        for (std::size_t pixel = 0; pixel < pixels.size(); pixel += 4) {
+            if (std::abs(static_cast<float>(pixels[pixel]) - ground.r * 255.0F) > 2.0F) {
+                std::ranges::copy(pixels.subspan(pixel, 4), wanted.begin() + static_cast<std::ptrdiff_t>(pixel));
+                ++covered;
+            }
+        }
+    }
+
+    EXPECT_GT(covered, 300);
+    EXPECT_EQ(countDifferences(*together, graphics::Image(together->getWidth(), together->getHeight(), wanted)), 0);
+}
+
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off

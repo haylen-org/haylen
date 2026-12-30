@@ -45,8 +45,10 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Gradient.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Math.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -1288,6 +1290,36 @@ TEST(Renderer2DTest, DrawsMetaballsFromManyPoints) {
     EXPECT_THROW(renderer.drawMetaballs(points, 4.0F, {.outlineWidth = -0.1F}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMetaballs(points, 4.0F, {.outlineWidth = 0.6F}), std::invalid_argument);
     fixture.frames(1);
+}
+
+// The fields of many small surfaces, such as the slimes of a level, share one small image and fill it in one pass, and a surface out of the view takes no field and no draw.
+TEST(Renderer2DTest, FillsTheFieldsOfManySmallMetaballsInOnePass) {
+    test::EngineFixture fixture;
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(Camera2D{});
+        for (int index = 0; index < 50; ++index) {
+            const math::Vec2 place{static_cast<float>(index % 10) * 30.0F - 150.0F, static_cast<float>(index / 10) * 30.0F - 75.0F};
+            const std::array<math::Vec2, 2> points{place, place + math::Vec2{6.0F, 0.0F}};
+            renderer.drawMetaballs(points, 6.0F);
+        }
+
+        const std::array<math::Vec2, 1> away{math::Vec2{100000.0F, 0.0F}};
+        renderer.drawMetaballs(away, 6.0F);
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    // The composer opens the pass of the screen, so the one pass of the renderer is the one of the fields, and each surface draws its points and its shape.
+    EXPECT_EQ(stats.passes, 1U);
+    EXPECT_EQ(stats.drawCalls, 100U);
+
+    const graphics::RenderGraph::Description graph = fixture.engine().getFrameComposer().getRenderGraph().getDescription();
+    const auto field = std::ranges::find_if(graph.images, [](const graphics::RenderGraph::Description::ImageInfo& image) { return !image.imported; });
+    ASSERT_NE(field, graph.images.end());
+    const math::Vec2 screen = fixture.engine().getService<graphics::Viewport>().getFramebufferSize();
+    EXPECT_LT(static_cast<float>(field->desc.width * field->desc.height), screen.x * screen.y * 0.25F);
 }
 
 // A frame that draws a little more than every frame before, such as a text whose numbers grow a digit, grows the buffers of the frame once with room to spare, so the frames after it that each draw a little more allocate no more than frames that repeat. The draw starts at a size whose next frames outgrow the room that the growth of a standard library leaves, so only the growth of the renderer keeps them from allocating.

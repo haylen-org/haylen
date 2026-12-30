@@ -192,8 +192,16 @@ class FrameSubmitter2D final {
         GradeParams grade{};
     };
 
-    // The vertex block of metaballs and distance fields, which place one quad over an area.
+    // The vertex block of metaballs, which place one quad over an area and take its units to the place of their field in its image.
     struct MetaballVertexParams {
+        Matrix viewProjection{};
+        Vector area{};
+        Vector fieldX{};
+        Vector fieldY{};
+    };
+
+    // The vertex block of distance fields, which place one quad over an area.
+    struct FieldVertexParams {
         Matrix viewProjection{};
         Vector area{};
         Vector field{};
@@ -412,7 +420,10 @@ class FrameSubmitter2D final {
     void beginDraws(const PassLayout2D& layout);
 
     void addFields(const Canvas2D& canvas);
-    void drawField(const Canvas2D& canvas, const MetaballDraw2D& draw);
+    void placeFields(const Canvas2D& canvas);
+    [[nodiscard]] math::Vec2 getFieldSize(const Canvas2D& canvas) const;
+    [[nodiscard]] static math::Transform2D getFieldView(const Canvas2D& canvas, const MetaballDraw2D& draw, math::Vec2 whole) noexcept;
+    void drawFields(const Canvas2D& canvas, std::size_t first, std::size_t page);
 
     // Add the offscreen passes of a canvas and return the image of its render target, which only a render target canvas has. The clear colors of color images are premultiplied by their alpha, like everything drawn into them.
     GraphImage2D addCanvas(Canvas2D& canvas);
@@ -562,7 +573,7 @@ class FrameSubmitter2D final {
     // Returns the pixels of the pass that the draws of a command may change, or nothing when it cannot tell, such as for effects that reach past the quads of their sprites.
     [[nodiscard]] std::optional<math::Rect2D> getCommandPixels(const Canvas2D& canvas, const Command2D& command, const math::Rect2D& passRect) const;
     [[nodiscard]] std::optional<math::Rect2D> getCommandBounds(const Command2D& command) const;
-    void drawMetaball(const Command2D& command, const Matrix& matrix, bool counts);
+    void drawMetaball(const Canvas2D& canvas, const Command2D& command, const Matrix& matrix, bool counts);
     void drawDistanceField(const Command2D& command, const Matrix& matrix);
 
     // Applies the vertex block of a draw, whose texture has a size in texels.

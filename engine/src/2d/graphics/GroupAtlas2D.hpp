@@ -7,7 +7,7 @@
 
 namespace haylen::graphics2d {
 
-// Places the images of groups side by side on the shelves of pages, so the groups of one page render in one pass. A page is no larger than the pass that the groups belong to, and empty texels keep two images apart, one of them unless the images blur. Images that come from the tallest to the smallest waste the least room.
+// Places the images of groups and the fields of metaballs side by side on the shelves of pages, so those of one page render in one pass. A page is no larger than the pass that they belong to, and empty texels keep two images apart, one of them unless the images blur. Images that come from the tallest to the smallest waste the least room.
 class GroupAtlas2D final {
   public:
     struct Place {

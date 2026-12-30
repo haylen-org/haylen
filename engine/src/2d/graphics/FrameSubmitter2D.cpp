@@ -29,7 +29,7 @@ const PostProcess2D FrameSubmitter2D::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter2D::applyBlock(int slot, const Block& block) {
     static_assert(sizeof(VertexParams) == RendererState2D::kVertexBlockSize && sizeof(DrawParams) == RendererState2D::kDrawBlockSize && sizeof(LitParams) == RendererState2D::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
-    static_assert(sizeof(BlendVertexParams) == 144 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 128 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48);
+    static_assert(sizeof(BlendVertexParams) == 144 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 128 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 112 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48 && sizeof(FieldVertexParams) == 96);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
@@ -726,33 +726,93 @@ void FrameSubmitter2D::addMipmaps(const Canvas2D& canvas, const GraphImage2D& im
     }
 }
 
-// Metaball fields have half the resolution of their canvas, and linear filtering keeps their surface smooth.
+// The fields of the metaball draws of a canvas lie side by side in shared images at half the resolution of the canvas, each no larger than the pixels that its surface can cover, so many small surfaces fill one image in one pass.
 void FrameSubmitter2D::addFields(const Canvas2D& canvas) {
-    const math::Vec2 size = state.getPassRect(canvas).getSize() * 0.5F;
-    for (std::size_t index = canvas.metaballBegin; index < canvas.metaballEnd; ++index) {
-        GraphImage2D& field = state.metaballs[index].field;
-        field = createImage("haylen-metaballs2d", size, gpu::Device::PixelFormat::Rgba8);
-        addPass("haylen-metaballs2d", field, {}, [this, &canvas, index](const graphics::RenderGraph&) { drawField(canvas, state.metaballs[index]); });
+    placeFields(canvas);
+    for (std::size_t begin = canvas.metaballBegin; begin < canvas.metaballEnd;) {
+        const std::size_t page = state.metaballs[begin].page;
+        GraphImage2D image{};
+        std::size_t end = begin;
+        for (; end < canvas.metaballEnd && state.metaballs[end].page == page; ++end) {
+            if (!image.isValid() && !state.metaballs[end].texels.isEmpty()) {
+                image = createImage("haylen-metaballs2d", state.fieldAtlas.getPageSize(page), gpu::Device::PixelFormat::Rgba8);
+                addPass("haylen-metaballs2d", image, {}, [this, &canvas, end, page](const graphics::RenderGraph&) { drawFields(canvas, end, page); });
+            }
+        }
+
+        for (; begin < end; ++begin) {
+            if (!state.metaballs[begin].texels.isEmpty()) {
+                state.metaballs[begin].field = image;
+            }
+        }
     }
 }
 
-// Every point of a metaball draw adds its soft circle to the field, which covers the view of the canvas.
-void FrameSubmitter2D::drawField(const Canvas2D& canvas, const MetaballDraw2D& draw) {
-    const BoundImage kernel = getBoundImage(*state.metaball.getResource());
-    beginDraws(draw.field.layout);
-    state.getGpu().applyPipeline(state.getPipeline(Program2D::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive), PassTarget2D::Offscreen, passLayout));
-    applyUniforms(transformed(projection(canvas.view, canvas.viewSize), draw.transform), graphics::BlendMode::Type::Additive, draw.field.getSize(), getHalfTexel({1.0F, 1.0F}));
-    applyDraw(0, {}, kernel.form);
+// A field keeps the grid of texels of the whole canvas and a texel around its surface, which the linear filter reads at the edge, so a surface looks the same wherever its field lies. A surface out of the canvas takes no room.
+void FrameSubmitter2D::placeFields(const Canvas2D& canvas) {
+    if (canvas.metaballBegin == canvas.metaballEnd) {
+        return;
+    }
 
-    gpu::Device::Bindings bindings;
-    bindings.vertexBuffers[0] = state.quad.get();
-    bindings.vertexBuffers[1] = state.instanceBuffer.get();
-    bindings.vertexOffsets[1] = static_cast<int>((splatBase + draw.first) * sizeof(GpuInstance2D));
-    bindings.textures[RendererState2D::kSpriteTexture] = kernel.image;
-    bindings.samplers[RendererState2D::kSpriteSampler] = kernel.sampler;
-    state.getGpu().applyBindings(bindings);
-    state.getGpu().draw(0, 4, static_cast<int>(draw.count));
-    ++state.stats.drawCalls;
+    const math::Vec2 whole = getFieldSize(canvas);
+    const math::Rect2D shown = math::Rect2D::fromMinMax({}, whole).expanded(1.0F);
+    state.fieldAtlas.begin(shown.getSize(), {});
+    std::size_t page = 0;
+    for (std::size_t index = canvas.metaballBegin; index < canvas.metaballEnd; ++index) {
+        MetaballDraw2D& draw = state.metaballs[index];
+        const math::Transform2D view = getFieldView(canvas, draw, whole);
+        const math::Rect2D& area = draw.area;
+        const std::array<math::Vec2, 4> corners{view.apply(area.getMin()), view.apply({area.getRight(), area.y}), view.apply(area.getMax()), view.apply({area.x, area.getBottom()})};
+        draw.texels = getTouched(math::Geometry2D::bounds(corners)).expanded(1.0F).intersection(shown);
+        draw.page = page;
+        if (!draw.texels.isEmpty()) {
+            const GroupAtlas2D::Place place = state.fieldAtlas.add(draw.texels.getSize());
+            draw.place = place.position;
+            draw.page = place.page;
+            page = place.page;
+        }
+    }
+}
+
+math::Vec2 FrameSubmitter2D::getFieldSize(const Canvas2D& canvas) const {
+    return math::Vec2::max(math::Vec2::round(state.getPassRect(canvas).getSize() * 0.5F), {1.0F, 1.0F});
+}
+
+// Takes the units of a metaball draw to the texels of a field as large as the canvas.
+math::Transform2D FrameSubmitter2D::getFieldView(const Canvas2D& canvas, const MetaballDraw2D& draw, math::Vec2 whole) noexcept {
+    return math::Transform2D::scaling(whole / canvas.viewSize) * canvas.view * draw.transform;
+}
+
+// Every point of a metaball draw adds its soft circle to its field, whose viewport keeps it apart from the others of the page. The first draw is one with a field.
+void FrameSubmitter2D::drawFields(const Canvas2D& canvas, std::size_t first, std::size_t page) {
+    beginDraws(state.metaballs[first].field.layout);
+    const BoundImage kernel = getBoundImage(*state.metaball.getResource());
+    const math::Vec2 unitsPerTexel = canvas.viewSize / getFieldSize(canvas);
+    for (std::size_t index = first; index < canvas.metaballEnd && state.metaballs[index].page == page; ++index) {
+        const MetaballDraw2D& draw = state.metaballs[index];
+        if (draw.texels.isEmpty()) {
+            continue;
+        }
+
+        const math::Vec2 size = draw.texels.getSize();
+        const math::Rect2D viewport{draw.place.x, draw.place.y, size.x, size.y};
+        const math::Transform2D view = math::Transform2D::translation(-(draw.texels.getMin() * unitsPerTexel)) * canvas.view;
+        state.getGpu().applyViewport(viewport);
+        state.getGpu().applyPipeline(state.getPipeline(Program2D::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive), PassTarget2D::Offscreen, passLayout));
+        state.getGpu().applyScissor(viewport);
+        applyUniforms(transformed(projection(view, size * unitsPerTexel), draw.transform), graphics::BlendMode::Type::Additive, size, getHalfTexel({1.0F, 1.0F}));
+        applyDraw(0, {}, kernel.form);
+
+        gpu::Device::Bindings bindings;
+        bindings.vertexBuffers[0] = state.quad.get();
+        bindings.vertexBuffers[1] = state.instanceBuffer.get();
+        bindings.vertexOffsets[1] = static_cast<int>((splatBase + draw.first) * sizeof(GpuInstance2D));
+        bindings.textures[RendererState2D::kSpriteTexture] = kernel.image;
+        bindings.samplers[RendererState2D::kSpriteSampler] = kernel.sampler;
+        state.getGpu().applyBindings(bindings);
+        state.getGpu().draw(0, 4, static_cast<int>(draw.count));
+        ++state.stats.drawCalls;
+    }
 }
 
 GraphImage2D FrameSubmitter2D::addPlainCanvas(const Canvas2D& canvas) {
@@ -1034,7 +1094,11 @@ void FrameSubmitter2D::readImages(graphics::RenderGraph::Pass pass, const Canvas
     for (std::size_t index = draws.begin; index < draws.end; ++index) {
         const Command2D& command = state.commands[index];
         if (command.program == Program2D::Metaball) {
-            getGraph().read(pass, state.metaballs[command.first].field.version);
+            const graphics::RenderGraph::Resource field = state.metaballs[command.first].field.version;
+            if (field.isValid() && field != shared) {
+                getGraph().read(pass, field);
+                shared = field;
+            }
         } else if (command.program == Program2D::Glass && !state.glasses[command.first].read.isEmpty()) {
             getGraph().read(pass, state.glasses[command.first].behind.version);
         } else if (command.program == Program2D::ImageBlend || command.program == Program2D::Backdrop) {
@@ -1904,7 +1968,7 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
             } else if (field) {
                 drawDistanceField(command, placed);
             } else {
-                drawMetaball(command, placed, draws.counts);
+                drawMetaball(canvas, command, placed, draws.counts);
             }
 
             // The drop shadow of a group draws its image a second time, whose draws count once.
@@ -2451,8 +2515,13 @@ void FrameSubmitter2D::drawGlass(const Canvas2D& canvas, const Command2D& comman
     ++state.stats.drawCalls;
 }
 
-void FrameSubmitter2D::drawMetaball(const Command2D& command, const Matrix& matrix, bool counts) {
+// The surface reads its field through the units of its draw and not through its place on the screen, which a turned swapchain turns.
+void FrameSubmitter2D::drawMetaball(const Canvas2D& canvas, const Command2D& command, const Matrix& matrix, bool counts) {
     const MetaballDraw2D& draw = state.metaballs[command.first];
+    if (!counts && !draw.field.isValid()) {
+        return;
+    }
+
     const BoundImage field = counts ? getWhite() : getBoundImage(draw.field);
 
     gpu::Device::Bindings bindings;
@@ -2461,12 +2530,14 @@ void FrameSubmitter2D::drawMetaball(const Command2D& command, const Matrix& matr
     bindings.samplers[0] = field.sampler;
     state.getGpu().applyBindings(bindings);
 
-    MetaballVertexParams vertex{.viewProjection = matrix};
-    vertex.area[0] = draw.area.x;
-    vertex.area[1] = draw.area.y;
-    vertex.area[2] = draw.area.width;
-    vertex.area[3] = draw.area.height;
-    vertex.field[0] = static_cast<float>(RendererState2D::getOutputColors(command.blend));
+    const math::Vec2 imageSize = math::Vec2::max(draw.field.getSize(), {1.0F, 1.0F});
+    const math::Transform2D place = math::Transform2D::scaling(math::Vec2{1.0F, 1.0F} / imageSize) * math::Transform2D::translation(draw.place - draw.texels.getMin()) * getFieldView(canvas, draw, getFieldSize(canvas));
+    const MetaballVertexParams vertex{
+        .viewProjection = matrix,
+        .area = {draw.area.x, draw.area.y, draw.area.width, draw.area.height},
+        .fieldX = {place.a, place.c, place.tx, static_cast<float>(RendererState2D::getOutputColors(command.blend))},
+        .fieldY = {place.b, place.d, place.ty, 0.0F},
+    };
     applyBlock(RendererState2D::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, field.form, command.tint);
 
@@ -2493,7 +2564,7 @@ void FrameSubmitter2D::drawDistanceField(const Command2D& command, const Matrix&
     state.getGpu().applyBindings(bindings);
 
     const Vector area{draw.area.x, draw.area.y, draw.area.width, draw.area.height};
-    MetaballVertexParams vertex{.viewProjection = matrix, .area = area};
+    FieldVertexParams vertex{.viewProjection = matrix, .area = area};
     vertex.field[0] = static_cast<float>(RendererState2D::getOutputColors(command.blend));
     applyBlock(RendererState2D::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, getTextureForm(field), command.tint);
