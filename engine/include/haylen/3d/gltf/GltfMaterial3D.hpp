@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -10,6 +11,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -143,7 +145,7 @@ struct GltfMaterial3D {
         bool bicubic = false;
     };
 
-    // The surface shader of `HAYLEN_material_shader`, which the build of an app compiles from the procedural graphs of the material: the package in a file beside the document, its bytes once the reader loaded it, and the textures that the shader reads by the names of its parameters. The slots of the material keep what the file gave them, for a program without the extension.
+    // The surface shader of `HAYLEN_material_shader`, which the build of an app compiles from the procedural graphs of the material: the package in a file beside the document, its reader once the reader of the document loaded it, and the textures that the shader reads by the names of its parameters. The slots of the material keep what the file gave them, for a program without the extension.
     struct Shader {
         // The ends of the names of the two parameters beside a texture, the rows of its transform, whose first ends with 1 for a texture whose texels still hold the curve of sRGB and with 0 for any other.
         static constexpr std::string_view kAcross = "_across";
@@ -159,7 +161,7 @@ struct GltfMaterial3D {
         // The URI as the file writes it and the path of the package in the content folder.
         std::string uri{};
         std::string path{};
-        std::vector<std::uint8_t> data{};
+        std::shared_ptr<io::PackageReader> package{};
         std::vector<Texture> textures{};
     };
 

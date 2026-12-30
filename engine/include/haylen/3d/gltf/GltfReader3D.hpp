@@ -106,7 +106,9 @@ class GltfReader3D final {
 
     // Opens a file beside the document that holds the bytes that a buffer needs, or 0 for a file of any size.
     [[nodiscard]] std::shared_ptr<io::PackageReader> openFile(const std::string& path, const std::string& owner, std::uint64_t needed) const;
-    // Reads a whole file beside the document within the limit of its kind, which the message of a larger file names, and within what the limits leave to every file.
+    // Opens a file beside the document within the limit of its kind, which the message of a larger file names, and within what the limits leave to every file.
+    [[nodiscard]] std::shared_ptr<io::PackageReader> openWhole(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes);
+    // Reads the whole file that `openWhole` opens.
     [[nodiscard]] std::vector<std::uint8_t> readFile(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes);
 
     // The media type that the signature of encoded image bytes tells, or nothing for a format that the core and the extensions the reader knows do not define.

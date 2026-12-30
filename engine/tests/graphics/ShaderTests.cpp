@@ -37,6 +37,7 @@
 #include "haylen/graphics/ShaderPackageError.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/io/MemoryPackage.hpp"
+#include "haylen/io/PackageReader.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
@@ -87,6 +88,40 @@ class ShaderTest : public ::testing::Test {
             }
         }
     }
+
+    // A file of which the device lacks some ranges, whose reads fail, and whose other bytes past the index are still on their way while `waits` is set. It counts the ranges that a load asked for.
+    class DeliveredReader final : public io::PackageReader {
+      public:
+        DeliveredReader(std::span<const std::uint8_t> content, std::vector<graphics::ShaderPackage::Range> lacking) : bytes(content), absent(std::move(lacking)) {}
+
+        [[nodiscard]] std::uint64_t getSize() const noexcept override {
+            return bytes.size();
+        }
+        [[nodiscard]] std::size_t read(std::uint64_t offset, std::span<std::uint8_t> target) override {
+            if (std::ranges::any_of(absent, [&](const graphics::ShaderPackage::Range& range) { return offset < range.offset + range.size && range.offset < offset + target.size(); })) {
+                throw std::runtime_error("The device lacks these bytes.");
+            }
+
+            if (waits && asked > 0) {
+                throw Waiting("The bytes are on their way.", offset);
+            }
+
+            const std::size_t count = std::min<std::size_t>(target.size(), bytes.size() - static_cast<std::size_t>(offset));
+            std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(offset), count, target.begin());
+            return count;
+        }
+        [[nodiscard]] bool isRangeWaiting(std::uint64_t, std::uint64_t) noexcept override {
+            ++asked;
+            return waits;
+        }
+
+        bool waits = false;
+        std::size_t asked = 0;
+
+      private:
+        std::span<const std::uint8_t> bytes;
+        std::vector<graphics::ShaderPackage::Range> absent;
+    };
 
     // Writes the small shader with a change and returns the rule that the package breaks, or nothing when it reads.
     template <typename Change> [[nodiscard]] static std::optional<Problem> changeError(Change change) {
@@ -935,6 +970,40 @@ TEST_F(ShaderTest, NamesTheBytesThatEachLanguageReadsAlone) {
             if (full->getSources()[source].target == target) {
                 EXPECT_TRUE(std::ranges::equal(read->getSource(source).code, full->getSource(source).code)) << source;
             }
+        }
+    }
+}
+
+// A device that lacks the code of the languages it does not run, as a release delivers it, loads a package all the same, and a load whose bytes are on their way asks for all of them before it stops at the first one.
+TEST_F(ShaderTest, LoadsTheCodeOfOneLanguageAlone) {
+    const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "water3d.shader");
+    const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
+    for (const std::uint8_t target : full->getTargets()) {
+        std::size_t needed = 0;
+        std::vector<graphics::ShaderPackage::Range> absent;
+        for (const graphics::ShaderPackage::Range& range : full->getRanges()) {
+            if (range.target && *range.target != target) {
+                absent.push_back(range);
+            } else {
+                ++needed;
+            }
+        }
+
+        DeliveredReader file(bytes, absent);
+        file.waits = true;
+        EXPECT_THROW(static_cast<void>(graphics::ShaderPackage::load(file, target)), io::PackageReader::Waiting);
+        EXPECT_EQ(file.asked, needed);
+
+        file.waits = false;
+        const std::shared_ptr<const graphics::ShaderPackage> loaded = graphics::ShaderPackage::load(file, target);
+        for (std::size_t source = 0; source < full->getSources().size(); ++source) {
+            if (full->getSources()[source].target == target) {
+                EXPECT_TRUE(std::ranges::equal(loaded->getSource(source).code, full->getSource(source).code)) << source;
+            }
+        }
+
+        for (const graphics::ShaderPackage::Range& range : absent) {
+            EXPECT_THROW(loaded->checkCode(range.target), std::runtime_error);
         }
     }
 }

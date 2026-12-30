@@ -547,7 +547,7 @@ void GltfReader3D::loadLightProfile(GltfLightProfile3D& profile, std::size_t ind
 }
 
 void GltfReader3D::loadShader(GltfMaterial3D::Shader& shader, std::size_t material) {
-    shader.data = readFile(shader.path, "the shader of " + Diagnostics3D::item("material", material), "maxShaderBytes", limits.maxShaderBytes);
+    shader.package = openWhole(shader.path, "the shader of " + Diagnostics3D::item("material", material), "maxShaderBytes", limits.maxShaderBytes);
 }
 
 void GltfReader3D::loadAudioClip(GltfAudioClip3D& clip, std::size_t index) {
@@ -578,8 +578,8 @@ std::shared_ptr<io::PackageReader> GltfReader3D::openFile(const std::string& pat
     return reader;
 }
 
-std::vector<std::uint8_t> GltfReader3D::readFile(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes) {
-    const std::shared_ptr<io::PackageReader> reader = openFile(path, owner, 0);
+std::shared_ptr<io::PackageReader> GltfReader3D::openWhole(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes) {
+    std::shared_ptr<io::PackageReader> reader = openFile(path, owner, 0);
     const std::uint64_t size = reader->getSize();
     const std::string named = "names the file \"" + path + "\" of " + std::to_string(size) + " bytes for " + owner;
     if (size > maxBytes) {
@@ -591,7 +591,12 @@ std::vector<std::uint8_t> GltfReader3D::readFile(const std::string& path, const 
     }
 
     fileBytes += size;
-    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+    return reader;
+}
+
+std::vector<std::uint8_t> GltfReader3D::readFile(const std::string& path, const std::string& owner, std::string_view limit, std::uint64_t maxBytes) {
+    const std::shared_ptr<io::PackageReader> reader = openWhole(path, owner, limit, maxBytes);
+    std::vector<std::uint8_t> bytes(static_cast<std::size_t>(reader->getSize()));
     reader->readExactly(0, bytes);
     return bytes;
 }

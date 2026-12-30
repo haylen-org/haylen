@@ -442,6 +442,11 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
     const gltf::GltfExtensions3D& extensions = engine.getService<gltf::Gltf3DPlugin>().getExtensions();
     core::JobSystem& jobs = engine.getJobs();
     // clang-format off
+    const auto readOptions = [features = settings.features, sounds, &jobs, language = device.getGpu().getLanguage()](const assets::Manager::Request& request) {
+        ModelData3D::Options options = readModelOptions(request.options, features, sounds, &jobs);
+        options.language = language;
+        return options;
+    };
     engine.getAssets().addType<Model3D, Model3D::Upload, Model3D>({
         .name = "model3d",
         .extensions = {".glb", ".gltf"},
@@ -461,9 +466,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
 
             return normalized;
         },
-        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, &extensions, sounds, &jobs, features = settings.features](assets::Manager::Request& request) {
+        .decode = [capabilities = device.getGpu().getCapabilities(), &decoders, &extensions, readOptions](assets::Manager::Request& request) {
             const gltf::GltfDocument3D document = readDocument(request, extensions);
-            return Model3D::Upload(ModelData3D::fromGltf(document, capabilities, decoders, readModelOptions(request.options, features, sounds, &jobs)), capabilities, request.inMemory);
+            return Model3D::Upload(ModelData3D::fromGltf(document, capabilities, decoders, readOptions(request)), capabilities, request.inMemory);
         },
         .finalize = [](Model3D::Upload upload, const assets::Manager::Request&) {
             warnOfSkippedParts(upload.getData());
@@ -471,9 +476,9 @@ void Graphics3DPlugin::addModelType(core::Engine& engine) {
         },
         .view = [](std::shared_ptr<Model3D> model) { return Model3D::share(std::move(model)); },
         .streams = [](const core::Json& options) { return readsInRanges(options); },
-        .reload = [this, &engine, &device, &decoders, &extensions, sounds, &jobs](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
+        .reload = [this, &engine, &device, &decoders, &extensions, readOptions](const std::shared_ptr<Model3D>& model, assets::Manager::Request& request) {
             const gltf::GltfDocument3D document = readDocument(request, extensions);
-            ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readModelOptions(request.options, settings.features, sounds, &jobs));
+            ModelData3D data = ModelData3D::fromGltf(document, device.getGpu().getCapabilities(), decoders, readOptions(request));
             copies->reload(*model, createModel(device, std::move(data)), engine.findService<nodes::NodesPlugin>());
             if (prefabs) {
                 prefabs->reload(request.path);

@@ -18,6 +18,7 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/ModelData3D.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -40,8 +41,8 @@ class GltfMaterialReader3D final {
         std::vector<std::string> proceduralNotes{};
     };
 
-    // Paints the procedural graphs of the file with `proceduralSize` texels along each side of a repeat of the texture coordinates, on the workers of the jobs unless they are null. Throws as `ModelData3D::fromGltf` does.
-    [[nodiscard]] static Result read(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, int proceduralSize, core::JobSystem* jobs);
+    // Reads the shaders of the file with the code of one shader language, or of every language with `None`, and paints the procedural graphs of the file with `proceduralSize` texels along each side of a repeat of the texture coordinates, on the workers of the jobs unless they are null. Throws as `ModelData3D::fromGltf` does.
+    [[nodiscard]] static Result read(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, gpu::Language language, const graphics::ImageDecoders& decoders, int proceduralSize, core::JobSystem* jobs);
 
     // Reads the materials without a texture or a map, for the shapes of the model alone, so no image decodes.
     [[nodiscard]] static Result readWithoutImages(const gltf::GltfDocument3D& document);
@@ -61,6 +62,7 @@ class GltfMaterialReader3D final {
     // What decodes the images of the document and paints its procedural graphs.
     struct Decoding {
         const gpu::Device::Capabilities& device;
+        gpu::Language language;
         const graphics::ImageDecoders& decoders;
         GltfProcedurals3D& procedurals;
     };

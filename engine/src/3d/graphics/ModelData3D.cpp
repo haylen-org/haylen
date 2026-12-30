@@ -47,7 +47,7 @@ ModelData3D ModelData3D::fromGltf(const gltf::GltfDocument3D& document, const gp
     }
 
     ModelData3D data;
-    GltfMaterialReader3D::Result materials = GltfMaterialReader3D::read(document, device, decoders, options.proceduralSize, options.jobs);
+    GltfMaterialReader3D::Result materials = GltfMaterialReader3D::read(document, device, options.language, decoders, options.proceduralSize, options.jobs);
     data.textures = std::move(materials.textures);
     data.materials = std::move(materials.materials);
     data.skippedVideos = materials.skippedVideos;

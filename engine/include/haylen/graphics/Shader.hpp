@@ -12,6 +12,7 @@
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/io/PackageReader.hpp"
 
@@ -100,6 +101,8 @@ class Shader final {
 
     // Reads the header and the index of a `.shader` package by range through the reader of its file and checks its programs against themselves and the binding limits of every GPU device, while the code of each program stays in the file until it is asked for, so a package of any size opens in the memory of its index. The values in `defaults` take the place of the zeros that a uniform has until a material sets it. Throws `ShaderPackageError` with the name of the file when it is not a valid shader package.
     [[nodiscard]] static Shader open(std::unique_ptr<io::PackageReader> reader, std::string_view file = {}, std::span<const Default> defaults = {});
+    // Reads a package with the code of one shader language, or of every language with `None`, into memory and lets go of its file. It never reads the code of another language, which a device that runs one may lack, as the content of a protected release brings it. Throws what `open` throws, and `io::PackageReader::Waiting` while some of what it reads is still on its way, after it asked for all of it.
+    [[nodiscard]] static Shader load(io::PackageReader& reader, std::string_view file, gpu::Language language);
     // Reads a package from bytes in memory, which the shader keeps, so a package that the caller read reaches it without a copy.
     [[nodiscard]] static Shader parse(std::vector<std::uint8_t> bytes, std::string_view file = {});
     // Reads a package whose bytes the caller keeps, such as a file that the engine embeds, from a copy of them.

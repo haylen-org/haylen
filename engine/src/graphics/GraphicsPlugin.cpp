@@ -19,6 +19,7 @@
 #include "haylen/core/Owners.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameSourcesClient.hpp"
@@ -237,22 +238,24 @@ void GraphicsPlugin::addColorLuts(assets::Manager& assets, Device& device) {
     // clang-format on
 }
 
-// A `.shader` file that the tooling compiled, which reloads in place when the file changes.
+// A `.shader` file that the tooling compiled, which reloads in place when the file changes. A device may hold the code of its own shader language alone, so nothing reads the rest of the file.
 void GraphicsPlugin::addShaders(assets::Manager& assets, Device& device) {
+    const gpu::Language language = device.getGpu().getLanguage();
     // clang-format off
     assets.addType<Shader, std::shared_ptr<ShaderResource>, ShaderResource>({
         .name = "shader",
         .extensions = {".shader"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
-        .decode = [](assets::Manager::Request& request) { return Shader::parse(std::move(request.bytes), request.path).getResource(); },
+        .decode = [language](assets::Manager::Request& request) { return Shader::load(*request.reader, request.path, language).getResource(); },
         .finalize = [&device](std::shared_ptr<ShaderResource> resource, const assets::Manager::Request&) {
             Shader(resource).prepare(device);
             return resource;
         },
         .view = [](std::shared_ptr<ShaderResource> resource) { return Shader(std::move(resource)); },
-        .reload = [&device](const std::shared_ptr<ShaderResource>& resource, assets::Manager::Request& request) {
+        .streams = [](const core::Json&) { return true; },
+        .reload = [&device, language](const std::shared_ptr<ShaderResource>& resource, assets::Manager::Request& request) {
             Shader live(resource);
-            live.replace(Shader::parse(std::move(request.bytes), request.path));
+            live.replace(Shader::load(*request.reader, request.path, language));
             live.prepare(device);
         },
     }, getLifetime());

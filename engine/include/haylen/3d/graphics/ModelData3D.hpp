@@ -31,6 +31,7 @@
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/gpu/Language.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -76,6 +77,9 @@ class ModelData3D final {
         std::optional<int> anisotropy{};
         const audio::Decoders* soundDecoders = nullptr;
         core::JobSystem* jobs = nullptr;
+
+        // The shader language of the GPU device that draws the model, whose code is all that its shaders keep, or `None` for the code of every language.
+        gpu::Language language = gpu::Language::None;
 
         // The most that the model may make of the file, whose parts share data of it that each of them then holds.
         gltf::GltfLimits3D limits{};

@@ -24,9 +24,9 @@
 
 namespace haylen::graphics3d {
 
-GltfMaterialReader3D::Result GltfMaterialReader3D::read(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, int proceduralSize, core::JobSystem* jobs) {
+GltfMaterialReader3D::Result GltfMaterialReader3D::read(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, gpu::Language language, const graphics::ImageDecoders& decoders, int proceduralSize, core::JobSystem* jobs) {
     GltfProcedurals3D procedurals(document, decoders, {.size = proceduralSize, .largestSide = device.maxTextureSize, .jobs = jobs});
-    const Decoding decoding{.device = device, .decoders = decoders, .procedurals = procedurals};
+    const Decoding decoding{.device = device, .language = language, .decoders = decoders, .procedurals = procedurals};
     Result result = GltfMaterialReader3D(document, &decoding).readMaterials();
     result.proceduralNotes = procedurals.takeNotes();
     return result;
@@ -99,7 +99,7 @@ ModelData3D::Material GltfMaterialReader3D::readMaterial(std::size_t material) {
 ModelData3D::Surface GltfMaterialReader3D::readShader(const gltf::GltfMaterial3D::Shader& source, const std::string& owner) {
     const auto [place, fresh] = shaders.try_emplace(source.path);
     if (fresh) {
-        place->second = graphics::Shader::parse(source.data, source.path);
+        place->second = graphics::Shader::load(*source.package, source.path, decoding->language);
     }
 
     ModelData3D::Surface made{.shader = place->second};

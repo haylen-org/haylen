@@ -1,4 +1,5 @@
--- The app of the context loss check of the web: it clears the canvas to magenta, shows a green circle that it draws into a render target once, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so `haylen engine test --target web` sees that the app goes on with its state on the context that the browser restored, with its texture and its box back and its render target drawn again. When another graphics API takes over, it saves its place before it starts again and tells that it found it.
+-- The app of the context loss check of the web: it clears the canvas to magenta, shows a green circle that it draws into a render target once with a shader of its content, which it loads at once as it starts, fills a corner with a blue texture that it makes from pixels and draws a red box of 3D under a sun in another corner, so `haylen engine test --target web` sees that the app goes on with its state on the context that the browser restored, with its texture and its box back and its render target drawn again. When another graphics API takes over, it saves its place before it starts again and tells that it found it.
+local assets = require('haylen.assets')
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
@@ -11,6 +12,7 @@ local storage = require('haylen.storage')
 local size = 256
 local target = graphics.newRenderTarget(size, size)
 local corner = graphics.newTexture(32, 32, {pixels = string.rep('\0\0\255\255', 32 * 32)})
+local signal = graphics2d.newMaterial(assets.shader('shaders/signal.shader'))
 local camera = graphics2d.newCamera()
 camera.x = size / 2
 camera.y = size / 2
@@ -57,7 +59,7 @@ scene.push({
         graphics3d.render(self.world, view)
         if not drawn then
             graphics2d.beginTarget(target, camera, {clear = '#FFFF00FF'})
-            graphics2d.drawCircle(size / 2, size / 2, size / 2, '#FF00FF00')
+            graphics2d.drawCircle(size / 2, size / 2, size / 2, '#FFFFFFFF', {material = signal})
             drawn = true
         end
 

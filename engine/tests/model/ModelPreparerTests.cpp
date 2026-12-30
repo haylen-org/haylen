@@ -780,7 +780,7 @@ TEST_F(ModelPreparerTest, TurnsTheProceduralGraphsOfAMaterialIntoAMaterialGraph)
     const gltf::GltfMaterial3D& tiles = document.materials.at(0);
     ASSERT_TRUE(tiles.shader.has_value());
     EXPECT_EQ(tiles.shader->path, "models/out.gltf.material-0.shader");
-    EXPECT_EQ(tiles.shader->data.size(), 7U);
+    EXPECT_EQ(tiles.shader->package->getSize(), 7U);
     ASSERT_EQ(tiles.shader->textures.size(), 1U);
     EXPECT_TRUE(tiles.shader->textures[0].isColor);
     EXPECT_TRUE(tiles.baseColorTexture.has_value());

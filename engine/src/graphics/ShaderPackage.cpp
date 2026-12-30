@@ -11,6 +11,7 @@
 #include <zstd.h>
 
 #include "haylen/io/MemoryReader.hpp"
+#include "io/PartialReader.hpp"
 
 namespace haylen::graphics {
 
@@ -59,12 +60,47 @@ std::span<const std::uint8_t> ShaderPackage::Cursor::readBytes(std::size_t count
 std::shared_ptr<const ShaderPackage> ShaderPackage::open(std::unique_ptr<io::PackageReader> file) {
     std::shared_ptr<ShaderPackage> package(new ShaderPackage());
     package->reader = std::move(file);
-    const std::uint64_t size = package->reader->getSize();
+    package->readHead(*package->reader);
+    return package;
+}
+
+std::shared_ptr<const ShaderPackage> ShaderPackage::load(io::PackageReader& file, std::optional<std::uint8_t> target) {
+    std::shared_ptr<ShaderPackage> package(new ShaderPackage());
+    package->readHead(file);
+    package->ranges = package->findRanges(file.getSize());
+
+    // Every range is asked for before the first one is read, so what is on its way comes at once.
+    std::vector<Range> needed;
+    for (const Range& range : package->ranges) {
+        if (!target || !range.target || range.target == target) {
+            needed.push_back(range);
+            static_cast<void>(file.isRangeWaiting(range.offset, range.size));
+        }
+    }
+
+    std::vector<io::PartialReader::Part> parts;
+    parts.reserve(needed.size());
+    for (const Range& range : needed) {
+        parts.push_back({.offset = range.offset, .bytes = readOrWait(file, range.offset, static_cast<std::size_t>(range.size))});
+    }
+
+    package->reader = std::make_unique<io::PartialReader>(file.getSize(), std::move(parts));
+    return package;
+}
+
+std::vector<std::uint8_t> ShaderPackage::readOrWait(io::PackageReader& file, std::uint64_t offset, std::size_t size) {
+    std::vector<std::uint8_t> bytes(size);
+    file.readOrWait(offset, bytes);
+    return bytes;
+}
+
+void ShaderPackage::readHead(io::PackageReader& file) {
+    const std::uint64_t size = file.getSize();
     if (size < kHeaderSize) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
 
-    const std::vector<std::uint8_t> head = package->readRange(0, kHeaderSize);
+    const std::vector<std::uint8_t> head = readOrWait(file, 0, kHeaderSize);
     if (!std::equal(kMagic.begin(), kMagic.end(), head.begin(), [](char expected, std::uint8_t found) { return static_cast<std::uint8_t>(expected) == found; })) {
         throw ShaderPackageError(ShaderPackageError::Problem::Structure);
     }
@@ -81,10 +117,9 @@ std::shared_ptr<const ShaderPackage> ShaderPackage::open(std::unique_ptr<io::Pac
     }
 
     // Only the header and the packed index are read now, and the area of the chunks stays in the file until a source asks for its chunk.
-    package->indexBytes = decompress(package->readRange(kHeaderSize, packedSize), indexLength, kMaxIndexLength, {});
-    package->readIndex(size - kHeaderSize - packedSize);
-    package->chunkArea = kHeaderSize + packedSize;
-    return package;
+    indexBytes = decompress(readOrWait(file, kHeaderSize, packedSize), indexLength, kMaxIndexLength, {});
+    readIndex(size - kHeaderSize - packedSize);
+    chunkArea = kHeaderSize + packedSize;
 }
 
 std::shared_ptr<const ShaderPackage> ShaderPackage::read(std::vector<std::uint8_t> bytes) {
@@ -681,14 +716,14 @@ void ShaderPackage::letGo() const noexcept {
 const std::vector<ShaderPackage::Range>& ShaderPackage::getRanges() const {
     const std::scoped_lock lock(decoding);
     if (ranges.empty()) {
-        ranges = findRanges();
+        ranges = findRanges(reader->getSize());
     }
 
     return ranges;
 }
 
 // A part belongs to a target while the programs of no other target read it, as those of the Metal targets share theirs.
-std::vector<ShaderPackage::Range> ShaderPackage::findRanges() const {
+std::vector<ShaderPackage::Range> ShaderPackage::findRanges(std::uint64_t fileSize) const {
     std::vector<std::set<std::uint8_t>> chunkTargets(chunks.size());
     for (const Program& program : programs) {
         for (const Code& code : program.codes) {
@@ -738,7 +773,7 @@ std::vector<ShaderPackage::Range> ShaderPackage::findRanges() const {
         join(piece.offset + piece.size, piece.target);
     }
 
-    join(reader->getSize(), std::nullopt);
+    join(fileSize, std::nullopt);
     return joined;
 }
 

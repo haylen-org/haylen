@@ -1518,6 +1518,7 @@ haylen::graphics::Shader::isValid() -> bool const
 haylen::graphics::Shader::isWaiting() -> bool const
 haylen::graphics::Shader::isWaiting(Device &) -> bool const
 haylen::graphics::Shader::keepPipeline(std::uint64_t, GpuObject<gpu::Device::Pipeline>) -> gpu::Device::Pipeline const
+haylen::graphics::Shader::load(io::PackageReader &, std::string_view, gpu::Language) -> Shader static
 haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static
 haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static default 2 { }
 haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static default 3 { }

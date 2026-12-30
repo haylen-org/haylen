@@ -63,6 +63,17 @@ Shader Shader::open(std::unique_ptr<io::PackageReader> reader, std::string_view 
     return shader;
 }
 
+Shader Shader::load(io::PackageReader& reader, std::string_view file, gpu::Language language) {
+    auto resource = std::make_shared<ShaderResource>();
+    try {
+        resource->read(ShaderPackage::load(reader, ShaderResource::findTarget(language)));
+    } catch (const ShaderPackageError& error) {
+        throw ShaderPackageError(error.getProblem(), file);
+    }
+
+    return Shader(std::move(resource));
+}
+
 Shader Shader::parse(std::vector<std::uint8_t> bytes, std::string_view file) {
     return open(std::make_unique<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(std::move(bytes))), file);
 }

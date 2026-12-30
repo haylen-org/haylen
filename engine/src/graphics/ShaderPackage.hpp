@@ -291,6 +291,8 @@ class ShaderPackage final {
 
     // Reads the header and the index of a package through the reader of its file, which the package keeps to read its chunks, and checks them against themselves. Throws `ShaderPackageError`.
     [[nodiscard]] static std::shared_ptr<const ShaderPackage> open(std::unique_ptr<io::PackageReader> file);
+    // Reads a package with the code of one target, or of every target without one, into memory and lets go of its file. It never reads the code of another target, which a device that runs one shader language may lack. Throws `io::PackageReader::Waiting` while some of what it reads is still on its way, after it asked for all of it.
+    [[nodiscard]] static std::shared_ptr<const ShaderPackage> load(io::PackageReader& file, std::optional<std::uint8_t> target);
     // Reads a package from bytes in memory, which it keeps.
     [[nodiscard]] static std::shared_ptr<const ShaderPackage> read(std::vector<std::uint8_t> bytes);
 
@@ -430,7 +432,10 @@ class ShaderPackage final {
     [[nodiscard]] std::shared_ptr<const std::vector<std::byte>> keepChunk(const Part& part, std::shared_ptr<const std::vector<std::byte>> bytes) const;
     [[nodiscard]] static Part readPart(Cursor& index, std::uint64_t area, std::size_t limit);
     [[nodiscard]] std::vector<std::uint8_t> readRange(std::uint64_t offset, std::size_t size) const;
-    [[nodiscard]] std::vector<Range> findRanges() const;
+    [[nodiscard]] std::vector<Range> findRanges(std::uint64_t fileSize) const;
+    [[nodiscard]] static std::vector<std::uint8_t> readOrWait(io::PackageReader& file, std::uint64_t offset, std::size_t size);
+    // Reads the header and the index of the package from its file.
+    void readHead(io::PackageReader& file);
     [[nodiscard]] static std::vector<Binding> readBindings(Cursor& index);
     [[nodiscard]] static std::vector<Member> readMembers(Cursor& index);
     [[nodiscard]] static std::uint32_t readCount(Cursor& index, std::size_t entrySize);

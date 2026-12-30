@@ -13,10 +13,16 @@
 #include "content/UpdateTexts.hpp"
 #include "graphics/ShaderPackage.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadState.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/content/ContentManager.hpp"
+#include "haylen/content/Error.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Result.hpp"
 #include "haylen/gpu/Language.hpp"
+#include "haylen/graphics/Shader.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "support/ContentAppFixture.hpp"
@@ -146,6 +152,44 @@ TEST_F(ContentStartTest, BringsTheShadersOfTheLanguageOfItsDevice) {
     EXPECT_NO_THROW(later->checkCode(target));
     EXPECT_FALSE(later->getSource(later->getSources().size() - 1).code.empty());
     EXPECT_TRUE(later->isWaiting(graphics::ShaderResource::findTarget(gpu::Language::MetalMacos))) << "Nobody asked for the code of another language.";
+}
+
+// The shader that the app needs is there before it starts and loads at once, one that a rule delivers later loads at once as soon as it is on the device, and a load in the background brings its shader first, while none of them reads or downloads the code of a language that the device does not run.
+TEST_F(ContentStartTest, LoadsTheShadersOfTheAppWithTheCodeOfItsDeviceAlone) {
+    for (const std::string path : {"shaders/sea.shader", "levels/storm.shader", "levels/snow.shader"}) {
+        game["content/" + path] = test::ShaderPackages::write(test::ShaderPackages::withStages(2 + path.size()));
+    }
+
+    release.build(io::MemoryPackage("source", game));
+    const std::filesystem::path page = shipped.getPath() / "page";
+    static_cast<void>(shipToPage(page));
+    language = gpu::Language::Glsl430;
+    std::vector<graphics::Shader> shaders;
+    onStart = [&shaders](core::Engine& running) { shaders.push_back(running.getAssets().load<graphics::Shader>("shader", "shaders/sea.shader")); };
+    run(page);
+    ASSERT_TRUE(frameUntil([this] { return hasStarted(); })) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
+    ASSERT_EQ(shaders.size(), 1U) << (engine->getError() != nullptr ? engine->getError()->getMessage() : "");
+
+    EXPECT_FALSE(engine->getContent().isLocal("levels/storm.shader"));
+    bool brought = false;
+    engine->getContent().prefetch({"levels/storm.shader"}, {}, [&brought](const core::Result<void, Error>& result) { brought = result.isOk(); });
+    ASSERT_TRUE(frameUntil([&brought] { return brought; }));
+    EXPECT_TRUE(engine->getContent().isLocal("levels/storm.shader"));
+    shaders.push_back(engine->getAssets().load<graphics::Shader>("shader", "levels/storm.shader"));
+
+    const assets::Handle<graphics::Shader> snow = engine->getAssets().loadAsync<graphics::Shader>("shader", "levels/snow.shader");
+    ASSERT_TRUE(frameUntil([&snow] { return snow.getState() != assets::LoadState::Loading; }));
+    ASSERT_EQ(snow.getError(), nullptr) << snow.getError()->what();
+    shaders.push_back(snow.get());
+
+    for (const graphics::Shader& shader : shaders) {
+        EXPECT_NO_THROW(shader.checkCode(engine->getGraphics())) << shader.getName();
+    }
+
+    for (const std::string_view path : {"content/shaders/sea.shader", "content/levels/storm.shader", "content/levels/snow.shader"}) {
+        EXPECT_TRUE(package->isLocal(path, language)) << path;
+        EXPECT_FALSE(package->isLocal(path, gpu::Language::MetalMacos)) << path;
+    }
 }
 
 } // namespace haylen::content

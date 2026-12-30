@@ -683,12 +683,12 @@ class WebChecks:
                 raise BuildError(f'{page} did not log "{expected}", so it mixed its files with those of the build before it.', details="\n".join(texts[-WebChecks.SHOWN_LOG_LINES :]))
 
     def context_loss(self, api: str | None) -> None:
-        """Only a WebGL2 context is lost and restored by the browser, while a lost WebGPU device gives way to a new device of its adapter, so the pages draw through WebGL2 and a run on WebGPU alone leaves the check to the runs of WebGL2. The browsers draw through SwiftShader like the GPU tests of the web."""
+        """Only a WebGL2 context is lost and restored by the browser, while a lost WebGPU device gives way to a new device of its adapter, so the pages draw through WebGL2 and a run on WebGPU alone leaves the check to the runs of WebGL2. The site is a protected release, whose app loads a shader of its content at once, so the page must hold the shaders of its graphics API as the app starts. The browsers draw through SwiftShader like the GPU tests of the web."""
         each = GraphicsApi.WEB[1]
         if api not in (None, each):
             self.context.terminal.step(f'Leaving the context loss check of the web to the runs on "{each}", since it loses and restores a WebGL2 context')
             return
-        site = self.site(WebChecks.DATA / "web-context-loss")
+        site = self.release_site(WebChecks.DATA / "web-context-loss")
         with ServedSite(site) as served:
             for mode, steps in WebChecks.CONTEXT_LOSS_STEPS.items():
                 browser = WebChecks.CONTEXT_LOSS_BROWSERS[mode]
@@ -697,16 +697,16 @@ class WebChecks:
                 report = self.drive("context-loss-check.mjs", HeadlessBrowser.software_gpu(), "the context loss check of the web", served.page(query), mode)
                 WebChecks.check_steps(report, steps, f"The page of the context loss check in a browser that {browser}")
         self.context.terminal.success(
-            "The app waited while the browser held the WebGL2 context of its canvas lost and went on with its state on the context that the browser restored, which drew its texture, its render target and its lit box of 3D, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
+            "The app waited while the browser held the WebGL2 context of its canvas lost and went on with its state on the context that the browser restored, which drew its texture, its render target with the shader of its content and its lit box of 3D, on the page, in the Worker mode and after a loss and a restore while the page was hidden."
         )
 
     def graphics_change(self, api: str | None) -> None:
-        """Only an app that draws through WebGPU has another graphics API to go on with, so a run on WebGL2 alone leaves the check to the runs of WebGPU."""
+        """Only an app that draws through WebGPU has another graphics API to go on with, so a run on WebGL2 alone leaves the check to the runs of WebGPU. The site is a protected release, so the app that starts again on WebGL2 needs its content shader in another language than before."""
         each = GraphicsApi.WEB[0]
         if api not in (None, each):
             self.context.terminal.step(f'Leaving the graphics change check of the web to the runs on "{each}", since it takes that API away')
             return
-        site = self.site(WebChecks.DATA / "web-context-loss")
+        site = self.release_site(WebChecks.DATA / "web-context-loss")
         with ServedSite(site) as served:
             for mode, steps in WebChecks.GRAPHICS_CHANGE_STEPS.items():
                 browser = WebChecks.GRAPHICS_CHANGE_BROWSERS[mode]

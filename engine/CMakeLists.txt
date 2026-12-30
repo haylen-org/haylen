@@ -801,6 +801,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/io/OverlayPackage.cpp
   src/io/Package.cpp
   src/io/PackageReader.cpp
+  src/io/PartialReader.cpp
   src/io/PackageWatcher.cpp
   src/io/Path.cpp
   src/io/RecordingPackage.cpp
