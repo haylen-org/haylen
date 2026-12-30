@@ -27,6 +27,11 @@ class FrameSource : public debug::StatsSource {
     // Whether an entry of the screen reads what lies under it in its destination, such as glass, so the screen draws into an image of its own first.
     [[nodiscard]] virtual bool readsScreen() const = 0;
 
+    // Whether the entries of the source test or write the depth or the stencil of the window, as a renderer that draws solid shapes straight into it does. While every source of the frame answers no, the window has its color alone and `FramePass::colorOnly` tells the source so, whose pipelines then are `colorOnly` too.
+    [[nodiscard]] virtual bool usesWindowDepth() const {
+        return true;
+    }
+
     // Adds to the render graph the passes of its own that an entry needs before it reaches its destination, such as the light pass of a lit canvas or the pass of a render target canvas, in the order the entries began. The graph runs them once every source added its passes, so their functions read what the source holds then.
     virtual void addOffscreenPasses(FrameComposer& composer, std::size_t entry) = 0;
 

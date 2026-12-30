@@ -32,12 +32,14 @@ class GpuSurfaceTest : public test::GpuFixture {
 
         const std::array<Device::ColorTarget, 1> formats{};
         plane = device().makePipeline({.program = program("plane"), .colors = formats, .swapchain = true, .label = "haylen-test-surface-plane"});
+        colorPlane = device().makePipeline({.program = program("plane"), .colors = formats, .swapchain = true, .colorOnly = true, .label = "haylen-test-surface-color-plane"});
     }
 
     // The surfaces go after the device let go of them, and before the device itself.
     void TearDown() override {
         if (plane.isValid()) {
             device().destroy(plane);
+            device().destroy(colorPlane);
         }
 
         GpuFixture::TearDown();
@@ -45,14 +47,15 @@ class GpuSurfaceTest : public test::GpuFixture {
         second.reset();
     }
 
-    // Clears the swapchain of the surface and draws over it in a pass that keeps what the first one drew.
-    void drawInto(int number, math::Color color) {
-        device().beginPass({.clear = color, .label = "haylen-test-surface", .surface = number});
-        device().applyPipeline(plane);
+    // Clears the swapchain of the surface and draws over it in a pass that keeps what the first one drew, with its depth and stencil or with its color alone.
+    void drawInto(int number, math::Color color, bool colorOnly = false) {
+        const Device::Pipeline drawn = colorOnly ? colorPlane : plane;
+        device().beginPass({.clear = color, .label = "haylen-test-surface", .surface = number, .colorOnly = colorOnly});
+        device().applyPipeline(drawn);
         drawPlane(color);
         device().endPass();
-        device().beginPass({.load = Device::Load::Keep, .label = "haylen-test-surface-kept", .surface = number});
-        device().applyPipeline(plane);
+        device().beginPass({.load = Device::Load::Keep, .label = "haylen-test-surface-kept", .surface = number, .colorOnly = colorOnly});
+        device().applyPipeline(drawn);
         device().applyViewport({0.0F, 0.0F, 8.0F, 8.0F});
         drawPlane(math::Color::white());
         device().endPass();
@@ -66,6 +69,7 @@ class GpuSurfaceTest : public test::GpuFixture {
     std::unique_ptr<test::SecondSurface> first;
     std::unique_ptr<test::SecondSurface> second;
     Device::Pipeline plane;
+    Device::Pipeline colorPlane;
 };
 
 // The device draws into surfaces beyond the window through the pipelines of the swapchain, between passes into render targets, and follows each surface as it resizes and goes away, with the validation of its API watching.
@@ -96,7 +100,7 @@ TEST_P(GpuSurfaceTest, DrawsIntoSurfacesBeyondTheWindow) {
 
     for (int frame = 0; frame < 3; ++frame) {
         drawInto(board, {0.3F, 0.2F, 0.1F, 1.0F});
-        drawInto(side, {0.0F, 0.5F, 0.0F, 1.0F});
+        drawInto(side, {0.0F, 0.5F, 0.0F, 1.0F}, true);
         device().commit();
     }
 
@@ -104,7 +108,7 @@ TEST_P(GpuSurfaceTest, DrawsIntoSurfacesBeyondTheWindow) {
     for (const bool waits : {false, true}) {
         device().setVsync(waits);
         for (int frame = 0; frame < 3; ++frame) {
-            drawInto(board, {0.1F, 0.1F, 0.4F, 1.0F});
+            drawInto(board, {0.1F, 0.1F, 0.4F, 1.0F}, waits);
             drawInto(side, {0.4F, 0.1F, 0.1F, 1.0F});
             device().commit();
         }

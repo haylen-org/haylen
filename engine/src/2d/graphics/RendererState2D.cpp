@@ -1467,10 +1467,12 @@ RendererState2D::Targets RendererState2D::describeTargets(std::uint8_t blend, Pa
     Targets targets;
     switch (target) {
     case PassTarget2D::Swapchain:
+    case PassTarget2D::SwapchainColor:
         // The swapchain of an opaque window keeps the alpha of its clear, so no blend can let the desktop through.
         targets.colors[0] = {.writeMask = gpu::Device::ColorMask::Rgb, .blend = blending};
         return targets;
     case PassTarget2D::TransparentSwapchain:
+    case PassTarget2D::TransparentSwapchainColor:
         targets.colors[0] = {.blend = blending};
         return targets;
     case PassTarget2D::Offscreen:
@@ -1509,7 +1511,8 @@ graphics::GpuObject<gpu::Device::Pipeline> RendererState2D::makePipeline(const g
         }
     }
 
-    const bool swapchain = target == PassTarget2D::Swapchain || target == PassTarget2D::TransparentSwapchain;
+    const bool colorOnly = target == PassTarget2D::SwapchainColor || target == PassTarget2D::TransparentSwapchainColor;
+    const bool swapchain = colorOnly || target == PassTarget2D::Swapchain || target == PassTarget2D::TransparentSwapchain;
     const std::string label = std::format("{}/{}", package.getName(), programName);
     return device.makePipeline({
         .program = made,
@@ -1520,6 +1523,7 @@ graphics::GpuObject<gpu::Device::Pipeline> RendererState2D::makePipeline(const g
         .colors = std::span(targets.colors.data(), targets.count),
         .sampleCount = passLayout.samples,
         .swapchain = swapchain,
+        .colorOnly = colorOnly,
         .label = label,
     });
 }

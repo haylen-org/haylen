@@ -680,11 +680,11 @@ gpu::Device::Preparation Device::prepareProgram(const ProgramDesc& desc, core::S
 }
 
 Device::SwapchainPipeline Device::SwapchainPipeline::from(const PipelineDesc& desc) {
-    return {.program = desc.program, .buffers = {desc.buffers.begin(), desc.buffers.end()}, .attributes = {desc.attributes.begin(), desc.attributes.end()}, .primitive = desc.primitive, .indexType = desc.indexType, .colors = {desc.colors.begin(), desc.colors.end()}, .depthStencil = desc.depthStencil, .cullMode = desc.cullMode, .frontFace = desc.frontFace, .alphaToCoverage = desc.alphaToCoverage, .label = std::string(desc.label)};
+    return {.program = desc.program, .buffers = {desc.buffers.begin(), desc.buffers.end()}, .attributes = {desc.attributes.begin(), desc.attributes.end()}, .primitive = desc.primitive, .indexType = desc.indexType, .colors = {desc.colors.begin(), desc.colors.end()}, .depthStencil = desc.depthStencil, .cullMode = desc.cullMode, .frontFace = desc.frontFace, .alphaToCoverage = desc.alphaToCoverage, .colorOnly = desc.colorOnly, .label = std::string(desc.label)};
 }
 
 gpu::Device::PipelineDesc Device::SwapchainPipeline::describe() const noexcept {
-    return {.program = program, .buffers = buffers, .attributes = attributes, .primitive = primitive, .indexType = indexType, .colors = colors, .depthStencil = depthStencil, .cullMode = cullMode, .frontFace = frontFace, .alphaToCoverage = alphaToCoverage, .swapchain = true, .label = label};
+    return {.program = program, .buffers = buffers, .attributes = attributes, .primitive = primitive, .indexType = indexType, .colors = colors, .depthStencil = depthStencil, .cullMode = cullMode, .frontFace = frontFace, .alphaToCoverage = alphaToCoverage, .swapchain = true, .colorOnly = colorOnly, .label = label};
 }
 
 // A pipeline of the swapchain draws into its color format, its depth and stencil format and its sample count, keeping the depth and stencil tests the description asks for, or none.
@@ -714,7 +714,7 @@ void Device::describePipeline(const PipelineDesc& desc, PipelineDescriptor& desc
     }
 
     const DepthStencil& tests = desc.depthStencil;
-    const std::optional<PixelFormat> depthFormat = desc.swapchain ? std::optional(Swapchain::kDepthFormat) : tests.format;
+    const std::optional<PixelFormat> depthFormat = desc.swapchain && !desc.colorOnly ? std::optional(Swapchain::kDepthFormat) : tests.format;
     const bool triangles = desc.primitive == Primitive::Triangles || desc.primitive == Primitive::TriangleStrip;
     WGPUDepthStencilState& depthStencil = described.depthStencil;
     if (depthFormat) {
@@ -1507,12 +1507,12 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     descriptor.label = Conversions::toText(desc.label);
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &color;
-    descriptor.depthStencilAttachment = &depth;
+    descriptor.depthStencilAttachment = desc.colorOnly ? nullptr : &depth;
     descriptor.timestampWrites = timer ? timer->nextPass(desc.label, false) : nullptr;
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     passWidth = chain->getWidth();
     passHeight = chain->getHeight();
-    nativePass = {.colorFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(chain->getFormat())), .depthFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(Swapchain::kDepthFormat)), .samples = swapchainSamples};
+    nativePass = {.colorFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(chain->getFormat())), .depthFormat = desc.colorOnly ? 0U : static_cast<std::uint32_t>(Conversions::toTextureFormat(Swapchain::kDepthFormat)), .samples = swapchainSamples};
 }
 
 const ImageRules::Description* Device::findImage(Image image) const noexcept {
@@ -2136,7 +2136,7 @@ WGPURenderBundle Device::encodeBundle(const RecordedBundles::Bundle& recorded) {
     if (targets.swapchain) {
         colors[0] = Conversions::toTextureFormat(swapchainFormat);
         descriptor.colorFormatCount = 1;
-        descriptor.depthStencilFormat = Conversions::toTextureFormat(Swapchain::kDepthFormat);
+        descriptor.depthStencilFormat = targets.colorOnly ? WGPUTextureFormat_Undefined : Conversions::toTextureFormat(Swapchain::kDepthFormat);
         descriptor.sampleCount = static_cast<std::uint32_t>(swapchainSamples);
     } else {
         for (std::size_t index = 0; index < targets.colorCount; ++index) {

@@ -632,6 +632,7 @@ void NullDevice::recordPass(const PassDesc& desc) {
     PassRecord& record = currentFrame.passes[recordedPasses++];
     const bool firstColor = !desc.colors.empty();
     record.swapchain = desc.colors.empty() && !desc.depthStencil;
+    record.colorOnly = desc.colorOnly;
     record.surface = desc.surface;
     record.load = firstColor ? desc.colors.front().load : desc.load;
     record.clear = firstColor ? desc.colors.front().clear : desc.clear;

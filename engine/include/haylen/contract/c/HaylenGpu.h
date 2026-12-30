@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c2526f9819b08ac23f8924fe609ed89a16fe470e606a923061f44412ad1bfbbe`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `32ff6c8d56a7c5a84ea6566dc69f0b585d084ac4730123b92a72f0eee7cfbca2`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -720,6 +720,7 @@ typedef struct HaylenGpuGraphicsDevicePipelineOptions {
     HaylenObject queue;
     HaylenString label;
     HaylenHandle kept;
+    bool colorOnly;
 } HaylenGpuGraphicsDevicePipelineOptions;
 
 // The id of the type of `HaylenGpuGraphicsDevicePipelineOptions`, the hash of `haylen.gpu.GraphicsDevice.PipelineOptions`.
@@ -790,6 +791,7 @@ typedef struct HaylenGpuGraphicsDevicePassOptions {
     int32_t views;
     HaylenHandle queries;
     HaylenHandle shadingRates;
+    bool colorOnly;
 } HaylenGpuGraphicsDevicePassOptions;
 
 // The id of the type of `HaylenGpuGraphicsDevicePassOptions`, the hash of `haylen.gpu.GraphicsDevice.PassOptions`.
@@ -848,6 +850,7 @@ typedef struct HaylenGpuGraphicsDeviceBundleOptions {
     int32_t views;
     bool swapchain;
     HaylenString label;
+    bool colorOnly;
 } HaylenGpuGraphicsDeviceBundleOptions;
 
 // The id of the type of `HaylenGpuGraphicsDeviceBundleOptions`, the hash of `haylen.gpu.GraphicsDevice.BundleOptions`.

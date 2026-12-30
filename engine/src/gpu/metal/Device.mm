@@ -1682,8 +1682,9 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
     const PipelineRules::Description description = PipelineRules::check(desc, program.slots, native->capabilities);
 
-    const bool depth = desc.swapchain || desc.depthStencil.format.has_value();
-    const bool stencil = desc.swapchain || (desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
+    const bool swapchainDepth = desc.swapchain && !desc.colorOnly;
+    const bool depth = swapchainDepth || desc.depthStencil.format.has_value();
+    const bool stencil = swapchainDepth || (desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
     Native::PipelineEntry entry{.program = program.bindings, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size(), .description = description};
     if (desc.indexType != IndexType::None) {
         entry.indexType = desc.indexType == IndexType::Uint32 ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
@@ -1734,7 +1735,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
             target.alphaBlendOperation = Formats::toBlendOperation(color.blend.alphaOperation);
         }
 
-        const MTLPixelFormat depthFormat = desc.swapchain ? Swapchain::kDepthFormat : (depth ? Formats::toPixelFormat(*desc.depthStencil.format) : MTLPixelFormatInvalid);
+        const MTLPixelFormat depthFormat = swapchainDepth ? Swapchain::kDepthFormat : (depth ? Formats::toPixelFormat(*desc.depthStencil.format) : MTLPixelFormatInvalid);
         made.depthAttachmentPixelFormat = depthFormat;
         made.stencilAttachmentPixelFormat = stencil ? depthFormat : MTLPixelFormatInvalid;
         if (native->labels && !desc.label.empty()) {
@@ -2129,14 +2130,15 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     color.clearColor = Formats::toClearColor(desc.clear);
 
     const MTLLoadAction depthLoad = desc.load == Load::Keep ? MTLLoadActionClear : Formats::toLoadAction(desc.load);
-    pass.depthAttachment.texture = chain.getDepthTexture();
+    const id<MTLTexture> depth = desc.colorOnly ? nil : chain.getDepthTexture();
+    pass.depthAttachment.texture = depth;
     pass.depthAttachment.level = 0;
     pass.depthAttachment.slice = 0;
     pass.depthAttachment.loadAction = depthLoad;
     pass.depthAttachment.storeAction = MTLStoreActionDontCare;
     pass.depthAttachment.clearDepth = desc.clearDepth;
     pass.depthAttachment.resolveTexture = nil;
-    pass.stencilAttachment.texture = chain.getDepthTexture();
+    pass.stencilAttachment.texture = depth;
     pass.stencilAttachment.level = 0;
     pass.stencilAttachment.slice = 0;
     pass.stencilAttachment.loadAction = depthLoad;

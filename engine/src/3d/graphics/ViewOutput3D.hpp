@@ -63,7 +63,7 @@ class ViewOutput3D final {
     [[nodiscard]] gpu::Device::Pipeline getCoverPipeline(graphics::Shader& shader, std::string_view program, const graphics::FramePass& pass);
     [[nodiscard]] static OutputBlock makeOutputBlock(const ViewState3D& view);
     [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels);
-    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue);
+    [[nodiscard]] gpu::Device::Pipeline getOutputPipeline(const gpu::Device::ColorTarget& color, const graphics::FramePass& pass, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue);
     void prepareOutput(const ViewState3D& view);
 
     [[nodiscard]] std::optional<graphics::Shader>& getPresentShader() noexcept {

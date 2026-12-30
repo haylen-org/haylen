@@ -76,9 +76,10 @@ class NullDevice final : public Device {
     static constexpr int kBundlePoolSize = 1024;
     static constexpr int kQuerySetPoolSize = 64;
 
-    // A pass of a frame: whether it drew into a swapchain and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes, whether an image of shading rates came with it and how many of its draws took those rates.
+    // A pass of a frame: whether it drew into a swapchain, into its color alone, and the surface of that swapchain, its clear color, how many color images it drew into, the views it drew and the format of the first one, the write masks of the first color of the pipelines it applied, the stencil references it applied in their order, its draws with the instances they drew, the indirect draws among them, the bundles it ran, whose draws count among its draws, and the debug groups open as it began, from the outermost, joined with slashes, whether an image of shading rates came with it and how many of its draws took those rates.
     struct PassRecord {
         bool swapchain = false;
+        bool colorOnly = false;
         int surface = 0;
         Load load = Load::Clear;
         math::Color clear = math::Color::transparent();

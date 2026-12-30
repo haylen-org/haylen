@@ -87,6 +87,7 @@ TEST_F(PipelineKeyTest, ChangesWithEveryPartThatTheDriverCompiles) {
         [](Parts& parts) { parts.desc.sampleCount = 4; },
         [](Parts& parts) { parts.desc.alphaToCoverage = true; },
         [](Parts& parts) { parts.desc.swapchain = true; },
+        [](Parts& parts) { parts.desc.colorOnly = true; },
         // clang-format on
     };
 

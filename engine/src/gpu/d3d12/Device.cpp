@@ -1935,10 +1935,10 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     depth.StencilEndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
 
     timer->beginPass(*commands.Get(), frameIndex, desc.label, false);
-    commands->BeginRenderPass(1, &color, &depth, D3D12_RENDER_PASS_FLAG_NONE);
+    commands->BeginRenderPass(1, &color, desc.colorOnly ? nullptr : &depth, D3D12_RENDER_PASS_FLAG_NONE);
     pass.width = chain.swapchain->getSize().width;
     pass.height = chain.swapchain->getSize().height;
-    pass.native = {.target = color.cpuDescriptor.ptr, .colorFormat = static_cast<std::uint32_t>(swapchainColor), .depthFormat = static_cast<std::uint32_t>(depthFormat), .samples = pipelineSampleCount};
+    pass.native = {.target = color.cpuDescriptor.ptr, .colorFormat = static_cast<std::uint32_t>(swapchainColor), .depthFormat = desc.colorOnly ? 0U : static_cast<std::uint32_t>(depthFormat), .samples = pipelineSampleCount};
     setViewportAndScissor(pass.width, pass.height);
 }
 

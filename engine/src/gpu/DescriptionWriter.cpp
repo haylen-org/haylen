@@ -237,6 +237,7 @@ GraphicsDeviceClient::PipelineOptions DescriptionWriter::write(const Device::Pip
         .queue = queue,
         .label = desc.label,
         .kept = desc.kept.id,
+        .colorOnly = desc.colorOnly,
     };
 }
 
@@ -253,6 +254,7 @@ GraphicsDeviceClient::PassOptions DescriptionWriter::write(const Device::PassDes
         .views = desc.views,
         .queries = desc.queries.id,
         .shadingRates = desc.shadingRates.id,
+        .colorOnly = desc.colorOnly,
     };
 }
 
@@ -265,6 +267,7 @@ GraphicsDeviceClient::BundleOptions DescriptionWriter::write(const Device::Bundl
         .views = desc.views,
         .swapchain = desc.swapchain,
         .label = desc.label,
+        .colorOnly = desc.colorOnly,
     };
 }
 

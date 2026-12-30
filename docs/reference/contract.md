@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 616 of the contract.
+The engine follows version 617 of the contract.
 
 ## The context ai
 
@@ -5309,6 +5309,7 @@ A pipeline of draws to make.
 | `queue` | `object<GraphicsQueue> or none` | The queue on which it compiles in the background, so the call returns at once and `getPipelineState` tells when it is ready, or none for one that compiles before the call returns. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
 | `kept` | `handle<Pipeline>` | The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes. |
+| `colorOnly` | `bool` | Whether a pipeline of the swapchain draws in the swapchain passes that are `colorOnly`, and in no other. It then names no depth format. With `false`, it draws in the swapchain passes with a depth and a stencil. |
 
 #### The struct `GraphicsDevice.ComputePipelineOptions` of gpu
 
@@ -5374,6 +5375,7 @@ A pass of draws. A pass without attachments draws into the swapchain of its surf
 | `views` | `i32` | The views that each draw draws at once, the layer of every attachment and the ones after it, 1 or 2. |
 | `queries` | `handle<QuerySet>` | The set whose occlusion queries the pass runs, or 0 for none. |
 | `shadingRates` | `handle<Image>` | The image of the shading rates of the pass, or 0 for none. |
+| `colorOnly` | `bool` | Whether a swapchain pass leaves out the depth and the stencil of the swapchain, so only pipelines and bundles that are `colorOnly` too draw in it. A swapchain pass that keeps what the pass right before it drew is `colorOnly` exactly when that one is. With `false`, a swapchain pass has the depth and the stencil of the swapchain. |
 
 #### The struct `GraphicsDevice.Bindings` of gpu
 
@@ -5419,6 +5421,7 @@ The attachments of the passes that a bundle runs in.
 | `views` | `i32` | The views of the passes, 1 or 2. |
 | `swapchain` | `bool` | Whether the passes draw into the swapchain, whatever formats the bundle names. |
 | `label` | `string` | The name of the object in the captures and traces of GPU debuggers. |
+| `colorOnly` | `bool` | Whether the swapchain passes that the bundle runs in are `colorOnly`. With `false`, a bundle of the swapchain runs in the passes with a depth and a stencil. |
 
 #### The struct `GraphicsDevice.QuerySetOptions` of gpu
 
@@ -5803,6 +5806,7 @@ In Lua: A frame source renders inside the passes of the GPU device, which no scr
 | `prepare()` | Nothing | `frame` | `failed` | Makes what the passes of the frame need, once the app drew the frame and before its textures upload. **Optional.** Without it, a call does nothing. |
 | `upload()` | Nothing | `frame` | `failed` | Writes the buffers of the frame, once its textures uploaded. **Optional.** Without it, a call does nothing. |
 | `readsScreen()` | `bool` | `frame` | None | Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first. **Optional.** Without it, a call answers `false`. The screen draws straight into its window, so an entry that samples what lies under it finds nothing there. |
+| `usesWindowDepth()` | `bool` | `frame` | None | Returns whether the entries of the source test or write the depth or the stencil of the window. While no source of the frame does, the window has its color alone, which the `colorOnly` of the pass tells, and the pipelines of the source leave the depth and the stencil out. **Optional.** Without it, a call answers `true`. The window has a depth and a stencil in every frame of the source. |
 | `renderOffscreen(entry: u64)` | Nothing | `frame` | `failed` | Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer. **Optional.** Without it, a call does nothing. |
 | `composite(entry: u64, pass: struct<Pass>)` | Nothing | `frame` | `failed`, `unsupported` | Draws an entry into the pass of its destination, which the composer opened. |
 | `endFrame()` | Nothing | `frame` | None | Drops what the frame recorded, after the frame was submitted or failed, so the next frame starts clean. **Optional.** Without it, a call does nothing. |
@@ -5838,6 +5842,7 @@ The pass that the composer opened on a destination of the frame, which an entry 
 | `transparent` | `bool` | Whether the pass keeps the alpha that the entries write, which a transparent window and a capture do, while every other pass keeps alpha 1. |
 | `samples` | `u32` | The samples of each pixel of the pass. |
 | `bounds` | `rect` | The pixels of the destination, the whole image or the framebuffer of the window. |
+| `colorOnly` | `bool` | Whether a pass into the window has its color alone, without a depth and a stencil, so the pipelines of its draws leave them out too. With `false`, a pass into the window has a depth and a stencil. |
 
 #### The struct `FrameSource.Stats` of graphics
 

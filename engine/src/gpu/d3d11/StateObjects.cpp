@@ -59,7 +59,7 @@ ComPtr<ID3D11RasterizerState> StateObjects::makeRasterizer(ID3D11Device& device,
 // A pipeline tests depth only where it draws into a depth attachment, the one of the swapchain or the one its format names, and a test that always passes without writing skips the depth buffer altogether.
 ComPtr<ID3D11DepthStencilState> StateObjects::makeDepthStencil(ID3D11Device& device, const Device::PipelineDesc& desc) {
     const Device::DepthStencil& depth = desc.depthStencil;
-    const bool attached = desc.swapchain || depth.format.has_value();
+    const bool attached = (desc.swapchain && !desc.colorOnly) || depth.format.has_value();
 
     D3D11_DEPTH_STENCIL_DESC made{};
     made.DepthEnable = attached && (depth.depthCompare != Device::CompareFunction::Always || depth.depthWrite) ? TRUE : FALSE;

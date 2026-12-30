@@ -188,7 +188,7 @@ int Outline3D::getRadius(float pixelsPerPoint) const noexcept {
 gpu::Device::Pipeline Outline3D::getEdgePipeline(graphics::Device& device, graphics::Shader& shader, const Edge& edge) const {
     const graphics::FramePass& pass = edge.pass;
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (1ULL << 48U) | (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (edge.layer >= 0 ? 4U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
+    const std::uint64_t key = (1ULL << 48U) | (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (edge.layer >= 0 ? 4U : 0U) | (pass.colorOnly ? 8U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
     if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
         return kept;
     }
@@ -209,7 +209,7 @@ gpu::Device::Pipeline Outline3D::getEdgePipeline(graphics::Device& device, graph
     }
 
     const graphics::Shader::Program& program = shader.getProgram(device, *variant);
-    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-outline3d-edge"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .colorOnly = pass.colorOnly, .label = "haylen-outline3d-edge"});
     return shader.keepPipeline(key, std::move(made));
 }
 

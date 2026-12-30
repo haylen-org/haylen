@@ -42,7 +42,7 @@ PipelineSource::PipelineSource(const Device::PipelineDesc& desc, Program made, c
     if (desc.swapchain) {
         description.NumRenderTargets = 1;
         description.RTVFormats[0] = swapchain.color;
-        description.DSVFormat = Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
+        description.DSVFormat = desc.colorOnly ? DXGI_FORMAT_UNKNOWN : Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
         setSampleCount(swapchain.samples);
         return;
     }

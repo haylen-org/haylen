@@ -2081,7 +2081,7 @@ PipelineBuild Device::prepareBuild(std::shared_ptr<const StoredPipeline> stored,
     targets.samples = desc.swapchain ? swapchainTarget.samples : Conversions::toSampleCount(desc.sampleCount);
     if (desc.swapchain) {
         targets.colors.front() = swapchainTarget.color;
-        targets.depth = swapchainTarget.depth;
+        targets.depth = desc.colorOnly ? VK_FORMAT_UNDEFINED : swapchainTarget.depth;
     } else {
         for (std::size_t index = 0; index < desc.colors.size(); ++index) {
             targets.colors[index] = resolveFormat(desc.colors[index].format);
@@ -2728,13 +2728,16 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getColorImage(), colorRange, colorLayout, VK_IMAGE_LAYOUT_UNDEFINED, colorLayout));
     }
 
-    imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getDepthImage(), {.aspectMask = Conversions::getAspects(swapchain.getDepthFormat()), .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}, depthLayout, VK_IMAGE_LAYOUT_UNDEFINED, depthLayout));
-    const VkPipelineStageFlags stages = ImageLayouts::getStages(colorLayout) | ImageLayouts::getStages(depthLayout);
+    if (!desc.colorOnly) {
+        imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getDepthImage(), {.aspectMask = Conversions::getAspects(swapchain.getDepthFormat()), .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}, depthLayout, VK_IMAGE_LAYOUT_UNDEFINED, depthLayout));
+    }
+
+    const VkPipelineStageFlags stages = ImageLayouts::getStages(colorLayout) | (desc.colorOnly ? VkPipelineStageFlags{0} : ImageLayouts::getStages(depthLayout));
     vk.vkCmdPipelineBarrier(commands, stages, stages, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
     chain.drawn = true;
     renderingSurface = desc.surface;
 
-    PassTarget target{.colorCount = 1, .hasDepth = true, .extent = swapchain.getExtent()};
+    PassTarget target{.colorCount = 1, .hasDepth = !desc.colorOnly, .extent = swapchain.getExtent()};
     AttachmentTarget& color = target.colors[0];
     color = {.view = multisampled ? swapchain.getColorView() : chain.getView(), .format = swapchain.getFormat(), .samples = swapchain.getSamples(), .load = load, .store = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE};
     color.clear.color = {{desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a}};
@@ -2744,8 +2747,11 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
     }
 
-    target.depth = {.view = swapchain.getDepthView(), .format = swapchain.getDepthFormat(), .samples = swapchain.getSamples(), .load = load, .store = VK_ATTACHMENT_STORE_OP_DONT_CARE, .stencilLoad = load, .stencilStore = VK_ATTACHMENT_STORE_OP_DONT_CARE};
-    target.depth.clear.depthStencil = {.depth = desc.clearDepth, .stencil = desc.clearStencil};
+    if (!desc.colorOnly) {
+        target.depth = {.view = swapchain.getDepthView(), .format = swapchain.getDepthFormat(), .samples = swapchain.getSamples(), .load = load, .store = VK_ATTACHMENT_STORE_OP_DONT_CARE, .stencilLoad = load, .stencilStore = VK_ATTACHMENT_STORE_OP_DONT_CARE};
+        target.depth.clear.depthStencil = {.depth = desc.clearDepth, .stencil = desc.clearStencil};
+    }
+
     beginRendering(target, desc.label);
 }
 

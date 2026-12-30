@@ -258,6 +258,7 @@ Device::PipelineDesc DescriptionReader::read(const GraphicsDeviceClient::Pipelin
         .sampleCount = options.sampleCount,
         .alphaToCoverage = options.alphaToCoverage,
         .swapchain = options.swapchain,
+        .colorOnly = options.colorOnly,
         .coarseShading = options.coarseShading,
         .compileQueue = queue,
         .label = options.label,
@@ -277,6 +278,7 @@ Device::PassDesc DescriptionReader::read(const GraphicsDeviceClient::PassOptions
         .views = options.views,
         .queries = {options.queries},
         .shadingRates = {options.shadingRates},
+        .colorOnly = options.colorOnly,
     };
     if (options.depthStencil.image != 0) {
         desc.depthStencil = readAttachment(options.depthStencil);
@@ -286,7 +288,7 @@ Device::PassDesc DescriptionReader::read(const GraphicsDeviceClient::PassOptions
 }
 
 Device::BundleDesc DescriptionReader::read(const GraphicsDeviceClient::BundleOptions& options) {
-    Device::BundleDesc desc{.colors = readAll(options.colors, formats), .sampleCount = options.sampleCount, .views = options.views, .swapchain = options.swapchain, .label = options.label};
+    Device::BundleDesc desc{.colors = readAll(options.colors, formats), .sampleCount = options.sampleCount, .views = options.views, .swapchain = options.swapchain, .colorOnly = options.colorOnly, .label = options.label};
     if (options.hasDepthStencil) {
         desc.depthStencil = core::ContractEnums::check(options.depthStencil, "pixel format");
     }

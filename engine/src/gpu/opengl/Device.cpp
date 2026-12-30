@@ -980,7 +980,7 @@ StateCache::Raster Device::toRaster(const PipelineDesc& desc) const {
 
     // OpenGL writes depth only while the depth test runs, so a pipeline that writes depth runs it even when every fragment passes.
     const DepthStencil& depth = desc.depthStencil;
-    const bool hasDepth = desc.swapchain || depth.format.has_value();
+    const bool hasDepth = (desc.swapchain && !desc.colorOnly) || depth.format.has_value();
     raster.depthTest = hasDepth && (depth.depthCompare != CompareFunction::Always || depth.depthWrite);
     raster.depthCompare = Conversions::toCompare(depth.depthCompare);
     raster.depthWrite = hasDepth && depth.depthWrite;
@@ -1684,7 +1684,15 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         const std::array<Gl::Float, 4> color{desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a};
         state.prepareClear();
         gl.clearBufferfv(Gl::kColor, 0, color.data());
-        gl.clearBufferfi(Gl::kDepthStencil, 0, desc.clearDepth, desc.clearStencil);
+        if (!desc.colorOnly || unneededContentsClear) {
+            gl.clearBufferfi(Gl::kDepthStencil, 0, desc.clearDepth, desc.clearStencil);
+            return;
+        }
+
+        // The drawable holds a depth and a stencil that the pass does not use, so a tile GPU neither loads nor stores them.
+        const std::array<Gl::Enum, 2> window{Gl::kDepth, Gl::kStencil};
+        const std::array<Gl::Enum, 1> attached{Gl::kDepthStencilAttachment};
+        state.invalidate(framebuffer == 0 ? std::span<const Gl::Enum>(window) : std::span<const Gl::Enum>(attached));
     }
 }
 

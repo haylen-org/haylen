@@ -517,6 +517,9 @@ class Renderer2D final : public graphics::FrameSource {
     void prepare(graphics::FrameComposer& composer) override;
     void upload(graphics::FrameComposer& composer) override;
     [[nodiscard]] bool readsScreen() const override;
+    [[nodiscard]] bool usesWindowDepth() const override {
+        return false;
+    }
     void addOffscreenPasses(graphics::FrameComposer& composer, std::size_t entry) override;
     void addCompositePasses(graphics::FrameComposer& composer, std::size_t entry, graphics::FrameTarget& target) override;
     void endFrame() noexcept override;

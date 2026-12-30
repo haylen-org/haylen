@@ -298,7 +298,7 @@ class FrameComposer final : public debug::StatsSource {
     void addCapture(std::size_t index);
     void addScreen(bool transparent);
     void addWindow(const RenderGraph::Resource* screen);
-    [[nodiscard]] FramePass makeWindowPass() const noexcept;
+    [[nodiscard]] FramePass makeWindowPass(bool colorOnly) const noexcept;
     void copyScreen(const FramePass& pass);
     void copyRead(const FramePass& pass);
     void drawImageInto(const RenderTarget& image, int surface, math::Vec2 size, math::Color clear, bool transparent, std::string_view label);

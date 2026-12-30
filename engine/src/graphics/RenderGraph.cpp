@@ -78,10 +78,11 @@ RenderGraph::Resource RenderGraph::importTarget(std::string_view name, const Ren
     return resource;
 }
 
-RenderGraph::Resource RenderGraph::importSwapchain(std::string_view name, int width, int height, int surface) {
+RenderGraph::Resource RenderGraph::importSwapchain(std::string_view name, int width, int height, int surface, bool colorOnly) {
     const Resource resource = createImage(name, {.width = width, .height = height});
     images.back().imported = true;
     images.back().surface = surface;
+    images.back().colorOnly = colorOnly;
     return resource;
 }
 
@@ -611,9 +612,10 @@ void RenderGraph::runDevicePass(FrameComposer& composer, std::size_t first, std:
 void RenderGraph::beginDevicePass(FrameComposer& composer, const GraphPass& opened, const GraphPass& closing) {
     if (opened.colorCount > 0) {
         const Write& begins = opened.colors[0];
-        if (const std::optional<int> surface = images[getImageOf(begins.version)].surface) {
+        const GraphImage& target = images[getImageOf(begins.version)];
+        if (target.surface) {
             const Attachment& attachment = begins.attachment;
-            composer.beginPass({.load = attachment.load, .clear = attachment.clear, .clearDepth = attachment.clearDepth, .clearStencil = attachment.clearStencil, .label = opened.name, .surface = *surface});
+            composer.beginPass({.load = attachment.load, .clear = attachment.clear, .clearDepth = attachment.clearDepth, .clearStencil = attachment.clearStencil, .label = opened.name, .surface = *target.surface, .colorOnly = target.colorOnly});
             return;
         }
     }

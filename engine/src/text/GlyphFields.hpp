@@ -61,6 +61,9 @@ class GlyphFields final : public graphics::FrameSource {
     [[nodiscard]] bool readsScreen() const override {
         return false;
     }
+    [[nodiscard]] bool usesWindowDepth() const override {
+        return false;
+    }
     void addOffscreenPasses(graphics::FrameComposer&, std::size_t) override {}
     void addCompositePasses(graphics::FrameComposer&, std::size_t, graphics::FrameTarget&) override {}
     void endFrame() noexcept override {}

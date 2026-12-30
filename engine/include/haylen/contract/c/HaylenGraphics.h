@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `924986d2a50c302a38cbec9a15c7d538f93ad890792d24943f86d4582a91fbd1`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b29fe870eeac77d1d5e76bab10a84bed2543d25140b583b2667c6d986c2f8988`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -35,6 +35,7 @@ typedef struct HaylenGraphicsFrameSourcePass {
     bool transparent;
     uint32_t samples;
     HaylenRect bounds;
+    bool colorOnly;
 } HaylenGraphicsFrameSourcePass;
 
 // The id of the type of `HaylenGraphicsFrameSourcePass`, the hash of `haylen.graphics.FrameSource.Pass`.
@@ -464,6 +465,9 @@ typedef struct HaylenGraphicsFrameSourceTable {
     // Returns whether an entry of the screen reads what lies under it in its destination, so the screen draws into an image of its own first.
     // The pointer may be null. The screen draws straight into its window, so an entry that samples what lies under it finds nothing there.
     bool (*readsScreen)(void* self);
+    // Returns whether the entries of the source test or write the depth or the stencil of the window. While no source of the frame does, the window has its color alone, which the `colorOnly` of the pass tells, and the pipelines of the source leave the depth and the stencil out.
+    // The pointer may be null. The window has a depth and a stencil in every frame of the source.
+    bool (*usesWindowDepth)(void* self);
     // Renders the passes of its own that an entry needs before it reaches its destination, in the order the entries began, outside every pass of the composer.
     // The pointer may be null. A call then does nothing.
     HaylenResult (*renderOffscreen)(void* self, uint64_t entry, HaylenError* error);

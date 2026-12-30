@@ -17,6 +17,7 @@ class ContractFrameSource final : public FrameSource {
     void prepare(FrameComposer& composer) override;
     void upload(FrameComposer& composer) override;
     [[nodiscard]] bool readsScreen() const override;
+    [[nodiscard]] bool usesWindowDepth() const override;
     void addOffscreenPasses(FrameComposer& composer, std::size_t entry) override;
     void addCompositePasses(FrameComposer& composer, std::size_t entry, FrameTarget& target) override;
     void endFrame() noexcept override;

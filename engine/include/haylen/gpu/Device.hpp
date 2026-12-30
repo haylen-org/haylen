@@ -709,7 +709,7 @@ class Device {
         float depthBiasSlope = 0.0F;
     };
 
-    // A pipeline that draws into the swapchain takes the color format, the depth format and the sample count of the swapchain, whatever its targets name, and the others draw into the attachments their formats and sample count describe. A pipeline without color targets draws depth alone, such as into a shadow map, and names the format of its depth stencil attachment. A device without `independentBlend` applies the blend and the write mask of the first color target to all of them. A pipeline that names a queue compiles in the background and the device returns at once, so it draws only once `getPipelineState` answers `Ready`: Metal and WebGPU compile the pipelines that a renderer makes together side by side on threads of the system, Vulkan and Direct3D 12 compile them on the queue, OpenGL lets the driver finish the program where it has `KHR_parallel_shader_compile`, and a device without any of these compiles it at once. The queue must live until the pipeline compiled or the queue stopped. A pipeline without a queue compiles when it is made, and one of the swapchain never names a queue. A pipeline with `alphaToCoverage` draws into several samples, so one of the swapchain asks for it only where the swapchain has them. The draws of a pipeline with `coarseShading` take the shading rates of the image of their pass, and the draws of every other pipeline, or in a pass without such an image, shade every pixel.
+    // A pipeline that draws into the swapchain takes the color format, the depth format and the sample count of the swapchain, whatever its targets name, and the others draw into the attachments their formats and sample count describe. A pipeline without color targets draws depth alone, such as into a shadow map, and names the format of its depth stencil attachment. A device without `independentBlend` applies the blend and the write mask of the first color target to all of them. A pipeline that names a queue compiles in the background and the device returns at once, so it draws only once `getPipelineState` answers `Ready`: Metal and WebGPU compile the pipelines that a renderer makes together side by side on threads of the system, Vulkan and Direct3D 12 compile them on the queue, OpenGL lets the driver finish the program where it has `KHR_parallel_shader_compile`, and a device without any of these compiles it at once. The queue must live until the pipeline compiled or the queue stopped. A pipeline without a queue compiles when it is made, and one of the swapchain never names a queue. A pipeline with `alphaToCoverage` draws into several samples, so one of the swapchain asks for it only where the swapchain has them. A pipeline of the swapchain that is `colorOnly` names no depth stencil format and draws only in the swapchain passes that are `colorOnly` too. The draws of a pipeline with `coarseShading` take the shading rates of the image of their pass, and the draws of every other pipeline, or in a pass without such an image, shade every pixel.
     struct PipelineDesc {
         Program program{};
         std::span<const VertexBufferLayout> buffers{};
@@ -723,6 +723,7 @@ class Device {
         int sampleCount = 1;
         bool alphaToCoverage = false;
         bool swapchain = false;
+        bool colorOnly = false;
         bool coarseShading = false;
         core::SerialQueue* compileQueue = nullptr;
         std::string_view label{};
@@ -793,7 +794,7 @@ class Device {
         DepthResolve resolveMode = DepthResolve::SampleZero;
     };
 
-    // A pass draws into the swapchain of a surface when it names no attachment, the window for the surface 0 or a surface that `addSurface` made, clearing its color, depth and stencil as its loads say. The swapchain passes of a frame into one surface follow one another, since a device may present a surface once a pass into another surface leaves it. A swapchain pass that keeps the contents keeps the depth, the stencil and the multisampled color only when it directly follows the swapchain pass of the same surface whose contents it keeps, with no debug group pushed or popped and no write into a dynamic buffer or copy of buffers between them. After an offscreen pass, a debug group, such a write or a copy between them, a window of one sample keeps its color alone, and a multisampled window keeps no color, so a renderer of a multisampled window draws the offscreen passes of a frame before its swapchain passes. An offscreen pass of `kMultiviewViews` views draws each draw into the layer of every attachment and the layer after it, one for each view, so its attachments are layers of arrays, cubes or cube arrays of one sample without resolves, and only the pipelines of programs of as many views draw in it.
+    // A pass draws into the swapchain of a surface when it names no attachment, the window for the surface 0 or a surface that `addSurface` made, clearing its color, depth and stencil as its loads say. The swapchain passes of a frame into one surface follow one another, since a device may present a surface once a pass into another surface leaves it. A swapchain pass that keeps the contents keeps the depth, the stencil and the multisampled color only when it directly follows the swapchain pass of the same surface whose contents it keeps, with no debug group pushed or popped and no write into a dynamic buffer or copy of buffers between them. After an offscreen pass, a debug group, such a write or a copy between them, a window of one sample keeps its color alone, and a multisampled window keeps no color, so a renderer of a multisampled window draws the offscreen passes of a frame before its swapchain passes. A swapchain pass that is `colorOnly` has no depth and no stencil, so a GPU with tiles gives them no memory, and a pass that keeps what the one right before it drew is `colorOnly` exactly when that one is. An offscreen pass of `kMultiviewViews` views draws each draw into the layer of every attachment and the layer after it, one for each view, so its attachments are layers of arrays, cubes or cube arrays of one sample without resolves, and only the pipelines of programs of as many views draw in it.
     struct PassDesc {
         std::span<const ColorAttachment> colors{};
         std::optional<DepthStencilAttachment> depthStencil{};
@@ -810,6 +811,9 @@ class Device {
 
         // The image of the shading rates of the pass, or none, which holds a byte for each tile of `Capabilities::shadingRateTile` pixels of the pass from its first row and column on, and may hold more. Only an offscreen pass of one view into images of the device takes one.
         Image shadingRates{};
+
+        // Whether a swapchain pass leaves out the depth and the stencil of the swapchain, which only the pipelines and the bundles that are `colorOnly` too draw in. An offscreen pass leaves them out by naming none.
+        bool colorOnly = false;
     };
 
     // A set of occlusion queries, from 1 to `kMaxQueries` of them.
@@ -884,13 +888,14 @@ class Device {
         std::size_t countOffset = 0;
     };
 
-    // The attachments of the passes that a bundle runs in, which every pipeline that the bundle applies draws into: the swapchain, whatever formats the bundle names, or the formats of its colors and its depth stencil with its sample count and its views.
+    // The attachments of the passes that a bundle runs in, which every pipeline that the bundle applies draws into: the swapchain, whatever formats the bundle names, with its color alone when the bundle is `colorOnly`, or the formats of its colors and its depth stencil with its sample count and its views.
     struct BundleDesc {
         std::span<const PixelFormat> colors{};
         std::optional<PixelFormat> depthStencil{};
         int sampleCount = 1;
         int views = 1;
         bool swapchain = false;
+        bool colorOnly = false;
         std::string_view label{};
     };
 

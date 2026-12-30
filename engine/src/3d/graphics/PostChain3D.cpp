@@ -381,7 +381,7 @@ void PostChain3D::drawDisplay(ViewState3D& view) {
     block.settings = {0.0F, 0.0F, block.settings[2], 1.0F};
     block.area = {0.0F, 0.0F, static_cast<float>(view.areaWidth), static_cast<float>(view.areaHeight)};
     const gpu::Device::ColorTarget target{.format = shared.deviceSupport.getColorFormat(), .writeMask = gpu::Device::ColorMask::All};
-    const gpu::Device::Pipeline tone = viewOutput.getOutputPipeline(target, 1, false, view.tone->value, ToneVariants3D::getOutputVariant(view), shared.pipelineWaits.getQueue());
+    const gpu::Device::Pipeline tone = viewOutput.getOutputPipeline(target, {.kind = graphics::FramePass::Kind::Image}, view.tone->value, ToneVariants3D::getOutputVariant(view), shared.pipelineWaits.getQueue());
     const bool adds = view.additive.isValid();
     for (int layer = 0; layer < passViews; ++layer) {
         block.settings[3] = 1.0F;

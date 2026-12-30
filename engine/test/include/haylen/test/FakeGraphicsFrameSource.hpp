@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `53c5e49db7baba359de7a5dfcfb4c6f1ccf5cf1562c9b391744dc74a3c6c367a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d427212358cb4b901c8e2c2e781330b073c218c55eda81ef803a523047734045`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,7 @@ class FakeGraphicsFrameSource final : public haylen::graphics::FrameSourceProvid
         std::function<void()> prepare;
         std::function<void()> upload;
         std::function<bool()> readsScreen;
+        std::function<bool()> usesWindowDepth;
         std::function<void(std::uint64_t entry)> renderOffscreen;
         std::function<void(std::uint64_t entry, const haylen::graphics::FrameSourceClient::Pass& pass)> composite;
         std::function<void()> endFrame;
@@ -69,6 +70,14 @@ class FakeGraphicsFrameSource final : public haylen::graphics::FrameSourceProvid
             return answers.readsScreen();
         }
         return haylen::graphics::FrameSourceProvider::readsScreen();
+    }
+
+    [[nodiscard]] bool usesWindowDepth() noexcept override {
+        calls.emplace_back("usesWindowDepth");
+        if (answers.usesWindowDepth) {
+            return answers.usesWindowDepth();
+        }
+        return haylen::graphics::FrameSourceProvider::usesWindowDepth();
     }
 
     void renderOffscreen(std::uint64_t entry) override {

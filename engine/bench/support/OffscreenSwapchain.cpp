@@ -107,6 +107,7 @@ gpu::Device::Pipeline OffscreenSwapchain::makePipeline(const PipelineDesc& desc)
     offscreen.depthStencil = {};
     offscreen.sampleCount = 1;
     offscreen.swapchain = false;
+    offscreen.colorOnly = false;
     return device->makePipeline(offscreen);
 }
 

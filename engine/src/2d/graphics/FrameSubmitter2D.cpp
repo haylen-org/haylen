@@ -1213,7 +1213,9 @@ void FrameSubmitter2D::addCompositePasses(std::size_t entry, graphics::FrameTarg
     GraphImage2D image{.version = target.getImage(), .width = static_cast<int>(std::lround(size.x)), .height = static_cast<int>(std::lround(size.y)), .layout = {.color = pass.color, .samples = pass.samples}};
     PassTarget2D kind = PassTarget2D::Offscreen;
     if (pass.kind == graphics::FramePass::Kind::Swapchain) {
-        kind = pass.transparent ? PassTarget2D::TransparentSwapchain : PassTarget2D::Swapchain;
+        const PassTarget2D opaque = pass.colorOnly ? PassTarget2D::SwapchainColor : PassTarget2D::Swapchain;
+        const PassTarget2D transparent = pass.colorOnly ? PassTarget2D::TransparentSwapchainColor : PassTarget2D::TransparentSwapchain;
+        kind = pass.transparent ? transparent : opaque;
         image.layout = {};
     }
 

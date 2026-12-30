@@ -18,11 +18,15 @@ void FrameRules::beginSwapchainPass(const Device::PassDesc& desc, std::optional<
         throw ContractError(ContractError::Rule::Surface);
     }
 
+    const bool follows = lastPassSwapchain && lastSwapchainSurface == desc.surface && !interrupted;
+    if (desc.load == Device::Load::Keep && follows && lastSwapchainColorOnly != desc.colorOnly) {
+        throw ContractError(ContractError::Rule::Surface);
+    }
+
     if (desc.load != Device::Load::Keep || *surfaceSamples == 1 || passes == 0) {
         return;
     }
 
-    const bool follows = lastPassSwapchain && lastSwapchainSurface == desc.surface && !interrupted;
     if (!follows && drewSurface(desc.surface)) {
         throw ContractError(ContractError::Rule::Surface);
     }
@@ -48,6 +52,7 @@ void FrameRules::open(const OpenPass& opened, bool swapchain, int surface) {
     }
 
     lastSwapchainSurface = surface;
+    lastSwapchainColorOnly = opened.targets.colorOnly;
 }
 
 bool FrameRules::drewSurface(int surface) const noexcept {

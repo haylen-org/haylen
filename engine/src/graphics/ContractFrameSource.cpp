@@ -32,6 +32,10 @@ bool ContractFrameSource::readsScreen() const {
     return client.readsScreen();
 }
 
+bool ContractFrameSource::usesWindowDepth() const {
+    return client.usesWindowDepth();
+}
+
 void ContractFrameSource::addOffscreenPasses(FrameComposer& composer, std::size_t entry) {
     composer.getRenderGraph().addStep("haylen-source-offscreen", [this, entry](const RenderGraph&) { client.renderOffscreen(entry); });
 }
@@ -41,7 +45,7 @@ void ContractFrameSource::addCompositePasses(FrameComposer&, std::size_t entry, 
     target.addPass("haylen-source-composite", [this, entry, &target](const RenderGraph&) {
         const FramePass& pass = target.getPass();
         const FrameSourceClient::PassKind kind = pass.kind == FramePass::Kind::Image ? FrameSourceClient::PassKind::Image : FrameSourceClient::PassKind::Swapchain;
-        client.composite(entry, {.kind = kind, .destination = pass.destination, .transparent = pass.transparent, .samples = static_cast<std::uint32_t>(pass.samples), .bounds = pass.bounds});
+        client.composite(entry, {.kind = kind, .destination = pass.destination, .transparent = pass.transparent, .samples = static_cast<std::uint32_t>(pass.samples), .bounds = pass.bounds, .colorOnly = pass.colorOnly});
     });
     // clang-format on
 }

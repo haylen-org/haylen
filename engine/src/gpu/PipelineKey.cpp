@@ -119,6 +119,7 @@ PipelineKey PipelineKey::ofPipeline(const PipelineKey& program, const Device::Pi
     key.mixNumber(desc.sampleCount);
     key.mixNumber(desc.alphaToCoverage);
     key.mixNumber(desc.swapchain);
+    key.mixNumber(desc.colorOnly);
     return key;
 }
 

@@ -18,6 +18,9 @@ struct FramePass {
     Kind kind = Kind::Swapchain;
     bool transparent = false;
 
+    // Whether a pass into the swapchain has its color alone, without a depth and a stencil, so the pipelines and the bundles of its draws are `colorOnly` too. A pass has a depth and a stencil as long as a source of the frame uses them.
+    bool colorOnly = false;
+
     // The destination of the pass, 0 for the screen or a capture counted from 1, as `FrameComposer::addEntry` returns it.
     std::size_t destination = 0;
 

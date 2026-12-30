@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8b7e2e5845e972b08470beb85bec57184999b6e4ca7f07aa199f28fee0c3511a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `4eb625c47772fdfced56a23b850649a548729be3152463cff3eaf619748b2a4d`.
 #pragma once
 
 #include <array>
@@ -64,6 +64,7 @@ class FrameSourceClient final {
         bool transparent{};
         std::uint32_t samples{};
         haylen::math::Rect2D bounds{};
+        bool colorOnly{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsFrameSourcePass toC(const Pass& value) noexcept {
@@ -75,6 +76,7 @@ class FrameSourceClient final {
             result.transparent = value.transparent;
             result.samples = value.samples;
             result.bounds = haylen::core::ContractValues::toC(value.bounds);
+            result.colorOnly = value.colorOnly;
             return result;
         }
         [[nodiscard]] static Pass fromC(const HaylenGraphicsFrameSourcePass& value) noexcept {
@@ -84,6 +86,7 @@ class FrameSourceClient final {
             result.transparent = value.transparent;
             result.samples = value.samples;
             result.bounds = haylen::core::ContractValues::fromC(value.bounds);
+            result.colorOnly = value.colorOnly;
             result.next = value.header.next;
             return result;
         }
@@ -177,6 +180,13 @@ class FrameSourceClient final {
             return false;
         }
         return table->readsScreen(self);
+    }
+
+    [[nodiscard]] bool usesWindowDepth() const noexcept {
+        if (table->usesWindowDepth == nullptr) {
+            return true;
+        }
+        return table->usesWindowDepth(self);
     }
 
     void renderOffscreen(std::uint64_t entry) const {

@@ -297,6 +297,25 @@ TEST_F(NullDeviceTest, ChecksDrawsAndRecordsTheFramesWithoutAllocatingOnceSteady
     EXPECT_EQ(tracker.getTotal(), 0U);
 }
 
+// The color of the swapchain alone is a target of its own, which takes only the pipelines and the passes made for it.
+TEST_F(NullDeviceTest, KeepsThePassesOfTheColorAloneApartFromThoseWithADepth) {
+    using Rule = gpu::ContractError::Rule;
+    NullDevice device;
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::Pipeline deep = device.makePipeline({.program = program, .colors = colors, .swapchain = true, .label = "deep"});
+    const Device::Pipeline flat = device.makePipeline({.program = program, .colors = colors, .swapchain = true, .colorOnly = true, .label = "flat"});
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .colorOnly = true, .label = "offscreen"})); }), Rule::Pipeline);
+    EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device.makePipeline({.program = program, .colors = colors, .depthStencil = {.format = Device::PixelFormat::Depth32FloatStencil8}, .swapchain = true, .colorOnly = true, .label = "tested"})); }), Rule::Pipeline);
+
+    device.beginPass({.colorOnly = true});
+    EXPECT_NO_THROW(device.applyPipeline(flat));
+    EXPECT_EQ(test::ContractRule::of([&] { device.applyPipeline(deep); }), Rule::PassAttachments);
+    device.endPass();
+    EXPECT_EQ(test::ContractRule::of([&] { device.beginPass({.load = Device::Load::Keep}); }), Rule::Surface);
+    device.commit();
+}
+
 // A device lost in the middle of a pass, as a reset of the GPU leaves it, ends that frame without an exception, makes inert objects that every destroy ignores, draws nothing and fails its reads with the sentence of a copy that the GPU never finished.
 TEST_F(NullDeviceTest, ActsTheSameWayOnEveryCallOnceLost) {
     NullDevice device;

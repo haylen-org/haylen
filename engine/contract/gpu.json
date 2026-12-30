@@ -1222,7 +1222,8 @@
             {"name": "coarseShading", "type": "bool", "documentation": "Whether its draws take the shading rates of the image of their pass."},
             {"name": "queue", "type": "object<GraphicsQueue>", "optional": true, "documentation": "The queue on which it compiles in the background, so the call returns at once and `getPipelineState` tells when it is ready, or none for one that compiles before the call returns."},
             {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
-            {"name": "kept", "type": "handle<Pipeline>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."}
+            {"name": "kept", "type": "handle<Pipeline>", "documentation": "The handle that the object had on a lost device, which the object takes again, or 0 for a new object, as `continueHandles` describes."},
+            {"name": "colorOnly", "type": "bool", "documentation": "Whether a pipeline of the swapchain draws in the swapchain passes that are `colorOnly`, and in no other. It then names no depth format.", "zero": "With `false`, it draws in the swapchain passes with a depth and a stencil."}
           ]
         },
         {
@@ -1283,7 +1284,8 @@
             {"name": "surface", "type": "i32", "documentation": "The surface of a swapchain pass, 0 for the window or the number that `addSurface` returned."},
             {"name": "views", "type": "i32", "documentation": "The views that each draw draws at once, the layer of every attachment and the ones after it, 1 or 2."},
             {"name": "queries", "type": "handle<QuerySet>", "documentation": "The set whose occlusion queries the pass runs, or 0 for none."},
-            {"name": "shadingRates", "type": "handle<Image>", "documentation": "The image of the shading rates of the pass, or 0 for none."}
+            {"name": "shadingRates", "type": "handle<Image>", "documentation": "The image of the shading rates of the pass, or 0 for none."},
+            {"name": "colorOnly", "type": "bool", "documentation": "Whether a swapchain pass leaves out the depth and the stencil of the swapchain, so only pipelines and bundles that are `colorOnly` too draw in it. A swapchain pass that keeps what the pass right before it drew is `colorOnly` exactly when that one is.", "zero": "With `false`, a swapchain pass has the depth and the stencil of the swapchain."}
           ]
         },
         {
@@ -1325,7 +1327,8 @@
             {"name": "sampleCount", "type": "i32", "documentation": "The samples of the attachments, 1 without multisampling."},
             {"name": "views", "type": "i32", "documentation": "The views of the passes, 1 or 2."},
             {"name": "swapchain", "type": "bool", "documentation": "Whether the passes draw into the swapchain, whatever formats the bundle names."},
-            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."}
+            {"name": "label", "type": "string", "documentation": "The name of the object in the captures and traces of GPU debuggers."},
+            {"name": "colorOnly", "type": "bool", "documentation": "Whether the swapchain passes that the bundle runs in are `colorOnly`.", "zero": "With `false`, a bundle of the swapchain runs in the passes with a depth and a stencil."}
           ]
         },
         {

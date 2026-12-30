@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8a72d1597d597c8dbd96f1f9f4b74ff9ef8b7ac6a743ee65f8c6131c2312ce29`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f3da2a075139a295769f91f8e17a209123c9f3cc1bbd7048cb1c04ec3d8cfad2`.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,9 @@ class FrameSourceProvider {
     [[nodiscard]] virtual bool readsScreen() noexcept {
         return false;
     }
+    [[nodiscard]] virtual bool usesWindowDepth() noexcept {
+        return true;
+    }
     virtual void renderOffscreen(std::uint64_t /*entry*/) {}
     virtual void composite(std::uint64_t entry, const FrameSourceClient::Pass& pass) = 0;
     virtual void endFrame() noexcept {}
@@ -82,6 +85,10 @@ class FrameSourceProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, FrameSourceClient::kName, "readsScreen", {}}, [&]() noexcept { return static_cast<FrameSourceProvider*>(self)->readsScreen(); });
     }
 
+    static bool usesWindowDepthEntry(void* self) noexcept {
+        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, FrameSourceClient::kName, "usesWindowDepth", {}}, [&]() noexcept { return static_cast<FrameSourceProvider*>(self)->usesWindowDepth(); });
+    }
+
     static HaylenResult renderOffscreenEntry(void* self, uint64_t entry, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FrameSourceClient::kName, "renderOffscreen", {}}, [&] { static_cast<FrameSourceProvider*>(self)->renderOffscreen(entry); });
     }
@@ -104,7 +111,7 @@ class FrameSourceProvider {
     }
 
     [[nodiscard]] static const HaylenGraphicsFrameSourceTable& getTable() noexcept {
-        static constexpr HaylenGraphicsFrameSourceTable table{.beginFrame = &FrameSourceProvider::beginFrameEntry, .closeEntry = &FrameSourceProvider::closeEntryEntry, .prepare = &FrameSourceProvider::prepareEntry, .upload = &FrameSourceProvider::uploadEntry, .readsScreen = &FrameSourceProvider::readsScreenEntry, .renderOffscreen = &FrameSourceProvider::renderOffscreenEntry, .composite = &FrameSourceProvider::compositeEntry, .endFrame = &FrameSourceProvider::endFrameEntry, .getStats = &FrameSourceProvider::getStatsEntry};
+        static constexpr HaylenGraphicsFrameSourceTable table{.beginFrame = &FrameSourceProvider::beginFrameEntry, .closeEntry = &FrameSourceProvider::closeEntryEntry, .prepare = &FrameSourceProvider::prepareEntry, .upload = &FrameSourceProvider::uploadEntry, .readsScreen = &FrameSourceProvider::readsScreenEntry, .usesWindowDepth = &FrameSourceProvider::usesWindowDepthEntry, .renderOffscreen = &FrameSourceProvider::renderOffscreenEntry, .composite = &FrameSourceProvider::compositeEntry, .endFrame = &FrameSourceProvider::endFrameEntry, .getStats = &FrameSourceProvider::getStatsEntry};
         return table;
     }
 };

@@ -30,14 +30,14 @@ void ViewOutput3D::preparePresentShader() {
 // The pipelines live with their program, one for each kind of destination, format and count of samples, and write every channel of an image and the colors of a swapchain that shows no transparency.
 gpu::Device::Pipeline ViewOutput3D::getCoverPipeline(graphics::Shader& shader, std::string_view name, const graphics::FramePass& pass) {
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U);
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (pass.colorOnly ? 8U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U);
     if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
         return kept;
     }
 
     const gpu::Device::ColorTarget color{.format = pass.color, .writeMask = swapchain && !pass.transparent ? gpu::Device::ColorMask::Rgb : gpu::Device::ColorMask::All};
     const graphics::Shader::Program& program = shader.getProgram(shared.device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-cover3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .colorOnly = pass.colorOnly, .label = "haylen-cover3d"});
     return shader.keepPipeline(key, std::move(made));
 }
 
@@ -104,11 +104,12 @@ gpu::Device::ColorTarget ViewOutput3D::makeDestinationTarget(const graphics::Fra
 
 // The pipelines of the output live with the shader of each tone mapping, one for each variant, kind of destination, format, sample count, blend and the channels that a view writes. The swapchain of an opaque window keeps an alpha of 1.
 gpu::Device::Pipeline ViewOutput3D::getOutputPipeline(const graphics::FramePass& pass, bool over, const graphics::Shader& tone, unsigned variant, gpu::Device::ColorMask channels) {
-    return getOutputPipeline(makeDestinationTarget(pass, over, channels), pass.samples, pass.kind == graphics::FramePass::Kind::Swapchain, tone, variant, nullptr);
+    return getOutputPipeline(makeDestinationTarget(pass, over, channels), pass, tone, variant, nullptr);
 }
 
-gpu::Device::Pipeline ViewOutput3D::getOutputPipeline(const gpu::Device::ColorTarget& color, int samples, bool swapchain, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue) {
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (color.blend.enabled ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U) | (static_cast<std::uint64_t>(variant) << 40U);
+gpu::Device::Pipeline ViewOutput3D::getOutputPipeline(const gpu::Device::ColorTarget& color, const graphics::FramePass& pass, const graphics::Shader& tone, unsigned variant, core::SerialQueue* queue) {
+    const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (color.blend.enabled ? 4U : 0U) | (pass.colorOnly ? 8U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U) | (static_cast<std::uint64_t>(variant) << 40U);
     if (const gpu::Device::Pipeline found = tone.findPipeline(key); found.isValid() && (queue != nullptr || shared.device.getGpu().getPipelineState(found) == gpu::Device::PipelineState::Ready)) {
         return found;
     }
@@ -116,7 +117,7 @@ gpu::Device::Pipeline ViewOutput3D::getOutputPipeline(const gpu::Device::ColorTa
     std::array<std::string_view, ToneVariants3D::kOutputFeatures.size()> storage{};
     const std::optional<std::string> name = tone.findVariant(tone.getSourcePrograms().front(), ToneVariants3D::getOutputFeatures(variant, storage));
     const graphics::Shader::Program& program = tone.getProgram(shared.device, name.value());
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = samples, .swapchain = swapchain, .compileQueue = queue, .label = "haylen-output3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .colorOnly = pass.colorOnly, .compileQueue = queue, .label = "haylen-output3d"});
     return tone.keepPipeline(key, std::move(made));
 }
 
@@ -136,7 +137,7 @@ void ViewOutput3D::prepareOutput(const ViewState3D& view) {
 gpu::Device::Pipeline ViewOutput3D::getPresentPipeline(const graphics::FramePass& pass, bool over, bool adds, bool layer, gpu::Device::ColorMask channels) {
     const gpu::Device::ColorTarget color = makeDestinationTarget(pass, over, channels);
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
-    const std::uint64_t key = (1ULL << 48U) | (adds ? 1ULL << 40U : 0U) | (layer ? 1ULL << 41U : 0U) | (swapchain ? 1U : 0U) | (over ? 4U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U);
+    const std::uint64_t key = (1ULL << 48U) | (adds ? 1ULL << 40U : 0U) | (layer ? 1ULL << 41U : 0U) | (swapchain ? 1U : 0U) | (over ? 4U : 0U) | (pass.colorOnly ? 8U : 0U) | (static_cast<std::uint64_t>(color.format) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(color.writeMask) << 32U);
     if (const gpu::Device::Pipeline found = presentShader->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -153,7 +154,7 @@ gpu::Device::Pipeline ViewOutput3D::getPresentPipeline(const graphics::FramePass
 
     const std::string name = presentShader->findVariant("present3d", std::span<const std::string_view>(features.data(), count)).value();
     const graphics::Shader::Program& program = presentShader->getProgram(shared.device, name);
-    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .label = "haylen-present3d"});
+    graphics::GpuObject<gpu::Device::Pipeline> made = shared.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .sampleCount = pass.samples, .swapchain = swapchain, .colorOnly = pass.colorOnly, .label = "haylen-present3d"});
     return presentShader->keepPipeline(key, std::move(made));
 }
 

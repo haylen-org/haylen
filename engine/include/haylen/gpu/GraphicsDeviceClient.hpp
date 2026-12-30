@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3a7b4a31446a3219f62f41dde89c748ba86361ef6edf4a48c0ab5c4a265e822f`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `de8b2a91258689f7f441e968fd5e62878cc7239439848f55104070765d8b23a1`.
 #pragma once
 
 #include <array>
@@ -1200,6 +1200,7 @@ class GraphicsDeviceClient final {
         GraphicsQueueClient queue{};
         std::string_view label{};
         HaylenHandle kept{};
+        bool colorOnly{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePipelineOptions toC(const PipelineOptions& value) noexcept {
@@ -1225,6 +1226,7 @@ class GraphicsDeviceClient final {
             result.queue = value.queue.getObject();
             result.label = haylen::core::ContractValues::toC(value.label);
             result.kept = value.kept;
+            result.colorOnly = value.colorOnly;
             return result;
         }
         [[nodiscard]] static PipelineOptions fromC(const HaylenGpuGraphicsDevicePipelineOptions& value) noexcept {
@@ -1245,6 +1247,7 @@ class GraphicsDeviceClient final {
             result.queue = GraphicsQueueClient(value.queue);
             result.label = haylen::core::ContractValues::fromC(value.label);
             result.kept = value.kept;
+            result.colorOnly = value.colorOnly;
             result.next = value.header.next;
             return result;
         }
@@ -1404,6 +1407,7 @@ class GraphicsDeviceClient final {
         std::int32_t views{};
         HaylenHandle queries{};
         HaylenHandle shadingRates{};
+        bool colorOnly{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDevicePassOptions toC(const PassOptions& value) noexcept {
@@ -1422,6 +1426,7 @@ class GraphicsDeviceClient final {
             result.views = value.views;
             result.queries = value.queries;
             result.shadingRates = value.shadingRates;
+            result.colorOnly = value.colorOnly;
             return result;
         }
         [[nodiscard]] static PassOptions fromC(const HaylenGpuGraphicsDevicePassOptions& value) noexcept {
@@ -1437,6 +1442,7 @@ class GraphicsDeviceClient final {
             result.views = value.views;
             result.queries = value.queries;
             result.shadingRates = value.shadingRates;
+            result.colorOnly = value.colorOnly;
             result.next = value.header.next;
             return result;
         }
@@ -1554,6 +1560,7 @@ class GraphicsDeviceClient final {
         std::int32_t views{};
         bool swapchain{};
         std::string_view label{};
+        bool colorOnly{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceBundleOptions toC(const BundleOptions& value) noexcept {
@@ -1568,6 +1575,7 @@ class GraphicsDeviceClient final {
             result.views = value.views;
             result.swapchain = value.swapchain;
             result.label = haylen::core::ContractValues::toC(value.label);
+            result.colorOnly = value.colorOnly;
             return result;
         }
         [[nodiscard]] static BundleOptions fromC(const HaylenGpuGraphicsDeviceBundleOptions& value) noexcept {
@@ -1579,6 +1587,7 @@ class GraphicsDeviceClient final {
             result.views = value.views;
             result.swapchain = value.swapchain;
             result.label = haylen::core::ContractValues::fromC(value.label);
+            result.colorOnly = value.colorOnly;
             result.next = value.header.next;
             return result;
         }

@@ -1512,16 +1512,20 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     ID3D11RenderTargetView* drawn = chain.extendedView != nullptr ? chain.extendedView.Get() : chain.backBufferView.Get();
     pass.colors[0] = chain.multisampleView != nullptr ? chain.multisampleView.Get() : drawn;
     pass.colorCount = 1;
-    pass.depthStencil = chain.depthView.Get();
+    pass.depthStencil = desc.colorOnly ? nullptr : chain.depthView.Get();
     context->OMSetRenderTargets(1, pass.colors.data(), pass.depthStencil);
 
     if (desc.load == Load::Clear) {
         const std::array<float, 4> clear{desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a};
         context->ClearRenderTargetView(pass.colors[0], clear.data());
-        context->ClearDepthStencilView(pass.depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, desc.clearDepth, desc.clearStencil);
+        if (pass.depthStencil != nullptr) {
+            context->ClearDepthStencilView(pass.depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, desc.clearDepth, desc.clearStencil);
+        }
     } else if (desc.load == Load::DontCare) {
         context->DiscardView(pass.colors[0]);
-        context->DiscardView(pass.depthStencil);
+        if (pass.depthStencil != nullptr) {
+            context->DiscardView(pass.depthStencil);
+        }
     }
 
     pass.width = chain.swapchain->getSize().width;

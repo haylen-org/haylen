@@ -18,6 +18,10 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
         throw ContractError(ContractError::Rule::Pipeline);
     }
 
+    if (desc.colorOnly && (!desc.swapchain || desc.depthStencil.format)) {
+        throw ContractError(ContractError::Rule::Pipeline);
+    }
+
     // A program of several views draws only into the layers of offscreen attachments of one sample.
     if (program.views != 1 && (desc.swapchain || desc.sampleCount != 1)) {
         throw ContractError(ContractError::Rule::Pipeline);
@@ -30,6 +34,7 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
 
     Targets& targets = description.targets;
     targets.swapchain = desc.swapchain;
+    targets.colorOnly = desc.colorOnly;
     if (desc.swapchain) {
         return description;
     }
@@ -55,7 +60,11 @@ PipelineRules::Description PipelineRules::checkCompute(const ProgramSlots::Descr
 // The attachments of a bundle take the formats, the samples and the views that the attachments of a pass take.
 PipelineRules::Targets PipelineRules::checkBundle(const Device::BundleDesc& desc, const Device::Capabilities& capabilities) {
     if (desc.swapchain) {
-        return {.swapchain = true};
+        return {.swapchain = true, .colorOnly = desc.colorOnly};
+    }
+
+    if (desc.colorOnly) {
+        throw ContractError(ContractError::Rule::Bundle);
     }
 
     if (desc.colors.size() > Device::kMaxColorTargets || (desc.colors.empty() && !desc.depthStencil)) {

@@ -33,7 +33,7 @@ class FrameRules final {
         int index = 0;
     };
 
-    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views, for attachments that `PassRules` refuses and for two attachments or resolves at one mip level and layer of an image, and of the rule `Query` for a set of queries in a swapchain pass or in a pass of several views. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
+    // Throws `ContractError` of the rule `PassOrder` for a pass that is open, of the rule `Surface` for a swapchain pass into a surface that does not exist, whose samples are none, into a surface that a pass into another surface left in the frame, or that keeps what a multisampled window drew without following its swapchain pass directly, or what a pass drew that had a depth and a stencil where this one has none or the other way round, and for an offscreen pass that names a surface, and of the rule `PassAttachments` for a swapchain pass of several views, for an offscreen pass that is `colorOnly`, for attachments that `PassRules` refuses and for two attachments or resolves at one mip level and layer of an image, and of the rule `Query` for a set of queries in a swapchain pass or in a pass of several views. Returns the size and the sample count of an offscreen pass, or nothing for a swapchain pass. The function `findImage` takes an image and returns its description, or null for an image that does not exist.
     template <typename FindImage> PassRules::Extent beginPass(const Device::PassDesc& desc, const Device::Capabilities& capabilities, std::optional<int> surfaceSamples, const FindImage& findImage) {
         requireNoPass();
 
@@ -43,9 +43,14 @@ class FrameRules final {
         if (desc.colors.empty() && !desc.depthStencil) {
             beginSwapchainPass(desc, surfaceSamples);
             opened.targets.swapchain = true;
+            opened.targets.colorOnly = desc.colorOnly;
         } else {
             if (desc.surface != 0) {
                 throw ContractError(ContractError::Rule::Surface);
+            }
+
+            if (desc.colorOnly) {
+                throw ContractError(ContractError::Rule::PassAttachments);
             }
 
             extent = PassRules::check(desc, capabilities, [&findImage](Device::Image image) -> const ImageRules::Description& { return ObjectRules::require(findImage(image)); });
@@ -548,6 +553,7 @@ class FrameRules final {
     std::uint64_t frame = 1;
     std::vector<int> swapchainSurfaces;
     int lastSwapchainSurface = 0;
+    bool lastSwapchainColorOnly = false;
     bool lastPassSwapchain = false;
 
     // Whether a debug group was pushed or popped, or a copy recorded, between passes since the last pass began.

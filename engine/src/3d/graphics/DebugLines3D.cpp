@@ -99,7 +99,7 @@ gpu::Device::Pipeline DebugLines3D::getPipeline(graphics::Device& device, graphi
     const bool swapchain = pass.kind == graphics::FramePass::Kind::Swapchain;
     const bool tested = edge.depth.isValid();
     const bool layered = tested && edge.layer >= 0;
-    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (tested ? 4U : 0U) | (layered ? 8U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
+    const std::uint64_t key = (swapchain ? 1U : 0U) | (pass.transparent ? 2U : 0U) | (tested ? 4U : 0U) | (layered ? 8U : 0U) | (pass.colorOnly ? 16U : 0U) | (static_cast<std::uint64_t>(pass.color) << 8U) | (static_cast<std::uint64_t>(pass.samples) << 16U) | (static_cast<std::uint64_t>(edge.channels) << 32U);
     if (const gpu::Device::Pipeline kept = shader.findPipeline(key); kept.isValid()) {
         return kept;
     }
@@ -148,6 +148,7 @@ gpu::Device::Pipeline DebugLines3D::getPipeline(graphics::Device& device, graphi
         .colors = std::span(&color, 1),
         .sampleCount = pass.samples,
         .swapchain = swapchain,
+        .colorOnly = pass.colorOnly,
         .label = "haylen-debug3d-lines",
     });
     return shader.keepPipeline(key, std::move(made));

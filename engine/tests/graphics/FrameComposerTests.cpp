@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -56,6 +57,9 @@ class FrameComposerTest : public ::testing::Test {
         [[nodiscard]] bool readsScreen() const override {
             return reading;
         }
+        [[nodiscard]] bool usesWindowDepth() const override {
+            return deep;
+        }
         void addOffscreenPasses(FrameComposer& frameComposer, std::size_t entry) override {
             frameComposer.getRenderGraph().addStep("recorded-step", [this, &frameComposer, entry](const RenderGraph&) { renderOffscreen(frameComposer, entry); });
         }
@@ -71,10 +75,12 @@ class FrameComposerTest : public ::testing::Test {
         }
 
         bool reading = false;
+        bool deep = false;
         bool failing = false;
         Grouping grouping = Grouping::None;
         RenderTarget image;
         std::size_t composites = 0;
+        bool drewColorOnly = false;
 
       private:
         void renderOffscreen(FrameComposer& frameComposer, std::size_t entry) {
@@ -90,6 +96,7 @@ class FrameComposerTest : public ::testing::Test {
             }
 
             calls.push_back(label + " composite " + std::to_string(entry) + (pass.kind == FramePass::Kind::Image ? " image" : " swapchain"));
+            drewColorOnly = pass.colorOnly;
             ++composites;
         }
 
@@ -171,6 +178,31 @@ TEST_F(FrameComposerTest, DrawsTheScreenIntoAnImageWhileAnEntryReadsWhatLiesUnde
     ASSERT_EQ(getGpu().getLastFrame().passes.size(), 2U);
     EXPECT_EQ(getGpu().getLastFrame().passes[1].draws, 1);
     EXPECT_EQ(composer.getStats().drawCalls, 1U);
+}
+
+// The window has a depth and a stencil only while a source that uses them draws straight into it, and the pass tells every source which of the two it draws in.
+TEST_F(FrameComposerTest, GivesTheWindowADepthOnlyForTheSourcesThatUseIt) {
+    struct Case {
+        bool deep = false;
+        bool reading = false;
+        bool colorOnly = false;
+    };
+
+    const std::array<Case, 3> cases{{{.colorOnly = true}, {.deep = true}, {.deep = true, .reading = true, .colorOnly = true}}};
+    composer.addSource(first);
+    composer.addSource(second);
+    for (const Case& given : cases) {
+        second.deep = given.deep;
+        first.reading = given.reading;
+        composer.beginFrame(fixture.engine().getService<graphics::Viewport>(), math::Color::black());
+        static_cast<void>(composer.addEntry(first, 0, 0));
+        composer.endFrame(false);
+
+        const gpu::NullDevice::PassRecord& window = getGpu().getLastFrame().passes.back();
+        ASSERT_TRUE(window.swapchain);
+        EXPECT_EQ(window.colorOnly, given.colorOnly);
+        EXPECT_EQ(first.drewColorOnly, given.colorOnly && !given.reading);
+    }
 }
 
 // A swapchain of standard range that shows Display P3 takes encoded colors of that space, so the screen draws its colors of sRGB into an image, and the copy into the swapchain converts them.

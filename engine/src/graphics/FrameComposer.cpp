@@ -1180,13 +1180,15 @@ void FrameComposer::addScreen(bool transparent) {
     }
 }
 
+// The window has its color alone unless its entries draw straight into it and a source uses its depth, and since the sources join as their plugins start, the choice holds from frame to frame and no pipeline compiles again for it.
 void FrameComposer::addWindow(const RenderGraph::Resource* screen) {
     State& current = *state;
     const math::Vec2 size = current.viewport.getFramebufferSize();
     const int width = std::max(1, static_cast<int>(std::lround(size.x)));
     const int height = std::max(1, static_cast<int>(std::lround(size.y)));
+    const bool colorOnly = screen != nullptr || std::ranges::none_of(current.sources, [](const FrameSource* source) { return source != nullptr && source->usesWindowDepth(); });
     current.graph.pushGroup("haylen-screen");
-    FrameTarget& window = addTarget("haylen-swapchain", current.graph.importSwapchain("haylen-swapchain", width, height), makeWindowPass(), current.screenClear);
+    FrameTarget& window = addTarget("haylen-swapchain", current.graph.importSwapchain("haylen-swapchain", width, height, 0, colorOnly), makeWindowPass(colorOnly), current.screenClear);
     if (screen != nullptr) {
         const RenderGraph::Pass copied = window.addPass("haylen-screen-copy", [this, &window](const RenderGraph&) { copyScreen(window.getPass()); });
         current.graph.read(copied, *screen);
@@ -1201,9 +1203,9 @@ void FrameComposer::addWindow(const RenderGraph::Resource* screen) {
     current.graph.popGroup();
 }
 
-FramePass FrameComposer::makeWindowPass() const noexcept {
+FramePass FrameComposer::makeWindowPass(bool colorOnly) const noexcept {
     const math::Vec2 framebuffer = state->viewport.getFramebufferSize();
-    return {.kind = FramePass::Kind::Swapchain, .transparent = state->screenWritesAlpha, .bounds = {0.0F, 0.0F, framebuffer.x, framebuffer.y}};
+    return {.kind = FramePass::Kind::Swapchain, .transparent = state->screenWritesAlpha, .colorOnly = colorOnly, .bounds = {0.0F, 0.0F, framebuffer.x, framebuffer.y}};
 }
 
 void FrameComposer::copyScreen(const FramePass& pass) {
@@ -1282,9 +1284,9 @@ void FrameComposer::presentFrame(const PresenterClient::Frame& frame) {
     }
 
     if (frame.screen != 0) {
-        const FramePass pass = makeWindowPass();
+        const FramePass pass = makeWindowPass(true);
         pushDebugGroup("haylen-presenter");
-        beginPass({.load = gpu::Device::Load::Clear, .clear = current.screenClear, .label = "haylen-swapchain-pass"});
+        beginPass({.load = gpu::Device::Load::Clear, .clear = current.screenClear, .label = "haylen-swapchain-pass", .colorOnly = true});
         ++current.stats.passes;
         copyScreen(pass);
         if (!current.frameReads.empty()) {
@@ -1358,14 +1360,14 @@ void FrameComposer::renderPresentations() {
 // An image covers the largest area of its aspect that fits in the middle of the surface, sampled from its pixels as they are when it fits them one to one, with bars of the clear color around it.
 void FrameComposer::drawImageInto(const RenderTarget& image, int surface, math::Vec2 size, math::Color clear, bool transparent, std::string_view label) {
     const math::Color cleared = transparent ? clear.getPremultiplied() : clear.withAlpha(1.0F);
-    beginPass({.load = gpu::Device::Load::Clear, .clear = cleared, .label = label, .surface = surface});
+    beginPass({.load = gpu::Device::Load::Clear, .clear = cleared, .label = label, .surface = surface, .colorOnly = true});
     ++state->stats.passes;
 
     const math::Vec2 pixels = image.getSize();
     const float fit = std::min(size.x / pixels.x, size.y / pixels.y);
     const math::Vec2 shown{std::round(pixels.x * fit), std::round(pixels.y * fit)};
     const math::Rect2D area{std::round((size.x - shown.x) * 0.5F), std::round((size.y - shown.y) * 0.5F), shown.x, shown.y};
-    const FramePass pass{.kind = FramePass::Kind::Swapchain, .transparent = transparent, .bounds = {0.0F, 0.0F, size.x, size.y}};
+    const FramePass pass{.kind = FramePass::Kind::Swapchain, .transparent = transparent, .colorOnly = true, .bounds = {0.0F, 0.0F, size.x, size.y}};
     copy(image, area, pass, false, shown == pixels ? Texture::Filter::Nearest : Texture::Filter::Linear);
     endPass();
 }
@@ -1432,7 +1434,7 @@ void FrameComposer::copy(const RenderTarget& image, const math::Rect2D& area, co
     ++current.stats.drawCalls;
 }
 
-// The pipelines of the copy live with the filter program, one for each kind of swapchain and each blend, and the program is made the first time a frame needs it.
+// The pipelines of the copy live with the filter program, one for each kind of swapchain, with its depth or its color alone, and each blend, and the program is made the first time a frame needs it.
 gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool over) {
     State& current = *state;
     if (!current.filter) {
@@ -1440,7 +1442,7 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
         current.filter->prepare(current.device);
     }
 
-    const std::uint64_t key = (pass.transparent ? 2U : 0U) | (over ? 1U : 0U);
+    const std::uint64_t key = (pass.colorOnly ? 4U : 0U) | (pass.transparent ? 2U : 0U) | (over ? 1U : 0U);
     if (const gpu::Device::Pipeline found = current.filter->findPipeline(key); found.isValid()) {
         return found;
     }
@@ -1452,7 +1454,7 @@ gpu::Device::Pipeline FrameComposer::getCopyPipeline(const FramePass& pass, bool
     }
 
     const Shader::Program& program = current.filter->getProgram(current.device, "filter");
-    GpuObject<gpu::Device::Pipeline> made = current.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .swapchain = true, .label = "haylen-composer-copy"});
+    GpuObject<gpu::Device::Pipeline> made = current.device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .swapchain = true, .colorOnly = pass.colorOnly, .label = "haylen-composer-copy"});
     return current.filter->keepPipeline(key, std::move(made));
 }
 

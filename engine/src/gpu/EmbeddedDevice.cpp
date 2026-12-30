@@ -121,10 +121,11 @@ Device::Pipeline EmbeddedDevice::makePipeline(const PipelineDesc& desc) {
 
     PipelineDesc offscreen = desc;
     offscreen.colors = swapchainColors;
-    offscreen.depthStencil.format = depthFormat;
+    offscreen.depthStencil.format = desc.colorOnly ? std::nullopt : std::optional(depthFormat);
     offscreen.sampleCount = 1;
     offscreen.alphaToCoverage = false;
     offscreen.swapchain = false;
+    offscreen.colorOnly = false;
     return count(Census::Kind::Pipeline, host->makePipeline(offscreen), desc.kept);
 }
 
@@ -243,7 +244,7 @@ void EmbeddedDevice::beginPass(const PassDesc& desc) {
 
     const ColorAttachment color{.image = images.color, .load = desc.load, .store = Store::Store, .clear = desc.clear};
     const DepthStencilAttachment depth{.image = images.depth, .depthLoad = desc.load, .depthStore = Store::Store, .clearDepth = desc.clearDepth, .stencilLoad = desc.load, .stencilStore = Store::Store, .clearStencil = desc.clearStencil};
-    host->beginPass({.colors = std::span(&color, 1), .depthStencil = depth, .label = desc.label});
+    host->beginPass({.colors = std::span(&color, 1), .depthStencil = desc.colorOnly ? std::nullopt : std::optional(depth), .label = desc.label});
 }
 
 int EmbeddedDevice::getPassTurns() const noexcept {

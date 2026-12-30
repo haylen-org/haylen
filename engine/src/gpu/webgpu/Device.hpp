@@ -272,6 +272,7 @@ class Device final : public gpu::Device {
         CullMode cullMode = CullMode::None;
         FrontFace frontFace = FrontFace::CounterClockwise;
         bool alphaToCoverage = false;
+        bool colorOnly = false;
         std::string label;
 
         [[nodiscard]] static SwapchainPipeline from(const PipelineDesc& desc);

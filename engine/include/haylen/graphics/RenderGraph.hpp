@@ -105,9 +105,9 @@ class RenderGraph final {
     [[nodiscard]] Resource createImage(std::string_view name, const ImageDesc& desc);
     [[nodiscard]] Resource importImage(std::string_view name, gpu::Device::Image image, const ImageDesc& desc);
 
-    // The first color of a render target, whose passes draw into its samples when it has several, which resolve into its texture as each pass of the device ends, and the swapchain of a surface with the size of its framebuffer, 0 for the window. A pass draws into the swapchain alone, with the depth and the stencil that the swapchain brings, and no pass samples it.
+    // The first color of a render target, whose passes draw into its samples when it has several, which resolve into its texture as each pass of the device ends, and the swapchain of a surface with the size of its framebuffer, 0 for the window. A pass draws into the swapchain alone, with the depth and the stencil that the swapchain brings or with neither when it is `colorOnly`, and no pass samples it.
     [[nodiscard]] Resource importTarget(std::string_view name, const RenderTarget& target);
-    [[nodiscard]] Resource importSwapchain(std::string_view name, int width, int height, int surface = 0);
+    [[nodiscard]] Resource importSwapchain(std::string_view name, int width, int height, int surface = 0, bool colorOnly = false);
 
     // Adds a pass that runs the function inside its pass of the device, with the images that it draws into bound as its attachments and the viewport and the scissor over all of them.
     [[nodiscard]] Pass addPass(std::string_view name, Execute execute);
@@ -165,6 +165,7 @@ class RenderGraph final {
         gpu::Device::Image attachment{};
         bool losesSamples = false;
         std::optional<int> surface{};
+        bool colorOnly = false;
         std::uint32_t last = kNone;
         std::uint32_t firstUse = kNone;
         std::uint32_t lastUse = 0;
