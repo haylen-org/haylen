@@ -3763,7 +3763,7 @@ A `Terrain2D`, named `haylen.Terrain2D` in messages, is destructible ground. The
 
 ### world:addTerrain(options)
 
-Creates a `Terrain`. The ground is stored as a grid of samples from 0, empty, to 1, solid. Bitmaps and polygons fill it, and shapes and explosions carve it. The solid areas become chain loops on one static body per chunk, traced with marching squares. The method `terrain:update()` rebuilds only the chunks that changed.
+Creates a [`Terrain2D`](#terrain2d). The ground is stored as a grid of samples from 0, empty, to 1, solid. Bitmaps and polygons fill it, and shapes and explosions carve it. The solid areas become chain loops on one static body per chunk, traced with marching squares. The method `terrain:update()` rebuilds only the chunks that changed.
 
 Marching squares places every point of an outline between two samples, as far along as the samples say the edge lies. Soft samples, such as the edges that `fill`, `carve` and `explode` blend, put the points where the shapes are. Hard samples of only 0 and 1, such as a mask of an image or a function that returns 0 or 1, put every point in the middle of the edge of a cell, so a gentle slope would trace as stairs. So the points between hard samples relax toward the curve through their neighbors, and each stays within half a cell of where it was traced, which is where the edge between such samples may lie. The points between soft samples stay where the samples put them. Slopes come out straight and bends come out round, in the drawing of the outlines and in their collision alike, so crates slide down a slope instead of bumping on steps. The points where an outline meets the edge of its chunk stay where they are, so neighboring chunks still meet.
 
@@ -4026,7 +4026,7 @@ A `Fluid2D`, named `haylen.Fluid2D` in messages, is a liquid of particles. The f
 
 ### world:addFluid(options)
 
-Creates a `Fluid`. Its particles keep the density of particles half a smoothing radius apart, with the position based density constraints of particle fluids, so the liquid barely compresses under its own weight. They collide with the shapes of the world, and they push the dynamic bodies they hit, so crates float on the liquid or sink by their density.
+Creates a [`Fluid2D`](#fluid2d). Its particles keep the density of particles half a smoothing radius apart, with the position based density constraints of particle fluids, so the liquid barely compresses under its own weight. They collide with the shapes of the world, and they push the dynamic bodies they hit, so crates float on the liquid or sink by their density.
 
 The particles are not bodies. The fluid keeps them in flat arrays and moves them inside every `world:step()`, after the simulation advances the bodies, with its passes spread over the job system. Some rules follow from this:
 

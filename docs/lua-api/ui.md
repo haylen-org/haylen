@@ -3077,7 +3077,7 @@ The scroll physics of an area decides how its content flings and what it does pa
 | `'stretch'` | A fling follows a curve whose reach and length come from its speed, and it stops in a fixed time. A pull past an end leaves the content at the end and stretches it along the axis, away from the edge it is pulled from, by at most about 3 percent of the view, as the lists of Android do. |
 | `'clamp'` | A fling slows down at a steady rate, and the content stops at its ends. |
 
-A gesture keeps the physics it started with until it ends. The `textArea`, a popup and the body of a `dialog` fling along the curve of their physics and always stop at their ends. A `timeline` and the columns of a `gridCollection` stop at their ends where the physics stretches. Any other value raises an error that lists these four.
+A gesture keeps the physics it started with until it ends. The `textArea`, a popup and the body of a `dialog` fling along the curve of their physics and always stop at their ends. A `timeline` and the columns of a `dataGrid` and of a `treeTable` stop at their ends where the physics stretches. Any other value raises an error that lists these four.
 
 ```lua
 local ui = require('haylen.ui')
