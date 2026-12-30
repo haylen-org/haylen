@@ -19,7 +19,6 @@ from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.inno_setup import InnoSetup
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.resolution.system_libraries import SystemLibraries
-from haylen.toolchains.path_tool import PathTool
 
 
 class DesktopInstaller:
@@ -29,8 +28,6 @@ class DesktopInstaller:
     PACKAGES = (".exe", ".deb", ".AppImage")
     # The AppImage generator of CPack, which the Linux installer packs with, came with CMake 4.2.
     APPIMAGE_CPACK = (4, 2)
-    # The `.deb` lists the libraries of the system that the app links, which this tool of Debian finds.
-    DEBIAN_TOOL = PathTool(DebianDependencies.TOOL, 'Install it with the package "dpkg-dev", such as with "apt install dpkg-dev".')
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -42,7 +39,6 @@ class DesktopInstaller:
         folders = product.prepared.folders
         if resolved.platform == "linux":
             DesktopInstaller.require_categories(product)
-            DesktopInstaller.DEBIAN_TOOL.require()
             DesktopInstaller.require_appimage_generator(self.context.process.capture(["cpack", "--version"]))
         tools = [f"-DCPACK_INNOSETUP_EXECUTABLE={InnoSetup.compiler(self.context)}"] if resolved.platform == "windows" else self.linux_options(product)
         staging = folders.root / "packages"
@@ -65,7 +61,7 @@ class DesktopInstaller:
         layout = DesktopLayout.of(resolved.platform, DesktopApp.of_product(resolved), product.path)
         minimum = str(resolved.primary.minimum_system_version.value)
         required = SystemLibraries.packages(resolved.primary)["Depends"]
-        depends = DebianDependencies.find(self.context, layout.folder, layout.libraries, minimum, required, product.prepared.folders.root / "dependencies")
+        depends = DebianDependencies.find(layout.folder, minimum, required, SystemLibraries.linked(resolved.primary))
         return [f"-DCPACK_DEBIAN_PACKAGE_DEPENDS={depends}", *AppImageTools.ensure(self.context).cpack_options()]
 
     @staticmethod

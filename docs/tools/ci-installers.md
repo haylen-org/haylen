@@ -428,7 +428,7 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm make patch dpkg-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm make patch
       - uses: actions/cache@v6
         id: engine
         with:
