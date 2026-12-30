@@ -3,7 +3,7 @@ import Foundation
 #if os(iOS) || os(visionOS)
 import UIKit
 
-// The view `rows` of the demo, a long list in a table of UIKit, which makes only the rows on the screen and shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
+// The view `rows` of the demo, a long list in a table of UIKit, which makes only the rows on the screen and shows only in the `layered` mode. It has no ground of its own, so what the GUI draws behind it shows through, and it takes the color of its text from the parameter `textColor`. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
 @MainActor
 final class NativeDemoRowsView: NSObject, HaylenView, UITableViewDataSource, UITableViewDelegate {
     private static let rows = 400
@@ -20,6 +20,7 @@ final class NativeDemoRowsView: NSObject, HaylenView, UITableViewDataSource, UIT
 
     private let request: HaylenViewRequest
     private let table = UITableView()
+    private let textColor: UIColor
     private var samples: [Sample] = []
     // Where the list stood as the finger began to drag it.
     private var start: CGFloat = 0
@@ -28,8 +29,9 @@ final class NativeDemoRowsView: NSObject, HaylenView, UITableViewDataSource, UIT
 
     private init(request: HaylenViewRequest) {
         self.request = request
+        textColor = Self.color(request.params["textColor"] as? String)
         super.init()
-        table.backgroundColor = .systemBackground
+        table.backgroundColor = .clear
         table.contentInsetAdjustmentBehavior = .never
         table.separatorStyle = .none
         table.allowsSelection = false
@@ -47,6 +49,15 @@ final class NativeDemoRowsView: NSObject, HaylenView, UITableViewDataSource, UIT
         return NativeDemoRowsView(request: request)
     }
 
+    // The color of a text `#AARRGGBB`, which a color of the GUI writes, or the color of a label of the system without one.
+    private static func color(_ text: String?) -> UIColor {
+        guard let text, text.count == 9, let value = UInt32(text.dropFirst(), radix: 16) else {
+            return .label
+        }
+        let part = { (shift: UInt32) in CGFloat((value >> shift) & 0xFF) / 255 }
+        return UIColor(red: part(16), green: part(8), blue: part(0), alpha: part(24))
+    }
+
     var view: UIView {
         table
     }
@@ -59,7 +70,10 @@ final class NativeDemoRowsView: NSObject, HaylenView, UITableViewDataSource, UIT
         let cell = tableView.dequeueReusableCell(withIdentifier: Self.row, for: indexPath)
         var content = cell.defaultContentConfiguration()
         content.text = "System voyage \(indexPath.row + 1)"
+        content.textProperties.color = textColor
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
         cell.contentConfiguration = content
+        cell.backgroundConfiguration = .clear()
         return cell
     }
 

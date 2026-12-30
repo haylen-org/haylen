@@ -51,7 +51,7 @@ local SystemScroll = haylen.class('SystemScroll', Test)
 
 SystemScroll.code = [[
 ui.collection{id = 'rows', scrollPhysics = 'auto', items = rows, types = types}  -- Flings like the lists of the system.
-ui.nativeView{plugin = 'native-demo', view = 'rows', interaction = 'nativeFirst'}  -- The list of the system itself.
+ui.nativeView{plugin = 'native-demo', view = 'rows', interaction = 'nativeFirst', params = {textColor = '#FFFFFFFF'}}  -- The list of the system itself.
 print(gui:collection('rows').scrollOffset)  -- Where the list stands in this frame.]]
 
 function SystemScroll.rows()
@@ -77,6 +77,7 @@ function SystemScroll:enter()
             layout.section('Scroll of the system', {
                 grow = 1, align = 'stretch',
                 ui.nativeView{id = 'system', plugin = 'native-demo', view = 'rows', interaction = 'nativeFirst', grow = 1, height = 0,
+                    params = {textColor = ui.themeColor('text'):toHex()},
                     onFail = function(event) self:set('systemFling', {text = event.message}) end,
                     onNativeEvent = function(event) self:heardSystem(event) end,
                     ui.column{grow = 1, align = 'center', justify = 'center', ui.label{text = 'Waiting for the view', color = 'textMuted'}},
