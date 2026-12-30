@@ -79,7 +79,7 @@ class PluginsApp final : public haylen::core::Application {
         static void findPathAroundTheWall(haylen::core::Engine& engine) {
             haylen::navigation2d::SourceGeometry2D geometry;
             geometry.addBox({0.0F, 0.0F}, {200.0F, 200.0F});
-            geometry.addBox({0.0F, 0.0F}, {50.0F, 150.0F}, 0.0F, haylen::navigation2d::SourceGeometry2D::kNone);
+            geometry.addBox({0.0F, 0.0F}, {50.0F, 150.0F}, {.area = haylen::navigation2d::SourceGeometry2D::kNone});
 
             const auto backend = engine.getService<haylen::navigation2d::Navigation2DPlugin>().getBackends().getSelected();
             const auto mesh = haylen::navigation2d::NavMesh2D::build(*backend, geometry, {});
