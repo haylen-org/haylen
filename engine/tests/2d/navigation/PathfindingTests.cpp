@@ -431,8 +431,8 @@ TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {
     graph.connect(2, 3);
     graph.connect(1, 4);
     graph.connect(4, 3);
-    graph.connect(1, 5, false);
-    graph.connect(5, 3, false);
+    graph.connect(1, 5, {.bidirectional = false});
+    graph.connect(5, 3, {.bidirectional = false});
 
     navigation2d::GraphSearch2D search;
     const std::span<const std::int64_t> shortcut = search.findPath(graph, 1, 3);

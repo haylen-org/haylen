@@ -68,7 +68,7 @@ function Pads:connectPads()
         self.graph:addPoint(id, place)
     end
     for _, lane in ipairs(Pads.lanes) do
-        self.graph:connect(lane[1], lane[2], not lane.oneWay)
+        self.graph:connect(lane[1], lane[2], {bidirectional = not lane.oneWay})
     end
 end
 
@@ -210,7 +210,7 @@ function Pads:source()
         'local graph = navigation3d.newGraph()',
         string.format('graph:addPoint(5, {1, 2, 1.5}, %d)', self.busy and Pads.busyWeight or 1),
         'graph:connect(5, 7)',
-        'graph:connect(8, 9, false) -- One way, from pad 8 down to pad 9.',
+        'graph:connect(8, 9, {bidirectional = false}) -- One way, from pad 8 down to pad 9.',
         string.format('graph:setEnabled(4, %s)', tostring(not self.closed)),
         string.format('local goal = graph:closestPoint(m.vec3(%.1f, %.1f, %.1f))', self.target.x, self.target.y, self.target.z),
         'local route, cost = graph:findPath(1, goal)',

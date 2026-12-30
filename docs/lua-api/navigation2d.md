@@ -703,9 +703,9 @@ stops:setEnabled(1, false)
 print(stops:enabled(1)) -- false
 ```
 
-### graph:connect(from, to, bidirectional)
+### graph:connect(from, to, options)
 
-Connects two points, both ways unless `bidirectional` is `false`. Connecting a point to itself raises `A graph point cannot connect to itself.`
+Connects two points, both ways unless the option `bidirectional` is `false`, which then connects the first to the second only. Connecting a point to itself raises `A graph point cannot connect to itself.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -715,13 +715,13 @@ rails:addPoint(1, {0, 0})
 rails:addPoint(2, {100, 0})
 rails:addPoint(3, {200, 0})
 rails:connect(1, 2)
-rails:connect(2, 3, false)
+rails:connect(2, 3, {bidirectional = false})
 print(rails:connected(2, 1), rails:connected(3, 2)) -- true false
 ```
 
-### graph:disconnect(from, to, bidirectional)
+### graph:disconnect(from, to, options)
 
-Removes the connection, both ways unless `bidirectional` is `false`.
+Removes the connection, both ways unless the option `bidirectional` is `false`, which then removes the one from the first to the second only.
 
 ```lua
 local navigation2d = require('haylen.navigation2d')
@@ -730,7 +730,7 @@ local rails = navigation2d.newGraph()
 rails:addPoint(1, {0, 0})
 rails:addPoint(2, {100, 0})
 rails:connect(1, 2)
-rails:disconnect(2, 1, false)
+rails:disconnect(2, 1, {bidirectional = false})
 print(rails:connected(1, 2), rails:connected(2, 1)) -- true false
 ```
 
@@ -744,7 +744,7 @@ local navigation2d = require('haylen.navigation2d')
 local rails = navigation2d.newGraph()
 rails:addPoint(1, {0, 0})
 rails:addPoint(2, {100, 0})
-rails:connect(1, 2, false)
+rails:connect(1, 2, {bidirectional = false})
 print(rails:connected(1, 2), rails:connected(2, 1)) -- true false
 ```
 

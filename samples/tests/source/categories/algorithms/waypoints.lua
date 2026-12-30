@@ -17,7 +17,7 @@ local Waypoints = haylen.class('Waypoints', AlgorithmTest)
 Waypoints.code = [[
 local graph = navigation2d.newGraph()
 graph:addPoint(3, {180, 180}, 4)  -- Mud at 180, 180, which weighs 4.
-graph:connect(2, 3, false)  -- The road from 2 to 3 is one way.
+graph:connect(2, 3, {bidirectional = false})  -- The road from 2 to 3 is one way.
 graph:setEnabled(2, false)  -- A closed gate blocks every path through it.
 local route, cost = graph:findPath(1, 3)
 local costs = graph:distances(1)  -- The cost of reaching every point from point 1.]]
@@ -70,7 +70,7 @@ function Waypoints:build()
         end
     end
     local function road(from, to, oneWay)
-        self.graph:connect(from, to, not oneWay)
+        self.graph:connect(from, to, {bidirectional = not oneWay})
         self.roads[#self.roads + 1] = {from = from, to = to, oneWay = oneWay}
     end
     for row = 0, kRows - 1 do

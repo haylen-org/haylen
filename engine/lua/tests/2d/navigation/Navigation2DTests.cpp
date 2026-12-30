@@ -229,7 +229,8 @@ TEST_F(Navigation2DTest, FindsGraphPathsAroundDisabledPoints) {
     EXPECT_EQ(lua("return roads:closestPoint({90, 10}) .. ' ' .. roads:closestPoint({90, 10}, {includeDisabled = true})"), "1 2");
     EXPECT_EQ(lua("local costs = roads:distances(1) return costs[4] .. ' ' .. costs[3] .. ' ' .. tostring(costs[2])"), "300.0 400.0 nil");
     EXPECT_EQ(lua("return table.concat(roads:neighbors(1), ' ') .. ' ' .. table.concat(roads:points(), ' ') .. ' ' .. roads.size"), "2 4 1 2 3 4 4");
-    EXPECT_EQ(lua("roads:disconnect(1, 2) roads:connect(1, 2, false) return tostring(roads:connected(1, 2)) .. tostring(roads:connected(2, 1))"), "truefalse");
+    EXPECT_EQ(lua("roads:disconnect(1, 2) roads:connect(1, 2, {bidirectional = false}) return tostring(roads:connected(1, 2)) .. tostring(roads:connected(2, 1))"), "truefalse");
+    EXPECT_NE(lua("roads:connect(1, 2, {oneWay = true})").find("Unknown option \"oneWay\"."), std::string::npos);
     EXPECT_EQ(lua("roads:setPosition(4, {0, 50}) roads:setWeight(4, 2) return roads:position(4).y .. ' ' .. roads:weight(4)"), "50.0 2.0");
     EXPECT_EQ(lua("return tostring(roads:removePoint(4)) .. tostring(roads:removePoint(4)) .. tostring(roads:hasPoint(4)) .. ' ' .. tostring(roads:findPath(1, 3))"), "truefalsefalse nil");
     EXPECT_EQ(lua("roads:clear() return roads.size .. ' ' .. tostring(roads:closestPoint({0, 0}))"), "0 nil");

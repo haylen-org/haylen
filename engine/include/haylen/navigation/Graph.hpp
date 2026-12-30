@@ -39,8 +39,19 @@ template <typename Vector> class Graph {
     [[nodiscard]] bool isEnabled(std::int64_t id) const;
     void setEnabled(std::int64_t id, bool value);
 
-    void connect(std::int64_t from, std::int64_t to, bool bidirectional = true);
-    void disconnect(std::int64_t from, std::int64_t to, bool bidirectional = true);
+    // Whether a call joins or parts two points both ways, or from the first to the second only.
+    struct ConnectOptions {
+        bool bidirectional = true;
+    };
+
+    void connect(std::int64_t from, std::int64_t to) {
+        connect(from, to, ConnectOptions{});
+    }
+    void connect(std::int64_t from, std::int64_t to, const ConnectOptions& options);
+    void disconnect(std::int64_t from, std::int64_t to) {
+        disconnect(from, to, ConnectOptions{});
+    }
+    void disconnect(std::int64_t from, std::int64_t to, const ConnectOptions& options);
 
     // Tells whether a path may step from the first point into the second.
     [[nodiscard]] bool isConnected(std::int64_t from, std::int64_t to) const;
@@ -182,7 +193,7 @@ template <typename Vector> void Graph<Vector>::setEnabled(std::int64_t id, bool 
     points[slotOf(id)].enabled = value;
 }
 
-template <typename Vector> void Graph<Vector>::connect(std::int64_t from, std::int64_t to, bool bidirectional) {
+template <typename Vector> void Graph<Vector>::connect(std::int64_t from, std::int64_t to, const ConnectOptions& options) {
     const std::uint32_t source = slotOf(from);
     const std::uint32_t target = slotOf(to);
     if (source == target) {
@@ -194,19 +205,19 @@ template <typename Vector> void Graph<Vector>::connect(std::int64_t from, std::i
         points[target].incoming.push_back(source);
     }
 
-    if (bidirectional) {
-        connect(to, from, false);
+    if (options.bidirectional) {
+        connect(to, from, {.bidirectional = false});
     }
 }
 
-template <typename Vector> void Graph<Vector>::disconnect(std::int64_t from, std::int64_t to, bool bidirectional) {
+template <typename Vector> void Graph<Vector>::disconnect(std::int64_t from, std::int64_t to, const ConnectOptions& options) {
     const std::uint32_t source = slotOf(from);
     const std::uint32_t target = slotOf(to);
     std::erase(points[source].outgoing, target);
     std::erase(points[target].incoming, source);
 
-    if (bidirectional) {
-        disconnect(to, from, false);
+    if (options.bidirectional) {
+        disconnect(to, from, {.bidirectional = false});
     }
 }
 

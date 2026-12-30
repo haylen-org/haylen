@@ -33,6 +33,7 @@ template <typename Scripted> class NavGraphBinding final {
     using Position = typename Graph::Position;
 
     static constexpr std::array<std::string_view, 1> kClosestFields{"includeDisabled"};
+    static constexpr std::array<std::string_view, 1> kConnectFields{"bidirectional"};
 
     [[nodiscard]] static Graph& check(lua_State* L);
     [[nodiscard]] static std::int64_t readId(lua_State* L, int index);
@@ -47,6 +48,7 @@ template <typename Scripted> class NavGraphBinding final {
     static int setWeight(lua_State* L);
     static int isEnabled(lua_State* L);
     static int setEnabled(lua_State* L);
+    [[nodiscard]] static typename Graph::ConnectOptions readConnectOptions(lua_State* L, int index);
     static int connect(lua_State* L);
     static int disconnect(lua_State* L);
     static int isConnected(lua_State* L);
@@ -127,14 +129,23 @@ template <typename Scripted> int NavGraphBinding<Scripted>::setEnabled(lua_State
     return 0;
 }
 
-// Joins two points with `connect(from, to[, bidirectional = true])`.
+template <typename Scripted> typename NavGraphBinding<Scripted>::Graph::ConnectOptions NavGraphBinding<Scripted>::readConnectOptions(lua_State* L, int index) {
+    typename Graph::ConnectOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kConnectFields})) {
+        fields->read("bidirectional", options.bidirectional);
+    }
+
+    return options;
+}
+
+// Joins two points with `connect(from, to[, {bidirectional = true}])`.
 template <typename Scripted> int NavGraphBinding<Scripted>::connect(lua_State* L) {
-    check(L).connect(readId(L, 2), readId(L, 3), lua_isnoneornil(L, 4) || lua::Stack::read<bool>(L, 4));
+    check(L).connect(readId(L, 2), readId(L, 3), readConnectOptions(L, 4));
     return 0;
 }
 
 template <typename Scripted> int NavGraphBinding<Scripted>::disconnect(lua_State* L) {
-    check(L).disconnect(readId(L, 2), readId(L, 3), lua_isnoneornil(L, 4) || lua::Stack::read<bool>(L, 4));
+    check(L).disconnect(readId(L, 2), readId(L, 3), readConnectOptions(L, 4));
     return 0;
 }
 
