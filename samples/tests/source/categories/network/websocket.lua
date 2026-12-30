@@ -112,6 +112,7 @@ function WebSocket:record(text, detail)
     table.insert(self.lines, 1, {id = 'line-' .. self.logged, text = text, caption = readout.clock() .. (detail and '  ' .. detail or '')})
     self.lines[80] = nil
     self:set('events', {items = self.lines})
+    self:log('%s%s', text, detail and '. ' .. detail or '')
 end
 
 -- Opens a new socket unless one is open or on its way, and listens to all of its events until the test ends.
