@@ -43,7 +43,7 @@ class RoutersServiceTest : public ::testing::Test, public test::UiFixture {
             const std::string title = std::string(route) + core::VariantJson::toJson(parameters).dump();
             made.push_back(title);
             screens[title].answers.build = [title] { return makeTree(title); };
-            screens[title].answers.getName = [name = std::string(route)] { return name; };
+            screens[title].answers.getName = [name = std::string(route)]() -> std::string_view { return name; };
             return screens[title].getClient();
         };
         // clang-format on
