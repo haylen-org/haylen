@@ -139,6 +139,7 @@ void ParticlesComponent3D::Pool::play(Entry& entry, std::shared_ptr<ParticleSyst
     release(entry);
     entry.system = std::move(system);
     entry.emitter = std::move(emitter);
+    entry.pause.wake();
 
     std::size_t place = 0;
     // clang-format off
@@ -227,12 +228,28 @@ void ParticlesComponent3D::Pool::follow() {
     }
 }
 
-// Particles have one scale, so a node with a scale of its own on each axis gives them the one that keeps its volume.
-template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node, Arrival arrival) {
+float ParticlesComponent3D::Pool::getScale(const nodes3d::Node3D& node) {
     const math::Vec3 scale = node.getWorldScale();
+    return std::cbrt(std::fabs(scale.x * scale.y * scale.z));
+}
+
+void ParticlesComponent3D::Pool::reshape(Entry& entry) {
+    const math::Quat rotation = entry.node.getWorldRotation();
+    const float scale = getScale(entry.node);
+    const bool turned = std::fabs(math::Quat::dot(rotation, entry.rotation)) < kSameTurn && !(entry.system ? entry.system->isSameTurned() : entry.emitter->isSameTurned());
+    if (!turned && std::fabs(scale - entry.scale) <= entry.scale * kScaleTolerance) {
+        return;
+    }
+
+    entry.rotation = rotation;
+    entry.scale = scale;
+    entry.pause.wake();
+}
+
+template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node, Arrival arrival) {
     particles.setPosition(node.getWorldPosition());
     particles.setRotation(node.getWorldRotation());
-    particles.setScale(std::cbrt(std::fabs(scale.x * scale.y * scale.z)));
+    particles.setScale(getScale(node));
 
     if (arrival == Arrival::Unseen) {
         particles.carry();
@@ -330,10 +347,11 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
 
         // Particles that end by themselves run to their end wherever they are, so none of them waits for a view to show the rest of its life.
         const bool unseen = entry.pause.isPaused();
+        reshape(entry);
         const bool endless = entry.system ? entry.system->isEndless() : entry.emitter->isEndless();
         const float settle = entry.system ? entry.system->getSettleSeconds() : entry.emitter->getSettleSeconds();
-        const std::uint64_t asked = entry.system ? entry.system->getAskedBursts() : entry.emitter->getAskedBursts();
-        if (!entry.pause.advance(batch.deltaSeconds, entry.settings.pauseOffscreen && endless, settle, asked)) {
+        const std::uint64_t changes = entry.system ? entry.system->getChanges() : entry.emitter->getChanges();
+        if (!entry.pause.advance(batch.deltaSeconds, entry.settings.pauseOffscreen && endless, settle, changes)) {
             continue;
         }
 

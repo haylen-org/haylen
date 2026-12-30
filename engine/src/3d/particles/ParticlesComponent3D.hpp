@@ -67,7 +67,7 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         PlacedVectorField3D vectors{};
     };
 
-    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, the surfaces of each emitter that played last, which the next ones take, whether it rested because its node was off, the pause while no view shows it and the box in the world that holds what it shows.
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, the surfaces of each emitter that played last, which the next ones take, whether it rested because its node was off, the pause while no view shows it, the rotation and the scale of its node since the pause learned its room, and the box in the world that holds what it shows.
     struct Entry {
         nodes3d::Node3D node{};
         Settings settings{};
@@ -78,6 +78,8 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         std::vector<Surfaces> surfaces{};
         bool rested = false;
         particles::OffscreenPause<math::Box3D> pause{};
+        math::Quat rotation = math::Quat::identity();
+        float scale = 1.0F;
         std::optional<math::Box3D> shown{};
     };
 
@@ -144,6 +146,10 @@ class ParticlesComponent3D final : public nodes::ComponentType {
             Unseen,
         };
 
+        // The least share by which the scale of a node changes the room of its particles, and the cosine of half the turn that does, which the rounding of a node that only moves never reaches.
+        static constexpr float kScaleTolerance = 1.0e-4F;
+        static constexpr float kSameTurn = 1.0F - 1.0e-6F;
+
         // The room in meters of paused particles that showed nothing yet.
         static constexpr float kLeastRoom = 0.1F;
 
@@ -167,6 +173,12 @@ class ParticlesComponent3D final : public nodes::ComponentType {
         void follow();
         template <typename Particles> static void place(Particles& particles, const nodes3d::Node3D& node, Arrival arrival);
         static void place(const Entry& entry, Arrival arrival);
+
+        // Particles have one scale, so a node with a scale of its own on each axis gives them the one that keeps its volume.
+        [[nodiscard]] static float getScale(const nodes3d::Node3D& node);
+
+        // Wakes the particles of a node that turned or scaled, unless they look the same turned.
+        static void reshape(Entry& entry);
 
         // Lets the particles that the view shows run, and brings those that rested to their node before the view draws them.
         void see(const graphics3d::RenderWorld3D::View& view);
