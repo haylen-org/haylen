@@ -8,7 +8,6 @@ from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.model.app_manifest import AppManifest
 from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.engine_part import EnginePart
-from haylen.model.plugin_parameter import PluginParameter
 from haylen.native.engine_part_list import EnginePartList
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -51,7 +50,6 @@ class EnginePartListTest:
         )
 
     def test_hands_each_part_the_values_of_its_parameters_with_the_secrets_that_reach_it(self, tmp_path):
-        secret = PluginParameter("key", "string", "The key of the client.", None, False, False, None, "CAMERA_KIT_KEY", True)
         camera = EnginePart(
             "camera-kit",
             "haylen_plugin_camera_kit",
@@ -60,7 +58,7 @@ class EnginePartListTest:
             None,
             (),
             parameters=MappingProxyType({"label": 'Say "hi"'}),
-            secrets=(EnginePart.Secret("key", secret, "client-key"),),
+            secrets=(EnginePart.Secret("key", "CAMERA_KIT_KEY", "client-key"),),
         )
         timer = EnginePart("timer", "haylen_plugin_timer", "haylen_plugin_timer_process", Path("/plugins/timer/engine"), None, (), parameters=MappingProxyType({"period": 2}))
 
@@ -74,8 +72,7 @@ class EnginePartListTest:
         )
 
     def test_a_required_secret_that_the_environment_lacks_stops_the_list(self, tmp_path):
-        secret = PluginParameter("key", "string", "The key of the client.", None, True, False, None, "CAMERA_KIT_KEY", True)
-        camera = EnginePart("camera-kit", "haylen_plugin_camera_kit", None, Path("/plugins/camera-kit/engine"), None, (), secrets=(EnginePart.Secret("key", secret, None),))
+        camera = EnginePart("camera-kit", "haylen_plugin_camera_kit", None, Path("/plugins/camera-kit/engine"), None, (), secrets=(EnginePart.Secret("key", "CAMERA_KIT_KEY", None),))
 
         with pytest.raises(
             InvalidManifestError, match=re.escape('The secret parameter "key" of the plugin "camera-kit" takes its value from the environment variable "CAMERA_KIT_KEY", which is not set.')

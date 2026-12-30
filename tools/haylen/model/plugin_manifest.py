@@ -1,11 +1,14 @@
 import json
+import os
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
+from haylen.core.environment_values import EnvironmentValues
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
+from haylen.core.folders import Folders
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
@@ -15,6 +18,7 @@ from haylen.model.contribution_condition import ContributionCondition
 from haylen.model.native_library import NativeLibrary
 from haylen.model.plugin_parameter import PluginParameter
 from haylen.model.plugin_part import PluginPart
+from haylen.model.product_folders import ProductFolders
 
 
 @dataclass(frozen=True)
@@ -40,10 +44,15 @@ class PluginManifest:
     contributions: tuple[Contribution, ...]
     # The JSON Schema of the settings that an app gives the plugin in its entry of `haylen.json`, or none for a plugin that reads none.
     settings: Mapping[str, object] | None
+    # The environment that the texts with `$ENV{NAME}` read, and every variable that the file reads.
+    values: EnvironmentValues = field(default_factory=lambda: EnvironmentValues({}, PluginManifest.FILE), compare=False, repr=False)
+    readings: tuple[EnvironmentValues.Reading, ...] = ()
+    # The document with the values of the variables, for the copy that the package carries.
+    document: Mapping[str, object] = field(default_factory=dict, compare=False, repr=False)
 
     @staticmethod
-    def load(folder: Path) -> PluginManifest:
-        """Reads `plugin.json` of a plugin folder and fails with every problem it has."""
+    def load(folder: Path, environment: Mapping[str, str] = os.environ) -> PluginManifest:
+        """Reads `plugin.json` of a plugin folder with the values of the variables of `environment` that its texts name, and fails with every problem it has. The defaults of the parameters and the contributions wait for the build that reads them, so a variable that only they name may be missing."""
         path = folder / PluginManifest.FILE
         origin = Repository.shown(path)
         try:
@@ -52,11 +61,21 @@ class PluginManifest:
             raise InvalidManifestError(f"The file `{origin}` is not text in UTF-8. Save it with that encoding.", origin=origin) from None
         except json.JSONDecodeError as error:
             raise InvalidManifestError(f"The file `{origin}` is not JSON: {error.msg} at line {error.lineno}, column {error.colno}.", origin=origin) from None
-        SchemaValidator.of("plugin.schema.json").require(document, origin)
+        values = EnvironmentValues(environment, origin)
+        written = document
+        values.check(document)
+        validator = SchemaValidator.of("plugin.schema.json")
+        secrets = {name for name, entry in PluginManifest.entries(written) if entry.get("secret") is True}
+        document = values.typed(values.settle(document, lambda path: PluginManifest.waits(path, secrets)), validator)
+        validator.require(document, origin, EnvironmentValues.Pending)
+        values.require(document, lambda path: path[0] in ("parameters", "contributions"))
 
         parts = {name: PluginManifest.part(name, entry) for name, entry in document.get("parts", {}).items()}
         native = tuple(NativeLibrary.parse(name, entry, folder, document["id"], origin) for name, entry in document.get("native", {}).items())
-        parameters = {name: PluginParameter.parse(name, entry) for name, entry in document.get("parameters", {}).items()}
+        parameters = {
+            name: PluginParameter.parse(name, entry, any(EnvironmentValues.names(text) for _, text in EnvironmentValues.texts(written["parameters"][name].get("default"))))
+            for name, entry in document.get("parameters", {}).items()
+        }
         contributions = tuple(PluginManifest.contribution(document["id"], entry, origin, folder) for entry in document.get("contributions", []))
         manifest = PluginManifest(
             folder=folder.resolve(),
@@ -73,12 +92,49 @@ class PluginManifest:
             parameters=Frozen.freeze(parameters),
             contributions=contributions,
             settings=Frozen.freeze(document["settings"]) if "settings" in document else None,
+            values=values,
+            readings=values.readings(written),
+            document=Frozen.freeze(document),
         )
         problems = manifest.problems()
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
             raise InvalidManifestError(f"The file `{origin}` has these problems:\n{lines}", origin=origin)
         return manifest
+
+    @staticmethod
+    def entries(document: object) -> tuple[tuple[str, Mapping[str, object]], ...]:
+        """The parameters of a document that no schema checked yet, by name."""
+        parameters = document.get("parameters") if isinstance(document, Mapping) else None
+        return tuple((name, entry) for name, entry in parameters.items() if isinstance(entry, Mapping)) if isinstance(parameters, Mapping) else ()
+
+    @staticmethod
+    def waits(path: tuple[object, ...], secrets: set[str]) -> bool:
+        """Whether a text waits for the build that reads it: the default of a secret parameter, which only the parts that take it receive, and the fields of a contribution, which take the parameters of the plugin in the same pass."""
+        if path[0] == "parameters":
+            return len(path) > 1 and path[1] in secrets
+        return path[0] == "contributions" and len(path) > 2 and path[2] not in ("type", "platforms", "when")
+
+    def package_manifest(self, app: Path) -> Path:
+        """Returns the `plugin.json` that the package of an app carries: the file of the plugin, or for one that reads environment variables a copy in the build folder of the app with their values, without the defaults of the secret parameters and what waits for a variable that this build does not read."""
+        path = self.folder / PluginManifest.FILE
+        if not self.readings and not EnvironmentValues.used(path.read_text(encoding="utf-8")):
+            return path
+        copy = ProductFolders.app_folder(app) / "plugins" / self.id / PluginManifest.FILE
+        document = Frozen.thaw(self.document)
+        for name, parameter in self.parameters.items():
+            if parameter.secret:
+                document["parameters"][name].pop("default", None)
+            elif parameter.has_default:
+                document["parameters"][name]["default"] = Frozen.thaw(parameter.default)
+        carried = EnvironmentValues.escaped(EnvironmentValues.without_pending(self.values.fill(document)))
+        Folders.write_changed(copy, json.dumps(carried, indent=4, ensure_ascii=False) + "\n")
+        return copy
+
+    @property
+    def secrets(self) -> frozenset[str]:
+        """The names of the secret parameters."""
+        return frozenset(name for name, parameter in self.parameters.items() if parameter.secret)
 
     @staticmethod
     def part(name: str, entry: Mapping[str, object]) -> PluginPart:
@@ -128,9 +184,13 @@ class PluginManifest:
         problems: list[str] = []
         for parameter in self.parameters.values():
             problems += self.outside(f'The parameter "{parameter.name}"', parameter.platforms or ())
-            if parameter.has_default and not parameter.accepts(parameter.default):
+            if parameter.secret and parameter.has_default and EnvironmentValues.whole(parameter.default) is None:
+                problems.append(
+                    f'The default of the secret parameter "{parameter.name}" holds a value. Write "$ENV{{NAME}}" with the name of an environment variable, which gives the secret to the build.'
+                )
+            elif parameter.has_default and not isinstance(parameter.default, EnvironmentValues.Pending) and not parameter.accepts(parameter.default):
                 problems.append(f'The default of the parameter "{parameter.name}" must be {parameter.type_words}.')
-            if parameter.required and parameter.has_default:
+            if parameter.required and parameter.has_default and not parameter.environment_default:
                 problems.append(f'The parameter "{parameter.name}" is required, so it has no default.')
 
         for part in self.parts.values():

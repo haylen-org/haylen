@@ -94,7 +94,7 @@ class AndroidPluginParts:
     def names_app_file(plugin: ResolvedPlugin, contribution: MergedContribution) -> bool:
         """Tells whether the source of a file of a plugin is a placeholder of one of its file parameters, by the contribution of its `plugin.json` that gives the same file."""
         for raw in plugin.manifest.contributions:
-            if raw.type != AndroidContributions.PROJECT_FILE or ParameterSubstitution.apply(raw.fields, plugin.parameters) != contribution.fields:
+            if raw.type != AndroidContributions.PROJECT_FILE or ParameterSubstitution.apply(raw.fields, plugin.parameters, plugin.manifest.values) != contribution.fields:
                 continue
             whole = PluginManifest.PLACEHOLDER.fullmatch(str(raw.fields.get("file", "")))
             return whole is not None and plugin.manifest.parameters[whole[1]].type == "file"

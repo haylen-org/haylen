@@ -134,5 +134,5 @@ The reference of a module `haylen.<name>` is `lua-api/<name>.md`, with every fun
 - Input: input/input.md. Sound: audio/audio.md. Saves: core/storage.md. Files: content/loading.md
 - Vectors, colors, random numbers and noise: lua-api/math.md. Tweens: lua-api/tween.md. Timers: lua-api/timer.md
 - Network: network/networking.md. Native code and permissions: platform/plugins.md
-- Every key of `haylen.json`: reference/haylen-json.md. Every command: reference/commands.md. Stores and platforms: tools/distribution.md
+- Every key of `haylen.json`, and `$ENV{NAME}` for a value of the build machine: reference/haylen-json.md. Every command: reference/commands.md. Stores and platforms: tools/distribution.md
 - The index of everything: README.md

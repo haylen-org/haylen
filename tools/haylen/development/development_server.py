@@ -243,13 +243,16 @@ class DevelopmentServer:
         if self.debugger is not None:
             self.debugger.layout = self.layout
 
-    def manifest_stamp(self) -> tuple[int, int] | None:
-        """The time and the size of `haylen.json`, or none while the app folder holds no such file."""
+    def manifest_stamp(self) -> tuple[tuple[int, int], ...] | None:
+        """The time and the size of `haylen.json` and of each `plugin.json` that the package carries as a copy with the values of environment variables, or none while a folder holds no such file."""
+        copied = [
+            plugin / PackageLayout.PLUGIN_MANIFEST for name, plugin in self.layout.plugins.items() if self.layout.plugin_manifests.get(name, plugin / PackageLayout.PLUGIN_MANIFEST).parent != plugin
+        ]
         try:
-            status = (self.folder / PackageLayout.MANIFEST).stat()
+            statuses = [path.stat() for path in (self.folder / PackageLayout.MANIFEST, *copied)]
         except FileNotFoundError:
             return None
-        return status.st_mtime_ns, status.st_size
+        return tuple((status.st_mtime_ns, status.st_size) for status in statuses)
 
     def snapshot(self) -> dict[str, tuple[int, int]]:
         """Records the time and size of every file of the package that is not hidden or a backup. A file that goes away while the package is listed, such as the scratch file of an editor, is no file of the snapshot."""

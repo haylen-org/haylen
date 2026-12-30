@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from haylen.core.environment_values import EnvironmentValues
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
@@ -86,7 +87,7 @@ class AppPlugins:
         return Path(os.path.relpath(target, folder)).as_posix()
 
     def document(self) -> dict:
-        AppManifest.load(self.folder)
+        AppManifest.load(self.folder, None, self.context.environment, complete=False)
         return json.loads((self.folder / AppManifest.FILE).read_text(encoding="utf-8"))
 
     def save(self, document: dict) -> None:
@@ -118,7 +119,7 @@ class AppPlugins:
             raise InvalidManifestError(
                 f'The folder `{Repository.shown(source)}` is not a plugin, because it holds no "{PluginManifest.FILE}". Name the plugin folder inside a repository with "--path".'
             )
-        manifest = PluginManifest.load(source)
+        manifest = PluginManifest.load(source, self.context.environment)
 
         document = self.document()
         listed = document.setdefault("plugins", {})
@@ -133,9 +134,9 @@ class AppPlugins:
             Folders.remove(copy)
             shutil.copytree(source, copy, symlinks=True, ignore=AppPlugins.IGNORED)
 
-        # A secret comes from its environment variable alone, so it never reaches `haylen.json`.
+        # A required parameter whose default reads the environment needs no text of the app.
         for name, parameter in manifest.parameters.items():
-            if name not in values and parameter.required and not parameter.secret:
+            if name not in values and parameter.required and not parameter.has_default:
                 values[name] = ""
         listed[manifest.id] = {**(origin if reference else {}), **({"parameters": values} if values else {}), **settings}
         self.save(document)
@@ -149,7 +150,7 @@ class AppPlugins:
 
     def update(self, identifier: str) -> Mapping[str, str]:
         """Pins a git plugin again to the commit that its branch or tag names now, or an archive to the SHA-256 of the file that its address or path holds now, and returns the entry of `haylen.lock`."""
-        reference = next((entry for entry in AppManifest.load(self.folder).plugins if entry.id == identifier), None)
+        reference = next((entry for entry in AppManifest.load(self.folder, None, self.context.environment, complete=False).plugins if entry.id == identifier), None)
         if reference is not None and reference.archive is not None:
             sha256, _ = self.source.fetch_archive(reference.archive)
             lock = self.lock.with_archive(identifier, reference.archive, sha256)
@@ -179,19 +180,17 @@ class AppPlugins:
     def statuses(self) -> list[AppPlugins.Status]:
         """The plugins that `haylen.json` lists, in its order, then the folders under `plugins/` of the app that it does not list."""
         statuses = []
-        references = AppManifest.load(self.folder).plugins
+        references = AppManifest.load(self.folder, None, self.context.environment, complete=False).plugins
         for reference in references:
             where = reference.git or reference.archive or reference.path or f"plugins/{reference.id}"
             try:
-                manifest = PluginManifest.load(self.source.folder(reference, Configuration.DEBUG))
+                manifest = PluginManifest.load(self.source.folder(reference, Configuration.DEBUG), self.context.environment)
             except HaylenError as error:
                 statuses.append(AppPlugins.Status(reference.id, None, (), where, (error.message,), True))
                 continue
-            secrets = AppPlugins.secrets(manifest, self.context.environment)
+            secrets = AppPlugins.secrets(manifest, reference.parameters, self.context.environment)
             problems = [
-                f'It needs a value for "{name}". {parameter.description}'
-                for name, parameter in manifest.parameters.items()
-                if parameter.required and not parameter.secret and not reference.parameters.get(name)
+                f'It needs a value for "{name}". {parameter.description}' for name, parameter in manifest.parameters.items() if parameter.required and not parameter.given(reference.parameters)
             ]
             problems += [
                 f'It needs the environment variable "{secret.variable}", which holds the secret "{secret.name}". {manifest.parameters[secret.name].description}'
@@ -206,18 +205,18 @@ class AppPlugins:
         for folder in folders:
             where = f"plugins/{folder.name}"
             try:
-                manifest = PluginManifest.load(folder)
+                manifest = PluginManifest.load(folder, self.context.environment)
             except HaylenError as error:
                 statuses.append(AppPlugins.Status(folder.name, None, (), where, (error.message,), False))
                 continue
-            statuses.append(AppPlugins.Status(folder.name, manifest.version.text, tuple(sorted(manifest.platforms)), where, (), False, AppPlugins.secrets(manifest, self.context.environment)))
+            statuses.append(AppPlugins.Status(folder.name, manifest.version.text, tuple(sorted(manifest.platforms)), where, (), False, AppPlugins.secrets(manifest, {}, self.context.environment)))
         return statuses
 
     @staticmethod
-    def secrets(manifest: PluginManifest, environment: Mapping[str, str]) -> tuple[AppPlugins.Secret, ...]:
-        """The secret parameters of a plugin, each with whether the environment sets its variable, as the resolution reads it."""
+    def secrets(manifest: PluginManifest, given: Mapping[str, object], environment: Mapping[str, str]) -> tuple[AppPlugins.Secret, ...]:
+        """The secret parameters of a plugin whose variable `haylen.json` or their default names, each with whether the environment sets it, as the resolution reads it."""
         return tuple(
-            AppPlugins.Secret(name, str(parameter.environment), parameter.required, bool(environment.get(str(parameter.environment))))
+            AppPlugins.Secret(name, variable, parameter.required or name in given, bool(environment.get(variable)))
             for name, parameter in manifest.parameters.items()
-            if parameter.secret
+            if parameter.secret and (variable := EnvironmentValues.whole(parameter.given(given))) is not None
         )

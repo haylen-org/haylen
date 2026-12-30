@@ -27,7 +27,7 @@ class AppPluginsTest:
     # A required parameter that `haylen.json` gives and a required secret that the environment variable `STORE_TOKEN` holds.
     PARAMETERS: ClassVar[dict[str, dict[str, object]]] = {
         "region": {"type": "string", "description": "The region of the store.", "required": True},
-        "token": {"type": "string", "description": "The token of the store.", "secret": True, "environment": "STORE_TOKEN", "required": True},
+        "token": {"type": "string", "description": "The token of the store.", "secret": True, "default": "$ENV{STORE_TOKEN}", "required": True},
     }
 
     @staticmethod

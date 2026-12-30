@@ -4,6 +4,30 @@ This page lists every key of `haylen.json`, the manifest at the root of every ap
 
 Colors are written as `"#RRGGBB"` or `"#AARRGGBB"`. A key marked "absent" has no value in `haylen.config` until `haylen.json` sets it, and neither has a section of a plugin of the engine, such as `graphics3d`, `physics2d` or `storage`. The keys that only the tooling uses, `category`, `kind`, `cpp`, `platforms`, `profiles`, `textures`, `models` and `xr.modes`, are never in it.
 
+## Values of the environment
+
+Any text of the file may hold `$ENV{NAME}`, and the commands of `haylen` put the value of the environment variable `NAME` of the machine that builds there. It works for the whole text and inside a longer one, also several times:
+
+```json
+{
+    "identifier": "$ENV{APP_ID}",
+    "build": "$ENV{BUILD_NUMBER}",
+    "content": {"updates": {"baseUrl": "https://$ENV{CDN_HOST}/my-game/"}},
+    "plugins": {"epic-online-services": {"parameters": {"clientSecret": "$ENV{MY_GAME_EOS_CLIENT_SECRET}"}}}
+}
+```
+
+- **Who reads the value.** `haylen.json` ships inside the package, so the value of every key ends in the app, where everybody can read it. A [secret parameter](plugin-json.md#parameters) of a plugin is the one exception: it never reaches the package, `haylen project inspect`, a log or an error. Never put a secret into another key.
+- **Numbers and booleans.** A text that is only `$ENV{NAME}` becomes a number or `true` or `false` where the key wants one, so `"build": "$ENV{BUILD_NUMBER}"` works. A value that does not fit stops the command with the key.
+- **The text itself.** Write `$$ENV{NAME}` for the text `$ENV{NAME}`.
+- **Read once.** The value of a variable is a plain text. Nothing in it is replaced again.
+- **Missing variables.** A variable that is missing or empty stops the build with the file, the key and the variable. A build reads only what it uses, so it does not ask for the variables of the sections of `platforms` of other platforms, of other build profiles or of parameters of other platforms.
+- **Who reads what.** The command [`haylen project inspect`](commands.md#project-inspect) lists every variable with its key, its file and whether it is set. The `plugin.json` of a plugin reads variables in the [same form](plugin-json.md#values-of-the-environment), so look there before you take a plugin of somebody else.
+- **The file stays as you wrote it.** The commands that edit it, such as `haylen plugin add`, keep the text. The package carries a copy with the values.
+- **Editors.** The schema describes the values, so an editor may mark `$ENV{NAME}` on a key that wants a number or one of a few words. The commands check the file after they put the values in.
+
+A folder that the player runs directly, without `haylen app run`, has no values, so the app stops with what to run.
+
 ## Identity
 
 | Field | Type | Default | Meaning |
@@ -245,6 +269,7 @@ The commands of `haylen` check the file against its schema before they build or 
 
 | Message | Cause |
 | --- | --- |
+| `The file "haylen.json" reads "$ENV{<NAME>}" from the environment of the machine that builds the app, which only the tooling does. Run the app with "haylen app run", or build it with "haylen app build".` | A player runs the folder of the app directly, and a [variable of the environment](#values-of-the-environment) has no value there. The `plugin.json` of a plugin gives the same error with its path. |
 | `The file "haylen.json" has the unknown key "<key>".` | The file has a key that neither the engine nor the Lua layer reads. A key of a section names its section, such as `The key "window" of "haylen.json" has the unknown key "widht".`, and lists the keys that the section takes when they are few. |
 | `The key "<key>" of "haylen.json" needs <what>, not <value>.` | A value is not of the type or in the range that the tables above give. The key names its section and the place of an item in a list, such as `The key "window.width" of "haylen.json" needs a whole number of at least 1, not 0.` or `The key "window.graphicsApis[1]" of "haylen.json" needs "metal", "direct3D11", "direct3D12", "vulkan", "openGl", "openGlEs", "webGl2", "webGpu" or "port", not "glide".`. A name lists the names that the key takes, a color needs `#RRGGBB` or `#AARRGGBB`, a whole number holds no fraction and fits its field, and a number fits a float. |
 | `The file "haylen.json" lacks the key "<key>".` | A point of `window.position` lacks its `x` or its `y`. |

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from haylen.contract.tool_protocol import ToolProtocol
+from haylen.core.environment_values import EnvironmentValues
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.frozen import Frozen
@@ -24,6 +25,7 @@ from haylen.model.native_library import NativeLibrary
 from haylen.model.override_section import OverrideSection
 from haylen.model.package_layout import PackageLayout
 from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.plugin_parameter import PluginParameter
 from haylen.model.plugin_part import PluginPart
 from haylen.model.plugin_reference import PluginReference
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
@@ -86,6 +88,7 @@ class ProjectResolver:
         entry.backend.check_app(app, description.name)
         targets = ProjectResolver.targets(description, request, app)
         loaded = self.plugins.load(request.configuration)
+        app = PluginResolver.packaged(app, loaded)
         PluginSettings.check(app, (manifest for _, manifest in loaded))
         ProjectResolver.check_plugin_parts(loaded, self.registry.plugin_parts())
         types = ProjectResolver.contribution_types(self.registry, description.platform)
@@ -112,9 +115,17 @@ class ProjectResolver:
         if request.spare:
             identity += "-spare"
         folders = ProductFolders.of(app.folder, identity)
-        plugin_folders = {plugin.id: plugin.folder for plugin in resolved.plugins}
         kind = None if runtime is None else str(runtime.field("kind"))
-        package = PackageLayout.of_app(app, plugin_folders, folders.shaders, folders.processed, ProjectResolver.converted(merged), kind, description.platform, AppPackage.loaded_files(merged))
+        package = PackageLayout.of_app(
+            app,
+            *PackageLayout.plugin_files(app, (plugin.manifest for plugin in resolved.plugins)),
+            folders.shaders,
+            folders.processed,
+            ProjectResolver.converted(merged),
+            kind,
+            description.platform,
+            AppPackage.loaded_files(merged),
+        )
         if description.metal_library is not None:
             package = dataclasses.replace(package, device_shaders=folders.device_shaders)
         permissions = Frozen.freeze({permission: plugin.id for plugin in resolved.plugins for permission in plugin.manifest.permissions})
@@ -226,9 +237,12 @@ class ProjectResolver:
                 names = SchemaValidator.choices(sorted(known)) if known else "none"
                 problems.append(f'The section "platforms.{name}" is read by no installed backend. The sections are {names}.')
                 continue
-            problems += ProjectResolver.section_problems(app, name, section, override, known)
+            keys = {key: value for key, value in Frozen.thaw(section).items() if key not in ProjectResolver.CORE_KEYS}
+            section = {**section, **EnvironmentValues.typed(keys, SchemaValidator(override.schema))}
             if platform in override.platforms:
+                problems += app.values.problems(section, ("platforms", name))
                 applying[name] = section
+            problems += ProjectResolver.section_problems(app, name, section, override, known)
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
             raise InvalidManifestError(f"The file `{app.origin}` has these problems:\n{lines}", origin=app.origin)
@@ -238,7 +252,7 @@ class ProjectResolver:
     def section_problems(app: AppManifest, name: str, section: Mapping[str, object], override: OverrideSection, known: Mapping[str, OverrideSection]) -> list[str]:
         problems: list[str] = []
         own = {key: value for key, value in section.items() if key not in ProjectResolver.CORE_KEYS}
-        for problem in SchemaValidator(override.schema).problems(Frozen.thaw(own)):
+        for problem in SchemaValidator(override.schema).problems(Frozen.thaw(own), EnvironmentValues.Pending):
             problems.append(f'In "platforms.{name}": {problem}')
 
         minimum = section.get("minimumSystemVersion")
@@ -391,11 +405,7 @@ class ProjectResolver:
             process = part.field("processEntry")
             chooses = tuple(service for service, chosen in choices.items() if chosen == plugin.id) if process is not None else ()
             entries = (None if entry is None else str(entry), None if process is None else str(process))
-            secrets = tuple(
-                EnginePart.Secret(name, parameter, environment.get(str(parameter.environment)) or None)
-                for name, parameter in plugin.manifest.parameters.items()
-                if parameter.secret and parameter.engine
-            )
+            secrets = tuple(ProjectResolver.engine_secret(plugin, parameter, environment) for parameter in plugin.manifest.parameters.values() if parameter.secret and parameter.engine)
             binaries = prebuilt.get(plugin.id)
             if binaries is None:
                 parts.append(EnginePart(plugin.id, *entries, plugin.folder / str(part.field("cmake")), None, (), chooses, plugin.parameters, secrets))
@@ -403,6 +413,13 @@ class ProjectResolver:
             slices = ProjectResolver.prebuilt_slices(binaries, target)
             parts.append(EnginePart(plugin.id, *entries, None, binaries, slices, chooses, plugin.parameters, secrets))
         return tuple(parts)
+
+    @staticmethod
+    def engine_secret(plugin: ResolvedPlugin, parameter: PluginParameter, environment: Mapping[str, str]) -> EnginePart.Secret:
+        """The secret parameter of a plugin as its engine part takes it, with the variable that `haylen.json` or the default of the parameter names."""
+        variable = EnvironmentValues.whole(parameter.given(plugin.reference.parameters))
+        value = environment.get(variable) or None if variable is not None else None
+        return EnginePart.Secret(parameter.name, variable, value, not parameter.required and parameter.name not in plugin.reference.parameters)
 
     @staticmethod
     def prebuilt_slices(binaries: PrebuiltEnginePart, target: Target) -> tuple[PrebuiltEnginePart.Slice, ...]:

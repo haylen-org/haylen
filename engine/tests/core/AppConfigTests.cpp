@@ -465,4 +465,12 @@ TEST_F(AppConfigTest, ReadsTheLocalizationSectionOfHaylenJson) {
     EXPECT_EQ(refusal(R"({"localization": {"default": "en"}})"), "The key \"localization\" of \"haylen.json\" has the unknown key \"default\". It takes \"folder\", \"fallback\" or \"language\".");
 }
 
+// Only the tooling knows the environment of the build, so a folder that a player runs on its own stops with what to run, while the text that an app escapes stays a text.
+TEST_F(AppConfigTest, RefusesAFileWhoseVariablesTheToolingDidNotRead) {
+    EXPECT_EQ(refusalOfPackage(R"({"window": {"title": "Play $ENV{TITLE} now"}})", "{}"), "The file \"haylen.json\" reads \"$ENV{TITLE}\" from the environment of the machine that builds the app, which only the tooling does. Run the app with \"haylen app run\", or build it with \"haylen app build\".");
+
+    io::MemoryPackage package("app", {{"haylen.json", test::TestFiles::bytes(R"({"name": "$$ENV{A} and $$ENV{B}"})")}}, kLocation);
+    EXPECT_EQ(AppConfig::fromPackage(package).name, "$ENV{A} and $ENV{B}");
+}
+
 } // namespace haylen::core

@@ -15,9 +15,12 @@ class EnginePart:
 
     @dataclass(frozen=True)
     class Secret:
+        """A secret parameter that reaches the part, with the variable that gives its value, the value, or none where the environment lacks it, and whether the app goes without one."""
+
         name: str
-        parameter: PluginParameter
+        variable: str | None
         value: str | None = field(repr=False)
+        optional: bool = False
 
     id: str
     entry: str | None
@@ -44,8 +47,8 @@ class EnginePart:
         for secret in self.secrets:
             if secret.value is not None:
                 values[secret.name] = secret.value
-            elif secret.parameter.required:
-                raise secret.parameter.missing(secret.name, self.id)
+            elif not secret.optional:
+                raise PluginParameter.missing(secret.name, self.id, secret.variable)
         return values
 
     def library(self, kind: PrebuiltEnginePart.Kind) -> PrebuiltEnginePart.Slice:

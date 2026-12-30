@@ -6,6 +6,7 @@ from haylen.cli.arguments import Arguments
 from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.content.shader_packages import ShaderPackages
+from haylen.core.environment_values import EnvironmentValues
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
 from haylen.core.terminal import Terminal
@@ -52,6 +53,12 @@ class ProjectInspectCommand(Command):
         Terminal.Column("Owner"),
         Terminal.Column("Condition", shrink=1),
         Terminal.Column("Result"),
+    )
+    ENVIRONMENT_COLUMNS = (
+        Terminal.Column("Variable", style=Terminal.EXPRESSION),
+        Terminal.Column("State"),
+        Terminal.Column("Key", shrink=1),
+        Terminal.Column("File", shrink=2, cut=True),
     )
     REPORT_COLUMNS = (
         Terminal.Column("Name", style=Terminal.EXPRESSION),
@@ -110,6 +117,11 @@ class ProjectInspectCommand(Command):
         if settings:
             terminal.group("Settings", len(settings))
             terminal.table(ProjectInspectCommand.SETTING_COLUMNS, settings)
+
+        readings = [(reading.variable, "Set" if reading.set else "Not set", EnvironmentValues.key(reading.path), reading.file) for reading in primary.readings()]
+        if readings:
+            terminal.group("Environment variables", len(readings))
+            terminal.table(ProjectInspectCommand.ENVIRONMENT_COLUMNS, readings)
 
         sections = []
         for key, value in EngineSections.values(product.app).items():

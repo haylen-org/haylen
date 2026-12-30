@@ -325,8 +325,8 @@ class ProjectResolverTest:
         parameters = {
             "zoom": {"type": "number", "description": "The zoom.", "default": 2},
             "mode": {"type": "string", "description": "The mode.", "default": "photo"},
-            "key": {"type": "string", "description": "The key of the client.", "secret": True, "environment": "CAMERA_KIT_KEY", "engine": True},
-            "uploadToken": {"type": "string", "description": "The token of the uploads.", "secret": True, "environment": "CAMERA_KIT_UPLOADS"},
+            "key": {"type": "string", "description": "The key of the client.", "secret": True, "default": "$ENV{CAMERA_KIT_KEY}", "engine": True},
+            "uploadToken": {"type": "string", "description": "The token of the uploads.", "secret": True, "default": "$ENV{CAMERA_KIT_UPLOADS}"},
         }
         camera = fixture.plugin(app, "camera-kit", {"parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}, "parameters": parameters})
         (camera / "engine").mkdir()

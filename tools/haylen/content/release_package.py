@@ -48,16 +48,17 @@ class ReleasePackage:
     @staticmethod
     def resolve(app_folder: Path, target: AppTarget, context: ToolingContext, registry: BackendRegistry, profile: str | None = None) -> ReleasePackage:
         """Resolves the plugins of an app and of the build profile that `profile` names for the platform of a target in the Release configuration, which needs a pinned commit of every plugin of a repository."""
-        app = AppManifest.load(app_folder, profile)
+        app = AppManifest.load(app_folder, profile, context.environment)
         source = PluginSource(app.folder, PluginLock.load(app.folder), context.process, context.terminal)
         plugins = PluginResolver(app, source)
         platform = target.platform
         loaded = plugins.load(Configuration.RELEASE)
+        app = PluginResolver.packaged(app, loaded)
         reads = registry.entry(target.name).description.plugin_parts
         types = ProjectResolver.contribution_types(registry, platform)
         resolved = plugins.for_platform(loaded, platform, types, reads)
         merged = ContributionMerger(types).merge(resolved.contributions)
-        package = PackageLayout.of_app(app, {plugin.id: plugin.folder for plugin in resolved.plugins}, runtime=LanguageRuntimes.kind(app, merged), platform=platform)
+        package = PackageLayout.of_app(app, *PackageLayout.plugin_files(app, (plugin.manifest for plugin in resolved.plugins)), runtime=LanguageRuntimes.kind(app, merged), platform=platform)
         return ReleasePackage(app, package, resolved.plugins, merged)
 
     @property

@@ -87,8 +87,6 @@ plugin.json parameters.*.description required
 plugin.json parameters.*.description type string
 plugin.json parameters.*.engine
 plugin.json parameters.*.engine type boolean
-plugin.json parameters.*.environment
-plugin.json parameters.*.environment type string
 plugin.json parameters.*.platforms
 plugin.json parameters.*.platforms type array
 plugin.json parameters.*.platforms[]

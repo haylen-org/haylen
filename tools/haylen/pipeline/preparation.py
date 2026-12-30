@@ -72,7 +72,9 @@ class Preparation:
         return hashed.hexdigest()
 
     def is_current(self) -> bool:
-        """Tells whether the project on disk came from the same inputs and still holds the files it was generated with."""
+        """Tells whether the project on disk came from the same inputs and still holds the files it was generated with. The record holds no trace of a secret, so a project whose engine parts take one prepares every time and writes only the files that changed."""
+        if any(part.secrets for part in self.product.primary.engine_parts):
+            return False
         recorded = PreparationState.read(self.folders)
         if not self.state.same_inputs(recorded):
             return False

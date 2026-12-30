@@ -2,7 +2,7 @@ import contextlib
 import dataclasses
 import shutil
 import zipfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -12,6 +12,7 @@ from haylen.core.folders import Folders
 from haylen.model.app_manifest import AppManifest
 from haylen.model.asset_profiles import AssetProfiles
 from haylen.model.model_formats import ModelFormats
+from haylen.model.plugin_manifest import PluginManifest
 from haylen.model.prepared_record import PreparedRecord
 from haylen.model.product_folders import ProductFolders
 
@@ -38,6 +39,8 @@ class PackageLayout:
     plugins: Mapping[str, Path]
     lua: bool
     manifest: Path
+    # The `plugin.json` that the package carries for each plugin that gives another file than the one of its folder, such as the copy with the values of the environment variables that it reads.
+    plugin_manifests: Mapping[str, Path] = MappingProxyType({})
     shaders: Path | None = None
     processed: Path | None = None
     converted: frozenset[str] = frozenset()
@@ -64,6 +67,7 @@ class PackageLayout:
     def of_app(
         app: AppManifest,
         plugins: Mapping[str, Path],
+        plugin_manifests: Mapping[str, Path] = MappingProxyType({}),
         shaders: Path | None = None,
         processed: Path | None = None,
         converted: frozenset[str] = frozenset(),
@@ -78,6 +82,7 @@ class PackageLayout:
             plugins=MappingProxyType(dict(plugins)),
             lua=app.runs_lua,
             manifest=app.package_manifest(),
+            plugin_manifests=MappingProxyType(dict(plugin_manifests)),
             shaders=shaders,
             processed=processed,
             converted=converted,
@@ -87,6 +92,12 @@ class PackageLayout:
             models=app.section("models"),
             platform=platform,
         )
+
+    @staticmethod
+    def plugin_files(app: AppManifest, plugins: Iterable[PluginManifest]) -> tuple[dict[str, Path], dict[str, Path]]:
+        """The folder of each plugin and the `plugin.json` that the package of the app carries for it."""
+        manifests = tuple(plugins)
+        return {plugin.id: plugin.folder for plugin in manifests}, {plugin.id: plugin.package_manifest(app.folder) for plugin in manifests}
 
     def variant(self, app: AppManifest, kept: Sequence[str]) -> PackageLayout:
         """The layout of the package of a variant of the app, which keeps the assets that `kept` names, each a file or a folder, and those that the engine reads before any Lua runs: the splash logo and the folder of the languages of the section `localization`."""
@@ -135,7 +146,7 @@ class PackageLayout:
         if self.lua or self.runtime is not None:
             roots.append((PackageLayout.SOURCE, self.folder / PackageLayout.SOURCE))
         for identifier, plugin in self.plugins.items():
-            roots.append((f"plugins/{identifier}/{PackageLayout.PLUGIN_MANIFEST}", plugin / PackageLayout.PLUGIN_MANIFEST))
+            roots.append((f"plugins/{identifier}/{PackageLayout.PLUGIN_MANIFEST}", self.plugin_manifests.get(identifier, plugin / PackageLayout.PLUGIN_MANIFEST)))
             roots.append((f"plugins/{identifier}/{PackageLayout.CONTENT}", plugin / PackageLayout.CONTENT))
             if self.lua:
                 roots.append((f"plugins/{identifier}/{PackageLayout.SOURCE}", plugin / PackageLayout.SOURCE))

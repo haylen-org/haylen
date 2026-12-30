@@ -62,12 +62,29 @@ Each parameter is an object with these keys:
 | `description` | Yes | What the value means. The tooling repeats it when a required value is missing. |
 | `platforms` | No | The platforms of the plugin where the parameter applies and, when it is required, where a value must exist. It is every platform of the plugin by default. |
 | `required` | No | Whether the app must give a value for the platforms of the parameter. It is `false` by default. |
-| `default` | No | The value of an optional parameter that the app leaves out, of the type of the parameter. A required parameter takes none. |
-| `secret` | No | Whether the value is a secret, such as the token of a service. A secret parameter is a `string` without a `default`, its value comes only from the environment variable that `environment` names, and it reaches the [tool extensions](../tools/extensions.md#secret-parameters) of the plugin. It is `false` by default. |
-| `environment` | With `secret` | The environment variable that holds the value of a secret parameter, such as `CRASHES_UPLOAD_TOKEN`. |
+| `default` | No | The value of a parameter that the app leaves out, of the type of the parameter. A required parameter takes one only with a [variable of the environment](#values-of-the-environment), such as `"$ENV{STORE_KEY}"`. The default of an optional parameter whose variable is missing is left out. |
+| `secret` | No | Whether the value is a secret, such as the token of a service. A secret parameter is a `string` whose value is only `$ENV{NAME}`, in its `default` or in the `haylen.json` of the app, so each app may name a variable of its own. A value written there instead stops the build. It reaches the [tool extensions](../tools/extensions.md#secret-parameters) of the plugin. It is `false` by default. |
 | `engine` | No, with `secret` | Whether the value of a secret parameter also reaches the engine part of the plugin, compiled into the program of the app and never into its package, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) describe. It suits only a key that every client of the service holds, and it is `false` by default. |
 
 A value that differs per platform uses one parameter per platform, such as `iosAppId` and `androidAppId`. So nothing resolves platform values while the app runs.
+
+## Values of the environment
+
+Any text of the file may hold `$ENV{NAME}`, the value of an environment variable of the machine that builds, as in [`haylen.json`](haylen-json.md#values-of-the-environment). A plugin gives the default of a parameter this way, which the app replaces with its own:
+
+```json
+"parameters": {
+    "clientSecret": {"type": "string", "description": "The secret of the client.", "secret": true, "required": true, "default": "$ENV{STORE_CLIENT_SECRET}"}
+}
+```
+
+An app with two games on one machine gives each one its own variable:
+
+```json
+"plugins": {"store": {"parameters": {"clientSecret": "$ENV{MY_GAME_STORE_SECRET}"}}}
+```
+
+A build reads the variable of a default only when the app gives no value, and the variables of a contribution only on its platforms and while its condition holds. The package carries a copy of the file with the values, without the defaults of the secret parameters.
 
 ## Settings
 
@@ -98,6 +115,7 @@ The placeholder `${name}` in a string of a contribution becomes the value of the
 - A contribution takes only the parameters that apply to its platforms. So a parameter of `macos` alone, such as one that turns on the entitlements of the hardened runtime, leaves its keys out of the other platforms.
 - Shell expansions such as `${BUILD_DIR%/Build/*}` are no placeholders, and they stay as they are.
 - Build settings in paths and scripts use the form `$(NAME)`.
+- The form `$ENV{NAME}` is no placeholder. It takes a variable of the [environment](#values-of-the-environment), while `${name}` takes a parameter. A contribution replaces both in one pass, so the value of one never expands the other.
 
 ## Contributions
 

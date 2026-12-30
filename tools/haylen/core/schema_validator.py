@@ -60,14 +60,25 @@ class SchemaValidator:
         names = sorted(entry.name for entry in resources.files("haylen.schemas").iterdir() if entry.name.endswith(".schema.json"))
         return Registry().with_resources((name, Resource.from_contents(SchemaValidator.read(name))) for name in names)
 
-    def problems(self, document: object) -> list[str]:
-        errors = sorted(self.validator.iter_errors(document), key=lambda error: [str(part) for part in error.absolute_path])
+    def errors(self, document: object) -> list[ValidationError]:
+        return list(self.validator.iter_errors(document))
+
+    def problems(self, document: object, unread: type | None = None) -> list[str]:
+        """The sentence of every problem of a document, besides those about values of the type `unread`, which hold no value yet."""
+        errors = sorted(self.errors(document), key=lambda error: [str(part) for part in error.absolute_path])
+        if unread is not None:
+            errors = [error for error in errors if not SchemaValidator.concerns(error, unread)]
         sentences = [SchemaValidator.sentence(error) for error in errors]
         return list(dict.fromkeys(sentences))
 
-    def require(self, document: object, origin: str) -> None:
-        """Fails with every problem of a document, which `origin` names, such as the path of `haylen.json`."""
-        problems = self.problems(document)
+    @staticmethod
+    def concerns(error: ValidationError, kind: type) -> bool:
+        """Whether an error is about a value of a type, also in an alternative of the schema."""
+        return isinstance(error.instance, kind) or any(SchemaValidator.concerns(inner, kind) for inner in error.context or ())
+
+    def require(self, document: object, origin: str, unread: type | None = None) -> None:
+        """Fails with every problem of a document, which `origin` names, such as the path of `haylen.json`, besides those about values of the type `unread`."""
+        problems = self.problems(document, unread)
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
             raise InvalidManifestError(f"The file `{origin}` has these problems:\n{lines}", origin=origin)

@@ -52,7 +52,7 @@ class EmptyRules:
     @staticmethod
     def left_out(app: AppManifest, layout: PackageLayout) -> tuple[str, ...]:
         """The prefixes of the assets of the plugins that the app lists, in a build profile too, and that this package leaves out, whose files are in other builds."""
-        document = AppManifest.load(app.folder).document
+        document = AppManifest.load(app.folder, None, app.values.environment, complete=False).document
         listed = set(document.get("plugins", {})).union(*(profile.get("plugins", {}) for profile in document.get("profiles", {}).values()))
         return tuple(f"@{identifier}/" for identifier in listed.difference(layout.plugins))
 

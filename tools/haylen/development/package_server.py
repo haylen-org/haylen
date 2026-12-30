@@ -44,7 +44,7 @@ class PackageServer:
 
     def package(self) -> PackageServer.Package:
         """Zips the package of the app, before the server takes its port."""
-        app = AppManifest.load(self.folder, self.profile)
+        app = AppManifest.load(self.folder, self.profile, self.context.environment)
         if app.kind is AppKind.CPP:
             shown = Repository.shown(self.folder)
             raise DevelopmentError(f'The app `{shown}` is a C++ app, which has no package to serve. Run it with "haylen app run {shown}".')

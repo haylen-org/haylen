@@ -1,8 +1,10 @@
-from collections.abc import Mapping
+import dataclasses
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
 from haylen.contract.contract_description import ContractDescription
+from haylen.core.environment_values import EnvironmentValues
 from haylen.core.errors.haylen_error import HaylenError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -15,6 +17,7 @@ from haylen.model.contribution import Contribution
 from haylen.model.contribution_type import ContributionType
 from haylen.model.evaluated_condition import EvaluatedCondition
 from haylen.model.plugin_manifest import PluginManifest
+from haylen.model.plugin_parameter import PluginParameter
 from haylen.model.plugin_reference import PluginReference
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.resolution.parameter_substitution import ParameterSubstitution
@@ -45,7 +48,7 @@ class PluginResolver:
         loaded: dict[str, tuple[PluginReference, PluginManifest]] = {}
         for reference in self.app.plugins:
             try:
-                manifest = PluginManifest.load(self.source.folder(reference, configuration))
+                manifest = PluginManifest.load(self.source.folder(reference, configuration), self.app.values.environment)
             except HaylenError as error:
                 problems.append(error.message)
                 continue
@@ -56,7 +59,14 @@ class PluginResolver:
             if problem is not None:
                 problems.append(problem)
                 continue
-            loaded[reference.id] = (reference, manifest)
+            written = [name for name in reference.parameters if name in manifest.secrets and EnvironmentValues.whole(reference.parameters[name]) is None]
+            if written:
+                problems += [
+                    f'The key "plugins.{reference.id}.parameters.{name}" holds the value of the secret parameter "{name}". Write "$ENV{{NAME}}" there with the name of an environment variable of your choice, and set that variable to the value.'
+                    for name in written
+                ]
+                continue
+            loaded[reference.id] = (self.settled(reference, manifest), manifest)
 
         for _, manifest in loaded.values():
             for dependency, version in manifest.dependencies.items():
@@ -71,6 +81,24 @@ class PluginResolver:
             lines = "\n".join(f"  {line}" for problem in problems for line in problem.splitlines())
             raise InvalidManifestError(f"The plugins of `{self.app.origin}` have these problems:\n{lines}", origin=self.app.origin)
         return PluginResolver.ordered(loaded)
+
+    def settled(self, reference: PluginReference, manifest: PluginManifest) -> PluginReference:
+        """Returns the entry of a plugin with the values of the variables that its parameters and settings name, in the types that `plugin.json` gives them, where a secret parameter keeps its text and never shows its value."""
+        parameters = {}
+        for name, value in reference.parameters.items():
+            parameter = manifest.parameters.get(name)
+            known = value if name in manifest.secrets else self.app.values.fill(Frozen.thaw(value))
+            parameters[name] = known if parameter is None else PluginParameter.typed(known, parameter.type)
+        settings = Frozen.thaw(reference.settings)
+        if settings is not None and manifest.settings is not None:
+            settings = EnvironmentValues.typed(settings, PluginSettings.validator(manifest))
+        return dataclasses.replace(reference, parameters=Frozen.freeze(parameters), settings=Frozen.freeze(settings))
+
+    @staticmethod
+    def packaged(app: AppManifest, loaded: Sequence[tuple[PluginReference, PluginManifest]]) -> AppManifest:
+        """Returns the app with the entries of its loaded plugins, whose document holds no secret, as the package carries it."""
+        entries = {reference.id: reference for reference, _ in loaded}
+        return app.settled([entries[plugin.id] for plugin in app.plugins], {manifest.id: manifest.secrets for _, manifest in loaded})
 
     @staticmethod
     def ordered(loaded: Mapping[str, tuple[PluginReference, PluginManifest]]) -> tuple[tuple[PluginReference, PluginManifest], ...]:
@@ -152,14 +180,22 @@ class PluginResolver:
         ]
         values: dict[str, object] = {}
         for name, parameter in manifest.parameters.items():
-            if parameter.secret and name in reference.parameters:
-                problems.append(
-                    f'The key "{key}.{name}" gives the secret parameter "{name}", whose value comes from the environment variable "{parameter.environment}" alone. Remove it from `{self.app.origin}`.'
-                )
+            if not parameter.applies_to(platform):
                 continue
-            if parameter.secret or not parameter.applies_to(platform):
+            value = parameter.given(reference.parameters)
+            if parameter.secret:
+                if value is None and parameter.required:
+                    problems.append(
+                        f'The key "{key}.{name}" needs a value to build for "{platform}". Write "$ENV{{NAME}}" there with the name of the environment variable that holds the secret. {parameter.description}'
+                    )
                 continue
-            value = reference.parameters.get(name, parameter.default if parameter.has_default else None)
+            own = name in reference.parameters
+            if not own and isinstance(value, EnvironmentValues.Pending) and not parameter.required:
+                continue
+            missing = self.app.values.problems(value, ("plugins", manifest.id, "parameters", name)) if own else manifest.values.problems(value, ("parameters", name, "default"))
+            if missing:
+                problems += missing
+                continue
             if value is None or (value == "" and parameter.required):
                 if parameter.required:
                     problems.append(f'The key "{key}.{name}" needs a value to build for "{platform}". {parameter.description}')
@@ -182,8 +218,12 @@ class PluginResolver:
         return kind
 
     def contribution(self, contribution: Contribution, kind: ContributionType, values: Mapping[str, object], manifest: PluginManifest, platform: str, problems: list[str]) -> Contribution:
-        fields = ParameterSubstitution.apply(contribution.fields, values)
+        missing = manifest.values.problems(contribution.fields, ("contributions", manifest.contributions.index(contribution)))
+        if missing:
+            problems += missing
+            return contribution
         validator = self.validators.setdefault(kind.name, SchemaValidator(kind.schema))
+        fields = Frozen.freeze(EnvironmentValues.typed(Frozen.thaw(ParameterSubstitution.apply(contribution.fields, values, manifest.values)), validator))
         for problem in validator.problems(Frozen.thaw(fields)):
             problems.append(f"The contribution at `{contribution.origin}` has a problem: {problem}")
         return Contribution(contribution.type, (platform,), fields, manifest.id, contribution.origin, contribution.folder, None)

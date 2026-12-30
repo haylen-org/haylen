@@ -72,7 +72,7 @@ class ToolTasks:
         for name, parameter in extension.plugin.manifest.parameters.items():
             if not parameter.secret:
                 continue
-            value = parameter.secret_value(name, extension.plugin.id, self.context.environment)
+            value = parameter.secret_value(extension.plugin.id, extension.plugin.reference.parameters, self.context.environment)
             if value is not None:
                 found[name] = value
         return found

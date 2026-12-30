@@ -70,7 +70,7 @@ else:
         app = fixture.app({"plugins": {"tiles": {"parameters": {"style": "dark"}}}})
         parameters = {
             "style": {"type": "string", "description": "The style."},
-            "token": {"type": "string", "description": "The token of the store.", "secret": True, "environment": "TILES_TOKEN", "required": True},
+            "token": {"type": "string", "description": "The token of the store.", "secret": True, "default": "$ENV{TILES_TOKEN}", "required": True},
         }
         FakeExtension.add(fixture, app, "tiles", {"kinds": ["command"], "commands": ["tiles"], **(bound or {})}, ToolTasksTest.SCRIPT, parameters)
         product = fixture.resolve(app)

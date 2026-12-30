@@ -28,19 +28,24 @@ class PluginSettings:
                     problems.append(f'The key "plugins.{plugin.id}.settings" gives settings to the plugin "{plugin.id}", which reads none. Remove the key.')
                 continue
 
-            origin = Repository.shown(plugin.folder / PluginManifest.FILE)
-            try:
-                SchemaValidator(plugin.settings)
-            except SchemaError as error:
-                place = ".".join(str(part) for part in ("settings", *error.path))
-                raise InvalidManifestError(f'The settings of `{origin}` are no valid JSON Schema of the draft 2020-12 at "{place}". Fix the schema.', origin=origin) from None
-
+            PluginSettings.validator(plugin)
             # An app that gives none is checked as one that gives an empty object, so a setting that the plugin requires is never missing in silence.
             checked = SchemaValidator({"type": "object", "properties": {"plugins": {"type": "object", "properties": {plugin.id: {"type": "object", "properties": {"settings": plugin.settings}}}}}})
             problems += checked.problems({"plugins": {plugin.id: {"settings": Frozen.thaw(settings or {})}}})
         if problems:
             lines = "\n".join(f"  {problem}" for problem in problems)
             raise InvalidManifestError(f"The file `{app.origin}` has these problems:\n{lines}", origin=app.origin)
+
+    @staticmethod
+    def validator(plugin: PluginManifest) -> SchemaValidator:
+        """The validator of the settings of a plugin that has a schema of them."""
+        assert plugin.settings is not None
+        origin = Repository.shown(plugin.folder / PluginManifest.FILE)
+        try:
+            return SchemaValidator(plugin.settings)
+        except SchemaError as error:
+            place = ".".join(str(part) for part in ("settings", *error.path))
+            raise InvalidManifestError(f'The settings of `{origin}` are no valid JSON Schema of the draft 2020-12 at "{place}". Fix the schema.', origin=origin) from None
 
     @staticmethod
     def names(plugin: PluginManifest) -> frozenset[str]:

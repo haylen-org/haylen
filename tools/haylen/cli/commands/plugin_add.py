@@ -28,7 +28,7 @@ class PluginAddCommand(Command):
         folder = Arguments.app_folder(arguments)
         manifest = AppPlugins(session.context, folder).add(arguments.plugin, arguments.ref, arguments.path, arguments.reference)
         session.terminal.success(f'Added the plugin "{manifest.id}" {manifest.version.text} to `{Repository.shown(folder)}`.')
-        missing = [name for name, parameter in manifest.parameters.items() if parameter.required]
+        missing = [name for name, parameter in manifest.parameters.items() if parameter.required and not parameter.has_default]
         if missing:
             names = ", ".join(f'"{name}"' for name in missing)
             session.terminal.warning(f'Fill in {names} under "plugins.{manifest.id}.parameters" of `{Repository.shown(folder / "haylen.json")}` before the app builds.')

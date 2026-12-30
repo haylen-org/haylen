@@ -41,3 +41,11 @@ class Folders:
                     path.rmdir()
             elif path.relative_to(folder).as_posix() not in files:
                 path.unlink()
+
+    @staticmethod
+    def write_changed(path: Path, text: str) -> None:
+        """Writes a text file only when it changes, so its time tells who watches it when it did."""
+        if path.is_file() and path.read_text(encoding="utf-8") == text:
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")

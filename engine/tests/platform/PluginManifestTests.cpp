@@ -19,7 +19,7 @@ TEST(PluginManifestTest, ReadsWhatTheRuntimeNeeds) {
         "parts": {"lua": {}, "apple": {"platforms": ["ios", "catalyst"], "class": "CameraPlugin"}, "android": {"module": "android"}},
         "dependencies": {"permissions-kit": "1.0", "cloud": "2"},
         "permissions": ["camera"],
-        "parameters": {"usage": {"type": "string", "default": "Scans codes.", "description": "The usage."}, "key": {"type": "string", "required": true, "description": "The key."}},
+        "parameters": {"usage": {"type": "string", "default": "Scans codes.", "description": "The usage."}, "key": {"type": "string", "required": true, "description": "The key."}, "token": {"type": "string", "secret": true, "default": "$ENV{TOKEN}", "description": "The token."}},
         "contributions": [{"type": "apple.framework", "platforms": ["ios", "catalyst"], "name": "AVFoundation.framework"}]
     })"));
     // clang-format on

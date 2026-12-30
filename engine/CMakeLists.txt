@@ -499,6 +499,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/core/EasingRegistry.cpp
   src/core/Engine.cpp
   src/core/EngineHolds.cpp
+  src/core/EnvironmentText.cpp
   src/core/ErrorScreen.cpp
   src/core/ErrorScreensService.cpp
   src/core/EventBus.cpp

@@ -315,6 +315,8 @@ Google Play refuses an upload whose `versionCode` is not higher than the last on
 }
 ```
 
+Continuous integration gives its own number through a [variable of the environment](../reference/haylen-json.md#values-of-the-environment), such as `"build": "$ENV{BUILD_NUMBER}"`, so no job writes into `haylen.json`. The `version` and the `identifier` take one too. A build without the variable stops and names it.
+
 ## Category
 
 An app can name its `category` in `haylen.json`, such as `"game"` or `"utility"`. The stores and the app menus of the systems show the app among the apps of its kind. The key is optional and has no default, since only the app knows what it is and a default would label it wrong. An app without it prepares, builds and runs on every target, and every generated project leaves the category out. The command `haylen app new` writes the category only when `--category` names one.

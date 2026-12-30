@@ -4,7 +4,6 @@ import pytest
 
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
-from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
 from haylen.core.host import Host
 from haylen.extensions.tool_extension import ToolExtension
 from haylen.model.core_contributions import CoreContributions
@@ -42,8 +41,9 @@ class ToolExtensionTest:
             ToolExtension.of(product.primary.plugins, product.primary.contributions)[0].command()
 
     def test_a_secret_parameter_never_takes_a_value_of_the_app_or_reaches_a_contribution(self, tmp_path):
-        secret = {"token": {"type": "string", "description": "The token.", "secret": True, "environment": "TILES_TOKEN"}}
-        with pytest.raises(UnsupportedTargetError, match=re.escape('gives the secret parameter "token", whose value comes from the environment variable "TILES_TOKEN" alone.')):
-            self.resolve(tmp_path / "given", {"python": {"module": "tiles"}}, secret, {"token": "abc"})
+        secret = {"token": {"type": "string", "description": "The token.", "secret": True, "default": "$ENV{TILES_TOKEN}"}}
+        with pytest.raises(InvalidManifestError, match=re.escape('"plugins.tiles.parameters.token" holds the value of the secret parameter "token". Write "$ENV{NAME}" there')) as raised:
+            self.resolve(tmp_path / "given", {"python": {"module": "tiles"}}, secret, {"token": "abc-plain"})
+        assert "abc-plain" not in raised.value.message
         with pytest.raises(InvalidManifestError, match=re.escape('names the secret parameter "token" in "${token}"')):
             self.resolve(tmp_path / "placed", {"python": {"module": "${token}"}}, secret)

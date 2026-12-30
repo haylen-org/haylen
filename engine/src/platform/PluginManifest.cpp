@@ -2,7 +2,9 @@
 
 #include <cstdint>
 #include <stdexcept>
+#include <utility>
 
+#include "core/EnvironmentText.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
@@ -89,8 +91,13 @@ core::Json PluginManifest::readDefaults(const core::Json& manifest, const std::s
             throw std::runtime_error("The parameter \"" + name + "\" of \"" + path + "\" in the package is not an object with its \"type\" and \"description\".");
         }
 
-        if (parameter.contains("default")) {
-            values[name] = parameter.at("default");
+        // The value of a secret parameter never reaches the package, so its default names only the variable that the build reads.
+        const auto secret = parameter.find("secret");
+        const bool isSecret = secret != parameter.end() && secret->is_boolean() && secret->get<bool>();
+        if (parameter.contains("default") && !isSecret) {
+            core::Json value = parameter.at("default");
+            core::EnvironmentText::settle(value, path);
+            values[name] = std::move(value);
         }
     }
 

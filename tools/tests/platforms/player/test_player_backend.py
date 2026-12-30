@@ -85,7 +85,7 @@ class PlayerBackendTest:
         engine = {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}
         parameters = {
             "zoom": {"type": "number", "description": "The zoom of the camera.", "default": 2},
-            "key": {"type": "string", "description": "The key of the client of the service.", "secret": True, "environment": "CAMERA_KIT_KEY", "engine": True},
+            "key": {"type": "string", "description": "The key of the client of the service.", "secret": True, "default": "$ENV{CAMERA_KIT_KEY}", "engine": True},
         }
         fixture.plugin(app, "camera-kit", ["macos", "windows", "linux"], [], {"engine/CMakeLists.txt": ""}, parameters, engine)
         monkeypatch.setitem(fixture.context.environment, "CAMERA_KIT_KEY", "client-key")

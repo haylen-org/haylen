@@ -13,6 +13,7 @@
 
 #include "content/format/Manifest.hpp"
 #include "core/AppIdentifier.hpp"
+#include "core/EnvironmentText.hpp"
 #include "haylen/assets/GroupManifest.hpp"
 #include "haylen/core/Applications.hpp"
 #include "haylen/core/JsonNumber.hpp"
@@ -487,8 +488,14 @@ AppConfig AppConfig::fromPackageKeepingSections(const io::Package& package) {
     return readPackage(package, {}, Sections::Every);
 }
 
+Json AppConfig::readDocument(const io::Package& package) {
+    Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    EnvironmentText::settle(document, io::Path::kAppConfigFile);
+    return document;
+}
+
 AppConfig AppConfig::readPackage(const io::Package& package, std::span<const std::string_view> pluginSections, Sections sections) {
-    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const Json document = readDocument(package);
     AppConfig config = read(document, pluginSections, sections);
 
     // A package without an identifier takes the one of its location, which the tooling gives the same folder too, so no two apps share an identifier or their storage however they run.
@@ -506,7 +513,7 @@ AppConfig AppConfig::readPackage(const io::Package& package, std::span<const std
 }
 
 std::map<std::string, AppConfig::Plugin> AppConfig::readPlugins(const io::Package& package) {
-    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const Json document = readDocument(package);
     const JsonReader file(document, io::Path::kAppConfigFile);
     AppConfig config;
     if (const std::optional<JsonReader> plugins = file.requireObject().find("plugins")) {
@@ -518,7 +525,7 @@ std::map<std::string, AppConfig::Plugin> AppConfig::readPlugins(const io::Packag
 }
 
 AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package) {
-    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const Json document = readDocument(package);
     const JsonReader file(document, io::Path::kAppConfigFile);
     EnginePlugins plugins;
     if (const std::optional<JsonReader> engine = file.requireObject().find("engine")) {
@@ -529,7 +536,7 @@ AppConfig::EnginePlugins AppConfig::readEnginePlugins(const io::Package& package
 }
 
 std::string AppConfig::readKind(const io::Package& package) {
-    const Json document = JsonReader::parse(package.readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
+    const Json document = readDocument(package);
     const JsonReader file(document, io::Path::kAppConfigFile);
     const std::optional<JsonReader> kind = file.requireObject().find("kind");
     return kind ? readKind(*kind) : std::string(Applications::kLua);

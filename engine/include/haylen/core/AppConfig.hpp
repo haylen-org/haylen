@@ -336,6 +336,7 @@ struct AppConfig {
     static void readIdentity(const JsonReader& file, AppConfig& config);
     [[nodiscard]] static bool isVersion(std::string_view text);
     [[nodiscard]] static AppConfig read(const Json& document, std::span<const std::string_view> pluginSections, Sections sections);
+    [[nodiscard]] static Json readDocument(const io::Package& package);
     [[nodiscard]] static AppConfig readPackage(const io::Package& package, std::span<const std::string_view> pluginSections, Sections sections);
     static void readKeys(const JsonReader& file, std::span<const std::string_view> pluginSections, Sections sections, AppConfig& config);
     static void readPlugins(const JsonReader& section, AppConfig& config);

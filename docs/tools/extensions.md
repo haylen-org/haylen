@@ -115,12 +115,12 @@ A plugin whose SDK reads a variable of the environment while the app is develope
 
 ## Secret parameters
 
-A parameter with `secret` set to `true` holds a secret, such as the token of a service that receives symbols. Its value comes only from the environment variable that its `environment` names, and it reaches the `secrets` of the `start` of the extensions of the plugin, and the engine part of the plugin only when its `engine` is `true`, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) describe. It never reaches a package, the list of plugins of a product or the Lua API of the plugin: `haylen.json` cannot give it, a contribution cannot name it in a placeholder, and the terminal and the log of the command show it masked wherever the extension writes it, also in the result of a command or a report, and each line of a secret of several lines, such as a private key, on its own when it has at least 8 characters.
+A parameter with `secret` set to `true` holds a secret, such as the token of a service that receives symbols. Its value comes only from an environment variable, which its `default` names as `$ENV{NAME}` and which an app replaces with a variable of its own in `haylen.json`, and it reaches the `secrets` of the `start` of the extensions of the plugin, and the engine part of the plugin only when its `engine` is `true`, as [the parameters of an engine part](../platform/plugins.md#the-parameters-of-an-engine-part) describe. It never reaches a package, the list of plugins of a product or the Lua API of the plugin: `haylen.json` names only the variable, a contribution cannot name it in a placeholder, and the terminal and the log of the command show it masked wherever the extension writes it, also in the result of a command or a report, and each line of a secret of several lines, such as a private key, on its own when it has at least 8 characters.
 
 ```json
 {
     "parameters": {
-        "uploadToken": {"type": "string", "description": "The token of the service of crash reports.", "secret": true, "environment": "CRASHES_UPLOAD_TOKEN", "required": true}
+        "uploadToken": {"type": "string", "description": "The token of the service of crash reports.", "secret": true, "required": true, "default": "$ENV{CRASHES_UPLOAD_TOKEN}"}
     }
 }
 ```

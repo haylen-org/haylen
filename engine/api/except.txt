@@ -7,3 +7,5 @@ haylen::ui::PointerState::Press::dragOffset field math::Vec2	The input of the en
 haylen::ui::PointerState::Press::dragOffset field math::Vec2 default { }	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
 haylen::ui::PointerState::setDragOffset(math::Vec2) -> void	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
 haylen::ui::VelocityTracker::findDragOffset(double) -> math::Vec2 const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
+plugin.json parameters.*.environment	Every text of haylen.json and plugin.json names a variable as $ENV{NAME}, so a secret names its own in its default and an app picks another one.
+plugin.json parameters.*.environment type string	Every text of haylen.json and plugin.json names a variable as $ENV{NAME}, so a secret names its own in its default and an app picks another one.

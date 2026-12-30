@@ -34,7 +34,7 @@ class PluginManifestTest:
 
     def test_only_a_secret_parameter_reaches_the_engine_part_through_its_environment(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
-        key = {"type": "string", "secret": True, "environment": "CAMERA_KEY", "engine": True, "description": "The key of the client."}
+        key = {"type": "string", "secret": True, "default": "$ENV{CAMERA_KEY}", "engine": True, "description": "The key of the client."}
         folder = fixture.plugin(tmp_path, "camera", {"parameters": {"key": key}})
 
         assert PluginManifest.load(folder).parameters["key"].engine
@@ -82,7 +82,7 @@ class PluginManifestTest:
                 "platforms": ["fake", "web"],
                 "parameters": {
                     "size": {"type": "integer", "default": 1, "description": "A size."},
-                    "token": {"type": "string", "secret": True, "environment": "CAMERA_TOKEN", "description": "A token."},
+                    "token": {"type": "string", "secret": True, "default": "$ENV{CAMERA_TOKEN}", "description": "A token."},
                     "page": {"type": "string", "platforms": ["web"], "description": "A page."},
                 },
                 "contributions": [
@@ -119,7 +119,7 @@ class PluginManifestTest:
         parameters = {
             "category": {"type": "string", "default": "navigation", "description": "A category."},
             "cluster": {"type": "boolean", "description": "A cluster."},
-            "token": {"type": "string", "secret": True, "environment": "CAMERA_TOKEN", "description": "A token."},
+            "token": {"type": "string", "secret": True, "default": "$ENV{CAMERA_TOKEN}", "description": "A token."},
         }
         both = {"all": [{"parameter": "category", "equals": "navigation"}, {"parameter": "cluster", "equals": True}]}
         either = {"any": [{"parameter": "category", "in": ["poi", "weather"]}, {"parameter": "cluster"}]}

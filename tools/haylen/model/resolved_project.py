@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from haylen.core.environment_values import EnvironmentValues
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.frozen import Frozen
 from haylen.core.repository import Repository
@@ -39,6 +40,27 @@ class ResolvedProject:
     built_in_plugins: tuple[BuiltInPlugins.Plugin, ...]
     permissions: Mapping[str, str]
     minimum_system_version: ResolvedValue
+
+    def readings(self) -> tuple[EnvironmentValues.Reading, ...]:
+        """The environment variables that `haylen.json` and the `plugin.json` of the plugins read for this target, in the order of the files, without those of other platforms and of defaults that the app overrides."""
+        plugins = {plugin.id: plugin for plugin in self.plugins}
+        read = []
+        for reading in self.app.readings:
+            path = reading.path
+            if path[0] == "platforms" and path[1] not in self.settings:
+                continue
+            parameter = plugins[path[1]].manifest.parameters.get(path[3]) if AppManifest.is_parameter(path) and path[1] in plugins else None
+            if parameter is None or parameter.applies_to(self.platform):
+                read.append(reading)
+        for plugin in self.plugins:
+            for reading in plugin.manifest.readings:
+                section, name = reading.path[0], reading.path[1] if len(reading.path) > 1 else None
+                if section == "parameters" and (name in plugin.reference.parameters or not plugin.manifest.parameters[name].applies_to(self.platform)):
+                    continue
+                if section == "contributions" and not plugin.manifest.contributions[name].applies_to(self.platform):
+                    continue
+                read.append(reading)
+        return tuple(read)
 
     def of_type(self, name: str) -> tuple[MergedContribution, ...]:
         """Returns the merged contributions of a type, in the order their first owner gave them."""
@@ -92,4 +114,5 @@ class ResolvedProject:
             ],
             "builtInPlugins": [plugin.id for plugin in self.built_in_plugins],
             "permissions": dict(self.permissions),
+            "environment": [reading.describe() for reading in self.readings()],
         }
