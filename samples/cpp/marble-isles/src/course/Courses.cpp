@@ -51,9 +51,9 @@ void Courses::preload(haylen::core::SceneLoad& load, std::size_t index) {
 
 void Courses::preload(std::size_t index, std::function<void()> ready, haylen::core::Lifetime owner) const {
     // clang-format off
-    app->getAssets().preload(CourseList::kNames.at(index), {}, [ready = std::move(ready)](const std::vector<std::string>& failures) {
+    app->getAssets().preload(CourseList::kNames.at(index), {}, [ready = std::move(ready)](const std::vector<haylen::assets::Manager::GroupFailure>& failures) {
         if (!failures.empty()) {
-            throw std::runtime_error(failures.front());
+            throw std::runtime_error(failures.front().describe());
         }
 
         ready();
