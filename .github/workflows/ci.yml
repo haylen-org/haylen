@@ -60,6 +60,8 @@ env:
   VARN_PACKAGE_CACHE: ${{ github.workspace }}/.cache/packages
   # Mesa lavapipe for Vulkan with its validation layers, and Mesa llvmpipe for OpenGL through EGL, which draw the GPU tests of Linux without a GPU, and Xvfb, the X server without a screen whose windows the tests of the surfaces beyond the window draw into.
   MESA_PACKAGES: mesa-vulkan-drivers libvulkan1 vulkan-validationlayers libegl-mesa0 libgl1-mesa-dri xvfb
+  # What decodes the videos of the tests on Linux.
+  VIDEO_PACKAGES: gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
 
 # The jobs that others wait for come first, so they take the runners first when a run has more jobs than runners.
 jobs:
@@ -174,7 +176,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
-          packages: ${{ env.MESA_PACKAGES }} sway gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+          packages: ${{ env.MESA_PACKAGES }} sway ${{ env.VIDEO_PACKAGES }}
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Take the programs
@@ -606,7 +608,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
-          packages: sway
+          packages: sway ${{ matrix.sanitizer == 'thread' && env.VIDEO_PACKAGES || '' }}
       - name: Start a Wayland compositor
         uses: ./.github/actions/wayland-compositor
       - name: Take the programs
