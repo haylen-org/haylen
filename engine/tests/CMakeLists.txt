@@ -403,6 +403,7 @@ set(HAYLEN_TEST_SOURCES
   audio/OggPageIndexTests.cpp
   audio/OpusStreamTests.cpp
   audio/OutputRestTests.cpp
+  audio/OutputWatchTests.cpp
   audio/PulledOutputTests.cpp
   audio/RemoteSoundTests.cpp
   audio/SoundEffectsServiceTests.cpp

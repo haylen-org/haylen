@@ -373,6 +373,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/Limiter.cpp
   src/audio/Mixer.cpp
   src/audio/OutputThread.cpp
+  src/audio/OutputWatch.cpp
   src/audio/MixerService.cpp
   src/audio/MixerState.cpp
   src/audio/MixerValues.cpp
