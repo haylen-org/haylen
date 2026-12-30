@@ -13,14 +13,13 @@ import dev.haylen.plugin.HaylenViewRequest
 import kotlin.math.abs
 import org.json.JSONObject
 
-// The view `rows` of the demo, a long list in a `RecyclerView`, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
+// The view `rows` of the demo, a long list in a `RecyclerView`, which shows only in the `layered` mode. It has no ground of its own, so what the GUI draws behind it shows through, and it takes the color of its text from the parameter `textColor`. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
 class NativeDemoRowsView private constructor(private val request: HaylenViewRequest) : HaylenView {
     private val list = RecyclerView(request.context())
 
     init {
-        list.setBackgroundColor(Color.WHITE)
         list.layoutManager = LinearLayoutManager(request.context())
-        list.adapter = Rows()
+        list.adapter = Rows(Color.parseColor(request.params().optString("textColor", "#FF000000")))
         list.addOnScrollListener(Listener(request))
     }
 
@@ -28,7 +27,7 @@ class NativeDemoRowsView private constructor(private val request: HaylenViewRequ
 
     private class Row(val label: TextView) : RecyclerView.ViewHolder(label)
 
-    private class Rows : RecyclerView.Adapter<Row>() {
+    private class Rows(private val textColor: Int) : RecyclerView.Adapter<Row>() {
         override fun getItemCount(): Int = ROWS
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Row = Row(label(parent.context))
@@ -41,7 +40,7 @@ class NativeDemoRowsView private constructor(private val request: HaylenViewRequ
             val label = TextView(context)
             val padding = (12 * context.resources.displayMetrics.density).toInt()
             label.setPadding(padding, padding, padding, padding)
-            label.setTextColor(Color.BLACK)
+            label.setTextColor(textColor)
             label.textSize = 16f
             label.layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT)
             return label
