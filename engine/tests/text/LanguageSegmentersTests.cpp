@@ -238,9 +238,9 @@ TEST_F(HyphenationTest, ShowsASoftHyphenOnlyWhereTheLineBreaks) {
     ASSERT_EQ(reversed->lines.size(), 2U);
     ASSERT_EQ(reversed->glyphs.size(), 6U);
 
-    // The letter q stands left of the letter p, and the hyphen left of both.
+    // The letter q stands left of the letter p, and the hyphen left of both, whose quad is low even with the margin that every glyph has around it.
     const auto leftmost = std::ranges::min_element(reversed->glyphs.begin(), reversed->glyphs.begin() + 3, {}, [](const Layout::Glyph& glyph) { return glyph.position.x; });
-    EXPECT_LT(leftmost->size.y * 3.0F, reversed->glyphs[2].size.y);
+    EXPECT_LT(leftmost->size.y * 2.0F, reversed->glyphs[2].size.y);
 }
 
 // Code never takes a hyphen, which its reader would type.

@@ -4,12 +4,18 @@
 #include <string.h>
 
 #include "haylen/contract/c/HaylenContractVersion.h"
+#include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenText.h"
 
-// What the plugin keeps for one engine, which its definition points to: the segmenters of the text and its own.
+// The services that the plugin requires.
+enum { HYPHENS_REQUIREMENTS = 2 };
+
+// What the plugin keeps for one engine, which its definition points to: the services that it requires, the owner of its segmenter and the segmenter.
 typedef struct HyphensState {
-    HaylenServiceRequirement requirements[1];
+    HaylenServiceRequirement requirements[HYPHENS_REQUIREMENTS];
+    HaylenObject lifetimes;
     HaylenObject segmenters;
+    HaylenOwner owner;
     HaylenHandle added;
 } HyphensState;
 
@@ -59,15 +65,22 @@ static HaylenResult hyphensStart(void* self, const HaylenKernel* kernel, HaylenE
     static const HaylenTextLanguageSegmenterTable table = {.segmentLines = hyphensSegmentLines};
     HyphensState* state = (HyphensState*)self;
     const HaylenObject segmenter = {&table, state};
+    const HaylenCoreLifetimesTable* lifetimes = (const HaylenCoreLifetimesTable*)state->lifetimes.table;
+    HaylenCoreLifetimesOptions owner;
+    HaylenResult result = HAYLEN_RESULT_OK;
     (void)kernel;
-    return ((const HaylenTextLanguageSegmentersTable*)state->segmenters.table)->add(state->segmenters.self, segmenter, 0, &state->added, error);
+
+    memset(&owner, 0, sizeof owner);
+    owner.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
+    result = lifetimes->create(state->lifetimes.self, &owner, &state->owner, error);
+    return result != HAYLEN_RESULT_OK ? result : ((const HaylenTextLanguageSegmentersTable*)state->segmenters.table)->add(state->segmenters.self, segmenter, state->owner, &state->added, error);
 }
 
 static void hyphensStop(void* self) {
     HyphensState* state = (HyphensState*)self;
-    if (state->added != 0) {
-        ((const HaylenTextLanguageSegmentersTable*)state->segmenters.table)->remove(state->segmenters.self, state->added, NULL);
-        state->added = 0;
+    if (state->owner != 0) {
+        ((const HaylenCoreLifetimesTable*)state->lifetimes.table)->end(state->lifetimes.self, state->owner);
+        state->owner = 0;
     }
 }
 
@@ -83,8 +96,10 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_hyphens(const HaylenKernel* ke
         return HAYLEN_RESULT_OUT_OF_MEMORY;
     }
 
-    state->requirements[0].service = hyphensText(HAYLEN_TEXT_LANGUAGE_SEGMENTERS_SERVICE);
-    state->requirements[0].resolved = &state->segmenters;
+    state->requirements[0].service = hyphensText(HAYLEN_CORE_LIFETIMES_SERVICE);
+    state->requirements[0].resolved = &state->lifetimes;
+    state->requirements[1].service = hyphensText(HAYLEN_TEXT_LANGUAGE_SEGMENTERS_SERVICE);
+    state->requirements[1].resolved = &state->segmenters;
 
     memset(definition, 0, sizeof *definition);
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -93,7 +108,7 @@ HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_c_hyphens(const HaylenKernel* ke
     definition->name = hyphensText("Hyphens of C");
     definition->version = hyphensText("1.0.0");
     definition->requirements = state->requirements;
-    definition->requirementCount = 1;
+    definition->requirementCount = HYPHENS_REQUIREMENTS;
     definition->self = state;
     definition->start = hyphensStart;
     definition->stop = hyphensStop;

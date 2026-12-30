@@ -107,7 +107,7 @@ TEST_F(TextTest, HyphenatesWordsByTheRulesOfAScript) {
             return at ~= nil
         end}, {owner = owner}))");
     // clang-format on
-    EXPECT_EQ(lua("local room = font:layout('wxy-', {size = 32}).size.x + 1 local layout = font:layout('wxyzw', {size = 32, maxWidth = room}) return layout.lineCount .. ' ' .. #layout.quads .. ' ' .. layout.characterCount .. ' ' .. #font:layout('wxyzw', {size = 32}).quads"), "2 6 5 5");
+    EXPECT_EQ(lua("local room = font:layout('wxy-', {size = 32}).size.x + 1 local style = {size = 32, maxWidth = room} local layout = font:layout('wxyzw', style) return layout.lineCount .. ' ' .. #layout.quads .. ' ' .. text.layout(font, 'wxyzw', style).characterCount .. ' ' .. #font:layout('wxyzw', {size = 32}).quads"), "2 6 5 5");
 }
 
 // Text with the style option `code`, or rich text with the option of the same name, breaks only between the tokens of its code, so a string that fits on a line stays whole.
