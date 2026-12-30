@@ -27727,6 +27727,7 @@ O app de macOS do projeto de testes não monta sem um perfil de provisionamento,
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
+- **Progress:** Medido na imagem da tela, com as duas listas arrastadas juntas. No iPhone 13 e no iPad 6 a nossa lista fica um quadro atrás do dedo depois de um quadro atrasado, e zero com o conserto do KB-994. Ela começa a andar até três quadros depois e fica parada doze pontos de cada lado do lugar em que o dedo desceu. No Moto ela fica dois quadros atrás quando o dedo muda de direção. O começo e a parada têm o conserto escrito, em teste. Faltam os passos iguais e a fila de imagens do Android.
 - **Parent:** [KB-871](#kb-871)
 
 #### Description
@@ -27838,6 +27839,7 @@ Uma rodada só, num commit só, no lugar das conferências de cada card. Ela rod
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 3
+- **Progress:** Visto no iPhone 13, oito vezes em oito: quando a página abre, a lista nativa aparece inteira no primeiro quadro, enquanto o resto da tela ainda surge, e quando a página sai ela fica inteira e some de uma vez. O esmaecer da troca de cena não chega à vista nativa. O conserto fica na engine, no lugar em que toda vista nativa recebe a posição e a opacidade.
 - **Parent:** [KB-871](#kb-871)
 
 #### Description
@@ -27846,7 +27848,7 @@ Relato do dono na página GUI-057: o fundo da lista do sistema pisca entre o bra
 
 #### Acceptance criteria
 
-- [ ] A causa está no card, com a imagem do quadro em que o fundo some.
+- [x] A causa está no card, com a imagem do quadro em que o fundo some.
 - [ ] O fundo da lista nativa fica igual em todo quadro, parada e rolando, no Android e na Apple.
 - [ ] Um teste falha sem o conserto.
 
