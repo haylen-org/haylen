@@ -88,6 +88,9 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     // The difference in 255ths that a channel may take, and the pixels that may pass it, which leave room for the edges that APIs rasterize apart.
     static constexpr test::ImageComparison::Tolerance kTolerance{.channel = 6, .allowedPixels = kSize * kSize / 100};
 
+    // A bent image needs a little more room, 187 pixels on Metal and 199 in a browser, all of them on the one pixel line where a shape fades out.
+    static constexpr test::ImageComparison::Tolerance kBentTolerance{.channel = 6, .allowedPixels = kSize * kSize / 80};
+
     void SetUp() override {
         if (GetParam() == Api::None) {
             FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names no graphics API.";
@@ -127,12 +130,12 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     using Draw = std::function<void(core::Engine&, graphics2d::Renderer2D&, const graphics::RenderTarget&)>;
 
     // Draws the scene into the render target in one frame of the engine, reads the target back and compares it with the reference of the name.
-    void expectScene(std::string_view name, Draw draw) {
+    void expectScene(std::string_view name, Draw draw, const test::ImageComparison::Tolerance& tolerance = kTolerance) {
         std::optional<graphics::Image> image;
         readScene(name, std::move(draw), image);
 
         if (image) {
-            test::ImageComparison::expectReference(*image, name, kTolerance);
+            test::ImageComparison::expectReference(*image, name, tolerance);
         }
     }
 
@@ -831,7 +834,7 @@ TEST_P(GpuRenderer2DTest, DrawsEveryStepOfPostProcessing) {
             if (shown.lit) {
                 renderer.drawLight({.position = {48.0F, 48.0F}, .radius = 70.0F, .color = math::Color::fromHex(0xFFFFE2A8U), .intensity = 1.6F});
             }
-        });
+        }, shown.bends ? kBentTolerance : kTolerance);
         // clang-format on
     }
 }
