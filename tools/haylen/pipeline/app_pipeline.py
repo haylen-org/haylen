@@ -178,7 +178,7 @@ class AppPipeline:
         backend = self.backend(prepared.product, Operation.BUILD)
         self.context.terminal.step(f'Building "{prepared.product.app.name}" for "{prepared.product.target_name}"')
         product = backend.build(prepared)
-        ToolSteps(self.context, prepared.product).build(product.path)
+        ToolSteps(self.context, prepared.product).build(product)
         ProductRecord.save(product)
         return product
 

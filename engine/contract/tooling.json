@@ -176,7 +176,10 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["product"],
-        "properties": {"product": {"type": "string", "description": "The absolute path of the built product, such as the app bundle or the folder of the executable."}}
+        "properties": {
+          "product": {"type": "string", "description": "The absolute path of the built product, such as the app bundle or the folder of the files that a Windows or Linux app installs."},
+          "executable": {"type": "string", "description": "The absolute path of the executable of a Windows or Linux app or of a dedicated server, whose folder takes the libraries that the app loads from beside it. The builds of the other platforms leave it out."}
+        }
       },
       "result": {"type": "object"}
     },

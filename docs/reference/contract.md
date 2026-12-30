@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 617 of the contract.
+The engine follows version 618 of the contract.
 
 ## The context ai
 
@@ -24263,7 +24263,8 @@ The request:
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `product` | `string` | Yes | The absolute path of the built product, such as the app bundle or the folder of the executable. |
+| `product` | `string` | Yes | The absolute path of the built product, such as the app bundle or the folder of the files that a Windows or Linux app installs. |
+| `executable` | `string` | No | The absolute path of the executable of a Windows or Linux app or of a dedicated server, whose folder takes the libraries that the app loads from beside it. The builds of the other platforms leave it out. |
 
 The result:
 

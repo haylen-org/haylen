@@ -85,7 +85,7 @@ Each kind runs at one step of the pipeline of an app, for the target and the con
 | `compiler` | Every preparation and every save in a development run | Compiles a source file into the files that the app loads, as an importer does. |
 | `assetProcessor` | Every preparation and every save in a development run | Processes an asset of the package, such as one it compresses, which the package carries in place of the asset. |
 | `preparationStep` | Every preparation whose inputs changed | Changes the generated project, before the `afterPrepare` scripts of the app. |
-| `buildStep` | Every build | Works on the built product before the build verifies it. |
+| `buildStep` | Every build | Works on the built product before the build verifies it, such as one that puts a library beside the `executable` of a Windows or Linux app. |
 | `packageStep` | `haylen app package` | Works on the product before it is packaged, such as one that writes the catalog of the integrity of the files of the app. |
 | `packageFormat` | `haylen app package --format <format>` | Packages the product in a format of the plugin. |
 | `symbolProcessor` | Every Release build that verified | Receives the folder `symbols/` of the product, such as to upload it to a service of crash reports. |
