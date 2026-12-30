@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `08b159390c307a92896ca26c12cf319d7c332b80438d25852205b0bb0d4f38f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a47a512ae0853edb8a625addc25830ac352df05b90b38ccc0d17f715c9b74d83`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -703,6 +703,10 @@ typedef struct HaylenUiComponentKindsDescription {
     bool focusable;
     bool replaces;
     HaylenObject control;
+    const HaylenString* events;
+    size_t eventsCount;
+    const HaylenString* playerProperties;
+    size_t playerPropertiesCount;
 } HaylenUiComponentKindsDescription;
 
 // The id of the type of `HaylenUiComponentKindsDescription`, the hash of `haylen.ui.ComponentKinds.Description`.
@@ -1163,6 +1167,9 @@ typedef struct HaylenUiComponentKindsTable {
     HaylenResult (*add)(void* self, HaylenString kind, const HaylenUiComponentKindsDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
     // Removes a kind.
     HaylenResult (*remove)(void* self, HaylenHandle component, HaylenError* error);
+    // Reports an event of a node of a kind that a plugin added, such as the `change` of a knob that the person turned, which the app hears as it hears the events of the built-in kinds: the handlers of scripts, `ui.on` and the listeners of `haylen.ui.Guis`. The events arrive at the next update. The node writes the properties of `playerProperties` into the fields that it binds first, and it lays out and paints again, since its kind changed it. The kind calls it while it hears an input as well as at any other time, and a node inside a collection cell reports the event as one of the collection. Fails with `notFound` for an object of no node and with `invalid` for an event that the kind does not name, for a field that every event has, such as `name`, and for a node that belongs to no GUI or whose cell shows no item now.
+    // The pointer may be null. A call then does nothing.
+    HaylenResult (*emit)(void* self, HaylenInstance node, HaylenString event, HaylenVariant value, HaylenError* error);
 } HaylenUiComponentKindsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiFilePreviewsTable`.

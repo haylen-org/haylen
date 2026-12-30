@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `041b92877763e91b4e80e16b1457cc943bf36ff6c6cd65180ff4adcdb6887c67`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `78105ce868c8a304b50d6664723db21cf653282e9408f983bffcfb65111e2029`.
 #pragma once
 
 #include <functional>
@@ -15,6 +15,7 @@ class FakeUiComponentKinds final : public haylen::ui::ComponentKindsProvider {
     struct Answers {
         std::function<HaylenHandle(std::string_view kind, const haylen::ui::ComponentKindsClient::Description& description, haylen::ui::ComponentKindClient component, HaylenOwner owner)> add;
         std::function<void(HaylenHandle component)> remove;
+        std::function<void(HaylenInstance node, std::string_view event, const haylen::core::Variant& value)> emit;
     };
 
     Answers answers;
@@ -33,6 +34,15 @@ class FakeUiComponentKinds final : public haylen::ui::ComponentKindsProvider {
         if (answers.remove) {
             answers.remove(component);
         }
+    }
+
+    void emit(HaylenInstance node, std::string_view event, const haylen::core::Variant& value) override {
+        calls.emplace_back("emit");
+        if (answers.emit) {
+            answers.emit(node, event, value);
+            return;
+        }
+        haylen::ui::ComponentKindsProvider::emit(node, event, value);
     }
 };
 

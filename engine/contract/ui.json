@@ -5149,6 +5149,33 @@
               "documentation": "The handle of the kind."
             }
           ]
+        },
+        {
+          "name": "emit",
+          "optional": {"answers": null},
+          "documentation": "Reports an event of a node of a kind that a plugin added, such as the `change` of a knob that the person turned, which the app hears as it hears the events of the built-in kinds: the handlers of scripts, `ui.on` and the listeners of `haylen.ui.Guis`. The events arrive at the next update. The node writes the properties of `playerProperties` into the fields that it binds first, and it lays out and paints again, since its kind changed it. The kind calls it while it hears an input as well as at any other time, and a node inside a collection cell reports the event as one of the collection. Fails with `notFound` for an object of no node and with `invalid` for an event that the kind does not name, for a field that every event has, such as `name`, and for a node that belongs to no GUI or whose cell shows no item now.",
+          "thread": "frame",
+          "errors": [
+            "notFound",
+            "invalid"
+          ],
+          "parameters": [
+            {
+              "name": "node",
+              "type": "instance",
+              "documentation": "The object of the node, which `create` of the kind made."
+            },
+            {
+              "name": "event",
+              "type": "string",
+              "documentation": "The name of the event, one of the `events` of the description of the kind."
+            },
+            {
+              "name": "value",
+              "type": "variant",
+              "documentation": "What the event tells, a map of its fields, such as the `value` of a knob, or null for an event without any."
+            }
+          ]
         }
       ],
       "structs": [
@@ -5196,6 +5223,18 @@
               "type": "object<ComponentControl>",
               "optional": true,
               "documentation": "What makes the nodes a control, or none for nodes that only lay out and paint."
+            },
+            {
+              "name": "events",
+              "type": "list<string>",
+              "zero": "With none, the nodes report only the events of every node, such as `press`.",
+              "documentation": "The names in `camelCase` of the events that the nodes report with `emit`, such as `change`, which a script hears with the handler `onChange`. An event of every node, such as `press`, is no event of a kind."
+            },
+            {
+              "name": "playerProperties",
+              "type": "list<string>",
+              "zero": "With none, an event writes no property of a node back.",
+              "documentation": "The names of the properties that the person changes by using a node, such as the `value` of a knob, which the fields that the node binds and the item of its cell take as the node reports an event."
             }
           ]
         }

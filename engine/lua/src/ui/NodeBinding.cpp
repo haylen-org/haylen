@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/core/SimilarName.hpp"
 #include "haylen/core/Variant.hpp"
@@ -26,7 +27,7 @@ void NodeBinding::push(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui
 }
 
 void NodeBinding::install(lua_State* L) {
-    lua::ClassBuilder<Node>(L).property("kind", &lua::Binding::native<&kind>).property("id", &lua::Binding::native<&id>).function("callAsync", &lua::Binding::native<&callAsync>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).install();
+    lua::ClassBuilder<Node>(L).property("kind", &lua::Binding::native<&kind>).property("id", &lua::Binding::native<&id>).function("callAsync", &lua::Binding::native<&callAsync>).function("emit", &lua::Binding::native<&emit>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).install();
 }
 
 haylen::ui::Component& NodeBinding::checkComponent(lua_State* L) {
@@ -79,6 +80,17 @@ int NodeBinding::kind(lua_State* L) {
 int NodeBinding::id(lua_State* L) {
     lua::Stack::push(L, checkComponent(L).getId());
     return 1;
+}
+
+// Reports an event that the kind of the node names in its `events` with `node:emit(event, fields)`.
+int NodeBinding::emit(lua_State* L) {
+    haylen::core::Variant fields;
+    if (!lua_isnoneornil(L, 3)) {
+        fields = lua::VariantConverter::read(L, 3, haylen::core::Variant::Kind::Map);
+    }
+
+    checkComponent(L).emit(lua::Stack::read<std::string_view>(L, 2), std::move(fields));
+    return 0;
 }
 
 // Calls a method of the plugin of a native view with `node:callAsync(method, params, {owner, cancel, timeout})`, which names the view in `view`, and returns the promise of its result.

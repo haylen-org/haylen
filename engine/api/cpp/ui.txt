@@ -943,6 +943,8 @@ haylen::ui::Component::describeInspection(core::Json &) -> void const
 haylen::ui::Component::draw(Context &) -> void
 haylen::ui::Component::drawChildren(Context &) -> void
 haylen::ui::Component::drawingStopped(Context &) -> void
+haylen::ui::Component::emit(std::string_view, core::Variant) -> void
+haylen::ui::Component::emit(std::string_view, core::Variant) -> void default 2 { }
 haylen::ui::Component::findHeldControl(const Context &) -> std::optional<math::Rect2D> const
 haylen::ui::Component::followPopup(Context &, bool) -> void
 haylen::ui::Component::getAlignment() -> Alignment const
@@ -1033,6 +1035,7 @@ haylen::ui::Component::measureContent(LayoutContext &, const Constraints &) -> m
 haylen::ui::Component::measureLeastWidth(Context &) -> float
 haylen::ui::Component::measureWithin(LayoutContext &, float) -> math::Vec2
 haylen::ui::Component::mountEnded(Context &) -> void
+haylen::ui::Component::nameCell(const Component &, const Component &) -> const NodeEvent::Cell *
 haylen::ui::Component::notePicture(std::string_view, math::Vec2, const core::Failure *) -> void
 haylen::ui::Component::opensMenu() -> bool const
 haylen::ui::Component::operator=(const Component &) -> Component &
@@ -1070,7 +1073,11 @@ haylen::ui::ComponentRegistry::ComponentRegistry(const ComponentRegistry &) -> v
 haylen::ui::ComponentRegistry::ComponentRegistry(core::TypeRegistry &, const assets::Manager &) -> void
 haylen::ui::ComponentRegistry::Kind class
 haylen::ui::ComponentRegistry::Kind::create field std::function<std::unique_ptr<Component> ()>
+haylen::ui::ComponentRegistry::Kind::events field std::vector<std::string>
+haylen::ui::ComponentRegistry::Kind::events field std::vector<std::string> default { }
 haylen::ui::ComponentRegistry::Kind::parts field std::vector<std::string>
+haylen::ui::ComponentRegistry::Kind::playerProperties field std::vector<std::string>
+haylen::ui::ComponentRegistry::Kind::playerProperties field std::vector<std::string> default { }
 haylen::ui::ComponentRegistry::Kind::replaces field bool
 haylen::ui::ComponentRegistry::Kind::replaces field bool default false
 haylen::ui::ComponentRegistry::Kind::shared field std::shared_ptr<RegisteredKind::Shared>
@@ -1949,6 +1956,7 @@ haylen::ui::KindDescriptor::getEvents() -> std::span<const core::TypeDescriptor 
 haylen::ui::KindDescriptor::getFullName() -> const std::string & const
 haylen::ui::KindDescriptor::getKey() -> const std::string & const
 haylen::ui::KindDescriptor::getName() -> const std::string & const
+haylen::ui::KindDescriptor::getNamedEvents() -> std::span<const std::string> const
 haylen::ui::KindDescriptor::getOwnParts() -> std::span<const std::string> const
 haylen::ui::KindDescriptor::getParts() -> std::span<const std::string> const
 haylen::ui::KindDescriptor::getProperties() -> const std::deque<Property> & const
@@ -1965,6 +1973,13 @@ haylen::ui::KindDescriptor::read(PropertyReader &, Component &) -> void const
 haylen::ui::KindDescriptor::write(const Component &) -> core::Json const
 haylen::ui::KindDescriptor::writePlayerValues(const Component &, core::Json &) -> void const
 haylen::ui::KindDescriptor::writeSettings(const Component &) -> core::Json const
+haylen::ui::KindEvent class
+haylen::ui::KindEvent::KindEvent(std::string_view, std::string_view, core::Variant) -> void
+haylen::ui::KindEvent::describe(core::TypeBuilder<KindEvent> &) -> void static
+haylen::ui::KindEvent::forEachField(Visit) -> void const
+haylen::ui::KindEvent::getFields() -> const core::Variant & const
+haylen::ui::KindEvent::getKind() -> const std::string & const
+haylen::ui::KindEvent::getName() -> const std::string & const
 haylen::ui::LanguageProvider class
 haylen::ui::LanguageProvider::Action class
 haylen::ui::LanguageProvider::Action::edits field std::vector<Edit>

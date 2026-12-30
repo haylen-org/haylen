@@ -14,6 +14,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
@@ -293,6 +294,10 @@ void GuiInspector::logEvent(std::string_view kind, const NodeEvent& event) {
     const core::TypeDescriptor& type = event.getType();
     for (const core::TypeDescriptor::Property& property : type.getProperties()) {
         entry.value[property.getName()] = core::VariantJson::toJson(type.read(event.getValue(), property));
+    }
+
+    if (const KindEvent* told = event.as<KindEvent>()) {
+        told->forEachField([&entry](const std::string& name, const core::Variant& value) { entry.value[name] = core::VariantJson::toJson(value); });
     }
 
     if (const NodeEvent::Cell* cell = event.getCell()) {

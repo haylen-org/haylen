@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "haylen/core/TypeDescriptor.hpp"
+#include "haylen/ui/KindEvent.hpp"
 
 namespace haylen::test {
 
@@ -15,6 +16,10 @@ RecordedEvent RecordedEvent::record(const ui::NodeEvent& event) {
         if (!value.is_null()) {
             recorded.value[property.getName()] = std::move(value);
         }
+    }
+
+    if (const ui::KindEvent* told = event.as<ui::KindEvent>()) {
+        told->forEachField([&recorded](const std::string& name, const core::Variant& value) { recorded.value[name] = toJson(value); });
     }
 
     if (const ui::NodeEvent::Cell* cell = event.getCell()) {

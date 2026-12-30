@@ -201,6 +201,7 @@ void Gui::adopt(Component& component) {
     }
 
     component.nodeTable = &nodes;
+    component.guiEvents = &events;
     component.motions = motions.get();
     component.changedNodes = &changedNodes;
     component.relayoutRoots = &relayoutRoots;
@@ -233,6 +234,7 @@ void Gui::release(Component& component) {
     keepPointed(component);
     component.handle = {};
     component.nodeTable = nullptr;
+    component.guiEvents = nullptr;
     component.changedNodes = nullptr;
     component.relayoutRoots = nullptr;
     for (const auto& child : component.getChildren()) {

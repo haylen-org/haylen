@@ -32,6 +32,7 @@ class NodeBinding final {
     static int kind(lua_State* L);
     static int id(lua_State* L);
     static int callAsync(lua_State* L);
+    static int emit(lua_State* L);
 };
 
 } // namespace haylen::lua::ui

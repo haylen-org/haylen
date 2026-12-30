@@ -83,6 +83,8 @@ class KindDescriptor final {
         }
 
       private:
+        friend class KindDescriptor;
+
         std::string name;
         Options options;
         Reader readValue;
@@ -180,6 +182,11 @@ class KindDescriptor final {
         return eventNames;
     }
 
+    // The names of the events that a kind added while the app runs names in its description, which its nodes report with `Component::emit`, each a `KindEvent`.
+    [[nodiscard]] std::span<const std::string> getNamedEvents() const noexcept {
+        return namedEvents;
+    }
+
     // Whether the nodes of the kind report an event of the name, one of the kind or one that every kind shares.
     [[nodiscard]] bool hasEvent(std::string_view event) const noexcept;
 
@@ -207,6 +214,18 @@ class KindDescriptor final {
     template <typename Kind> friend class KindBuilder;
     friend class ComponentRegistry;
 
+    // Takes the events that a kind added while the app runs names, each of the type of `KindEvent`. Throws `std::invalid_argument` for a name that is not letters and digits starting with a lowercase letter, for one given twice and for one of an event that every node reports.
+    void nameEvents(std::vector<std::string> names, const core::TypeDescriptor& eventType);
+
+    // Marks the properties that the person changes by using the node, as `Options::player` describes. Throws `std::invalid_argument` for a name that the kind has no property of and for a read-only property.
+    void markPlayerProperties(std::span<const std::string> names);
+
+    // Takes the events and the marks of the person from the description of the same kind that a hot reload adds again, whose properties are those of the same type.
+    void takeEvents(KindDescriptor& fresh);
+
+    // Whether a name is letters and digits that start with a lowercase letter, as the names of a kind are.
+    [[nodiscard]] static bool isPlainName(std::string_view value) noexcept;
+
     std::string name;
     std::string fullName;
     bool covered = false;
@@ -221,6 +240,7 @@ class KindDescriptor final {
     Theme::KindStyles styles;
     std::vector<const core::TypeDescriptor*> events;
     std::vector<std::string_view> eventNames;
+    std::vector<std::string> namedEvents;
     std::unique_ptr<ThemeUse> themeUse = std::make_unique<ThemeUse>();
     std::uint64_t reload = 0;
 };

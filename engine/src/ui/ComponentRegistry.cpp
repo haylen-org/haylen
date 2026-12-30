@@ -13,6 +13,7 @@
 #include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 
 namespace haylen::ui {
@@ -21,6 +22,7 @@ ComponentRegistry::ComponentRegistry(core::TypeRegistry& typeRegistry, const ass
     KindBuilder<Component> builder(*common, types);
     Component::describe(builder);
     common->type = &types.add(builder.take());
+    types.add<KindEvent>();
 }
 
 std::string ComponentRegistry::describeTaken(std::string_view kind) {
@@ -74,6 +76,7 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, cons
     descriptor->parts = common->parts;
     descriptor->parts.insert(descriptor->parts.end(), description.parts.begin(), description.parts.end());
     descriptor->states = std::move(description.states);
+    descriptor->nameEvents(std::move(description.events), *types.find<KindEvent>());
     descriptor->styleProperties = std::move(description.styleProperties);
     descriptor->checkStyleProperties();
     if (description.styles.style) {
@@ -101,6 +104,8 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, cons
         };
         descriptor->properties.emplace_back(typed.getName(), options, &readTyped, &writeTyped, &typed);
     }
+
+    descriptor->markPlayerProperties(description.playerProperties);
 
     return added.add(std::make_shared<RegisteredKind>(RegisteredKind{.name = std::move(kind), .descriptor = std::move(descriptor), .create = std::move(description.create), .shared = std::move(description.shared), .replaces = description.replaces}), lifetime);
 }
@@ -139,7 +144,7 @@ void ComponentRegistry::tellCovered(std::string_view kind) {
     }
 }
 
-// The nodes that show keep the values of their properties, their style by the names of the parts, and the description, which takes the styles of the added kind.
+// The nodes that show keep the values of their properties, their style by the names of the parts, and the description, which takes the events, the properties that the person changes and the styles of the added kind.
 bool ComponentRegistry::takeOver(RegisteredKind& held, RegisteredKind& fresh) {
     if (held.replaces != fresh.replaces || held.shared == nullptr || fresh.shared == nullptr || held.descriptor->type != fresh.descriptor->type) {
         return false;
@@ -149,6 +154,7 @@ bool ComponentRegistry::takeOver(RegisteredKind& held, RegisteredKind& fresh) {
         return false;
     }
 
+    held.descriptor->takeEvents(*fresh.descriptor);
     held.descriptor->styleProperties = std::move(fresh.descriptor->styleProperties);
     held.descriptor->styles = std::move(fresh.descriptor->styles);
     ++held.descriptor->getThemeUse().revision;

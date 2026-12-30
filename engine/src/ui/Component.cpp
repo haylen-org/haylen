@@ -3,13 +3,16 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/platform/System.hpp"
@@ -17,10 +20,12 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
 #include "haylen/ui/DragSession.hpp"
+#include "haylen/ui/EventQueue.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/Model.hpp"
 #include "haylen/ui/NodeTable.hpp"
 #include "haylen/ui/Surfaces.hpp"
@@ -310,6 +315,41 @@ void Component::writeBound() const {
             model->set(field, *found);
         }
     }
+}
+
+// The bound fields take the values before the event waits, as they do for the events of the engine.
+void Component::emit(std::string_view event, core::Variant fields) {
+    const std::span<const std::string> named = kindDescriptor->getNamedEvents();
+    if (std::ranges::find(named, event) == named.end()) {
+        throw std::invalid_argument(std::format("The kind of a \"{}\" node names no event \"{}\". Name it in the \"events\" of the kind.{}", getKind(), event, core::SimilarName::ask(event, named)));
+    }
+
+    const KindEvent told(getKind(), event, std::move(fields));
+    const Component* root = this;
+    while (root->parent != nullptr) {
+        root = root->parent;
+    }
+
+    Component* collection = root->cellHolder;
+    const Component* holder = collection != nullptr ? collection : this;
+    while (holder != nullptr && holder->guiEvents == nullptr) {
+        holder = holder->getAround();
+    }
+
+    if (holder == nullptr) {
+        throw std::invalid_argument(std::format("The \"{}\" node belongs to no GUI, so nobody hears its event \"{}\".", getKind(), event));
+    }
+
+    if (collection == nullptr) {
+        writeBound();
+        holder->guiEvents->push(id, told);
+    } else if (const NodeEvent::Cell* cell = collection->nameCell(*root, *this)) {
+        holder->guiEvents->push(collection->id, told, cell);
+    } else {
+        throw std::invalid_argument(std::format("The cell of the \"{}\" node shows no item now, so nobody hears its event \"{}\".", getKind(), event));
+    }
+
+    invalidate(Invalidation::kLayout | Invalidation::kAccessibility);
 }
 
 // The keys and the actions are lists of their names, such as `{"enter", "f2"}` and `{"uiAccept"}`.

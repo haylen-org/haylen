@@ -19,7 +19,16 @@
 
 namespace haylen::ui {
 
+ContractComponent::ContractComponent(Kind description, HaylenInstance nodeObject) : kind(std::move(description)), object(nodeObject) {
+    kind.nodes->insert_or_assign(object.pointer, this);
+}
+
+// The object tells no event while its kind destroys it, and a kind that gave one object to several nodes tells the events of the last one.
 ContractComponent::~ContractComponent() {
+    if (const auto found = kind.nodes->find(object.pointer); found != kind.nodes->end() && found->second == this) {
+        kind.nodes->erase(found);
+    }
+
     kind.component.destroy(object);
 }
 

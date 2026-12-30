@@ -2644,6 +2644,11 @@ const NodeEvent::Cell& Collection::describeCell(CollectionCell& cell, const Comp
     return eventCell;
 }
 
+const NodeEvent::Cell* Collection::nameCell(const Component& root, const Component& part) {
+    const auto found = std::ranges::find(cells, &root, [](const std::shared_ptr<CollectionCell>& cell) { return cell->root.get(); });
+    return found != cells.end() ? &describeCell(**found, part, false) : nullptr;
+}
+
 bool Collection::describeAccessibility(Context&, platform::AccessibilityElement& element) const {
     element.role = platform::AccessibilityElement::Role::ScrollArea;
     if (refreshable && refreshing) {

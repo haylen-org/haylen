@@ -430,6 +430,11 @@ haylen.ui function node:callAsync argument 1 method required
 haylen.ui function node:callAsync argument 2 params
 haylen.ui function node:callAsync argument 2 params required
 haylen.ui function node:callAsync argument 3 options
+haylen.ui function node:emit
+haylen.ui function node:emit argument 1 event
+haylen.ui function node:emit argument 1 event required
+haylen.ui function node:emit argument 2 fields
+haylen.ui function node:emit argument 2 fields required
 haylen.ui function presentation:dismiss
 haylen.ui function presentation:dismiss argument 1 options
 haylen.ui function presentation:on
@@ -557,10 +562,14 @@ haylen.ui function ui.addComponent argument 2 definition required
 haylen.ui function ui.addComponent argument 3 options
 haylen.ui function ui.addComponent key build
 haylen.ui function ui.addComponent key build type function
+haylen.ui function ui.addComponent key events
+haylen.ui function ui.addComponent key events type list of strings
 haylen.ui function ui.addComponent key paint
 haylen.ui function ui.addComponent key paint type function
 haylen.ui function ui.addComponent key parts
 haylen.ui function ui.addComponent key parts type list of strings
+haylen.ui function ui.addComponent key playerProperties
+haylen.ui function ui.addComponent key playerProperties type list of strings
 haylen.ui function ui.addComponent key properties
 haylen.ui function ui.addComponent key properties type table
 haylen.ui function ui.addComponent key states

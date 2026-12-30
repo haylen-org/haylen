@@ -4,11 +4,13 @@
 #include <deque>
 #include <memory>
 #include <string_view>
+#include <type_traits>
 #include <typeinfo>
 #include <utility>
 #include <vector>
 
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 
 namespace haylen::ui {
@@ -18,13 +20,19 @@ class EventQueue final {
   public:
     explicit EventQueue(const core::TypeRegistry& typeRegistry) noexcept : types(&typeRegistry) {}
 
-    // Adds an event of the type `T` that the node of the id reported, which Lua hears by the `kName` of the type, where a cell names the collection cell it came from.
+    // Adds an event of the type `T` that the node of the id reported, which Lua hears by the `kName` of the type or by the name that a `KindEvent` holds, where a cell names the collection cell it came from.
     template <typename T> void push(std::string_view id, const T& event, const NodeEvent::Cell* cell = nullptr) {
         NodeEvent& entry = next();
         entry.id.assign(id);
-        entry.name = T::kName;
+        const T& held = getValues<T>().take(event);
+        if constexpr (std::is_same_v<T, KindEvent>) {
+            entry.name = held.getName();
+        } else {
+            entry.name = T::kName;
+        }
+
         entry.type = &describe(typeid(T));
-        entry.value = &getValues<T>().take(event);
+        entry.value = &held;
         entry.hasCell = cell != nullptr;
         if (cell != nullptr) {
             entry.cell.part.assign(cell->part);

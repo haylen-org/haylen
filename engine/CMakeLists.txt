@@ -1406,6 +1406,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/FocusNavigator.cpp
   src/ui/FocusSearch.cpp
   src/ui/IconColor.cpp
+  src/ui/KindEvent.cpp
   src/ui/Gui.cpp
   src/ui/GuiHandover.cpp
   src/ui/GuiHost.cpp

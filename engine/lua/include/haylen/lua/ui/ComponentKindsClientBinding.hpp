@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `04590527fc93c070fbf73a1e052d70b7c16f6cc1711a220c5c0c07dc177c40e5`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5137e76c880d1b4f6639b0e0a28d535edc1437c17fd8ce13c91b78302191434`.
 #pragma once
 
 #include <array>
@@ -30,9 +30,10 @@ class ComponentKindsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 4> methods{{
             {"add", &add},
             {"remove", &remove},
+            {"emit", &emit},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -62,6 +63,20 @@ class ComponentKindsClientBinding final {
             const haylen::ui::ComponentKindsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto component = haylen::lua::Stack::read<HaylenHandle>(L, 2);
             client.remove(component);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int emit(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::ComponentKindsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto node = haylen::lua::ContractValues::readInstance(L, 2);
+            const auto event = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 3));
+            const auto value = haylen::lua::VariantConverter::read(L, 4);
+            client.emit(node, event, value);
             return 0;
         });
         // clang-format on
@@ -128,6 +143,8 @@ class ComponentKindsClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "focusable", [&] { result.focusable = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "replaces", [&] { result.replaces = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "control", [&] { result.control = readUiComponentControlObject(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "events", [&] { result.events = readStringList(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "playerProperties", [&] { result.playerProperties = readStringList(L, -1, storage); });
         return result;
     }
 };

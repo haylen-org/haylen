@@ -21,6 +21,7 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -260,6 +261,10 @@ core::Variant GuisService::readFields(const NodeEvent& event) {
 
             fields.emplace_back(property.getName(), std::move(value));
         }
+    }
+
+    if (const KindEvent* told = event.as<KindEvent>()) {
+        told->forEachField([&fields](const std::string& name, const core::Variant& value) { fields.emplace_back(name, value); });
     }
 
     return core::Variant::fromMap(std::move(fields));

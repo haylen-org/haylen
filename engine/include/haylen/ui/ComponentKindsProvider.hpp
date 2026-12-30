@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5c567ad8b965b1375a2e1d6ab2a4774b99739a79b07285066a5cddd2d55add41`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ef8e11f1b3dd4c9605656b9b1d08120b1f7001058b02c8f88663f39d9974a517`.
 #pragma once
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/ui/ComponentControlClient.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
@@ -56,6 +57,12 @@ class ComponentKindsProvider {
 
     virtual HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) = 0;
     virtual void remove(HaylenHandle component) = 0;
+    virtual void emit(HaylenInstance node, std::string_view event, const haylen::core::Variant& value) {
+        if (inner.table != nullptr) {
+            getInner().emit(node, event, value);
+            return;
+        }
+    }
 
   protected:
     ComponentKindsProvider() = default;
@@ -79,8 +86,12 @@ class ComponentKindsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "remove", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->remove(component); });
     }
 
+    static HaylenResult emitEntry(void* self, HaylenInstance node, HaylenString event, HaylenVariant value, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "emit", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->emit(node, haylen::core::ContractValues::fromC(event), haylen::core::ContractValues::fromC(value)); });
+    }
+
     [[nodiscard]] static const HaylenUiComponentKindsTable& getTable() noexcept {
-        static constexpr HaylenUiComponentKindsTable table{.add = &ComponentKindsProvider::addEntry, .remove = &ComponentKindsProvider::removeEntry};
+        static constexpr HaylenUiComponentKindsTable table{.add = &ComponentKindsProvider::addEntry, .remove = &ComponentKindsProvider::removeEntry, .emit = &ComponentKindsProvider::emitEntry};
         return table;
     }
 };

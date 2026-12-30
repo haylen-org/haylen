@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 625 of the contract.
+The engine follows version 626 of the contract.
 
 ## The context ai
 
@@ -23115,6 +23115,7 @@ In Lua: the module `haylen.ui` reaches it.
 | --- | --- | --- | --- | --- |
 | `add(kind: string, description: struct<Description>, component: object<ComponentKind>, owner: owner)` | `handle<ComponentKind>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again. |
 | `remove(component: handle<ComponentKind>)` | Nothing | `frame` | `stale` | Removes a kind. |
+| `emit(node: instance, event: string, value: variant)` | Nothing | `frame` | `notFound`, `invalid` | Reports an event of a node of a kind that a plugin added, such as the `change` of a knob that the person turned, which the app hears as it hears the events of the built-in kinds: the handlers of scripts, `ui.on` and the listeners of `haylen.ui.Guis`. The events arrive at the next update. The node writes the properties of `playerProperties` into the fields that it binds first, and it lays out and paints again, since its kind changed it. The kind calls it while it hears an input as well as at any other time, and a node inside a collection cell reports the event as one of the collection. Fails with `notFound` for an object of no node and with `invalid` for an event that the kind does not name, for a field that every event has, such as `name`, and for a node that belongs to no GUI or whose cell shows no item now. **Optional.** Without it, a call does nothing. |
 
 #### The struct `ComponentKinds.Description` of ui
 
@@ -23130,6 +23131,8 @@ What the nodes of a kind are: the type of their properties, the children they ho
 | `focusable` | `bool` | Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers. |
 | `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives, also in the trees that the engine builds. |
 | `control` | `object<ComponentControl> or none` | What makes the nodes a control, or none for nodes that only lay out and paint. |
+| `events` | `list<string>` | The names in `camelCase` of the events that the nodes report with `emit`, such as `change`, which a script hears with the handler `onChange`. An event of every node, such as `press`, is no event of a kind. With none, the nodes report only the events of every node, such as `press`. |
+| `playerProperties` | `list<string>` | The names of the properties that the person changes by using a node, such as the `value` of a knob, which the fields that the node binds and the item of its cell take as the node reports an event. With none, an event writes no property of a node back. |
 
 ### `haylen.ui.FilePreviews`
 

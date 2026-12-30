@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b3681693ced28c5862503b007e51437a19309bb72740e0655c0c170aed34ca09`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dfa61751e2d5627147327cae1fc25fe48a0bbcb96dbee67fd73654e6d60f2a11`.
 #pragma once
 
 #include <cstdint>
@@ -31,6 +31,8 @@ class ComponentKindsClient final {
         bool focusable{};
         bool replaces{};
         ComponentControlClient control{};
+        std::span<const HaylenString> events{};
+        std::span<const HaylenString> playerProperties{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiComponentKindsDescription toC(const Description& value) {
@@ -46,6 +48,10 @@ class ComponentKindsClient final {
             result.focusable = value.focusable;
             result.replaces = value.replaces;
             result.control = value.control.getObject();
+            result.events = value.events.data();
+            result.eventsCount = value.events.size();
+            result.playerProperties = value.playerProperties.data();
+            result.playerPropertiesCount = value.playerProperties.size();
             return result;
         }
         [[nodiscard]] static Description fromC(const HaylenUiComponentKindsDescription& value) {
@@ -58,6 +64,8 @@ class ComponentKindsClient final {
             result.focusable = value.focusable;
             result.replaces = value.replaces;
             result.control = ComponentControlClient(value.control);
+            result.events = value.eventsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.events, value.eventsCount);
+            result.playerProperties = value.playerPropertiesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.playerProperties, value.playerPropertiesCount);
             result.next = value.header.next;
             return result;
         }
@@ -88,6 +96,15 @@ class ComponentKindsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->remove(self, component, failure.getError());
         failure.check(code, kName, "remove");
+    }
+
+    void emit(HaylenInstance node, std::string_view event, const haylen::core::Variant& value) const {
+        if (table->emit == nullptr) {
+            return;
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->emit(self, node, haylen::core::ContractValues::toC(event), haylen::core::ContractValues::toC(value), failure.getError());
+        failure.check(code, kName, "emit");
     }
 
   private:

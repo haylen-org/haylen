@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -19,15 +21,19 @@ namespace haylen::ui {
 // A node of a kind that a plugin adds through `haylen.ui.ComponentKinds`, which holds the object that the kind made for it, hands its layout, its paint and the layout of its children to the kind, and its input, its states and what screen readers read of it to the control of the kind.
 class ContractComponent final : public Component {
   public:
+    // The nodes of the kinds of plugins by the objects that their kinds made.
+    using Nodes = std::unordered_map<const void*, ContractComponent*>;
+
     // What every node of the kind shares.
     struct Kind {
         ComponentKindClient component;
         ComponentControlClient control;
         std::uint32_t childLimit = 0;
         bool focusable = false;
+        std::shared_ptr<Nodes> nodes;
     };
 
-    ContractComponent(const Kind& description, HaylenInstance nodeObject) noexcept : kind(description), object(nodeObject) {}
+    ContractComponent(Kind description, HaylenInstance nodeObject);
     ~ContractComponent() override;
 
     ContractComponent(const ContractComponent&) = delete;

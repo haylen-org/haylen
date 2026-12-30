@@ -620,6 +620,7 @@ class Collection : public Component {
 
     // Describes the cell that an event of a node inside it came from, and first writes what the person changed in the node into the item of the cell, except for the events of the focus.
     [[nodiscard]] const NodeEvent::Cell& describeCell(CollectionCell& cell, const Component& component, bool notice);
+    [[nodiscard]] const NodeEvent::Cell* nameCell(const Component& root, const Component& part) override;
 
     Axis axis = Axis::Vertical;
     Arrangement arrangement = Arrangement::Linear;

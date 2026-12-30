@@ -1,13 +1,18 @@
 #pragma once
 
-#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/ConnectionHandles.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Variant.hpp"
 #include "haylen/ui/ComponentKindClient.hpp"
 #include "haylen/ui/ComponentKindsClient.hpp"
 #include "haylen/ui/ComponentKindsProvider.hpp"
+#include "ui/ContractComponent.hpp"
 
 namespace haylen::core {
 class Engine;
@@ -29,11 +34,17 @@ class ComponentKindsService final : public ComponentKindsProvider {
 
     HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) override;
     void remove(HaylenHandle component) override;
+    void emit(HaylenInstance node, std::string_view event, const core::Variant& value) override;
 
   private:
+    [[nodiscard]] static std::vector<std::string> toNames(std::span<const HaylenString> texts);
+
     Ui& ui;
     core::Engine* engine = nullptr;
     core::ConnectionHandles handles;
+
+    // The nodes of the kinds by their objects, which each node leaves as it goes, also after the service.
+    std::shared_ptr<ContractComponent::Nodes> nodes = std::make_shared<ContractComponent::Nodes>();
 };
 
 } // namespace haylen::ui

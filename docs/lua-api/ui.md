@@ -4952,6 +4952,8 @@ The definition takes these keys:
 | `paint` | function | Optional when the kind has `build`. Called as `paint(properties, bounds, list, style)` with the table of the values of the properties of a node, its content as `{x = 0, y = 0, width, height}`, an empty list, which it fills with the [drawings of a kind](#drawings-of-a-kind), and the values of the style properties of the kind as the node resolves them in its states: each value of the node by its name, and a table of the values of each part under the name of the part. The node draws the list under its tree, in the place, the order and the clips of the node. |
 | `parts` | list of strings | Optional. The parts that the [styles](#styles) of the kind name. |
 | `states` | list of strings | Optional. The states that the styles of the kind name. |
+| `events` | list of strings | Optional. The names of the events that the nodes of the kind report with [`node:emit`](#nodeemitevent-fields), such as `'change'`, which the app hears with the handler `onChange` or with `ui.on`. A name is letters and digits that start with a lowercase letter, and an event of every node, such as `press`, is no event of a kind. |
+| `playerProperties` | list of strings | Optional. The properties that the person changes by using a node, such as the `value` of a knob, which the fields that the node [binds](#uimodel) and the item of its [cell](#uicell) take as the node reports an event. |
 | `styleProperties` | table | Optional. Maps the name of each [style property](../ui/styles.md#style-properties) of the kind to its initial value, a color or a number, such as `{needle = 'accent', needleWidth = 3}`. Its styles set them under `properties`. A name is letters and digits that start with a lowercase letter, and no part takes it. |
 | `style` | table | Optional. The [style](#styles) of every node of the kind, such as its padding, its background and the looks of its parts and states. |
 | `variants` | table | Optional. Maps the name of each variant to its style, which applies over `style` for a node whose `variant` names it, such as `variant = 'primary'`. |
@@ -4984,6 +4986,8 @@ These errors can happen:
 - A definition without `build` and `paint`, or with another value than a function in either, raises `The component kind "<kind>" needs the function "build", which returns the node table of the tree of a node from its properties, the function "paint", which records the drawings of a node into a list, or both.`.
 - A default value of another type raises `The property "<name>" of the component kind "<kind>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`, and a property that every node takes, such as `width`, raises `The property "<name>" of the component kind "<kind>" is a property of every node. Give it another name.`.
 - A kind added again with other properties, or with another `range`, `options`, `unit`, `group`, `hint` or `asset` of one, raises `The component kind "<kind>" holds other properties than the type of the name that the app added before. Restart the app to change the properties of a component kind.`.
+- An event in `events` that is not letters and digits starting with a lowercase letter raises `The event "<event>" of the component kind "<kind>" needs a name of letters and digits that starts with a lowercase letter, such as "change".`, one given twice raises `The component kind "<kind>" names the event "<event>" twice.`, and one that every node reports raises `The event "<event>" of the component kind "<kind>" is an event of every node. Give it another name.`.
+- A name in `playerProperties` that the kind has no property of raises `The component kind "<kind>" has no property "<name>" that the person changes.`, and a read-only property raises `The property "<name>" of the component kind "<kind>" is read-only, so nothing takes a value of the person into it.`.
 - A kind that a hot reload adds again with other `parts`, `states` or `styleProperties` restarts the app with the reason `The component kind "<kind>" holds other parts, states or style properties than the nodes that show were made with. Restart the app to change them.`.
 - A `variants` that is no table raises `The "variants" of the component kind "<kind>" must map the name of each variant to its style, such as "{primary = {background = 'accent'}}".`, and a style that names a part the kind does not have raises `The property "style.<part>" of a "<kind>" names no part of a "<kind>", whose parts are <parts>.`, with `variants.<variant>.<part>` for the style of a variant.
 - A `styleProperties` that is no table raises `The style properties of the component kind "<kind>" must map the name of each to its initial value, a color or a number, such as {needle = 'accent', needleWidth = 2}.`, an initial value of another type raises `The style property "<name>" of the component kind "<kind>" takes a color or a finite number as its initial value.`, a name that is not letters and digits starting with a lowercase letter raises `The style property "<name>" of the component kind "<kind>" needs a name of letters and digits that starts with a lowercase letter, such as "needleColor".`, and the name of a part raises `The style property "<name>" of the component kind "<kind>" has the name of a part of the kind. Give it another name.`.
@@ -5035,6 +5039,29 @@ ui.mount(ui.row{gap = 12,
     ui.statTile{title = 'Sales', value = '+12%', share = 0.8, variant = 'good', width = 180, height = 90},
     ui.statTile{title = 'Returns', value = '+4%', share = 0.3, variant = 'bad', width = 180, height = 90},
 })
+```
+
+A kind names the events that it tells the app in `events`, and the handle of a node reports them with [`node:emit`](#nodeemitevent-fields). The app listens to them like the events of the engine:
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addComponent('rating', {
+    properties = {stars = 0},
+    events = {'rate'},
+    playerProperties = {'stars'},
+    paint = function(rating, bounds, list)
+        list[#list + 1] = {draw = 'shape', bounds = {x = 0, y = 0, width = bounds.width * rating.stars / 5, height = bounds.height}, color = 'accent'}
+    end,
+})
+
+local gui = ui.mount(ui.rating{id = 'score', width = 200, height = 24, onRate = function(event)
+    print('The person gave ' .. event.value .. ' stars.')
+end})
+
+local score = gui:node('score')
+score.stars = 4
+score:emit('rate', {value = 4})
 ```
 
 A kind that draws itself gives `paint` instead of `build`:
@@ -7677,6 +7704,23 @@ page = ui.mount(ui.column{
 })
 ```
 
+### node:emit(event, fields)
+
+Reports an event of a kind that a script or a plugin added, which the kind names in its [`events`](#uiaddcomponentkind-definition-options), such as `'change'`. The table `fields` is optional and holds what the event tells, by names, which handlers and listeners read next to the `id`, the `name` and the `gui` of every event. The node writes its `playerProperties` into the fields that it binds, and it lays out and paints again. The event arrives at the next update, as the events of the engine do.
+
+An event that the kind does not name raises `The kind of a "<kind>" node names no event "<event>". Name it in the "events" of the kind.`, a field of the name `id`, `name`, `gui`, `part` or `cell` raises `The field "<field>" of the event "<event>" is a field of every event. Give it another name.`, and a field that holds an object of the app raises `The event "<event>" holds an object of the app. Give its fields only booleans, numbers, text, vectors, colors, lists and maps.`.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.addComponent('dimmer', {properties = {level = 1}, events = {'change'}, paint = function() end})
+
+local gui = ui.mount(ui.dimmer{id = 'lamp', width = 120, height = 40, onChange = function(event)
+    print(event.value)
+end})
+gui:node('lamp'):emit('change', {value = 0.5})
+```
+
 ## UiTransform
 
 A `UiTransform`, named `haylen.UiTransform` in messages, moves, scales, fades and tints a node and its children, on top of the place that its layout gives it. The method [`gui:transform(id)`](#guitransformid) returns the transform of a node, and [`cell:transform(part)`](#celltransformpart) the transform of a part of a cell. Changes show from the next frame.
@@ -8037,6 +8081,9 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "<name>" of a "<kind>" node holds a list or a table. Change it with "gui:set".` | Raised by [UiNode](#uinode), as its section explains. |
 | `A "<kind>" node has no property "<name>".` | Raised by [UiNode](#uinode), as its section explains. |
 | `The node of this handle left its GUI. Take the handle of the node that replaced it with "gui:node(id)".` | Raised by [UiNode](#uinode), as its section explains. |
+| `The kind of a "<kind>" node names no event "<event>". Name it in the "events" of the kind.` | Raised by [`node:emit`](#nodeemitevent-fields), as its section explains. |
+| `The field "<field>" of the event "<event>" is a field of every event. Give it another name.` | Raised by [`node:emit`](#nodeemitevent-fields), as its section explains. |
+| `The event "<event>" holds an object of the app. Give its fields only booleans, numbers, text, vectors, colors, lists and maps.` | Raised by [`node:emit`](#nodeemitevent-fields), as its section explains. |
 | `This "haylen.UiTransform" was already released.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The offset of a UI transform needs finite coordinates.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The scale of a UI transform needs finite coordinates.` | Raised by [UiTransform](#uitransform), as its section explains. |

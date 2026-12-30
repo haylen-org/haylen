@@ -20083,6 +20083,15 @@ haylen.ui.ComponentKinds function add on frame parameter 4 owner owner required
 haylen.ui.ComponentKinds function add on frame required
 haylen.ui.ComponentKinds function add on frame returns handle<ComponentKind>
 haylen.ui.ComponentKinds function add on frame returns handle<ComponentKind> required
+haylen.ui.ComponentKinds function emit on frame
+haylen.ui.ComponentKinds function emit on frame error invalid
+haylen.ui.ComponentKinds function emit on frame error notFound
+haylen.ui.ComponentKinds function emit on frame parameter 1 node instance
+haylen.ui.ComponentKinds function emit on frame parameter 1 node instance required
+haylen.ui.ComponentKinds function emit on frame parameter 2 event string
+haylen.ui.ComponentKinds function emit on frame parameter 2 event string required
+haylen.ui.ComponentKinds function emit on frame parameter 3 value variant
+haylen.ui.ComponentKinds function emit on frame parameter 3 value variant required
 haylen.ui.ComponentKinds function remove on frame
 haylen.ui.ComponentKinds function remove on frame error stale
 haylen.ui.ComponentKinds function remove on frame parameter 1 component handle<ComponentKind>
@@ -20092,8 +20101,10 @@ haylen.ui.ComponentKinds service registry
 haylen.ui.ComponentKinds struct Description
 haylen.ui.ComponentKinds struct Description field childLimit u32
 haylen.ui.ComponentKinds struct Description field control object<ComponentControl> or none
+haylen.ui.ComponentKinds struct Description field events list<string>
 haylen.ui.ComponentKinds struct Description field focusable bool
 haylen.ui.ComponentKinds struct Description field parts list<string>
+haylen.ui.ComponentKinds struct Description field playerProperties list<string>
 haylen.ui.ComponentKinds struct Description field replaces bool
 haylen.ui.ComponentKinds struct Description field styleProperties variant
 haylen.ui.ComponentKinds struct Description field styles variant

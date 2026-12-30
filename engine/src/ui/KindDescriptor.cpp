@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "haylen/core/EnumNames.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/motion/Transition.hpp"
 
@@ -57,8 +58,7 @@ bool KindDescriptor::declares(std::span<const std::string> ownParts, std::span<c
 void KindDescriptor::checkStyleProperties() const {
     for (std::size_t index = 0; index < styleProperties.size(); ++index) {
         const std::string& property = styleProperties[index].name;
-        const bool named = !property.empty() && std::islower(static_cast<unsigned char>(property.front())) != 0 && std::ranges::all_of(property, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; });
-        if (!named) {
+        if (!isPlainName(property)) {
             throw std::invalid_argument(std::format("The style property \"{}\" of the component kind \"{}\" needs a name of letters and digits that starts with a lowercase letter, such as \"needleColor\".", property, name));
         }
 
@@ -74,6 +74,55 @@ void KindDescriptor::checkStyleProperties() const {
             throw std::invalid_argument(std::format("The style property \"{}\" of the component kind \"{}\" has the name of a value that every style moves, which its transitions name. Give it another name.", property, name));
         }
     }
+}
+
+void KindDescriptor::nameEvents(std::vector<std::string> names, const core::TypeDescriptor& eventType) {
+    for (std::size_t index = 0; index < names.size(); ++index) {
+        const std::string& event = names[index];
+        if (!isPlainName(event)) {
+            throw std::invalid_argument(std::format("The event \"{}\" of the component kind \"{}\" needs a name of letters and digits that starts with a lowercase letter, such as \"change\".", event, name));
+        }
+
+        if (std::ranges::count(names, event) > 1) {
+            throw std::invalid_argument(std::format("The component kind \"{}\" names the event \"{}\" twice.", name, event));
+        }
+
+        if (base != nullptr && base->hasEvent(event)) {
+            throw std::invalid_argument(std::format("The event \"{}\" of the component kind \"{}\" is an event of every node. Give it another name.", event, name));
+        }
+    }
+
+    namedEvents = std::move(names);
+    eventNames.assign(namedEvents.begin(), namedEvents.end());
+    events.assign(namedEvents.size(), &eventType);
+}
+
+void KindDescriptor::markPlayerProperties(std::span<const std::string> names) {
+    for (const std::string& marked : names) {
+        const auto found = std::ranges::find(properties, marked, &Property::getName);
+        if (found == properties.end()) {
+            throw std::invalid_argument(std::format("The component kind \"{}\" has no property \"{}\" that the person changes.{}", name, marked, core::SimilarName::ask(marked, properties, &Property::getName)));
+        }
+
+        if (found->options.readOnly) {
+            throw std::invalid_argument(std::format("The property \"{}\" of the component kind \"{}\" is read-only, so nothing takes a value of the person into it.", marked, name));
+        }
+
+        found->options.player = true;
+    }
+}
+
+void KindDescriptor::takeEvents(KindDescriptor& fresh) {
+    namedEvents = std::move(fresh.namedEvents);
+    eventNames.assign(namedEvents.begin(), namedEvents.end());
+    events = std::move(fresh.events);
+    for (std::size_t index = 0; index < properties.size(); ++index) {
+        properties[index].options.player = fresh.properties[index].options.player;
+    }
+}
+
+bool KindDescriptor::isPlainName(std::string_view value) noexcept {
+    return !value.empty() && std::islower(static_cast<unsigned char>(value.front())) != 0 && std::ranges::all_of(value, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) != 0; });
 }
 
 void KindDescriptor::read(PropertyReader& reader, Component& component) const {

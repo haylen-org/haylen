@@ -41,6 +41,7 @@
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
 #include "haylen/ui/NavigationInput.hpp"
+#include "haylen/ui/NodeEvent.hpp"
 #include "haylen/ui/NodeHandle.hpp"
 #include "haylen/ui/NodeKey.hpp"
 #include "haylen/ui/NodeStateStore.hpp"
@@ -839,6 +840,9 @@ class Component {
     // Writes the values that the person changes in the node into the fields of the model of its GUI that its `bind` names, which the node does as it reports an event, before the handlers of the event run.
     void writeBound() const;
 
+    // Reports an event that the kind of the node names in its description, with a map of its fields or nothing, at any time between two frames as well as while the node hears an input. The node writes what the person changed into the fields that it binds, lays out and paints again, since its kind changed it, and the event waits with those that the nodes of its GUI report. A node inside a collection cell reports it as an event of the collection. Throws `std::invalid_argument` for an event that the kind does not name, for fields that no event holds and for a node that belongs to no GUI or whose cell shows no item now.
+    void emit(std::string_view event, core::Variant fields = {});
+
     // How the node takes a pointer that lands on it, which the hit tests of its GUI read: a control takes it by default, and so does a node that answers a pointer over it with a tooltip, a cursor, a handler of pointer events or drag and drop, while every other node lets it through.
     [[nodiscard]] virtual PointerCoverage getPointerCoverage() const noexcept {
         const bool answers = !common.tooltip.isEmpty() || common.cursor.has_value() || isListeningToPointer() || isListeningToClipboard() || isDragNode();
@@ -1308,6 +1312,11 @@ class Component {
         return std::exchange(focusRequested, false);
     }
 
+    // The cell of the root of a cell that the node draws, as an event of a node inside it names it, after the item took what the person changed in that node, or null for a cell that shows no item, such as one that waits in the pool of its type.
+    [[nodiscard]] virtual const NodeEvent::Cell* nameCell(const Component&, const Component&) {
+        return nullptr;
+    }
+
     // Takes the direction the player pressed this frame while the control had the focus, for a direction it uses itself.
     [[nodiscard]] std::optional<FocusDirection> takeFocusDirection(Context& context) const;
 
@@ -1531,6 +1540,9 @@ class Component {
 
     // The collection that draws the node as the root of one of its cells. The cell lays out on its own, so the collection is no parent of it.
     Component* cellHolder = nullptr;
+
+    // Where the events of the nodes of the GUI that holds the node wait, which a node of a collection cell finds through its collection.
+    EventQueue* guiEvents = nullptr;
 
     // The changed nodes of the GUI that holds the node, which a node joins once while it is marked.
     std::vector<NodeHandle>* changedNodes = nullptr;

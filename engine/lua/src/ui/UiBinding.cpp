@@ -51,6 +51,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/MountLink.hpp"
 #include "haylen/ui/PopupPlacement.hpp"
 #include "haylen/ui/PropertyReader.hpp"
@@ -498,6 +499,15 @@ void UiBinding::listenToEvents(lua_State* L, haylen::ui::Gui& gui, std::string_v
 // Pushes the table listeners and handlers receive: the registered fields of the event plus `id`, `name` and `gui`, which is `nil` for GUIs mounted from C++, and for an event of a node inside a collection cell the `part` and the `cell` it came from.
 void UiBinding::pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event) {
     lua::VariantConverter::pushFields(L, event.getType(), event.getValue());
+    if (const auto* told = event.as<haylen::ui::KindEvent>()) {
+        // clang-format off
+        told->forEachField([L](const std::string& name, const haylen::core::Variant& value) {
+            lua::VariantConverter::push(L, value);
+            lua_setfield(L, -2, name.c_str());
+        });
+        // clang-format on
+    }
+
     lua::Stack::push(L, event.getId());
     lua_setfield(L, -2, "id");
     lua::Stack::push(L, event.getName());

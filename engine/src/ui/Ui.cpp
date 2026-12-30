@@ -57,6 +57,7 @@
 #include "haylen/ui/GuiAnchor.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
 #include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/KindEvent.hpp"
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
 #include "haylen/ui/style/BorderSide.hpp"
@@ -684,7 +685,12 @@ void Ui::deliverEvents() {
     delivering.clear();
 }
 
+// The events of the engine join the log of the inspector as the nodes draw, and those that a kind added while the app runs reports join it here, since such a node reports them between two frames as well.
 void Ui::deliver(ui::Gui& gui, const ui::NodeEvent& event) {
+    if (const auto* told = event.as<ui::KindEvent>()) {
+        getContext(gui).getInspector().logEvent(told->getKind(), event);
+    }
+
     events.emit(gui, event);
 }
 

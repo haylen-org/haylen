@@ -507,6 +507,37 @@ TEST_F(ComponentTest, BuildsTheNodesOfAKindOfAScriptFromTheirProperties) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// A kind of a script names events of its own, which its nodes report through their handle and whoever holds the GUI hears as those of the engine.
+TEST_F(ComponentTest, ReportsTheEventsThatAKindOfAScriptNames) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        definition = {properties = {stars = 0}, events = {'rate'}, playerProperties = {'stars'}, paint = function() end}
+        ui.addComponent('rating', definition)
+        heard = {}
+        review = ui.newModel({stars = 0})
+        ui.on('event', function(event) heard[#heard + 1] = event.name .. ' ' .. event.id end)
+        doc = ui.mount(ui.rating{id = 'score', width = 200, height = 40, bind = {stars = 'stars'}, onRate = function(event)
+            heard[#heard + 1] = event.value .. ' of ' .. event.limits.most .. ' in ' .. math.floor(review.fields.stars)
+        end}, {placement = 'screen', model = review})
+        score = doc:node('score')
+        score.stars = 4
+        score:emit('rate', {value = 4, limits = {most = 5}})
+    )");
+    // clang-format on
+    script.frames(2);
+    EXPECT_EQ(script.lua("return table.concat(heard, ', ')"), "rate score, 4 of 5 in 4");
+
+    EXPECT_NE(script.lua("score:emit('rated')").find("The kind of a \"rating\" node names no event \"rated\". Name it in the \"events\" of the kind. Did you mean \"rate\"?"), std::string::npos);
+    EXPECT_NE(script.lua("score:emit('rate', {name = 'Ada'})").find("The field \"name\" of the event \"rate\" is a field of every event. Give it another name."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('press', {events = {'press'}, paint = print})").find("The event \"press\" of the component kind \"press\" is an event of every node. Give it another name."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('loud', {events = {'Loud'}, paint = print})").find("starts with a lowercase letter"), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('twice', {events = {'turn', 'turn'}, paint = print})").find("names the event \"turn\" twice."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('dimmer', {properties = {level = 0}, playerProperties = {'levle'}, paint = print})").find("has no property \"levle\" that the person changes. Did you mean \"level\"?"), std::string::npos);
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // A kind of a script paints each node from a list of drawings that its function fills in one call, only in a frame whose paint changed, at the place of the node.
 TEST_F(ComponentTest, PaintsTheNodesOfAKindOfAScriptFromAListOfDrawings) {
     test::LuaFixture& script = getLuaFixture();

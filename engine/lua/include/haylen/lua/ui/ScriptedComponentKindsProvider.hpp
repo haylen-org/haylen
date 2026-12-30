@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a1f7b2c201b2b14ca1e1ca5db44dac6c17de3b515d4bb0ffc9ddc83eb76f347f`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f15e6416419cfddb48f2981a68d072a445bd3bcffd3fe3f5e6b4b669665a6126`.
 #pragma once
 
 #include <cstddef>
@@ -63,6 +63,20 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
         // clang-format on
     }
 
+    void emit(HaylenInstance node, std::string_view event, const haylen::core::Variant& value) override {
+        // clang-format off
+        const bool given = tryMethod("emit", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushInstance(L, node);
+            haylen::lua::Stack::push(L, event);
+            haylen::lua::VariantConverter::push(L, value);
+            callMethod(L, 3, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::ui::ComponentKindsProvider::emit(node, event, value);
+        }
+    }
+
   private:
     static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
         lua_createtable(L, static_cast<int>(items.size()), 0);
@@ -73,7 +87,7 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
     }
 
     static void pushUiComponentKindsDescription(lua_State* L, const haylen::ui::ComponentKindsClient::Description& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 10);
         haylen::lua::Stack::push(L, value.type);
         lua_setfield(L, -2, "type");
         haylen::lua::Stack::push(L, value.childLimit);
@@ -90,6 +104,10 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
         lua_setfield(L, -2, "replaces");
         haylen::lua::ContractValues::pushObject(L, value.control.getObject(), "haylen.ui.ComponentControl");
         lua_setfield(L, -2, "control");
+        pushStringList(L, value.events);
+        lua_setfield(L, -2, "events");
+        pushStringList(L, value.playerProperties);
+        lua_setfield(L, -2, "playerProperties");
     }
 };
 

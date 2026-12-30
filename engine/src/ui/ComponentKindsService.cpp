@@ -2,6 +2,7 @@
 
 #include <format>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -18,7 +19,6 @@
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/style/StyleProperty.hpp"
-#include "ui/ContractComponent.hpp"
 
 namespace haylen::ui {
 
@@ -30,13 +30,8 @@ HaylenHandle ComponentKindsService::add(std::string_view kind, const ComponentKi
     }
 
     std::string name(kind);
-    std::vector<std::string> parts;
-    for (const HaylenString part : description.parts) {
-        parts.emplace_back(core::ContractValues::fromC(part));
-    }
-
     // Each node asks the kind for its object, which must be of the type whose properties the kind declared.
-    const ContractComponent::Kind shared{.component = component, .control = description.control, .childLimit = description.childLimit, .focusable = description.focusable};
+    const ContractComponent::Kind shared{.component = component, .control = description.control, .childLimit = description.childLimit, .focusable = description.focusable, .nodes = nodes};
     try {
         // clang-format off
         ComponentRegistry::Kind registered{
@@ -49,7 +44,9 @@ HaylenHandle ComponentKindsService::add(std::string_view kind, const ComponentKi
 
                 return std::make_unique<ContractComponent>(shared, made);
             },
-            .parts = std::move(parts),
+            .parts = toNames(description.parts),
+            .events = toNames(description.events),
+            .playerProperties = toNames(description.playerProperties),
             .styleProperties = StyleProperty::readAll(core::VariantJson::toJson(description.styleProperties), name),
             .styles = Theme::KindStyles::fromJson(core::VariantJson::toJson(description.styles), name),
             .replaces = description.replaces,
@@ -64,6 +61,25 @@ HaylenHandle ComponentKindsService::add(std::string_view kind, const ComponentKi
 
 void ComponentKindsService::remove(HaylenHandle component) {
     handles.remove(component, std::format("The component kind {} of the UI", component));
+}
+
+void ComponentKindsService::emit(HaylenInstance node, std::string_view event, const core::Variant& value) {
+    const auto found = nodes->find(node.pointer);
+    if (found == nodes->end()) {
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The object that tells the event \"{}\" belongs to no node of the UI. Give \"emit\" the object that the \"create\" of the kind made, until \"destroy\" ends it.", event));
+    }
+
+    core::ContractError::asInvalidResult([&] { found->second->emit(event, value); });
+}
+
+std::vector<std::string> ComponentKindsService::toNames(std::span<const HaylenString> texts) {
+    std::vector<std::string> names;
+    names.reserve(texts.size());
+    for (const HaylenString text : texts) {
+        names.emplace_back(core::ContractValues::fromC(text));
+    }
+
+    return names;
 }
 
 } // namespace haylen::ui

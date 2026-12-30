@@ -50,6 +50,8 @@ int ComponentKindBinding::add(lua_State* L) {
     haylen::ui::ComponentRegistry::Kind description;
     fields.read("parts", description.parts);
     fields.read("states", description.states);
+    fields.read("events", description.events);
+    fields.read("playerProperties", description.playerProperties);
     std::optional<haylen::core::Json> styleProperties;
     fields.read("styleProperties", styleProperties);
     description.styleProperties = haylen::ui::StyleProperty::readAll(styleProperties.value_or(haylen::core::Json()), name);
