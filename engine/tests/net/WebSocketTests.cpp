@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -28,6 +29,9 @@ namespace haylen::net {
 
 class WebSocketTest : public WebSocketFixture {
   protected:
+    // Checks that a socket whose server says nothing loses its connection after the seconds and not before.
+    void expectLostAfter(float keepAlive, int seconds);
+
     // Accepts connections and never answers, like a server that hangs, and records whether a client sent something and whether it hung up.
     class SilentServer final {
       public:
@@ -418,9 +422,21 @@ TEST_F(WebSocketTest, SendsASmallMessageWithoutWaitingForTheOneBefore) {
 
 // A phone that changes its network leaves a connection that nothing ends, which the socket finds by a ping that stays without an answer, and then it connects again.
 TEST_F(WebSocketTest, FindsAConnectionThatDiedInSilence) {
+    struct Case {
+        float keepAlive;
+        int lostAfter;
+    };
+
+    for (const Case& given : {Case{.keepAlive = 5.0F, .lostAfter = 10}, Case{.keepAlive = WebSocket::Options{}.keepAlive, .lostAfter = 15}, Case{.keepAlive = 30.0F, .lostAfter = 35}}) {
+        SCOPED_TRACE(given.keepAlive);
+        expectLostAfter(given.keepAlive, given.lostAfter);
+    }
+}
+
+void WebSocketTest::expectLostAfter(float keepAlive, int seconds) {
     const FrozenServer server;
     double now = 0.0;
-    WebSocket socket(jobs, server.getUrl(), {.keepAlive = 5.0F, .reconnect = {.enabled = true}, .clock = [&now] { return now; }});
+    WebSocket socket(jobs, server.getUrl(), {.keepAlive = keepAlive, .reconnect = {.enabled = true}, .clock = [&now] { return now; }});
     std::vector<int> ends;
     std::string failure;
     socket.disconnected.connect([&ends](int code, std::string_view) { ends.push_back(code); });
@@ -435,7 +451,7 @@ TEST_F(WebSocketTest, FindsAConnectionThatDiedInSilence) {
     // The hours that a halted app sleeps count as one second.
     now += 7200.0;
     socket.pump();
-    for (int second = 0; second < 8; ++second) {
+    for (int second = 2; second < seconds; ++second) {
         now += 1.0;
         socket.pump();
     }
@@ -447,7 +463,7 @@ TEST_F(WebSocketTest, FindsAConnectionThatDiedInSilence) {
     socket.pump();
     EXPECT_EQ(socket.getState(), WebSocket::State::Reconnecting);
     EXPECT_EQ(ends, std::vector<int>{1006});
-    EXPECT_NE(failure.find("did not answer for 10 seconds"), std::string::npos) << failure;
+    EXPECT_NE(failure.find(std::format("did not answer for {} seconds", seconds)), std::string::npos) << failure;
 }
 
 TEST_F(WebSocketTest, KeepsAQuietConnectionWhoseServerAnswers) {

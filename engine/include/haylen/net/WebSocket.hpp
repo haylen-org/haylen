@@ -61,8 +61,8 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
         std::size_t maxMessageSize = 16U * 1024U * 1024U;
         float connectTimeout = 10.0F;
 
-        // The seconds of silence after which the socket pings the server, and the seconds that the server then has to answer, after which the connection counts as lost, or 0 for a socket that waits for the system to notice. A phone that changes its network leaves connections behind that nothing ends for many minutes. The WebSockets of a platform, such as the page of a browser, send no pings, so their connections stay with the platform.
-        float keepAlive = 20.0F;
+        // The seconds of silence after which the socket pings the server, or 0 for a socket that waits for the system to notice. A server that leaves the ping without an answer for as long again, at most `kAnswerTime`, counts as lost. A phone that changes its network leaves connections behind that nothing ends for many minutes. The WebSockets of a platform, such as the page of a browser, send no pings, so their connections stay with the platform.
+        float keepAlive = 10.0F;
         Reconnect reconnect{};
         std::string failureHint{};
         Clock clock{};
@@ -161,6 +161,9 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     static const Options& kDefaultOptions;
     static constexpr float kMaxConnectTimeout = 3600.0F;
     static constexpr std::size_t kMaxPingPayload = 125;
+
+    // The most seconds that a server has to answer the ping of a silent connection, so a player learns of a lost one within 15 seconds unless the app asks for more silence.
+    static constexpr float kAnswerTime = 5.0F;
 
     // What the pings of the socket itself carry, whose pongs no listener hears.
     static constexpr std::string_view kKeepAlivePayload = "haylen-keep-alive";

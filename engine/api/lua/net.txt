@@ -144,7 +144,7 @@ haylen.net function net.connectWebSocket option connectTimeout
 haylen.net function net.connectWebSocket option connectTimeout default 10
 haylen.net function net.connectWebSocket option connectTimeout type number
 haylen.net function net.connectWebSocket option keepAlive
-haylen.net function net.connectWebSocket option keepAlive default 20
+haylen.net function net.connectWebSocket option keepAlive default 10
 haylen.net function net.connectWebSocket option keepAlive type number
 haylen.net function net.connectWebSocket option maxMessageSize
 haylen.net function net.connectWebSocket option maxMessageSize default 16777216

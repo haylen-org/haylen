@@ -1,3 +1,5 @@
+haylen.net function net.connectWebSocket option keepAlive default 20	A player learned of a dead WebSocket only after 40 seconds, so the socket asks after 10 seconds of silence and waits 5 for the answer.
+haylen::net::WebSocket::Options::keepAlive field float default 20.0F	A player learned of a dead WebSocket only after 40 seconds, so the socket asks after 10 seconds of silence and waits 5 for the answer.
 haylen::ui::Backend::getRefresh() -> double const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
 haylen::ui::Backend::setRefresh(double) -> void	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
 haylen::ui::PointerFrame::getDragOffset(double) -> math::Vec2 const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.

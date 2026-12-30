@@ -225,6 +225,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   net/HttpDownloadTests.cpp
   net/HttpInterceptorTests.cpp
   net/MatchClockTests.cpp
+  net/MultiplayerGuideTests.cpp
   net/NetPluginTests.cpp
   net/NetTests.cpp
   net/NetworkExtensionsTests.cpp
