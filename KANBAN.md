@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (80 tasks) | DOING (37 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (31 tasks) | DONE (889 tasks, 30 days) |
+| TODO (81 tasks) | DOING (37 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (31 tasks) | DONE (889 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | **[KB-1148 · Um plugin que começa com o processo entra na rede do app, e uma recusa nunca passa em silêncio](#kb-1148)**<br>🔴 critical · `bug` · 4/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-1094 · Uma partida por WebSocket seguro não cai sozinha numa conexão boa](#kb-1094)**<br>🔴 critical · `bug` · 4/10 | **[KB-1147 · Qualquer valor do haylen.json e do plugin.json vem do ambiente com $ENV{NOME}](#kb-1147)**<br>🟠 high · `feature` · 5/10 |
@@ -63,28 +63,28 @@
 | **[KB-1119 · O 2D no Vulkan de uma placa Intel no Windows desenha igual às outras placas](#kb-1119)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-1038 · Ler os argumentos do Lua ocupa menos código](#kb-1038)**<br>🟢 low · `improvement` · 5/10 |
 | **[KB-1138 · Um interceptador de pedidos da rede espera antes de mandar o pedido](#kb-1138)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-1037 · Um dedo que rola a tela não muda o foco](#kb-1037)**<br>🟡 medium · `bug` · 3/10 |
 | **[KB-1151 · Os exemplos dos plugins levam só o que usam, sem o 3D](#kb-1151)**<br>🟡 medium · `improvement` · 2/10 | — | — | — | — | **[KB-1004 · Uma textura ou um modelo carregado aos poucos se recupera de uma leitura que falhou](#kb-1004)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-1003 · Gravar um arquivo pequeno não espera a leitura de um grande](#kb-1003)**<br>🟡 medium · `improvement` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-1002 · Fechar a saída de som não segura o quadro](#kb-1002)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-994 · Depois de um quadro atrasado, o iPhone volta ao atraso normal entre o toque e a imagem](#kb-994)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | — | — | — | — | **[KB-989 · Um app escuta o som de qualquer grupo, e não só o som final](#kb-989)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-985 · Um app abre num Windows sem os componentes de mídia](#kb-985)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-944 · O teste da GUI-016 no Android não falha sem explicação](#kb-944)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-966 · O SDK Release do Windows compila todos os programas da placa de vídeo](#kb-966)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-970 · A janela de um app 2D não carrega profundidade nem estêncil que ninguém usa](#kb-970)**<br>🟢 low · `performance` · 5/10 | — | — | — | — | **[KB-961 · Uma seta sem foco nenhum entra na interface, em vez de não fazer nada](#kb-961)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-946 · O som de um lado chega ao outro ouvido, e a saída de som descansa quando nada toca](#kb-946)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1024 · Um teste das sondas de luz 3D não falha quando a máquina está cheia](#kb-1024)**<br>🟢 low · `test` · 2/10/10 | — | — | — | — | **[KB-945 · A sombra de um diálogo não calcula o que o diálogo cobre](#kb-945)**<br>🟢 low · `performance` · 3/10 |
-| **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-941 · Um leitor de tela rola as listas de um app no Mac](#kb-941)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-940 · Um aperto logo depois do teclado fechar não se perde na Apple TV](#kb-940)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-934 · O movimento anda igual em todo quadro, sem dar dois passos num e nenhum no outro](#kb-934)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-929 · O volume de um grupo de sons não estoura, e o som muda sem degraus](#kb-929)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-1090 · Um teste de vídeo pula com uma frase onde o aparelho não aceita aquele vídeo](#kb-1090)**<br>🟢 low · `test` · 1/10 | — | — | — | — | **[KB-927 · No Android, os detalhes da tela, da fila de mensagens e das barras seguem o que o sistema espera](#kb-927)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-1110 · O teste da luz 3D que dobra uma esquina cabe com folga num navegador sem placa de vídeo](#kb-1110)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-923 · O iPhone não gasta bateria num ritmo de tela que o app não pediu](#kb-923)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-1112 · A parte nativa de um plugin só em C++ compila sem aviso do CMake](#kb-1112)**<br>🟢 low · `bug` · 1/10 | — | — | — | — | **[KB-897 · Um app em chinês, japonês ou coreano não para quando usa milhares de letras diferentes](#kb-897)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-1117 · A checagem de threads passa numa máquina Linux que tem o GStreamer](#kb-1117)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-887 · Nenhuma extensão de um app da Apple em Release mostra uma pasta da máquina](#kb-887)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-1122 · Um plugin fechado e os plugins da Steam e da Epic rodam num Linux em ARM](#kb-1122)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-1130 · O teste de desfazer do iPad falhou uma vez sem explicação](#kb-1130)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-1144 · Um plugin lista os tipos de componente, e um idioma quebra palavras com hífen](#kb-1144)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 |
-| **[KB-1150 · Um programa sem janela num Mac recebe as respostas que chegam pela linha principal do sistema](#kb-1150)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 |
-| — | — | — | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1155 · Dois apertos de voltar muito seguidos não pulam duas telas sem a pessoa ver](#kb-1155)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-1003 · Gravar um arquivo pequeno não espera a leitura de um grande](#kb-1003)**<br>🟡 medium · `improvement` · 3/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-1002 · Fechar a saída de som não segura o quadro](#kb-1002)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-994 · Depois de um quadro atrasado, o iPhone volta ao atraso normal entre o toque e a imagem](#kb-994)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-989 · Um app escuta o som de qualquer grupo, e não só o som final](#kb-989)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | — | — | — | — | **[KB-985 · Um app abre num Windows sem os componentes de mídia](#kb-985)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-966 · O SDK Release do Windows compila todos os programas da placa de vídeo](#kb-966)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-944 · O teste da GUI-016 no Android não falha sem explicação](#kb-944)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-961 · Uma seta sem foco nenhum entra na interface, em vez de não fazer nada](#kb-961)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-970 · A janela de um app 2D não carrega profundidade nem estêncil que ninguém usa](#kb-970)**<br>🟢 low · `performance` · 5/10 | — | — | — | — | **[KB-946 · O som de um lado chega ao outro ouvido, e a saída de som descansa quando nada toca](#kb-946)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-945 · A sombra de um diálogo não calcula o que o diálogo cobre](#kb-945)**<br>🟢 low · `performance` · 3/10 |
+| **[KB-1024 · Um teste das sondas de luz 3D não falha quando a máquina está cheia](#kb-1024)**<br>🟢 low · `test` · 2/10/10 | — | — | — | — | **[KB-941 · Um leitor de tela rola as listas de um app no Mac](#kb-941)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-940 · Um aperto logo depois do teclado fechar não se perde na Apple TV](#kb-940)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-934 · O movimento anda igual em todo quadro, sem dar dois passos num e nenhum no outro](#kb-934)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-929 · O volume de um grupo de sons não estoura, e o som muda sem degraus](#kb-929)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-927 · No Android, os detalhes da tela, da fila de mensagens e das barras seguem o que o sistema espera](#kb-927)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1090 · Um teste de vídeo pula com uma frase onde o aparelho não aceita aquele vídeo](#kb-1090)**<br>🟢 low · `test` · 1/10 | — | — | — | — | **[KB-923 · O iPhone não gasta bateria num ritmo de tela que o app não pediu](#kb-923)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1110 · O teste da luz 3D que dobra uma esquina cabe com folga num navegador sem placa de vídeo](#kb-1110)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-897 · Um app em chinês, japonês ou coreano não para quando usa milhares de letras diferentes](#kb-897)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-1112 · A parte nativa de um plugin só em C++ compila sem aviso do CMake](#kb-1112)**<br>🟢 low · `bug` · 1/10 | — | — | — | — | **[KB-887 · Nenhuma extensão de um app da Apple em Release mostra uma pasta da máquina](#kb-887)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-1117 · A checagem de threads passa numa máquina Linux que tem o GStreamer](#kb-1117)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-1122 · Um plugin fechado e os plugins da Steam e da Epic rodam num Linux em ARM](#kb-1122)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-1130 · O teste de desfazer do iPad falhou uma vez sem explicação](#kb-1130)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 |
+| **[KB-1144 · Um plugin lista os tipos de componente, e um idioma quebra palavras com hífen](#kb-1144)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-1150 · Um programa sem janela num Mac recebe as respostas que chegam pela linha principal do sistema](#kb-1150)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 |
 | — | — | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 |
 | — | — | — | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 |
 | — | — | — | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 |
@@ -29512,7 +29512,7 @@ A parte de um plugin que começa com o processo entra em cada app antes de a red
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 3
-- **Progress:** Um aperto no controle da Apple chegava ao app por dois caminhos, primeiro pelo sistema e 6 milissegundos depois pelo leitor de controles. O segundo caminho saiu, e um teste das regras do repositório impede que ele volte. Falta o dono testar na TV dele.
+- **Progress:** O app com o conserto está na Apple TV do dono, aberto no menu. Falta ele apertar o botão no controle de verdade.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -29640,6 +29640,25 @@ A grade do mapa de sombra girava com uma direção "para cima" fixa do mundo. Co
 - [ ] As imagens de referência do 3D continuam iguais dentro da tolerância.
 - [ ] Na página da ilha, de dia, quadros seguidos mostram as sombras paradas a olho nu.
 
+### KB-1155
+
+- **Title:** Dois apertos de voltar muito seguidos não pulam duas telas sem a pessoa ver
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 4
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Um segundo aperto inteiro de voltar, no mesmo quadro ou no quadro seguinte, ainda age enquanto a troca de tela do primeiro está começando. O app pula duas telas, e a pessoa só viu uma. O controle da Apple TV não causa mais isso, mas um botão que treme, num controle ou num teclado, ainda pode causar.
+
+#### Acceptance criteria
+
+- [ ] Um segundo aperto que chega antes de a troca de tela aparecer não pula outra tela, com um teste que falha sem o conserto.
+- [ ] Dois apertos de propósito, um depois de a tela nova aparecer, voltam duas telas.
+- [ ] Um jogo que usa o mesmo botão para outra coisa recebe todos os apertos.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -29664,7 +29683,7 @@ A grade do mapa de sombra girava com uma direção "para cima" fixa do mundo. Co
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1155. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1156. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
