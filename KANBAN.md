@@ -27732,7 +27732,7 @@ O app de macOS do projeto de testes não monta sem um perfil de provisionamento,
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5
-- **Progress:** Medido na imagem da tela, com as duas listas arrastadas juntas. No iPhone 13 e no iPad 6 a nossa lista fica um quadro atrás do dedo depois de um quadro atrasado, e zero com o conserto do KB-994. Ela começa a andar até três quadros depois e fica parada doze pontos de cada lado do lugar em que o dedo desceu. No Moto ela fica dois quadros atrás quando o dedo muda de direção. O começo e a parada têm o conserto escrito, em teste. Faltam os passos iguais e a fila de imagens do Android.
+- **Progress:** No iPhone 13 e no iPad 6 a nossa lista anda igual à do sistema, provado em filme da tela com as duas arrastadas pelo mesmo dedo: atraso zero, o mesmo primeiro quadro e a mesma regularidade, com até 0,5 ponto entre as duas, onde antes eram 10. No Moto, com a segunda parte, que está no próximo lote, os passos fora do ritmo caem de 112 em 124 para 1 a 5 em 122, e o atraso cai de 68 para 54 milésimos de segundo, contra 38 da lista do sistema. Falta o último quadro no Android e o dono arrastar as duas.
 - **Parent:** [KB-871](#kb-871)
 
 #### Description
