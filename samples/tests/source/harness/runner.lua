@@ -11,6 +11,7 @@ local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
 local catalog = require('harness.catalog')
+local categoryContent = require('harness.category-content')
 local Controls = require('harness.controls')
 local navigation = require('harness.navigation')
 local PassCount = require('harness.pass-count')
@@ -195,6 +196,43 @@ function runner.next()
         return
     end
 
+    if categoryContent.isLocal(test.category) then
+        runner.open(test)
+    else
+        runner.bring(test)
+    end
+    runner.bringNext(test)
+end
+
+-- Opens the test once the content of its category arrived. A category whose content does not come fails each of its tests with the reason.
+function runner.bring(test)
+    haylen.spawn(function()
+        local arrived, reason = categoryContent.bring(test.category)
+        if arrived then
+            runner.open(test)
+            return
+        end
+        runner.failures[#runner.failures + 1] = {test = test, message = reason}
+        log.error(string.format('[%s] Failed: %s', test.code, reason))
+        runner.next()
+    end, {owner = runner.screen})
+end
+
+-- Brings the content of the next category of the run while the tests of this one play, so the run seldom waits.
+function runner.bringNext(test)
+    for index = runner.index + 1, #runner.queue do
+        local category = runner.queue[index].category
+        if category ~= test.category then
+            if not category.asked and not categoryContent.isLocal(category) then
+                category.asked = true
+                categoryContent.prefetch(category)
+            end
+            return
+        end
+    end
+end
+
+function runner.open(test)
     log.info(string.format('[%s] Running "%s".', test.code, test.title))
     runner.current = require(test.module)(test)
     scene.push(runner.current)

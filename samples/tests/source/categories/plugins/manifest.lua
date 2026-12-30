@@ -5,6 +5,7 @@ return {
     prefix = 'PLG',
     title = 'Plugins',
     description = 'Every capability of native plugins through the plugin "native-demo", written with the APIs of each platform alone, the plugin "native-base" that it depends on, and its simulations of the SDKs of cameras, maps, stores, ads and sign-in.',
+    content = {'algorithms/harbor.json', 'algorithms/harbor.png', 'algorithms/places.png', 'animation-3d/puppet.glb', 'camera-2d/clouds.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'camera-2d/props.png', 'effects/campfire.png', 'interface/icons/', 'interface/themes/fantasy/icons/', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'nodes-3d/plants.glb', 'particles-2d/library/textures/effects.json', 'particles-2d/library/textures/effects.png', 'particles-2d/props.png', 'shaders/band-tone.shader', 'shaders/soft-tone.shader', 'sprites/vector/gear.svg', 'tiled/tiles/'},
     tests = {
         {code = 'PLG-001', dimension = '2d', title = 'Calls', description = 'The call "echo" on the main thread, "compute" on a background thread, a typed failure, and a call that only a timeout or a cancel ends.', module = 'calls',
             platforms = {'macos', 'windows', 'linux', 'ios', 'tvos', 'android', 'web'}, unsupported = {headless = headless}},

@@ -3,6 +3,7 @@ return {
     prefix = 'SHD',
     title = 'Shaders',
     description = 'Custom fragment shaders compiled into ".shader" files: materials on sprites and text, uniforms from tweens and textures, post-processing chains, hot reload, a simulation in fragment programs and a sort in compute programs.',
+    content = {'camera-2d/clouds.png', 'camera-2d/grass.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'effects/moon.png', 'effects/sun.png', 'events/bat.png', 'events/dragon.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'particles-2d/library/textures/', 'particles-2d/props.json', 'particles-2d/props.png', 'physics-2d/coin.png', 'physics-2d/crate.png', 'physics-2d/flag.png', 'sprites/images/hero.png', 'sprites/images/tree.png', 'sprites/sheets/walker.png', 'text/fonts/lilita-one-regular.ttf', 'tiled/tiles/props.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'SHD-001', dimension = '2d', title = 'Sprite materials', description = 'Dissolve, outline, hit flash, wave distortion, palette swap, hologram, pixelation and rainbow shaders on painted sprites.', module = 'materials'},
         {code = 'SHD-002', dimension = '2d', title = 'Uniforms with tweens', description = 'Shader values driven by tweens, ping-pong loops, elastic curves and a timeline.', module = 'tweened-uniforms'},

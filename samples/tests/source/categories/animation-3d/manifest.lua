@@ -3,6 +3,7 @@ return {
     prefix = 'A3D',
     title = '3D animation',
     description = 'Characters and models that clips, animators, skeletons, skins, morph targets and bone attachments move in 3D.',
+    content = {'audio/effects/footstep-1.ogg'},
     tests = {
         {code = 'A3D-001', dimension = '3d', title = 'Clips and players', description = 'A jelly cube that hops around lily pads by one clip of position, turn, squash, glow, mood and landing tracks made in Lua, played forward, backward, in a loop, once or back and forth, with the interpolation, the speed and the time set live and the pads dragged.', module = 'clips-players'},
         {code = 'A3D-002', dimension = '3d', title = 'Clip editing', description = 'A paper plane on a figure eight baked at 60 keys a second next to the same clip trimmed, joined with a loop, resampled, optimized, compressed or made additive and added by a weight over its reference pose, with the keys of each curve, its memory and its gap from the original.', module = 'clip-editing'},

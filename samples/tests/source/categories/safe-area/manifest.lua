@@ -3,6 +3,7 @@ return {
     prefix = 'SAF',
     title = 'Safe area',
     description = 'The anchors of the interface against the safe area and the whole screen, drawing edge to edge, the debug overlay, the simulated devices, the status bar and the system gestures at the edges.',
+    content = {'interface/images/'},
     tests = {
         {code = 'SAF-001', dimension = '2d', title = 'Anchors', description = 'The 16 anchor presets with margins, against the safe area and against the whole screen.', module = 'anchors'},
         {code = 'SAF-002', dimension = '2d', title = 'Edge to edge', description = 'The app draws under the notch, the rounded corners and the home indicator while the controls stay in the safe area.', module = 'edge-to-edge'},

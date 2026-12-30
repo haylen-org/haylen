@@ -40,7 +40,15 @@
     "content": {
         "delivery": [
             {"match": "delivery/later/**", "mode": "onDemand"},
-            {"match": "delivery/prefetched/**", "mode": "prefetch"}
+            {"match": "delivery/prefetched/**", "mode": "prefetch"},
+            {"match": "@native-demo/**", "mode": "required"},
+            {"match": "audio/ambient/fire-loop.ogg", "mode": "required"},
+            {"match": "delivery/**", "mode": "required"},
+            {"match": "interface/images/sign.png", "mode": "required"},
+            {"match": "interface/states/**", "mode": "required"},
+            {"match": "localization/**", "mode": "required"},
+            {"match": "shaders/stage-ground.shader", "mode": "required"},
+            {"match": "**", "mode": "onDemand"}
         ]
     },
     "textures": {

@@ -3,6 +3,7 @@ return {
     prefix = 'S3D',
     title = '3D audio',
     description = 'Voices placed in a 3D world that the listener of the camera hears by their distance, side and motion.',
+    content = {'audio/ambient/', 'audio/effects/', 'audio/generated/', 'audio/music/', 'audio/ui/'},
     tests = {
         {code = 'S3D-001', dimension = '3d', title = 'Circling voice', description = 'A small speaker that flies around the head of a listener at the height of the ears, whose left and right ear gains swing as it passes each side, with the radius and the speed of the circle and a ring that turns the head, which the swing follows, and the azimuth, the pan and the gain of each ear.', module = 'circling'},
         {code = 'S3D-002', dimension = '3d', title = 'Distance falloff', description = 'A speaker on a stand that the person drags down a track marked every 5 meters in front of a listener, with the fade model, the reference distance, the maximum distance and the rolloff of the world, and a chart of the gain by distance with the speaker on its curve.', module = 'distance'},

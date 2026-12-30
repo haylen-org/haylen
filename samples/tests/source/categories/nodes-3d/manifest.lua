@@ -3,6 +3,7 @@ return {
     prefix = 'N3D',
     title = '3D nodes',
     description = 'Trees of 3D nodes with parents, world transforms, components, tags, finding, picking, clones as prefabs and saved components.',
+    content = {'physics-3d/vehicles.glb'},
     tests = {
         {code = 'N3D-001', dimension = '3d', title = 'Parents and transforms', description = 'A tower crane of 3D nodes that works by itself, whose turret, trolley and hook each change only their local transform while the parts under them ride along, picking up a crate with reparent that keeps its place in the world or its local transform, with a label on each part and the tree in the corner.', module = 'parents'},
         {code = 'N3D-002', dimension = '3d', title = 'Tags, finding and picking', description = 'A garden of beds and plants as 3D nodes whose labels show their tags, where finding a tag rings its plants and lights the tag, a tap picks a plant through a ray cast and shows its path, key, tags and data, the water button adds a tag, the pull button destroys a plant until its key finds nothing and bed B turns off with its plants.', module = 'finding'},

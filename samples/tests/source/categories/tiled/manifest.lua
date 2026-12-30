@@ -3,6 +3,7 @@ return {
     prefix = 'TLD',
     title = 'Tiled',
     description = 'Tiled maps of every orientation with their layers, objects, properties, collision, spawning, y sorting, ray casts, worlds and maps built in code.',
+    content = {'camera-2d/clouds.png', 'camera-2d/props.png', 'sprites/images/rope.png', 'sprites/sheets/walker.png'},
     tests = {
         {code = 'TLD-001', dimension = '2d', title = 'Orientations', description = 'Orthogonal, isometric, staggered, hexagonal and oblique maps, with the cell under the pointer.', module = 'orientations'},
         {code = 'TLD-002', dimension = '2d', title = 'Infinite maps', description = 'A map stored in chunks that reach negative cells, panned with the pointer, the keys or a stick.', module = 'infinite'},

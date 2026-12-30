@@ -3,6 +3,7 @@ return {
     prefix = 'PHY',
     title = 'Physics',
     description = 'Bodies, materials, sensors, joints and the ready-made ropes, bridges, ragdolls, vehicles, characters, grabbers, force fields, terrain, fracture and fluids of the physics world, the common problems of physics next to their solutions, and the physics of common game cases.',
+    content = {'audio/ambient/', 'audio/effects/', 'audio/generated/', 'audio/music/', 'audio/ui/', 'camera-2d/clouds.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'particles-2d/library/', 'sprites/images/rope.png', 'sprites/sheets/walker.png', 'text/fonts/lilita-one-regular.ttf', 'text/fonts/space-mono-regular.ttf', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'PHY-001', dimension = '2d', title = 'Bodies and shapes', description = 'Boxes, circles, capsules, convex and concave polygons, segments and chains, dragged with a grabber.', module = 'bodies'},
         {code = 'PHY-002', dimension = '2d', title = 'Materials', description = 'Friction on a ramp, restitution of bouncing balls and density on a seesaw.', module = 'materials'},

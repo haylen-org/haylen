@@ -3,6 +3,7 @@ return {
     prefix = 'MDL',
     title = '3D models',
     description = 'The glTF files of an app read into 3D scenes with their meshes, materials, textures, cameras, lights, animations, behavior graphs and videos.',
+    content = {'animation-3d/blob.glb', 'audio/music/lively-loop.mp3', 'audio/ui/confirm.ogg', 'camera-2d/ground.png', 'camera-2d/hills.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'particles-2d/library/textures/effects.json', 'particles-2d/library/textures/effects.png', 'tiled/tiles/props.png', 'video/clip.mp4'},
     tests = {
         {code = 'MDL-001', dimension = '3d', title = 'Model files', description = 'One model as a single GLB file and as a .gltf file with its buffer and picture beside it, read on the frame thread or in the background.', module = 'model-files'},
         {code = 'MDL-002', dimension = '3d', title = 'Materials', description = 'A grid of spheres whose materials of the file run from plastic to metal and from smooth to rough, under a lamp the person moves.', module = 'materials'},

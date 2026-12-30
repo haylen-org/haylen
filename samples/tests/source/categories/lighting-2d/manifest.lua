@@ -3,6 +3,7 @@ return {
     prefix = 'LIT',
     title = 'Lighting',
     description = 'Lit canvases with ambient, point, spot and directional lights, shadows, normal maps, emission, masks and many lights at once.',
+    content = {'animation-2d/puppet.json', 'animation-2d/puppet.png', 'animation-2d/puppet.skeleton2d', 'camera-2d/ground.png', 'camera-2d/hills.png', 'effects/campfire.png', 'particles-2d/library/textures/effects.json', 'particles-2d/library/textures/effects.png', 'particles-2d/props.png', 'tiled/tiles/props.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'LIT-001', dimension = '2d', title = 'Ambient light', description = 'The color a lit canvas starts from before any light, from noon to a dark cave.', module = 'ambient'},
         {code = 'LIT-002', dimension = '2d', title = 'Point lights', description = 'Colored point lights with their own radius and intensity, one on the cursor and more where you place them.', module = 'point-lights'},

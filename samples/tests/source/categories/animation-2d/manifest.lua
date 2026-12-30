@@ -3,6 +3,7 @@ return {
     prefix = 'ANI',
     title = 'Animation',
     description = 'Frame data with boxes, points and events, animated batches, state graphs and skeletons.',
+    content = {'camera-2d/clouds.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'sprites/sheets/walker.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'ANI-001', dimension = '2d', title = 'Frame data', description = 'A punch from an atlas whose hitbox, hand and pivot follow the flips, turns and speed of the fighter, with frame events and a version on ticks.', module = 'frame-data'},
         {code = 'ANI-002', dimension = '2d', title = 'Animated crowd', description = 'Up to 8,000 fighters of one animated batch punching at their own speeds, advanced and drawn with one call each, with waves of jabs.', module = 'crowd'},

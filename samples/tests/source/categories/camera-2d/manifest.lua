@@ -3,6 +3,7 @@ return {
     prefix = 'CAM',
     title = 'Camera',
     description = 'The 2D camera following, framing, shaking, turning and splitting the view, with parallax, pixel snap, picking, debug drawing, zones, rails and pixel canvases.',
+    content = {'effects/campfire.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'particles-2d/library/textures/effects.json', 'particles-2d/library/textures/effects.png', 'particles-2d/props.png', 'sprites/sheets/walker.png', 'tiled/tiles/'},
     tests = {
         {code = 'CAM-001', dimension = '2d', title = 'Dead zone and drag margins', description = 'Following a walker that moves freely inside a dead zone or inside drag margins.', module = 'follow'},
         {code = 'CAM-002', dimension = '2d', title = 'Smoothing and look-ahead', description = 'Position smoothing and a view that leads the walker by its velocity.', module = 'smoothing'},

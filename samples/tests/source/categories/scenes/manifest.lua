@@ -3,6 +3,7 @@ return {
     prefix = 'SCN',
     title = 'Scenes and transitions',
     description = 'The scene stack with every transition effect, custom effects, loading with progress and errors, every hook, transparent overlays and a scene of 3D.',
+    content = {'camera-2d/clouds.png', 'camera-2d/grass.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'effects/moon.png', 'effects/sun.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'models-3d/cottage.glb', 'models-3d/windmill.glb', 'particles-2d/library/textures/', 'particles-2d/props.json', 'particles-2d/props.png', 'sprites/images/tree.png', 'sprites/sheets/walker.png', 'text/fonts/lilita-one-regular.ttf', 'tiled/tiles/props.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'SCN-001', dimension = '2d', title = 'Transition gallery', description = 'Every built-in effect, with pickers for the direction, the easing, the duration and the color, and bars that the app adds as an effect with a name.', module = 'transitions'},
         {code = 'SCN-002', dimension = '2d', title = 'Custom effect', description = 'A transition effect written in Lua that draws both scenes itself.', module = 'custom-effect'},

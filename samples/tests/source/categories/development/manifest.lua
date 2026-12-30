@@ -3,6 +3,7 @@ return {
     prefix = 'DEV',
     title = 'Development',
     description = 'Hot reload of Lua modules in place with the state of the app, their hooks and kept values, the error screen that a saved fix resumes from, assets that reload while the app runs, and the errors of every kind of code with the return to the app, the developer console, the inspector, the debugger, profiler traces, GPU captures and crash reports.',
+    content = {'plugins/file.svg', 'sprites/sheets/walker.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'DEV-001', dimension = '2d', title = 'Module reload', description = 'A greeting from a module that reloads in place while a counter keeps counting.', module = 'module-reload'},
         {code = 'DEV-002', dimension = '2d', title = 'Classes', description = 'Walkers of a class that take its new methods in place, with their positions kept.', module = 'classes'},

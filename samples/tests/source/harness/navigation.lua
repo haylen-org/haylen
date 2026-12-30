@@ -8,6 +8,7 @@ local scene = require('haylen.scene')
 local storage = require('haylen.storage')
 
 local catalog = require('harness.catalog')
+local categoryContent = require('harness.category-content')
 
 local navigation = {}
 
@@ -115,13 +116,21 @@ function navigation.openTest(test)
     if not storage.refusal() then
         preferences.save()
     end
-    scene.push(navigation.testScene(test), navigation.transition)
+    scene.push(navigation.openingScene(test), navigation.transition)
 end
 
 -- Opens the test that the launch arguments name over the test list of its category, at once, the way the UI tests start on it. A person did not pick it, so the menu keeps offering the test opened last.
 function navigation.openLaunched(test)
     navigation.reopen(test)
-    scene.push(navigation.testScene(test))
+    scene.push(navigation.openingScene(test))
+end
+
+-- The scene of a test once the content of its category is on the device, and before that the page that shows the download.
+function navigation.openingScene(test)
+    if catalog.unsupported(test) or categoryContent.isLocal(test.category) then
+        return navigation.testScene(test)
+    end
+    return require('harness.arrival')(test)
 end
 
 -- The scene of a test, or of the page that says why it cannot run here.

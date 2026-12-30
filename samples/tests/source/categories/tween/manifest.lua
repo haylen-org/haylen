@@ -3,6 +3,7 @@ return {
     prefix = 'TWN',
     title = 'Tween',
     description = 'Tweens of fields, colors, angles and text, every easing curve, timelines, playback controls, time scales, process modes and native tweens of sprites and UI nodes.',
+    content = {'animation-2d/dummy.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/props.png', 'interface/images/avatar-ana.png', 'interface/themes/fantasy/icons/', 'nine-slice/parchment.png', 'physics-2d/ship.png', 'sprites/sheets/walker.png'},
     tests = {
         {code = 'TWN-001', dimension = '2d', title = 'To, from, by and fromTo', description = 'The four ways a tween picks its start and end values.', module = 'modes'},
         {code = 'TWN-002', dimension = '2d', title = 'Nested and several fields', description = 'Paths into nested tables and vectors, and many fields in one tween.', module = 'fields'},

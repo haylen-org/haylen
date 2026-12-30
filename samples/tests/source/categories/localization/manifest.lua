@@ -3,6 +3,7 @@ return {
     prefix = 'LOC',
     title = 'Localization',
     description = 'Translated text in six languages with arguments, plurals, nested keys, a fallback language, the best match for the device, the languages of the system, fonts per language and right-to-left layouts.',
+    content = {'camera-2d/clouds.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'text/fonts/mplus-1p-regular.ttf', 'text/fonts/noto-sans-arabic-regular.ttf', 'text/fonts/noto-sans-devanagari-regular.ttf', 'text/fonts/space-mono-regular.ttf'},
     tests = {
         {code = 'LOC-001', dimension = '2d', title = 'Switching languages', description = 'A title screen whose every text changes the moment the language does.', module = 'switch'},
         {code = 'LOC-002', dimension = '2d', title = 'Arguments', description = 'Names, numbers and booleans in placeholders, and escaped braces.', module = 'arguments'},

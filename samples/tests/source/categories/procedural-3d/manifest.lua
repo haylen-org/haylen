@@ -3,6 +3,7 @@ return {
     prefix = 'PRC',
     title = 'Procedural generation 3D',
     description = 'Solids, worlds and models that code makes from a few options and a seed, and that the person changes while the app runs.',
+    content = {'shaders/noise-board.shader'},
     tests = {
         {code = 'PRC-001', dimension = '3d', title = 'Digging', description = 'A grassy rock with a tunnel on the plinth, a solid of a distance field that the person digs, piles up and paints where a tap lands, with the radius and the blend of the edit and the two methods that build its surface, while only the regions that an edit touched build their meshes again.', module = 'digging'},
         {code = 'PRC-002', dimension = '3d', title = 'Blocks', description = 'An island of 32 by 32 blocks cut like a slice of cake, with grass, earth, stone, veins of ore and caves, that the person digs and builds block by block, with the shade in the corners and the joining of equal faces to set, while only the chunks that a change touches build their meshes again.', module = 'voxels'},

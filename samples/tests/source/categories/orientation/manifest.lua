@@ -3,6 +3,7 @@ return {
     prefix = 'ORI',
     title = 'Orientation',
     description = 'The orientation of the screen with its events and its lock, a layout that adapts to the shape of the screen, the scaling of the design resolution, and folds and dual screens.',
+    content = {'interface/icons/sword.png', 'interface/images/', 'interface/themes/fantasy/icons/'},
     tests = {
         {code = 'ORI-001', dimension = '2d', title = 'Orientation and its event', description = 'The orientation of the screen, the size of the window and the events that announce every turn.', module = 'current'},
         {code = 'ORI-002', dimension = '2d', title = 'Locking the orientation', description = 'Locking the screen in portrait, in landscape or letting it turn, a map that holds landscape over that lock while it shows, and where each platform allows it.', module = 'lock'},

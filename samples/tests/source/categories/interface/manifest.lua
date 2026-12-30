@@ -3,6 +3,7 @@ return {
     prefix = 'GUI',
     title = 'Interface',
     description = 'Every component of "haylen.ui" with its themes, focus navigation, tweens, text entry and touch controls.',
+    content = {'audio/cover.png', 'audio/effects/chop.ogg', 'audio/music/journey.ogg', 'audio/ui/', 'camera-2d/clouds.png', 'camera-2d/grass.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'effects/moon.png', 'effects/sun.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'models-3d/cottage.glb', 'particles-2d/library/textures/', 'particles-2d/props.json', 'particles-2d/props.png', 'sprites/images/tree.png', 'sprites/vector/', 'text/fonts/lilita-one-regular.ttf', 'text/fonts/mplus-1p-regular.ttf', 'text/fonts/noto-sans-arabic-regular.ttf', 'text/fonts/noto-sans-devanagari-regular.ttf', 'text/fonts/space-mono-regular.ttf', 'tiled/maps/garden.tmj', 'tiled/tiles/props.png', 'tiled/tiles/terrain.png', 'tiled/tilesets/terrain.tsj', 'video/clip.mp4'},
     tests = {
         {code = 'GUI-001', dimension = '2d', title = 'Containers', description = 'Rows, columns, grids, stacks, scrolls, cards, panels, dividers, tabs, form fields and splitters.', module = 'containers'},
         {code = 'GUI-002', dimension = '2d', title = 'Text', description = 'Labels in every font role and color, alignment, wrapping, page headers, empty states and alerts.', module = 'text'},

@@ -3,6 +3,7 @@ return {
     prefix = 'EVT',
     title = 'Events',
     description = 'Signals, the event bus, owners that end their listeners, scene scopes, the engine lifecycle, the pause, autoloads and classes.',
+    content = {'camera-2d/clouds.png', 'camera-2d/ground.png', 'camera-2d/hills.png', 'physics-2d/coin.png', 'sprites/images/hero.png', 'sprites/sheets/walker.png', 'text/fonts/lilita-one-regular.ttf'},
     tests = {
         {code = 'EVT-001', dimension = '2d', title = 'Signals', description = 'Connect, once, priority, deferred, blocking and disconnecting during an emit.', module = 'signals'},
         {code = 'EVT-002', dimension = '2d', title = 'Owners', description = 'Listeners that disconnect by themselves when the object or GUI that owns them ends.', module = 'owners'},

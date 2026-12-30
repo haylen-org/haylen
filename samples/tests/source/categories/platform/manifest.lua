@@ -3,6 +3,7 @@ return {
     prefix = 'PLT',
     title = 'Platform',
     description = 'What the window and the device report, "haylen.system", every event of the platform, the displays, the outputs on other displays, the frame rate, the redraw on change, the pixel density, the age of the input on the screen, the apps that run inside the app and the licenses of what it ships.',
+    content = {'plugins/bell.svg', 'plugins/file.svg', 'plugins/link.svg'},
     tests = {
         {code = 'PLT-003', dimension = '2d', title = 'Window and device', description = 'Platform, graphics API, safe area, orientation, pointer, fullscreen, keeping the screen on, the on-screen keyboard and the network, and a film that asks for fullscreen and the screen kept on while it plays.', module = 'window'},
         {code = 'PLT-004', dimension = '2d', title = 'System', description = 'What "haylen.system" tells about the device, its theme, battery, power saving, thermal state and time zone with their changes, and a copy to the clipboard and a read of it.', module = 'system'},

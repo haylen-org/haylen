@@ -4,6 +4,7 @@ local ui = require('haylen.ui')
 local window = require('haylen.window')
 
 local catalog = require('harness.catalog')
+local categoryContent = require('harness.category-content')
 local navigation = require('harness.navigation')
 
 local Category = haylen.class('Category')
@@ -74,6 +75,11 @@ function Category:enter()
         ui.scroll{grow = 1, ui.column{gap = 12, padding = {0, 24, 0, 0}, children = rows}},
     }, {owner = self})
     self.gui:command(self.selected and self.selected.code or 'back', 'focus')
+
+    -- The content comes down while the person reads the list, and a test that opens before it arrived shows the rest of the download.
+    if not categoryContent.isLocal(self.category) then
+        categoryContent.prefetch(self.category)
+    end
 end
 
 -- Coming back from a test keeps the focus on the test that was open, which the UI gives back to the list.

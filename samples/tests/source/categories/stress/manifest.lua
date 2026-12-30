@@ -3,6 +3,7 @@ return {
     prefix = 'STR',
     title = 'Stress',
     description = 'How much the engine carries: tens of thousands of sprites, thousands of physics bodies, a streamed map of millions of tiles and a busy interface, each with a readout of the frame time and the counts.',
+    content = {'interface/themes/fantasy/icons/star.png', 'lighting-2d/courtyard.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'particles-2d/library/textures/', 'particles-2d/props.json', 'particles-2d/props.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'STR-001', dimension = '2d', title = 'Many sprites', description = 'A school of tens to hundreds of thousands of animated fish, every one a sprite, drawn in one call through a float buffer, a sprite batch or one table each.', module = 'many-sprites'},
         {code = 'STR-002', dimension = '2d', title = 'Many bodies', description = 'Thousands of toys of four shapes, every one a physics body, poured into a bin that shakes, with blasts, drawn from one sprite batch.', module = 'many-bodies'},

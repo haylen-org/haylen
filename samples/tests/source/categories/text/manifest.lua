@@ -3,6 +3,7 @@ return {
     prefix = 'TXT',
     title = 'Text and fonts',
     description = 'TrueType, OpenType and bitmap fonts, families and fallbacks, complex scripts, wrapping, fitting text in a box, rich text, effects, color emoji, gradients, the fonts of the system, line heights, measuring and text on paths.',
+    content = {'camera-2d/grass.png', 'camera-2d/hills.png', 'camera-2d/mountains.png', 'interface/icons/', 'interface/themes/fantasy/atlas.png', 'interface/themes/fantasy/icons/', 'tiled/images/sky.png'},
     tests = {
         {code = 'TXT-001', dimension = '2d', title = 'TrueType and OpenType sizes', description = 'A TrueType and an OpenType font from 12 to 96 units, and one word zoomed from 8 to 320, all from one distance field atlas.', module = 'sizes'},
         {code = 'TXT-002', dimension = '2d', title = 'Outline, shadow and glow', description = 'Outlines, shadows with blur and glows drawn from the distance field of the font.', module = 'sdf-effects'},

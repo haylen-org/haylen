@@ -3,6 +3,7 @@ return {
     prefix = 'HYB',
     title = '2D and 3D together',
     description = 'Scenes that mix the 2D and the 3D renderers, interfaces over 3D views and 3D views inside interfaces.',
+    content = {'animation-3d/buddy.glb', 'models-3d/cottage.glb', 'models-3d/crane.glb', 'models-3d/windmill.glb', 'sprites/images/tree.png'},
     tests = {
         {code = 'HYB-001', dimension = 'both', title = 'HUD over a 3D view', description = 'A village in 3D with coins to collect under a counter of the UI and a compass and a minimap of the 2D renderer.', module = 'hud-over-view'},
         {code = 'HYB-002', dimension = 'both', title = 'Labels that follow the world', description = 'Name plates of the 2D renderer over points of a 3D village, which shrink with distance, hide behind buildings and point the way when out of sight.', module = 'world-labels'},

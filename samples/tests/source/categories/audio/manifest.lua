@@ -3,6 +3,7 @@ return {
     prefix = 'AUD',
     title = 'Audio',
     description = 'Music, effects, buses, filters, positional sound, interruptions and many voices with sounds synthesized for these tests.',
+    content = {'camera-2d/ground.png', 'camera-2d/hills.png', 'effects/campfire.png', 'lighting-2d/scenery.json', 'lighting-2d/scenery.png', 'particles-2d/library/fire/campfire-realistic.particles2d', 'particles-2d/library/textures/effects.json', 'particles-2d/library/textures/effects.png', 'particles-2d/props.png', 'sprites/atlases/slime.json', 'sprites/atlases/slime.png', 'sprites/images/bullets.png', 'sprites/images/hero.png', 'sprites/images/tree.png', 'sprites/sheets/walker.png', 'tiled/tiles/props.png', 'tiled/tiles/terrain.png'},
     tests = {
         {code = 'AUD-001', dimension = '2d', title = 'Music', description = 'Two streamed tracks with crossfades of any length, looping or played once, started partway, repeated from a loop start after an intro, paused, resumed and moved through with the time of their voice.', module = 'music'},
         {code = 'AUD-002', dimension = '2d', title = 'One-shot effects', description = 'Volume, pitch, pitch variation, pan, fades and the limit of voices of each sound.', module = 'one-shots'},
