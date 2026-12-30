@@ -178,7 +178,8 @@ template <typename Nearest> void DistanceField2D::seedAround(math::Vec2 point, c
     for (int near = std::max(row - 1, 0); near <= std::min(row + 1, rows - 1); ++near) {
         for (int beside = std::max(column - 1, 0); beside <= std::min(column + 1, columns - 1); ++beside) {
             const std::size_t cell = static_cast<std::size_t>(near) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(beside);
-            offer(cell, nearestOf(getCenter(beside, near)));
+            const math::Vec2 center = getCenter(beside, near);
+            offer(cell, center, nearestOf(center));
         }
     }
 }
@@ -187,7 +188,8 @@ template <typename Nearest> void DistanceField2D::seedEvery(const Nearest& neare
     for (int row = 0; row < rows; ++row) {
         for (int column = 0; column < columns; ++column) {
             const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
-            offer(cell, nearestOf(getCenter(column, row)));
+            const math::Vec2 center = getCenter(column, row);
+            offer(cell, center, nearestOf(center));
         }
     }
 }
@@ -232,10 +234,8 @@ void DistanceField2D::seedCircle(const math::Circle2D& circle) {
     }
 }
 
-void DistanceField2D::offer(std::size_t cell, math::Vec2 point) noexcept {
-    const int column = static_cast<int>(cell % static_cast<std::size_t>(columns));
-    const int row = static_cast<int>(cell / static_cast<std::size_t>(columns));
-    const float distance = math::Vec2::distanceSquared(getCenter(column, row), point);
+void DistanceField2D::offer(std::size_t cell, math::Vec2 center, math::Vec2 point) noexcept {
+    const float distance = math::Vec2::distanceSquared(center, point);
     if (distance < squared[cell]) {
         squared[cell] = distance;
         nearest[cell] = point;
@@ -245,40 +245,44 @@ void DistanceField2D::offer(std::size_t cell, math::Vec2 point) noexcept {
 // Each cell takes the nearest point of a neighbor when that point lies nearer to it than its own, which carries the exact points of the edges across the grid in two sweeps.
 void DistanceField2D::propagate() noexcept {
     for (int row = 0; row < rows; ++row) {
+        const std::size_t first = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns);
         for (int column = 0; column < columns; ++column) {
-            const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
-            carry(cell, column - 1, row);
-            carry(cell, column - 1, row - 1);
-            carry(cell, column, row - 1);
-            carry(cell, column + 1, row - 1);
+            const std::size_t cell = first + static_cast<std::size_t>(column);
+            const math::Vec2 center = getCenter(column, row);
+            carry(cell, center, column - 1, row);
+            carry(cell, center, column - 1, row - 1);
+            carry(cell, center, column, row - 1);
+            carry(cell, center, column + 1, row - 1);
         }
         for (int column = columns - 1; column >= 0; --column) {
-            carry(static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column), column + 1, row);
+            carry(first + static_cast<std::size_t>(column), getCenter(column, row), column + 1, row);
         }
     }
 
     for (int row = rows - 1; row >= 0; --row) {
+        const std::size_t first = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns);
         for (int column = columns - 1; column >= 0; --column) {
-            const std::size_t cell = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
-            carry(cell, column + 1, row);
-            carry(cell, column + 1, row + 1);
-            carry(cell, column, row + 1);
-            carry(cell, column - 1, row + 1);
+            const std::size_t cell = first + static_cast<std::size_t>(column);
+            const math::Vec2 center = getCenter(column, row);
+            carry(cell, center, column + 1, row);
+            carry(cell, center, column + 1, row + 1);
+            carry(cell, center, column, row + 1);
+            carry(cell, center, column - 1, row + 1);
         }
         for (int column = 0; column < columns; ++column) {
-            carry(static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column), column - 1, row);
+            carry(first + static_cast<std::size_t>(column), getCenter(column, row), column - 1, row);
         }
     }
 }
 
-void DistanceField2D::carry(std::size_t cell, int column, int row) noexcept {
+void DistanceField2D::carry(std::size_t cell, math::Vec2 center, int column, int row) noexcept {
     if (column < 0 || column >= columns || row < 0 || row >= rows) {
         return;
     }
 
     const std::size_t from = static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
     if (std::isfinite(squared[from])) {
-        offer(cell, nearest[from]);
+        offer(cell, center, nearest[from]);
     }
 }
 
