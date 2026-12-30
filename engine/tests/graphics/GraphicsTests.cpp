@@ -38,6 +38,7 @@
 #include "support/EngineFixture.hpp"
 #include "support/FrameRenderer.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::graphics {
 
@@ -371,6 +372,27 @@ TEST(DeviceTest, AnswersThroughTheServiceOfTheContract) {
     EXPECT_EQ(client.getCapabilities().maxTextureSize, gpu.getCapabilities().maxTextureSize);
     EXPECT_EQ(client.getCapabilities().maxUniformBlockSize, gpu.getCapabilities().maxUniformBlockSize);
     EXPECT_THROW(static_cast<void>(client.getCaptureTool()), core::ContractError);
+}
+
+// No GPU generates the smaller levels of compressed blocks, so a compressed file that brings its largest level alone draws with that level, whatever the options ask for, while the same levels without a file still have to bring them all.
+TEST(DeviceTest, DrawsACompressedFileOfOneLevelWithThatLevel) {
+    using Format = gpu::Device::PixelFormat;
+    gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+    capabilities.getFormat(Format::Astc4x4) = {.sample = true, .filter = true};
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    graphics::Device device(std::make_unique<gpu::NullDevice>(gpu::Language::Wgsl, capabilities), jobs);
+    const graphics::Texture::Options asked{.filter = graphics::Texture::Filter::Linear, .mipmaps = true, .anisotropy = 8};
+
+    const std::vector<std::uint8_t> file = test::TestFiles::read(test::TestPaths::getData() / "images" / "basis-alpha-uastc.ktx2");
+    const graphics::TextureImage image = graphics::TextureImage::decode(file, asked, capabilities, graphics::ImageDecoders{}, "models/lamp.ktx2");
+    ASSERT_EQ(image.getFormat(), Format::Astc4x4);
+    ASSERT_EQ(image.getFileLevels().size(), 1U);
+    const graphics::Texture texture = device.createTexture(image, asked);
+    EXPECT_EQ(texture.getMipLevels(), 1);
+    EXPECT_FALSE(texture.getOptions().hasMipmaps());
+
+    const std::array<std::span<const std::byte>, 1> levels{image.getFileLevels().front()};
+    EXPECT_THROW(static_cast<void>(device.createTexture({.width = image.getWidth(), .height = image.getHeight(), .format = Format::Astc4x4, .levels = levels}, asked)), UnsupportedError);
 }
 
 // A texture made from an image keeps mipmaps by default when its filter is linear, so art drawn far below its size stays smooth, while pixel art with the nearest filter, render targets and textures that change in place keep none.
