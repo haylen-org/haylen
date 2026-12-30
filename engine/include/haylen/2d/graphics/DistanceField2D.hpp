@@ -107,11 +107,11 @@ class DistanceField2D final {
     [[nodiscard]] std::optional<int> countSteps(float length) const noexcept;
     void seedSegment(math::Vec2 from, math::Vec2 to);
     void seedCircle(const math::Circle2D& circle);
-    void offer(std::size_t cell, math::Vec2 point) noexcept;
+    void offer(std::size_t cell, math::Vec2 center, math::Vec2 point) noexcept;
 
     // Carries the nearest points of the cells to their neighbors, forward and then backward over the grid.
     void propagate() noexcept;
-    void carry(std::size_t cell, int column, int row) noexcept;
+    void carry(std::size_t cell, math::Vec2 center, int column, int row) noexcept;
 
     // Marks the cells whose centers lie inside a closed shape, row by row.
     void markInside(const Shapes& shapes);
