@@ -71,7 +71,11 @@ final class HaylenOutputs {
             return;
         }
 
-        Presentation presentation = new Presentation(activity, display);
+        Presentation presentation = takeOver(displayId);
+        if (presentation == null) {
+            presentation = new Presentation(activity, display);
+        }
+
         presentation.setTitle(title);
         SurfaceView view = new SurfaceView(presentation.getContext());
         float density = presentation.getContext().getResources().getDisplayMetrics().density;
@@ -117,6 +121,21 @@ final class HaylenOutputs {
             detachParts(number);
             nativeEnded(number, ENDING_UNSUPPORTED, ("The display refused the output. " + exception.getMessage()).getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    // The presentation of an output that closed in the frame that opens another one on its display, which shows the new output in its place, since Android shows one presentation on a display at a time and refuses another one while the one before it leaves.
+    private Presentation takeOver(int displayId) {
+        for (int index = 0; index < shown.size(); ++index) {
+            Presentation presentation = shown.valueAt(index);
+            if (presentation.getDisplay().getDisplayId() == displayId) {
+                int number = shown.keyAt(index);
+                shown.removeAt(index);
+                detachParts(number);
+                return presentation;
+            }
+        }
+
+        return null;
     }
 
     private void dismiss(int number) {

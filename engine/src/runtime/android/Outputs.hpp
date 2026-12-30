@@ -32,7 +32,7 @@ class Outputs final {
     // How long the UI thread waits for the frame thread to let go of a window that goes.
     static constexpr std::chrono::seconds kReleaseTimeout{1};
 
-    // Open and close the presentation of an output, from the frame thread.
+    // Open and close the presentation of an output, from the frame thread. A presentation closes at the end of the frame that closes its output, or at once between frames, so an output that opens on its display in the same frame takes it over, since Android shows one presentation on a display at a time and refuses another one while the one before it leaves.
     void open(std::uint32_t number, std::string_view display, const Output::Options& options);
     void close(std::uint32_t number);
 
@@ -43,7 +43,7 @@ class Outputs final {
     [[nodiscard]] gpu::Surface prepareProvided(std::uint32_t number, const gpu::Surface& native, const Graphics& graphics);
     void releaseProvided(std::uint32_t number) noexcept;
 
-    // Mark the frames of the frame thread, so the windows that went before a frame began are let go of once the frame read their end.
+    // Mark the frames of the frame thread, so the windows that went before a frame began are let go of once the frame read their end, and the presentations of the outputs that closed in it leave.
     void beginFrame() noexcept;
     void endFrame() noexcept;
 
@@ -89,6 +89,10 @@ class Outputs final {
     std::condition_variable released;
     std::unordered_map<std::uint32_t, Entry> entries;
     std::vector<Retired> retiring;
+
+    // The outputs that closed in the frame that runs, which only the frame thread reads.
+    std::vector<std::uint32_t> closing;
+    bool inFrame = false;
     std::uint64_t retiredSequence = 0;
     std::uint64_t frameSequence = 0;
     std::uint64_t releasedSequence = 0;

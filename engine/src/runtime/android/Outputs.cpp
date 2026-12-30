@@ -39,7 +39,7 @@ void Outputs::open(std::uint32_t number, std::string_view display, const Output:
     }
 }
 
-// The engine let go of the surface before it closes the output, so the window goes at once.
+// The engine let go of the surface before it closes the output, so the window goes at the end of the frame, or at once between frames, such as when the app stops or goes to the background, where no frame may follow.
 void Outputs::close(std::uint32_t number) {
     {
         const std::scoped_lock lock(mutex);
@@ -53,7 +53,11 @@ void Outputs::close(std::uint32_t number) {
         entries.erase(found);
     }
 
-    jni->call(closeMethod, {{.i = static_cast<jint>(number)}});
+    if (inFrame) {
+        closing.push_back(number);
+    } else {
+        jni->call(closeMethod, {{.i = static_cast<jint>(number)}});
+    }
 }
 
 // A window shows the output through the device that draws into it directly, or through a drawable of the EGL context that the report keeps while the window lasts.
@@ -99,12 +103,14 @@ void Outputs::releaseProvided(std::uint32_t number) noexcept {
 }
 
 void Outputs::beginFrame() noexcept {
+    inFrame = true;
     const std::scoped_lock lock(mutex);
     frameSequence = retiredSequence;
 }
 
 // The frame read the end of every window that went before it began, and the device let go of their surfaces.
 void Outputs::endFrame() noexcept {
+    inFrame = false;
     {
         const std::scoped_lock lock(mutex);
         const auto settled = std::ranges::partition(retiring, [this](const Retired& retired) { return retired.sequence > frameSequence; });
@@ -117,6 +123,12 @@ void Outputs::endFrame() noexcept {
     }
 
     released.notify_all();
+
+    for (const std::uint32_t number : closing) {
+        jni->call(closeMethod, {{.i = static_cast<jint>(number)}});
+    }
+
+    closing.clear();
 }
 
 std::uint64_t Outputs::retireWindow(ANativeWindow* window) {
