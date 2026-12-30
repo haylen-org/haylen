@@ -1,3 +1,5 @@
+import time
+
 from haylen_ui_test_case import HaylenUiTestCase
 
 
@@ -56,3 +58,21 @@ class TextInputTests(HaylenUiTestCase):
             self.save_screenshot("linux-dead-key")
         finally:
             self.use_keyboard_layout(TextInputTests.ENGLISH)
+
+
+class DirectInputMethodTests(TextInputTests):
+    """The same keys type the same text while an input method runs and stands in direct input, as Mozc starts, so every key goes to it and comes back before the app takes it."""
+
+    input_method = "mozc-jp"
+    # How long the input method keeps its answers back, for a moment and for longer than the app waits for one.
+    LATE_SECONDS = (0.1, 1.0)
+
+    def test_an_input_method_that_answers_late_keeps_every_letter_in_its_place(self) -> None:
+        self.start_typing(TextInputTests.NAME)
+        text = ""
+        for seconds in DirectInputMethodTests.LATE_SECONDS:
+            with self.halted_input_method():
+                self.type_keys("haylen")
+                time.sleep(seconds)
+            text += "haylen"
+            self.expect_report("text", text)

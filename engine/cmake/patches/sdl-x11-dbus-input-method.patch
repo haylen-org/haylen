@@ -1,0 +1,2033 @@
+Lets an app on X11 talk to IBus and Fcitx over D-Bus, where nothing waits without a bound, instead of XIM, whose calls stand still when the input method ends. The client that SDL has for Wayland answers without holding the app, keeps the order of the text and the keys, and finds an input method that starts, or starts again, at any time.
+
+--- a/src/core/linux/SDL_dbus.c
++++ b/src/core/linux/SDL_dbus.c
+@@ -70,6 +70,11 @@ static bool LoadDBUSSyms(void)
+     SDL_DBUS_SYM(dbus_bool_t (*)(DBusConnection *, const char *, const DBusObjectPathVTable *, void *, DBusError *), connection_try_register_object_path);
+     SDL_DBUS_SYM(dbus_bool_t (*)(DBusConnection *, DBusMessage *, dbus_uint32_t *), connection_send);
+     SDL_DBUS_SYM(DBusMessage *(*)(DBusConnection *, DBusMessage *, int, DBusError *), connection_send_with_reply_and_block);
++    SDL_DBUS_SYM(dbus_bool_t (*)(DBusConnection *, DBusMessage *, DBusPendingCall **, int), connection_send_with_reply);
++    SDL_DBUS_SYM(dbus_bool_t (*)(DBusPendingCall *), pending_call_get_completed);
++    SDL_DBUS_SYM(DBusMessage *(*)(DBusPendingCall *), pending_call_steal_reply);
++    SDL_DBUS_SYM(void (*)(DBusPendingCall *), pending_call_cancel);
++    SDL_DBUS_SYM(void (*)(DBusPendingCall *), pending_call_unref);
+     SDL_DBUS_SYM(void (*)(DBusConnection *), connection_close);
+     SDL_DBUS_SYM(void (*)(DBusConnection *), connection_ref);
+     SDL_DBUS_SYM(void (*)(DBusConnection *), connection_unref);
+@@ -78,6 +83,7 @@ static bool LoadDBUSSyms(void)
+     SDL_DBUS_SYM(dbus_bool_t (*)(DBusConnection *, int), connection_read_write_dispatch);
+     SDL_DBUS_SYM(DBusDispatchStatus (*)(DBusConnection *), connection_dispatch);
+     SDL_DBUS_SYM(dbus_bool_t (*)(int), type_is_fixed);
++    SDL_DBUS_SYM(int (*)(DBusMessage *), message_get_type);
+     SDL_DBUS_SYM(dbus_bool_t (*)(DBusMessage *, const char *, const char *), message_is_signal);
+     SDL_DBUS_SYM(dbus_bool_t (*)(DBusMessage *, const char *), message_has_path);
+     SDL_DBUS_SYM(DBusMessage *(*)(const char *, const char *, const char *, const char *), message_new_method_call);
+@@ -400,6 +406,57 @@ bool SDL_DBus_QueryProperty(DBusMessage **save_reply, const char *node, const ch
+     return SDL_DBus_QueryPropertyOnConnection(dbus.session_conn, save_reply, node, path, interface, property, expectedtype, result);
+ }
+ 
++bool SDL_DBus_SendForAnswer(DBusConnection *conn, DBusMessage *msg, Uint32 timeout_ms, SDL_DBusAnswer *answer)
++{
++    SDL_DBus_CancelAnswer(answer);
++
++    if (msg) {
++        // The deadline is kept here, since libdbus only counts its own while a main loop runs its timeouts.
++        dbus.connection_send_with_reply(conn, msg, &answer->call, DBUS_TIMEOUT_INFINITE);
++        dbus.message_unref(msg);
++    }
++    if (!answer->call) {
++        return false;
++    }
++
++    answer->deadline = SDL_GetTicks() + timeout_ms;
++    dbus.connection_read_write(conn, 0);
++    return true;
++}
++
++SDL_DBusAnswerState SDL_DBus_TakeAnswer(SDL_DBusAnswer *answer, DBusMessage **reply)
++{
++    *reply = NULL;
++    if (!answer->call) {
++        return SDL_DBUS_ANSWER_FAILED;
++    }
++
++    if (dbus.pending_call_get_completed(answer->call)) {
++        *reply = dbus.pending_call_steal_reply(answer->call);
++        SDL_DBus_CancelAnswer(answer);
++        if (*reply && dbus.message_get_type(*reply) != DBUS_MESSAGE_TYPE_METHOD_RETURN) {
++            SDL_DBus_FreeReply(reply);
++        }
++        return *reply ? SDL_DBUS_ANSWER_CAME : SDL_DBUS_ANSWER_FAILED;
++    }
++
++    if (SDL_GetTicks() < answer->deadline) {
++        return SDL_DBUS_ANSWER_WAITING;
++    }
++
++    SDL_DBus_CancelAnswer(answer);
++    return SDL_DBUS_ANSWER_FAILED;
++}
++
++void SDL_DBus_CancelAnswer(SDL_DBusAnswer *answer)
++{
++    if (answer->call) {
++        dbus.pending_call_cancel(answer->call);
++        dbus.pending_call_unref(answer->call);
++        answer->call = NULL;
++    }
++}
++
+ void SDL_DBus_FreeReply(DBusMessage **saved_reply)
+ {
+     DBusMessage *reply = *saved_reply;
+--- a/src/core/linux/SDL_dbus.h
++++ b/src/core/linux/SDL_dbus.h
+@@ -57,6 +57,11 @@ typedef struct SDL_DBusContext
+                                                        const DBusObjectPathVTable *, void *, DBusError *);
+     dbus_bool_t (*connection_send)(DBusConnection *, DBusMessage *, dbus_uint32_t *);
+     DBusMessage *(*connection_send_with_reply_and_block)(DBusConnection *, DBusMessage *, int, DBusError *);
++    dbus_bool_t (*connection_send_with_reply)(DBusConnection *, DBusMessage *, DBusPendingCall **, int);
++    dbus_bool_t (*pending_call_get_completed)(DBusPendingCall *);
++    DBusMessage *(*pending_call_steal_reply)(DBusPendingCall *);
++    void (*pending_call_cancel)(DBusPendingCall *);
++    void (*pending_call_unref)(DBusPendingCall *);
+     void (*connection_close)(DBusConnection *);
+     void (*connection_ref)(DBusConnection *);
+     void (*connection_unref)(DBusConnection *);
+@@ -65,6 +70,7 @@ typedef struct SDL_DBusContext
+     dbus_bool_t (*connection_read_write_dispatch)(DBusConnection *, int);
+     DBusDispatchStatus (*connection_dispatch)(DBusConnection *);
+     dbus_bool_t (*type_is_fixed)(int);
++    int (*message_get_type)(DBusMessage *);
+     dbus_bool_t (*message_is_signal)(DBusMessage *, const char *, const char *);
+     dbus_bool_t (*message_has_path)(DBusMessage *, const char *);
+     DBusMessage *(*message_new_method_call)(const char *, const char *, const char *, const char *);
+@@ -113,6 +119,26 @@ extern bool SDL_DBus_CallVoidMethodOnConnection(DBusConnection *conn, const char
+ // save_reply must be non-NULL if it's a string property
+ extern bool SDL_DBus_QueryPropertyOnConnection(DBusConnection *conn, DBusMessage **save_reply, const char *node, const char *path, const char *interface, const char *property, int expectedtype, void *result);
+ 
++// A call that nothing waits for, whose answer comes while the messages of its connection are dispatched.
++typedef struct SDL_DBusAnswer
++{
++    DBusPendingCall *call;
++    Uint64 deadline;
++} SDL_DBusAnswer;
++
++typedef enum SDL_DBusAnswerState
++{
++    SDL_DBUS_ANSWER_WAITING,
++    SDL_DBUS_ANSWER_CAME,
++    SDL_DBUS_ANSWER_FAILED // The call failed, or its answer did not come before the deadline.
++} SDL_DBusAnswerState;
++
++// Sends the message and releases it.
++extern bool SDL_DBus_SendForAnswer(DBusConnection *conn, DBusMessage *msg, Uint32 timeout_ms, SDL_DBusAnswer *answer);
++// Gives the caller the reply of an answer that came. The answer is empty again unless it still waits.
++extern SDL_DBusAnswerState SDL_DBus_TakeAnswer(SDL_DBusAnswer *answer, DBusMessage **reply);
++extern void SDL_DBus_CancelAnswer(SDL_DBusAnswer *answer);
++
+ // Used to free any reply returned from SDL_DBus_CallMethod() and SDL_DBus_QueryProperty()
+ extern void SDL_DBus_FreeReply(DBusMessage **saved_reply);
+ 
+--- a/src/core/linux/SDL_fcitx.c
++++ b/src/core/linux/SDL_fcitx.c
+@@ -28,10 +28,6 @@
+ #include "../../core/unix/SDL_appid.h"
+ #include "SDL_dbus.h"
+ 
+-#ifdef SDL_VIDEO_DRIVER_X11
+-#include "../../video/x11/SDL_x11video.h"
+-#endif
+-
+ #define FCITX_DBUS_SERVICE "org.freedesktop.portal.Fcitx"
+ 
+ #define FCITX_IM_DBUS_PATH "/org/freedesktop/portal/inputmethod"
+@@ -39,21 +35,6 @@
+ #define FCITX_IM_DBUS_INTERFACE "org.fcitx.Fcitx.InputMethod1"
+ #define FCITX_IC_DBUS_INTERFACE "org.fcitx.Fcitx.InputContext1"
+ 
+-#define DBUS_TIMEOUT 500
+-
+-typedef struct FcitxClient
+-{
+-    SDL_DBusContext *dbus;
+-
+-    char *ic_path;
+-
+-    int id;
+-
+-    SDL_Rect cursor_rect;
+-} FcitxClient;
+-
+-static FcitxClient fcitx_client;
+-
+ // !!! FIXME: should this just be dumped for src/core/unix's SDL_GetAppID()?
+ static const char *GetAppName(void)
+ {
+@@ -164,10 +145,8 @@ static Sint32 Fcitx_GetPreeditCursorByte(SDL_DBusContext *dbus, DBusMessage *msg
+     return byte;
+ }
+ 
+-static DBusHandlerResult DBus_MessageFilter(DBusConnection *conn, DBusMessage *msg, void *data)
++static bool Fcitx_HandleSignal(DBusConnection *conn, SDL_DBusContext *dbus, DBusMessage *msg)
+ {
+-    SDL_DBusContext *dbus = (SDL_DBusContext *)data;
+-
+     if (dbus->message_is_signal(msg, FCITX_IC_DBUS_INTERFACE, "CommitString")) {
+         DBusMessageIter iter;
+         const char *text = NULL;
+@@ -177,7 +156,7 @@ static DBusHandlerResult DBus_MessageFilter(DBusConnection *conn, DBusMessage *m
+ 
+         SDL_SendKeyboardText(text);
+ 
+-        return DBUS_HANDLER_RESULT_HANDLED;
++        return true;
+     }
+ 
+     if (dbus->message_is_signal(msg, FCITX_IC_DBUS_INTERFACE, "UpdateFormattedPreedit")) {
+@@ -195,101 +174,55 @@ static DBusHandlerResult DBus_MessageFilter(DBusConnection *conn, DBusMessage *m
+             SDL_SendEditingText("", 0, 0);
+         }
+ 
+-        SDL_Fcitx_UpdateTextInputArea(SDL_GetKeyboardFocus());
+-        return DBUS_HANDLER_RESULT_HANDLED;
++        SDL_IME_UpdateTextInputArea(SDL_GetKeyboardFocus());
++        return true;
+     }
+ 
+-    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+-}
+-
+-static void FcitxClientICCallMethod(FcitxClient *client, const char *method)
+-{
+-    if (!client->ic_path) {
+-        return;
++    if (dbus->message_is_signal(msg, FCITX_IC_DBUS_INTERFACE, "ForwardKey")) {
++        Uint32 keysym = 0, modifiers = 0;
++        dbus_bool_t is_release = false;
++        if (dbus->message_get_args(msg, NULL, DBUS_TYPE_UINT32, &keysym, DBUS_TYPE_UINT32, &modifiers, DBUS_TYPE_BOOLEAN, &is_release, DBUS_TYPE_INVALID)) {
++            SDL_IME_ForwardKey(keysym, 0, modifiers, !is_release);
++        }
++        return true;
+     }
+-    SDL_DBus_CallVoidMethod(FCITX_DBUS_SERVICE, client->ic_path, FCITX_IC_DBUS_INTERFACE, method, DBUS_TYPE_INVALID);
++
++    return false;
+ }
+ 
+-static void SDLCALL Fcitx_SetCapabilities(void *data,
+-                                          const char *name,
+-                                          const char *old_val,
+-                                          const char *hint)
++static void Fcitx_SetCapabilities(DBusConnection *conn, const char *service, const char *context, bool composition)
+ {
+-    FcitxClient *client = (FcitxClient *)data;
+     Uint64 caps = 0;
+-    if (!client->ic_path) {
+-        return;
+-    }
+ 
+-    if (hint && SDL_strstr(hint, "composition")) {
++    if (composition) {
+         caps |= (1 << 1); // Preedit Flag
+         caps |= (1 << 4); // Formatted Preedit Flag
+     }
+-    if (hint && SDL_strstr(hint, "candidates")) {
+-        // FIXME, turn off native candidate rendering
+-    }
+ 
+-    SDL_DBus_CallVoidMethod(FCITX_DBUS_SERVICE, client->ic_path, FCITX_IC_DBUS_INTERFACE, "SetCapability", DBUS_TYPE_UINT64, &caps, DBUS_TYPE_INVALID);
++    SDL_DBus_CallVoidMethodOnConnection(conn, service, context, FCITX_IC_DBUS_INTERFACE, "SetCapability", DBUS_TYPE_UINT64, &caps, DBUS_TYPE_INVALID);
+ }
+ 
+-static bool FcitxCreateInputContext(SDL_DBusContext *dbus, const char *appname, char **ic_path)
++static bool Fcitx_AppendClient(SDL_DBusContext *dbus, DBusMessage *msg)
+ {
+     const char *program = "program";
+-    bool result = false;
+-
+-    if (dbus && dbus->session_conn) {
+-        DBusMessage *msg = dbus->message_new_method_call(FCITX_DBUS_SERVICE, FCITX_IM_DBUS_PATH, FCITX_IM_DBUS_INTERFACE, "CreateInputContext");
+-        if (msg) {
+-            DBusMessage *reply = NULL;
+-            DBusMessageIter args, array, sub;
+-            dbus->message_iter_init_append(msg, &args);
+-            dbus->message_iter_open_container(&args, DBUS_TYPE_ARRAY, "(ss)", &array);
+-            dbus->message_iter_open_container(&array, DBUS_TYPE_STRUCT, NULL, &sub);
+-            dbus->message_iter_append_basic(&sub, DBUS_TYPE_STRING, &program);
+-            dbus->message_iter_append_basic(&sub, DBUS_TYPE_STRING, &appname);
+-            dbus->message_iter_close_container(&array, &sub);
+-            dbus->message_iter_close_container(&args, &array);
+-            reply = dbus->connection_send_with_reply_and_block(dbus->session_conn, msg, 300, NULL);
+-            if (reply) {
+-                if (dbus->message_get_args(reply, NULL, DBUS_TYPE_OBJECT_PATH, ic_path, DBUS_TYPE_INVALID)) {
+-                    result = true;
+-                }
+-                dbus->message_unref(reply);
+-            }
+-            dbus->message_unref(msg);
+-        }
+-    }
+-    return result;
++    const char *appname = GetAppName();
++    DBusMessageIter args, array, sub;
++
++    dbus->message_iter_init_append(msg, &args);
++    return dbus->message_iter_open_container(&args, DBUS_TYPE_ARRAY, "(ss)", &array) &&
++           dbus->message_iter_open_container(&array, DBUS_TYPE_STRUCT, NULL, &sub) &&
++           dbus->message_iter_append_basic(&sub, DBUS_TYPE_STRING, &program) &&
++           dbus->message_iter_append_basic(&sub, DBUS_TYPE_STRING, &appname) &&
++           dbus->message_iter_close_container(&array, &sub) &&
++           dbus->message_iter_close_container(&args, &array);
+ }
+ 
+-static bool FcitxClientCreateIC(FcitxClient *client)
++static bool Fcitx_AppendKey(SDL_DBusContext *dbus, DBusMessage *msg, Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down)
+ {
+-    const char *appname = GetAppName();
+-    char *ic_path = NULL;
+-    SDL_DBusContext *dbus = client->dbus;
+-
+-    // SDL_DBus_CallMethod cannot handle a(ss) type, call dbus function directly
+-    if (!FcitxCreateInputContext(dbus, appname, &ic_path)) {
+-        ic_path = NULL; // just in case.
+-    }
+-
+-    if (ic_path) {
+-        SDL_free(client->ic_path);
+-        client->ic_path = SDL_strdup(ic_path);
+-
+-        dbus->bus_add_match(dbus->session_conn,
+-                            "type='signal', interface='org.fcitx.Fcitx.InputContext1'",
+-                            NULL);
+-        dbus->connection_add_filter(dbus->session_conn,
+-                                    &DBus_MessageFilter, dbus,
+-                                    NULL);
+-        dbus->connection_flush(dbus->session_conn);
+-
+-        SDL_AddHintCallback(SDL_HINT_IME_IMPLEMENTED_UI, Fcitx_SetCapabilities, client);
+-        return true;
+-    }
++    dbus_bool_t is_release = !down;
++    Uint32 event_time = 0;
+ 
+-    return false;
++    return dbus->message_append_args(msg, DBUS_TYPE_UINT32, &keysym, DBUS_TYPE_UINT32, &keycode, DBUS_TYPE_UINT32, &modifiers, DBUS_TYPE_BOOLEAN, &is_release, DBUS_TYPE_UINT32, &event_time, DBUS_TYPE_INVALID);
+ }
+ 
+ static Uint32 Fcitx_ModState(void)
+@@ -325,117 +258,16 @@ static Uint32 Fcitx_ModState(void)
+     return fcitx_mods;
+ }
+ 
+-bool SDL_Fcitx_Init(void)
+-{
+-    fcitx_client.dbus = SDL_DBus_GetContext();
+-
+-    fcitx_client.cursor_rect.x = -1;
+-    fcitx_client.cursor_rect.y = -1;
+-    fcitx_client.cursor_rect.w = 0;
+-    fcitx_client.cursor_rect.h = 0;
+-
+-    return FcitxClientCreateIC(&fcitx_client);
+-}
+-
+-void SDL_Fcitx_Quit(void)
+-{
+-    FcitxClientICCallMethod(&fcitx_client, "DestroyIC");
+-    if (fcitx_client.ic_path) {
+-        SDL_free(fcitx_client.ic_path);
+-        fcitx_client.ic_path = NULL;
+-    }
+-}
+-
+-void SDL_Fcitx_SetFocus(bool focused)
+-{
+-    if (focused) {
+-        FcitxClientICCallMethod(&fcitx_client, "FocusIn");
+-    } else {
+-        FcitxClientICCallMethod(&fcitx_client, "FocusOut");
+-    }
+-}
+-
+-void SDL_Fcitx_Reset(void)
+-{
+-    FcitxClientICCallMethod(&fcitx_client, "Reset");
+-}
+-
+-bool SDL_Fcitx_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down)
+-{
+-    Uint32 mod_state = Fcitx_ModState();
+-    Uint32 handled = false;
+-    Uint32 is_release = !down;
+-    Uint32 event_time = 0;
+-
+-    if (!fcitx_client.ic_path) {
+-        return false;
+-    }
+-
+-    if (SDL_DBus_CallMethod(NULL, FCITX_DBUS_SERVICE, fcitx_client.ic_path, FCITX_IC_DBUS_INTERFACE, "ProcessKeyEvent",
+-                            DBUS_TYPE_UINT32, &keysym, DBUS_TYPE_UINT32, &keycode, DBUS_TYPE_UINT32, &mod_state, DBUS_TYPE_BOOLEAN, &is_release, DBUS_TYPE_UINT32, &event_time, DBUS_TYPE_INVALID,
+-                            DBUS_TYPE_BOOLEAN, &handled, DBUS_TYPE_INVALID)) {
+-        if (handled) {
+-            SDL_Fcitx_UpdateTextInputArea(SDL_GetKeyboardFocus());
+-            return true;
+-        }
+-    }
+-
+-    return false;
+-}
+-
+-void SDL_Fcitx_UpdateTextInputArea(SDL_Window *window)
+-{
+-    int x = 0, y = 0;
+-    SDL_Rect *cursor = &fcitx_client.cursor_rect;
+-
+-    if (!window) {
+-        return;
+-    }
+-
+-    // We'll use a square at the text input cursor location for the cursor_rect
+-    cursor->x = window->text_input_rect.x + window->text_input_cursor;
+-    cursor->y = window->text_input_rect.y;
+-    cursor->w = window->text_input_rect.h;
+-    cursor->h = window->text_input_rect.h;
+-
+-    SDL_GetWindowPosition(window, &x, &y);
+-
+-#ifdef SDL_VIDEO_DRIVER_X11
+-    {
+-        SDL_PropertiesID props = SDL_GetWindowProperties(window);
+-        Display *x_disp = (Display *)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
+-        int x_screen = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_SCREEN_NUMBER, 0);
+-        Window x_win = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+-        Window unused;
+-        if (x_disp && x_win) {
+-            X11_XTranslateCoordinates(x_disp, x_win, RootWindow(x_disp, x_screen), 0, 0, &x, &y, &unused);
+-        }
+-    }
+-#endif
+-
+-    if (cursor->x == -1 && cursor->y == -1 && cursor->w == 0 && cursor->h == 0) {
+-        // move to bottom left
+-        int w = 0, h = 0;
+-        SDL_GetWindowSize(window, &w, &h);
+-        cursor->x = 0;
+-        cursor->y = h;
+-    }
+-
+-    x += cursor->x;
+-    y += cursor->y;
+-
+-    SDL_DBus_CallVoidMethod(FCITX_DBUS_SERVICE, fcitx_client.ic_path, FCITX_IC_DBUS_INTERFACE, "SetCursorRect",
+-                            DBUS_TYPE_INT32, &x, DBUS_TYPE_INT32, &y, DBUS_TYPE_INT32, &cursor->w, DBUS_TYPE_INT32, &cursor->h, DBUS_TYPE_INVALID);
+-}
+-
+-void SDL_Fcitx_PumpEvents(void)
+-{
+-    SDL_DBusContext *dbus = fcitx_client.dbus;
+-    DBusConnection *conn = dbus->session_conn;
+-
+-    dbus->connection_read_write(conn, 0);
+-
+-    while (dbus->connection_dispatch(conn) == DBUS_DISPATCH_DATA_REMAINS) {
+-        // Do nothing, actual work happens in DBus_MessageFilter
+-    }
+-}
++const SDL_IMEProtocol SDL_FcitxProtocol = {
++    FCITX_DBUS_SERVICE,
++    FCITX_IM_DBUS_PATH,
++    FCITX_IM_DBUS_INTERFACE,
++    FCITX_IC_DBUS_INTERFACE,
++    "SetCursorRect",
++    NULL,
++    Fcitx_AppendClient,
++    Fcitx_AppendKey,
++    Fcitx_SetCapabilities,
++    Fcitx_HandleSignal,
++    Fcitx_ModState
++};
+--- a/src/core/linux/SDL_fcitx.h
++++ b/src/core/linux/SDL_fcitx.h
+@@ -24,12 +24,8 @@
+ 
+ #include "SDL_internal.h"
+ 
+-extern bool SDL_Fcitx_Init(void);
+-extern void SDL_Fcitx_Quit(void);
+-extern void SDL_Fcitx_SetFocus(bool focused);
+-extern void SDL_Fcitx_Reset(void);
+-extern bool SDL_Fcitx_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down);
+-extern void SDL_Fcitx_UpdateTextInputArea(SDL_Window *window);
+-extern void SDL_Fcitx_PumpEvents(void);
++#include "SDL_ime.h"
++
++extern const SDL_IMEProtocol SDL_FcitxProtocol;
+ 
+ #endif // SDL_fcitx_h_
+--- a/src/core/linux/SDL_ibus.c
++++ b/src/core/linux/SDL_ibus.c
+@@ -29,13 +29,7 @@
+ #include "../../video/SDL_sysvideo.h"
+ #include "../../events/SDL_keyboard_c.h"
+ 
+-#ifdef SDL_VIDEO_DRIVER_X11
+-#include "../../video/x11/SDL_x11video.h"
+-#endif
+-
+-#include <sys/inotify.h>
+ #include <unistd.h>
+-#include <fcntl.h>
+ 
+ static const char IBUS_PATH[] = "/org/freedesktop/IBus";
+ 
+@@ -45,17 +39,6 @@ static const char IBUS_INPUT_INTERFACE[] = "org.freedesktop.IBus.InputContext";
+ 
+ static const char IBUS_PORTAL_SERVICE[] = "org.freedesktop.portal.IBus";
+ static const char IBUS_PORTAL_INTERFACE[] = "org.freedesktop.IBus.Portal";
+-static const char IBUS_PORTAL_INPUT_INTERFACE[] = "org.freedesktop.IBus.InputContext";
+-
+-static const char *ibus_service = NULL;
+-static const char *ibus_interface = NULL;
+-static const char *ibus_input_interface = NULL;
+-static char *input_ctx_path = NULL;
+-static SDL_Rect ibus_cursor_rect = { 0, 0, 0, 0 };
+-static DBusConnection *ibus_conn = NULL;
+-static bool ibus_is_portal_interface = false;
+-static char *ibus_addr_file = NULL;
+-static int inotify_fd = -1, inotify_wd = -1;
+ 
+ static Uint32 IBus_ModState(void)
+ {
+@@ -217,11 +200,9 @@ static bool IBus_GetVariantCursorPos(DBusConnection *conn, DBusMessageIter *iter
+     return true;
+ }
+ 
+-static DBusHandlerResult IBus_MessageHandler(DBusConnection *conn, DBusMessage *msg, void *user_data)
++static bool IBus_HandleSignal(DBusConnection *conn, SDL_DBusContext *dbus, DBusMessage *msg)
+ {
+-    SDL_DBusContext *dbus = (SDL_DBusContext *)user_data;
+-
+-    if (dbus->message_is_signal(msg, ibus_input_interface, "CommitText")) {
++    if (dbus->message_is_signal(msg, IBUS_INPUT_INTERFACE, "CommitText")) {
+         DBusMessageIter iter;
+         const char *text;
+ 
+@@ -230,10 +211,10 @@ static DBusHandlerResult IBus_MessageHandler(DBusConnection *conn, DBusMessage *
+ 
+         SDL_SendKeyboardText(text);
+ 
+-        return DBUS_HANDLER_RESULT_HANDLED;
++        return true;
+     }
+ 
+-    if (dbus->message_is_signal(msg, ibus_input_interface, "UpdatePreeditText")) {
++    if (dbus->message_is_signal(msg, IBUS_INPUT_INTERFACE, "UpdatePreeditText")) {
+         DBusMessageIter iter;
+         const char *text;
+ 
+@@ -261,17 +242,25 @@ static DBusHandlerResult IBus_MessageHandler(DBusConnection *conn, DBusMessage *
+             }
+         }
+ 
+-        SDL_IBus_UpdateTextInputArea(SDL_GetKeyboardFocus());
++        SDL_IME_UpdateTextInputArea(SDL_GetKeyboardFocus());
+ 
+-        return DBUS_HANDLER_RESULT_HANDLED;
++        return true;
+     }
+ 
+-    if (dbus->message_is_signal(msg, ibus_input_interface, "HidePreeditText")) {
++    if (dbus->message_is_signal(msg, IBUS_INPUT_INTERFACE, "HidePreeditText")) {
+         SDL_SendEditingText("", 0, 0);
+-        return DBUS_HANDLER_RESULT_HANDLED;
++        return true;
+     }
+ 
+-    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
++    if (dbus->message_is_signal(msg, IBUS_INPUT_INTERFACE, "ForwardKeyEvent")) {
++        Uint32 keysym = 0, keycode = 0, modifiers = 0;
++        if (dbus->message_get_args(msg, NULL, DBUS_TYPE_UINT32, &keysym, DBUS_TYPE_UINT32, &keycode, DBUS_TYPE_UINT32, &modifiers, DBUS_TYPE_INVALID)) {
++            SDL_IME_ForwardKey(keysym, keycode ? keycode + 8 : 0, modifiers & ~IBUS_RELEASE_MASK, !(modifiers & IBUS_RELEASE_MASK));
++        }
++        return true;
++    }
++
++    return false;
+ }
+ 
+ static char *IBus_ReadAddressFromFile(const char *file_path)
+@@ -310,432 +299,153 @@ static char *IBus_ReadAddressFromFile(const char *file_path)
+ 
+ static char *IBus_GetDBusAddressFilename(void)
+ {
+-    SDL_DBusContext *dbus;
+-    const char *disp_env;
+     char config_dir[PATH_MAX];
+-    char *display = NULL;
+-    const char *addr;
+-    const char *conf_env;
+-    char *key;
+     char file_path[PATH_MAX];
+-    const char *host;
+-    char *disp_num, *screen_num;
+-
+-    if (ibus_addr_file) {
+-        return SDL_strdup(ibus_addr_file);
+-    }
++    char *x11_display = NULL;
++    const char *host = "unix";
++    const char *display;
++    const char *env;
++    char *key;
+ 
+-    dbus = SDL_DBus_GetContext();
+-    if (!dbus) {
++    if (!SDL_DBus_GetContext()) {
+         return NULL;
+     }
+ 
+-    // Use this environment variable if it exists.
+-    addr = SDL_getenv("IBUS_ADDRESS");
+-    if (addr && *addr) {
+-        return SDL_strdup(addr);
+-    }
+-
+-    /* Otherwise, we have to get the hostname, display, machine id, config dir
+-       and look up the address from a filepath using all those bits, eek. */
+-    disp_env = SDL_getenv("DISPLAY");
+-
+-    if (!disp_env || !*disp_env) {
+-        display = SDL_strdup(":0.0");
+-    } else {
+-        display = SDL_strdup(disp_env);
++    // The daemon names the file of its address the same way as the library of IBus that every client reads it with.
++    env = SDL_getenv("IBUS_ADDRESS_FILE");
++    if (env && *env) {
++        return SDL_strdup(env);
+     }
+ 
+-    host = display;
+-    disp_num = SDL_strrchr(display, ':');
+-    screen_num = SDL_strrchr(display, '.');
+-
+-    if (!disp_num) {
+-        SDL_free(display);
+-        return NULL;
+-    }
++    // A session of Wayland names it after its display, also for the clients that run on its X server.
++    display = SDL_getenv("WAYLAND_DISPLAY");
++    if (!display || !*display) {
++        char *number, *screen;
+ 
+-    *disp_num = 0;
+-    disp_num++;
+-
+-    if (screen_num) {
+-        *screen_num = 0;
+-    }
++        env = SDL_getenv("DISPLAY");
++        x11_display = SDL_strdup((env && *env) ? env : ":0.0");
++        number = x11_display ? SDL_strrchr(x11_display, ':') : NULL;
++        if (!number) {
++            SDL_free(x11_display);
++            return NULL;
++        }
+ 
+-    if (!*host) {
+-        const char *session = SDL_getenv("XDG_SESSION_TYPE");
+-        if (session && SDL_strcmp(session, "wayland") == 0) {
+-            host = "unix-wayland";
+-        } else {
+-            host = "unix";
++        *number++ = '\0';
++        screen = SDL_strchr(number, '.');
++        if (screen) {
++            *screen = '\0';
+         }
++        if (*x11_display) {
++            host = x11_display;
++        }
++        display = number;
+     }
+ 
+-    SDL_zeroa(config_dir);
+-
+-    conf_env = SDL_getenv("XDG_CONFIG_HOME");
+-    if (conf_env && *conf_env) {
+-        SDL_strlcpy(config_dir, conf_env, sizeof(config_dir));
++    env = SDL_getenv("XDG_CONFIG_HOME");
++    if (env && *env) {
++        SDL_strlcpy(config_dir, env, sizeof(config_dir));
+     } else {
+-        const char *home_env = SDL_getenv("HOME");
+-        if (!home_env || !*home_env) {
+-            SDL_free(display);
++        env = SDL_getenv("HOME");
++        if (!env || !*env) {
++            SDL_free(x11_display);
+             return NULL;
+         }
+-        (void)SDL_snprintf(config_dir, sizeof(config_dir), "%s/.config", home_env);
++        (void)SDL_snprintf(config_dir, sizeof(config_dir), "%s/.config", env);
+     }
+ 
+     key = SDL_DBus_GetLocalMachineId();
+-
+     if (!key) {
+-        SDL_free(display);
++        SDL_free(x11_display);
+         return NULL;
+     }
+ 
+-    SDL_zeroa(file_path);
+-    (void)SDL_snprintf(file_path, sizeof(file_path), "%s/ibus/bus/%s-%s-%s",
+-                       config_dir, key, host, disp_num);
+-    dbus->free(key);
+-    SDL_free(display);
+-
++    (void)SDL_snprintf(file_path, sizeof(file_path), "%s/ibus/bus/%s-%s-%s", config_dir, key, host, display);
++    SDL_DBus_GetContext()->free(key);
++    SDL_free(x11_display);
+     return SDL_strdup(file_path);
+ }
+ 
+-static bool IBus_CheckConnection(SDL_DBusContext *dbus);
+-
+-static void SDLCALL IBus_SetCapabilities(void *data, const char *name, const char *old_val,
+-                                         const char *hint)
++// The bus of IBus itself, whose address a file names, which every start of IBus writes again.
++static DBusConnection *IBus_Connect(SDL_DBusContext *dbus)
+ {
+-    SDL_DBusContext *dbus = SDL_DBus_GetContext();
+-
+-    if (IBus_CheckConnection(dbus)) {
+-        Uint32 caps = IBUS_CAP_FOCUS;
++    DBusConnection *conn = NULL;
++    const char *given = SDL_getenv("IBUS_ADDRESS");
++    char *addr_file = (given && *given) ? NULL : IBus_GetDBusAddressFilename();
++    char *addr = addr_file ? IBus_ReadAddressFromFile(addr_file) : (given ? SDL_strdup(given) : NULL);
+ 
+-        if (hint && SDL_strstr(hint, "composition")) {
+-            caps |= IBUS_CAP_PREEDIT_TEXT;
+-        }
+-        if (hint && SDL_strstr(hint, "candidates")) {
+-            // FIXME, turn off native candidate rendering
+-        }
+-
+-        SDL_DBus_CallVoidMethodOnConnection(ibus_conn, ibus_service, input_ctx_path, ibus_input_interface, "SetCapabilities",
+-                                            DBUS_TYPE_UINT32, &caps, DBUS_TYPE_INVALID);
++    if (addr) {
++        conn = dbus->connection_open_private(addr, NULL);
+     }
+-}
+-
+-static bool IBus_SetupConnection(SDL_DBusContext *dbus, const char *addr)
+-{
+-    const char *client_name = "SDL3_Application";
+-    DBusMessage *reply = NULL;
+-    const char *path = NULL;
+-    bool result = false;
+-    DBusObjectPathVTable ibus_vtable;
+-
+-    SDL_zero(ibus_vtable);
+-    ibus_vtable.message_function = &IBus_MessageHandler;
+-
+-    /* try the portal interface first. Modern systems have this in general,
+-       and sandbox things like FlakPak and Snaps, etc, require it. */
+-
+-    ibus_is_portal_interface = true;
+-    ibus_service = IBUS_PORTAL_SERVICE;
+-    ibus_interface = IBUS_PORTAL_INTERFACE;
+-    ibus_input_interface = IBUS_PORTAL_INPUT_INTERFACE;
+-    ibus_conn = dbus->session_conn;
+-
+-    result = SDL_DBus_CallMethodOnConnection(ibus_conn, &reply, ibus_service, IBUS_PATH, ibus_interface, "CreateInputContext",
+-                                             DBUS_TYPE_STRING, &client_name, DBUS_TYPE_INVALID,
+-                                             DBUS_TYPE_OBJECT_PATH, &path, DBUS_TYPE_INVALID);
+-    if (!result) {
+-        ibus_is_portal_interface = false;
+-        ibus_service = IBUS_SERVICE;
+-        ibus_interface = IBUS_INTERFACE;
+-        ibus_input_interface = IBUS_INPUT_INTERFACE;
+-        ibus_conn = dbus->connection_open_private(addr, NULL);
+-
+-        if (!ibus_conn) {
+-            return false; // oh well.
+-        }
+-
+-        dbus->connection_flush(ibus_conn);
+-
+-        if (!dbus->bus_register(ibus_conn, NULL)) {
+-            ibus_conn = NULL;
+-            return false;
+-        }
++    SDL_free(addr);
++    SDL_free(addr_file);
+ 
+-        dbus->connection_flush(ibus_conn);
+-
+-        result = SDL_DBus_CallMethodOnConnection(ibus_conn, &reply, ibus_service, IBUS_PATH, ibus_interface, "CreateInputContext",
+-                                                 DBUS_TYPE_STRING, &client_name, DBUS_TYPE_INVALID,
+-                                                 DBUS_TYPE_OBJECT_PATH, &path, DBUS_TYPE_INVALID);
+-    } else {
+-        // re-using dbus->session_conn
+-        dbus->connection_ref(ibus_conn);
+-    }
+-
+-    if (result) {
+-        char matchstr[128];
+-        (void)SDL_snprintf(matchstr, sizeof(matchstr), "type='signal',interface='%s'", ibus_input_interface);
+-        SDL_free(input_ctx_path);
+-        input_ctx_path = SDL_strdup(path);
+-        SDL_AddHintCallback(SDL_HINT_IME_IMPLEMENTED_UI, IBus_SetCapabilities, NULL);
+-        dbus->bus_add_match(ibus_conn, matchstr, NULL);
+-        dbus->connection_try_register_object_path(ibus_conn, input_ctx_path, &ibus_vtable, dbus, NULL);
+-        dbus->connection_flush(ibus_conn);
+-    }
+-    SDL_DBus_FreeReply(&reply);
+-
+-    SDL_Window *window = SDL_GetKeyboardFocus();
+-    if (SDL_TextInputActive(window)) {
+-        SDL_IBus_SetFocus(true);
+-        SDL_IBus_UpdateTextInputArea(window);
+-    } else {
+-        SDL_IBus_SetFocus(false);
++    // A bus takes calls after this one, whose answer nothing needs, so nothing waits for it as dbus_bus_register() would.
++    if (conn) {
++        SDL_DBus_CallVoidMethodOnConnection(conn, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello", DBUS_TYPE_INVALID);
+     }
+-    return result;
++    return conn;
+ }
+ 
+-static bool IBus_CheckConnection(SDL_DBusContext *dbus)
++static bool IBus_AppendClient(SDL_DBusContext *dbus, DBusMessage *msg)
+ {
+-    if (!dbus) {
+-        return false;
+-    }
+-
+-    if (ibus_conn && dbus->connection_get_is_connected(ibus_conn)) {
+-        return true;
+-    }
+-
+-    if (inotify_fd > 0 && inotify_wd > 0) {
+-        char buf[1024];
+-        ssize_t readsize = read(inotify_fd, buf, sizeof(buf));
+-        if (readsize > 0) {
+-
+-            char *p;
+-            bool file_updated = false;
+-
+-            for (p = buf; p < buf + readsize; /**/) {
+-                struct inotify_event *event = (struct inotify_event *)p;
+-                if (event->len > 0) {
+-                    char *addr_file_no_path = SDL_strrchr(ibus_addr_file, '/');
+-                    if (!addr_file_no_path) {
+-                        return false;
+-                    }
+-
+-                    if (SDL_strcmp(addr_file_no_path + 1, event->name) == 0) {
+-                        file_updated = true;
+-                        break;
+-                    }
+-                }
+-
+-                p += sizeof(struct inotify_event) + event->len;
+-            }
+-
+-            if (file_updated) {
+-                char *addr = IBus_ReadAddressFromFile(ibus_addr_file);
+-                if (addr) {
+-                    bool result = IBus_SetupConnection(dbus, addr);
+-                    SDL_free(addr);
+-                    return result;
+-                }
+-            }
+-        }
+-    }
+-
+-    return false;
+-}
+-
+-bool SDL_IBus_Init(void)
+-{
+-    bool result = false;
+-    SDL_DBusContext *dbus = SDL_DBus_GetContext();
+-
+-    if (dbus) {
+-        char *addr_file = IBus_GetDBusAddressFilename();
+-        char *addr;
+-        char *addr_file_dir;
+-
+-        if (!addr_file) {
+-            return false;
+-        }
+-
+-        addr = IBus_ReadAddressFromFile(addr_file);
+-        if (!addr) {
+-            SDL_free(addr_file);
+-            return false;
+-        }
+-
+-        SDL_free(ibus_addr_file);
+-        ibus_addr_file = SDL_strdup(addr_file);
+-
+-        if (inotify_fd < 0) {
+-            inotify_fd = inotify_init();
+-            fcntl(inotify_fd, F_SETFL, O_NONBLOCK);
+-        }
+-
+-        addr_file_dir = SDL_strrchr(addr_file, '/');
+-        if (addr_file_dir) {
+-            *addr_file_dir = 0;
+-        }
+-
+-        inotify_wd = inotify_add_watch(inotify_fd, addr_file, IN_CREATE | IN_MODIFY);
+-        SDL_free(addr_file);
+-
+-        result = IBus_SetupConnection(dbus, addr);
+-        SDL_free(addr);
+-
+-        // don't use the addr_file if using the portal interface.
+-        if (result && ibus_is_portal_interface) {
+-            if (inotify_fd > 0) {
+-                if (inotify_wd > 0) {
+-                    inotify_rm_watch(inotify_fd, inotify_wd);
+-                    inotify_wd = -1;
+-                }
+-                close(inotify_fd);
+-                inotify_fd = -1;
+-            }
+-        }
+-    }
+-
+-    return result;
+-}
+-
+-void SDL_IBus_Quit(void)
+-{
+-    SDL_DBusContext *dbus;
+-
+-    if (input_ctx_path) {
+-        SDL_free(input_ctx_path);
+-        input_ctx_path = NULL;
+-    }
+-
+-    if (ibus_addr_file) {
+-        SDL_free(ibus_addr_file);
+-        ibus_addr_file = NULL;
+-    }
+-
+-    dbus = SDL_DBus_GetContext();
+-
+-    // if using portal, ibus_conn == session_conn; don't release it here.
+-    if (dbus && ibus_conn && !ibus_is_portal_interface) {
+-        dbus->connection_close(ibus_conn);
+-        dbus->connection_unref(ibus_conn);
+-    }
+-
+-    ibus_conn = NULL;
+-    ibus_service = NULL;
+-    ibus_interface = NULL;
+-    ibus_input_interface = NULL;
+-    ibus_is_portal_interface = false;
+-
+-    if (inotify_fd > 0 && inotify_wd > 0) {
+-        inotify_rm_watch(inotify_fd, inotify_wd);
+-        inotify_wd = -1;
+-    }
+-
+-    // !!! FIXME: should we close(inotify_fd) here?
+-
+-    SDL_RemoveHintCallback(SDL_HINT_IME_IMPLEMENTED_UI, IBus_SetCapabilities, NULL);
+-
+-    SDL_zero(ibus_cursor_rect);
++    const char *client_name = "SDL3_Application";
++    return dbus->message_append_args(msg, DBUS_TYPE_STRING, &client_name, DBUS_TYPE_INVALID);
+ }
+ 
+-static void IBus_SimpleMessage(const char *method)
++static bool IBus_AppendKey(SDL_DBusContext *dbus, DBusMessage *msg, Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down)
+ {
+-    SDL_DBusContext *dbus = SDL_DBus_GetContext();
++    Uint32 ibus_keycode = keycode - 8;
+ 
+-    if ((input_ctx_path) && (IBus_CheckConnection(dbus))) {
+-        SDL_DBus_CallVoidMethodOnConnection(ibus_conn, ibus_service, input_ctx_path, ibus_input_interface, method, DBUS_TYPE_INVALID);
++    if (!down) {
++        modifiers |= IBUS_RELEASE_MASK;
+     }
++    return dbus->message_append_args(msg, DBUS_TYPE_UINT32, &keysym, DBUS_TYPE_UINT32, &ibus_keycode, DBUS_TYPE_UINT32, &modifiers, DBUS_TYPE_INVALID);
+ }
+ 
+-void SDL_IBus_SetFocus(bool focused)
++static void IBus_SetCapabilities(DBusConnection *conn, const char *service, const char *context, bool composition)
+ {
+-    const char *method = focused ? "FocusIn" : "FocusOut";
+-    IBus_SimpleMessage(method);
+-}
+-
+-void SDL_IBus_Reset(void)
+-{
+-    IBus_SimpleMessage("Reset");
+-}
++    Uint32 caps = IBUS_CAP_FOCUS;
+ 
+-bool SDL_IBus_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down)
+-{
+-    Uint32 result = 0;
+-    SDL_DBusContext *dbus = SDL_DBus_GetContext();
+-
+-    if (IBus_CheckConnection(dbus)) {
+-        Uint32 mods = IBus_ModState();
+-        Uint32 ibus_keycode = keycode - 8;
+-        if (!down) {
+-            mods |= (1 << 30); // IBUS_RELEASE_MASK
+-        }
+-        if (!SDL_DBus_CallMethodOnConnection(ibus_conn, NULL, ibus_service, input_ctx_path, ibus_input_interface, "ProcessKeyEvent",
+-                                             DBUS_TYPE_UINT32, &keysym, DBUS_TYPE_UINT32, &ibus_keycode, DBUS_TYPE_UINT32, &mods, DBUS_TYPE_INVALID,
+-                                             DBUS_TYPE_BOOLEAN, &result, DBUS_TYPE_INVALID)) {
+-            result = 0;
+-        }
++    if (composition) {
++        caps |= IBUS_CAP_PREEDIT_TEXT;
+     }
+ 
+-    SDL_IBus_UpdateTextInputArea(SDL_GetKeyboardFocus());
+-
+-    return (result != 0);
++    SDL_DBus_CallVoidMethodOnConnection(conn, service, context, IBUS_INPUT_INTERFACE, "SetCapabilities", DBUS_TYPE_UINT32, &caps, DBUS_TYPE_INVALID);
+ }
+ 
+-void SDL_IBus_UpdateTextInputArea(SDL_Window *window)
++static const SDL_IMEProtocol ibus_protocol = {
++    IBUS_SERVICE,
++    IBUS_PATH,
++    IBUS_INTERFACE,
++    IBUS_INPUT_INTERFACE,
++    "SetCursorLocation",
++    IBus_Connect,
++    IBus_AppendClient,
++    IBus_AppendKey,
++    IBus_SetCapabilities,
++    IBus_HandleSignal,
++    IBus_ModState
++};
++
++static const SDL_IMEProtocol ibus_portal_protocol = {
++    IBUS_PORTAL_SERVICE,
++    IBUS_PATH,
++    IBUS_PORTAL_INTERFACE,
++    IBUS_INPUT_INTERFACE,
++    "SetCursorLocation",
++    NULL,
++    IBus_AppendClient,
++    IBus_AppendKey,
++    IBus_SetCapabilities,
++    IBus_HandleSignal,
++    IBus_ModState
++};
++
++const SDL_IMEProtocol *SDL_IBus_GetProtocol(void)
+ {
+-    int x = 0, y = 0;
+-    SDL_DBusContext *dbus;
+-
+-    if (!window) {
+-        return;
+-    }
+-
+-    // We'll use a square at the text input cursor location for the ibus_cursor
+-    ibus_cursor_rect.x = window->text_input_rect.x + window->text_input_cursor;
+-    ibus_cursor_rect.y = window->text_input_rect.y;
+-    ibus_cursor_rect.w = window->text_input_rect.h;
+-    ibus_cursor_rect.h = window->text_input_rect.h;
+-
+-    SDL_GetWindowPosition(window, &x, &y);
+-
+-#ifdef SDL_VIDEO_DRIVER_X11
+-    {
+-        SDL_PropertiesID props = SDL_GetWindowProperties(window);
+-        Display *x_disp = (Display *)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
+-        int x_screen = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_SCREEN_NUMBER, 0);
+-        Window x_win = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+-        Window unused;
+-
+-        if (x_disp && x_win) {
+-            X11_XTranslateCoordinates(x_disp, x_win, RootWindow(x_disp, x_screen), 0, 0, &x, &y, &unused);
+-        }
+-    }
+-#endif
+-
+-    x += ibus_cursor_rect.x;
+-    y += ibus_cursor_rect.y;
+-
+-    dbus = SDL_DBus_GetContext();
+-
+-    if (IBus_CheckConnection(dbus)) {
+-        SDL_DBus_CallVoidMethodOnConnection(ibus_conn, ibus_service, input_ctx_path, ibus_input_interface, "SetCursorLocation",
+-                                            DBUS_TYPE_INT32, &x, DBUS_TYPE_INT32, &y, DBUS_TYPE_INT32, &ibus_cursor_rect.w, DBUS_TYPE_INT32, &ibus_cursor_rect.h, DBUS_TYPE_INVALID);
+-    }
+-}
+-
+-void SDL_IBus_PumpEvents(void)
+-{
+-    SDL_DBusContext *dbus = SDL_DBus_GetContext();
+-
+-    if (IBus_CheckConnection(dbus)) {
+-        dbus->connection_read_write(ibus_conn, 0);
+-
+-        while (dbus->connection_dispatch(ibus_conn) == DBUS_DISPATCH_DATA_REMAINS) {
+-            // Do nothing, actual work happens in IBus_MessageHandler
+-        }
+-    }
++    // An app in a sandbox such as Flatpak or Snap reaches IBus only through its portal, which other programs take on request.
++    const bool portal = access("/.flatpak-info", F_OK) == 0 || SDL_getenv("SNAP") || SDL_getenv("IBUS_USE_PORTAL");
++    return portal ? &ibus_portal_protocol : &ibus_protocol;
+ }
+ 
+ #endif // SDL_USE_LIBDBUS
+--- a/src/core/linux/SDL_ibus.h
++++ b/src/core/linux/SDL_ibus.h
+@@ -28,27 +28,10 @@
+ #define SDL_USE_IBUS 1
+ #include <ibus.h>
+ 
+-extern bool SDL_IBus_Init(void);
+-extern void SDL_IBus_Quit(void);
++#include "SDL_ime.h"
+ 
+-// Lets the IBus server know about changes in window focus
+-extern void SDL_IBus_SetFocus(bool focused);
+-
+-// Closes the candidate list and resets any text currently being edited
+-extern void SDL_IBus_Reset(void);
+-
+-/* Sends a keypress event to IBus, returns true if IBus used this event to
+-   update its candidate list or change input methods. PumpEvents should be
+-   called some time after this, to receive the TextInput / TextEditing event back. */
+-extern bool SDL_IBus_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down);
+-
+-/* Update the position of IBus' candidate list. If rect is NULL then this will
+-   just reposition it relative to the focused window's new position. */
+-extern void SDL_IBus_UpdateTextInputArea(SDL_Window *window);
+-
+-/* Checks DBus for new IBus events, and calls SDL_SendKeyboardText /
+-   SDL_SendEditingText for each event it finds */
+-extern void SDL_IBus_PumpEvents(void);
++// The way to IBus that is open to this app, its own bus or its portal
++extern const SDL_IMEProtocol *SDL_IBus_GetProtocol(void);
+ 
+ #endif // HAVE_IBUS_IBUS_H
+ 
+--- a/src/core/linux/SDL_ime.c
++++ b/src/core/linux/SDL_ime.c
+@@ -24,127 +24,340 @@
+ #include "SDL_ibus.h"
+ #include "SDL_fcitx.h"
+ 
+-typedef bool (*SDL_IME_Init_t)(void);
+-typedef void (*SDL_IME_Quit_t)(void);
+-typedef void (*SDL_IME_SetFocus_t)(bool);
+-typedef void (*SDL_IME_Reset_t)(void);
+-typedef bool (*SDL_IME_ProcessKeyEvent_t)(Uint32, Uint32, bool down);
+-typedef void (*SDL_IME_UpdateTextInputArea_t)(SDL_Window *window);
+-typedef void (*SDL_IME_PumpEvents_t)(void);
+-
+-static SDL_IME_Init_t SDL_IME_Init_Real = NULL;
+-static SDL_IME_Quit_t SDL_IME_Quit_Real = NULL;
+-static SDL_IME_SetFocus_t SDL_IME_SetFocus_Real = NULL;
+-static SDL_IME_Reset_t SDL_IME_Reset_Real = NULL;
+-static SDL_IME_ProcessKeyEvent_t SDL_IME_ProcessKeyEvent_Real = NULL;
+-static SDL_IME_UpdateTextInputArea_t SDL_IME_UpdateTextInputArea_Real = NULL;
+-static SDL_IME_PumpEvents_t SDL_IME_PumpEvents_Real = NULL;
+-
+-static void InitIME(void)
+-{
+-    static bool inited = false;
+-#ifdef HAVE_FCITX
+-    const char *im_module = SDL_getenv("SDL_IM_MODULE");
+-    const char *xmodifiers = SDL_getenv("XMODIFIERS");
++#include "../../video/SDL_sysvideo.h"
++#include "../../events/SDL_keyboard_c.h"
++
++#ifdef SDL_VIDEO_DRIVER_X11
++#include "../../video/x11/SDL_x11video.h"
+ #endif
+ 
+-    if (inited == true) {
+-        return;
+-    }
++// A key waits this long for an input method, which then counts as gone until it answers again.
++#define IME_KEY_TIMEOUT_MS 300
++// Nothing waits for the input context, and the bus may have to start the program that makes it first.
++#define IME_CONTEXT_TIMEOUT_MS 5000
++// The input method may start, or start again, at any time.
++#define IME_RETRY_MS 250
+ 
+-    inited = true;
++static struct
++{
++    const SDL_IMEProtocol *protocol;
++    DBusConnection *conn;
++    char *context;
++    SDL_DBusAnswer creation;
++    SDL_DBusAnswer key;
++    Uint64 next_attempt;
++    bool lost;
++    bool focused;
++    SDL_IMEKeyForwarder forwarder;
++    void *forwarder_userdata;
++} ime;
+ 
+-    // See if fcitx IME support is being requested
++static const SDL_IMEProtocol *FindProtocol(void)
++{
+ #ifdef HAVE_FCITX
+-    if (!SDL_IME_Init_Real &&
+-        ((im_module && SDL_strcmp(im_module, "fcitx") == 0) ||
+-         (!im_module && xmodifiers && SDL_strstr(xmodifiers, "@im=fcitx") != NULL))) {
+-        SDL_IME_Init_Real = SDL_Fcitx_Init;
+-        SDL_IME_Quit_Real = SDL_Fcitx_Quit;
+-        SDL_IME_SetFocus_Real = SDL_Fcitx_SetFocus;
+-        SDL_IME_Reset_Real = SDL_Fcitx_Reset;
+-        SDL_IME_ProcessKeyEvent_Real = SDL_Fcitx_ProcessKeyEvent;
+-        SDL_IME_UpdateTextInputArea_Real = SDL_Fcitx_UpdateTextInputArea;
+-        SDL_IME_PumpEvents_Real = SDL_Fcitx_PumpEvents;
++    const char *im_module = SDL_getenv("SDL_IM_MODULE");
++    const char *xmodifiers = SDL_getenv("XMODIFIERS");
++    if ((im_module && SDL_strcmp(im_module, "fcitx") == 0) ||
++        (!im_module && xmodifiers && SDL_strstr(xmodifiers, "@im=fcitx") != NULL)) {
++        return &SDL_FcitxProtocol;
+     }
+ #endif // HAVE_FCITX
+ 
+     // default to IBus
+ #ifdef HAVE_IBUS_IBUS_H
+-    if (!SDL_IME_Init_Real) {
+-        SDL_IME_Init_Real = SDL_IBus_Init;
+-        SDL_IME_Quit_Real = SDL_IBus_Quit;
+-        SDL_IME_SetFocus_Real = SDL_IBus_SetFocus;
+-        SDL_IME_Reset_Real = SDL_IBus_Reset;
+-        SDL_IME_ProcessKeyEvent_Real = SDL_IBus_ProcessKeyEvent;
+-        SDL_IME_UpdateTextInputArea_Real = SDL_IBus_UpdateTextInputArea;
+-        SDL_IME_PumpEvents_Real = SDL_IBus_PumpEvents;
+-    }
++    return SDL_IBus_GetProtocol();
++#else
++    return NULL;
+ #endif // HAVE_IBUS_IBUS_H
+ }
+ 
+-bool SDL_IME_Init(void)
++static void CallContext(const char *method)
++{
++    if (ime.context) {
++        SDL_DBus_CallVoidMethodOnConnection(ime.conn, ime.protocol->service, ime.context, ime.protocol->context_interface, method, DBUS_TYPE_INVALID);
++    }
++}
++
++static void SDLCALL OnImplementedUIChanged(void *userdata, const char *name, const char *old_value, const char *hint)
+ {
+-    InitIME();
++    ime.protocol->SetCapabilities(ime.conn, ime.protocol->service, ime.context, hint && SDL_strstr(hint, "composition"));
++}
+ 
+-    if (SDL_IME_Init_Real) {
+-        if (SDL_IME_Init_Real()) {
+-            return true;
++static DBusHandlerResult HandleMessage(DBusConnection *conn, DBusMessage *msg, void *userdata)
++{
++    SDL_DBusContext *dbus = (SDL_DBusContext *)userdata;
++
++    // The input method ended or started again, so its context is gone while the bus goes on.
++    if (dbus->message_is_signal(msg, "org.freedesktop.DBus", "NameOwnerChanged")) {
++        const char *name = NULL;
++        if (dbus->message_get_args(msg, NULL, DBUS_TYPE_STRING, &name, DBUS_TYPE_INVALID) && SDL_strcmp(name, ime.protocol->service) == 0) {
++            ime.lost = true;
+         }
++        return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
++    }
+ 
+-        // uhoh, the IME implementation's init failed! Disable IME support.
+-        SDL_IME_Init_Real = NULL;
+-        SDL_IME_Quit_Real = NULL;
+-        SDL_IME_SetFocus_Real = NULL;
+-        SDL_IME_Reset_Real = NULL;
+-        SDL_IME_ProcessKeyEvent_Real = NULL;
+-        SDL_IME_UpdateTextInputArea_Real = NULL;
+-        SDL_IME_PumpEvents_Real = NULL;
++    if (ime.context && dbus->message_has_path(msg, ime.context) && ime.protocol->HandleSignal(conn, dbus, msg)) {
++        return DBUS_HANDLER_RESULT_HANDLED;
+     }
++    return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
++}
+ 
+-    return false;
++static void SetMatches(void (*set)(DBusConnection *, const char *, DBusError *))
++{
++    char rule[256];
++
++    (void)SDL_snprintf(rule, sizeof(rule), "type='signal',interface='%s'", ime.protocol->context_interface);
++    set(ime.conn, rule, NULL);
++    (void)SDL_snprintf(rule, sizeof(rule), "type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='%s'", ime.protocol->service);
++    set(ime.conn, rule, NULL);
++}
++
++static void Disconnect(SDL_DBusContext *dbus)
++{
++    SDL_DBus_CancelAnswer(&ime.creation);
++    SDL_DBus_CancelAnswer(&ime.key);
++    ime.lost = false;
++    if (!ime.conn) {
++        return;
++    }
++
++    if (ime.context) {
++        SDL_RemoveHintCallback(SDL_HINT_IME_IMPLEMENTED_UI, OnImplementedUIChanged, NULL);
++        SDL_free(ime.context);
++        ime.context = NULL;
++    }
++    dbus->connection_remove_filter(ime.conn, HandleMessage, dbus);
++    if (ime.conn == dbus->session_conn) {
++        SetMatches(dbus->bus_remove_match);
++    } else {
++        dbus->connection_close(ime.conn);
++    }
++    dbus->connection_unref(ime.conn);
++    ime.conn = NULL;
++}
++
++static void Connect(SDL_DBusContext *dbus)
++{
++    if (ime.protocol->Connect) {
++        ime.conn = ime.protocol->Connect(dbus);
++        if (!ime.conn) {
++            return;
++        }
++    } else {
++        ime.conn = dbus->session_conn;
++        dbus->connection_ref(ime.conn);
++    }
++    dbus->connection_add_filter(ime.conn, HandleMessage, dbus, NULL);
++    SetMatches(dbus->bus_add_match);
++
++    DBusMessage *msg = dbus->message_new_method_call(ime.protocol->service, ime.protocol->path, ime.protocol->interface, "CreateInputContext");
++    if (!msg || !ime.protocol->AppendClient(dbus, msg) || !SDL_DBus_SendForAnswer(ime.conn, msg, IME_CONTEXT_TIMEOUT_MS, &ime.creation)) {
++        Disconnect(dbus);
++    }
++}
++
++static void FinishConnection(SDL_DBusContext *dbus)
++{
++    DBusMessage *reply = NULL;
++    const char *context = NULL;
++
++    const SDL_DBusAnswerState state = SDL_DBus_TakeAnswer(&ime.creation, &reply);
++    if (state == SDL_DBUS_ANSWER_WAITING) {
++        return;
++    }
++    if (state == SDL_DBUS_ANSWER_CAME && dbus->message_get_args(reply, NULL, DBUS_TYPE_OBJECT_PATH, &context, DBUS_TYPE_INVALID)) {
++        ime.context = SDL_strdup(context);
++    }
++    SDL_DBus_FreeReply(&reply);
++    if (!ime.context) {
++        Disconnect(dbus);
++        return;
++    }
++
++    SDL_AddHintCallback(SDL_HINT_IME_IMPLEMENTED_UI, OnImplementedUIChanged, NULL);
++    if (ime.focused) {
++        CallContext("FocusIn");
++        SDL_IME_UpdateTextInputArea(SDL_GetKeyboardFocus());
++    }
++}
++
++// Runs the news of the input method, waiting up to the timeout for the first, and connects to it while it is not there.
++static void PumpMessages(Uint32 timeout_ms)
++{
++    SDL_DBusContext *dbus = SDL_DBus_GetContext();
++    if (!ime.protocol || !dbus) {
++        return;
++    }
++
++    if (!ime.conn) {
++        const Uint64 now = SDL_GetTicks();
++        if (now >= ime.next_attempt) {
++            ime.next_attempt = now + IME_RETRY_MS;
++            Connect(dbus);
++        }
++        if (!ime.conn) {
++            return;
++        }
++    }
++
++    dbus->connection_read_write(ime.conn, (int)timeout_ms);
++    while (dbus->connection_dispatch(ime.conn) == DBUS_DISPATCH_DATA_REMAINS) {
++        // Do nothing, actual work happens in HandleMessage
++    }
++
++    if (ime.lost || !dbus->connection_get_is_connected(ime.conn)) {
++        Disconnect(dbus);
++        ime.next_attempt = 0;
++    } else if (ime.creation.call) {
++        FinishConnection(dbus);
++    }
++}
++
++bool SDL_IME_Init(void)
++{
++    ime.protocol = FindProtocol();
++    ime.next_attempt = 0;
++    if (!SDL_DBus_GetContext()) {
++        ime.protocol = NULL;
++    }
++
++    PumpMessages(0);
++    return ime.protocol != NULL;
+ }
+ 
+ void SDL_IME_Quit(void)
+ {
+-    if (SDL_IME_Quit_Real) {
+-        SDL_IME_Quit_Real();
++    SDL_DBusContext *dbus = SDL_DBus_GetContext();
++    if (dbus) {
++        Disconnect(dbus);
+     }
++    SDL_zero(ime);
+ }
+ 
+ void SDL_IME_SetFocus(bool focused)
+ {
+-    if (SDL_IME_SetFocus_Real) {
+-        SDL_IME_SetFocus_Real(focused);
++    if (focused != ime.focused) {
++        ime.focused = focused;
++        CallContext(focused ? "FocusIn" : "FocusOut");
+     }
+ }
+ 
+ void SDL_IME_Reset(void)
+ {
+-    if (SDL_IME_Reset_Real) {
+-        SDL_IME_Reset_Real();
++    CallContext("Reset");
++}
++
++bool SDL_IME_SendKeyEvent(Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down)
++{
++    PumpMessages(0);
++    if (!ime.context) {
++        return false;
++    }
++
++    SDL_DBusContext *dbus = SDL_DBus_GetContext();
++    DBusMessage *msg = dbus->message_new_method_call(ime.protocol->service, ime.context, ime.protocol->context_interface, "ProcessKeyEvent");
++    if (!msg || !ime.protocol->AppendKey(dbus, msg, keysym, keycode, modifiers, down)) {
++        return false;
+     }
++    if (down) {
++        return SDL_DBus_SendForAnswer(ime.conn, msg, IME_KEY_TIMEOUT_MS, &ime.key);
++    }
++
++    dbus->message_set_no_reply(msg, true);
++    dbus->connection_send(ime.conn, msg, NULL);
++    dbus->message_unref(msg);
++    return false;
++}
++
++SDL_IMEKeyState SDL_IME_GetKeyState(Uint32 timeout_ms)
++{
++    const Uint64 end = SDL_GetTicks() + timeout_ms;
++    // What came with the last message lies in the queue already, and a wait for more would look past it.
++    Uint32 left = 0;
++
++    while (ime.key.call) {
++        // The text that the input method makes of the keys before this one comes first.
++        PumpMessages(left);
++
++        SDL_DBusContext *dbus = SDL_DBus_GetContext();
++        DBusMessage *reply = NULL;
++        dbus_bool_t taken = false;
++        const SDL_DBusAnswerState state = SDL_DBus_TakeAnswer(&ime.key, &reply);
++        if (state == SDL_DBUS_ANSWER_CAME) {
++            dbus->message_get_args(reply, NULL, DBUS_TYPE_BOOLEAN, &taken, DBUS_TYPE_INVALID);
++            SDL_DBus_FreeReply(&reply);
++            return taken ? SDL_IME_KEY_TAKEN : SDL_IME_KEY_LEFT;
++        }
++        if (state == SDL_DBUS_ANSWER_FAILED) {
++            Disconnect(dbus);
++            return SDL_IME_KEY_LEFT;
++        }
++
++        const Uint64 now = SDL_GetTicks();
++        if (now >= end) {
++            return SDL_IME_KEY_WAITING;
++        }
++        left = (Uint32)(end - now);
++    }
++    return SDL_IME_KEY_LEFT;
+ }
+ 
+ bool SDL_IME_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down)
+ {
+-    if (SDL_IME_ProcessKeyEvent_Real) {
+-        return SDL_IME_ProcessKeyEvent_Real(keysym, keycode, down);
++    if (!ime.protocol || !SDL_IME_SendKeyEvent(keysym, keycode, ime.protocol->GetModifiers(), down)) {
++        return false;
+     }
+ 
+-    return false;
++    const bool taken = (SDL_IME_GetKeyState(IME_KEY_TIMEOUT_MS) == SDL_IME_KEY_TAKEN);
++    SDL_IME_UpdateTextInputArea(SDL_GetKeyboardFocus());
++    return taken;
+ }
+ 
+ void SDL_IME_UpdateTextInputArea(SDL_Window *window)
+ {
+-    if (SDL_IME_UpdateTextInputArea_Real) {
+-        SDL_IME_UpdateTextInputArea_Real(window);
++    if (!ime.context || !window) {
++        return;
+     }
++
++    // We'll use a square at the text input cursor location for the cursor
++    int x = 0, y = 0;
++    int size = window->text_input_rect.h;
++
++    SDL_GetWindowPosition(window, &x, &y);
++
++#ifdef SDL_VIDEO_DRIVER_X11
++    {
++        SDL_PropertiesID props = SDL_GetWindowProperties(window);
++        Display *x_disp = (Display *)SDL_GetPointerProperty(props, SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
++        int x_screen = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_SCREEN_NUMBER, 0);
++        Window x_win = SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
++        Window unused;
++        if (x_disp && x_win) {
++            X11_XTranslateCoordinates(x_disp, x_win, RootWindow(x_disp, x_screen), 0, 0, &x, &y, &unused);
++        }
++    }
++#endif
++
++    x += window->text_input_rect.x + window->text_input_cursor;
++    y += window->text_input_rect.y;
++    SDL_DBus_CallVoidMethodOnConnection(ime.conn, ime.protocol->service, ime.context, ime.protocol->context_interface, ime.protocol->cursor_method,
++                                        DBUS_TYPE_INT32, &x, DBUS_TYPE_INT32, &y, DBUS_TYPE_INT32, &size, DBUS_TYPE_INT32, &size, DBUS_TYPE_INVALID);
+ }
+ 
+ void SDL_IME_PumpEvents(void)
+ {
+-    if (SDL_IME_PumpEvents_Real) {
+-        SDL_IME_PumpEvents_Real();
++    PumpMessages(0);
++}
++
++void SDL_IME_SetKeyForwarder(SDL_IMEKeyForwarder forwarder, void *userdata)
++{
++    ime.forwarder = forwarder;
++    ime.forwarder_userdata = userdata;
++}
++
++void SDL_IME_ForwardKey(Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down)
++{
++    if (ime.forwarder) {
++        ime.forwarder(ime.forwarder_userdata, keysym, keycode, modifiers, down);
+     }
+ }
+--- a/src/core/linux/SDL_ime.h
++++ b/src/core/linux/SDL_ime.h
+@@ -24,12 +24,56 @@
+ 
+ #include "SDL_internal.h"
+ 
++#include "SDL_dbus.h"
++
+ extern bool SDL_IME_Init(void);
+ extern void SDL_IME_Quit(void);
+ extern void SDL_IME_SetFocus(bool focused);
+ extern void SDL_IME_Reset(void);
+-extern bool SDL_IME_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down);
+ extern void SDL_IME_UpdateTextInputArea(SDL_Window *window);
+ extern void SDL_IME_PumpEvents(void);
+ 
++// Hands a key to the input method and waits for its answer, which tells whether it took the key.
++extern bool SDL_IME_ProcessKeyEvent(Uint32 keysym, Uint32 keycode, bool down);
++
++typedef enum SDL_IMEKeyState
++{
++    SDL_IME_KEY_WAITING, // The input method has not answered yet.
++    SDL_IME_KEY_TAKEN,   // The input method took the key, and the text that it makes of it comes by itself.
++    SDL_IME_KEY_LEFT     // The key belongs to the app.
++} SDL_IMEKeyState;
++
++/* Hands a key to the input method and returns at once. True means that SDL_IME_GetKeyState() tells what becomes of the key.
++   The release of a key is only told to the input method and always belongs to the app. */
++extern bool SDL_IME_SendKeyEvent(Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down);
++
++// Waits up to the timeout for the answer to the last key. An input method that does not answer in time leaves the key to the app.
++extern SDL_IMEKeyState SDL_IME_GetKeyState(Uint32 timeout_ms);
++
++// The function that takes the keys that an input method makes itself, such as a Backspace. A keycode of 0 leaves the keysym alone.
++typedef void (*SDL_IMEKeyForwarder)(void *userdata, Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down);
++extern void SDL_IME_SetKeyForwarder(SDL_IMEKeyForwarder forwarder, void *userdata);
++
++#ifdef SDL_USE_LIBDBUS
++
++// What tells the input methods of D-Bus apart. Each of them makes an input context for the app, takes its keys and sends signals.
++typedef struct SDL_IMEProtocol
++{
++    const char *service;
++    const char *path;
++    const char *interface;
++    const char *context_interface;
++    const char *cursor_method;
++    DBusConnection *(*Connect)(SDL_DBusContext *dbus); // The bus of the session without one.
++    bool (*AppendClient)(SDL_DBusContext *dbus, DBusMessage *msg);
++    bool (*AppendKey)(SDL_DBusContext *dbus, DBusMessage *msg, Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down);
++    void (*SetCapabilities)(DBusConnection *conn, const char *service, const char *context, bool composition);
++    bool (*HandleSignal)(DBusConnection *conn, SDL_DBusContext *dbus, DBusMessage *msg);
++    Uint32 (*GetModifiers)(void);
++} SDL_IMEProtocol;
++
++extern void SDL_IME_ForwardKey(Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down);
++
++#endif // SDL_USE_LIBDBUS
++
+ #endif // SDL_ime_h_
+--- a/src/video/wayland/SDL_waylandevents.c
++++ b/src/video/wayland/SDL_waylandevents.c
+@@ -413,6 +413,13 @@ static bool keyboard_repeat_handle(SDL_WaylandKeyboardRepeat *repeat_info, Uint6
+     bool ret = false;
+ 
+     while (elapsed >= repeat_info->next_repeat_ns) {
++#ifdef SDL_USE_IME
++        if (repeat_info->ime_keysym && SDL_IME_ProcessKeyEvent(repeat_info->ime_keysym, repeat_info->key + 8, true)) {
++            repeat_info->next_repeat_ns += SDL_NS_PER_SECOND / (Uint64)repeat_info->repeat_rate;
++            ret = true;
++            continue;
++        }
++#endif
+         if (repeat_info->scancode != SDL_SCANCODE_UNKNOWN) {
+             const Uint64 timestamp = repeat_info->base_time_ns + repeat_info->next_repeat_ns;
+             SDL_SendKeyboardKeyIgnoreModifiers(Wayland_AdjustEventTimestampBase(timestamp), repeat_info->keyboard_id, repeat_info->key, repeat_info->scancode, true);
+@@ -448,6 +455,7 @@ static void keyboard_repeat_set(SDL_WaylandKeyboardRepeat *repeat_info, Uint32 k
+     repeat_info->sdl_press_time_ns = SDL_GetTicksNS();
+     repeat_info->next_repeat_ns = SDL_MS_TO_NS(repeat_info->repeat_delay_ms);
+     repeat_info->scancode = scancode;
++    repeat_info->ime_keysym = 0;
+     if (has_text) {
+         SDL_memcpy(repeat_info->text, text, sizeof(repeat_info->text));
+     } else {
+@@ -2169,7 +2177,7 @@ static void keyboard_handle_leave(void *data, struct wl_keyboard *keyboard,
+     }
+ }
+ 
+-static bool keyboard_input_get_text(char text[8], const SDL_WaylandSeat *seat, uint32_t key, bool down, bool *handled_by_ime)
++static bool keyboard_input_get_text(char text[8], const SDL_WaylandSeat *seat, uint32_t key, bool down, bool *handled_by_ime, Uint32 *ime_keysym)
+ {
+     const xkb_keysym_t *syms;
+     xkb_keysym_t sym;
+@@ -2189,6 +2197,9 @@ static bool keyboard_input_get_text(char text[8], const SDL_WaylandSeat *seat, u
+         if (handled_by_ime) {
+             *handled_by_ime = true;
+         }
++        if (ime_keysym) {
++            *ime_keysym = sym;
++        }
+         return true;
+     }
+ #endif
+@@ -2228,6 +2239,7 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard,
+     char text[8];
+     bool has_text = false;
+     bool handled_by_ime = false;
++    Uint32 ime_keysym = 0;
+     const Uint64 timestamp_ns = Wayland_GetKeyboardTimestamp(seat, time);
+ 
+     Wayland_UpdateImplicitGrabSerial(seat, serial);
+@@ -2247,7 +2259,7 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard,
+     if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+         SDL_Window *keyboard_focus = SDL_GetKeyboardFocus();
+         if (keyboard_focus && SDL_TextInputActive(keyboard_focus)) {
+-            has_text = keyboard_input_get_text(text, seat, key, true, &handled_by_ime);
++            has_text = keyboard_input_get_text(text, seat, key, true, &handled_by_ime, &ime_keysym);
+         }
+     } else {
+         if (keyboard_repeat_key_is_set(&seat->keyboard.repeat, key)) {
+@@ -2260,7 +2272,7 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard,
+             keyboard_repeat_handle(&seat->keyboard.repeat, elapsed);
+             keyboard_repeat_clear(&seat->keyboard.repeat);
+         }
+-        keyboard_input_get_text(text, seat, key, false, &handled_by_ime);
++        keyboard_input_get_text(text, seat, key, false, &handled_by_ime, NULL);
+     }
+ 
+     const xkb_keysym_t *syms = NULL;
+@@ -2284,7 +2296,10 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard,
+         }
+     }
+ 
+-    SDL_SendKeyboardKeyIgnoreModifiers(timestamp_ns, seat->keyboard.sdl_id, key, scancode, state == WL_KEYBOARD_KEY_STATE_PRESSED);
++    // A key that the input method took, such as the Escape that drops a composition, never reaches the app, as with the text input protocol.
++    if (!ime_keysym) {
++        SDL_SendKeyboardKeyIgnoreModifiers(timestamp_ns, seat->keyboard.sdl_id, key, scancode, state == WL_KEYBOARD_KEY_STATE_PRESSED);
++    }
+ 
+     if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+         if (handled_by_ime) {
+@@ -2295,6 +2310,7 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard,
+         }
+         if (seat->keyboard.xkb.keymap && WAYLAND_xkb_keymap_key_repeats(seat->keyboard.xkb.keymap, key + 8)) {
+             keyboard_repeat_set(&seat->keyboard.repeat, seat->keyboard.sdl_id, key, time, timestamp_ns, scancode, has_text, text);
++            seat->keyboard.repeat.ime_keysym = ime_keysym;
+         }
+     }
+ }
+@@ -2328,7 +2344,7 @@ static void keyboard_handle_modifiers(void *data, struct wl_keyboard *keyboard,
+         char text[8];
+         const uint32_t key = keyboard_repeat_get_key(&seat->keyboard.repeat);
+ 
+-        if (keyboard_input_get_text(text, seat, key, true, NULL)) {
++        if (keyboard_input_get_text(text, seat, key, true, NULL, NULL)) {
+             keyboard_repeat_set_text(&seat->keyboard.repeat, text);
+         }
+     }
+--- a/src/video/wayland/SDL_waylandevents_c.h
++++ b/src/video/wayland/SDL_waylandevents_c.h
+@@ -53,6 +53,7 @@ typedef struct
+     Uint64 sdl_press_time_ns; // Key press time expressed in SDL ticks
+     Uint64 next_repeat_ns;    // Next repeat event in nanoseconds
+     Uint32 scancode;
++    Uint32 ime_keysym; // The symbol of a key that the input method took, which gets its repeats too, or 0.
+     char text[8];
+ } SDL_WaylandKeyboardRepeat;
+ 
+--- a/src/video/x11/SDL_x11events.c
++++ b/src/video/x11/SDL_x11events.c
+@@ -255,6 +255,11 @@ static void X11_HandleGenericEvent(SDL_VideoDevice *_this, XEvent *xev)
+ }
+ #endif // SDL_VIDEO_DRIVER_X11_SUPPORTS_GENERIC_EVENTS
+ 
++#ifdef SDL_USE_IME
++// All the keys of a pump together wait this long for the input method. What it did not answer by then goes on with the next pump.
++#define X11_IME_WAIT_MS 4
++#endif
++
+ static void X11_UpdateSystemKeyModifiers(SDL_VideoData *viddata)
+ {
+ #ifdef SDL_VIDEO_DRIVER_X11_HAS_XKBLIB
+@@ -607,6 +612,12 @@ static void X11_DispatchFocusIn(SDL_VideoDevice *_this, SDL_WindowData *data)
+     if (data->ic) {
+         X11_XSetICFocus(data->ic);
+     }
++#endif
++#ifdef SDL_USE_IME
++    if (_this->internal->dbus_ime && SDL_TextInputActive(data->window)) {
++        SDL_IME_SetFocus(true);
++        SDL_IME_UpdateTextInputArea(data->window);
++    }
+ #endif
+     if (data->flashing_window) {
+         X11_FlashWindow(_this, data->window, SDL_FLASH_CANCEL);
+@@ -624,6 +635,11 @@ static void X11_DispatchFocusOut(SDL_VideoDevice *_this, SDL_WindowData *data)
+      * been dispatched anyway. */
+     if (data->window == SDL_GetKeyboardFocus()) {
+         SDL_SetKeyboardFocus(NULL);
++#ifdef SDL_USE_IME
++        if (_this->internal->dbus_ime) {
++            SDL_IME_SetFocus(false);
++        }
++#endif
+     }
+ #ifdef X_HAVE_UTF8_STRING
+     if (data->ic) {
+@@ -1073,7 +1089,7 @@ Uint64 X11_GetEventTimestamp(unsigned long time)
+     return SDL_GetTicksNS();
+ }
+ 
+-void X11_HandleKeyEvent(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_KeyboardID keyboardID, XEvent *xevent)
++static void X11_ProcessKeyEvent(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_KeyboardID keyboardID, XEvent *xevent)
+ {
+     SDL_VideoData *videodata = _this->internal;
+     Display *display = videodata->display;
+@@ -1159,6 +1175,75 @@ void X11_HandleKeyEvent(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_
+     }
+ }
+ 
++void X11_HandleKeyEvent(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_KeyboardID keyboardID, XEvent *xevent)
++{
++#ifdef SDL_USE_IME
++    SDL_VideoData *videodata = _this->internal;
++    // Xlib hands over what it composed of dead keys as a press without a key, whose text the input method would take for itself.
++    if (videodata->dbus_ime && xevent->xkey.keycode && SDL_TextInputActive(windowdata->window)) {
++        KeySym keysym = NoSymbol;
++        X11_XLookupString(&xevent->xkey, NULL, 0, &keysym, NULL);
++        if (SDL_IME_SendKeyEvent((Uint32)keysym, xevent->xkey.keycode, xevent->xkey.state, xevent->type == KeyPress)) {
++            videodata->ime_key.waiting = true;
++            videodata->ime_key.keyboardID = keyboardID;
++            videodata->ime_key.event = *xevent;
++            return;
++        }
++    }
++#endif
++
++    X11_ProcessKeyEvent(_this, windowdata, keyboardID, xevent);
++}
++
++#ifdef SDL_USE_IME
++void X11_ForwardImeKey(void *userdata, Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down)
++{
++    SDL_VideoDevice *_this = (SDL_VideoDevice *)userdata;
++    Display *display = _this->internal->display;
++    SDL_Window *window = SDL_GetKeyboardFocus();
++    XEvent xevent;
++
++    if (!keycode) {
++        keycode = X11_XKeysymToKeycode(display, keysym);
++    }
++    if (!window || !keycode) {
++        return;
++    }
++
++    SDL_zero(xevent);
++    xevent.type = down ? KeyPress : KeyRelease;
++    xevent.xkey.display = display;
++    xevent.xkey.window = window->internal->xwindow;
++    xevent.xkey.state = modifiers;
++    xevent.xkey.keycode = keycode;
++    xevent.xkey.same_screen = True;
++    X11_ProcessKeyEvent(_this, window->internal, SDL_GLOBAL_KEYBOARD_ID, &xevent);
++}
++
++// Returns false while the input method still has the last key, whose events keep their place in the queue of Xlib behind it.
++static bool X11_FinishImeKey(SDL_VideoDevice *_this, Uint32 timeout_ms)
++{
++    SDL_VideoData *videodata = _this->internal;
++    if (!videodata->ime_key.waiting) {
++        return true;
++    }
++
++    const SDL_IMEKeyState state = SDL_IME_GetKeyState(timeout_ms);
++    if (state == SDL_IME_KEY_WAITING) {
++        return false;
++    }
++
++    videodata->ime_key.waiting = false;
++    SDL_WindowData *windowdata = X11_FindWindow(videodata, videodata->ime_key.event.xkey.window);
++    if (windowdata && state == SDL_IME_KEY_LEFT) {
++        X11_ProcessKeyEvent(_this, windowdata, videodata->ime_key.keyboardID, &videodata->ime_key.event);
++    } else if (windowdata) {
++        X11_UpdateUserTime(windowdata, videodata->ime_key.event.xkey.time);
++    }
++    return true;
++}
++#endif
++
+ void X11_HandleButtonPress(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_MouseID mouseID, int button, float x, float y, unsigned long time, unsigned long serial)
+ {
+     SDL_Window *window = windowdata->window;
+@@ -1271,6 +1356,11 @@ void X11_EmitConfigureNotifyEvents(SDL_WindowData *data, XConfigureEvent *xevent
+         }
+         SDL_GlobalToRelativeForWindow(data->window, x, y, &x, &y);
+         SDL_SendWindowEvent(data->window, SDL_EVENT_WINDOW_MOVED, x, y);
++#ifdef SDL_USE_IME
++        if (data->videodata->dbus_ime && data->window == SDL_GetKeyboardFocus() && SDL_TextInputActive(data->window)) {
++            SDL_IME_UpdateTextInputArea(data->window);
++        }
++#endif
+ 
+         for (SDL_Window *w = data->window->first_child; w; w = w->next_sibling) {
+             // Don't update hidden child popup windows, their relative position doesn't change
+@@ -2329,6 +2419,14 @@ int X11_WaitEventTimeout(SDL_VideoDevice *_this, Sint64 timeoutNS)
+ 
+     SDL_zero(xevent);
+ 
++#ifdef SDL_USE_IME
++    // The answer of the input method wakes no wait for the display.
++    if (videodata->ime_key.waiting) {
++        X11_FinishImeKey(_this, X11_IME_WAIT_MS);
++        return 1;
++    }
++#endif
++
+     // Flush and poll to grab any events already read and queued
+     X11_XFlush(display);
+     if (X11_PollEvent(display, &xevent)) {
+@@ -2408,9 +2506,22 @@ void X11_PumpEvents(SDL_VideoDevice *_this)
+ 
+     SDL_zero(xevent);
+ 
++    bool ready = true;
++#ifdef SDL_USE_IME
++    if (data->dbus_ime) {
++        SDL_IME_PumpEvents();
++    }
++    // The key that the last pump left at the input method comes before every event behind it.
++    const Uint64 ime_end = SDL_GetTicks() + X11_IME_WAIT_MS;
++    ready = X11_FinishImeKey(_this, X11_IME_WAIT_MS);
++#endif
++
+     // Keep processing pending events
+-    while (X11_PollEvent(data->display, &xevent)) {
++    while (ready && X11_PollEvent(data->display, &xevent)) {
+         X11_DispatchEvent(_this, &xevent);
++#ifdef SDL_USE_IME
++        ready = X11_FinishImeKey(_this, (Uint32)(ime_end - SDL_min(SDL_GetTicks(), ime_end)));
++#endif
+     }
+ 
+     // FIXME: Only need to do this when there are pending focus changes
+--- a/src/video/x11/SDL_x11events.h
++++ b/src/video/x11/SDL_x11events.h
+@@ -30,6 +30,9 @@ extern bool X11_SuspendScreenSaver(SDL_VideoDevice *_this);
+ extern void X11_ReconcileKeyboardState(SDL_VideoDevice *_this);
+ extern void X11_GetBorderValues(SDL_WindowData *data);
+ extern Uint64 X11_GetEventTimestamp(unsigned long time);
++#ifdef SDL_USE_IME
++extern void X11_ForwardImeKey(void *userdata, Uint32 keysym, Uint32 keycode, Uint32 modifiers, bool down);
++#endif
+ extern void X11_HandleKeyEvent(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_KeyboardID keyboardID, XEvent *xevent);
+ extern void X11_HandleButtonPress(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_MouseID mouseID, int button, float x, float y, unsigned long time, unsigned long serial);
+ extern void X11_HandleButtonRelease(SDL_VideoDevice *_this, SDL_WindowData *windowdata, SDL_MouseID mouseID, int button, unsigned long time);
+--- a/src/video/x11/SDL_x11keyboard.c
++++ b/src/video/x11/SDL_x11keyboard.c
+@@ -119,7 +119,7 @@ typedef struct
+ /* Xlib finds an input method, also one that starts later, by the locale and the locale modifiers that are set while XOpenIM or
+  * the registration of its callback runs, so each of them runs between these two functions.
+  */
+-static void X11_EnterInputLocale(SDL_X11InputLocale *previous)
++static void X11_EnterInputLocale(SDL_VideoData *videodata, SDL_X11InputLocale *previous)
+ {
+     char *locale = setlocale(LC_ALL, NULL);
+     char *modifiers = X11_XSetLocaleModifiers(NULL);
+@@ -128,7 +128,11 @@ static void X11_EnterInputLocale(SDL_X11InputLocale *previous)
+     previous->modifiers = modifiers ? SDL_strdup(modifiers) : NULL;
+ 
+     (void)setlocale(LC_ALL, "");
++#ifdef SDL_USE_IME
++    X11_XSetLocaleModifiers(videodata->dbus_ime ? "@im=none" : "");
++#else
+     X11_XSetLocaleModifiers("");
++#endif
+ }
+ 
+ static void X11_LeaveInputLocale(SDL_X11InputLocale *previous)
+@@ -165,7 +169,7 @@ static void im_instantiate_handler(Display *display, XPointer clientData, XPoint
+ 
+     if (X11_InitIM(videodata)) {
+         SDL_X11InputLocale previous;
+-        X11_EnterInputLocale(&previous);
++        X11_EnterInputLocale(videodata, &previous);
+         X11_XUnregisterIMInstantiateCallback(videodata->display, NULL, NULL, NULL, im_instantiate_handler, clientData);
+         X11_LeaveInputLocale(&previous);
+     }
+@@ -174,7 +178,7 @@ static void im_instantiate_handler(Display *display, XPointer clientData, XPoint
+ static void X11_WaitForIM(SDL_VideoData *videodata)
+ {
+     SDL_X11InputLocale previous;
+-    X11_EnterInputLocale(&previous);
++    X11_EnterInputLocale(videodata, &previous);
+     X11_XRegisterIMInstantiateCallback(videodata->display, NULL, NULL, NULL, im_instantiate_handler, (XPointer)videodata);
+     X11_LeaveInputLocale(&previous);
+ }
+@@ -191,7 +195,7 @@ static bool X11_InitIM(SDL_VideoData *videodata)
+ {
+     // Compose keys only work correctly with the locale and its modifiers set before XOpenIM.
+     SDL_X11InputLocale previous;
+-    X11_EnterInputLocale(&previous);
++    X11_EnterInputLocale(videodata, &previous);
+     XIM im = X11_XOpenIM(videodata->display, NULL, NULL, NULL);
+     X11_LeaveInputLocale(&previous);
+ 
+@@ -273,6 +277,16 @@ bool X11_InitKeyboard(SDL_VideoDevice *_this)
+                                                               &data->keyboard.core.keysyms_per_key);
+     }
+ 
++#ifdef SDL_USE_IME
++    /* XIM waits without a bound for the answers of an input method, so an app stands still when it ends at the wrong moment,
++       and the ones that know D-Bus take the keys there. */
++    const char *xmodifiers = SDL_getenv("XMODIFIERS");
++    if (xmodifiers && (SDL_strstr(xmodifiers, "@im=ibus") || SDL_strstr(xmodifiers, "@im=fcitx"))) {
++        data->dbus_ime = SDL_IME_Init();
++        SDL_IME_SetKeyForwarder(X11_ForwardImeKey, _this);
++    }
++#endif
++
+     // Open a connection to the X input manager
+ #ifdef X_HAVE_UTF8_STRING
+     if (SDL_X11_HAVE_UTF8) {
+@@ -616,6 +630,13 @@ void X11_QuitKeyboard(SDL_VideoDevice *_this)
+ {
+     SDL_VideoData *data = _this->internal;
+ 
++#ifdef SDL_USE_IME
++    if (data->dbus_ime) {
++        SDL_IME_Quit();
++        data->dbus_ime = false;
++    }
++#endif
++
+ #ifdef X_HAVE_UTF8_STRING
+     if (data->im) {
+         X11_XCloseIM(data->im);
+@@ -928,6 +949,11 @@ static void X11_ResetXIM(SDL_VideoDevice *_this, SDL_Window *window)
+ bool X11_StartTextInput(SDL_VideoDevice *_this, SDL_Window *window, SDL_PropertiesID props)
+ {
+     X11_ResetXIM(_this, window);
++#ifdef SDL_USE_IME
++    if (_this->internal->dbus_ime && window == SDL_GetKeyboardFocus()) {
++        SDL_IME_SetFocus(true);
++    }
++#endif
+ 
+     return X11_UpdateTextInputArea(_this, window);
+ }
+@@ -935,11 +961,26 @@ bool X11_StartTextInput(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
+ bool X11_StopTextInput(SDL_VideoDevice *_this, SDL_Window *window)
+ {
+     X11_ResetXIM(_this, window);
++#ifdef SDL_USE_IME
++    if (_this->internal->dbus_ime && window == SDL_GetKeyboardFocus()) {
++        SDL_IME_Reset();
++        SDL_IME_SetFocus(false);
++    }
++#endif
+     return true;
+ }
+ 
+ bool X11_UpdateTextInputArea(SDL_VideoDevice *_this, SDL_Window *window)
+ {
++#ifdef SDL_USE_IME
++    if (_this->internal->dbus_ime) {
++        if (window == SDL_GetKeyboardFocus()) {
++            SDL_IME_UpdateTextInputArea(window);
++        }
++        return true;
++    }
++#endif
++
+ #ifdef X_HAVE_UTF8_STRING
+     SDL_WindowData *data = window->internal;
+ 
+--- a/src/video/x11/SDL_x11video.h
++++ b/src/video/x11/SDL_x11video.h
+@@ -49,6 +49,15 @@ struct SDL_VideoData
+     Display *request_display;
+     pid_t pid;
+     XIM im;
++#ifdef SDL_USE_IME
++    bool dbus_ime; // The input method takes the keys over D-Bus, and XIM only composes the dead keys of the locale.
++    struct
++    {
++        bool waiting;
++        SDL_KeyboardID keyboardID;
++        XEvent event;
++    } ime_key; // The key that waits for the answer of the input method, before which no other event is read.
++#endif
+     Uint64 screensaver_activity;
+     int numwindows;
+     SDL_WindowData **windowlist;
