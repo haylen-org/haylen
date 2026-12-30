@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (76 tasks) | DOING (33 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (19 tasks) | DONE (874 tasks, 30 days) |
+| TODO (76 tasks) | DOING (34 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (19 tasks) | DONE (874 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | **[KB-1113 · O jogador sabe na hora quando o servidor recomeçou e não o conhece mais](#kb-1113)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-1094 · Uma partida por WebSocket seguro não cai sozinha numa conexão boa](#kb-1094)**<br>🔴 critical · `bug` · 4/10 | **[KB-1111 · Publicar conteúdo sobre um canal de outra versão do Haylen diz o que fazer](#kb-1111)**<br>🟡 medium · `bug` · 2/10 |
@@ -29,15 +29,15 @@
 | **[KB-1089 · No Vulkan de um celular modesto, texturas em camadas têm os níveis menores e a junção certos](#kb-1089)**<br>🟠 high · `bug` · 3/10 | **[KB-1027 · Uma tela com vários desfoques e filtros roda lisa num celular modesto](#kb-1027)**<br>🟠 high · `performance` · 5/10/10 | — | — | — | **[KB-1075 · O primeiro clique dentro de uma vista web no Linux nunca se perde](#kb-1075)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-1098 · Os plugins de partida em rede trazem de volta sozinhos um jogador que caiu](#kb-1098)**<br>🟠 high · `improvement` · 4/10 | **[KB-1059 · Um app que passou por centenas de telas devolve a memória do que não usa mais](#kb-1059)**<br>🟠 high · `performance` · 5/10 | — | — | — | **[KB-1072 · Um valor escrito pela metade no inspetor não para o app](#kb-1072)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-1104 · As cinco páginas de 2D que ficam a 30 quadros no Moto rodam lisas ou dizem o que custa](#kb-1104)**<br>🟠 high · `performance` · 5/10 | — | — | — | **[KB-1071 · O menu por baixo de uma página guarda o seu foco quando a página pede o foco num botão desligado](#kb-1071)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | — | **[KB-1070 · Um botão pequeno é fácil de acertar com o dedo](#kb-1070)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | — | **[KB-1069 · O fundo da lista nativa não pisca na página que compara as duas listas](#kb-1069)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | — | **[KB-1063 · A nossa lista acompanha o dedo com a mesma leveza da lista do sistema](#kb-1063)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-918 · Gráficos de área que cruzam o zero pintam certo, e gráficos, tabelas e árvores custam pouco](#kb-918)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1062 · Um app de macOS sem equipe da Apple monta e abre no próprio Mac](#kb-1062)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | **[KB-924 · A cor do app é a mesma da tela nativa numa tela de cores largas, e o recorte segue o giro do iPhone](#kb-924)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1061 · Um plugin diz de quais bibliotecas do sistema a sua parte de Linux precisa](#kb-1061)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | **[KB-976 · O arco do sol da ilha de mesa fica reto e liso de qualquer lado](#kb-976)**<br>🟡 medium · `bug` · 2/10 | — | — | — | **[KB-1058 · No Android 17, trocar o que aparece na segunda tela não fecha a saída nova](#kb-1058)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | **[KB-1057 · Um app dentro de outro app não anda em câmera lenta abaixo de 8 quadros por segundo](#kb-1057)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | **[KB-1056 · Toda entrega compila também os samples em C++, o app consumidor e os benchmarks](#kb-1056)**<br>🟠 high · `test` · 3/10 |
-| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | — | — | — | — | **[KB-1054 · Os samples não repetem o filtro que já é o padrão](#kb-1054)**<br>🟢 low · `refactor` · 2/10 |
+| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-1118 · Com o iPhone deitado, o app recebe só o recorte da câmera, e não o lado inteiro da tela](#kb-1118)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1070 · Um botão pequeno é fácil de acertar com o dedo](#kb-1070)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | — | **[KB-1069 · O fundo da lista nativa não pisca na página que compara as duas listas](#kb-1069)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | — | **[KB-1063 · A nossa lista acompanha o dedo com a mesma leveza da lista do sistema](#kb-1063)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | — | **[KB-1062 · Um app de macOS sem equipe da Apple monta e abre no próprio Mac](#kb-1062)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | **[KB-918 · Gráficos de área que cruzam o zero pintam certo, e gráficos, tabelas e árvores custam pouco](#kb-918)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1061 · Um plugin diz de quais bibliotecas do sistema a sua parte de Linux precisa](#kb-1061)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | **[KB-924 · A cor do app é a mesma da tela nativa numa tela de cores largas, e o recorte segue o giro do iPhone](#kb-924)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1058 · No Android 17, trocar o que aparece na segunda tela não fecha a saída nova](#kb-1058)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | **[KB-976 · O arco do sol da ilha de mesa fica reto e liso de qualquer lado](#kb-976)**<br>🟡 medium · `bug` · 2/10 | — | — | — | **[KB-1057 · Um app dentro de outro app não anda em câmera lenta abaixo de 8 quadros por segundo](#kb-1057)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | **[KB-1056 · Toda entrega compila também os samples em C++, o app consumidor e os benchmarks](#kb-1056)**<br>🟠 high · `test` · 3/10 |
+| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | **[KB-1054 · Os samples não repetem o filtro que já é o padrão](#kb-1054)**<br>🟢 low · `refactor` · 2/10 |
 | **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-1053 · As imagens dos samples na web esperam um quadro completo](#kb-1053)**<br>🟢 low · `bug` · 2/10 |
 | **[KB-915 · Neblina com volume, nuvens que andam e nuvens de pontos cabem num celular](#kb-915)**<br>🟡 medium · `performance` · 5/10 | — | — | — | — | **[KB-1052 · Dar o mesmo nome duas vezes a um tipo do Lua falha e diz o nome](#kb-1052)**<br>🟢 low · `bug` · 2/10 |
 | **[KB-937 · No Windows, os testes completos na placa simulada e os modelos oficiais de glTF passam](#kb-937)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-1050 · Um texto de um nó que não muda nunca é montado de novo, por mais que haja na tela](#kb-1050)**<br>🟡 medium · `performance` · 4/10 |
@@ -28901,6 +28901,25 @@ A checagem de threads acusa só a suíte dos vídeos do Linux, e só numa máqui
 - [ ] Um defeito nosso tem conserto, e o que é só do sistema fica de fora do jeito que o guia de testes permite, com o motivo.
 - [ ] A checagem inteira termina verde com o GStreamer instalado.
 
+### KB-1118
+
+- **Title:** Com o iPhone deitado, o app recebe só o recorte da câmera, e não o lado inteiro da tela
+- **Status:** doing
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+No iPhone 13 de verdade, com a tela deitada, a lista de recortes traz uma faixa da altura inteira da tela no lado da câmera. Um app que põe botões em volta do recorte deixa esse lado vazio. A área segura está certa, então quem usa só ela não vê diferença.
+
+#### Acceptance criteria
+
+- [ ] O registro mostra o que o sistema entrega no aparelho, em pé e nos dois lados deitados.
+- [ ] Nos dois lados deitados, o recorte que o app recebe cobre só a câmera, com a página SAF-004 no iPhone 13 e o teste `CutoutTests` no simulador.
+- [ ] Os outros aparelhos e os recortes simulados continuam iguais.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -28925,7 +28944,7 @@ A checagem de threads acusa só a suíte dos vídeos do Linux, e só numa máqui
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1118. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1119. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
