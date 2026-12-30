@@ -83,16 +83,28 @@ layout(binding=7) uniform haylen_lit_params {
 
 layout(location=0) out vec4 frag_color;
 layout(location=1) out vec4 frag_emission;
+
+// Unshaded draws move their color into the emission, so the light map leaves them untouched. Every color of the pass blends with the blend of the draw, so a draw that must leave a color as it was writes nothing into it, which no blend of a lit pass changes the color with.
+void haylen_output_lit(vec4 shaded) {
+    float unshaded = haylen_surface.z;
+    vec3 color = haylen_output_color(shaded);
+    frag_color = vec4(color * (1.0 - unshaded), shaded.a);
+    frag_emission = haylen_info.w > 0.5 ? vec4(0.0) : vec4(color * max(unshaded, haylen_surface.y), shaded.a);
+}
+
+#ifdef HAYLEN_LIT_COLORS
+// A canvas whose draws take the lights alike has no image of the surface and the info, so its programs write the scene and the emission alone.
+void haylen_output(vec4 result) {
+    haylen_output_lit(haylen_output_shade(result));
+}
+#else
 layout(location=2) out vec4 frag_surface;
 layout(location=3) out vec4 frag_info;
 
-// Unshaded draws move their color into the emission, so the light map leaves them untouched, and the info image takes the data of a draw only where it covers more than half of the pixel. Every color of the pass blends with the blend of the draw, so a draw that must leave a color as it was writes nothing into it, which no blend of a lit pass changes the color with, and a premultiplied draw premultiplies the surface and the info it covers.
+// The info image takes the data of a draw only where it covers more than half of the pixel, and a premultiplied draw premultiplies the surface and the info it covers.
 void haylen_output_surface(vec4 result, vec2 normal, float specular, float shininess) {
     result = haylen_output_shade(result);
-    float unshaded = haylen_surface.z;
-    vec3 color = haylen_output_color(result);
-    frag_color = vec4(color * (1.0 - unshaded), result.a);
-    frag_emission = haylen_info.w > 0.5 ? vec4(0.0) : vec4(color * max(unshaded, haylen_surface.y), result.a);
+    haylen_output_lit(result);
     vec4 surface = vec4(normal * 0.5 + 0.5, specular, result.a);
     vec4 info = vec4(haylen_info.xy, shininess, step(0.5, result.a));
     if (haylen_surface.w < 0.5) {
@@ -109,6 +121,7 @@ void haylen_output_surface(vec4 result, vec2 normal, float specular, float shini
 void haylen_output(vec4 result) {
     haylen_output_surface(result, vec2(0.0), 0.0, 0.0);
 }
+#endif
 #elif defined(HAYLEN_SMALL)
 out vec4 frag_color;
 

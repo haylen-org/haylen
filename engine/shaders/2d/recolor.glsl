@@ -1,5 +1,6 @@
 // Recolors a white or greyscale sprite by the parts a mask with the layout of its texture marks in red, green, blue and yellow, each tinted by its own color of the instance, which keeps the shading of the sprite.
 @include haylen/material.glsl
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs recolor_vs
 @include_block haylen_vertex
@@ -49,4 +50,4 @@ void main() {
 @end
 
 @program recolor recolor_vs recolor_fs
-@variants recolor [lit]
+@variants recolor [lit|litcolors]

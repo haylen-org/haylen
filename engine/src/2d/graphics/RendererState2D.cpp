@@ -29,43 +29,46 @@ const std::array<std::span<const std::uint8_t> (*)(), 16> RendererState2D::kPack
 
 // clang-format off
 const std::array<RendererState2D::ProgramSource, RendererState2D::kProgramCount> RendererState2D::kPrograms{{
-    {.package = 0, .program = "sprite", .lit = "sprite_lit"},
-    {.package = 1, .program = "text", .lit = "text_lit"},
-    {.package = 2, .program = "mesh", .lit = "mesh_lit"},
-    {.package = 3, .program = "blend", .lit = "blend_lit"},
-    {.package = 4, .program = "composite", .lit = ""},
-    {.package = 5, .program = "light", .lit = ""},
-    {.package = 6, .program = "metaball", .lit = "metaball_lit"},
-    {.package = 7, .program = "recolor", .lit = "recolor_lit"},
-    {.package = 12, .program = "filter", .lit = ""},
-    {.package = 8, .program = "effect", .lit = "effect_lit"},
-    {.package = 9, .program = "shape", .lit = "shape_lit"},
-    {.package = 0, .program = "sprite_batch8", .lit = "sprite_batch8_lit"},
-    {.package = 10, .program = "backdrop", .lit = ""},
-    {.package = 1, .program = "text_gradient", .lit = "text_gradient_lit"},
-    {.package = 11, .program = "glass", .lit = ""},
-    {.package = 4, .program = "composite_lighting", .lit = ""},
-    {.package = 5, .program = "light_shadowed", .lit = ""},
-    {.package = 5, .program = "light_uniform", .lit = ""},
-    {.package = 5, .program = "light_uniform_shadowed", .lit = ""},
-    {.package = 1, .program = "text_plain", .lit = "text_plain_lit"},
-    {.package = 13, .program = "box", .lit = "box_lit"},
-    {.package = 13, .program = "box_shadow", .lit = "box_shadow_lit"},
-    {.package = 14, .program = "field", .lit = "field_lit"},
-    {.package = 14, .program = "field_shadowed", .lit = "field_shadowed_lit"},
-    {.package = 15, .program = "progressive", .lit = ""},
-    {.package = 15, .program = "progressive_mapped", .lit = ""},
+    {.package = 0, .program = "sprite", .lit = "sprite_lit", .litColors = "sprite_litcolors"},
+    {.package = 1, .program = "text", .lit = "text_lit", .litColors = "text_litcolors"},
+    {.package = 2, .program = "mesh", .lit = "mesh_lit", .litColors = "mesh_litcolors"},
+    {.package = 3, .program = "blend", .lit = "blend_lit", .litColors = "blend_litcolors"},
+    {.package = 4, .program = "composite", .lit = "", .litColors = ""},
+    {.package = 5, .program = "light", .lit = "", .litColors = ""},
+    {.package = 6, .program = "metaball", .lit = "metaball_lit", .litColors = "metaball_litcolors"},
+    {.package = 7, .program = "recolor", .lit = "recolor_lit", .litColors = "recolor_litcolors"},
+    {.package = 12, .program = "filter", .lit = "", .litColors = ""},
+    {.package = 8, .program = "effect", .lit = "effect_lit", .litColors = "effect_litcolors"},
+    {.package = 9, .program = "shape", .lit = "shape_lit", .litColors = "shape_litcolors"},
+    {.package = 0, .program = "sprite_batch8", .lit = "sprite_batch8_lit", .litColors = "sprite_batch8_litcolors"},
+    {.package = 10, .program = "backdrop", .lit = "", .litColors = ""},
+    {.package = 1, .program = "text_gradient", .lit = "text_gradient_lit", .litColors = "text_gradient_litcolors"},
+    {.package = 11, .program = "glass", .lit = "", .litColors = ""},
+    {.package = 4, .program = "composite_lighting", .lit = "", .litColors = ""},
+    {.package = 5, .program = "light_shadowed", .lit = "", .litColors = ""},
+    {.package = 5, .program = "light_uniform", .lit = "", .litColors = ""},
+    {.package = 5, .program = "light_uniform_shadowed", .lit = "", .litColors = ""},
+    {.package = 1, .program = "text_plain", .lit = "text_plain_lit", .litColors = "text_plain_litcolors"},
+    {.package = 13, .program = "box", .lit = "box_lit", .litColors = "box_litcolors"},
+    {.package = 13, .program = "box_shadow", .lit = "box_shadow_lit", .litColors = "box_shadow_litcolors"},
+    {.package = 14, .program = "field", .lit = "field_lit", .litColors = "field_litcolors"},
+    {.package = 14, .program = "field_shadowed", .lit = "field_shadowed_lit", .litColors = "field_shadowed_litcolors"},
+    {.package = 15, .program = "progressive", .lit = "", .litColors = ""},
+    {.package = 15, .program = "progressive_mapped", .lit = "", .litColors = ""},
 }};
 
-const std::array<std::string_view, 32> RendererState2D::kBoxVariants{
+const std::array<std::string_view, 48> RendererState2D::kBoxVariants{
     "box", "box_shape", "box_sides", "box_shape_sides", "box_dashed", "box_shape_dashed", "box_sides_dashed", "box_shape_sides_dashed",
     "box_gradient", "box_shape_gradient", "box_sides_gradient", "box_shape_sides_gradient", "box_dashed_gradient", "box_shape_dashed_gradient", "box_sides_dashed_gradient", "box_shape_sides_dashed_gradient",
     "box_lit", "box_shape_lit", "box_sides_lit", "box_shape_sides_lit", "box_dashed_lit", "box_shape_dashed_lit", "box_sides_dashed_lit", "box_shape_sides_dashed_lit",
     "box_gradient_lit", "box_shape_gradient_lit", "box_sides_gradient_lit", "box_shape_sides_gradient_lit", "box_dashed_gradient_lit", "box_shape_dashed_gradient_lit", "box_sides_dashed_gradient_lit", "box_shape_sides_dashed_gradient_lit",
+    "box_litcolors", "box_shape_litcolors", "box_sides_litcolors", "box_shape_sides_litcolors", "box_dashed_litcolors", "box_shape_dashed_litcolors", "box_sides_dashed_litcolors", "box_shape_sides_dashed_litcolors",
+    "box_gradient_litcolors", "box_shape_gradient_litcolors", "box_sides_gradient_litcolors", "box_shape_sides_gradient_litcolors", "box_dashed_gradient_litcolors", "box_shape_dashed_gradient_litcolors", "box_sides_dashed_gradient_litcolors", "box_shape_sides_dashed_gradient_litcolors",
 };
 
-const std::array<std::string_view, 4> RendererState2D::kBoxShadowVariants{"box_shadow", "box_shape_shadow", "box_shadow_lit", "box_shape_shadow_lit"};
-const std::array<std::string_view, 6> RendererState2D::kBatchVariants{"sprite_batch8", "sprite_batch4", "sprite_batch2", "sprite_batch8_lit", "sprite_batch4_lit", "sprite_batch2_lit"};
+const std::array<std::string_view, 6> RendererState2D::kBoxShadowVariants{"box_shadow", "box_shape_shadow", "box_shadow_lit", "box_shape_shadow_lit", "box_shadow_litcolors", "box_shape_shadow_litcolors"};
+const std::array<std::string_view, 9> RendererState2D::kBatchVariants{"sprite_batch8", "sprite_batch4", "sprite_batch2", "sprite_batch8_lit", "sprite_batch4_lit", "sprite_batch2_lit", "sprite_batch8_litcolors", "sprite_batch4_litcolors", "sprite_batch2_litcolors"};
+const std::array<std::string_view, 3> RendererState2D::kFilteredBlendVariants{"blend_filtered", "blend_filtered_lit", "blend_filtered_litcolors"};
 
 const std::array<std::array<std::string_view, 2>, 3> RendererState2D::kFastVariants{{{"sprite_direct", "sprite_solid"}, {"mesh_direct", "mesh_solid"}, {"shape_direct", "shape_solid"}}};
 
@@ -1549,22 +1552,23 @@ void RendererState2D::loadPrograms() {
 }
 
 // The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade and the plain glyphs one, the composites one for each set of their steps, the filter one for each of its steps, and every other program has one.
-std::string_view RendererState2D::getProgramName(Program2D program, bool lit, std::uint8_t features) {
-    const std::size_t half = lit ? 1U : 0U;
+std::string_view RendererState2D::getProgramName(Program2D program, PassTarget2D target, std::uint8_t features) {
+    const bool lit = isLitPass(target);
+    const std::size_t outputs = lit ? (target == PassTarget2D::LitScene ? 1U : 2U) : 0U;
     if (program == Program2D::Box) {
-        return kBoxVariants[half * 16U + (features & 15U)];
+        return kBoxVariants[outputs * 16U + (features & 15U)];
     }
 
     if (program == Program2D::BoxShadow) {
-        return kBoxShadowVariants[half * 2U + ((features & BoxInstance2D::kShapeFeature) != 0 ? 1U : 0U)];
+        return kBoxShadowVariants[outputs * 2U + ((features & BoxInstance2D::kShapeFeature) != 0 ? 1U : 0U)];
     }
 
     if (program == Program2D::Batch) {
-        return kBatchVariants[half * kBatchVariants.size() / 2 + features];
+        return kBatchVariants[outputs * kBatchVariants.size() / 3 + features];
     }
 
     if ((features & BlendDraw2D::kFilteredFeature) != 0 && program == Program2D::ImageBlend) {
-        return lit ? "blend_filtered_lit" : "blend_filtered";
+        return kFilteredBlendVariants[outputs];
     }
 
     if ((features & BlendDraw2D::kFilteredFeature) != 0 && program == Program2D::Backdrop) {
@@ -1607,7 +1611,7 @@ std::string_view RendererState2D::getProgramName(Program2D program, bool lit, st
         throw std::logic_error("The program has no version for lit canvases.");
     }
 
-    return lit ? source.lit : source.program;
+    return std::array{source.program, source.lit, source.litColors}[outputs];
 }
 
 std::uint8_t RendererState2D::getBatchFeatures(std::size_t textures) noexcept {
@@ -1618,9 +1622,9 @@ std::uint8_t RendererState2D::getBatchFeatures(std::size_t textures) noexcept {
     return textures <= 4 ? 1 : 0;
 }
 
-const graphics::Shader::Program& RendererState2D::getProgram(Program2D program, bool lit, std::uint8_t features) {
+const graphics::Shader::Program& RendererState2D::getProgram(Program2D program, PassTarget2D target, std::uint8_t features) {
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
-    return packages[source.package].getProgram(device, getProgramName(program, lit, features));
+    return packages[source.package].getProgram(device, getProgramName(program, target, features));
 }
 
 gpu::Device::Pipeline RendererState2D::getPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features) {
@@ -1631,7 +1635,7 @@ gpu::Device::Pipeline RendererState2D::getPipeline(Program2D program, std::uint8
 
     // The variants of a batch come together, so a batch that gains a texture while the app plays finds its pipeline made.
     if (program == Program2D::Batch) {
-        for (std::uint8_t variant = 0; variant < kBatchVariants.size() / 2; ++variant) {
+        for (std::uint8_t variant = 0; variant < kBatchVariants.size() / 3; ++variant) {
             addPipeline(program, blend, target, layout, variant);
         }
 
@@ -1642,10 +1646,9 @@ gpu::Device::Pipeline RendererState2D::getPipeline(Program2D program, std::uint8
 }
 
 gpu::Device::Pipeline RendererState2D::addPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features) {
-    const bool lit = isLitPass(target);
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
-    const graphics::Shader::Program& made = getProgram(program, lit, features);
-    graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, features);
+    const graphics::Shader::Program& made = getProgram(program, target, features);
+    graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, target, features), made.program.get(), program, blend, target, layout, features);
     return pipelines.insert_or_assign(pipelineKey(program, blend, target, layout, features), std::move(created)).first->second.get();
 }
 

@@ -3,6 +3,7 @@
 
 @feature shadowed HAYLEN_FIELD_SHADOW
 @feature lit HAYLEN_LIT
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs field_vs
 layout(binding=0) uniform field_vs_params {
@@ -112,4 +113,4 @@ void main() {
 @end
 
 @program field field_vs field_fs
-@variants field [shadowed] [lit]
+@variants field [shadowed] [lit|litcolors]

@@ -2044,7 +2044,7 @@ gpu::Device::Bindings FrameSubmitter2D::makeBindings(const Command2D& command, c
     } else {
         bindings.textures[RendererState2D::kSpriteTexture] = command.texture->getImage();
         bindings.samplers[RendererState2D::kSpriteSampler] = command.texture->getSampler();
-        if (RendererState2D::isLitPass(pass) && command.program == Program2D::Sprite) {
+        if (pass == PassTarget2D::LitScene && command.program == Program2D::Sprite) {
             bindings.textures[RendererState2D::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->getImage();
         }
     }
@@ -2607,7 +2607,7 @@ void FrameSubmitter2D::bindBatch(gpu::Device::Bindings& bindings, const Shade2D&
     }
 
     bindings.samplers[RendererState2D::kSpriteSampler] = texture.getSampler();
-    if (RendererState2D::isLitPass(pass)) {
+    if (pass == PassTarget2D::LitScene) {
         bindings.textures[RendererState2D::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->getImage();
     }
 }

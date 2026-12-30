@@ -1,6 +1,7 @@
 @include haylen/output.glsl
 
 @feature lit HAYLEN_LIT
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs metaball_vs
 layout(binding=0) uniform metaball_vs_params {
@@ -52,4 +53,4 @@ void main() {
 @end
 
 @program metaball metaball_vs metaball_fs
-@variants metaball [lit]
+@variants metaball [lit|litcolors]
