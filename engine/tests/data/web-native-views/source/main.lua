@@ -34,7 +34,7 @@ Check.gui = ui.mount(ui.column{grow = 1, align = 'stretch', padding = 24, gap = 
         ui.column{gap = 16, align = 'stretch',
             ui.nativeView{id = 'panel', plugin = 'view-kit', view = 'panel', focusable = true, height = 240, align = 'stretch',
                 onReady = function() log.info('The native views check is ready.') end,
-                onFailed = function(event) log.info(string.format('The native views check lost its view: %s', event.message)) end,
+                onFail = function(event) log.info(string.format('The native views check lost its view: %s', event.message)) end,
                 onNativeEvent = Check.heard,
                 ui.label{text = 'Loading the panel'},
             },

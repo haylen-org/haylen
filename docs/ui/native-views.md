@@ -14,7 +14,7 @@ local page = ui.mount(ui.column{
     ui.label{text = 'Pick a place'},
     ui.nativeView{id = 'map', plugin = 'maps', view = 'map', params = {latitude = -23.55, longitude = -46.63, zoom = 12}, width = 360, height = 320,
         onReady = function() print('The map shows.') end,
-        onFailed = function(event) print(event.message) end,
+        onFail = function(event) print(event.message) end,
         onNativeEvent = function(event)
             if event.kind == 'moved' then
                 print(event.data.zoom)

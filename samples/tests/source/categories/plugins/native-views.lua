@@ -11,7 +11,7 @@ NativeViews.code = [[
 ui.nativeView{plugin = 'native-demo', view = 'video', mode = 'stream',
     style = {radius = 16, shadows = {{y = 4, blur = 12, color = 'shadow'}}, filter = {{grayscale = 0.5}}},
     onReady = function() print('The frames of the stream show.') end,
-    onFailed = function(event) print(event.message) end,
+    onFail = function(event) print(event.message) end,
     ui.label{text = 'Starting the video'},
 }]]
 
@@ -55,7 +55,7 @@ function NativeViews.card(test, card)
         ui.nativeView{id = card.id, plugin = 'native-demo', view = card.view, mode = 'stream', height = 220, align = 'stretch',
             style = {radius = 16, shadows = {{y = 4, blur = 12, color = 'shadow'}}, filter = card.filter},
             onReady = function() test:viewReady(card) end,
-            onFailed = function(event) test:viewFailed(card, event.message) end,
+            onFail = function(event) test:viewFailed(card, event.message) end,
             ui.column{grow = 1, align = 'center', justify = 'center', ui.label{text = 'Waiting for the view', color = 'textMuted'}},
         },
     }

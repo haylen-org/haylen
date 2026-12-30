@@ -57,7 +57,7 @@ function NativeLayers.card(test, entry, over)
             ui.nativeView{id = entry.id, plugin = 'native-demo', view = entry.view, interaction = 'cooperative', focusable = true, align = 'stretch',
                 style = {radius = 16},
                 onReady = function() test.results:set(entry.id, 'pass', entry.name, string.format('The view "%s" shows where its node lies.', entry.view)) end,
-                onFailed = function(event) test.results:set(entry.id, 'skip', entry.name, event.message) end,
+                onFail = function(event) test.results:set(entry.id, 'skip', entry.name, event.message) end,
                 onNativeEvent = function(event) test:viewEvent(entry, event) end,
                 ui.column{grow = 1, align = 'center', justify = 'center', ui.label{text = 'Waiting for the view', color = 'textMuted'}},
             },

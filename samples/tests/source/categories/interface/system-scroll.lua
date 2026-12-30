@@ -77,7 +77,7 @@ function SystemScroll:enter()
             layout.section('Scroll of the system', {
                 grow = 1, align = 'stretch',
                 ui.nativeView{id = 'system', plugin = 'native-demo', view = 'rows', interaction = 'nativeFirst', grow = 1, height = 0,
-                    onFailed = function(event) self:set('systemFling', {text = event.message}) end,
+                    onFail = function(event) self:set('systemFling', {text = event.message}) end,
                     onNativeEvent = function(event) self:heardSystem(event) end,
                     ui.column{grow = 1, align = 'center', justify = 'center', ui.label{text = 'Waiting for the view', color = 'textMuted'}},
                 },
