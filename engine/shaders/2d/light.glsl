@@ -29,12 +29,25 @@ flat out vec4 shadow_color;
 flat out vec4 shadow_map;
 flat out vec4 shadow_axis;
 
+// The part of the quad that the light reaches, from its lowest to its highest corner: all of it, or for a spot light narrower than half a turn only what its outer angle spans in front of it, since a modest GPU runs every pixel of a quad, lit or not.
+vec4 lit_part() {
+    float cosine = instance_cone.w;
+    if (instance_shape.x < 0.5 || instance_shape.x > 1.5 || cosine <= 0.0) {
+        return vec4(0.0, 0.0, 1.0, 1.0);
+    }
+
+    float across = instance_area.z * sqrt(max(1.0 - cosine * cosine, 0.0)) / cosine;
+    float half_height = 0.5 * min(across / max(instance_area.w, 0.0001), 1.0);
+    return vec4(0.5, 0.5 - half_height, 1.0, 0.5 + half_height);
+}
+
 void main() {
-    vec2 local = (corner * 2.0 - 1.0) * instance_area.zw;
+    vec4 part = lit_part();
+    shape_uv = mix(part.xy, part.zw, corner);
+    vec2 local = (shape_uv * 2.0 - 1.0) * instance_area.zw;
     float sine = sin(instance_origin.w);
     float cosine = cos(instance_origin.w);
     world = instance_area.xy + vec2(local.x * cosine - local.y * sine, local.x * sine + local.y * cosine);
-    shape_uv = corner;
     color = instance_color;
     shape = instance_shape;
     cone = instance_cone;
