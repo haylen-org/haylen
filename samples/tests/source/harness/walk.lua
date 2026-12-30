@@ -8,8 +8,9 @@ local Controls = require('harness.controls')
 
 local Walk = haylen.class('Walk', Controls)
 
--- The most presses of the button that goes back, since a dialog or a scene over the test takes the first ones, and the most frames that a screen of the way may take to come.
+-- The most presses of the button that goes back, since a dialog or a scene over the test takes the first ones, how many frames the last one holds it, for a test that shows every tap of the button and leaves once it is held for a second, and the most frames that a screen of the way may take to come.
 Walk.mostBacks = 6
+Walk.backFrames = 90
 Walk.arrivalFrames = 1200
 
 function Walk:init(test, menu)
@@ -55,11 +56,11 @@ function Walk:run()
     end
 
     Controls.rest()
-    for _ = 1, Walk.mostBacks do
+    for index = 1, Walk.mostBacks do
         if scene.top() == self.menu then
             break
         end
-        self:press('east')
+        self:press('east', index == Walk.mostBacks and Walk.backFrames or nil)
         Controls.rest(Controls.coverFrames)
     end
     if scene.top() ~= self.menu then

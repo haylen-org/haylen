@@ -290,9 +290,9 @@ function Controls:use(element)
     end
 end
 
-function Controls:press(button)
+function Controls:press(button, frames)
     self.pad:write({buttons = {[button] = true}})
-    Controls.rest(Controls.holdFrames)
+    Controls.rest(frames or Controls.holdFrames)
     self.pad:write({})
     Controls.rest(Controls.holdFrames)
 end
