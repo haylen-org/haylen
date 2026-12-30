@@ -816,6 +816,7 @@ set(HAYLEN_TEST_SOURCES
   storage/StorageFilesTests.cpp
   storage/StoragePluginTests.cpp
   storage/StorageServicesTests.cpp
+  storage/FileLocksTests.cpp
   storage/StorageTests.cpp
   test/FakesTests.cpp
   test/PluginHarnessTests.cpp

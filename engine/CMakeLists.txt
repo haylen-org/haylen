@@ -1145,6 +1145,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/AppGroup.cpp
   src/storage/CloudSaves.cpp
   src/storage/CloudSavesService.cpp
+  src/storage/FileLocks.cpp
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp
   src/storage/FilesService.cpp

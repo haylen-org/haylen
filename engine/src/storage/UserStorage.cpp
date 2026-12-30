@@ -6,6 +6,7 @@
 #include <mutex>
 #include <optional>
 #include <random>
+#include <shared_mutex>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -18,12 +19,13 @@
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
 #include "haylen/storage/UnavailableError.hpp"
+#include "storage/FileLocks.hpp"
 #include "storage/StorageFileReader.hpp"
 
 namespace haylen::storage {
 
 // A storage without the user data leaves the folder as it is, since the platform keeps it from the app.
-UserStorage::UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush, std::string refusal) : jobs(owningJobs), root(std::move(folder)), persist(std::move(onFlush)), refusalReason(std::move(refusal)), operations(owningJobs, core::JobSystem::Pool::Io) {
+UserStorage::UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush, std::string refusal) : jobs(owningJobs), root(std::move(folder)), persist(std::move(onFlush)), refusalReason(std::move(refusal)), locks(std::make_unique<FileLocks>()), operations(owningJobs, core::JobSystem::Pool::Io) {
     if (!isAvailable()) {
         return;
     }
@@ -31,6 +33,8 @@ UserStorage::UserStorage(core::JobSystem& owningJobs, std::filesystem::path fold
     std::filesystem::create_directories(root);
     removeTemporaryFiles();
 }
+
+UserStorage::~UserStorage() = default;
 
 std::string UserStorage::makeWriter() {
     std::random_device random;
@@ -98,7 +102,8 @@ std::vector<std::uint8_t> UserStorage::read(std::string_view path) const {
         throw NotFoundError(path);
     }
 
-    const std::shared_lock lock(mutex);
+    const std::shared_ptr<std::shared_mutex> kept = locks->get(file);
+    const std::shared_lock lock(*kept);
     std::ifstream stream(file, std::ios::binary | std::ios::ate);
     const std::streamoff size = stream.tellg();
     std::vector<std::uint8_t> bytes(static_cast<std::size_t>(std::max<std::streamoff>(0, size)));
@@ -218,9 +223,10 @@ std::optional<WriteError::Reason> UserStorage::replace(const std::filesystem::pa
         return refused;
     }
 
-    // Windows refuses to replace or remove a file that another thread is replacing or reading whole, so those steps wait for each other, while a reader of ranges keeps the file it opened. A file that another program holds fails the write.
+    // Windows refuses to replace or remove a file that another thread is replacing or reading whole, so those steps of one file wait for each other, while a reader of ranges keeps the file it opened. A file that another program holds fails the write.
     {
-        const std::scoped_lock lock(mutex);
+        const std::shared_ptr<std::shared_mutex> kept = locks->get(file);
+        const std::scoped_lock lock(*kept);
         error = content::StoreFile::replace(temporary, file);
     }
 
@@ -245,7 +251,8 @@ bool UserStorage::remove(std::string_view path) {
     requireAvailable();
     const std::filesystem::path file = resolve(path);
     std::error_code error;
-    const std::scoped_lock lock(mutex);
+    const std::shared_ptr<std::shared_mutex> kept = locks->get(file);
+    const std::scoped_lock lock(*kept);
     const bool removed = std::filesystem::remove(file, error);
     std::error_code status;
     if (error && std::filesystem::is_regular_file(file, status)) {

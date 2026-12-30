@@ -8,7 +8,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <shared_mutex>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,6 +33,8 @@ class PackageReader;
 
 namespace haylen::storage {
 
+class FileLocks;
+
 // Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens, once they are old enough that no other process still writes them. Every call may run on any thread, and two writes of the same file never mix, also from another process, such as another app of an app group. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, holds no file, so `exists` and `list` find none and the app goes on as in its first run, while every read, write, removal and flush throws `UnavailableError` with the sentence of the platform, so no save that is lost looks kept. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
 class UserStorage final {
   public:
@@ -46,6 +47,7 @@ class UserStorage final {
     template <typename T> using Done = std::function<void(core::Result<T>)>;
 
     UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush = {}, std::string refusal = {});
+    ~UserStorage();
 
     UserStorage(const UserStorage&) = delete;
     UserStorage& operator=(const UserStorage&) = delete;
@@ -146,7 +148,7 @@ class UserStorage final {
     // Names the temporary files of this storage apart from those of another process that writes the same folder.
     std::string writer = makeWriter();
     std::atomic<std::uint64_t> writeCount = 0;
-    mutable std::shared_mutex mutex;
+    std::unique_ptr<FileLocks> locks;
     core::SerialQueue operations;
 };
 
