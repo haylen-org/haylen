@@ -25,7 +25,7 @@ class DesktopUiTests:
     LANGUAGE = "Python"
     PATTERN = "test_*.py"
     # The line of pytest that starts the tests, which the bound of the start of the run waits for.
-    STARTED = re.compile(r"^collected \d+ items?")
+    STARTED = re.compile(r"^collecting \.\.\. collected \d+ items?")
     # The screen that Xvfb gives the tests of Linux, large enough for the window of an app at its design size, with the 24 bits of color that the GPU drivers present.
     SCREEN = "-screen 0 1920x1080x24"
     LINUX_PACKAGES = 'The UI tests of Linux run on a display and a session bus of their own. Install Xvfb, D-Bus, AT-SPI and the XTEST library, such as with "sudo apt install xvfb xauth dbus at-spi2-core libxtst6".'

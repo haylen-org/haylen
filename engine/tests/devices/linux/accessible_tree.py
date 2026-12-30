@@ -89,12 +89,13 @@ class AccessibleTree:
         return self.children(AccessibleTree.Element(AccessibleTree.REGISTRY, AccessibleTree.DESKTOP))
 
     def window(self, process: int) -> Element | None:
-        """The first window of the app that runs as the process, or None while the registry does not list it."""
+        """The first window of the app that runs as the process, or None while the registry does not list it. A process that starts GTK for a view or a dialog is in the registry twice, and the entry of GTK holds no window of the app."""
         for app in self.apps():
             try:
                 (owner,) = AccessibleTree.ask(self.bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", (app.connection,))
-                if owner == process:
-                    return next(iter(self.children(app)), None)
+                windows = self.children(app) if owner == process else []
+                if windows:
+                    return windows[0]
             except AccessibleTree.GoneError:
                 continue
         return None

@@ -33,7 +33,7 @@ class DesktopUiTestsTest:
         assert Path(command[command.index("-c") + 1]).is_file()
         assert command[-2:] == ["-k", "TextInputTests or MenuTests"]
         assert "-k" not in DesktopUiTests.command("windows", tests)
-        assert DesktopUiTests.STARTED.search("collected 5 items")
+        assert DesktopUiTests.STARTED.search("collecting ... collected 5 items")
 
     def test_the_run_of_linux_starts_pytest_inside_a_display_and_a_session_bus_of_its_own(self, monkeypatch):
         monkeypatch.setattr(PathTool, "find", lambda self: Path("/usr/bin") / self.name)
