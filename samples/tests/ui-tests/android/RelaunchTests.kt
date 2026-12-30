@@ -19,9 +19,8 @@ class RelaunchTests : HaylenUiTestCase() {
         // The setting of the palette of the system, which System UI applies to every app as a theme overlay that relaunches their activities.
         const val PALETTE_SETTING = "theme_customization_overlay_packages"
         val PALETTES = listOf("FF1E88E5", "FF43A047", "FFE53935", "FFFDD835")
-        // The palette reaches the activities one to two seconds after the setting changes, so starting the app these times after each change lands the relaunch at different moments of its start.
-        val LEADS = listOf(1_500L, 1_000L, 500L, 0L)
-        const val ROUNDS = 8
+        // The milliseconds from the start of the app to the change of the palette, below 0 for a change before it. The palette reaches the activities half a second to two seconds after the setting changes, and the activity starts later on a slow machine, so these times land the relaunch at different moments of the start on any machine.
+        val CHANGES = listOf(-1_500L, -1_000L, -500L, 0L, 500L, 1_000L, 1_500L, 2_000L)
         const val LAUNCH_ROUNDS = 6
         // The entries of the events log of the system for an activity that relaunches, resumed or not, and for the activity of the engine that resumes.
         val RELAUNCH = Regex("wm_relaunch(_resume)?_activity")
@@ -36,11 +35,20 @@ class RelaunchTests : HaylenUiTestCase() {
         val saved = device.executeShellCommand("settings get secure $PALETTE_SETTING").trim()
         val start = System.currentTimeMillis()
         try {
-            for (round in 0 until ROUNDS) {
+            for ((round, change) in CHANGES.withIndex()) {
+                val palette = PALETTES[round % PALETTES.size]
                 device.executeShellCommand("am force-stop $identifier")
-                setPalette(PALETTES[round % PALETTES.size])
-                Thread.sleep(LEADS[round % LEADS.size])
-                launchApp(listOf("--test", CODE))
+                if (change <= 0L) {
+                    setPalette(palette)
+                    Thread.sleep(-change)
+                    startApp(listOf("--test", CODE))
+                } else {
+                    startApp(listOf("--test", CODE))
+                    Thread.sleep(change)
+                    setPalette(palette)
+                }
+
+                waitForApp()
                 waitFor(CODE)
             }
 

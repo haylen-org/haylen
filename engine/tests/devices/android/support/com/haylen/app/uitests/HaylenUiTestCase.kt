@@ -180,6 +180,12 @@ abstract class HaylenUiTestCase {
 
     // Starts the app from its launcher intent with the launch arguments and waits until its window shows.
     fun launchApp(arguments: List<String>) {
+        startApp(arguments)
+        waitForApp()
+    }
+
+    // Starts the app from its launcher intent with the launch arguments and returns at once.
+    fun startApp(arguments: List<String>) {
         val context = instrumentation.context
         val intent = context.packageManager.getLaunchIntentForPackage(identifier) ?: error("The app \"$identifier\" is not installed.")
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
@@ -187,7 +193,6 @@ abstract class HaylenUiTestCase {
             intent.putExtra(ARGUMENTS_EXTRA, arguments.toTypedArray())
         }
         context.startActivity(intent)
-        waitForApp()
     }
 
     fun waitForApp() {
