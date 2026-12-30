@@ -1479,7 +1479,7 @@ if bounce.state ~= 'supported' then
 end
 ```
 
-The renderer draws by the same answers. The test `DrawsEachFeatureAsTheCapabilitiesTell` of `GpuRenderer3DTest` draws every feature, effect and antialiasing on the device of a graphics API and fails where the views and the answers disagree. It passed on Metal on the GPU of an Apple M4, and it has not run on the other graphics APIs yet.
+The renderer draws by the same answers. The test `DrawsEachFeatureAsTheCapabilitiesTell` of `GpuRenderer3DTest` draws every feature, effect and antialiasing on the device of a graphics API and fails where the views and the answers disagree. It passes on Metal, Vulkan, OpenGL, OpenGL ES, WebGPU and WebGL2, and it has not run on Direct3D yet.
 
 A plugin that needs a capability of its own reads it from the capabilities of `graphics.capabilities()`, and an effect of a plugin answers its `getSupport` in the same way. The table [3D and XR](../tools/distribution.md#3d-and-xr) lists which platform draws through which graphics API.
 
