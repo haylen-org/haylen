@@ -1272,7 +1272,7 @@ The tests read the page through its accessibility tree, as the browser gives it 
 | `press(key)`, `type(text)` | Presses a key once by the name that pages know it by, such as `Enter`, `ArrowDown` or `a`, or types lowercase letters and digits with their keys. |
 | `openBeside()` | Opens the app with the same launch arguments in one more tab, such as for the second player of a match, and returns its page, which has the same helpers and closes with the first one. Every page then plays as the one tab that a person looks at does. |
 | `openFile(name, text)` | Opens a text file with the app, as a browser does with a file of a [`fileType`](../reference/plugin-json.md#types-of-the-core) of the installed web app. A headless browser installs no app, so the test hands the file to the page in the form of the Launch Handler API. |
-| `saveScreenshot(name)` | Saves a picture of the page in `ui-tests/web` of the build folder of the app. |
+| `saveScreenshot(name)` | Saves a picture of the page in `ui-tests/web` of the build folder of the app, once the app drew a complete frame and its splash faded out. An app that did not start fails the test with the reason that its splash shows. |
 
 ### The tests of the test project
 

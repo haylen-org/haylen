@@ -32,8 +32,12 @@ export class AppPage {
     // The place of the element that a node of the accessibility tree describes, where the text of an element has the place of the element itself.
     static kPlace = "function () { const element = this.nodeType === Node.TEXT_NODE ? this.parentElement : this; const box = element.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; }";
 
-    // Whether the splash of the page gave way to the app, which takes no press under it.
+    // Whether the splash of the page gave way to the app, which takes no press under it, and whether it faded out whole, so the page shows nothing but the app. The splash gives way only once the app drew its first complete frame.
     static kShowsApp = "document.getElementById('splash')?.classList.contains('hidden') ?? true";
+    static kShowsAppAlone = "(() => { const splash = document.getElementById('splash'); return splash === null || (splash.classList.contains('hidden') && Number(getComputedStyle(splash).opacity) === 0); })()";
+
+    // Why the app never started, as the splash tells it, or an empty text.
+    static kFailure = "document.getElementById('splash')?.classList.contains('failed') ? [document.getElementById('splash-status')?.textContent, document.getElementById('splash-details')?.textContent].filter(Boolean).join(' ') : ''";
 
     // Keeps the function that the page gives the Launch Handler API, which the browser hands the files that open an installed web app.
     static kKeepFileConsumer = "if (window.LaunchQueue !== undefined) { const give = LaunchQueue.prototype.setConsumer; LaunchQueue.prototype.setConsumer = function (consumer) { window.haylenFileConsumer = consumer; give.call(this, consumer); }; }";
@@ -144,9 +148,16 @@ export class AppPage {
         return this.waitUntil(`The page still shows "${name}" after ${seconds} seconds.`, async () => (await this.element(name)) === null, seconds);
     }
 
-    // Waits until the splash of the page gives way to the app, which a person sees before they press anything.
-    waitForApp() {
-        return this.waitUntil("The splash still covers the app.", () => this.session.evaluate(AppPage.kShowsApp));
+    // Waits until the splash of the page gives way to the app, which a person sees before they press anything, or until the look answers that it did. An app that did not start fails the wait at once with the reason that its splash shows.
+    waitForApp(look = AppPage.kShowsApp) {
+        return this.waitUntil("The splash still covers the app, which drew no complete frame.", async () => {
+            const failure = await this.session.evaluate(AppPage.kFailure);
+            if (failure !== "") {
+                throw new Error(`The app did not start. ${failure}`);
+            }
+
+            return this.session.evaluate(look);
+        });
     }
 
     // The middle of the element with the name, in the pixels of the page, once the page shows the app.
@@ -219,8 +230,9 @@ export class AppPage {
         }
     }
 
-    // Saves a picture of the page as a PNG named after the text in the folder of the screenshots of the run.
+    // Saves a picture of the page as a PNG named after the text in the folder of the screenshots of the run, once the page shows a complete frame of the app and nothing of its splash.
     async saveScreenshot(name) {
+        await this.waitForApp(AppPage.kShowsAppAlone);
         const { data } = await this.session.send("Page.captureScreenshot", { format: "png" });
         mkdirSync(this.output, { recursive: true });
         writeFileSync(join(this.output, `${name}.png`), Buffer.from(data, "base64"));
