@@ -13,6 +13,38 @@ class TextInputCheck {
     // Whether the page tells the engine of a caret that the browser moved and did not report yet, on the revision that the person saw, before the engine writes its own text and caret over it, as a frame that takes the End key does right after an arrow.
     static kUntoldMove = '(() => { const page = Module.haylenPage; const fields = page.textFields; const field = fields.field; const target = fields.active; if (!field || !target || target.value.length < 2) { return false; } const told = []; page.callEngine = (name, types, values) => told.push({ name, values }); try { target.setSelectionRange(1, 1); fields.edit({ ...field, revision: field.revision + 1, text: target.value, selectionStart: 2, selectionEnd: 2 }); } finally { delete page.callEngine; fields.field = field; } const first = told[0]; return first !== undefined && first.name === "haylen_web_text_edited" && first.values[1] === field.revision && first.values[3] === 1 && first.values[4] === 1 && target.selectionStart === 2; })()';
 
+    // Whether the keys that a person presses between a tap on a field and the editing of the engine act on the text that comes with the editing: from the end of "abcd", an arrow to the left, an "x", an arrow with Shift, a "y" in place of what it selected, and two times Backspace, of which the browser takes the first one in the element.
+    static kKeysBeforeEditing = `(() => {
+        const fields = Module.haylenPage.textFields;
+        const editing = fields.field;
+        const field = { ...editing, id: 1234, multiline: false, password: false, autocomplete: "off", choosing: false, rowMoves: false, maxLength: 0, text: "abcd", selectionStart: 4, selectionEnd: 4, selectionBackward: false };
+        const target = fields.element("textarea");
+        const told = [];
+        const page = Module.haylenPage;
+        const press = (key, shiftKey = false) => target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true }));
+        const write = (text, start = target.selectionStart) => {
+            target.setRangeText(text, start, target.selectionEnd, "end");
+            target.dispatchEvent(new Event("input"));
+        };
+        page.callEngine = (name, types, values) => told.push({ name, values });
+        try {
+            fields.tapped = { field, target, keys: [], wrote: false };
+            target.value = "";
+            press("ArrowLeft");
+            write("x");
+            press("ArrowRight", true);
+            write("y");
+            write("", 0);
+            press("Backspace");
+            fields.edit(field);
+        } finally {
+            delete page.callEngine;
+            fields.field = editing;
+        }
+        const edited = told.filter((call) => call.name === "haylen_web_text_edited").pop();
+        return edited !== undefined && edited.values[2] === "abc" && edited.values[3] === 3 && edited.values[4] === 3;
+    })()`;
+
     // Whether a text field of the page has the focus, whether the engine edits a field through the page and whether the turn screen shows.
     static kFocus = '(() => { const field = document.activeElement; const turn = document.getElementById("turn"); return { field: field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement, editing: (Module.haylenPage?.textFields?.field ?? null) !== null, turn: turn !== null && !turn.hidden }; })()';
 
@@ -203,6 +235,7 @@ class TextInputCheck {
                 await check.typeInto("the secret field took the keys", secret, rest, "pw", 'The fields hold "ana", "isle" and "pw".');
                 session.step("the field of the page selects its text", (await session.evaluate(TextInputCheck.kSelection)) === true);
                 session.step("the engine heard a move of the caret before it wrote over it", (await session.evaluate(TextInputCheck.kUntoldMove)) === true);
+                session.step("the field took the keys pressed before the engine edited it", (await session.evaluate(TextInputCheck.kKeysBeforeEditing)) === true);
 
                 const started = /The text area starts with (\d+) characters/.exec(session.log.join("\n"));
                 const length = started === null ? 0 : Number(started[1]);

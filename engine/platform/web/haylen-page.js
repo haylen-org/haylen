@@ -2872,8 +2872,10 @@ class HaylenForms {
     }
 }
 
-// Native text editing. A hidden textarea, or a password input, lies over the focused field next to the canvas, so phones open their keyboard and browsers bring their input methods, paste and copy, while the UI keeps the history of the field. The engine also lists the fields on screen, because Safari on iOS opens the keyboard only when an element takes the focus inside a user gesture. A tap on a field hands its element to that field at once, in `tapped`, and the element keeps what the person types there until the engine edits the field.
+// Native text editing. A hidden textarea, or a password input, lies over the focused field next to the canvas, so phones open their keyboard and browsers bring their input methods, paste and copy, while the UI keeps the history of the field. The engine also lists the fields on screen, because Safari on iOS opens the keyboard only when an element takes the focus inside a user gesture. A tap on a field hands its element to that field at once, in `tapped`, and the element keeps what the person types there until the engine edits the field, with the keys that move the caret or erase past what it holds.
 class HaylenTextFields {
+    // The keys that act on the text around the caret, by the way that each one goes through it.
+    static kCaretKeys = { ArrowLeft: { way: -1 }, ArrowRight: { way: 1 }, Backspace: { way: -1, erases: true }, Delete: { way: 1, erases: true } };
     static kKeyboardGlideMilliseconds = 250;
 
     constructor(page) {
@@ -3166,7 +3168,13 @@ class HaylenTextFields {
         // A font of 16 pixels keeps Safari on iOS from zooming into the page when the element takes the focus.
         target.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;color:transparent;caret-color:transparent;background:transparent;border:0;margin:0;padding:0;outline:none;resize:none;overflow:hidden;font-size:16px;pointer-events:none;z-index:1;";
         target.addEventListener("beforeinput", (event) => this.stepHistory(event));
-        target.addEventListener("input", () => this.report(target));
+        target.addEventListener("input", () => {
+            if (this.tapped?.target === target) {
+                this.tapped.wrote = true;
+            }
+
+            this.report(target);
+        });
         target.addEventListener("selectionchange", () => this.report(target));
         target.addEventListener("compositionstart", () => {
             this.composition = { start: target.selectionStart, length: 0 };
@@ -3260,6 +3268,47 @@ class HaylenTextFields {
         this.blurActive();
     }
 
+    // The element that a tap handed over holds only what the person typed since, so a key at the edge of it acts on the text of the field, which comes with the editing. Such a key waits in its order with what was typed before it, and the browser takes every other one.
+    keepCaretKey(event, tapped) {
+        const key = HaylenTextFields.kCaretKeys[event.key];
+        const { selectionStart, selectionEnd, value } = tapped.target;
+        const edge = key?.way === 1 ? value.length : 0;
+        if (event.type !== "keydown" || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || key === undefined || selectionStart !== edge || selectionEnd !== edge) {
+            return;
+        }
+
+        event.preventDefault();
+        tapped.keys.push({ typed: value, wrote: tapped.wrote, key, extends: event.shiftKey && !key.erases });
+        tapped.wrote = false;
+        tapped.target.value = "";
+    }
+
+    // The text and the selection of a field once the person typed into it.
+    static type(state, typed) {
+        const caret = state.start + typed.length;
+        return { text: state.text.slice(0, state.start) + typed + state.text.slice(state.end), start: caret, end: caret, backward: false };
+    }
+
+    // The text and the selection of a field after a key of `kCaretKeys`, which goes by one character as the person sees it, such as an emoji of several code points.
+    static pressCaretKey(state, { key, extends: extending }) {
+        const { text, start, end, backward } = state;
+        if (start !== end && !extending) {
+            const caret = key.way < 0 ? start : end;
+            return key.erases ? HaylenTextFields.type(state, "") : { text, start: caret, end: caret, backward: false };
+        }
+
+        const caret = backward ? start : end;
+        const inside = key.way < 0 ? caret - 1 : caret;
+        const character = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text).containing(inside);
+        const next = character === undefined ? caret : key.way < 0 ? character.index : character.index + character.segment.length;
+        if (key.erases) {
+            return HaylenTextFields.type({ text, start: Math.min(caret, next), end: Math.max(caret, next) }, "");
+        }
+
+        const anchor = !extending ? next : backward ? end : start;
+        return { text, start: Math.min(anchor, next), end: Math.max(anchor, next), backward: next < anchor };
+    }
+
     // Starts editing a field, or follows it. The text and the selection change only with a new revision, so an open composition survives. What the person typed into the element since a tap handed it to the field goes in place of the selection of the field, with its composition, and reaches the engine with the revision of the editing, and so does an action of a key typed meanwhile.
     edit(field) {
         const target = this.element(HaylenTextFields.kindOf(field));
@@ -3273,12 +3322,13 @@ class HaylenTextFields {
         const tapped = this.tapped;
         this.tapped = null;
         const handed = tapped && tapped.target === target;
-        const typed = handed && tapped.field.id === field.id ? target.value : "";
+        const kept = handed && tapped.field.id === field.id;
+        const pending = kept ? { keys: tapped.keys, wrote: tapped.wrote, typed: target.value } : { keys: [], wrote: false, typed: "" };
         const replaced = handed || !this.field || this.field.id !== field.id || this.field.revision !== field.revision || this.active !== target;
         this.active = target;
         this.field = field;
         if (replaced) {
-            this.replace(target, field, typed);
+            this.replace(target, field, pending);
         }
 
         this.showForms();
@@ -3288,22 +3338,29 @@ class HaylenTextFields {
         }
 
         this.reportKeyboard();
-        if (typed) {
+        if (pending.wrote || pending.keys.length > 0) {
             this.report(target);
         }
 
-        if (handed && tapped.field.id === field.id && tapped.action !== undefined) {
+        if (kept && tapped.action !== undefined) {
             this.act(tapped.action);
         }
     }
 
-    // The element takes the text of the field with its selection, and only what the person typed goes in place of the text that the selection holds.
-    replace(target, field, typed) {
-        const start = HaylenTextFields.toUtf16(field.text, field.selectionStart);
-        const end = HaylenTextFields.toUtf16(field.text, field.selectionEnd);
-        const value = typed ? field.text.slice(0, start) + typed + field.text.slice(end) : field.text;
-        if (target.value !== value) {
-            target.value = value;
+    // The element takes the text of the field with its selection, and only what the person typed goes in place of the text that the selection holds, after the keys that waited for it. Text that the person typed and erased again took that place too.
+    replace(target, field, { keys, wrote, typed }) {
+        let state = { text: field.text, start: HaylenTextFields.toUtf16(field.text, field.selectionStart), end: HaylenTextFields.toUtf16(field.text, field.selectionEnd), backward: field.selectionBackward };
+        for (const pressed of keys) {
+            state = HaylenTextFields.pressCaretKey(pressed.wrote ? HaylenTextFields.type(state, pressed.typed) : state, pressed);
+        }
+
+        const { start } = state;
+        if (wrote) {
+            state = HaylenTextFields.type(state, typed);
+        }
+
+        if (target.value !== state.text) {
+            target.value = state.text;
         }
 
         if (typed && this.composition) {
@@ -3312,10 +3369,8 @@ class HaylenTextFields {
             this.composition = null;
         }
 
-        if (typed) {
-            target.setSelectionRange(start + typed.length, start + typed.length);
-        } else {
-            target.setSelectionRange(start, end, field.selectionBackward ? "backward" : "forward");
+        target.setSelectionRange(state.start, state.end, state.backward ? "backward" : "forward");
+        if (!wrote && keys.length === 0) {
             this.known = { start: target.selectionStart, end: target.selectionEnd };
         }
     }
@@ -3403,7 +3458,7 @@ class HaylenTextFields {
 
         // A tap on another field hands the element to that field at once, empty, so the keys typed before the engine edits the field reach the field instead of the one that edited.
         if (!this.field || this.field.id !== field.id || this.active !== target) {
-            this.tapped = { field, target };
+            this.tapped = { field, target, keys: [], wrote: false };
             this.composition = null;
             target.value = "";
         }
@@ -3545,6 +3600,8 @@ class HaylenPageInput {
             if (action >= 0) {
                 event.preventDefault();
                 tapped.action = action;
+            } else {
+                fields.keepCaretKey(event, tapped);
             }
 
             return;
