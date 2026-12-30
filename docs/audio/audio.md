@@ -1070,6 +1070,24 @@ events.on('radioClosed', function()
 end)
 ```
 
+### Loading while the app is away
+
+An app that plays in the background also finishes the loads that it asks for there, such as the next track of a player or the first sound of an app that a car starts without its window. The promise of `assets.loadAsync` settles as it does on the screen, with any `halt` of the lifecycle options. Textures, fonts and models finish as well, and the GPU takes their contents with the first frame that draws once the app comes back. An app that does not play in the background, or that turned it off with `audio.setBackground(false)`, stands still: its loads wait and finish when it comes back. The loads of an [embedded app](../platform/embedded-apps.md) wait too, until the app around it comes back.
+
+```lua
+local assets = require('haylen.assets')
+local async = require('async')
+local audio = require('haylen.audio')
+local events = require('haylen.events')
+
+-- The plugin of the car asks for a track, whether or not the window of the app ever opened.
+events.on('car-player.trackRequested', function(event)
+    async.spawn(function()
+        audio.playMusic(assets.loadAsync(event.path, 'sound', {stream = true}):await())
+    end)
+end)
+```
+
 ### The browser
 
 On the web, the engine plays through an audio output of its own, which is the only output that miniaudio has there. It works like this:

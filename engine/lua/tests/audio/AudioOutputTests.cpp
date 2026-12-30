@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -10,6 +11,7 @@
 #include "haylen/audio/Audio.hpp"
 #include "haylen/platform/Event.hpp"
 #include "support/LuaFixture.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::lua::audio {
 
@@ -57,6 +59,30 @@ TEST_F(AudioOutputTest, PlaysInTheBackgroundOnlyForAnAppThatDeclaresIt) {
     fixture.frames(1);
     EXPECT_EQ(island.getOutputState(), haylen::audio::Mixer::OutputState::Suspended);
     EXPECT_NE(fixture.lua("require('haylen.audio').setBackground(true)").find(R"(The app plays in the background only when it declares that to the system, with the mode "audio" of "UIBackgroundModes" in its "Info.plist" on Apple platforms and a service of the type "mediaPlayback" in its manifest on Android, which a plugin that plays in the background brings.)"), std::string::npos);
+}
+
+// A script that awaits a track while its app plays in the background goes on there, halted as the app is.
+TEST_F(AudioOutputTest, ATrackLoadsAndPlaysInTheBackground) {
+    accepting = true;
+    const std::string track = test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(48000, 0.25F)));
+    test::LuaFixture fixture({{"content/music/road.wav", track}, {"content/images/cover.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0x99FF3366))}}, nullptr, {.audioOutput = testOutput});
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return !fixture.engine().getService<haylen::audio::Audio>().getMixer().isOutputOpening(); }));
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::Suspended});
+    fixture.frames(1);
+    // clang-format off
+    fixture.runLua(R"(
+        local assets, audio = require('haylen.assets'), require('haylen.audio')
+        halted = require('haylen').halted()
+        require('async').spawn(function()
+            cover = assets.loadAsync('images/cover.png'):await()
+            voice = audio.playMusic(assets.loadAsync('music/road.wav', 'sound', {stream = true}):await())
+        end)
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.lua("return voice ~= nil") == "true"; }, std::chrono::seconds(20)));
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(halted) .. ' ' .. cover.width .. ' ' .. tostring(voice.active)"), "true 8 true");
+    EXPECT_EQ(fixture.engine().getService<haylen::audio::Audio>().getMixer().getOutputState(), haylen::audio::Mixer::OutputState::Running);
 }
 
 TEST_F(AudioOutputTest, PublishesTheUnlockOfTheOutput) {

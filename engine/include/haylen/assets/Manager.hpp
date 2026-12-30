@@ -440,7 +440,7 @@ class Manager final {
     // Makes loads ask the source before they read, so a synchronous load of an asset that is not on the device fails at once and an asynchronous load or a preload brings it first. The last source added whose connection and owner live answers, as for asset types, so a plugin that adds its own takes over from the content plugin, and once it ends the source before it answers again. Without a source every asset is on the device.
     core::Connection addSource(std::shared_ptr<Source> value, core::Lifetime owner = {});
 
-    // Finalizes the assets that finished decoding in the background, creating their GPU resources, until the upload budget of the frame runs out, and at least one asset or one step of the upload of an asset per call so loading always moves on, and returns whether it finished any. An asset whose type uploads in steps and whose steps outlast the budget goes on from its next step in the next call, ahead of the assets behind it. The engine calls it once per frame and never while the app is in the background.
+    // Finalizes the assets that finished decoding in the background, creating their GPU resources, until the upload budget of the frame runs out, and at least one asset or one step of the upload of an asset per call so loading always moves on, and returns whether it finished any. An asset whose type uploads in steps and whose steps outlast the budget goes on from its next step in the next call, ahead of the assets behind it. The engine calls it once per frame, and while the app is in the background only when the app plays there, as `core::Engine::isBackgroundAudio` tells.
     bool finalizePending();
     void setUploadBudget(double seconds);
     [[nodiscard]] double getUploadBudget() const noexcept {

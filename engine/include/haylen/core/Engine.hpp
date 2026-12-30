@@ -488,7 +488,7 @@ class Engine final {
         }
     };
 
-    // Asks whether a part of the app takes the next press of the back button of the platform, which the platform asks before a press reaches the app, such as Android before it decides whether the system plays its back animation. A listener that takes it consumes the event, such as the UI while a popup is open or the navigation can go back, and the press then reaches the app as input instead of leaving it.
+    // Asks whether a part of the app takes the next press of the back button of the platform, which Android and the Apple TV ask in every frame, since their system decides before the press whether it leaves the app, and the other platforms never ask, so a listener only answers. A listener that takes it consumes the event, such as the UI while a popup is open or the navigation can go back, and the press then reaches the app as input instead of leaving it.
     struct BackRequested {
         static void describe(TypeBuilder<BackRequested>& type) {
             type.name("BackRequested").category(TypeDescriptor::Category::Event);

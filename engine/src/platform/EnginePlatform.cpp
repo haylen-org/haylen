@@ -673,6 +673,11 @@ bool EnginePlatform::isHidden() const noexcept {
     return appState == core::Engine::AppState::Background;
 }
 
+// A car, a lock screen or a headset may start an app that never shows, whose sounds load there. The objects that a load makes on the GPU take their contents with the next frame that draws, so a system that runs no work on the GPU in the background never sees any. The system knows nothing of an embedded app, which waits until the app around it comes back.
+bool EnginePlatform::isFinishingLoads() const noexcept {
+    return !isHidden() || (backgroundAudio && !state.embedded);
+}
+
 bool EnginePlatform::isAppCovered() const noexcept {
     return covered;
 }

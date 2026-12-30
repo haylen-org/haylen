@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -15,6 +16,9 @@
 
 #include "CounterPlugin.h"
 #include "gpu/NullDevice.hpp"
+#include "haylen/assets/Handle.hpp"
+#include "haylen/assets/LoadState.hpp"
+#include "haylen/assets/Manager.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/AppClient.hpp"
 #include "haylen/core/AppError.hpp"
@@ -501,6 +505,21 @@ TEST_F(EmbeddedRuntimeTest, KeepsAPausedAppInTheBackgroundWhenTheAppAroundItCome
     runtime->setPaused(false);
     app.frames(2);
     EXPECT_EQ(runtime->getEngine()->getAppState(), core::Engine::AppState::Active);
+}
+
+// The system knows only the app around it, so a paused app takes no load to its end, whatever that app declares.
+TEST_F(EmbeddedRuntimeTest, HoldsTheLoadsOfAPausedAppBack) {
+    const std::shared_ptr<EmbeddedRuntime> runtime = create(R"({"name": "Test Child", "identifier": "com.haylen.app.child"})", {{"content/tracks.json", "[1]"}});
+    runtime->start();
+    runtime->setPaused(true);
+    app.frames(2);
+    ASSERT_TRUE(app.engine().isBackgroundAudio());
+    const auto load = runtime->getEngine()->getAssets().holdAsync("json", "tracks.json", {});
+    const auto ready = [&load] { return load.getState() == assets::LoadState::Ready; };
+    EXPECT_FALSE(app.frameUntil(ready, std::chrono::milliseconds(300)));
+
+    runtime->setPaused(false);
+    EXPECT_TRUE(app.frameUntil(ready, std::chrono::seconds(20)));
 }
 
 TEST_F(EmbeddedRuntimeTest, ResizesTheWindowOfTheApp) {

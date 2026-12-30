@@ -440,8 +440,8 @@ void Engine::frame(double frameSeconds) {
             current.errorScreen->update();
         }
 
-        // Decoded assets create their GPU resources within the upload budget of the frame, so a burst of loads never stalls it, and before the event loop runs, so the promises they settle resume their coroutines in this frame. An app in the background creates none.
-        if (!hidden && current.assets->finalizePending()) {
+        // Decoded assets create their GPU resources within the upload budget of the frame, so a burst of loads never stalls it, and before the event loop runs, so the promises they settle resume their coroutines in this frame. An app in the background finishes them only while it plays there.
+        if (platform.isFinishingLoads() && current.assets->finalizePending()) {
             requestRedraw();
         }
 

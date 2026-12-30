@@ -105,6 +105,9 @@ class EnginePlatform final {
     [[nodiscard]] bool isFrameTransparent() const noexcept;
     [[nodiscard]] bool isHalted() const noexcept;
     [[nodiscard]] bool isHidden() const noexcept;
+
+    // Whether the loads that finished decoding reach the app, which they always do in an app that shows and, in the background, in one that plays there.
+    [[nodiscard]] bool isFinishingLoads() const noexcept;
     [[nodiscard]] bool isAppCovered() const noexcept;
     [[nodiscard]] core::Engine::AppState getAppState() const noexcept;
     [[nodiscard]] core::Engine::NetworkState getNetworkState() const noexcept;
