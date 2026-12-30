@@ -46,7 +46,7 @@ class SwapchainTest : public testing::Test {
     HaylenCountingLayer* layer = [HaylenCountingLayer layer];
     RetireQueue<id> retired;
     std::uint64_t frame = 1;
-    Swapchain swapchain{device, retired, frame, 1, false, false, false};
+    Swapchain swapchain{device, retired, frame, 1, false, false, false, true};
 };
 
 // The layer has few drawables, so a frame takes one only as the first of its passes draws into the window, its other passes share that one, and a frame that draws nothing there takes none.
