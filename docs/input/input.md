@@ -104,7 +104,7 @@ Every input carries the moment when the system took it, not the moment when the 
 | Android | The time of the motion event, with each sample that the system batched since the last frame as an input of its own. |
 | Web | The `timeStamp` of the event of the browser, with each sample that the browser joined into one event as an input of its own where it reports them. |
 
-An input without a time, such as one that a plugin or an app sends, counts as taken when the UI receives it. C++ code that hands the engine an input stamps it with the clock:
+An input without a time, such as one that a plugin or an app sends, counts as taken when the engine receives it. C++ code that hands the engine an input stamps it with the clock:
 
 ```cpp
 #include "haylen/core/Engine.hpp"

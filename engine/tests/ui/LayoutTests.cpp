@@ -23,7 +23,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/InputClock.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Placement.hpp"
@@ -653,7 +652,7 @@ TEST_F(LayoutTest, FlingsAScrollWithAFlickWithinOneFrame) {
         const math::Vec2 center = getBounds(*gui, "page").getCenter();
         const float top = getBounds(*gui, "content").y;
         // The samples of the finger lie 12 milliseconds apart, as a panel of 83 hertz reports them, and the frame draws after the last one.
-        const std::uint64_t lifted = platform::InputClock::now();
+        const std::uint64_t lifted = getEngine().getInputTime();
         // clang-format off
         const auto send = [&](platform::Event::Type type, int step) {
             platform::Event event;

@@ -153,7 +153,7 @@ void Surface::pointer(const PointerEvent& event) {
     checkPointer(event);
     pointers.push_back(event);
     if (event.inputTime == 0.0) {
-        pointers.back().inputTime = platform::InputClock::toSeconds(platform::InputClock::now());
+        pointers.back().inputTime = platform::InputClock::toSeconds(inputClock());
     }
 }
 

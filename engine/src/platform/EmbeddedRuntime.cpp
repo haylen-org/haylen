@@ -34,7 +34,6 @@
 #include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
 #include "haylen/platform/EmbeddedHostPlugin.hpp"
-#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/PluginStreams.hpp"
 #include "haylen/platform/native/NativeLibraries.hpp"
 #include "haylen/ui/TextInputSessionsClient.hpp"
@@ -185,7 +184,7 @@ struct EmbeddedRuntime::Internals {
     }
 
     [[nodiscard]] core::Engine::Setup getSetup() {
-        return {.kernel = host.getKernel(), .window = window, .launches = launches, .nativeOverlays = overlays, .systemState = systemState, .nativeReplies = nativeReplies, .console = console, .bridgeHandlers = bridgeHandlers, .screenOpeners = screenOpeners, .nativeLibraries = nativeLibraries, .pluginStreams = pluginStreams, .providedDisplays = providedDisplays, .launchReason = core::Engine::kWindowLaunchReason, .appVariant = host.getAppVariant(), .audioDevice = false, .unseen = host.isUnseen(), .embedded = true, .budget = options.budget, .outer = core::Engine::Outer{.composer = host.getFrameComposer(), .run = [this](const std::function<void()>& work) { runInScope(work); }}};
+        return {.kernel = host.getKernel(), .window = window, .launches = launches, .nativeOverlays = overlays, .systemState = systemState, .nativeReplies = nativeReplies, .console = console, .bridgeHandlers = bridgeHandlers, .screenOpeners = screenOpeners, .nativeLibraries = nativeLibraries, .pluginStreams = pluginStreams, .providedDisplays = providedDisplays, .launchReason = core::Engine::kWindowLaunchReason, .appVariant = host.getAppVariant(), .audioDevice = false, .unseen = host.isUnseen(), .embedded = true, .budget = options.budget, .outer = core::Engine::Outer{.composer = host.getFrameComposer(), .run = [this](const std::function<void()>& work) { runInScope(work); }}, .inputClock = [this] { return host.getInputTime(); }};
     }
 
     core::Engine& host;
@@ -786,7 +785,7 @@ void EmbeddedRuntime::startRecording() {
         throw std::logic_error("The embedded app plays a recording, so its input cannot be recorded. Wait until the recording ends or stop it.");
     }
 
-    Internals::Recorder& recorder = current.recorder.emplace(Internals::Recorder{.recording = std::make_shared<EmbeddedRecording>(current.target.getWidth(), current.target.getHeight()), .start = InputClock::now()});
+    Internals::Recorder& recorder = current.recorder.emplace(Internals::Recorder{.recording = std::make_shared<EmbeddedRecording>(current.target.getWidth(), current.target.getHeight()), .start = current.host.getInputTime()});
     for (std::size_t slot = 0; slot < recorder.gamepads.size(); ++slot) {
         recorder.gamepads[slot].slot = slot;
     }
@@ -859,7 +858,7 @@ void EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording> recording, s
 
     // The app lets go of the input of the player and of its gamepads before the first frame of the recording.
     const bool before = current.hasInput();
-    current.playback.emplace(Internals::Playback{.recording = std::move(recording), .start = InputClock::now()});
+    current.playback.emplace(Internals::Playback{.recording = std::move(recording), .start = current.host.getInputTime()});
     current.playback->done = owner.guard(std::move(done));
     current.playback->ending = core::ScopedConnection(owner.onEnd([this] { stopPlaying(); }));
     followFocus(before);

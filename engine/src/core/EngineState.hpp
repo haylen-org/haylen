@@ -66,7 +66,7 @@ namespace haylen::core {
 
 // Everything one engine owns, kept out of the public header so apps do not compile every subsystem.
 struct EngineState {
-    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app, PluginSet set) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeOverlays(setup.nativeOverlays), systemState(setup.systemState), nativeReplies(setup.nativeReplies), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), appVariant(setup.appVariant), unseen(setup.unseen), embedded(setup.embedded), budget(setup.budget), outer(setup.outer), pluginSet(std::move(set)), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
+    EngineState(const Engine::Setup& setup, std::shared_ptr<io::Package> source, AppConfig settings, std::unique_ptr<Application> app, PluginSet set) : kernel(setup.kernel), window(setup.window), launches(setup.launches), nativeOverlays(setup.nativeOverlays), systemState(setup.systemState), nativeReplies(setup.nativeReplies), pluginStreams(setup.pluginStreams), providedDisplays(setup.providedDisplays), launchReason(setup.launchReason), appVariant(setup.appVariant), unseen(setup.unseen), embedded(setup.embedded), budget(setup.budget), outer(setup.outer), inputClock(setup.inputClock), pluginSet(std::move(set)), services(&kernel.getServices()), package(std::move(source)), config(std::move(settings)), application(std::move(app)), clock(1.0 / config.fixedRate, config.maxFrameTime, config.maxFixedSteps), events(types, frameQueue) {}
 
     Kernel& kernel;
     platform::Window& window;
@@ -82,6 +82,7 @@ struct EngineState {
     const bool embedded;
     const std::optional<Engine::Budget> budget;
     const std::optional<Engine::Outer> outer;
+    const platform::InputClock::Source inputClock;
 
     // The plugins of the engine, which are released after everything below went, since the assets, the jobs and the types of a plugin call it until they end.
     PluginSet pluginSet;

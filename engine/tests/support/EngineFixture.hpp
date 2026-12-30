@@ -135,8 +135,7 @@ class EngineFixture {
     // Plays frames on the engine itself until the condition holds or the timeout passes, so a restart or a launch that a frame asks for stays for the test to read instead of the player acting on it.
     bool frameEngineUntil(const std::function<bool()>& condition, std::chrono::milliseconds timeout = std::chrono::seconds(10));
 
-    // Sends the engine an event of the platform at the moment of the fixture unless it carries one, so the speeds that the UI measures between inputs follow the time that the frames of the fixture play instead of the time that the machine takes.
-    void handleEvent(platform::Event event);
+    void handleEvent(const platform::Event& event);
 
     // Starts reading the shader packages of 3D, as the first view of an app does, and plays frames until they are read, so the views of the next frame draw. Returns false when they did not read within the bound of `frameUntil`.
     [[nodiscard]] bool readPackages3D();
@@ -166,6 +165,7 @@ class EngineFixture {
     [[nodiscard]] bool playWaiting(bool waitsPastErrors);
     [[nodiscard]] bool canTakeFrame();
     void waitUntilTheGpuTakesAFrame();
+    void advanceInput(double seconds) noexcept;
 
     TemporaryDirectory directory;
     std::shared_ptr<platform::NativeViewsProvider> nativeViews;
@@ -176,6 +176,8 @@ class EngineFixture {
     ApplicationMaker makeApplication;
     bool development = false;
     int launches = 0;
+
+    // The moment of the input, which moves with the frames of the fixture, so the times that the engine measures between inputs and frames never depend on how fast the machine plays them.
     std::uint64_t inputTime = platform::InputClock::now();
     std::unique_ptr<platform::Process> process;
 };

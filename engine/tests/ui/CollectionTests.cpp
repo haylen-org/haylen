@@ -20,7 +20,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/InputClock.hpp"
 #include "haylen/text/Direction.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
@@ -1322,24 +1321,21 @@ TEST_F(CollectionTest, GoesOnWithTheFingerThatLandsWhileAnotherScrolls) {
     EXPECT_EQ(countEvents("select"), 0U);
 }
 
-// The list goes on in the frame in which the finger lifts, by the time since it left the screen, here a frame ago, so the content never stands still between the drag and its fling.
+// The list goes on in the frame in which the finger lifts, so the content never stands still between the drag and its fling.
 TEST_F(CollectionTest, MovesOnInTheFrameOfTheRelease) {
     auto gui = mountCollection(kRows);
     Collection& list = gui->getCollection("list");
     show(list, makeItems(1000));
     math::Vec2 place = list.getBounds().getCenter() + math::Vec2{0.0F, 250.0F};
-    constexpr std::uint64_t kFrame = 16'666'667;
-    std::uint64_t time = platform::InputClock::ago(12 * kFrame);
-    touch(platform::Event::Type::TouchBegan, 1, place, false, time);
+    touch(platform::Event::Type::TouchBegan, 1, place);
     frames();
     for (int step = 0; step < 10; ++step) {
         place.y -= 30.0F;
-        time += kFrame;
-        touch(platform::Event::Type::TouchMoved, 1, place, false, time);
+        touch(platform::Event::Type::TouchMoved, 1, place);
         frames();
     }
 
-    touch(platform::Event::Type::TouchEnded, 1, place, false, time + kFrame);
+    touch(platform::Event::Type::TouchEnded, 1, place);
     double last = list.getScrollOffset();
     for (int frame = 0; frame < 5; ++frame) {
         frames();

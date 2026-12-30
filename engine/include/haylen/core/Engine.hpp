@@ -30,6 +30,7 @@
 #include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Fold.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/ReturnHoldGestures.hpp"
 #include "haylen/platform/ReturnOverlayStyle.hpp"
@@ -521,7 +522,7 @@ class Engine final {
         std::function<void(const std::function<void()>& work)> run;
     };
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether nobody sees the app, as `isUnseen` tells, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, the budget of its Lua and the app around it.
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether nobody sees the app, as `isUnseen` tells, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, the budget of its Lua and the app around it, and what tells the moment of its input, as `getInputTime` does.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -542,6 +543,7 @@ class Engine final {
         bool embedded = false;
         std::optional<Budget> budget{};
         std::optional<Outer> outer{};
+        platform::InputClock::Source inputClock = &platform::InputClock::now;
     };
 
     // Makes the plugin set of an engine of an app: the built-ins with the optional built-ins that the program links, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, which reads the package of the app through `PluginSet::findPackage`, then the additions, removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold and that is no optional built-in, which the program leaves out once the app removes it, for an addition of a plugin that is not off by default or that the program does not link, and `PluginSet::Error` for an entry that fails.
@@ -827,6 +829,9 @@ class Engine final {
 
     // Whether nobody sees the app, as on a dedicated server, so it draws no picture after its first complete frame.
     [[nodiscard]] bool isUnseen() const noexcept;
+
+    // The moment that counts as now for the input of the app, in nanoseconds of `platform::InputClock`, which an input without a time of its own takes and which tells how long ago the system took the others.
+    [[nodiscard]] std::uint64_t getInputTime() const;
 
     // Whether the current frame draws the app, which it does unless the app is in the background, an opaque screen of a plugin hides it, a covered app already drew the frame that stays on screen under the cover, the window has no area or an app that redraws on change skips the frame. Plugins that prepare drawing before `haylen.stage.render` skip a frame that draws nothing.
     [[nodiscard]] bool isDrawing() const noexcept;

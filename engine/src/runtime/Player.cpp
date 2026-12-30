@@ -448,7 +448,7 @@ core::Kernel& Player::getKernel() noexcept {
 core::Engine::Setup Player::getEngineSetup() noexcept {
     Player& runtime = getCurrent();
     Process& process = Process::getCurrent();
-    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .appVariant = process.getAppVariant(), .audioDevice = runtime.allowed.audioDevice, .unseen = runtime.allowed.unseen};
+    return {.kernel = getKernel(), .window = runtime.appWindow, .launches = runtime.launches, .nativeOverlays = process.getNativeOverlays(), .systemState = process.getSystemState(), .nativeReplies = process.getNativeReplies(), .console = process.getConsoleRelay(), .bridgeHandlers = process.getBridgeHandlers(), .screenOpeners = process.getScreenOpeners(), .nativeLibraries = process.getNativeLibraries(), .pluginStreams = process.getPluginStreams(), .providedDisplays = process.getProvidedDisplays(), .launchReason = runtime.launchReason, .appVariant = process.getAppVariant(), .audioDevice = runtime.allowed.audioDevice, .unseen = runtime.allowed.unseen, .inputClock = process.getInputClock()};
 }
 
 bool Player::loadPlugins(const std::filesystem::path& list) {

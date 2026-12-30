@@ -124,6 +124,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
 
     // The backend hears input only through the layer of the GUIs, at the order of the GUIs of the app, and the debug tools draw on top of every layer.
     backend = std::make_unique<ui::Backend>(panes, engine.getWindow(), engine.getSystem());
+    backend->setInputClock([&engine] { return engine.getInputTime(); });
     guiLayer = std::make_shared<ui::GuiLayer>(*backend, focus);
     guiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     guiLayer->setPlayAreasOpen(true);

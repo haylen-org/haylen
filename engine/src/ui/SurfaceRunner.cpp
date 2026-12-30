@@ -45,9 +45,14 @@ SurfaceRunner::SurfaceRunner(core::Engine& engine, std::shared_ptr<Surface> show
     textHandlesView = std::make_unique<TextHandlesView>(*context, *guiLayer, backend.getTextSession(), engine.getSystem().getInfo().os);
     textEditMenuView = std::make_unique<TextEditMenuView>(*context, *guiLayer, backend.getTextSession());
     updateViewport();
+    backend.setInputClock([&engine] { return engine.getInputTime(); });
+    surface->inputClock = [&engine] { return engine.getInputTime(); };
 }
 
-SurfaceRunner::~SurfaceRunner() = default;
+// The app may keep the surface longer than the UI that showed it.
+SurfaceRunner::~SurfaceRunner() {
+    surface->inputClock = &platform::InputClock::now;
+}
 
 // The design units of a surface are its UI units, so the places that its GUIs tell the app, such as those of their events, are the ones that the app hands it.
 void SurfaceRunner::updateViewport() {
@@ -92,7 +97,7 @@ bool SurfaceRunner::handlePointer(const PointerEvent& event) {
     pointer.framebufferPosition = pointer.position * surface->getPixelDensity();
     pointer.time = elapsed;
     if (pointer.inputTime == 0.0) {
-        pointer.inputTime = platform::InputClock::toSeconds(platform::InputClock::now());
+        pointer.inputTime = platform::InputClock::toSeconds(surface->inputClock());
     }
 
     return router.handle(pointer);

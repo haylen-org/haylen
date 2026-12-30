@@ -76,6 +76,9 @@ class Process final {
         // Picks the frames per second that the runtime plays for the rate that the app asks for, where an app that asks for 0 leaves it to the runtime, such as the ticks of a dedicated server. A runtime without it plays the rate that the app asks for.
         std::function<int(int asked)> pickFrameRate{};
 
+        // What tells the moment of the input of the app, for a runtime whose frames do not follow the time that passes.
+        InputClock::Source inputClock = &InputClock::now;
+
         // Which product of the app the process runs, which scripts read as `haylen.appVariant()`, such as the App Clip that an iOS bundle declares with its key `NSAppClip`.
         core::Engine::AppVariant appVariant = core::Engine::AppVariant::App;
     };
@@ -110,6 +113,10 @@ class Process final {
     // Why an engine starts for the window of the runtime.
     [[nodiscard]] std::string_view getWindowLaunchReason() const noexcept {
         return windowLaunchReason;
+    }
+
+    [[nodiscard]] const InputClock::Source& getInputClock() const noexcept {
+        return inputClock;
     }
 
     // The frames per second that the runtime plays for the rate that the app asks for.
@@ -281,6 +288,7 @@ class Process final {
     std::function<void(core::PluginSet& set)> processPlugins;
     std::string windowLaunchReason;
     std::function<int(int asked)> framePicker;
+    InputClock::Source inputClock;
     core::Engine::AppVariant appVariant;
     PluginLibraries pluginLibraries;
 

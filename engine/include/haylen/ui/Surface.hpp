@@ -14,6 +14,7 @@
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 
 namespace haylen::graphics {
@@ -144,6 +145,9 @@ class Surface final : public std::enable_shared_from_this<Surface> {
     }
 
   private:
+    // The UI that shows the surface tells it the moment of the input of the app.
+    friend class SurfaceRunner;
+
     static void checkOptions(const Options& value);
     [[nodiscard]] graphics::RenderTarget createTarget() const;
 
@@ -154,6 +158,7 @@ class Surface final : public std::enable_shared_from_this<Surface> {
     graphics::RenderTarget target;
     std::optional<graphics::RenderTarget> sharedTarget;
     std::vector<PointerEvent> pointers;
+    platform::InputClock::Source inputClock = &platform::InputClock::now;
     std::optional<std::array<math::Vec2, 4>> screenCorners;
     ScreenMap screenMap;
     bool visible = true;

@@ -143,7 +143,7 @@ Only one process runs at a time in a program, and creating a second process whil
 
 ## The engine fixture
 
-The class `haylen::test::EngineFixture` is an app that plays on the headless platform, with a package in memory. The fixture makes a `test::TestDevice`, a `platform::Process` for it and the player, as `haylen-headless` does, so the player starts, restarts and launches its apps the way it does on a device. Before each frame the fixture waits for the tasks that build the [exact glyphs](../graphics/text.md#new-glyphs) of new text, so a test sees the same frames on every machine.
+The class `haylen::test::EngineFixture` is an app that plays on the headless platform, with a package in memory. The fixture makes a `test::TestDevice`, a `platform::Process` for it and the player, as `haylen-headless` does, so the player starts, restarts and launches its apps the way it does on a device. Before each frame the fixture waits for the tasks that build the [exact glyphs](../graphics/text.md#new-glyphs) of new text, so a test sees the same frames on every machine. The time of its input moves with its frames too, not with the clock of the machine. A touch that a test sends takes the time of the frames so far, or the one that the test writes in `platform::Event::time`, which it counts from `Engine::getInputTime()`. So a fling, a tap or a long press is the same on a fast machine and on a busy one.
 
 ```cpp
 explicit EngineFixture(std::map<std::string, std::string> files = {}, std::unique_ptr<core::Application> application = nullptr);

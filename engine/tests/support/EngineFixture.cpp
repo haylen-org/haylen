@@ -81,6 +81,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     platform::Process::Runtime runtime = headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess), [appPlugins = std::move(options.appPlugins)] { return std::span<const core::AppPlugins::Entry>(appPlugins); }, std::move(nativeLibraries));
     runtime.appVariant = options.appVariant;
     runtime.pickFrameRate = std::move(options.pickFrameRate);
+    runtime.inputClock = [this] { return inputTime; };
     process = std::make_unique<platform::Process>(runtime);
 
     platform::EmbeddingService& embedding = process->getEmbedding();
@@ -239,6 +240,7 @@ bool EngineFixture::frameEngineUntil(const std::function<bool()>& condition, std
         }
 
         if (canTakeFrame()) {
+            advanceInput(1.0 / 60.0);
             engine().frame(1.0 / 60.0);
         }
 
@@ -257,15 +259,15 @@ void EngineFixture::play(double seconds) {
         }
     }
 
-    inputTime += static_cast<std::uint64_t>(seconds * 1e9);
+    advanceInput(seconds);
     process->getEmbedding().frame(seconds);
 }
 
-void EngineFixture::handleEvent(platform::Event event) {
-    if (event.time == 0) {
-        event.time = inputTime;
-    }
+void EngineFixture::advanceInput(double seconds) noexcept {
+    inputTime += static_cast<std::uint64_t>(seconds * 1e9);
+}
 
+void EngineFixture::handleEvent(const platform::Event& event) {
     engine().handleEvent(event);
 }
 

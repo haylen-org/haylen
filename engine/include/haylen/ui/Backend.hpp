@@ -16,6 +16,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/InputClock.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/ui/NavigationInput.hpp"
@@ -102,6 +103,11 @@ class Backend final {
     }
     [[nodiscard]] math::Rect2D getClip() const noexcept {
         return panes.getClip();
+    }
+
+    // Takes what tells the moment that counts as now for the input, which is that of the engine for the UI of an app and `platform::InputClock::now` before.
+    void setInputClock(platform::InputClock::Source value) noexcept {
+        inputClock = std::move(value);
     }
 
     // Follows the focus of the window, which the engine publishes as `windowFocusGained` and `windowFocusLost`.
@@ -383,6 +389,7 @@ class Backend final {
     KeyState keys;
     std::unique_ptr<TextSession> textSession;
     std::unique_ptr<ScrollArbiter> scrollArbiter;
+    platform::InputClock::Source inputClock = &platform::InputClock::now;
     std::unique_ptr<PointerQueue> pointerQueue;
     PointerFrame pointer;
     DrawListPlayer player;

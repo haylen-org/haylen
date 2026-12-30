@@ -159,7 +159,7 @@ void Backend::setFocused(bool value) {
 
     focusLost = true;
     keys.clear();
-    scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended, platform::InputClock::toSeconds(platform::InputClock::now()));
+    scrollArbiter->addWheel({}, true, platform::Event::ScrollPhase::Ended, platform::InputClock::toSeconds(inputClock()));
 }
 
 void Backend::loseInput() {
@@ -453,7 +453,7 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     drawnPanes.clear();
     fades.clear();
     effects.clear();
-    scrollArbiter->beginFrame(deltaSeconds, platform::InputClock::toSeconds(platform::InputClock::now()), pointer);
+    scrollArbiter->beginFrame(deltaSeconds, platform::InputClock::toSeconds(inputClock()), pointer);
     frameActive = true;
 }
 

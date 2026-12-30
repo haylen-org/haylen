@@ -12,7 +12,6 @@
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
-#include "haylen/platform/InputClock.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionItems.hpp"
@@ -35,9 +34,15 @@ class SlowFrameTest : public ::testing::Test, public test::UiFixture {
     static constexpr int kSteps = 4;
     static constexpr std::uint64_t kStep = 12'000'000;
 
-    // Sends a finger or the mouse from one point to another in points 12 milliseconds apart, with no frame between them, whose release the system took `ago` nanoseconds before the first frame after it, and runs the frames after it.
-    void swipe(math::Vec2 from, math::Vec2 to, bool finger = true, std::int64_t ago = 0) {
-        const std::uint64_t lifted = platform::InputClock::ago(ago);
+    // Sends a finger or the mouse from one point to another, whose release the system took `ago` nanoseconds before now, and runs the frames after it.
+    void swipe(math::Vec2 from, math::Vec2 to, bool finger = true, std::uint64_t ago = 0) {
+        send(from, to, finger, ago);
+        frames(6);
+    }
+
+    // Sends the points of a swipe 12 milliseconds apart, with no frame between them.
+    void send(math::Vec2 from, math::Vec2 to, bool finger, std::uint64_t ago) {
+        const std::uint64_t lifted = getEngine().getInputTime() - ago;
         if (!finger) {
             pointer(Type::MouseMove, from);
             frames(2);
@@ -63,8 +68,6 @@ class SlowFrameTest : public ::testing::Test, public test::UiFixture {
 
             getFixture().handleEvent(event);
         }
-
-        frames(6);
     }
 };
 
@@ -179,7 +182,7 @@ TEST_F(SlowFrameTest, TurnsAPageAndClosesASheetWithAFlick) {
 // An area flings from the moment the finger leaves, however late the next frame comes, along the curve of every system.
 TEST_F(SlowFrameTest, FlingsFromTheMomentTheFingerLeft) {
     // clang-format off
-    const auto measure = [this](const std::string& physics, std::int64_t ago) {
+    const auto measure = [this](const std::string& physics, std::uint64_t ago) {
         auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 500, "scrollPhysics": ")" + physics + R"(", "children": [{"kind": "spacer", "id": "tall", "width": 100, "height": 60000}]})");
         const float start = getBounds(*gui, "tall").y;
         const math::Vec2 center = getBounds(*gui, "page").getCenter();
@@ -192,7 +195,7 @@ TEST_F(SlowFrameTest, FlingsFromTheMomentTheFingerLeft) {
     };
     // clang-format on
 
-    constexpr std::int64_t kLate = 250'000'000;
+    constexpr std::uint64_t kLate = 250'000'000;
     for (const std::string physics : {"stretch", "bounce", "clamp"}) {
         EXPECT_GT(measure(physics, kLate), measure(physics, 0) + 0.2F) << physics;
     }

@@ -656,14 +656,22 @@ void Engine::handPostedInput() {
     current.handedInput.clear();
 }
 
+// An input that the system gave no time, such as one that an app posts, was taken now.
 void Engine::takeEvent(const platform::Event& event) {
+    std::optional<platform::Event> timed;
+    if (event.isInput() && event.time == 0) {
+        timed = event;
+        timed->time = getInputTime();
+    }
+
+    const platform::Event& taken = timed ? *timed : event;
     input::PlayerInput* input = findService<input::PlayerInput>();
     if (input == nullptr) {
-        dispatchEvent(event);
+        dispatchEvent(taken);
         return;
     }
 
-    for (const platform::Event& converted : input->convert(event)) {
+    for (const platform::Event& converted : input->convert(taken)) {
         dispatchEvent(converted);
     }
 }
@@ -855,6 +863,10 @@ bool Engine::isFrameComplete() const noexcept {
 
 bool Engine::isUnseen() const noexcept {
     return state->unseen;
+}
+
+std::uint64_t Engine::getInputTime() const {
+    return state->inputClock();
 }
 
 bool Engine::isDrawing() const noexcept {
