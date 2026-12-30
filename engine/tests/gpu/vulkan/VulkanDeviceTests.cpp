@@ -25,10 +25,13 @@
 #include "graphics/DeviceObjects.hpp"
 #include "graphics/ResourceGraveyard.hpp"
 #include "graphics/ShaderResource.hpp"
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/gpu/DeviceRequest.hpp"
 #include "haylen/gpu/NativeHandles.hpp"
+#include "haylen/gpu/Surface.hpp"
+#include "haylen/gpu/SurfaceKind.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/math/Color.hpp"
 #include "support/ContractRule.hpp"
@@ -604,6 +607,31 @@ TEST_F(VulkanDeviceTest, MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks) {
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The needing plugin needs the extension \"VK_HAYLEN_impossible\" of the Vulkan device, which this GPU does not offer.");
     }
+}
+
+// A driver without the extension of a kind of window refuses that window with a sentence, before the device starts and when a device without a window takes one later, so the player goes on with the next graphics API.
+TEST_F(VulkanDeviceTest, RefusesAWindowThatTheDriverCannotDrawInto) {
+    device.reset();
+    Device::Settings settings = validated(true);
+    settings.windowExtensions = false;
+    const auto offscreen = std::make_unique<Device>(std::nullopt, settings);
+    int named = 0;
+    for (const SurfaceKind kind : {SurfaceKind::Win32, SurfaceKind::Xlib, SurfaceKind::Wayland, SurfaceKind::Android}) {
+        SCOPED_TRACE(core::EnumNames<SurfaceKind>::name(kind));
+        const Surface window{.kind = kind, .size = {.width = kSize, .height = kSize, .windowWidth = kSize, .windowHeight = kSize}};
+        EXPECT_THROW(offscreen->attachSurface(window), std::runtime_error);
+        EXPECT_THROW(static_cast<void>(offscreen->addSurface(window)), std::runtime_error);
+        try {
+            const Device drawing(window, settings);
+            ADD_FAILURE() << "A device started on a window that its driver cannot draw into.";
+        } catch (const std::runtime_error& error) {
+            const std::string sentence = error.what();
+            EXPECT_TRUE(sentence.starts_with("The Vulkan d")) << sentence;
+            named += sentence.find("since it lacks the extension \"VK_KHR_") != std::string::npos ? 1 : 0;
+        }
+    }
+
+    EXPECT_GT(named, 0);
 }
 
 } // namespace haylen::gpu::vulkan

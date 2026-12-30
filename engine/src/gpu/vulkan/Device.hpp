@@ -85,6 +85,9 @@ class Device final : public gpu::Device {
 
         // Draws with dynamic rendering where the GPU has it. Turned off, the device records render passes on every GPU, which tests use to run that path where dynamic rendering exists.
         bool dynamicRendering = true;
+
+        // Draws into the windows of the platform whose extensions the driver has. Turned off, the instance has none of them, as on a driver without them, which tests use.
+        bool windowExtensions = true;
     };
 
     [[nodiscard]] static std::unique_ptr<gpu::Device> create(const std::optional<Surface>& surface, const DeviceOptions& options);

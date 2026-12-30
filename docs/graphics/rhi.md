@@ -1435,7 +1435,7 @@ A plugin that needs a capability of its own reads it from the capabilities of `g
 
 ## Choosing the graphics API
 
-A build compiles the device of every API of its platform, which the CMake list `HAYLEN_GRAPHICS_APIS` names, as the [build guide](../tools/build.md#cmake-options) describes. When the app starts, the platform layer tries the APIs in an order and keeps the first one whose device starts. It logs the API it chose and why each earlier one failed, such as a machine without Vulkan.
+A build compiles the device of every API of its platform, which the CMake list `HAYLEN_GRAPHICS_APIS` names, as the [build guide](../tools/build.md#cmake-options) describes. When the app starts, the platform layer tries the APIs in an order and keeps the first one whose device starts. It logs the API it chose and why each earlier one failed, such as a machine without Vulkan or a driver that cannot draw into the window that the system gave the app.
 
 | Platform | Default order |
 | --- | --- |

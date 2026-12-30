@@ -1,6 +1,7 @@
 #include "gpu/vulkan/Instance.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <format>
 #include <stdexcept>
@@ -15,7 +16,7 @@ namespace haylen::gpu::vulkan {
 std::once_flag Instance::loaderOpened;
 VkResult Instance::loaderResult = VK_ERROR_INITIALIZATION_FAILED;
 
-Instance::Instance(bool validation, DeviceRequestList& requests) {
+Instance::Instance(const Options& options, DeviceRequestList& requests) {
     openLoader();
 
     if (loaderResult != VK_SUCCESS) {
@@ -40,31 +41,32 @@ Instance::Instance(bool validation, DeviceRequestList& requests) {
 
     // The extensions of every surface the platform may hand over are on whenever the loader has them, so a device made offscreen takes a window later.
     std::vector<const char*> extensions;
-    for (const char* name : {VK_KHR_SURFACE_EXTENSION_NAME,
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-                             VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
-#endif
-#if defined(VK_USE_PLATFORM_XLIB_KHR)
-                             VK_KHR_XLIB_SURFACE_EXTENSION_NAME,
-#endif
-#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
-                             VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME,
-#endif
-#if defined(VK_USE_PLATFORM_ANDROID_KHR)
-                             VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,
-#endif
-                             VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME, VK_EXT_DEBUG_UTILS_EXTENSION_NAME}) {
+    for (const char* name : {VK_KHR_SURFACE_EXTENSION_NAME, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME, VK_EXT_DEBUG_UTILS_EXTENSION_NAME}) {
         if (hasExtension(available, name)) {
             extensions.push_back(name);
         }
+    }
+
+    // The extension of a kind of window needs the one of surfaces, which a driver without a display may lack.
+    if (options.windowExtensions && hasExtension(available, VK_KHR_SURFACE_EXTENSION_NAME)) {
+        for (const WindowExtension& extension : getWindowExtensions()) {
+            if (hasExtension(available, extension.name)) {
+                extensions.push_back(extension.name);
+                windowKinds.push_back(extension.kind);
+            }
+        }
+    }
+
+    if (options.window) {
+        requireWindow(*options.window);
     }
 
     debugUtils = hasExtension(available, VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     swapchainColorSpaces = hasExtension(available, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
 
     // The validation layers report only through the messenger of the debug utils, which turns their messages into errors of the engine log.
-    const bool validating = validation && debugUtils && hasLayer(kValidationLayer);
-    if (validation && !validating) {
+    const bool validating = options.validation && debugUtils && hasLayer(kValidationLayer);
+    if (options.validation && !validating) {
         core::Log::warning("The Vulkan validation layers or the extension \"{}\" that reports their messages are not installed, so the Vulkan device runs without validation.", VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
     }
 
@@ -116,6 +118,38 @@ Instance::~Instance() {
 
 void Instance::openLoader() {
     std::call_once(loaderOpened, [] { loaderResult = volkInitialize(); });
+}
+
+// The kinds of windows of the platform that the build compiles for.
+std::span<const Instance::WindowExtension> Instance::getWindowExtensions() noexcept {
+    static constexpr auto kExtensions = std::to_array<WindowExtension>({
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+        {.kind = SurfaceKind::Win32, .name = VK_KHR_WIN32_SURFACE_EXTENSION_NAME, .window = "a window of Windows"},
+#endif
+#if defined(VK_USE_PLATFORM_XLIB_KHR)
+        {.kind = SurfaceKind::Xlib, .name = VK_KHR_XLIB_SURFACE_EXTENSION_NAME, .window = "a window of X11"},
+#endif
+#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
+        {.kind = SurfaceKind::Wayland, .name = VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME, .window = "a window of Wayland"},
+#endif
+#if defined(VK_USE_PLATFORM_ANDROID_KHR)
+        {.kind = SurfaceKind::Android, .name = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME, .window = "a window of Android"},
+#endif
+    });
+    return kExtensions;
+}
+
+// The functions of an extension that the instance did not turn on are null, so every surface asks here before its function runs.
+void Instance::requireWindow(SurfaceKind kind) const {
+    const std::span<const WindowExtension> known = getWindowExtensions();
+    const auto extension = std::ranges::find(known, kind, &WindowExtension::kind);
+    if (extension == known.end()) {
+        throw std::runtime_error("The Vulkan device cannot draw into a window of this kind.");
+    }
+
+    if (std::ranges::find(windowKinds, kind) == windowKinds.end()) {
+        throw std::runtime_error(std::format("The Vulkan driver of this machine cannot draw into {}, since it lacks the extension \"{}\".", extension->window, extension->name));
+    }
 }
 
 // The device runs up to Vulkan 1.3, and a request that takes a newer version than the loader offers is refused.
@@ -224,6 +258,8 @@ VkSurfaceKHR Instance::createSurface(const Surface& surface) const {
 }
 
 VkResult Instance::tryCreateSurface(const Surface& surface, VkSurfaceKHR& made) const {
+    requireWindow(surface.kind);
+
     switch (surface.kind) {
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
     case SurfaceKind::Win32: {
@@ -250,7 +286,7 @@ VkResult Instance::tryCreateSurface(const Surface& surface, VkSurfaceKHR& made) 
     }
 #endif
     default:
-        throw std::runtime_error("The Vulkan device cannot draw into a window of this kind.");
+        return VK_ERROR_EXTENSION_NOT_PRESENT;
     }
 }
 
