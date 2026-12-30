@@ -111,6 +111,10 @@ struct RendererState2D {
     // The variant of the composites without effects for an image that nothing grades and whose tones and grain stay as they are.
     static constexpr std::uint8_t kPlainFeature = 1;
 
+    // The variants of the filter program, which copies an image without them.
+    static constexpr std::uint8_t kShrinkFeature = 1;
+    static constexpr std::uint8_t kBlurFeature = 2;
+
     // The bind slots of the programs of the renderer, which their sources declare with `layout(binding = ...)` and `getProgram` checks against the reflection of their packages. Every program reads its view projection from the vertex block slot, its fade and the form of its texture from the draw block slot and the lighting of lit passes from the lit block slot, which the shader library reserves.
     static constexpr int kVertexBlock = 0;
     static constexpr std::uint32_t kVertexBlockSize = 112;

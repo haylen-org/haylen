@@ -141,9 +141,9 @@ class FrameSubmitter2D final {
         Vector tone{};
     };
 
+    // The step between the taps of a blur or half a texel of the image that shrinks, and the threshold of a shrink, which is negative when it keeps every color.
     struct FilterParams {
-        Vector settings{};
-        Vector offset{};
+        Vector taps{};
     };
 
     struct TurnParams {
@@ -300,9 +300,10 @@ class FrameSubmitter2D final {
         const GraphImage2D* bloom = nullptr;
     };
 
-    // A pass of the filter program: the image it reads, how it samples it, the pixels it writes when it keeps to a region, and the viewport when it covers a part of the image.
+    // A pass of the filter program: the image it reads, the variant that copies, shrinks or blurs it with its values, how it samples it, the pixels it writes when it keeps to a region, and the viewport when it covers a part of the image.
     struct FilterDraw {
         GraphImage2D source{};
+        std::uint8_t features = 0;
         FilterParams params{};
         graphics::Texture::Filter sampling = graphics::Texture::Filter::Linear;
         std::optional<math::Rect2D> region{};
@@ -447,7 +448,7 @@ class FrameSubmitter2D final {
     void addCopy(const GraphImage2D& source, GraphImage2D& destination, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
     void addFilterPass(std::string_view name, FilterDraw draw, GraphImage2D& destination, gpu::Device::Load load);
     void drawFilter(const FilterDraw& draw);
-    [[nodiscard]] static FilterParams getFilterParams(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept;
+    [[nodiscard]] static FilterDraw makeFilter(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept;
 
     // Blurs the image over the radius in its pixels and returns the result, at half its size, through the smaller sizes the radius needs, keeping to what the regions of the image need when it has any, with each size loading as `load` says around them.
     [[nodiscard]] GraphImage2D addBlur(const GraphImage2D& image, float threshold, float radius, std::span<const math::Rect2D> regions = {}, gpu::Device::Load load = gpu::Device::Load::DontCare);
