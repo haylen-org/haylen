@@ -12,7 +12,7 @@ from haylen.resolution.toolchain_requirements import ToolchainRequirements
 
 
 class DesktopContributions:
-    """The contribution types of the core that the projects of Windows and Linux apply, the URL scheme of the links that open the app and the binaries and files that plugins put into the product, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
+    """The contribution types of the core that the projects of Windows and Linux apply, the URL scheme of the links that open the app the binaries and files that plugins put into the product and the libraries of Linux that they reach in the system, the part of plugins that the desktop backend reads and the sections `platforms.windows` and `platforms.linux` of `haylen.json`, with their JSON Schemas."""
 
     PLATFORMS = ("windows", "linux")
     EXECUTABLE_NAME: ClassVar[dict[str, str]] = {
@@ -45,7 +45,8 @@ class DesktopContributions:
         file_type = CoreContributions.file_type(platforms, "the installer and the MSIX package of Windows and the desktop entry and the MIME database of Linux register")
         product = CoreContributions.product_types(platforms, "Windows places beside the executable of the app and Linux in the folder of the app, a library in its folder lib")
         requirement = CoreContributions.toolchain_requirement(platforms, {"clang": "Clang, which builds the apps of Linux", "msvc": "the MSVC toolset, which builds the apps of Windows"})
-        return MappingProxyType({scheme.name: scheme, file_type.name: file_type, requirement.name: requirement, **product})
+        library = CoreContributions.system_library()
+        return MappingProxyType({scheme.name: scheme, file_type.name: file_type, requirement.name: requirement, library.name: library, **product})
 
     @staticmethod
     def toolchain(system: str, tree: Path) -> dict[str, ToolchainRequirements.Tool]:

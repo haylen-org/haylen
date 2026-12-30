@@ -2432,6 +2432,36 @@ HaylenResult MyPluginEngine::openMenu(void* user, const HaylenStruct* arguments,
 
 On Windows the engine part sees the messages of the window of the app through `haylen.platform.WindowsMessages`, such as the messages of a tray icon or of a device that arrives. It adds a `haylen.platform.WindowsMessageHook` with its owner, whose `message` runs on the frame thread for every message that the queue of the window delivers, with the window, the message and its parameters, and returns `true` to keep a message from the app and the hooks after it. A message that Windows sends to the window procedure directly never reaches the queue, so no hook sees it.
 
+### Libraries of Linux
+
+A Linux app builds against [the sysroot of Linux](../tools/build.md#the-sysroot-of-linux), which holds the libraries that every distribution has, such as GLib, D-Bus and X11, and no others, such as ALSA, GTK or WebKitGTK. A program that links a library starts only on a system that holds it, so the engine part of a plugin opens every other library of the system while the app runs, with `haylen::native::SystemLibrary`. The app then builds without the headers of the library and starts on a system that lacks it, where only the calls of the plugin answer `unsupported`.
+
+```cpp
+#include <haylen/native/posix/SystemLibrary.hpp>
+
+int (*open)(void** device, const char* name, int stream, int mode) = nullptr;
+int (*close)(void* device) = nullptr;
+
+haylen::native::SystemLibrary library("libasound.so.2");
+library.find(open, "snd_pcm_open");
+library.find(close, "snd_pcm_close");
+if (!library.isComplete()) {
+    return unsupported("This system lacks the library that records sound.", {{"missing", library.getMissing()}});
+}
+```
+
+| Member | What it does |
+| --- | --- |
+| `SystemLibrary(name, others)` | Opens the library `name`, or else the first of `others` that the system holds, such as `libwebkit2gtk-4.0.so.37` for `libwebkit2gtk-4.1.so.0`. |
+| `find(function, name)` | Points `function` at the function of this name, of the library or of one that it links, or at nothing. |
+| `isComplete()` | Whether the system holds the library and every function that `find` looked for. |
+| `getMissing()` | The library by its first name, or the functions that it lacks, for the `missing` of the answer. |
+| `getFailure()` | Why each name that did not open failed, in the words of the system, for the log. |
+
+The pointers stay valid until the process ends, since the code of the library stays in it, while the object only holds the library open for `find`. The sysroot holds no header of such a library, so the plugin declares the functions and the types that it calls itself, as the C interface of the library keeps them. The class belongs to the POSIX systems, so only the sources of Linux include it.
+
+The plugin names the library in a [`systemLibrary`](../reference/plugin-json.md#libraries-of-linux) of its `plugin.json`, so the `.deb` of the app asks the system for its package.
+
 ### Files that a plugin shares with the app
 
 A plugin whose native part runs outside the app, such as a widget, an extension of the share sheet or a service of Android, reads and writes the files of an app group, the folder that the app reaches with [`storage.shared`](../lua-api/storage.md#storagesharedgroup). The app lists the group in `storage.appGroups` of `haylen.json`. On Apple platforms the app extension of the plugin lists the same group in `com.apple.security.application-groups` of its own entitlements and reads the folder with `containerURLForSecurityApplicationGroupIdentifier`, and on Android the component reads the folder of `Context.getDir("groups")` with the group as a folder in it. An engine part asks `haylen.storage.SharedContainer` for the folder of a group, which answers it on every platform, as the [storage guide](../core/storage.md#app-groups) lists. The widget of [Native Demo](../../samples/tests/plugins/native-demo/README.md#widget) shows a whole extension of this kind, with its contribution `apple.appExtension` and its sources.

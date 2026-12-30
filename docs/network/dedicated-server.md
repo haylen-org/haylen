@@ -299,7 +299,7 @@ The image starts from Debian, runs the server as a user without rights, keeps th
 
 ### The files of plugins
 
-A server on Windows or Linux carries what the [product contributions](../reference/plugin-json.md#product-contributions) of the plugins of its app put into a product: every `productLibrary` beside its native libraries, every `helperExecutable`, every `productFile` at its `destination` and the notices of every `license` in `licenses/`, all in the folder of its executable. A server starts by itself, so a `launcher` has no part in it. A server of a Mac serves development alone and takes none of them.
+A server on Windows or Linux carries what the [product contributions](../reference/plugin-json.md#product-contributions) of the plugins of its app put into a product: every `productLibrary` beside its native libraries, every `helperExecutable`, every `productFile` at its `destination` and the notices of every `license` in `licenses/`, all in the folder of its executable. A server starts by itself, so a `launcher` has no part in it, and the container image holds no [`systemLibrary`](../reference/plugin-json.md#libraries-of-linux) of a plugin, so an app that needs one brings a `Dockerfile` of its own that installs its package. A server of a Mac serves development alone and takes none of them.
 
 ## Servers of C++ apps
 

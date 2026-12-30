@@ -55,6 +55,15 @@ class LinuxSysroot:
         return toolchain
 
     @staticmethod
+    def libraries(context: ToolingContext) -> frozenset[str]:
+        """The names of the shared libraries that a build may link, which every distribution that an app runs on holds."""
+        toolchain = LinuxSysroot.toolchain(context)
+        if toolchain is None:
+            raise MissingToolchainError("Only a Linux machine holds the sysroot of Linux, which tells the libraries that an app may link.")
+        folders = (toolchain.parent / "usr" / name for name in ("lib", "lib64"))
+        return frozenset(path.name for folder in folders for path in folder.glob("*.so*"))
+
+    @staticmethod
     def unpack(context: ToolingContext, folder: Path, toolchain: str) -> None:
         """Downloads the packages and unpacks what a build reads of them, into a folder that takes its name once it is whole."""
         pins = LinuxSysroot.pins()

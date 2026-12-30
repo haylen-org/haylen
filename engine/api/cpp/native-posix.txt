@@ -1,0 +1,7 @@
+haylen::native::SystemLibrary class
+haylen::native::SystemLibrary::SystemLibrary(const char *, std::initializer_list<const char *>) -> void
+haylen::native::SystemLibrary::SystemLibrary(const char *, std::initializer_list<const char *>) -> void default 2 { }
+haylen::native::SystemLibrary::find(Function *&, const char *) -> void
+haylen::native::SystemLibrary::getFailure() -> const std::string & const
+haylen::native::SystemLibrary::getMissing() -> const std::vector<std::string> & const
+haylen::native::SystemLibrary::isComplete() -> bool const

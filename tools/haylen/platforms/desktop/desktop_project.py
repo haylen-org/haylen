@@ -22,6 +22,7 @@ from haylen.platforms.desktop.linux_categories import LinuxCategories
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.platforms.desktop.windows_resources import WindowsResources
 from haylen.resolution.product_licenses import ProductLicenses
+from haylen.resolution.system_libraries import SystemLibraries
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,9 @@ class DesktopProject:
         }
         if platform == "linux":
             values["HAYLEN_APP_DEBIAN_SECTION"] = LinuxCategories.debian_section(app.category)
+            packages = SystemLibraries.packages(product.primary)
+            values["HAYLEN_APP_DEBIAN_RECOMMENDS"] = ", ".join(packages["Recommends"])
+            values["HAYLEN_APP_DEBIAN_SUGGESTS"] = ", ".join(packages["Suggests"])
         if platform == "windows":
             values["HAYLEN_MSVC_RUNTIME"] = CMakeApp.msvc_runtime(product.request.engine_configuration)
             values["HAYLEN_APP_FILE_NAME"] = app.file_name

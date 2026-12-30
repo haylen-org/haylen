@@ -26,6 +26,7 @@ class CoreContributions:
     LANGUAGE_RUNTIME = "languageRuntime"
     ASSET_FORMAT = "assetFormat"
     SYSTEM_ROLE = "systemRole"
+    SYSTEM_LIBRARY = "systemLibrary"
     NAMES = frozenset(
         {
             MINIMUM_SYSTEM_VERSION,
@@ -45,10 +46,13 @@ class CoreContributions:
             LANGUAGE_RUNTIME,
             ASSET_FORMAT,
             SYSTEM_ROLE,
+            SYSTEM_LIBRARY,
         }
     )
     # The roles of the system that every plugin names alike. A plugin names another one with the id of a plugin in front, such as "camera-scanner.scanner".
     SYSTEM_ROLES = ("notificationCenter", "pushNotifications")
+    # How much a plugin needs a library of the system unless it says so.
+    SYSTEM_LIBRARY_NEED = "recommended"
     # How a language runtime runs the code of an app: compiled before the app ships, read as it runs, or compiled into machine code as it runs, which needs the capability `executableMemory`.
     LANGUAGE_MODES = ("aheadOfTime", "interpreted", "justInTime")
     # The machines that run the prebuilt executable of a tool extension, by system and architecture as `Host` names them.
@@ -376,6 +380,44 @@ class CoreContributions:
             identity=("role",),
             merge=MergeMode.EXCLUSIVE,
             description="A part of the system that one plugin of an app serves.",
+        )
+
+    @staticmethod
+    def system_library() -> ContributionType:
+        """A library of Linux that a plugin opens while the app runs, or that a binary of the plugin links when it is required. The packages of the app ask the system for it, and the app builds without it."""
+        package = r"[a-z0-9][a-z0-9+.-]+( \((<<|<=|=|>=|>>) [A-Za-z0-9.+~:-]+\))?"
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["name", "files", "debian"],
+            "properties": {
+                "name": {**CoreContributions.NAME, "description": 'The name of the library, which the plugins that share it give alike, such as "alsa".'},
+                "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": True,
+                    "items": {"type": "string", "pattern": r"^[A-Za-z0-9][A-Za-z0-9._+-]*\.so(\.[0-9]+)*$"},
+                    "description": 'The files that serve the plugin, any one of them, the first one preferred, such as "libasound.so.2".',
+                },
+                "need": {
+                    "enum": ["required", "recommended", "suggested"],
+                    "default": CoreContributions.SYSTEM_LIBRARY_NEED,
+                    "description": 'How much the plugin needs the library: "required" when the app does not start without it, "recommended", the default, when a feature of the plugin does not work without it, or "suggested" when it only adds to one.',
+                },
+                "debian": {
+                    "type": "string",
+                    "pattern": f"^{package}( \\| {package})*$",
+                    "description": 'The package of Debian and Ubuntu that holds the library, or several that serve alike with " | " between them, such as "libasound2t64 | libasound2".',
+                },
+            },
+        }
+        return ContributionType(
+            name=CoreContributions.SYSTEM_LIBRARY,
+            platforms=frozenset({"linux"}),
+            schema=MappingProxyType(schema),
+            identity=("name",),
+            merge=MergeMode.UNIQUE,
+            description="A library of Linux that the plugin reaches in the system.",
         )
 
     @staticmethod

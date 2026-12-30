@@ -15,11 +15,13 @@ from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.pipeline.product_files import ProductFiles
+from haylen.pipeline.system_library_check import SystemLibraryCheck
 from haylen.platforms.server.server_project import ServerProject
+from haylen.toolchains.linux_sysroot import LinuxSysroot
 
 
 class ServerVerifier:
-    """Checks an installed server: its executable, the package of a Debug build in `app`, the native libraries and the files of the plugins next to the executable, and for a Release build, which only Linux builds, the protected release, an executable without its symbols, a debug file that resolves the engine and no need of a newer C library than the server runs on, with no folder of this machine in what ships."""
+    """Checks an installed server: its executable, the package of a Debug build in `app`, the native libraries and the files of the plugins next to the executable, the libraries of the system that a Linux server links, and for a Release build, which only Linux builds, the protected release, an executable without its symbols, a debug file that resolves the engine and no need of a newer C library than the server runs on, with no folder of this machine in what ships."""
 
     SOURCE = "server"
     PACKAGE = "app"
@@ -48,6 +50,8 @@ class ServerVerifier:
                     "server", f"The server `{Repository.shown(executable)}` holds its executable, its package, its native libraries and the files of its plugins.", ServerVerifier.SOURCE
                 )
             )
+        if resolved.platform == "linux":
+            checks.append(SystemLibraryCheck.verify(resolved.primary, product.path, LinuxSysroot.libraries(self.context), ServerVerifier.SOURCE))
 
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)

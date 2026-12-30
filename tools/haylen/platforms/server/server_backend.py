@@ -104,10 +104,12 @@ class ServerBackend(PlatformBackend):
 
     @staticmethod
     def types(system: str) -> MappingProxyType[str, ContributionType]:
-        """The binaries and files that plugins put into a server of Windows or Linux, without the launcher, since a server starts by itself. The binaries of plugins for a Mac are bundles of its apps, and a server of a Mac serves development alone."""
+        """The binaries and files that plugins put into a server of Windows or Linux, without the launcher, since a server starts by itself, and the libraries of Linux that they reach in the system. The binaries of plugins for a Mac are bundles of its apps, and a server of a Mac serves development alone."""
         if system == "macos":
             return MappingProxyType({})
         product = CoreContributions.product_types(frozenset({system}), "the dedicated server holds next to its executable")
+        if system == "linux":
+            product[CoreContributions.SYSTEM_LIBRARY] = CoreContributions.system_library()
         return MappingProxyType({name: kind for name, kind in product.items() if name != CoreContributions.LAUNCHER})
 
     def check_app(self, app: AppManifest, target: str) -> None:

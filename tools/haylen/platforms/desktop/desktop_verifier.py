@@ -17,14 +17,16 @@ from haylen.native.machine_folders import MachineFolders
 from haylen.native.pe_file import PeFile
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.pipeline.product_files import ProductFiles
+from haylen.pipeline.system_library_check import SystemLibraryCheck
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.pdb_symbols import PdbSymbols
 from haylen.platforms.desktop.windows_libraries import WindowsLibraries
+from haylen.toolchains.linux_sysroot import LinuxSysroot
 
 
 class DesktopVerifier:
-    """Checks an installed Windows or Linux app: the protected release and the symbols of a Release build, and what only a desktop knows, the executable, the package and the native libraries where the engine finds them, the application manifest of a Windows executable with what the engine needs from it, the DLLs that a Windows release needs, the C library that a Linux release needs, and the desktop entry of a Linux app named after its identifier."""
+    """Checks an installed Windows or Linux app: the protected release and the symbols of a Release build, and what only a desktop knows, the executable, the package and the native libraries where the engine finds them, the application manifest of a Windows executable with what the engine needs from it, the DLLs that a Windows release needs, the libraries of the system that a Linux app links, the C library that a Linux release needs, and the desktop entry of a Linux app named after its identifier."""
 
     SOURCE = "desktop"
     # What the engine needs from the application manifest of a Windows executable, each with the text that shows it in the manifest.
@@ -45,6 +47,8 @@ class DesktopVerifier:
         layout = DesktopLayout.of(resolved.platform, app, product.path)
         folders = product.prepared.folders
         checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(folders), ProductFiles.folder(folders))
+        if resolved.platform == "linux":
+            checks.append(SystemLibraryCheck.verify(resolved.primary, layout.folder, LinuxSysroot.libraries(self.context), DesktopVerifier.SOURCE))
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
             checks += ReleaseTool.of(self.context, resolved).inspection(source, resolved.platform).checks(ReleaseEntry.of_folder(product.path), layout.package)

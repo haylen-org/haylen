@@ -34,6 +34,9 @@ class DependenciesTest:
     APPLE_THIRD_PARTY = frozenset(
         {"AppKit/AppKit.h", "CompositorServices/CompositorServices.h", "CoreVideo/CoreVideo.h", "Foundation/Foundation.h", "simd/simd.h", "TargetConditionals.h", "UIKit/UIKit.h", "VarnDataView.h"}
     )
+    # The header with which the native parts of plugins open the libraries of their system includes the dynamic linker.
+    NATIVE_HEADERS = "engine/include/haylen/native/posix/"
+    NATIVE_THIRD_PARTY = frozenset({"dlfcn.h"})
     DOWNLOADS = re.compile(
         r"\b(?:CPMAddPackage|FetchContent_Declare|ExternalProject_Add|file\s*\(\s*DOWNLOAD)\b|\bimport\b[^;\n]*['\"]https?://|<script[^>]+src=['\"]https?://|\bimportScripts\s*\(\s*['\"]https?://"
     )
@@ -115,7 +118,10 @@ class DependenciesTest:
     @staticmethod
     def foreign_includes(name: str, text: str) -> list[str]:
         """The headers of third parties that a public header includes beyond the ones that the API of the engine is made of, where a name without a folder or an extension is a header of the C++ standard library."""
-        allowed = DependenciesTest.PUBLIC_THIRD_PARTY | (DependenciesTest.APPLE_THIRD_PARTY if name.startswith(DependenciesTest.APPLE_HEADERS) else frozenset())
+        allowed = set(DependenciesTest.PUBLIC_THIRD_PARTY)
+        for folder, headers in ((DependenciesTest.APPLE_HEADERS, DependenciesTest.APPLE_THIRD_PARTY), (DependenciesTest.NATIVE_HEADERS, DependenciesTest.NATIVE_THIRD_PARTY)):
+            if name.startswith(folder):
+                allowed |= headers
         included = DependenciesTest.PUBLIC_INCLUDE.findall(text)
         return [header for header in included if not header.startswith("haylen/") and ("/" in header or "." in header) and header not in allowed]
 

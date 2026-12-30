@@ -1084,6 +1084,10 @@ if(HAYLEN_OPENXR)
 endif()
 # The tests of the backend of Box2D read the limits of its simulation, whose header includes Box2D.
 target_link_libraries(haylen-tests PRIVATE box2d::box2d)
+# The header that native parts of plugins open the libraries of the system with calls the dynamic linker of POSIX.
+if(HAYLEN_SYSTEM_API STREQUAL "posix")
+  target_sources(haylen-tests PRIVATE native/posix/SystemLibraryTests.cpp)
+endif()
 # The queue of the compilations of Direct3D holds plain threads, so its tests run on every desktop, with its source from the GPU library on Windows and compiled into the tests elsewhere.
 if(NOT WIN32)
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/gpu/direct3d/CompileQueue.cpp")

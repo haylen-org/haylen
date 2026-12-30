@@ -18,6 +18,7 @@ from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.inno_setup import InnoSetup
 from haylen.platforms.desktop.linux_entries import LinuxEntries
+from haylen.resolution.system_libraries import SystemLibraries
 from haylen.toolchains.path_tool import PathTool
 
 
@@ -63,7 +64,8 @@ class DesktopInstaller:
         resolved = product.prepared.product
         layout = DesktopLayout.of(resolved.platform, DesktopApp.of_product(resolved), product.path)
         minimum = str(resolved.primary.minimum_system_version.value)
-        depends = DebianDependencies.find(self.context, layout.folder, layout.libraries, minimum, product.prepared.folders.root / "dependencies")
+        required = SystemLibraries.packages(resolved.primary)["Depends"]
+        depends = DebianDependencies.find(self.context, layout.folder, layout.libraries, minimum, required, product.prepared.folders.root / "dependencies")
         return [f"-DCPACK_DEBIAN_PACKAGE_DEPENDS={depends}", *AppImageTools.ensure(self.context).cpack_options()]
 
     @staticmethod

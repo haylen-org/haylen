@@ -292,6 +292,26 @@ A binary gives one `file` for every architecture, or `files` with the file of ea
 {"type": "license", "platforms": ["windows"], "name": "vendor-sdk", "license": "LicenseRef-Vendor", "file": "licenses/vendor-sdk.txt"}
 ```
 
+### Libraries of Linux
+
+A `systemLibrary` names a library that a part of the plugin takes from the Linux system, which the apps and the dedicated servers of Linux read. The engine part [opens it while the app runs](../platform/plugins.md#libraries-of-linux), so the app builds without it.
+
+| Type | Fields | Merge | Value |
+| --- | --- | --- | --- |
+| `systemLibrary` | `name`, `files`, `debian`, `need` | `unique` by `name` | A library of the system: its `name`, which plugins that share it give alike, the `files` that serve the plugin, any one of them, with the preferred one first, the package of Debian and Ubuntu in `debian`, with ` \| ` between several that serve alike, and in `need` how much the plugin needs it, `recommended` by default. |
+
+| `need` | When | Field of the `.deb` |
+| --- | --- | --- |
+| `required` | The app does not start without the library, such as when a prebuilt binary of the plugin links it. | `Depends` |
+| `recommended` | A feature of the plugin does not work without it, and the app starts. | `Recommends` |
+| `suggested` | It only adds to a feature. | `Suggests` |
+
+```json
+{"type": "systemLibrary", "platforms": ["linux"], "name": "alsa", "files": ["libasound.so.2"], "debian": "libasound2t64 | libasound2"}
+```
+
+An AppImage and the container image of a server carry no library of the system. An app of an AppImage starts without a recommended one, and the image of a server that needs one takes a `Dockerfile` of the app that installs its package, through `platforms.server.files`. The [verification](../tools/distribution.md#linux) of a Linux build fails on a binary that links a library that neither the sysroot nor the product holds and that no plugin requires.
+
 ### Apple contributions
 
 The Apple platforms are `ios`, `catalyst`, `tvos`, `visionos` and `macos`, and every Apple contribution names those it applies to.
