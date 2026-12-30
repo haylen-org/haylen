@@ -81,12 +81,12 @@ void ScriptedScreen::push(lua_State* L, const std::shared_ptr<haylen::ui::Screen
     scripted->table.push(L);
 }
 
-bool ScriptedScreen::call(const char* name, const float* argument) const {
+bool ScriptedScreen::call(const char* method, const float* argument) const {
     bool answer = false;
     // clang-format off
     lua::Runtime::protectedRun(table.getState(), [&](lua_State* L) {
         table.push(L);
-        lua_getfield(L, -1, name);
+        lua_getfield(L, -1, method);
         if (!lua_isfunction(L, -1)) {
             lua_pop(L, 2);
             return;

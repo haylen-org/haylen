@@ -43,8 +43,8 @@ class ScriptedScreen final : public haylen::ui::Screen {
 
     static int collectHandle(lua_State* L);
 
-    // Calls the method of the table named `name`, when it has one, with the table as `self` and the number as its argument when one is given, and returns whether the call returned true.
-    bool call(const char* name, const float* argument = nullptr) const;
+    // Calls the method of the table named `method`, when it has one, with the table as `self` and the number as its argument when one is given, and returns whether the call returned true.
+    bool call(const char* method, const float* argument = nullptr) const;
 
     lua::Reference table;
 };

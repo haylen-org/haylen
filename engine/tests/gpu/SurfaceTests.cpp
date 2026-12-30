@@ -268,10 +268,10 @@ TEST_P(GpuSurfaceTest, ReadsTheInputOfAFrameBehindOneFrameAtMost) {
 // The surfaces of a device whose window carries no depth and no stencil, as the player makes it for an app that asks for none.
 class GpuFlatSurfaceTest : public GpuSurfaceTest {
   protected:
-    [[nodiscard]] std::unique_ptr<gpu::Device> startDevice(std::unique_ptr<test::OffscreenSurface>& surface) override {
+    [[nodiscard]] std::unique_ptr<gpu::Device> startDevice(std::unique_ptr<test::OffscreenSurface>& offscreen) override {
         DeviceOptions options = getDeviceOptions();
         options.windowDepth = false;
-        return makeDevice(GetParam(), surface, options);
+        return makeDevice(GetParam(), offscreen, options);
     }
 };
 
