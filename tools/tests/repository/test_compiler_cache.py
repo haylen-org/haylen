@@ -63,11 +63,12 @@ class CompilerCacheTest:
         objects = {
             "ReleaseBuilder.cpp.o": self.elf("ReleaseBuilder.cpp"),
             "ShardWriter.cpp.o": self.bitcode("engine/src/content/ShardWriter.cpp"),
+            "CMakeCXXCompilerId.o": self.elf("CMakeCXXCompilerId.cpp"),
             "unix64.S.o": self.elf(""),
             "Page.cpp.o": b"\0asm\1\0\0\0",
         }
         self.compare(tmp_path, monkeypatch, objects)
-        assert "2 objects name the source that they were compiled from, and 2 name none." in capsys.readouterr().out
+        assert "3 objects name the source that they were compiled from, and 2 name none." in capsys.readouterr().out
 
     @pytest.mark.parametrize("form", ["elf", "bitcode"])
     def test_the_object_of_another_source_fails_the_job(self, tmp_path, monkeypatch, capsys, form):

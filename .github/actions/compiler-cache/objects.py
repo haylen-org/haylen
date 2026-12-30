@@ -30,7 +30,8 @@ class ObjectSources:
                 unnamed += 1
                 continue
             compared += 1
-            if named != path.name.removesuffix(".o"):
+            # CMake names the object of its own probes of a compiler after the source without its ending.
+            if path.name.removesuffix(".o") not in (named, PurePosixPath(named).stem):
                 swapped.append((path, named))
 
         print(f"- {compared} objects name the source that they were compiled from, and {unnamed} name none. Comparing them took {time.monotonic() - started:.1f} seconds.")
