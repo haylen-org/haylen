@@ -1435,8 +1435,6 @@ class Component {
     // Whether the node takes the focus itself so the keyboard, gamepads, remotes and screen readers reach the long press or the keys of the clipboard it listens to: it is no control and no touch control, and nothing inside it took the focus in the frame.
     [[nodiscard]] bool focusesForItsEvents(const FocusNavigator& focus, std::size_t firstTarget) const;
 
-    // Gives a node that hears the keys of the clipboard the focus for a press on it, since the keys go to the focus, while a node that hears only pointers leaves the focus where it is, such as on a play area. A finger inside an area that scrolls gives it with its tap, so one that scrolls from the node leaves the focus too.
-    void focusOnPress(Context& context, const math::Rect2D& bounds);
     [[nodiscard]] static std::string_view getButtonName(int button);
     [[nodiscard]] static PointerReading readPointer(const PointerFrame& pointer) noexcept;
     void reportFocus(Context& context, FocusNavigator::Notice notice);
