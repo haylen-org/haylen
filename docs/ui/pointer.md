@@ -42,7 +42,7 @@ The GUIs of the app lie in the order they draw. The layer of the GUIs hit tests 
 
 ## The gesture arena
 
-A finger never holds quite still, so a small movement is no drag. The slop is the distance that a pointer may travel and still count as still, 12 points of the screen, the same on every display and at every scale of the UI. On Android it is the slop of the device, 8 points unless its maker set another one, as [`system.info()`](../lua-api/system.md#systeminfo) tells.
+A finger never holds quite still, so a small movement is no drag. The slop is the distance that a pointer may travel and still count as still, 12 points of the screen, the same on every display and at every scale of the UI. On iPhones and iPads it is the 10 points after which the scroll views of the system follow a finger, and on Android the slop of the device, 8 points unless its maker set another one, as [`system.info()`](../lua-api/system.md#systeminfo) tells.
 
 A pointer that goes down on a GUI opens a gesture arena. Its members are the gestures that the nodes under the pointer want, from the innermost node out: the tap of a control, a long press, a source of drag and drop, a control that claims the pointer, the scroll of an area along each axis it can scroll, the pan of a surface that moves along an axis, such as a sheet or a message, and the pinch of a view that two fingers scale, such as an image view. One member wins, and the arena records why. The rules follow the touch screens of the platforms:
 

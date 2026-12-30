@@ -307,6 +307,8 @@ haylen::ui::PointerFrame::getButton(input::MouseButton) -> const Button & const 
 haylen::ui::PointerFrame::getDevice() -> PointerEvent::Device const
 haylen::ui::PointerFrame::getHandover() -> math::Vec2 const
 haylen::ui::PointerFrame::getLastPosition() -> math::Vec2 const
+haylen::ui::PointerFrame::getLatestPosition() -> std::optional<math::Vec2> const
+haylen::ui::PointerFrame::getLatestTravel() -> math::Vec2 const
 haylen::ui::PointerFrame::getLiftTime() -> double const
 haylen::ui::PointerFrame::getMotion() -> math::Vec2 const
 haylen::ui::PointerFrame::getPen() -> const platform::Pen & const
@@ -368,6 +370,8 @@ haylen::ui::PointerState::Press::inputTime field double
 haylen::ui::PointerState::Press::inputTime field double default 0.0
 haylen::ui::PointerState::Press::isFrom(const PointerEvent &) -> bool const
 haylen::ui::PointerState::Press::isHeld() -> bool const
+haylen::ui::PointerState::Press::origin field math::Vec2
+haylen::ui::PointerState::Press::origin field math::Vec2 default { }
 haylen::ui::PointerState::Press::over field std::uint32_t
 haylen::ui::PointerState::Press::over field std::uint32_t default 0
 haylen::ui::PointerState::Press::part field std::uint32_t
@@ -392,6 +396,7 @@ haylen::ui::PointerState::getHoveredPart() -> std::uint32_t const
 haylen::ui::PointerState::getLook(std::uint32_t, double) -> Look const
 haylen::ui::PointerState::getPartner() -> const std::optional<Press> & const
 haylen::ui::PointerState::getPress() -> const std::optional<Press> & const
+haylen::ui::PointerState::hasWonScroll(bool) -> bool const
 haylen::ui::PointerState::isHovered() -> bool const
 haylen::ui::PointerState::isOver() -> bool const
 haylen::ui::PointerState::isPinched() -> bool const
@@ -401,6 +406,7 @@ haylen::ui::PointerState::kPressDelay field const double default 0.1
 haylen::ui::PointerState::kTapLook field const double
 haylen::ui::PointerState::kTapLook field const double default 0.064
 haylen::ui::PointerState::rest() -> void
+haylen::ui::PointerState::setDragOrigin(math::Vec2) -> void
 haylen::ui::PointerState::setHoveredPart(std::uint32_t) -> void
 haylen::ui::PointerState::setOver(bool) -> void
 haylen::ui::PointerState::settle() -> void

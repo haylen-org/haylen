@@ -12,7 +12,7 @@
 
 namespace haylen::ui {
 
-// The inputs of the pointer that the UI backend received and that no frame read yet, in the order they came. Each frame takes from the front the inputs that it reads by one rule, so a press and its release reach the components in two frames and the item under the pointer hovers before it takes a press.
+// The inputs of the pointer that the UI backend received and that no frame read yet, in the order they came. Each frame takes from the front the inputs that it reads by one rule, so a press and its release reach the components in two frames and the item under the mouse hovers before it takes a press.
 class PointerQueue final {
   public:
     // Adds an input, which drops a position where the pointer already stands.
@@ -23,7 +23,7 @@ class PointerQueue final {
         entries.emplace_back(std::nullopt);
     }
 
-    // Takes the inputs of the frame from the front of the queue, without the positions where the pointer already stands, valid until the next take. A button that changes twice, a move after a button, and a press or the button of a finger after a move wait for the next frame.
+    // Takes the inputs of the frame from the front of the queue, without the positions where the pointer already stands, valid until the next take. A button that changes twice, a move after a button besides the press of a finger, the press of a mouse after a move and the release of a finger after one wait for the next frame.
     std::span<const PointerFrame::Input> take(const PointerFrame& frame);
 
     [[nodiscard]] bool empty() const noexcept {

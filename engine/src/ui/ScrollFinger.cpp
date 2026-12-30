@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "ui/ScrollArbiter.hpp"
@@ -56,7 +57,9 @@ bool ScrollFinger::follow(Context& context, Scroller& scroller, ItemStack::Id id
 bool ScrollFinger::take(Context& context, Scroller& scroller, ItemStack::Id id, const math::Rect2D& bounds, bool horizontal) {
     ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const ScrollArbiter::DragRoom room = getRoom(scroller, mirrored, false);
-    if (scroller.getMaximum() <= 0.0 || !arbiter.takeDrag(id, bounds, horizontal, room)) {
+    const Component* node = context.getDrawingNode();
+    const bool won = node != nullptr && node->getPointerState().hasWonScroll(horizontal);
+    if (scroller.getMaximum() <= 0.0 || !arbiter.takeDrag(id, bounds, horizontal, room, won)) {
         return false;
     }
 

@@ -15,6 +15,7 @@
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/input/InputContext.hpp"
 #include "haylen/ui/input/InputRouter.hpp"
+#include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
 
@@ -732,6 +733,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         return true;
     }
 
+    backend.getScrollArbiter().setScrollWon(false);
     arena.open(down, std::span(members.data(), count));
 
     const std::optional<std::size_t> winner = arena.getWinner(event.device, event.id);
@@ -786,7 +788,7 @@ bool GuiLayer::holdFocused(Press& record, const PointerEvent& event) {
         return true;
     }
 
-    win(record.holder, GestureArena::Gesture::Claim);
+    win(record.holder, GestureArena::Gesture::Claim, event.position);
     return true;
 }
 
@@ -819,7 +821,7 @@ bool GuiLayer::startPinch(Press& record, const PointerEvent& down, std::size_t c
         return true;
     }
 
-    win(record.holder, GestureArena::Gesture::Pinch);
+    win(record.holder, GestureArena::Gesture::Pinch, down.position);
     return true;
 }
 
@@ -997,15 +999,23 @@ bool GuiLayer::deliver(const Target& target, const PointerEvent& event, std::uin
     return !input.isReleased();
 }
 
-void GuiLayer::win(const Target& target, GestureArena::Gesture gesture) {
+math::Vec2 GuiLayer::findDragOrigin(const Press& record) const noexcept {
+    const math::Vec2 travel = record.position - record.start;
+    const float slop = arena.getSlop();
+    return record.start + math::Vec2{std::clamp(travel.x, -slop, slop), std::clamp(travel.y, -slop, slop)};
+}
+
+void GuiLayer::win(const Target& target, GestureArena::Gesture gesture, math::Vec2 origin) {
     if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
         region->getState().win(gesture);
+        region->getState().setDragOrigin(origin);
         return;
     }
 
     const std::shared_ptr<Gui> gui = target.gui.lock();
     if (Component* node = gui ? gui->findNode(target.node) : nullptr) {
         node->getPointerState().win(gesture);
+        node->getPointerState().setDragOrigin(origin);
     }
 }
 
@@ -1115,7 +1125,7 @@ void GuiLayer::leaveHover(Hover& record, const PointerEvent& event) {
 void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
     const Target* winner = made.winner && *made.winner < record.memberCount ? &record.members[*made.winner] : nullptr;
     if (winner != nullptr && !record.pressed.isEmpty() && winner->isSame(record.pressed)) {
-        win(record.pressed, made.gesture);
+        win(record.pressed, made.gesture, findDragOrigin(record));
         record.swiping = made.gesture == GestureArena::Gesture::Swipe;
         if (made.reason == GestureArena::Reason::LongPress) {
             rest(record.pressed);
@@ -1138,17 +1148,18 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
         return;
     }
 
-    // A swipe counts from where the pointer went down, while every other gesture takes the press over from where the pointer is.
+    // A swipe counts from where the pointer went down and a drag from the end of the slop, while every other gesture takes the press over from where the pointer is.
     record.pressed = *winner;
     record.swiping = made.gesture == GestureArena::Gesture::Swipe;
-    const math::Vec2 from = record.swiping ? record.start : record.position;
+    const bool drags = made.reason == GestureArena::Reason::Slop && takesPress(made.gesture);
+    const math::Vec2 from = record.swiping ? record.start : (drags ? findDragOrigin(record) : record.position);
     const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = from, .clicks = record.clicks, .time = record.time, .precise = record.precise};
     if (!deliver(record.pressed, down, findPart(record.pressed, record.position))) {
         record.pressed = {};
         return;
     }
 
-    win(record.pressed, made.gesture);
+    win(record.pressed, made.gesture, from);
     if (made.reason == GestureArena::Reason::LongPress) {
         rest(record.pressed);
     }
@@ -1170,6 +1181,10 @@ void GuiLayer::collectDecisions(double time) {
         const Target* winner = made.winner && *made.winner < record->memberCount ? &record->members[*made.winner] : nullptr;
         const bool scrolls = made.gesture == GestureArena::Gesture::ScrollHorizontal || made.gesture == GestureArena::Gesture::ScrollVertical;
         record->scrolled = winner != nullptr && scrolls ? made.winner : std::nullopt;
+        if (record->scrolled) {
+            backend.getScrollArbiter().setScrollWon(true);
+        }
+
         if (decisions.size() == kKeptDecisions) {
             decisions.erase(decisions.begin());
         }

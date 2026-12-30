@@ -84,6 +84,12 @@ void PointerState::win(GestureArena::Gesture gesture) noexcept {
     }
 }
 
+void PointerState::setDragOrigin(math::Vec2 origin) noexcept {
+    if (press && press->down) {
+        press->origin = origin;
+    }
+}
+
 void PointerState::swipe(float seconds) noexcept {
     if (press && press->down) {
         press->swiped = seconds;

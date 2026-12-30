@@ -31,6 +31,7 @@ SystemInfo System::getInfo() {
     const bool tablet = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad;
     info.os = tablet ? SystemInfo::Os::IpadOs : SystemInfo::Os::Ios;
     info.deviceKind = tablet ? SystemInfo::DeviceKind::Tablet : SystemInfo::DeviceKind::Phone;
+    info.touchSlop = kTouchSlop;
 #endif
     info.osVersion = UIDevice.currentDevice.systemVersion.UTF8String;
 #if TARGET_OS_SIMULATOR

@@ -1602,7 +1602,7 @@ void Collection::followPress(Context& context, bool underPointer) {
 void Collection::takeFinger(Context& context) {
     ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const ScrollArbiter::DragRoom room = ScrollFinger::getRoom(*scroller, isMirrored(), pullsToRefresh(), pullToRefresh->getPull());
-    if ((scroller->getMaximum() <= 0.0 && !room.pulls) || !arbiter.takeDrag(context.getId(this), viewport, !isVertical(), room)) {
+    if ((scroller->getMaximum() <= 0.0 && !room.pulls) || !arbiter.takeDrag(context.getId(this), viewport, !isVertical(), room, getPointerState().hasWonScroll(!isVertical()))) {
         return;
     }
 

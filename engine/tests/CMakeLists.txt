@@ -870,6 +870,7 @@ set(HAYLEN_TEST_SOURCES
   ui/DerivedThemesTests.cpp
   ui/DirectionalInsetsTests.cpp
   ui/DisplayListTests.cpp
+  ui/DragFollowTests.cpp
   ui/DragSessionTests.cpp
   ui/editing/CodeTypingTests.cpp
   ui/editing/EditableTextTests.cpp

@@ -7,7 +7,7 @@
 namespace haylen::ui {
 
 PointerQueue::State PointerQueue::readState(const PointerFrame& frame) noexcept {
-    State state{.position = frame.getPosition()};
+    State state{.position = frame.getLatestPosition()};
     for (std::size_t index = 0; index < PointerFrame::kButtonCount; ++index) {
         state.down[index] = frame.isDown(static_cast<input::MouseButton>(index));
     }
@@ -65,6 +65,7 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
     State latest = readState(frame);
     std::uint32_t buttons = 0;
     bool moved = false;
+    bool landed = false;
     std::size_t read = 0;
     for (; read < entries.size(); ++read) {
         if (!entries[read]) {
@@ -79,7 +80,8 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
                 continue;
             }
 
-            if (buttons != 0) {
+            // The areas follow a finger that landed from its first frame on, while every other part of the UI hears its moves in the next one.
+            if (buttons != 0 && !landed) {
                 break;
             }
 
@@ -91,14 +93,16 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
                 continue;
             }
 
-            // A press waits for a frame after the pointer moved, so the item under the pointer hovers before it takes the press, and every button of a finger, or of a pen that presses as one, waits after a move.
+            // The press of a mouse waits for a frame after the pointer moved, so the item under the pointer hovers before it takes the press. A finger, or a pen that presses as one, hovers nothing, so it lands where it presses in one frame, and it lets go in the frame after it moved.
             const std::uint32_t bit = 1U << button;
-            const bool waitsForMove = moved && (PointerEvent::isFingerLike(input.device, input.hovering, input.precise) || input.down);
+            const bool fingerLike = PointerEvent::isFingerLike(input.device, input.hovering, input.precise);
+            const bool waitsForMove = moved && fingerLike != input.down;
             if ((buttons & bit) != 0 || waitsForMove) {
                 break;
             }
 
             buttons |= bit;
+            landed = fingerLike && input.down && input.button == input::MouseButton::Left;
             latest.down[button] = input.down;
         }
 

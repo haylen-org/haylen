@@ -66,7 +66,7 @@ class PointerFrame final {
         bool cancelled = false;
     };
 
-    // Where the pointer stands, or nothing while it is away.
+    // Where the pointer stands, or nothing while it is away. The frame in which a finger lands shows the place where it landed, and the next one where it went since then.
     [[nodiscard]] std::optional<math::Vec2> getPosition() const noexcept {
         return position;
     }
@@ -122,6 +122,14 @@ class PointerFrame final {
     // The way from where the button went down to the pointer, while the button is down and in the frame it lets go, and zero otherwise.
     [[nodiscard]] math::Vec2 getTravel(input::MouseButton button = input::MouseButton::Left) const noexcept;
 
+    // The travel of the left button to the newest place of the pointer, also in the frame in which a finger landed, which an area that scrolls follows.
+    [[nodiscard]] math::Vec2 getLatestTravel() const noexcept;
+
+    // The newest place of the pointer that the frame took, or nothing while it is away.
+    [[nodiscard]] std::optional<math::Vec2> getLatestPosition() const noexcept {
+        return latest;
+    }
+
     // Whether the button is down and the pointer travelled at least a distance from where it went down since then.
     [[nodiscard]] bool isDragging(input::MouseButton button, float distance) const noexcept;
 
@@ -154,6 +162,7 @@ class PointerFrame final {
     static void cancel(Button& button) noexcept;
 
     input::PressSeries pressSeries;
+    std::optional<math::Vec2> latest;
     std::optional<math::Vec2> position;
     std::optional<math::Vec2> previous;
     math::Vec2 lastPosition{};

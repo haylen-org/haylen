@@ -14,6 +14,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/scenes/ViewsClient.hpp"
 #include "haylen/text/Direction.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationSplit.hpp"
 #include "haylen/ui/NavigationStack.hpp"
@@ -25,6 +26,7 @@
 #include "support/Failure.hpp"
 #include "support/RecordingScreen.hpp"
 #include "support/UiFixture.hpp"
+#include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
 
@@ -521,7 +523,7 @@ TEST_F(NavigationTest, GoesBackUnderAFingerFromTheEdge) {
     frames(2);
     EXPECT_EQ(log, (std::vector<std::string>{"profile:back", "profile:disappear", "home:appear"}));
     EXPECT_EQ(stack->size(), 2U);
-    EXPECT_NEAR(getBounds(*profile->getGui(), "open").x, list.x + list.width * 0.63F, 1.0F);
+    EXPECT_NEAR(getBounds(*profile->getGui(), "open").x, list.x + list.width * 0.7F - getUi().getBackend().getScrollArbiter().getDragSlop(), 1.0F);
 
     frames(20);
     touchUi(platform::Event::Type::TouchEnded, {list.x + 5.0F + list.width * 0.7F, y});

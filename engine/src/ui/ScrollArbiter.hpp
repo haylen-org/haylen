@@ -97,8 +97,8 @@ class ScrollArbiter final {
     // Returns the wheel of the frame for an area that scrolls along one axis, and nothing while the gesture belongs to another area. The `position` is how far the area shows from its top or left end, out of `maximum`, `hovered` says whether the pointer is over the area and nothing covers it, and `centered` whether the center of the window is.
     [[nodiscard]] AxisWheel takeWheel(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, bool hovered, bool centered);
 
-    // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`, as the innermost area or as an area of its chain. An area that tells its `room` joins the chain of the areas around it, and one without it follows the finger alone with `getDragTravel`.
-    [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room);
+    // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`, as the innermost area or as an area of its chain. An area that tells its `room` joins the chain of the areas around it, and one without it follows the finger alone with `getDragTravel`. An area whose node `won` the finger in the arena of the GUI layer takes a finger that landed and travelled past the slop before this one frame showed it at once.
+    [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room, bool won = false);
 
     // Offers a surface around the areas, such as a sheet that its content pulls, to the drag that one of them takes along `horizontal`, and returns whether the surface is in its chain, always as the last one. A surface takes no drag on its own. Its `room` counts from the place where it rests highest, so a finger that moves up raises the surface before its content scrolls, and a finger that moves down lowers it once every area shows its start. What is left past the end of the content stretches the areas alone, and no fling passes from them to the surface.
     [[nodiscard]] bool joinDrag(ItemStack::Id surface, const math::Rect2D& bounds, bool horizontal, DragRoom room);
@@ -116,7 +116,7 @@ class ScrollArbiter final {
     // Gives the drag of the press to an area that it landed on while the content of the area glided, from where the finger is. The areas around it along `horizontal` join its chain from the next frames on.
     void catchDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, DragRoom room);
 
-    // How far the finger is along an axis past the slop from where it pressed, or from where it caught gliding content, which the content of the area that takes the drag moves by at once.
+    // How far the finger is along an axis from where its drag counts, which is the slop past the place where it pressed, toward where it went as an area took it, or the place where it caught gliding content. The content of the area that takes the drag moves by it at once.
     [[nodiscard]] float getDragTravel(bool horizontal) const noexcept;
 
     // The points of the screen in one UI unit, which turn the slop, in points, into the UI units that a finger travels before its drag scrolls instead of pressing.
@@ -130,6 +130,11 @@ class ScrollArbiter final {
 
     [[nodiscard]] bool hasDragArea() const noexcept {
         return dragArea != 0;
+    }
+
+    // Tells whether an area that scrolls won the finger in the arena of the GUI layer, so the innermost area takes the drag in the first frame that shows it past the slop instead of one frame later.
+    void setScrollWon(bool value) noexcept {
+        scrollWon = value;
     }
 
     // Whether the drag of the press, or of the press that lifted in this frame, moves an area or a surface of its chain.
@@ -233,6 +238,7 @@ class ScrollArbiter final {
         math::Vec2 settledVelocity;
     };
 
+    // An area that would take a gesture, with whether the finger was past the slop along its axis as it offered.
     struct Offer {
         ItemStack::Id area = 0;
         float size = 0.0F;
@@ -240,6 +246,7 @@ class ScrollArbiter final {
         bool horizontal = false;
         std::optional<DragRoom> room{};
         bool surface = false;
+        bool travelled = false;
     };
 
     // An area of the chain of the drag, with its place among the areas that offered, which orders those of one size, its room as it will be once it moved by its share of this frame, whether it is a surface around the areas, whether it flings as the finger lifts and the fling that an inner area handed it.
@@ -289,6 +296,9 @@ class ScrollArbiter final {
     // Forms the chain of the area that took the drag from the areas that offered along its axis, the innermost first.
     void linkDrag();
 
+    // Gives the drag to the area that won the finger in the frame that it landed in, and returns whether it did.
+    [[nodiscard]] bool takeLanding(ItemStack::Id area);
+
     // Adds the areas around the innermost area of the chain that offered along its axis, the smaller ones first and the surface around them last.
     void linkAreasAround();
 
@@ -297,6 +307,9 @@ class ScrollArbiter final {
 
     // The area of the chain that a drag moves past its end once no area has room, the outermost one unless one pulls.
     [[nodiscard]] Link& findStretchedLink(bool forward) noexcept;
+
+    // Whether the finger travelled the slop along an axis and farther along it than across it.
+    [[nodiscard]] bool isPastSlop(bool horizontal) const noexcept;
 
     // Chooses the area of the chain that flings as the finger lifts.
     void chooseFlinger() noexcept;
@@ -349,13 +362,13 @@ class ScrollArbiter final {
     std::vector<Link> links;
     math::Vec2 dragOrigin;
     math::Rect2D dragBounds;
-    float dragSlop = 0.0F;
     float slopPoints = GestureArena::kSlopPoints;
     float pointsPerUnit = 1.0F;
     std::vector<Offer> dragOffers;
     bool carrying = false;
     bool itemDragged = false;
     bool withheld = false;
+    bool scrollWon = false;
     float frameSeconds = 0.0F;
     double frameTime = 0.0;
     ItemStack::Id edgeArea = 0;

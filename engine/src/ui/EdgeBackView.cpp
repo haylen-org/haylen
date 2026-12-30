@@ -37,14 +37,14 @@ void EdgeBackView::show(NavigationStack& stack, const math::Rect2D& area) {
     stack.edgeRegion->getState().settle();
 }
 
-// The press of the edge starts where the travel of the finger became a drag, so the screens never jump by the slop.
+// The travel counts from where it became a drag, so the screens never jump by the slop.
 void EdgeBackView::follow(NavigationStack& stack, float width, float side) {
     const std::optional<PointerState::Press>& press = stack.edgeRegion->getState().getPress();
     const bool won = press && press->won == GestureArena::Gesture::PanHorizontal;
     const bool dragged = stack.change && stack.change->dragged;
     if (won && press->isHeld()) {
         backend.getScrollArbiter().withholdPress();
-        const float travel = (press->position.x - press->start.x) * side;
+        const float travel = (press->position.x - press->origin.x) * side;
         if (!std::exchange(stack.edgeAsked, true)) {
             request = Request{.stack = stack.weak_from_this(), .kind = Request::Kind::Begin};
         } else if (dragged) {

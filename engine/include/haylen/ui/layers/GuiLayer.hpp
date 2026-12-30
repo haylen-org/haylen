@@ -319,7 +319,10 @@ class GuiLayer final : public Layer {
     void rest(const Target& target);
 
     // Tells a target that it won the arena of the pointer of its press with a gesture, and the innermost target that the mouse or a pen hovers which of its parts it is over.
-    void win(const Target& target, GestureArena::Gesture gesture);
+    void win(const Target& target, GestureArena::Gesture gesture, math::Vec2 origin);
+
+    // Where the travel of a drag counts from as a pointer that travelled past the slop starts it.
+    [[nodiscard]] math::Vec2 findDragOrigin(const Press& record) const noexcept;
     void setHoveredPart(const Target& target, std::uint32_t part);
     void setOver(const Target& target, bool over);
 

@@ -245,10 +245,10 @@ void ScrollArbiter::beginFrame(float seconds, double now, const PointerFrame& fr
     if (!press.down && !press.lifted) {
         dragArea = 0;
     } else if (dragArea == 0 && !itemDragged && !withheld) {
+        // The areas around the finger offer from the frame it landed on, and nothing else takes a finger that a scroll won, so the content moves in the frame that shows it past the slop. Any other finger waits a frame, in which an item may still pick it up.
+        std::erase_if(dragOffers, [this](const Offer& offer) { return !offer.surface && !offer.travelled && !(scrollWon && isPastSlop(offer.horizontal)); });
         dragArea = choose(dragOffers);
         if (dragArea != 0) {
-            dragOrigin = press.start;
-            dragSlop = getDragSlop();
             linkDrag();
         }
     } else if (!links.empty()) {
@@ -271,7 +271,10 @@ ScrollArbiter::DragRoom ScrollArbiter::DragRoom::along(double start, double maxi
     return mirrored ? DragRoom{.forward = end, .backward = start, .pulls = pullsValue} : DragRoom{.forward = start, .backward = end, .pulls = pullsValue};
 }
 
+// The slop comes off once, where the area takes the finger, so a finger that turns back moves the content all the way, also over the place where it landed.
 void ScrollArbiter::linkDrag() {
+    const float slop = getDragSlop();
+    dragOrigin = press.start + math::Vec2{std::clamp(press.travel.x, -slop, slop), std::clamp(press.travel.y, -slop, slop)};
     links.clear();
     dragGiven = 0.0;
     caught = false;
@@ -471,9 +474,11 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
         return;
     }
 
-    const math::Vec2 motion = down ? frame.getMotion() : math::Vec2{};
+    const bool began = frame.hasBegun();
+    const math::Vec2 travel = frame.getLatestTravel();
+    const math::Vec2 motion = down ? travel - (began ? math::Vec2{} : previous.travel) : math::Vec2{};
     const math::Vec2 velocity = down ? frame.getVelocity() : math::Vec2{};
-    press = {.start = frame.getButton().start, .travel = frame.getTravel(), .motion = motion, .velocity = velocity, .began = frame.hasBegun(), .down = down, .touch = frame.isFingerLike()};
+    press = {.start = frame.getButton().start, .travel = travel, .motion = motion, .velocity = velocity, .began = began, .down = down, .touch = frame.isFingerLike()};
 }
 
 ScrollArbiter::Press ScrollArbiter::follow(HeldFinger& finger, math::Vec2 velocity) noexcept {
@@ -499,7 +504,7 @@ ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math
     return result;
 }
 
-bool ScrollArbiter::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room) {
+bool ScrollArbiter::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room, bool won) {
     const bool linked = dragArea != 0 && findLink(area) != nullptr;
     if (linked && area == dragArea) {
         dragBounds = bounds;
@@ -519,13 +524,29 @@ bool ScrollArbiter::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, boo
         return false;
     }
 
-    const float along = std::fabs(horizontal ? press.travel.x : press.travel.y);
-    const float across = std::fabs(horizontal ? press.travel.y : press.travel.x);
-    if (along >= getDragSlop() && along > across) {
-        dragOffers.push_back({.area = area, .size = size, .movable = true, .horizontal = horizontal, .room = room});
+    const bool travelled = isPastSlop(horizontal);
+    dragOffers.push_back({.area = area, .size = size, .movable = true, .horizontal = horizontal, .room = room, .travelled = travelled});
+    return won && press.began && travelled && takeLanding(area);
+}
+
+// The areas around the one that won have offered already, since they draw before it, and drew without their shares, so the area takes the finger only when it moves alone, and otherwise the next frame shares the travel among them.
+bool ScrollArbiter::takeLanding(ItemStack::Id area) {
+    dragArea = area;
+    linkDrag();
+    shareDrag();
+    const bool alone = std::ranges::all_of(std::next(links.begin()), links.end(), [](const Link& link) { return link.share == 0.0; });
+    if (!alone) {
+        dragArea = 0;
+        links.clear();
     }
 
-    return false;
+    return alone;
+}
+
+bool ScrollArbiter::isPastSlop(bool horizontal) const noexcept {
+    const float along = std::fabs(horizontal ? press.travel.x : press.travel.y);
+    const float across = std::fabs(horizontal ? press.travel.y : press.travel.x);
+    return along >= getDragSlop() && along > across;
 }
 
 // The surface joins as the area inside takes the drag, or in the next frame when that area caught the finger on content that glides.
@@ -534,7 +555,7 @@ bool ScrollArbiter::joinDrag(ItemStack::Id surface, const math::Rect2D& bounds, 
         return true;
     }
 
-    const bool follows = dragArea == 0 || (caught && horizontal == dragHorizontal);
+    const bool follows = dragArea == 0 || ((caught || press.began) && horizontal == dragHorizontal);
     if (follows && !itemDragged && press.down && bounds.contains(press.start)) {
         dragOffers.push_back({.area = surface, .size = bounds.width * bounds.height, .horizontal = horizontal, .room = room, .surface = true});
     }
@@ -550,7 +571,6 @@ void ScrollArbiter::catchDrag(ItemStack::Id area, const math::Rect2D& bounds, bo
     dragArea = area;
     dragBounds = bounds;
     dragOrigin = press.start + press.travel;
-    dragSlop = 0.0F;
     dragHorizontal = horizontal;
     dragGiven = 0.0;
     caught = true;
@@ -560,12 +580,7 @@ void ScrollArbiter::catchDrag(ItemStack::Id area, const math::Rect2D& bounds, bo
 
 float ScrollArbiter::getDragTravel(bool horizontal) const noexcept {
     const math::Vec2 travel = press.start + press.travel - dragOrigin;
-    const float along = horizontal ? travel.x : travel.y;
-    if (std::fabs(along) <= dragSlop) {
-        return 0.0F;
-    }
-
-    return along - std::copysign(dragSlop, along);
+    return horizontal ? travel.x : travel.y;
 }
 
 float ScrollArbiter::takeEdgeScroll(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, double position, double maximum, float edge) {

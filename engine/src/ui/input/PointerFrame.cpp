@@ -23,6 +23,11 @@ math::Vec2 PointerFrame::getTravel(input::MouseButton button) const noexcept {
     return *position - state.start;
 }
 
+math::Vec2 PointerFrame::getLatestTravel() const noexcept {
+    const Button& left = getButton();
+    return (left.down || left.lifted) && latest ? *latest - left.start : math::Vec2{};
+}
+
 bool PointerFrame::isDragging(input::MouseButton button, float distance) const noexcept {
     const Button& state = getButton(button);
     return state.down && state.travelSquared >= distance * distance;
@@ -50,17 +55,17 @@ void PointerFrame::apply(const Input& input) noexcept {
     const bool left = input.button == input::MouseButton::Left;
     switch (input.kind) {
     case Input::Kind::Position:
-        position = input.position;
-        if (timed && position && buttons[0].down) {
-            tracker.add(input.time, *position);
+        latest = input.position;
+        if (timed && latest && buttons[0].down) {
+            tracker.add(input.time, *latest);
         }
 
         break;
     case Input::Kind::Button:
         if (left && input.down && !buttons[0].down) {
             tracker.clear();
-            if (timed && position) {
-                tracker.add(input.time, *position);
+            if (timed && latest) {
+                tracker.add(input.time, *latest);
             }
         }
 
@@ -69,6 +74,7 @@ void PointerFrame::apply(const Input& input) noexcept {
         }
 
         if (input.down) {
+            buttons[static_cast<std::size_t>(input.button)].start = latest.value_or(lastPosition);
             buttons[static_cast<std::size_t>(input.button)].modifiers = input.modifiers;
             buttons[static_cast<std::size_t>(input.button)].cancelled = false;
         }
@@ -80,14 +86,14 @@ void PointerFrame::apply(const Input& input) noexcept {
 
         break;
     case Input::Kind::Handover: {
-        const math::Vec2 jump = position && input.position ? *input.position - *position : math::Vec2{};
-        position = input.position;
+        const math::Vec2 jump = latest && input.position ? *input.position - *latest : math::Vec2{};
+        latest = input.position;
         previous = previous ? std::optional(*previous + jump) : previous;
         buttons[0].start += jump;
         pendingHandover += jump;
         tracker.clear();
-        if (timed && position) {
-            tracker.add(input.time, *position);
+        if (timed && latest) {
+            tracker.add(input.time, *latest);
         }
 
         break;
@@ -100,7 +106,7 @@ void PointerFrame::apply(const Input& input) noexcept {
 
 // A press that the lost focus ends never lets go, so nothing that held it clicks.
 void PointerFrame::clear() noexcept {
-    position.reset();
+    latest.reset();
     for (Button& button : buttons) {
         cancel(button);
     }
@@ -115,6 +121,9 @@ void PointerFrame::cancel(Button& button) noexcept {
 void PointerFrame::advance(float seconds) noexcept {
     time += seconds;
     handover = std::exchange(pendingHandover, {});
+    const bool lands = buttons[0].down && buttons[0].heldSeconds < 0.0F && isFingerLike();
+    position = lands ? std::optional(buttons[0].start) : latest;
+    previous = lands ? position : previous;
     motion = position && previous ? *position - *previous : math::Vec2{};
     previous = position;
     if (position) {
@@ -135,7 +144,6 @@ void PointerFrame::advance(float seconds) noexcept {
         if (button.began) {
             button.clicks = counters[index].press(time, lastPosition, pressSeries.get(isFingerLike()));
             button.series = button.clicks;
-            button.start = lastPosition;
             button.travelSquared = 0.0F;
         } else if (button.down && position) {
             button.travelSquared = std::max(button.travelSquared, (*position - button.start).getLengthSquared());

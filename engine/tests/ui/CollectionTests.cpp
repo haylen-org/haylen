@@ -1230,7 +1230,7 @@ TEST_F(CollectionTest, PullsToRefreshInsideAPageThatIsAtItsStart) {
     EXPECT_NEAR(getBounds(*gui, "pageContent").y, top, 0.01F);
 }
 
-// The list takes a finger in the frame after it passes the slop and moves at once by everything the finger travelled past the slop, so it follows the finger one to one.
+// The list takes a finger in the frame that shows it past the slop and moves at once by everything the finger travelled past the slop, so it follows the finger one to one.
 TEST_F(CollectionTest, FollowsAFingerOneToOnePastTheSlop) {
     auto gui = mountCollection(kRows);
     Collection& list = gui->getCollection("list");
@@ -1243,8 +1243,7 @@ TEST_F(CollectionTest, FollowsAFingerOneToOnePastTheSlop) {
     for (int step = 1; step <= 40; ++step) {
         touch(platform::Event::Type::TouchMoved, 1, start - math::Vec2{0.0F, 5.0F * static_cast<float>(step)});
         frames();
-        const bool taken = 5.0F * static_cast<float>(step - 1) >= slop;
-        const double travelled = taken ? 5.0 * step - slop : 0.0;
+        const double travelled = std::max(0.0, 5.0 * step - slop);
         EXPECT_NEAR(list.getScrollOffset(), travelled, 0.01) << "step " << step;
     }
 

@@ -31,6 +31,9 @@ class PointerState final {
         bool tapped = false;
         bool cancelled = false;
         std::optional<GestureArena::Gesture> won{};
+
+        // Where the travel of a drag that the owner won counts from: the slop past the place where the pointer went down, toward where it went as the owner won it, so what the drag moves neither jumps by the slop nor stands still as the pointer turns back.
+        math::Vec2 origin{};
         bool rested = false;
         int clicks = 1;
         std::optional<float> swiped{};
@@ -68,6 +71,9 @@ class PointerState final {
 
     // Records that the owner won the arena of the pointer of its press with a gesture, and for a pinch the arenas of both fingers.
     void win(GestureArena::Gesture gesture) noexcept;
+
+    // Records where the travel of the drag of the press counts from.
+    void setDragOrigin(math::Vec2 origin) noexcept;
 
     // Records that the press of the owner ends as a swipe that took a time in seconds.
     void swipe(float seconds) noexcept;
@@ -108,6 +114,11 @@ class PointerState final {
     // Whether two fingers pinch the owner: both hold it and the owner won them with a pinch.
     [[nodiscard]] bool isPinched() const noexcept {
         return press && partner && press->isHeld() && partner->isHeld() && partner->won == GestureArena::Gesture::Pinch;
+    }
+
+    // Whether the owner scrolls along an axis with the finger that holds it, which the arena gave it.
+    [[nodiscard]] bool hasWonScroll(bool horizontal) const noexcept {
+        return press && press->isHeld() && press->won == (horizontal ? GestureArena::Gesture::ScrollHorizontal : GestureArena::Gesture::ScrollVertical);
     }
 
     // Whether a press holds the owner, and the press of a pointer while it does.
