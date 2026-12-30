@@ -76,6 +76,7 @@ class Device final : public gpu::Device {
 
         // Asks for swapchains of eight bits a channel in the color space of Display P3 for a device of standard range, where the loader and the surface offer them.
         bool displayP3 = false;
+        bool windowDepth = true;
 
         // What the owners that draw with the device ask of it, such as the XR runtime of the system.
         std::vector<std::shared_ptr<const DeviceRequest>> requests;

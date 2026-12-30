@@ -57,7 +57,7 @@ class Device final : public gpu::Device {
     // Requests the adapter and the device that the options ask for, which the browser hands over in a later turn of the event loop, and returns whether `create` can run now.
     [[nodiscard]] static bool prepare(const DeviceOptions& options);
 
-    Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended, bool wideGamut);
+    Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, const DeviceOptions& options);
     ~Device() override;
 
     [[nodiscard]] Language getLanguage() const noexcept override;

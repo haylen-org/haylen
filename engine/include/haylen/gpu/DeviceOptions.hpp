@@ -26,6 +26,9 @@ struct DeviceOptions {
     // Whether the swapchains of the device show the colors of Display P3, whose red and green reach further than those of sRGB, with the curve of sRGB. A swapchain of standard range then takes encoded colors of Display P3, and one of extended range already holds them as colors of sRGB below 0 and above 1. A device whose system shows no Display P3 makes swapchains of sRGB, as `Device::getGamut` tells.
     bool displayP3 = false;
 
+    // Whether the passes into the swapchains of the device carry a depth and a stencil, which a GPU of tiles pays for in every pass, also where no draw tests them. The player asks for them only for an app whose `window.depthStencil` of `haylen.json` is `true`. OpenGL draws into the window as the system made it, so there the option saves nothing.
+    bool windowDepth = true;
+
     // Whether the device draws the sessions of the XR device of the system. The WebGPU device asks it of the adapter of the browser, so a session of WebXR draws through the binding of WebXR and WebGPU, and on Windows, Linux and Android the OpenXR runtime of the system hands the device its request when the app turns on `xr.openXr`. The devices of Apple platforms draw every session that the runtime of their platform opens.
     bool xrCompatible = false;
 

@@ -26,10 +26,11 @@ class PipelineSource final {
         int views = 1;
     };
 
-    // The color format and the sample count of the swapchain, which a pipeline that draws into it takes.
+    // The color format and the sample count of the swapchain and whether its passes carry a depth and a stencil, which a pipeline that draws into it takes.
     struct Swapchain {
         DXGI_FORMAT color = DXGI_FORMAT_UNKNOWN;
         int samples = 1;
+        bool depth = true;
     };
 
     PipelineSource(const Device::PipelineDesc& desc, Program made, const Swapchain& swapchain);

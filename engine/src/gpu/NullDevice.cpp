@@ -1159,6 +1159,10 @@ void NullDevice::setDisplayP3(bool value) noexcept {
     displayP3 = value;
 }
 
+void NullDevice::setWindowDepth(bool value) noexcept {
+    features.windowDepth = value;
+}
+
 // The null device makes the swapchain of any range and any colors, since it shows nothing.
 Device::DynamicRange NullDevice::getDynamicRange() const {
     return {.extended = extendedRange};

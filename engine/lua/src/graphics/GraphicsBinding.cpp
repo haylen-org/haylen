@@ -521,6 +521,7 @@ int GraphicsBinding::capabilities(lua_State* L) {
     setField(L, "imageViews", device.imageViews);
     setField(L, "multisampledTextures", device.multisampledTextures);
     setField(L, "depthLayers", device.depthLayers);
+    setField(L, "windowDepth", device.windowDepth);
     setField(L, "colorlessFragmentDepth", device.colorlessFragmentDepth);
     setField(L, "depthReadsBesideComparisons", device.depthReadsBesideComparisons);
     setField(L, "largeComputePrograms", device.largeComputePrograms);

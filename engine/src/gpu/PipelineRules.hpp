@@ -42,7 +42,7 @@ class PipelineRules final {
 
     PipelineRules() = delete;
 
-    // Throws `ContractError` of the rule `Pipeline` for a compute program or a description that breaks the contract or reaches past the capabilities, and returns what a device keeps of it with the slots of its program.
+    // Throws `ContractError` of the rule `Pipeline` for a compute program or a description that breaks the contract or reaches past the capabilities, throws `std::invalid_argument` for a pipeline that tests the depth or the stencil of a window without them, and returns what a device keeps of it with the slots of its program.
     [[nodiscard]] static Description check(const Device::PipelineDesc& desc, const ProgramSlots::Description& program, const Device::Capabilities& capabilities);
 
     // Throws `ContractError` of the rule `Pipeline` for a program that is no compute program, and returns what a device keeps of a compute pipeline, the slots of its program.
@@ -56,7 +56,7 @@ class PipelineRules final {
 
   private:
     static void checkColorTargets(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities);
-    static void checkDepthStencil(const Device::PipelineDesc& desc);
+    static void checkDepthStencil(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities);
     static void checkVertexLayout(const Device::PipelineDesc& desc);
     static void checkSamples(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities);
 };

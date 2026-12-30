@@ -273,11 +273,13 @@ TEST_F(AppConfigTest, ReadsTheAdapterTheRangeAndTheColorSpaceOfTheWindow) {
     EXPECT_EQ(plain.window.dynamicRange, platform::Window::DynamicRange::Standard);
     EXPECT_EQ(plain.window.colorSpace, platform::Window::ColorSpace::Srgb);
 
-    const Json window{{"adapter", "lowPower"}, {"dynamicRange", "extended"}, {"colorSpace", "displayP3"}};
+    const Json window{{"adapter", "lowPower"}, {"dynamicRange", "extended"}, {"colorSpace", "displayP3"}, {"depthStencil", true}};
     const AppConfig config = AppConfig::fromJson(Json{{"window", window}});
     EXPECT_EQ(config.window.adapter, gpu::DeviceOptions::Adapter::LowPower);
     EXPECT_EQ(config.window.dynamicRange, platform::Window::DynamicRange::Extended);
     EXPECT_EQ(config.window.colorSpace, platform::Window::ColorSpace::DisplayP3);
+    EXPECT_FALSE(plain.window.depthStencil);
+    EXPECT_TRUE(config.window.depthStencil);
 
     const Json written = config.toJson().at("window");
     for (const auto& [key, value] : window.items()) {

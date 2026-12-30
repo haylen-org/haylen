@@ -47,14 +47,15 @@ std::uintptr_t Device::countedGeneration = 0;
 std::uint64_t Device::finishedFrames = 0;
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(Connection::take(), surface, options.extendedRange, options.displayP3);
+    return std::make_unique<Device>(Connection::take(), surface, options);
 }
 
 bool Device::prepare(const DeviceOptions& options) {
     return Connection::request(options) != Connection::Status::Pending;
 }
 
-Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, bool extended, bool wideGamut) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), extendedRange(extended), displayP3(wideGamut), swapchainFormat(extended ? PixelFormat::Rgba16Float : Swapchain::getPreferredFormat()), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
+Device::Device(std::unique_ptr<Connection> owned, const std::optional<Surface>& surface, const DeviceOptions& options) : connection(std::move(owned)), device(connection->getDevice()), queue(connection->getQueue()), capabilities(describeCapabilities(*connection)), extendedRange(options.extendedRange), displayP3(options.displayP3), swapchainFormat(options.extendedRange ? PixelFormat::Rgba16Float : Swapchain::getPreferredFormat()), uniformRing(device, WGPUBufferUsage_Uniform, connection->getLimits().minUniformBufferOffsetAlignment, "haylen-uniforms"), uploads(device, WGPUBufferUsage_CopySrc, kCopyAlignment, "haylen-uploads"), mipmaps(device, connection->getLimits().minUniformBufferOffsetAlignment) {
+    capabilities.windowDepth = options.windowDepth;
     if (connection->hasFeature(WGPUFeatureName_TimestampQuery)) {
         timer = std::make_unique<GpuTimer>(device);
     }
@@ -714,7 +715,7 @@ void Device::describePipeline(const PipelineDesc& desc, PipelineDescriptor& desc
     }
 
     const DepthStencil& tests = desc.depthStencil;
-    const std::optional<PixelFormat> depthFormat = desc.swapchain ? std::optional(Swapchain::kDepthFormat) : tests.format;
+    const std::optional<PixelFormat> depthFormat = desc.swapchain ? (capabilities.windowDepth ? std::optional(Swapchain::kDepthFormat) : std::nullopt) : tests.format;
     const bool triangles = desc.primitive == Primitive::Triangles || desc.primitive == Primitive::TriangleStrip;
     WGPUDepthStencilState& depthStencil = described.depthStencil;
     if (depthFormat) {
@@ -1507,12 +1508,12 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     descriptor.label = Conversions::toText(desc.label);
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &color;
-    descriptor.depthStencilAttachment = &depth;
+    descriptor.depthStencilAttachment = capabilities.windowDepth ? &depth : nullptr;
     descriptor.timestampWrites = timer ? timer->nextPass(desc.label, false) : nullptr;
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     passWidth = chain->getWidth();
     passHeight = chain->getHeight();
-    nativePass = {.colorFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(chain->getFormat())), .depthFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(Swapchain::kDepthFormat)), .samples = swapchainSamples};
+    nativePass = {.colorFormat = static_cast<std::uint32_t>(Conversions::toTextureFormat(chain->getFormat())), .depthFormat = static_cast<std::uint32_t>(capabilities.windowDepth ? Conversions::toTextureFormat(Swapchain::kDepthFormat) : WGPUTextureFormat_Undefined), .samples = swapchainSamples};
 }
 
 const ImageRules::Description* Device::findImage(Image image) const noexcept {
@@ -2136,7 +2137,7 @@ WGPURenderBundle Device::encodeBundle(const RecordedBundles::Bundle& recorded) {
     if (targets.swapchain) {
         colors[0] = Conversions::toTextureFormat(swapchainFormat);
         descriptor.colorFormatCount = 1;
-        descriptor.depthStencilFormat = Conversions::toTextureFormat(Swapchain::kDepthFormat);
+        descriptor.depthStencilFormat = capabilities.windowDepth ? Conversions::toTextureFormat(Swapchain::kDepthFormat) : WGPUTextureFormat_Undefined;
         descriptor.sampleCount = static_cast<std::uint32_t>(swapchainSamples);
     } else {
         for (std::size_t index = 0; index < targets.colorCount; ++index) {
@@ -2467,7 +2468,7 @@ void Device::detachSurface() {
 // A window that comes back with another sample count gives it to the swapchain pipelines and to the canvases beyond it, which draw through those pipelines.
 void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
-    swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, windowSamples.choose(surface.sampleCount, WindowSamples::getCounts(capabilities, swapchainFormat, Swapchain::kDepthFormat)), displayP3);
+    swapchain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, windowSamples.choose(surface.sampleCount, WindowSamples::getCounts(capabilities, swapchainFormat, Swapchain::kDepthFormat)), displayP3, capabilities.windowDepth);
     if (swapchain->getSampleCount() == swapchainSamples) {
         return;
     }
@@ -2485,7 +2486,7 @@ void Device::attachSurface(const Surface& surface) {
 // Another canvas draws through the swapchain pipelines, in the format that the browser prefers for every canvas and with the samples of the canvas of the window.
 int Device::addSurface(const Surface& surface) {
     rules.requireNoPass();
-    auto chain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, swapchainSamples, displayP3);
+    auto chain = std::make_unique<Swapchain>(connection->getInstance(), device, surface, swapchainFormat, swapchainSamples, displayP3, capabilities.windowDepth);
 
     const auto free = std::ranges::find_if(surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
     if (free != surfaces.end()) {

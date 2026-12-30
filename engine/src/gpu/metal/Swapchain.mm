@@ -8,7 +8,7 @@
 namespace haylen::gpu::metal {
 
 // The swapchain holds the room of its drawable and its two attachments in the retire queue for as long as it lives.
-Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory), extended(extendedRange && kExtendedLayers), wideGamut(displayP3) {
+Swapchain::Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3, bool depthStencil) : device(metal), retiredObjects(retired), recordingFrame(frame), sampleCount(samples), memoryless(tileMemory), keepsDepth(depthStencil), extended(extendedRange && kExtendedLayers), wideGamut(displayP3) {
     retired.hold(3).keep();
 }
 
@@ -148,18 +148,20 @@ void Swapchain::presentScheduled() {
 
 // The attachments of the old size may still be drawn by frames in flight, so they wait for them in the retire queue, while the new ones take rooms of their own.
 void Swapchain::makeAttachments(NSUInteger pixelWidth, NSUInteger pixelHeight) {
-    if (depth != nil && depth.width == pixelWidth && depth.height == pixelHeight) {
+    if (attachedWidth == pixelWidth && attachedHeight == pixelHeight) {
         return;
     }
 
     RetireQueue<id>::Hold rooms = retiredObjects.hold(2);
-    id<MTLTexture> madeDepth = makeAttachment(kDepthFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-depth");
+    id<MTLTexture> madeDepth = keepsDepth ? makeAttachment(kDepthFormat, sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-depth") : nil;
     id<MTLTexture> madeMultisample = sampleCount > 1 ? makeAttachment(getColorFormat(), sampleCount, pixelWidth, pixelHeight, @"haylen-swapchain-color") : nil;
 
     retiredObjects.retire(depth, recordingFrame);
     retiredObjects.retire(multisample, recordingFrame);
     depth = madeDepth;
     multisample = madeMultisample;
+    attachedWidth = pixelWidth;
+    attachedHeight = pixelHeight;
     rooms.keep();
 }
 

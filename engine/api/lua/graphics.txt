@@ -340,6 +340,8 @@ haylen.graphics function graphics.capabilities field subgroups
 haylen.graphics function graphics.capabilities field subgroups type boolean
 haylen.graphics function graphics.capabilities field uniformBufferAlignment
 haylen.graphics function graphics.capabilities field uniformBufferAlignment type integer
+haylen.graphics function graphics.capabilities field windowDepth
+haylen.graphics function graphics.capabilities field windowDepth type boolean
 haylen.graphics function graphics.captureScreenAsync
 haylen.graphics function graphics.captureScreenAsync argument 1 options
 haylen.graphics function graphics.captureScreenAsync option cancel

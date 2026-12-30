@@ -31,7 +31,7 @@ class Swapchain final {
 #endif
 
     // The objects that the swapchain lets go of wait in the retire queue of the device for the frame that the device records, which `frame` names.
-    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3);
+    Swapchain(id<MTLDevice> metal, RetireQueue<id>& retired, const std::uint64_t& frame, int samples, bool tileMemory, bool extendedRange, bool displayP3, bool depthStencil);
 
     // The frames in flight may still draw the drawable and the attachments, which then wait for them in the retire queue.
     ~Swapchain();
@@ -144,6 +144,11 @@ class Swapchain final {
     int height = 0;
     int sampleCount = 1;
     bool memoryless = false;
+
+    // Whether the passes carry a depth and a stencil, and the size in pixels of the attachments that they draw with.
+    bool keepsDepth = true;
+    NSUInteger attachedWidth = 0;
+    NSUInteger attachedHeight = 0;
     bool extended = false;
     bool wideGamut = false;
 };

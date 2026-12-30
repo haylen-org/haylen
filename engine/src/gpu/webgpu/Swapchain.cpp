@@ -33,7 +33,7 @@ EM_JS(int, haylen_js_shows_display_p3_canvas, (WGPUSurface surface), {
 
 namespace haylen::gpu::webgpu {
 
-Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples, bool displayP3) : device(owner), canvas(target.canvas), format(canvasFormat), sampleCount(samples), size(target.size), askedP3(displayP3) {
+Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& target, Device::PixelFormat canvasFormat, int samples, bool displayP3, bool depthStencil) : device(owner), canvas(target.canvas), format(canvasFormat), sampleCount(samples), size(target.size), askedP3(displayP3), keepsDepth(depthStencil) {
     if (target.kind != SurfaceKind::WebCanvas) {
         throw std::runtime_error("The WebGPU device draws only into the canvas of a page.");
     }
@@ -130,8 +130,10 @@ void Swapchain::configure() {
     extended = format == Device::PixelFormat::Rgba16Float && haylen_js_shows_extended_canvas(surface) == 1;
     shownP3 = askedP3 && format != Device::PixelFormat::Rgba16Float && haylen_js_shows_display_p3_canvas(surface) == 1;
 
-    depth = makeAttachment(Conversions::toTextureFormat(kDepthFormat), "haylen-swapchain-depth");
-    depthView = wgpuTextureCreateView(depth, nullptr);
+    if (keepsDepth) {
+        depth = makeAttachment(Conversions::toTextureFormat(kDepthFormat), "haylen-swapchain-depth");
+        depthView = wgpuTextureCreateView(depth, nullptr);
+    }
 
     if (sampleCount > 1) {
         multisampled = makeAttachment(Conversions::toTextureFormat(format), "haylen-swapchain-color");
@@ -148,7 +150,7 @@ bool Swapchain::acquire() {
         configure();
     }
 
-    if (depth == nullptr) {
+    if (configuredSize.width <= 0 || configuredSize.height <= 0) {
         return false;
     }
 

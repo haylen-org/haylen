@@ -51,6 +51,7 @@
                 "frameRate": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000, "description": "The frames per second that the app aims for. Without it the app plays every refresh of the display."},
                 "framePacing": {"type": "boolean", "description": "Whether the frames that Vulkan draws into an Android window aim at the refreshes of the display through the Android Frame Pacing library, true by default."},
                 "sampleCount": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel of the window."},
+                "depthStencil": {"type": "boolean", "description": "Whether the window carries a depth and a stencil, for a plugin that draws with depth straight into the window, false by default."},
                 "decorated": {"type": "boolean"},
                 "transparent": {"type": "boolean"},
                 "alwaysOnTop": {"type": "boolean"},

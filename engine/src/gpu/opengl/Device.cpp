@@ -91,6 +91,7 @@ Device::Device(Api flavour, const Surface& surface, const DeviceOptions& options
     frameBuffers = std::make_unique<HardwareBuffers>(*context);
     applyDriverIssues();
     readCapabilities();
+    capabilities.windowDepth = options.windowDepth;
     surfaceSamples = windowSamples.choose(surface.sampleCount, WindowSamples::getCounts(capabilities, PixelFormat::Rgba8, PixelFormat::Depth24Stencil8));
     scaleDrawable(surfaceScaled, surfaceSize);
     gl.genVertexArrays(1, &uploadVertexArray);

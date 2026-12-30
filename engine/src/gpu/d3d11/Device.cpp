@@ -61,6 +61,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *device.Get());
     capture = FrameCapture(renderdoc::Capturer::find(device.Get()), renderdoc::Capturer::kMissing);
     readCapabilities();
+    capabilities.windowDepth = options.windowDepth;
     compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation, options.pipelineCache, Api::Direct3D11);
     uniforms = std::make_unique<UploadRing>(*device.Get(), kUniformRingSize, D3D11_BIND_CONSTANT_BUFFER, kUniformAlignment, "haylen-uniform-ring");
 
@@ -1359,6 +1360,10 @@ void Device::makeSwapchainTargets(SurfaceChain& chain) {
         setName(*chain.multisampleColor.Get(), "haylen-swapchain-color");
     }
 
+    if (!capabilities.windowDepth) {
+        return;
+    }
+
     desc.Format = Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
     desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     ComPtr<ID3D11Texture2D> depth;
@@ -1518,10 +1523,14 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     if (desc.load == Load::Clear) {
         const std::array<float, 4> clear{desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a};
         context->ClearRenderTargetView(pass.colors[0], clear.data());
-        context->ClearDepthStencilView(pass.depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, desc.clearDepth, desc.clearStencil);
+        if (pass.depthStencil != nullptr) {
+            context->ClearDepthStencilView(pass.depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, desc.clearDepth, desc.clearStencil);
+        }
     } else if (desc.load == Load::DontCare) {
         context->DiscardView(pass.colors[0]);
-        context->DiscardView(pass.depthStencil);
+        if (pass.depthStencil != nullptr) {
+            context->DiscardView(pass.depthStencil);
+        }
     }
 
     pass.width = chain.swapchain->getSize().width;

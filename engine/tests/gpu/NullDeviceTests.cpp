@@ -128,6 +128,30 @@ TEST_F(NullDeviceTest, RunsOutOfRoomLikeARealDevice) {
     EXPECT_NO_THROW(static_cast<void>(device.makePipeline({.program = program, .colors = colors, .label = "empty"})));
 }
 
+// The window of an app carries a depth and a stencil only where the app asks for them, and a pipeline that tests them in a window without them says what to set.
+TEST_F(NullDeviceTest, RefusesToTestTheDepthOfAWindowWithoutOne) {
+    NullDevice device;
+    const Device::Program program = device.makeProgram({.label = "empty"});
+    const std::array<Device::ColorTarget, 1> colors{};
+    const Device::DepthStencil depth{.format = Device::PixelFormat::Depth24Stencil8, .depthCompare = Device::CompareFunction::Less, .depthWrite = true};
+    const Device::DepthStencil stencil{.format = Device::PixelFormat::Depth24Stencil8, .stencilEnabled = true};
+    for (const Device::DepthStencil& tests : {depth, stencil}) {
+        const Device::PipelineDesc desc{.program = program, .colors = colors, .depthStencil = tests, .swapchain = true, .label = "plane"};
+        device.setWindowDepth(true);
+        EXPECT_NO_THROW(static_cast<void>(device.makePipeline(desc)));
+        device.setWindowDepth(false);
+        try {
+            static_cast<void>(device.makePipeline(desc));
+            ADD_FAILURE() << "The pipeline tests a depth that the window lacks.";
+        } catch (const std::invalid_argument& error) {
+            EXPECT_STREQ(error.what(), "The pipeline \"plane\" tests the depth or the stencil of the window, which carries none. Set \"window.depthStencil\" to \"true\" in \"haylen.json\", or draw into a render target with a depth of its own.");
+        }
+    }
+
+    EXPECT_NO_THROW(static_cast<void>(device.makePipeline({.program = program, .colors = colors, .swapchain = true, .label = "flat"})));
+    EXPECT_NO_THROW(static_cast<void>(device.makePipeline({.program = program, .colors = colors, .depthStencil = depth, .label = "offscreen"})));
+}
+
 // A device without independent blending applies the blend and the write mask of the first color to every color, so the engine never asks it for different ones, and a device with it takes them.
 TEST_F(NullDeviceTest, RejectsPipelinesWhoseColorsBlendApartWithoutIndependentBlending) {
     NullDevice device;

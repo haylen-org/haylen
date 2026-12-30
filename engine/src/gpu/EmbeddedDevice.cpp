@@ -9,10 +9,11 @@ namespace haylen::gpu {
 
 EmbeddedDevice::EmbeddedDevice(Device& device, Census& objects) : host(&device), census(objects), features(getFeatures(device)), depthFormat(getDepthFormat(device)) {}
 
-// The passes of the device are those of the app around the embedded one too, so that app alone measures them.
+// The passes of the device are those of the app around the embedded one too, so that app alone measures them, while the swapchain of the embedded one is images of its own, which carry a depth whatever the window of the host does.
 Device::Capabilities EmbeddedDevice::getFeatures(const Device& device) {
     Capabilities capabilities = device.getCapabilities();
     capabilities.passTiming = false;
+    capabilities.windowDepth = true;
     return capabilities;
 }
 

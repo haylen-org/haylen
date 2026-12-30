@@ -85,6 +85,7 @@ Device::Device(ComPtr<IDXGIFactory6> dxgiFactory, ComPtr<IDXGIAdapter1> card, co
     extendedRange = extendedRangeAsked && direct3d::Swapchain::canShowExtendedRange(*factory.Get(), *queue.Get());
     captureFrames();
     readCapabilities();
+    capabilities.windowDepth = options.windowDepth;
     readShaderModel();
     compiler = std::make_unique<direct3d::ShaderCompiler>(options.validation, options.pipelineCache, Api::Direct3D12);
     library = std::make_unique<PipelineLibrary>(*device.Get(), *adapter.Get(), options.pipelineCache);
@@ -1187,7 +1188,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) try {
         record.strides[index] = static_cast<UINT>(desc.buffers[index].stride);
     }
 
-    const auto source = std::make_shared<PipelineSource>(desc, PipelineSource::Program{.key = program.key, .signature = program.layout.signature, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode, .views = program.slots.views}, PipelineSource::Swapchain{.color = swapchainColor, .samples = pipelineSampleCount});
+    const auto source = std::make_shared<PipelineSource>(desc, PipelineSource::Program{.key = program.key, .signature = program.layout.signature, .vertexCode = program.vertexCode, .fragmentCode = program.fragmentCode, .views = program.slots.views}, PipelineSource::Swapchain{.color = swapchainColor, .samples = pipelineSampleCount, .depth = capabilities.windowDepth});
     if (desc.swapchain) {
         record.source = source;
     }
@@ -1824,6 +1825,10 @@ void Device::makeSwapchainTargets(SurfaceChain& chain) {
         chain.multisampleColor->SetName(L"haylen-swapchain-color");
     }
 
+    if (!capabilities.windowDepth) {
+        return;
+    }
+
     desc.Format = Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
     desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL | D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE;
     HResult::check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_DEPTH_WRITE, nullptr, IID_PPV_ARGS(chain.depth.GetAddressOf())), "create the depth and stencil of the swapchain");
@@ -1928,14 +1933,14 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     depth.cpuDescriptor = chain.depthView;
     depth.DepthBeginningAccess.Type = begin;
     depth.StencilBeginningAccess.Type = begin;
-    const DXGI_FORMAT depthFormat = Formats::getDepthFormat(Formats::kSwapchainDepthFormat);
+    const DXGI_FORMAT depthFormat = capabilities.windowDepth ? Formats::getDepthFormat(Formats::kSwapchainDepthFormat) : DXGI_FORMAT_UNKNOWN;
     depth.DepthBeginningAccess.Clear.ClearValue = {.Format = depthFormat, .DepthStencil = {.Depth = desc.clearDepth, .Stencil = desc.clearStencil}};
     depth.StencilBeginningAccess.Clear.ClearValue = depth.DepthBeginningAccess.Clear.ClearValue;
     depth.DepthEndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
     depth.StencilEndingAccess.Type = D3D12_RENDER_PASS_ENDING_ACCESS_TYPE_PRESERVE;
 
     timer->beginPass(*commands.Get(), frameIndex, desc.label, false);
-    commands->BeginRenderPass(1, &color, &depth, D3D12_RENDER_PASS_FLAG_NONE);
+    commands->BeginRenderPass(1, &color, capabilities.windowDepth ? &depth : nullptr, D3D12_RENDER_PASS_FLAG_NONE);
     pass.width = chain.swapchain->getSize().width;
     pass.height = chain.swapchain->getSize().height;
     pass.native = {.target = color.cpuDescriptor.ptr, .colorFormat = static_cast<std::uint32_t>(swapchainColor), .depthFormat = static_cast<std::uint32_t>(depthFormat), .samples = pipelineSampleCount};

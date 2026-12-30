@@ -331,9 +331,10 @@ class NullDevice final : public Device {
     [[nodiscard]] DynamicRange getDynamicRange() const override;
     [[nodiscard]] Gamut getGamut() const override;
 
-    // Takes the range of `DeviceOptions::extendedRange` and the colors of `DeviceOptions::displayP3` that the factory of the device read, which any null device makes.
+    // Takes the range of `DeviceOptions::extendedRange` the colors of `DeviceOptions::displayP3` and the depth of `DeviceOptions::windowDepth` that the factory of the device read, which any null device makes.
     void setExtendedRange(bool value) noexcept;
     void setDisplayP3(bool value) noexcept;
+    void setWindowDepth(bool value) noexcept;
     void beginCapture(const std::filesystem::path& path) override;
     [[nodiscard]] std::filesystem::path endCapture() override;
 

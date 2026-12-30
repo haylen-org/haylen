@@ -442,6 +442,8 @@ haylen.json window.colorSpace value "displayP3"
 haylen.json window.colorSpace value "srgb"
 haylen.json window.decorated
 haylen.json window.decorated type boolean
+haylen.json window.depthStencil
+haylen.json window.depthStencil type boolean
 haylen.json window.dynamicRange
 haylen.json window.dynamicRange value "extended"
 haylen.json window.dynamicRange value "standard"

@@ -20,7 +20,7 @@ namespace haylen::gpu::vulkan {
 
 class Context;
 
-// The swapchain of the surface of a window, with the multisampled color image that resolves into its images when the window draws with several samples and the depth and stencil image of its passes. Those two images last while swapchain passes that keep them follow one another, and no pass stores them, so they live in memory that tile GPUs never allocate. A drawable smaller than the images that the surface takes, as when the app caps its pixel density on a window whose surface fixes their size, draws into an image of its own for each image of the swapchain, which the frame scales into the image of the swapchain before it presents it.
+// The swapchain of the surface of a window, with the multisampled color image that resolves into its images when the window draws with several samples and the depth and stencil image of its passes on a device whose window carries one. Those two images last while swapchain passes that keep them follow one another, and no pass stores them, so they live in memory that tile GPUs never allocate. A drawable smaller than the images that the surface takes, as when the app caps its pixel density on a window whose surface fixes their size, draws into an image of its own for each image of the swapchain, which the frame scales into the image of the swapchain before it presents it.
 class Swapchain final {
   public:
     static constexpr std::uint64_t kAcquireTimeout = 1'000'000'000;
@@ -42,8 +42,8 @@ class Swapchain final {
     Swapchain(const Swapchain&) = delete;
     Swapchain& operator=(const Swapchain&) = delete;
 
-    // Joins the device that draws into the surface, whose queue must present to it, with a semaphore of acquired images for each of its frames in flight, in the color format that the other swapchains of the device take where the surface offers it, or `VK_FORMAT_UNDEFINED` for the first swapchain, and in the color space that the device asks for where the surface offers it. Throws `std::runtime_error` when the queue cannot present to the surface.
-    void attach(const Context& owner, std::size_t frames, VkFormat drawn, VkColorSpaceKHR space);
+    // Joins the device that draws into the surface, whose queue must present to it, with a semaphore of acquired images for each of its frames in flight, in the color format that the other swapchains of the device take where the surface offers it, or `VK_FORMAT_UNDEFINED` for the first swapchain, in the color space that the device asks for where the surface offers it, and with the depth and stencil of a format, or none for `VK_FORMAT_UNDEFINED`. Throws `std::runtime_error` when the queue cannot present to the surface.
+    void attach(const Context& owner, std::size_t frames, VkFormat drawn, VkColorSpaceKHR space, VkFormat depthStencil);
 
     [[nodiscard]] VkSurfaceKHR getSurface() const noexcept {
         return surface;
@@ -219,7 +219,7 @@ class Swapchain final {
     VkSwapchainKHR handle = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_B8G8R8A8_UNORM;
     VkColorSpaceKHR colorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
-    VkFormat depthFormat = VK_FORMAT_D24_UNORM_S8_UINT;
+    VkFormat depthFormat = VK_FORMAT_UNDEFINED;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
     VkExtent2D extent{};
     VkExtent2D presentedExtent{};

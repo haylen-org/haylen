@@ -39,7 +39,7 @@
 namespace haylen::gpu::vulkan {
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surface, const DeviceOptions& options) {
-    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3, .requests = options.requests, .pipelineCache = options.pipelineCache});
+    return std::make_unique<Device>(surface, Settings{.validation = options.validation, .adapter = options.adapter, .extendedRange = options.extendedRange, .displayP3 = options.displayP3, .windowDepth = options.windowDepth, .requests = options.requests, .pipelineCache = options.pipelineCache});
 }
 
 Device::Device(const std::optional<Surface>& surface, const Settings& settings) : requests(settings.requests), instance(std::make_unique<Instance>(Instance::Options{.validation = settings.validation, .window = surface ? std::optional(surface->kind) : std::nullopt, .windowExtensions = settings.windowExtensions}, requests)), chains(makeChains(*instance, surface)), context(std::make_unique<Context>(*instance, chains.front()->swapchain ? chains.front()->swapchain->getSurface() : VK_NULL_HANDLE, settings.adapter, requests)), conversions(*context), layouts(*context), descriptors(*context, releases), renderPasses(*context, releases), stagingMemory(*context, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, "haylen-staging"), uniformMemory(*context, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, "haylen-uniforms"), staging(stagingMemory, kStagingChunkSize, kFramesInFlight), uniforms(uniformMemory, kUniformChunkSize, kFramesInFlight), readbacks(*context), prepared(std::make_shared<PreparedModules>(*context)), vk(context->getFunctions()), dynamicRendering(settings.dynamicRendering && context->hasDynamicRendering()) {
@@ -64,14 +64,15 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
         fillCapabilities();
         adapter = HardwareBuffers::getAdapter(*context);
         readDriverIssues();
-        swapchainTarget.depth = context->getDepthStencilFormat();
+        capabilities.windowDepth = settings.windowDepth;
+        swapchainTarget.depth = settings.windowDepth ? context->getDepthStencilFormat() : VK_FORMAT_UNDEFINED;
         extendedRange = settings.extendedRange;
         displayP3 = settings.displayP3;
         colorSpace = chooseColorSpace();
 
         if (surface) {
             SurfaceChain& window = *chains.front();
-            window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace);
+            window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace, swapchainTarget.depth);
             window.settings = {.size = surface->size, .sampleCount = chooseSamples(surface->sampleCount), .vsync = surface->vsync, .transparent = surface->transparent, .holdsImages = surface->kind == SurfaceKind::Android, .pacing = surface->pacing};
             window.window = *surface;
             window.dirty = !window.swapchain->configure(window.settings);
@@ -1152,7 +1153,7 @@ void Device::attachSurface(const Surface& surface) {
     rules.requireNoPass();
     detachSurface();
     auto made = std::make_unique<Swapchain>(instance->getHandle(), instance->createSurface(surface));
-    made->attach(*context, frames.size(), getDrawnFormat(), colorSpace);
+    made->attach(*context, frames.size(), getDrawnFormat(), colorSpace, swapchainTarget.depth);
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
     window.settings = {.size = surface.size, .sampleCount = chooseSamples(surface.sampleCount), .vsync = surface.vsync, .transparent = surface.transparent, .holdsImages = surface.kind == SurfaceKind::Android, .pacing = surface.pacing};
@@ -1168,7 +1169,7 @@ int Device::addSurface(const Surface& surface) {
     const VkFormat drawn = getDrawnFormat();
     auto chain = std::make_unique<SurfaceChain>();
     chain->swapchain = std::make_unique<Swapchain>(instance->getHandle(), instance->createSurface(surface));
-    chain->swapchain->attach(*context, frames.size(), drawn, colorSpace);
+    chain->swapchain->attach(*context, frames.size(), drawn, colorSpace, swapchainTarget.depth);
 
     if (drawn != VK_FORMAT_UNDEFINED && chain->swapchain->getFormat() != drawn) {
         throw std::runtime_error("The surface takes another color format than the other surfaces of the app, whose pipelines the Vulkan device draws every surface with.");
@@ -2725,13 +2726,17 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getColorImage(), colorRange, colorLayout, VK_IMAGE_LAYOUT_UNDEFINED, colorLayout));
     }
 
-    imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getDepthImage(), {.aspectMask = Conversions::getAspects(swapchain.getDepthFormat()), .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}, depthLayout, VK_IMAGE_LAYOUT_UNDEFINED, depthLayout));
-    const VkPipelineStageFlags stages = ImageLayouts::getStages(colorLayout) | ImageLayouts::getStages(depthLayout);
+    const bool depth = swapchain.getDepthFormat() != VK_FORMAT_UNDEFINED;
+    if (depth) {
+        imageBarriers.push_back(ImageLayouts::makeBarrier(swapchain.getDepthImage(), {.aspectMask = Conversions::getAspects(swapchain.getDepthFormat()), .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1}, depthLayout, VK_IMAGE_LAYOUT_UNDEFINED, depthLayout));
+    }
+
+    const VkPipelineStageFlags stages = ImageLayouts::getStages(colorLayout) | (depth ? ImageLayouts::getStages(depthLayout) : 0U);
     vk.vkCmdPipelineBarrier(commands, stages, stages, 0, 0, nullptr, 0, nullptr, static_cast<std::uint32_t>(imageBarriers.size()), imageBarriers.data());
     chain.drawn = true;
     renderingSurface = desc.surface;
 
-    PassTarget target{.colorCount = 1, .hasDepth = true, .extent = swapchain.getExtent()};
+    PassTarget target{.colorCount = 1, .hasDepth = depth, .extent = swapchain.getExtent()};
     AttachmentTarget& color = target.colors[0];
     color = {.view = multisampled ? swapchain.getColorView() : chain.getView(), .format = swapchain.getFormat(), .samples = swapchain.getSamples(), .load = load, .store = multisampled ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE};
     color.clear.color = {{desc.clear.r, desc.clear.g, desc.clear.b, desc.clear.a}};
@@ -2741,8 +2746,11 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
         color.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
     }
 
-    target.depth = {.view = swapchain.getDepthView(), .format = swapchain.getDepthFormat(), .samples = swapchain.getSamples(), .load = load, .store = VK_ATTACHMENT_STORE_OP_DONT_CARE, .stencilLoad = load, .stencilStore = VK_ATTACHMENT_STORE_OP_DONT_CARE};
-    target.depth.clear.depthStencil = {.depth = desc.clearDepth, .stencil = desc.clearStencil};
+    if (depth) {
+        target.depth = {.view = swapchain.getDepthView(), .format = swapchain.getDepthFormat(), .samples = swapchain.getSamples(), .load = load, .store = VK_ATTACHMENT_STORE_OP_DONT_CARE, .stencilLoad = load, .stencilStore = VK_ATTACHMENT_STORE_OP_DONT_CARE};
+        target.depth.clear.depthStencil = {.depth = desc.clearDepth, .stencil = desc.clearStencil};
+    }
+
     beginRendering(target, desc.label);
 }
 

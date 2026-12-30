@@ -346,6 +346,9 @@ class Device {
         // Whether a pass draws depth into a layer after the first of a depth stencil image of an array, a cube or a cube array, which a driver of the table of driver issues lacks.
         bool depthLayers = false;
 
+        // Whether the swapchain passes carry a depth and a stencil, as `DeviceOptions::windowDepth` asks. Without them a pipeline of the swapchain tests neither, and a draw that needs a depth draws into an image with a depth of its own.
+        bool windowDepth = true;
+
         // Whether a draw whose pipeline writes no color keeps the depth that its fragment stage writes, which a driver of the table of driver issues lacks.
         bool colorlessFragmentDepth = true;
 
@@ -793,7 +796,7 @@ class Device {
         DepthResolve resolveMode = DepthResolve::SampleZero;
     };
 
-    // A pass draws into the swapchain of a surface when it names no attachment, the window for the surface 0 or a surface that `addSurface` made, clearing its color, depth and stencil as its loads say. The swapchain passes of a frame into one surface follow one another, since a device may present a surface once a pass into another surface leaves it. A swapchain pass that keeps the contents keeps the depth, the stencil and the multisampled color only when it directly follows the swapchain pass of the same surface whose contents it keeps, with no debug group pushed or popped and no write into a dynamic buffer or copy of buffers between them. After an offscreen pass, a debug group, such a write or a copy between them, a window of one sample keeps its color alone, and a multisampled window keeps no color, so a renderer of a multisampled window draws the offscreen passes of a frame before its swapchain passes. An offscreen pass of `kMultiviewViews` views draws each draw into the layer of every attachment and the layer after it, one for each view, so its attachments are layers of arrays, cubes or cube arrays of one sample without resolves, and only the pipelines of programs of as many views draw in it.
+    // A pass draws into the swapchain of a surface when it names no attachment, the window for the surface 0 or a surface that `addSurface` made, clearing its color, and the depth and the stencil of a device with `Capabilities::windowDepth`, as its loads say. The swapchain passes of a frame into one surface follow one another, since a device may present a surface once a pass into another surface leaves it. A swapchain pass that keeps the contents keeps the depth, the stencil and the multisampled color only when it directly follows the swapchain pass of the same surface whose contents it keeps, with no debug group pushed or popped and no write into a dynamic buffer or copy of buffers between them. After an offscreen pass, a debug group, such a write or a copy between them, a window of one sample keeps its color alone, and a multisampled window keeps no color, so a renderer of a multisampled window draws the offscreen passes of a frame before its swapchain passes. An offscreen pass of `kMultiviewViews` views draws each draw into the layer of every attachment and the layer after it, one for each view, so its attachments are layers of arrays, cubes or cube arrays of one sample without resolves, and only the pipelines of programs of as many views draw in it.
     struct PassDesc {
         std::span<const ColorAttachment> colors{};
         std::optional<DepthStencilAttachment> depthStencil{};

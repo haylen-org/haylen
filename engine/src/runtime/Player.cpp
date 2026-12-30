@@ -267,7 +267,7 @@ bool Player::openGpuDevice() {
     const core::AppConfig::Window& opening = getOpeningConfig().window;
     const std::vector<std::string>& removed = getOpeningConfig().engine.remove;
     const bool xr = std::ranges::find(removed, std::string_view("haylen.xr")) == removed.end();
-    const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3, .xrCompatible = xr, .pipelineCache = findPipelineCache(getOpeningConfig())};
+    const gpu::DeviceOptions options{.validation = validation, .adapter = opening.adapter, .extendedRange = opening.dynamicRange == Window::DynamicRange::Extended, .displayP3 = opening.colorSpace == Window::ColorSpace::DisplayP3, .windowDepth = opening.depthStencil, .xrCompatible = xr, .pipelineCache = findPipelineCache(getOpeningConfig())};
     runtime.openedDevice = runtime.graphics->open(runtime.window, options, std::chrono::steady_clock::now());
     return runtime.openedDevice != nullptr;
 }

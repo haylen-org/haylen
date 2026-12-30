@@ -72,6 +72,9 @@ struct AppConfig {
         // Whether the frames that Vulkan draws into an Android window aim at the refreshes of the display through the Android Frame Pacing library. Without it each frame shows as soon as it is ready.
         bool framePacing = true;
         int sampleCount = 1;
+
+        // Whether the window carries a depth and a stencil, for a plugin that draws with depth straight into the window. The renderers of the engine need none.
+        bool depthStencil = false;
         bool decorated = true;
         bool transparent = false;
         bool alwaysOnTop = false;

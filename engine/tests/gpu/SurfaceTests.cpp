@@ -265,6 +265,48 @@ TEST_P(GpuSurfaceTest, ReadsTheInputOfAFrameBehindOneFrameAtMost) {
     EXPECT_FALSE(device().isLost());
 }
 
+// The surfaces of a device whose window carries no depth and no stencil, as the player makes it for an app that asks for none.
+class GpuFlatSurfaceTest : public GpuSurfaceTest {
+  protected:
+    [[nodiscard]] std::unique_ptr<gpu::Device> startDevice(std::unique_ptr<test::OffscreenSurface>& surface) override {
+        DeviceOptions options = getDeviceOptions();
+        options.windowDepth = false;
+        return makeDevice(GetParam(), surface, options);
+    }
+};
+
+// The pipelines and the passes of the window agree without a depth, in the window, beyond it and after a resize, with the validation of the API watching, and a pass into an image of its own keeps its depth.
+TEST_P(GpuFlatSurfaceTest, DrawsIntoSurfacesWithoutADepth) {
+    ASSERT_FALSE(capabilities().windowDepth);
+    drawInto(0, math::Color::white());
+    device().commit();
+    int number = 0;
+    if (const std::optional<std::string> missing = addSurface(first->getSurface(), number)) {
+        GTEST_SKIP() << *missing;
+    }
+
+    device().commit();
+    device().resizeSurface(number, {.width = 24, .height = 24, .windowWidth = 24, .windowHeight = 24});
+    drawInto(number, math::Color::white());
+    drawInto(0, math::Color::black());
+    device().commit();
+
+    const Device::Image target = makeTarget(8, 8);
+    const Device::Image depth = makeImage({.width = 8, .height = 8, .format = Device::PixelFormat::Depth24Stencil8, .kind = Device::ImageKind::DepthStencil, .label = "haylen-test-depth"});
+    const std::array<Device::ColorTarget, 1> formats{};
+    const Device::Pipeline tested = makePlanePipeline(formats, {.format = Device::PixelFormat::Depth24Stencil8, .depthCompare = Device::CompareFunction::Less, .depthWrite = true});
+    const std::array<Device::ColorAttachment, 1> colors{{{.image = target, .clear = math::Color::black()}}};
+    device().beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = depth}});
+    device().applyPipeline(tested);
+    drawPlane({0.0F, 1.0F, 0.0F, 1.0F}, 0.25F);
+    drawPlane({1.0F, 0.0F, 0.0F, 1.0F}, 0.75F);
+    device().endPass();
+    device().commit();
+    EXPECT_TRUE(isNear(read(target, 8, 8).at(4, 4), {0.0F, 1.0F, 0.0F, 1.0F}));
+}
+
+INSTANTIATE_TEST_SUITE_P(Devices, GpuFlatSurfaceTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
+GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuFlatSurfaceTest);
 INSTANTIATE_TEST_SUITE_P(Devices, GpuSurfaceTest, ::testing::ValuesIn(test::GpuFixture::getTestedApis()), test::GpuFixture::nameApi);
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(GpuSurfaceTest);
 

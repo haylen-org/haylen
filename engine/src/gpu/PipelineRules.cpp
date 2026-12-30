@@ -1,5 +1,8 @@
 #include "gpu/PipelineRules.hpp"
 
+#include <format>
+#include <stdexcept>
+
 #include "gpu/ImageInfo.hpp"
 #include "haylen/gpu/ContractError.hpp"
 
@@ -11,7 +14,7 @@ PipelineRules::Description PipelineRules::check(const Device::PipelineDesc& desc
     }
 
     checkColorTargets(desc, capabilities);
-    checkDepthStencil(desc);
+    checkDepthStencil(desc, capabilities);
     checkVertexLayout(desc);
     checkSamples(desc, capabilities);
     if (desc.swapchain && desc.compileQueue != nullptr) {
@@ -114,14 +117,19 @@ void PipelineRules::checkColorTargets(const Device::PipelineDesc& desc, const De
     }
 }
 
-void PipelineRules::checkDepthStencil(const Device::PipelineDesc& desc) {
+void PipelineRules::checkDepthStencil(const Device::PipelineDesc& desc, const Device::Capabilities& capabilities) {
     const Device::DepthStencil& state = desc.depthStencil;
+    const bool tests = state.depthWrite || state.depthCompare != Device::CompareFunction::Always || state.stencilEnabled;
     if (state.format && !ImageInfo::isDepth(*state.format)) {
         throw ContractError(ContractError::Rule::Pipeline);
     }
 
-    if (!state.format && (state.depthWrite || state.depthCompare != Device::CompareFunction::Always || state.stencilEnabled)) {
+    if (!state.format && tests) {
         throw ContractError(ContractError::Rule::Pipeline);
+    }
+
+    if (desc.swapchain && tests && !capabilities.windowDepth) {
+        throw std::invalid_argument(std::format("The pipeline \"{}\" tests the depth or the stencil of the window, which carries none. Set \"window.depthStencil\" to \"true\" in \"haylen.json\", or draw into a render target with a depth of its own.", desc.label));
     }
 
     if (state.stencilEnabled && state.format && !ImageInfo::hasStencil(*state.format)) {

@@ -88,7 +88,7 @@ TEST_F(SwapchainTest, NamesTheColorSpaceOfItsPixels) {
     };
     for (const Case& shown : {Case{false, false, kCGColorSpaceSRGB}, Case{false, true, kCGColorSpaceDisplayP3}, Case{true, false, Swapchain::kExtendedLayers ? kCGColorSpaceExtendedSRGB : kCGColorSpaceSRGB}}) {
         CAMetalLayer* window = [CAMetalLayer layer];
-        Swapchain windowSwapchain(device, retired, frame, 1, false, shown.extendedRange, shown.displayP3);
+        Swapchain windowSwapchain(device, retired, frame, 1, false, shown.extendedRange, shown.displayP3, true);
         windowSwapchain.attach({.kind = SurfaceKind::MetalLayer, .layer = (__bridge void*)window, .size = {.width = 8, .height = 8, .windowWidth = 8, .windowHeight = 8}});
         ASSERT_NE(window.colorspace, nullptr);
         NSString* name = CFBridgingRelease(CGColorSpaceCopyName(window.colorspace));

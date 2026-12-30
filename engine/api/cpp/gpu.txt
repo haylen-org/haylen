@@ -255,6 +255,8 @@ haylen::gpu::Device::Capabilities::shadingRateTile field int default 0
 haylen::gpu::Device::Capabilities::subgroups field bool
 haylen::gpu::Device::Capabilities::subgroups field bool default false
 haylen::gpu::Device::Capabilities::takesSamples(PixelFormat, int) -> bool const
+haylen::gpu::Device::Capabilities::windowDepth field bool
+haylen::gpu::Device::Capabilities::windowDepth field bool default true
 haylen::gpu::Device::CaptureSupport class
 haylen::gpu::Device::CaptureSupport::missing field std::string
 haylen::gpu::Device::CaptureSupport::missing field std::string default { }
@@ -1120,6 +1122,8 @@ haylen::gpu::DeviceOptions::requests field std::vector<std::shared_ptr<const Dev
 haylen::gpu::DeviceOptions::requests field std::vector<std::shared_ptr<const DeviceRequest>> default { }
 haylen::gpu::DeviceOptions::validation field bool
 haylen::gpu::DeviceOptions::validation field bool default false
+haylen::gpu::DeviceOptions::windowDepth field bool
+haylen::gpu::DeviceOptions::windowDepth field bool default true
 haylen::gpu::DeviceOptions::xrCompatible field bool
 haylen::gpu::DeviceOptions::xrCompatible field bool default false
 haylen::gpu::DeviceRequest class

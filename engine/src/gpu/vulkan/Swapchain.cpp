@@ -14,13 +14,13 @@
 
 namespace haylen::gpu::vulkan {
 
-void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn, VkColorSpaceKHR space) {
+void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn, VkColorSpaceKHR space, VkFormat depthStencil) {
     if (!owner.hasSwapchain() || !owner.canPresent(surface)) {
         throw std::runtime_error("The queue of the Vulkan device cannot present to the surface.");
     }
 
     context = &owner;
-    depthFormat = owner.getDepthStencilFormat();
+    depthFormat = depthStencil;
 
     const VkSemaphoreCreateInfo semaphoreInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = nullptr, .flags = 0};
     acquired.resize(frames, VK_NULL_HANDLE);
@@ -363,8 +363,11 @@ bool Swapchain::configure(const Settings& settings) {
         context->setName(VK_OBJECT_TYPE_IMAGE, color.image, "haylen-swapchain-color");
     }
 
-    depth = makeAttachment(depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
-    context->setName(VK_OBJECT_TYPE_IMAGE, depth.image, "haylen-swapchain-depth");
+    if (depthFormat != VK_FORMAT_UNDEFINED) {
+        depth = makeAttachment(depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+        context->setName(VK_OBJECT_TYPE_IMAGE, depth.image, "haylen-swapchain-depth");
+    }
+
     if (!pacing) {
         return true;
     }

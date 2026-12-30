@@ -242,7 +242,7 @@ struct Device::Native {
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
     static constexpr std::uint64_t kFirstFrame = 1;
 
-    Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool debug);
+    Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool windowDepth, bool debug);
 
     // The compiles that the service of the system runs at once for the device.
     [[nodiscard]] static std::size_t countCompilePlaces(id<MTLDevice> metal);
@@ -419,7 +419,8 @@ std::size_t Device::Native::countCompilePlaces(id<MTLDevice> metal) {
     return 2;
 }
 
-Device::Native::Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, chooseSamples(askedSamples), hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing), passCounters(PassCounters::make(metal, kFramesInFlight)) {
+Device::Native::Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool windowDepth, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, chooseSamples(askedSamples), hasTileMemory(metal), extendedRange, displayP3, windowDepth), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing), passCounters(PassCounters::make(metal, kFramesInFlight)) {
+    capabilities.windowDepth = windowDepth;
 #if !TARGET_OS_SIMULATOR
     if ([metal supportsFamily:MTLGPUFamilyApple1]) {
         uniformAlignment = 16;
@@ -1200,7 +1201,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
     }
 
     const int samples = surface ? surface->sampleCount : 1;
-    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.extendedRange, options.displayP3, options.validation)));
+    std::unique_ptr<Device> device(new Device(std::make_unique<Native>(metal, samples, options.extendedRange, options.displayP3, options.windowDepth, options.validation)));
     if (surface) {
         device->attachSurface(*surface);
     }
@@ -1739,8 +1740,9 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
     const Native::ProgramEntry& program = native->requireProgram(desc.program);
     const PipelineRules::Description description = PipelineRules::check(desc, program.slots, native->capabilities);
 
-    const bool depth = desc.swapchain || desc.depthStencil.format.has_value();
-    const bool stencil = desc.swapchain || (desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
+    const bool window = desc.swapchain && native->capabilities.windowDepth;
+    const bool depth = window || (!desc.swapchain && desc.depthStencil.format.has_value());
+    const bool stencil = window || (!desc.swapchain && desc.depthStencil.format && ImageInfo::hasStencil(*desc.depthStencil.format));
     Native::PipelineEntry entry{.program = program.bindings, .primitive = Formats::toPrimitiveType(desc.primitive), .cull = Formats::toCullMode(desc.cullMode), .winding = Formats::toWinding(desc.frontFace), .depthBias = desc.depthStencil.depthBias, .depthBiasSlope = desc.depthStencil.depthBiasSlope, .buffers = desc.buffers.size(), .description = description};
     if (desc.indexType != IndexType::None) {
         entry.indexType = desc.indexType == IndexType::Uint32 ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16;
@@ -1791,7 +1793,7 @@ gpu::Device::Pipeline Device::makePipeline(const PipelineDesc& desc) {
             target.alphaBlendOperation = Formats::toBlendOperation(color.blend.alphaOperation);
         }
 
-        const MTLPixelFormat depthFormat = desc.swapchain ? Swapchain::kDepthFormat : (depth ? Formats::toPixelFormat(*desc.depthStencil.format) : MTLPixelFormatInvalid);
+        const MTLPixelFormat depthFormat = window ? Swapchain::kDepthFormat : (depth ? Formats::toPixelFormat(*desc.depthStencil.format) : MTLPixelFormatInvalid);
         made.depthAttachmentPixelFormat = depthFormat;
         made.stencilAttachmentPixelFormat = stencil ? depthFormat : MTLPixelFormatInvalid;
         if (native->labels && !desc.label.empty()) {
@@ -2978,7 +2980,7 @@ void Device::attachSurface(const Surface& surface) {
 
 int Device::addSurface(const Surface& surface) {
     native->rules.requireNoPass();
-    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless(), native->swapchain.isExtended(), native->swapchain.showsDisplayP3());
+    auto chain = std::make_unique<Swapchain>(native->device, native->retired, native->frameNumber, native->swapchain.getSampleCount(), native->swapchain.isMemoryless(), native->swapchain.isExtended(), native->swapchain.showsDisplayP3(), native->capabilities.windowDepth);
     chain->attach(surface);
     const auto free = std::ranges::find_if(native->surfaces, [](const std::unique_ptr<Swapchain>& slot) { return slot == nullptr; });
     if (free != native->surfaces.end()) {

@@ -113,6 +113,8 @@ haylen::core::AppConfig::Window::colorSpace field platform::Window::ColorSpace
 haylen::core::AppConfig::Window::colorSpace field platform::Window::ColorSpace default platform :: Window :: ColorSpace :: Srgb
 haylen::core::AppConfig::Window::decorated field bool
 haylen::core::AppConfig::Window::decorated field bool default true
+haylen::core::AppConfig::Window::depthStencil field bool
+haylen::core::AppConfig::Window::depthStencil field bool default false
 haylen::core::AppConfig::Window::dynamicRange field platform::Window::DynamicRange
 haylen::core::AppConfig::Window::dynamicRange field platform::Window::DynamicRange default platform :: Window :: DynamicRange :: Standard
 haylen::core::AppConfig::Window::externalDisplays field bool
