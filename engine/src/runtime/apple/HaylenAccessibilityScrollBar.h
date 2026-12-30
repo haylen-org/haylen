@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @class HaylenAccessibilityElement;
 
-// The scroll bar that an area whose content scrolls gives the screen readers of AppKit, which scroll an area through its bar and have no other way to ask for a page. It shows nothing on the screen, tells where the content stands and hands the pages to the area.
+// The scroll bar that an area whose content scrolls gives the screen readers of AppKit, which scroll an area through its bar and have no other way to ask for a page. It shows nothing on the screen, tells where the content stands, with the items that show for a list, and hands the pages to the area.
 @interface HaylenAccessibilityScrollBar : NSAccessibilityElement
 
 - (instancetype)initWithArea:(HaylenAccessibilityElement*)area;

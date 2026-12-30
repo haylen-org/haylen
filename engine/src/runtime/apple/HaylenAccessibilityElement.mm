@@ -265,11 +265,15 @@ using haylen::platform::BoundaryGuard;
     }
 }
 
-// The selectors of text belong to the elements with characters, and setting the value or the selection to the elements that take a new text or a selection.
+// The selectors of text belong to the elements with characters, setting the value or the selection to the elements that take a new text or a selection, and moving to an element to those that take the focus or come into view.
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)selector {
     const bool hasCharacters = !text.graphemes.empty();
     if (selector == @selector(setAccessibilityValue:)) {
         return hasCharacters && (actions & AccessibilityElement::ReplaceText) != 0;
+    }
+
+    if (selector == @selector(setAccessibilityFocused:)) {
+        return (actions & (AccessibilityElement::Focus | AccessibilityElement::ScrollIntoView)) != 0;
     }
 
     if (selector == @selector(accessibilityPerformShowMenu)) {
@@ -380,12 +384,15 @@ using haylen::platform::BoundaryGuard;
     [self performText:AccessibilityElement::ReplaceText start:0 end:static_cast<std::uint32_t>(text.graphemes.size()) text:value];
 }
 
-// VoiceOver focuses an element as it moves to it, which moves the focus of the UI there.
+// VoiceOver focuses an element as it moves to it, which moves the focus of the UI there. An element that takes no focus, such as a text, comes into view instead, so the elements after it are there for the next move, and it never reads as focused.
 - (void)setAccessibilityFocused:(BOOL)focused {
-    [super setAccessibilityFocused:focused];
-
-    if (focused && (actions & AccessibilityElement::Focus) != 0) {
-        [self perform:AccessibilityElement::Focus];
+    if ((actions & AccessibilityElement::Focus) != 0) {
+        [super setAccessibilityFocused:focused];
+        if (focused) {
+            [self perform:AccessibilityElement::Focus];
+        }
+    } else if (focused && (actions & AccessibilityElement::ScrollIntoView) != 0) {
+        [self perform:AccessibilityElement::ScrollIntoView];
     }
 }
 #else
