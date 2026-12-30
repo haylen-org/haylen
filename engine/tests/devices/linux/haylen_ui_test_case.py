@@ -1,3 +1,5 @@
+import time
+
 from accessible_tree import AccessibleTree
 from desktop_ui_test_case import DesktopUiTestCase
 from input_method import InputMethod
@@ -39,9 +41,17 @@ class HaylenUiTestCase(DesktopUiTestCase):
         return self.tree.is_focused(element)
 
     def point(self, name: str) -> tuple[int, int]:
-        """The middle of the element with the name, in the pixels of the screen."""
-        left, top, width, height = self.tree.bounds(self.wait_for(name))
-        return left + width // 2, top + height // 2
+        """The middle of the element with the name, in the pixels of the screen, once the element stands still, since a web page in the window tells its place before its layout is done."""
+        deadline = time.monotonic() + DesktopUiTestCase.TIMEOUT
+        place = None
+        while True:
+            found = self.tree.bounds(self.wait_for(name))
+            if found == place:
+                left, top, width, height = found
+                return left + width // 2, top + height // 2
+            assert time.monotonic() < deadline, f'The element "{name}" does not stand still.'
+            place = found
+            time.sleep(DesktopUiTestCase.POLL)
 
     def click(self, name: str) -> None:
         self.display.move(*self.point(name))
