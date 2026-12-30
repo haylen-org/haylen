@@ -13,8 +13,8 @@ export default class ViewKit {
             const button = document.createElement("button");
             button.textContent = text;
             const name = text.toLowerCase();
-            button.addEventListener("click", () => request.send("pressed", { name }));
-            button.addEventListener("focus", () => request.send("focused", { name }));
+            button.addEventListener("click", () => request.emit("pressed", { name }));
+            button.addEventListener("focus", () => request.emit("focused", { name }));
             element.appendChild(button);
         }
 
