@@ -107,11 +107,12 @@ function System:enter()
         code = "local info = system.info()\nprint(info.os, info.deviceModel, info.cpuCores)\nprint(system.theme(), system.battery().level, system.powerSaving(), system.thermalState(), system.timeZone())\nprint(table.concat(system.languages(), ', '))\nlocal _, message = system.writeClipboardAsync(info.deviceModel):await()\nlocal text = system.readClipboardAsync():await()",
     }
     self:showValues()
-    -- The headless platform is no system, so it has no version or time zone to tell. A Linux whose locale is `C`, as on many servers, names no language.
+    -- The headless platform is no system, so it has no version or time zone to tell. Of the browsers only those of Chromium tell the version of their system, and a Linux whose locale is `C`, as on many servers, names no language.
     if haylen.platform ~= 'headless' then
         self:expect{failure = 'The platform did not tell its version, its languages or its time zone.', seconds = 2, check = function()
+            local version = self.device.osVersion ~= nil or haylen.platform == 'web'
             local language = #system.languages() > 0 or haylen.platform == 'linux'
-            return self.device.osVersion ~= nil and language and system.timeZone() ~= nil
+            return version and language and system.timeZone() ~= nil
         end}
     end
 end
