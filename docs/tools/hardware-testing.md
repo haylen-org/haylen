@@ -54,6 +54,24 @@ The windowed runs of the test project need a desktop session that nobody is usin
 
 The command `haylen engine test` names [the tests that skipped](testing.md#tests-that-skip) at its end, and with `--require-packages` it fails when one skipped for a missing package.
 
+### Programs that CI built
+
+The test programs take hours to build on a small PC and far less to run, so a machine that only runs the tests takes the programs of a run of the engine on CI, which keeps them for a day in the artifacts `windows-programs` and `linux-programs`. Name the run and the commit that it built:
+
+```sh
+gh run list --workflow ci.yml
+gh run download <run> --name windows-programs --dir programs
+```
+
+The artifact holds one tar file with the programs, their shaders and their lists of tests, at the paths of the checkout. On the machine that runs them:
+
+1. Check out the commit of the run, since the programs read the data of the tests and the docs from the checkout.
+2. Unpack the tar file into the checkout, with `tar -xf windows-programs.tar`.
+3. Each program finds its files through the paths file beside it, such as `haylen-tests-paths.json`, which names the folders of the machine of CI. Replace the folder of the checkout of CI, `D:/a/haylen/haylen` on Windows, with the folder of yours in every `*-paths.json` of `build/engine/windows-debug/bin`.
+4. Run the programs, such as `haylen-tests.exe`, `haylen-lua-tests.exe` and `haylen-gpu-tests.exe`, whose graphics API and GPU the variables `HAYLEN_TEST_GRAPHICS_API` and `HAYLEN_TEST_GPU_LOW_POWER` pick. They need the Visual C++ runtime in Debug, which the build tools of Visual Studio install.
+
+The GPU tests of Windows in that artifact hold the shaders of Direct3D 12, Direct3D 11 and OpenGL ES, which the runners draw with, so Vulkan and OpenGL need a program that the machine builds itself.
+
 ### Simulators and emulators
 
 | Target | Command |
