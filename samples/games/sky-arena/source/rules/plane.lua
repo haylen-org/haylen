@@ -69,11 +69,17 @@ function Plane.step(plane, command, radius, rank)
     return fire and Plane.fire(plane, rank)
 end
 
+-- Returns the angle to turn by, the short way around. A pilot who turns back asks for the exact opposite of a heading, where a rounded angle would pick the side by chance, on the server and at the player each its own. So the side changes in the middle between two headings.
+function Plane.between(angle, wanted)
+    local half = math.pi / Command.count
+    return Plane.wrap(wanted - angle + half) - half
+end
+
 -- Rolls into a turn and out of it, so the nose settles on the wanted angle without swinging past it.
 function Plane.steer(plane, wanted)
     local turn = 0
     if wanted then
-        turn = math.max(-Plane.turnRate, math.min(Plane.turnRate, Plane.wrap(wanted - plane.angle) * Plane.aim))
+        turn = math.max(-Plane.turnRate, math.min(Plane.turnRate, Plane.between(plane.angle, wanted) * Plane.aim))
     end
 
     plane.turn = plane.turn + math.max(-Plane.turnEase, math.min(Plane.turnEase, turn - plane.turn))
