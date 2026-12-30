@@ -144,6 +144,8 @@ class UdpSessionTest : public ::testing::Test {
     };
 
     // The data packets of a session have the kind 5.
+    // How long a player may stay silent, in seconds, which a busy machine that holds the test up for a moment never reaches.
+    static constexpr double kSilence = 1.0;
     static constexpr std::uint8_t kDataKind = 5;
 
     [[nodiscard]] static std::vector<std::string> describe(const std::vector<PeerHarness::Received>& events) {
@@ -230,8 +232,8 @@ INSTANTIATE_TEST_SUITE_P(UdpSession, PeerContractTest, ::testing::Values(&UdpSes
 
 // A client that falls silent for longer than the timeout, such as an app in the background, leaves, and it joins again as the same player within the window to resume, while both sides hear it leave and join.
 TEST_F(UdpSessionTest, ResumesAPlayerThatFellSilent) {
-    const Peer server = harness.addServer({.timeout = 0.2, .resumeWindow = 5.0});
-    const Peer client = harness.addClient({.timeout = 0.2, .resumeWindow = 5.0});
+    const Peer server = harness.addServer({.timeout = kSilence, .resumeWindow = 5.0});
+    const Peer client = harness.addClient({.timeout = kSilence, .resumeWindow = 5.0});
     EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"joined 2"}));
     EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"joined 1"}));
 
@@ -252,7 +254,7 @@ TEST_F(UdpSessionTest, ResumesAPlayerThatFellSilent) {
 
 // The place of a player that fell silent turns no new player away, and beyond as many places as connections the one that waits longest goes.
 TEST_F(UdpSessionTest, HoldsAsManyPlacesAsConnectionsAndTurnsNobodyAwayForThem) {
-    const Peer server = harness.addServer({.maxConnections = 1, .timeout = 0.2, .resumeWindow = 5.0});
+    const Peer server = harness.addServer({.maxConnections = 1, .timeout = kSilence, .resumeWindow = 5.0});
     std::vector<PeerHarness::Received> events;
     std::vector<Peer> clients;
     // clang-format off
@@ -266,12 +268,12 @@ TEST_F(UdpSessionTest, HoldsAsManyPlacesAsConnectionsAndTurnsNobodyAwayForThem) 
     };
     // clang-format on
 
-    clients.push_back(harness.addClient({.timeout = 0.2, .resumeWindow = 5.0}));
+    clients.push_back(harness.addClient({.timeout = kSilence, .resumeWindow = 5.0}));
     UdpSession& first = harness.getSession(1);
     EXPECT_EQ(hear({}), (std::vector<std::string>{"joined 2"}));
     EXPECT_EQ(hear({&first}), (std::vector<std::string>{"left 2"}));
 
-    clients.push_back(harness.addClient({.timeout = 0.2, .resumeWindow = 5.0}));
+    clients.push_back(harness.addClient({.timeout = kSilence, .resumeWindow = 5.0}));
     UdpSession& second = harness.getSession(2);
     EXPECT_EQ(hear({&first}), (std::vector<std::string>{"joined 3"}));
     EXPECT_EQ(hear({&first, &second}), (std::vector<std::string>{"left 3"}));

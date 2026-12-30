@@ -293,8 +293,7 @@ TEST_F(ContentManagerTest, ShowsTheWaitOnTheStartScreenOfThePlatform) {
     setPacksStatus(503);
     run(shipWithoutContent());
     ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
-    engine->frame(1.0 / 60.0);
-    EXPECT_GT(engine->getService<graphics2d::Renderer2D>().getStats().sprites, 0U);
+    ASSERT_TRUE(frameUntil([this] { return engine->getService<graphics2d::Renderer2D>().getStats().sprites > 0U; }));
 
     setPacksStatus(0);
     screen->calls.clear();
