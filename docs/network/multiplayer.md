@@ -127,6 +127,25 @@ These questions settle most cases:
 
 The engine holds the pieces of a model, and the model itself is Lua code of the app or of a plugin. The examples below are whole models in one or two files each, so take them into your app and change them. The sample Haylen Aces in `samples/games/sky-arena` plays each of the three models in a mode of its own, over one set of rules, with bots, invite codes and a dedicated server. Its arena also sends each player only what is near its plane, and its server looks back to what a pilot saw as it fired.
 
+## Pick a connection
+
+The peers of a match speak the same way over every connection, so the model does not change with it. What changes is what the player feels when the network loses a packet.
+
+| Connection | What a lost packet does | Suits |
+| --- | --- | --- |
+| [UDP](../lua-api/net.md#netnewudpsessionoptions) | It holds up nothing else. | The fast matches of native apps, on phones above all. |
+| [WebTransport](networking.md#webtransport) | A lost datagram holds up nothing else. | The fast matches of pages, in a browser that has it. |
+| [WebSocket](networking.md#websockets), `wss://` | Everything after it waits until it arrived again, since a WebSocket is one stream over TCP. | Turns, lobbies, chat and slower matches, and the pages that have nothing else. |
+
+On a good network nobody sees a difference. On a bad one a fast match over a WebSocket stops again and again. These are two duels of ten minutes with [rollback](#rollback) between two players, through a lobby server in the same country. The network held every packet for 45 milliseconds more in each direction, 15 more or less, and lost some of them:
+
+| Lost in each direction | Longest pause over UDP | Longest pause over `wss://` |
+| --- | --- | --- |
+| 3 %, as on a weak mobile network | 0.2 seconds | 1 second, and pauses above half a second in every third to fifth stretch of ten seconds |
+| 25 %, as in a lift | 0.25 seconds | 3.3 seconds |
+
+Nobody lost the match in either duel. So take UDP for a fast game in a native app, let its pages use WebTransport where the browser has it, and keep the WebSocket for the rest. The server of [Run your own server](#run-your-own-server) listens on a WebSocket and on UDP at once, with a match for each.
+
 ## The match of the examples
 
 Every example plays the same small match: players walk in an arena. The simulation knows nothing of the network. It takes the buttons that a player holds, one bit for each direction, and moves the player by one step in whole numbers. This is `source/match/arena.lua`:
