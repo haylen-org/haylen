@@ -485,6 +485,10 @@ export class NativeDemo {
             throw NativeDemoShared.failure('The method "captureFrame" needs a width and a height from 1 to 2048.', "invalidParams");
         }
 
+        if (this.context.VarnDataView === null) {
+            throw NativeDemoShared.failure("The memory of the engine stays in its worker in the Worker mode, so the web part of a plugin on the page makes no data view.", "unsupported");
+        }
+
         this.frames += 1;
         const frame = this.context.VarnDataView.allocate(width * height * 4);
         NativeDemo.fillFrame(frame.bytes(), width, height, this.frames);
