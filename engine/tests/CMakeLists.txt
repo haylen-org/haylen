@@ -725,6 +725,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/headless/DeviceTests.cpp
   runtime/ProcessorCheckTests.cpp
   platform/PixelDensityCapTests.cpp
+  runtime/android/GamepadMappingsTests.cpp
   runtime/android/GamepadStatesTests.cpp
   runtime/android/GlesVersionTests.cpp
   runtime/android/HandledMessagesTests.cpp
@@ -1059,6 +1060,7 @@ else()
   target_sources(haylen-tests PRIVATE "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Events.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/FullscreenRequest.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Gamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/GlContext.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/HeldModifiers.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Hints.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Keys.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/KnownGamepads.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/OutputPlacement.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/PostedEvents.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/TextInput.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/linux/WaylandDisplays.cpp" "${HAYLEN_ENGINE_DIR}/src/runtime/sdl/Window.cpp")
   haylen_embed_file(haylen-tests "${HAYLEN_GAMEPAD_MAPPINGS}" getGamepadMappings)
 endif()
+haylen_embed_file(haylen-tests "${HAYLEN_ANDROID_GAMEPAD_MAPPINGS}" getAndroidGamepadMappings)
 set_target_properties(haylen-tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
 # The tests export the variables that the drivers of a laptop with two GPUs read, like the player and the apps.
 if(WIN32)

@@ -39,8 +39,72 @@ void GamepadStates::pressTrigger(std::int32_t device, bool right, bool down) {
 
 void GamepadStates::releaseAxes() {
     for (std::size_t slot = 0; slot < gamepads.size(); ++slot) {
-        apply(slot, {});
+        if (mapped[slot]) {
+            const std::vector<float> rest(mapped[slot]->axes.size(), 0.0F);
+            moveMapped(*devices[slot], rest, 0.0F, 0.0F);
+        } else {
+            apply(slot, {});
+        }
     }
+}
+
+const std::vector<GamepadMappings::Axis>* GamepadStates::findMappedAxes(std::int32_t device) const noexcept {
+    const auto found = std::ranges::find(devices, std::optional<std::int32_t>(device));
+    const std::size_t slot = static_cast<std::size_t>(found - devices.begin());
+    return found != devices.end() && mapped[slot] ? &mapped[slot]->axes : nullptr;
+}
+
+void GamepadStates::pressMapped(std::int32_t device, std::size_t key, bool down) {
+    const std::optional<std::size_t> slot = claim(device);
+    if (slot && mapped[*slot]) {
+        mapped[*slot]->report.buttons.set(key, down);
+        applyMapped(*slot);
+    }
+}
+
+void GamepadStates::moveMapped(std::int32_t device, std::span<const float> values, float hatX, float hatY) {
+    const std::optional<std::size_t> slot = claim(device);
+    if (!slot || !mapped[*slot]) {
+        return;
+    }
+
+    Mapped& controller = *mapped[*slot];
+    for (std::size_t index = 0; index < controller.axes.size() && index < values.size(); ++index) {
+        controller.report.axes[index] = controller.axes[index].measure(values[index]);
+    }
+    controller.hat = readHat(hatX, hatY);
+    applyMapped(*slot);
+}
+
+// The hat counts as the keys of the directional pad, as the list of the mappings has it.
+void GamepadStates::applyMapped(std::size_t slot) {
+    static constexpr std::array<std::size_t, 4> kHatKeys{GamepadMapping::kDpadLeft, GamepadMapping::kDpadRight, GamepadMapping::kDpadUp, GamepadMapping::kDpadDown};
+    const Mapped& controller = *mapped[slot];
+    GamepadMapping::Report report = controller.report;
+    for (std::size_t direction = 0; direction < kHatKeys.size(); ++direction) {
+        if (controller.hat.test(direction)) {
+            report.buttons.set(kHatKeys[direction]);
+        }
+    }
+
+    const GamepadMapping::State found = controller.mapping.apply(report);
+    for (std::size_t button = 0; button < found.buttons.size(); ++button) {
+        buttons[slot].set(static_cast<input::GamepadButton>(button), found.buttons.test(button));
+    }
+    for (const input::GamepadAxis axis : {input::GamepadAxis::LeftX, input::GamepadAxis::LeftY, input::GamepadAxis::RightX, input::GamepadAxis::RightY}) {
+        gamepads[slot].axes[static_cast<std::size_t>(axis)] = found.axes[static_cast<std::size_t>(axis)];
+    }
+    triggers[slot].set(GamepadTriggers::Side::Left, found.axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)]);
+    triggers[slot].set(GamepadTriggers::Side::Right, found.axes[static_cast<std::size_t>(input::GamepadAxis::RightTrigger)]);
+}
+
+std::bitset<4> GamepadStates::readHat(float x, float y) noexcept {
+    std::bitset<4> hat;
+    hat.set(0, x < -0.5F);
+    hat.set(1, x > 0.5F);
+    hat.set(2, y < -0.5F);
+    hat.set(3, y > 0.5F);
+    return hat;
 }
 
 void GamepadStates::add(std::int32_t device, Controller controller) {
@@ -52,6 +116,14 @@ void GamepadStates::add(std::int32_t device, Controller controller) {
         state.vendor = controller.vendor;
         state.product = controller.product;
         digitalTriggers.set(*slot, !controller.analogTriggers);
+        mapped[*slot].reset();
+        if (controller.mapping) {
+            GamepadMapping::Report report;
+            for (const GamepadMappings::Axis& axis : controller.axes) {
+                report.axes.push_back(axis.measure(0.0F));
+            }
+            mapped[*slot] = {.mapping = std::move(*controller.mapping), .axes = std::move(controller.axes), .report = std::move(report), .hat = {}};
+        }
     }
 }
 
@@ -79,6 +151,7 @@ void GamepadStates::remove(std::int32_t device) {
             hats[index] = {};
             triggers[index] = {};
             digitalTriggers.reset(index);
+            mapped[index].reset();
         }
     }
 }
@@ -103,11 +176,7 @@ void GamepadStates::apply(std::size_t slot, const Motion& motion) {
         triggers[slot].set(GamepadTriggers::Side::Right, motion.rightTrigger);
     }
 
-    std::bitset<4>& hat = hats[slot];
-    hat.set(0, motion.hatX < -0.5F);
-    hat.set(1, motion.hatX > 0.5F);
-    hat.set(2, motion.hatY < -0.5F);
-    hat.set(3, motion.hatY > 0.5F);
+    hats[slot] = readHat(motion.hatX, motion.hatY);
     holdDirections(slot);
 }
 

@@ -464,7 +464,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         if (!HaylenGamepads.isController(device)) {
             nativeControllerRefused(deviceId);
         } else {
-            nativeControllerAdded(deviceId, device.getName().getBytes(StandardCharsets.UTF_8), device.getVendorId(), device.getProductId(), HaylenGamepads.hasAnalogTriggers(device));
+            nativeControllerAdded(deviceId, device.getName().getBytes(StandardCharsets.UTF_8), device.getVendorId(), device.getProductId(), HaylenGamepads.keys(device), HaylenGamepads.axes(device), HaylenGamepads.hasAnalogTriggers(device));
         }
     }
 
@@ -777,7 +777,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
 
     private static native void nativeSafeArea(int left, int top, int right, int bottom, int statusBar);
 
-    private static native void nativeControllerAdded(int deviceId, byte[] name, int vendorId, int productId, boolean analogTriggers);
+    private static native void nativeControllerAdded(int deviceId, byte[] name, int vendorId, int productId, int keys, float[] axes, boolean analogTriggers);
 
     private static native void nativeControllerRefused(int deviceId);
 

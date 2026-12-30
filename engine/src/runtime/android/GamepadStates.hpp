@@ -14,6 +14,8 @@
 #include "haylen/input/Input.hpp"
 #include "runtime/GamepadPresses.hpp"
 #include "runtime/GamepadTriggers.hpp"
+#include "runtime/android/GamepadMapping.hpp"
+#include "runtime/android/GamepadMappings.hpp"
 
 namespace haylen::platform::android {
 
@@ -51,11 +53,22 @@ class GamepadStates final {
 
         // Whether the triggers report how far they are pressed. The ones of other controllers, such as those of a Nintendo Switch, are plain buttons.
         bool analogTriggers = true;
+
+        // Where the controls of a controller lie that reports them in other places than the names of Android say, with its axes in the order of the mapping.
+        std::optional<GamepadMapping> mapping{};
+        std::vector<GamepadMappings::Axis> axes{};
     };
 
     // Connects a controller that Android added, with its name, the labels of its face buttons and its USB ids, before its first event, and frees the slot of one that Android removed.
     void add(std::int32_t device, Controller controller);
     void remove(std::int32_t device);
+
+    // The axes that a mapped controller reports, or nothing for every other one, whose events `press`, `pressTrigger` and `move` take.
+    [[nodiscard]] const std::vector<GamepadMappings::Axis>* findMappedAxes(std::int32_t device) const noexcept;
+
+    // Take a key of a mapped controller by its number in `GamepadMapping`, and its axes as Android reports them, in the order of `findMappedAxes`, with the hat.
+    void pressMapped(std::int32_t device, std::size_t key, bool down);
+    void moveMapped(std::int32_t device, std::span<const float> values, float hatX, float hatY);
 
     // Keeps a device out of the slots until Android removes it, such as the fingerprint reader of a phone, whose events call themselves those of a controller.
     void refuse(std::int32_t device);
@@ -71,7 +84,17 @@ class GamepadStates final {
     // The buttons of the directional pad in the order of the bits of a hat: left, right, up and down.
     static constexpr std::array<input::GamepadButton, 4> kDirections{input::GamepadButton::DpadLeft, input::GamepadButton::DpadRight, input::GamepadButton::DpadUp, input::GamepadButton::DpadDown};
 
+    // What a mapped controller reported last.
+    struct Mapped {
+        GamepadMapping mapping;
+        std::vector<GamepadMappings::Axis> axes;
+        GamepadMapping::Report report;
+        std::bitset<4> hat;
+    };
+
     void apply(std::size_t slot, const Motion& motion);
+    void applyMapped(std::size_t slot);
+    [[nodiscard]] static std::bitset<4> readHat(float x, float y) noexcept;
 
     // Presses the directions that either the keys of the directional pad or the hat hold.
     void holdDirections(std::size_t slot);
@@ -87,6 +110,8 @@ class GamepadStates final {
     // The directions that the keys of the directional pad hold and those that the hat holds.
     std::array<std::bitset<4>, input::Input::kMaxGamepads> pads{};
     std::array<std::bitset<4>, input::Input::kMaxGamepads> hats{};
+
+    std::array<std::optional<Mapped>, input::Input::kMaxGamepads> mapped{};
 
     // The triggers, and the controllers whose triggers are keys alone.
     std::array<GamepadTriggers, input::Input::kMaxGamepads> triggers{};

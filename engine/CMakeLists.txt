@@ -2897,6 +2897,8 @@ add_library(haylen-system-readers STATIC
   src/runtime/android/ThermalStatus.cpp
   src/runtime/android/DeviceInfo.cpp
   src/runtime/android/FramePacer.cpp
+  src/runtime/android/GamepadMapping.cpp
+  src/runtime/android/GamepadMappings.cpp
   src/runtime/android/GamepadStates.cpp
   src/runtime/android/GlesVersion.cpp
   src/runtime/android/HandledMessages.cpp
@@ -3107,6 +3109,9 @@ add_library(haylen-runtime OBJECT ${HAYLEN_RUNTIME_SOURCES})
 add_library(haylen::runtime ALIAS haylen-runtime)
 if(HAYLEN_GAMEPAD_MAPPINGS)
   haylen_embed_file(haylen-runtime "${HAYLEN_GAMEPAD_MAPPINGS}" getGamepadMappings)
+endif()
+if(ANDROID)
+  haylen_embed_file(haylen-runtime "${HAYLEN_ANDROID_GAMEPAD_MAPPINGS}" getAndroidGamepadMappings)
 endif()
 target_include_directories(haylen-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
 target_link_libraries(haylen-runtime PUBLIC haylen-portable-runtime haylen-gpu PRIVATE haylen-system-readers haylen-cldr)
