@@ -10,6 +10,7 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/WebTransportSession.hpp"
+#include "net/CertificateFiles.hpp"
 #include "net/PeerBacklog.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/SessionGreeting.hpp"
@@ -60,6 +61,10 @@ WebTransportServer::~WebTransportServer() = default;
 Peer WebTransportServer::addPeer() {
     if (provider) {
         throw std::logic_error("A WebTransport server holds one peer at a time, which it already has.");
+    }
+
+    if (options.certificate == Certificate::Files) {
+        CertificateFiles::check(options.certificateFile, options.keyFile);
     }
 
     listener = std::make_unique<WebTransportListener>(jobs, options, *this);

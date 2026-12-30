@@ -2873,6 +2873,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A WebSocket server needs room for at least one client in "maxConnections".` | The option `maxConnections` of `net.newWebSocketServer` is `0`. |
 | `The "keepAlive" of a WebSocket server is a time in seconds below 30, or 0 for none.` | The option `keepAlive` of `net.newWebSocketServer` is something else. |
 | `A WebSocket server with TLS needs both "certificateFile" and "keyFile".` | Only one of the two options was given. |
+| `The server cannot read the file "<file>" of "<option>". Check that it exists, that it is not empty and that the user who runs the server may read it.` | The file of `certificateFile` or `keyFile` of a WebSocket or a WebTransport server is missing, is empty or belongs to another user when `server:addPeer` runs. |
 | `A WebSocket server holds one peer at a time, which it already has.` | The method `server:addPeer` ran while the server holds a peer. |
 | `This platform accepts no connections, as the page of a browser does not, so it opens no WebSocket server.` | The method `server:addPeer` ran in the browser build. |
 | `The address <host>:<port> is already in use.` | Another program listens on the address of `server:addPeer`. |

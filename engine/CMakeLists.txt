@@ -883,6 +883,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/navigation/ProximityGrid.cpp
   src/net/BitReader.cpp
   src/net/BitWriter.cpp
+  src/net/CertificateFiles.cpp
   src/net/CommandHistory.cpp
   src/net/ConnectToken.cpp
   src/net/ConnectTokensService.cpp
