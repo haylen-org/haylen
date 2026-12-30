@@ -2,6 +2,7 @@ package com.haylen.app.uitests
 
 import android.graphics.Rect
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,6 +13,7 @@ class NativeLayerTests : TestProjectCase() {
         const val DRAG = 320
         const val DRAG_MILLISECONDS = 300
         const val ISLAND = "The island of the demo"
+        val FOCUSED_ISLAND: BySelector = By.desc(ISLAND).focused(true)
         const val ISLAND_TITLE = "The island in a canvas"
         const val PAGE_TITLE = "A web page"
         const val PAGE_BUTTON = "Tap the page"
@@ -86,27 +88,30 @@ class NativeLayerTests : TestProjectCase() {
     @Test
     fun theDirectionalPadEntersAndLeavesAView() {
         expectCheck("The canvas of the plugin shows in its node")
-        val focused = By.desc(ISLAND).focused(true)
-        for (press in 1..PRESSES) {
-            if (device.hasObject(focused)) {
-                break
-            }
-
-            // Each press waits for the focus that it moves, since a slow device tells it only after the next press would have left the island behind.
-            val before = focusedLabel()
-            device.pressDPadDown()
-            poll(FOCUS_TIMEOUT) { focusedLabel() != before }
-        }
-        assertTrue("The directional pad does not reach the island. ${describeScreen()}", device.hasObject(focused))
+        enterIsland()
         device.pressDPadCenter()
         device.pressDPadUp()
         waitUntil("The focus does not go back from the island to a control of the GUI.") {
-            !device.hasObject(focused) && focusedLabel() != null
+            !device.hasObject(FOCUSED_ISLAND) && focusedLabel() != null
         }
         saveScreenshot("native-layers-focus-back")
 
         // The check comes last, since the test may drag the list to find it, and a finger takes the focus from the pad.
         expectCheck("A tap on a view reaches the plugin", containing = "\"video\"")
+    }
+
+    // A finger takes the keyboard from the view, while the focus of the GUI stays on its node without its ring.
+    @Test
+    fun theFirstArrowAfterAFingerShowsTheFocusOfTheView() {
+        expectCheck("The canvas of the plugin shows in its node")
+        enterIsland()
+        val title = waitFor(PAGE_TITLE).visibleBounds
+        device.click(title.centerX(), title.centerY())
+        waitUntil("The view keeps the focus after a finger pressed outside it.") { !device.hasObject(FOCUSED_ISLAND) }
+
+        device.pressDPadDown()
+        waitUntil("The first arrow after a finger does not show the focus of the view.") { device.hasObject(FOCUSED_ISLAND) }
+        saveScreenshot("native-layers-focus-again")
     }
 
     @Test
@@ -115,6 +120,21 @@ class NativeLayerTests : TestProjectCase() {
         expectOrder(ISLAND_TITLE, ISLAND, PAGE_TITLE)
         reveal(PAGE_BUTTON, from = PAGE_TITLE)
         expectOrder(PAGE_TITLE, PAGE_BUTTON)
+    }
+
+    // Presses the directional pad until the focus reaches the island.
+    private fun enterIsland() {
+        for (press in 1..PRESSES) {
+            if (device.hasObject(FOCUSED_ISLAND)) {
+                break
+            }
+
+            // Each press waits for the focus that it moves, since a slow device tells it only after the next press would have left the island behind.
+            val before = focusedLabel()
+            device.pressDPadDown()
+            poll(FOCUS_TIMEOUT) { focusedLabel() != before }
+        }
+        assertTrue("The directional pad does not reach the island. ${describeScreen()}", device.hasObject(FOCUSED_ISLAND))
     }
 
     private fun expectOrder(vararg expected: String) {
