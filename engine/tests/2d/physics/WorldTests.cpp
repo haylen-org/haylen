@@ -51,7 +51,7 @@ class World2DTest : public ::testing::Test {
         return *found;
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 // A push that does not wake acts on an awake body without holding it awake, and leaves a sleeping body asleep.

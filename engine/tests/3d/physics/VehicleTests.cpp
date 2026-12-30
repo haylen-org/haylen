@@ -27,7 +27,7 @@ class PhysicsVehicle3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
-        return backend.createShape({.geometry = std::move(geometry)});
+        return backend->createShape({.geometry = std::move(geometry)});
     }
 
     // A floor whose top lies at zero, a kilometer wide.
@@ -338,7 +338,7 @@ class PhysicsVehicle3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(PhysicsVehicle3DTest, AcceleratesStraightAlongItsForwardDirectionAndShiftsUp) {

@@ -60,7 +60,7 @@ class PhysicsContact3DTest : public ::testing::Test {
     };
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
-        return backend.createShape({.geometry = std::move(geometry)});
+        return backend->createShape({.geometry = std::move(geometry)});
     }
 
     // A floor whose top lies at zero, a hundred meters wide.
@@ -78,7 +78,7 @@ class PhysicsContact3DTest : public ::testing::Test {
         return counts;
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
     std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
 };
 

@@ -27,7 +27,7 @@ class RigidCharacter2DTest : public ::testing::Test {
         return CollisionShape2D::make(CollisionShape2D::Capsule{.first = {0.0F, 12.0F - height}, .second = {0.0F, -12.0F}, .radius = 12.0F});
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{}, backend};
 };
 

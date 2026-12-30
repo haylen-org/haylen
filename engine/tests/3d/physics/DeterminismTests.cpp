@@ -27,7 +27,7 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
     static constexpr std::uint64_t kArticulationHash = 0x2E6D2CFDDD268333ULL;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
-        return backend.createShape({.geometry = std::move(geometry), .density = density});
+        return backend->createShape({.geometry = std::move(geometry), .density = density});
     }
 
     // Three stacks of crates on the ground, which topple into each other as the car hits them.
@@ -123,7 +123,7 @@ class PhysicsDeterminism3DTest : public ::testing::Test {
         return world.computeStateHash();
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(PhysicsDeterminism3DTest, StepsAFixedSceneToTheSameHashOnEveryPlatform) {

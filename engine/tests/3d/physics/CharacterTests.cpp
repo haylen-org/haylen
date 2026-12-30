@@ -22,7 +22,7 @@ class PhysicsCharacter3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
-        return backend.createShape({.geometry = std::move(geometry), .density = density});
+        return backend->createShape({.geometry = std::move(geometry), .density = density});
     }
 
     // A capsule of the height whose feet lie at the origin of the character.
@@ -59,7 +59,7 @@ class PhysicsCharacter3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(PhysicsCharacter3DTest, FallsOntoTheFloorAndStandsOnIt) {

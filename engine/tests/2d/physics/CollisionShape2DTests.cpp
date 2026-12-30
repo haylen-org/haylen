@@ -57,7 +57,7 @@ class CollisionShape2DTest : public ::testing::Test {
         return contact.first == owner ? contact.firstShape : contact.secondShape;
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 TEST_F(CollisionShape2DTest, RefusesShapesThatCannotCollide) {

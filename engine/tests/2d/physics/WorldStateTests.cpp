@@ -42,7 +42,7 @@ class PhysicsWorldState2DTest : public ::testing::Test {
 
     // A world of a floor, a pile of crates that falls and settles, a plank that swings on a hinge and a body that drops through a one-way platform, which every test builds in the same order.
     struct Scene {
-        explicit Scene(box2d::Backend2D& physics) : world({}, physics) {
+        explicit Scene(const std::shared_ptr<box2d::Backend2D>& physics) : world({}, physics) {
             const auto box = [](math::Vec2 size) { return CollisionShape2D::make(CollisionShape2D::Box{size}); };
             static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({2000.0F, 40.0F}), .position = {0.0F, 420.0F}}));
             for (int index = 0; index < 6; ++index) {
@@ -68,7 +68,7 @@ class PhysicsWorldState2DTest : public ::testing::Test {
 
     // A yard whose parts move on every kind of setting that an app changes while a world runs: a crate that slides into a post, a crate at rest, a door on a hinge that its motor turns, a lamp on a spring, a tray of two boxes that falls, a body that lands on a one-way platform, wind on a barrel, a hand over a ball, and a walker and a guard who walk against a low beam. Every body takes part in the hash, so a setting that a state left out shows in it.
     struct Yard {
-        explicit Yard(Backend2D& physics) : world({}, physics) {
+        explicit Yard(const std::shared_ptr<Backend2D>& physics) : world({}, physics) {
             static_cast<void>(world.addBody({.type = Body2D::Type::Static, .shape = box({6000.0F, 40.0F}), .position = {0.0F, 20.0F}}));
             crate = world.addBody({.shape = box({32.0F, 32.0F}), .position = {-260.0F, -16.0F}, .linearVelocity = {380.0F, 0.0F}});
             post = world.addBody({.shape = box({32.0F, 64.0F}), .position = {-150.0F, -32.0F}});
@@ -141,7 +141,7 @@ class PhysicsWorldState2DTest : public ::testing::Test {
     static const std::vector<Change>& changes();
 
     // Saves the yard, plays on, goes back over each change and expects the steps after every restore to reach the hash that they reached after the save.
-    static void goBackOverEveryChange(Backend2D& physics) {
+    static void goBackOverEveryChange(const std::shared_ptr<Backend2D>& physics) {
         constexpr int kChanged = 20;
         constexpr int kAhead = 40;
         Yard yard(physics);
@@ -167,7 +167,7 @@ class PhysicsWorldState2DTest : public ::testing::Test {
         }
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 const std::vector<PhysicsWorldState2DTest::Change>& PhysicsWorldState2DTest::changes() {
@@ -225,8 +225,7 @@ TEST_F(PhysicsWorldState2DTest, GoesBackOverEverythingThatTheAppChanges) {
 TEST_F(PhysicsWorldState2DTest, GoesBackOverTheSameChangesThroughTheContractOfPlugins) {
     Shapes2DService shapes;
     LentBackend2D lent(backend, shapes, nullptr);
-    ContractBackend2D crossing(lent.getClient(), shapes);
-    goBackOverEveryChange(crossing);
+    goBackOverEveryChange(std::make_shared<ContractBackend2D>(lent.getClient(), shapes));
 }
 
 // What the simulation keeps beside its solver comes back too: the shape and the events that a body answers with, the children that its contacts name and the body in the hand.

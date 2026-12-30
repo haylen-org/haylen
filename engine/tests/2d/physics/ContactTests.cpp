@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <vector>
 
@@ -55,7 +56,7 @@ class Contact2DTest : public ::testing::Test {
         bool adjusted = false;
     };
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{.gravity = {}, .pixelsPerMeter = 64.0F}, backend};
     Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{32.0F, 32.0F}}), .position = {0.0F, 0.0F}, .linearVelocity = {0.0F, kSpeed}});
 };
@@ -130,7 +131,7 @@ TEST_F(Contact2DTest, RefusesThePairsOfABodyAtRestOnceTheListenerJoins) {
 
 // A crate at rest on the floor pushes it with its weight, so the impulses of its contact over a sub-step stand for its mass times the gravity, and it closes in on nothing.
 TEST(ContactRest2DTest, ReportsTheWeightOfABodyAtRest) {
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     const Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{{400.0F, 20.0F}}), .position = {0.0F, 100.0F}});
     const Body2D crate = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .position = {0.0F, 70.0F}});

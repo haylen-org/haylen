@@ -1,6 +1,5 @@
 #pragma once
 
-#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -10,6 +9,7 @@
 #include "haylen/2d/physics/BackendRegistry2D.hpp"
 #include "haylen/2d/physics/Backends2DProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/ContractRegistry.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 
@@ -43,6 +43,11 @@ class Backends2DService final : public Backends2DProvider {
     [[nodiscard]] Backend2DClient find(std::string_view name) override;
 
   private:
+    struct Added {
+        std::string name;
+        core::Connection connection;
+    };
+
     void leave(HaylenHandle backend) noexcept;
 
     BackendRegistry2D& backends;
@@ -50,8 +55,8 @@ class Backends2DService final : public Backends2DProvider {
     Shapes2DService& shapes;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<core::ContractRegistry<Backend2DClient>> registry;
-    std::unordered_map<HaylenHandle, std::string> names;
-    std::map<std::string, std::unique_ptr<LentBackend2D>, std::less<>> lent;
+    std::unordered_map<HaylenHandle, Added> added;
+    std::unordered_map<const Backend2D*, std::unique_ptr<LentBackend2D>> lent;
 };
 
 } // namespace haylen::physics2d

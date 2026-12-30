@@ -28,7 +28,7 @@ class Assembly2DTest : public ::testing::Test {
         return world.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{size}), .position = center});
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{}, backend};
 };
 

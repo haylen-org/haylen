@@ -38,15 +38,15 @@ class Articulation3DTest : public ::testing::Test {
     static constexpr float kStillTolerance = 1.0e-4F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
-        return backend.createShape({.geometry = CollisionShape3D::Box{.size = size}});
+        return backend->createShape({.geometry = CollisionShape3D::Box{.size = size}});
     }
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> capsule(float height, float radius) const {
-        return backend.createShape({.geometry = CollisionShape3D::Capsule{.height = height, .radius = radius}});
+        return backend->createShape({.geometry = CollisionShape3D::Capsule{.height = height, .radius = radius}});
     }
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> sphere(float radius) const {
-        return backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = radius}});
+        return backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = radius}});
     }
 
     // Twelve links of 0.2 kilograms hang from a spherical joint to the world and hold a load of 20 kilograms on a spherical joint, a hundred times the mass of a link.
@@ -195,7 +195,7 @@ class Articulation3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(Articulation3DTest, KeepsEveryJointOfLightLinksClosedUnderAHeavyLoadPulledSideways) {
@@ -719,7 +719,7 @@ TEST_F(Articulation3DTest, RefusesOptionsWithSentencesThatNameThem) {
     EXPECT_EQ(refusal(world, {.links = {{.joint = Articulation3D::JointType::Fixed, .shape = shape, .lower = 0.0F}}}), "Link 1 of a 3D articulation has a \"fixed\" joint, which takes no limits, damping or stiffness.");
     EXPECT_EQ(refusal(world, {.links = {{.joint = Articulation3D::JointType::Revolute, .shape = shape, .swingLimit = 0.5F}}}), "Link 1 of a 3D articulation has a \"swingLimit\", which only a spherical joint takes.");
     EXPECT_EQ(refusal(world, {.links = {{.shape = shape, .lower = 0.5F, .upper = -0.5F}}}), "Link 1 of a 3D articulation has a \"lower\" limit above its \"upper\" limit.");
-    EXPECT_EQ(refusal(world, {.links = {{.shape = backend.createShape({.geometry = CollisionShape3D::Plane{}})}}}), "Link 1 of a 3D articulation needs a \"shape\" with a volume, such as a box, a capsule or a convex hull.");
+    EXPECT_EQ(refusal(world, {.links = {{.shape = backend->createShape({.geometry = CollisionShape3D::Plane{}})}}}), "Link 1 of a 3D articulation needs a \"shape\" with a volume, such as a box, a capsule or a convex hull.");
     PhysicsWorld3D other({}, backend);
     const Body3D foreign = other.addBody({.shape = shape});
     const Body3D crate = world.addBody({.shape = shape, .position = {0.0F, 2.0F, 0.0F}});

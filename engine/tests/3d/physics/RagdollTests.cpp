@@ -46,15 +46,15 @@ class Ragdoll3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] Ragdoll3D::Options makeOptions(Body3D::Transform placement) const {
-        const std::shared_ptr<const CollisionShape3D> limb = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 0.3F, .radius = 0.08F}});
-        const std::shared_ptr<const CollisionShape3D> block = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.25F, 0.2F}}});
+        const std::shared_ptr<const CollisionShape3D> limb = backend->createShape({.geometry = CollisionShape3D::Capsule{.height = 0.3F, .radius = 0.08F}});
+        const std::shared_ptr<const CollisionShape3D> block = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.25F, 0.2F}}});
         return {
             .skeleton = skeleton,
             .parts =
                 {
                     {.bone = "hips", .shape = block, .position = {0.0F, 0.1F, 0.0F}},
                     {.bone = "spine", .shape = block, .position = {0.0F, 0.15F, 0.0F}, .swingLimit = 0.8F},
-                    {.bone = "head", .shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.12F}}), .position = {0.0F, 0.12F, 0.0F}},
+                    {.bone = "head", .shape = backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.12F}}), .position = {0.0F, 0.12F, 0.0F}},
                     {.bone = "arm", .shape = limb, .position = {0.0F, 0.17F, 0.0F}, .swingLimit = 1.2F},
                 },
             .placement = placement,
@@ -69,7 +69,7 @@ class Ragdoll3DTest : public ::testing::Test {
     }
 
     void addFloor(PhysicsWorld3D& world) const {
-        world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
+        world.addBody({.type = Body3D::Type::Static, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
     // Returns the message of the exception of the type that the call throws, or an empty text when it throws none.
@@ -83,7 +83,7 @@ class Ragdoll3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
     std::shared_ptr<const animation3d::Skeleton3D> skeleton = makeSkeleton();
     std::vector<math::Transform3D> room = std::vector<math::Transform3D>(skeleton->getBoneCount());
 };

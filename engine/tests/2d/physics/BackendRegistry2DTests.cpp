@@ -19,6 +19,7 @@
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/World.hpp"
 #include "support/EngineFixture.hpp"
@@ -389,71 +390,46 @@ class BackendRegistry2DTest : public ::testing::Test {
     std::shared_ptr<Record> record = std::make_shared<Record>();
 };
 
-TEST_F(BackendRegistry2DTest, SelectsTheFirstBackendUntilAnotherIsSelected) {
+TEST_F(BackendRegistry2DTest, NamesTheBackendsOf2DPhysicsInItsSentences) {
     BackendRegistry2D registry;
-    EXPECT_THROW(static_cast<void>(registry.getSelected()), std::logic_error);
-
-    registry.add(std::make_unique<box2d::Backend2D>());
-    registry.add(std::make_unique<RecordingBackend>("acme", record));
-    EXPECT_EQ(registry.getSelected().getName(), "box2d");
-    EXPECT_EQ(registry.getNames(), (std::vector<std::string>{"acme", "box2d"}));
-
-    registry.select("acme");
-    EXPECT_EQ(registry.getSelected().getName(), "acme");
-    EXPECT_EQ(registry.get("box2d").getName(), "box2d");
-    EXPECT_TRUE(registry.contains("box2d"));
-    EXPECT_FALSE(registry.contains("other"));
-}
-
-TEST_F(BackendRegistry2DTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
-    BackendRegistry2D registry;
-    registry.add(std::make_unique<box2d::Backend2D>());
     try {
-        registry.add(std::make_unique<box2d::Backend2D>());
-        FAIL() << "A second backend of one name was registered.";
+        static_cast<void>(registry.getSelected());
+        FAIL() << "An empty registry selected a backend.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "A 2D physics backend named \"box2d\" is registered already.");
+        EXPECT_STREQ(error.what(), "No 2D physics backend runs, so no 2D world can start. Take \"haylen.physics2d.box2d\" out of \"engine.remove\" in \"haylen.json\", or add a plugin with a backend of its own.");
     }
 
-    try {
-        registry.select("acme");
-        FAIL() << "An unknown backend was selected.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "No 2D physics backend is named \"acme\". The registered backends are \"box2d\".");
-    }
-
-    EXPECT_THROW(static_cast<void>(registry.get("acme")), std::invalid_argument);
-}
-
-TEST_F(BackendRegistry2DTest, GivesNewWorldsTheChosenBackendOnceItIsAddedAndNoOtherOnceItLeaves) {
-    BackendRegistry2D registry;
     registry.choose("acme");
-    registry.add(std::make_unique<box2d::Backend2D>());
+    registry.add(std::make_shared<box2d::Backend2D>(), {});
     try {
         static_cast<void>(registry.getSelected());
         FAIL() << "A backend that the app did not choose was selected.";
     } catch (const std::invalid_argument& error) {
         EXPECT_STREQ(error.what(), "The 2D physics backend \"acme\" that new worlds take is not registered. The registered backends are \"box2d\".");
     }
+}
 
-    registry.add(std::make_unique<RecordingBackend>("acme", record));
-    EXPECT_EQ(registry.getSelected().getName(), "acme");
+TEST_F(BackendRegistry2DTest, AWorldKeepsItsBackendAfterTheOwnerOfTheBackendEnds) {
+    EXPECT_THROW(PhysicsWorld2D({}, nullptr), std::invalid_argument);
 
-    registry.remove("acme");
-    EXPECT_FALSE(registry.contains("acme"));
+    core::LifetimeSource owner;
+    BackendRegistry2D registry;
+    registry.add(std::make_shared<RecordingBackend>("acme", record), owner.getLifetime());
+    PhysicsWorld2D world({}, registry.getSelected());
+    owner.end();
     EXPECT_THROW(static_cast<void>(registry.getSelected()), std::invalid_argument);
-    EXPECT_THROW(registry.remove("acme"), std::invalid_argument);
 
-    registry.add(std::make_unique<RecordingBackend>("acme", record));
-    EXPECT_EQ(registry.getSelected().getName(), "acme");
+    world.step(1.0F / 60.0F);
+    EXPECT_EQ(world.getBackendName(), "acme");
+    EXPECT_EQ(record->steps, 1);
 }
 
 // The world keeps the same contract with every backend: it checks the values before they reach the backend and reports what the backend found.
 TEST_F(BackendRegistry2DTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
-    RecordingBackend backend("acme", record);
+    const auto backend = std::make_shared<RecordingBackend>("acme", record);
     PhysicsWorld2D world({.subSteps = 6}, backend);
     EXPECT_EQ(world.getBackendName(), "acme");
-    EXPECT_EQ(&world.getBackend(), &backend);
+    EXPECT_EQ(&world.getBackend(), backend.get());
     EXPECT_EQ(record->simulations, 1);
     EXPECT_EQ(record->settings.subSteps, 6);
 
@@ -478,9 +454,9 @@ TEST_F(BackendRegistry2DTest, APluginSwapsTheBackendOf2DPhysicsAndListensToConta
     test::EngineFixture fixture;
     Physics2DPlugin& physics = fixture.engine().getService<Physics2DPlugin>();
     BackendRegistry2D& backends = physics.getBackends();
-    EXPECT_EQ(backends.getSelected().getName(), "box2d");
+    EXPECT_EQ(backends.getSelected()->getName(), "box2d");
 
-    backends.add(std::make_unique<RecordingBackend>("acme", record));
+    backends.add(std::make_shared<RecordingBackend>("acme", record), {});
     backends.select("acme");
     nodes::NodesPlugin& worlds = fixture.engine().getService<nodes::NodesPlugin>();
     const std::shared_ptr<nodes::World> nodesWorld = worlds.createWorld();

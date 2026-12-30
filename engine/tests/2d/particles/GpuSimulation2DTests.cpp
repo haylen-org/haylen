@@ -101,7 +101,7 @@ class GpuSimulation2DTest : public ::testing::Test {
 
     Wind wind;
     std::optional<test::EngineFixture> fixture;
-    physics2d::box2d::Backend2D backend;
+    std::shared_ptr<physics2d::box2d::Backend2D> backend = std::make_shared<physics2d::box2d::Backend2D>();
 };
 
 // A step plans, moves, marks, scans, compacts and spawns in six dispatches, the first draw of a frame writes the records of the sprites in two more, and the sprites draw through the arguments that the GPU wrote, while the count of the particles arrives from the GPU a few frames later.

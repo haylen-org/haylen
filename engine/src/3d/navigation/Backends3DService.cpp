@@ -40,9 +40,8 @@ HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) 
     }
 
     const std::shared_ptr<core::PluginCalls> calls = contracted->getCalls();
-    backends.add(std::move(contracted));
     const HaylenHandle handle = next++;
-    added.emplace(handle, Added{.name = name, .calls = calls, .ending = lifetime.onEnd([this, handle] { leave(handle); })});
+    added.emplace(handle, Added{.name = name, .calls = calls, .connection = backends.add(std::move(contracted), {}), .ending = lifetime.onEnd([this, handle] { leave(handle); })});
     return handle;
 }
 
@@ -54,7 +53,7 @@ void Backends3DService::remove(HaylenHandle backend) {
     leave(backend);
 }
 
-// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
+// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent until the plugin stops.
 Backend3DClient Backends3DService::find(std::string_view name) {
     if (!backends.contains(name)) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 3D navigation backend is named \"{}\". Add the plugin that adds it to the app.", name));
@@ -65,12 +64,12 @@ Backend3DClient Backends3DService::find(std::string_view name) {
         return contracted->getClient();
     }
 
-    auto found = lent.find(name);
-    if (found == lent.end()) {
-        found = lent.emplace(std::string(name), std::make_unique<LentBackend3D>(std::move(backend), jobs)).first;
+    std::unique_ptr<LentBackend3D>& kept = lent[backend.get()];
+    if (kept == nullptr) {
+        kept = std::make_unique<LentBackend3D>(std::move(backend), jobs);
     }
 
-    return found->second->getClient();
+    return kept->getClient();
 }
 
 void Backends3DService::leave(HaylenHandle backend) noexcept {
@@ -82,9 +81,7 @@ void Backends3DService::leave(HaylenHandle backend) noexcept {
     Added leaving = std::move(found->second);
     added.erase(found);
     leaving.ending.disconnect();
-    if (backends.contains(leaving.name)) {
-        backends.remove(leaving.name);
-    }
+    leaving.connection.disconnect();
 
     leaving.calls->close();
 }

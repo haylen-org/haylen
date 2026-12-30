@@ -15,7 +15,7 @@ void Jolt3DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Jolt3DPlugin::start(core::Engine& engine) {
-    engine.getService<Physics3DPlugin>().getBackends().add(std::make_unique<Backend3D>());
+    engine.getService<Physics3DPlugin>().getBackends().add(std::make_shared<Backend3D>(), getLifetime());
 }
 
 } // namespace haylen::physics3d::jolt

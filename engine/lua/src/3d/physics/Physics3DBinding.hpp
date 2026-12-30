@@ -68,11 +68,10 @@ class Physics3DBinding final {
     static void pushBody(lua_State* L, int worldIndex, const haylen::physics3d::Body3D& body);
 
     // Returns the registered backend of the name. Throws `std::invalid_argument` with the registered names when none has it.
-    [[nodiscard]] static haylen::physics3d::Backend3D& findBackend(lua_State* L, std::string_view name);
+    [[nodiscard]] static std::shared_ptr<haylen::physics3d::Backend3D> findBackend(lua_State* L, std::string_view name);
 
-    // Returns the backend that the `backend` of the options at the stack index names, or else `fallback`, which is the selected backend unless the call gives one.
-    [[nodiscard]] static haylen::physics3d::Backend3D& readBackend(lua_State* L, int options, haylen::physics3d::Backend3D& fallback);
-    [[nodiscard]] static haylen::physics3d::Backend3D& readBackend(lua_State* L, int options);
+    // Returns the backend that the `backend` of the options at the stack index names, or else `fallback`, or the selected backend without one.
+    [[nodiscard]] static std::shared_ptr<haylen::physics3d::Backend3D> readBackend(lua_State* L, int options, std::shared_ptr<haylen::physics3d::Backend3D> fallback = nullptr);
 
     // Pushes the capabilities of a backend as a table of booleans by their names.
     static void pushCapabilities(lua_State* L, const haylen::physics3d::PhysicsCapabilities3D& capabilities);

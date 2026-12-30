@@ -27,7 +27,7 @@ class Joint3DTest : public ::testing::Test {
     static constexpr float kLimitSlack = 0.05F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
-        return backend.createShape({.geometry = std::move(geometry)});
+        return backend->createShape({.geometry = std::move(geometry)});
     }
 
     static void run(PhysicsWorld3D& world, int steps) {
@@ -47,7 +47,7 @@ class Joint3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
     std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
     std::shared_ptr<const CollisionShape3D> plank = make(CollisionShape3D::Box{.size = {2.0F, 0.2F, 0.2F}});
 };

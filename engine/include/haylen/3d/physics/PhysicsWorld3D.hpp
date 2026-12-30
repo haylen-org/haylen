@@ -82,8 +82,8 @@ class PhysicsWorld3D final {
     // The floats that `readTransforms` and `writeTransforms` hold for each body: the position and the rotation.
     static constexpr std::size_t kTransformFloats = 7;
 
-    // Throws `std::invalid_argument` for settings out of their range and for more than one thread without a job system, `std::runtime_error` when the process holds as many live worlds as `WorldSlots3D` keeps, and passes on the `std::runtime_error` of a backend that the device cannot run.
-    PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& backend, core::JobSystem* jobSystem = nullptr);
+    // The world keeps its backend alive. Throws `std::invalid_argument` without a backend, for settings out of their range and for more than one thread without a job system, `std::runtime_error` when the process holds as many live worlds as `WorldSlots3D` keeps, and passes on the `std::runtime_error` of a backend that the device cannot run.
+    PhysicsWorld3D(const WorldSettings3D& initial, std::shared_ptr<Backend3D> source, core::JobSystem* jobSystem = nullptr);
     ~PhysicsWorld3D();
 
     PhysicsWorld3D(const PhysicsWorld3D&) = delete;
@@ -290,12 +290,12 @@ class PhysicsWorld3D final {
     [[nodiscard]] const WorldSettings3D& getSettings() const noexcept {
         return settings;
     }
-    // The backend that simulates the world, which makes the shapes of its bodies and outlives it.
+    // The backend that simulates the world, which makes the shapes of its bodies and which the world keeps alive.
     [[nodiscard]] const Backend3D& getBackend() const noexcept {
-        return backend;
+        return *backend;
     }
     [[nodiscard]] std::string_view getBackendName() const noexcept {
-        return backend.getName();
+        return backend->getName();
     }
 
     // What the backend of the world offers besides the bodies.
@@ -336,6 +336,8 @@ class PhysicsWorld3D final {
     void decode(std::span<const std::byte> bytes);
 
   private:
+    [[nodiscard]] static std::shared_ptr<Backend3D> requireBackend(std::shared_ptr<Backend3D> source);
+
     friend class Articulation3D;
     friend class ArticulationContacts3D;
     friend class Body3D;
@@ -483,6 +485,8 @@ class PhysicsWorld3D final {
         void adjust(const Simulation3D::Event& contact, ContactListener3D::Settings& material) override;
 
       private:
+        [[nodiscard]] static std::shared_ptr<Backend3D> requireBackend(std::shared_ptr<Backend3D> source);
+
         PhysicsWorld3D& world;
     };
 
@@ -490,7 +494,7 @@ class PhysicsWorld3D final {
     static constexpr std::size_t kBatchChunk = 64;
 
     WorldSettings3D settings;
-    const Backend3D& backend;
+    std::shared_ptr<Backend3D> backend;
     PhysicsCapabilities3D capabilities;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<Simulation3D> simulation;

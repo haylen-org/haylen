@@ -49,7 +49,7 @@ class CollisionShape3DTest : public ::testing::Test {
     };
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry, float density = 1000.0F) const {
-        return backend.createShape({.geometry = std::move(geometry), .density = density});
+        return backend->createShape({.geometry = std::move(geometry), .density = density});
     }
 
     // Returns the message of the `std::invalid_argument` that making the shape throws, or an empty text when it throws none.
@@ -115,7 +115,7 @@ class CollisionShape3DTest : public ::testing::Test {
         return {.positions = {-5.0F, 0.0F, -5.0F, 5.0F, 0.0F, -5.0F, 5.0F, 0.0F, 5.0F, -5.0F, 0.0F, 5.0F}, .indices = {0, 2, 1, 0, 3, 2}};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(CollisionShape3DTest, GivesEachPrimitiveTheVolumeMassAndBoundsOfItsSize) {
@@ -180,7 +180,7 @@ TEST_F(CollisionShape3DTest, GivesTheTrianglesOfItsSurfaceInItsOwnSpace) {
     EXPECT_NEAR(area, 22.0F, 1.0e-3F);
 
     const std::shared_ptr<const CollisionShape3D> ball = make(CollisionShape3D::Sphere{.radius = 0.5F});
-    const std::shared_ptr<const CollisionShape3D> pair = backend.createShape({.geometry = CollisionShape3D::StaticCompound{.children = {{.shape = ball, .position = {2.0F, 0.0F, 0.0F}}, {.shape = ball, .position = {3.0F, 0.0F, 0.0F}}}}});
+    const std::shared_ptr<const CollisionShape3D> pair = backend->createShape({.geometry = CollisionShape3D::StaticCompound{.children = {{.shape = ball, .position = {2.0F, 0.0F, 0.0F}}, {.shape = ball, .position = {3.0F, 0.0F, 0.0F}}}}});
     const std::vector<math::Vec3> corners = pair->getTriangles();
     ASSERT_FALSE(corners.empty());
     float lowest = corners.front().x;

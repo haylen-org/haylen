@@ -63,19 +63,19 @@ template <typename Geometry> CollisionShape3D::Settings CollisionShape3DBinding:
     return settings;
 }
 
-int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings, const haylen::physics3d::Backend3D& backend) {
-    push(L, backend.createShape(settings));
+int CollisionShape3DBinding::make(lua_State* L, const CollisionShape3D::Settings& settings, const std::shared_ptr<haylen::physics3d::Backend3D>& backend) {
+    push(L, backend->createShape(settings));
     return 1;
 }
 
 // A shape that fails to build rejects the promise with the sentence that says why.
 int CollisionShape3DBinding::makeAsync(lua_State* L, CollisionShape3D::Settings settings, int options, std::string_view function) {
-    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, options);
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = Physics3DBinding::readBackend(L, options);
     lua::Cancellation::check(L, options);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), backend, [promise](haylen::core::Result<std::shared_ptr<const CollisionShape3D>> result) {
+    engine.getService<haylen::physics3d::Physics3DPlugin>().createShapeAsync(std::move(settings), *backend, [promise](haylen::core::Result<std::shared_ptr<const CollisionShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const CollisionShape3D>& shape) { push(state, shape); });
     });
     // clang-format on
@@ -324,7 +324,7 @@ int CollisionShape3DBinding::newCompound(lua_State* L) {
         fields.read("mutable", isMutable);
     }
 
-    const haylen::physics3d::Backend3D& backend = children.empty() ? Physics3DBinding::readBackend(L, 2) : Physics3DBinding::readBackend(L, 2, Physics3DBinding::findBackend(L, children.front().shape->getBackendName()));
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = children.empty() ? Physics3DBinding::readBackend(L, 2) : Physics3DBinding::readBackend(L, 2, Physics3DBinding::findBackend(L, children.front().shape->getBackendName()));
     if (isMutable) {
         return make(L, {.geometry = CollisionShape3D::MutableCompound{.children = std::move(children)}}, backend);
     }

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 #include "2d/physics/box2d/Backend2D.hpp"
@@ -19,7 +20,7 @@ class Vehicle2DTest : public ::testing::Test {
         }
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{}, backend};
 };
 

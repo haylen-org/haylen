@@ -166,9 +166,9 @@ std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::createWorld(nodes::World& world
     return createWorld(world, settings, backends.getSelected());
 }
 
-std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings3D& settings, Backend3D& backend) {
+std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::createWorld(nodes::World& world, const WorldSettings3D& settings, std::shared_ptr<Backend3D> backend) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = world.getTree<nodes3d::NodeTree3D>();
-    auto made = std::make_shared<PhysicsWorld3D>(settings, backend, &running->getJobs());
+    auto made = std::make_shared<PhysicsWorld3D>(settings, std::move(backend), &running->getJobs());
     world.setPart(kWorldPart, std::make_unique<WorldPart3D>(made, *tree));
     worlds.add(made);
     worldsService->add(made);
@@ -186,11 +186,11 @@ std::shared_ptr<PhysicsWorld3D> Physics3DPlugin::findWorld(const nodes::World& w
 }
 
 std::shared_ptr<const CollisionShape3D> Physics3DPlugin::createShape(const CollisionShape3D::Settings& settings) const {
-    return backends.getSelected().createShape(settings);
+    return backends.getSelected()->createShape(settings);
 }
 
 void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion, core::Lifetime owner) const {
-    createShapeAsync(std::move(settings), backends.getSelected(), std::move(completion), std::move(owner));
+    createShapeAsync(std::move(settings), *backends.getSelected(), std::move(completion), std::move(owner));
 }
 
 // The job holds the backend, which may leave the registry before the shape builds.
@@ -199,11 +199,11 @@ void Physics3DPlugin::createShapeAsync(CollisionShape3D::Settings settings, cons
 }
 
 std::shared_ptr<const SoftBodyShape3D> Physics3DPlugin::createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const {
-    return backends.getSelected().createSoftBodyShape(settings);
+    return backends.getSelected()->createSoftBodyShape(settings);
 }
 
 void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion, core::Lifetime owner) const {
-    createSoftBodyShapeAsync(std::move(settings), backends.getSelected(), std::move(completion), std::move(owner));
+    createSoftBodyShapeAsync(std::move(settings), *backends.getSelected(), std::move(completion), std::move(owner));
 }
 
 void Physics3DPlugin::createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, const Backend3D& backend, SoftBodyShapeCompletion completion, core::Lifetime owner) const {

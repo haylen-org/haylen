@@ -45,7 +45,7 @@ class PhysicsWorld3DTest : public ::testing::Test {
         EXPECT_NEAR(actual.z, expected.z, kTolerance);
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(PhysicsWorld3DTest, PullsDownWithStandardGravityInMeters) {
@@ -99,7 +99,7 @@ TEST_F(PhysicsWorld3DTest, EndsEveryLaterCallOnceDestroyed) {
 
 TEST_F(PhysicsWorld3DTest, MovesItsOriginWithItsBodiesJointsPulleysAndHelpers) {
     PhysicsWorld3D world({.interpolate = true}, backend);
-    const std::shared_ptr<const CollisionShape3D> ball = backend.createShape({.geometry = CollisionShape3D::Sphere{}});
+    const std::shared_ptr<const CollisionShape3D> ball = backend->createShape({.geometry = CollisionShape3D::Sphere{}});
     Body3D falling = world.addBody({.shape = ball, .position = {1000.0F, 10.0F, 500.0F}, .linearVelocity = {2.0F, 0.0F, 0.0F}, .linearDamping = 0.0F});
     const Body3D hanging = world.addBody({.shape = ball, .position = {1000.0F, 3.0F, 500.0F}});
     world.addJoint(Joint3D::Type::Point, hanging, std::nullopt, {.point = {1000.0F, 4.0F, 500.0F}});

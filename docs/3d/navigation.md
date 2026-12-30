@@ -441,10 +441,12 @@ A C++ plugin brings a backend by deriving `navigation3d::Backend3D`, which bakes
 
 void TownNavigationPlugin::start(haylen::core::Engine& engine) {
     haylen::navigation3d::BackendRegistry3D& backends = engine.getService<haylen::navigation3d::Navigation3DPlugin>().getBackends();
-    backends.add(std::make_shared<TownBackend>());
+    backends.add(std::make_shared<TownBackend>(), getLifetime());
     backends.select("town");
 }
 ```
+
+The backend joins under an owner, here the plugin, and leaves the registry when the owner ends or when the `core::Connection` that `add` returns is disconnected. A selected backend that left stays selected by its name, so a new mesh fails with a sentence that lists the registered backends and never takes another one in silence.
 
 A plugin of any language that calls C brings a backend through the registry `haylen.navigation3d.Backends3D` of the [plugin contract](../tools/contract.md), whose interfaces `Backend3D`, `NavMesh3D` and `Crowd3D` are the same three parts as tables of functions, so a plugin shipped as a prebuilt binary bakes and walks the meshes of an app too. The registry adds the backend under an owner, whose end removes it, and `find` lends the built-in `recast` to a backend that wraps it, such as one that counts its bakes. A part of the engine that a plugin calls checks every value as the scripts do and answers `invalid` with the sentence of the mistake, and the reference of every function is in [the contract reference](../reference/contract.md):
 

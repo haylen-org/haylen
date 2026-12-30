@@ -109,7 +109,7 @@ class Physics2DBinding final {
     static void setNumber(lua_State* L, const char* name, float value);
     static int world(lua_State* L);
     // Returns the backend that the option `backend` of the table at `options` names, or the selected backend without one. Throws as `BackendRegistry2D::get` does for a name that no backend has.
-    [[nodiscard]] static haylen::physics2d::Backend2D& readBackend(lua_State* L, int options);
+    [[nodiscard]] static std::shared_ptr<haylen::physics2d::Backend2D> readBackend(lua_State* L, int options);
     static int getBackends(lua_State* L);
     static int getCapabilities(lua_State* L);
     static int getCategory(lua_State* L);

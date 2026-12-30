@@ -49,8 +49,8 @@ class PhysicsWorldState3DTest : public ::testing::Test {
 
     // A world of a floor, a pile of crates that falls and settles, a door on a hinge and a character that walks into the pile, which every test builds in the same order.
     struct Scene {
-        explicit Scene(jolt::Backend3D& physics) : world({}, physics) {
-            const auto box = [&physics](math::Vec3 size) { return physics.createShape({.geometry = CollisionShape3D::Box{.size = size}}); };
+        explicit Scene(const std::shared_ptr<jolt::Backend3D>& physics) : world({}, physics) {
+            const auto box = [&physics](math::Vec3 size) { return physics->createShape({.geometry = CollisionShape3D::Box{.size = size}}); };
             world.addBody({.type = Body3D::Type::Static, .shape = box({40.0F, 1.0F, 40.0F}), .position = {0.0F, -0.5F, 0.0F}});
             for (int index = 0; index < 6; ++index) {
                 crates.push_back(world.addBody({.shape = box({0.5F, 0.5F, 0.5F}), .position = {0.1F * static_cast<float>(index % 2), 0.4F + 0.6F * static_cast<float>(index), 0.0F}}));
@@ -59,7 +59,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
             Body3D door = world.addBody({.shape = box({1.0F, 2.0F, 0.1F}), .position = {3.0F, 1.0F, 0.0F}, .angularDamping = 0.0F});
             world.addJoint(Joint3D::Type::Hinge, door, std::nullopt, {.point = {2.5F, 1.0F, 0.0F}, .axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}});
             door.setAngularVelocity({0.0F, 2.0F, 0.0F});
-            const auto feet = physics.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
+            const auto feet = physics->createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
             character = std::make_unique<Character3D>(world, Character3D::Options{.shape = feet, .position = {-3.0F, 1.0F, 0.0F}});
             character->setVelocity({1.5F, 0.0F, 0.0F});
         }
@@ -75,7 +75,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
 
     // A yard whose parts move on every kind of setting that an app changes while a world runs: a crate that slides into a post, a crate at rest, a door on a hinge that its motor turns, a sign on six axes, a lamp on a cone, a tray of two boxes that falls, a flag, wind on a barrel, and a walker and a guard who walk against a low beam. Every body takes part in the hash, so a setting that a state left out shows in it.
     struct Yard {
-        explicit Yard(Backend3D& physics) : backend(physics), world({}, physics) {
+        explicit Yard(const std::shared_ptr<Backend3D>& physics) : backend(physics), world({}, physics) {
             world.addBody({.type = Body3D::Type::Static, .shape = box({60.0F, 1.0F, 60.0F}), .position = {0.0F, -0.5F, 0.0F}, .friction = 0.6F});
             crate = world.addBody({.shape = box({0.5F, 0.5F, 0.5F}), .position = {-4.0F, 0.25F, 0.0F}, .linearVelocity = {6.0F, 0.0F, 0.0F}});
             post = world.addBody({.shape = box({0.5F, 1.0F, 0.5F}), .position = {-2.2F, 0.5F, 0.0F}});
@@ -97,9 +97,9 @@ class PhysicsWorldState3DTest : public ::testing::Test {
             cone = world.addJoint(Joint3D::Type::Cone, lamp, std::nullopt, {.point = {9.0F, 3.0F, 0.0F}, .halfConeAngle = 1.0F});
 
             const CollisionShape3D::MutableCompound pair{.children = {{.shape = box({0.6F, 0.2F, 0.6F}), .position = {-0.5F, 0.0F, 0.0F}}, {.shape = box({0.6F, 0.2F, 0.6F}), .position = {0.5F, 0.0F, 0.0F}}}};
-            tray = world.addBody({.shape = physics.createShape({.geometry = pair}), .position = {12.0F, 0.6F, 0.0F}});
+            tray = world.addBody({.shape = physics->createShape({.geometry = pair}), .position = {12.0F, 0.6F, 0.0F}});
 
-            flag = world.addSoftBody({.shape = physics.createSoftBodyShape(SoftBodyShape3D::Settings::cloth({.columns = 5, .rows = 5, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge})), .position = {15.0F, 3.0F, 0.0F}});
+            flag = world.addSoftBody({.shape = physics->createSoftBodyShape(SoftBodyShape3D::Settings::cloth({.columns = 5, .rows = 5, .pin = SoftBodyShape3D::Cloth::Pin::TopEdge})), .position = {15.0F, 3.0F, 0.0F}});
             wind = std::make_unique<ForceField3D>(world, ForceField3D::Options{.kind = ForceField3D::Kind::Directional, .position = {18.0F, 0.5F, 0.0F}, .radius = 6.0F, .strength = 8.0F, .direction = {1.0F, 0.0F, 0.0F}});
 
             for (const float z : {8.0F, 12.0F}) {
@@ -113,7 +113,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
         }
 
         [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
-            return backend.createShape({.geometry = std::move(geometry)});
+            return backend->createShape({.geometry = std::move(geometry)});
         }
         [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
             return make(CollisionShape3D::Box{.size = size});
@@ -123,7 +123,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
             PhysicsWorldState3DTest::run(world, steps);
         }
 
-        Backend3D& backend;
+        std::shared_ptr<Backend3D> backend;
         PhysicsWorld3D world;
         std::shared_ptr<const CollisionShape3D> standing = make(CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F});
         std::shared_ptr<const CollisionShape3D> crouched = make(CollisionShape3D::Capsule{.height = 0.8F, .radius = 0.3F});
@@ -151,7 +151,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
     static const std::vector<Change>& changes();
 
     // Saves the yard, plays on, goes back over each change and expects the steps after every restore to reach the hash that they reached after the save.
-    static void goBackOverEveryChange(Backend3D& physics) {
+    static void goBackOverEveryChange(const std::shared_ptr<Backend3D>& physics) {
         constexpr int kChanged = 20;
         constexpr int kAhead = 40;
         Yard yard(physics);
@@ -187,7 +187,7 @@ class PhysicsWorldState3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 const std::vector<PhysicsWorldState3DTest::Change>& PhysicsWorldState3DTest::changes() {
@@ -249,8 +249,7 @@ TEST_F(PhysicsWorldState3DTest, GoesBackOverEverythingThatTheAppChanges) {
 // The world gives the shapes back and the backend everything else, so a backend that plugins reach through the contract goes back over the same changes.
 TEST_F(PhysicsWorldState3DTest, GoesBackOverTheSameChangesThroughTheContractOfPlugins) {
     LentBackend3D lent(backend, nullptr);
-    ContractBackend3D crossing(lent.getClient());
-    goBackOverEveryChange(crossing);
+    goBackOverEveryChange(std::make_shared<ContractBackend3D>(lent.getClient()));
 }
 
 // A shape that switched since the last step makes the next one find the contacts of its body again, so a state saved in between holds that the step still has to.
@@ -294,7 +293,7 @@ TEST_F(PhysicsWorldState3DTest, StepsFromARestoredStateToTheSameHashBitForBit) {
 // A player who reverses a motor after the save finds it driving as it drove once the world goes back, in what the joint tells and in where it takes the body.
 TEST_F(PhysicsWorldState3DTest, TakesTheMotorsOfJointsBack) {
     PhysicsWorld3D world({.gravity = {}}, backend);
-    const Body3D lift = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
+    const Body3D lift = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Box{}})});
     const Joint3D::Motor up{.state = Joint3D::MotorState::Velocity, .targetVelocity = 1.0F, .maxForce = 1.0e6F};
     Joint3D rail = world.addJoint(Joint3D::Type::Slider, lift, std::nullopt, {.axis = {0.0F, 1.0F, 0.0F}, .normal = {1.0F, 0.0F, 0.0F}, .lower = -5.0F, .upper = 5.0F, .motor = up});
     world.step(kStep);
@@ -314,7 +313,7 @@ TEST_F(PhysicsWorldState3DTest, TakesTheMotorsOfJointsBack) {
 // The steered wheels ease toward the input over several steps, so a car that goes back into the middle of a turn steers on from there and rides the way it rode, and tells the input of that moment.
 TEST_F(PhysicsWorldState3DTest, TakesTheSteeringAndTheInputsOfVehiclesBack) {
     Scene scene(backend);
-    const auto chassis = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.8F, 0.6F, 4.0F}}});
+    const auto chassis = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.8F, 0.6F, 4.0F}}});
     WheeledVehicle3D::Options options{.shape = chassis, .position = {8.0F, 1.0F, 8.0F}, .centerOfMass = math::Vec3{0.0F, -0.3F, 0.0F}};
     for (const math::Vec3 position : {math::Vec3{-0.9F, -0.3F, -1.4F}, math::Vec3{0.9F, -0.3F, -1.4F}, math::Vec3{-0.9F, -0.3F, 1.4F}, math::Vec3{0.9F, -0.3F, 1.4F}}) {
         options.wheels.push_back({.position = position, .maxSteerAngle = position.z < 0.0F ? 0.5F : 0.0F});
@@ -346,7 +345,7 @@ TEST_F(PhysicsWorldState3DTest, TakesTheSteeringAndTheInputsOfVehiclesBack) {
 // The players of a match compare hashes to find where their worlds part, also when only a character went another way, and a rigid character that jumped since the save stands again after the restore, so it can jump at once.
 TEST_F(PhysicsWorldState3DTest, KnowsTheCharactersOfTheWorld) {
     Scene scene(backend);
-    const auto feet = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
+    const auto feet = backend->createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
     RigidCharacter3D jumper(scene.world, {.shape = feet, .position = {-6.0F, 0.65F, 0.0F}});
     scene.run(30);
     ASSERT_TRUE(jumper.isOnGround());
@@ -369,7 +368,7 @@ TEST_F(PhysicsWorldState3DTest, KnowsTheCharactersOfTheWorld) {
 TEST_F(PhysicsWorldState3DTest, TakesTheWavesUnderABoatBack) {
     PhysicsWorld3D world({}, backend);
     ForceField3D sea(world, {.kind = ForceField3D::Kind::Buoyancy, .position = {0.0F, -5.0F, 0.0F}, .size = {60.0F, 10.0F, 60.0F}, .linearDrag = 0.5F, .waves = math::GerstnerWaves3D({{.wavelength = 12.0F, .amplitude = 0.4F}})});
-    const Body3D hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, .density = 300.0F}), .position = {0.0F, 0.5F, 0.0F}});
+    const Body3D hull = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, .density = 300.0F}), .position = {0.0F, 0.5F, 0.0F}});
     Boat3D boat(world, sea, {.body = hull, .thrustPoint = {0.0F, -0.4F, 2.4F}, .maxThrust = 12000.0F});
     boat.setInput({.forward = 0.8F, .right = 0.2F});
 
@@ -485,9 +484,9 @@ TEST_F(PhysicsWorldState3DTest, TakesBodiesThatEnteredOrLeftTheSimulationSinceTh
 // The players of a match compare the hashes of their worlds, so what one of them told a helper shows in the hash at once, before a step moves anything by it, and going back takes it out again.
 TEST_F(PhysicsWorldState3DTest, HashesWhatTheAppToldTheHelpersOfTheWorld) {
     PhysicsWorld3D world({}, backend);
-    const std::shared_ptr<const CollisionShape3D> box = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 0.5F, 2.0F}}});
-    const std::shared_ptr<const CollisionShape3D> standing = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
-    const std::shared_ptr<const CollisionShape3D> crouched = backend.createShape({.geometry = CollisionShape3D::Capsule{.height = 0.8F, .radius = 0.3F}});
+    const std::shared_ptr<const CollisionShape3D> box = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 0.5F, 2.0F}}});
+    const std::shared_ptr<const CollisionShape3D> standing = backend->createShape({.geometry = CollisionShape3D::Capsule{.height = 1.2F, .radius = 0.3F}});
+    const std::shared_ptr<const CollisionShape3D> crouched = backend->createShape({.geometry = CollisionShape3D::Capsule{.height = 0.8F, .radius = 0.3F}});
     ForceField3D sea(world, {.kind = ForceField3D::Kind::Buoyancy, .position = {0.0F, -5.0F, 0.0F}, .size = {40.0F, 10.0F, 40.0F}});
     Boat3D boat(world, sea, {.body = world.addBody({.shape = box})});
     Grabber3D hand(world, {});
@@ -542,7 +541,7 @@ TEST_F(PhysicsWorldState3DTest, RefusesTheStateOfAWorldThatHoldsOtherBodiesAndSt
     Scene scene(backend);
     WorldState3D state;
     scene.world.save(state);
-    scene.world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}}), .position = {5.0F, 3.0F, 0.0F}});
+    scene.world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}}), .position = {5.0F, 3.0F, 0.0F}});
     scene.run(5);
     const std::uint64_t now = scene.world.computeStateHash();
 

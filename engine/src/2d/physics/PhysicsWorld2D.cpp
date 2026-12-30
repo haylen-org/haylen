@@ -52,8 +52,16 @@ void PhysicsWorld2D::ListenerBridge::adjust(const Simulation2D::Contact& contact
     }
 }
 
+std::shared_ptr<Backend2D> PhysicsWorld2D::requireBackend(std::shared_ptr<Backend2D> source) {
+    if (source == nullptr) {
+        throw std::invalid_argument("A 2D physics world needs the backend that simulates it.");
+    }
+
+    return source;
+}
+
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
-PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), capabilities(source.getCapabilities()), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)) {
+PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, std::shared_ptr<Backend2D> source, core::JobSystem* jobSystem) : settings(initial), backend(requireBackend(std::move(source))), capabilities(backend->getCapabilities()), jobs(jobSystem), queries(std::make_unique<WorldQueries2D>(*this)) {
     checkValues(settings);
     if (!(settings.pixelsPerMeter > 0.0F) || !std::isfinite(settings.pixelsPerMeter) || settings.subSteps < 1 || settings.subSteps > kMaxSubSteps || settings.threads < 1) {
         throw std::invalid_argument("A physics world needs positive pixels per meter, from 1 to " + std::to_string(kMaxSubSteps) + " sub-steps and at least one thread.");
@@ -65,7 +73,7 @@ PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source
 
     // A platform without threads besides the one of the frames, such as a page, steps every world on that thread.
     settings.threads = port::Contract::hasThreads() ? std::min(settings.threads, kMaxThreads) : 1;
-    simulation = source.createSimulation(settings, jobSystem);
+    simulation = backend->createSimulation(settings, jobSystem);
     if (jobSystem != nullptr) {
         reads = std::make_unique<physics::BatchReads<RayBatch2D>>(*jobSystem);
     }

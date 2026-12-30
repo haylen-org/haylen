@@ -15,7 +15,7 @@ void Delaunay2DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Delaunay2DPlugin::start(core::Engine& engine) {
-    engine.getService<Navigation2DPlugin>().getBackends().add(std::make_shared<Backend2D>());
+    engine.getService<Navigation2DPlugin>().getBackends().add(std::make_shared<Backend2D>(), getLifetime());
 }
 
 } // namespace haylen::navigation2d::delaunay

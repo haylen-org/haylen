@@ -24,8 +24,8 @@ void Backends2DService::start(core::LifetimesClient lifetimes, core::JobSystem& 
 
 void Backends2DService::stop() noexcept {
     registry.reset();
-    while (!names.empty()) {
-        leave(names.begin()->first);
+    while (!added.empty()) {
+        leave(added.begin()->first);
     }
 
     lent.clear();
@@ -33,9 +33,9 @@ void Backends2DService::stop() noexcept {
 }
 
 HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) {
-    std::unique_ptr<ContractBackend2D> contracted;
+    std::shared_ptr<ContractBackend2D> contracted;
     try {
-        contracted = std::make_unique<ContractBackend2D>(backend, shapes);
+        contracted = std::make_shared<ContractBackend2D>(backend, shapes);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
@@ -46,8 +46,7 @@ HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) 
     }
 
     const HaylenHandle handle = registry->add(backend, owner);
-    names.emplace(handle, std::move(name));
-    backends.add(std::move(contracted));
+    added.emplace(handle, Added{.name = std::move(name), .connection = backends.add(std::move(contracted), {})});
     return handle;
 }
 
@@ -55,36 +54,36 @@ void Backends2DService::remove(HaylenHandle backend) {
     registry->remove(backend);
 }
 
-// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
+// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent until the plugin stops.
 Backend2DClient Backends2DService::find(std::string_view name) {
     if (!backends.contains(name)) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 2D physics backend is named \"{}\". Add the plugin that adds it to the app.", name));
     }
 
-    Backend2D& backend = backends.get(name);
-    if (const auto* contracted = dynamic_cast<const ContractBackend2D*>(&backend)) {
+    std::shared_ptr<Backend2D> backend = backends.get(name);
+    if (const auto* contracted = dynamic_cast<const ContractBackend2D*>(backend.get())) {
         return contracted->getClient();
     }
 
-    auto found = lent.find(name);
-    if (found == lent.end()) {
-        found = lent.emplace(std::string(name), std::make_unique<LentBackend2D>(backend, shapes, jobs)).first;
+    std::unique_ptr<LentBackend2D>& kept = lent[backend.get()];
+    if (kept == nullptr) {
+        kept = std::make_unique<LentBackend2D>(std::move(backend), shapes, jobs);
     }
 
-    return found->second->getClient();
+    return kept->getClient();
 }
 
 // The worlds of the backend end before the backend, since each of them holds a simulation that the backend made.
 void Backends2DService::leave(HaylenHandle backend) noexcept {
-    const auto found = names.find(backend);
-    if (found == names.end()) {
+    const auto found = added.find(backend);
+    if (found == added.end()) {
         return;
     }
 
-    const std::string name = std::move(found->second);
-    names.erase(found);
-    worlds.destroyWorlds(name);
-    backends.remove(name);
+    Added leaving = std::move(found->second);
+    added.erase(found);
+    worlds.destroyWorlds(leaving.name);
+    leaving.connection.disconnect();
 }
 
 } // namespace haylen::physics2d

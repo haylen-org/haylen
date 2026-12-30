@@ -54,7 +54,7 @@ class Fluid2DTest : public ::testing::Test {
         return top;
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{}, backend};
 };
 

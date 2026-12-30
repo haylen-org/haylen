@@ -41,12 +41,12 @@ class SoftBody3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> make(const SoftBodyShape3D::Settings& settings) const {
-        return backend.createSoftBodyShape(settings);
+        return backend->createSoftBodyShape(settings);
     }
 
     // A static floor whose top lies at a height of zero.
     void addFloor(PhysicsWorld3D& world) const {
-        world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
+        world.addBody({.type = Body3D::Type::Static, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}});
     }
 
     // The positions of every vertex of the soft body in the world.
@@ -75,7 +75,7 @@ class SoftBody3DTest : public ::testing::Test {
     // A cloth lies flat when it turns a quarter turn around `x`, its top edge toward `+z`.
     const math::Quat flat = math::Quat::fromAxisAngle({1.0F, 0.0F, 0.0F}, math::Math::kPi * 0.5F);
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(SoftBody3DTest, HangsAClothFromItsPinnedEdgeWithoutStretchingIt) {
@@ -179,7 +179,7 @@ TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
     EXPECT_EQ(settings.pinned, (std::vector<std::uint32_t>{0, 10, 110, 120}));
     settings.tetherStretch = 1.05F;
     const SoftBody3D trampoline = world.addSoftBody({.shape = make(settings), .position = {0.0F, 1.0F, 0.0F}, .rotation = flat, .iterations = 10, .linearDamping = 1.0F});
-    const Body3D ball = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}, .density = 50.0F}), .position = {0.0F, 2.0F, 0.0F}, .locks = {.x = true, .z = true}});
+    const Body3D ball = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}, .density = 50.0F}), .position = {0.0F, 2.0F, 0.0F}, .locks = {.x = true, .z = true}});
 
     // The cloth throws the ball up a few times before it rests, and it never lets the ball through. The ball moves up and down alone, since the solver relaxes the links of the cloth one after the other, which leans it by a few centimeters under the ball, and every bounce multiplies what the first one gives the ball to the side, with any friction.
     float lowest = ball.getPosition().y;
@@ -202,7 +202,7 @@ TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
 TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
     PhysicsWorld3D world({}, backend);
     SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.from = {0.0F, 2.0F, 0.0F}, .to = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false}))});
-    Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}});
+    Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}});
     rope.attach(0, hook);
     EXPECT_TRUE(rope.isPinned(0));
 
@@ -223,7 +223,7 @@ TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
 TEST_F(SoftBody3DTest, SleepsWhileItHangsFromABodyAtRest) {
     PhysicsWorld3D world({}, backend);
     SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.from = {0.0F, 2.0F, 0.0F}, .to = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false})), .linearDamping = 2.0F});
-    Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}});
+    Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}});
     rope.attach(0, hook);
     run(world, 600);
     EXPECT_FALSE(rope.isAwake());
@@ -360,7 +360,7 @@ TEST_F(SoftBody3DTest, StepsLargeClothOnTheWorkersAlikeInEveryRun) {
         addFloor(world);
         world.addSoftBody({.shape = shape, .position = {0.0F, 2.0F, 0.0F}, .rotation = flat});
         world.addSoftBody({.shape = shape, .position = {6.0F, 2.0F, 0.0F}, .rotation = flat});
-        world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.3F}, .density = 50.0F}), .position = {0.0F, 3.0F, 0.0F}});
+        world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.3F}, .density = 50.0F}), .position = {0.0F, 3.0F, 0.0F}});
         run(world, 60);
         EXPECT_EQ(world.getStats().stepThreads, 4);
         hashes.push_back(world.computeStateHash());
@@ -373,7 +373,7 @@ TEST_F(SoftBody3DTest, StepsAndReadsWithoutAllocating) {
     PhysicsWorld3D world({}, backend);
     addFloor(world);
     SoftBody3D flag = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::cloth({.columns = 16, .rows = 16, .pin = SoftBodyShape3D::Cloth::Pin::LeftEdge})), .position = {0.0F, 2.0F, 0.0F}, .sleepEnabled = false});
-    const Body3D pole = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.1F, 2.0F, 0.1F}}}), .position = {-0.55F, 2.0F, 0.0F}, .linearVelocity = {0.0F, 0.0F, 0.2F}});
+    const Body3D pole = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.1F, 2.0F, 0.1F}}}), .position = {-0.55F, 2.0F, 0.0F}, .linearVelocity = {0.0F, 0.0F, 0.2F}});
     flag.attach(0, pole);
     ForceField3D wind(world, {.kind = ForceField3D::Kind::Wind, .position = {0.0F, 2.0F, 0.0F}, .size = {6.0F, 6.0F, 6.0F}, .strength = 6.0F, .direction = {0.0F, 0.0F, 1.0F}});
     std::vector<float> values(flag.getVertexCount() * 3);

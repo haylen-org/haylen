@@ -88,6 +88,8 @@ class PhysicsWorld2D final {
         }
 
       private:
+        [[nodiscard]] static std::shared_ptr<Backend2D> requireBackend(std::shared_ptr<Backend2D> source);
+
         friend class PhysicsWorld2D;
 
         // The bytes of the simulation, and what the world and its helpers keep beside it.
@@ -98,8 +100,8 @@ class PhysicsWorld2D final {
         std::uint64_t layout = 0;
     };
 
-    // Throws `std::invalid_argument` when a setting is not finite or out of the range that its setter keeps, the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, `std::runtime_error` when the process holds as many live worlds as it keeps, and passes on the `std::runtime_error` of a backend that cannot make another simulation.
-    PhysicsWorld2D(const WorldSettings2D& initial, Backend2D& source, core::JobSystem* jobSystem = nullptr);
+    // The world keeps its backend alive. Throws `std::invalid_argument` without a backend, when a setting is not finite or out of the range that its setter keeps, the scale is not positive, there is no sub-step or thread, or more than one thread has no job system, `std::runtime_error` when the process holds as many live worlds as it keeps, and passes on the `std::runtime_error` of a backend that cannot make another simulation.
+    PhysicsWorld2D(const WorldSettings2D& initial, std::shared_ptr<Backend2D> source, core::JobSystem* jobSystem = nullptr);
     ~PhysicsWorld2D();
 
     PhysicsWorld2D(const PhysicsWorld2D&) = delete;
@@ -284,12 +286,12 @@ class PhysicsWorld2D final {
         return jobs;
     }
 
-    // The backend that simulates the world, which outlives it.
+    // The backend that simulates the world, which the world keeps alive.
     [[nodiscard]] const Backend2D& getBackend() const noexcept {
-        return backend;
+        return *backend;
     }
     [[nodiscard]] std::string_view getBackendName() const noexcept {
-        return backend.getName();
+        return backend->getName();
     }
 
     // What the backend of the world offers besides the bodies.
@@ -304,6 +306,8 @@ class PhysicsWorld2D final {
     [[nodiscard]] const Simulation2D& getSimulation() const;
 
   private:
+    [[nodiscard]] static std::shared_ptr<Backend2D> requireBackend(std::shared_ptr<Backend2D> source);
+
     friend class Body2D;
     friend class Character2D;
     friend class Characters2DService;
@@ -337,6 +341,8 @@ class PhysicsWorld2D final {
         void adjust(const Simulation2D::Contact& contact, ContactListener2D::Settings& material) override;
 
       private:
+        [[nodiscard]] static std::shared_ptr<Backend2D> requireBackend(std::shared_ptr<Backend2D> source);
+
         PhysicsWorld2D& world;
     };
 
@@ -419,7 +425,7 @@ class PhysicsWorld2D final {
     [[nodiscard]] Body2D::Transform blendMotion(const Body2D& body, float blend) const;
 
     WorldSettings2D settings;
-    Backend2D& backend;
+    std::shared_ptr<Backend2D> backend;
     PhysicsCapabilities2D capabilities;
     core::JobSystem* jobs = nullptr;
     std::unique_ptr<Simulation2D> simulation;

@@ -39,7 +39,7 @@ class WorldQueries2DTest : public ::testing::Test {
   protected:
     // Three thin posts along x at 100, 200 and 300, whose categories are 1, 2 and 1, and two mirrors of the category 4 at x = -400 and x = 400.
     struct Range {
-        box2d::Backend2D backend;
+        std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
         PhysicsWorld2D world;
         std::vector<Body2D> posts;
         Body2D leftMirror;

@@ -142,7 +142,7 @@ int Physics2DBinding::world(lua_State* L) {
     return 1;
 }
 
-haylen::physics2d::Backend2D& Physics2DBinding::readBackend(lua_State* L, int options) {
+std::shared_ptr<haylen::physics2d::Backend2D> Physics2DBinding::readBackend(lua_State* L, int options) {
     haylen::physics2d::BackendRegistry2D& backends = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getBackends();
     if (!lua_istable(L, options)) {
         return backends.getSelected();
@@ -168,8 +168,8 @@ int Physics2DBinding::getBackends(lua_State* L) {
 // Returns what a backend offers besides the bodies with `capabilities([backend])`, of the selected backend without a name.
 int Physics2DBinding::getCapabilities(lua_State* L) {
     const haylen::physics2d::BackendRegistry2D& backends = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>().getBackends();
-    const haylen::physics2d::Backend2D& backend = lua_isnoneornil(L, 1) ? backends.getSelected() : backends.get(luaL_checkstring(L, 1));
-    pushCapabilities(L, backend.getCapabilities());
+    const std::shared_ptr<haylen::physics2d::Backend2D> backend = lua_isnoneornil(L, 1) ? backends.getSelected() : backends.get(luaL_checkstring(L, 1));
+    pushCapabilities(L, backend->getCapabilities());
     return 1;
 }
 

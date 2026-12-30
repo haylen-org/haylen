@@ -119,7 +119,7 @@ class Particles2DTest : public ::testing::Test {
     }
 
     test::EngineFixture fixture{getFiles()};
-    physics2d::box2d::Backend2D backend;
+    std::shared_ptr<physics2d::box2d::Backend2D> backend = std::make_shared<physics2d::box2d::Backend2D>();
 };
 
 TEST_F(Particles2DTest, EmitsMovesAndExpiresParticles) {

@@ -1,3 +1,4 @@
+#include <memory>
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
@@ -96,7 +97,7 @@ class ProceduralBenchmark final {
 
     // Builds a 2048 by 1024 terrain once, then carves one crater at a time and rebuilds the chunks it touched, the way an explosion does.
     static void measureTerrain() {
-        physics2d::box2d::Backend2D backend;
+        std::shared_ptr<physics2d::box2d::Backend2D> backend = std::make_shared<physics2d::box2d::Backend2D>();
         physics2d::PhysicsWorld2D world({}, backend);
         physics2d::Terrain2D terrain(world, {.columns = 513, .rows = 257, .cellSize = 4.0F, .chunkSize = 32});
         const std::vector<math::Vec2> ground{{0.0F, 300.0F}, {2048.0F, 300.0F}, {2048.0F, 1024.0F}, {0.0F, 1024.0F}};

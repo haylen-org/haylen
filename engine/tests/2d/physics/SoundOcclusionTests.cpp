@@ -31,7 +31,7 @@ class SoundOcclusion2DTest : public ::testing::Test {
     test::EngineFixture fixture;
     audio::Mixer& mixer = fixture.engine().getService<audio::Audio>().getMixer();
     const audio::MixerClient client = fixture.engine().getClient<audio::MixerClient>();
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{.gravity = {}}, backend};
 };
 

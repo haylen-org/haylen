@@ -346,10 +346,12 @@ A C++ plugin brings a backend by deriving `navigation2d::Backend2D`, which build
 
 void GridNavigationPlugin::start(haylen::core::Engine& engine) {
     haylen::navigation2d::BackendRegistry2D& backends = engine.getService<haylen::navigation2d::Navigation2DPlugin>().getBackends();
-    backends.add(std::make_shared<SquareCellBackend>());
+    backends.add(std::make_shared<SquareCellBackend>(), getLifetime());
     backends.select("squareCells");
 }
 ```
+
+The backend joins under an owner, here the plugin, and leaves the registry when the owner ends or when the `core::Connection` that `add` returns is disconnected. A selected backend that left stays selected by its name, so a new mesh fails with a sentence that lists the registered backends and never takes another one in silence.
 
 Plugins written in C, or in any language that reaches C, and plugins that ship prebuilt binaries add their backends through the registry `haylen.navigation2d.Backends2D` of the [plugin contract](../tools/contract.md). Its interfaces `Backend2D`, `NavMesh2D` and `Crowd2D` hold the same three parts as tables of functions. Each backend joins under an owner and leaves when the owner ends, and `find` hands a plugin the built-in `delaunay`, so a backend can wrap it, such as to count its builds. When a plugin calls a mesh or a crowd of the engine, the engine checks each value the way it checks the values of scripts and answers `invalid` with a sentence that names the mistake. Every function is listed in [the contract reference](../reference/contract.md):
 

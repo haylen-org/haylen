@@ -222,8 +222,8 @@ SoftBodyShape3D::Settings SoftBody3DBinding::readMesh(lua_State* L, std::span<co
 }
 
 int SoftBody3DBinding::make(lua_State* L, const SoftBodyShape3D::Settings& settings, int options) {
-    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, options);
-    pushShape(L, backend.createSoftBodyShape(settings));
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = Physics3DBinding::readBackend(L, options);
+    pushShape(L, backend->createSoftBodyShape(settings));
     return 1;
 }
 
@@ -307,12 +307,12 @@ int SoftBody3DBinding::newSoftBodyShape(lua_State* L) {
 // A template that fails to build rejects the promise with the sentence that says why.
 int SoftBody3DBinding::newSoftBodyShapeAsync(lua_State* L) {
     SoftBodyShape3D::Settings settings = readMesh(L, lua::Promise::kTieOptions);
-    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, 1);
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = Physics3DBinding::readBackend(L, 1);
     lua::Cancellation::check(L, 1);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
     // clang-format off
-    engine.getService<haylen::physics3d::Physics3DPlugin>().createSoftBodyShapeAsync(std::move(settings), backend, [promise](haylen::core::Result<std::shared_ptr<const SoftBodyShape3D>> result) {
+    engine.getService<haylen::physics3d::Physics3DPlugin>().createSoftBodyShapeAsync(std::move(settings), *backend, [promise](haylen::core::Result<std::shared_ptr<const SoftBodyShape3D>> result) {
         promise.settle(std::move(result), [](lua_State* state, const std::shared_ptr<const SoftBodyShape3D>& shape) { pushShape(state, shape); });
     });
     // clang-format on

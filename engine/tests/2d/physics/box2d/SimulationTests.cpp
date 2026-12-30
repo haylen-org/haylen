@@ -26,7 +26,7 @@ class Simulation2DTest : public ::testing::Test {
         return CollisionShape2D::make(CollisionShape2D::Box{size});
     }
 
-    Backend2D backend;
+    std::shared_ptr<Backend2D> backend = std::make_shared<Backend2D>();
 };
 
 TEST_F(Simulation2DTest, ThreadedStepsMatchSingleThreadedSteps) {

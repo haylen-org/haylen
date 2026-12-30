@@ -30,7 +30,7 @@ class TileCollision2DTest : public ::testing::Test {
         return !bodies.empty();
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 TEST_F(TileCollision2DTest, BuildsCollisionBodies) {

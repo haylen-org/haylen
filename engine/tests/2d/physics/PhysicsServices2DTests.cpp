@@ -303,7 +303,7 @@ class PhysicsServices2DTest : public ::testing::Test {
 
 TEST_F(PhysicsServices2DTest, TheBackendOfAPluginThatTheAppPicksStepsEverySceneToTheBitsOfTheBuiltInBackend) {
     ASSERT_NE(relay, nullptr);
-    EXPECT_EQ(physics().getBackends().getSelected().getName(), "relay");
+    EXPECT_EQ(physics().getBackends().getSelected()->getName(), "relay");
     EXPECT_EQ(physics().getBackends().getNames(), (std::vector<std::string>{"box2d", "relay"}));
 
     const std::shared_ptr<PhysicsWorld2D> relayed = createWorld();

@@ -24,7 +24,7 @@ class PhysicsSenses3DTest : public ::testing::Test {
     static constexpr std::uint32_t kPlayers = 2;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
-        return backend.createShape({.geometry = CollisionShape3D::Box{.size = size}});
+        return backend->createShape({.geometry = CollisionShape3D::Box{.size = size}});
     }
 
     // A guard of one meter at the origin, which looks along negative z by default.
@@ -59,7 +59,7 @@ class PhysicsSenses3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(PhysicsSenses3DTest, SeesTheBodiesInItsConeWithAClearLine) {

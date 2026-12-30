@@ -1,6 +1,5 @@
 #pragma once
 
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,6 +19,7 @@ class PluginCalls;
 
 namespace haylen::navigation3d {
 
+class Backend3D;
 class BackendRegistry3D;
 class LentBackend3D;
 
@@ -49,6 +49,7 @@ class Backends3DService final : public Backends3DProvider {
     struct Added {
         std::string name;
         std::shared_ptr<core::PluginCalls> calls;
+        core::Connection connection;
         core::Connection ending;
     };
 
@@ -58,7 +59,7 @@ class Backends3DService final : public Backends3DProvider {
     std::optional<core::Owners> owners;
     core::JobSystem* jobs = nullptr;
     std::unordered_map<HaylenHandle, Added> added;
-    std::map<std::string, std::unique_ptr<LentBackend3D>, std::less<>> lent;
+    std::unordered_map<const Backend3D*, std::unique_ptr<LentBackend3D>> lent;
     HaylenHandle next = 1;
 };
 

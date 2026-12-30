@@ -180,7 +180,7 @@ class SmallBackend3DTest : public ::testing::Test {
         SmallBackend backend;
     };
 
-    [[nodiscard]] Backend3D& getBackend() {
+    [[nodiscard]] std::shared_ptr<Backend3D> getBackend() {
         return fixture.engine().getService<Physics3DPlugin>().getBackends().get("small");
     }
 
@@ -222,14 +222,14 @@ TEST_F(SmallBackend3DTest, AnswersUnsupportedForWhatItsCapabilitiesLeaveOut) {
     small->add({});
     PhysicsWorld3D world({}, getBackend());
     EXPECT_FALSE(world.getCapabilities().joints);
-    const std::shared_ptr<const CollisionShape3D> ball = getBackend().createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.5F}});
+    const std::shared_ptr<const CollisionShape3D> ball = getBackend()->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.5F}});
     const Body3D body = world.addBody({.shape = ball, .linearVelocity = {1.0F, 0.0F, 0.0F}, .angularVelocity = {0.0F, 0.0F, 2.0F}});
 
     EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(world.addJoint(Joint3D::Type::Point, body, std::nullopt, {})); }), "The 3D physics backend \"small\" simulates no joints.");
     EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(world.raycast(math::Ray3D{{}, {1.0F, 0.0F, 0.0F}, 10.0F})); }), "The 3D physics backend \"small\" casts no rays.");
     EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(world.addBody({.shape = ball, .motionQuality = Body3D::MotionQuality::LinearCast})); }), "The 3D physics backend \"small\" sweeps no fast body along its way.");
     EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { const ForceField3D field(world, {.radius = 5.0F}); }), "The 3D physics backend \"small\" casts and overlaps no shapes.");
-    EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(getBackend().createSoftBodyShape(SoftBodyShape3D::Settings{.vertices = {{}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, .faces = {{0, 1, 2}}})); }), "The 3D physics backend \"small\" simulates no soft bodies.");
+    EXPECT_EQ(failureOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(getBackend()->createSoftBodyShape(SoftBodyShape3D::Settings{.vertices = {{}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}}, .faces = {{0, 1, 2}}})); }), "The 3D physics backend \"small\" simulates no soft bodies.");
 
     static_cast<void>(world.step(1.0F / 60.0F));
     EXPECT_EQ(body.getVelocityAt({0.0F, 1.0F, 0.0F}), math::Vec3(-1.0F, 0.0F, 0.0F));

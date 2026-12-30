@@ -152,10 +152,10 @@ std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::createWorld(nodes::World& world
     return createWorld(world, settings, backends.getSelected());
 }
 
-std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend) {
+std::shared_ptr<PhysicsWorld2D> Physics2DPlugin::createWorld(nodes::World& world, const WorldSettings2D& settings, std::shared_ptr<Backend2D> backend) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = world.getTree<nodes2d::NodeTree2D>();
     pruneWorlds();
-    auto made = std::make_shared<PhysicsWorld2D>(settings, backend, jobs);
+    auto made = std::make_shared<PhysicsWorld2D>(settings, std::move(backend), jobs);
     world.setPart(kWorldPart, std::make_unique<WorldPart2D>(made));
     worlds.emplace_back(made);
     worldsService->add(made);

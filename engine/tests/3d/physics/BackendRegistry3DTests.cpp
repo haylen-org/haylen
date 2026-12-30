@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "3d/physics/jolt/Backend3D.hpp"
@@ -18,6 +19,7 @@
 #include "haylen/3d/physics/Simulation3D.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
 #include "haylen/3d/physics/SoftBodyShape3D.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::physics3d {
 
@@ -429,44 +431,43 @@ class BackendRegistry3DTest : public ::testing::Test {
     std::shared_ptr<Record> record = std::make_shared<Record>();
 };
 
-TEST_F(BackendRegistry3DTest, SelectsTheFirstBackendUntilAnotherIsSelected) {
+TEST_F(BackendRegistry3DTest, NamesTheBackendsOf3DPhysicsInItsSentences) {
     BackendRegistry3D registry;
-    EXPECT_THROW(static_cast<void>(registry.getSelected()), std::logic_error);
+    try {
+        static_cast<void>(registry.getSelected());
+        FAIL() << "An empty registry selected a backend.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "No 3D physics backend runs, so no 3D world can start. Take \"haylen.physics3d.jolt\" out of \"engine.remove\" in \"haylen.json\", or add a plugin with a backend of its own.");
+    }
 
-    registry.add(std::make_unique<jolt::Backend3D>());
-    registry.add(std::make_unique<RecordingBackend>("acme", record));
-    EXPECT_EQ(registry.getSelected().getName(), "jolt");
-    EXPECT_EQ(registry.getNames(), (std::vector<std::string>{"acme", "jolt"}));
-
-    registry.select("acme");
-    EXPECT_EQ(registry.getSelected().getName(), "acme");
-    EXPECT_EQ(registry.get("jolt").getName(), "jolt");
-    EXPECT_TRUE(registry.contains("jolt"));
+    registry.choose("acme");
+    registry.add(std::make_shared<jolt::Backend3D>(), {});
+    try {
+        static_cast<void>(registry.getSelected());
+        FAIL() << "A backend that the app did not choose was selected.";
+    } catch (const std::invalid_argument& error) {
+        EXPECT_STREQ(error.what(), "The 3D physics backend \"acme\" that new worlds take is not registered. The registered backends are \"jolt\".");
+    }
 }
 
-TEST_F(BackendRegistry3DTest, RefusesASecondBackendOfOneNameAndAnUnknownName) {
+TEST_F(BackendRegistry3DTest, AWorldKeepsItsBackendAfterTheOwnerOfTheBackendEnds) {
+    EXPECT_THROW(PhysicsWorld3D({}, nullptr), std::invalid_argument);
+
+    core::LifetimeSource owner;
     BackendRegistry3D registry;
-    registry.add(std::make_unique<jolt::Backend3D>());
-    try {
-        registry.add(std::make_unique<jolt::Backend3D>());
-        FAIL() << "A second backend of one name was registered.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "A 3D physics backend named \"jolt\" is registered already.");
-    }
+    registry.add(std::make_shared<RecordingBackend>("acme", record), owner.getLifetime());
+    PhysicsWorld3D world({}, registry.getSelected());
+    owner.end();
+    EXPECT_THROW(static_cast<void>(registry.getSelected()), std::invalid_argument);
 
-    try {
-        registry.select("acme");
-        FAIL() << "An unknown backend was selected.";
-    } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "No 3D physics backend is named \"acme\". The registered backends are \"jolt\".");
-    }
-
-    EXPECT_THROW(static_cast<void>(registry.get("acme")), std::invalid_argument);
+    world.step(1.0F / 60.0F);
+    EXPECT_EQ(world.getBackendName(), "acme");
+    EXPECT_EQ(record->steps, 1);
 }
 
 // The world keeps the same contract with every backend: it checks the values before they reach the backend and reports what the backend found.
 TEST_F(BackendRegistry3DTest, GivesTheBackendOfAPluginOnlyCheckedValues) {
-    RecordingBackend backend("acme", record);
+    const auto backend = std::make_shared<RecordingBackend>("acme", record);
     PhysicsWorld3D world(WorldSettings3D{.velocitySteps = 6}, backend);
     EXPECT_EQ(world.getBackendName(), "acme");
     EXPECT_EQ(record->simulations, 1);

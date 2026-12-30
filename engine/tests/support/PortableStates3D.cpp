@@ -11,10 +11,10 @@ PortableStates3D::PortableStates3D() : world({}, backend) {
     using physics3d::CollisionShape3D;
     using physics3d::Joint3D;
 
-    const auto box = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
-    const auto ball = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}});
-    const auto plate = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 2.0F, 0.1F}}});
-    bodies.push_back(world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}}));
+    const auto box = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.5F, 0.5F, 0.5F}}});
+    const auto ball = backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.2F}});
+    const auto plate = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 2.0F, 0.1F}}});
+    bodies.push_back(world.addBody({.type = Body3D::Type::Static, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {40.0F, 1.0F, 40.0F}}}), .position = {0.0F, -0.5F, 0.0F}}));
     for (int index = 0; index < 4; ++index) {
         bodies.push_back(world.addBody({.shape = box, .position = {0.05F * static_cast<float>(index % 2), 0.3F + 0.55F * static_cast<float>(index), 0.0F}}));
     }

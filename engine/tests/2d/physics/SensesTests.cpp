@@ -61,7 +61,7 @@ class Senses2DTest : public ::testing::Test {
         return {};
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 TEST_F(Senses2DTest, SeesTheBodiesInItsConeWithAClearLine) {

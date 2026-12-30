@@ -53,14 +53,22 @@ void PhysicsWorld3D::checkStepTime(float deltaSeconds) {
     }
 }
 
+std::shared_ptr<Backend3D> PhysicsWorld3D::requireBackend(std::shared_ptr<Backend3D> source) {
+    if (source == nullptr) {
+        throw std::invalid_argument("A 3D physics world needs the backend that simulates it.");
+    }
+
+    return source;
+}
+
 // The slot of the world comes last, once the backend made the simulation, so a world that fails to start holds none.
-PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, Backend3D& source, core::JobSystem* jobSystem) : settings(initial), backend(source), capabilities(source.getCapabilities()), jobs(jobSystem) {
+PhysicsWorld3D::PhysicsWorld3D(const WorldSettings3D& initial, std::shared_ptr<Backend3D> source, core::JobSystem* jobSystem) : settings(initial), backend(requireBackend(std::move(source))), capabilities(backend->getCapabilities()), jobs(jobSystem) {
     settings.validate();
     if (settings.threads > 1 && jobSystem == nullptr) {
         throw std::invalid_argument("A 3D physics world that steps on more than one thread needs the job system of the engine.");
     }
 
-    simulation = source.createSimulation(settings, jobSystem);
+    simulation = backend->createSimulation(settings, jobSystem);
     if (jobSystem != nullptr) {
         reads = std::make_unique<physics::BatchReads<RayBatch3D>>(*jobSystem);
     }

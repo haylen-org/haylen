@@ -471,7 +471,7 @@ class AlgorithmBenchmark final {
     }
 
     static void measureRaycasts(core::JobSystem& jobs) {
-        physics2d::box2d::Backend2D backend;
+        std::shared_ptr<physics2d::box2d::Backend2D> backend = std::make_shared<physics2d::box2d::Backend2D>();
         physics2d::PhysicsWorld2D alone({.gravity = {}}, backend);
         physics2d::PhysicsWorld2D shared({.gravity = {}}, backend, &jobs);
         math::Random random(15);

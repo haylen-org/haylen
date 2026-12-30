@@ -97,12 +97,12 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 3D tree of the world takes it, so the physics components of the tree, such as its bodies and vehicles, build in it, and the debug drawing shows it. It ends with the world. Throws as `PhysicsWorld3D` does, and `std::logic_error` for a destroyed world.
     std::shared_ptr<PhysicsWorld3D> createWorld(nodes::World& world, const WorldSettings3D& settings);
-    std::shared_ptr<PhysicsWorld3D> createWorld(nodes::World& world, const WorldSettings3D& settings, Backend3D& backend);
+    std::shared_ptr<PhysicsWorld3D> createWorld(nodes::World& world, const WorldSettings3D& settings, std::shared_ptr<Backend3D> backend);
 
     // The physics world of a world of nodes while it is not destroyed, or null.
     [[nodiscard]] std::shared_ptr<PhysicsWorld3D> findWorld(const nodes::World& world) const;
 
-    // Makes a shape with the selected backend, on the frame thread, which alone may ask which backend is selected. A decoder or a job, which runs on a worker, takes the backend there first with `getBackends().getSelected().shared_from_this()`, holds it and calls its `Backend3D::createShape`, which is safe on any thread. Throws as that does.
+    // Makes a shape with the selected backend, on the frame thread, which alone may ask which backend is selected. A decoder or a job, which runs on a worker, takes the backend there first with `getBackends().getSelected()`, holds it and calls its `Backend3D::createShape`, which is safe on any thread. Throws as that does.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
     // Makes a shape with the selected backend, or with a backend of `getBackends`, on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread, unless the owner ended by then.

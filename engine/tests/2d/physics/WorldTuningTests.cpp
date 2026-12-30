@@ -59,7 +59,7 @@ class WorldTuning2DTest : public ::testing::Test {
         return boxes;
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 TEST_F(WorldTuning2DTest, StopsFastBodiesAtThinWalls) {

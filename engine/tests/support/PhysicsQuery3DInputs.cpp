@@ -17,7 +17,7 @@ PhysicsQuery3DInputs::Scene& PhysicsQuery3DInputs::getScene() {
 }
 
 std::shared_ptr<const physics3d::CollisionShape3D> PhysicsQuery3DInputs::make(Scene& scene, physics3d::CollisionShape3D::Geometry geometry) {
-    return scene.backend.createShape({.geometry = std::move(geometry)});
+    return scene.backend->createShape({.geometry = std::move(geometry)});
 }
 
 PhysicsQuery3DInputs::Scene* PhysicsQuery3DInputs::makeScene() {

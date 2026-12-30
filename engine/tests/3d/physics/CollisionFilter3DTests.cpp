@@ -24,7 +24,7 @@ class CollisionFilter3DTest : public ::testing::Test {
     static constexpr std::uint32_t kGhost = 1U << 31;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> make(CollisionShape3D::Geometry geometry) const {
-        return backend.createShape({.geometry = std::move(geometry)});
+        return backend->createShape({.geometry = std::move(geometry)});
     }
 
     // A floor of the ground category whose top lies at zero.
@@ -38,7 +38,7 @@ class CollisionFilter3DTest : public ::testing::Test {
         }
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
     std::shared_ptr<const CollisionShape3D> crate = make(CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}});
 };
 

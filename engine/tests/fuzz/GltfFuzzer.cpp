@@ -72,8 +72,7 @@ class GltfFuzzer final {
             categories.readSection(haylen::core::JsonReader::fromSection(section, "haylen.json", "physics3d"));
         }
 
-        haylen::physics3d::jolt::Backend3D backend{};
-        std::unique_ptr<haylen::physics3d::PhysicsWorld3D> world = std::make_unique<haylen::physics3d::PhysicsWorld3D>(haylen::physics3d::WorldSettings3D{.maxBodies = 64}, backend);
+        std::unique_ptr<haylen::physics3d::PhysicsWorld3D> world = std::make_unique<haylen::physics3d::PhysicsWorld3D>(haylen::physics3d::WorldSettings3D{.maxBodies = 64}, std::make_shared<haylen::physics3d::jolt::Backend3D>());
         haylen::physics3d::CollisionCategories3D categories;
     };
 

@@ -64,7 +64,7 @@ class Physics2DBenchmark final {
         const auto package = std::make_shared<io::MemoryPackage>("physics-benchmark", std::move(files));
         core::Engine& engine = app.play(package, [] { return std::make_unique<lua::Application>(); });
         core::JobSystem& jobs = engine.getJobs();
-        physics2d::Backend2D& backend = engine.getService<physics2d::Physics2DPlugin>().getBackends().getSelected();
+        const std::shared_ptr<physics2d::Backend2D> backend = engine.getService<physics2d::Physics2DPlugin>().getBackends().getSelected();
 
         gpu.printDevice(engine);
         std::printf("Workers of the job system: %zu\n", jobs.getWorkerCount());
@@ -153,7 +153,7 @@ class Physics2DBenchmark final {
 
     // Each rhythm steps the same drum on every count of threads, and prints how much of the time of one thread the others save once one thread was measured.
     static void measureDrums(core::JobSystem& jobs, const DrumOptions& options) {
-        physics2d::box2d::Backend2D backend(options.parallelBodies);
+        const auto backend = std::make_shared<physics2d::box2d::Backend2D>(options.parallelBodies);
         for (const int bodies : options.bodies) {
             for (const Rhythm& rhythm : kRhythms) {
                 std::optional<double> single;
@@ -171,7 +171,7 @@ class Physics2DBenchmark final {
     }
 
     // A square drum that turns half full of boxes, so its boxes tumble and hit each other in every step and none ever rests. Returns the average milliseconds of a step, which it times once the boxes fell onto the walls.
-    static double measureDrum(physics2d::Backend2D& backend, core::JobSystem& jobs, const std::string& name, int count, int threads, const Rhythm& rhythm) {
+    static double measureDrum(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs, const std::string& name, int count, int threads, const Rhythm& rhythm) {
         constexpr float kSize = 20.0F;
         constexpr float kSpacing = kSize * 1.4F;
         const int columns = static_cast<int>(std::ceil(std::sqrt(static_cast<float>(count))));
@@ -238,7 +238,7 @@ class Physics2DBenchmark final {
         return bodies;
     }
 
-    static void measurePile(physics2d::Backend2D& backend, core::JobSystem& jobs, int threads) {
+    static void measurePile(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs, int threads) {
         physics2d::PhysicsWorld2D world({.threads = threads}, backend, &jobs);
         addPit(world, 2400.0F, 3000.0F);
         static_cast<void>(addBoxes(world, 4000, 2300.0F, 20.0F));
@@ -246,7 +246,7 @@ class Physics2DBenchmark final {
     }
 
     // A settled pile costs almost nothing while it sleeps, and the whole solve without sleeping.
-    static void measureSleeping(physics2d::Backend2D& backend, core::JobSystem& jobs) {
+    static void measureSleeping(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs) {
         for (const bool sleeping : {true, false}) {
             physics2d::PhysicsWorld2D world({.threads = 4, .sleepEnabled = sleeping}, backend, &jobs);
             addPit(world, 2400.0F, 3000.0F);
@@ -267,13 +267,13 @@ class Physics2DBenchmark final {
         }
     }
 
-    static void measurePyramid(physics2d::Backend2D& backend, core::JobSystem& jobs, int threads) {
+    static void measurePyramid(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs, int threads) {
         physics2d::PhysicsWorld2D world({.threads = threads}, backend, &jobs);
         buildPyramid(world, 60);
         measureSteps("Pyramid of 60 rows (1830 boxes), " + threadCount(threads), world, 60, 240);
     }
 
-    static void measureSubSteps(physics2d::Backend2D& backend, core::JobSystem& jobs) {
+    static void measureSubSteps(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs) {
         for (const int subSteps : {2, 4, 8}) {
             physics2d::PhysicsWorld2D world({.subSteps = subSteps, .threads = 4}, backend, &jobs);
             buildPyramid(world, 40);
@@ -281,7 +281,7 @@ class Physics2DBenchmark final {
         }
     }
 
-    static void measureChain(physics2d::Backend2D& backend, core::JobSystem& jobs) {
+    static void measureChain(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs) {
         physics2d::PhysicsWorld2D world({.threads = 4}, backend, &jobs);
         physics2d::Body2D anchor = world.addBody({.type = physics2d::Body2D::Type::Static});
         physics2d::Body2D previous = anchor;
@@ -298,7 +298,7 @@ class Physics2DBenchmark final {
         measureSteps("Chain of 300 links with a heavy ball", world, 0, 240);
     }
 
-    static void measureRagdolls(physics2d::Backend2D& backend, core::JobSystem& jobs) {
+    static void measureRagdolls(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs) {
         physics2d::PhysicsWorld2D world({.threads = 4}, backend, &jobs);
         physics2d::CollisionShape2D::Compound stairs;
         for (int step = 0; step < 10; ++step) {
@@ -317,7 +317,7 @@ class Physics2DBenchmark final {
     }
 
     // The fluid steps inside the world, so the time of the fluid pass comes from the fluid itself.
-    static void measureFluid(physics2d::Backend2D& backend, core::JobSystem& jobs, std::size_t particles) {
+    static void measureFluid(const std::shared_ptr<physics2d::Backend2D>& backend, core::JobSystem& jobs, std::size_t particles) {
         physics2d::PhysicsWorld2D world({.threads = 4}, backend, &jobs);
         const std::shared_ptr<const physics2d::CollisionShape2D> wall = physics2d::CollisionShape2D::make(physics2d::CollisionShape2D::Box{{40.0F, 900.0F}});
         physics2d::CollisionShape2D::Compound tank;
@@ -349,7 +349,7 @@ class Physics2DBenchmark final {
         BenchmarkTable::addRow(name + ", whole step", milliseconds);
     }
 
-    static void measureQueries(physics2d::Backend2D& backend) {
+    static void measureQueries(const std::shared_ptr<physics2d::Backend2D>& backend) {
         physics2d::PhysicsWorld2D world({}, backend);
         addPit(world, 2400.0F, 3000.0F);
         static_cast<void>(addBoxes(world, 2000, 2300.0F, 24.0F));
@@ -383,7 +383,7 @@ class Physics2DBenchmark final {
         BenchmarkTable::printValue("Hits and bodies found", std::format("{} and {}", hits, found));
     }
 
-    static void measureSync(physics2d::Backend2D& backend) {
+    static void measureSync(const std::shared_ptr<physics2d::Backend2D>& backend) {
         for (const bool blended : {false, true}) {
             physics2d::PhysicsWorld2D world({.interpolate = blended}, backend);
             addPit(world, 2400.0F, 3000.0F);

@@ -116,28 +116,23 @@ void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::phys
     }
 }
 
-haylen::physics3d::Backend3D& Physics3DBinding::findBackend(lua_State* L, std::string_view name) {
+std::shared_ptr<haylen::physics3d::Backend3D> Physics3DBinding::findBackend(lua_State* L, std::string_view name) {
     return lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().get(name);
 }
 
-haylen::physics3d::Backend3D& Physics3DBinding::readBackend(lua_State* L, int options, haylen::physics3d::Backend3D& fallback) {
-    if (!lua_istable(L, options)) {
-        return fallback;
-    }
+std::shared_ptr<haylen::physics3d::Backend3D> Physics3DBinding::readBackend(lua_State* L, int options, std::shared_ptr<haylen::physics3d::Backend3D> fallback) {
+    if (lua_istable(L, options)) {
+        if (lua_getfield(L, options, "backend") != LUA_TNIL) {
+            lua::Table::requireType(L, "backend", LUA_TSTRING);
+            const std::string name = lua_tostring(L, -1);
+            lua_pop(L, 1);
+            return findBackend(L, name);
+        }
 
-    if (lua_getfield(L, options, "backend") == LUA_TNIL) {
         lua_pop(L, 1);
-        return fallback;
     }
 
-    lua::Table::requireType(L, "backend", LUA_TSTRING);
-    const std::string name = lua_tostring(L, -1);
-    lua_pop(L, 1);
-    return findBackend(L, name);
-}
-
-haylen::physics3d::Backend3D& Physics3DBinding::readBackend(lua_State* L, int options) {
-    return readBackend(L, options, lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected());
+    return fallback != nullptr ? std::move(fallback) : lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends().getSelected();
 }
 
 // Returns the bit of a category of `physics3d.categories` in `haylen.json` with `category(name)`.
@@ -163,8 +158,8 @@ int Physics3DBinding::getBackends(lua_State* L) {
 // Returns what a backend offers besides the bodies with `capabilities([backend])`, of the selected backend without a name.
 int Physics3DBinding::getCapabilities(lua_State* L) {
     const haylen::physics3d::BackendRegistry3D& backends = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>().getBackends();
-    const haylen::physics3d::Backend3D& backend = lua_isnoneornil(L, 1) ? backends.getSelected() : backends.get(luaL_checkstring(L, 1));
-    pushCapabilities(L, backend.getCapabilities());
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = lua_isnoneornil(L, 1) ? backends.getSelected() : backends.get(luaL_checkstring(L, 1));
+    pushCapabilities(L, backend->getCapabilities());
     return 1;
 }
 

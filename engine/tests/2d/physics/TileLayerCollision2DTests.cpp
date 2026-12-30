@@ -127,7 +127,7 @@ class TileLayerCollision2DTest : public ::testing::Test {
         }
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D world{{}, backend};
     Body2D floor = world.addBody({.type = Body2D::Type::Static});
     TileLayerCollision2D collision{floor, 1, makeCells({kCell, kCell})};

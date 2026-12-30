@@ -36,7 +36,7 @@ void Courses::start(haylen::core::Engine& engine) {
     assets.addType<std::shared_ptr<const Course>, std::shared_ptr<Course>, Course>({
         .name = std::string(kType),
         .normalize = [](const Json&) { return Json::object(); },
-        .decode = [backend = engine.getService<Physics3DPlugin>().getBackends().getSelected().shared_from_this()](Manager::Request& request) { return read(request, *backend); },
+        .decode = [backend = engine.getService<Physics3DPlugin>().getBackends().getSelected()](Manager::Request& request) { return read(request, *backend); },
         .finalize = [&assets](std::shared_ptr<Course> course, const Manager::Request&) { return finish(std::move(course), assets); },
         .view = [](std::shared_ptr<Course> course) { return std::shared_ptr<const Course>(std::move(course)); },
         .dependencies = [](const std::shared_ptr<Course>& course, const Manager::Request&) { return listDependencies(*course); },

@@ -1225,7 +1225,7 @@ What follows from it:
 
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
-- A `PhysicsWorld2D` takes its `WorldSettings2D`, the `Backend2D` that simulates it and, for more than one thread, the job system of the engine, as in `physics2d::PhysicsWorld2D world({.threads = 4}, backend, &engine.getJobs())`. The plugin `Physics2DPlugin` keeps the physics world of each `nodes::World`, such as the one that `core::Scene::getWorld` returns. Its `getWorld(world)` gives it, made the first time with `getDefaultSettings()`, and `createWorld(world, settings)` or `createWorld(world, settings, backend)` makes it on the job system of the engine with the selected backend or another one of its registry, in place of the one the world had. The default settings hold the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`. The 2D tree of the world takes the physics world, the world of nodes removes it when it is removed itself, `findWorld(world)` returns it while it lives, and the debug drawing shows every world the plugin made. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
+- A `PhysicsWorld2D` takes its `WorldSettings2D`, a `std::shared_ptr` to the `Backend2D` that simulates it, which it keeps alive, and, for more than one thread, the job system of the engine, as in `physics2d::PhysicsWorld2D world({.threads = 4}, backend, &engine.getJobs())`. The plugin `Physics2DPlugin` keeps the physics world of each `nodes::World`, such as the one that `core::Scene::getWorld` returns. Its `getWorld(world)` gives it, made the first time with `getDefaultSettings()`, and `createWorld(world, settings)` or `createWorld(world, settings, backend)` makes it on the job system of the engine with the selected backend or another one of its registry, in place of the one the world had. The default settings hold the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`. The 2D tree of the world takes the physics world, the world of nodes removes it when it is removed itself, `findWorld(world)` returns it while it lives, and the debug drawing shows every world the plugin made. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
 - `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes, and `getWorldKey` names the world it belongs to, the `getKey` of its `PhysicsWorld2D`, which no other world of the process shares. `PhysicsWorld2D::addJoint` takes the type, the first body, the second body or `std::nullopt` for a joint to the world, and the `Joint2D::Options` with its `Joint2D::Motor` and `Joint2D::Spring`, and a `PhysicsWorld2D::JointBreak` holds the joint, its bodies and the `Joint2D::Load` that broke it.
 - `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle`, `Box`, `Capsule`, `Segment`, `Polygon`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `PhysicsMaterial2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
 - The queries live in the world: `PhysicsWorld2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `Body2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `PhysicsQueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The method `raycastBatchAsync` takes the batch as a `std::shared_ptr`, casts it on the workers while frames go on and calls its completion on the frame thread once every ray is cast, and it throws `std::logic_error` with `A 2D physics world casts a ray batch in the background only with the job system of the engine.` for a world without one. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
@@ -1274,12 +1274,12 @@ The `physics2d::Physics2DPlugin` keeps the backends in its `physics2d::BackendRe
 }
 ```
 
-A C++ plugin adds its backend in its own `start`, and `select` or `choose` of the registry picks another backend from C++ while the app runs.
+A C++ plugin adds its backend in its own `start`, and `select` or `choose` of the registry picks another backend from C++ while the app runs. A backend joins under an owner, here the plugin, and leaves the registry when the owner ends or when the `core::Connection` that `add` returns is disconnected. The worlds that it simulates keep it alive and go on. A selected backend that left stays selected by its name, so a new world fails with the sentence of a missing backend and never takes another one in silence.
 
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
     haylen::physics2d::BackendRegistry2D& backends = engine.getService<haylen::physics2d::Physics2DPlugin>().getBackends();
-    backends.add(std::make_unique<AcmeBackend>());
+    backends.add(std::make_shared<AcmeBackend>(), getLifetime());
 }
 ```
 
@@ -1296,7 +1296,7 @@ print(crowd.backend, table.concat(physics2d.backends(), ', '))
 
 ```cpp
 haylen::physics2d::Physics2DPlugin& physics2d = engine.getService<haylen::physics2d::Physics2DPlugin>();
-haylen::physics2d::Backend2D& acme = physics2d.getBackends().get("acme");
+const std::shared_ptr<haylen::physics2d::Backend2D> acme = physics2d.getBackends().get("acme");
 const std::shared_ptr<haylen::physics2d::PhysicsWorld2D> crowd = physics2d.createWorld(*scene.getWorld(), physics2d.getDefaultSettings(), acme);
 ```
 

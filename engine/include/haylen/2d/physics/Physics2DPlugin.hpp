@@ -89,7 +89,7 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
 
     // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 2D tree of the world takes it, so the physics components of the tree, such as its bodies, build in it, the debug drawing shows it, and its awake bodies ask for the frames of an app that redraws on change. It ends with the world. Throws as `PhysicsWorld2D` does, and `std::logic_error` for a destroyed world.
     std::shared_ptr<PhysicsWorld2D> createWorld(nodes::World& world, const WorldSettings2D& settings);
-    std::shared_ptr<PhysicsWorld2D> createWorld(nodes::World& world, const WorldSettings2D& settings, Backend2D& backend);
+    std::shared_ptr<PhysicsWorld2D> createWorld(nodes::World& world, const WorldSettings2D& settings, std::shared_ptr<Backend2D> backend);
 
     // The physics world of a world of nodes while it is not destroyed, or null.
     [[nodiscard]] std::shared_ptr<PhysicsWorld2D> findWorld(const nodes::World& world) const;

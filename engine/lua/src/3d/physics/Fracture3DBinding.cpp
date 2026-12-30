@@ -108,8 +108,8 @@ int Fracture3DBinding::cutShape(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend3D& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
-    pushPieces(L, Fracture3D::cut(backend, *shape, point, cuts, seed, minPieceSize));
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = Physics3DBinding::findBackend(L, shape->getBackendName());
+    pushPieces(L, Fracture3D::cut(*backend, *shape, point, cuts, seed, minPieceSize));
     return 1;
 }
 
@@ -127,8 +127,8 @@ int Fracture3DBinding::splitVoronoi(lua_State* L) {
         seed = readSeed(L, 3, seed);
     }
 
-    const haylen::physics3d::Backend3D& backend = Physics3DBinding::findBackend(L, shape->getBackendName());
-    pushPieces(L, Fracture3D::splitVoronoi(backend, *shape, static_cast<std::size_t>(count), seed, minPieceSize));
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = Physics3DBinding::findBackend(L, shape->getBackendName());
+    pushPieces(L, Fracture3D::splitVoronoi(*backend, *shape, static_cast<std::size_t>(count), seed, minPieceSize));
     return 1;
 }
 
@@ -141,8 +141,8 @@ int Fracture3DBinding::piecesFromGltf(lua_State* L) {
         lua::Table::checkFields(L, 3, {Physics3DBinding::kBackendFields});
     }
 
-    const haylen::physics3d::Backend3D& backend = Physics3DBinding::readBackend(L, 3);
-    pushPieces(L, Fracture3D::piecesFromGltf(backend, document, node));
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = Physics3DBinding::readBackend(L, 3);
+    pushPieces(L, Fracture3D::piecesFromGltf(*backend, document, node));
     return 1;
 }
 

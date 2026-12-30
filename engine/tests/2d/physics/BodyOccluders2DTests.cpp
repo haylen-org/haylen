@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <memory>
 #include <vector>
 
 #include "2d/physics/box2d/Backend2D.hpp"
@@ -14,7 +15,7 @@
 namespace haylen::physics2d {
 
 TEST(BodyOccluders2DTest, BuildsOneOccluderPerPartAndJoinsChains) {
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     // A body gives one occluder per part of its shape in its own space, and the segments of a chain join into one outline, closed for loops.
     PhysicsWorld2D world({.gravity = {}}, backend);
     const CollisionShape2D::Compound parts{{

@@ -33,18 +33,18 @@ class ForceField3DTest : public ::testing::Test {
 
     // A crate of wood half as dense as water, which floats with half of it under the surface.
     [[nodiscard]] Body3D addCrate(PhysicsWorld3D& world, math::Vec3 position) const {
-        return world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = position, .sleepEnabled = false});
+        return world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = position, .sleepEnabled = false});
     }
 
     // A boat with a floor of ballast between two tanks of air and two thin side walls, which floats with its floor under the water line and its tanks high above it.
     [[nodiscard]] Body3D addBoat(PhysicsWorld3D& world, math::Vec3 position) const {
         CollisionShape3D::StaticCompound parts;
-        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.1F, 1.0F}}, .density = 2500.0F}), .position = {0.0F, -0.2F, 0.0F}});
-        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {-0.85F, 0.1F, 0.0F}});
-        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {0.85F, 0.1F, 0.0F}});
-        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.4F, 0.05F}}, .density = 500.0F}), .position = {0.0F, 0.05F, -0.475F}});
-        parts.children.push_back({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.4F, 0.05F}}, .density = 500.0F}), .position = {0.0F, 0.05F, 0.475F}});
-        return world.addBody({.shape = backend.createShape({.geometry = parts}), .position = position, .sleepEnabled = false});
+        parts.children.push_back({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.1F, 1.0F}}, .density = 2500.0F}), .position = {0.0F, -0.2F, 0.0F}});
+        parts.children.push_back({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {-0.85F, 0.1F, 0.0F}});
+        parts.children.push_back({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {0.3F, 0.7F, 1.0F}}, .density = 100.0F}), .position = {0.85F, 0.1F, 0.0F}});
+        parts.children.push_back({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.4F, 0.05F}}, .density = 500.0F}), .position = {0.0F, 0.05F, -0.475F}});
+        parts.children.push_back({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.4F, 0.4F, 0.05F}}, .density = 500.0F}), .position = {0.0F, 0.05F, 0.475F}});
+        return world.addBody({.shape = backend->createShape({.geometry = parts}), .position = position, .sleepEnabled = false});
     }
 
     // A sea whose surface rests at a height of zero.
@@ -63,7 +63,7 @@ class ForceField3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(ForceField3DTest, BobsAFloatingCrateOnTheWaves) {
@@ -95,7 +95,7 @@ TEST_F(ForceField3DTest, BobsAFloatingCrateOnTheWaves) {
 // A plank of four meters spans two waves of two meters, so it rides their average and stays level, where the slope of the water under its center alone would tip it by up to 17 degrees.
 TEST_F(ForceField3DTest, LevelsAPlankOverWavesShorterThanItself) {
     PhysicsWorld3D world({}, backend);
-    const Body3D plank = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {4.0F, 0.2F, 1.0F}}, .density = 500.0F}), .position = {0.0F, 0.0F, 0.0F}, .sleepEnabled = false});
+    const Body3D plank = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {4.0F, 0.2F, 1.0F}}, .density = 500.0F}), .position = {0.0F, 0.0F, 0.0F}, .sleepEnabled = false});
     ForceField3D::Options options = sea();
     options.waves = math::GerstnerWaves3D({{.direction = {1.0F, 0.0F}, .wavelength = 2.0F, .amplitude = 0.1F}});
     ForceField3D water(world, options);
@@ -159,7 +159,7 @@ TEST_F(ForceField3DTest, KeepsTheWaterOutOfItsExclusions) {
 TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     PhysicsWorld3D world({}, backend);
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
-    Body3D hull = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
+    Body3D hull = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 1.0F}}, .density = 500.0F}), .position = {4.0F, 3.0F, 0.0F}, .rotation = turn, .gravityScale = 0.0F});
     ForceField3D::Options harbor = sea();
     harbor.exclusions = {{.position = {0.0F, -2.0F, 0.0F}, .size = {4.0F, 2.0F, 6.0F}}, {.body = hull, .position = {0.5F, 0.25F, 0.0F}, .size = {1.0F, 0.5F, 0.8F}}};
     ForceField3D water(world, harbor);
@@ -198,7 +198,7 @@ TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
 TEST_F(ForceField3DTest, LetsWhatSleepsInItsWaterFallOnceItIsDestroyed) {
     PhysicsWorld3D world({}, backend);
     ForceField3D water(world, sea());
-    Body3D crate = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F})});
+    Body3D crate = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F})});
     run(world, 10);
     crate.setAwake(false);
     water.remove();

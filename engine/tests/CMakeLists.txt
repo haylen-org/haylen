@@ -452,6 +452,7 @@ set(HAYLEN_TEST_SOURCES
   core/ContainerTests.cpp
   core/ContractArgumentsTests.cpp
   core/ContractLayerTests.cpp
+  core/BackendRegistryTests.cpp
   core/ContractRegistryTests.cpp
   core/ContractTablesTests.cpp
   core/CoreTests.cpp

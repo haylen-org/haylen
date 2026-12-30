@@ -74,7 +74,7 @@ class PhysicsGltf3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
     CollisionCategories3D categories;
 };
 
@@ -212,7 +212,7 @@ TEST_F(PhysicsGltf3DTest, ReportsWhatEntersTheTriggerOfABodyAndNeverThatBody) {
     const Body3D cart = *physics.findBody(2);
     EXPECT_FALSE(cart.isSensor());
 
-    const Body3D visitor = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}}), .position = cart.getPosition()});
+    const Body3D visitor = world.addBody({.shape = backend->createShape({.geometry = CollisionShape3D::Sphere{.radius = 0.25F}}), .position = cart.getPosition()});
     bool visited = false;
     for (int step = 0; step < 3; ++step) {
         world.step(kStep);

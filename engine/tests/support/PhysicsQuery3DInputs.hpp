@@ -21,7 +21,7 @@ class PhysicsQuery3DInputs final {
   private:
     // The world and the shapes that every input queries, made once.
     struct Scene {
-        physics3d::jolt::Backend3D backend;
+        std::shared_ptr<physics3d::jolt::Backend3D> backend = std::make_shared<physics3d::jolt::Backend3D>();
         std::unique_ptr<physics3d::PhysicsWorld3D> world;
         std::vector<std::shared_ptr<const physics3d::CollisionShape3D>> probes;
     };

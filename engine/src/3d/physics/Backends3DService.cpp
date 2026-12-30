@@ -27,9 +27,9 @@ void Backends3DService::stop() noexcept {
 
 HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) {
     const core::Lifetime lifetime = owners->toLifetime(owner);
-    std::unique_ptr<ContractBackend3D> contracted;
+    std::shared_ptr<ContractBackend3D> contracted;
     try {
-        contracted = std::make_unique<ContractBackend3D>(backend);
+        contracted = std::make_shared<ContractBackend3D>(backend);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
@@ -40,9 +40,8 @@ HaylenHandle Backends3DService::add(Backend3DClient backend, HaylenOwner owner) 
     }
 
     const std::shared_ptr<core::PluginCalls> calls = contracted->getCalls();
-    backends.add(std::move(contracted));
     const HaylenHandle handle = next++;
-    added.emplace(handle, Added{.name = name, .calls = calls, .ending = lifetime.onEnd([this, handle] { leave(handle); })});
+    added.emplace(handle, Added{.name = name, .calls = calls, .connection = backends.add(std::move(contracted), {}), .ending = lifetime.onEnd([this, handle] { leave(handle); })});
     return handle;
 }
 
@@ -54,23 +53,23 @@ void Backends3DService::remove(HaylenHandle backend) {
     leave(backend);
 }
 
-// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
+// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent until the plugin stops.
 Backend3DClient Backends3DService::find(std::string_view name) {
     if (!backends.contains(name)) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 3D physics backend is named \"{}\". Add the plugin that adds it to the app.", name));
     }
 
-    Backend3D& backend = backends.get(name);
-    if (const auto* contracted = dynamic_cast<const ContractBackend3D*>(&backend)) {
+    std::shared_ptr<Backend3D> backend = backends.get(name);
+    if (const auto* contracted = dynamic_cast<const ContractBackend3D*>(backend.get())) {
         return contracted->getClient();
     }
 
-    auto found = lent.find(name);
-    if (found == lent.end()) {
-        found = lent.emplace(std::string(name), std::make_unique<LentBackend3D>(backend, jobs)).first;
+    std::unique_ptr<LentBackend3D>& kept = lent[backend.get()];
+    if (kept == nullptr) {
+        kept = std::make_unique<LentBackend3D>(std::move(backend), jobs);
     }
 
-    return found->second->getClient();
+    return kept->getClient();
 }
 
 // The worlds of the backend end before the backend, since each of them holds a simulation that the backend made.
@@ -84,7 +83,7 @@ void Backends3DService::leave(HaylenHandle backend) noexcept {
     added.erase(found);
     leaving.ending.disconnect();
     worlds.destroyWorlds(leaving.name);
-    backends.remove(leaving.name);
+    leaving.connection.disconnect();
     leaving.calls->close();
 }
 

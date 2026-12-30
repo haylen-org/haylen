@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -44,7 +45,7 @@ class PortableStates3D final {
     [[nodiscard]] static std::vector<std::byte> makeState();
     [[nodiscard]] static const std::vector<std::byte>& getState();
 
-    static inline physics3d::jolt::Backend3D backend;
+    static inline std::shared_ptr<physics3d::jolt::Backend3D> backend = std::make_shared<physics3d::jolt::Backend3D>();
 
     physics3d::PhysicsWorld3D world;
     std::vector<physics3d::Body3D> bodies;

@@ -91,7 +91,7 @@ class PhysicsDeterminism2DTest : public ::testing::Test {
         return world.computeStateHash();
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
 };
 
 TEST_F(PhysicsDeterminism2DTest, StepsAFixedSceneToTheSameHashOnEveryPlatform) {

@@ -96,8 +96,7 @@ TEST_F(CollisionBakerTest, SplitsTheMeshOfAMovingColliderIntoHullsThatTheFileKee
         EXPECT_LE(points.max[0], center + 0.5 + kVoxel) << "A hull spans the gap after the box at " << center << ".";
     }
 
-    physics3d::jolt::Backend3D backend;
-    physics3d::PhysicsWorld3D world({}, backend);
+    physics3d::PhysicsWorld3D world({}, std::make_shared<physics3d::jolt::Backend3D>());
     physics3d::GltfPhysics3D physics(world, document, {});
     ASSERT_TRUE(physics.findBody(0));
     EXPECT_EQ(physics.findBody(0)->getType(), physics3d::Body3D::Type::Dynamic);

@@ -25,7 +25,7 @@ class PhysicsFracture3DTest : public ::testing::Test {
     static constexpr float kStep = 1.0F / 60.0F;
 
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> box(math::Vec3 size) const {
-        return backend.createShape({.geometry = CollisionShape3D::Box{.size = size}});
+        return backend->createShape({.geometry = CollisionShape3D::Box{.size = size}});
     }
 
     [[nodiscard]] static float volumeOf(const std::vector<Fracture3D::Piece>& pieces) {
@@ -75,12 +75,12 @@ class PhysicsFracture3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 TEST_F(PhysicsFracture3DTest, CutsABoxIntoPiecesThatFillItsVolume) {
     const auto crate = box({1.0F, 1.0F, 1.0F});
-    const std::vector<Fracture3D::Piece> pieces = Fracture3D::cut(backend, *crate, {0.1F, 0.2F, 0.0F}, 3, 7);
+    const std::vector<Fracture3D::Piece> pieces = Fracture3D::cut(*backend, *crate, {0.1F, 0.2F, 0.0F}, 3, 7);
     ASSERT_GE(pieces.size(), 2U);
     EXPECT_NEAR(volumeOf(pieces), 1.0F, 0.01F);
     for (const Fracture3D::Piece& piece : pieces) {
@@ -89,7 +89,7 @@ TEST_F(PhysicsFracture3DTest, CutsABoxIntoPiecesThatFillItsVolume) {
         EXPECT_LE(bounds.max.y + piece.position.y, 0.501F);
     }
 
-    const std::vector<Fracture3D::Piece> again = Fracture3D::cut(backend, *crate, {0.1F, 0.2F, 0.0F}, 3, 7);
+    const std::vector<Fracture3D::Piece> again = Fracture3D::cut(*backend, *crate, {0.1F, 0.2F, 0.0F}, 3, 7);
     ASSERT_EQ(again.size(), pieces.size());
     for (std::size_t index = 0; index < pieces.size(); ++index) {
         EXPECT_EQ(again[index].position, pieces[index].position);
@@ -99,7 +99,7 @@ TEST_F(PhysicsFracture3DTest, CutsABoxIntoPiecesThatFillItsVolume) {
 
 TEST_F(PhysicsFracture3DTest, SplitsAShapeIntoVoronoiCellsThatFillIt) {
     const auto slab = box({2.0F, 0.5F, 1.0F});
-    const std::vector<Fracture3D::Piece> pieces = Fracture3D::splitVoronoi(backend, *slab, 8, 3);
+    const std::vector<Fracture3D::Piece> pieces = Fracture3D::splitVoronoi(*backend, *slab, 8, 3);
     ASSERT_GE(pieces.size(), 4U);
     ASSERT_LE(pieces.size(), 8U);
     EXPECT_NEAR(volumeOf(pieces), 1.0F, 0.02F);
@@ -108,7 +108,7 @@ TEST_F(PhysicsFracture3DTest, SplitsAShapeIntoVoronoiCellsThatFillIt) {
 // No half of a crate of 1 meter that a plane through its middle cuts reaches 0.9 meters from the plane, so every cut would leave a sliver.
 TEST_F(PhysicsFracture3DTest, KeepsAPieceWholeWhenACutWouldLeaveASliver) {
     const auto crate = box({1.0F, 1.0F, 1.0F});
-    const std::vector<Fracture3D::Piece> pieces = Fracture3D::cut(backend, *crate, {0.0F, 0.0F, 0.0F}, 1, 1, 0.9F);
+    const std::vector<Fracture3D::Piece> pieces = Fracture3D::cut(*backend, *crate, {0.0F, 0.0F, 0.0F}, 1, 1, 0.9F);
     ASSERT_EQ(pieces.size(), 1U);
     EXPECT_NEAR(pieces[0].shape->getVolume(), 1.0F, 0.01F);
 }
@@ -118,8 +118,8 @@ TEST_F(PhysicsFracture3DTest, LeavesNoWedgeThinnerThanTheLeastPiece) {
     const auto slab = box({2.4F, 0.3F, 1.2F});
     std::size_t made = 0;
     for (std::uint64_t seed = 1; seed <= 40; ++seed) {
-        const std::vector<Fracture3D::Piece> cut = Fracture3D::cut(backend, *slab, {0.3F, 0.1F, 0.1F}, 4, seed);
-        const std::vector<Fracture3D::Piece> cells = Fracture3D::splitVoronoi(backend, *slab, 12, seed);
+        const std::vector<Fracture3D::Piece> cut = Fracture3D::cut(*backend, *slab, {0.3F, 0.1F, 0.1F}, 4, seed);
+        const std::vector<Fracture3D::Piece> cells = Fracture3D::splitVoronoi(*backend, *slab, 12, seed);
         made += cut.size();
         for (const std::vector<Fracture3D::Piece>* pieces : {&cut, &cells}) {
             for (const Fracture3D::Piece& piece : *pieces) {
@@ -134,9 +134,9 @@ TEST_F(PhysicsFracture3DTest, LeavesNoWedgeThinnerThanTheLeastPiece) {
 // A pane is thinner than the least piece from the start, so its pieces are as thick as the pane.
 TEST_F(PhysicsFracture3DTest, BreaksAPaneThinnerThanTheLeastPiece) {
     const auto pane = box({1.0F, 1.0F, 0.02F});
-    EXPECT_GE(Fracture3D::cut(backend, *pane, {0.1F, 0.1F, 0.0F}, 3, 7).size(), 3U);
+    EXPECT_GE(Fracture3D::cut(*backend, *pane, {0.1F, 0.1F, 0.0F}, 3, 7).size(), 3U);
 
-    const std::vector<Fracture3D::Piece> shards = Fracture3D::splitVoronoi(backend, *pane, 8, 3);
+    const std::vector<Fracture3D::Piece> shards = Fracture3D::splitVoronoi(*backend, *pane, 8, 3);
     EXPECT_GE(shards.size(), 6U);
     for (const Fracture3D::Piece& shard : shards) {
         EXPECT_NEAR(thicknessOf(*shard.shape), 0.02F, 0.0005F);
@@ -293,11 +293,11 @@ TEST_F(PhysicsFracture3DTest, ReadsThePiecesThatABakeWroteIntoAGltfFile) {
     const std::string text = json.dump();
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(std::vector<std::uint8_t>(text.begin(), text.end()), "models/physics.gltf");
 
-    const std::vector<Fracture3D::Piece> pieces = Fracture3D::piecesFromGltf(backend, document, crate);
+    const std::vector<Fracture3D::Piece> pieces = Fracture3D::piecesFromGltf(*backend, document, crate);
     ASSERT_EQ(pieces.size(), 2U);
     EXPECT_FLOAT_EQ(pieces[0].position.x, -0.3F);
     EXPECT_EQ(pieces[1].shape->getKind(), CollisionShape3D::Kind::ConvexHull);
-    EXPECT_EQ(refusal([&] { static_cast<void>(Fracture3D::piecesFromGltf(backend, document, 0)); }), "The glTF file \"models/physics.gltf\" holds no pieces of the node 0. Bake them with \"haylen app bake fracture\".");
+    EXPECT_EQ(refusal([&] { static_cast<void>(Fracture3D::piecesFromGltf(*backend, document, 0)); }), "The glTF file \"models/physics.gltf\" holds no pieces of the node 0. Bake them with \"haylen app bake fracture\".");
 }
 
 TEST_F(PhysicsFracture3DTest, RefusesWhatItCannotBreak) {
@@ -306,12 +306,12 @@ TEST_F(PhysicsFracture3DTest, RefusesWhatItCannotBreak) {
     Fracture3D fracture(world, {});
     const Body3D wall = world.addBody({.type = Body3D::Type::Static, .shape = box({1.0F, 1.0F, 1.0F})});
     const Body3D ball = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}});
-    const auto floor = backend.createShape({.geometry = CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}}});
+    const auto floor = backend->createShape({.geometry = CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}}});
 
     EXPECT_EQ(refusal([&] { fracture.addBody(wall, {}); }), "A 3D fracture breaks live dynamic bodies of its own world.");
     EXPECT_EQ(refusal([&] { fracture.addBody(ball, {.energy = -1.0F}); }), "The \"energy\" that breaks a body must be a finite number of joules above zero.");
     EXPECT_EQ(refusal([&] { fracture.addBody(ball, {.cuts = 0}); }), "A body breaks by 1 to 8 \"cuts\".");
-    EXPECT_EQ(refusal([&] { static_cast<void>(Fracture3D::cut(backend, *floor, {}, 2, 1)); }), "A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"mesh\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".");
+    EXPECT_EQ(refusal([&] { static_cast<void>(Fracture3D::cut(*backend, *floor, {}, 2, 1)); }), "A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"mesh\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".");
     EXPECT_EQ(refusal([&] { static_cast<void>(fracture.shatter(ball, {})); }), "A 3D fracture shatters only the live bodies that it holds.");
     EXPECT_EQ(refusal([&] { Fracture3D other(world, {.maxPieces = 0}); }), "A 3D fracture keeps at least one piece, so \"maxPieces\" must be above zero.");
 }

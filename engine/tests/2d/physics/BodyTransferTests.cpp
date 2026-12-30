@@ -19,7 +19,7 @@ class BodyTransfer2DTest : public ::testing::Test {
         }
     }
 
-    box2d::Backend2D backend;
+    std::shared_ptr<box2d::Backend2D> backend = std::make_shared<box2d::Backend2D>();
     PhysicsWorld2D ground{{.gravity = {0.0F, 980.0F}}, backend};
     PhysicsWorld2D space{{.gravity = {0.0F, 0.0F}}, backend};
 };

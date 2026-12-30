@@ -278,7 +278,7 @@ class PhysicsServices3DTest : public ::testing::Test {
 
 TEST_F(PhysicsServices3DTest, TheBackendOfAPluginThatTheAppPicksStepsEverySceneToTheBitsOfTheBuiltInBackend) {
     ASSERT_NE(relay, nullptr);
-    EXPECT_EQ(physics().getBackends().getSelected().getName(), "relay");
+    EXPECT_EQ(physics().getBackends().getSelected()->getName(), "relay");
     EXPECT_EQ(physics().getBackends().getNames(), (std::vector<std::string>{"jolt", "relay"}));
 
     const std::shared_ptr<PhysicsWorld3D> relayed = createWorld();

@@ -18,7 +18,7 @@ class PhysicsBoat3DTest : public ::testing::Test {
 
     // A hull of 2 by 1 by 5 meters of wood light enough to float with a third of it under the surface, which faces negative z.
     Body3D addHull(PhysicsWorld3D& world) const {
-        const std::shared_ptr<const CollisionShape3D> hull = backend.createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, .density = 300.0F});
+        const std::shared_ptr<const CollisionShape3D> hull = backend->createShape({.geometry = CollisionShape3D::Box{.size = {2.0F, 1.0F, 5.0F}}, .density = 300.0F});
         return world.addBody({.shape = hull, .position = {0.0F, 0.5F, 0.0F}});
     }
 
@@ -53,7 +53,7 @@ class PhysicsBoat3DTest : public ::testing::Test {
         return {};
     }
 
-    jolt::Backend3D backend;
+    std::shared_ptr<jolt::Backend3D> backend = std::make_shared<jolt::Backend3D>();
 };
 
 // The boat without input acts on nothing, so the hull settles level in still water and sleeps on.
@@ -162,7 +162,7 @@ TEST_F(PhysicsBoat3DTest, RefusesOptionsWithSentencesThatNameThem) {
     const Body3D hull = addHull(world);
     ForceField3D lake(world, water());
     ForceField3D wind(world, {.kind = ForceField3D::Kind::Wind, .radius = 10.0F});
-    const Body3D pier = world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}}), .position = {10.0F, 0.0F, 0.0F}});
+    const Body3D pier = world.addBody({.type = Body3D::Type::Static, .shape = backend->createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}}), .position = {10.0F, 0.0F, 0.0F}});
 
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Boat3D(world, lake, boatOptions(pier))); }), "A 3D boat needs the option \"body\", a live dynamic body of its world.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Boat3D(world, wind, boatOptions(hull))); }), "A 3D boat floats on water, a force field of the kind \"buoyancy\" of its world.");

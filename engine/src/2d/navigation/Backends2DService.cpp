@@ -46,8 +46,7 @@ HaylenHandle Backends2DService::add(Backend2DClient backend, HaylenOwner owner) 
     }
 
     const HaylenHandle handle = registry->add(backend, owner);
-    added.emplace(handle, Added{.name = std::move(name), .calls = contracted->getCalls()});
-    backends.add(std::move(contracted));
+    added.emplace(handle, Added{.name = std::move(name), .calls = contracted->getCalls(), .connection = backends.add(contracted, {})});
     return handle;
 }
 
@@ -55,7 +54,7 @@ void Backends2DService::remove(HaylenHandle backend) {
     registry->remove(backend);
 }
 
-// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent while it is registered.
+// A backend that a plugin added answers its own object, and a backend of the engine is lent once and stays lent until the plugin stops.
 Backend2DClient Backends2DService::find(std::string_view name) {
     if (!backends.contains(name)) {
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("No 2D navigation backend is named \"{}\". Add the plugin that adds it to the app.", name));
@@ -66,12 +65,12 @@ Backend2DClient Backends2DService::find(std::string_view name) {
         return contracted->getClient();
     }
 
-    auto found = lent.find(name);
-    if (found == lent.end()) {
-        found = lent.emplace(std::string(name), std::make_unique<LentBackend2D>(std::move(backend), jobs)).first;
+    std::unique_ptr<LentBackend2D>& kept = lent[backend.get()];
+    if (kept == nullptr) {
+        kept = std::make_unique<LentBackend2D>(std::move(backend), jobs);
     }
 
-    return found->second->getClient();
+    return kept->getClient();
 }
 
 void Backends2DService::leave(HaylenHandle backend) noexcept {
@@ -80,11 +79,9 @@ void Backends2DService::leave(HaylenHandle backend) noexcept {
         return;
     }
 
-    const Added leaving = std::move(found->second);
+    Added leaving = std::move(found->second);
     added.erase(found);
-    if (backends.contains(leaving.name)) {
-        backends.remove(leaving.name);
-    }
+    leaving.connection.disconnect();
 
     leaving.calls->close();
 }

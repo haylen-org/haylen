@@ -1257,7 +1257,7 @@ local crate = world:addBody({shape = physics3d.newBox({1, 1, 1}), position = {0,
 
 A backend is the physics engine that simulates the worlds. The built-in backend is Jolt Physics, named `jolt`, which the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.physics3d.jolt` adds to the registry, so an app whose plugin brings another backend removes it in `engine.remove` and ships without Jolt. Jolt is a dependency that the engine pins, and the backend lives in `engine/src/3d/physics/jolt/`, the only place of the engine that includes the headers of Jolt, which a test of the repository checks. The headers of Jolt hold inline functions that use the SIMD instructions Jolt compiles with, so a source that included them with other flags would give one function two codes.
 
-The backends live in the `physics3d::BackendRegistry3D` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects. The app picks it by name with the key `backend` of the `physics3d` section of `haylen.json`, and without the key the registry selects the backend it got first, `jolt`, unless a plugin selects another. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 3D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it.
+The backends live in the `physics3d::BackendRegistry3D` of the `physics3d::Physics3DPlugin`. The plugin `haylen.physics3d.jolt` registers the built-in backend there the same way the backend of any plugin does, and new worlds take the backend that the registry selects. The app picks it by name with the key `backend` of the `physics3d` section of `haylen.json`, and without the key the registry selects the backend it got first, `jolt`, unless a plugin selects another. The key names a backend that a plugin adds later, since plugins add their backends once the plugin of 3D physics started, and a world made while the named backend is missing fails with a sentence that lists the registered backends instead of taking another one. A C++ plugin registers its own backend in its `start`, which runs after the one of the built-in plugins, and selects it. A backend joins under an owner, such as the plugin, and leaves the registry when the owner ends or when the `core::Connection` that `add` returns is disconnected. The worlds that it simulates keep it alive and go on. A selected backend that left stays selected by its name, so a new world fails with the sentence of a missing backend and never takes another one in silence.
 
 ```json
 {
@@ -1270,7 +1270,7 @@ The backends live in the `physics3d::BackendRegistry3D` of the `physics3d::Physi
 ```cpp
 void AcmePhysicsPlugin::start(haylen::core::Engine& engine) {
     haylen::physics3d::BackendRegistry3D& backends = engine.getService<haylen::physics3d::Physics3DPlugin>().getBackends();
-    backends.add(std::make_unique<AcmeBackend>());
+    backends.add(std::make_shared<AcmeBackend>(), getLifetime());
     backends.select("acme");
 }
 ```
@@ -1289,9 +1289,9 @@ crowd:addBody({type = 'kinematic', shape = walker})
 
 ```cpp
 haylen::physics3d::Physics3DPlugin& physics3d = engine.getService<haylen::physics3d::Physics3DPlugin>();
-haylen::physics3d::Backend3D& acme = physics3d.getBackends().get("acme");
+const std::shared_ptr<haylen::physics3d::Backend3D> acme = physics3d.getBackends().get("acme");
 const std::shared_ptr<haylen::physics3d::PhysicsWorld3D> crowd = physics3d.createWorld(*scene.getWorld(), physics3d.getDefaultSettings(), acme);
-const std::shared_ptr<const haylen::physics3d::CollisionShape3D> walker = acme.createShape({.geometry = haylen::physics3d::CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}});
+const std::shared_ptr<const haylen::physics3d::CollisionShape3D> walker = acme->createShape({.geometry = haylen::physics3d::CollisionShape3D::Capsule{.height = 1.8F, .radius = 0.3F}});
 ```
 
 A backend implements `physics3d::Backend3D`, which makes a `physics3d::Simulation3D` for each world. The world checks every value before it reaches the simulation, keeps the settings, reports the limits and ends the simulation when the world ends, so code that uses a world behaves the same with every backend.

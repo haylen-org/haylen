@@ -15,7 +15,7 @@ void Box2DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Box2DPlugin::start(core::Engine& engine) {
-    engine.getService<Physics2DPlugin>().getBackends().add(std::make_unique<Backend2D>());
+    engine.getService<Physics2DPlugin>().getBackends().add(std::make_shared<Backend2D>(), getLifetime());
 }
 
 } // namespace haylen::physics2d::box2d

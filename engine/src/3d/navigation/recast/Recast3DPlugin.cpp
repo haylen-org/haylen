@@ -15,7 +15,7 @@ void Recast3DPlugin::define(core::PluginDefinition& definition) {
 }
 
 void Recast3DPlugin::start(core::Engine& engine) {
-    engine.getService<Navigation3DPlugin>().getBackends().add(std::make_shared<Backend3D>());
+    engine.getService<Navigation3DPlugin>().getBackends().add(std::make_shared<Backend3D>(), getLifetime());
 }
 
 } // namespace haylen::navigation3d::recast

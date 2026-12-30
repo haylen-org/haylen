@@ -438,9 +438,9 @@ int Terrain3DBinding::newCollisionShape(lua_State* L) {
         lua::Table::checkFields(L, 2, {lua::physics3d::Physics3DBinding::kBackendFields});
     }
 
-    const haylen::physics3d::Backend3D& backend = lua::physics3d::Physics3DBinding::readBackend(L, 2);
+    const std::shared_ptr<haylen::physics3d::Backend3D> backend = lua::physics3d::Physics3DBinding::readBackend(L, 2);
     const haylen::physics3d::CollisionShape3D::Settings settings{.geometry = terrain.toHeightField()};
-    lua::physics3d::CollisionShape3DBinding::push(L, backend.createShape(settings));
+    lua::physics3d::CollisionShape3DBinding::push(L, backend->createShape(settings));
     return 1;
 }
 
