@@ -1,18 +1,25 @@
+import contextlib
 import json
+import plistlib
 from pathlib import Path
 from typing import ClassVar
 
 import pytest
 
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
+from haylen.development.running_app import RunningApp
+from haylen.model.build_product import BuildProduct
 from haylen.model.device import Device
+from haylen.model.launch_request import LaunchRequest
+from haylen.platforms.apple import apple_launcher
 from haylen.platforms.apple.apple_launcher import AppleLauncher
+from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.toolchains.apple_simulators import AppleSimulators
 from tests.platforms.apple.apple_fixture import AppleFixture
 
 
 class AppleLauncherTest:
-    """The watch app of a companion, which a run installs with the iPhone app on the watch simulator or the Apple Watch paired with it."""
+    """The order in which a run brings an app to the front of a simulator, and the watch app of a companion, which a run installs with the iPhone app on the watch simulator or the Apple Watch paired with it."""
 
     PHONE: ClassVar[dict[str, str]] = {"udid": "A", "name": "iPhone 17e"}
 
@@ -61,6 +68,28 @@ class AppleLauncherTest:
             pass
         assert len([command for command in apple.recorded.commands if command[2] == "install"]) == installs
         assert 'pairs with no watch simulator, so the watch app "Notes Watch" stays out.' in apple.recorded.output.getvalue()
+
+    @pytest.mark.parametrize(
+        ("name", "runtime", "device", "home"),
+        [("tvos-simulator", "tvOS-27-0", "Apple TV 4K", [["launch", "S", "com.apple.HeadBoard"]]), ("ios-simulator", "iOS-27-0", "iPhone 17e", [])],
+    )
+    def test_a_simulator_run_shows_the_home_screen_of_the_apple_tv_then_installs_the_app_and_then_launches_it(self, apple, tmp_path, monkeypatch, name, runtime, device, home):
+        """A tvOS whose app in front ends returns to its home screen a moment later, over an app that launched meanwhile, so the old app ends behind the home screen before the new one launches."""
+        simulator = {"udid": "S", "name": device, "state": "Booted", "deviceTypeIdentifier": f"com.apple.CoreSimulator.SimDeviceType.{device.replace(' ', '-')}"}
+        apple.recorded.answer = lambda command: json.dumps({"devices": {f"com.apple.CoreSimulator.SimRuntime.{runtime}": [simulator]}})
+        monkeypatch.setattr(RunningApp, "follow", lambda run, command, **options: apple.recorded.run(command, **options))
+        monkeypatch.setattr(apple_launcher, "UnifiedLog", lambda *arguments: contextlib.nullcontext())
+        app = tmp_path / "App.app"
+        app.mkdir()
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "com.haylen.app.notes", "CFBundleExecutable": "App"}))
+        prepared = apple.prepare(apple.app({"identifier": "com.haylen.app.notes"}), name)
+        product = BuildProduct(prepared=prepared, path=app, kind="app", components=(), auxiliary=())
+        apple.recorded.commands.clear()
+
+        AppleLauncher(apple.context).run(product, LaunchRequest("S", False, None, 8000, 4711, {}), ApplePlatform.named(name))
+
+        changes = [command[2:] for command in apple.recorded.commands if command[:2] == ["xcrun", "simctl"] and command[2] != "list"]
+        assert changes == [*home, ["install", "S", str(app)], ["launch", "--console-pty", "--terminate-running-process", "S", "com.haylen.app.notes"]]
 
     @staticmethod
     def devicectl(command: list[str]) -> str:
