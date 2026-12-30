@@ -1,0 +1,96 @@
+haylen::ui::AccessibilityProvider class
+haylen::ui::AccessibilityProvider::AccessibilityProvider() -> void
+haylen::ui::AccessibilityProvider::AccessibilityProvider(const AccessibilityProvider &) -> void
+haylen::ui::AccessibilityProvider::describe(AccessibilityTree &, const Context &) -> void
+haylen::ui::AccessibilityProvider::describe(AccessibilityTree &, const Context &) -> void required
+haylen::ui::AccessibilityProvider::operator=(const AccessibilityProvider &) -> AccessibilityProvider &
+haylen::ui::AccessibilityProvider::perform(std::uint64_t, platform::AccessibilityElement::Action) -> bool
+haylen::ui::AccessibilityProvider::perform(std::uint64_t, platform::AccessibilityElement::Action) -> bool required
+haylen::ui::AccessibilityProviders class
+haylen::ui::AccessibilityProviders::add(std::string, std::shared_ptr<AccessibilityProvider>, core::Lifetime) -> core::Connection
+haylen::ui::AccessibilityProviders::describe(AccessibilityTree &, const Context &, const math::Rect2D &) -> void
+haylen::ui::AccessibilityTree class
+haylen::ui::AccessibilityTree::addButton(const Context &, ItemStack::Id, const math::Rect2D &, std::string_view) -> void
+haylen::ui::AccessibilityTree::addElement(const Context &, std::uint64_t, const math::Rect2D &, platform::AccessibilityElement::Role, std::string_view) -> void
+haylen::ui::AccessibilityTree::addOption(const Context &, ItemStack::Id, ItemStack::Id, const math::Rect2D &, platform::AccessibilityElement::Role, std::string_view, std::uint8_t) -> void
+haylen::ui::AccessibilityTree::addPart(const Context &, ItemStack::Id, const math::Rect2D &, platform::AccessibilityElement::Role, std::string_view, std::uint8_t) -> void
+haylen::ui::AccessibilityTree::addProvided(const Context &, const platform::AccessibilityElement &) -> void
+haylen::ui::AccessibilityTree::addValuePart(const Context &, ItemStack::Id, const math::Rect2D &, platform::AccessibilityElement::Role, std::string_view, std::string_view, std::uint16_t) -> void
+haylen::ui::AccessibilityTree::adopt(const platform::AccessibilityElement &, const math::Rect2D &, const math::Rect2D &) -> void
+haylen::ui::AccessibilityTree::aim(ItemStack::Id) -> void
+haylen::ui::AccessibilityTree::appendParts(std::string &, std::initializer_list<std::string_view>) -> void static
+haylen::ui::AccessibilityTree::beginFieldLabel(std::string_view) -> std::string_view
+haylen::ui::AccessibilityTree::beginFrame() -> void
+haylen::ui::AccessibilityTree::beginGroup(const Context &, std::uint64_t, const math::Rect2D &, platform::AccessibilityElement::Role, std::string_view) -> void
+haylen::ui::AccessibilityTree::beginGroupLabel(std::string_view) -> std::string_view
+haylen::ui::AccessibilityTree::beginHidden() -> void
+haylen::ui::AccessibilityTree::beginMerged(const Context &, ItemStack::Id, const math::Rect2D &, platform::AccessibilityElement::Role, std::uint8_t) -> void
+haylen::ui::AccessibilityTree::beginPopup() -> void
+haylen::ui::AccessibilityTree::clipChildren(const Context &, math::Vec2) -> void
+haylen::ui::AccessibilityTree::countItems(std::size_t, std::string_view) -> void
+haylen::ui::AccessibilityTree::endFieldLabel(std::string_view) -> void
+haylen::ui::AccessibilityTree::endFrame(ItemStack::Id) -> void
+haylen::ui::AccessibilityTree::endGroup() -> void
+haylen::ui::AccessibilityTree::endGroupLabel(std::string_view) -> void
+haylen::ui::AccessibilityTree::endHidden() -> void
+haylen::ui::AccessibilityTree::endMerged(std::string_view) -> void
+haylen::ui::AccessibilityTree::endMerged(std::string_view) -> void default 1 { }
+haylen::ui::AccessibilityTree::endPopup() -> void
+haylen::ui::AccessibilityTree::enter(Context &, const Component &, ItemStack::Id, const math::Rect2D &) -> void
+haylen::ui::AccessibilityTree::findDrawnElement() -> platform::AccessibilityElement *
+haylen::ui::AccessibilityTree::findTarget(std::uint64_t) -> std::optional<ItemStack::Id> const
+haylen::ui::AccessibilityTree::followReveal(math::Vec2) -> void
+haylen::ui::AccessibilityTree::getElements() -> std::span<platform::AccessibilityElement>
+haylen::ui::AccessibilityTree::getFocused() -> std::uint64_t const
+haylen::ui::AccessibilityTree::graft(const Context &, const std::shared_ptr<AccessibilityProvider> &, std::uint64_t, const math::Rect2D &, platform::AccessibilityElement::Role, std::string_view) -> void
+haylen::ui::AccessibilityTree::graftUnderNode(const Context &, const std::shared_ptr<AccessibilityProvider> &) -> void
+haylen::ui::AccessibilityTree::isEnabled() -> bool const
+haylen::ui::AccessibilityTree::leave(const FocusNavigator &) -> void
+haylen::ui::AccessibilityTree::offerScroll(ItemStack::Id, bool, bool, double, double, double) -> void
+haylen::ui::AccessibilityTree::performProvided(std::uint64_t, platform::AccessibilityElement::Action) -> bool
+haylen::ui::AccessibilityTree::place(const Context &, const math::Rect2D &) -> void
+haylen::ui::AccessibilityTree::placeItem(std::size_t) -> void
+haylen::ui::AccessibilityTree::press(std::uint64_t) -> bool
+haylen::ui::AccessibilityTree::reveal(std::uint64_t) -> bool
+haylen::ui::AccessibilityTree::scroll(std::uint64_t, int) -> bool
+haylen::ui::AccessibilityTree::setEnabled(bool) -> void
+haylen::ui::AccessibilityTree::takePress(ItemStack::Id) -> bool
+haylen::ui::AccessibilityTree::takeReveal(const math::Rect2D &, bool) -> std::optional<double>
+haylen::ui::AccessibilityTree::takeScroll(ItemStack::Id) -> std::optional<int>
+haylen::ui::DrawnElements class
+haylen::ui::DrawnElements class extends AccessibilityProvider
+haylen::ui::DrawnElements::Action class
+haylen::ui::DrawnElements::Action::action field platform::AccessibilityElement::Action
+haylen::ui::DrawnElements::Action::action field platform::AccessibilityElement::Action default platform :: AccessibilityElement :: Activate
+haylen::ui::DrawnElements::Action::element field std::string
+haylen::ui::DrawnElements::Element class
+haylen::ui::DrawnElements::Element::actions field std::uint16_t
+haylen::ui::DrawnElements::Element::actions field std::uint16_t default 0
+haylen::ui::DrawnElements::Element::bounds field math::Rect2D
+haylen::ui::DrawnElements::Element::bounds field math::Rect2D default { }
+haylen::ui::DrawnElements::Element::hint field std::string
+haylen::ui::DrawnElements::Element::hint field std::string default { }
+haylen::ui::DrawnElements::Element::id field std::string
+haylen::ui::DrawnElements::Element::label field std::string
+haylen::ui::DrawnElements::Element::label field std::string default { }
+haylen::ui::DrawnElements::Element::operator==(const Element &) -> bool const
+haylen::ui::DrawnElements::Element::parent field std::string
+haylen::ui::DrawnElements::Element::parent field std::string default { }
+haylen::ui::DrawnElements::Element::role field platform::AccessibilityElement::Role
+haylen::ui::DrawnElements::Element::role field platform::AccessibilityElement::Role default platform :: AccessibilityElement :: Role :: Group
+haylen::ui::DrawnElements::Element::roleDescription field std::string
+haylen::ui::DrawnElements::Element::roleDescription field std::string default { }
+haylen::ui::DrawnElements::Element::states field std::uint16_t
+haylen::ui::DrawnElements::Element::states field std::uint16_t default 0
+haylen::ui::DrawnElements::Element::value field std::string
+haylen::ui::DrawnElements::Element::value field std::string default { }
+haylen::ui::DrawnElements::describe(AccessibilityTree &, const Context &) -> void
+haylen::ui::DrawnElements::get() -> const std::vector<Element> & const
+haylen::ui::DrawnElements::kActions field const std::uint16_t
+haylen::ui::DrawnElements::kActions field const std::uint16_t default platform :: AccessibilityElement :: Focus | platform :: AccessibilityElement :: Activate | platform :: AccessibilityElement :: Increment | platform :: AccessibilityElement :: Decrement | platform :: AccessibilityElement :: LongPress
+haylen::ui::DrawnElements::kStates field const std::uint16_t
+haylen::ui::DrawnElements::kStates field const std::uint16_t default platform :: AccessibilityElement :: Disabled | platform :: AccessibilityElement :: Checked | platform :: AccessibilityElement :: Selected | platform :: AccessibilityElement :: Expanded | platform :: AccessibilityElement :: Busy
+haylen::ui::DrawnElements::perform(std::uint64_t, platform::AccessibilityElement::Action) -> bool
+haylen::ui::DrawnElements::set(std::vector<Element>) -> bool
+haylen::ui::DrawnElements::setOrigin(math::Vec2) -> void
+haylen::ui::DrawnElements::takeAction() -> std::optional<Action>

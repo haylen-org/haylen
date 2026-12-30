@@ -1,0 +1,2090 @@
+haylen.graphics2d Camera2D
+haylen.graphics2d Camera2D property anchor
+haylen.graphics2d Camera2D property anchor default 'center'
+haylen.graphics2d Camera2D property anchor type string
+haylen.graphics2d Camera2D property limits
+haylen.graphics2d Camera2D property limits default nil
+haylen.graphics2d Camera2D property limits type Rect
+haylen.graphics2d Camera2D property limits type nil
+haylen.graphics2d Camera2D property maxShakeAngle
+haylen.graphics2d Camera2D property maxShakeAngle default 0.05
+haylen.graphics2d Camera2D property maxShakeAngle type number
+haylen.graphics2d Camera2D property maxShakeOffset
+haylen.graphics2d Camera2D property maxShakeOffset default 24
+haylen.graphics2d Camera2D property maxShakeOffset type number
+haylen.graphics2d Camera2D property maxZoom
+haylen.graphics2d Camera2D property maxZoom default 0.05
+haylen.graphics2d Camera2D property maxZoom default 20
+haylen.graphics2d Camera2D property maxZoom type number
+haylen.graphics2d Camera2D property minZoom
+haylen.graphics2d Camera2D property minZoom default 0.05
+haylen.graphics2d Camera2D property minZoom default 20
+haylen.graphics2d Camera2D property minZoom type number
+haylen.graphics2d Camera2D property offset
+haylen.graphics2d Camera2D property offset default {0, 0}
+haylen.graphics2d Camera2D property offset type Vec2
+haylen.graphics2d Camera2D property pixelSnap
+haylen.graphics2d Camera2D property pixelSnap default false
+haylen.graphics2d Camera2D property pixelSnap type boolean
+haylen.graphics2d Camera2D property position
+haylen.graphics2d Camera2D property position default {0, 0}
+haylen.graphics2d Camera2D property position type Vec2
+haylen.graphics2d Camera2D property rotation
+haylen.graphics2d Camera2D property rotation default 0
+haylen.graphics2d Camera2D property rotation type number
+haylen.graphics2d Camera2D property rotationMode
+haylen.graphics2d Camera2D property rotationMode default 'instant'
+haylen.graphics2d Camera2D property rotationMode type string
+haylen.graphics2d Camera2D property rotationSmoothingSpeed
+haylen.graphics2d Camera2D property rotationSmoothingSpeed default 5
+haylen.graphics2d Camera2D property rotationSmoothingSpeed type number
+haylen.graphics2d Camera2D property shakeFrequency
+haylen.graphics2d Camera2D property shakeFrequency default 25
+haylen.graphics2d Camera2D property shakeFrequency type number
+haylen.graphics2d Camera2D property trauma
+haylen.graphics2d Camera2D property trauma default 0
+haylen.graphics2d Camera2D property trauma type number
+haylen.graphics2d Camera2D property traumaDecay
+haylen.graphics2d Camera2D property traumaDecay default 1.5
+haylen.graphics2d Camera2D property traumaDecay type number
+haylen.graphics2d Camera2D property viewSize
+haylen.graphics2d Camera2D property viewSize type Vec2
+haylen.graphics2d Camera2D property viewport
+haylen.graphics2d Camera2D property viewport default nil
+haylen.graphics2d Camera2D property viewport type Rect
+haylen.graphics2d Camera2D property viewport type nil
+haylen.graphics2d Camera2D property x
+haylen.graphics2d Camera2D property x default 0
+haylen.graphics2d Camera2D property x type number
+haylen.graphics2d Camera2D property y
+haylen.graphics2d Camera2D property y default 0
+haylen.graphics2d Camera2D property y type number
+haylen.graphics2d Camera2D property zoom
+haylen.graphics2d Camera2D property zoom default {1, 1}
+haylen.graphics2d Camera2D property zoom type Vec2
+haylen.graphics2d CameraRig2D
+haylen.graphics2d CameraRig2D property blendTime
+haylen.graphics2d CameraRig2D property blendTime access read and write
+haylen.graphics2d CameraRig2D property blendTime type number
+haylen.graphics2d CameraRig2D property camera
+haylen.graphics2d CameraRig2D property camera access read
+haylen.graphics2d CameraRig2D property camera type Camera
+haylen.graphics2d CameraRig2D property kind
+haylen.graphics2d CameraRig2D property kind access read
+haylen.graphics2d CameraRig2D property kind type string
+haylen.graphics2d CameraRig2D property options
+haylen.graphics2d CameraRig2D property options access read
+haylen.graphics2d CameraRig2D property options type table
+haylen.graphics2d CameraRig2D property zone
+haylen.graphics2d CameraRig2D property zone access read
+haylen.graphics2d CameraRig2D property zone type nil
+haylen.graphics2d CameraRig2D property zone type string
+haylen.graphics2d CameraRig2D property zoneCount
+haylen.graphics2d CameraRig2D property zoneCount access read
+haylen.graphics2d CameraRig2D property zoneCount type integer
+haylen.graphics2d CameraRig2D property zones
+haylen.graphics2d CameraRig2D property zones access read
+haylen.graphics2d CameraRig2D property zones type list
+haylen.graphics2d DistanceField2D
+haylen.graphics2d DistanceField2D property area
+haylen.graphics2d DistanceField2D property area access read
+haylen.graphics2d DistanceField2D property area type Rect
+haylen.graphics2d DistanceField2D property cellSize
+haylen.graphics2d DistanceField2D property cellSize access read
+haylen.graphics2d DistanceField2D property cellSize type Vec2
+haylen.graphics2d DistanceField2D property columns
+haylen.graphics2d DistanceField2D property columns access read
+haylen.graphics2d DistanceField2D property columns type integer
+haylen.graphics2d DistanceField2D property rows
+haylen.graphics2d DistanceField2D property rows access read
+haylen.graphics2d DistanceField2D property rows type integer
+haylen.graphics2d DistanceField2D property texture
+haylen.graphics2d DistanceField2D property texture access read
+haylen.graphics2d DistanceField2D property texture type Texture
+haylen.graphics2d Material2D
+haylen.graphics2d Material2D property shader
+haylen.graphics2d Material2D property shader access read
+haylen.graphics2d Material2D property shader type Shader
+haylen.graphics2d Mesh2D
+haylen.graphics2d Mesh2D property bounds
+haylen.graphics2d Mesh2D property bounds access read
+haylen.graphics2d Mesh2D property bounds type Rect
+haylen.graphics2d Mesh2D property indexCount
+haylen.graphics2d Mesh2D property indexCount access read
+haylen.graphics2d Mesh2D property indexCount type integer
+haylen.graphics2d Mesh2D property texture
+haylen.graphics2d Mesh2D property texture access read and write
+haylen.graphics2d Mesh2D property texture type Texture
+haylen.graphics2d Mesh2D property texture type nil
+haylen.graphics2d Mesh2D property vertexCount
+haylen.graphics2d Mesh2D property vertexCount access read
+haylen.graphics2d Mesh2D property vertexCount type integer
+haylen.graphics2d NineSlice2D
+haylen.graphics2d NineSlice2D property borders
+haylen.graphics2d NineSlice2D property borders access read
+haylen.graphics2d NineSlice2D property borders type table
+haylen.graphics2d NineSlice2D property fill
+haylen.graphics2d NineSlice2D property fill access read and write
+haylen.graphics2d NineSlice2D property fill type string
+haylen.graphics2d NineSlice2D property pieces
+haylen.graphics2d NineSlice2D property pieces access read and write
+haylen.graphics2d NineSlice2D property pieces type table
+haylen.graphics2d NineSlice2D property texture
+haylen.graphics2d NineSlice2D property texture access read and write
+haylen.graphics2d NineSlice2D property texture type Texture
+haylen.graphics2d NineSlice2D property valid
+haylen.graphics2d NineSlice2D property valid access read
+haylen.graphics2d NineSlice2D property valid type boolean
+haylen.graphics2d Parallax2D
+haylen.graphics2d Parallax2D property autoscroll
+haylen.graphics2d Parallax2D property autoscroll default {0, 0}
+haylen.graphics2d Parallax2D property autoscroll type Vec2
+haylen.graphics2d Parallax2D property color
+haylen.graphics2d Parallax2D property color default '#FFFFFFFF'
+haylen.graphics2d Parallax2D property color type Color
+haylen.graphics2d Parallax2D property limits
+haylen.graphics2d Parallax2D property limits default nil
+haylen.graphics2d Parallax2D property limits type Rect
+haylen.graphics2d Parallax2D property limits type nil
+haylen.graphics2d Parallax2D property position
+haylen.graphics2d Parallax2D property position default {0, 0}
+haylen.graphics2d Parallax2D property position type Vec2
+haylen.graphics2d Parallax2D property repeatSize
+haylen.graphics2d Parallax2D property repeatSize default {0, 0}
+haylen.graphics2d Parallax2D property repeatSize type Vec2
+haylen.graphics2d Parallax2D property repeatX
+haylen.graphics2d Parallax2D property repeatX default false
+haylen.graphics2d Parallax2D property repeatX type boolean
+haylen.graphics2d Parallax2D property repeatY
+haylen.graphics2d Parallax2D property repeatY default false
+haylen.graphics2d Parallax2D property repeatY type boolean
+haylen.graphics2d Parallax2D property scrollScale
+haylen.graphics2d Parallax2D property scrollScale default {1, 1}
+haylen.graphics2d Parallax2D property scrollScale type Vec2
+haylen.graphics2d Parallax2D property size
+haylen.graphics2d Parallax2D property size default {0, 0}
+haylen.graphics2d Parallax2D property size type Vec2
+haylen.graphics2d Parallax2D property source
+haylen.graphics2d Parallax2D property source type Rect
+haylen.graphics2d Parallax2D property texture
+haylen.graphics2d Parallax2D property texture type Texture
+haylen.graphics2d Path2D
+haylen.graphics2d Path2D property bounds
+haylen.graphics2d Path2D property bounds access read
+haylen.graphics2d Path2D property bounds type Rect
+haylen.graphics2d Path2D property empty
+haylen.graphics2d Path2D property empty access read
+haylen.graphics2d Path2D property empty type boolean
+haylen.graphics2d PixelCanvas2D
+haylen.graphics2d PixelCanvas2D property height
+haylen.graphics2d PixelCanvas2D property height access read
+haylen.graphics2d PixelCanvas2D property height type integer
+haylen.graphics2d PixelCanvas2D property texture
+haylen.graphics2d PixelCanvas2D property texture access read
+haylen.graphics2d PixelCanvas2D property texture type Texture
+haylen.graphics2d PixelCanvas2D property width
+haylen.graphics2d PixelCanvas2D property width access read
+haylen.graphics2d PixelCanvas2D property width type integer
+haylen.graphics2d Pointer2D
+haylen.graphics2d Pointer2D property component
+haylen.graphics2d Pointer2D property component type Component
+haylen.graphics2d Pointer2D property dragging
+haylen.graphics2d Pointer2D property dragging type boolean
+haylen.graphics2d Pointer2D property hovered
+haylen.graphics2d Pointer2D property hovered type boolean
+haylen.graphics2d Pointer2D property pressed
+haylen.graphics2d Pointer2D property pressed type boolean
+haylen.graphics2d PolygonShape2D
+haylen.graphics2d PolygonShape2D property morph
+haylen.graphics2d PolygonShape2D property morph access read
+haylen.graphics2d PolygonShape2D property morph type boolean
+haylen.graphics2d PolygonShape2D property progress
+haylen.graphics2d PolygonShape2D property progress access read and write
+haylen.graphics2d PolygonShape2D property progress type number
+haylen.graphics2d Sprite2D
+haylen.graphics2d Sprite2D property blend
+haylen.graphics2d Sprite2D property blend default 'alpha'
+haylen.graphics2d Sprite2D property blend default 0
+haylen.graphics2d Sprite2D property blend default 1
+haylen.graphics2d Sprite2D property color
+haylen.graphics2d Sprite2D property color default '#FFFFFFFF'
+haylen.graphics2d Sprite2D property color type Color
+haylen.graphics2d Sprite2D property depth
+haylen.graphics2d Sprite2D property depth default 'alpha'
+haylen.graphics2d Sprite2D property depth default 0
+haylen.graphics2d Sprite2D property depth default 1
+haylen.graphics2d Sprite2D property distortion
+haylen.graphics2d Sprite2D property distortion default 0
+haylen.graphics2d Sprite2D property distortion type number
+haylen.graphics2d Sprite2D property effect
+haylen.graphics2d Sprite2D property effect type table
+haylen.graphics2d Sprite2D property emission
+haylen.graphics2d Sprite2D property emission default 0
+haylen.graphics2d Sprite2D property emission default 1
+haylen.graphics2d Sprite2D property emission default 32
+haylen.graphics2d Sprite2D property emission default false
+haylen.graphics2d Sprite2D property emission default nil
+haylen.graphics2d Sprite2D property flash
+haylen.graphics2d Sprite2D property flash default '#00000000'
+haylen.graphics2d Sprite2D property flash type Color
+haylen.graphics2d Sprite2D property flipDiagonal
+haylen.graphics2d Sprite2D property flipDiagonal default false
+haylen.graphics2d Sprite2D property flipDiagonal type boolean
+haylen.graphics2d Sprite2D property flipHorizontal
+haylen.graphics2d Sprite2D property flipHorizontal default false
+haylen.graphics2d Sprite2D property flipHorizontal type boolean
+haylen.graphics2d Sprite2D property flipVertical
+haylen.graphics2d Sprite2D property flipVertical default false
+haylen.graphics2d Sprite2D property flipVertical type boolean
+haylen.graphics2d Sprite2D property height
+haylen.graphics2d Sprite2D property height default 0
+haylen.graphics2d Sprite2D property height type number
+haylen.graphics2d Sprite2D property layer
+haylen.graphics2d Sprite2D property layer default 'alpha'
+haylen.graphics2d Sprite2D property layer default 0
+haylen.graphics2d Sprite2D property layer default 1
+haylen.graphics2d Sprite2D property lightMask
+haylen.graphics2d Sprite2D property lightMask default 0
+haylen.graphics2d Sprite2D property lightMask default 1
+haylen.graphics2d Sprite2D property lightMask default 32
+haylen.graphics2d Sprite2D property lightMask default false
+haylen.graphics2d Sprite2D property lightMask default nil
+haylen.graphics2d Sprite2D property material
+haylen.graphics2d Sprite2D property material default nil
+haylen.graphics2d Sprite2D property material type Material
+haylen.graphics2d Sprite2D property material type nil
+haylen.graphics2d Sprite2D property normalMap
+haylen.graphics2d Sprite2D property normalMap default 0
+haylen.graphics2d Sprite2D property normalMap default 1
+haylen.graphics2d Sprite2D property normalMap default 32
+haylen.graphics2d Sprite2D property normalMap default false
+haylen.graphics2d Sprite2D property normalMap default nil
+haylen.graphics2d Sprite2D property outline
+haylen.graphics2d Sprite2D property outline default nil
+haylen.graphics2d Sprite2D property outline type list of Vec2
+haylen.graphics2d Sprite2D property outline type nil
+haylen.graphics2d Sprite2D property partColors
+haylen.graphics2d Sprite2D property partColors type table
+haylen.graphics2d Sprite2D property partMask
+haylen.graphics2d Sprite2D property partMask default nil
+haylen.graphics2d Sprite2D property partMask type Texture
+haylen.graphics2d Sprite2D property partMask type nil
+haylen.graphics2d Sprite2D property pivotX
+haylen.graphics2d Sprite2D property pivotX default 0.5
+haylen.graphics2d Sprite2D property pivotX type number
+haylen.graphics2d Sprite2D property pivotY
+haylen.graphics2d Sprite2D property pivotY default 0.5
+haylen.graphics2d Sprite2D property pivotY type number
+haylen.graphics2d Sprite2D property position
+haylen.graphics2d Sprite2D property position default {0, 0}
+haylen.graphics2d Sprite2D property position type Vec2
+haylen.graphics2d Sprite2D property rotation
+haylen.graphics2d Sprite2D property rotation default 0
+haylen.graphics2d Sprite2D property rotation type number
+haylen.graphics2d Sprite2D property scaleX
+haylen.graphics2d Sprite2D property scaleX default 1
+haylen.graphics2d Sprite2D property scaleX type number
+haylen.graphics2d Sprite2D property scaleY
+haylen.graphics2d Sprite2D property scaleY default 1
+haylen.graphics2d Sprite2D property scaleY type number
+haylen.graphics2d Sprite2D property shininess
+haylen.graphics2d Sprite2D property shininess default 0
+haylen.graphics2d Sprite2D property shininess default 1
+haylen.graphics2d Sprite2D property shininess default 32
+haylen.graphics2d Sprite2D property shininess default false
+haylen.graphics2d Sprite2D property shininess default nil
+haylen.graphics2d Sprite2D property sortId
+haylen.graphics2d Sprite2D property sortId default 'alpha'
+haylen.graphics2d Sprite2D property sortId default 0
+haylen.graphics2d Sprite2D property sortId default 1
+haylen.graphics2d Sprite2D property sortOffset
+haylen.graphics2d Sprite2D property sortOffset default 'alpha'
+haylen.graphics2d Sprite2D property sortOffset default 0
+haylen.graphics2d Sprite2D property sortOffset default 1
+haylen.graphics2d Sprite2D property source
+haylen.graphics2d Sprite2D property source type Rect
+haylen.graphics2d Sprite2D property specular
+haylen.graphics2d Sprite2D property specular default 0
+haylen.graphics2d Sprite2D property specular default 1
+haylen.graphics2d Sprite2D property specular default 32
+haylen.graphics2d Sprite2D property specular default false
+haylen.graphics2d Sprite2D property specular default nil
+haylen.graphics2d Sprite2D property texture
+haylen.graphics2d Sprite2D property texture type Texture
+haylen.graphics2d Sprite2D property tilt
+haylen.graphics2d Sprite2D property tilt default 0
+haylen.graphics2d Sprite2D property tilt type number
+haylen.graphics2d Sprite2D property unshaded
+haylen.graphics2d Sprite2D property unshaded default 0
+haylen.graphics2d Sprite2D property unshaded default 1
+haylen.graphics2d Sprite2D property unshaded default 32
+haylen.graphics2d Sprite2D property unshaded default false
+haylen.graphics2d Sprite2D property unshaded default nil
+haylen.graphics2d Sprite2D property visibility
+haylen.graphics2d Sprite2D property visibility default 'alpha'
+haylen.graphics2d Sprite2D property visibility default 0
+haylen.graphics2d Sprite2D property visibility default 1
+haylen.graphics2d Sprite2D property width
+haylen.graphics2d Sprite2D property width default 0
+haylen.graphics2d Sprite2D property width type number
+haylen.graphics2d Sprite2D property x
+haylen.graphics2d Sprite2D property x default 0
+haylen.graphics2d Sprite2D property x type number
+haylen.graphics2d Sprite2D property y
+haylen.graphics2d Sprite2D property y default 0
+haylen.graphics2d Sprite2D property y type number
+haylen.graphics2d SpriteBatch2D
+haylen.graphics2d SpriteBatch2D key color
+haylen.graphics2d SpriteBatch2D key color default '#FFFFFFFF'
+haylen.graphics2d SpriteBatch2D key color type Color
+haylen.graphics2d SpriteBatch2D key data
+haylen.graphics2d SpriteBatch2D key data default {0, 0, 0, 0}
+haylen.graphics2d SpriteBatch2D key data type table
+haylen.graphics2d SpriteBatch2D key flash
+haylen.graphics2d SpriteBatch2D key flash default '#00000000'
+haylen.graphics2d SpriteBatch2D key flash type Color
+haylen.graphics2d SpriteBatch2D key flipDiagonal
+haylen.graphics2d SpriteBatch2D key flipDiagonal default false
+haylen.graphics2d SpriteBatch2D key flipDiagonal type boolean
+haylen.graphics2d SpriteBatch2D key flipHorizontal
+haylen.graphics2d SpriteBatch2D key flipHorizontal default false
+haylen.graphics2d SpriteBatch2D key flipHorizontal type boolean
+haylen.graphics2d SpriteBatch2D key flipVertical
+haylen.graphics2d SpriteBatch2D key flipVertical default false
+haylen.graphics2d SpriteBatch2D key flipVertical type boolean
+haylen.graphics2d SpriteBatch2D key height
+haylen.graphics2d SpriteBatch2D key height default 0
+haylen.graphics2d SpriteBatch2D key height type number
+haylen.graphics2d SpriteBatch2D key partColors
+haylen.graphics2d SpriteBatch2D key partColors type table
+haylen.graphics2d SpriteBatch2D key pivotX
+haylen.graphics2d SpriteBatch2D key pivotX default 0.5
+haylen.graphics2d SpriteBatch2D key pivotX type number
+haylen.graphics2d SpriteBatch2D key pivotY
+haylen.graphics2d SpriteBatch2D key pivotY default 0.5
+haylen.graphics2d SpriteBatch2D key pivotY type number
+haylen.graphics2d SpriteBatch2D key rotation
+haylen.graphics2d SpriteBatch2D key rotation default 0
+haylen.graphics2d SpriteBatch2D key rotation type number
+haylen.graphics2d SpriteBatch2D key source
+haylen.graphics2d SpriteBatch2D key source type Rect
+haylen.graphics2d SpriteBatch2D key texture
+haylen.graphics2d SpriteBatch2D key texture default 1
+haylen.graphics2d SpriteBatch2D key texture type integer
+haylen.graphics2d SpriteBatch2D key tilt
+haylen.graphics2d SpriteBatch2D key tilt default 0
+haylen.graphics2d SpriteBatch2D key tilt type number
+haylen.graphics2d SpriteBatch2D key width
+haylen.graphics2d SpriteBatch2D key width default 0
+haylen.graphics2d SpriteBatch2D key width type number
+haylen.graphics2d SpriteBatch2D key x
+haylen.graphics2d SpriteBatch2D key x default 0
+haylen.graphics2d SpriteBatch2D key x type number
+haylen.graphics2d SpriteBatch2D key y
+haylen.graphics2d SpriteBatch2D key y default 0
+haylen.graphics2d SpriteBatch2D key y type number
+haylen.graphics2d SpriteBatch2D property size
+haylen.graphics2d SpriteBatch2D property size access read
+haylen.graphics2d SpriteBatch2D property size type integer
+haylen.graphics2d StaticSpriteBatch2D
+haylen.graphics2d StaticSpriteBatch2D property bounds
+haylen.graphics2d StaticSpriteBatch2D property bounds access read
+haylen.graphics2d StaticSpriteBatch2D property bounds type Rect2D
+haylen.graphics2d StaticSpriteBatch2D property size
+haylen.graphics2d StaticSpriteBatch2D property size access read
+haylen.graphics2d StaticSpriteBatch2D property size type integer
+haylen.graphics2d StaticSpriteBatch2D property texture
+haylen.graphics2d StaticSpriteBatch2D property texture access read
+haylen.graphics2d StaticSpriteBatch2D property texture type Texture
+haylen.graphics2d TextPath2D
+haylen.graphics2d TextPath2D property alignment
+haylen.graphics2d TextPath2D property alignment access read and write
+haylen.graphics2d TextPath2D property alignment type string
+haylen.graphics2d TextPath2D property closed
+haylen.graphics2d TextPath2D property closed access read
+haylen.graphics2d TextPath2D property closed type boolean
+haylen.graphics2d TextPath2D property distance
+haylen.graphics2d TextPath2D property distance access read and write
+haylen.graphics2d TextPath2D property distance type number
+haylen.graphics2d TextPath2D property length
+haylen.graphics2d TextPath2D property length access read
+haylen.graphics2d TextPath2D property length type number
+haylen.graphics2d TextPath2D property offset
+haylen.graphics2d TextPath2D property offset access read and write
+haylen.graphics2d TextPath2D property offset type number
+haylen.graphics2d TextPath2D property points
+haylen.graphics2d TextPath2D property points access read
+haylen.graphics2d TextPath2D property points type table
+haylen.graphics2d TileLayer2D
+haylen.graphics2d TileLayer2D property batchCount
+haylen.graphics2d TileLayer2D property batchCount access read
+haylen.graphics2d TileLayer2D property batchCount type integer
+haylen.graphics2d TileLayer2D property chunkCount
+haylen.graphics2d TileLayer2D property chunkCount access read
+haylen.graphics2d TileLayer2D property chunkCount type integer
+haylen.graphics2d function batch:add
+haylen.graphics2d function batch:add argument 1 sprite
+haylen.graphics2d function batch:add argument 1 sprite required
+haylen.graphics2d function batch:bake
+haylen.graphics2d function batch:clear
+haylen.graphics2d function batch:draw
+haylen.graphics2d function batch:draw argument 1 order
+haylen.graphics2d function batch:draw argument 1 order required
+haylen.graphics2d function batch:get
+haylen.graphics2d function batch:get argument 1 index
+haylen.graphics2d function batch:get argument 1 index required
+haylen.graphics2d function batch:readFields
+haylen.graphics2d function batch:readFields argument 1 buffer
+haylen.graphics2d function batch:readFields argument 1 buffer required
+haylen.graphics2d function batch:readFields argument 2 fields
+haylen.graphics2d function batch:readFields argument 2 fields required
+haylen.graphics2d function batch:readFields argument 3 first
+haylen.graphics2d function batch:readFields argument 3 first required
+haylen.graphics2d function batch:remove
+haylen.graphics2d function batch:remove argument 1 sprites
+haylen.graphics2d function batch:remove argument 1 sprites required
+haylen.graphics2d function batch:reserve
+haylen.graphics2d function batch:reserve argument 1 count
+haylen.graphics2d function batch:reserve argument 1 count required
+haylen.graphics2d function batch:resize
+haylen.graphics2d function batch:resize argument 1 count
+haylen.graphics2d function batch:resize argument 1 count required
+haylen.graphics2d function batch:resize argument 2 sprite
+haylen.graphics2d function batch:resize argument 2 sprite required
+haylen.graphics2d function batch:set
+haylen.graphics2d function batch:set argument 1 index
+haylen.graphics2d function batch:set argument 1 index required
+haylen.graphics2d function batch:set argument 2 fields
+haylen.graphics2d function batch:set argument 2 fields required
+haylen.graphics2d function batch:writeFields
+haylen.graphics2d function batch:writeFields argument 1 buffer
+haylen.graphics2d function batch:writeFields argument 1 buffer required
+haylen.graphics2d function batch:writeFields argument 2 fields
+haylen.graphics2d function batch:writeFields argument 2 fields required
+haylen.graphics2d function batch:writeFields argument 3 first
+haylen.graphics2d function batch:writeFields argument 3 first required
+haylen.graphics2d function camera:addTrauma
+haylen.graphics2d function camera:addTrauma argument 1 amount
+haylen.graphics2d function camera:addTrauma argument 1 amount required
+haylen.graphics2d function camera:audioListener
+haylen.graphics2d function camera:clampToLimits
+haylen.graphics2d function camera:debugDraw
+haylen.graphics2d function camera:debugDraw argument 1 order
+haylen.graphics2d function camera:debugDraw argument 1 order required
+haylen.graphics2d function camera:flash
+haylen.graphics2d function camera:flash argument 1 color
+haylen.graphics2d function camera:flash argument 1 color required
+haylen.graphics2d function camera:flash argument 2 duration
+haylen.graphics2d function camera:flash argument 2 duration required
+haylen.graphics2d function camera:flashColor
+haylen.graphics2d function camera:renderPosition
+haylen.graphics2d function camera:renderRotation
+haylen.graphics2d function camera:resetSmoothing
+haylen.graphics2d function camera:screenRay
+haylen.graphics2d function camera:screenRay argument 1 x
+haylen.graphics2d function camera:screenRay argument 1 x required
+haylen.graphics2d function camera:screenRay argument 2 y
+haylen.graphics2d function camera:screenRay argument 2 y required
+haylen.graphics2d function camera:screenToWorld
+haylen.graphics2d function camera:screenToWorld argument 1 x
+haylen.graphics2d function camera:screenToWorld argument 1 x required
+haylen.graphics2d function camera:screenToWorld argument 2 y
+haylen.graphics2d function camera:screenToWorld argument 2 y required
+haylen.graphics2d function camera:shake
+haylen.graphics2d function camera:shake argument 1 amount
+haylen.graphics2d function camera:shake argument 1 amount required
+haylen.graphics2d function camera:shake argument 2 dx
+haylen.graphics2d function camera:shake argument 2 dx required
+haylen.graphics2d function camera:shake argument 3 dy
+haylen.graphics2d function camera:shake argument 3 dy required
+haylen.graphics2d function camera:shakeOffset
+haylen.graphics2d function camera:snapTo
+haylen.graphics2d function camera:snapTo argument 1 x
+haylen.graphics2d function camera:snapTo argument 1 x required
+haylen.graphics2d function camera:snapTo argument 2 y
+haylen.graphics2d function camera:snapTo argument 2 y required
+haylen.graphics2d function camera:update
+haylen.graphics2d function camera:update argument 1 dt
+haylen.graphics2d function camera:update argument 1 dt required
+haylen.graphics2d function camera:viewTransform
+haylen.graphics2d function camera:visibleBounds
+haylen.graphics2d function camera:worldToScreen
+haylen.graphics2d function camera:worldToScreen argument 1 x
+haylen.graphics2d function camera:worldToScreen argument 1 x required
+haylen.graphics2d function camera:worldToScreen argument 2 y
+haylen.graphics2d function camera:worldToScreen argument 2 y required
+haylen.graphics2d function camera:zoomAt
+haylen.graphics2d function camera:zoomAt argument 1 factor
+haylen.graphics2d function camera:zoomAt argument 1 factor required
+haylen.graphics2d function camera:zoomAt argument 2 x
+haylen.graphics2d function camera:zoomAt argument 2 x required
+haylen.graphics2d function camera:zoomAt argument 3 y
+haylen.graphics2d function camera:zoomAt argument 3 y required
+haylen.graphics2d function canvas:begin
+haylen.graphics2d function canvas:begin argument 1 camera
+haylen.graphics2d function canvas:begin argument 1 camera required
+haylen.graphics2d function canvas:begin argument 2 options
+haylen.graphics2d function canvas:draw
+haylen.graphics2d function canvas:draw argument 1 x
+haylen.graphics2d function canvas:draw argument 1 x required
+haylen.graphics2d function canvas:draw argument 2 y
+haylen.graphics2d function canvas:draw argument 2 y required
+haylen.graphics2d function canvas:draw argument 3 width
+haylen.graphics2d function canvas:draw argument 3 width required
+haylen.graphics2d function canvas:draw argument 4 height
+haylen.graphics2d function canvas:draw argument 4 height required
+haylen.graphics2d function canvas:draw argument 5 order
+haylen.graphics2d function canvas:draw argument 5 order required
+haylen.graphics2d function canvas:fraction
+haylen.graphics2d function field:build
+haylen.graphics2d function field:build argument 1 shapes
+haylen.graphics2d function field:build argument 1 shapes required
+haylen.graphics2d function field:build key boxes
+haylen.graphics2d function field:build key boxes type list of Rect
+haylen.graphics2d function field:build key circles
+haylen.graphics2d function field:build key circles type list of Circle
+haylen.graphics2d function field:build key occluders
+haylen.graphics2d function field:build key occluders type list of Occluder
+haylen.graphics2d function field:buildAsync
+haylen.graphics2d function field:buildAsync argument 1 shapes
+haylen.graphics2d function field:buildAsync argument 1 shapes required
+haylen.graphics2d function field:buildAsync argument 2 options
+haylen.graphics2d function field:distanceAt
+haylen.graphics2d function field:distanceAt argument 1 point
+haylen.graphics2d function field:distanceAt argument 1 point required
+haylen.graphics2d function field:normalAt
+haylen.graphics2d function field:normalAt argument 1 point
+haylen.graphics2d function field:normalAt argument 1 point required
+haylen.graphics2d function graphics2d.addCanvasOverlay
+haylen.graphics2d function graphics2d.addCanvasOverlay argument 1 fn
+haylen.graphics2d function graphics2d.addCanvasOverlay argument 1 fn required
+haylen.graphics2d function graphics2d.addCanvasOverlay argument 2 options
+haylen.graphics2d function graphics2d.addCanvasOverlay option owner
+haylen.graphics2d function graphics2d.addDebugDrawer
+haylen.graphics2d function graphics2d.addDebugDrawer argument 1 name
+haylen.graphics2d function graphics2d.addDebugDrawer argument 1 name required
+haylen.graphics2d function graphics2d.addDebugDrawer argument 2 fn
+haylen.graphics2d function graphics2d.addDebugDrawer argument 2 fn required
+haylen.graphics2d function graphics2d.addDebugDrawer argument 3 options
+haylen.graphics2d function graphics2d.addDebugDrawer option owner
+haylen.graphics2d function graphics2d.beginGroup
+haylen.graphics2d function graphics2d.beginGroup argument 1 options
+haylen.graphics2d function graphics2d.beginGroup option dither
+haylen.graphics2d function graphics2d.beginGroup option dither default 0
+haylen.graphics2d function graphics2d.beginGroup option dither type number
+haylen.graphics2d function graphics2d.beginGroup option filter
+haylen.graphics2d function graphics2d.beginGroup option filter type list
+haylen.graphics2d function graphics2d.beginGroup option mask
+haylen.graphics2d function graphics2d.beginGroup option mask type table
+haylen.graphics2d function graphics2d.beginGroup option opacity
+haylen.graphics2d function graphics2d.beginGroup option opacity default 1
+haylen.graphics2d function graphics2d.beginGroup option opacity type number
+haylen.graphics2d function graphics2d.beginScreen
+haylen.graphics2d function graphics2d.beginScreen argument 1 options
+haylen.graphics2d function graphics2d.beginTarget
+haylen.graphics2d function graphics2d.beginTarget argument 1 target
+haylen.graphics2d function graphics2d.beginTarget argument 1 target required
+haylen.graphics2d function graphics2d.beginTarget argument 2 camera
+haylen.graphics2d function graphics2d.beginTarget argument 2 camera required
+haylen.graphics2d function graphics2d.beginTarget argument 3 options
+haylen.graphics2d function graphics2d.beginWorld
+haylen.graphics2d function graphics2d.beginWorld argument 1 camera
+haylen.graphics2d function graphics2d.beginWorld argument 1 camera required
+haylen.graphics2d function graphics2d.beginWorld argument 2 options
+haylen.graphics2d function graphics2d.blendCameras
+haylen.graphics2d function graphics2d.blendCameras argument 1 from
+haylen.graphics2d function graphics2d.blendCameras argument 1 from required
+haylen.graphics2d function graphics2d.blendCameras argument 2 to
+haylen.graphics2d function graphics2d.blendCameras argument 2 to required
+haylen.graphics2d function graphics2d.blendCameras argument 3 amount
+haylen.graphics2d function graphics2d.blendCameras argument 3 amount required
+haylen.graphics2d function graphics2d.canvasBounds
+haylen.graphics2d function graphics2d.canvasKind
+haylen.graphics2d function graphics2d.canvasLit
+haylen.graphics2d function graphics2d.canvasOptions
+haylen.graphics2d function graphics2d.canvasUnitSize
+haylen.graphics2d function graphics2d.debugView
+haylen.graphics2d function graphics2d.draw
+haylen.graphics2d function graphics2d.draw argument 1 texture
+haylen.graphics2d function graphics2d.draw argument 1 texture required
+haylen.graphics2d function graphics2d.draw argument 2 x
+haylen.graphics2d function graphics2d.draw argument 2 x required
+haylen.graphics2d function graphics2d.draw argument 3 y
+haylen.graphics2d function graphics2d.draw argument 3 y required
+haylen.graphics2d function graphics2d.draw argument 4 options
+haylen.graphics2d function graphics2d.draw key blend
+haylen.graphics2d function graphics2d.draw key color
+haylen.graphics2d function graphics2d.draw key color default '#FFFFFFFF'
+haylen.graphics2d function graphics2d.draw key color type Color
+haylen.graphics2d function graphics2d.draw key depth
+haylen.graphics2d function graphics2d.draw key distortion
+haylen.graphics2d function graphics2d.draw key effect
+haylen.graphics2d function graphics2d.draw key effect type table
+haylen.graphics2d function graphics2d.draw key emission
+haylen.graphics2d function graphics2d.draw key flash
+haylen.graphics2d function graphics2d.draw key flash default '#00000000'
+haylen.graphics2d function graphics2d.draw key flash type Color
+haylen.graphics2d function graphics2d.draw key flipDiagonal
+haylen.graphics2d function graphics2d.draw key flipDiagonal default false
+haylen.graphics2d function graphics2d.draw key flipDiagonal type boolean
+haylen.graphics2d function graphics2d.draw key flipHorizontal
+haylen.graphics2d function graphics2d.draw key flipHorizontal default false
+haylen.graphics2d function graphics2d.draw key flipHorizontal type boolean
+haylen.graphics2d function graphics2d.draw key flipVertical
+haylen.graphics2d function graphics2d.draw key flipVertical default false
+haylen.graphics2d function graphics2d.draw key flipVertical type boolean
+haylen.graphics2d function graphics2d.draw key height
+haylen.graphics2d function graphics2d.draw key height default 0
+haylen.graphics2d function graphics2d.draw key height type number
+haylen.graphics2d function graphics2d.draw key layer
+haylen.graphics2d function graphics2d.draw key lightMask
+haylen.graphics2d function graphics2d.draw key material
+haylen.graphics2d function graphics2d.draw key normalMap
+haylen.graphics2d function graphics2d.draw key partColors
+haylen.graphics2d function graphics2d.draw key partColors type table
+haylen.graphics2d function graphics2d.draw key pivotX
+haylen.graphics2d function graphics2d.draw key pivotX default 0.5
+haylen.graphics2d function graphics2d.draw key pivotX type number
+haylen.graphics2d function graphics2d.draw key pivotY
+haylen.graphics2d function graphics2d.draw key pivotY default 0.5
+haylen.graphics2d function graphics2d.draw key pivotY type number
+haylen.graphics2d function graphics2d.draw key rotation
+haylen.graphics2d function graphics2d.draw key rotation default 0
+haylen.graphics2d function graphics2d.draw key rotation type number
+haylen.graphics2d function graphics2d.draw key scaleX
+haylen.graphics2d function graphics2d.draw key scaleX default 1
+haylen.graphics2d function graphics2d.draw key scaleX type number
+haylen.graphics2d function graphics2d.draw key scaleY
+haylen.graphics2d function graphics2d.draw key scaleY default 1
+haylen.graphics2d function graphics2d.draw key scaleY type number
+haylen.graphics2d function graphics2d.draw key shininess
+haylen.graphics2d function graphics2d.draw key sortId
+haylen.graphics2d function graphics2d.draw key sortOffset
+haylen.graphics2d function graphics2d.draw key source
+haylen.graphics2d function graphics2d.draw key source type Rect
+haylen.graphics2d function graphics2d.draw key specular
+haylen.graphics2d function graphics2d.draw key tilt
+haylen.graphics2d function graphics2d.draw key tilt default 0
+haylen.graphics2d function graphics2d.draw key tilt type number
+haylen.graphics2d function graphics2d.draw key unshaded
+haylen.graphics2d function graphics2d.draw key visibility
+haylen.graphics2d function graphics2d.draw key width
+haylen.graphics2d function graphics2d.draw key width default 0
+haylen.graphics2d function graphics2d.draw key width type number
+haylen.graphics2d function graphics2d.draw key x
+haylen.graphics2d function graphics2d.draw key x type number
+haylen.graphics2d function graphics2d.draw key y
+haylen.graphics2d function graphics2d.draw key y type number
+haylen.graphics2d function graphics2d.drawArc
+haylen.graphics2d function graphics2d.drawArc argument 1 x
+haylen.graphics2d function graphics2d.drawArc argument 1 x required
+haylen.graphics2d function graphics2d.drawArc argument 2 y
+haylen.graphics2d function graphics2d.drawArc argument 2 y required
+haylen.graphics2d function graphics2d.drawArc argument 3 radius
+haylen.graphics2d function graphics2d.drawArc argument 3 radius required
+haylen.graphics2d function graphics2d.drawArc argument 4 thickness
+haylen.graphics2d function graphics2d.drawArc argument 4 thickness required
+haylen.graphics2d function graphics2d.drawArc argument 5 startAngle
+haylen.graphics2d function graphics2d.drawArc argument 5 startAngle required
+haylen.graphics2d function graphics2d.drawArc argument 6 endAngle
+haylen.graphics2d function graphics2d.drawArc argument 6 endAngle required
+haylen.graphics2d function graphics2d.drawArc argument 7 color
+haylen.graphics2d function graphics2d.drawArc argument 7 color required
+haylen.graphics2d function graphics2d.drawArc argument 8 order
+haylen.graphics2d function graphics2d.drawArc argument 8 order required
+haylen.graphics2d function graphics2d.drawBatch
+haylen.graphics2d function graphics2d.drawBatch argument 1 texture
+haylen.graphics2d function graphics2d.drawBatch argument 1 texture required
+haylen.graphics2d function graphics2d.drawBatch argument 2 buffer
+haylen.graphics2d function graphics2d.drawBatch argument 2 buffer required
+haylen.graphics2d function graphics2d.drawBatch argument 2 sprites
+haylen.graphics2d function graphics2d.drawBatch argument 2 sprites required
+haylen.graphics2d function graphics2d.drawBatch argument 3 layout
+haylen.graphics2d function graphics2d.drawBatch argument 3 layout required
+haylen.graphics2d function graphics2d.drawBatch argument 3 order
+haylen.graphics2d function graphics2d.drawBatch argument 3 order required
+haylen.graphics2d function graphics2d.drawBatch argument 4 order
+haylen.graphics2d function graphics2d.drawBatch argument 4 order required
+haylen.graphics2d function graphics2d.drawBounds
+haylen.graphics2d function graphics2d.drawBox
+haylen.graphics2d function graphics2d.drawBox argument 1 rect
+haylen.graphics2d function graphics2d.drawBox argument 1 rect required
+haylen.graphics2d function graphics2d.drawBox argument 2 options
+haylen.graphics2d function graphics2d.drawBox key align
+haylen.graphics2d function graphics2d.drawBox key align default 'inside'
+haylen.graphics2d function graphics2d.drawBox key align type string
+haylen.graphics2d function graphics2d.drawBox key background
+haylen.graphics2d function graphics2d.drawBox key background default '#00000000'
+haylen.graphics2d function graphics2d.drawBox key background type Color
+haylen.graphics2d function graphics2d.drawBox key background type table
+haylen.graphics2d function graphics2d.drawBox key blur
+haylen.graphics2d function graphics2d.drawBox key blur default 0
+haylen.graphics2d function graphics2d.drawBox key blur type number
+haylen.graphics2d function graphics2d.drawBox key border
+haylen.graphics2d function graphics2d.drawBox key border type table
+haylen.graphics2d function graphics2d.drawBox key bottom
+haylen.graphics2d function graphics2d.drawBox key bottom type number
+haylen.graphics2d function graphics2d.drawBox key bottom type table
+haylen.graphics2d function graphics2d.drawBox key color
+haylen.graphics2d function graphics2d.drawBox key color default '#FF000000'
+haylen.graphics2d function graphics2d.drawBox key color type Color
+haylen.graphics2d function graphics2d.drawBox key color type table
+haylen.graphics2d function graphics2d.drawBox key cornerShape
+haylen.graphics2d function graphics2d.drawBox key cornerShape default 'round'
+haylen.graphics2d function graphics2d.drawBox key cornerShape type number
+haylen.graphics2d function graphics2d.drawBox key cornerShape type string
+haylen.graphics2d function graphics2d.drawBox key cornerShape type table
+haylen.graphics2d function graphics2d.drawBox key dash
+haylen.graphics2d function graphics2d.drawBox key dash default 0
+haylen.graphics2d function graphics2d.drawBox key dash type number
+haylen.graphics2d function graphics2d.drawBox key gap
+haylen.graphics2d function graphics2d.drawBox key gap default 0
+haylen.graphics2d function graphics2d.drawBox key gap type number
+haylen.graphics2d function graphics2d.drawBox key inset
+haylen.graphics2d function graphics2d.drawBox key inset default false
+haylen.graphics2d function graphics2d.drawBox key inset type boolean
+haylen.graphics2d function graphics2d.drawBox key left
+haylen.graphics2d function graphics2d.drawBox key left type number
+haylen.graphics2d function graphics2d.drawBox key left type table
+haylen.graphics2d function graphics2d.drawBox key offset
+haylen.graphics2d function graphics2d.drawBox key offset default 0
+haylen.graphics2d function graphics2d.drawBox key offset type number
+haylen.graphics2d function graphics2d.drawBox key outline
+haylen.graphics2d function graphics2d.drawBox key outline type table
+haylen.graphics2d function graphics2d.drawBox key polygon
+haylen.graphics2d function graphics2d.drawBox key polygon type PolygonShape2D
+haylen.graphics2d function graphics2d.drawBox key radius
+haylen.graphics2d function graphics2d.drawBox key radius default 0
+haylen.graphics2d function graphics2d.drawBox key radius type number
+haylen.graphics2d function graphics2d.drawBox key radius type table
+haylen.graphics2d function graphics2d.drawBox key right
+haylen.graphics2d function graphics2d.drawBox key right type number
+haylen.graphics2d function graphics2d.drawBox key right type table
+haylen.graphics2d function graphics2d.drawBox key shadows
+haylen.graphics2d function graphics2d.drawBox key shadows type list
+haylen.graphics2d function graphics2d.drawBox key spread
+haylen.graphics2d function graphics2d.drawBox key spread default 0
+haylen.graphics2d function graphics2d.drawBox key spread type number
+haylen.graphics2d function graphics2d.drawBox key style
+haylen.graphics2d function graphics2d.drawBox key style default 'solid'
+haylen.graphics2d function graphics2d.drawBox key style type string
+haylen.graphics2d function graphics2d.drawBox key top
+haylen.graphics2d function graphics2d.drawBox key top type number
+haylen.graphics2d function graphics2d.drawBox key top type table
+haylen.graphics2d function graphics2d.drawBox key width
+haylen.graphics2d function graphics2d.drawBox key width default 0
+haylen.graphics2d function graphics2d.drawBox key width type number
+haylen.graphics2d function graphics2d.drawBox key x
+haylen.graphics2d function graphics2d.drawBox key x default 0
+haylen.graphics2d function graphics2d.drawBox key x type number
+haylen.graphics2d function graphics2d.drawBox key y
+haylen.graphics2d function graphics2d.drawBox key y default 0
+haylen.graphics2d function graphics2d.drawBox key y type number
+haylen.graphics2d function graphics2d.drawCircle
+haylen.graphics2d function graphics2d.drawCircle argument 1 x
+haylen.graphics2d function graphics2d.drawCircle argument 1 x required
+haylen.graphics2d function graphics2d.drawCircle argument 2 y
+haylen.graphics2d function graphics2d.drawCircle argument 2 y required
+haylen.graphics2d function graphics2d.drawCircle argument 3 radius
+haylen.graphics2d function graphics2d.drawCircle argument 3 radius required
+haylen.graphics2d function graphics2d.drawCircle argument 4 color
+haylen.graphics2d function graphics2d.drawCircle argument 4 color required
+haylen.graphics2d function graphics2d.drawCircle argument 5 order
+haylen.graphics2d function graphics2d.drawCircle argument 5 order required
+haylen.graphics2d function graphics2d.drawDistanceField
+haylen.graphics2d function graphics2d.drawDistanceField argument 1 field
+haylen.graphics2d function graphics2d.drawDistanceField argument 1 field required
+haylen.graphics2d function graphics2d.drawDistanceField argument 2 options
+haylen.graphics2d function graphics2d.drawDistanceField key fill
+haylen.graphics2d function graphics2d.drawDistanceField key fill default '#00000000'
+haylen.graphics2d function graphics2d.drawDistanceField key fill type Color
+haylen.graphics2d function graphics2d.drawDistanceField key glowColor
+haylen.graphics2d function graphics2d.drawDistanceField key glowColor default '#00000000'
+haylen.graphics2d function graphics2d.drawDistanceField key glowColor type Color
+haylen.graphics2d function graphics2d.drawDistanceField key glowRadius
+haylen.graphics2d function graphics2d.drawDistanceField key glowRadius default 0
+haylen.graphics2d function graphics2d.drawDistanceField key glowRadius type number
+haylen.graphics2d function graphics2d.drawDistanceField key light
+haylen.graphics2d function graphics2d.drawDistanceField key light type Vec2
+haylen.graphics2d function graphics2d.drawDistanceField key outlineColor
+haylen.graphics2d function graphics2d.drawDistanceField key outlineColor default '#FFFFFFFF'
+haylen.graphics2d function graphics2d.drawDistanceField key outlineColor type Color
+haylen.graphics2d function graphics2d.drawDistanceField key outlineWidth
+haylen.graphics2d function graphics2d.drawDistanceField key outlineWidth default 1
+haylen.graphics2d function graphics2d.drawDistanceField key outlineWidth type number
+haylen.graphics2d function graphics2d.drawDistanceField key shadowColor
+haylen.graphics2d function graphics2d.drawDistanceField key shadowColor default '#99000000'
+haylen.graphics2d function graphics2d.drawDistanceField key shadowColor type Color
+haylen.graphics2d function graphics2d.drawDistanceField key softness
+haylen.graphics2d function graphics2d.drawDistanceField key softness default 0.125
+haylen.graphics2d function graphics2d.drawDistanceField key softness type number
+haylen.graphics2d function graphics2d.drawEllipse
+haylen.graphics2d function graphics2d.drawEllipse argument 1 x
+haylen.graphics2d function graphics2d.drawEllipse argument 1 x required
+haylen.graphics2d function graphics2d.drawEllipse argument 2 y
+haylen.graphics2d function graphics2d.drawEllipse argument 2 y required
+haylen.graphics2d function graphics2d.drawEllipse argument 3 radiusX
+haylen.graphics2d function graphics2d.drawEllipse argument 3 radiusX required
+haylen.graphics2d function graphics2d.drawEllipse argument 4 radiusY
+haylen.graphics2d function graphics2d.drawEllipse argument 4 radiusY required
+haylen.graphics2d function graphics2d.drawEllipse argument 5 color
+haylen.graphics2d function graphics2d.drawEllipse argument 5 color required
+haylen.graphics2d function graphics2d.drawEllipse argument 6 order
+haylen.graphics2d function graphics2d.drawEllipse argument 6 order required
+haylen.graphics2d function graphics2d.drawGlass
+haylen.graphics2d function graphics2d.drawGlass argument 1 rect
+haylen.graphics2d function graphics2d.drawGlass argument 1 rect required
+haylen.graphics2d function graphics2d.drawGlass argument 2 options
+haylen.graphics2d function graphics2d.drawGlass key blur
+haylen.graphics2d function graphics2d.drawGlass key blur default 16
+haylen.graphics2d function graphics2d.drawGlass key blur type number
+haylen.graphics2d function graphics2d.drawGlass key blur type table
+haylen.graphics2d function graphics2d.drawGlass key brightness
+haylen.graphics2d function graphics2d.drawGlass key brightness default 1
+haylen.graphics2d function graphics2d.drawGlass key brightness type number
+haylen.graphics2d function graphics2d.drawGlass key filter
+haylen.graphics2d function graphics2d.drawGlass key filter type list
+haylen.graphics2d function graphics2d.drawGlass key refraction
+haylen.graphics2d function graphics2d.drawGlass key refraction default 0
+haylen.graphics2d function graphics2d.drawGlass key refraction type number
+haylen.graphics2d function graphics2d.drawGlass key rim
+haylen.graphics2d function graphics2d.drawGlass key rim default 0
+haylen.graphics2d function graphics2d.drawGlass key rim type number
+haylen.graphics2d function graphics2d.drawGlass key rimWidth
+haylen.graphics2d function graphics2d.drawGlass key rimWidth default 2
+haylen.graphics2d function graphics2d.drawGlass key rimWidth type number
+haylen.graphics2d function graphics2d.drawGlass key saturation
+haylen.graphics2d function graphics2d.drawGlass key saturation default 1
+haylen.graphics2d function graphics2d.drawGlass key saturation type number
+haylen.graphics2d function graphics2d.drawGlass key tint
+haylen.graphics2d function graphics2d.drawGlass key tint default '#00000000'
+haylen.graphics2d function graphics2d.drawGlass key tint type Color
+haylen.graphics2d function graphics2d.drawImageBlend
+haylen.graphics2d function graphics2d.drawImageBlend argument 1 from
+haylen.graphics2d function graphics2d.drawImageBlend argument 1 from required
+haylen.graphics2d function graphics2d.drawImageBlend argument 2 to
+haylen.graphics2d function graphics2d.drawImageBlend argument 2 to required
+haylen.graphics2d function graphics2d.drawImageBlend argument 3 rect
+haylen.graphics2d function graphics2d.drawImageBlend argument 3 rect required
+haylen.graphics2d function graphics2d.drawImageBlend argument 4 options
+haylen.graphics2d function graphics2d.drawImageBlend key angle
+haylen.graphics2d function graphics2d.drawImageBlend key angle default 0
+haylen.graphics2d function graphics2d.drawImageBlend key angle type number
+haylen.graphics2d function graphics2d.drawImageBlend key blockSize
+haylen.graphics2d function graphics2d.drawImageBlend key blockSize default 48
+haylen.graphics2d function graphics2d.drawImageBlend key blockSize type number
+haylen.graphics2d function graphics2d.drawImageBlend key cellSize
+haylen.graphics2d function graphics2d.drawImageBlend key cellSize default 1
+haylen.graphics2d function graphics2d.drawImageBlend key cellSize type number
+haylen.graphics2d function graphics2d.drawImageBlend key center
+haylen.graphics2d function graphics2d.drawImageBlend key center default {0.5, 0.5}
+haylen.graphics2d function graphics2d.drawImageBlend key center type Vec2
+haylen.graphics2d function graphics2d.drawImageBlend key color
+haylen.graphics2d function graphics2d.drawImageBlend key color default '#FF000000'
+haylen.graphics2d function graphics2d.drawImageBlend key color type Color
+haylen.graphics2d function graphics2d.drawImageBlend key pattern
+haylen.graphics2d function graphics2d.drawImageBlend key pattern default 'dissolve'
+haylen.graphics2d function graphics2d.drawImageBlend key pattern type string
+haylen.graphics2d function graphics2d.drawImageBlend key progress
+haylen.graphics2d function graphics2d.drawImageBlend key progress default 0
+haylen.graphics2d function graphics2d.drawImageBlend key progress type number
+haylen.graphics2d function graphics2d.drawImageBlend key reversed
+haylen.graphics2d function graphics2d.drawImageBlend key reversed default false
+haylen.graphics2d function graphics2d.drawImageBlend key reversed type boolean
+haylen.graphics2d function graphics2d.drawLight
+haylen.graphics2d function graphics2d.drawLight argument 1 light
+haylen.graphics2d function graphics2d.drawLight argument 1 light required
+haylen.graphics2d function graphics2d.drawLightBuffer
+haylen.graphics2d function graphics2d.drawLightBuffer argument 1 buffers
+haylen.graphics2d function graphics2d.drawLightBuffer argument 1 buffers required
+haylen.graphics2d function graphics2d.drawLightBuffer key arguments
+haylen.graphics2d function graphics2d.drawLightBuffer key arguments type Buffer
+haylen.graphics2d function graphics2d.drawLightBuffer key light
+haylen.graphics2d function graphics2d.drawLightBuffer key light type Light2D
+haylen.graphics2d function graphics2d.drawLightBuffer key light type table
+haylen.graphics2d function graphics2d.drawLightBuffer key lights
+haylen.graphics2d function graphics2d.drawLightBuffer key lights type Buffer
+haylen.graphics2d function graphics2d.drawLightBuffer key offset
+haylen.graphics2d function graphics2d.drawLightBuffer key offset default 0
+haylen.graphics2d function graphics2d.drawLightBuffer key offset type integer
+haylen.graphics2d function graphics2d.drawLine
+haylen.graphics2d function graphics2d.drawLine argument 1 x1
+haylen.graphics2d function graphics2d.drawLine argument 1 x1 required
+haylen.graphics2d function graphics2d.drawLine argument 2 y1
+haylen.graphics2d function graphics2d.drawLine argument 2 y1 required
+haylen.graphics2d function graphics2d.drawLine argument 3 x2
+haylen.graphics2d function graphics2d.drawLine argument 3 x2 required
+haylen.graphics2d function graphics2d.drawLine argument 4 y2
+haylen.graphics2d function graphics2d.drawLine argument 4 y2 required
+haylen.graphics2d function graphics2d.drawLine argument 5 thickness
+haylen.graphics2d function graphics2d.drawLine argument 5 thickness required
+haylen.graphics2d function graphics2d.drawLine argument 6 color
+haylen.graphics2d function graphics2d.drawLine argument 6 color required
+haylen.graphics2d function graphics2d.drawLine argument 7 order
+haylen.graphics2d function graphics2d.drawLine argument 7 order required
+haylen.graphics2d function graphics2d.drawMesh
+haylen.graphics2d function graphics2d.drawMesh argument 1 texture
+haylen.graphics2d function graphics2d.drawMesh argument 1 texture required
+haylen.graphics2d function graphics2d.drawMesh argument 2 vertices
+haylen.graphics2d function graphics2d.drawMesh argument 2 vertices required
+haylen.graphics2d function graphics2d.drawMesh argument 3 indices
+haylen.graphics2d function graphics2d.drawMesh argument 3 indices required
+haylen.graphics2d function graphics2d.drawMesh argument 4 order
+haylen.graphics2d function graphics2d.drawMesh argument 4 order required
+haylen.graphics2d function graphics2d.drawMeshBuffer
+haylen.graphics2d function graphics2d.drawMeshBuffer argument 1 texture
+haylen.graphics2d function graphics2d.drawMeshBuffer argument 1 texture required
+haylen.graphics2d function graphics2d.drawMeshBuffer argument 2 buffers
+haylen.graphics2d function graphics2d.drawMeshBuffer argument 2 buffers required
+haylen.graphics2d function graphics2d.drawMeshBuffer argument 3 order
+haylen.graphics2d function graphics2d.drawMeshBuffer argument 3 order required
+haylen.graphics2d function graphics2d.drawMeshBuffer key arguments
+haylen.graphics2d function graphics2d.drawMeshBuffer key arguments type Buffer
+haylen.graphics2d function graphics2d.drawMeshBuffer key indices
+haylen.graphics2d function graphics2d.drawMeshBuffer key indices type Buffer
+haylen.graphics2d function graphics2d.drawMeshBuffer key offset
+haylen.graphics2d function graphics2d.drawMeshBuffer key offset default 0
+haylen.graphics2d function graphics2d.drawMeshBuffer key offset type integer
+haylen.graphics2d function graphics2d.drawMeshBuffer key standingY
+haylen.graphics2d function graphics2d.drawMeshBuffer key standingY default 0
+haylen.graphics2d function graphics2d.drawMeshBuffer key standingY type number
+haylen.graphics2d function graphics2d.drawMeshBuffer key vertices
+haylen.graphics2d function graphics2d.drawMeshBuffer key vertices type Buffer
+haylen.graphics2d function graphics2d.drawMetaballs
+haylen.graphics2d function graphics2d.drawMetaballs argument 1 points
+haylen.graphics2d function graphics2d.drawMetaballs argument 1 points required
+haylen.graphics2d function graphics2d.drawMetaballs argument 2 radius
+haylen.graphics2d function graphics2d.drawMetaballs argument 2 radius required
+haylen.graphics2d function graphics2d.drawMetaballs argument 3 options
+haylen.graphics2d function graphics2d.drawMetaballs key color
+haylen.graphics2d function graphics2d.drawMetaballs key color default '#FFFFFFFF'
+haylen.graphics2d function graphics2d.drawMetaballs key color type Color
+haylen.graphics2d function graphics2d.drawMetaballs key outlineColor
+haylen.graphics2d function graphics2d.drawMetaballs key outlineColor default '#00000000'
+haylen.graphics2d function graphics2d.drawMetaballs key outlineColor type Color
+haylen.graphics2d function graphics2d.drawMetaballs key outlineWidth
+haylen.graphics2d function graphics2d.drawMetaballs key outlineWidth default 0
+haylen.graphics2d function graphics2d.drawMetaballs key outlineWidth type number
+haylen.graphics2d function graphics2d.drawMetaballs key threshold
+haylen.graphics2d function graphics2d.drawMetaballs key threshold default 0.5
+haylen.graphics2d function graphics2d.drawMetaballs key threshold type number
+haylen.graphics2d function graphics2d.drawNineSlice
+haylen.graphics2d function graphics2d.drawNineSlice argument 1 slice
+haylen.graphics2d function graphics2d.drawNineSlice argument 1 slice required
+haylen.graphics2d function graphics2d.drawNineSlice argument 2 rect
+haylen.graphics2d function graphics2d.drawNineSlice argument 2 rect required
+haylen.graphics2d function graphics2d.drawNineSlice argument 3 color
+haylen.graphics2d function graphics2d.drawNineSlice argument 3 color required
+haylen.graphics2d function graphics2d.drawNineSlice argument 4 options
+haylen.graphics2d function graphics2d.drawOccluder
+haylen.graphics2d function graphics2d.drawOccluder argument 1 occluder
+haylen.graphics2d function graphics2d.drawOccluder argument 1 occluder required
+haylen.graphics2d function graphics2d.drawPoints
+haylen.graphics2d function graphics2d.drawPoints argument 1 points
+haylen.graphics2d function graphics2d.drawPoints argument 1 points required
+haylen.graphics2d function graphics2d.drawPoints argument 2 options
+haylen.graphics2d function graphics2d.drawPoints option color
+haylen.graphics2d function graphics2d.drawPoints option color type Color
+haylen.graphics2d function graphics2d.drawPoints option colors
+haylen.graphics2d function graphics2d.drawPoints option colors type list of Color
+haylen.graphics2d function graphics2d.drawPoints option count
+haylen.graphics2d function graphics2d.drawPoints option count type integer
+haylen.graphics2d function graphics2d.drawPoints option radius
+haylen.graphics2d function graphics2d.drawPoints option radius default 1
+haylen.graphics2d function graphics2d.drawPoints option radius type number
+haylen.graphics2d function graphics2d.drawPolygon
+haylen.graphics2d function graphics2d.drawPolygon argument 1 points
+haylen.graphics2d function graphics2d.drawPolygon argument 1 points required
+haylen.graphics2d function graphics2d.drawPolygon argument 2 color
+haylen.graphics2d function graphics2d.drawPolygon argument 2 color required
+haylen.graphics2d function graphics2d.drawPolygon argument 3 order
+haylen.graphics2d function graphics2d.drawPolygon argument 3 order required
+haylen.graphics2d function graphics2d.drawPolyline
+haylen.graphics2d function graphics2d.drawPolyline argument 1 points
+haylen.graphics2d function graphics2d.drawPolyline argument 1 points required
+haylen.graphics2d function graphics2d.drawPolyline argument 2 thickness
+haylen.graphics2d function graphics2d.drawPolyline argument 2 thickness required
+haylen.graphics2d function graphics2d.drawPolyline argument 3 color
+haylen.graphics2d function graphics2d.drawPolyline argument 3 color required
+haylen.graphics2d function graphics2d.drawPolyline argument 4 closed
+haylen.graphics2d function graphics2d.drawPolyline argument 4 closed required
+haylen.graphics2d function graphics2d.drawPolyline argument 5 order
+haylen.graphics2d function graphics2d.drawPolyline argument 5 order required
+haylen.graphics2d function graphics2d.drawRect
+haylen.graphics2d function graphics2d.drawRect argument 1 rect
+haylen.graphics2d function graphics2d.drawRect argument 1 rect required
+haylen.graphics2d function graphics2d.drawRect argument 2 color
+haylen.graphics2d function graphics2d.drawRect argument 2 color required
+haylen.graphics2d function graphics2d.drawRect argument 3 order
+haylen.graphics2d function graphics2d.drawRect argument 3 order required
+haylen.graphics2d function graphics2d.drawRectOutline
+haylen.graphics2d function graphics2d.drawRectOutline argument 1 rect
+haylen.graphics2d function graphics2d.drawRectOutline argument 1 rect required
+haylen.graphics2d function graphics2d.drawRectOutline argument 2 thickness
+haylen.graphics2d function graphics2d.drawRectOutline argument 2 thickness required
+haylen.graphics2d function graphics2d.drawRectOutline argument 3 color
+haylen.graphics2d function graphics2d.drawRectOutline argument 3 color required
+haylen.graphics2d function graphics2d.drawRectOutline argument 4 order
+haylen.graphics2d function graphics2d.drawRectOutline argument 4 order required
+haylen.graphics2d function graphics2d.drawRichText
+haylen.graphics2d function graphics2d.drawRichText argument 1 text
+haylen.graphics2d function graphics2d.drawRichText argument 1 text required
+haylen.graphics2d function graphics2d.drawRichText argument 2 x
+haylen.graphics2d function graphics2d.drawRichText argument 2 x required
+haylen.graphics2d function graphics2d.drawRichText argument 3 y
+haylen.graphics2d function graphics2d.drawRichText argument 3 y required
+haylen.graphics2d function graphics2d.drawRichText argument 4 options
+haylen.graphics2d function graphics2d.drawRichTextOnPath
+haylen.graphics2d function graphics2d.drawRichTextOnPath argument 1 text
+haylen.graphics2d function graphics2d.drawRichTextOnPath argument 1 text required
+haylen.graphics2d function graphics2d.drawRichTextOnPath argument 2 path
+haylen.graphics2d function graphics2d.drawRichTextOnPath argument 2 path required
+haylen.graphics2d function graphics2d.drawRichTextOnPath argument 3 options
+haylen.graphics2d function graphics2d.drawRing
+haylen.graphics2d function graphics2d.drawRing argument 1 x
+haylen.graphics2d function graphics2d.drawRing argument 1 x required
+haylen.graphics2d function graphics2d.drawRing argument 2 y
+haylen.graphics2d function graphics2d.drawRing argument 2 y required
+haylen.graphics2d function graphics2d.drawRing argument 3 radius
+haylen.graphics2d function graphics2d.drawRing argument 3 radius required
+haylen.graphics2d function graphics2d.drawRing argument 4 thickness
+haylen.graphics2d function graphics2d.drawRing argument 4 thickness required
+haylen.graphics2d function graphics2d.drawRing argument 5 color
+haylen.graphics2d function graphics2d.drawRing argument 5 color required
+haylen.graphics2d function graphics2d.drawRing argument 6 order
+haylen.graphics2d function graphics2d.drawRing argument 6 order required
+haylen.graphics2d function graphics2d.drawShape
+haylen.graphics2d function graphics2d.drawShape argument 1 rect
+haylen.graphics2d function graphics2d.drawShape argument 1 rect required
+haylen.graphics2d function graphics2d.drawShape argument 2 options
+haylen.graphics2d function graphics2d.drawShape key borderColor
+haylen.graphics2d function graphics2d.drawShape key borderColor default '#00000000'
+haylen.graphics2d function graphics2d.drawShape key borderColor type Color
+haylen.graphics2d function graphics2d.drawShape key borderWidth
+haylen.graphics2d function graphics2d.drawShape key borderWidth default 0
+haylen.graphics2d function graphics2d.drawShape key borderWidth type number
+haylen.graphics2d function graphics2d.drawShape key color
+haylen.graphics2d function graphics2d.drawShape key color default '#FFFFFFFF'
+haylen.graphics2d function graphics2d.drawShape key color type Color
+haylen.graphics2d function graphics2d.drawShape key kind
+haylen.graphics2d function graphics2d.drawShape key kind default 'rectangle'
+haylen.graphics2d function graphics2d.drawShape key kind type string
+haylen.graphics2d function graphics2d.drawShape key polygon
+haylen.graphics2d function graphics2d.drawShape key polygon type PolygonShape2D
+haylen.graphics2d function graphics2d.drawShape key radius
+haylen.graphics2d function graphics2d.drawShape key radius default 0
+haylen.graphics2d function graphics2d.drawShape key radius type number
+haylen.graphics2d function graphics2d.drawShape key radius type table
+haylen.graphics2d function graphics2d.drawShape key rotation
+haylen.graphics2d function graphics2d.drawShape key rotation default 0
+haylen.graphics2d function graphics2d.drawShape key rotation type number
+haylen.graphics2d function graphics2d.drawShape key softness
+haylen.graphics2d function graphics2d.drawShape key softness default 0
+haylen.graphics2d function graphics2d.drawShape key softness type number
+haylen.graphics2d function graphics2d.drawShape key source
+haylen.graphics2d function graphics2d.drawShape key source type Rect2D
+haylen.graphics2d function graphics2d.drawShape key startAngle
+haylen.graphics2d function graphics2d.drawShape key startAngle default 0
+haylen.graphics2d function graphics2d.drawShape key startAngle type number
+haylen.graphics2d function graphics2d.drawShape key sweep
+haylen.graphics2d function graphics2d.drawShape key sweep default m.tau
+haylen.graphics2d function graphics2d.drawShape key sweep type number
+haylen.graphics2d function graphics2d.drawShape key texture
+haylen.graphics2d function graphics2d.drawShape key texture type Texture
+haylen.graphics2d function graphics2d.drawSpriteBuffer
+haylen.graphics2d function graphics2d.drawSpriteBuffer argument 1 texture
+haylen.graphics2d function graphics2d.drawSpriteBuffer argument 1 texture required
+haylen.graphics2d function graphics2d.drawSpriteBuffer argument 2 buffers
+haylen.graphics2d function graphics2d.drawSpriteBuffer argument 2 buffers required
+haylen.graphics2d function graphics2d.drawSpriteBuffer argument 3 order
+haylen.graphics2d function graphics2d.drawSpriteBuffer argument 3 order required
+haylen.graphics2d function graphics2d.drawSpriteBuffer key arguments
+haylen.graphics2d function graphics2d.drawSpriteBuffer key arguments type Buffer
+haylen.graphics2d function graphics2d.drawSpriteBuffer key instances
+haylen.graphics2d function graphics2d.drawSpriteBuffer key instances type Buffer
+haylen.graphics2d function graphics2d.drawSpriteBuffer key offset
+haylen.graphics2d function graphics2d.drawSpriteBuffer key offset default 0
+haylen.graphics2d function graphics2d.drawSpriteBuffer key offset type integer
+haylen.graphics2d function graphics2d.drawSpriteBuffer key standingY
+haylen.graphics2d function graphics2d.drawSpriteBuffer key standingY default 0
+haylen.graphics2d function graphics2d.drawSpriteBuffer key standingY type number
+haylen.graphics2d function graphics2d.drawStatic
+haylen.graphics2d function graphics2d.drawStatic argument 1 batch
+haylen.graphics2d function graphics2d.drawStatic argument 1 batch required
+haylen.graphics2d function graphics2d.drawStatic argument 2 x
+haylen.graphics2d function graphics2d.drawStatic argument 2 x required
+haylen.graphics2d function graphics2d.drawStatic argument 3 y
+haylen.graphics2d function graphics2d.drawStatic argument 3 y required
+haylen.graphics2d function graphics2d.drawStatic argument 4 order
+haylen.graphics2d function graphics2d.drawStatic argument 4 order required
+haylen.graphics2d function graphics2d.drawStroke
+haylen.graphics2d function graphics2d.drawStroke argument 1 points
+haylen.graphics2d function graphics2d.drawStroke argument 1 points required
+haylen.graphics2d function graphics2d.drawStroke argument 2 options
+haylen.graphics2d function graphics2d.drawStroke option cap
+haylen.graphics2d function graphics2d.drawStroke option cap default 'butt'
+haylen.graphics2d function graphics2d.drawStroke option cap type string
+haylen.graphics2d function graphics2d.drawStroke option closed
+haylen.graphics2d function graphics2d.drawStroke option closed default false
+haylen.graphics2d function graphics2d.drawStroke option closed type boolean
+haylen.graphics2d function graphics2d.drawStroke option color
+haylen.graphics2d function graphics2d.drawStroke option color type Color
+haylen.graphics2d function graphics2d.drawStroke option colors
+haylen.graphics2d function graphics2d.drawStroke option colors type list of Color
+haylen.graphics2d function graphics2d.drawStroke option count
+haylen.graphics2d function graphics2d.drawStroke option count type integer
+haylen.graphics2d function graphics2d.drawStroke option dashOffset
+haylen.graphics2d function graphics2d.drawStroke option dashOffset default 0
+haylen.graphics2d function graphics2d.drawStroke option dashOffset type number
+haylen.graphics2d function graphics2d.drawStroke option dashes
+haylen.graphics2d function graphics2d.drawStroke option dashes type FloatBuffer
+haylen.graphics2d function graphics2d.drawStroke option dashes type list
+haylen.graphics2d function graphics2d.drawStroke option join
+haylen.graphics2d function graphics2d.drawStroke option join default 'miter'
+haylen.graphics2d function graphics2d.drawStroke option join type string
+haylen.graphics2d function graphics2d.drawStroke option miterLimit
+haylen.graphics2d function graphics2d.drawStroke option miterLimit default 4
+haylen.graphics2d function graphics2d.drawStroke option miterLimit type number
+haylen.graphics2d function graphics2d.drawStroke option texture
+haylen.graphics2d function graphics2d.drawStroke option texture type Texture
+haylen.graphics2d function graphics2d.drawStroke option textureLength
+haylen.graphics2d function graphics2d.drawStroke option textureLength default 0
+haylen.graphics2d function graphics2d.drawStroke option textureLength type number
+haylen.graphics2d function graphics2d.drawStroke option textureMode
+haylen.graphics2d function graphics2d.drawStroke option textureMode default 'stretch'
+haylen.graphics2d function graphics2d.drawStroke option textureMode type string
+haylen.graphics2d function graphics2d.drawStroke option width
+haylen.graphics2d function graphics2d.drawStroke option width default 1
+haylen.graphics2d function graphics2d.drawStroke option width type number
+haylen.graphics2d function graphics2d.drawStroke option widths
+haylen.graphics2d function graphics2d.drawStroke option widths type FloatBuffer
+haylen.graphics2d function graphics2d.drawStroke option widths type list
+haylen.graphics2d function graphics2d.drawText
+haylen.graphics2d function graphics2d.drawText argument 1 font
+haylen.graphics2d function graphics2d.drawText argument 1 font required
+haylen.graphics2d function graphics2d.drawText argument 1 layout
+haylen.graphics2d function graphics2d.drawText argument 1 layout required
+haylen.graphics2d function graphics2d.drawText argument 2 text
+haylen.graphics2d function graphics2d.drawText argument 2 text required
+haylen.graphics2d function graphics2d.drawText argument 2 x
+haylen.graphics2d function graphics2d.drawText argument 2 x required
+haylen.graphics2d function graphics2d.drawText argument 3 x
+haylen.graphics2d function graphics2d.drawText argument 3 x required
+haylen.graphics2d function graphics2d.drawText argument 3 y
+haylen.graphics2d function graphics2d.drawText argument 3 y required
+haylen.graphics2d function graphics2d.drawText argument 4 style
+haylen.graphics2d function graphics2d.drawText argument 4 style required
+haylen.graphics2d function graphics2d.drawText argument 4 y
+haylen.graphics2d function graphics2d.drawText argument 4 y required
+haylen.graphics2d function graphics2d.drawText argument 5 style
+haylen.graphics2d function graphics2d.drawText argument 5 style required
+haylen.graphics2d function graphics2d.drawTextOnPath
+haylen.graphics2d function graphics2d.drawTextOnPath argument 1 font
+haylen.graphics2d function graphics2d.drawTextOnPath argument 1 font required
+haylen.graphics2d function graphics2d.drawTextOnPath argument 1 layout
+haylen.graphics2d function graphics2d.drawTextOnPath argument 1 layout required
+haylen.graphics2d function graphics2d.drawTextOnPath argument 2 path
+haylen.graphics2d function graphics2d.drawTextOnPath argument 2 path required
+haylen.graphics2d function graphics2d.drawTextOnPath argument 2 text
+haylen.graphics2d function graphics2d.drawTextOnPath argument 2 text required
+haylen.graphics2d function graphics2d.drawTextOnPath argument 3 path
+haylen.graphics2d function graphics2d.drawTextOnPath argument 3 path required
+haylen.graphics2d function graphics2d.drawTextOnPath argument 3 style
+haylen.graphics2d function graphics2d.drawTextOnPath argument 3 style required
+haylen.graphics2d function graphics2d.drawTextOnPath argument 4 style
+haylen.graphics2d function graphics2d.drawTextOnPath argument 4 style required
+haylen.graphics2d function graphics2d.drawVector
+haylen.graphics2d function graphics2d.drawVector argument 1 image
+haylen.graphics2d function graphics2d.drawVector argument 1 image required
+haylen.graphics2d function graphics2d.drawVector argument 2 x
+haylen.graphics2d function graphics2d.drawVector argument 2 x required
+haylen.graphics2d function graphics2d.drawVector argument 3 y
+haylen.graphics2d function graphics2d.drawVector argument 3 y required
+haylen.graphics2d function graphics2d.drawVector argument 4 options
+haylen.graphics2d function graphics2d.drawn
+haylen.graphics2d function graphics2d.drawn field height
+haylen.graphics2d function graphics2d.drawn field label
+haylen.graphics2d function graphics2d.drawn field text
+haylen.graphics2d function graphics2d.drawn field width
+haylen.graphics2d function graphics2d.drawn field x
+haylen.graphics2d function graphics2d.drawn field y
+haylen.graphics2d function graphics2d.endGroup
+haylen.graphics2d function graphics2d.hdrLighting
+haylen.graphics2d function graphics2d.lightTexture
+haylen.graphics2d function graphics2d.newCamera
+haylen.graphics2d function graphics2d.newCamera argument 1 options
+haylen.graphics2d function graphics2d.newCameraRig
+haylen.graphics2d function graphics2d.newCameraRig argument 1 kind
+haylen.graphics2d function graphics2d.newCameraRig argument 1 kind required
+haylen.graphics2d function graphics2d.newCameraRig argument 2 camera
+haylen.graphics2d function graphics2d.newCameraRig argument 2 camera required
+haylen.graphics2d function graphics2d.newCameraRig argument 3 options
+haylen.graphics2d function graphics2d.newCameraRig option blendTime
+haylen.graphics2d function graphics2d.newCameraRig option blendTime default 0.5
+haylen.graphics2d function graphics2d.newCameraRig option blendTime type number
+haylen.graphics2d function graphics2d.newCameraRig option deadZone
+haylen.graphics2d function graphics2d.newCameraRig option deadZone default {0, 0}
+haylen.graphics2d function graphics2d.newCameraRig option deadZone type Vec2
+haylen.graphics2d function graphics2d.newCameraRig option dragHorizontal
+haylen.graphics2d function graphics2d.newCameraRig option dragHorizontal default false
+haylen.graphics2d function graphics2d.newCameraRig option dragHorizontal type boolean
+haylen.graphics2d function graphics2d.newCameraRig option dragMargins
+haylen.graphics2d function graphics2d.newCameraRig option dragMargins default {0.2, 0.2, 0.2, 0.2}
+haylen.graphics2d function graphics2d.newCameraRig option dragMargins type table
+haylen.graphics2d function graphics2d.newCameraRig option dragOffset
+haylen.graphics2d function graphics2d.newCameraRig option dragOffset default {0, 0}
+haylen.graphics2d function graphics2d.newCameraRig option dragOffset type Vec2
+haylen.graphics2d function graphics2d.newCameraRig option dragVertical
+haylen.graphics2d function graphics2d.newCameraRig option dragVertical default false
+haylen.graphics2d function graphics2d.newCameraRig option dragVertical type boolean
+haylen.graphics2d function graphics2d.newCameraRig option limits
+haylen.graphics2d function graphics2d.newCameraRig option limits type Rect
+haylen.graphics2d function graphics2d.newCameraRig option lookAheadSmoothingSpeed
+haylen.graphics2d function graphics2d.newCameraRig option lookAheadSmoothingSpeed default 4
+haylen.graphics2d function graphics2d.newCameraRig option lookAheadSmoothingSpeed type number
+haylen.graphics2d function graphics2d.newCameraRig option lookAheadTime
+haylen.graphics2d function graphics2d.newCameraRig option lookAheadTime default 0
+haylen.graphics2d function graphics2d.newCameraRig option lookAheadTime type number
+haylen.graphics2d function graphics2d.newCameraRig option maxLookAhead
+haylen.graphics2d function graphics2d.newCameraRig option maxLookAhead default 200
+haylen.graphics2d function graphics2d.newCameraRig option maxLookAhead type number
+haylen.graphics2d function graphics2d.newCameraRig option smoothing
+haylen.graphics2d function graphics2d.newCameraRig option smoothing default 'off'
+haylen.graphics2d function graphics2d.newCameraRig option smoothing type string
+haylen.graphics2d function graphics2d.newCameraRig option smoothingSpeed
+haylen.graphics2d function graphics2d.newCameraRig option smoothingSpeed default 5
+haylen.graphics2d function graphics2d.newCameraRig option smoothingSpeed type number
+haylen.graphics2d function graphics2d.newCameraRig option zones
+haylen.graphics2d function graphics2d.newCameraRig option zones type list
+haylen.graphics2d function graphics2d.newCameraRig option zoom
+haylen.graphics2d function graphics2d.newCameraRig option zoom default 1
+haylen.graphics2d function graphics2d.newCameraRig option zoom type Vec2
+haylen.graphics2d function graphics2d.newCameraRig option zoom type number
+haylen.graphics2d function graphics2d.newDistanceField
+haylen.graphics2d function graphics2d.newDistanceField argument 1 options
+haylen.graphics2d function graphics2d.newDistanceField key area
+haylen.graphics2d function graphics2d.newDistanceField key area type Rect
+haylen.graphics2d function graphics2d.newDistanceField key columns
+haylen.graphics2d function graphics2d.newDistanceField key columns default 256
+haylen.graphics2d function graphics2d.newDistanceField key columns type integer
+haylen.graphics2d function graphics2d.newDistanceField key rows
+haylen.graphics2d function graphics2d.newDistanceField key rows default 256
+haylen.graphics2d function graphics2d.newDistanceField key rows type integer
+haylen.graphics2d function graphics2d.newGridMesh
+haylen.graphics2d function graphics2d.newGridMesh argument 1 texture
+haylen.graphics2d function graphics2d.newGridMesh argument 1 texture required
+haylen.graphics2d function graphics2d.newGridMesh argument 2 columns
+haylen.graphics2d function graphics2d.newGridMesh argument 2 columns required
+haylen.graphics2d function graphics2d.newGridMesh argument 3 rows
+haylen.graphics2d function graphics2d.newGridMesh argument 3 rows required
+haylen.graphics2d function graphics2d.newGridMesh argument 4 options
+haylen.graphics2d function graphics2d.newGridMesh option height
+haylen.graphics2d function graphics2d.newGridMesh option source
+haylen.graphics2d function graphics2d.newGridMesh option width
+haylen.graphics2d function graphics2d.newGridMesh option x
+haylen.graphics2d function graphics2d.newGridMesh option y
+haylen.graphics2d function graphics2d.newMaterial
+haylen.graphics2d function graphics2d.newMaterial argument 1 shader
+haylen.graphics2d function graphics2d.newMaterial argument 1 shader required
+haylen.graphics2d function graphics2d.newMaterial argument 2 uniforms
+haylen.graphics2d function graphics2d.newMaterial argument 2 uniforms required
+haylen.graphics2d function graphics2d.newMesh
+haylen.graphics2d function graphics2d.newMesh argument 1 texture
+haylen.graphics2d function graphics2d.newMesh argument 1 texture required
+haylen.graphics2d function graphics2d.newMesh argument 2 vertices
+haylen.graphics2d function graphics2d.newMesh argument 2 vertices required
+haylen.graphics2d function graphics2d.newMesh argument 3 indices
+haylen.graphics2d function graphics2d.newMesh argument 3 indices required
+haylen.graphics2d function graphics2d.newMorph
+haylen.graphics2d function graphics2d.newMorph argument 1 start
+haylen.graphics2d function graphics2d.newMorph argument 1 start required
+haylen.graphics2d function graphics2d.newMorph argument 2 finish
+haylen.graphics2d function graphics2d.newMorph argument 2 finish required
+haylen.graphics2d function graphics2d.newNineSlice
+haylen.graphics2d function graphics2d.newNineSlice argument 1 texture
+haylen.graphics2d function graphics2d.newNineSlice argument 1 texture required
+haylen.graphics2d function graphics2d.newNineSlice argument 2 options
+haylen.graphics2d function graphics2d.newNineSlice key borders
+haylen.graphics2d function graphics2d.newNineSlice key borders default pieces
+haylen.graphics2d function graphics2d.newNineSlice key borders type table
+haylen.graphics2d function graphics2d.newNineSlice key fill
+haylen.graphics2d function graphics2d.newNineSlice key fill default 'stretch'
+haylen.graphics2d function graphics2d.newNineSlice key fill type string
+haylen.graphics2d function graphics2d.newNineSlice key pieces
+haylen.graphics2d function graphics2d.newNineSlice key pieces type table
+haylen.graphics2d function graphics2d.newNineSlice key source
+haylen.graphics2d function graphics2d.newNineSlice key source type Rect
+haylen.graphics2d function graphics2d.newParallax
+haylen.graphics2d function graphics2d.newParallax argument 1 texture
+haylen.graphics2d function graphics2d.newParallax argument 1 texture required
+haylen.graphics2d function graphics2d.newParallax argument 2 properties
+haylen.graphics2d function graphics2d.newParallax argument 2 properties required
+haylen.graphics2d function graphics2d.newPath
+haylen.graphics2d function graphics2d.newPixelCanvas
+haylen.graphics2d function graphics2d.newPixelCanvas argument 1 width
+haylen.graphics2d function graphics2d.newPixelCanvas argument 1 width required
+haylen.graphics2d function graphics2d.newPixelCanvas argument 2 height
+haylen.graphics2d function graphics2d.newPixelCanvas argument 2 height required
+haylen.graphics2d function graphics2d.newPixelCanvas argument 3 options
+haylen.graphics2d function graphics2d.newPolygon
+haylen.graphics2d function graphics2d.newPolygon argument 1 options
+haylen.graphics2d function graphics2d.newPolygon key innerRadius
+haylen.graphics2d function graphics2d.newPolygon key innerRadius default 0.5
+haylen.graphics2d function graphics2d.newPolygon key innerRadius type number
+haylen.graphics2d function graphics2d.newPolygon key innerRounding
+haylen.graphics2d function graphics2d.newPolygon key innerRounding default rounding
+haylen.graphics2d function graphics2d.newPolygon key innerRounding type number
+haylen.graphics2d function graphics2d.newPolygon key kind
+haylen.graphics2d function graphics2d.newPolygon key kind default 'regular'
+haylen.graphics2d function graphics2d.newPolygon key kind type string
+haylen.graphics2d function graphics2d.newPolygon key points
+haylen.graphics2d function graphics2d.newPolygon key points default 6
+haylen.graphics2d function graphics2d.newPolygon key points type integer
+haylen.graphics2d function graphics2d.newPolygon key rotation
+haylen.graphics2d function graphics2d.newPolygon key rotation default 0
+haylen.graphics2d function graphics2d.newPolygon key rotation type number
+haylen.graphics2d function graphics2d.newPolygon key rounding
+haylen.graphics2d function graphics2d.newPolygon key rounding default 0
+haylen.graphics2d function graphics2d.newPolygon key rounding type number
+haylen.graphics2d function graphics2d.newPolygon key smoothing
+haylen.graphics2d function graphics2d.newPolygon key smoothing default 0
+haylen.graphics2d function graphics2d.newPolygon key smoothing type number
+haylen.graphics2d function graphics2d.newPolygon key vertices
+haylen.graphics2d function graphics2d.newPolygon key vertices type list
+haylen.graphics2d function graphics2d.newSprite
+haylen.graphics2d function graphics2d.newSprite argument 1 texture
+haylen.graphics2d function graphics2d.newSprite argument 1 texture required
+haylen.graphics2d function graphics2d.newSprite argument 2 properties
+haylen.graphics2d function graphics2d.newSprite argument 2 properties required
+haylen.graphics2d function graphics2d.newSpriteBatch
+haylen.graphics2d function graphics2d.newSpriteBatch argument 1 texture
+haylen.graphics2d function graphics2d.newSpriteBatch argument 1 texture required
+haylen.graphics2d function graphics2d.newTextPath
+haylen.graphics2d function graphics2d.newTextPath argument 1 source
+haylen.graphics2d function graphics2d.newTextPath argument 1 source required
+haylen.graphics2d function graphics2d.newTextPath argument 2 options
+haylen.graphics2d function graphics2d.newTextPath option alignment
+haylen.graphics2d function graphics2d.newTextPath option alignment default 'start'
+haylen.graphics2d function graphics2d.newTextPath option alignment type string
+haylen.graphics2d function graphics2d.newTextPath option closed
+haylen.graphics2d function graphics2d.newTextPath option closed default false
+haylen.graphics2d function graphics2d.newTextPath option closed type boolean
+haylen.graphics2d function graphics2d.newTextPath option distance
+haylen.graphics2d function graphics2d.newTextPath option distance default 0
+haylen.graphics2d function graphics2d.newTextPath option distance type number
+haylen.graphics2d function graphics2d.newTextPath option offset
+haylen.graphics2d function graphics2d.newTextPath option offset default 0
+haylen.graphics2d function graphics2d.newTextPath option offset type number
+haylen.graphics2d function graphics2d.newTextPath option tolerance
+haylen.graphics2d function graphics2d.newTextPath option tolerance default 0.1
+haylen.graphics2d function graphics2d.newTextPath option tolerance type number
+haylen.graphics2d function graphics2d.newTileLayer
+haylen.graphics2d function graphics2d.newTileLayer argument 1 textures
+haylen.graphics2d function graphics2d.newTileLayer argument 1 textures required
+haylen.graphics2d function graphics2d.newTileLayer argument 2 options
+haylen.graphics2d function graphics2d.newTileLayer option cellHeight
+haylen.graphics2d function graphics2d.newTileLayer option cellHeight default 32
+haylen.graphics2d function graphics2d.newTileLayer option cellHeight type number
+haylen.graphics2d function graphics2d.newTileLayer option cellWidth
+haylen.graphics2d function graphics2d.newTileLayer option cellWidth default 32
+haylen.graphics2d function graphics2d.newTileLayer option cellWidth type number
+haylen.graphics2d function graphics2d.newTileLayer option chunkSize
+haylen.graphics2d function graphics2d.newTileLayer option chunkSize default 32
+haylen.graphics2d function graphics2d.newTileLayer option chunkSize type integer
+haylen.graphics2d function graphics2d.newTileMapRenderer
+haylen.graphics2d function graphics2d.newTileMapRenderer argument 1 map
+haylen.graphics2d function graphics2d.newTileMapRenderer argument 1 map required
+haylen.graphics2d function graphics2d.packLight
+haylen.graphics2d function graphics2d.packLight argument 1 light
+haylen.graphics2d function graphics2d.packLight argument 1 light required
+haylen.graphics2d function graphics2d.packMeshVertex
+haylen.graphics2d function graphics2d.packMeshVertex argument 1 vertex
+haylen.graphics2d function graphics2d.packMeshVertex argument 1 vertex required
+haylen.graphics2d function graphics2d.packSprite
+haylen.graphics2d function graphics2d.packSprite argument 1 texture
+haylen.graphics2d function graphics2d.packSprite argument 1 texture required
+haylen.graphics2d function graphics2d.packSprite argument 2 sprite
+haylen.graphics2d function graphics2d.packSprite argument 2 sprite required
+haylen.graphics2d function graphics2d.pixelSize
+haylen.graphics2d function graphics2d.point
+haylen.graphics2d function graphics2d.point argument 1 tree
+haylen.graphics2d function graphics2d.point argument 1 tree required
+haylen.graphics2d function graphics2d.point argument 2 position
+haylen.graphics2d function graphics2d.point argument 2 position required
+haylen.graphics2d function graphics2d.point argument 3 kind
+haylen.graphics2d function graphics2d.point argument 3 kind required
+haylen.graphics2d function graphics2d.point argument 4 options
+haylen.graphics2d function graphics2d.point option button
+haylen.graphics2d function graphics2d.point option button default 'left'
+haylen.graphics2d function graphics2d.point option button type string
+haylen.graphics2d function graphics2d.point option device
+haylen.graphics2d function graphics2d.point option device default 'mouse'
+haylen.graphics2d function graphics2d.point option device type string
+haylen.graphics2d function graphics2d.point option id
+haylen.graphics2d function graphics2d.point option id default 0
+haylen.graphics2d function graphics2d.point option id type integer
+haylen.graphics2d function graphics2d.pointer
+haylen.graphics2d function graphics2d.pointer argument 1 component
+haylen.graphics2d function graphics2d.pointer argument 1 component required
+haylen.graphics2d function graphics2d.popClip
+haylen.graphics2d function graphics2d.popFade
+haylen.graphics2d function graphics2d.popLayerOffset
+haylen.graphics2d function graphics2d.popMask
+haylen.graphics2d function graphics2d.popTint
+haylen.graphics2d function graphics2d.popTransform
+haylen.graphics2d function graphics2d.pushClip
+haylen.graphics2d function graphics2d.pushClip argument 1 rect
+haylen.graphics2d function graphics2d.pushClip argument 1 rect required
+haylen.graphics2d function graphics2d.pushClip argument 2 radius
+haylen.graphics2d function graphics2d.pushClip argument 2 radius required
+haylen.graphics2d function graphics2d.pushFade
+haylen.graphics2d function graphics2d.pushFade argument 1 rect
+haylen.graphics2d function graphics2d.pushFade argument 1 rect required
+haylen.graphics2d function graphics2d.pushFade argument 2 options
+haylen.graphics2d function graphics2d.pushFade option bottom
+haylen.graphics2d function graphics2d.pushFade option bottom default 0
+haylen.graphics2d function graphics2d.pushFade option bottom type number
+haylen.graphics2d function graphics2d.pushFade option left
+haylen.graphics2d function graphics2d.pushFade option left default 0
+haylen.graphics2d function graphics2d.pushFade option left type number
+haylen.graphics2d function graphics2d.pushFade option length
+haylen.graphics2d function graphics2d.pushFade option length default 0
+haylen.graphics2d function graphics2d.pushFade option length type number
+haylen.graphics2d function graphics2d.pushFade option right
+haylen.graphics2d function graphics2d.pushFade option right default 0
+haylen.graphics2d function graphics2d.pushFade option right type number
+haylen.graphics2d function graphics2d.pushFade option top
+haylen.graphics2d function graphics2d.pushFade option top default 0
+haylen.graphics2d function graphics2d.pushFade option top type number
+haylen.graphics2d function graphics2d.pushLayerOffset
+haylen.graphics2d function graphics2d.pushLayerOffset argument 1 offset
+haylen.graphics2d function graphics2d.pushLayerOffset argument 1 offset required
+haylen.graphics2d function graphics2d.pushMask
+haylen.graphics2d function graphics2d.pushMask argument 1 drawShape
+haylen.graphics2d function graphics2d.pushMask argument 1 drawShape required
+haylen.graphics2d function graphics2d.pushMask argument 2 options
+haylen.graphics2d function graphics2d.pushTint
+haylen.graphics2d function graphics2d.pushTint argument 1 color
+haylen.graphics2d function graphics2d.pushTint argument 1 color required
+haylen.graphics2d function graphics2d.pushTransform
+haylen.graphics2d function graphics2d.pushTransform argument 1 transform
+haylen.graphics2d function graphics2d.pushTransform argument 1 transform required
+haylen.graphics2d function graphics2d.setDebugView
+haylen.graphics2d function graphics2d.setDebugView argument 1 name
+haylen.graphics2d function graphics2d.setDebugView argument 1 name required
+haylen.graphics2d function graphics2d.setFont
+haylen.graphics2d function graphics2d.setFont argument 1 component
+haylen.graphics2d function graphics2d.setFont argument 1 component required
+haylen.graphics2d function graphics2d.setFont argument 2 font
+haylen.graphics2d function graphics2d.setFont argument 2 font required
+haylen.graphics2d function graphics2d.setSprite
+haylen.graphics2d function graphics2d.setSprite argument 1 component
+haylen.graphics2d function graphics2d.setSprite argument 1 component required
+haylen.graphics2d function graphics2d.setSprite argument 2 sprite
+haylen.graphics2d function graphics2d.setSprite argument 2 sprite required
+haylen.graphics2d function graphics2d.setTexture
+haylen.graphics2d function graphics2d.setTexture argument 1 component
+haylen.graphics2d function graphics2d.setTexture argument 1 component required
+haylen.graphics2d function graphics2d.setTexture argument 2 texture
+haylen.graphics2d function graphics2d.setTexture argument 2 texture required
+haylen.graphics2d function graphics2d.sprite
+haylen.graphics2d function graphics2d.sprite argument 1 component
+haylen.graphics2d function graphics2d.sprite argument 1 component required
+haylen.graphics2d function graphics2d.stats
+haylen.graphics2d function graphics2d.stats key canvases
+haylen.graphics2d function graphics2d.stats key drawCalls
+haylen.graphics2d function graphics2d.stats key indices
+haylen.graphics2d function graphics2d.stats key instances
+haylen.graphics2d function graphics2d.stats key lights
+haylen.graphics2d function graphics2d.stats key occluders
+haylen.graphics2d function graphics2d.stats key passes
+haylen.graphics2d function graphics2d.stats key pathBuilds
+haylen.graphics2d function graphics2d.stats key shadows
+haylen.graphics2d function graphics2d.stats key sprites
+haylen.graphics2d function graphics2d.stats key textureSwitches
+haylen.graphics2d function graphics2d.stats key uploadedBytes
+haylen.graphics2d function graphics2d.stats key vertices
+haylen.graphics2d function layer:cell
+haylen.graphics2d function layer:cell argument 1 column
+haylen.graphics2d function layer:cell argument 1 column required
+haylen.graphics2d function layer:cell argument 2 row
+haylen.graphics2d function layer:cell argument 2 row required
+haylen.graphics2d function layer:clear
+haylen.graphics2d function layer:defineFrame
+haylen.graphics2d function layer:defineFrame argument 1 id
+haylen.graphics2d function layer:defineFrame argument 1 id required
+haylen.graphics2d function layer:defineFrame argument 2 frame
+haylen.graphics2d function layer:defineFrame argument 2 frame required
+haylen.graphics2d function layer:defineFrame key height
+haylen.graphics2d function layer:defineFrame key height default source
+haylen.graphics2d function layer:defineFrame key offsetX
+haylen.graphics2d function layer:defineFrame key offsetX default 0
+haylen.graphics2d function layer:defineFrame key offsetY
+haylen.graphics2d function layer:defineFrame key offsetY default 0
+haylen.graphics2d function layer:defineFrame key source
+haylen.graphics2d function layer:defineFrame key texture
+haylen.graphics2d function layer:defineFrame key texture default 1
+haylen.graphics2d function layer:defineFrame key width
+haylen.graphics2d function layer:defineFrame key width default source
+haylen.graphics2d function layer:draw
+haylen.graphics2d function layer:draw argument 1 x
+haylen.graphics2d function layer:draw argument 1 x required
+haylen.graphics2d function layer:draw argument 2 y
+haylen.graphics2d function layer:draw argument 2 y required
+haylen.graphics2d function layer:draw argument 3 order
+haylen.graphics2d function layer:draw argument 3 order required
+haylen.graphics2d function layer:setCell
+haylen.graphics2d function layer:setCell argument 1 column
+haylen.graphics2d function layer:setCell argument 1 column required
+haylen.graphics2d function layer:setCell argument 2 row
+haylen.graphics2d function layer:setCell argument 2 row required
+haylen.graphics2d function layer:setCell argument 3 id
+haylen.graphics2d function layer:setCell argument 3 id required
+haylen.graphics2d function layer:setCells
+haylen.graphics2d function layer:setCells argument 1 column
+haylen.graphics2d function layer:setCells argument 1 column required
+haylen.graphics2d function layer:setCells argument 2 row
+haylen.graphics2d function layer:setCells argument 2 row required
+haylen.graphics2d function layer:setCells argument 3 width
+haylen.graphics2d function layer:setCells argument 3 width required
+haylen.graphics2d function layer:setCells argument 4 buffer
+haylen.graphics2d function layer:setCells argument 4 buffer required
+haylen.graphics2d function material:get
+haylen.graphics2d function material:get argument 1 name
+haylen.graphics2d function material:get argument 1 name required
+haylen.graphics2d function material:set
+haylen.graphics2d function material:set argument 1 name
+haylen.graphics2d function material:set argument 1 name required
+haylen.graphics2d function material:set argument 2 value
+haylen.graphics2d function material:set argument 2 value required
+haylen.graphics2d function mesh:draw
+haylen.graphics2d function mesh:draw argument 1 x
+haylen.graphics2d function mesh:draw argument 1 x required
+haylen.graphics2d function mesh:draw argument 2 y
+haylen.graphics2d function mesh:draw argument 2 y required
+haylen.graphics2d function mesh:draw argument 3 options
+haylen.graphics2d function mesh:readPositions
+haylen.graphics2d function mesh:readPositions argument 1 buffer
+haylen.graphics2d function mesh:readPositions argument 1 buffer required
+haylen.graphics2d function mesh:readPositions argument 2 first
+haylen.graphics2d function mesh:readPositions argument 2 first required
+haylen.graphics2d function mesh:setIndices
+haylen.graphics2d function mesh:setIndices argument 1 indices
+haylen.graphics2d function mesh:setIndices argument 1 indices required
+haylen.graphics2d function mesh:setPositions
+haylen.graphics2d function mesh:setPositions argument 1 positions
+haylen.graphics2d function mesh:setPositions argument 1 positions required
+haylen.graphics2d function mesh:setPositions argument 2 first
+haylen.graphics2d function mesh:setPositions argument 2 first required
+haylen.graphics2d function mesh:setVertex
+haylen.graphics2d function mesh:setVertex argument 1 index
+haylen.graphics2d function mesh:setVertex argument 1 index required
+haylen.graphics2d function mesh:setVertex argument 2 vertex
+haylen.graphics2d function mesh:setVertex argument 2 vertex required
+haylen.graphics2d function mesh:vertex
+haylen.graphics2d function mesh:vertex argument 1 index
+haylen.graphics2d function mesh:vertex argument 1 index required
+haylen.graphics2d function parallax:draw
+haylen.graphics2d function parallax:draw argument 1 camera
+haylen.graphics2d function parallax:draw argument 1 camera required
+haylen.graphics2d function parallax:draw argument 2 order
+haylen.graphics2d function parallax:draw argument 2 order required
+haylen.graphics2d function parallax:offset
+haylen.graphics2d function parallax:offset argument 1 camera
+haylen.graphics2d function parallax:offset argument 1 camera required
+haylen.graphics2d function parallax:scrolled
+haylen.graphics2d function parallax:update
+haylen.graphics2d function parallax:update argument 1 dt
+haylen.graphics2d function parallax:update argument 1 dt required
+haylen.graphics2d function path:arc
+haylen.graphics2d function path:arc argument 1 x
+haylen.graphics2d function path:arc argument 1 x required
+haylen.graphics2d function path:arc argument 2 y
+haylen.graphics2d function path:arc argument 2 y required
+haylen.graphics2d function path:arc argument 3 radius
+haylen.graphics2d function path:arc argument 3 radius required
+haylen.graphics2d function path:arc argument 4 startAngle
+haylen.graphics2d function path:arc argument 4 startAngle required
+haylen.graphics2d function path:arc argument 5 sweep
+haylen.graphics2d function path:arc argument 5 sweep required
+haylen.graphics2d function path:clear
+haylen.graphics2d function path:close
+haylen.graphics2d function path:cubicTo
+haylen.graphics2d function path:cubicTo argument 1 firstX
+haylen.graphics2d function path:cubicTo argument 1 firstX required
+haylen.graphics2d function path:cubicTo argument 2 firstY
+haylen.graphics2d function path:cubicTo argument 2 firstY required
+haylen.graphics2d function path:cubicTo argument 3 secondX
+haylen.graphics2d function path:cubicTo argument 3 secondX required
+haylen.graphics2d function path:cubicTo argument 4 secondY
+haylen.graphics2d function path:cubicTo argument 4 secondY required
+haylen.graphics2d function path:cubicTo argument 5 x
+haylen.graphics2d function path:cubicTo argument 5 x required
+haylen.graphics2d function path:cubicTo argument 6 y
+haylen.graphics2d function path:cubicTo argument 6 y required
+haylen.graphics2d function path:fill
+haylen.graphics2d function path:fill argument 1 x
+haylen.graphics2d function path:fill argument 1 x required
+haylen.graphics2d function path:fill argument 2 y
+haylen.graphics2d function path:fill argument 2 y required
+haylen.graphics2d function path:fill argument 3 options
+haylen.graphics2d function path:fill option color
+haylen.graphics2d function path:fill option color type Color
+haylen.graphics2d function path:fill option fillRule
+haylen.graphics2d function path:fill option fillRule default 'nonZero'
+haylen.graphics2d function path:fill option fillRule type string
+haylen.graphics2d function path:fill option rotation
+haylen.graphics2d function path:fill option rotation default 0
+haylen.graphics2d function path:fill option rotation type number
+haylen.graphics2d function path:fill option scaleX
+haylen.graphics2d function path:fill option scaleX default 1
+haylen.graphics2d function path:fill option scaleX type number
+haylen.graphics2d function path:fill option scaleY
+haylen.graphics2d function path:fill option scaleY default 1
+haylen.graphics2d function path:fill option scaleY type number
+haylen.graphics2d function path:fill option texture
+haylen.graphics2d function path:fill option texture type Texture
+haylen.graphics2d function path:frame
+haylen.graphics2d function path:frame argument 1 distance
+haylen.graphics2d function path:frame argument 1 distance required
+haylen.graphics2d function path:lineEnd
+haylen.graphics2d function path:lineEnd argument 1 distance
+haylen.graphics2d function path:lineEnd argument 1 distance required
+haylen.graphics2d function path:lineTo
+haylen.graphics2d function path:lineTo argument 1 x
+haylen.graphics2d function path:lineTo argument 1 x required
+haylen.graphics2d function path:lineTo argument 2 y
+haylen.graphics2d function path:lineTo argument 2 y required
+haylen.graphics2d function path:moveTo
+haylen.graphics2d function path:moveTo argument 1 x
+haylen.graphics2d function path:moveTo argument 1 x required
+haylen.graphics2d function path:moveTo argument 2 y
+haylen.graphics2d function path:moveTo argument 2 y required
+haylen.graphics2d function path:outlines
+haylen.graphics2d function path:outlines argument 1 tolerance
+haylen.graphics2d function path:outlines argument 1 tolerance required
+haylen.graphics2d function path:quadraticTo
+haylen.graphics2d function path:quadraticTo argument 1 controlX
+haylen.graphics2d function path:quadraticTo argument 1 controlX required
+haylen.graphics2d function path:quadraticTo argument 2 controlY
+haylen.graphics2d function path:quadraticTo argument 2 controlY required
+haylen.graphics2d function path:quadraticTo argument 3 x
+haylen.graphics2d function path:quadraticTo argument 3 x required
+haylen.graphics2d function path:quadraticTo argument 4 y
+haylen.graphics2d function path:quadraticTo argument 4 y required
+haylen.graphics2d function path:stroke
+haylen.graphics2d function path:stroke argument 1 x
+haylen.graphics2d function path:stroke argument 1 x required
+haylen.graphics2d function path:stroke argument 2 y
+haylen.graphics2d function path:stroke argument 2 y required
+haylen.graphics2d function path:stroke argument 3 options
+haylen.graphics2d function path:textStart
+haylen.graphics2d function path:textStart argument 1 width
+haylen.graphics2d function path:textStart argument 1 width required
+haylen.graphics2d function path:wrap
+haylen.graphics2d function path:wrap argument 1 distance
+haylen.graphics2d function path:wrap argument 1 distance required
+haylen.graphics2d function pointer:cancel
+haylen.graphics2d function pointer:on
+haylen.graphics2d function pointer:on argument 1 event
+haylen.graphics2d function pointer:on argument 1 event required
+haylen.graphics2d function pointer:on argument 2 listener
+haylen.graphics2d function pointer:on argument 2 listener required
+haylen.graphics2d function pointer:on argument 3 options
+haylen.graphics2d function pointer:on event 'click'
+haylen.graphics2d function pointer:on event 'drag'
+haylen.graphics2d function pointer:on event 'dragEnd'
+haylen.graphics2d function pointer:on event 'dragStart'
+haylen.graphics2d function pointer:on event 'enter'
+haylen.graphics2d function pointer:on event 'leave'
+haylen.graphics2d function pointer:on event 'longPress'
+haylen.graphics2d function pointer:on event 'move'
+haylen.graphics2d function pointer:on event 'pinch'
+haylen.graphics2d function pointer:on event 'pinchEnd'
+haylen.graphics2d function pointer:on event 'pinchStart'
+haylen.graphics2d function pointer:on event 'press'
+haylen.graphics2d function pointer:on event 'release'
+haylen.graphics2d function pointer:on field button
+haylen.graphics2d function pointer:on field button type string
+haylen.graphics2d function pointer:on field cancelled
+haylen.graphics2d function pointer:on field cancelled type boolean
+haylen.graphics2d function pointer:on field clicks
+haylen.graphics2d function pointer:on field clicks type integer
+haylen.graphics2d function pointer:on field delta
+haylen.graphics2d function pointer:on field delta type Vec2
+haylen.graphics2d function pointer:on field device
+haylen.graphics2d function pointer:on field device type string
+haylen.graphics2d function pointer:on field id
+haylen.graphics2d function pointer:on field id type integer
+haylen.graphics2d function pointer:on field modifiers
+haylen.graphics2d function pointer:on field modifiers type table
+haylen.graphics2d function pointer:on field node
+haylen.graphics2d function pointer:on field node type Node2D
+haylen.graphics2d function pointer:on field point
+haylen.graphics2d function pointer:on field point type Vec2
+haylen.graphics2d function pointer:on field rotation
+haylen.graphics2d function pointer:on field rotation type number
+haylen.graphics2d function pointer:on field scale
+haylen.graphics2d function pointer:on field scale type number
+haylen.graphics2d function pointer:on field travel
+haylen.graphics2d function pointer:on field travel type Vec2
+haylen.graphics2d function polygon:contains
+haylen.graphics2d function polygon:contains argument 1 rect
+haylen.graphics2d function polygon:contains argument 1 rect required
+haylen.graphics2d function polygon:contains argument 2 x
+haylen.graphics2d function polygon:contains argument 2 x required
+haylen.graphics2d function polygon:contains argument 3 y
+haylen.graphics2d function polygon:contains argument 3 y required
+haylen.graphics2d function polygon:trace
+haylen.graphics2d function polygon:trace argument 1 rect
+haylen.graphics2d function polygon:trace argument 1 rect required
+haylen.graphics2d function polygon:trace argument 2 path
+haylen.graphics2d function polygon:trace argument 2 path required
+haylen.graphics2d function renderer:draw
+haylen.graphics2d function renderer:draw argument 1 camera
+haylen.graphics2d function renderer:draw argument 1 camera required
+haylen.graphics2d function renderer:draw argument 2 options
+haylen.graphics2d function renderer:drawLayer
+haylen.graphics2d function renderer:drawLayer argument 1 name
+haylen.graphics2d function renderer:drawLayer argument 1 name required
+haylen.graphics2d function renderer:drawLayer argument 2 camera
+haylen.graphics2d function renderer:drawLayer argument 2 camera required
+haylen.graphics2d function renderer:drawLayer argument 3 options
+haylen.graphics2d function renderer:update
+haylen.graphics2d function renderer:update argument 1 dt
+haylen.graphics2d function renderer:update argument 1 dt required
+haylen.graphics2d function rig:addZone
+haylen.graphics2d function rig:addZone argument 1 zone
+haylen.graphics2d function rig:addZone argument 1 zone required
+haylen.graphics2d function rig:addZone key area
+haylen.graphics2d function rig:addZone key area type Rect
+haylen.graphics2d function rig:addZone key limits
+haylen.graphics2d function rig:addZone key limits type Rect
+haylen.graphics2d function rig:addZone key name
+haylen.graphics2d function rig:addZone key name type string
+haylen.graphics2d function rig:addZone key offset
+haylen.graphics2d function rig:addZone key offset default {0, 0}
+haylen.graphics2d function rig:addZone key offset type Vec2
+haylen.graphics2d function rig:addZone key priority
+haylen.graphics2d function rig:addZone key priority default 0
+haylen.graphics2d function rig:addZone key priority type number
+haylen.graphics2d function rig:addZone key zoom
+haylen.graphics2d function rig:addZone key zoom type Vec2
+haylen.graphics2d function rig:addZone key zoom type number
+haylen.graphics2d function rig:align
+haylen.graphics2d function rig:clearZones
+haylen.graphics2d function rig:configure
+haylen.graphics2d function rig:configure argument 1 options
+haylen.graphics2d function rig:debugDraw
+haylen.graphics2d function rig:debugDraw argument 1 order
+haylen.graphics2d function rig:debugDraw argument 1 order required
+haylen.graphics2d function rig:frame
+haylen.graphics2d function rig:frame argument 1 points
+haylen.graphics2d function rig:frame argument 1 points required
+haylen.graphics2d function rig:frame argument 2 padding
+haylen.graphics2d function rig:frame argument 2 padding required
+haylen.graphics2d function rig:frame argument 3 dt
+haylen.graphics2d function rig:frame argument 3 dt required
+haylen.graphics2d function rig:project
+haylen.graphics2d function rig:project argument 1 x
+haylen.graphics2d function rig:project argument 1 x required
+haylen.graphics2d function rig:project argument 2 y
+haylen.graphics2d function rig:project argument 2 y required
+haylen.graphics2d function rig:removeZone
+haylen.graphics2d function rig:removeZone argument 1 name
+haylen.graphics2d function rig:removeZone argument 1 name required
+haylen.graphics2d function rig:resetSmoothing
+haylen.graphics2d function rig:setRail
+haylen.graphics2d function rig:setRail argument 1 points
+haylen.graphics2d function rig:setRail argument 1 points required
+haylen.graphics2d function rig:snapTo
+haylen.graphics2d function rig:snapTo argument 1 x
+haylen.graphics2d function rig:snapTo argument 1 x required
+haylen.graphics2d function rig:snapTo argument 2 y
+haylen.graphics2d function rig:snapTo argument 2 y required
+haylen.graphics2d function rig:update
+haylen.graphics2d function rig:update argument 1 x
+haylen.graphics2d function rig:update argument 1 x required
+haylen.graphics2d function rig:update argument 2 y
+haylen.graphics2d function rig:update argument 2 y required
+haylen.graphics2d function rig:update argument 3 dt
+haylen.graphics2d function rig:update argument 3 dt required
+haylen.graphics2d function slice:layout
+haylen.graphics2d function slice:layout argument 1 rect
+haylen.graphics2d function slice:layout argument 1 rect required
+haylen.graphics2d function slice:layout argument 2 borderScale
+haylen.graphics2d function slice:layout argument 2 borderScale required
+haylen.graphics2d function sprite:draw
+haylen.graphics2d module
+haylen.graphics2d module key align
+haylen.graphics2d module key align default 'start'
+haylen.graphics2d module key align type string
+haylen.graphics2d module key ambientLight
+haylen.graphics2d module key ambientLight type Color
+haylen.graphics2d module key anchor
+haylen.graphics2d module key anchor default {0, 0}
+haylen.graphics2d module key anchor type Vec2
+haylen.graphics2d module key area
+haylen.graphics2d module key area default {0, 0, 0, 0}
+haylen.graphics2d module key area type Rect
+haylen.graphics2d module key area type rectangle
+haylen.graphics2d module key balance
+haylen.graphics2d module key balance default 'lastLine'
+haylen.graphics2d module key balance type string
+haylen.graphics2d module key blend
+haylen.graphics2d module key blend default 'alpha'
+haylen.graphics2d module key blend type string
+haylen.graphics2d module key bloomRadius
+haylen.graphics2d module key bloomRadius default 12
+haylen.graphics2d module key bloomRadius type number
+haylen.graphics2d module key bloomStrength
+haylen.graphics2d module key bloomStrength default 0
+haylen.graphics2d module key bloomStrength type number
+haylen.graphics2d module key bloomThreshold
+haylen.graphics2d module key bloomThreshold default 0.8
+haylen.graphics2d module key bloomThreshold type number
+haylen.graphics2d module key blur
+haylen.graphics2d module key blur default 0
+haylen.graphics2d module key blur type number
+haylen.graphics2d module key blur type table
+haylen.graphics2d module key bold
+haylen.graphics2d module key bold default false
+haylen.graphics2d module key bold type boolean
+haylen.graphics2d module key brightness
+haylen.graphics2d module key brightness default 1
+haylen.graphics2d module key brightness type number
+haylen.graphics2d module key center
+haylen.graphics2d module key center default {0.5, 0.5}
+haylen.graphics2d module key center type vector
+haylen.graphics2d module key chromaticAberration
+haylen.graphics2d module key chromaticAberration default 0
+haylen.graphics2d module key chromaticAberration type number
+haylen.graphics2d module key clear
+haylen.graphics2d module key clear type Color
+haylen.graphics2d module key code
+haylen.graphics2d module key code default false
+haylen.graphics2d module key code type boolean
+haylen.graphics2d module key color
+haylen.graphics2d module key color default '#FFFFFFFF'
+haylen.graphics2d module key color type Color
+haylen.graphics2d module key colorLut
+haylen.graphics2d module key colorLut type Texture
+haylen.graphics2d module key colorLutStrength
+haylen.graphics2d module key colorLutStrength default 1
+haylen.graphics2d module key colorLutStrength type number
+haylen.graphics2d module key colorVision
+haylen.graphics2d module key colorVision default 'normal'
+haylen.graphics2d module key colorVision type string
+haylen.graphics2d module key colors
+haylen.graphics2d module key colors type table
+haylen.graphics2d module key contrast
+haylen.graphics2d module key contrast default 1
+haylen.graphics2d module key contrast type number
+haylen.graphics2d module key correctColorVision
+haylen.graphics2d module key correctColorVision default false
+haylen.graphics2d module key correctColorVision type boolean
+haylen.graphics2d module key debugDrawings
+haylen.graphics2d module key debugDrawings default true
+haylen.graphics2d module key debugDrawings type boolean
+haylen.graphics2d module key depth
+haylen.graphics2d module key depth default 0
+haylen.graphics2d module key depth type number
+haylen.graphics2d module key direction
+haylen.graphics2d module key direction default 'auto'
+haylen.graphics2d module key direction type string
+haylen.graphics2d module key dissolve
+haylen.graphics2d module key dissolve default 0
+haylen.graphics2d module key dissolve type number
+haylen.graphics2d module key dissolveColor
+haylen.graphics2d module key dissolveColor default '#00000000'
+haylen.graphics2d module key dissolveColor type Color
+haylen.graphics2d module key dissolveEdge
+haylen.graphics2d module key dissolveEdge default 0.08
+haylen.graphics2d module key dissolveEdge type number
+haylen.graphics2d module key dissolveSize
+haylen.graphics2d module key dissolveSize default 6
+haylen.graphics2d module key dissolveSize type number
+haylen.graphics2d module key distortion
+haylen.graphics2d module key distortion default 0
+haylen.graphics2d module key distortion default 24
+haylen.graphics2d module key distortion type number
+haylen.graphics2d module key dither
+haylen.graphics2d module key dither default false
+haylen.graphics2d module key dither type boolean
+haylen.graphics2d module key edge
+haylen.graphics2d module key edge default 'unbounded'
+haylen.graphics2d module key edge type string
+haylen.graphics2d module key emission
+haylen.graphics2d module key emission default 0
+haylen.graphics2d module key emission type number
+haylen.graphics2d module key exposure
+haylen.graphics2d module key exposure default 1
+haylen.graphics2d module key exposure type number
+haylen.graphics2d module key fade
+haylen.graphics2d module key fade default '#00000000'
+haylen.graphics2d module key fade type Color
+haylen.graphics2d module key from
+haylen.graphics2d module key from default {0, 0}
+haylen.graphics2d module key from default {0, 1}
+haylen.graphics2d module key from type vector
+haylen.graphics2d module key glowColor
+haylen.graphics2d module key glowColor default '#FFFFFFFF'
+haylen.graphics2d module key glowColor type Color
+haylen.graphics2d module key glowSize
+haylen.graphics2d module key glowSize default 0
+haylen.graphics2d module key glowSize type number
+haylen.graphics2d module key gradient
+haylen.graphics2d module key gradient type table
+haylen.graphics2d module key grain
+haylen.graphics2d module key grain default 0
+haylen.graphics2d module key grain type number
+haylen.graphics2d module key highDynamicRange
+haylen.graphics2d module key highDynamicRange default false
+haylen.graphics2d module key highDynamicRange type boolean
+haylen.graphics2d module key image
+haylen.graphics2d module key image type Texture
+haylen.graphics2d module key image type haylen.Texture
+haylen.graphics2d module key italic
+haylen.graphics2d module key italic default false
+haylen.graphics2d module key italic type boolean
+haylen.graphics2d module key kind
+haylen.graphics2d module key kind default 'linear'
+haylen.graphics2d module key kind type string
+haylen.graphics2d module key language
+haylen.graphics2d module key language default ''
+haylen.graphics2d module key language type string
+haylen.graphics2d module key layer
+haylen.graphics2d module key layer default 0
+haylen.graphics2d module key layer type integer
+haylen.graphics2d module key ligatures
+haylen.graphics2d module key ligatures default true
+haylen.graphics2d module key ligatures type boolean
+haylen.graphics2d module key lightMask
+haylen.graphics2d module key lightMask default 1
+haylen.graphics2d module key lightMask type integer
+haylen.graphics2d module key lineHeight
+haylen.graphics2d module key lineHeight default 'natural'
+haylen.graphics2d module key lineHeight type string
+haylen.graphics2d module key lineSpacing
+haylen.graphics2d module key lineSpacing default 1.2
+haylen.graphics2d module key lineSpacing type number
+haylen.graphics2d module key material
+haylen.graphics2d module key material type Material
+haylen.graphics2d module key materials
+haylen.graphics2d module key materials type list of Material
+haylen.graphics2d module key maxHeight
+haylen.graphics2d module key maxHeight default 0
+haylen.graphics2d module key maxHeight type number
+haylen.graphics2d module key maxWidth
+haylen.graphics2d module key maxWidth default 0
+haylen.graphics2d module key maxWidth type number
+haylen.graphics2d module key minScale
+haylen.graphics2d module key minScale default 1
+haylen.graphics2d module key minScale type at most 1
+haylen.graphics2d module key minScale type number above 0
+haylen.graphics2d module key mode
+haylen.graphics2d module key mode default 'inside'
+haylen.graphics2d module key mode type string
+haylen.graphics2d module key normalMap
+haylen.graphics2d module key normalMap type Texture
+haylen.graphics2d module key order
+haylen.graphics2d module key order default 0
+haylen.graphics2d module key order type integer
+haylen.graphics2d module key outlineColor
+haylen.graphics2d module key outlineColor default '#FF000000'
+haylen.graphics2d module key outlineColor default '#FFFFFFFF'
+haylen.graphics2d module key outlineColor type Color
+haylen.graphics2d module key outlineWidth
+haylen.graphics2d module key outlineWidth default 0
+haylen.graphics2d module key outlineWidth type number
+haylen.graphics2d module key partMask
+haylen.graphics2d module key partMask type Texture
+haylen.graphics2d module key pixelSnap
+haylen.graphics2d module key pixelSnap default false
+haylen.graphics2d module key pixelSnap type boolean
+haylen.graphics2d module key pixelate
+haylen.graphics2d module key pixelate default 0
+haylen.graphics2d module key pixelate type number
+haylen.graphics2d module key postProcess
+haylen.graphics2d module key postProcess type table
+haylen.graphics2d module key reach
+haylen.graphics2d module key reach default {0.5, 0.5}
+haylen.graphics2d module key reach type number
+haylen.graphics2d module key reach type vector
+haylen.graphics2d module key rotation
+haylen.graphics2d module key rotation default 0
+haylen.graphics2d module key rotation type number
+haylen.graphics2d module key saturation
+haylen.graphics2d module key saturation default 1
+haylen.graphics2d module key saturation type number
+haylen.graphics2d module key scale
+haylen.graphics2d module key scale default {1, 1}
+haylen.graphics2d module key scale type Vec2
+haylen.graphics2d module key shadowBlur
+haylen.graphics2d module key shadowBlur default 0
+haylen.graphics2d module key shadowBlur type number
+haylen.graphics2d module key shadowColor
+haylen.graphics2d module key shadowColor default '#00000000'
+haylen.graphics2d module key shadowColor type Color
+haylen.graphics2d module key shadowOffset
+haylen.graphics2d module key shadowOffset default {0, 0}
+haylen.graphics2d module key shadowOffset type Vec2
+haylen.graphics2d module key shininess
+haylen.graphics2d module key shininess default 32
+haylen.graphics2d module key shininess type number
+haylen.graphics2d module key size
+haylen.graphics2d module key size default 32
+haylen.graphics2d module key size type number
+haylen.graphics2d module key sort
+haylen.graphics2d module key sort default 'layer'
+haylen.graphics2d module key sort type string
+haylen.graphics2d module key sortId
+haylen.graphics2d module key sortId default 0
+haylen.graphics2d module key sortId type integer
+haylen.graphics2d module key sortOffset
+haylen.graphics2d module key sortOffset default 0
+haylen.graphics2d module key sortOffset type number
+haylen.graphics2d module key specular
+haylen.graphics2d module key specular default 0
+haylen.graphics2d module key specular type number
+haylen.graphics2d module key stops
+haylen.graphics2d module key stops type list
+haylen.graphics2d module key strike
+haylen.graphics2d module key strike default false
+haylen.graphics2d module key strike type boolean
+haylen.graphics2d module key tint
+haylen.graphics2d module key tint default '#FFFFFFFF'
+haylen.graphics2d module key tint type Color
+haylen.graphics2d module key to
+haylen.graphics2d module key to default {0, 0}
+haylen.graphics2d module key to default {0, 1}
+haylen.graphics2d module key to type vector
+haylen.graphics2d module key toneMapping
+haylen.graphics2d module key toneMapping default 'none'
+haylen.graphics2d module key toneMapping type string
+haylen.graphics2d module key underline
+haylen.graphics2d module key underline default false
+haylen.graphics2d module key underline type boolean
+haylen.graphics2d module key unshaded
+haylen.graphics2d module key unshaded default false
+haylen.graphics2d module key unshaded type boolean
+haylen.graphics2d module key vignetteRadius
+haylen.graphics2d module key vignetteRadius default 0.6
+haylen.graphics2d module key vignetteRadius type number
+haylen.graphics2d module key vignetteSoftness
+haylen.graphics2d module key vignetteSoftness default 0.5
+haylen.graphics2d module key vignetteSoftness type number
+haylen.graphics2d module key vignetteStrength
+haylen.graphics2d module key vignetteStrength default 0
+haylen.graphics2d module key vignetteStrength type number
+haylen.graphics2d module key visibility
+haylen.graphics2d module key visibility default 1
+haylen.graphics2d module key visibility type integer
+haylen.graphics2d module key visibilityMask
+haylen.graphics2d module key visibilityMask type integer
+haylen.graphics2d module key whitePoint
+haylen.graphics2d module key whitePoint default 4
+haylen.graphics2d module key whitePoint type number
+haylen.graphics2d module key wrap
+haylen.graphics2d module key wrap default true
+haylen.graphics2d module key wrap type boolean

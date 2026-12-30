@@ -1,0 +1,615 @@
+haylen::debug::Breadcrumb class
+haylen::debug::Breadcrumb::data field core::Json
+haylen::debug::Breadcrumb::message field std::string
+haylen::debug::Breadcrumb::time field double
+haylen::debug::Breadcrumb::time field double default 0.0
+haylen::debug::Console class
+haylen::debug::Console::Command class
+haylen::debug::Console::Command::handler field Handler
+haylen::debug::Console::Command::help field std::string
+haylen::debug::Console::Command::name field std::string
+haylen::debug::Console::Command::parameters field std::vector<Parameter>
+haylen::debug::Console::Console() -> void
+haylen::debug::Console::Handler alias std::function<std::string (const core::Json &)>
+haylen::debug::Console::Kind enum
+haylen::debug::Console::Kind::Boolean value
+haylen::debug::Console::Kind::Integer value
+haylen::debug::Console::Kind::Number value
+haylen::debug::Console::Kind::String value
+haylen::debug::Console::Kind::Text value
+haylen::debug::Console::Parameter class
+haylen::debug::Console::Parameter::kind field Kind
+haylen::debug::Console::Parameter::kind field Kind default Kind :: String
+haylen::debug::Console::Parameter::optional field bool
+haylen::debug::Console::Parameter::optional field bool default false
+haylen::debug::Console::Result class
+haylen::debug::Console::Result::ok field bool
+haylen::debug::Console::Result::ok field bool default false
+haylen::debug::Console::Result::output field std::string
+haylen::debug::Console::addCommand(Command, core::Lifetime) -> core::Connection
+haylen::debug::Console::addCommand(Command, core::Lifetime) -> core::Connection default 2 { }
+haylen::debug::Console::describeUsage(const Command &) -> std::string static
+haylen::debug::Console::getCommands() -> std::vector<const Command *> const
+haylen::debug::Console::hasCommand(std::string_view) -> bool const
+haylen::debug::Console::kindName(Kind) -> std::string_view static
+haylen::debug::Console::removeCommand(std::string_view) -> bool
+haylen::debug::Console::removeCommands() -> void
+haylen::debug::Console::run(std::string_view) -> Result
+haylen::debug::Counters class
+haylen::debug::Counters::Counter class
+haylen::debug::Counters::Counter::label field std::string_view
+haylen::debug::Counters::Counter::name field std::string_view
+haylen::debug::Counters::Counter::value field std::uint64_t
+haylen::debug::Counters::Counter::value field std::uint64_t default 0
+haylen::debug::Counters::add(std::string_view, std::string_view, std::uint64_t) -> void
+haylen::debug::Counters::clear() -> void
+haylen::debug::Counters::get(std::string_view) -> std::uint64_t const
+haylen::debug::Counters::getCounters() -> std::span<const Counter> const
+haylen::debug::DebugPlugin class
+haylen::debug::DebugPlugin class extends core::Plugin
+haylen::debug::DebugPlugin::BreadcrumbAdded class
+haylen::debug::DebugPlugin::BreadcrumbAdded::breadcrumb field const debug::Breadcrumb *
+haylen::debug::DebugPlugin::BreadcrumbAdded::breadcrumb field const debug::Breadcrumb * default nullptr
+haylen::debug::DebugPlugin::BreadcrumbAdded::describe(core::TypeBuilder<BreadcrumbAdded> &) -> void static
+haylen::debug::DebugPlugin::DebugPlugin(const DebugPlugin &) -> void
+haylen::debug::DebugPlugin::DebugPlugin(platform::DevelopmentSession *, platform::ConsoleRelay &) -> void
+haylen::debug::DebugPlugin::Drawer alias std::function<void (const debug::DebugDrawClient &)>
+haylen::debug::DebugPlugin::ObjectCreated class
+haylen::debug::DebugPlugin::ObjectCreated::count field std::size_t
+haylen::debug::DebugPlugin::ObjectCreated::count field std::size_t default 0
+haylen::debug::DebugPlugin::ObjectCreated::describe(core::TypeBuilder<ObjectCreated> &) -> void static
+haylen::debug::DebugPlugin::ObjectCreated::type field std::string
+haylen::debug::DebugPlugin::ObjectDestroyed class
+haylen::debug::DebugPlugin::ObjectDestroyed::count field std::size_t
+haylen::debug::DebugPlugin::ObjectDestroyed::count field std::size_t default 0
+haylen::debug::DebugPlugin::ObjectDestroyed::describe(core::TypeBuilder<ObjectDestroyed> &) -> void static
+haylen::debug::DebugPlugin::ObjectDestroyed::type field std::string
+haylen::debug::DebugPlugin::addBreadcrumb(std::string, core::Json) -> void
+haylen::debug::DebugPlugin::addDrawer(std::string, Drawer, core::Lifetime) -> core::Connection
+haylen::debug::DebugPlugin::addDrawer(std::string, Drawer, core::Lifetime) -> core::Connection default 3 { }
+haylen::debug::DebugPlugin::addLabel(math::Vec2, std::string_view, float, math::Color) -> void
+haylen::debug::DebugPlugin::addMonitor(std::string, debug::Monitor::Sampler, core::Lifetime) -> core::Connection
+haylen::debug::DebugPlugin::addMonitor(std::string, debug::Monitor::Sampler, core::Lifetime) -> core::Connection default 3 { }
+haylen::debug::DebugPlugin::addWindow(std::shared_ptr<debug::Window>, core::Lifetime) -> core::Connection
+haylen::debug::DebugPlugin::addWindow(std::shared_ptr<debug::Window>, core::Lifetime) -> core::Connection default 2 { }
+haylen::debug::DebugPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::debug::DebugPlugin::captureGpu(int, graphics::Device::CaptureCallback, core::Lifetime) -> void
+haylen::debug::DebugPlugin::captureGpu(int, graphics::Device::CaptureCallback, core::Lifetime) -> void default 3 { }
+haylen::debug::DebugPlugin::captureStats(core::Engine &) -> debug::Stats const
+haylen::debug::DebugPlugin::cycleStatsMode() -> void
+haylen::debug::DebugPlugin::define(core::PluginDefinition &) -> void
+haylen::debug::DebugPlugin::draw(const debug::DebugDrawClient &) -> void
+haylen::debug::DebugPlugin::endFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::debug::DebugPlugin::findWindow(std::string_view) -> std::shared_ptr<ui::Gui> const
+haylen::debug::DebugPlugin::getBreadcrumbs() -> const core::RingBuffer<debug::Breadcrumb> & const
+haylen::debug::DebugPlugin::getConsole() -> debug::Console &
+haylen::debug::DebugPlugin::getDrawKey() -> std::optional<input::Key> const
+haylen::debug::DebugPlugin::getDrawings() -> std::vector<std::string> const
+haylen::debug::DebugPlugin::getInspector() -> debug::TypeInspector &
+haylen::debug::DebugPlugin::getInspectorKey() -> std::optional<input::Key> const
+haylen::debug::DebugPlugin::getLastCrash() -> const core::Json & const
+haylen::debug::DebugPlugin::getPicking() -> debug::Picking &
+haylen::debug::DebugPlugin::getScriptMemory() -> std::size_t const
+haylen::debug::DebugPlugin::getStatsDisplay() -> debug::StatsDisplay &
+haylen::debug::DebugPlugin::getStatsMode() -> debug::StatsDisplay::Mode const
+haylen::debug::DebugPlugin::getToggleKey() -> std::optional<input::Key> const
+haylen::debug::DebugPlugin::hasObjectEvents() -> bool const
+haylen::debug::DebugPlugin::isConsoleEnabled() -> bool const
+haylen::debug::DebugPlugin::isDrawing(std::string_view) -> bool const
+haylen::debug::DebugPlugin::isInspectorVisible() -> bool const
+haylen::debug::DebugPlugin::isPassTiming() -> bool const
+haylen::debug::DebugPlugin::isPicking() -> bool const
+haylen::debug::DebugPlugin::isTexturesVisible() -> bool const
+haylen::debug::DebugPlugin::isTracing() -> bool const
+haylen::debug::DebugPlugin::kAudioDrawing field const std::string_view
+haylen::debug::DebugPlugin::kAudioDrawing field const std::string_view default "audio"
+haylen::debug::DebugPlugin::kBoundsColor field const math::Color
+haylen::debug::DebugPlugin::kBoundsColor field const math::Color default math :: Color { 1.0F , 0.62F , 0.18F , 1.0F }
+haylen::debug::DebugPlugin::kBoundsDrawing field const std::string_view
+haylen::debug::DebugPlugin::kBoundsDrawing field const std::string_view default "bounds2d"
+haylen::debug::DebugPlugin::kBoundsLabelSize field const float
+haylen::debug::DebugPlugin::kBoundsLabelSize field const float default 12.0F
+haylen::debug::DebugPlugin::kBreadcrumbs field const std::size_t
+haylen::debug::DebugPlugin::kBreadcrumbs field const std::size_t default 100
+haylen::debug::DebugPlugin::kCrashReportFile field const std::string_view
+haylen::debug::DebugPlugin::kCrashReportFile field const std::string_view default "crash-report.json"
+haylen::debug::DebugPlugin::kGpuCaptureFolder field const std::string_view
+haylen::debug::DebugPlugin::kGpuCaptureFolder field const std::string_view default "gpu-captures"
+haylen::debug::DebugPlugin::kLabelBackground field const math::Color
+haylen::debug::DebugPlugin::kLabelBackground field const math::Color default math :: Color { 0.043F , 0.059F , 0.094F , 0.75F }
+haylen::debug::DebugPlugin::kLabelLift field const float
+haylen::debug::DebugPlugin::kLabelLift field const float default 4.0F
+haylen::debug::DebugPlugin::kLabelPadding field const float
+haylen::debug::DebugPlugin::kLabelPadding field const float default 3.0F
+haylen::debug::DebugPlugin::kLogLines field const std::size_t
+haylen::debug::DebugPlugin::kLogLines field const std::size_t default 200
+haylen::debug::DebugPlugin::kReportBreadcrumbs field const std::size_t
+haylen::debug::DebugPlugin::kReportBreadcrumbs field const std::size_t default 30
+haylen::debug::DebugPlugin::kReportLogLines field const std::size_t
+haylen::debug::DebugPlugin::kReportLogLines field const std::size_t default 20
+haylen::debug::DebugPlugin::kReportTextSize field const std::size_t
+haylen::debug::DebugPlugin::kReportTextSize field const std::size_t default 256
+haylen::debug::DebugPlugin::kService field const std::string_view
+haylen::debug::DebugPlugin::kService field const std::string_view default "haylen.debug.Debug"
+haylen::debug::DebugPlugin::makeCaptureName() -> std::string static
+haylen::debug::DebugPlugin::operator=(const DebugPlugin &) -> DebugPlugin &
+haylen::debug::DebugPlugin::readDrawingNames(std::vector<std::string> &) -> void const
+haylen::debug::DebugPlugin::readMonitors(std::vector<std::shared_ptr<debug::Monitor>> &) -> void const
+haylen::debug::DebugPlugin::readRecentLog(std::vector<debug::LogLine> &) -> void const
+haylen::debug::DebugPlugin::readScriptSignals(std::vector<core::EventBus::Topic> &) -> void const
+haylen::debug::DebugPlugin::readTextures(std::vector<graphics::Texture> &) -> void const
+haylen::debug::DebugPlugin::removeMonitor(std::string_view) -> bool
+haylen::debug::DebugPlugin::renderOverlay(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::debug::DebugPlugin::renderUi(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::debug::DebugPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::debug::DebugPlugin::setDrawKey(std::optional<input::Key>) -> void
+haylen::debug::DebugPlugin::setDrawing(std::string_view, bool) -> void
+haylen::debug::DebugPlugin::setInspectorKey(std::optional<input::Key>) -> void
+haylen::debug::DebugPlugin::setInspectorVisible(bool) -> void
+haylen::debug::DebugPlugin::setObjectEvents(bool) -> void
+haylen::debug::DebugPlugin::setPassTiming(bool) -> void
+haylen::debug::DebugPlugin::setPicking(bool) -> void
+haylen::debug::DebugPlugin::setScriptMemory(std::function<std::size_t ()>) -> void
+haylen::debug::DebugPlugin::setScriptSignals(std::function<void (std::vector<core::EventBus::Topic> &)>) -> void
+haylen::debug::DebugPlugin::setScriptValues(debug::Inspector::Provider *) -> void
+haylen::debug::DebugPlugin::setStatsMode(debug::StatsDisplay::Mode) -> void
+haylen::debug::DebugPlugin::setTexturesVisible(bool) -> void
+haylen::debug::DebugPlugin::setToggleKey(std::optional<input::Key>) -> void
+haylen::debug::DebugPlugin::showTexture(const graphics::Texture &, const graphics::TextureDisplay &) -> void
+haylen::debug::DebugPlugin::start(core::Engine &) -> void
+haylen::debug::DebugPlugin::startTrace(std::optional<int>, std::size_t) -> void
+haylen::debug::DebugPlugin::stop(core::Engine &) -> void
+haylen::debug::DebugPlugin::stopTrace() -> std::shared_ptr<debug::TraceRecorder>
+haylen::debug::DebugPlugin::toggleDrawings() -> void
+haylen::debug::DebugPlugin::unwatch(std::string_view) -> void
+haylen::debug::DebugPlugin::updateStats(core::Engine &, debug::Stats &) -> void const
+haylen::debug::DebugPlugin::watch(std::string, T &, core::Lifetime) -> void
+haylen::debug::Inspector class
+haylen::debug::Inspector::Entry class
+haylen::debug::Inspector::Entry::editable field bool
+haylen::debug::Inspector::Entry::editable field bool default false
+haylen::debug::Inspector::Entry::expandable field bool
+haylen::debug::Inspector::Entry::expandable field bool default false
+haylen::debug::Inspector::Entry::key field std::string
+haylen::debug::Inspector::Entry::metadata field Metadata
+haylen::debug::Inspector::Entry::metadata field Metadata default { }
+haylen::debug::Inspector::Entry::type field std::string
+haylen::debug::Inspector::Entry::value field std::string
+haylen::debug::Inspector::Inspector() -> void
+haylen::debug::Inspector::Listing class
+haylen::debug::Inspector::Listing::entries field std::vector<Entry>
+haylen::debug::Inspector::Listing::found field std::vector<Entry>
+haylen::debug::Inspector::Listing::order field std::vector<std::size_t>
+haylen::debug::Inspector::Metadata class
+haylen::debug::Inspector::Metadata::clear() -> void
+haylen::debug::Inspector::Metadata::group field std::string
+haylen::debug::Inspector::Metadata::hint field std::string
+haylen::debug::Inspector::Metadata::options field std::vector<std::string>
+haylen::debug::Inspector::Metadata::range field std::optional<core::TypeDescriptor::Range>
+haylen::debug::Inspector::Metadata::unit field std::string
+haylen::debug::Inspector::Provider class
+haylen::debug::Inspector::Provider::clearSelection() -> void
+haylen::debug::Inspector::Provider::clearSelection() -> void required
+haylen::debug::Inspector::Provider::list(std::span<const std::string>, Listing &) -> void
+haylen::debug::Inspector::Provider::list(std::span<const std::string>, Listing &) -> void required
+haylen::debug::Inspector::Provider::select(const Picking::Tag &) -> bool
+haylen::debug::Inspector::Provider::select(const Picking::Tag &) -> bool required
+haylen::debug::Inspector::Provider::set(std::span<const std::string>, std::string_view) -> void
+haylen::debug::Inspector::Provider::set(std::span<const std::string>, std::string_view) -> void required
+haylen::debug::Inspector::Root class
+haylen::debug::Inspector::Root::highlight(std::span<const std::string>) -> void
+haylen::debug::Inspector::Root::list(std::span<const std::string>, Listing &) -> void
+haylen::debug::Inspector::Root::list(std::span<const std::string>, Listing &) -> void required
+haylen::debug::Inspector::Root::set(std::span<const std::string>, std::string_view) -> void
+haylen::debug::Inspector::Root::set(std::span<const std::string>, std::string_view) -> void required
+haylen::debug::Inspector::Root::summarize(std::string &) -> void
+haylen::debug::Inspector::Root::summarize(std::string &) -> void required
+haylen::debug::Inspector::Writer class
+haylen::debug::Inspector::Writer::Writer(Listing &) -> void
+haylen::debug::Inspector::Writer::Writer(const Writer &) -> void
+haylen::debug::Inspector::Writer::add(std::string_view, std::string_view, bool) -> Entry &
+haylen::debug::Inspector::Writer::isFull() -> bool const
+haylen::debug::Inspector::Writer::operator=(const Writer &) -> Writer &
+haylen::debug::Inspector::appendCount(std::string &, std::size_t, std::string_view, std::string_view) -> void static
+haylen::debug::Inspector::appendInteger(std::string &, std::int64_t) -> void static
+haylen::debug::Inspector::appendKey(std::string &, std::string_view) -> void static
+haylen::debug::Inspector::appendNumber(std::string &, double) -> void static
+haylen::debug::Inspector::appendText(std::string &, std::string_view, std::size_t) -> void static
+haylen::debug::Inspector::appendTuple(std::string &, std::span<const double>) -> void static
+haylen::debug::Inspector::appendTuple(std::string &, std::span<const float>) -> void static
+haylen::debug::Inspector::describeEntry(const Entry &) -> core::Json static
+haylen::debug::Inspector::joinPath(std::span<const std::string>) -> std::string static
+haylen::debug::Inspector::kMaxEntries field const std::size_t
+haylen::debug::Inspector::kMaxEntries field const std::size_t default 200
+haylen::debug::Inspector::kMaxValueText field const std::size_t
+haylen::debug::Inspector::kMaxValueText field const std::size_t default 120
+haylen::debug::Inspector::readIndex(std::string_view) -> std::optional<std::uint32_t> static
+haylen::debug::Inspector::readNumbers(std::string_view, std::span<double>) -> bool static
+haylen::debug::Inspector::readNumbers(std::string_view, std::span<float>) -> bool static
+haylen::debug::Inspector::splitPath(std::string_view) -> std::vector<std::string> static
+haylen::debug::LogLine class
+haylen::debug::LogLine::level field core::Log::Level
+haylen::debug::LogLine::level field core::Log::Level default core :: Log :: Level :: Info
+haylen::debug::LogLine::message field std::string
+haylen::debug::Monitor class
+haylen::debug::Monitor::Monitor(std::string, Sampler, std::size_t) -> void
+haylen::debug::Monitor::Monitor(std::string, Sampler, std::size_t) -> void default 3 kHistoryValues
+haylen::debug::Monitor::Sampler alias std::function<std::optional<double> ()>
+haylen::debug::Monitor::getName() -> const std::string & const
+haylen::debug::Monitor::getValue() -> double const
+haylen::debug::Monitor::kHistoryValues field const std::size_t
+haylen::debug::Monitor::kHistoryValues field const std::size_t default 240
+haylen::debug::Monitor::readHistory(std::vector<float> &) -> void const
+haylen::debug::Monitor::sample() -> void
+haylen::debug::ObjectAccount class
+haylen::debug::ObjectAccount::Entry class
+haylen::debug::ObjectAccount::Entry::bytes field std::int64_t
+haylen::debug::ObjectAccount::Entry::bytes field std::int64_t default 0
+haylen::debug::ObjectAccount::Entry::count field std::uint64_t
+haylen::debug::ObjectAccount::Entry::count field std::uint64_t default 0
+haylen::debug::ObjectAccount::Entry::name field std::string
+haylen::debug::ObjectAccount::Entry::operator==(const Entry &) -> bool const
+haylen::debug::ObjectAccount::Scope class
+haylen::debug::ObjectAccount::Scope::Scope(const Scope &) -> void
+haylen::debug::ObjectAccount::Scope::Scope(std::shared_ptr<ObjectAccount>) -> void
+haylen::debug::ObjectAccount::Scope::operator=(const Scope &) -> Scope &
+haylen::debug::ObjectAccount::add(const ObjectCounter &, std::int64_t, std::int64_t) -> void
+haylen::debug::ObjectAccount::getCurrent() -> const std::shared_ptr<ObjectAccount> & static
+haylen::debug::ObjectAccount::getEntries() -> std::vector<Entry> const
+haylen::debug::ObjectCounter class
+haylen::debug::ObjectCounter::Kind enum
+haylen::debug::ObjectCounter::Kind::Native value
+haylen::debug::ObjectCounter::Kind::Userdata value
+haylen::debug::ObjectCounter::ObjectCounter(const ObjectCounter &) -> void
+haylen::debug::ObjectCounter::ObjectCounter(std::string_view, Kind) -> void
+haylen::debug::ObjectCounter::Observer alias std::function<void (std::string_view, bool, std::size_t)>
+haylen::debug::ObjectCounter::Snapshot class
+haylen::debug::ObjectCounter::Snapshot::alive field std::uint64_t
+haylen::debug::ObjectCounter::Snapshot::alive field std::uint64_t default 0
+haylen::debug::ObjectCounter::Snapshot::bytes field std::int64_t
+haylen::debug::ObjectCounter::Snapshot::bytes field std::int64_t default 0
+haylen::debug::ObjectCounter::Snapshot::created field std::uint64_t
+haylen::debug::ObjectCounter::Snapshot::created field std::uint64_t default 0
+haylen::debug::ObjectCounter::Snapshot::destroyed field std::uint64_t
+haylen::debug::ObjectCounter::Snapshot::destroyed field std::uint64_t default 0
+haylen::debug::ObjectCounter::Snapshot::kind field Kind
+haylen::debug::ObjectCounter::Snapshot::kind field Kind default Kind :: Native
+haylen::debug::ObjectCounter::Snapshot::name field std::string
+haylen::debug::ObjectCounter::add(std::size_t) -> void
+haylen::debug::ObjectCounter::add(std::size_t) -> void default 1 1
+haylen::debug::ObjectCounter::addBytes(std::int64_t) -> void
+haylen::debug::ObjectCounter::addObserver(Observer) -> core::Connection static
+haylen::debug::ObjectCounter::find(std::string_view) -> std::optional<Snapshot> static
+haylen::debug::ObjectCounter::getName() -> const std::string & const
+haylen::debug::ObjectCounter::getSnapshot() -> Snapshot const
+haylen::debug::ObjectCounter::getTotalBytes() -> std::int64_t static
+haylen::debug::ObjectCounter::isObserved() -> bool static
+haylen::debug::ObjectCounter::operator=(const ObjectCounter &) -> ObjectCounter &
+haylen::debug::ObjectCounter::readAll(std::vector<Snapshot> &) -> void static
+haylen::debug::ObjectCounter::remove(std::size_t) -> void
+haylen::debug::ObjectCounter::remove(std::size_t) -> void default 1 1
+haylen::debug::Picking class
+haylen::debug::Picking::Depth class
+haylen::debug::Picking::Depth::canvas field std::size_t
+haylen::debug::Picking::Depth::canvas field std::size_t default 0
+haylen::debug::Picking::Depth::canvasOrder field int
+haylen::debug::Picking::Depth::canvasOrder field int default 0
+haylen::debug::Picking::Depth::layer field int
+haylen::debug::Picking::Depth::layer field int default 0
+haylen::debug::Picking::Mover3D class
+haylen::debug::Picking::Mover3D::move(const Tag &, const math::Mat4 &) -> void
+haylen::debug::Picking::Mover3D::move(const Tag &, const math::Mat4 &) -> void required
+haylen::debug::Picking::Placement class
+haylen::debug::Picking::Placement3D class
+haylen::debug::Picking::Placement3D::area field math::Rect2D
+haylen::debug::Picking::Placement3D::area field math::Rect2D default { }
+haylen::debug::Picking::Placement3D::bounds field math::Box3D
+haylen::debug::Picking::Placement3D::bounds field math::Box3D default { }
+haylen::debug::Picking::Placement3D::movable field bool
+haylen::debug::Picking::Placement3D::movable field bool default true
+haylen::debug::Picking::Placement3D::parent field math::Mat4
+haylen::debug::Picking::Placement3D::parent field math::Mat4 default math :: Mat4 :: identity ( )
+haylen::debug::Picking::Placement3D::transform field math::Mat4
+haylen::debug::Picking::Placement3D::transform field math::Mat4 default math :: Mat4 :: identity ( )
+haylen::debug::Picking::Placement3D::viewProjection field math::Mat4
+haylen::debug::Picking::Placement3D::viewProjection field math::Mat4 default math :: Mat4 :: identity ( )
+haylen::debug::Picking::Placement::frame field math::Transform2D
+haylen::debug::Picking::Placement::frame field math::Transform2D default { }
+haylen::debug::Picking::Placement::outline field std::array<math::Vec2, 4>
+haylen::debug::Picking::Placement::outline field std::array<math::Vec2, 4> default { }
+haylen::debug::Picking::Placement::position field math::Vec2
+haylen::debug::Picking::Placement::position field math::Vec2 default { }
+haylen::debug::Picking::Placement::rotation field float
+haylen::debug::Picking::Placement::rotation field float default 0.0F
+haylen::debug::Picking::Placement::scale field math::Vec2
+haylen::debug::Picking::Placement::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::debug::Picking::Tag class
+haylen::debug::Picking::Tag::item field std::uint64_t
+haylen::debug::Picking::Tag::item field std::uint64_t default 0
+haylen::debug::Picking::Tag::owner field std::uint64_t
+haylen::debug::Picking::Tag::owner field std::uint64_t default 0
+haylen::debug::Picking::beginFrame() -> void
+haylen::debug::Picking::clear() -> void
+haylen::debug::Picking::getPlacement() -> const std::optional<Placement> & const
+haylen::debug::Picking::getPlacement3D() -> const std::optional<Placement3D> & const
+haylen::debug::Picking::getSearchPoint() -> const std::optional<math::Vec2> & const
+haylen::debug::Picking::getSelected() -> const std::optional<Tag> & const
+haylen::debug::Picking::isActive() -> bool const
+haylen::debug::Picking::isSearching() -> bool const
+haylen::debug::Picking::move(const math::Mat4 &) -> void
+haylen::debug::Picking::offer(const Tag &, const Placement &, const Depth &) -> void
+haylen::debug::Picking::offer(const Tag &, const Placement3D &, const Depth &, std::optional<float>, Mover3D &) -> void
+haylen::debug::Picking::ownerOf(const void *) -> std::uint64_t static
+haylen::debug::Picking::request(math::Vec2) -> void
+haylen::debug::Picking::select(const Tag &) -> void
+haylen::debug::Picking::takeResult(std::optional<Tag> &) -> bool
+haylen::debug::ProfileSample class
+haylen::debug::ProfileSample::calls field std::uint32_t
+haylen::debug::ProfileSample::calls field std::uint32_t default 0
+haylen::debug::ProfileSample::depth field int
+haylen::debug::ProfileSample::depth field int default 0
+haylen::debug::ProfileSample::name field std::string
+haylen::debug::ProfileSample::parent field int
+haylen::debug::ProfileSample::parent field int default - 1
+haylen::debug::ProfileSample::seconds field double
+haylen::debug::ProfileSample::seconds field double default 0.0
+haylen::debug::ProfileScope class
+haylen::debug::ProfileScope::Owner enum
+haylen::debug::ProfileScope::Owner::Engine value
+haylen::debug::ProfileScope::Owner::Script value
+haylen::debug::ProfileScope::ProfileScope(Profiler &, std::string_view, Owner) -> void
+haylen::debug::ProfileScope::ProfileScope(Profiler &, std::string_view, Owner) -> void default 3 Owner :: Engine
+haylen::debug::ProfileScope::ProfileScope(const ProfileScope &) -> void
+haylen::debug::ProfileScope::operator=(const ProfileScope &) -> ProfileScope &
+haylen::debug::Profiler class
+haylen::debug::Profiler::Clock alias std::function<double ()>
+haylen::debug::Profiler::Profiler(std::size_t, Clock) -> void
+haylen::debug::Profiler::Profiler(std::size_t, Clock) -> void default 1 kHistoryFrames
+haylen::debug::Profiler::Profiler(std::size_t, Clock) -> void default 2 { }
+haylen::debug::Profiler::Zone class
+haylen::debug::Profiler::Zone::depth field std::uint32_t
+haylen::debug::Profiler::Zone::depth field std::uint32_t default 0
+haylen::debug::Profiler::Zone::name field std::string_view
+haylen::debug::Profiler::Zone::seconds field double
+haylen::debug::Profiler::Zone::seconds field double default 0.0
+haylen::debug::Profiler::Zone::start field double
+haylen::debug::Profiler::Zone::start field double default 0.0
+haylen::debug::Profiler::addSink(std::function<void (const Zone &)>, core::Lifetime) -> core::Connection
+haylen::debug::Profiler::beginFrame(double) -> void
+haylen::debug::Profiler::beginScope(std::string_view) -> void
+haylen::debug::Profiler::beginScriptScope(std::string_view) -> void
+haylen::debug::Profiler::endFrame() -> void
+haylen::debug::Profiler::endScope() -> void
+haylen::debug::Profiler::endScopesTo(std::size_t) -> void
+haylen::debug::Profiler::endScriptScope() -> void
+haylen::debug::Profiler::getAverageFrameTime() -> double const
+haylen::debug::Profiler::getDepth() -> std::size_t const
+haylen::debug::Profiler::getElapsedSeconds() -> double const
+haylen::debug::Profiler::getFramesPerSecond() -> double const
+haylen::debug::Profiler::getLastFrame() -> std::span<const ProfileSample> const
+haylen::debug::Profiler::getLastFrameTime() -> double const
+haylen::debug::Profiler::getScopeName() -> std::string_view const
+haylen::debug::Profiler::getTraceRecorder() -> const std::shared_ptr<TraceRecorder> & const
+haylen::debug::Profiler::kHistoryFrames field const std::size_t
+haylen::debug::Profiler::kHistoryFrames field const std::size_t default 240
+haylen::debug::Profiler::pauseFrame() -> void
+haylen::debug::Profiler::readFrameHistory(std::vector<float> &) -> void const
+haylen::debug::Profiler::resumeFrame() -> void
+haylen::debug::Profiler::setClock(Clock) -> void
+haylen::debug::Profiler::setTraceRecorder(std::shared_ptr<TraceRecorder>) -> void
+haylen::debug::PropertyInspector class
+haylen::debug::PropertyInspector::Reader alias core::FunctionRef<core::Variant (const core::TypeDescriptor::Property &)>
+haylen::debug::PropertyInspector::appendValue(std::string &, const core::Variant &) -> void static
+haylen::debug::PropertyInspector::find(const core::TypeDescriptor &, std::string_view) -> const core::TypeDescriptor::Property & static
+haylen::debug::PropertyInspector::isEditable(const core::TypeDescriptor::Property &) -> bool static
+haylen::debug::PropertyInspector::list(const core::TypeDescriptor &, Reader, Inspector::Writer &) -> void
+haylen::debug::PropertyInspector::read(const core::TypeDescriptor::Property &, std::string_view) -> core::Variant static
+haylen::debug::Stats class
+haylen::debug::Stats::Bus class
+haylen::debug::Stats::Bus::name field std::string
+haylen::debug::Stats::Bus::paused field std::size_t
+haylen::debug::Stats::Bus::paused field std::size_t default 0
+haylen::debug::Stats::Bus::playing field std::size_t
+haylen::debug::Stats::Bus::playing field std::size_t default 0
+haylen::debug::Stats::Bus::processing field bool
+haylen::debug::Stats::Bus::processing field bool default true
+haylen::debug::Stats::Bus::voices field std::size_t
+haylen::debug::Stats::Bus::voices field std::size_t default 0
+haylen::debug::Stats::Counts class
+haylen::debug::Stats::Counts::assetsCached field std::size_t
+haylen::debug::Stats::Counts::assetsCached field std::size_t default 0
+haylen::debug::Stats::Counts::assetsPending field std::size_t
+haylen::debug::Stats::Counts::assetsPending field std::size_t default 0
+haylen::debug::Stats::Counts::bodies2d field std::uint64_t
+haylen::debug::Stats::Counts::bodies2d field std::uint64_t default 0
+haylen::debug::Stats::Counts::bodies3d field std::uint64_t
+haylen::debug::Stats::Counts::bodies3d field std::uint64_t default 0
+haylen::debug::Stats::Counts::contacts2d field std::uint64_t
+haylen::debug::Stats::Counts::contacts2d field std::uint64_t default 0
+haylen::debug::Stats::Counts::particles2d field std::uint64_t
+haylen::debug::Stats::Counts::particles2d field std::uint64_t default 0
+haylen::debug::Stats::Counts::scenes field std::size_t
+haylen::debug::Stats::Counts::scenes field std::size_t default 0
+haylen::debug::Stats::Counts::sockets field std::size_t
+haylen::debug::Stats::Counts::sockets field std::size_t default 0
+haylen::debug::Stats::Counts::timers field std::size_t
+haylen::debug::Stats::Counts::timers field std::size_t default 0
+haylen::debug::Stats::Counts::tweens field std::size_t
+haylen::debug::Stats::Counts::tweens field std::size_t default 0
+haylen::debug::Stats::Counts::voices field std::size_t
+haylen::debug::Stats::Counts::voices field std::size_t default 0
+haylen::debug::Stats::EventLoop class
+haylen::debug::Stats::EventLoop::budget field double
+haylen::debug::Stats::EventLoop::budget field double default 0.0
+haylen::debug::Stats::EventLoop::idle field double
+haylen::debug::Stats::EventLoop::idle field double default - 1.0
+haylen::debug::Stats::EventLoop::pending field bool
+haylen::debug::Stats::EventLoop::pending field bool default false
+haylen::debug::Stats::EventLoop::ran field bool
+haylen::debug::Stats::EventLoop::ran field bool default false
+haylen::debug::Stats::Frame class
+haylen::debug::Stats::Frame::average field double
+haylen::debug::Stats::Frame::average field double default 0.0
+haylen::debug::Stats::Frame::droppedTime field double
+haylen::debug::Stats::Frame::droppedTime field double default 0.0
+haylen::debug::Stats::Frame::fixedSteps field std::uint32_t
+haylen::debug::Stats::Frame::fixedSteps field std::uint32_t default 0
+haylen::debug::Stats::Frame::fps field double
+haylen::debug::Stats::Frame::fps field double default 0.0
+haylen::debug::Stats::Frame::inputAge field std::optional<double>
+haylen::debug::Stats::Frame::max field double
+haylen::debug::Stats::Frame::max field double default 0.0
+haylen::debug::Stats::Frame::min field double
+haylen::debug::Stats::Frame::min field double default 0.0
+haylen::debug::Stats::Frame::onePercentLow field double
+haylen::debug::Stats::Frame::onePercentLow field double default 0.0
+haylen::debug::Stats::Frame::time field double
+haylen::debug::Stats::Frame::time field double default 0.0
+haylen::debug::Stats::Memory class
+haylen::debug::Stats::Memory::batches field std::int64_t
+haylen::debug::Stats::Memory::batches field std::int64_t default 0
+haylen::debug::Stats::Memory::buffers field std::int64_t
+haylen::debug::Stats::Memory::buffers field std::int64_t default 0
+haylen::debug::Stats::Memory::copies field std::int64_t
+haylen::debug::Stats::Memory::copies field std::int64_t default 0
+haylen::debug::Stats::Memory::gpuSpare field std::size_t
+haylen::debug::Stats::Memory::gpuSpare field std::size_t default 0
+haylen::debug::Stats::Memory::meshes field std::int64_t
+haylen::debug::Stats::Memory::meshes field std::int64_t default 0
+haylen::debug::Stats::Memory::scripts field std::size_t
+haylen::debug::Stats::Memory::scripts field std::size_t default 0
+haylen::debug::Stats::Memory::sounds field std::int64_t
+haylen::debug::Stats::Memory::sounds field std::int64_t default 0
+haylen::debug::Stats::Memory::targets field std::int64_t
+haylen::debug::Stats::Memory::targets field std::int64_t default 0
+haylen::debug::Stats::Memory::textures field std::int64_t
+haylen::debug::Stats::Memory::textures field std::int64_t default 0
+haylen::debug::Stats::Memory::tracked field std::vector<core::MemoryClient::Category>
+haylen::debug::Stats::buses field std::vector<Bus>
+haylen::debug::Stats::capture(core::Engine &, const Counters &) -> Stats static
+haylen::debug::Stats::countScenes(const core::Engine &) -> std::size_t static
+haylen::debug::Stats::countSockets(const core::Engine &) -> std::size_t static
+haylen::debug::Stats::countTimers(const core::Engine &) -> std::size_t static
+haylen::debug::Stats::countTweens(const core::Engine &) -> std::size_t static
+haylen::debug::Stats::counts field Counts
+haylen::debug::Stats::eventLoop field EventLoop
+haylen::debug::Stats::frame field Frame
+haylen::debug::Stats::layout field ui::LayoutStats
+haylen::debug::Stats::memory field Memory
+haylen::debug::Stats::objects field std::vector<ObjectCounter::Snapshot>
+haylen::debug::Stats::pools field std::vector<graphics::Device::Pool>
+haylen::debug::Stats::rendering field Counters
+haylen::debug::Stats::update(core::Engine &, const Counters &) -> void
+haylen::debug::StatsDisplay class
+haylen::debug::StatsDisplay::Item enum
+haylen::debug::StatsDisplay::Item::Audio value
+haylen::debug::StatsDisplay::Item::Counters value
+haylen::debug::StatsDisplay::Item::DrawCalls value
+haylen::debug::StatsDisplay::Item::FrameRate value
+haylen::debug::StatsDisplay::Item::Geometry value
+haylen::debug::StatsDisplay::Item::Memory value
+haylen::debug::StatsDisplay::Item::Particles2D value
+haylen::debug::StatsDisplay::Item::Physics2D value
+haylen::debug::StatsDisplay::Item::Physics3D value
+haylen::debug::StatsDisplay::Mode enum
+haylen::debug::StatsDisplay::Mode::Compact value
+haylen::debug::StatsDisplay::Mode::Full value
+haylen::debug::StatsDisplay::Mode::Off value
+haylen::debug::StatsDisplay::drawCompact(core::Engine &, const Counters &) -> void
+haylen::debug::StatsDisplay::getDefaultItems() -> std::vector<std::string> static
+haylen::debug::StatsDisplay::getItems() -> const std::vector<std::string> & const
+haylen::debug::StatsDisplay::isShowing(std::string_view) -> bool const
+haylen::debug::StatsDisplay::setItems(std::vector<std::string>) -> void
+haylen::debug::StatsDisplay::setShowing(std::string_view, bool) -> void
+haylen::debug::StatsSource class
+haylen::debug::StatsSource::StatsSource() -> void
+haylen::debug::StatsSource::StatsSource(const StatsSource &) -> void
+haylen::debug::StatsSource::operator=(const StatsSource &) -> StatsSource &
+haylen::debug::StatsSource::reportStats(Counters &) -> void const
+haylen::debug::StatsSource::reportStats(Counters &) -> void const required
+haylen::debug::TraceRecorder class
+haylen::debug::TraceRecorder::Span class
+haylen::debug::TraceRecorder::Span::duration field double
+haylen::debug::TraceRecorder::Span::duration field double default 0.0
+haylen::debug::TraceRecorder::Span::lane field std::uint32_t
+haylen::debug::TraceRecorder::Span::lane field std::uint32_t default 0
+haylen::debug::TraceRecorder::Span::name field std::uint32_t
+haylen::debug::TraceRecorder::Span::name field std::uint32_t default 0
+haylen::debug::TraceRecorder::Span::open field bool
+haylen::debug::TraceRecorder::Span::open field bool default false
+haylen::debug::TraceRecorder::Span::start field double
+haylen::debug::TraceRecorder::Span::start field double default 0.0
+haylen::debug::TraceRecorder::TraceRecorder(std::size_t) -> void
+haylen::debug::TraceRecorder::TraceRecorder(std::size_t) -> void default 1 kDefaultCapacity
+haylen::debug::TraceRecorder::begin(std::string_view) -> std::size_t
+haylen::debug::TraceRecorder::end(std::size_t) -> void
+haylen::debug::TraceRecorder::getDropped() -> std::size_t const
+haylen::debug::TraceRecorder::getThreadRecorder() -> TraceRecorder * static
+haylen::debug::TraceRecorder::kDefaultCapacity field const std::size_t
+haylen::debug::TraceRecorder::kDefaultCapacity field const std::size_t default 262144
+haylen::debug::TraceRecorder::kNoSpan field const std::size_t
+haylen::debug::TraceRecorder::kNoSpan field const std::size_t default std :: numeric_limits < std :: size_t > :: max ( )
+haylen::debug::TraceRecorder::nameThread(std::string_view) -> void
+haylen::debug::TraceRecorder::now() -> double static
+haylen::debug::TraceRecorder::record(std::string_view, double, double) -> void
+haylen::debug::TraceRecorder::recordGpu(std::string_view, double, double) -> void
+haylen::debug::TraceRecorder::recordGpuPass(std::string_view, double, double) -> void
+haylen::debug::TraceRecorder::setThreadRecorder(TraceRecorder *) -> void static
+haylen::debug::TraceRecorder::size() -> std::size_t const
+haylen::debug::TraceRecorder::toJson() -> std::string const
+haylen::debug::TraceSpan class
+haylen::debug::TraceSpan::TraceSpan(const TraceSpan &) -> void
+haylen::debug::TraceSpan::TraceSpan(std::string_view, std::string_view) -> void
+haylen::debug::TraceSpan::operator=(const TraceSpan &) -> TraceSpan &
+haylen::debug::TrackedCount class
+haylen::debug::TrackedCount::TrackedCount(ObjectCounter &) -> void
+haylen::debug::TrackedCount::TrackedCount(const TrackedCount &) -> void
+haylen::debug::TrackedCount::get() -> std::size_t const
+haylen::debug::TrackedCount::operator=(const TrackedCount &) -> TrackedCount &
+haylen::debug::TrackedCount::set(std::size_t) -> void
+haylen::debug::TrackedObject class
+haylen::debug::TrackedObject::TrackedObject(ObjectCounter &) -> void
+haylen::debug::TrackedObject::TrackedObject(TrackedObject &&) -> void
+haylen::debug::TrackedObject::TrackedObject(const TrackedObject &) -> void
+haylen::debug::TrackedObject::getBytes() -> std::size_t const
+haylen::debug::TrackedObject::operator=(const TrackedObject &) -> TrackedObject &
+haylen::debug::TrackedObject::setBytes(std::size_t) -> void
+haylen::debug::TypeInspector class
+haylen::debug::TypeInspector class extends Inspector::Provider
+haylen::debug::TypeInspector::addRoot(std::string, std::shared_ptr<Inspector::Root>, core::Lifetime) -> core::Connection
+haylen::debug::TypeInspector::addRoot(std::string, std::shared_ptr<Inspector::Root>, core::Lifetime) -> core::Connection default 3 { }
+haylen::debug::TypeInspector::clearSelection() -> void
+haylen::debug::TypeInspector::hasScripts() -> bool const
+haylen::debug::TypeInspector::highlight(std::span<const std::string>) -> void
+haylen::debug::TypeInspector::kRoot field const std::string_view
+haylen::debug::TypeInspector::kRoot field const std::string_view default "objects"
+haylen::debug::TypeInspector::list(std::span<const std::string>, Inspector::Listing &) -> void
+haylen::debug::TypeInspector::select(const Picking::Tag &) -> bool
+haylen::debug::TypeInspector::set(std::span<const std::string>, std::string_view) -> void
+haylen::debug::TypeInspector::setScripts(Inspector::Provider *) -> void
+haylen::debug::TypeInspector::unwatch(std::string_view) -> void
+haylen::debug::TypeInspector::watch(std::string, const core::TypeDescriptor &, void *, core::Lifetime) -> void
+haylen::debug::Window class
+haylen::debug::Window::Side enum
+haylen::debug::Window::Side::End value
+haylen::debug::Window::Side::Start value
+haylen::debug::Window::Window() -> void
+haylen::debug::Window::Window(const Window &) -> void
+haylen::debug::Window::buildBody() -> core::Json
+haylen::debug::Window::buildBody() -> core::Json required
+haylen::debug::Window::close() -> void
+haylen::debug::Window::close() -> void required
+haylen::debug::Window::getSide() -> Side const
+haylen::debug::Window::getSize() -> math::Vec2 const
+haylen::debug::Window::getTitle() -> std::string_view const
+haylen::debug::Window::getTitle() -> std::string_view const required
+haylen::debug::Window::hear(ui::Gui &, const ui::NodeEvent &) -> void
+haylen::debug::Window::hear(ui::Gui &, const ui::NodeEvent &) -> void required
+haylen::debug::Window::isShown() -> bool const
+haylen::debug::Window::isShown() -> bool const required
+haylen::debug::Window::kBodyId field const std::string_view
+haylen::debug::Window::kBodyId field const std::string_view default "debugBody"
+haylen::debug::Window::kSize field const math::Vec2
+haylen::debug::Window::operator=(const Window &) -> Window &
+haylen::debug::Window::update(ui::Gui &, double) -> void
+haylen::debug::Window::update(ui::Gui &, double) -> void required

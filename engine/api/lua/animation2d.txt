@@ -1,0 +1,793 @@
+haylen.animation2d AnimatedBatch2D
+haylen.animation2d AnimatedBatch2D property finished
+haylen.animation2d AnimatedBatch2D property finished access read
+haylen.animation2d AnimatedBatch2D property finished type table
+haylen.animation2d AnimatedBatch2D property size
+haylen.animation2d AnimatedBatch2D property size access read
+haylen.animation2d AnimatedBatch2D property size type integer
+haylen.animation2d AnimatedBatch2D property texture
+haylen.animation2d AnimatedBatch2D property texture access read
+haylen.animation2d AnimatedBatch2D property texture type Texture
+haylen.animation2d Animator2D
+haylen.animation2d Animator2D property blend
+haylen.animation2d Animator2D property blend access read and write
+haylen.animation2d Animator2D property blend type nil
+haylen.animation2d Animator2D property blend type table
+haylen.animation2d Animator2D property blendParameter
+haylen.animation2d Animator2D property blendParameter access read and write
+haylen.animation2d Animator2D property blendParameter type Vec2
+haylen.animation2d Animator2D property clip
+haylen.animation2d Animator2D property clip access read and write
+haylen.animation2d Animator2D property clip type nil
+haylen.animation2d Animator2D property clip type string
+haylen.animation2d Animator2D property elapsed
+haylen.animation2d Animator2D property elapsed access read
+haylen.animation2d Animator2D property elapsed type number
+haylen.animation2d Animator2D property finished
+haylen.animation2d Animator2D property finished access read
+haylen.animation2d Animator2D property finished type boolean
+haylen.animation2d Animator2D property holding
+haylen.animation2d Animator2D property holding access read and write
+haylen.animation2d Animator2D property holding type boolean
+haylen.animation2d Animator2D property layers
+haylen.animation2d Animator2D property layers access read
+haylen.animation2d Animator2D property layers type list of strings
+haylen.animation2d Animator2D property loop
+haylen.animation2d Animator2D property loop access read and write
+haylen.animation2d Animator2D property loop type string
+haylen.animation2d Animator2D property modifiers
+haylen.animation2d Animator2D property modifiers access read
+haylen.animation2d Animator2D property modifiers type list of strings
+haylen.animation2d Animator2D property paused
+haylen.animation2d Animator2D property paused access read and write
+haylen.animation2d Animator2D property paused type boolean
+haylen.animation2d Animator2D property playing
+haylen.animation2d Animator2D property playing access read
+haylen.animation2d Animator2D property playing type boolean
+haylen.animation2d Animator2D property pose
+haylen.animation2d Animator2D property pose access read
+haylen.animation2d Animator2D property pose type Pose2D
+haylen.animation2d Animator2D property pose type nil
+haylen.animation2d Animator2D property skeleton
+haylen.animation2d Animator2D property skeleton access read and write
+haylen.animation2d Animator2D property skeleton type Skeleton2D
+haylen.animation2d Animator2D property skeleton type nil
+haylen.animation2d Animator2D property speed
+haylen.animation2d Animator2D property speed access read and write
+haylen.animation2d Animator2D property speed type number
+haylen.animation2d Animator2D property time
+haylen.animation2d Animator2D property time access read and write
+haylen.animation2d Animator2D property time type number
+haylen.animation2d Animator2D property valid
+haylen.animation2d Animator2D property valid access read
+haylen.animation2d Animator2D property valid type boolean
+haylen.animation2d AtlasBuilder2D
+haylen.animation2d AtlasBuilder2D property size
+haylen.animation2d AtlasBuilder2D property size access read
+haylen.animation2d AtlasBuilder2D property size type integer
+haylen.animation2d BoneMask2D
+haylen.animation2d BoneMask2D property skeleton
+haylen.animation2d BoneMask2D property skeleton access read
+haylen.animation2d BoneMask2D property skeleton type Skeleton2D
+haylen.animation2d Chain2D
+haylen.animation2d Chain2D property length
+haylen.animation2d Chain2D property length access read
+haylen.animation2d Chain2D property length type number
+haylen.animation2d Chain2D property maxBend
+haylen.animation2d Chain2D property maxBend access read and write
+haylen.animation2d Chain2D property maxBend type number
+haylen.animation2d Chain2D property size
+haylen.animation2d Chain2D property size access read
+haylen.animation2d Chain2D property size type integer
+haylen.animation2d Chain2D property x
+haylen.animation2d Chain2D property x access read and write
+haylen.animation2d Chain2D property x type number
+haylen.animation2d Chain2D property y
+haylen.animation2d Chain2D property y access read and write
+haylen.animation2d Chain2D property y type number
+haylen.animation2d ClipPlayer2D
+haylen.animation2d ClipPlayer2D property clip
+haylen.animation2d ClipPlayer2D property clip access read and write
+haylen.animation2d ClipPlayer2D property clip type string
+haylen.animation2d ClipPlayer2D property elapsed
+haylen.animation2d ClipPlayer2D property elapsed access read
+haylen.animation2d ClipPlayer2D property elapsed type number
+haylen.animation2d ClipPlayer2D property finished
+haylen.animation2d ClipPlayer2D property finished access read
+haylen.animation2d ClipPlayer2D property finished type boolean
+haylen.animation2d ClipPlayer2D property loop
+haylen.animation2d ClipPlayer2D property loop access read and write
+haylen.animation2d ClipPlayer2D property loop type string
+haylen.animation2d ClipPlayer2D property paused
+haylen.animation2d ClipPlayer2D property paused access read and write
+haylen.animation2d ClipPlayer2D property paused type boolean
+haylen.animation2d ClipPlayer2D property share
+haylen.animation2d ClipPlayer2D property share access read
+haylen.animation2d ClipPlayer2D property share type number
+haylen.animation2d ClipPlayer2D property speed
+haylen.animation2d ClipPlayer2D property speed access read and write
+haylen.animation2d ClipPlayer2D property speed type number
+haylen.animation2d ClipPlayer2D property time
+haylen.animation2d ClipPlayer2D property time access read and write
+haylen.animation2d ClipPlayer2D property time type number
+haylen.animation2d ModifierPose2D
+haylen.animation2d ModifierPose2D property boneCount
+haylen.animation2d ModifierPose2D property boneCount access read
+haylen.animation2d ModifierPose2D property boneCount type integer
+haylen.animation2d ModifierPose2D property deltaSeconds
+haylen.animation2d ModifierPose2D property deltaSeconds access read
+haylen.animation2d ModifierPose2D property deltaSeconds type number
+haylen.animation2d ModifierPose2D property target
+haylen.animation2d ModifierPose2D property target access read
+haylen.animation2d ModifierPose2D property target type table
+haylen.animation2d ModifierPose2D property world
+haylen.animation2d ModifierPose2D property world access read
+haylen.animation2d ModifierPose2D property world type Transform2D
+haylen.animation2d Pose2D
+haylen.animation2d Pose2D property color
+haylen.animation2d Pose2D property color access read and write
+haylen.animation2d Pose2D property color type Color
+haylen.animation2d Pose2D property rotation
+haylen.animation2d Pose2D property rotation access read and write
+haylen.animation2d Pose2D property rotation type number
+haylen.animation2d Pose2D property scaleX
+haylen.animation2d Pose2D property scaleX access read and write
+haylen.animation2d Pose2D property scaleX type number
+haylen.animation2d Pose2D property scaleY
+haylen.animation2d Pose2D property scaleY access read and write
+haylen.animation2d Pose2D property scaleY type number
+haylen.animation2d Pose2D property skeleton
+haylen.animation2d Pose2D property skeleton access read
+haylen.animation2d Pose2D property skeleton type Skeleton2D
+haylen.animation2d Pose2D property skin
+haylen.animation2d Pose2D property skin access read and write
+haylen.animation2d Pose2D property skin type string
+haylen.animation2d Pose2D property x
+haylen.animation2d Pose2D property x access read and write
+haylen.animation2d Pose2D property x type number
+haylen.animation2d Pose2D property y
+haylen.animation2d Pose2D property y access read and write
+haylen.animation2d Pose2D property y type number
+haylen.animation2d Skeleton2D
+haylen.animation2d Skeleton2D property bones
+haylen.animation2d Skeleton2D property bones access read
+haylen.animation2d Skeleton2D property bones type table
+haylen.animation2d Skeleton2D property clips
+haylen.animation2d Skeleton2D property clips access read
+haylen.animation2d Skeleton2D property clips type table
+haylen.animation2d Skeleton2D property events
+haylen.animation2d Skeleton2D property events access read
+haylen.animation2d Skeleton2D property events type table
+haylen.animation2d Skeleton2D property skins
+haylen.animation2d Skeleton2D property skins access read
+haylen.animation2d Skeleton2D property skins type table
+haylen.animation2d Skeleton2D property slots
+haylen.animation2d Skeleton2D property slots access read
+haylen.animation2d Skeleton2D property slots type table
+haylen.animation2d SkeletonModifier2D
+haylen.animation2d SkeletonModifier2D property moving
+haylen.animation2d SkeletonModifier2D property moving access read
+haylen.animation2d SkeletonModifier2D property moving type boolean
+haylen.animation2d SkeletonModifier2D property target
+haylen.animation2d SkeletonModifier2D property target access read and write
+haylen.animation2d SkeletonModifier2D property target type Node2D
+haylen.animation2d SkeletonModifier2D property target type nil
+haylen.animation2d SkeletonModifier2D property target type table
+haylen.animation2d SpriteAnimation2D
+haylen.animation2d SpriteAnimation2D property countsTicks
+haylen.animation2d SpriteAnimation2D property countsTicks access read
+haylen.animation2d SpriteAnimation2D property countsTicks type boolean
+haylen.animation2d SpriteAnimation2D property cycleDuration
+haylen.animation2d SpriteAnimation2D property cycleDuration access read
+haylen.animation2d SpriteAnimation2D property cycleDuration type number
+haylen.animation2d SpriteAnimation2D property duration
+haylen.animation2d SpriteAnimation2D property duration access read
+haylen.animation2d SpriteAnimation2D property duration type number
+haylen.animation2d SpriteAnimation2D property frameCount
+haylen.animation2d SpriteAnimation2D property frameCount access read
+haylen.animation2d SpriteAnimation2D property frameCount type integer
+haylen.animation2d SpriteAnimation2D property loop
+haylen.animation2d SpriteAnimation2D property loop access read and write
+haylen.animation2d SpriteAnimation2D property loop type string
+haylen.animation2d SpriteAnimation2D property texture
+haylen.animation2d SpriteAnimation2D property texture access read
+haylen.animation2d SpriteAnimation2D property texture type Texture
+haylen.animation2d SpriteAnimator2D
+haylen.animation2d SpriteAnimator2D property current
+haylen.animation2d SpriteAnimator2D property current access read
+haylen.animation2d SpriteAnimator2D property current type nil
+haylen.animation2d SpriteAnimator2D property current type string
+haylen.animation2d SpriteAnimator2D property finished
+haylen.animation2d SpriteAnimator2D property finished access read
+haylen.animation2d SpriteAnimator2D property finished type boolean
+haylen.animation2d SpriteAnimator2D property frame
+haylen.animation2d SpriteAnimator2D property frame access read
+haylen.animation2d SpriteAnimator2D property frame type integer
+haylen.animation2d SpriteAnimator2D property paused
+haylen.animation2d SpriteAnimator2D property paused access read and write
+haylen.animation2d SpriteAnimator2D property paused type boolean
+haylen.animation2d SpriteAnimator2D property pivotX
+haylen.animation2d SpriteAnimator2D property pivotX access read and write
+haylen.animation2d SpriteAnimator2D property pivotX type number
+haylen.animation2d SpriteAnimator2D property pivotY
+haylen.animation2d SpriteAnimator2D property pivotY access read and write
+haylen.animation2d SpriteAnimator2D property pivotY type number
+haylen.animation2d SpriteAnimator2D property playing
+haylen.animation2d SpriteAnimator2D property playing access read
+haylen.animation2d SpriteAnimator2D property playing type boolean
+haylen.animation2d SpriteAnimator2D property queuedCount
+haylen.animation2d SpriteAnimator2D property queuedCount access read
+haylen.animation2d SpriteAnimator2D property queuedCount type integer
+haylen.animation2d SpriteAnimator2D property speed
+haylen.animation2d SpriteAnimator2D property speed access read and write
+haylen.animation2d SpriteAnimator2D property speed type number
+haylen.animation2d SpriteAnimator2D property sprite
+haylen.animation2d SpriteAnimator2D property sprite access read
+haylen.animation2d SpriteAnimator2D property sprite type Component
+haylen.animation2d SpriteAnimator2D property sprite type Sprite
+haylen.animation2d SpriteAnimator2D property sprite type nil
+haylen.animation2d SpriteAnimator2D property time
+haylen.animation2d SpriteAnimator2D property time access read and write
+haylen.animation2d SpriteAnimator2D property time type number
+haylen.animation2d SpriteAtlas2D
+haylen.animation2d SpriteAtlas2D property texture
+haylen.animation2d SpriteAtlas2D property texture access read
+haylen.animation2d SpriteAtlas2D property texture type Texture
+haylen.animation2d function anim:addEvent
+haylen.animation2d function anim:addEvent argument 1 index
+haylen.animation2d function anim:addEvent argument 1 index required
+haylen.animation2d function anim:addEvent argument 2 name
+haylen.animation2d function anim:addEvent argument 2 name required
+haylen.animation2d function anim:frame
+haylen.animation2d function anim:frame argument 1 index
+haylen.animation2d function anim:frame argument 1 index required
+haylen.animation2d function anim:frameAt
+haylen.animation2d function anim:frameAt argument 1 time
+haylen.animation2d function anim:frameAt argument 1 time required
+haylen.animation2d function anim:frameData
+haylen.animation2d function anim:frameData argument 1 index
+haylen.animation2d function anim:frameData argument 1 index required
+haylen.animation2d function animation2d.addModifierKind
+haylen.animation2d function animation2d.addModifierKind argument 1 name
+haylen.animation2d function animation2d.addModifierKind argument 1 name required
+haylen.animation2d function animation2d.addModifierKind argument 2 factory
+haylen.animation2d function animation2d.addModifierKind argument 2 factory required
+haylen.animation2d function animation2d.addModifierKind argument 3 options
+haylen.animation2d function animation2d.animator
+haylen.animation2d function animation2d.animator argument 1 component
+haylen.animation2d function animation2d.animator argument 1 component required
+haylen.animation2d function animation2d.fromFrames
+haylen.animation2d function animation2d.fromFrames argument 1 texture
+haylen.animation2d function animation2d.fromFrames argument 1 texture required
+haylen.animation2d function animation2d.fromFrames argument 2 frames
+haylen.animation2d function animation2d.fromFrames argument 2 frames required
+haylen.animation2d function animation2d.fromFrames argument 3 options
+haylen.animation2d function animation2d.fromGrid
+haylen.animation2d function animation2d.fromGrid argument 1 texture
+haylen.animation2d function animation2d.fromGrid argument 1 texture required
+haylen.animation2d function animation2d.fromGrid argument 2 options
+haylen.animation2d function animation2d.fromGrid key cells
+haylen.animation2d function animation2d.fromGrid key cells type table
+haylen.animation2d function animation2d.fromGrid key frameHeight
+haylen.animation2d function animation2d.fromGrid key frameHeight type number
+haylen.animation2d function animation2d.fromGrid key frameWidth
+haylen.animation2d function animation2d.fromGrid key frameWidth type number
+haylen.animation2d function animation2d.fromGrid key framesPerSecond
+haylen.animation2d function animation2d.fromGrid key framesPerSecond default 10
+haylen.animation2d function animation2d.fromGrid key framesPerSecond type number
+haylen.animation2d function animation2d.fromGrid key loop
+haylen.animation2d function animation2d.fromGrid key loop default 'loop'
+haylen.animation2d function animation2d.fromGrid key loop type string
+haylen.animation2d function animation2d.fromGrid key margin
+haylen.animation2d function animation2d.fromGrid key margin default {0, 0}
+haylen.animation2d function animation2d.fromGrid key margin type Vec2
+haylen.animation2d function animation2d.fromGrid key spacing
+haylen.animation2d function animation2d.fromGrid key spacing default {0, 0}
+haylen.animation2d function animation2d.fromGrid key spacing type Vec2
+haylen.animation2d function animation2d.fromGrid key ticksPerFrame
+haylen.animation2d function animation2d.fromGrid key ticksPerFrame default 0
+haylen.animation2d function animation2d.fromGrid key ticksPerFrame type integer
+haylen.animation2d function animation2d.modifierKinds
+haylen.animation2d function animation2d.newAnimatedBatch
+haylen.animation2d function animation2d.newAnimatedBatch argument 1 texture
+haylen.animation2d function animation2d.newAnimatedBatch argument 1 texture required
+haylen.animation2d function animation2d.newAnimatedBatch argument 2 animations
+haylen.animation2d function animation2d.newAnimatedBatch argument 2 animations required
+haylen.animation2d function animation2d.newAtlasBuilder
+haylen.animation2d function animation2d.newBoneMask
+haylen.animation2d function animation2d.newBoneMask argument 1 skeleton
+haylen.animation2d function animation2d.newBoneMask argument 1 skeleton required
+haylen.animation2d function animation2d.newBoneMask argument 2 weights
+haylen.animation2d function animation2d.newBoneMask argument 2 weights required
+haylen.animation2d function animation2d.newChain
+haylen.animation2d function animation2d.newChain argument 1 options
+haylen.animation2d function animation2d.newChain option angle
+haylen.animation2d function animation2d.newChain option angle default 0
+haylen.animation2d function animation2d.newChain option angle type number
+haylen.animation2d function animation2d.newChain option length
+haylen.animation2d function animation2d.newChain option length type integer
+haylen.animation2d function animation2d.newChain option length type number
+haylen.animation2d function animation2d.newChain option lengths
+haylen.animation2d function animation2d.newChain option lengths type list of numbers
+haylen.animation2d function animation2d.newChain option maxBend
+haylen.animation2d function animation2d.newChain option maxBend default math.pi
+haylen.animation2d function animation2d.newChain option maxBend type number
+haylen.animation2d function animation2d.newChain option segments
+haylen.animation2d function animation2d.newChain option segments type integer
+haylen.animation2d function animation2d.newChain option segments type number
+haylen.animation2d function animation2d.newChain option x
+haylen.animation2d function animation2d.newChain option x default 0
+haylen.animation2d function animation2d.newChain option x type number
+haylen.animation2d function animation2d.newChain option y
+haylen.animation2d function animation2d.newChain option y default 0
+haylen.animation2d function animation2d.newChain option y type number
+haylen.animation2d function animation2d.newClipPlayer
+haylen.animation2d function animation2d.newClipPlayer argument 1 skeleton
+haylen.animation2d function animation2d.newClipPlayer argument 1 skeleton required
+haylen.animation2d function animation2d.newClipPlayer argument 2 clip
+haylen.animation2d function animation2d.newClipPlayer argument 2 clip required
+haylen.animation2d function animation2d.newClipPlayer argument 3 options
+haylen.animation2d function animation2d.newPose
+haylen.animation2d function animation2d.newPose argument 1 skeleton
+haylen.animation2d function animation2d.newPose argument 1 skeleton required
+haylen.animation2d function animation2d.newPose argument 2 options
+haylen.animation2d function animation2d.newSkeleton
+haylen.animation2d function animation2d.newSkeleton argument 1 description
+haylen.animation2d function animation2d.newSkeleton argument 1 description required
+haylen.animation2d function animation2d.newSkeleton argument 2 atlas
+haylen.animation2d function animation2d.newSkeleton argument 2 atlas required
+haylen.animation2d function animation2d.newSpriteAnimator
+haylen.animation2d function animation2d.newSpriteAnimator argument 1 sprite
+haylen.animation2d function animation2d.newSpriteAnimator argument 1 sprite required
+haylen.animation2d function animator:add
+haylen.animation2d function animator:add argument 1 name
+haylen.animation2d function animator:add argument 1 name required
+haylen.animation2d function animator:add argument 2 anim
+haylen.animation2d function animator:add argument 2 anim required
+haylen.animation2d function animator:addLayer
+haylen.animation2d function animator:addLayer argument 1 name
+haylen.animation2d function animator:addLayer argument 1 name required
+haylen.animation2d function animator:addLayer argument 2 options
+haylen.animation2d function animator:addLayer option clip
+haylen.animation2d function animator:addLayer option clip type string
+haylen.animation2d function animator:addLayer option holding
+haylen.animation2d function animator:addLayer option holding default true
+haylen.animation2d function animator:addLayer option holding type boolean
+haylen.animation2d function animator:addLayer option loop
+haylen.animation2d function animator:addLayer option loop default 'loop'
+haylen.animation2d function animator:addLayer option loop type string
+haylen.animation2d function animator:addLayer option mask
+haylen.animation2d function animator:addLayer option mask type table
+haylen.animation2d function animator:addLayer option mode
+haylen.animation2d function animator:addLayer option mode default 'override'
+haylen.animation2d function animator:addLayer option mode type string
+haylen.animation2d function animator:addLayer option speed
+haylen.animation2d function animator:addLayer option speed default 1
+haylen.animation2d function animator:addLayer option speed type number
+haylen.animation2d function animator:addLayer option sync
+haylen.animation2d function animator:addLayer option sync default false
+haylen.animation2d function animator:addLayer option sync type boolean
+haylen.animation2d function animator:addLayer option weight
+haylen.animation2d function animator:addLayer option weight default 1
+haylen.animation2d function animator:addLayer option weight type number
+haylen.animation2d function animator:addModifier
+haylen.animation2d function animator:addModifier argument 1 name
+haylen.animation2d function animator:addModifier argument 1 name required
+haylen.animation2d function animator:addModifier argument 2 description
+haylen.animation2d function animator:addModifier argument 2 description required
+haylen.animation2d function animator:addModifier argument 3 options
+haylen.animation2d function animator:addModifier option target
+haylen.animation2d function animator:addModifier option target type Node2D
+haylen.animation2d function animator:addModifier option target type Vec2
+haylen.animation2d function animator:addModifier option target type nil
+haylen.animation2d function animator:addModifier option target type table
+haylen.animation2d function animator:addModifier option weight
+haylen.animation2d function animator:addModifier option weight default 1
+haylen.animation2d function animator:addModifier option weight type number
+haylen.animation2d function animator:animation
+haylen.animation2d function animator:animation argument 1 name
+haylen.animation2d function animator:animation argument 1 name required
+haylen.animation2d function animator:box
+haylen.animation2d function animator:box argument 1 name
+haylen.animation2d function animator:box argument 1 name required
+haylen.animation2d function animator:clearQueue
+haylen.animation2d function animator:fadeLayer
+haylen.animation2d function animator:fadeLayer argument 1 name
+haylen.animation2d function animator:fadeLayer argument 1 name required
+haylen.animation2d function animator:fadeLayer argument 2 weight
+haylen.animation2d function animator:fadeLayer argument 2 weight required
+haylen.animation2d function animator:fadeLayer argument 3 seconds
+haylen.animation2d function animator:fadeLayer argument 3 seconds required
+haylen.animation2d function animator:fadeModifier
+haylen.animation2d function animator:fadeModifier argument 1 name
+haylen.animation2d function animator:fadeModifier argument 1 name required
+haylen.animation2d function animator:fadeModifier argument 2 weight
+haylen.animation2d function animator:fadeModifier argument 2 weight required
+haylen.animation2d function animator:fadeModifier argument 3 seconds
+haylen.animation2d function animator:fadeModifier argument 3 seconds required
+haylen.animation2d function animator:fadeSpeed
+haylen.animation2d function animator:fadeSpeed argument 1 speed
+haylen.animation2d function animator:fadeSpeed argument 1 speed required
+haylen.animation2d function animator:fadeSpeed argument 2 seconds
+haylen.animation2d function animator:fadeSpeed argument 2 seconds required
+haylen.animation2d function animator:has
+haylen.animation2d function animator:has argument 1 name
+haylen.animation2d function animator:has argument 1 name required
+haylen.animation2d function animator:layerWeight
+haylen.animation2d function animator:layerWeight argument 1 name
+haylen.animation2d function animator:layerWeight argument 1 name required
+haylen.animation2d function animator:modifier
+haylen.animation2d function animator:modifier argument 1 name
+haylen.animation2d function animator:modifier argument 1 name required
+haylen.animation2d function animator:modifierWeight
+haylen.animation2d function animator:modifierWeight argument 1 name
+haylen.animation2d function animator:modifierWeight argument 1 name required
+haylen.animation2d function animator:on
+haylen.animation2d function animator:on argument 1 event
+haylen.animation2d function animator:on argument 1 event required
+haylen.animation2d function animator:on argument 2 listener
+haylen.animation2d function animator:on argument 2 listener required
+haylen.animation2d function animator:on argument 3 options
+haylen.animation2d function animator:on event complete
+haylen.animation2d function animator:on event event
+haylen.animation2d function animator:on event frame
+haylen.animation2d function animator:play
+haylen.animation2d function animator:play argument 1 name
+haylen.animation2d function animator:play argument 1 name required
+haylen.animation2d function animator:play argument 2 restart
+haylen.animation2d function animator:play argument 2 restart required
+haylen.animation2d function animator:point
+haylen.animation2d function animator:point argument 1 name
+haylen.animation2d function animator:point argument 1 name required
+haylen.animation2d function animator:queue
+haylen.animation2d function animator:queue argument 1 name
+haylen.animation2d function animator:queue argument 1 name required
+haylen.animation2d function animator:removeLayer
+haylen.animation2d function animator:removeLayer argument 1 name
+haylen.animation2d function animator:removeLayer argument 1 name required
+haylen.animation2d function animator:removeModifier
+haylen.animation2d function animator:removeModifier argument 1 name
+haylen.animation2d function animator:removeModifier argument 1 name required
+haylen.animation2d function animator:step
+haylen.animation2d function animator:step argument 1 ticks
+haylen.animation2d function animator:step argument 1 ticks required
+haylen.animation2d function animator:update
+haylen.animation2d function animator:update argument 1 dt
+haylen.animation2d function animator:update argument 1 dt required
+haylen.animation2d function atlas:animation
+haylen.animation2d function atlas:animation argument 1 name
+haylen.animation2d function atlas:animation argument 1 name required
+haylen.animation2d function atlas:animationFromFrames
+haylen.animation2d function atlas:animationFromFrames argument 1 names
+haylen.animation2d function atlas:animationFromFrames argument 1 names required
+haylen.animation2d function atlas:animationFromFrames argument 2 options
+haylen.animation2d function atlas:animationNames
+haylen.animation2d function atlas:apply
+haylen.animation2d function atlas:apply argument 1 sprite
+haylen.animation2d function atlas:apply argument 1 sprite required
+haylen.animation2d function atlas:apply argument 2 name
+haylen.animation2d function atlas:apply argument 2 name required
+haylen.animation2d function atlas:frame
+haylen.animation2d function atlas:frame argument 1 name
+haylen.animation2d function atlas:frame argument 1 name required
+haylen.animation2d function atlas:frame field boxes
+haylen.animation2d function atlas:frame field boxes type table
+haylen.animation2d function atlas:frame field duration
+haylen.animation2d function atlas:frame field duration type number
+haylen.animation2d function atlas:frame field events
+haylen.animation2d function atlas:frame field events type table
+haylen.animation2d function atlas:frame field offset
+haylen.animation2d function atlas:frame field offset type Vec2
+haylen.animation2d function atlas:frame field originalSize
+haylen.animation2d function atlas:frame field originalSize type Vec2
+haylen.animation2d function atlas:frame field outline
+haylen.animation2d function atlas:frame field outline type list of Vec2
+haylen.animation2d function atlas:frame field outline type nil
+haylen.animation2d function atlas:frame field pivot
+haylen.animation2d function atlas:frame field pivot type Vec2
+haylen.animation2d function atlas:frame field pivot type nil
+haylen.animation2d function atlas:frame field points
+haylen.animation2d function atlas:frame field points type table
+haylen.animation2d function atlas:frame field source
+haylen.animation2d function atlas:frame field source type Rect
+haylen.animation2d function atlas:frame field ticks
+haylen.animation2d function atlas:frame field ticks type integer
+haylen.animation2d function atlas:frameNames
+haylen.animation2d function atlas:hasAnimation
+haylen.animation2d function atlas:hasAnimation argument 1 name
+haylen.animation2d function atlas:hasAnimation argument 1 name required
+haylen.animation2d function atlas:hasFrame
+haylen.animation2d function atlas:hasFrame argument 1 name
+haylen.animation2d function atlas:hasFrame argument 1 name required
+haylen.animation2d function atlas:hasSlice
+haylen.animation2d function atlas:hasSlice argument 1 name
+haylen.animation2d function atlas:hasSlice argument 1 name required
+haylen.animation2d function atlas:slice
+haylen.animation2d function atlas:slice argument 1 name
+haylen.animation2d function atlas:slice argument 1 name required
+haylen.animation2d function atlas:sliceNames
+haylen.animation2d function atlas:source
+haylen.animation2d function atlas:source argument 1 name
+haylen.animation2d function atlas:source argument 1 name required
+haylen.animation2d function atlas:subset
+haylen.animation2d function atlas:subset argument 1 prefix
+haylen.animation2d function atlas:subset argument 1 prefix required
+haylen.animation2d function batch:add
+haylen.animation2d function batch:add argument 1 sprite
+haylen.animation2d function batch:add argument 1 sprite required
+haylen.animation2d function batch:addAnimation
+haylen.animation2d function batch:addAnimation argument 1 name
+haylen.animation2d function batch:addAnimation argument 1 name required
+haylen.animation2d function batch:addAnimation argument 2 animation
+haylen.animation2d function batch:addAnimation argument 2 animation required
+haylen.animation2d function batch:animation
+haylen.animation2d function batch:animation argument 1 index
+haylen.animation2d function batch:animation argument 1 index required
+haylen.animation2d function batch:animationNames
+haylen.animation2d function batch:clear
+haylen.animation2d function batch:draw
+haylen.animation2d function batch:draw argument 1 order
+haylen.animation2d function batch:draw argument 1 order required
+haylen.animation2d function batch:frame
+haylen.animation2d function batch:frame argument 1 index
+haylen.animation2d function batch:frame argument 1 index required
+haylen.animation2d function batch:get
+haylen.animation2d function batch:get argument 1 index
+haylen.animation2d function batch:get argument 1 index required
+haylen.animation2d function batch:on
+haylen.animation2d function batch:on argument 1 event
+haylen.animation2d function batch:on argument 1 event required
+haylen.animation2d function batch:on argument 2 listener
+haylen.animation2d function batch:on argument 2 listener required
+haylen.animation2d function batch:on argument 3 options
+haylen.animation2d function batch:play
+haylen.animation2d function batch:play argument 1 index
+haylen.animation2d function batch:play argument 1 index required
+haylen.animation2d function batch:play argument 2 name
+haylen.animation2d function batch:play argument 2 name required
+haylen.animation2d function batch:play argument 3 restart
+haylen.animation2d function batch:play argument 3 restart required
+haylen.animation2d function batch:readFields
+haylen.animation2d function batch:readFields argument 1 buffer
+haylen.animation2d function batch:readFields argument 1 buffer required
+haylen.animation2d function batch:readFields argument 2 fields
+haylen.animation2d function batch:readFields argument 2 fields required
+haylen.animation2d function batch:readFields argument 3 first
+haylen.animation2d function batch:readFields argument 3 first required
+haylen.animation2d function batch:remove
+haylen.animation2d function batch:remove argument 1 sprites
+haylen.animation2d function batch:remove argument 1 sprites required
+haylen.animation2d function batch:reserve
+haylen.animation2d function batch:reserve argument 1 count
+haylen.animation2d function batch:reserve argument 1 count required
+haylen.animation2d function batch:seek
+haylen.animation2d function batch:seek argument 1 index
+haylen.animation2d function batch:seek argument 1 index required
+haylen.animation2d function batch:seek argument 2 time
+haylen.animation2d function batch:seek argument 2 time required
+haylen.animation2d function batch:set
+haylen.animation2d function batch:set argument 1 index
+haylen.animation2d function batch:set argument 1 index required
+haylen.animation2d function batch:set argument 2 fields
+haylen.animation2d function batch:set argument 2 fields required
+haylen.animation2d function batch:step
+haylen.animation2d function batch:step argument 1 ticks
+haylen.animation2d function batch:step argument 1 ticks required
+haylen.animation2d function batch:update
+haylen.animation2d function batch:update argument 1 dt
+haylen.animation2d function batch:update argument 1 dt required
+haylen.animation2d function batch:writeFields
+haylen.animation2d function batch:writeFields argument 1 buffer
+haylen.animation2d function batch:writeFields argument 1 buffer required
+haylen.animation2d function batch:writeFields argument 2 fields
+haylen.animation2d function batch:writeFields argument 2 fields required
+haylen.animation2d function batch:writeFields argument 3 first
+haylen.animation2d function batch:writeFields argument 3 first required
+haylen.animation2d function builder:add
+haylen.animation2d function builder:add argument 1 name
+haylen.animation2d function builder:add argument 1 name required
+haylen.animation2d function builder:add argument 2 image
+haylen.animation2d function builder:add argument 2 image required
+haylen.animation2d function builder:add argument 3 area
+haylen.animation2d function builder:add argument 3 area required
+haylen.animation2d function builder:addAtlas
+haylen.animation2d function builder:addAtlas argument 1 prefix
+haylen.animation2d function builder:addAtlas argument 1 prefix required
+haylen.animation2d function builder:addAtlas argument 2 atlas
+haylen.animation2d function builder:addAtlas argument 2 atlas required
+haylen.animation2d function builder:addAtlas argument 3 image
+haylen.animation2d function builder:addAtlas argument 3 image required
+haylen.animation2d function builder:build
+haylen.animation2d function builder:build argument 1 options
+haylen.animation2d function builder:build option extrude
+haylen.animation2d function builder:build option extrude default 1
+haylen.animation2d function builder:build option extrude type integer
+haylen.animation2d function builder:build option filter
+haylen.animation2d function builder:build option maxSize
+haylen.animation2d function builder:build option maxSize default 4096
+haylen.animation2d function builder:build option maxSize type integer
+haylen.animation2d function builder:build option mipmaps
+haylen.animation2d function builder:build option outlineCorners
+haylen.animation2d function builder:build option outlineCorners default 0
+haylen.animation2d function builder:build option outlineCorners type integer
+haylen.animation2d function builder:build option padding
+haylen.animation2d function builder:build option padding default 2
+haylen.animation2d function builder:build option padding type integer
+haylen.animation2d function builder:build option trim
+haylen.animation2d function builder:build option trim default true
+haylen.animation2d function builder:build option trim type boolean
+haylen.animation2d function builder:build option wrap
+haylen.animation2d function builder:buildAsync
+haylen.animation2d function builder:buildAsync argument 1 options
+haylen.animation2d function builder:buildAsync option cancel
+haylen.animation2d function builder:buildAsync option cancel type Cancellation
+haylen.animation2d function builder:buildAsync option owner
+haylen.animation2d function builder:buildAsync option owner type table
+haylen.animation2d function builder:buildAsync option owner type userdata
+haylen.animation2d function chain:angle
+haylen.animation2d function chain:angle argument 1 segment
+haylen.animation2d function chain:angle argument 1 segment required
+haylen.animation2d function chain:follow
+haylen.animation2d function chain:follow argument 1 x
+haylen.animation2d function chain:follow argument 1 x required
+haylen.animation2d function chain:follow argument 2 y
+haylen.animation2d function chain:follow argument 2 y required
+haylen.animation2d function chain:point
+haylen.animation2d function chain:point argument 1 index
+haylen.animation2d function chain:point argument 1 index required
+haylen.animation2d function chain:reach
+haylen.animation2d function chain:reach argument 1 x
+haylen.animation2d function chain:reach argument 1 x required
+haylen.animation2d function chain:reach argument 2 y
+haylen.animation2d function chain:reach argument 2 y required
+haylen.animation2d function chain:reach argument 3 options
+haylen.animation2d function chain:reach option iterations
+haylen.animation2d function chain:reach option iterations default 10
+haylen.animation2d function chain:reach option iterations type integer
+haylen.animation2d function chain:reach option pole
+haylen.animation2d function chain:reach option pole type vector
+haylen.animation2d function chain:reach option tolerance
+haylen.animation2d function chain:reach option tolerance default 0.01
+haylen.animation2d function chain:reach option tolerance type number
+haylen.animation2d function chain:setPoint
+haylen.animation2d function chain:setPoint argument 1 index
+haylen.animation2d function chain:setPoint argument 1 index required
+haylen.animation2d function chain:setPoint argument 2 x
+haylen.animation2d function chain:setPoint argument 2 x required
+haylen.animation2d function chain:setPoint argument 3 y
+haylen.animation2d function chain:setPoint argument 3 y required
+haylen.animation2d function chain:straighten
+haylen.animation2d function chain:straighten argument 1 angle
+haylen.animation2d function chain:straighten argument 1 angle required
+haylen.animation2d function chain:writePoints
+haylen.animation2d function chain:writePoints argument 1 buffer
+haylen.animation2d function chain:writePoints argument 1 buffer required
+haylen.animation2d function chain:writePoints argument 2 first
+haylen.animation2d function chain:writePoints argument 2 first required
+haylen.animation2d function mask:weight
+haylen.animation2d function mask:weight argument 1 bone
+haylen.animation2d function mask:weight argument 1 bone required
+haylen.animation2d function modifier:reset
+haylen.animation2d function player:follow
+haylen.animation2d function player:follow argument 1 share
+haylen.animation2d function player:follow argument 1 share required
+haylen.animation2d function player:on
+haylen.animation2d function player:on argument 1 event
+haylen.animation2d function player:on argument 1 event required
+haylen.animation2d function player:on argument 2 listener
+haylen.animation2d function player:on argument 2 listener required
+haylen.animation2d function player:on argument 3 options
+haylen.animation2d function player:sample
+haylen.animation2d function player:sample argument 1 pose
+haylen.animation2d function player:sample argument 1 pose required
+haylen.animation2d function player:sample argument 2 weight
+haylen.animation2d function player:sample argument 2 weight required
+haylen.animation2d function player:sample argument 3 mask
+haylen.animation2d function player:sample argument 3 mask required
+haylen.animation2d function player:sampleAdditive
+haylen.animation2d function player:sampleAdditive argument 1 pose
+haylen.animation2d function player:sampleAdditive argument 1 pose required
+haylen.animation2d function player:sampleAdditive argument 2 weight
+haylen.animation2d function player:sampleAdditive argument 2 weight required
+haylen.animation2d function player:sampleAdditive argument 3 mask
+haylen.animation2d function player:sampleAdditive argument 3 mask required
+haylen.animation2d function player:update
+haylen.animation2d function player:update argument 1 dt
+haylen.animation2d function player:update argument 1 dt required
+haylen.animation2d function pose:bone
+haylen.animation2d function pose:bone argument 1 name
+haylen.animation2d function pose:bone argument 1 name required
+haylen.animation2d function pose:boneLength
+haylen.animation2d function pose:boneLength argument 1 bone
+haylen.animation2d function pose:boneLength argument 1 bone required
+haylen.animation2d function pose:bounds
+haylen.animation2d function pose:channel
+haylen.animation2d function pose:channel argument 1 track
+haylen.animation2d function pose:channel argument 1 track required
+haylen.animation2d function pose:channel argument 2 target
+haylen.animation2d function pose:channel argument 2 target required
+haylen.animation2d function pose:clearIkTarget
+haylen.animation2d function pose:clearIkTarget argument 1 constraint
+haylen.animation2d function pose:clearIkTarget argument 1 constraint required
+haylen.animation2d function pose:computeWorldTransforms
+haylen.animation2d function pose:draw
+haylen.animation2d function pose:draw argument 1 order
+haylen.animation2d function pose:draw argument 1 order required
+haylen.animation2d function pose:findBone
+haylen.animation2d function pose:findBone argument 1 name
+haylen.animation2d function pose:findBone argument 1 name required
+haylen.animation2d function pose:modelTransform
+haylen.animation2d function pose:modelTransform argument 1 bone
+haylen.animation2d function pose:modelTransform argument 1 bone required
+haylen.animation2d function pose:point
+haylen.animation2d function pose:point argument 1 slot
+haylen.animation2d function pose:point argument 1 slot required
+haylen.animation2d function pose:rotateModel
+haylen.animation2d function pose:rotateModel argument 1 bone
+haylen.animation2d function pose:rotateModel argument 1 bone required
+haylen.animation2d function pose:rotateModel argument 2 radians
+haylen.animation2d function pose:rotateModel argument 2 radians required
+haylen.animation2d function pose:setAttachment
+haylen.animation2d function pose:setAttachment argument 1 slot
+haylen.animation2d function pose:setAttachment argument 1 slot required
+haylen.animation2d function pose:setAttachment argument 2 name
+haylen.animation2d function pose:setAttachment argument 2 name required
+haylen.animation2d function pose:setChannelRest
+haylen.animation2d function pose:setChannelRest argument 1 track
+haylen.animation2d function pose:setChannelRest argument 1 track required
+haylen.animation2d function pose:setChannelRest argument 2 target
+haylen.animation2d function pose:setChannelRest argument 2 target required
+haylen.animation2d function pose:setChannelRest argument 3 value
+haylen.animation2d function pose:setChannelRest argument 3 value required
+haylen.animation2d function pose:setIkMix
+haylen.animation2d function pose:setIkMix argument 1 constraint
+haylen.animation2d function pose:setIkMix argument 1 constraint required
+haylen.animation2d function pose:setIkMix argument 2 mix
+haylen.animation2d function pose:setIkMix argument 2 mix required
+haylen.animation2d function pose:setIkTarget
+haylen.animation2d function pose:setIkTarget argument 1 constraint
+haylen.animation2d function pose:setIkTarget argument 1 constraint required
+haylen.animation2d function pose:setIkTarget argument 2 x
+haylen.animation2d function pose:setIkTarget argument 2 x required
+haylen.animation2d function pose:setIkTarget argument 3 y
+haylen.animation2d function pose:setIkTarget argument 3 y required
+haylen.animation2d function pose:setModelTransform
+haylen.animation2d function pose:setModelTransform argument 1 bone
+haylen.animation2d function pose:setModelTransform argument 1 bone required
+haylen.animation2d function pose:setModelTransform argument 2 place
+haylen.animation2d function pose:setModelTransform argument 2 place required
+haylen.animation2d function pose:setRest
+haylen.animation2d function pose:setTransform
+haylen.animation2d function pose:setTransform argument 1 bone
+haylen.animation2d function pose:setTransform argument 1 bone required
+haylen.animation2d function pose:setTransform argument 2 place
+haylen.animation2d function pose:setTransform argument 2 place required
+haylen.animation2d function pose:transform
+haylen.animation2d function pose:transform argument 1 bone
+haylen.animation2d function pose:transform argument 1 bone required
+haylen.animation2d function skeleton:duration
+haylen.animation2d function skeleton:duration argument 1 clip
+haylen.animation2d function skeleton:duration argument 1 clip required
+haylen.animation2d module
+haylen.animation2d module field boxes
+haylen.animation2d module field events
+haylen.animation2d module field frames
+haylen.animation2d module field frames[].data
+haylen.animation2d module field frames[].duration
+haylen.animation2d module field frames[].frame
+haylen.animation2d module field frames[].rotated
+haylen.animation2d module field frames[].sourceSize
+haylen.animation2d module field frames[].spriteSourceSize
+haylen.animation2d module field meta.frameTags
+haylen.animation2d module field meta.image
+haylen.animation2d module field meta.slices
+haylen.animation2d module field pivot
+haylen.animation2d module field points
+haylen.animation2d module field ticks
+haylen.animation2d module key atlas
+haylen.animation2d module key bones
+haylen.animation2d module key clips
+haylen.animation2d module key ik
+haylen.animation2d module key skins
+haylen.animation2d module key slots
+haylen.animation2d module key transform

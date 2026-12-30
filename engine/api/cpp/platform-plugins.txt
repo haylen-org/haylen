@@ -1,0 +1,11 @@
+haylen::platform::NativePlugin class
+haylen::platform::NativePlugin::id field std::string
+haylen::platform::NativePlugin::native field bool
+haylen::platform::NativePlugin::native field bool default false
+haylen::platform::NativePlugin::parameters field core::Json
+haylen::platform::NativePlugin::parameters field core::Json default core :: Json :: object ( )
+haylen::platform::NativePlugin::read(const io::Package &, std::string_view, const core::AppConfig::Plugin &) -> NativePlugin static
+haylen::platform::NativePlugin::readAll(const io::Package &, const std::map<std::string, core::AppConfig::Plugin> &) -> std::vector<NativePlugin> static
+haylen::platform::NativePlugin::settings field core::Json
+haylen::platform::NativePlugin::settings field core::Json default core :: Json :: object ( )
+haylen::platform::NativePlugin::version field std::string

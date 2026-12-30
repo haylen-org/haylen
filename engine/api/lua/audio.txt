@@ -1,0 +1,984 @@
+haylen.audio Analyzer
+haylen.audio Analyzer property attached
+haylen.audio Analyzer property attached default false
+haylen.audio Analyzer property attached type boolean
+haylen.audio Analyzer property binWidth
+haylen.audio Analyzer property binWidth default 0
+haylen.audio Analyzer property binWidth type number
+haylen.audio Analyzer property bins
+haylen.audio Analyzer property bins default 1024
+haylen.audio Analyzer property bins type integer
+haylen.audio Analyzer property maxDecibels
+haylen.audio Analyzer property maxDecibels default -30
+haylen.audio Analyzer property maxDecibels type number
+haylen.audio Analyzer property minDecibels
+haylen.audio Analyzer property minDecibels default -100
+haylen.audio Analyzer property minDecibels type number
+haylen.audio Analyzer property sampleRate
+haylen.audio Analyzer property sampleRate default 0
+haylen.audio Analyzer property sampleRate type integer
+haylen.audio Analyzer property size
+haylen.audio Analyzer property size default 2048
+haylen.audio Analyzer property size type integer
+haylen.audio Analyzer property smoothing
+haylen.audio Analyzer property smoothing default 0.8
+haylen.audio Analyzer property smoothing type number
+haylen.audio Analyzer property tail
+haylen.audio Analyzer property tail default 0
+haylen.audio Analyzer property tail type number
+haylen.audio AudioCapture
+haylen.audio AudioCapture property channels
+haylen.audio AudioCapture property channels type integer
+haylen.audio AudioCapture property closed
+haylen.audio AudioCapture property closed type boolean
+haylen.audio AudioCapture property failure
+haylen.audio AudioCapture property failure type nil
+haylen.audio AudioCapture property failure type table
+haylen.audio AudioCapture property sampleRate
+haylen.audio AudioCapture property sampleRate type integer
+haylen.audio AudioCapture property stream
+haylen.audio AudioCapture property stream type AudioStream
+haylen.audio AudioStream
+haylen.audio AudioStream property buffered
+haylen.audio AudioStream property buffered type integer
+haylen.audio AudioStream property capacity
+haylen.audio AudioStream property capacity type integer
+haylen.audio AudioStream property channels
+haylen.audio AudioStream property channels type integer
+haylen.audio AudioStream property sampleRate
+haylen.audio AudioStream property sampleRate type integer
+haylen.audio AudioStream property underruns
+haylen.audio AudioStream property underruns type integer
+haylen.audio AudioTap
+haylen.audio AudioTap property available
+haylen.audio AudioTap property available type integer
+haylen.audio AudioTap property channels
+haylen.audio AudioTap property channels type integer
+haylen.audio AudioTap property closed
+haylen.audio AudioTap property closed type boolean
+haylen.audio AudioTap property dropped
+haylen.audio AudioTap property dropped type integer
+haylen.audio AudioTap property sampleRate
+haylen.audio AudioTap property sampleRate type integer
+haylen.audio AudioZone
+haylen.audio AudioZone member active
+haylen.audio AudioZone member active type boolean
+haylen.audio AudioZone member bus
+haylen.audio AudioZone member bus type string
+haylen.audio AudioZone member center
+haylen.audio AudioZone member center type Vec2
+haylen.audio AudioZone member center type Vec3
+haylen.audio AudioZone member reverbBus
+haylen.audio AudioZone member reverbBus type string
+haylen.audio AudioZone member shape
+haylen.audio AudioZone member shape type string
+haylen.audio AudioZone member zone:remove()
+haylen.audio AudioZone member zone:set(options)
+haylen.audio Bitcrusher
+haylen.audio Bitcrusher property attached
+haylen.audio Bitcrusher property attached default false
+haylen.audio Bitcrusher property attached type boolean
+haylen.audio Bitcrusher property bits
+haylen.audio Bitcrusher property bits default 8
+haylen.audio Bitcrusher property bits type number
+haylen.audio Bitcrusher property downsample
+haylen.audio Bitcrusher property downsample default 4
+haylen.audio Bitcrusher property downsample type number
+haylen.audio Bitcrusher property dry
+haylen.audio Bitcrusher property dry default 0
+haylen.audio Bitcrusher property dry type number
+haylen.audio Bitcrusher property tail
+haylen.audio Bitcrusher property tail default 0
+haylen.audio Bitcrusher property tail type number
+haylen.audio Bitcrusher property wet
+haylen.audio Bitcrusher property wet default 1
+haylen.audio Bitcrusher property wet type number
+haylen.audio Chorus
+haylen.audio Chorus property attached
+haylen.audio Chorus property attached default false
+haylen.audio Chorus property attached type boolean
+haylen.audio Chorus property delay
+haylen.audio Chorus property delay default 0.02
+haylen.audio Chorus property delay type number
+haylen.audio Chorus property depth
+haylen.audio Chorus property depth default 0.003
+haylen.audio Chorus property depth type number
+haylen.audio Chorus property dry
+haylen.audio Chorus property dry default 1
+haylen.audio Chorus property dry type number
+haylen.audio Chorus property rate
+haylen.audio Chorus property rate default 0.8
+haylen.audio Chorus property rate type number
+haylen.audio Chorus property tail
+haylen.audio Chorus property tail default delay + depth
+haylen.audio Chorus property tail type number
+haylen.audio Chorus property wet
+haylen.audio Chorus property wet default 0.5
+haylen.audio Chorus property wet type number
+haylen.audio Compressor
+haylen.audio Compressor property attached
+haylen.audio Compressor property attached default false
+haylen.audio Compressor property attached type boolean
+haylen.audio Compressor property attack
+haylen.audio Compressor property attack default 0.01
+haylen.audio Compressor property attack type number
+haylen.audio Compressor property knee
+haylen.audio Compressor property knee default 6
+haylen.audio Compressor property knee type number
+haylen.audio Compressor property makeup
+haylen.audio Compressor property makeup default 0
+haylen.audio Compressor property makeup type number
+haylen.audio Compressor property ratio
+haylen.audio Compressor property ratio default 4
+haylen.audio Compressor property ratio type number
+haylen.audio Compressor property reduction
+haylen.audio Compressor property reduction default 0
+haylen.audio Compressor property reduction type number
+haylen.audio Compressor property release
+haylen.audio Compressor property release default 0.15
+haylen.audio Compressor property release type number
+haylen.audio Compressor property tail
+haylen.audio Compressor property tail default 0
+haylen.audio Compressor property tail type number
+haylen.audio Compressor property threshold
+haylen.audio Compressor property threshold default -24
+haylen.audio Compressor property threshold type number
+haylen.audio Cones
+haylen.audio Cones key innerAngle
+haylen.audio Cones key innerAngle default 2 * math.pi
+haylen.audio Cones key innerAngle type number
+haylen.audio Cones key outerAngle
+haylen.audio Cones key outerAngle default 2 * math.pi
+haylen.audio Cones key outerAngle type number
+haylen.audio Cones key outerGain
+haylen.audio Cones key outerGain default 0
+haylen.audio Cones key outerGain type number
+haylen.audio Cones key outerHighGain
+haylen.audio Cones key outerHighGain default 1
+haylen.audio Cones key outerHighGain type number
+haylen.audio Delay
+haylen.audio Delay property attached
+haylen.audio Delay property attached default false
+haylen.audio Delay property attached type boolean
+haylen.audio Delay property dry
+haylen.audio Delay property dry default 1
+haylen.audio Delay property dry type number
+haylen.audio Delay property feedback
+haylen.audio Delay property feedback default 0.4
+haylen.audio Delay property feedback type number
+haylen.audio Delay property maxTime
+haylen.audio Delay property maxTime default 1
+haylen.audio Delay property maxTime type number
+haylen.audio Delay property tail
+haylen.audio Delay property tail type number
+haylen.audio Delay property time
+haylen.audio Delay property time default 0.25
+haylen.audio Delay property time type number
+haylen.audio Delay property wet
+haylen.audio Delay property wet default 0.5
+haylen.audio Delay property wet type number
+haylen.audio Distortion
+haylen.audio Distortion property attached
+haylen.audio Distortion property attached default false
+haylen.audio Distortion property attached type boolean
+haylen.audio Distortion property drive
+haylen.audio Distortion property drive default 12
+haylen.audio Distortion property drive type number
+haylen.audio Distortion property dry
+haylen.audio Distortion property dry default 0
+haylen.audio Distortion property dry type number
+haylen.audio Distortion property shape
+haylen.audio Distortion property shape default 'soft'
+haylen.audio Distortion property shape type string
+haylen.audio Distortion property tail
+haylen.audio Distortion property tail default 0
+haylen.audio Distortion property tail type number
+haylen.audio Distortion property wet
+haylen.audio Distortion property wet default 1
+haylen.audio Distortion property wet type number
+haylen.audio EarlyReflections
+haylen.audio EarlyReflections property attached
+haylen.audio EarlyReflections property attached default false
+haylen.audio EarlyReflections property attached type boolean
+haylen.audio EarlyReflections property damping
+haylen.audio EarlyReflections property damping default 0.3
+haylen.audio EarlyReflections property damping type number
+haylen.audio EarlyReflections property dry
+haylen.audio EarlyReflections property dry default 1
+haylen.audio EarlyReflections property dry type number
+haylen.audio EarlyReflections property roomSize
+haylen.audio EarlyReflections property roomSize default 10
+haylen.audio EarlyReflections property roomSize type number
+haylen.audio EarlyReflections property tail
+haylen.audio EarlyReflections property tail type number
+haylen.audio EarlyReflections property wet
+haylen.audio EarlyReflections property wet default 0.4
+haylen.audio EarlyReflections property wet type number
+haylen.audio Falloffs
+haylen.audio Falloffs key maxDistance
+haylen.audio Falloffs key maxDistance type number
+haylen.audio Falloffs key minDistance
+haylen.audio Falloffs key minDistance type number
+haylen.audio Falloffs key model
+haylen.audio Falloffs key model type string
+haylen.audio Falloffs key rolloff
+haylen.audio Falloffs key rolloff type number
+haylen.audio FilterEffect
+haylen.audio FilterEffect property attached
+haylen.audio FilterEffect property attached default false
+haylen.audio FilterEffect property attached type boolean
+haylen.audio FilterEffect property cutoff
+haylen.audio FilterEffect property cutoff default 1000
+haylen.audio FilterEffect property cutoff type number
+haylen.audio FilterEffect property gain
+haylen.audio FilterEffect property gain default 0
+haylen.audio FilterEffect property gain type number
+haylen.audio FilterEffect property kind
+haylen.audio FilterEffect property kind type string
+haylen.audio FilterEffect property q
+haylen.audio FilterEffect property q default 0.7071
+haylen.audio FilterEffect property q type number
+haylen.audio FilterEffect property tail
+haylen.audio FilterEffect property tail default 0
+haylen.audio FilterEffect property tail type number
+haylen.audio Flanger
+haylen.audio Flanger property attached
+haylen.audio Flanger property attached default false
+haylen.audio Flanger property attached type boolean
+haylen.audio Flanger property delay
+haylen.audio Flanger property delay default 0.002
+haylen.audio Flanger property delay type number
+haylen.audio Flanger property depth
+haylen.audio Flanger property depth default 0.002
+haylen.audio Flanger property depth type number
+haylen.audio Flanger property dry
+haylen.audio Flanger property dry default 0.7
+haylen.audio Flanger property dry type number
+haylen.audio Flanger property feedback
+haylen.audio Flanger property feedback default 0.5
+haylen.audio Flanger property feedback type number
+haylen.audio Flanger property rate
+haylen.audio Flanger property rate default 0.25
+haylen.audio Flanger property rate type number
+haylen.audio Flanger property tail
+haylen.audio Flanger property tail type number
+haylen.audio Flanger property wet
+haylen.audio Flanger property wet default 0.7
+haylen.audio Flanger property wet type number
+haylen.audio Gain
+haylen.audio Gain property attached
+haylen.audio Gain property attached default false
+haylen.audio Gain property attached type boolean
+haylen.audio Gain property pan
+haylen.audio Gain property pan default 0
+haylen.audio Gain property pan type number
+haylen.audio Gain property tail
+haylen.audio Gain property tail default 0
+haylen.audio Gain property tail type number
+haylen.audio Gain property volume
+haylen.audio Gain property volume default 1
+haylen.audio Gain property volume type number
+haylen.audio HrtfSet
+haylen.audio HrtfSet property length
+haylen.audio HrtfSet property length type integer
+haylen.audio HrtfSet property responseCount
+haylen.audio HrtfSet property responseCount type integer
+haylen.audio HrtfSet property sampleRate
+haylen.audio HrtfSet property sampleRate type integer
+haylen.audio Limiter
+haylen.audio Limiter property attached
+haylen.audio Limiter property attached default false
+haylen.audio Limiter property attached type boolean
+haylen.audio Limiter property reduction
+haylen.audio Limiter property reduction default 0
+haylen.audio Limiter property reduction type number
+haylen.audio Limiter property release
+haylen.audio Limiter property release default 0.1
+haylen.audio Limiter property release type number
+haylen.audio Limiter property tail
+haylen.audio Limiter property tail default 0
+haylen.audio Limiter property tail type number
+haylen.audio Limiter property threshold
+haylen.audio Limiter property threshold default -1
+haylen.audio Limiter property threshold type number
+haylen.audio PitchShift
+haylen.audio PitchShift property attached
+haylen.audio PitchShift property attached default false
+haylen.audio PitchShift property attached type boolean
+haylen.audio PitchShift property dry
+haylen.audio PitchShift property dry default 0
+haylen.audio PitchShift property dry type number
+haylen.audio PitchShift property semitones
+haylen.audio PitchShift property semitones default 0
+haylen.audio PitchShift property semitones type number
+haylen.audio PitchShift property tail
+haylen.audio PitchShift property tail default window
+haylen.audio PitchShift property tail type number
+haylen.audio PitchShift property wet
+haylen.audio PitchShift property wet default 1
+haylen.audio PitchShift property wet type number
+haylen.audio PitchShift property window
+haylen.audio PitchShift property window default 0.05
+haylen.audio PitchShift property window type number
+haylen.audio Reverb
+haylen.audio Reverb property attached
+haylen.audio Reverb property attached default false
+haylen.audio Reverb property attached type boolean
+haylen.audio Reverb property damping
+haylen.audio Reverb property damping default 0.5
+haylen.audio Reverb property damping type number
+haylen.audio Reverb property dry
+haylen.audio Reverb property dry default 1
+haylen.audio Reverb property dry type number
+haylen.audio Reverb property size
+haylen.audio Reverb property size default 0.5
+haylen.audio Reverb property size type number
+haylen.audio Reverb property tail
+haylen.audio Reverb property tail type number
+haylen.audio Reverb property wet
+haylen.audio Reverb property wet default 0.33
+haylen.audio Reverb property wet type number
+haylen.audio Reverb property width
+haylen.audio Reverb property width default 1
+haylen.audio Reverb property width type number
+haylen.audio Sound
+haylen.audio Sound property channels
+haylen.audio Sound property channels type integer
+haylen.audio Sound property duration
+haylen.audio Sound property duration type number
+haylen.audio Sound property frameCount
+haylen.audio Sound property frameCount type integer
+haylen.audio Sound property sampleRate
+haylen.audio Sound property sampleRate type integer
+haylen.audio Sound property seekable
+haylen.audio Sound property seekable type boolean
+haylen.audio Sound property streamed
+haylen.audio Sound property streamed type boolean
+haylen.audio Voice
+haylen.audio Voice key azimuth
+haylen.audio Voice key azimuth type number
+haylen.audio Voice key cone
+haylen.audio Voice key cone type table
+haylen.audio Voice key direction
+haylen.audio Voice key direction default (0, 0, -1)
+haylen.audio Voice key direction type Vec3
+haylen.audio Voice key distance
+haylen.audio Voice key distance type number
+haylen.audio Voice key elevation
+haylen.audio Voice key elevation type number
+haylen.audio Voice key falloff
+haylen.audio Voice key falloff type table
+haylen.audio Voice key gain
+haylen.audio Voice key gain type number
+haylen.audio Voice key highGain
+haylen.audio Voice key highGain type number
+haylen.audio Voice key left
+haylen.audio Voice key left type number
+haylen.audio Voice key pan
+haylen.audio Voice key pan type number
+haylen.audio Voice key pitch
+haylen.audio Voice key pitch type number
+haylen.audio Voice key position
+haylen.audio Voice key position type Vec2
+haylen.audio Voice key position type Vec3
+haylen.audio Voice key right
+haylen.audio Voice key right type number
+haylen.audio Voice key space
+haylen.audio Voice key space default position
+haylen.audio Voice key space type string
+haylen.audio Voice key spread
+haylen.audio Voice key spread type number
+haylen.audio Voice key velocity
+haylen.audio Voice key velocity type Vec3
+haylen.audio Voice property active
+haylen.audio Voice property active access read
+haylen.audio Voice property active type boolean
+haylen.audio Voice property bus
+haylen.audio Voice property bus access read and write
+haylen.audio Voice property bus type string
+haylen.audio Voice property effects
+haylen.audio Voice property effects access read
+haylen.audio Voice property effects type list
+haylen.audio Voice property emitter
+haylen.audio Voice property emitter access read and write
+haylen.audio Voice property emitter type table
+haylen.audio Voice property id
+haylen.audio Voice property id access read
+haylen.audio Voice property id type integer
+haylen.audio Voice property lowFrequencySend
+haylen.audio Voice property lowFrequencySend access read and write
+haylen.audio Voice property lowFrequencySend type number
+haylen.audio Voice property occlusion
+haylen.audio Voice property occlusion access read and write
+haylen.audio Voice property occlusion type table
+haylen.audio Voice property pan
+haylen.audio Voice property pan access read and write
+haylen.audio Voice property pan type number
+haylen.audio Voice property panningModel
+haylen.audio Voice property panningModel access read and write
+haylen.audio Voice property panningModel type string
+haylen.audio Voice property paused
+haylen.audio Voice property paused access read
+haylen.audio Voice property paused type boolean
+haylen.audio Voice property pitch
+haylen.audio Voice property pitch access read and write
+haylen.audio Voice property pitch type number
+haylen.audio Voice property position
+haylen.audio Voice property position access read and write
+haylen.audio Voice property position type Vec2
+haylen.audio Voice property position type Vec3
+haylen.audio Voice property processMode
+haylen.audio Voice property processMode access read
+haylen.audio Voice property processMode type string
+haylen.audio Voice property spatialMix
+haylen.audio Voice property spatialMix access read
+haylen.audio Voice property spatialMix type table
+haylen.audio Voice property time
+haylen.audio Voice property time access read and write
+haylen.audio Voice property time type number
+haylen.audio Voice property volume
+haylen.audio Voice property volume access read and write
+haylen.audio Voice property volume type number
+haylen.audio function analyzer:frequencies
+haylen.audio function analyzer:frequencies argument 1 buffer
+haylen.audio function analyzer:frequencies argument 1 buffer required
+haylen.audio function analyzer:waveform
+haylen.audio function analyzer:waveform argument 1 buffer
+haylen.audio function analyzer:waveform argument 1 buffer required
+haylen.audio function audio.addBus
+haylen.audio function audio.addBus argument 1 name
+haylen.audio function audio.addBus argument 1 name required
+haylen.audio function audio.addBus argument 2 options
+haylen.audio function audio.addBus option owner
+haylen.audio function audio.addBus option parent
+haylen.audio function audio.addBus option parent default 'master'
+haylen.audio function audio.addBusEffect
+haylen.audio function audio.addBusEffect argument 1 bus
+haylen.audio function audio.addBusEffect argument 1 bus required
+haylen.audio function audio.addBusEffect argument 2 effect
+haylen.audio function audio.addBusEffect argument 2 effect required
+haylen.audio function audio.addSessionRequest
+haylen.audio function audio.addSessionRequest argument 1 request
+haylen.audio function audio.addSessionRequest argument 1 request required
+haylen.audio function audio.addSessionRequest argument 2 options
+haylen.audio function audio.addSessionRequest field category
+haylen.audio function audio.addSessionRequest field category default 'ambient'
+haylen.audio function audio.addSessionRequest field category type string
+haylen.audio function audio.addSessionRequest field mixWithOthers
+haylen.audio function audio.addSessionRequest field mixWithOthers default false
+haylen.audio function audio.addSessionRequest field mixWithOthers type boolean
+haylen.audio function audio.addSessionRequest field record
+haylen.audio function audio.addSessionRequest field record default false
+haylen.audio function audio.addSessionRequest field record type boolean
+haylen.audio function audio.addSessionRequest field voice
+haylen.audio function audio.addSessionRequest field voice default false
+haylen.audio function audio.addSessionRequest field voice type boolean
+haylen.audio function audio.addSessionRequest field yield
+haylen.audio function audio.addSessionRequest field yield default 'none'
+haylen.audio function audio.addSessionRequest field yield type string
+haylen.audio function audio.addZone
+haylen.audio function audio.addZone argument 1 options
+haylen.audio function audio.addZone option blend
+haylen.audio function audio.addZone option blend default 0
+haylen.audio function audio.addZone option blend type number
+haylen.audio function audio.addZone option bus
+haylen.audio function audio.addZone option bus type string
+haylen.audio function audio.addZone option center
+haylen.audio function audio.addZone option center type Vec2
+haylen.audio function audio.addZone option center type Vec3
+haylen.audio function audio.addZone option halfExtents
+haylen.audio function audio.addZone option halfExtents default 1
+haylen.audio function audio.addZone option halfExtents type Vec2
+haylen.audio function audio.addZone option halfExtents type Vec3
+haylen.audio function audio.addZone option owner
+haylen.audio function audio.addZone option owner type table
+haylen.audio function audio.addZone option owner type userdata
+haylen.audio function audio.addZone option priority
+haylen.audio function audio.addZone option priority default 0
+haylen.audio function audio.addZone option priority type integer
+haylen.audio function audio.addZone option radius
+haylen.audio function audio.addZone option radius default 1
+haylen.audio function audio.addZone option radius type number
+haylen.audio function audio.addZone option reverbBus
+haylen.audio function audio.addZone option reverbBus type string
+haylen.audio function audio.addZone option rotation
+haylen.audio function audio.addZone option rotation type Quat
+haylen.audio function audio.addZone option send
+haylen.audio function audio.addZone option send default 1
+haylen.audio function audio.addZone option send type number
+haylen.audio function audio.addZone option shape
+haylen.audio function audio.addZone option shape default 'box'
+haylen.audio function audio.addZone option shape type string
+haylen.audio function audio.addZone option space
+haylen.audio function audio.addZone option space default center
+haylen.audio function audio.addZone option space default halfExtents
+haylen.audio function audio.addZone option space type string
+haylen.audio function audio.background
+haylen.audio function audio.busEffects
+haylen.audio function audio.busEffects argument 1 bus
+haylen.audio function audio.busEffects argument 1 bus required
+haylen.audio function audio.busMuted
+haylen.audio function audio.busMuted argument 1 bus
+haylen.audio function audio.busMuted argument 1 bus required
+haylen.audio function audio.busPanningModel
+haylen.audio function audio.busPanningModel argument 1 bus
+haylen.audio function audio.busPanningModel argument 1 bus required
+haylen.audio function audio.busProcessMode
+haylen.audio function audio.busProcessMode argument 1 bus
+haylen.audio function audio.busProcessMode argument 1 bus required
+haylen.audio function audio.busSession
+haylen.audio function audio.busSession argument 1 bus
+haylen.audio function audio.busSession argument 1 bus required
+haylen.audio function audio.busStats
+haylen.audio function audio.busStats field name
+haylen.audio function audio.busStats field name type string
+haylen.audio function audio.busStats field paused
+haylen.audio function audio.busStats field paused type integer
+haylen.audio function audio.busStats field playing
+haylen.audio function audio.busStats field playing type integer
+haylen.audio function audio.busStats field processing
+haylen.audio function audio.busStats field processing type boolean
+haylen.audio function audio.busStats field voices
+haylen.audio function audio.busStats field voices type integer
+haylen.audio function audio.busVolume
+haylen.audio function audio.busVolume argument 1 bus
+haylen.audio function audio.busVolume argument 1 bus required
+haylen.audio function audio.buses
+haylen.audio function audio.channelLayout
+haylen.audio function audio.channelLayout key kind
+haylen.audio function audio.channelLayout key kind type nil
+haylen.audio function audio.channelLayout key kind type string
+haylen.audio function audio.channelLayout key speakers
+haylen.audio function audio.channelLayout key speakers type list
+haylen.audio function audio.channels
+haylen.audio function audio.distanceGain
+haylen.audio function audio.distanceGain argument 1 distance
+haylen.audio function audio.distanceGain argument 1 distance required
+haylen.audio function audio.distanceGain argument 2 space
+haylen.audio function audio.distanceGain argument 2 space required
+haylen.audio function audio.emitters
+haylen.audio function audio.endInterruptionAsync
+haylen.audio function audio.endInterruptionAsync argument 1 options
+haylen.audio function audio.endInterruptionAsync option cancel
+haylen.audio function audio.endInterruptionAsync option cancel type Cancellation
+haylen.audio function audio.endInterruptionAsync option owner
+haylen.audio function audio.endInterruptionAsync option owner type table
+haylen.audio function audio.endInterruptionAsync option owner type userdata
+haylen.audio function audio.hasDevice
+haylen.audio function audio.headphones
+haylen.audio function audio.holdingPlays
+haylen.audio function audio.hrtfSet
+haylen.audio function audio.interrupted
+haylen.audio function audio.limit
+haylen.audio function audio.limit argument 1 sound
+haylen.audio function audio.limit argument 1 sound required
+haylen.audio function audio.listener
+haylen.audio function audio.music
+haylen.audio function audio.newEffect
+haylen.audio function audio.newEffect argument 1 kind
+haylen.audio function audio.newEffect argument 1 kind required
+haylen.audio function audio.newEffect argument 2 options
+haylen.audio function audio.newEffect kind 'allpass'
+haylen.audio function audio.newEffect kind 'allpass' type FilterEffect
+haylen.audio function audio.newEffect kind 'analyzer'
+haylen.audio function audio.newEffect kind 'analyzer' type Analyzer
+haylen.audio function audio.newEffect kind 'bandpass'
+haylen.audio function audio.newEffect kind 'bandpass' type FilterEffect
+haylen.audio function audio.newEffect kind 'bitcrusher'
+haylen.audio function audio.newEffect kind 'bitcrusher' type Bitcrusher
+haylen.audio function audio.newEffect kind 'chorus'
+haylen.audio function audio.newEffect kind 'chorus' type Chorus
+haylen.audio function audio.newEffect kind 'compressor'
+haylen.audio function audio.newEffect kind 'compressor' type Compressor
+haylen.audio function audio.newEffect kind 'delay'
+haylen.audio function audio.newEffect kind 'delay' type Delay
+haylen.audio function audio.newEffect kind 'distortion'
+haylen.audio function audio.newEffect kind 'distortion' type Distortion
+haylen.audio function audio.newEffect kind 'earlyReflections'
+haylen.audio function audio.newEffect kind 'earlyReflections' type EarlyReflections
+haylen.audio function audio.newEffect kind 'flanger'
+haylen.audio function audio.newEffect kind 'flanger' type Flanger
+haylen.audio function audio.newEffect kind 'gain'
+haylen.audio function audio.newEffect kind 'gain' type Gain
+haylen.audio function audio.newEffect kind 'highShelf'
+haylen.audio function audio.newEffect kind 'highShelf' type FilterEffect
+haylen.audio function audio.newEffect kind 'highpass'
+haylen.audio function audio.newEffect kind 'highpass' type FilterEffect
+haylen.audio function audio.newEffect kind 'limiter'
+haylen.audio function audio.newEffect kind 'limiter' type Limiter
+haylen.audio function audio.newEffect kind 'lowShelf'
+haylen.audio function audio.newEffect kind 'lowShelf' type FilterEffect
+haylen.audio function audio.newEffect kind 'lowpass'
+haylen.audio function audio.newEffect kind 'lowpass' type FilterEffect
+haylen.audio function audio.newEffect kind 'notch'
+haylen.audio function audio.newEffect kind 'notch' type FilterEffect
+haylen.audio function audio.newEffect kind 'peak'
+haylen.audio function audio.newEffect kind 'peak' type FilterEffect
+haylen.audio function audio.newEffect kind 'pitchShift'
+haylen.audio function audio.newEffect kind 'pitchShift' type PitchShift
+haylen.audio function audio.newEffect kind 'reverb'
+haylen.audio function audio.newEffect kind 'reverb' type Reverb
+haylen.audio function audio.newEffects
+haylen.audio function audio.newEffects argument 1 list
+haylen.audio function audio.newEffects argument 1 list required
+haylen.audio function audio.newHrtfSet
+haylen.audio function audio.newHrtfSet argument 1 options
+haylen.audio function audio.newHrtfSet key responses
+haylen.audio function audio.newHrtfSet key responses type list
+haylen.audio function audio.newHrtfSet key sampleRate
+haylen.audio function audio.newHrtfSet key sampleRate type integer
+haylen.audio function audio.newSound
+haylen.audio function audio.newSound argument 1 bytes
+haylen.audio function audio.newSound argument 1 bytes required
+haylen.audio function audio.newSound argument 2 options
+haylen.audio function audio.newSound option channels
+haylen.audio function audio.newSound option channels type integer
+haylen.audio function audio.newSound option format
+haylen.audio function audio.newSound option format type string
+haylen.audio function audio.newSound option sampleRate
+haylen.audio function audio.newSound option sampleRate type integer
+haylen.audio function audio.newSound option stream
+haylen.audio function audio.newSound option stream default false
+haylen.audio function audio.newSound option stream type boolean
+haylen.audio function audio.newStream
+haylen.audio function audio.newStream argument 1 options
+haylen.audio function audio.newStream option capacity
+haylen.audio function audio.newStream option capacity type integer
+haylen.audio function audio.newStream option channels
+haylen.audio function audio.newStream option channels default 1
+haylen.audio function audio.newStream option channels type integer
+haylen.audio function audio.newStream option sampleRate
+haylen.audio function audio.newStream option sampleRate default 48000
+haylen.audio function audio.newStream option sampleRate type integer
+haylen.audio function audio.openInput
+haylen.audio function audio.openInput argument 1 options
+haylen.audio function audio.openInput key channels
+haylen.audio function audio.openInput key channels default 0
+haylen.audio function audio.openInput key channels type integer
+haylen.audio function audio.openInput key owner
+haylen.audio function audio.openInput key owner type table
+haylen.audio function audio.openInput key owner type userdata
+haylen.audio function audio.openInput key processing
+haylen.audio function audio.openInput key processing default 'none'
+haylen.audio function audio.openInput key processing type string
+haylen.audio function audio.openInput key sampleRate
+haylen.audio function audio.openInput key sampleRate default 0
+haylen.audio function audio.openInput key sampleRate type integer
+haylen.audio function audio.openInput key seconds
+haylen.audio function audio.openInput key seconds default 1
+haylen.audio function audio.openInput key seconds type number
+haylen.audio function audio.openSoundAsync
+haylen.audio function audio.openSoundAsync argument 1 address
+haylen.audio function audio.openSoundAsync argument 1 address required
+haylen.audio function audio.openSoundAsync argument 2 options
+haylen.audio function audio.openSoundAsync option cacheSize
+haylen.audio function audio.openSoundAsync option cacheSize default 33554432
+haylen.audio function audio.openSoundAsync option cacheSize type integer
+haylen.audio function audio.openSoundAsync option cancel
+haylen.audio function audio.openSoundAsync option cancel type Cancellation
+haylen.audio function audio.openSoundAsync option owner
+haylen.audio function audio.openSoundAsync option owner type table
+haylen.audio function audio.openSoundAsync option owner type userdata
+haylen.audio function audio.openSoundAsync option readAhead
+haylen.audio function audio.openSoundAsync option readAhead default 10
+haylen.audio function audio.openSoundAsync option readAhead type number
+haylen.audio function audio.openSoundAsync option timeout
+haylen.audio function audio.openSoundAsync option timeout default 30
+haylen.audio function audio.openSoundAsync option timeout type number
+haylen.audio function audio.openTap
+haylen.audio function audio.openTap argument 1 options
+haylen.audio function audio.openTap option owner
+haylen.audio function audio.openTap option seconds
+haylen.audio function audio.openTap option seconds default 1
+haylen.audio function audio.outputAvailable
+haylen.audio function audio.outputLatency
+haylen.audio function audio.outputMuted
+haylen.audio function audio.outputOpening
+haylen.audio function audio.outputState
+haylen.audio function audio.outputState state 'locked'
+haylen.audio function audio.outputState state 'running'
+haylen.audio function audio.outputState state 'suspended'
+haylen.audio function audio.outputState state 'unavailable'
+haylen.audio function audio.pauseAll
+haylen.audio function audio.play
+haylen.audio function audio.play argument 1 sound
+haylen.audio function audio.play argument 1 sound required
+haylen.audio function audio.play argument 2 options
+haylen.audio function audio.play option bus
+haylen.audio function audio.play option bus default 'sfx'
+haylen.audio function audio.play option bus type string
+haylen.audio function audio.play option cone
+haylen.audio function audio.play option cone type table
+haylen.audio function audio.play option direction
+haylen.audio function audio.play option direction default (0, 0, -1)
+haylen.audio function audio.play option direction type Vec3
+haylen.audio function audio.play option effects
+haylen.audio function audio.play option effects type list
+haylen.audio function audio.play option fadeIn
+haylen.audio function audio.play option fadeIn default 0
+haylen.audio function audio.play option fadeIn type number
+haylen.audio function audio.play option falloff
+haylen.audio function audio.play option falloff type table
+haylen.audio function audio.play option loop
+haylen.audio function audio.play option loop default false
+haylen.audio function audio.play option loop type boolean
+haylen.audio function audio.play option loopEnd
+haylen.audio function audio.play option loopEnd default 0
+haylen.audio function audio.play option loopEnd type number
+haylen.audio function audio.play option loopStart
+haylen.audio function audio.play option loopStart default 0
+haylen.audio function audio.play option loopStart type number
+haylen.audio function audio.play option lowFrequencySend
+haylen.audio function audio.play option lowFrequencySend default 0
+haylen.audio function audio.play option lowFrequencySend type number
+haylen.audio function audio.play option pan
+haylen.audio function audio.play option pan default 0
+haylen.audio function audio.play option pan type number
+haylen.audio function audio.play option panningModel
+haylen.audio function audio.play option panningModel default 'inherit'
+haylen.audio function audio.play option panningModel type string
+haylen.audio function audio.play option pitch
+haylen.audio function audio.play option pitch default 1
+haylen.audio function audio.play option pitch type number
+haylen.audio function audio.play option pitchVariation
+haylen.audio function audio.play option pitchVariation default 0
+haylen.audio function audio.play option pitchVariation type number
+haylen.audio function audio.play option position
+haylen.audio function audio.play option position type Vec2
+haylen.audio function audio.play option position type Vec3
+haylen.audio function audio.play option priority
+haylen.audio function audio.play option priority default 128
+haylen.audio function audio.play option priority type integer
+haylen.audio function audio.play option processMode
+haylen.audio function audio.play option processMode default 'inherit'
+haylen.audio function audio.play option processMode type string
+haylen.audio function audio.play option startAt
+haylen.audio function audio.play option startAt default 0
+haylen.audio function audio.play option startAt type number
+haylen.audio function audio.play option velocity
+haylen.audio function audio.play option velocity type Vec3
+haylen.audio function audio.play option volume
+haylen.audio function audio.play option volume default 1
+haylen.audio function audio.play option volume type number
+haylen.audio function audio.play option x
+haylen.audio function audio.play option x type number
+haylen.audio function audio.play option y
+haylen.audio function audio.play option y type number
+haylen.audio function audio.playMusic
+haylen.audio function audio.playMusic argument 1 sound
+haylen.audio function audio.playMusic argument 1 sound required
+haylen.audio function audio.playMusic argument 2 options
+haylen.audio function audio.playMusic option bus
+haylen.audio function audio.playMusic option bus default 'music'
+haylen.audio function audio.playMusic option bus type string
+haylen.audio function audio.playMusic option fade
+haylen.audio function audio.playMusic option fade default 1
+haylen.audio function audio.playMusic option fade type number
+haylen.audio function audio.playMusic option loop
+haylen.audio function audio.playMusic option loop default true
+haylen.audio function audio.playMusic option loop type boolean
+haylen.audio function audio.playMusic option loopEnd
+haylen.audio function audio.playMusic option loopEnd default 0
+haylen.audio function audio.playMusic option loopEnd type number
+haylen.audio function audio.playMusic option loopStart
+haylen.audio function audio.playMusic option loopStart default 0
+haylen.audio function audio.playMusic option loopStart type number
+haylen.audio function audio.playMusic option startAt
+haylen.audio function audio.playMusic option startAt default 0
+haylen.audio function audio.playMusic option startAt type number
+haylen.audio function audio.playMusic option volume
+haylen.audio function audio.playMusic option volume default 1
+haylen.audio function audio.playMusic option volume type number
+haylen.audio function audio.removeBus
+haylen.audio function audio.removeBus argument 1 name
+haylen.audio function audio.removeBus argument 1 name required
+haylen.audio function audio.removeBusEffect
+haylen.audio function audio.removeBusEffect argument 1 bus
+haylen.audio function audio.removeBusEffect argument 1 bus required
+haylen.audio function audio.removeBusEffect argument 2 effect
+haylen.audio function audio.removeBusEffect argument 2 effect required
+haylen.audio function audio.restartOutput
+haylen.audio function audio.resumeAll
+haylen.audio function audio.sampleRate
+haylen.audio function audio.seedVariation
+haylen.audio function audio.seedVariation argument 1 seed
+haylen.audio function audio.seedVariation argument 1 seed required
+haylen.audio function audio.session
+haylen.audio function audio.setBackground
+haylen.audio function audio.setBackground argument 1 enabled
+haylen.audio function audio.setBackground argument 1 enabled required
+haylen.audio function audio.setBusMuted
+haylen.audio function audio.setBusMuted argument 1 bus
+haylen.audio function audio.setBusMuted argument 1 bus required
+haylen.audio function audio.setBusMuted argument 2 muted
+haylen.audio function audio.setBusMuted argument 2 muted required
+haylen.audio function audio.setBusPanningModel
+haylen.audio function audio.setBusPanningModel argument 1 bus
+haylen.audio function audio.setBusPanningModel argument 1 bus required
+haylen.audio function audio.setBusPanningModel argument 2 model
+haylen.audio function audio.setBusPanningModel argument 2 model required
+haylen.audio function audio.setBusProcessMode
+haylen.audio function audio.setBusProcessMode argument 1 bus
+haylen.audio function audio.setBusProcessMode argument 1 bus required
+haylen.audio function audio.setBusProcessMode argument 2 mode
+haylen.audio function audio.setBusProcessMode argument 2 mode required
+haylen.audio function audio.setBusSession
+haylen.audio function audio.setBusSession argument 1 bus
+haylen.audio function audio.setBusSession argument 1 bus required
+haylen.audio function audio.setBusSession argument 2 session
+haylen.audio function audio.setBusSession argument 2 session required
+haylen.audio function audio.setBusVolume
+haylen.audio function audio.setBusVolume argument 1 bus
+haylen.audio function audio.setBusVolume argument 1 bus required
+haylen.audio function audio.setBusVolume argument 2 volume
+haylen.audio function audio.setBusVolume argument 2 volume required
+haylen.audio function audio.setBusVolume argument 3 options
+haylen.audio function audio.setHoldingPlays
+haylen.audio function audio.setHoldingPlays argument 1 value
+haylen.audio function audio.setHoldingPlays argument 1 value required
+haylen.audio function audio.setHrtfSet
+haylen.audio function audio.setHrtfSet argument 1 set
+haylen.audio function audio.setHrtfSet argument 1 set required
+haylen.audio function audio.setLimit
+haylen.audio function audio.setLimit argument 1 sound
+haylen.audio function audio.setLimit argument 1 sound required
+haylen.audio function audio.setLimit argument 2 limit
+haylen.audio function audio.setLimit argument 2 limit required
+haylen.audio function audio.setLimit key cooldown
+haylen.audio function audio.setLimit key cooldown default 0
+haylen.audio function audio.setLimit key cooldown type number
+haylen.audio function audio.setLimit key steal
+haylen.audio function audio.setLimit key steal default 'oldest'
+haylen.audio function audio.setLimit key steal type string
+haylen.audio function audio.setLimit key voices
+haylen.audio function audio.setLimit key voices default 0
+haylen.audio function audio.setLimit key voices type integer
+haylen.audio function audio.setListener
+haylen.audio function audio.setListener argument 1 listener
+haylen.audio function audio.setListener argument 1 listener required
+haylen.audio function audio.setListener key forward
+haylen.audio function audio.setListener key forward default (0, 0, -1)
+haylen.audio function audio.setListener key forward type Vec3
+haylen.audio function audio.setListener key position
+haylen.audio function audio.setListener key position default (0, 0, 0)
+haylen.audio function audio.setListener key position type Vec3
+haylen.audio function audio.setListener key up
+haylen.audio function audio.setListener key up default (0, 1, 0)
+haylen.audio function audio.setListener key up type Vec3
+haylen.audio function audio.setListener key velocity
+haylen.audio function audio.setListener key velocity default (0, 0, 0)
+haylen.audio function audio.setListener key velocity type Vec3
+haylen.audio function audio.setSpatialization
+haylen.audio function audio.setSpatialization argument 1 settings
+haylen.audio function audio.setSpatialization argument 1 settings required
+haylen.audio function audio.setSpatialization key airAbsorption
+haylen.audio function audio.setSpatialization key airAbsorption type number
+haylen.audio function audio.setSpatialization key doppler
+haylen.audio function audio.setSpatialization key doppler type number
+haylen.audio function audio.setSpatialization key maxDistance
+haylen.audio function audio.setSpatialization key maxDistance type number
+haylen.audio function audio.setSpatialization key minDistance
+haylen.audio function audio.setSpatialization key minDistance type number
+haylen.audio function audio.setSpatialization key model
+haylen.audio function audio.setSpatialization key model type string
+haylen.audio function audio.setSpatialization key panDistance
+haylen.audio function audio.setSpatialization key panDistance type number
+haylen.audio function audio.setSpatialization key rolloff
+haylen.audio function audio.setSpatialization key rolloff type number
+haylen.audio function audio.setSpatialization key space
+haylen.audio function audio.setSpatialization key space type string
+haylen.audio function audio.setSpatialization key speedOfSound
+haylen.audio function audio.setSpatialization key speedOfSound type number
+haylen.audio function audio.shiftOrigin
+haylen.audio function audio.shiftOrigin argument 1 offset
+haylen.audio function audio.shiftOrigin argument 1 offset required
+haylen.audio function audio.spatialization
+haylen.audio function audio.spatialization argument 1 space
+haylen.audio function audio.spatialization argument 1 space required
+haylen.audio function audio.stopAll
+haylen.audio function audio.stopAll argument 1 options
+haylen.audio function audio.stopMusic
+haylen.audio function audio.stopMusic argument 1 options
+haylen.audio function audio.voiceCount
+haylen.audio function input:close
+haylen.audio function sound:waveformAsync
+haylen.audio function sound:waveformAsync argument 1 columns
+haylen.audio function sound:waveformAsync argument 1 columns required
+haylen.audio function sound:waveformAsync argument 2 options
+haylen.audio function sound:waveformAsync option cancel
+haylen.audio function sound:waveformAsync option cancel type Cancellation
+haylen.audio function sound:waveformAsync option owner
+haylen.audio function sound:waveformAsync option owner type table
+haylen.audio function sound:waveformAsync option owner type userdata
+haylen.audio function stream:play
+haylen.audio function stream:play argument 1 options
+haylen.audio function stream:push
+haylen.audio function stream:push argument 1 samples
+haylen.audio function stream:push argument 1 samples required
+haylen.audio function stream:push argument 2 frames
+haylen.audio function stream:push argument 2 frames required
+haylen.audio function stream:read
+haylen.audio function stream:read argument 1 buffer
+haylen.audio function stream:read argument 1 buffer required
+haylen.audio function tap:close
+haylen.audio function tap:read
+haylen.audio function tap:read argument 1 buffer
+haylen.audio function tap:read argument 1 buffer required
+haylen.audio function voice:addEffect
+haylen.audio function voice:addEffect argument 1 effect
+haylen.audio function voice:addEffect argument 1 effect required
+haylen.audio function voice:pause
+haylen.audio function voice:play
+haylen.audio function voice:removeEffect
+haylen.audio function voice:removeEffect argument 1 effect
+haylen.audio function voice:removeEffect argument 1 effect required
+haylen.audio function voice:send
+haylen.audio function voice:send argument 1 bus
+haylen.audio function voice:send argument 1 bus required
+haylen.audio function voice:setSend
+haylen.audio function voice:setSend argument 1 bus
+haylen.audio function voice:setSend argument 1 bus required
+haylen.audio function voice:setSend argument 2 level
+haylen.audio function voice:setSend argument 2 level required
+haylen.audio function voice:stop
+haylen.audio function voice:stop argument 1 options
+haylen.audio module
+haylen.audio module event audioBuffering
+haylen.audio module event audioInterrupted
+haylen.audio module event audioPlaybackFailed
+haylen.audio module event audioResumed
+haylen.audio module event audioRouteChanged
+haylen.audio module event audioSessionChanged
+haylen.audio module event audioUnlocked
+haylen.audio module property bus
+haylen.audio module property bus default 'sfx'
+haylen.audio module property bus type string
+haylen.audio module property doppler
+haylen.audio module property doppler default true
+haylen.audio module property doppler type boolean
+haylen.audio module property innerAngle
+haylen.audio module property innerAngle type number
+haylen.audio module property loop
+haylen.audio module property loop default true
+haylen.audio module property loop type boolean
+haylen.audio module property outerAngle
+haylen.audio module property outerAngle type number
+haylen.audio module property outerGain
+haylen.audio module property outerGain type number
+haylen.audio module property outerHighGain
+haylen.audio module property outerHighGain type number
+haylen.audio module property pitch
+haylen.audio module property pitch default 1
+haylen.audio module property pitch type number
+haylen.audio module property playing
+haylen.audio module property playing default true
+haylen.audio module property playing type boolean
+haylen.audio module property sound
+haylen.audio module property sound default ''
+haylen.audio module property sound type string
+haylen.audio module property startAt
+haylen.audio module property startAt default 0
+haylen.audio module property startAt type number
+haylen.audio module property volume
+haylen.audio module property volume default 1
+haylen.audio module property volume type number

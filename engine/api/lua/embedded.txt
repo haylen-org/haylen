@@ -1,0 +1,190 @@
+haylen.embedded EmbeddedRecording
+haylen.embedded EmbeddedRecording property duration
+haylen.embedded EmbeddedRecording property duration access read
+haylen.embedded EmbeddedRecording property duration type number
+haylen.embedded EmbeddedRecording property frames
+haylen.embedded EmbeddedRecording property frames access read
+haylen.embedded EmbeddedRecording property frames type integer
+haylen.embedded EmbeddedRecording property height
+haylen.embedded EmbeddedRecording property height access read
+haylen.embedded EmbeddedRecording property height type integer
+haylen.embedded EmbeddedRecording property width
+haylen.embedded EmbeddedRecording property width access read
+haylen.embedded EmbeddedRecording property width type integer
+haylen.embedded EmbeddedRuntime
+haylen.embedded EmbeddedRuntime property cursor
+haylen.embedded EmbeddedRuntime property cursor access read
+haylen.embedded EmbeddedRuntime property cursor type string
+haylen.embedded EmbeddedRuntime property destroyed
+haylen.embedded EmbeddedRuntime property destroyed access read
+haylen.embedded EmbeddedRuntime property destroyed type boolean
+haylen.embedded EmbeddedRuntime property exitStatus
+haylen.embedded EmbeddedRuntime property exitStatus access read
+haylen.embedded EmbeddedRuntime property exitStatus type integer
+haylen.embedded EmbeddedRuntime property focused
+haylen.embedded EmbeddedRuntime property focused access read
+haylen.embedded EmbeddedRuntime property focused type boolean
+haylen.embedded EmbeddedRuntime property fullscreen
+haylen.embedded EmbeddedRuntime property fullscreen access read
+haylen.embedded EmbeddedRuntime property fullscreen type boolean
+haylen.embedded EmbeddedRuntime property height
+haylen.embedded EmbeddedRuntime property height access read
+haylen.embedded EmbeddedRuntime property height type number
+haylen.embedded EmbeddedRuntime property id
+haylen.embedded EmbeddedRuntime property id access read
+haylen.embedded EmbeddedRuntime property id type integer
+haylen.embedded EmbeddedRuntime property leaks
+haylen.embedded EmbeddedRuntime property leaks access read
+haylen.embedded EmbeddedRuntime property leaks type list of tables
+haylen.embedded EmbeddedRuntime property mouseMode
+haylen.embedded EmbeddedRuntime property mouseMode access read
+haylen.embedded EmbeddedRuntime property mouseMode type string
+haylen.embedded EmbeddedRuntime property orientation
+haylen.embedded EmbeddedRuntime property orientation access read
+haylen.embedded EmbeddedRuntime property orientation type string
+haylen.embedded EmbeddedRuntime property pixelDensity
+haylen.embedded EmbeddedRuntime property pixelDensity access read
+haylen.embedded EmbeddedRuntime property pixelDensity type number
+haylen.embedded EmbeddedRuntime property playing
+haylen.embedded EmbeddedRuntime property playing access read
+haylen.embedded EmbeddedRuntime property playing type boolean
+haylen.embedded EmbeddedRuntime property recording
+haylen.embedded EmbeddedRuntime property recording access read
+haylen.embedded EmbeddedRuntime property recording type boolean
+haylen.embedded EmbeddedRuntime property safeArea
+haylen.embedded EmbeddedRuntime property safeArea access read
+haylen.embedded EmbeddedRuntime property safeArea type table
+haylen.embedded EmbeddedRuntime property state
+haylen.embedded EmbeddedRuntime property state access read
+haylen.embedded EmbeddedRuntime property state type string
+haylen.embedded EmbeddedRuntime property texture
+haylen.embedded EmbeddedRuntime property texture access read
+haylen.embedded EmbeddedRuntime property texture type Texture
+haylen.embedded EmbeddedRuntime property texture type nil
+haylen.embedded EmbeddedRuntime property title
+haylen.embedded EmbeddedRuntime property title access read
+haylen.embedded EmbeddedRuntime property title type string
+haylen.embedded EmbeddedRuntime property width
+haylen.embedded EmbeddedRuntime property width access read
+haylen.embedded EmbeddedRuntime property width type number
+haylen.embedded function embedded.decodeRecording
+haylen.embedded function embedded.decodeRecording argument 1 bytes
+haylen.embedded function embedded.decodeRecording argument 1 bytes required
+haylen.embedded function embedded.hosted
+haylen.embedded function embedded.newRuntime
+haylen.embedded function embedded.newRuntime argument 1 path
+haylen.embedded function embedded.newRuntime argument 1 path required
+haylen.embedded function embedded.newRuntime argument 2 options
+haylen.embedded function embedded.newRuntime option arguments
+haylen.embedded function embedded.newRuntime option arguments default {}
+haylen.embedded function embedded.newRuntime option arguments type list of strings
+haylen.embedded function embedded.newRuntime option bus
+haylen.embedded function embedded.newRuntime option bus default 'master'
+haylen.embedded function embedded.newRuntime option bus type string
+haylen.embedded function embedded.newRuntime option console
+haylen.embedded function embedded.newRuntime option console type boolean
+haylen.embedded function embedded.newRuntime option developmentServer
+haylen.embedded function embedded.newRuntime option developmentServer default ''
+haylen.embedded function embedded.newRuntime option developmentServer type string
+haylen.embedded function embedded.newRuntime option executionBudget
+haylen.embedded function embedded.newRuntime option executionBudget default 5
+haylen.embedded function embedded.newRuntime option executionBudget type number
+haylen.embedded function embedded.newRuntime option height
+haylen.embedded function embedded.newRuntime option height default 360
+haylen.embedded function embedded.newRuntime option height default 640
+haylen.embedded function embedded.newRuntime option height type number
+haylen.embedded function embedded.newRuntime option memoryBudget
+haylen.embedded function embedded.newRuntime option memoryBudget default 268435456
+haylen.embedded function embedded.newRuntime option memoryBudget type integer
+haylen.embedded function embedded.newRuntime option nativeAccess
+haylen.embedded function embedded.newRuntime option nativeAccess default false
+haylen.embedded function embedded.newRuntime option nativeAccess type boolean
+haylen.embedded function embedded.newRuntime option owner
+haylen.embedded function embedded.newRuntime option owner type table
+haylen.embedded function embedded.newRuntime option owner type userdata
+haylen.embedded function embedded.newRuntime option pixelDensity
+haylen.embedded function embedded.newRuntime option pixelDensity default 1
+haylen.embedded function embedded.newRuntime option pixelDensity type number
+haylen.embedded function embedded.newRuntime option safeArea
+haylen.embedded function embedded.newRuntime option safeArea default {left = 0, top = 0, right = 0, bottom = 0}
+haylen.embedded function embedded.newRuntime option safeArea type table
+haylen.embedded function embedded.newRuntime option width
+haylen.embedded function embedded.newRuntime option width default 360
+haylen.embedded function embedded.newRuntime option width default 640
+haylen.embedded function embedded.newRuntime option width type number
+haylen.embedded function embedded.on
+haylen.embedded function embedded.on argument 1 event
+haylen.embedded function embedded.on argument 1 event required
+haylen.embedded function embedded.on argument 2 fn
+haylen.embedded function embedded.on argument 2 fn required
+haylen.embedded function embedded.on argument 3 options
+haylen.embedded function embedded.send
+haylen.embedded function embedded.send argument 1 name
+haylen.embedded function embedded.send argument 1 name required
+haylen.embedded function embedded.send argument 2 data
+haylen.embedded function embedded.send argument 2 data required
+haylen.embedded function recording:encode
+haylen.embedded function runtime:captureAsync
+haylen.embedded function runtime:captureAsync argument 1 options
+haylen.embedded function runtime:destroy
+haylen.embedded function runtime:on
+haylen.embedded function runtime:on argument 1 event
+haylen.embedded function runtime:on argument 1 event required
+haylen.embedded function runtime:on argument 2 fn
+haylen.embedded function runtime:on argument 2 fn required
+haylen.embedded function runtime:on argument 3 options
+haylen.embedded function runtime:pause
+haylen.embedded function runtime:playAsync
+haylen.embedded function runtime:playAsync argument 1 recording
+haylen.embedded function runtime:playAsync argument 1 recording required
+haylen.embedded function runtime:playAsync argument 2 options
+haylen.embedded function runtime:playAsync option cancel
+haylen.embedded function runtime:playAsync option cancel type Cancellation
+haylen.embedded function runtime:playAsync option capture
+haylen.embedded function runtime:playAsync option capture default false
+haylen.embedded function runtime:playAsync option capture type boolean
+haylen.embedded function runtime:playAsync option owner
+haylen.embedded function runtime:playAsync option owner type table
+haylen.embedded function runtime:playAsync option owner type userdata
+haylen.embedded function runtime:resize
+haylen.embedded function runtime:resize argument 1 width
+haylen.embedded function runtime:resize argument 1 width required
+haylen.embedded function runtime:resize argument 2 height
+haylen.embedded function runtime:resize argument 2 height required
+haylen.embedded function runtime:resize argument 3 options
+haylen.embedded function runtime:restart
+haylen.embedded function runtime:resume
+haylen.embedded function runtime:runCommandAsync
+haylen.embedded function runtime:runCommandAsync argument 1 line
+haylen.embedded function runtime:runCommandAsync argument 1 line required
+haylen.embedded function runtime:runCommandAsync argument 2 options
+haylen.embedded function runtime:send
+haylen.embedded function runtime:send argument 1 name
+haylen.embedded function runtime:send argument 1 name required
+haylen.embedded function runtime:send argument 2 data
+haylen.embedded function runtime:send argument 2 data required
+haylen.embedded function runtime:start
+haylen.embedded function runtime:startRecording
+haylen.embedded function runtime:stop
+haylen.embedded function runtime:stopPlaying
+haylen.embedded function runtime:stopRecording
+haylen.embedded module
+haylen.embedded module event error
+haylen.embedded module event error gives 'executionBudget'
+haylen.embedded module event error gives 'memory'
+haylen.embedded module event error gives 'startup'
+haylen.embedded module event error gives appErrorRaised
+haylen.embedded module event error gives code
+haylen.embedded module event error gives executionBudget
+haylen.embedded module event error gives haylen.events
+haylen.embedded module event error gives memoryBudget
+haylen.embedded module event error gives phase
+haylen.embedded module event error gives {code, phase, message, file, line, traceback, frames}
+haylen.embedded module event log
+haylen.embedded module event log gives haylen.log
+haylen.embedded module event log gives {level, text}
+haylen.embedded module event message
+haylen.embedded module event quit
+haylen.embedded module event stateChanged
+haylen.embedded module event windowChanged
+haylen.embedded module event windowChanged gives {title, fullscreen, cursor, mouseMode, orientation}

@@ -1,0 +1,31 @@
+haylen::scenes::LoadingViewObject class
+haylen::scenes::LoadingViewObject class extends LoadingViewProvider
+haylen::scenes::LoadingViewObject::enter() -> void
+haylen::scenes::LoadingViewObject::exit() -> void
+haylen::scenes::LoadingViewObject::find(const LoadingViewClient &) -> LoadingViewObject * static
+haylen::scenes::LoadingViewObject::getView() -> const std::shared_ptr<core::LoadingView> & const
+haylen::scenes::LoadingViewObject::lend(core::Engine &, std::shared_ptr<core::LoadingView>) -> LoadingViewClient static
+haylen::scenes::LoadingViewObject::release() -> void
+haylen::scenes::LoadingViewObject::render(const LoadingViewClient::Progress &) -> void
+haylen::scenes::LoadingViewObject::ui(const LoadingViewClient::Progress &) -> void
+haylen::scenes::LoadingViewObject::update(float, const LoadingViewClient::Progress &) -> void
+haylen::scenes::SceneObject class
+haylen::scenes::SceneObject class extends SceneProvider
+haylen::scenes::SceneObject::Spares alias std::vector<std::unique_ptr<SceneObject>>
+haylen::scenes::SceneObject::find(const SceneClient &) -> SceneObject * static
+haylen::scenes::SceneObject::getScene() -> const std::shared_ptr<core::Scene> & const
+haylen::scenes::SceneObject::lend(std::shared_ptr<core::Scene>) -> SceneClient static
+haylen::scenes::SceneObject::lend(std::shared_ptr<core::Scene>, const std::shared_ptr<Spares> &) -> SceneClient static
+haylen::scenes::SceneObject::make(std::shared_ptr<core::Scene>) -> std::unique_ptr<SceneObject> static
+haylen::scenes::SceneObject::release() -> void
+haylen::scenes::TransitionObject class
+haylen::scenes::TransitionObject class extends TransitionProvider
+haylen::scenes::TransitionObject::ease(float) -> float
+haylen::scenes::TransitionObject::find(const TransitionClient &) -> TransitionObject * static
+haylen::scenes::TransitionObject::getCurve() -> const math::EasingCurve & const
+haylen::scenes::TransitionObject::getEffect() -> const std::shared_ptr<core::TransitionEffect> & const
+haylen::scenes::TransitionObject::getNeeds() -> TransitionClient::Needs
+haylen::scenes::TransitionObject::lend(core::Engine &, std::shared_ptr<core::TransitionEffect>, math::EasingCurve) -> TransitionClient static
+haylen::scenes::TransitionObject::release() -> void
+haylen::scenes::TransitionObject::render(const TransitionClient::Frames &) -> void
+haylen::scenes::TransitionObject::takeEffect(core::Engine &, TransitionClient) -> std::shared_ptr<core::TransitionEffect> static

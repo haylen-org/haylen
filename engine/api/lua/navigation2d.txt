@@ -1,0 +1,861 @@
+haylen.navigation2d Agent2D
+haylen.navigation2d Agent2D property anticipateTurns
+haylen.navigation2d Agent2D property anticipateTurns default true
+haylen.navigation2d Agent2D property anticipateTurns type boolean
+haylen.navigation2d Agent2D property avoidance
+haylen.navigation2d Agent2D property avoidance default 'high'
+haylen.navigation2d Agent2D property avoidance type string
+haylen.navigation2d Agent2D property climbSpeed
+haylen.navigation2d Agent2D property climbSpeed default 60
+haylen.navigation2d Agent2D property climbSpeed type number
+haylen.navigation2d Agent2D property collisionRange
+haylen.navigation2d Agent2D property collisionRange default nil
+haylen.navigation2d Agent2D property collisionRange type nil
+haylen.navigation2d Agent2D property collisionRange type number
+haylen.navigation2d Agent2D property halfExtents
+haylen.navigation2d Agent2D property halfExtents default (16, 16)
+haylen.navigation2d Agent2D property halfExtents type Vec2
+haylen.navigation2d Agent2D property linkTraversal
+haylen.navigation2d Agent2D property linkTraversal default 'auto'
+haylen.navigation2d Agent2D property linkTraversal type string
+haylen.navigation2d Agent2D property maxAcceleration
+haylen.navigation2d Agent2D property maxAcceleration default 600
+haylen.navigation2d Agent2D property maxAcceleration type number
+haylen.navigation2d Agent2D property maxSpeed
+haylen.navigation2d Agent2D property maxSpeed default 120
+haylen.navigation2d Agent2D property maxSpeed type number
+haylen.navigation2d Agent2D property mesh
+haylen.navigation2d Agent2D property mesh default ''
+haylen.navigation2d Agent2D property mesh type string
+haylen.navigation2d Agent2D property moveThreshold
+haylen.navigation2d Agent2D property moveThreshold default 4
+haylen.navigation2d Agent2D property moveThreshold type number
+haylen.navigation2d Agent2D property movesNode
+haylen.navigation2d Agent2D property movesNode default true
+haylen.navigation2d Agent2D property movesNode type boolean
+haylen.navigation2d Agent2D property optimizeTopology
+haylen.navigation2d Agent2D property optimizeTopology default true
+haylen.navigation2d Agent2D property optimizeTopology type boolean
+haylen.navigation2d Agent2D property optimizeVisibility
+haylen.navigation2d Agent2D property optimizeVisibility default true
+haylen.navigation2d Agent2D property optimizeVisibility type boolean
+haylen.navigation2d Agent2D property pathOptimizationRange
+haylen.navigation2d Agent2D property pathOptimizationRange default nil
+haylen.navigation2d Agent2D property pathOptimizationRange type nil
+haylen.navigation2d Agent2D property pathOptimizationRange type number
+haylen.navigation2d Agent2D property points
+haylen.navigation2d Agent2D property points default {}
+haylen.navigation2d Agent2D property points type list of Vec2
+haylen.navigation2d Agent2D property radius
+haylen.navigation2d Agent2D property radius default 16
+haylen.navigation2d Agent2D property radius type number
+haylen.navigation2d Agent2D property separation
+haylen.navigation2d Agent2D property separation default false
+haylen.navigation2d Agent2D property separation type boolean
+haylen.navigation2d Agent2D property separationWeight
+haylen.navigation2d Agent2D property separationWeight default 2
+haylen.navigation2d Agent2D property separationWeight type number
+haylen.navigation2d Agent2D property shape
+haylen.navigation2d Agent2D property shape default 'circle'
+haylen.navigation2d Agent2D property shape type string
+haylen.navigation2d Agent2D property stoppingDistance
+haylen.navigation2d Agent2D property stoppingDistance default 2
+haylen.navigation2d Agent2D property stoppingDistance type number
+haylen.navigation2d Agent2D property turnSpeed
+haylen.navigation2d Agent2D property turnSpeed default 0
+haylen.navigation2d Agent2D property turnSpeed type number
+haylen.navigation2d Avoidance2D
+haylen.navigation2d Avoidance2D property agentCount
+haylen.navigation2d Avoidance2D property agentCount access read
+haylen.navigation2d Avoidance2D property agentCount type integer
+haylen.navigation2d Avoidance2D property alignment
+haylen.navigation2d Avoidance2D property alignment access read and write
+haylen.navigation2d Avoidance2D property alignment type number
+haylen.navigation2d Avoidance2D property cohesion
+haylen.navigation2d Avoidance2D property cohesion access read and write
+haylen.navigation2d Avoidance2D property cohesion type number
+haylen.navigation2d Avoidance2D property separation
+haylen.navigation2d Avoidance2D property separation access read and write
+haylen.navigation2d Avoidance2D property separation type number
+haylen.navigation2d DijkstraMap2D
+haylen.navigation2d DijkstraMap2D property height
+haylen.navigation2d DijkstraMap2D property height access read
+haylen.navigation2d DijkstraMap2D property height type integer
+haylen.navigation2d DijkstraMap2D property width
+haylen.navigation2d DijkstraMap2D property width access read
+haylen.navigation2d DijkstraMap2D property width type integer
+haylen.navigation2d FlowField2D
+haylen.navigation2d FlowField2D property height
+haylen.navigation2d FlowField2D property height access read
+haylen.navigation2d FlowField2D property height type integer
+haylen.navigation2d FlowField2D property width
+haylen.navigation2d FlowField2D property width access read
+haylen.navigation2d FlowField2D property width type integer
+haylen.navigation2d HierarchicalPathfinder2D
+haylen.navigation2d HierarchicalPathfinder2D property clusterSize
+haylen.navigation2d HierarchicalPathfinder2D property clusterSize access read
+haylen.navigation2d HierarchicalPathfinder2D property clusterSize type integer
+haylen.navigation2d HierarchicalPathfinder2D property diagonal
+haylen.navigation2d HierarchicalPathfinder2D property diagonal access read
+haylen.navigation2d HierarchicalPathfinder2D property diagonal type boolean
+haylen.navigation2d HierarchicalPathfinder2D property nodeCount
+haylen.navigation2d HierarchicalPathfinder2D property nodeCount access read
+haylen.navigation2d HierarchicalPathfinder2D property nodeCount type integer
+haylen.navigation2d Links
+haylen.navigation2d Links option area
+haylen.navigation2d Links option area default 'ground'
+haylen.navigation2d Links option bidirectional
+haylen.navigation2d Links option bidirectional default true
+haylen.navigation2d Links option kind
+haylen.navigation2d Links option kind default 'jump'
+haylen.navigation2d Links option radius
+haylen.navigation2d Links option radius default 16
+haylen.navigation2d NavGraph2D
+haylen.navigation2d NavGraph2D property size
+haylen.navigation2d NavGraph2D property size access read
+haylen.navigation2d NavGraph2D property size type integer
+haylen.navigation2d NavGrid2D
+haylen.navigation2d NavGrid2D property expandedCount
+haylen.navigation2d NavGrid2D property expandedCount access read
+haylen.navigation2d NavGrid2D property expandedCount type integer
+haylen.navigation2d NavGrid2D property height
+haylen.navigation2d NavGrid2D property height access read
+haylen.navigation2d NavGrid2D property height type integer
+haylen.navigation2d NavGrid2D property staggerAxis
+haylen.navigation2d NavGrid2D property staggerAxis access read
+haylen.navigation2d NavGrid2D property staggerAxis type string
+haylen.navigation2d NavGrid2D property staggerIndex
+haylen.navigation2d NavGrid2D property staggerIndex access read
+haylen.navigation2d NavGrid2D property staggerIndex type string
+haylen.navigation2d NavGrid2D property topology
+haylen.navigation2d NavGrid2D property topology access read
+haylen.navigation2d NavGrid2D property topology type string
+haylen.navigation2d NavGrid2D property uniformCost
+haylen.navigation2d NavGrid2D property uniformCost access read
+haylen.navigation2d NavGrid2D property uniformCost type boolean
+haylen.navigation2d NavGrid2D property width
+haylen.navigation2d NavGrid2D property width access read
+haylen.navigation2d NavGrid2D property width type integer
+haylen.navigation2d NavMesh2D
+haylen.navigation2d NavMesh2D option filter
+haylen.navigation2d NavMesh2D option maxNodes
+haylen.navigation2d NavMesh2D option maxNodes default 4096
+haylen.navigation2d NavMesh2D option maxPoints
+haylen.navigation2d NavMesh2D option maxPoints default 256
+haylen.navigation2d NavMesh2D option maxPolygons
+haylen.navigation2d NavMesh2D option maxPolygons default 1024
+haylen.navigation2d NavMesh2D option radius
+haylen.navigation2d NavMesh2D option radius default 0
+haylen.navigation2d NavMesh2D option searchExtents
+haylen.navigation2d NavMesh2D option searchExtents default {32, 32}
+haylen.navigation2d Settings
+haylen.navigation2d Settings key bounds
+haylen.navigation2d Settings key maxObstacles
+haylen.navigation2d Settings key maxObstacles default 256
+haylen.navigation2d Settings key tileSize
+haylen.navigation2d Settings key tileSize default 512
+haylen.navigation2d SteeringAgent2D
+haylen.navigation2d SteeringAgent2D property maxForce
+haylen.navigation2d SteeringAgent2D property maxForce access read and write
+haylen.navigation2d SteeringAgent2D property maxForce type number
+haylen.navigation2d SteeringAgent2D property maxSpeed
+haylen.navigation2d SteeringAgent2D property maxSpeed access read and write
+haylen.navigation2d SteeringAgent2D property maxSpeed type number
+haylen.navigation2d SteeringAgent2D property position
+haylen.navigation2d SteeringAgent2D property position access read and write
+haylen.navigation2d SteeringAgent2D property position type Vec2
+haylen.navigation2d SteeringAgent2D property velocity
+haylen.navigation2d SteeringAgent2D property velocity access read and write
+haylen.navigation2d SteeringAgent2D property velocity type Vec2
+haylen.navigation2d SteeringAgent2D property wanderDistance
+haylen.navigation2d SteeringAgent2D property wanderDistance access read and write
+haylen.navigation2d SteeringAgent2D property wanderDistance type number
+haylen.navigation2d SteeringAgent2D property wanderJitter
+haylen.navigation2d SteeringAgent2D property wanderJitter access read and write
+haylen.navigation2d SteeringAgent2D property wanderJitter type number
+haylen.navigation2d SteeringAgent2D property wanderRadius
+haylen.navigation2d SteeringAgent2D property wanderRadius access read and write
+haylen.navigation2d SteeringAgent2D property wanderRadius type number
+haylen.navigation2d function agent:alignment
+haylen.navigation2d function agent:alignment argument 1 velocities
+haylen.navigation2d function agent:alignment argument 1 velocities required
+haylen.navigation2d function agent:apply
+haylen.navigation2d function agent:apply argument 1 force
+haylen.navigation2d function agent:apply argument 1 force required
+haylen.navigation2d function agent:apply argument 2 dt
+haylen.navigation2d function agent:apply argument 2 dt required
+haylen.navigation2d function agent:arrive
+haylen.navigation2d function agent:arrive argument 1 target
+haylen.navigation2d function agent:arrive argument 1 target required
+haylen.navigation2d function agent:arrive argument 2 slowingRadius
+haylen.navigation2d function agent:arrive argument 2 slowingRadius required
+haylen.navigation2d function agent:avoid
+haylen.navigation2d function agent:avoid argument 1 circles
+haylen.navigation2d function agent:avoid argument 1 circles required
+haylen.navigation2d function agent:avoid argument 2 lookAhead
+haylen.navigation2d function agent:avoid argument 2 lookAhead required
+haylen.navigation2d function agent:cohesion
+haylen.navigation2d function agent:cohesion argument 1 positions
+haylen.navigation2d function agent:cohesion argument 1 positions required
+haylen.navigation2d function agent:completeLink
+haylen.navigation2d function agent:flee
+haylen.navigation2d function agent:flee argument 1 threat
+haylen.navigation2d function agent:flee argument 1 threat required
+haylen.navigation2d function agent:on
+haylen.navigation2d function agent:on argument 1 event
+haylen.navigation2d function agent:on argument 1 event required
+haylen.navigation2d function agent:on argument 2 listener
+haylen.navigation2d function agent:on argument 2 listener required
+haylen.navigation2d function agent:on argument 3 options
+haylen.navigation2d function agent:seek
+haylen.navigation2d function agent:seek argument 1 target
+haylen.navigation2d function agent:seek argument 1 target required
+haylen.navigation2d function agent:separation
+haylen.navigation2d function agent:separation argument 1 neighbors
+haylen.navigation2d function agent:separation argument 1 neighbors required
+haylen.navigation2d function agent:separation argument 2 radius
+haylen.navigation2d function agent:separation argument 2 radius required
+haylen.navigation2d function agent:steer
+haylen.navigation2d function agent:steer argument 1 velocity
+haylen.navigation2d function agent:steer argument 1 velocity required
+haylen.navigation2d function agent:stop
+haylen.navigation2d function agent:walkTo
+haylen.navigation2d function agent:walkTo argument 1 point
+haylen.navigation2d function agent:walkTo argument 1 point required
+haylen.navigation2d function agent:wander
+haylen.navigation2d function agent:wander argument 1 dt
+haylen.navigation2d function agent:wander argument 1 dt required
+haylen.navigation2d function avoidance:addAgent
+haylen.navigation2d function avoidance:addAgent argument 1 options
+haylen.navigation2d function avoidance:addAgent key maxNeighbors
+haylen.navigation2d function avoidance:addAgent key maxNeighbors default 10
+haylen.navigation2d function avoidance:addAgent key maxNeighbors type integer
+haylen.navigation2d function avoidance:addAgent key maxSpeed
+haylen.navigation2d function avoidance:addAgent key maxSpeed default 120
+haylen.navigation2d function avoidance:addAgent key maxSpeed type number
+haylen.navigation2d function avoidance:addAgent key neighborDistance
+haylen.navigation2d function avoidance:addAgent key neighborDistance default 160
+haylen.navigation2d function avoidance:addAgent key neighborDistance type number
+haylen.navigation2d function avoidance:addAgent key obstacleTimeHorizon
+haylen.navigation2d function avoidance:addAgent key obstacleTimeHorizon default 1
+haylen.navigation2d function avoidance:addAgent key obstacleTimeHorizon type number
+haylen.navigation2d function avoidance:addAgent key position
+haylen.navigation2d function avoidance:addAgent key position default {0, 0}
+haylen.navigation2d function avoidance:addAgent key position type Vec2
+haylen.navigation2d function avoidance:addAgent key radius
+haylen.navigation2d function avoidance:addAgent key radius default 16
+haylen.navigation2d function avoidance:addAgent key radius type number
+haylen.navigation2d function avoidance:addAgent key timeHorizon
+haylen.navigation2d function avoidance:addAgent key timeHorizon default 2
+haylen.navigation2d function avoidance:addAgent key timeHorizon type number
+haylen.navigation2d function avoidance:addAgent key velocity
+haylen.navigation2d function avoidance:addAgent key velocity default {0, 0}
+haylen.navigation2d function avoidance:addAgent key velocity type Vec2
+haylen.navigation2d function avoidance:addObstacle
+haylen.navigation2d function avoidance:addObstacle argument 1 polygon
+haylen.navigation2d function avoidance:addObstacle argument 1 polygon required
+haylen.navigation2d function avoidance:clearObstacles
+haylen.navigation2d function avoidance:clearTarget
+haylen.navigation2d function avoidance:clearTarget argument 1 id
+haylen.navigation2d function avoidance:clearTarget argument 1 id required
+haylen.navigation2d function avoidance:hasAgent
+haylen.navigation2d function avoidance:hasAgent argument 1 id
+haylen.navigation2d function avoidance:hasAgent argument 1 id required
+haylen.navigation2d function avoidance:maxSpeed
+haylen.navigation2d function avoidance:maxSpeed argument 1 id
+haylen.navigation2d function avoidance:maxSpeed argument 1 id required
+haylen.navigation2d function avoidance:position
+haylen.navigation2d function avoidance:position argument 1 id
+haylen.navigation2d function avoidance:position argument 1 id required
+haylen.navigation2d function avoidance:preferredVelocity
+haylen.navigation2d function avoidance:preferredVelocity argument 1 id
+haylen.navigation2d function avoidance:preferredVelocity argument 1 id required
+haylen.navigation2d function avoidance:radius
+haylen.navigation2d function avoidance:radius argument 1 id
+haylen.navigation2d function avoidance:radius argument 1 id required
+haylen.navigation2d function avoidance:removeAgent
+haylen.navigation2d function avoidance:removeAgent argument 1 id
+haylen.navigation2d function avoidance:removeAgent argument 1 id required
+haylen.navigation2d function avoidance:setPosition
+haylen.navigation2d function avoidance:setPosition argument 1 id
+haylen.navigation2d function avoidance:setPosition argument 1 id required
+haylen.navigation2d function avoidance:setPosition argument 2 position
+haylen.navigation2d function avoidance:setPosition argument 2 position required
+haylen.navigation2d function avoidance:setPreferredVelocity
+haylen.navigation2d function avoidance:setPreferredVelocity argument 1 id
+haylen.navigation2d function avoidance:setPreferredVelocity argument 1 id required
+haylen.navigation2d function avoidance:setPreferredVelocity argument 2 velocity
+haylen.navigation2d function avoidance:setPreferredVelocity argument 2 velocity required
+haylen.navigation2d function avoidance:setTarget
+haylen.navigation2d function avoidance:setTarget argument 1 id
+haylen.navigation2d function avoidance:setTarget argument 1 id required
+haylen.navigation2d function avoidance:setTarget argument 2 target
+haylen.navigation2d function avoidance:setTarget argument 2 target required
+haylen.navigation2d function avoidance:step
+haylen.navigation2d function avoidance:step argument 1 dt
+haylen.navigation2d function avoidance:step argument 1 dt required
+haylen.navigation2d function avoidance:target
+haylen.navigation2d function avoidance:target argument 1 id
+haylen.navigation2d function avoidance:target argument 1 id required
+haylen.navigation2d function avoidance:velocity
+haylen.navigation2d function avoidance:velocity argument 1 id
+haylen.navigation2d function avoidance:velocity argument 1 id required
+haylen.navigation2d function crowd:addAgent
+haylen.navigation2d function crowd:addAgent argument 1 options
+haylen.navigation2d function crowd:addAgent option anticipateTurns
+haylen.navigation2d function crowd:addAgent option anticipateTurns default true
+haylen.navigation2d function crowd:addAgent option avoidance
+haylen.navigation2d function crowd:addAgent option avoidance default 'high'
+haylen.navigation2d function crowd:addAgent option climbSpeed
+haylen.navigation2d function crowd:addAgent option climbSpeed default 60
+haylen.navigation2d function crowd:addAgent option collisionRange
+haylen.navigation2d function crowd:addAgent option filter
+haylen.navigation2d function crowd:addAgent option linkTraversal
+haylen.navigation2d function crowd:addAgent option linkTraversal default 'auto'
+haylen.navigation2d function crowd:addAgent option maxAcceleration
+haylen.navigation2d function crowd:addAgent option maxAcceleration default 600
+haylen.navigation2d function crowd:addAgent option maxSpeed
+haylen.navigation2d function crowd:addAgent option maxSpeed default 120
+haylen.navigation2d function crowd:addAgent option optimizeTopology
+haylen.navigation2d function crowd:addAgent option optimizeTopology default true
+haylen.navigation2d function crowd:addAgent option optimizeVisibility
+haylen.navigation2d function crowd:addAgent option optimizeVisibility default true
+haylen.navigation2d function crowd:addAgent option pathOptimizationRange
+haylen.navigation2d function crowd:addAgent option position
+haylen.navigation2d function crowd:addAgent option position default {0, 0}
+haylen.navigation2d function crowd:addAgent option radius
+haylen.navigation2d function crowd:addAgent option radius default 16
+haylen.navigation2d function crowd:addAgent option separation
+haylen.navigation2d function crowd:addAgent option separation default false
+haylen.navigation2d function crowd:agentOptions
+haylen.navigation2d function crowd:agentOptions argument 1 id
+haylen.navigation2d function crowd:agentOptions argument 1 id required
+haylen.navigation2d function crowd:clearTarget
+haylen.navigation2d function crowd:clearTarget argument 1 id
+haylen.navigation2d function crowd:clearTarget argument 1 id required
+haylen.navigation2d function crowd:completeLink
+haylen.navigation2d function crowd:completeLink argument 1 id
+haylen.navigation2d function crowd:completeLink argument 1 id required
+haylen.navigation2d function crowd:hasAgent
+haylen.navigation2d function crowd:hasAgent argument 1 id
+haylen.navigation2d function crowd:hasAgent argument 1 id required
+haylen.navigation2d function crowd:linkEntries
+haylen.navigation2d function crowd:partial
+haylen.navigation2d function crowd:partial argument 1 id
+haylen.navigation2d function crowd:partial argument 1 id required
+haylen.navigation2d function crowd:position
+haylen.navigation2d function crowd:position argument 1 id
+haylen.navigation2d function crowd:position argument 1 id required
+haylen.navigation2d function crowd:readPositions
+haylen.navigation2d function crowd:readPositions argument 1 buffer
+haylen.navigation2d function crowd:readPositions argument 1 buffer required
+haylen.navigation2d function crowd:readPositions argument 2 first
+haylen.navigation2d function crowd:readPositions argument 2 first required
+haylen.navigation2d function crowd:readVelocities
+haylen.navigation2d function crowd:readVelocities argument 1 buffer
+haylen.navigation2d function crowd:readVelocities argument 1 buffer required
+haylen.navigation2d function crowd:readVelocities argument 2 first
+haylen.navigation2d function crowd:readVelocities argument 2 first required
+haylen.navigation2d function crowd:removeAgent
+haylen.navigation2d function crowd:removeAgent argument 1 id
+haylen.navigation2d function crowd:removeAgent argument 1 id required
+haylen.navigation2d function crowd:setAgent
+haylen.navigation2d function crowd:setAgent argument 1 id
+haylen.navigation2d function crowd:setAgent argument 1 id required
+haylen.navigation2d function crowd:setAgent argument 2 options
+haylen.navigation2d function crowd:setFilter
+haylen.navigation2d function crowd:setFilter argument 1 filter
+haylen.navigation2d function crowd:setFilter argument 1 filter required
+haylen.navigation2d function crowd:setFilter argument 2 replacement
+haylen.navigation2d function crowd:setFilter argument 2 replacement required
+haylen.navigation2d function crowd:setPosition
+haylen.navigation2d function crowd:setPosition argument 1 id
+haylen.navigation2d function crowd:setPosition argument 1 id required
+haylen.navigation2d function crowd:setPosition argument 2 point
+haylen.navigation2d function crowd:setPosition argument 2 point required
+haylen.navigation2d function crowd:setTarget
+haylen.navigation2d function crowd:setTarget argument 1 id
+haylen.navigation2d function crowd:setTarget argument 1 id required
+haylen.navigation2d function crowd:setTarget argument 2 point
+haylen.navigation2d function crowd:setTarget argument 2 point required
+haylen.navigation2d function crowd:setTargets
+haylen.navigation2d function crowd:setTargets argument 1 buffer
+haylen.navigation2d function crowd:setTargets argument 1 buffer required
+haylen.navigation2d function crowd:setTargets argument 2 first
+haylen.navigation2d function crowd:setTargets argument 2 first required
+haylen.navigation2d function crowd:setVelocity
+haylen.navigation2d function crowd:setVelocity argument 1 id
+haylen.navigation2d function crowd:setVelocity argument 1 id required
+haylen.navigation2d function crowd:setVelocity argument 2 velocity
+haylen.navigation2d function crowd:setVelocity argument 2 velocity required
+haylen.navigation2d function crowd:state
+haylen.navigation2d function crowd:state argument 1 id
+haylen.navigation2d function crowd:state argument 1 id required
+haylen.navigation2d function crowd:step
+haylen.navigation2d function crowd:step argument 1 dt
+haylen.navigation2d function crowd:step argument 1 dt required
+haylen.navigation2d function crowd:target
+haylen.navigation2d function crowd:target argument 1 id
+haylen.navigation2d function crowd:target argument 1 id required
+haylen.navigation2d function crowd:velocity
+haylen.navigation2d function crowd:velocity argument 1 id
+haylen.navigation2d function crowd:velocity argument 1 id required
+haylen.navigation2d function field:direction
+haylen.navigation2d function field:direction argument 1 cell
+haylen.navigation2d function field:direction argument 1 cell required
+haylen.navigation2d function field:distance
+haylen.navigation2d function field:distance argument 1 cell
+haylen.navigation2d function field:distance argument 1 cell required
+haylen.navigation2d function field:next
+haylen.navigation2d function field:next argument 1 cell
+haylen.navigation2d function field:next argument 1 cell required
+haylen.navigation2d function filter:cost
+haylen.navigation2d function filter:cost argument 1 area
+haylen.navigation2d function filter:cost argument 1 area required
+haylen.navigation2d function filter:excluded
+haylen.navigation2d function filter:excluded argument 1 area
+haylen.navigation2d function filter:excluded argument 1 area required
+haylen.navigation2d function geometry:addBox
+haylen.navigation2d function geometry:addBox argument 1 center
+haylen.navigation2d function geometry:addBox argument 1 center required
+haylen.navigation2d function geometry:addBox argument 2 halfExtents
+haylen.navigation2d function geometry:addBox argument 2 halfExtents required
+haylen.navigation2d function geometry:addBox argument 3 options
+haylen.navigation2d function geometry:addCircle
+haylen.navigation2d function geometry:addCircle argument 1 circle
+haylen.navigation2d function geometry:addCircle argument 1 circle required
+haylen.navigation2d function geometry:addCircle argument 2 options
+haylen.navigation2d function geometry:addLink
+haylen.navigation2d function geometry:addLink argument 1 from
+haylen.navigation2d function geometry:addLink argument 1 from required
+haylen.navigation2d function geometry:addLink argument 2 to
+haylen.navigation2d function geometry:addLink argument 2 to required
+haylen.navigation2d function geometry:addLink argument 3 options
+haylen.navigation2d function geometry:addPolygon
+haylen.navigation2d function geometry:addPolygon argument 1 points
+haylen.navigation2d function geometry:addPolygon argument 1 points required
+haylen.navigation2d function geometry:addPolygon argument 2 options
+haylen.navigation2d function graph:addPoint
+haylen.navigation2d function graph:addPoint argument 1 id
+haylen.navigation2d function graph:addPoint argument 1 id required
+haylen.navigation2d function graph:addPoint argument 2 position
+haylen.navigation2d function graph:addPoint argument 2 position required
+haylen.navigation2d function graph:addPoint argument 3 weight
+haylen.navigation2d function graph:addPoint argument 3 weight required
+haylen.navigation2d function graph:clear
+haylen.navigation2d function graph:closestPoint
+haylen.navigation2d function graph:closestPoint argument 1 position
+haylen.navigation2d function graph:closestPoint argument 1 position required
+haylen.navigation2d function graph:closestPoint argument 2 options
+haylen.navigation2d function graph:connect
+haylen.navigation2d function graph:connect argument 1 from
+haylen.navigation2d function graph:connect argument 1 from required
+haylen.navigation2d function graph:connect argument 2 to
+haylen.navigation2d function graph:connect argument 2 to required
+haylen.navigation2d function graph:connect argument 3 options
+haylen.navigation2d function graph:connected
+haylen.navigation2d function graph:connected argument 1 from
+haylen.navigation2d function graph:connected argument 1 from required
+haylen.navigation2d function graph:connected argument 2 to
+haylen.navigation2d function graph:connected argument 2 to required
+haylen.navigation2d function graph:disconnect
+haylen.navigation2d function graph:disconnect argument 1 from
+haylen.navigation2d function graph:disconnect argument 1 from required
+haylen.navigation2d function graph:disconnect argument 2 to
+haylen.navigation2d function graph:disconnect argument 2 to required
+haylen.navigation2d function graph:disconnect argument 3 options
+haylen.navigation2d function graph:distances
+haylen.navigation2d function graph:distances argument 1 source
+haylen.navigation2d function graph:distances argument 1 source required
+haylen.navigation2d function graph:enabled
+haylen.navigation2d function graph:enabled argument 1 id
+haylen.navigation2d function graph:enabled argument 1 id required
+haylen.navigation2d function graph:findPath
+haylen.navigation2d function graph:findPath argument 1 from
+haylen.navigation2d function graph:findPath argument 1 from required
+haylen.navigation2d function graph:findPath argument 2 to
+haylen.navigation2d function graph:findPath argument 2 to required
+haylen.navigation2d function graph:hasPoint
+haylen.navigation2d function graph:hasPoint argument 1 id
+haylen.navigation2d function graph:hasPoint argument 1 id required
+haylen.navigation2d function graph:neighbors
+haylen.navigation2d function graph:neighbors argument 1 id
+haylen.navigation2d function graph:neighbors argument 1 id required
+haylen.navigation2d function graph:points
+haylen.navigation2d function graph:position
+haylen.navigation2d function graph:position argument 1 id
+haylen.navigation2d function graph:position argument 1 id required
+haylen.navigation2d function graph:removePoint
+haylen.navigation2d function graph:removePoint argument 1 id
+haylen.navigation2d function graph:removePoint argument 1 id required
+haylen.navigation2d function graph:setEnabled
+haylen.navigation2d function graph:setEnabled argument 1 id
+haylen.navigation2d function graph:setEnabled argument 1 id required
+haylen.navigation2d function graph:setEnabled argument 2 enabled
+haylen.navigation2d function graph:setEnabled argument 2 enabled required
+haylen.navigation2d function graph:setPosition
+haylen.navigation2d function graph:setPosition argument 1 id
+haylen.navigation2d function graph:setPosition argument 1 id required
+haylen.navigation2d function graph:setPosition argument 2 position
+haylen.navigation2d function graph:setPosition argument 2 position required
+haylen.navigation2d function graph:setWeight
+haylen.navigation2d function graph:setWeight argument 1 id
+haylen.navigation2d function graph:setWeight argument 1 id required
+haylen.navigation2d function graph:setWeight argument 2 weight
+haylen.navigation2d function graph:setWeight argument 2 weight required
+haylen.navigation2d function graph:weight
+haylen.navigation2d function graph:weight argument 1 id
+haylen.navigation2d function graph:weight argument 1 id required
+haylen.navigation2d function grid:contains
+haylen.navigation2d function grid:contains argument 1 cell
+haylen.navigation2d function grid:contains argument 1 cell required
+haylen.navigation2d function grid:cost
+haylen.navigation2d function grid:cost argument 1 cell
+haylen.navigation2d function grid:cost argument 1 cell required
+haylen.navigation2d function grid:dijkstraMap
+haylen.navigation2d function grid:dijkstraMap argument 1 sources
+haylen.navigation2d function grid:dijkstraMap argument 1 sources required
+haylen.navigation2d function grid:dijkstraMap argument 2 options
+haylen.navigation2d function grid:dijkstraMapAsync
+haylen.navigation2d function grid:dijkstraMapAsync argument 1 sources
+haylen.navigation2d function grid:dijkstraMapAsync argument 1 sources required
+haylen.navigation2d function grid:dijkstraMapAsync argument 2 options
+haylen.navigation2d function grid:dijkstraMapAsync key cancel
+haylen.navigation2d function grid:dijkstraMapAsync key cancel type Cancellation
+haylen.navigation2d function grid:dijkstraMapAsync key owner
+haylen.navigation2d function grid:dijkstraMapAsync key owner type table
+haylen.navigation2d function grid:dijkstraMapAsync key owner type userdata
+haylen.navigation2d function grid:estimate
+haylen.navigation2d function grid:estimate argument 1 from
+haylen.navigation2d function grid:estimate argument 1 from required
+haylen.navigation2d function grid:estimate argument 2 to
+haylen.navigation2d function grid:estimate argument 2 to required
+haylen.navigation2d function grid:estimate argument 3 heuristic
+haylen.navigation2d function grid:estimate argument 3 heuristic required
+haylen.navigation2d function grid:findPath
+haylen.navigation2d function grid:findPath argument 1 start
+haylen.navigation2d function grid:findPath argument 1 start required
+haylen.navigation2d function grid:findPath argument 2 goal
+haylen.navigation2d function grid:findPath argument 2 goal required
+haylen.navigation2d function grid:findPath argument 3 options
+haylen.navigation2d function grid:findPath key diagonal
+haylen.navigation2d function grid:findPath key diagonal default true
+haylen.navigation2d function grid:findPath key diagonal type boolean
+haylen.navigation2d function grid:findPath key heuristic
+haylen.navigation2d function grid:findPath key heuristic default 'manhattan'
+haylen.navigation2d function grid:findPath key heuristic default 'octile'
+haylen.navigation2d function grid:findPath key heuristic type string
+haylen.navigation2d function grid:findPath key jumpPoint
+haylen.navigation2d function grid:findPath key jumpPoint default false
+haylen.navigation2d function grid:findPath key jumpPoint type boolean
+haylen.navigation2d function grid:findPath key smooth
+haylen.navigation2d function grid:findPath key smooth default false
+haylen.navigation2d function grid:findPath key smooth type boolean
+haylen.navigation2d function grid:findPath key weight
+haylen.navigation2d function grid:findPath key weight default 1
+haylen.navigation2d function grid:findPath key weight type number
+haylen.navigation2d function grid:findPathAsync
+haylen.navigation2d function grid:findPathAsync argument 1 start
+haylen.navigation2d function grid:findPathAsync argument 1 start required
+haylen.navigation2d function grid:findPathAsync argument 2 goal
+haylen.navigation2d function grid:findPathAsync argument 2 goal required
+haylen.navigation2d function grid:findPathAsync argument 3 options
+haylen.navigation2d function grid:findPathAsync key cancel
+haylen.navigation2d function grid:findPathAsync key cancel type Cancellation
+haylen.navigation2d function grid:findPathAsync key owner
+haylen.navigation2d function grid:findPathAsync key owner type table
+haylen.navigation2d function grid:findPathAsync key owner type userdata
+haylen.navigation2d function grid:flowField
+haylen.navigation2d function grid:flowField argument 1 goals
+haylen.navigation2d function grid:flowField argument 1 goals required
+haylen.navigation2d function grid:flowField argument 2 options
+haylen.navigation2d function grid:flowFieldAsync
+haylen.navigation2d function grid:flowFieldAsync argument 1 goals
+haylen.navigation2d function grid:flowFieldAsync argument 1 goals required
+haylen.navigation2d function grid:flowFieldAsync argument 2 options
+haylen.navigation2d function grid:flowFieldAsync key cancel
+haylen.navigation2d function grid:flowFieldAsync key cancel type Cancellation
+haylen.navigation2d function grid:flowFieldAsync key owner
+haylen.navigation2d function grid:flowFieldAsync key owner type table
+haylen.navigation2d function grid:flowFieldAsync key owner type userdata
+haylen.navigation2d function grid:hierarchicalPathfinder
+haylen.navigation2d function grid:hierarchicalPathfinder argument 1 options
+haylen.navigation2d function grid:hierarchicalPathfinder key clusterSize
+haylen.navigation2d function grid:hierarchicalPathfinder key clusterSize default 16
+haylen.navigation2d function grid:hierarchicalPathfinder key clusterSize type integer
+haylen.navigation2d function grid:hierarchicalPathfinder key diagonal
+haylen.navigation2d function grid:hierarchicalPathfinder key diagonal default true
+haylen.navigation2d function grid:hierarchicalPathfinder key diagonal type boolean
+haylen.navigation2d function grid:hierarchicalPathfinderAsync
+haylen.navigation2d function grid:hierarchicalPathfinderAsync argument 1 options
+haylen.navigation2d function grid:hierarchicalPathfinderAsync key cancel
+haylen.navigation2d function grid:hierarchicalPathfinderAsync key cancel type Cancellation
+haylen.navigation2d function grid:hierarchicalPathfinderAsync key owner
+haylen.navigation2d function grid:hierarchicalPathfinderAsync key owner type table
+haylen.navigation2d function grid:hierarchicalPathfinderAsync key owner type userdata
+haylen.navigation2d function grid:lineOfSight
+haylen.navigation2d function grid:lineOfSight argument 1 from
+haylen.navigation2d function grid:lineOfSight argument 1 from required
+haylen.navigation2d function grid:lineOfSight argument 2 to
+haylen.navigation2d function grid:lineOfSight argument 2 to required
+haylen.navigation2d function grid:raycast
+haylen.navigation2d function grid:raycast argument 1 from
+haylen.navigation2d function grid:raycast argument 1 from required
+haylen.navigation2d function grid:raycast argument 2 to
+haylen.navigation2d function grid:raycast argument 2 to required
+haylen.navigation2d function grid:raycast argument 3 cellSize
+haylen.navigation2d function grid:raycast argument 3 cellSize required
+haylen.navigation2d function grid:setCost
+haylen.navigation2d function grid:setCost argument 1 cell
+haylen.navigation2d function grid:setCost argument 1 cell required
+haylen.navigation2d function grid:setCost argument 2 cost
+haylen.navigation2d function grid:setCost argument 2 cost required
+haylen.navigation2d function grid:setWalkable
+haylen.navigation2d function grid:setWalkable argument 1 cell
+haylen.navigation2d function grid:setWalkable argument 1 cell required
+haylen.navigation2d function grid:setWalkable argument 2 walkable
+haylen.navigation2d function grid:setWalkable argument 2 walkable required
+haylen.navigation2d function grid:smoothPath
+haylen.navigation2d function grid:smoothPath argument 1 path
+haylen.navigation2d function grid:smoothPath argument 1 path required
+haylen.navigation2d function grid:walkable
+haylen.navigation2d function grid:walkable argument 1 cell
+haylen.navigation2d function grid:walkable argument 1 cell required
+haylen.navigation2d function map:flee
+haylen.navigation2d function map:flee argument 1 coefficient
+haylen.navigation2d function map:flee argument 1 coefficient required
+haylen.navigation2d function map:next
+haylen.navigation2d function map:next argument 1 cell
+haylen.navigation2d function map:next argument 1 cell required
+haylen.navigation2d function map:value
+haylen.navigation2d function map:value argument 1 cell
+haylen.navigation2d function map:value argument 1 cell required
+haylen.navigation2d function map:values
+haylen.navigation2d function mesh:addLink
+haylen.navigation2d function mesh:addLink argument 1 from
+haylen.navigation2d function mesh:addLink argument 1 from required
+haylen.navigation2d function mesh:addLink argument 2 to
+haylen.navigation2d function mesh:addLink argument 2 to required
+haylen.navigation2d function mesh:addLink argument 3 options
+haylen.navigation2d function mesh:addObstacle
+haylen.navigation2d function mesh:addObstacle argument 1 obstacle
+haylen.navigation2d function mesh:addObstacle argument 1 obstacle required
+haylen.navigation2d function mesh:area
+haylen.navigation2d function mesh:area argument 1 name
+haylen.navigation2d function mesh:area argument 1 name required
+haylen.navigation2d function mesh:encode
+haylen.navigation2d function mesh:findDistanceToWall
+haylen.navigation2d function mesh:findDistanceToWall argument 1 point
+haylen.navigation2d function mesh:findDistanceToWall argument 1 point required
+haylen.navigation2d function mesh:findDistanceToWall argument 2 radius
+haylen.navigation2d function mesh:findDistanceToWall argument 2 radius required
+haylen.navigation2d function mesh:findDistanceToWall argument 3 options
+haylen.navigation2d function mesh:findNearest
+haylen.navigation2d function mesh:findNearest argument 1 point
+haylen.navigation2d function mesh:findNearest argument 1 point required
+haylen.navigation2d function mesh:findNearest argument 2 options
+haylen.navigation2d function mesh:findPath
+haylen.navigation2d function mesh:findPath argument 1 start
+haylen.navigation2d function mesh:findPath argument 1 start required
+haylen.navigation2d function mesh:findPath argument 2 goal
+haylen.navigation2d function mesh:findPath argument 2 goal required
+haylen.navigation2d function mesh:findPath argument 3 options
+haylen.navigation2d function mesh:findRandomPoint
+haylen.navigation2d function mesh:findRandomPoint argument 1 options
+haylen.navigation2d function mesh:findRandomPointAround
+haylen.navigation2d function mesh:findRandomPointAround argument 1 center
+haylen.navigation2d function mesh:findRandomPointAround argument 1 center required
+haylen.navigation2d function mesh:findRandomPointAround argument 2 radius
+haylen.navigation2d function mesh:findRandomPointAround argument 2 radius required
+haylen.navigation2d function mesh:findRandomPointAround argument 3 options
+haylen.navigation2d function mesh:link
+haylen.navigation2d function mesh:link argument 1 id
+haylen.navigation2d function mesh:link argument 1 id required
+haylen.navigation2d function mesh:moveAlongSurface
+haylen.navigation2d function mesh:moveAlongSurface argument 1 start
+haylen.navigation2d function mesh:moveAlongSurface argument 1 start required
+haylen.navigation2d function mesh:moveAlongSurface argument 2 end
+haylen.navigation2d function mesh:moveAlongSurface argument 2 end required
+haylen.navigation2d function mesh:moveAlongSurface argument 3 options
+haylen.navigation2d function mesh:newFilter
+haylen.navigation2d function mesh:newFilter argument 1 options
+haylen.navigation2d function mesh:obstacle
+haylen.navigation2d function mesh:obstacle argument 1 id
+haylen.navigation2d function mesh:obstacle argument 1 id required
+haylen.navigation2d function mesh:raycast
+haylen.navigation2d function mesh:raycast argument 1 start
+haylen.navigation2d function mesh:raycast argument 1 start required
+haylen.navigation2d function mesh:raycast argument 2 end
+haylen.navigation2d function mesh:raycast argument 2 end required
+haylen.navigation2d function mesh:raycast argument 3 options
+haylen.navigation2d function mesh:rebuildAsync
+haylen.navigation2d function mesh:rebuildAsync argument 1 geometry
+haylen.navigation2d function mesh:rebuildAsync argument 1 geometry required
+haylen.navigation2d function mesh:rebuildAsync argument 2 rect
+haylen.navigation2d function mesh:rebuildAsync argument 2 rect required
+haylen.navigation2d function mesh:rebuildAsync argument 3 options
+haylen.navigation2d function mesh:rebuildAsync option cancel
+haylen.navigation2d function mesh:rebuildAsync option owner
+haylen.navigation2d function mesh:removeLink
+haylen.navigation2d function mesh:removeLink argument 1 id
+haylen.navigation2d function mesh:removeLink argument 1 id required
+haylen.navigation2d function mesh:removeObstacle
+haylen.navigation2d function mesh:removeObstacle argument 1 id
+haylen.navigation2d function mesh:removeObstacle argument 1 id required
+haylen.navigation2d function mesh:setObstacle
+haylen.navigation2d function mesh:setObstacle argument 1 id
+haylen.navigation2d function mesh:setObstacle argument 1 id required
+haylen.navigation2d function mesh:setObstacle argument 2 obstacle
+haylen.navigation2d function mesh:setObstacle argument 2 obstacle required
+haylen.navigation2d function mesh:triangles
+haylen.navigation2d function mesh:updatedAsync
+haylen.navigation2d function mesh:updatedAsync argument 1 options
+haylen.navigation2d function mesh:updatedAsync option cancel
+haylen.navigation2d function mesh:updatedAsync option owner
+haylen.navigation2d function navigation2d.agent
+haylen.navigation2d function navigation2d.agent argument 1 component
+haylen.navigation2d function navigation2d.agent argument 1 component required
+haylen.navigation2d function navigation2d.buildNavMesh
+haylen.navigation2d function navigation2d.buildNavMesh argument 1 geometry
+haylen.navigation2d function navigation2d.buildNavMesh argument 1 geometry required
+haylen.navigation2d function navigation2d.buildNavMesh argument 2 settings
+haylen.navigation2d function navigation2d.buildNavMesh argument 2 settings required
+haylen.navigation2d function navigation2d.buildNavMeshAsync
+haylen.navigation2d function navigation2d.buildNavMeshAsync argument 1 geometry
+haylen.navigation2d function navigation2d.buildNavMeshAsync argument 1 geometry required
+haylen.navigation2d function navigation2d.buildNavMeshAsync argument 2 settings
+haylen.navigation2d function navigation2d.buildNavMeshAsync argument 2 settings required
+haylen.navigation2d function navigation2d.buildNavMeshAsync option cancel
+haylen.navigation2d function navigation2d.buildNavMeshAsync option owner
+haylen.navigation2d function navigation2d.capabilities
+haylen.navigation2d function navigation2d.capabilities argument 1 backend
+haylen.navigation2d function navigation2d.capabilities argument 1 backend required
+haylen.navigation2d function navigation2d.capabilities field crowds
+haylen.navigation2d function navigation2d.capabilities field crowds type boolean
+haylen.navigation2d function navigation2d.capabilities field debugDrawing
+haylen.navigation2d function navigation2d.capabilities field debugDrawing type boolean
+haylen.navigation2d function navigation2d.capabilities field files
+haylen.navigation2d function navigation2d.capabilities field files type boolean
+haylen.navigation2d function navigation2d.capabilities field links
+haylen.navigation2d function navigation2d.capabilities field links type boolean
+haylen.navigation2d function navigation2d.capabilities field obstacles
+haylen.navigation2d function navigation2d.capabilities field obstacles type boolean
+haylen.navigation2d function navigation2d.capabilities field randomPoints
+haylen.navigation2d function navigation2d.capabilities field randomPoints type boolean
+haylen.navigation2d function navigation2d.capabilities field rebuilds
+haylen.navigation2d function navigation2d.capabilities field rebuilds type boolean
+haylen.navigation2d function navigation2d.capabilities field triangles
+haylen.navigation2d function navigation2d.capabilities field triangles type boolean
+haylen.navigation2d function navigation2d.capabilities field walls
+haylen.navigation2d function navigation2d.capabilities field walls type boolean
+haylen.navigation2d function navigation2d.crowd
+haylen.navigation2d function navigation2d.crowd argument 1 world
+haylen.navigation2d function navigation2d.crowd argument 1 world required
+haylen.navigation2d function navigation2d.crowd argument 2 name
+haylen.navigation2d function navigation2d.crowd argument 2 name required
+haylen.navigation2d function navigation2d.decodeNavMesh
+haylen.navigation2d function navigation2d.decodeNavMesh argument 1 bytes
+haylen.navigation2d function navigation2d.decodeNavMesh argument 1 bytes required
+haylen.navigation2d function navigation2d.decodeNavMesh argument 2 name
+haylen.navigation2d function navigation2d.decodeNavMesh argument 2 name required
+haylen.navigation2d function navigation2d.mesh
+haylen.navigation2d function navigation2d.mesh argument 1 world
+haylen.navigation2d function navigation2d.mesh argument 1 world required
+haylen.navigation2d function navigation2d.mesh argument 2 name
+haylen.navigation2d function navigation2d.mesh argument 2 name required
+haylen.navigation2d function navigation2d.newAvoidance
+haylen.navigation2d function navigation2d.newAvoidance argument 1 flocking
+haylen.navigation2d function navigation2d.newAvoidance argument 1 flocking required
+haylen.navigation2d function navigation2d.newAvoidance key alignment
+haylen.navigation2d function navigation2d.newAvoidance key alignment default 0
+haylen.navigation2d function navigation2d.newAvoidance key alignment type number
+haylen.navigation2d function navigation2d.newAvoidance key cohesion
+haylen.navigation2d function navigation2d.newAvoidance key cohesion default 0
+haylen.navigation2d function navigation2d.newAvoidance key cohesion type number
+haylen.navigation2d function navigation2d.newAvoidance key separation
+haylen.navigation2d function navigation2d.newAvoidance key separation default 0
+haylen.navigation2d function navigation2d.newAvoidance key separation type number
+haylen.navigation2d function navigation2d.newCrowd
+haylen.navigation2d function navigation2d.newCrowd argument 1 mesh
+haylen.navigation2d function navigation2d.newCrowd argument 1 mesh required
+haylen.navigation2d function navigation2d.newCrowd argument 2 options
+haylen.navigation2d function navigation2d.newCrowd option maxAgentRadius
+haylen.navigation2d function navigation2d.newCrowd option maxAgentRadius default 32
+haylen.navigation2d function navigation2d.newCrowd option maxAgents
+haylen.navigation2d function navigation2d.newCrowd option maxAgents default 256
+haylen.navigation2d function navigation2d.newCrowd option pathBudget
+haylen.navigation2d function navigation2d.newCrowd option pathBudget default 4096
+haylen.navigation2d function navigation2d.newGraph
+haylen.navigation2d function navigation2d.newGrid
+haylen.navigation2d function navigation2d.newGrid argument 1 width
+haylen.navigation2d function navigation2d.newGrid argument 1 width required
+haylen.navigation2d function navigation2d.newGrid argument 2 height
+haylen.navigation2d function navigation2d.newGrid argument 2 height required
+haylen.navigation2d function navigation2d.newGrid argument 3 layout
+haylen.navigation2d function navigation2d.newGrid argument 3 layout required
+haylen.navigation2d function navigation2d.newGrid key staggerAxis
+haylen.navigation2d function navigation2d.newGrid key staggerAxis default 'y'
+haylen.navigation2d function navigation2d.newGrid key staggerAxis type string
+haylen.navigation2d function navigation2d.newGrid key staggerIndex
+haylen.navigation2d function navigation2d.newGrid key staggerIndex default 'odd'
+haylen.navigation2d function navigation2d.newGrid key staggerIndex type string
+haylen.navigation2d function navigation2d.newGrid key topology
+haylen.navigation2d function navigation2d.newGrid key topology default 'square'
+haylen.navigation2d function navigation2d.newGrid key topology type string
+haylen.navigation2d function navigation2d.newSourceGeometry
+haylen.navigation2d function navigation2d.newSteeringAgent
+haylen.navigation2d function navigation2d.newSteeringAgent argument 1 options
+haylen.navigation2d function navigation2d.newSteeringAgent key maxForce
+haylen.navigation2d function navigation2d.newSteeringAgent key maxForce default 600
+haylen.navigation2d function navigation2d.newSteeringAgent key maxForce type number
+haylen.navigation2d function navigation2d.newSteeringAgent key maxSpeed
+haylen.navigation2d function navigation2d.newSteeringAgent key maxSpeed default 120
+haylen.navigation2d function navigation2d.newSteeringAgent key maxSpeed type number
+haylen.navigation2d function navigation2d.newSteeringAgent key position
+haylen.navigation2d function navigation2d.newSteeringAgent key position default {0, 0}
+haylen.navigation2d function navigation2d.newSteeringAgent key position type Vec2
+haylen.navigation2d function navigation2d.newSteeringAgent key seed
+haylen.navigation2d function navigation2d.newSteeringAgent key seed default 1
+haylen.navigation2d function navigation2d.newSteeringAgent key seed type integer
+haylen.navigation2d function navigation2d.newSteeringAgent key velocity
+haylen.navigation2d function navigation2d.newSteeringAgent key velocity default {0, 0}
+haylen.navigation2d function navigation2d.newSteeringAgent key velocity type Vec2
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderDistance
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderDistance default 60
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderDistance type number
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderJitter
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderJitter default 4
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderJitter type number
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderRadius
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderRadius default 30
+haylen.navigation2d function navigation2d.newSteeringAgent key wanderRadius type number
+haylen.navigation2d function navigation2d.setMesh
+haylen.navigation2d function navigation2d.setMesh argument 1 world
+haylen.navigation2d function navigation2d.setMesh argument 1 world required
+haylen.navigation2d function navigation2d.setMesh argument 2 mesh
+haylen.navigation2d function navigation2d.setMesh argument 2 mesh required
+haylen.navigation2d function navigation2d.setMesh argument 3 options
+haylen.navigation2d function navigation2d.setMesh option name
+haylen.navigation2d function navigation2d.setMesh option name default ''
+haylen.navigation2d function router:findPath
+haylen.navigation2d function router:findPath argument 1 start
+haylen.navigation2d function router:findPath argument 1 start required
+haylen.navigation2d function router:findPath argument 2 goal
+haylen.navigation2d function router:findPath argument 2 goal required
+haylen.navigation2d function router:rebuild
+haylen.navigation2d function router:update
+haylen.navigation2d function router:update argument 1 first
+haylen.navigation2d function router:update argument 1 first required
+haylen.navigation2d function router:update argument 2 last
+haylen.navigation2d function router:update argument 2 last required
+haylen.navigation2d module
+haylen.navigation2d module event arrive
+haylen.navigation2d module event arrive gives partial
+haylen.navigation2d module event arrive gives position
+haylen.navigation2d module event link
+haylen.navigation2d module event link gives agent
+haylen.navigation2d module event link gives crowd:linkEntries
+haylen.navigation2d module event link gives from
+haylen.navigation2d module event link gives kind
+haylen.navigation2d module event link gives link
+haylen.navigation2d module event link gives to

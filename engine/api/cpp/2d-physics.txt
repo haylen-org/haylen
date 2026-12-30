@@ -1,0 +1,1833 @@
+haylen::physics2d::Backend2D class
+haylen::physics2d::Backend2D::Backend2D() -> void
+haylen::physics2d::Backend2D::Backend2D(const Backend2D &) -> void
+haylen::physics2d::Backend2D::createSimulation(const WorldSettings2D &, core::JobSystem *) -> std::unique_ptr<Simulation2D>
+haylen::physics2d::Backend2D::createSimulation(const WorldSettings2D &, core::JobSystem *) -> std::unique_ptr<Simulation2D> required
+haylen::physics2d::Backend2D::getCapabilities() -> PhysicsCapabilities2D const
+haylen::physics2d::Backend2D::getName() -> std::string_view const
+haylen::physics2d::Backend2D::getName() -> std::string_view const required
+haylen::physics2d::Backend2D::operator=(const Backend2D &) -> Backend2D &
+haylen::physics2d::BackendRegistry2D class
+haylen::physics2d::BackendRegistry2D class extends core::BackendRegistry<Backend2D>
+haylen::physics2d::BackendRegistry2D::BackendRegistry2D() -> void
+haylen::physics2d::Body2D class
+haylen::physics2d::Body2D::Body2D() -> void
+haylen::physics2d::Body2D::Body2D(PhysicsWorld2D *, std::uint64_t) -> void
+haylen::physics2d::Body2D::Events class
+haylen::physics2d::Body2D::Events::contact field bool
+haylen::physics2d::Body2D::Events::contact field bool default true
+haylen::physics2d::Body2D::Events::hit field bool
+haylen::physics2d::Body2D::Events::hit field bool default true
+haylen::physics2d::Body2D::Events::persist field bool
+haylen::physics2d::Body2D::Events::persist field bool default false
+haylen::physics2d::Body2D::Events::sensor field bool
+haylen::physics2d::Body2D::Events::sensor field bool default true
+haylen::physics2d::Body2D::Events::sleep field bool
+haylen::physics2d::Body2D::Events::sleep field bool default false
+haylen::physics2d::Body2D::MassData class
+haylen::physics2d::Body2D::MassData::center field math::Vec2
+haylen::physics2d::Body2D::MassData::center field math::Vec2 default { }
+haylen::physics2d::Body2D::MassData::inertia field float
+haylen::physics2d::Body2D::MassData::inertia field float default 0.0F
+haylen::physics2d::Body2D::MassData::mass field float
+haylen::physics2d::Body2D::MassData::mass field float default 0.0F
+haylen::physics2d::Body2D::MotionLocks class
+haylen::physics2d::Body2D::MotionLocks::rotation field bool
+haylen::physics2d::Body2D::MotionLocks::rotation field bool default false
+haylen::physics2d::Body2D::MotionLocks::x field bool
+haylen::physics2d::Body2D::MotionLocks::x field bool default false
+haylen::physics2d::Body2D::MotionLocks::y field bool
+haylen::physics2d::Body2D::MotionLocks::y field bool default false
+haylen::physics2d::Body2D::Options class
+haylen::physics2d::Body2D::Options::angularDamping field float
+haylen::physics2d::Body2D::Options::angularDamping field float default 0.0F
+haylen::physics2d::Body2D::Options::angularVelocity field float
+haylen::physics2d::Body2D::Options::angularVelocity field float default 0.0F
+haylen::physics2d::Body2D::Options::bullet field bool
+haylen::physics2d::Body2D::Options::bullet field bool default false
+haylen::physics2d::Body2D::Options::continuousThreshold field float
+haylen::physics2d::Body2D::Options::continuousThreshold field float default 0.5F
+haylen::physics2d::Body2D::Options::events field Events
+haylen::physics2d::Body2D::Options::events field Events default { }
+haylen::physics2d::Body2D::Options::fastRotation field bool
+haylen::physics2d::Body2D::Options::fastRotation field bool default false
+haylen::physics2d::Body2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Body2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::Body2D::Options::gravityScale field float
+haylen::physics2d::Body2D::Options::gravityScale field float default 1.0F
+haylen::physics2d::Body2D::Options::linearDamping field float
+haylen::physics2d::Body2D::Options::linearDamping field float default 0.0F
+haylen::physics2d::Body2D::Options::linearVelocity field math::Vec2
+haylen::physics2d::Body2D::Options::linearVelocity field math::Vec2 default { }
+haylen::physics2d::Body2D::Options::locks field MotionLocks
+haylen::physics2d::Body2D::Options::locks field MotionLocks default { }
+haylen::physics2d::Body2D::Options::material field PhysicsMaterial2D
+haylen::physics2d::Body2D::Options::material field PhysicsMaterial2D default { }
+haylen::physics2d::Body2D::Options::next field const HaylenStruct *
+haylen::physics2d::Body2D::Options::next field const HaylenStruct * default nullptr
+haylen::physics2d::Body2D::Options::position field math::Vec2
+haylen::physics2d::Body2D::Options::position field math::Vec2 default { }
+haylen::physics2d::Body2D::Options::rotation field float
+haylen::physics2d::Body2D::Options::rotation field float default 0.0F
+haylen::physics2d::Body2D::Options::sensor field bool
+haylen::physics2d::Body2D::Options::sensor field bool default false
+haylen::physics2d::Body2D::Options::shape field std::shared_ptr<const CollisionShape2D>
+haylen::physics2d::Body2D::Options::shape field std::shared_ptr<const CollisionShape2D> default { }
+haylen::physics2d::Body2D::Options::sleepEnabled field bool
+haylen::physics2d::Body2D::Options::sleepEnabled field bool default true
+haylen::physics2d::Body2D::Options::sleepVelocity field std::optional<float>
+haylen::physics2d::Body2D::Options::sleepVelocity field std::optional<float> default { }
+haylen::physics2d::Body2D::Options::type field Type
+haylen::physics2d::Body2D::Options::type field Type default Type :: Dynamic
+haylen::physics2d::Body2D::Outline class
+haylen::physics2d::Body2D::Outline::closed field bool
+haylen::physics2d::Body2D::Outline::closed field bool default false
+haylen::physics2d::Body2D::Outline::points field std::vector<math::Vec2>
+haylen::physics2d::Body2D::Outline::points field std::vector<math::Vec2> default { }
+haylen::physics2d::Body2D::PushOptions class
+haylen::physics2d::Body2D::PushOptions::wake field bool
+haylen::physics2d::Body2D::PushOptions::wake field bool default true
+haylen::physics2d::Body2D::Transform class
+haylen::physics2d::Body2D::Transform::position field math::Vec2
+haylen::physics2d::Body2D::Transform::position field math::Vec2 default { }
+haylen::physics2d::Body2D::Transform::rotation field float
+haylen::physics2d::Body2D::Transform::rotation field float default 0.0F
+haylen::physics2d::Body2D::Type enum
+haylen::physics2d::Body2D::Type::Dynamic value
+haylen::physics2d::Body2D::Type::Kinematic value
+haylen::physics2d::Body2D::Type::Static value
+haylen::physics2d::Body2D::addChild(const CollisionShape2D::Child &) -> std::size_t
+haylen::physics2d::Body2D::applyAngularImpulse(float) -> void
+haylen::physics2d::Body2D::applyForce(math::Vec2, std::optional<math::Vec2>, const PushOptions &) -> void
+haylen::physics2d::Body2D::applyForce(math::Vec2, std::optional<math::Vec2>, const PushOptions &) -> void default 2 std :: nullopt
+haylen::physics2d::Body2D::applyForce(math::Vec2, std::optional<math::Vec2>, const PushOptions &) -> void default 3 kDefaultPush
+haylen::physics2d::Body2D::applyImpulse(math::Vec2, std::optional<math::Vec2>) -> void
+haylen::physics2d::Body2D::applyImpulse(math::Vec2, std::optional<math::Vec2>) -> void default 2 std :: nullopt
+haylen::physics2d::Body2D::applyTorque(float, const PushOptions &) -> void
+haylen::physics2d::Body2D::applyTorque(float, const PushOptions &) -> void default 2 kDefaultPush
+haylen::physics2d::Body2D::changeChildren(std::span<const std::uint32_t>, std::span<const CollisionShape2D::Child>) -> std::size_t
+haylen::physics2d::Body2D::describe(core::TypeBuilder<Body2D> &) -> void static
+haylen::physics2d::Body2D::dropThrough(float) -> void
+haylen::physics2d::Body2D::getAngularDamping() -> float const
+haylen::physics2d::Body2D::getAngularVelocity() -> float const
+haylen::physics2d::Body2D::getBounds() -> math::Rect2D const
+haylen::physics2d::Body2D::getCenterOfMass() -> math::Vec2 const
+haylen::physics2d::Body2D::getChildCount() -> std::size_t const
+haylen::physics2d::Body2D::getContacts() -> std::vector<ContactEvent2D> const
+haylen::physics2d::Body2D::getContinuousThreshold() -> float const
+haylen::physics2d::Body2D::getEvents() -> Events const
+haylen::physics2d::Body2D::getFilter() -> CollisionFilter2D const
+haylen::physics2d::Body2D::getGravityScale() -> float const
+haylen::physics2d::Body2D::getId() -> std::uint64_t const
+haylen::physics2d::Body2D::getInertia() -> float const
+haylen::physics2d::Body2D::getLinearDamping() -> float const
+haylen::physics2d::Body2D::getLinearVelocity() -> math::Vec2 const
+haylen::physics2d::Body2D::getMass() -> float const
+haylen::physics2d::Body2D::getMassData() -> MassData const
+haylen::physics2d::Body2D::getMaterial() -> PhysicsMaterial2D const
+haylen::physics2d::Body2D::getMotionLocks() -> MotionLocks const
+haylen::physics2d::Body2D::getOutlines() -> std::vector<Outline> const
+haylen::physics2d::Body2D::getOverlaps() -> std::vector<Body2D> const
+haylen::physics2d::Body2D::getPosition() -> math::Vec2 const
+haylen::physics2d::Body2D::getRotation() -> float const
+haylen::physics2d::Body2D::getShape() -> std::shared_ptr<const CollisionShape2D> const
+haylen::physics2d::Body2D::getSleepVelocity() -> float const
+haylen::physics2d::Body2D::getType() -> Type const
+haylen::physics2d::Body2D::getVelocityAt(math::Vec2) -> math::Vec2 const
+haylen::physics2d::Body2D::getWorld() -> PhysicsWorld2D * const
+haylen::physics2d::Body2D::getWorldCenter() -> math::Vec2 const
+haylen::physics2d::Body2D::getWorldKey() -> std::uint64_t const
+haylen::physics2d::Body2D::isAwake() -> bool const
+haylen::physics2d::Body2D::isBullet() -> bool const
+haylen::physics2d::Body2D::isEnabled() -> bool const
+haylen::physics2d::Body2D::isSensor() -> bool const
+haylen::physics2d::Body2D::isSleepEnabled() -> bool const
+haylen::physics2d::Body2D::isValid() -> bool const
+haylen::physics2d::Body2D::moveTo(math::Vec2, float, float) -> void
+haylen::physics2d::Body2D::moveToWorld(PhysicsWorld2D &) -> Body2D
+haylen::physics2d::Body2D::operator==(const Body2D &) -> bool const
+haylen::physics2d::Body2D::remove() -> void
+haylen::physics2d::Body2D::removeChild(std::size_t) -> void
+haylen::physics2d::Body2D::resetMass() -> void
+haylen::physics2d::Body2D::setAngularDamping(float) -> void
+haylen::physics2d::Body2D::setAngularVelocity(float) -> void
+haylen::physics2d::Body2D::setAwake(bool) -> void
+haylen::physics2d::Body2D::setBullet(bool) -> void
+haylen::physics2d::Body2D::setCenterOfMass(math::Vec2) -> void
+haylen::physics2d::Body2D::setContinuousThreshold(float) -> void
+haylen::physics2d::Body2D::setEnabled(bool) -> void
+haylen::physics2d::Body2D::setEvents(const Events &) -> void
+haylen::physics2d::Body2D::setFilter(const CollisionFilter2D &) -> void
+haylen::physics2d::Body2D::setGravityScale(float) -> void
+haylen::physics2d::Body2D::setInertia(float) -> void
+haylen::physics2d::Body2D::setLinearDamping(float) -> void
+haylen::physics2d::Body2D::setLinearVelocity(math::Vec2) -> void
+haylen::physics2d::Body2D::setMass(float) -> void
+haylen::physics2d::Body2D::setMassData(const MassData &) -> void
+haylen::physics2d::Body2D::setMaterial(const PhysicsMaterial2D &) -> void
+haylen::physics2d::Body2D::setMotionLocks(const MotionLocks &) -> void
+haylen::physics2d::Body2D::setPosition(math::Vec2) -> void
+haylen::physics2d::Body2D::setRotation(float) -> void
+haylen::physics2d::Body2D::setSensor(bool) -> void
+haylen::physics2d::Body2D::setShape(std::shared_ptr<const CollisionShape2D>) -> void
+haylen::physics2d::Body2D::setSleepEnabled(bool) -> void
+haylen::physics2d::Body2D::setSleepVelocity(float) -> void
+haylen::physics2d::Body2D::setTransform(math::Vec2, float) -> void
+haylen::physics2d::Body2D::setType(Type) -> void
+haylen::physics2d::BodyEvents2D class
+haylen::physics2d::BodyEvents2D::BodyEvents2D(nodes::Component) -> void
+haylen::physics2d::BodyEvents2D::Event class
+haylen::physics2d::BodyEvents2D::Event::contact field ContactEvent2D
+haylen::physics2d::BodyEvents2D::Event::contact field ContactEvent2D default { }
+haylen::physics2d::BodyEvents2D::Event::kind field Kind
+haylen::physics2d::BodyEvents2D::Event::kind field Kind default Kind :: ContactBegin
+haylen::physics2d::BodyEvents2D::Event::node field nodes2d::Node2D
+haylen::physics2d::BodyEvents2D::Event::node field nodes2d::Node2D default { }
+haylen::physics2d::BodyEvents2D::Kind enum
+haylen::physics2d::BodyEvents2D::Kind::ContactBegin value
+haylen::physics2d::BodyEvents2D::Kind::ContactEnd value
+haylen::physics2d::BodyEvents2D::Kind::Hit value
+haylen::physics2d::BodyEvents2D::Kind::SensorBegin value
+haylen::physics2d::BodyEvents2D::Kind::SensorEnd value
+haylen::physics2d::BodyEvents2D::Signals alias std::array<core::Signal<const Event &>, kKindCount>
+haylen::physics2d::BodyEvents2D::getComponent() -> const nodes::Component & const
+haylen::physics2d::BodyEvents2D::kKindCount field const std::size_t
+haylen::physics2d::BodyEvents2D::kKindCount field const std::size_t default 5
+haylen::physics2d::BodyEvents2D::onEvent(Kind, core::Signal<const Event &>::Slot, core::Signal<const Event &>::Options) -> core::Connection const
+haylen::physics2d::BodyEvents2D::onEvent(Kind, core::Signal<const Event &>::Slot, core::Signal<const Event &>::Options) -> core::Connection const default 3 { }
+haylen::physics2d::BodyOccluders2D class
+haylen::physics2d::BodyOccluders2D::build(const PhysicsWorld2D &, const Body2D &) -> std::vector<lighting2d::Occluder2D> static
+haylen::physics2d::Character2D class
+haylen::physics2d::Character2D class extends WorldHelper2D
+haylen::physics2d::Character2D class extends std::enable_shared_from_this<Character2D>
+haylen::physics2d::Character2D::Character2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::Character2D::Character2D(const Character2D &) -> void
+haylen::physics2d::Character2D::Options class
+haylen::physics2d::Character2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Character2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::Character2D::Options::floorDistance field float
+haylen::physics2d::Character2D::Options::floorDistance field float default 8.0F
+haylen::physics2d::Character2D::Options::maxSlopeAngle field float
+haylen::physics2d::Character2D::Options::maxSlopeAngle field float default 0.87F
+haylen::physics2d::Character2D::Options::position field math::Vec2
+haylen::physics2d::Character2D::Options::position field math::Vec2 default { }
+haylen::physics2d::Character2D::Options::shape field std::shared_ptr<const CollisionShape2D>
+haylen::physics2d::Character2D::Options::shape field std::shared_ptr<const CollisionShape2D> default { }
+haylen::physics2d::Character2D::Options::stepHeight field float
+haylen::physics2d::Character2D::Options::stepHeight field float default 0.0F
+haylen::physics2d::Character2D::Options::strength field float
+haylen::physics2d::Character2D::Options::strength field float default 20000.0F
+haylen::physics2d::Character2D::clip(math::Vec2) -> math::Vec2 const
+haylen::physics2d::Character2D::describe(core::TypeBuilder<Character2D> &) -> void static
+haylen::physics2d::Character2D::dropThrough(float) -> void
+haylen::physics2d::Character2D::getBody() -> Body2D const
+haylen::physics2d::Character2D::getGround() -> CharacterGround2D const
+haylen::physics2d::Character2D::getLifetime() -> core::Lifetime const
+haylen::physics2d::Character2D::getOptions() -> const Options & const
+haylen::physics2d::Character2D::getPosition() -> math::Vec2 const
+haylen::physics2d::Character2D::getShape() -> const std::shared_ptr<const CollisionShape2D> & const
+haylen::physics2d::Character2D::getWorld() -> PhysicsWorld2D & const
+haylen::physics2d::Character2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Character2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Character2D::isOnCeiling() -> bool const
+haylen::physics2d::Character2D::isOnGround() -> bool const
+haylen::physics2d::Character2D::isOnWall() -> bool const
+haylen::physics2d::Character2D::isValid() -> bool const
+haylen::physics2d::Character2D::makeBodyShape(const CollisionShape2D &, float) -> std::shared_ptr<const CollisionShape2D> static
+haylen::physics2d::Character2D::move(math::Vec2) -> math::Vec2
+haylen::physics2d::Character2D::operator=(const Character2D &) -> Character2D &
+haylen::physics2d::Character2D::readCapsule(const CollisionShape2D *) -> CollisionShape2D::Capsule static
+haylen::physics2d::Character2D::remove() -> void
+haylen::physics2d::Character2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::Character2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::Character2D::setFloorDistance(float) -> void
+haylen::physics2d::Character2D::setMaxSlopeAngle(float) -> void
+haylen::physics2d::Character2D::setPosition(math::Vec2) -> void
+haylen::physics2d::Character2D::switchShape(std::shared_ptr<const CollisionShape2D>) -> bool
+haylen::physics2d::CharacterGround2D class
+haylen::physics2d::CharacterGround2D::State enum
+haylen::physics2d::CharacterGround2D::State::InAir value
+haylen::physics2d::CharacterGround2D::State::OnGround value
+haylen::physics2d::CharacterGround2D::State::OnSteepGround value
+haylen::physics2d::CharacterGround2D::body field std::optional<Body2D>
+haylen::physics2d::CharacterGround2D::body field std::optional<Body2D> default { }
+haylen::physics2d::CharacterGround2D::normal field math::Vec2
+haylen::physics2d::CharacterGround2D::normal field math::Vec2 default { 0.0F , - 1.0F }
+haylen::physics2d::CharacterGround2D::position field math::Vec2
+haylen::physics2d::CharacterGround2D::position field math::Vec2 default { }
+haylen::physics2d::CharacterGround2D::state field State
+haylen::physics2d::CharacterGround2D::state field State default State :: InAir
+haylen::physics2d::CharacterGround2D::velocity field math::Vec2
+haylen::physics2d::CharacterGround2D::velocity field math::Vec2 default { }
+haylen::physics2d::CharacterMotion2D class
+haylen::physics2d::CharacterMotion2D::CharacterMotion2D() -> void
+haylen::physics2d::CharacterMotion2D::CharacterMotion2D(const CharacterMotion2D &) -> void
+haylen::physics2d::CharacterMotion2D::Fit enum
+haylen::physics2d::CharacterMotion2D::Fit::Checked value
+haylen::physics2d::CharacterMotion2D::Fit::Forced value
+haylen::physics2d::CharacterMotion2D::Ground class
+haylen::physics2d::CharacterMotion2D::Ground::body field std::uint64_t
+haylen::physics2d::CharacterMotion2D::Ground::body field std::uint64_t default 0
+haylen::physics2d::CharacterMotion2D::Ground::normal field math::Vec2
+haylen::physics2d::CharacterMotion2D::Ground::normal field math::Vec2 default { 0.0F , - 1.0F }
+haylen::physics2d::CharacterMotion2D::Ground::position field math::Vec2
+haylen::physics2d::CharacterMotion2D::Ground::position field math::Vec2 default { }
+haylen::physics2d::CharacterMotion2D::Ground::state field CharacterGround2D::State
+haylen::physics2d::CharacterMotion2D::Ground::state field CharacterGround2D::State default CharacterGround2D :: State :: InAir
+haylen::physics2d::CharacterMotion2D::Ground::velocity field math::Vec2
+haylen::physics2d::CharacterMotion2D::Ground::velocity field math::Vec2 default { }
+haylen::physics2d::CharacterMotion2D::State class
+haylen::physics2d::CharacterMotion2D::State::grounded field bool
+haylen::physics2d::CharacterMotion2D::State::grounded field bool default false
+haylen::physics2d::CharacterMotion2D::State::onCeiling field bool
+haylen::physics2d::CharacterMotion2D::State::onCeiling field bool default false
+haylen::physics2d::CharacterMotion2D::State::onWall field bool
+haylen::physics2d::CharacterMotion2D::State::onWall field bool default false
+haylen::physics2d::CharacterMotion2D::State::position field math::Vec2
+haylen::physics2d::CharacterMotion2D::State::position field math::Vec2 default { }
+haylen::physics2d::CharacterMotion2D::clip(math::Vec2) -> math::Vec2 const
+haylen::physics2d::CharacterMotion2D::clip(math::Vec2) -> math::Vec2 const required
+haylen::physics2d::CharacterMotion2D::configure(float, float) -> void
+haylen::physics2d::CharacterMotion2D::configure(float, float) -> void required
+haylen::physics2d::CharacterMotion2D::getGround() -> Ground const
+haylen::physics2d::CharacterMotion2D::getGround() -> Ground const required
+haylen::physics2d::CharacterMotion2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::CharacterMotion2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const required
+haylen::physics2d::CharacterMotion2D::leaveGround() -> void
+haylen::physics2d::CharacterMotion2D::leaveGround() -> void required
+haylen::physics2d::CharacterMotion2D::move(math::Vec2) -> State
+haylen::physics2d::CharacterMotion2D::move(math::Vec2) -> State required
+haylen::physics2d::CharacterMotion2D::operator=(const CharacterMotion2D &) -> CharacterMotion2D &
+haylen::physics2d::CharacterMotion2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::CharacterMotion2D::restoreState(std::span<const std::byte> &) -> bool required
+haylen::physics2d::CharacterMotion2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::CharacterMotion2D::saveState(std::vector<std::byte> &) -> void const required
+haylen::physics2d::CharacterMotion2D::setPosition(math::Vec2) -> State
+haylen::physics2d::CharacterMotion2D::setPosition(math::Vec2) -> State required
+haylen::physics2d::CharacterMotion2D::setShape(const std::shared_ptr<const CollisionShape2D> &, Fit) -> bool
+haylen::physics2d::CharacterMotion2D::setShape(const std::shared_ptr<const CollisionShape2D> &, Fit) -> bool required
+haylen::physics2d::CollisionCategories2D class
+haylen::physics2d::CollisionCategories2D::getBit(std::string_view) -> std::uint32_t const
+haylen::physics2d::CollisionCategories2D::getNames() -> const std::vector<std::string> & const
+haylen::physics2d::CollisionCategories2D::kKey field const std::string_view
+haylen::physics2d::CollisionCategories2D::kKey field const std::string_view default "categories"
+haylen::physics2d::CollisionCategories2D::kMaxCategories field const std::size_t
+haylen::physics2d::CollisionCategories2D::kMaxCategories field const std::size_t default 32
+haylen::physics2d::CollisionCategories2D::readSection(const core::JsonReader &) -> void
+haylen::physics2d::CollisionFilter2D class
+haylen::physics2d::CollisionFilter2D::canCollide(const CollisionFilter2D &) -> bool const
+haylen::physics2d::CollisionFilter2D::canFind(const CollisionFilter2D &) -> bool const
+haylen::physics2d::CollisionFilter2D::category field std::uint32_t
+haylen::physics2d::CollisionFilter2D::category field std::uint32_t default 1
+haylen::physics2d::CollisionFilter2D::group field int
+haylen::physics2d::CollisionFilter2D::group field int default 0
+haylen::physics2d::CollisionFilter2D::mask field std::uint32_t
+haylen::physics2d::CollisionFilter2D::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::CollisionShape2D class
+haylen::physics2d::CollisionShape2D::Box class
+haylen::physics2d::CollisionShape2D::Box::size field math::Vec2
+haylen::physics2d::CollisionShape2D::Box::size field math::Vec2 default { 1.0F , 1.0F }
+haylen::physics2d::CollisionShape2D::Capsule class
+haylen::physics2d::CollisionShape2D::Capsule::first field math::Vec2
+haylen::physics2d::CollisionShape2D::Capsule::first field math::Vec2 default { 0.0F , - 0.5F }
+haylen::physics2d::CollisionShape2D::Capsule::radius field float
+haylen::physics2d::CollisionShape2D::Capsule::radius field float default 0.5F
+haylen::physics2d::CollisionShape2D::Capsule::second field math::Vec2
+haylen::physics2d::CollisionShape2D::Capsule::second field math::Vec2 default { 0.0F , 0.5F }
+haylen::physics2d::CollisionShape2D::Chain class
+haylen::physics2d::CollisionShape2D::Chain::Ghosts class
+haylen::physics2d::CollisionShape2D::Chain::Ghosts::after field math::Vec2
+haylen::physics2d::CollisionShape2D::Chain::Ghosts::after field math::Vec2 default { }
+haylen::physics2d::CollisionShape2D::Chain::Ghosts::before field math::Vec2
+haylen::physics2d::CollisionShape2D::Chain::Ghosts::before field math::Vec2 default { }
+haylen::physics2d::CollisionShape2D::Chain::ghosts field std::optional<Ghosts>
+haylen::physics2d::CollisionShape2D::Chain::ghosts field std::optional<Ghosts> default { }
+haylen::physics2d::CollisionShape2D::Chain::loop field bool
+haylen::physics2d::CollisionShape2D::Chain::loop field bool default false
+haylen::physics2d::CollisionShape2D::Chain::points field std::vector<math::Vec2>
+haylen::physics2d::CollisionShape2D::Chain::points field std::vector<math::Vec2> default { }
+haylen::physics2d::CollisionShape2D::Child class
+haylen::physics2d::CollisionShape2D::Child::filter field std::optional<CollisionFilter2D>
+haylen::physics2d::CollisionShape2D::Child::filter field std::optional<CollisionFilter2D> default { }
+haylen::physics2d::CollisionShape2D::Child::material field std::optional<PhysicsMaterial2D>
+haylen::physics2d::CollisionShape2D::Child::material field std::optional<PhysicsMaterial2D> default { }
+haylen::physics2d::CollisionShape2D::Child::position field math::Vec2
+haylen::physics2d::CollisionShape2D::Child::position field math::Vec2 default { }
+haylen::physics2d::CollisionShape2D::Child::rotation field float
+haylen::physics2d::CollisionShape2D::Child::rotation field float default 0.0F
+haylen::physics2d::CollisionShape2D::Child::sensor field std::optional<bool>
+haylen::physics2d::CollisionShape2D::Child::sensor field std::optional<bool> default { }
+haylen::physics2d::CollisionShape2D::Child::shape field std::shared_ptr<const CollisionShape2D>
+haylen::physics2d::CollisionShape2D::Child::shape field std::shared_ptr<const CollisionShape2D> default { }
+haylen::physics2d::CollisionShape2D::Circle class
+haylen::physics2d::CollisionShape2D::Circle::radius field float
+haylen::physics2d::CollisionShape2D::Circle::radius field float default 0.5F
+haylen::physics2d::CollisionShape2D::CollisionShape2D(Geometry) -> void
+haylen::physics2d::CollisionShape2D::Compound class
+haylen::physics2d::CollisionShape2D::Compound::children field std::vector<Child>
+haylen::physics2d::CollisionShape2D::Compound::children field std::vector<Child> default { }
+haylen::physics2d::CollisionShape2D::Geometry alias std::variant<Circle, Box, Capsule, Segment, Polygon, Chain, Compound>
+haylen::physics2d::CollisionShape2D::Kind enum
+haylen::physics2d::CollisionShape2D::Kind::Box value
+haylen::physics2d::CollisionShape2D::Kind::Capsule value
+haylen::physics2d::CollisionShape2D::Kind::Chain value
+haylen::physics2d::CollisionShape2D::Kind::Circle value
+haylen::physics2d::CollisionShape2D::Kind::Compound value
+haylen::physics2d::CollisionShape2D::Kind::Polygon value
+haylen::physics2d::CollisionShape2D::Kind::Segment value
+haylen::physics2d::CollisionShape2D::Polygon class
+haylen::physics2d::CollisionShape2D::Polygon::points field std::vector<math::Vec2>
+haylen::physics2d::CollisionShape2D::Polygon::points field std::vector<math::Vec2> default { }
+haylen::physics2d::CollisionShape2D::Segment class
+haylen::physics2d::CollisionShape2D::Segment::first field math::Vec2
+haylen::physics2d::CollisionShape2D::Segment::first field math::Vec2 default { - 0.5F , 0.0F }
+haylen::physics2d::CollisionShape2D::Segment::second field math::Vec2
+haylen::physics2d::CollisionShape2D::Segment::second field math::Vec2 default { 0.5F , 0.0F }
+haylen::physics2d::CollisionShape2D::getGeometry() -> const Geometry & const
+haylen::physics2d::CollisionShape2D::getKind() -> Kind const
+haylen::physics2d::CollisionShape2D::getPieces() -> const std::vector<std::vector<math::Vec2>> & const
+haylen::physics2d::CollisionShape2D::make(Geometry) -> std::shared_ptr<const CollisionShape2D> static
+haylen::physics2d::ContactEvent2D class
+haylen::physics2d::ContactEvent2D::first field Body2D
+haylen::physics2d::ContactEvent2D::firstShape field std::optional<std::uint32_t>
+haylen::physics2d::ContactEvent2D::firstShape field std::optional<std::uint32_t> default { }
+haylen::physics2d::ContactEvent2D::getPoints() -> std::span<const ContactPoint2D> const
+haylen::physics2d::ContactEvent2D::kMaxPoints field const std::size_t
+haylen::physics2d::ContactEvent2D::kMaxPoints field const std::size_t default 2
+haylen::physics2d::ContactEvent2D::normal field math::Vec2
+haylen::physics2d::ContactEvent2D::normal field math::Vec2 default { }
+haylen::physics2d::ContactEvent2D::pointCount field std::size_t
+haylen::physics2d::ContactEvent2D::pointCount field std::size_t default 0
+haylen::physics2d::ContactEvent2D::points field std::array<ContactPoint2D, kMaxPoints>
+haylen::physics2d::ContactEvent2D::points field std::array<ContactPoint2D, kMaxPoints> default { }
+haylen::physics2d::ContactEvent2D::second field Body2D
+haylen::physics2d::ContactEvent2D::secondShape field std::optional<std::uint32_t>
+haylen::physics2d::ContactEvent2D::secondShape field std::optional<std::uint32_t> default { }
+haylen::physics2d::ContactEvent2D::speed field float
+haylen::physics2d::ContactEvent2D::speed field float default 0.0F
+haylen::physics2d::ContactListener2D class
+haylen::physics2d::ContactListener2D::ContactListener2D() -> void
+haylen::physics2d::ContactListener2D::ContactListener2D(const ContactListener2D &) -> void
+haylen::physics2d::ContactListener2D::Settings class
+haylen::physics2d::ContactListener2D::Settings::friction field float
+haylen::physics2d::ContactListener2D::Settings::friction field float default 0.0F
+haylen::physics2d::ContactListener2D::Settings::restitution field float
+haylen::physics2d::ContactListener2D::Settings::restitution field float default 0.0F
+haylen::physics2d::ContactListener2D::adjust(const ContactEvent2D &, Settings &) -> void
+haylen::physics2d::ContactListener2D::operator=(const ContactListener2D &) -> ContactListener2D &
+haylen::physics2d::ContactListener2D::validate(const Body2D &, const Body2D &) -> bool
+haylen::physics2d::ContactPoint2D class
+haylen::physics2d::ContactPoint2D::normalImpulse field float
+haylen::physics2d::ContactPoint2D::normalImpulse field float default 0.0F
+haylen::physics2d::ContactPoint2D::point field math::Vec2
+haylen::physics2d::ContactPoint2D::point field math::Vec2 default { }
+haylen::physics2d::ContactPoint2D::separation field float
+haylen::physics2d::ContactPoint2D::separation field float default 0.0F
+haylen::physics2d::ContactPoint2D::tangentImpulse field float
+haylen::physics2d::ContactPoint2D::tangentImpulse field float default 0.0F
+haylen::physics2d::ContactRules2D class
+haylen::physics2d::ContactRules2D::IgnoredCategories class
+haylen::physics2d::ContactRules2D::IgnoredCategories::first field std::uint32_t
+haylen::physics2d::ContactRules2D::IgnoredCategories::first field std::uint32_t default 0
+haylen::physics2d::ContactRules2D::IgnoredCategories::second field std::uint32_t
+haylen::physics2d::ContactRules2D::IgnoredCategories::second field std::uint32_t default 0
+haylen::physics2d::ContactRules2D::IgnoredGroups class
+haylen::physics2d::ContactRules2D::IgnoredGroups::first field int
+haylen::physics2d::ContactRules2D::IgnoredGroups::first field int default 0
+haylen::physics2d::ContactRules2D::IgnoredGroups::second field int
+haylen::physics2d::ContactRules2D::IgnoredGroups::second field int default 0
+haylen::physics2d::ContactRules2D::Material class
+haylen::physics2d::ContactRules2D::Material::first field std::uint32_t
+haylen::physics2d::ContactRules2D::Material::first field std::uint32_t default 0
+haylen::physics2d::ContactRules2D::Material::friction field std::optional<float>
+haylen::physics2d::ContactRules2D::Material::friction field std::optional<float> default { }
+haylen::physics2d::ContactRules2D::Material::restitution field std::optional<float>
+haylen::physics2d::ContactRules2D::Material::restitution field std::optional<float> default { }
+haylen::physics2d::ContactRules2D::Material::second field std::uint32_t
+haylen::physics2d::ContactRules2D::Material::second field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::ContactRules2D::adjust(const CollisionFilter2D &, const CollisionFilter2D &, ContactListener2D::Settings &) -> void const
+haylen::physics2d::ContactRules2D::empty() -> bool const
+haylen::physics2d::ContactRules2D::ignoredCategories field std::vector<IgnoredCategories>
+haylen::physics2d::ContactRules2D::ignoredCategories field std::vector<IgnoredCategories> default { }
+haylen::physics2d::ContactRules2D::ignoredGroups field std::vector<IgnoredGroups>
+haylen::physics2d::ContactRules2D::ignoredGroups field std::vector<IgnoredGroups> default { }
+haylen::physics2d::ContactRules2D::ignores(const CollisionFilter2D &, const CollisionFilter2D &) -> bool const
+haylen::physics2d::ContactRules2D::materials field std::vector<Material>
+haylen::physics2d::ContactRules2D::materials field std::vector<Material> default { }
+haylen::physics2d::ContactRules2D::validate() -> void const
+haylen::physics2d::Explosion2D class
+haylen::physics2d::Explosion2D::Falloff enum
+haylen::physics2d::Explosion2D::Falloff::Linear value
+haylen::physics2d::Explosion2D::Falloff::None value
+haylen::physics2d::Explosion2D::Falloff::Quadratic value
+haylen::physics2d::Explosion2D::Hit class
+haylen::physics2d::Explosion2D::Hit::body field Body2D
+haylen::physics2d::Explosion2D::Hit::impulse field math::Vec2
+haylen::physics2d::Explosion2D::Hit::impulse field math::Vec2 default { }
+haylen::physics2d::Explosion2D::Hit::point field math::Vec2
+haylen::physics2d::Explosion2D::Hit::point field math::Vec2 default { }
+haylen::physics2d::Explosion2D::Options class
+haylen::physics2d::Explosion2D::Options::center field math::Vec2
+haylen::physics2d::Explosion2D::Options::center field math::Vec2 default { }
+haylen::physics2d::Explosion2D::Options::falloff field Falloff
+haylen::physics2d::Explosion2D::Options::falloff field Falloff default Falloff :: Linear
+haylen::physics2d::Explosion2D::Options::impulse field float
+haylen::physics2d::Explosion2D::Options::impulse field float default 500.0F
+haylen::physics2d::Explosion2D::Options::mask field std::uint32_t
+haylen::physics2d::Explosion2D::Options::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Explosion2D::Options::occlusion field bool
+haylen::physics2d::Explosion2D::Options::occlusion field bool default false
+haylen::physics2d::Explosion2D::Options::radius field float
+haylen::physics2d::Explosion2D::Options::radius field float default 100.0F
+haylen::physics2d::Explosion2D::apply(PhysicsWorld2D &, const Options &) -> std::vector<Hit> static
+haylen::physics2d::Explosion2D::validate(const PhysicsWorld2D &, const Options &) -> void static
+haylen::physics2d::Fluid2D class
+haylen::physics2d::Fluid2D class extends WorldHelper2D
+haylen::physics2d::Fluid2D::Fluid2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::Fluid2D::Fluid2D(const Fluid2D &) -> void
+haylen::physics2d::Fluid2D::Options class
+haylen::physics2d::Fluid2D::Options::density field float
+haylen::physics2d::Fluid2D::Options::density field float default 1.0F
+haylen::physics2d::Fluid2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Fluid2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::Fluid2D::Options::friction field float
+haylen::physics2d::Fluid2D::Options::friction field float default 0.1F
+haylen::physics2d::Fluid2D::Options::gravityScale field float
+haylen::physics2d::Fluid2D::Options::gravityScale field float default 1.0F
+haylen::physics2d::Fluid2D::Options::iterations field int
+haylen::physics2d::Fluid2D::Options::iterations field int default 5
+haylen::physics2d::Fluid2D::Options::maxLinearSpeed field float
+haylen::physics2d::Fluid2D::Options::maxLinearSpeed field float default 3000.0F
+haylen::physics2d::Fluid2D::Options::maxParticles field std::size_t
+haylen::physics2d::Fluid2D::Options::maxParticles field std::size_t default 8192
+haylen::physics2d::Fluid2D::Options::radius field float
+haylen::physics2d::Fluid2D::Options::radius field float default 4.0F
+haylen::physics2d::Fluid2D::Options::restitution field float
+haylen::physics2d::Fluid2D::Options::restitution field float default 0.0F
+haylen::physics2d::Fluid2D::Options::smoothingRadius field float
+haylen::physics2d::Fluid2D::Options::smoothingRadius field float default 16.0F
+haylen::physics2d::Fluid2D::Options::viscosity field float
+haylen::physics2d::Fluid2D::Options::viscosity field float default 0.1F
+haylen::physics2d::Fluid2D::clear() -> void
+haylen::physics2d::Fluid2D::fill(const math::Rect2D &, math::Vec2) -> std::size_t
+haylen::physics2d::Fluid2D::fill(const math::Rect2D &, math::Vec2) -> std::size_t default 2 { }
+haylen::physics2d::Fluid2D::getCount() -> std::size_t const
+haylen::physics2d::Fluid2D::getOptions() -> const Options & const
+haylen::physics2d::Fluid2D::getPositions() -> std::span<const math::Vec2> const
+haylen::physics2d::Fluid2D::getStepTime() -> float const
+haylen::physics2d::Fluid2D::getVelocities() -> std::span<const math::Vec2> const
+haylen::physics2d::Fluid2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Fluid2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Fluid2D::kMaxIterations field const int
+haylen::physics2d::Fluid2D::kMaxIterations field const int default 64
+haylen::physics2d::Fluid2D::kMaxParticles field const std::size_t
+haylen::physics2d::Fluid2D::kMaxParticles field const std::size_t default std :: size_t { 1 } << 20
+haylen::physics2d::Fluid2D::operator=(const Fluid2D &) -> Fluid2D &
+haylen::physics2d::Fluid2D::removeParticle(std::size_t) -> void
+haylen::physics2d::Fluid2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::Fluid2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::Fluid2D::spawn(math::Vec2, math::Vec2) -> bool
+haylen::physics2d::Fluid2D::spawn(math::Vec2, math::Vec2) -> bool default 2 { }
+haylen::physics2d::ForceField2D class
+haylen::physics2d::ForceField2D class extends WorldHelper2D
+haylen::physics2d::ForceField2D::Exclusion class
+haylen::physics2d::ForceField2D::Exclusion::body field std::optional<Body2D>
+haylen::physics2d::ForceField2D::Exclusion::body field std::optional<Body2D> default { }
+haylen::physics2d::ForceField2D::Exclusion::position field math::Vec2
+haylen::physics2d::ForceField2D::Exclusion::position field math::Vec2 default { }
+haylen::physics2d::ForceField2D::Exclusion::rotation field float
+haylen::physics2d::ForceField2D::Exclusion::rotation field float default 0.0F
+haylen::physics2d::ForceField2D::Exclusion::size field math::Vec2
+haylen::physics2d::ForceField2D::Exclusion::size field math::Vec2 default { }
+haylen::physics2d::ForceField2D::Falloff enum
+haylen::physics2d::ForceField2D::Falloff::InverseSquare value
+haylen::physics2d::ForceField2D::Falloff::Linear value
+haylen::physics2d::ForceField2D::Falloff::None value
+haylen::physics2d::ForceField2D::ForceField2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::ForceField2D::ForceField2D(const ForceField2D &) -> void
+haylen::physics2d::ForceField2D::Kind enum
+haylen::physics2d::ForceField2D::Kind::Buoyancy value
+haylen::physics2d::ForceField2D::Kind::Directional value
+haylen::physics2d::ForceField2D::Kind::Radial value
+haylen::physics2d::ForceField2D::Kind::Vortex value
+haylen::physics2d::ForceField2D::Kind::Wind value
+haylen::physics2d::ForceField2D::Options class
+haylen::physics2d::ForceField2D::Options::acceleration field bool
+haylen::physics2d::ForceField2D::Options::acceleration field bool default true
+haylen::physics2d::ForceField2D::Options::airDrag field float
+haylen::physics2d::ForceField2D::Options::airDrag field float default 1.0F
+haylen::physics2d::ForceField2D::Options::angularDrag field float
+haylen::physics2d::ForceField2D::Options::angularDrag field float default 0.0F
+haylen::physics2d::ForceField2D::Options::density field float
+haylen::physics2d::ForceField2D::Options::density field float default 1.0F
+haylen::physics2d::ForceField2D::Options::direction field math::Vec2
+haylen::physics2d::ForceField2D::Options::direction field math::Vec2 default { 1.0F , 0.0F }
+haylen::physics2d::ForceField2D::Options::enabled field bool
+haylen::physics2d::ForceField2D::Options::enabled field bool default true
+haylen::physics2d::ForceField2D::Options::exclusions field std::vector<Exclusion>
+haylen::physics2d::ForceField2D::Options::exclusions field std::vector<Exclusion> default { }
+haylen::physics2d::ForceField2D::Options::falloff field Falloff
+haylen::physics2d::ForceField2D::Options::falloff field Falloff default Falloff :: None
+haylen::physics2d::ForceField2D::Options::filter field CollisionFilter2D
+haylen::physics2d::ForceField2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::ForceField2D::Options::flow field math::Vec2
+haylen::physics2d::ForceField2D::Options::flow field math::Vec2 default { }
+haylen::physics2d::ForceField2D::Options::kind field Kind
+haylen::physics2d::ForceField2D::Options::kind field Kind default Kind :: Radial
+haylen::physics2d::ForceField2D::Options::lift field float
+haylen::physics2d::ForceField2D::Options::lift field float default 0.0F
+haylen::physics2d::ForceField2D::Options::linearDrag field float
+haylen::physics2d::ForceField2D::Options::linearDrag field float default 0.0F
+haylen::physics2d::ForceField2D::Options::minDistance field float
+haylen::physics2d::ForceField2D::Options::minDistance field float default 0.0F
+haylen::physics2d::ForceField2D::Options::points field std::vector<math::Vec2>
+haylen::physics2d::ForceField2D::Options::points field std::vector<math::Vec2> default { }
+haylen::physics2d::ForceField2D::Options::position field math::Vec2
+haylen::physics2d::ForceField2D::Options::position field math::Vec2 default { }
+haylen::physics2d::ForceField2D::Options::radius field float
+haylen::physics2d::ForceField2D::Options::radius field float default 0.0F
+haylen::physics2d::ForceField2D::Options::size field math::Vec2
+haylen::physics2d::ForceField2D::Options::size field math::Vec2 default { }
+haylen::physics2d::ForceField2D::Options::strength field float
+haylen::physics2d::ForceField2D::Options::strength field float default 0.0F
+haylen::physics2d::ForceField2D::getBodyCount() -> std::size_t const
+haylen::physics2d::ForceField2D::getBounds() -> math::Rect2D const
+haylen::physics2d::ForceField2D::getOptions() -> const Options & const
+haylen::physics2d::ForceField2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::ForceField2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::ForceField2D::isValid() -> bool const
+haylen::physics2d::ForceField2D::operator=(const ForceField2D &) -> ForceField2D &
+haylen::physics2d::ForceField2D::remove() -> void
+haylen::physics2d::ForceField2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::ForceField2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::ForceField2D::setAirDrag(float) -> void
+haylen::physics2d::ForceField2D::setAngularDrag(float) -> void
+haylen::physics2d::ForceField2D::setDensity(float) -> void
+haylen::physics2d::ForceField2D::setDirection(math::Vec2) -> void
+haylen::physics2d::ForceField2D::setEnabled(bool) -> void
+haylen::physics2d::ForceField2D::setExclusions(std::vector<Exclusion>) -> void
+haylen::physics2d::ForceField2D::setFlow(math::Vec2) -> void
+haylen::physics2d::ForceField2D::setLift(float) -> void
+haylen::physics2d::ForceField2D::setLinearDrag(float) -> void
+haylen::physics2d::ForceField2D::setPosition(math::Vec2) -> void
+haylen::physics2d::ForceField2D::setStrength(float) -> void
+haylen::physics2d::Fracture2D class
+haylen::physics2d::Fracture2D::Options class
+haylen::physics2d::Fracture2D::Options::impact field std::optional<math::Vec2>
+haylen::physics2d::Fracture2D::Options::impact field std::optional<math::Vec2> default { }
+haylen::physics2d::Fracture2D::Options::minPieceArea field float
+haylen::physics2d::Fracture2D::Options::minPieceArea field float default 4.0F
+haylen::physics2d::Fracture2D::Options::pieces field int
+haylen::physics2d::Fracture2D::Options::pieces field int default 8
+haylen::physics2d::Fracture2D::Options::seed field std::uint64_t
+haylen::physics2d::Fracture2D::Options::seed field std::uint64_t default 0
+haylen::physics2d::Fracture2D::fracture(Body2D, const Options &) -> std::vector<Body2D> static
+haylen::physics2d::Fracture2D::kMaxPieces field const int
+haylen::physics2d::Fracture2D::kMaxPieces field const int default 1024
+haylen::physics2d::Fracture2D::splitPolygon(std::span<const std::vector<math::Vec2>>, const Options &) -> std::vector<std::vector<std::vector<math::Vec2>>> static
+haylen::physics2d::Grabber2D class
+haylen::physics2d::Grabber2D class extends WorldHelper2D
+haylen::physics2d::Grabber2D::Grabber2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::Grabber2D::Grabber2D(const Grabber2D &) -> void
+haylen::physics2d::Grabber2D::Options class
+haylen::physics2d::Grabber2D::Options::mask field std::uint32_t
+haylen::physics2d::Grabber2D::Options::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Grabber2D::Options::pickRadius field float
+haylen::physics2d::Grabber2D::Options::pickRadius field float default 0.0F
+haylen::physics2d::Grabber2D::Options::spring field Joint2D::Spring
+haylen::physics2d::Grabber2D::Options::spring field Joint2D::Spring default 5.0F , . damping = 0.7F }
+haylen::physics2d::Grabber2D::Options::strength field float
+haylen::physics2d::Grabber2D::Options::strength field float default 30.0F
+haylen::physics2d::Grabber2D::getBody() -> std::optional<Body2D> const
+haylen::physics2d::Grabber2D::getForce() -> float const
+haylen::physics2d::Grabber2D::getHandle() -> math::Vec2 const
+haylen::physics2d::Grabber2D::getOptions() -> const Options & const
+haylen::physics2d::Grabber2D::getTarget() -> math::Vec2 const
+haylen::physics2d::Grabber2D::grab(math::Vec2) -> std::optional<Body2D>
+haylen::physics2d::Grabber2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Grabber2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Grabber2D::isHolding() -> bool const
+haylen::physics2d::Grabber2D::moveTo(math::Vec2) -> void
+haylen::physics2d::Grabber2D::operator=(const Grabber2D &) -> Grabber2D &
+haylen::physics2d::Grabber2D::release() -> void
+haylen::physics2d::Grabber2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::Grabber2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::Grabber2D::setPickRadius(float) -> void
+haylen::physics2d::Grabber2D::setSpring(const Joint2D::Spring &) -> void
+haylen::physics2d::Grabber2D::setStrength(float) -> void
+haylen::physics2d::Hearing2D class
+haylen::physics2d::Hearing2D::Hearing2D(Senses2D &, Options) -> void
+haylen::physics2d::Hearing2D::Hearing2D(const Hearing2D &) -> void
+haylen::physics2d::Hearing2D::Options class
+haylen::physics2d::Hearing2D::Options::body field Body2D
+haylen::physics2d::Hearing2D::Options::ear field math::Vec2
+haylen::physics2d::Hearing2D::Options::ear field math::Vec2 default { }
+haylen::physics2d::Hearing2D::Options::enabled field bool
+haylen::physics2d::Hearing2D::Options::enabled field bool default true
+haylen::physics2d::Hearing2D::Options::mask field std::uint32_t
+haylen::physics2d::Hearing2D::Options::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Hearing2D::Options::occluders field std::uint32_t
+haylen::physics2d::Hearing2D::Options::occluders field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Hearing2D::Options::occlusion field float
+haylen::physics2d::Hearing2D::Options::occlusion field float default 0.0F
+haylen::physics2d::Hearing2D::Options::perception field std::shared_ptr<ai::Perception>
+haylen::physics2d::Hearing2D::Options::perception field std::shared_ptr<ai::Perception> default { }
+haylen::physics2d::Hearing2D::Options::range field float
+haylen::physics2d::Hearing2D::Options::range field float default 500.0F
+haylen::physics2d::Hearing2D::getOptions() -> const Options & const
+haylen::physics2d::Hearing2D::getPerception() -> const std::shared_ptr<ai::Perception> & const
+haylen::physics2d::Hearing2D::isValid() -> bool const
+haylen::physics2d::Hearing2D::operator=(const Hearing2D &) -> Hearing2D &
+haylen::physics2d::Hearing2D::remove() -> void
+haylen::physics2d::Hearing2D::setEar(math::Vec2) -> void
+haylen::physics2d::Hearing2D::setEnabled(bool) -> void
+haylen::physics2d::Hearing2D::setMask(std::uint32_t) -> void
+haylen::physics2d::Hearing2D::setOccluders(std::uint32_t) -> void
+haylen::physics2d::Hearing2D::setOcclusion(float) -> void
+haylen::physics2d::Hearing2D::setRange(float) -> void
+haylen::physics2d::Joint2D class
+haylen::physics2d::Joint2D::Joint2D() -> void
+haylen::physics2d::Joint2D::Joint2D(PhysicsWorld2D *, std::uint64_t) -> void
+haylen::physics2d::Joint2D::Load class
+haylen::physics2d::Joint2D::Load::force field float
+haylen::physics2d::Joint2D::Load::force field float default 0.0F
+haylen::physics2d::Joint2D::Load::torque field float
+haylen::physics2d::Joint2D::Load::torque field float default 0.0F
+haylen::physics2d::Joint2D::Motor class
+haylen::physics2d::Joint2D::Motor::maxForce field float
+haylen::physics2d::Joint2D::Motor::maxForce field float default std :: numeric_limits < float > :: max ( )
+haylen::physics2d::Joint2D::Motor::maxTorque field float
+haylen::physics2d::Joint2D::Motor::maxTorque field float default std :: numeric_limits < float > :: max ( )
+haylen::physics2d::Joint2D::Motor::spring field Spring
+haylen::physics2d::Joint2D::Motor::spring field Spring default 2.0F , . damping = 1.0F }
+haylen::physics2d::Joint2D::Motor::state field MotorState
+haylen::physics2d::Joint2D::Motor::state field MotorState default MotorState :: Off
+haylen::physics2d::Joint2D::Motor::targetPosition field float
+haylen::physics2d::Joint2D::Motor::targetPosition field float default 0.0F
+haylen::physics2d::Joint2D::Motor::targetVelocity field float
+haylen::physics2d::Joint2D::Motor::targetVelocity field float default 0.0F
+haylen::physics2d::Joint2D::MotorState enum
+haylen::physics2d::Joint2D::MotorState::Off value
+haylen::physics2d::Joint2D::MotorState::Position value
+haylen::physics2d::Joint2D::MotorState::Velocity value
+haylen::physics2d::Joint2D::Spring class
+haylen::physics2d::Joint2D::Spring::damping field float
+haylen::physics2d::Joint2D::Spring::damping field float default 0.0F
+haylen::physics2d::Joint2D::Spring::frequency field float
+haylen::physics2d::Joint2D::Spring::frequency field float default 0.0F
+haylen::physics2d::Joint2D::Type enum
+haylen::physics2d::Joint2D::Type::Distance value
+haylen::physics2d::Joint2D::Type::Filter value
+haylen::physics2d::Joint2D::Type::Fixed value
+haylen::physics2d::Joint2D::Type::Hinge value
+haylen::physics2d::Joint2D::Type::Motor value
+haylen::physics2d::Joint2D::Type::Slider value
+haylen::physics2d::Joint2D::Type::Target value
+haylen::physics2d::Joint2D::Type::Wheel value
+haylen::physics2d::Joint2D::describe(core::TypeBuilder<Joint2D> &) -> void static
+haylen::physics2d::Joint2D::getAngle() -> float const
+haylen::physics2d::Joint2D::getAngularOffset() -> float const
+haylen::physics2d::Joint2D::getAngularSeparation() -> float const
+haylen::physics2d::Joint2D::getBreakForce() -> std::optional<float> const
+haylen::physics2d::Joint2D::getBreakTorque() -> std::optional<float> const
+haylen::physics2d::Joint2D::getConstraintSpring() -> Spring const
+haylen::physics2d::Joint2D::getFirst() -> Body2D const
+haylen::physics2d::Joint2D::getFriction() -> float const
+haylen::physics2d::Joint2D::getId() -> std::uint64_t const
+haylen::physics2d::Joint2D::getLength() -> float const
+haylen::physics2d::Joint2D::getLinearOffset() -> math::Vec2 const
+haylen::physics2d::Joint2D::getLinearSeparation() -> float const
+haylen::physics2d::Joint2D::getLoad() -> Load const
+haylen::physics2d::Joint2D::getLower() -> float const
+haylen::physics2d::Joint2D::getMotor() -> Motor const
+haylen::physics2d::Joint2D::getMotorForce() -> float const
+haylen::physics2d::Joint2D::getMotorTorque() -> float const
+haylen::physics2d::Joint2D::getPoint() -> math::Vec2 const
+haylen::physics2d::Joint2D::getPosition() -> float const
+haylen::physics2d::Joint2D::getRestLength() -> float const
+haylen::physics2d::Joint2D::getSecond() -> std::optional<Body2D> const
+haylen::physics2d::Joint2D::getSecondPoint() -> math::Vec2 const
+haylen::physics2d::Joint2D::getSpring() -> Spring const
+haylen::physics2d::Joint2D::getTarget() -> math::Vec2 const
+haylen::physics2d::Joint2D::getType() -> Type const
+haylen::physics2d::Joint2D::getUpper() -> float const
+haylen::physics2d::Joint2D::getWorld() -> PhysicsWorld2D * const
+haylen::physics2d::Joint2D::getWorldKey() -> std::uint64_t const
+haylen::physics2d::Joint2D::isEnabled() -> bool const
+haylen::physics2d::Joint2D::isValid() -> bool const
+haylen::physics2d::Joint2D::operator==(const Joint2D &) -> bool const
+haylen::physics2d::Joint2D::remove() -> void
+haylen::physics2d::Joint2D::setAngularOffset(float) -> void
+haylen::physics2d::Joint2D::setBreakForce(std::optional<float>) -> void
+haylen::physics2d::Joint2D::setBreakTorque(std::optional<float>) -> void
+haylen::physics2d::Joint2D::setConstraintSpring(const Spring &) -> void
+haylen::physics2d::Joint2D::setEnabled(bool) -> void
+haylen::physics2d::Joint2D::setFriction(float) -> void
+haylen::physics2d::Joint2D::setLimits(float, float) -> void
+haylen::physics2d::Joint2D::setLinearOffset(math::Vec2) -> void
+haylen::physics2d::Joint2D::setMotor(const Motor &) -> void
+haylen::physics2d::Joint2D::setRestLength(float) -> void
+haylen::physics2d::Joint2D::setSpring(const Spring &) -> void
+haylen::physics2d::Joint2D::setTarget(math::Vec2) -> void
+haylen::physics2d::PathPredictor2D class
+haylen::physics2d::PathPredictor2D::Options class
+haylen::physics2d::PathPredictor2D::Options::gravityScale field float
+haylen::physics2d::PathPredictor2D::Options::gravityScale field float default 1.0F
+haylen::physics2d::PathPredictor2D::Options::ignore field std::vector<Body2D>
+haylen::physics2d::PathPredictor2D::Options::ignore field std::vector<Body2D> default { }
+haylen::physics2d::PathPredictor2D::Options::linearDamping field float
+haylen::physics2d::PathPredictor2D::Options::linearDamping field float default 0.0F
+haylen::physics2d::PathPredictor2D::Options::mask field std::uint32_t
+haylen::physics2d::PathPredictor2D::Options::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::PathPredictor2D::Options::radius field float
+haylen::physics2d::PathPredictor2D::Options::radius field float default 0.0F
+haylen::physics2d::PathPredictor2D::Options::sensors field bool
+haylen::physics2d::PathPredictor2D::Options::sensors field bool default false
+haylen::physics2d::PathPredictor2D::Options::step field float
+haylen::physics2d::PathPredictor2D::Options::step field float default 1.0F / 60.0F
+haylen::physics2d::PathPredictor2D::Options::steps field int
+haylen::physics2d::PathPredictor2D::Options::steps field int default 120
+haylen::physics2d::PathPredictor2D::Path class
+haylen::physics2d::PathPredictor2D::Path::hit field std::optional<RaycastHit2D>
+haylen::physics2d::PathPredictor2D::Path::points field std::vector<math::Vec2>
+haylen::physics2d::PathPredictor2D::kMaxSteps field const int
+haylen::physics2d::PathPredictor2D::kMaxSteps field const int default 65536
+haylen::physics2d::PathPredictor2D::predict(PhysicsWorld2D &, math::Vec2, math::Vec2, const Options &) -> Path static
+haylen::physics2d::Physics2DPlugin class
+haylen::physics2d::Physics2DPlugin class extends core::Plugin
+haylen::physics2d::Physics2DPlugin class extends debug::DrawerProvider
+haylen::physics2d::Physics2DPlugin::Physics2DPlugin() -> void
+haylen::physics2d::Physics2DPlugin::Physics2DPlugin(const Physics2DPlugin &) -> void
+haylen::physics2d::Physics2DPlugin::createWorld(nodes::World &, const WorldSettings2D &) -> std::shared_ptr<PhysicsWorld2D>
+haylen::physics2d::Physics2DPlugin::createWorld(nodes::World &, const WorldSettings2D &, std::shared_ptr<Backend2D>) -> std::shared_ptr<PhysicsWorld2D>
+haylen::physics2d::Physics2DPlugin::define(core::PluginDefinition &) -> void
+haylen::physics2d::Physics2DPlugin::findBody(const nodes::Component &) -> std::optional<Body2D> const
+haylen::physics2d::Physics2DPlugin::findNode(const Body2D &) -> nodes2d::Node2D const
+haylen::physics2d::Physics2DPlugin::findWorld(const nodes::World &) -> std::shared_ptr<PhysicsWorld2D> const
+haylen::physics2d::Physics2DPlugin::getBackends() -> BackendRegistry2D &
+haylen::physics2d::Physics2DPlugin::getBodyType() -> std::shared_ptr<const nodes::ComponentType> const
+haylen::physics2d::Physics2DPlugin::getCategories() -> const CollisionCategories2D & const
+haylen::physics2d::Physics2DPlugin::getDefaultSettings() -> const WorldSettings2D & const
+haylen::physics2d::Physics2DPlugin::getWorld(nodes::World &) -> std::shared_ptr<PhysicsWorld2D>
+haylen::physics2d::Physics2DPlugin::kDefaultThreads field const int
+haylen::physics2d::Physics2DPlugin::kDefaultThreads field const int default 4
+haylen::physics2d::Physics2DPlugin::kDrawing field const std::string_view
+haylen::physics2d::Physics2DPlugin::kDrawing field const std::string_view default "physics2d"
+haylen::physics2d::Physics2DPlugin::kSection field const std::string_view
+haylen::physics2d::Physics2DPlugin::kSection field const std::string_view default "physics2d"
+haylen::physics2d::Physics2DPlugin::kService field const std::string_view
+haylen::physics2d::Physics2DPlugin::kService field const std::string_view default "haylen.physics2d.Physics2D"
+haylen::physics2d::Physics2DPlugin::kWorldPart field const std::string_view
+haylen::physics2d::Physics2DPlugin::kWorldPart field const std::string_view default "haylen.physics2d"
+haylen::physics2d::Physics2DPlugin::operator=(const Physics2DPlugin &) -> Physics2DPlugin &
+haylen::physics2d::Physics2DPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::physics2d::Physics2DPlugin::start(core::Engine &) -> void
+haylen::physics2d::Physics2DPlugin::stop(core::Engine &) -> void
+haylen::physics2d::PhysicsMaterial2D class
+haylen::physics2d::PhysicsMaterial2D::density field float
+haylen::physics2d::PhysicsMaterial2D::density field float default 1.0F
+haylen::physics2d::PhysicsMaterial2D::friction field float
+haylen::physics2d::PhysicsMaterial2D::friction field float default 0.6F
+haylen::physics2d::PhysicsMaterial2D::oneWay field std::optional<math::Vec2>
+haylen::physics2d::PhysicsMaterial2D::oneWay field std::optional<math::Vec2> default { }
+haylen::physics2d::PhysicsMaterial2D::restitution field float
+haylen::physics2d::PhysicsMaterial2D::restitution field float default 0.0F
+haylen::physics2d::PhysicsMaterial2D::rollingResistance field float
+haylen::physics2d::PhysicsMaterial2D::rollingResistance field float default 0.0F
+haylen::physics2d::PhysicsMaterial2D::tangentSpeed field float
+haylen::physics2d::PhysicsMaterial2D::tangentSpeed field float default 0.0F
+haylen::physics2d::PhysicsMaterial2D::validate() -> void const
+haylen::physics2d::PhysicsQueryFilter2D class
+haylen::physics2d::PhysicsQueryFilter2D::accept field std::function<bool (const RaycastHit2D &)>
+haylen::physics2d::PhysicsQueryFilter2D::accept field std::function<bool (const RaycastHit2D &)> default { }
+haylen::physics2d::PhysicsQueryFilter2D::ignore field std::span<const Body2D>
+haylen::physics2d::PhysicsQueryFilter2D::ignore field std::span<const Body2D> default { }
+haylen::physics2d::PhysicsQueryFilter2D::mask field std::uint32_t
+haylen::physics2d::PhysicsQueryFilter2D::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::PhysicsQueryFilter2D::sensors field bool
+haylen::physics2d::PhysicsQueryFilter2D::sensors field bool default false
+haylen::physics2d::PhysicsWorld2D class
+haylen::physics2d::PhysicsWorld2D::JointBreak class
+haylen::physics2d::PhysicsWorld2D::JointBreak::first field Body2D
+haylen::physics2d::PhysicsWorld2D::JointBreak::joint field Joint2D
+haylen::physics2d::PhysicsWorld2D::JointBreak::load field Joint2D::Load
+haylen::physics2d::PhysicsWorld2D::JointBreak::load field Joint2D::Load default { }
+haylen::physics2d::PhysicsWorld2D::JointBreak::second field std::optional<Body2D>
+haylen::physics2d::PhysicsWorld2D::PhysicsWorld2D(const PhysicsWorld2D &) -> void
+haylen::physics2d::PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D &, std::shared_ptr<Backend2D>, core::JobSystem *) -> void
+haylen::physics2d::PhysicsWorld2D::PhysicsWorld2D(const WorldSettings2D &, std::shared_ptr<Backend2D>, core::JobSystem *) -> void default 3 nullptr
+haylen::physics2d::PhysicsWorld2D::State class
+haylen::physics2d::PhysicsWorld2D::State::isSaved() -> bool const
+haylen::physics2d::PhysicsWorld2D::StepHook alias std::function<void (float)>
+haylen::physics2d::PhysicsWorld2D::StepPhase enum
+haylen::physics2d::PhysicsWorld2D::StepPhase::After value
+haylen::physics2d::PhysicsWorld2D::StepPhase::Before value
+haylen::physics2d::PhysicsWorld2D::addBody(const Body2D::Options &) -> Body2D
+haylen::physics2d::PhysicsWorld2D::addBody(const Body2D::Options &) -> Body2D default 1 { }
+haylen::physics2d::PhysicsWorld2D::addContactListener(ContactListener2D &) -> void
+haylen::physics2d::PhysicsWorld2D::addDestroyHook(std::function<void ()>, core::Lifetime) -> core::Connection
+haylen::physics2d::PhysicsWorld2D::addDestroyHook(std::function<void ()>, core::Lifetime) -> core::Connection default 2 { }
+haylen::physics2d::PhysicsWorld2D::addHelper(WorldHelper2D &) -> void
+haylen::physics2d::PhysicsWorld2D::addJoint(Joint2D::Type, const Body2D &, const std::optional<Body2D> &, const Joint2D::Options &) -> Joint2D
+haylen::physics2d::PhysicsWorld2D::addJoint(Joint2D::Type, const Body2D &, const std::optional<Body2D> &, const Joint2D::Options &) -> Joint2D default 4 { }
+haylen::physics2d::PhysicsWorld2D::addStepHook(StepPhase, StepHook, core::Lifetime) -> core::Connection
+haylen::physics2d::PhysicsWorld2D::addStepHook(StepPhase, StepHook, core::Lifetime) -> core::Connection default 3 { }
+haylen::physics2d::PhysicsWorld2D::castShape(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D>
+haylen::physics2d::PhysicsWorld2D::castShape(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D> default 4 { }
+haylen::physics2d::PhysicsWorld2D::castShapeAll(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, std::vector<RaycastHit2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::castShapeAll(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, std::vector<RaycastHit2D> &, const PhysicsQueryFilter2D &) -> void default 5 { }
+haylen::physics2d::PhysicsWorld2D::castShapeAny(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D>
+haylen::physics2d::PhysicsWorld2D::castShapeAny(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D> default 4 { }
+haylen::physics2d::PhysicsWorld2D::collectAwakeBodies(std::vector<Body2D> &) -> void
+haylen::physics2d::PhysicsWorld2D::computeStateHash() -> std::uint64_t const
+haylen::physics2d::PhysicsWorld2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::physics2d::PhysicsWorld2D::destroy() -> void
+haylen::physics2d::PhysicsWorld2D::getActiveBodyCount() -> std::size_t const
+haylen::physics2d::PhysicsWorld2D::getBackend() -> const Backend2D & const
+haylen::physics2d::PhysicsWorld2D::getBackendName() -> std::string_view const
+haylen::physics2d::PhysicsWorld2D::getBodyCount() -> std::size_t const
+haylen::physics2d::PhysicsWorld2D::getBodySerial(const Body2D &) -> std::uint64_t const
+haylen::physics2d::PhysicsWorld2D::getCapabilities() -> const PhysicsCapabilities2D & const
+haylen::physics2d::PhysicsWorld2D::getContactBegins() -> const std::vector<ContactEvent2D> & const
+haylen::physics2d::PhysicsWorld2D::getContactEnds() -> const std::vector<ContactEvent2D> & const
+haylen::physics2d::PhysicsWorld2D::getContactHits() -> const std::vector<ContactEvent2D> & const
+haylen::physics2d::PhysicsWorld2D::getContactPersists() -> const std::vector<ContactEvent2D> & const
+haylen::physics2d::PhysicsWorld2D::getContactPushSpeed() -> float const
+haylen::physics2d::PhysicsWorld2D::getContactRules() -> const ContactRules2D & const
+haylen::physics2d::PhysicsWorld2D::getContactSpring() -> const Joint2D::Spring & const
+haylen::physics2d::PhysicsWorld2D::getGravity() -> math::Vec2 const
+haylen::physics2d::PhysicsWorld2D::getHitThreshold() -> float const
+haylen::physics2d::PhysicsWorld2D::getInterpolatedTransform(const Body2D &, float) -> Body2D::Transform const
+haylen::physics2d::PhysicsWorld2D::getJobs() -> core::JobSystem * const
+haylen::physics2d::PhysicsWorld2D::getJointBreaks() -> const std::vector<JointBreak> & const
+haylen::physics2d::PhysicsWorld2D::getKey() -> std::uint64_t const
+haylen::physics2d::PhysicsWorld2D::getLastStep() -> float const
+haylen::physics2d::PhysicsWorld2D::getMaxLinearSpeed() -> float const
+haylen::physics2d::PhysicsWorld2D::getPixelsPerMeter() -> float const
+haylen::physics2d::PhysicsWorld2D::getRestitutionThreshold() -> float const
+haylen::physics2d::PhysicsWorld2D::getSensorBegins() -> const std::vector<SensorEvent2D> & const
+haylen::physics2d::PhysicsWorld2D::getSensorEnds() -> const std::vector<SensorEvent2D> & const
+haylen::physics2d::PhysicsWorld2D::getSimulation() -> const Simulation2D & const
+haylen::physics2d::PhysicsWorld2D::getSleepingBodies() -> const std::vector<Body2D> & const
+haylen::physics2d::PhysicsWorld2D::getStats() -> WorldStats2D const
+haylen::physics2d::PhysicsWorld2D::getSubSteps() -> int const
+haylen::physics2d::PhysicsWorld2D::getThreads() -> int const
+haylen::physics2d::PhysicsWorld2D::getWokenBodies() -> const std::vector<Body2D> & const
+haylen::physics2d::PhysicsWorld2D::isAdvancing() -> bool const
+haylen::physics2d::PhysicsWorld2D::isContinuousEnabled() -> bool const
+haylen::physics2d::PhysicsWorld2D::isDestroyed() -> bool const
+haylen::physics2d::PhysicsWorld2D::isDroppingThrough(const Body2D &) -> bool const
+haylen::physics2d::PhysicsWorld2D::isInterpolating() -> bool const
+haylen::physics2d::PhysicsWorld2D::isSleepEnabled() -> bool const
+haylen::physics2d::PhysicsWorld2D::kMaxSubSteps field const int
+haylen::physics2d::PhysicsWorld2D::kMaxSubSteps field const int default 64
+haylen::physics2d::PhysicsWorld2D::kMaxThreads field const int
+haylen::physics2d::PhysicsWorld2D::kMaxThreads field const int default 32
+haylen::physics2d::PhysicsWorld2D::operator=(const PhysicsWorld2D &) -> PhysicsWorld2D &
+haylen::physics2d::PhysicsWorld2D::overlapShape(const CollisionShape2D &, const Body2D::Transform &, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::overlapShape(const CollisionShape2D &, const Body2D::Transform &, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void default 4 { }
+haylen::physics2d::PhysicsWorld2D::pick(math::Vec2, float, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::pick(math::Vec2, float, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void default 4 { }
+haylen::physics2d::PhysicsWorld2D::queryCircle(const math::Circle2D &, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::queryCircle(const math::Circle2D &, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void default 3 { }
+haylen::physics2d::PhysicsWorld2D::queryPoint(math::Vec2, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::queryPoint(math::Vec2, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void default 3 { }
+haylen::physics2d::PhysicsWorld2D::queryRect(const math::Rect2D &, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::queryRect(const math::Rect2D &, std::vector<Body2D> &, const PhysicsQueryFilter2D &) -> void default 3 { }
+haylen::physics2d::PhysicsWorld2D::raycast(const math::Ray2D &, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D>
+haylen::physics2d::PhysicsWorld2D::raycast(const math::Ray2D &, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D> default 2 { }
+haylen::physics2d::PhysicsWorld2D::raycastAll(const math::Ray2D &, std::vector<RaycastHit2D> &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::raycastAll(const math::Ray2D &, std::vector<RaycastHit2D> &, const PhysicsQueryFilter2D &) -> void default 3 { }
+haylen::physics2d::PhysicsWorld2D::raycastAny(const math::Ray2D &, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D>
+haylen::physics2d::PhysicsWorld2D::raycastAny(const math::Ray2D &, const PhysicsQueryFilter2D &) -> std::optional<RaycastHit2D> default 2 { }
+haylen::physics2d::PhysicsWorld2D::raycastBatch(RayBatch2D &, const PhysicsQueryFilter2D &) -> void
+haylen::physics2d::PhysicsWorld2D::raycastBatch(RayBatch2D &, const PhysicsQueryFilter2D &) -> void default 2 { }
+haylen::physics2d::PhysicsWorld2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D> &, const PhysicsQueryFilter2D &, std::function<void ()>, core::Lifetime) -> void
+haylen::physics2d::PhysicsWorld2D::raycastBatchAsync(const std::shared_ptr<RayBatch2D> &, const PhysicsQueryFilter2D &, std::function<void ()>, core::Lifetime) -> void default 4 { }
+haylen::physics2d::PhysicsWorld2D::readTransforms(std::span<const Body2D>, std::span<float>, std::optional<float>) -> void const
+haylen::physics2d::PhysicsWorld2D::readTransforms(std::span<const Body2D>, std::span<float>, std::optional<float>) -> void const default 3 std :: nullopt
+haylen::physics2d::PhysicsWorld2D::removeContactListener(ContactListener2D &) -> void
+haylen::physics2d::PhysicsWorld2D::removeHelper(WorldHelper2D &) -> void
+haylen::physics2d::PhysicsWorld2D::requireCapability(bool, std::string_view) -> void const
+haylen::physics2d::PhysicsWorld2D::restore(const State &) -> void
+haylen::physics2d::PhysicsWorld2D::save(State &) -> void const
+haylen::physics2d::PhysicsWorld2D::setContactPushSpeed(float) -> void
+haylen::physics2d::PhysicsWorld2D::setContactRules(ContactRules2D) -> void
+haylen::physics2d::PhysicsWorld2D::setContactSpring(const Joint2D::Spring &) -> void
+haylen::physics2d::PhysicsWorld2D::setContinuousEnabled(bool) -> void
+haylen::physics2d::PhysicsWorld2D::setGravity(math::Vec2) -> void
+haylen::physics2d::PhysicsWorld2D::setHitThreshold(float) -> void
+haylen::physics2d::PhysicsWorld2D::setMaxLinearSpeed(float) -> void
+haylen::physics2d::PhysicsWorld2D::setRestitutionThreshold(float) -> void
+haylen::physics2d::PhysicsWorld2D::setSleepEnabled(bool) -> void
+haylen::physics2d::PhysicsWorld2D::setSubSteps(int) -> void
+haylen::physics2d::PhysicsWorld2D::step(float) -> void
+haylen::physics2d::PhysicsWorld2D::takeDestroyedBodies(std::vector<std::uint64_t> &) -> void
+haylen::physics2d::PhysicsWorld2D::wakeAll() -> void
+haylen::physics2d::PhysicsWorld2D::writeTransforms(std::span<const Body2D>, std::span<const float>) -> void
+haylen::physics2d::Ragdoll2D class
+haylen::physics2d::Ragdoll2D::Options class
+haylen::physics2d::Ragdoll2D::Options::density field float
+haylen::physics2d::Ragdoll2D::Options::density field float default 1.0F
+haylen::physics2d::Ragdoll2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Ragdoll2D::Options::filter field CollisionFilter2D default - 1 }
+haylen::physics2d::Ragdoll2D::Options::friction field float
+haylen::physics2d::Ragdoll2D::Options::friction field float default 0.6F
+haylen::physics2d::Ragdoll2D::Options::height field float
+haylen::physics2d::Ragdoll2D::Options::height field float default 128.0F
+haylen::physics2d::Ragdoll2D::Options::linearVelocity field math::Vec2
+haylen::physics2d::Ragdoll2D::Options::linearVelocity field math::Vec2 default { }
+haylen::physics2d::Ragdoll2D::Options::position field math::Vec2
+haylen::physics2d::Ragdoll2D::Options::position field math::Vec2 default { }
+haylen::physics2d::Ragdoll2D::Options::stiffness field float
+haylen::physics2d::Ragdoll2D::Options::stiffness field float default 0.2F
+haylen::physics2d::Ragdoll2D::Part enum
+haylen::physics2d::Ragdoll2D::Part::Chest value
+haylen::physics2d::Ragdoll2D::Part::Head value
+haylen::physics2d::Ragdoll2D::Part::Hips value
+haylen::physics2d::Ragdoll2D::Part::LowerArmLeft value
+haylen::physics2d::Ragdoll2D::Part::LowerArmRight value
+haylen::physics2d::Ragdoll2D::Part::LowerLegLeft value
+haylen::physics2d::Ragdoll2D::Part::LowerLegRight value
+haylen::physics2d::Ragdoll2D::Part::UpperArmLeft value
+haylen::physics2d::Ragdoll2D::Part::UpperArmRight value
+haylen::physics2d::Ragdoll2D::Part::UpperLegLeft value
+haylen::physics2d::Ragdoll2D::Part::UpperLegRight value
+haylen::physics2d::Ragdoll2D::create(PhysicsWorld2D &, const Options &) -> Ragdoll2D static
+haylen::physics2d::Ragdoll2D::describe(core::TypeBuilder<Ragdoll2D> &) -> void static
+haylen::physics2d::Ragdoll2D::getBodies() -> const std::array<Body2D, kPartCount> & const
+haylen::physics2d::Ragdoll2D::getBody(Part) -> Body2D const
+haylen::physics2d::Ragdoll2D::getJoint(Part) -> std::optional<Joint2D> const
+haylen::physics2d::Ragdoll2D::getJoints() -> const std::vector<Joint2D> & const
+haylen::physics2d::Ragdoll2D::getMass() -> float const
+haylen::physics2d::Ragdoll2D::getWorld() -> PhysicsWorld2D * const
+haylen::physics2d::Ragdoll2D::isValid() -> bool const
+haylen::physics2d::Ragdoll2D::kPartCount field const std::size_t
+haylen::physics2d::Ragdoll2D::kPartCount field const std::size_t default 11
+haylen::physics2d::Ragdoll2D::kRootPart field const Part
+haylen::physics2d::Ragdoll2D::kRootPart field const Part default Part :: Chest
+haylen::physics2d::Ragdoll2D::remove() -> void
+haylen::physics2d::RayBatch2D class
+haylen::physics2d::RayBatch2D::getHit(std::size_t) -> const std::optional<RaycastHit2D> & const
+haylen::physics2d::RayBatch2D::getRay(std::size_t) -> const math::Ray2D & const
+haylen::physics2d::RayBatch2D::isCasting() -> bool const
+haylen::physics2d::RayBatch2D::kHitFloats field const std::size_t
+haylen::physics2d::RayBatch2D::kHitFloats field const std::size_t default 6
+haylen::physics2d::RayBatch2D::kMaxRays field const std::size_t
+haylen::physics2d::RayBatch2D::kMaxRays field const std::size_t default std :: size_t { 1 } << 20
+haylen::physics2d::RayBatch2D::kRayFloats field const std::size_t
+haylen::physics2d::RayBatch2D::kRayFloats field const std::size_t default 5
+haylen::physics2d::RayBatch2D::readHits(std::span<float>) -> void const
+haylen::physics2d::RayBatch2D::resize(std::size_t) -> void
+haylen::physics2d::RayBatch2D::setRay(std::size_t, const math::Ray2D &) -> void
+haylen::physics2d::RayBatch2D::size() -> std::size_t const
+haylen::physics2d::RayBatch2D::writeRays(std::span<const float>) -> void
+haylen::physics2d::RayDebugDraw2D class
+haylen::physics2d::RayDebugDraw2D::Hit class
+haylen::physics2d::RayDebugDraw2D::Hit::normal field math::Vec2
+haylen::physics2d::RayDebugDraw2D::Hit::normal field math::Vec2 default { }
+haylen::physics2d::RayDebugDraw2D::Hit::point field math::Vec2
+haylen::physics2d::RayDebugDraw2D::Hit::point field math::Vec2 default { }
+haylen::physics2d::RayDebugDraw2D::add(std::uint64_t, math::Vec2, math::Vec2, const std::optional<Hit> &) -> void
+haylen::physics2d::RayDebugDraw2D::draw(const debug::DebugDrawClient &) -> void
+haylen::physics2d::RayDebugDraw2D::drawRay(const debug::DebugDrawClient &, math::Vec2, math::Vec2, const std::optional<Hit> &) -> void static
+haylen::physics2d::RayDebugDraw2D::size() -> std::size_t const
+haylen::physics2d::RaycastHit2D class
+haylen::physics2d::RaycastHit2D::body field Body2D
+haylen::physics2d::RaycastHit2D::hit field math::RayHit2D
+haylen::physics2d::RaycastHit2D::hit field math::RayHit2D default { }
+haylen::physics2d::RaycastHit2D::shape field std::optional<std::uint32_t>
+haylen::physics2d::RaycastHit2D::shape field std::optional<std::uint32_t> default { }
+haylen::physics2d::RigidCharacter2D class
+haylen::physics2d::RigidCharacter2D class extends WorldHelper2D
+haylen::physics2d::RigidCharacter2D class extends std::enable_shared_from_this<RigidCharacter2D>
+haylen::physics2d::RigidCharacter2D::Options class
+haylen::physics2d::RigidCharacter2D::Options::filter field CollisionFilter2D
+haylen::physics2d::RigidCharacter2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::RigidCharacter2D::Options::friction field float
+haylen::physics2d::RigidCharacter2D::Options::friction field float default 0.2F
+haylen::physics2d::RigidCharacter2D::Options::gravityScale field float
+haylen::physics2d::RigidCharacter2D::Options::gravityScale field float default 1.0F
+haylen::physics2d::RigidCharacter2D::Options::mass field float
+haylen::physics2d::RigidCharacter2D::Options::mass field float default 70.0F
+haylen::physics2d::RigidCharacter2D::Options::maxSlopeAngle field float
+haylen::physics2d::RigidCharacter2D::Options::maxSlopeAngle field float default 0.87F
+haylen::physics2d::RigidCharacter2D::Options::position field math::Vec2
+haylen::physics2d::RigidCharacter2D::Options::position field math::Vec2 default { }
+haylen::physics2d::RigidCharacter2D::Options::shape field std::shared_ptr<const CollisionShape2D>
+haylen::physics2d::RigidCharacter2D::Options::shape field std::shared_ptr<const CollisionShape2D> default { }
+haylen::physics2d::RigidCharacter2D::RigidCharacter2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::RigidCharacter2D::RigidCharacter2D(const RigidCharacter2D &) -> void
+haylen::physics2d::RigidCharacter2D::describe(core::TypeBuilder<RigidCharacter2D> &) -> void static
+haylen::physics2d::RigidCharacter2D::getBody() -> Body2D const
+haylen::physics2d::RigidCharacter2D::getGround() -> CharacterGround2D const
+haylen::physics2d::RigidCharacter2D::getLifetime() -> core::Lifetime const
+haylen::physics2d::RigidCharacter2D::getMaxSlopeAngle() -> float const
+haylen::physics2d::RigidCharacter2D::getPosition() -> math::Vec2 const
+haylen::physics2d::RigidCharacter2D::getShape() -> std::shared_ptr<const CollisionShape2D> const
+haylen::physics2d::RigidCharacter2D::getVelocity() -> math::Vec2 const
+haylen::physics2d::RigidCharacter2D::getWorld() -> PhysicsWorld2D & const
+haylen::physics2d::RigidCharacter2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::RigidCharacter2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::RigidCharacter2D::isOnGround() -> bool const
+haylen::physics2d::RigidCharacter2D::isValid() -> bool const
+haylen::physics2d::RigidCharacter2D::operator=(const RigidCharacter2D &) -> RigidCharacter2D &
+haylen::physics2d::RigidCharacter2D::remove() -> void
+haylen::physics2d::RigidCharacter2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::RigidCharacter2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::RigidCharacter2D::setMaxSlopeAngle(float) -> void
+haylen::physics2d::RigidCharacter2D::setPosition(math::Vec2) -> void
+haylen::physics2d::RigidCharacter2D::setVelocity(math::Vec2) -> void
+haylen::physics2d::RigidCharacter2D::switchShape(std::shared_ptr<const CollisionShape2D>) -> bool
+haylen::physics2d::Rope2D class
+haylen::physics2d::Rope2D::Options class
+haylen::physics2d::Rope2D::Options::angularDamping field float
+haylen::physics2d::Rope2D::Options::angularDamping field float default 0.5F
+haylen::physics2d::Rope2D::Options::density field float
+haylen::physics2d::Rope2D::Options::density field float default 1.0F
+haylen::physics2d::Rope2D::Options::endBody field std::optional<Body2D>
+haylen::physics2d::Rope2D::Options::endBody field std::optional<Body2D> default { }
+haylen::physics2d::Rope2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Rope2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::Rope2D::Options::friction field float
+haylen::physics2d::Rope2D::Options::friction field float default 0.6F
+haylen::physics2d::Rope2D::Options::from field math::Vec2
+haylen::physics2d::Rope2D::Options::from field math::Vec2 default { }
+haylen::physics2d::Rope2D::Options::limitLength field bool
+haylen::physics2d::Rope2D::Options::limitLength field bool default true
+haylen::physics2d::Rope2D::Options::linearDamping field float
+haylen::physics2d::Rope2D::Options::linearDamping field float default 0.0F
+haylen::physics2d::Rope2D::Options::pinEnd field bool
+haylen::physics2d::Rope2D::Options::pinEnd field bool default false
+haylen::physics2d::Rope2D::Options::pinStart field bool
+haylen::physics2d::Rope2D::Options::pinStart field bool default false
+haylen::physics2d::Rope2D::Options::planks field bool
+haylen::physics2d::Rope2D::Options::planks field bool default false
+haylen::physics2d::Rope2D::Options::segments field int
+haylen::physics2d::Rope2D::Options::segments field int default 10
+haylen::physics2d::Rope2D::Options::startBody field std::optional<Body2D>
+haylen::physics2d::Rope2D::Options::startBody field std::optional<Body2D> default { }
+haylen::physics2d::Rope2D::Options::thickness field float
+haylen::physics2d::Rope2D::Options::thickness field float default 4.0F
+haylen::physics2d::Rope2D::Options::to field math::Vec2
+haylen::physics2d::Rope2D::Options::to field math::Vec2 default { }
+haylen::physics2d::Rope2D::Segment class
+haylen::physics2d::Rope2D::Segment::length field float
+haylen::physics2d::Rope2D::Segment::length field float default 0.0F
+haylen::physics2d::Rope2D::Segment::position field math::Vec2
+haylen::physics2d::Rope2D::Segment::position field math::Vec2 default { }
+haylen::physics2d::Rope2D::Segment::rotation field float
+haylen::physics2d::Rope2D::Segment::rotation field float default 0.0F
+haylen::physics2d::Rope2D::create(PhysicsWorld2D &, const Options &) -> Rope2D static
+haylen::physics2d::Rope2D::createBridge(PhysicsWorld2D &, Options) -> Rope2D static
+haylen::physics2d::Rope2D::getBodies() -> const std::vector<Body2D> & const
+haylen::physics2d::Rope2D::getJoints() -> const std::vector<Joint2D> & const
+haylen::physics2d::Rope2D::getPoints() -> std::vector<math::Vec2> const
+haylen::physics2d::Rope2D::getSegmentLength() -> float const
+haylen::physics2d::Rope2D::getSegments() -> std::vector<Segment> const
+haylen::physics2d::Rope2D::isValid() -> bool const
+haylen::physics2d::Rope2D::kMaxSegments field const int
+haylen::physics2d::Rope2D::kMaxSegments field const int default 4096
+haylen::physics2d::Rope2D::remove() -> void
+haylen::physics2d::Senses2D class
+haylen::physics2d::Senses2D::Noise class
+haylen::physics2d::Senses2D::Noise::loudness field float
+haylen::physics2d::Senses2D::Noise::loudness field float default 1.0F
+haylen::physics2d::Senses2D::Noise::position field math::Vec2
+haylen::physics2d::Senses2D::Noise::range field float
+haylen::physics2d::Senses2D::Noise::range field float default 300.0F
+haylen::physics2d::Senses2D::Noise::source field std::optional<Body2D>
+haylen::physics2d::Senses2D::Noise::source field std::optional<Body2D> default { }
+haylen::physics2d::Senses2D::Noise::team field std::optional<std::uint32_t>
+haylen::physics2d::Senses2D::Noise::team field std::optional<std::uint32_t> default { }
+haylen::physics2d::Senses2D::Senses2D(PhysicsWorld2D &) -> void
+haylen::physics2d::Senses2D::Senses2D(const Senses2D &) -> void
+haylen::physics2d::Senses2D::getHearingCount() -> std::size_t const
+haylen::physics2d::Senses2D::getPerceptions() -> const std::vector<ai::Perception *> & const
+haylen::physics2d::Senses2D::getSightCount() -> std::size_t const
+haylen::physics2d::Senses2D::getWorld() -> PhysicsWorld2D & const
+haylen::physics2d::Senses2D::isValid() -> bool const
+haylen::physics2d::Senses2D::operator=(const Senses2D &) -> Senses2D &
+haylen::physics2d::Senses2D::remove() -> void
+haylen::physics2d::Senses2D::reportNoise(const Noise &) -> void
+haylen::physics2d::SensorEvent2D class
+haylen::physics2d::SensorEvent2D::sensor field Body2D
+haylen::physics2d::SensorEvent2D::sensorShape field std::optional<std::uint32_t>
+haylen::physics2d::SensorEvent2D::sensorShape field std::optional<std::uint32_t> default { }
+haylen::physics2d::SensorEvent2D::visitor field Body2D
+haylen::physics2d::SensorEvent2D::visitorShape field std::optional<std::uint32_t>
+haylen::physics2d::SensorEvent2D::visitorShape field std::optional<std::uint32_t> default { }
+haylen::physics2d::Sight2D class
+haylen::physics2d::Sight2D::Options class
+haylen::physics2d::Sight2D::Options::angle field float
+haylen::physics2d::Sight2D::Options::angle field float default 2.0943951F
+haylen::physics2d::Sight2D::Options::body field Body2D
+haylen::physics2d::Sight2D::Options::enabled field bool
+haylen::physics2d::Sight2D::Options::enabled field bool default true
+haylen::physics2d::Sight2D::Options::eye field math::Vec2
+haylen::physics2d::Sight2D::Options::eye field math::Vec2 default { }
+haylen::physics2d::Sight2D::Options::forward field math::Vec2
+haylen::physics2d::Sight2D::Options::forward field math::Vec2 default { 1.0F , 0.0F }
+haylen::physics2d::Sight2D::Options::loseRange field std::optional<float>
+haylen::physics2d::Sight2D::Options::loseRange field std::optional<float> default { }
+haylen::physics2d::Sight2D::Options::mask field std::uint32_t
+haylen::physics2d::Sight2D::Options::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Sight2D::Options::occluders field std::uint32_t
+haylen::physics2d::Sight2D::Options::occluders field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Sight2D::Options::perception field std::shared_ptr<ai::Perception>
+haylen::physics2d::Sight2D::Options::perception field std::shared_ptr<ai::Perception> default { }
+haylen::physics2d::Sight2D::Options::range field float
+haylen::physics2d::Sight2D::Options::range field float default 300.0F
+haylen::physics2d::Sight2D::Sight2D(Senses2D &, Options) -> void
+haylen::physics2d::Sight2D::Sight2D(const Sight2D &) -> void
+haylen::physics2d::Sight2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::physics2d::Sight2D::getOptions() -> const Options & const
+haylen::physics2d::Sight2D::getPerception() -> const std::shared_ptr<ai::Perception> & const
+haylen::physics2d::Sight2D::getVisible() -> std::span<const Body2D> const
+haylen::physics2d::Sight2D::isValid() -> bool const
+haylen::physics2d::Sight2D::operator=(const Sight2D &) -> Sight2D &
+haylen::physics2d::Sight2D::remove() -> void
+haylen::physics2d::Sight2D::setAngle(float) -> void
+haylen::physics2d::Sight2D::setEnabled(bool) -> void
+haylen::physics2d::Sight2D::setEye(math::Vec2) -> void
+haylen::physics2d::Sight2D::setForward(math::Vec2) -> void
+haylen::physics2d::Sight2D::setLoseRange(std::optional<float>) -> void
+haylen::physics2d::Sight2D::setMask(std::uint32_t) -> void
+haylen::physics2d::Sight2D::setOccluders(std::uint32_t) -> void
+haylen::physics2d::Sight2D::setRange(float) -> void
+haylen::physics2d::Simulation2D class
+haylen::physics2d::Simulation2D::BodyFlag enum
+haylen::physics2d::Simulation2D::BodyFlag::Awake value
+haylen::physics2d::Simulation2D::BodyFlag::Bullet value
+haylen::physics2d::Simulation2D::BodyFlag::Enabled value
+haylen::physics2d::Simulation2D::BodyFlag::SleepEnabled value
+haylen::physics2d::Simulation2D::BodyId alias std::uint64_t
+haylen::physics2d::Simulation2D::BodyShape class
+haylen::physics2d::Simulation2D::BodyShape::events field Body2D::Events
+haylen::physics2d::Simulation2D::BodyShape::filter field CollisionFilter2D
+haylen::physics2d::Simulation2D::BodyShape::material field PhysicsMaterial2D
+haylen::physics2d::Simulation2D::BodyShape::sensor field bool
+haylen::physics2d::Simulation2D::BodyShape::sensor field bool default false
+haylen::physics2d::Simulation2D::BodyShape::shape field std::shared_ptr<const CollisionShape2D>
+haylen::physics2d::Simulation2D::BodyShape::shape field std::shared_ptr<const CollisionShape2D> default { }
+haylen::physics2d::Simulation2D::BodyValue enum
+haylen::physics2d::Simulation2D::BodyValue::AngularDamping value
+haylen::physics2d::Simulation2D::BodyValue::AngularVelocity value
+haylen::physics2d::Simulation2D::BodyValue::ContinuousThreshold value
+haylen::physics2d::Simulation2D::BodyValue::GravityScale value
+haylen::physics2d::Simulation2D::BodyValue::LinearDamping value
+haylen::physics2d::Simulation2D::BodyValue::SleepVelocity value
+haylen::physics2d::Simulation2D::BodyVector enum
+haylen::physics2d::Simulation2D::BodyVector::LinearVelocity value
+haylen::physics2d::Simulation2D::BodyVector::WorldCenter value
+haylen::physics2d::Simulation2D::Break class
+haylen::physics2d::Simulation2D::Break::first field BodyId
+haylen::physics2d::Simulation2D::Break::first field BodyId default 0
+haylen::physics2d::Simulation2D::Break::joint field JointId
+haylen::physics2d::Simulation2D::Break::joint field JointId default 0
+haylen::physics2d::Simulation2D::Break::load field Joint2D::Load
+haylen::physics2d::Simulation2D::Break::load field Joint2D::Load default { }
+haylen::physics2d::Simulation2D::Break::second field std::optional<BodyId>
+haylen::physics2d::Simulation2D::Break::second field std::optional<BodyId> default { }
+haylen::physics2d::Simulation2D::Collect enum
+haylen::physics2d::Simulation2D::Collect::Any value
+haylen::physics2d::Simulation2D::Collect::Closest value
+haylen::physics2d::Simulation2D::Contact class
+haylen::physics2d::Simulation2D::Contact::first field BodyId
+haylen::physics2d::Simulation2D::Contact::first field BodyId default 0
+haylen::physics2d::Simulation2D::Contact::firstShape field std::optional<std::uint32_t>
+haylen::physics2d::Simulation2D::Contact::firstShape field std::optional<std::uint32_t> default { }
+haylen::physics2d::Simulation2D::Contact::normal field math::Vec2
+haylen::physics2d::Simulation2D::Contact::normal field math::Vec2 default { }
+haylen::physics2d::Simulation2D::Contact::pointCount field std::size_t
+haylen::physics2d::Simulation2D::Contact::pointCount field std::size_t default 0
+haylen::physics2d::Simulation2D::Contact::points field std::array<ContactPoint2D, ContactEvent2D::kMaxPoints>
+haylen::physics2d::Simulation2D::Contact::points field std::array<ContactPoint2D, ContactEvent2D::kMaxPoints> default { }
+haylen::physics2d::Simulation2D::Contact::second field BodyId
+haylen::physics2d::Simulation2D::Contact::second field BodyId default 0
+haylen::physics2d::Simulation2D::Contact::secondShape field std::optional<std::uint32_t>
+haylen::physics2d::Simulation2D::Contact::secondShape field std::optional<std::uint32_t> default { }
+haylen::physics2d::Simulation2D::Contact::speed field float
+haylen::physics2d::Simulation2D::Contact::speed field float default 0.0F
+haylen::physics2d::Simulation2D::ContactHandler class
+haylen::physics2d::Simulation2D::ContactHandler::ContactHandler() -> void
+haylen::physics2d::Simulation2D::ContactHandler::ContactHandler(const ContactHandler &) -> void
+haylen::physics2d::Simulation2D::ContactHandler::adjust(const Contact &, ContactListener2D::Settings &) -> void
+haylen::physics2d::Simulation2D::ContactHandler::adjust(const Contact &, ContactListener2D::Settings &) -> void required
+haylen::physics2d::Simulation2D::ContactHandler::operator=(const ContactHandler &) -> ContactHandler &
+haylen::physics2d::Simulation2D::ContactHandler::validate(BodyId, BodyId) -> bool
+haylen::physics2d::Simulation2D::ContactHandler::validate(BodyId, BodyId) -> bool required
+haylen::physics2d::Simulation2D::Event enum
+haylen::physics2d::Simulation2D::Event::BodySleep value
+haylen::physics2d::Simulation2D::Event::BodyWake value
+haylen::physics2d::Simulation2D::Event::ContactBegin value
+haylen::physics2d::Simulation2D::Event::ContactEnd value
+haylen::physics2d::Simulation2D::Event::ContactHit value
+haylen::physics2d::Simulation2D::Event::ContactPersist value
+haylen::physics2d::Simulation2D::Event::SensorBegin value
+haylen::physics2d::Simulation2D::Event::SensorEnd value
+haylen::physics2d::Simulation2D::Hit class
+haylen::physics2d::Simulation2D::Hit::body field BodyId
+haylen::physics2d::Simulation2D::Hit::body field BodyId default 0
+haylen::physics2d::Simulation2D::Hit::distance field float
+haylen::physics2d::Simulation2D::Hit::distance field float default 0.0F
+haylen::physics2d::Simulation2D::Hit::normal field math::Vec2
+haylen::physics2d::Simulation2D::Hit::normal field math::Vec2 default { }
+haylen::physics2d::Simulation2D::Hit::point field math::Vec2
+haylen::physics2d::Simulation2D::Hit::point field math::Vec2 default { }
+haylen::physics2d::Simulation2D::Hit::shape field std::optional<std::uint32_t>
+haylen::physics2d::Simulation2D::Hit::shape field std::optional<std::uint32_t> default { }
+haylen::physics2d::Simulation2D::JointId alias std::uint64_t
+haylen::physics2d::Simulation2D::JointValue enum
+haylen::physics2d::Simulation2D::JointValue::Angle value
+haylen::physics2d::Simulation2D::JointValue::AngularOffset value
+haylen::physics2d::Simulation2D::JointValue::AngularSeparation value
+haylen::physics2d::Simulation2D::JointValue::BreakForce value
+haylen::physics2d::Simulation2D::JointValue::BreakTorque value
+haylen::physics2d::Simulation2D::JointValue::Friction value
+haylen::physics2d::Simulation2D::JointValue::Length value
+haylen::physics2d::Simulation2D::JointValue::LinearSeparation value
+haylen::physics2d::Simulation2D::JointValue::Lower value
+haylen::physics2d::Simulation2D::JointValue::MotorForce value
+haylen::physics2d::Simulation2D::JointValue::MotorTorque value
+haylen::physics2d::Simulation2D::JointValue::Position value
+haylen::physics2d::Simulation2D::JointValue::RestLength value
+haylen::physics2d::Simulation2D::JointValue::Upper value
+haylen::physics2d::Simulation2D::JointVector enum
+haylen::physics2d::Simulation2D::JointVector::LinearOffset value
+haylen::physics2d::Simulation2D::JointVector::Point value
+haylen::physics2d::Simulation2D::JointVector::SecondPoint value
+haylen::physics2d::Simulation2D::JointVector::Target value
+haylen::physics2d::Simulation2D::Move class
+haylen::physics2d::Simulation2D::Move::body field BodyId
+haylen::physics2d::Simulation2D::Move::body field BodyId default 0
+haylen::physics2d::Simulation2D::Move::transform field Body2D::Transform
+haylen::physics2d::Simulation2D::Move::transform field Body2D::Transform default { }
+haylen::physics2d::Simulation2D::Nearby class
+haylen::physics2d::Simulation2D::Nearby::body field BodyId
+haylen::physics2d::Simulation2D::Nearby::body field BodyId default 0
+haylen::physics2d::Simulation2D::Nearby::category field std::uint32_t
+haylen::physics2d::Simulation2D::Nearby::category field std::uint32_t default 0
+haylen::physics2d::Simulation2D::Nearby::point field math::Vec2
+haylen::physics2d::Simulation2D::Nearby::point field math::Vec2 default { }
+haylen::physics2d::Simulation2D::Part class
+haylen::physics2d::Simulation2D::Part::Kind enum
+haylen::physics2d::Simulation2D::Part::Kind::Capsule value
+haylen::physics2d::Simulation2D::Part::Kind::ChainSegment value
+haylen::physics2d::Simulation2D::Part::Kind::Circle value
+haylen::physics2d::Simulation2D::Part::Kind::Polygon value
+haylen::physics2d::Simulation2D::Part::Kind::Segment value
+haylen::physics2d::Simulation2D::Part::body field BodyId
+haylen::physics2d::Simulation2D::Part::body field BodyId default 0
+haylen::physics2d::Simulation2D::Part::bounds field math::Rect2D
+haylen::physics2d::Simulation2D::Part::bounds field math::Rect2D default { }
+haylen::physics2d::Simulation2D::Part::filter field CollisionFilter2D
+haylen::physics2d::Simulation2D::Part::filter field CollisionFilter2D default { }
+haylen::physics2d::Simulation2D::Part::id field PartId
+haylen::physics2d::Simulation2D::Part::id field PartId default 0
+haylen::physics2d::Simulation2D::Part::kind field Kind
+haylen::physics2d::Simulation2D::Part::kind field Kind default Kind :: Circle
+haylen::physics2d::Simulation2D::Part::normals field std::array<math::Vec2, kMaxPolygonPoints>
+haylen::physics2d::Simulation2D::Part::normals field std::array<math::Vec2, kMaxPolygonPoints> default { }
+haylen::physics2d::Simulation2D::Part::pointCount field std::size_t
+haylen::physics2d::Simulation2D::Part::pointCount field std::size_t default 0
+haylen::physics2d::Simulation2D::Part::points field std::array<math::Vec2, kMaxPolygonPoints>
+haylen::physics2d::Simulation2D::Part::points field std::array<math::Vec2, kMaxPolygonPoints> default { }
+haylen::physics2d::Simulation2D::Part::radius field float
+haylen::physics2d::Simulation2D::Part::radius field float default 0.0F
+haylen::physics2d::Simulation2D::Part::sensor field bool
+haylen::physics2d::Simulation2D::Part::sensor field bool default false
+haylen::physics2d::Simulation2D::Part::shape field std::optional<std::uint32_t>
+haylen::physics2d::Simulation2D::Part::shape field std::optional<std::uint32_t> default { }
+haylen::physics2d::Simulation2D::PartId alias std::uint64_t
+haylen::physics2d::Simulation2D::Push enum
+haylen::physics2d::Simulation2D::Push::Force value
+haylen::physics2d::Simulation2D::Push::Impulse value
+haylen::physics2d::Simulation2D::QueryFilter class
+haylen::physics2d::Simulation2D::QueryFilter::ignored field std::span<const BodyId>
+haylen::physics2d::Simulation2D::QueryFilter::ignored field std::span<const BodyId> default { }
+haylen::physics2d::Simulation2D::QueryFilter::mask field std::uint32_t
+haylen::physics2d::Simulation2D::QueryFilter::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::Simulation2D::QueryFilter::sensors field bool
+haylen::physics2d::Simulation2D::QueryFilter::sensors field bool default false
+haylen::physics2d::Simulation2D::Simulation2D() -> void
+haylen::physics2d::Simulation2D::Simulation2D(const Simulation2D &) -> void
+haylen::physics2d::Simulation2D::Space enum
+haylen::physics2d::Simulation2D::Space::Body value
+haylen::physics2d::Simulation2D::Space::World value
+haylen::physics2d::Simulation2D::addBody(const Body2D::Options &) -> BodyId
+haylen::physics2d::Simulation2D::addBody(const Body2D::Options &) -> BodyId required
+haylen::physics2d::Simulation2D::addJoint(Joint2D::Type, BodyId, std::optional<BodyId>, const Joint2D::Options &) -> JointId
+haylen::physics2d::Simulation2D::addJoint(Joint2D::Type, BodyId, std::optional<BodyId>, const Joint2D::Options &) -> JointId required
+haylen::physics2d::Simulation2D::applyWind(PartId, math::Vec2, float, float, bool) -> void
+haylen::physics2d::Simulation2D::applyWind(PartId, math::Vec2, float, float, bool) -> void required
+haylen::physics2d::Simulation2D::castLine(math::Vec2, math::Vec2, std::uint32_t, BodyId, BodyId) -> std::optional<BodyId> const
+haylen::physics2d::Simulation2D::castLine(math::Vec2, math::Vec2, std::uint32_t, BodyId, BodyId) -> std::optional<BodyId> const required
+haylen::physics2d::Simulation2D::castRay(const math::Ray2D &, Collect, const QueryFilter &) -> std::optional<Hit> const
+haylen::physics2d::Simulation2D::castRay(const math::Ray2D &, Collect, const QueryFilter &) -> std::optional<Hit> const required
+haylen::physics2d::Simulation2D::castRayAll(const math::Ray2D &, const QueryFilter &, std::vector<Hit> &) -> void const
+haylen::physics2d::Simulation2D::castRayAll(const math::Ray2D &, const QueryFilter &, std::vector<Hit> &) -> void const required
+haylen::physics2d::Simulation2D::castShape(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, Collect, const QueryFilter &) -> std::optional<Hit> const
+haylen::physics2d::Simulation2D::castShape(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, Collect, const QueryFilter &) -> std::optional<Hit> const required
+haylen::physics2d::Simulation2D::castShapeAll(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, const QueryFilter &, std::vector<Hit> &) -> void const
+haylen::physics2d::Simulation2D::castShapeAll(const CollisionShape2D &, const Body2D::Transform &, math::Vec2, const QueryFilter &, std::vector<Hit> &) -> void const required
+haylen::physics2d::Simulation2D::changeChildren(BodyId, const std::shared_ptr<const CollisionShape2D> &, std::span<const std::uint32_t>, std::size_t) -> void
+haylen::physics2d::Simulation2D::changeChildren(BodyId, const std::shared_ptr<const CollisionShape2D> &, std::span<const std::uint32_t>, std::size_t) -> void required
+haylen::physics2d::Simulation2D::collectBodies(std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::collectBodies(std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::collectBodyJoints(BodyId, std::vector<JointId> &) -> void const
+haylen::physics2d::Simulation2D::collectBodyJoints(BodyId, std::vector<JointId> &) -> void const required
+haylen::physics2d::Simulation2D::collectOverlaps(BodyId, std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::collectOverlaps(BodyId, std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::computeLayoutHash() -> std::uint64_t const
+haylen::physics2d::Simulation2D::computeLayoutHash() -> std::uint64_t const required
+haylen::physics2d::Simulation2D::computeStateHash() -> std::uint64_t const
+haylen::physics2d::Simulation2D::computeStateHash() -> std::uint64_t const required
+haylen::physics2d::Simulation2D::configure(const WorldSettings2D &) -> void
+haylen::physics2d::Simulation2D::configure(const WorldSettings2D &) -> void required
+haylen::physics2d::Simulation2D::createCharacter(BodyId, const Character2D::Options &) -> std::unique_ptr<CharacterMotion2D>
+haylen::physics2d::Simulation2D::createCharacter(BodyId, const Character2D::Options &) -> std::unique_ptr<CharacterMotion2D> required
+haylen::physics2d::Simulation2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::physics2d::Simulation2D::debugDraw(const debug::DebugDrawClient &) -> void const required
+haylen::physics2d::Simulation2D::findBodies(math::Vec2, float, std::uint32_t, BodyId, std::vector<Nearby> &) -> void const
+haylen::physics2d::Simulation2D::findBodies(math::Vec2, float, std::uint32_t, BodyId, std::vector<Nearby> &) -> void const required
+haylen::physics2d::Simulation2D::getActiveBodyCount() -> std::size_t const
+haylen::physics2d::Simulation2D::getActiveBodyCount() -> std::size_t const required
+haylen::physics2d::Simulation2D::getBodyBounds(BodyId) -> math::Rect2D const
+haylen::physics2d::Simulation2D::getBodyBounds(BodyId) -> math::Rect2D const required
+haylen::physics2d::Simulation2D::getBodyCategory(BodyId) -> std::uint32_t const
+haylen::physics2d::Simulation2D::getBodyCategory(BodyId) -> std::uint32_t const required
+haylen::physics2d::Simulation2D::getBodyOutlines(BodyId) -> std::vector<Body2D::Outline> const
+haylen::physics2d::Simulation2D::getBodyOutlines(BodyId) -> std::vector<Body2D::Outline> const required
+haylen::physics2d::Simulation2D::getBodyShape(BodyId) -> const BodyShape & const
+haylen::physics2d::Simulation2D::getBodyShape(BodyId) -> const BodyShape & const required
+haylen::physics2d::Simulation2D::getBodySlot(BodyId) -> std::size_t const
+haylen::physics2d::Simulation2D::getBodySlot(BodyId) -> std::size_t const required
+haylen::physics2d::Simulation2D::getBodyTransform(BodyId) -> Body2D::Transform const
+haylen::physics2d::Simulation2D::getBodyTransform(BodyId) -> Body2D::Transform const required
+haylen::physics2d::Simulation2D::getBodyType(BodyId) -> Body2D::Type const
+haylen::physics2d::Simulation2D::getBodyType(BodyId) -> Body2D::Type const required
+haylen::physics2d::Simulation2D::getBodyValue(BodyId, BodyValue) -> float const
+haylen::physics2d::Simulation2D::getBodyValue(BodyId, BodyValue) -> float const required
+haylen::physics2d::Simulation2D::getBodyVector(BodyId, BodyVector) -> math::Vec2 const
+haylen::physics2d::Simulation2D::getBodyVector(BodyId, BodyVector) -> math::Vec2 const required
+haylen::physics2d::Simulation2D::getClosestPoint(BodyId, math::Vec2) -> std::optional<math::Vec2> const
+haylen::physics2d::Simulation2D::getClosestPoint(BodyId, math::Vec2) -> std::optional<math::Vec2> const required
+haylen::physics2d::Simulation2D::getConstraintSpring(JointId) -> Joint2D::Spring const
+haylen::physics2d::Simulation2D::getConstraintSpring(JointId) -> Joint2D::Spring const required
+haylen::physics2d::Simulation2D::getJointBodies(JointId) -> std::pair<BodyId, std::optional<BodyId>> const
+haylen::physics2d::Simulation2D::getJointBodies(JointId) -> std::pair<BodyId, std::optional<BodyId>> const required
+haylen::physics2d::Simulation2D::getJointBreaks() -> std::span<const Break> const
+haylen::physics2d::Simulation2D::getJointBreaks() -> std::span<const Break> const required
+haylen::physics2d::Simulation2D::getJointLoad(JointId) -> Joint2D::Load const
+haylen::physics2d::Simulation2D::getJointLoad(JointId) -> Joint2D::Load const required
+haylen::physics2d::Simulation2D::getJointMotor(JointId) -> Joint2D::Motor const
+haylen::physics2d::Simulation2D::getJointMotor(JointId) -> Joint2D::Motor const required
+haylen::physics2d::Simulation2D::getJointSpring(JointId) -> Joint2D::Spring const
+haylen::physics2d::Simulation2D::getJointSpring(JointId) -> Joint2D::Spring const required
+haylen::physics2d::Simulation2D::getJointType(JointId) -> Joint2D::Type const
+haylen::physics2d::Simulation2D::getJointType(JointId) -> Joint2D::Type const required
+haylen::physics2d::Simulation2D::getJointValue(JointId, JointValue) -> float const
+haylen::physics2d::Simulation2D::getJointValue(JointId, JointValue) -> float const required
+haylen::physics2d::Simulation2D::getJointVector(JointId, JointVector) -> math::Vec2 const
+haylen::physics2d::Simulation2D::getJointVector(JointId, JointVector) -> math::Vec2 const required
+haylen::physics2d::Simulation2D::getMassData(BodyId) -> Body2D::MassData const
+haylen::physics2d::Simulation2D::getMassData(BodyId) -> Body2D::MassData const required
+haylen::physics2d::Simulation2D::getMotionLocks(BodyId) -> Body2D::MotionLocks const
+haylen::physics2d::Simulation2D::getMotionLocks(BodyId) -> Body2D::MotionLocks const required
+haylen::physics2d::Simulation2D::getSettings() -> WorldSettings2D const
+haylen::physics2d::Simulation2D::getSettings() -> WorldSettings2D const required
+haylen::physics2d::Simulation2D::getStats() -> WorldStats2D const
+haylen::physics2d::Simulation2D::getStats() -> WorldStats2D const required
+haylen::physics2d::Simulation2D::getVelocityAt(BodyId, math::Vec2) -> math::Vec2 const
+haylen::physics2d::Simulation2D::getVelocityAt(BodyId, math::Vec2) -> math::Vec2 const required
+haylen::physics2d::Simulation2D::hasBodyFlag(BodyId, BodyFlag) -> bool const
+haylen::physics2d::Simulation2D::hasBodyFlag(BodyId, BodyFlag) -> bool const required
+haylen::physics2d::Simulation2D::hasFastRotation(BodyId) -> bool const
+haylen::physics2d::Simulation2D::hasFastRotation(BodyId) -> bool const required
+haylen::physics2d::Simulation2D::isBodyValid(BodyId) -> bool const
+haylen::physics2d::Simulation2D::isBodyValid(BodyId) -> bool const required
+haylen::physics2d::Simulation2D::isDroppingThrough(BodyId) -> bool const
+haylen::physics2d::Simulation2D::isDroppingThrough(BodyId) -> bool const required
+haylen::physics2d::Simulation2D::isJointEnabled(JointId) -> bool const
+haylen::physics2d::Simulation2D::isJointEnabled(JointId) -> bool const required
+haylen::physics2d::Simulation2D::isJointValid(JointId) -> bool const
+haylen::physics2d::Simulation2D::isJointValid(JointId) -> bool const required
+haylen::physics2d::Simulation2D::isSolidPolygon(std::span<const math::Vec2>) -> bool const
+haylen::physics2d::Simulation2D::isSolidPolygon(std::span<const math::Vec2>) -> bool const required
+haylen::physics2d::Simulation2D::isTouching(BodyId) -> bool const
+haylen::physics2d::Simulation2D::isTouching(BodyId) -> bool const required
+haylen::physics2d::Simulation2D::kMaxPolygonPoints field const std::size_t
+haylen::physics2d::Simulation2D::kMaxPolygonPoints field const std::size_t default 8
+haylen::physics2d::Simulation2D::moveBody(BodyId, const Body2D::Transform &, float) -> void
+haylen::physics2d::Simulation2D::moveBody(BodyId, const Body2D::Transform &, float) -> void required
+haylen::physics2d::Simulation2D::operator=(const Simulation2D &) -> Simulation2D &
+haylen::physics2d::Simulation2D::overlapParts(const math::Rect2D &, Space, std::vector<Part> &) -> void const
+haylen::physics2d::Simulation2D::overlapParts(const math::Rect2D &, Space, std::vector<Part> &) -> void const required
+haylen::physics2d::Simulation2D::overlapShape(const CollisionShape2D &, const Body2D::Transform &, const QueryFilter &, std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::overlapShape(const CollisionShape2D &, const Body2D::Transform &, const QueryFilter &, std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::pick(math::Vec2, float, const QueryFilter &, std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::pick(math::Vec2, float, const QueryFilter &, std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::pushBody(BodyId, Push, math::Vec2, std::optional<math::Vec2>, bool) -> void
+haylen::physics2d::Simulation2D::pushBody(BodyId, Push, math::Vec2, std::optional<math::Vec2>, bool) -> void required
+haylen::physics2d::Simulation2D::queryCircle(const math::Circle2D &, const QueryFilter &, std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::queryCircle(const math::Circle2D &, const QueryFilter &, std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::queryPoint(math::Vec2, const QueryFilter &, std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::queryPoint(math::Vec2, const QueryFilter &, std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::queryRect(const math::Rect2D &, const QueryFilter &, std::vector<BodyId> &) -> void const
+haylen::physics2d::Simulation2D::queryRect(const math::Rect2D &, const QueryFilter &, std::vector<BodyId> &) -> void const required
+haylen::physics2d::Simulation2D::readBodyContacts(BodyId, std::vector<Contact> &) -> void const
+haylen::physics2d::Simulation2D::readBodyContacts(BodyId, std::vector<Contact> &) -> void const required
+haylen::physics2d::Simulation2D::readEvents(Event, std::vector<Contact> &) -> void const
+haylen::physics2d::Simulation2D::readEvents(Event, std::vector<Contact> &) -> void const required
+haylen::physics2d::Simulation2D::readMoves(std::vector<Move> &) -> void const
+haylen::physics2d::Simulation2D::readMoves(std::vector<Move> &) -> void const required
+haylen::physics2d::Simulation2D::readParts(BodyId, Space, std::vector<Part> &) -> void const
+haylen::physics2d::Simulation2D::readParts(BodyId, Space, std::vector<Part> &) -> void const required
+haylen::physics2d::Simulation2D::removeBody(BodyId) -> void
+haylen::physics2d::Simulation2D::removeBody(BodyId) -> void required
+haylen::physics2d::Simulation2D::removeJoint(JointId) -> void
+haylen::physics2d::Simulation2D::removeJoint(JointId) -> void required
+haylen::physics2d::Simulation2D::resetMass(BodyId) -> void
+haylen::physics2d::Simulation2D::resetMass(BodyId) -> void required
+haylen::physics2d::Simulation2D::restoreState(std::span<const std::byte>) -> bool
+haylen::physics2d::Simulation2D::restoreState(std::span<const std::byte>) -> bool required
+haylen::physics2d::Simulation2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::Simulation2D::saveState(std::vector<std::byte> &) -> void const required
+haylen::physics2d::Simulation2D::setBodyFlag(BodyId, BodyFlag, bool) -> void
+haylen::physics2d::Simulation2D::setBodyFlag(BodyId, BodyFlag, bool) -> void required
+haylen::physics2d::Simulation2D::setBodyLinearVelocity(BodyId, math::Vec2) -> void
+haylen::physics2d::Simulation2D::setBodyLinearVelocity(BodyId, math::Vec2) -> void required
+haylen::physics2d::Simulation2D::setBodyShape(BodyId, const BodyShape &) -> void
+haylen::physics2d::Simulation2D::setBodyShape(BodyId, const BodyShape &) -> void required
+haylen::physics2d::Simulation2D::setBodyTransform(BodyId, const Body2D::Transform &) -> void
+haylen::physics2d::Simulation2D::setBodyTransform(BodyId, const Body2D::Transform &) -> void required
+haylen::physics2d::Simulation2D::setBodyType(BodyId, Body2D::Type) -> void
+haylen::physics2d::Simulation2D::setBodyType(BodyId, Body2D::Type) -> void required
+haylen::physics2d::Simulation2D::setBodyValue(BodyId, BodyValue, float) -> void
+haylen::physics2d::Simulation2D::setBodyValue(BodyId, BodyValue, float) -> void required
+haylen::physics2d::Simulation2D::setConstraintSpring(JointId, const Joint2D::Spring &) -> void
+haylen::physics2d::Simulation2D::setConstraintSpring(JointId, const Joint2D::Spring &) -> void required
+haylen::physics2d::Simulation2D::setContactHandler(ContactHandler *) -> void
+haylen::physics2d::Simulation2D::setContactHandler(ContactHandler *) -> void required
+haylen::physics2d::Simulation2D::setDroppingThrough(BodyId, float) -> void
+haylen::physics2d::Simulation2D::setDroppingThrough(BodyId, float) -> void required
+haylen::physics2d::Simulation2D::setJointEnabled(JointId, bool) -> void
+haylen::physics2d::Simulation2D::setJointEnabled(JointId, bool) -> void required
+haylen::physics2d::Simulation2D::setJointLimits(JointId, float, float) -> void
+haylen::physics2d::Simulation2D::setJointLimits(JointId, float, float) -> void required
+haylen::physics2d::Simulation2D::setJointMotor(JointId, const Joint2D::Motor &) -> void
+haylen::physics2d::Simulation2D::setJointMotor(JointId, const Joint2D::Motor &) -> void required
+haylen::physics2d::Simulation2D::setJointSpring(JointId, const Joint2D::Spring &) -> void
+haylen::physics2d::Simulation2D::setJointSpring(JointId, const Joint2D::Spring &) -> void required
+haylen::physics2d::Simulation2D::setJointValue(JointId, JointValue, float) -> void
+haylen::physics2d::Simulation2D::setJointValue(JointId, JointValue, float) -> void required
+haylen::physics2d::Simulation2D::setJointVector(JointId, JointVector, math::Vec2) -> void
+haylen::physics2d::Simulation2D::setJointVector(JointId, JointVector, math::Vec2) -> void required
+haylen::physics2d::Simulation2D::setMassData(BodyId, const Body2D::MassData &) -> void
+haylen::physics2d::Simulation2D::setMassData(BodyId, const Body2D::MassData &) -> void required
+haylen::physics2d::Simulation2D::setMotionLocks(BodyId, const Body2D::MotionLocks &) -> void
+haylen::physics2d::Simulation2D::setMotionLocks(BodyId, const Body2D::MotionLocks &) -> void required
+haylen::physics2d::Simulation2D::step(float) -> void
+haylen::physics2d::Simulation2D::step(float) -> void required
+haylen::physics2d::Simulation2D::toLocalPoint(BodyId, math::Vec2) -> math::Vec2 const
+haylen::physics2d::Simulation2D::toLocalPoint(BodyId, math::Vec2) -> math::Vec2 const required
+haylen::physics2d::Simulation2D::toWorldPoint(BodyId, math::Vec2) -> math::Vec2 const
+haylen::physics2d::Simulation2D::toWorldPoint(BodyId, math::Vec2) -> math::Vec2 const required
+haylen::physics2d::Simulation2D::toWorldVector(BodyId, math::Vec2) -> math::Vec2 const
+haylen::physics2d::Simulation2D::toWorldVector(BodyId, math::Vec2) -> math::Vec2 const required
+haylen::physics2d::Simulation2D::turnBody(BodyId, Push, float, bool) -> void
+haylen::physics2d::Simulation2D::turnBody(BodyId, Push, float, bool) -> void required
+haylen::physics2d::Simulation2D::wakeAll() -> void
+haylen::physics2d::Simulation2D::wakeAll() -> void required
+haylen::physics2d::SoundOcclusion2D class
+haylen::physics2d::SoundOcclusion2D::Options class
+haylen::physics2d::SoundOcclusion2D::Options::direct field float
+haylen::physics2d::SoundOcclusion2D::Options::direct field float default 1.0F
+haylen::physics2d::SoundOcclusion2D::Options::ignore field std::vector<Body2D>
+haylen::physics2d::SoundOcclusion2D::Options::ignore field std::vector<Body2D> default { }
+haylen::physics2d::SoundOcclusion2D::Options::mask field std::uint32_t
+haylen::physics2d::SoundOcclusion2D::Options::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::physics2d::SoundOcclusion2D::Options::reverb field float
+haylen::physics2d::SoundOcclusion2D::Options::reverb field float default 0.5F
+haylen::physics2d::SoundOcclusion2D::Options::sensors field bool
+haylen::physics2d::SoundOcclusion2D::Options::sensors field bool default false
+haylen::physics2d::SoundOcclusion2D::Options::smoothing field float
+haylen::physics2d::SoundOcclusion2D::Options::smoothing field float default 0.1F
+haylen::physics2d::SoundOcclusion2D::Options::spread field float
+haylen::physics2d::SoundOcclusion2D::Options::spread field float default 16.0F
+haylen::physics2d::SoundOcclusion2D::SoundOcclusion2D(PhysicsWorld2D &, audio::MixerClient, Options) -> void
+haylen::physics2d::SoundOcclusion2D::SoundOcclusion2D(const SoundOcclusion2D &) -> void
+haylen::physics2d::SoundOcclusion2D::addVoice(HaylenHandle) -> void
+haylen::physics2d::SoundOcclusion2D::getBlocked(HaylenHandle) -> float const
+haylen::physics2d::SoundOcclusion2D::getOptions() -> const Options & const
+haylen::physics2d::SoundOcclusion2D::hasVoice(HaylenHandle) -> bool const
+haylen::physics2d::SoundOcclusion2D::isValid() -> bool const
+haylen::physics2d::SoundOcclusion2D::kRaysPerVoice field const std::size_t
+haylen::physics2d::SoundOcclusion2D::kRaysPerVoice field const std::size_t default 5
+haylen::physics2d::SoundOcclusion2D::operator=(const SoundOcclusion2D &) -> SoundOcclusion2D &
+haylen::physics2d::SoundOcclusion2D::remove() -> void
+haylen::physics2d::SoundOcclusion2D::removeVoice(HaylenHandle) -> void
+haylen::physics2d::SoundOcclusion2D::setOptions(Options) -> void
+haylen::physics2d::SoundOcclusion2D::size() -> std::size_t const
+haylen::physics2d::Terrain2D class
+haylen::physics2d::Terrain2D::Options class
+haylen::physics2d::Terrain2D::Options::cellSize field float
+haylen::physics2d::Terrain2D::Options::cellSize field float default 4.0F
+haylen::physics2d::Terrain2D::Options::chunkSize field int
+haylen::physics2d::Terrain2D::Options::chunkSize field int default 32
+haylen::physics2d::Terrain2D::Options::columns field int
+haylen::physics2d::Terrain2D::Options::columns field int default 257
+haylen::physics2d::Terrain2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Terrain2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::Terrain2D::Options::material field PhysicsMaterial2D
+haylen::physics2d::Terrain2D::Options::material field PhysicsMaterial2D default { }
+haylen::physics2d::Terrain2D::Options::position field math::Vec2
+haylen::physics2d::Terrain2D::Options::position field math::Vec2 default { }
+haylen::physics2d::Terrain2D::Options::rows field int
+haylen::physics2d::Terrain2D::Options::rows field int default 129
+haylen::physics2d::Terrain2D::Options::simplifyTolerance field float
+haylen::physics2d::Terrain2D::Options::simplifyTolerance field float default 1.0F
+haylen::physics2d::Terrain2D::Terrain2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::Terrain2D::Terrain2D(const Terrain2D &) -> void
+haylen::physics2d::Terrain2D::carve(const math::Circle2D &) -> void
+haylen::physics2d::Terrain2D::carve(std::span<const math::Vec2>) -> void
+haylen::physics2d::Terrain2D::explode(const math::Circle2D &, const Explosion2D::Options &) -> std::vector<Explosion2D::Hit>
+haylen::physics2d::Terrain2D::fill(const math::Circle2D &) -> void
+haylen::physics2d::Terrain2D::fill(std::span<const math::Vec2>) -> void
+haylen::physics2d::Terrain2D::getBodies() -> std::vector<Body2D> const
+haylen::physics2d::Terrain2D::getBounds() -> math::Rect2D const
+haylen::physics2d::Terrain2D::getCellSize() -> float const
+haylen::physics2d::Terrain2D::getChunkCount() -> std::size_t const
+haylen::physics2d::Terrain2D::getColumns() -> int const
+haylen::physics2d::Terrain2D::getDirtyChunkCount() -> std::size_t const
+haylen::physics2d::Terrain2D::getOutlines() -> std::vector<std::vector<math::Vec2>> const
+haylen::physics2d::Terrain2D::getRows() -> int const
+haylen::physics2d::Terrain2D::getSample(int, int) -> std::uint8_t const
+haylen::physics2d::Terrain2D::getSamples() -> std::span<const std::uint8_t> const
+haylen::physics2d::Terrain2D::isSolid(math::Vec2) -> bool const
+haylen::physics2d::Terrain2D::kMaxSamples field const std::int64_t
+haylen::physics2d::Terrain2D::kMaxSamples field const std::int64_t default std :: int64_t { 1 } << 24
+haylen::physics2d::Terrain2D::operator=(const Terrain2D &) -> Terrain2D &
+haylen::physics2d::Terrain2D::setSamples(std::span<const std::uint8_t>) -> void
+haylen::physics2d::Terrain2D::update() -> std::size_t
+haylen::physics2d::TileCollision2D class
+haylen::physics2d::TileCollision2D::TileCollision2D(PhysicsWorld2D &, std::shared_ptr<const tiled::Map2D>) -> void
+haylen::physics2d::TileCollision2D::TileCollision2D(const TileCollision2D &) -> void
+haylen::physics2d::TileCollision2D::getBodies() -> std::vector<Body2D> const
+haylen::physics2d::TileCollision2D::getMap() -> const tiled::Map2D & const
+haylen::physics2d::TileCollision2D::isValid() -> bool const
+haylen::physics2d::TileCollision2D::operator=(const TileCollision2D &) -> TileCollision2D &
+haylen::physics2d::TileCollision2D::remove() -> void
+haylen::physics2d::TileCollision2D::update() -> void
+haylen::physics2d::TopDownVehicle2D class
+haylen::physics2d::TopDownVehicle2D class extends WorldHelper2D
+haylen::physics2d::TopDownVehicle2D class extends std::enable_shared_from_this<TopDownVehicle2D>
+haylen::physics2d::TopDownVehicle2D::Options class
+haylen::physics2d::TopDownVehicle2D::Options::acceleration field float
+haylen::physics2d::TopDownVehicle2D::Options::acceleration field float default 700.0F
+haylen::physics2d::TopDownVehicle2D::Options::angularDamping field float
+haylen::physics2d::TopDownVehicle2D::Options::angularDamping field float default 2.0F
+haylen::physics2d::TopDownVehicle2D::Options::brakeAcceleration field float
+haylen::physics2d::TopDownVehicle2D::Options::brakeAcceleration field float default 1500.0F
+haylen::physics2d::TopDownVehicle2D::Options::bullet field bool
+haylen::physics2d::TopDownVehicle2D::Options::bullet field bool default false
+haylen::physics2d::TopDownVehicle2D::Options::density field float
+haylen::physics2d::TopDownVehicle2D::Options::density field float default 1.0F
+haylen::physics2d::TopDownVehicle2D::Options::drive field Vehicle2D::Drive
+haylen::physics2d::TopDownVehicle2D::Options::drive field Vehicle2D::Drive default Vehicle2D :: Drive :: Rear
+haylen::physics2d::TopDownVehicle2D::Options::filter field CollisionFilter2D
+haylen::physics2d::TopDownVehicle2D::Options::filter field CollisionFilter2D default { }
+haylen::physics2d::TopDownVehicle2D::Options::friction field float
+haylen::physics2d::TopDownVehicle2D::Options::friction field float default 0.3F
+haylen::physics2d::TopDownVehicle2D::Options::frontAxle field float
+haylen::physics2d::TopDownVehicle2D::Options::frontAxle field float default 26.0F
+haylen::physics2d::TopDownVehicle2D::Options::grip field float
+haylen::physics2d::TopDownVehicle2D::Options::grip field float default 1400.0F
+haylen::physics2d::TopDownVehicle2D::Options::handBrakeGrip field float
+haylen::physics2d::TopDownVehicle2D::Options::handBrakeGrip field float default 0.25F
+haylen::physics2d::TopDownVehicle2D::Options::highSpeedLock field float
+haylen::physics2d::TopDownVehicle2D::Options::highSpeedLock field float default 0.4F
+haylen::physics2d::TopDownVehicle2D::Options::maxSteerAngle field float
+haylen::physics2d::TopDownVehicle2D::Options::maxSteerAngle field float default 0.6F
+haylen::physics2d::TopDownVehicle2D::Options::position field math::Vec2
+haylen::physics2d::TopDownVehicle2D::Options::position field math::Vec2 default { }
+haylen::physics2d::TopDownVehicle2D::Options::rearAxle field float
+haylen::physics2d::TopDownVehicle2D::Options::rearAxle field float default - 26.0F
+haylen::physics2d::TopDownVehicle2D::Options::restitution field float
+haylen::physics2d::TopDownVehicle2D::Options::restitution field float default 0.2F
+haylen::physics2d::TopDownVehicle2D::Options::reverseAcceleration field float
+haylen::physics2d::TopDownVehicle2D::Options::reverseAcceleration field float default 350.0F
+haylen::physics2d::TopDownVehicle2D::Options::reverseSpeed field float
+haylen::physics2d::TopDownVehicle2D::Options::reverseSpeed field float default 300.0F
+haylen::physics2d::TopDownVehicle2D::Options::rollingDrag field float
+haylen::physics2d::TopDownVehicle2D::Options::rollingDrag field float default 0.4F
+haylen::physics2d::TopDownVehicle2D::Options::rotation field float
+haylen::physics2d::TopDownVehicle2D::Options::rotation field float default 0.0F
+haylen::physics2d::TopDownVehicle2D::Options::size field math::Vec2
+haylen::physics2d::TopDownVehicle2D::Options::size field math::Vec2 default { 80.0F , 40.0F }
+haylen::physics2d::TopDownVehicle2D::Options::steeringSpeed field float
+haylen::physics2d::TopDownVehicle2D::Options::steeringSpeed field float default 4.0F
+haylen::physics2d::TopDownVehicle2D::Options::topSpeed field float
+haylen::physics2d::TopDownVehicle2D::Options::topSpeed field float default 900.0F
+haylen::physics2d::TopDownVehicle2D::TopDownVehicle2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::TopDownVehicle2D::TopDownVehicle2D(const TopDownVehicle2D &) -> void
+haylen::physics2d::TopDownVehicle2D::describe(core::TypeBuilder<TopDownVehicle2D> &) -> void static
+haylen::physics2d::TopDownVehicle2D::getBody() -> Body2D const
+haylen::physics2d::TopDownVehicle2D::getBrake() -> float const
+haylen::physics2d::TopDownVehicle2D::getForward() -> float const
+haylen::physics2d::TopDownVehicle2D::getLifetime() -> core::Lifetime const
+haylen::physics2d::TopDownVehicle2D::getOptions() -> const Options & const
+haylen::physics2d::TopDownVehicle2D::getRight() -> float const
+haylen::physics2d::TopDownVehicle2D::getSlip() -> float const
+haylen::physics2d::TopDownVehicle2D::getSpeed() -> float const
+haylen::physics2d::TopDownVehicle2D::getSteeringAngle() -> float const
+haylen::physics2d::TopDownVehicle2D::getWorld() -> PhysicsWorld2D & const
+haylen::physics2d::TopDownVehicle2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::TopDownVehicle2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::TopDownVehicle2D::isDrifting() -> bool const
+haylen::physics2d::TopDownVehicle2D::isHandBrake() -> bool const
+haylen::physics2d::TopDownVehicle2D::isValid() -> bool const
+haylen::physics2d::TopDownVehicle2D::operator=(const TopDownVehicle2D &) -> TopDownVehicle2D &
+haylen::physics2d::TopDownVehicle2D::remove() -> void
+haylen::physics2d::TopDownVehicle2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::TopDownVehicle2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::TopDownVehicle2D::setBrake(float) -> void
+haylen::physics2d::TopDownVehicle2D::setForward(float) -> void
+haylen::physics2d::TopDownVehicle2D::setHandBrake(bool) -> void
+haylen::physics2d::TopDownVehicle2D::setRight(float) -> void
+haylen::physics2d::Vehicle2D class
+haylen::physics2d::Vehicle2D class extends WorldHelper2D
+haylen::physics2d::Vehicle2D class extends std::enable_shared_from_this<Vehicle2D>
+haylen::physics2d::Vehicle2D::Drive enum
+haylen::physics2d::Vehicle2D::Drive::All value
+haylen::physics2d::Vehicle2D::Drive::Front value
+haylen::physics2d::Vehicle2D::Drive::Rear value
+haylen::physics2d::Vehicle2D::Options class
+haylen::physics2d::Vehicle2D::Options::acceleration field float
+haylen::physics2d::Vehicle2D::Options::acceleration field float default 600.0F
+haylen::physics2d::Vehicle2D::Options::airControl field float
+haylen::physics2d::Vehicle2D::Options::airControl field float default 6.0F
+haylen::physics2d::Vehicle2D::Options::antiRoll field float
+haylen::physics2d::Vehicle2D::Options::antiRoll field float default 0.5F
+haylen::physics2d::Vehicle2D::Options::brakeAcceleration field float
+haylen::physics2d::Vehicle2D::Options::brakeAcceleration field float default 1600.0F
+haylen::physics2d::Vehicle2D::Options::bullet field bool
+haylen::physics2d::Vehicle2D::Options::bullet field bool default false
+haylen::physics2d::Vehicle2D::Options::centerOfMass field std::optional<math::Vec2>
+haylen::physics2d::Vehicle2D::Options::centerOfMass field std::optional<math::Vec2> default { }
+haylen::physics2d::Vehicle2D::Options::chassisSize field math::Vec2
+haylen::physics2d::Vehicle2D::Options::chassisSize field math::Vec2 default { 120.0F , 30.0F }
+haylen::physics2d::Vehicle2D::Options::density field float
+haylen::physics2d::Vehicle2D::Options::density field float default 2.0F
+haylen::physics2d::Vehicle2D::Options::drive field Drive
+haylen::physics2d::Vehicle2D::Options::drive field Drive default Drive :: Rear
+haylen::physics2d::Vehicle2D::Options::filter field CollisionFilter2D
+haylen::physics2d::Vehicle2D::Options::filter field CollisionFilter2D default - 2 }
+haylen::physics2d::Vehicle2D::Options::frontWheel field math::Vec2
+haylen::physics2d::Vehicle2D::Options::frontWheel field math::Vec2 default { 40.0F , 20.0F }
+haylen::physics2d::Vehicle2D::Options::position field math::Vec2
+haylen::physics2d::Vehicle2D::Options::position field math::Vec2 default { }
+haylen::physics2d::Vehicle2D::Options::rearWheel field math::Vec2
+haylen::physics2d::Vehicle2D::Options::rearWheel field math::Vec2 default { - 40.0F , 20.0F }
+haylen::physics2d::Vehicle2D::Options::suspensionDamping field float
+haylen::physics2d::Vehicle2D::Options::suspensionDamping field float default 0.7F
+haylen::physics2d::Vehicle2D::Options::suspensionFrequency field float
+haylen::physics2d::Vehicle2D::Options::suspensionFrequency field float default 5.0F
+haylen::physics2d::Vehicle2D::Options::suspensionTravel field float
+haylen::physics2d::Vehicle2D::Options::suspensionTravel field float default 10.0F
+haylen::physics2d::Vehicle2D::Options::topSpeed field float
+haylen::physics2d::Vehicle2D::Options::topSpeed field float default 900.0F
+haylen::physics2d::Vehicle2D::Options::wheelDensity field float
+haylen::physics2d::Vehicle2D::Options::wheelDensity field float default 1.0F
+haylen::physics2d::Vehicle2D::Options::wheelFriction field float
+haylen::physics2d::Vehicle2D::Options::wheelFriction field float default 0.9F
+haylen::physics2d::Vehicle2D::Options::wheelRadius field float
+haylen::physics2d::Vehicle2D::Options::wheelRadius field float default 16.0F
+haylen::physics2d::Vehicle2D::Vehicle2D(PhysicsWorld2D &, const Options &) -> void
+haylen::physics2d::Vehicle2D::Vehicle2D(const Vehicle2D &) -> void
+haylen::physics2d::Vehicle2D::describe(core::TypeBuilder<Vehicle2D> &) -> void static
+haylen::physics2d::Vehicle2D::getBody() -> Body2D const
+haylen::physics2d::Vehicle2D::getBrake() -> float const
+haylen::physics2d::Vehicle2D::getForward() -> float const
+haylen::physics2d::Vehicle2D::getFrontWheel() -> Body2D const
+haylen::physics2d::Vehicle2D::getJoints() -> const std::array<Joint2D, 2> & const
+haylen::physics2d::Vehicle2D::getLifetime() -> core::Lifetime const
+haylen::physics2d::Vehicle2D::getOptions() -> const Options & const
+haylen::physics2d::Vehicle2D::getRearWheel() -> Body2D const
+haylen::physics2d::Vehicle2D::getSpeed() -> float const
+haylen::physics2d::Vehicle2D::getWorld() -> PhysicsWorld2D & const
+haylen::physics2d::Vehicle2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Vehicle2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::Vehicle2D::isOnGround() -> bool const
+haylen::physics2d::Vehicle2D::isValid() -> bool const
+haylen::physics2d::Vehicle2D::operator=(const Vehicle2D &) -> Vehicle2D &
+haylen::physics2d::Vehicle2D::remove() -> void
+haylen::physics2d::Vehicle2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::Vehicle2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::Vehicle2D::setBrake(float) -> void
+haylen::physics2d::Vehicle2D::setForward(float) -> void
+haylen::physics2d::WorldHelper2D class
+haylen::physics2d::WorldHelper2D::WorldHelper2D() -> void
+haylen::physics2d::WorldHelper2D::WorldHelper2D(const WorldHelper2D &) -> void
+haylen::physics2d::WorldHelper2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::WorldHelper2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const required
+haylen::physics2d::WorldHelper2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::physics2d::WorldHelper2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const required
+haylen::physics2d::WorldHelper2D::operator=(const WorldHelper2D &) -> WorldHelper2D &
+haylen::physics2d::WorldHelper2D::restoreState(std::span<const std::byte> &) -> bool
+haylen::physics2d::WorldHelper2D::restoreState(std::span<const std::byte> &) -> bool required
+haylen::physics2d::WorldHelper2D::saveState(std::vector<std::byte> &) -> void const
+haylen::physics2d::WorldHelper2D::saveState(std::vector<std::byte> &) -> void const required
+haylen::physics2d::WorldSettings2D class
+haylen::physics2d::WorldSettings2D::contactPushSpeed field std::optional<float>
+haylen::physics2d::WorldSettings2D::contactPushSpeed field std::optional<float> default { }
+haylen::physics2d::WorldSettings2D::contactSpring field Joint2D::Spring
+haylen::physics2d::WorldSettings2D::contactSpring field Joint2D::Spring default 30.0F , . damping = 10.0F }
+haylen::physics2d::WorldSettings2D::continuous field bool
+haylen::physics2d::WorldSettings2D::continuous field bool default true
+haylen::physics2d::WorldSettings2D::gravity field math::Vec2
+haylen::physics2d::WorldSettings2D::gravity field math::Vec2 default { 0.0F , 980.0F }
+haylen::physics2d::WorldSettings2D::hitThreshold field std::optional<float>
+haylen::physics2d::WorldSettings2D::hitThreshold field std::optional<float> default { }
+haylen::physics2d::WorldSettings2D::interpolate field bool
+haylen::physics2d::WorldSettings2D::interpolate field bool default false
+haylen::physics2d::WorldSettings2D::kSectionKeys field const std::array<std::string_view, 14>
+haylen::physics2d::WorldSettings2D::maxLinearSpeed field std::optional<float>
+haylen::physics2d::WorldSettings2D::maxLinearSpeed field std::optional<float> default { }
+haylen::physics2d::WorldSettings2D::pixelsPerMeter field float
+haylen::physics2d::WorldSettings2D::pixelsPerMeter field float default 64.0F
+haylen::physics2d::WorldSettings2D::readSection(const core::JsonReader &) -> void
+haylen::physics2d::WorldSettings2D::restitutionThreshold field std::optional<float>
+haylen::physics2d::WorldSettings2D::restitutionThreshold field std::optional<float> default { }
+haylen::physics2d::WorldSettings2D::sleepEnabled field bool
+haylen::physics2d::WorldSettings2D::sleepEnabled field bool default true
+haylen::physics2d::WorldSettings2D::subSteps field int
+haylen::physics2d::WorldSettings2D::subSteps field int default 4
+haylen::physics2d::WorldSettings2D::threads field int
+haylen::physics2d::WorldSettings2D::threads field int default 1
+haylen::physics2d::WorldStats2D class
+haylen::physics2d::WorldStats2D::activeBodies field int
+haylen::physics2d::WorldStats2D::activeBodies field int default 0
+haylen::physics2d::WorldStats2D::bodies field int
+haylen::physics2d::WorldStats2D::bodies field int default 0
+haylen::physics2d::WorldStats2D::collideTime field float
+haylen::physics2d::WorldStats2D::collideTime field float default 0.0F
+haylen::physics2d::WorldStats2D::contacts field int
+haylen::physics2d::WorldStats2D::contacts field int default 0
+haylen::physics2d::WorldStats2D::continuousTime field float
+haylen::physics2d::WorldStats2D::continuousTime field float default 0.0F
+haylen::physics2d::WorldStats2D::hookTime field float
+haylen::physics2d::WorldStats2D::hookTime field float default 0.0F
+haylen::physics2d::WorldStats2D::islands field int
+haylen::physics2d::WorldStats2D::islands field int default 0
+haylen::physics2d::WorldStats2D::joints field int
+haylen::physics2d::WorldStats2D::joints field int default 0
+haylen::physics2d::WorldStats2D::shapes field int
+haylen::physics2d::WorldStats2D::shapes field int default 0
+haylen::physics2d::WorldStats2D::sleepTime field float
+haylen::physics2d::WorldStats2D::sleepTime field float default 0.0F
+haylen::physics2d::WorldStats2D::solveTime field float
+haylen::physics2d::WorldStats2D::solveTime field float default 0.0F
+haylen::physics2d::WorldStats2D::stepTime field float
+haylen::physics2d::WorldStats2D::stepTime field float default 0.0F

@@ -1,0 +1,1326 @@
+haylen::gpu::ContractError class
+haylen::gpu::ContractError class extends std::logic_error
+haylen::gpu::ContractError::ContractError(Rule) -> void
+haylen::gpu::ContractError::ContractError(Rule, Hazard, std::string_view, std::string_view) -> void
+haylen::gpu::ContractError::Hazard enum
+haylen::gpu::ContractError::Hazard::None value
+haylen::gpu::ContractError::Hazard::OutOfBounds value
+haylen::gpu::ContractError::Hazard::ReadAfterWrite value
+haylen::gpu::ContractError::Hazard::SampledAttachment value
+haylen::gpu::ContractError::Hazard::WriteAfterWrite value
+haylen::gpu::ContractError::Rule enum
+haylen::gpu::ContractError::Rule::Bindings value
+haylen::gpu::ContractError::Rule::Buffer value
+haylen::gpu::ContractError::Rule::BufferWrite value
+haylen::gpu::ContractError::Rule::Bundle value
+haylen::gpu::ContractError::Rule::Capture value
+haylen::gpu::ContractError::Rule::Context value
+haylen::gpu::ContractError::Rule::DebugGroup value
+haylen::gpu::ContractError::Rule::Dispatch value
+haylen::gpu::ContractError::Rule::Draw value
+haylen::gpu::ContractError::Rule::Image value
+haylen::gpu::ContractError::Rule::ImageWrite value
+haylen::gpu::ContractError::Rule::KeptHandle value
+haylen::gpu::ContractError::Rule::Mipmaps value
+haylen::gpu::ContractError::Rule::MissingObject value
+haylen::gpu::ContractError::Rule::NativeScope value
+haylen::gpu::ContractError::Rule::PassAttachments value
+haylen::gpu::ContractError::Rule::PassOrder value
+haylen::gpu::ContractError::Rule::Pipeline value
+haylen::gpu::ContractError::Rule::PipelineCompile value
+haylen::gpu::ContractError::Rule::PipelineState value
+haylen::gpu::ContractError::Rule::Program value
+haylen::gpu::ContractError::Rule::Query value
+haylen::gpu::ContractError::Rule::Readback value
+haylen::gpu::ContractError::Rule::Sampler value
+haylen::gpu::ContractError::Rule::Surface value
+haylen::gpu::ContractError::Rule::Uniforms value
+haylen::gpu::ContractError::Rule::View value
+haylen::gpu::ContractError::getHazard() -> Hazard const
+haylen::gpu::ContractError::getPass() -> const std::string & const
+haylen::gpu::ContractError::getResource() -> const std::string & const
+haylen::gpu::ContractError::getRule() -> Rule const
+haylen::gpu::Device class
+haylen::gpu::Device::Attribute class
+haylen::gpu::Device::Attribute::location field int
+haylen::gpu::Device::Attribute::location field int default 0
+haylen::gpu::Device::Attribute::name field std::string_view
+haylen::gpu::Device::Attribute::name field std::string_view default { }
+haylen::gpu::Device::Bindings class
+haylen::gpu::Device::Bindings::indexBuffer field Buffer
+haylen::gpu::Device::Bindings::indexBuffer field Buffer default { }
+haylen::gpu::Device::Bindings::indexOffset field int
+haylen::gpu::Device::Bindings::indexOffset field int default 0
+haylen::gpu::Device::Bindings::samplers field std::array<Sampler, kMaxSamplers>
+haylen::gpu::Device::Bindings::samplers field std::array<Sampler, kMaxSamplers> default { }
+haylen::gpu::Device::Bindings::storageBuffers field std::array<Buffer, kMaxStorageBuffers>
+haylen::gpu::Device::Bindings::storageBuffers field std::array<Buffer, kMaxStorageBuffers> default { }
+haylen::gpu::Device::Bindings::textures field std::array<Image, kMaxTextures>
+haylen::gpu::Device::Bindings::textures field std::array<Image, kMaxTextures> default { }
+haylen::gpu::Device::Bindings::uniformBuffers field std::array<BufferRange, kMaxBlocks>
+haylen::gpu::Device::Bindings::uniformBuffers field std::array<BufferRange, kMaxBlocks> default { }
+haylen::gpu::Device::Bindings::vertexBuffers field std::array<Buffer, kMaxVertexBuffers>
+haylen::gpu::Device::Bindings::vertexBuffers field std::array<Buffer, kMaxVertexBuffers> default { }
+haylen::gpu::Device::Bindings::vertexOffsets field std::array<int, kMaxVertexBuffers>
+haylen::gpu::Device::Bindings::vertexOffsets field std::array<int, kMaxVertexBuffers> default { }
+haylen::gpu::Device::Blend class
+haylen::gpu::Device::Blend::alphaOperation field BlendOperation
+haylen::gpu::Device::Blend::alphaOperation field BlendOperation default BlendOperation :: Add
+haylen::gpu::Device::Blend::colorOperation field BlendOperation
+haylen::gpu::Device::Blend::colorOperation field BlendOperation default BlendOperation :: Add
+haylen::gpu::Device::Blend::destinationAlpha field BlendFactor
+haylen::gpu::Device::Blend::destinationAlpha field BlendFactor default BlendFactor :: Zero
+haylen::gpu::Device::Blend::destinationColor field BlendFactor
+haylen::gpu::Device::Blend::destinationColor field BlendFactor default BlendFactor :: Zero
+haylen::gpu::Device::Blend::enabled field bool
+haylen::gpu::Device::Blend::enabled field bool default false
+haylen::gpu::Device::Blend::sourceAlpha field BlendFactor
+haylen::gpu::Device::Blend::sourceAlpha field BlendFactor default BlendFactor :: One
+haylen::gpu::Device::Blend::sourceColor field BlendFactor
+haylen::gpu::Device::Blend::sourceColor field BlendFactor default BlendFactor :: One
+haylen::gpu::Device::BlendFactor alias haylen::gpu::BlendFactor
+haylen::gpu::Device::BlendOperation alias haylen::gpu::BlendOperation
+haylen::gpu::Device::BlockBinding class
+haylen::gpu::Device::BlockBinding::binding field int
+haylen::gpu::Device::BlockBinding::binding field int default 0
+haylen::gpu::Device::BlockBinding::glslName field std::string_view
+haylen::gpu::Device::BlockBinding::glslName field std::string_view default { }
+haylen::gpu::Device::BlockBinding::set field int
+haylen::gpu::Device::BlockBinding::set field int default 0
+haylen::gpu::Device::BlockBinding::size field std::uint32_t
+haylen::gpu::Device::BlockBinding::size field std::uint32_t default 0
+haylen::gpu::Device::BlockBinding::slot field int
+haylen::gpu::Device::BlockBinding::slot field int default 0
+haylen::gpu::Device::BlockBinding::stages field Stages
+haylen::gpu::Device::BlockBinding::stages field Stages default true }
+haylen::gpu::Device::BorderColor alias haylen::gpu::BorderColor
+haylen::gpu::Device::Buffer class
+haylen::gpu::Device::Buffer::id field std::uint64_t
+haylen::gpu::Device::Buffer::id field std::uint64_t default 0
+haylen::gpu::Device::Buffer::isValid() -> bool const
+haylen::gpu::Device::BufferDesc class
+haylen::gpu::Device::BufferDesc::data field std::span<const std::byte>
+haylen::gpu::Device::BufferDesc::data field std::span<const std::byte> default { }
+haylen::gpu::Device::BufferDesc::kept field Buffer
+haylen::gpu::Device::BufferDesc::kept field Buffer default { }
+haylen::gpu::Device::BufferDesc::label field std::string_view
+haylen::gpu::Device::BufferDesc::label field std::string_view default { }
+haylen::gpu::Device::BufferDesc::size field std::size_t
+haylen::gpu::Device::BufferDesc::size field std::size_t default 0
+haylen::gpu::Device::BufferDesc::update field BufferUpdate
+haylen::gpu::Device::BufferDesc::update field BufferUpdate default BufferUpdate :: Immutable
+haylen::gpu::Device::BufferDesc::usage field BufferUsage
+haylen::gpu::Device::BufferDesc::usage field BufferUsage default { }
+haylen::gpu::Device::BufferRange class
+haylen::gpu::Device::BufferRange::buffer field Buffer
+haylen::gpu::Device::BufferRange::buffer field Buffer default { }
+haylen::gpu::Device::BufferRange::offset field std::size_t
+haylen::gpu::Device::BufferRange::offset field std::size_t default 0
+haylen::gpu::Device::BufferUpdate alias haylen::gpu::BufferUpdate
+haylen::gpu::Device::BufferUsage class
+haylen::gpu::Device::BufferUsage::copyDestination field bool
+haylen::gpu::Device::BufferUsage::copyDestination field bool default false
+haylen::gpu::Device::BufferUsage::copySource field bool
+haylen::gpu::Device::BufferUsage::copySource field bool default false
+haylen::gpu::Device::BufferUsage::index field bool
+haylen::gpu::Device::BufferUsage::index field bool default false
+haylen::gpu::Device::BufferUsage::indirect field bool
+haylen::gpu::Device::BufferUsage::indirect field bool default false
+haylen::gpu::Device::BufferUsage::storage field bool
+haylen::gpu::Device::BufferUsage::storage field bool default false
+haylen::gpu::Device::BufferUsage::uniform field bool
+haylen::gpu::Device::BufferUsage::uniform field bool default false
+haylen::gpu::Device::BufferUsage::vertex field bool
+haylen::gpu::Device::BufferUsage::vertex field bool default false
+haylen::gpu::Device::Bundle class
+haylen::gpu::Device::Bundle::id field std::uint64_t
+haylen::gpu::Device::Bundle::id field std::uint64_t default 0
+haylen::gpu::Device::Bundle::isValid() -> bool const
+haylen::gpu::Device::BundleDesc class
+haylen::gpu::Device::BundleDesc::colors field std::span<const PixelFormat>
+haylen::gpu::Device::BundleDesc::colors field std::span<const PixelFormat> default { }
+haylen::gpu::Device::BundleDesc::depthStencil field std::optional<PixelFormat>
+haylen::gpu::Device::BundleDesc::depthStencil field std::optional<PixelFormat> default { }
+haylen::gpu::Device::BundleDesc::label field std::string_view
+haylen::gpu::Device::BundleDesc::label field std::string_view default { }
+haylen::gpu::Device::BundleDesc::sampleCount field int
+haylen::gpu::Device::BundleDesc::sampleCount field int default 1
+haylen::gpu::Device::BundleDesc::swapchain field bool
+haylen::gpu::Device::BundleDesc::swapchain field bool default false
+haylen::gpu::Device::BundleDesc::views field int
+haylen::gpu::Device::BundleDesc::views field int default 1
+haylen::gpu::Device::Capabilities class
+haylen::gpu::Device::Capabilities::borderColors field bool
+haylen::gpu::Device::Capabilities::borderColors field bool default false
+haylen::gpu::Device::Capabilities::colorlessFragmentDepth field bool
+haylen::gpu::Device::Capabilities::colorlessFragmentDepth field bool default true
+haylen::gpu::Device::Capabilities::compute field bool
+haylen::gpu::Device::Capabilities::compute field bool default false
+haylen::gpu::Device::Capabilities::cubeArrays field bool
+haylen::gpu::Device::Capabilities::cubeArrays field bool default false
+haylen::gpu::Device::Capabilities::depthLayers field bool
+haylen::gpu::Device::Capabilities::depthLayers field bool default false
+haylen::gpu::Device::Capabilities::depthRange field math::Mat4::DepthRange
+haylen::gpu::Device::Capabilities::depthRange field math::Mat4::DepthRange default math :: Mat4 :: DepthRange :: ZeroToOne
+haylen::gpu::Device::Capabilities::depthReadsBesideComparisons field bool
+haylen::gpu::Device::Capabilities::depthReadsBesideComparisons field bool default true
+haylen::gpu::Device::Capabilities::depthResolves field std::uint8_t
+haylen::gpu::Device::Capabilities::depthResolves field std::uint8_t default 0
+haylen::gpu::Device::Capabilities::externalFramebuffers field bool
+haylen::gpu::Device::Capabilities::externalFramebuffers field bool default false
+haylen::gpu::Device::Capabilities::externalImages field bool
+haylen::gpu::Device::Capabilities::externalImages field bool default false
+haylen::gpu::Device::Capabilities::formats field std::array<FormatSupport, kPixelFormatCount>
+haylen::gpu::Device::Capabilities::formats field std::array<FormatSupport, kPixelFormatCount> default { }
+haylen::gpu::Device::Capabilities::foveatedImages field bool
+haylen::gpu::Device::Capabilities::foveatedImages field bool default false
+haylen::gpu::Device::Capabilities::frameFormats field std::uint8_t
+haylen::gpu::Device::Capabilities::frameFormats field std::uint8_t default 0
+haylen::gpu::Device::Capabilities::frameImports field std::uint8_t
+haylen::gpu::Device::Capabilities::frameImports field std::uint8_t default 0
+haylen::gpu::Device::Capabilities::getFormat(PixelFormat) -> FormatSupport &
+haylen::gpu::Device::Capabilities::getFormat(PixelFormat) -> const FormatSupport & const
+haylen::gpu::Device::Capabilities::gpuTiming field bool
+haylen::gpu::Device::Capabilities::gpuTiming field bool default false
+haylen::gpu::Device::Capabilities::hasDepthResolve(DepthResolve) -> bool const
+haylen::gpu::Device::Capabilities::hasFrameFormat(FrameFormat) -> bool const
+haylen::gpu::Device::Capabilities::hasFrameImport(FrameKind) -> bool const
+haylen::gpu::Device::Capabilities::hasStorageBuffers() -> bool const
+haylen::gpu::Device::Capabilities::imageViews field bool
+haylen::gpu::Device::Capabilities::imageViews field bool default false
+haylen::gpu::Device::Capabilities::independentBlend field bool
+haylen::gpu::Device::Capabilities::independentBlend field bool default false
+haylen::gpu::Device::Capabilities::indirectBuffers field bool
+haylen::gpu::Device::Capabilities::indirectBuffers field bool default false
+haylen::gpu::Device::Capabilities::indirectDrawCount field bool
+haylen::gpu::Device::Capabilities::indirectDrawCount field bool default false
+haylen::gpu::Device::Capabilities::indirectFirstInstance field bool
+haylen::gpu::Device::Capabilities::indirectFirstInstance field bool default false
+haylen::gpu::Device::Capabilities::largeComputePrograms field bool
+haylen::gpu::Device::Capabilities::largeComputePrograms field bool default true
+haylen::gpu::Device::Capabilities::maxAnisotropy field int
+haylen::gpu::Device::Capabilities::maxAnisotropy field int default 1
+haylen::gpu::Device::Capabilities::maxArrayLayers field int
+haylen::gpu::Device::Capabilities::maxArrayLayers field int default 0
+haylen::gpu::Device::Capabilities::maxBufferSize field std::size_t
+haylen::gpu::Device::Capabilities::maxBufferSize field std::size_t default 0
+haylen::gpu::Device::Capabilities::maxComputeStorageBuffers field int
+haylen::gpu::Device::Capabilities::maxComputeStorageBuffers field int default 0
+haylen::gpu::Device::Capabilities::maxCubeSize field int
+haylen::gpu::Device::Capabilities::maxCubeSize field int default 0
+haylen::gpu::Device::Capabilities::maxFragmentStorageBuffers field int
+haylen::gpu::Device::Capabilities::maxFragmentStorageBuffers field int default 0
+haylen::gpu::Device::Capabilities::maxLodBias field float
+haylen::gpu::Device::Capabilities::maxLodBias field float default 0.0F
+haylen::gpu::Device::Capabilities::maxStorageBufferSize field std::size_t
+haylen::gpu::Device::Capabilities::maxStorageBufferSize field std::size_t default 0
+haylen::gpu::Device::Capabilities::maxStorageImages field int
+haylen::gpu::Device::Capabilities::maxStorageImages field int default 0
+haylen::gpu::Device::Capabilities::maxTextureSize field int
+haylen::gpu::Device::Capabilities::maxTextureSize field int default 0
+haylen::gpu::Device::Capabilities::maxUniformBlockSize field std::size_t
+haylen::gpu::Device::Capabilities::maxUniformBlockSize field std::size_t default 0
+haylen::gpu::Device::Capabilities::maxVertexStorageBuffers field int
+haylen::gpu::Device::Capabilities::maxVertexStorageBuffers field int default 0
+haylen::gpu::Device::Capabilities::maxVolumeSize field int
+haylen::gpu::Device::Capabilities::maxVolumeSize field int default 0
+haylen::gpu::Device::Capabilities::maxWorkgroupCount field int
+haylen::gpu::Device::Capabilities::maxWorkgroupCount field int default 0
+haylen::gpu::Device::Capabilities::maxWorkgroupInvocations field int
+haylen::gpu::Device::Capabilities::maxWorkgroupInvocations field int default 0
+haylen::gpu::Device::Capabilities::maxWorkgroupSize field std::array<int, 3>
+haylen::gpu::Device::Capabilities::maxWorkgroupSize field std::array<int, 3> default { }
+haylen::gpu::Device::Capabilities::memorylessAttachments field bool
+haylen::gpu::Device::Capabilities::memorylessAttachments field bool default false
+haylen::gpu::Device::Capabilities::mobileGpu field bool
+haylen::gpu::Device::Capabilities::mobileGpu field bool default false
+haylen::gpu::Device::Capabilities::multiDrawIndirect field bool
+haylen::gpu::Device::Capabilities::multiDrawIndirect field bool default false
+haylen::gpu::Device::Capabilities::multisampledTextures field bool
+haylen::gpu::Device::Capabilities::multisampledTextures field bool default false
+haylen::gpu::Device::Capabilities::multiview field bool
+haylen::gpu::Device::Capabilities::multiview field bool default false
+haylen::gpu::Device::Capabilities::multiviewFaces field bool
+haylen::gpu::Device::Capabilities::multiviewFaces field bool default false
+haylen::gpu::Device::Capabilities::nativeBundles field bool
+haylen::gpu::Device::Capabilities::nativeBundles field bool default false
+haylen::gpu::Device::Capabilities::occlusionQueries field bool
+haylen::gpu::Device::Capabilities::occlusionQueries field bool default false
+haylen::gpu::Device::Capabilities::passTiming field bool
+haylen::gpu::Device::Capabilities::passTiming field bool default false
+haylen::gpu::Device::Capabilities::readableStorageImages field bool
+haylen::gpu::Device::Capabilities::readableStorageImages field bool default false
+haylen::gpu::Device::Capabilities::shadingRateTile field int
+haylen::gpu::Device::Capabilities::shadingRateTile field int default 0
+haylen::gpu::Device::Capabilities::subgroups field bool
+haylen::gpu::Device::Capabilities::subgroups field bool default false
+haylen::gpu::Device::Capabilities::takesSamples(PixelFormat, int) -> bool const
+haylen::gpu::Device::CaptureSupport class
+haylen::gpu::Device::CaptureSupport::missing field std::string
+haylen::gpu::Device::CaptureSupport::missing field std::string default { }
+haylen::gpu::Device::CaptureSupport::tool field CaptureTool
+haylen::gpu::Device::CaptureSupport::tool field CaptureTool default CaptureTool :: None
+haylen::gpu::Device::ColorAttachment class
+haylen::gpu::Device::ColorAttachment::clear field math::Color
+haylen::gpu::Device::ColorAttachment::clear field math::Color default math :: Color :: transparent ( )
+haylen::gpu::Device::ColorAttachment::image field Image
+haylen::gpu::Device::ColorAttachment::image field Image default { }
+haylen::gpu::Device::ColorAttachment::layer field int
+haylen::gpu::Device::ColorAttachment::layer field int default 0
+haylen::gpu::Device::ColorAttachment::load field Load
+haylen::gpu::Device::ColorAttachment::load field Load default Load :: Clear
+haylen::gpu::Device::ColorAttachment::mipLevel field int
+haylen::gpu::Device::ColorAttachment::mipLevel field int default 0
+haylen::gpu::Device::ColorAttachment::resolve field Image
+haylen::gpu::Device::ColorAttachment::resolve field Image default { }
+haylen::gpu::Device::ColorAttachment::resolveLayer field int
+haylen::gpu::Device::ColorAttachment::resolveLayer field int default 0
+haylen::gpu::Device::ColorAttachment::resolveMipLevel field int
+haylen::gpu::Device::ColorAttachment::resolveMipLevel field int default 0
+haylen::gpu::Device::ColorAttachment::store field Store
+haylen::gpu::Device::ColorAttachment::store field Store default Store :: Store
+haylen::gpu::Device::ColorMask enum
+haylen::gpu::Device::ColorMask::All value
+haylen::gpu::Device::ColorMask::Alpha value
+haylen::gpu::Device::ColorMask::Blue value
+haylen::gpu::Device::ColorMask::Green value
+haylen::gpu::Device::ColorMask::None value
+haylen::gpu::Device::ColorMask::Red value
+haylen::gpu::Device::ColorMask::Rgb value
+haylen::gpu::Device::ColorTarget class
+haylen::gpu::Device::ColorTarget::blend field Blend
+haylen::gpu::Device::ColorTarget::blend field Blend default { }
+haylen::gpu::Device::ColorTarget::format field PixelFormat
+haylen::gpu::Device::ColorTarget::format field PixelFormat default PixelFormat :: Rgba8
+haylen::gpu::Device::ColorTarget::writeMask field ColorMask
+haylen::gpu::Device::ColorTarget::writeMask field ColorMask default ColorMask :: All
+haylen::gpu::Device::CompareFunction alias haylen::gpu::CompareFunction
+haylen::gpu::Device::ComputeBindings class
+haylen::gpu::Device::ComputeBindings::samplers field std::array<Sampler, kMaxSamplers>
+haylen::gpu::Device::ComputeBindings::samplers field std::array<Sampler, kMaxSamplers> default { }
+haylen::gpu::Device::ComputeBindings::storageBuffers field std::array<Buffer, kMaxStorageBuffers>
+haylen::gpu::Device::ComputeBindings::storageBuffers field std::array<Buffer, kMaxStorageBuffers> default { }
+haylen::gpu::Device::ComputeBindings::storageImages field std::array<StorageImage, kMaxStorageImages>
+haylen::gpu::Device::ComputeBindings::storageImages field std::array<StorageImage, kMaxStorageImages> default { }
+haylen::gpu::Device::ComputeBindings::textures field std::array<Image, kMaxTextures>
+haylen::gpu::Device::ComputeBindings::textures field std::array<Image, kMaxTextures> default { }
+haylen::gpu::Device::ComputeBindings::uniformBuffers field std::array<BufferRange, kMaxBlocks>
+haylen::gpu::Device::ComputeBindings::uniformBuffers field std::array<BufferRange, kMaxBlocks> default { }
+haylen::gpu::Device::ComputePipelineDesc class
+haylen::gpu::Device::ComputePipelineDesc::compileQueue field core::SerialQueue *
+haylen::gpu::Device::ComputePipelineDesc::compileQueue field core::SerialQueue * default nullptr
+haylen::gpu::Device::ComputePipelineDesc::kept field Pipeline
+haylen::gpu::Device::ComputePipelineDesc::kept field Pipeline default { }
+haylen::gpu::Device::ComputePipelineDesc::label field std::string_view
+haylen::gpu::Device::ComputePipelineDesc::label field std::string_view default { }
+haylen::gpu::Device::ComputePipelineDesc::program field Program
+haylen::gpu::Device::ComputePipelineDesc::program field Program default { }
+haylen::gpu::Device::CullMode alias haylen::gpu::CullMode
+haylen::gpu::Device::DepthResolve alias haylen::gpu::DepthResolve
+haylen::gpu::Device::DepthStencil class
+haylen::gpu::Device::DepthStencil::depthBias field float
+haylen::gpu::Device::DepthStencil::depthBias field float default 0.0F
+haylen::gpu::Device::DepthStencil::depthBiasSlope field float
+haylen::gpu::Device::DepthStencil::depthBiasSlope field float default 0.0F
+haylen::gpu::Device::DepthStencil::depthCompare field CompareFunction
+haylen::gpu::Device::DepthStencil::depthCompare field CompareFunction default CompareFunction :: Always
+haylen::gpu::Device::DepthStencil::depthWrite field bool
+haylen::gpu::Device::DepthStencil::depthWrite field bool default false
+haylen::gpu::Device::DepthStencil::format field std::optional<PixelFormat>
+haylen::gpu::Device::DepthStencil::format field std::optional<PixelFormat> default { }
+haylen::gpu::Device::DepthStencil::stencilBack field StencilFace
+haylen::gpu::Device::DepthStencil::stencilBack field StencilFace default { }
+haylen::gpu::Device::DepthStencil::stencilEnabled field bool
+haylen::gpu::Device::DepthStencil::stencilEnabled field bool default false
+haylen::gpu::Device::DepthStencil::stencilFront field StencilFace
+haylen::gpu::Device::DepthStencil::stencilFront field StencilFace default { }
+haylen::gpu::Device::DepthStencil::stencilReadMask field std::uint8_t
+haylen::gpu::Device::DepthStencil::stencilReadMask field std::uint8_t default 0xFF
+haylen::gpu::Device::DepthStencil::stencilWriteMask field std::uint8_t
+haylen::gpu::Device::DepthStencil::stencilWriteMask field std::uint8_t default 0xFF
+haylen::gpu::Device::DepthStencilAttachment class
+haylen::gpu::Device::DepthStencilAttachment::clearDepth field float
+haylen::gpu::Device::DepthStencilAttachment::clearDepth field float default 1.0F
+haylen::gpu::Device::DepthStencilAttachment::clearStencil field std::uint8_t
+haylen::gpu::Device::DepthStencilAttachment::clearStencil field std::uint8_t default 0
+haylen::gpu::Device::DepthStencilAttachment::depthLoad field Load
+haylen::gpu::Device::DepthStencilAttachment::depthLoad field Load default Load :: Clear
+haylen::gpu::Device::DepthStencilAttachment::depthStore field Store
+haylen::gpu::Device::DepthStencilAttachment::depthStore field Store default Store :: Discard
+haylen::gpu::Device::DepthStencilAttachment::image field Image
+haylen::gpu::Device::DepthStencilAttachment::image field Image default { }
+haylen::gpu::Device::DepthStencilAttachment::layer field int
+haylen::gpu::Device::DepthStencilAttachment::layer field int default 0
+haylen::gpu::Device::DepthStencilAttachment::mipLevel field int
+haylen::gpu::Device::DepthStencilAttachment::mipLevel field int default 0
+haylen::gpu::Device::DepthStencilAttachment::resolve field Image
+haylen::gpu::Device::DepthStencilAttachment::resolve field Image default { }
+haylen::gpu::Device::DepthStencilAttachment::resolveLayer field int
+haylen::gpu::Device::DepthStencilAttachment::resolveLayer field int default 0
+haylen::gpu::Device::DepthStencilAttachment::resolveMipLevel field int
+haylen::gpu::Device::DepthStencilAttachment::resolveMipLevel field int default 0
+haylen::gpu::Device::DepthStencilAttachment::resolveMode field DepthResolve
+haylen::gpu::Device::DepthStencilAttachment::resolveMode field DepthResolve default DepthResolve :: SampleZero
+haylen::gpu::Device::DepthStencilAttachment::stencilLoad field Load
+haylen::gpu::Device::DepthStencilAttachment::stencilLoad field Load default Load :: Clear
+haylen::gpu::Device::DepthStencilAttachment::stencilStore field Store
+haylen::gpu::Device::DepthStencilAttachment::stencilStore field Store default Store :: Discard
+haylen::gpu::Device::Device() -> void
+haylen::gpu::Device::Device(const Device &) -> void
+haylen::gpu::Device::DynamicRange class
+haylen::gpu::Device::DynamicRange::extended field bool
+haylen::gpu::Device::DynamicRange::extended field bool default false
+haylen::gpu::Device::DynamicRange::missing field std::string
+haylen::gpu::Device::DynamicRange::missing field std::string default { }
+haylen::gpu::Device::ExternalFrame class
+haylen::gpu::Device::ExternalFrame::chromaHandle field std::int64_t
+haylen::gpu::Device::ExternalFrame::chromaHandle field std::int64_t default - 1
+haylen::gpu::Device::ExternalFrame::chromaOffset field std::uint32_t
+haylen::gpu::Device::ExternalFrame::chromaOffset field std::uint32_t default 0
+haylen::gpu::Device::ExternalFrame::chromaStride field std::uint32_t
+haylen::gpu::Device::ExternalFrame::chromaStride field std::uint32_t default 0
+haylen::gpu::Device::ExternalFrame::fence field std::int64_t
+haylen::gpu::Device::ExternalFrame::fence field std::int64_t default - 1
+haylen::gpu::Device::ExternalFrame::fenceValue field std::uint64_t
+haylen::gpu::Device::ExternalFrame::fenceValue field std::uint64_t default 0
+haylen::gpu::Device::ExternalFrame::format field FrameFormat
+haylen::gpu::Device::ExternalFrame::format field FrameFormat default FrameFormat :: Rgba8
+haylen::gpu::Device::ExternalFrame::handle field std::uint64_t
+haylen::gpu::Device::ExternalFrame::handle field std::uint64_t default 0
+haylen::gpu::Device::ExternalFrame::height field int
+haylen::gpu::Device::ExternalFrame::height field int default 0
+haylen::gpu::Device::ExternalFrame::isVideo(FrameFormat) -> bool static
+haylen::gpu::Device::ExternalFrame::kept field Image
+haylen::gpu::Device::ExternalFrame::kept field Image default { }
+haylen::gpu::Device::ExternalFrame::kind field FrameKind
+haylen::gpu::Device::ExternalFrame::kind field FrameKind default FrameKind :: PixelBuffer
+haylen::gpu::Device::ExternalFrame::label field std::string_view
+haylen::gpu::Device::ExternalFrame::label field std::string_view default { }
+haylen::gpu::Device::ExternalFrame::matrix field ColorMatrix
+haylen::gpu::Device::ExternalFrame::matrix field ColorMatrix default ColorMatrix :: Unknown
+haylen::gpu::Device::ExternalFrame::modifier field std::uint64_t
+haylen::gpu::Device::ExternalFrame::modifier field std::uint64_t default 0
+haylen::gpu::Device::ExternalFrame::offset field std::uint32_t
+haylen::gpu::Device::ExternalFrame::offset field std::uint32_t default 0
+haylen::gpu::Device::ExternalFrame::range field ColorRange
+haylen::gpu::Device::ExternalFrame::range field ColorRange default ColorRange :: Unknown
+haylen::gpu::Device::ExternalFrame::release field core::InplaceFunction<void ()>
+haylen::gpu::Device::ExternalFrame::release field core::InplaceFunction<void ()> default { }
+haylen::gpu::Device::ExternalFrame::stride field std::uint32_t
+haylen::gpu::Device::ExternalFrame::stride field std::uint32_t default 0
+haylen::gpu::Device::ExternalFrame::width field int
+haylen::gpu::Device::ExternalFrame::width field int default 0
+haylen::gpu::Device::ExternalImage class
+haylen::gpu::Device::ExternalImage::Kind alias haylen::gpu::ExternalImageKind
+haylen::gpu::Device::ExternalImage::format field PixelFormat
+haylen::gpu::Device::ExternalImage::format field PixelFormat default PixelFormat :: Rgba8
+haylen::gpu::Device::ExternalImage::foveation field std::uint64_t
+haylen::gpu::Device::ExternalImage::foveation field std::uint64_t default 0
+haylen::gpu::Device::ExternalImage::handle field std::uint64_t
+haylen::gpu::Device::ExternalImage::handle field std::uint64_t default 0
+haylen::gpu::Device::ExternalImage::height field int
+haylen::gpu::Device::ExternalImage::height field int default 0
+haylen::gpu::Device::ExternalImage::kept field Image
+haylen::gpu::Device::ExternalImage::kept field Image default { }
+haylen::gpu::Device::ExternalImage::kind field Kind
+haylen::gpu::Device::ExternalImage::kind field Kind default Kind :: Texture
+haylen::gpu::Device::ExternalImage::label field std::string_view
+haylen::gpu::Device::ExternalImage::label field std::string_view default { }
+haylen::gpu::Device::ExternalImage::layer field int
+haylen::gpu::Device::ExternalImage::layer field int default 0
+haylen::gpu::Device::ExternalImage::layers field int
+haylen::gpu::Device::ExternalImage::layers field int default 1
+haylen::gpu::Device::ExternalImage::width field int
+haylen::gpu::Device::ExternalImage::width field int default 0
+haylen::gpu::Device::Filter alias haylen::gpu::Filter
+haylen::gpu::Device::FormatSupport class
+haylen::gpu::Device::FormatSupport::blend field bool
+haylen::gpu::Device::FormatSupport::blend field bool default false
+haylen::gpu::Device::FormatSupport::blockCopies field bool
+haylen::gpu::Device::FormatSupport::blockCopies field bool default false
+haylen::gpu::Device::FormatSupport::compareFilter field bool
+haylen::gpu::Device::FormatSupport::compareFilter field bool default false
+haylen::gpu::Device::FormatSupport::filter field bool
+haylen::gpu::Device::FormatSupport::filter field bool default false
+haylen::gpu::Device::FormatSupport::mipmaps field bool
+haylen::gpu::Device::FormatSupport::mipmaps field bool default false
+haylen::gpu::Device::FormatSupport::render field bool
+haylen::gpu::Device::FormatSupport::render field bool default false
+haylen::gpu::Device::FormatSupport::sample field bool
+haylen::gpu::Device::FormatSupport::sample field bool default false
+haylen::gpu::Device::FormatSupport::sampleCounts field std::uint8_t
+haylen::gpu::Device::FormatSupport::sampleCounts field std::uint8_t default 0
+haylen::gpu::Device::FormatSupport::sampledCounts field std::uint8_t
+haylen::gpu::Device::FormatSupport::sampledCounts field std::uint8_t default 0
+haylen::gpu::Device::FormatSupport::storage field bool
+haylen::gpu::Device::FormatSupport::storage field bool default false
+haylen::gpu::Device::FrameBinding class
+haylen::gpu::Device::FrameBinding::Planes class
+haylen::gpu::Device::FrameBinding::Planes::chroma field int
+haylen::gpu::Device::FrameBinding::Planes::chroma field int default 0
+haylen::gpu::Device::FrameBinding::Planes::conversion field int
+haylen::gpu::Device::FrameBinding::Planes::conversion field int default 0
+haylen::gpu::Device::FrameBinding::planes field std::optional<Planes>
+haylen::gpu::Device::FrameBinding::planes field std::optional<Planes> default { }
+haylen::gpu::Device::FrameBinding::stage field Stage
+haylen::gpu::Device::FrameBinding::stage field Stage default Stage :: Fragment
+haylen::gpu::Device::FrameBinding::texture field int
+haylen::gpu::Device::FrameBinding::texture field int default 0
+haylen::gpu::Device::FrontFace alias haylen::gpu::FrontFace
+haylen::gpu::Device::Gamut class
+haylen::gpu::Device::Gamut::displayP3 field bool
+haylen::gpu::Device::Gamut::displayP3 field bool default false
+haylen::gpu::Device::Gamut::missing field std::string
+haylen::gpu::Device::Gamut::missing field std::string default { }
+haylen::gpu::Device::GpuFrameTime class
+haylen::gpu::Device::GpuFrameTime::frame field std::uint64_t
+haylen::gpu::Device::GpuFrameTime::frame field std::uint64_t default 0
+haylen::gpu::Device::GpuFrameTime::seconds field double
+haylen::gpu::Device::GpuFrameTime::seconds field double default 0.0
+haylen::gpu::Device::Image class
+haylen::gpu::Device::Image::id field std::uint64_t
+haylen::gpu::Device::Image::id field std::uint64_t default 0
+haylen::gpu::Device::Image::isValid() -> bool const
+haylen::gpu::Device::ImageDesc class
+haylen::gpu::Device::ImageDesc::format field PixelFormat
+haylen::gpu::Device::ImageDesc::format field PixelFormat default PixelFormat :: Rgba8
+haylen::gpu::Device::ImageDesc::height field int
+haylen::gpu::Device::ImageDesc::height field int default 0
+haylen::gpu::Device::ImageDesc::kept field Image
+haylen::gpu::Device::ImageDesc::kept field Image default { }
+haylen::gpu::Device::ImageDesc::kind field ImageKind
+haylen::gpu::Device::ImageDesc::kind field ImageKind default ImageKind :: Texture
+haylen::gpu::Device::ImageDesc::label field std::string_view
+haylen::gpu::Device::ImageDesc::label field std::string_view default { }
+haylen::gpu::Device::ImageDesc::layers field int
+haylen::gpu::Device::ImageDesc::layers field int default 1
+haylen::gpu::Device::ImageDesc::levels field std::span<const std::span<const std::byte>>
+haylen::gpu::Device::ImageDesc::levels field std::span<const std::span<const std::byte>> default { }
+haylen::gpu::Device::ImageDesc::mipLevels field int
+haylen::gpu::Device::ImageDesc::mipLevels field int default 1
+haylen::gpu::Device::ImageDesc::sampleCount field int
+haylen::gpu::Device::ImageDesc::sampleCount field int default 1
+haylen::gpu::Device::ImageDesc::transient field bool
+haylen::gpu::Device::ImageDesc::transient field bool default false
+haylen::gpu::Device::ImageDesc::type field TextureType
+haylen::gpu::Device::ImageDesc::type field TextureType default TextureType :: Flat
+haylen::gpu::Device::ImageDesc::width field int
+haylen::gpu::Device::ImageDesc::width field int default 0
+haylen::gpu::Device::ImageKind alias haylen::gpu::ImageKind
+haylen::gpu::Device::ImageWrite class
+haylen::gpu::Device::ImageWrite::image field Image
+haylen::gpu::Device::ImageWrite::image field Image default { }
+haylen::gpu::Device::ImageWrite::layer field int
+haylen::gpu::Device::ImageWrite::layer field int default 0
+haylen::gpu::Device::ImageWrite::mipLevel field int
+haylen::gpu::Device::ImageWrite::mipLevel field int default 0
+haylen::gpu::Device::ImageWrite::pixels field std::span<const std::byte>
+haylen::gpu::Device::ImageWrite::pixels field std::span<const std::byte> default { }
+haylen::gpu::Device::ImageWrite::region field Region
+haylen::gpu::Device::ImageWrite::region field Region default { }
+haylen::gpu::Device::IndexType alias haylen::gpu::IndexType
+haylen::gpu::Device::IndirectDraws class
+haylen::gpu::Device::IndirectDraws::arguments field Buffer
+haylen::gpu::Device::IndirectDraws::arguments field Buffer default { }
+haylen::gpu::Device::IndirectDraws::count field int
+haylen::gpu::Device::IndirectDraws::count field int default 1
+haylen::gpu::Device::IndirectDraws::countBuffer field Buffer
+haylen::gpu::Device::IndirectDraws::countBuffer field Buffer default { }
+haylen::gpu::Device::IndirectDraws::countOffset field std::size_t
+haylen::gpu::Device::IndirectDraws::countOffset field std::size_t default 0
+haylen::gpu::Device::IndirectDraws::offset field std::size_t
+haylen::gpu::Device::IndirectDraws::offset field std::size_t default 0
+haylen::gpu::Device::IndirectDraws::stride field std::size_t
+haylen::gpu::Device::IndirectDraws::stride field std::size_t default 0
+haylen::gpu::Device::Load alias haylen::gpu::Load
+haylen::gpu::Device::NativeBuffer class
+haylen::gpu::Device::NativeBuffer::handle field std::uint64_t
+haylen::gpu::Device::NativeBuffer::handle field std::uint64_t default 0
+haylen::gpu::Device::NativeBuffer::offset field std::uint64_t
+haylen::gpu::Device::NativeBuffer::offset field std::uint64_t default 0
+haylen::gpu::Device::NativeBuffer::state field std::uint32_t
+haylen::gpu::Device::NativeBuffer::state field std::uint32_t default 0
+haylen::gpu::Device::NativeImage class
+haylen::gpu::Device::NativeImage::format field std::uint32_t
+haylen::gpu::Device::NativeImage::format field std::uint32_t default 0
+haylen::gpu::Device::NativeImage::handle field std::uint64_t
+haylen::gpu::Device::NativeImage::handle field std::uint64_t default 0
+haylen::gpu::Device::NativeImage::state field std::uint32_t
+haylen::gpu::Device::NativeImage::state field std::uint32_t default 0
+haylen::gpu::Device::NativeScope class
+haylen::gpu::Device::NativeScope::colorFormat field std::uint32_t
+haylen::gpu::Device::NativeScope::colorFormat field std::uint32_t default 0
+haylen::gpu::Device::NativeScope::commands field std::uint64_t
+haylen::gpu::Device::NativeScope::commands field std::uint64_t default 0
+haylen::gpu::Device::NativeScope::depthFormat field std::uint32_t
+haylen::gpu::Device::NativeScope::depthFormat field std::uint32_t default 0
+haylen::gpu::Device::NativeScope::encoder field std::uint64_t
+haylen::gpu::Device::NativeScope::encoder field std::uint64_t default 0
+haylen::gpu::Device::NativeScope::samples field int
+haylen::gpu::Device::NativeScope::samples field int default 0
+haylen::gpu::Device::NativeScope::target field std::uint64_t
+haylen::gpu::Device::NativeScope::target field std::uint64_t default 0
+haylen::gpu::Device::NativeUse class
+haylen::gpu::Device::NativeUse::buffer field Buffer
+haylen::gpu::Device::NativeUse::buffer field Buffer default { }
+haylen::gpu::Device::NativeUse::image field Image
+haylen::gpu::Device::NativeUse::image field Image default { }
+haylen::gpu::Device::NativeUse::state field std::uint32_t
+haylen::gpu::Device::NativeUse::state field std::uint32_t default 0
+haylen::gpu::Device::PassDesc class
+haylen::gpu::Device::PassDesc::clear field math::Color
+haylen::gpu::Device::PassDesc::clear field math::Color default math :: Color :: transparent ( )
+haylen::gpu::Device::PassDesc::clearDepth field float
+haylen::gpu::Device::PassDesc::clearDepth field float default 1.0F
+haylen::gpu::Device::PassDesc::clearStencil field std::uint8_t
+haylen::gpu::Device::PassDesc::clearStencil field std::uint8_t default 0
+haylen::gpu::Device::PassDesc::colors field std::span<const ColorAttachment>
+haylen::gpu::Device::PassDesc::colors field std::span<const ColorAttachment> default { }
+haylen::gpu::Device::PassDesc::depthStencil field std::optional<DepthStencilAttachment>
+haylen::gpu::Device::PassDesc::depthStencil field std::optional<DepthStencilAttachment> default { }
+haylen::gpu::Device::PassDesc::label field std::string_view
+haylen::gpu::Device::PassDesc::label field std::string_view default { }
+haylen::gpu::Device::PassDesc::load field Load
+haylen::gpu::Device::PassDesc::load field Load default Load :: Clear
+haylen::gpu::Device::PassDesc::queries field QuerySet
+haylen::gpu::Device::PassDesc::queries field QuerySet default { }
+haylen::gpu::Device::PassDesc::shadingRates field Image
+haylen::gpu::Device::PassDesc::shadingRates field Image default { }
+haylen::gpu::Device::PassDesc::surface field int
+haylen::gpu::Device::PassDesc::surface field int default 0
+haylen::gpu::Device::PassDesc::views field int
+haylen::gpu::Device::PassDesc::views field int default 1
+haylen::gpu::Device::PassTime class
+haylen::gpu::Device::PassTime::compute field bool
+haylen::gpu::Device::PassTime::compute field bool default false
+haylen::gpu::Device::PassTime::frame field std::uint64_t
+haylen::gpu::Device::PassTime::frame field std::uint64_t default 0
+haylen::gpu::Device::PassTime::label field std::string_view
+haylen::gpu::Device::PassTime::label field std::string_view default { }
+haylen::gpu::Device::PassTime::seconds field double
+haylen::gpu::Device::PassTime::seconds field double default 0.0
+haylen::gpu::Device::Pipeline class
+haylen::gpu::Device::Pipeline::id field std::uint64_t
+haylen::gpu::Device::Pipeline::id field std::uint64_t default 0
+haylen::gpu::Device::Pipeline::isValid() -> bool const
+haylen::gpu::Device::PipelineCounts class
+haylen::gpu::Device::PipelineCounts::compiled field std::uint64_t
+haylen::gpu::Device::PipelineCounts::compiled field std::uint64_t default 0
+haylen::gpu::Device::PipelineCounts::restored field std::uint64_t
+haylen::gpu::Device::PipelineCounts::restored field std::uint64_t default 0
+haylen::gpu::Device::PipelineDesc class
+haylen::gpu::Device::PipelineDesc::alphaToCoverage field bool
+haylen::gpu::Device::PipelineDesc::alphaToCoverage field bool default false
+haylen::gpu::Device::PipelineDesc::attributes field std::span<const VertexAttribute>
+haylen::gpu::Device::PipelineDesc::attributes field std::span<const VertexAttribute> default { }
+haylen::gpu::Device::PipelineDesc::buffers field std::span<const VertexBufferLayout>
+haylen::gpu::Device::PipelineDesc::buffers field std::span<const VertexBufferLayout> default { }
+haylen::gpu::Device::PipelineDesc::coarseShading field bool
+haylen::gpu::Device::PipelineDesc::coarseShading field bool default false
+haylen::gpu::Device::PipelineDesc::colors field std::span<const ColorTarget>
+haylen::gpu::Device::PipelineDesc::colors field std::span<const ColorTarget> default { }
+haylen::gpu::Device::PipelineDesc::compileQueue field core::SerialQueue *
+haylen::gpu::Device::PipelineDesc::compileQueue field core::SerialQueue * default nullptr
+haylen::gpu::Device::PipelineDesc::cullMode field CullMode
+haylen::gpu::Device::PipelineDesc::cullMode field CullMode default CullMode :: None
+haylen::gpu::Device::PipelineDesc::depthStencil field DepthStencil
+haylen::gpu::Device::PipelineDesc::depthStencil field DepthStencil default { }
+haylen::gpu::Device::PipelineDesc::frontFace field FrontFace
+haylen::gpu::Device::PipelineDesc::frontFace field FrontFace default FrontFace :: CounterClockwise
+haylen::gpu::Device::PipelineDesc::indexType field IndexType
+haylen::gpu::Device::PipelineDesc::indexType field IndexType default IndexType :: None
+haylen::gpu::Device::PipelineDesc::kept field Pipeline
+haylen::gpu::Device::PipelineDesc::kept field Pipeline default { }
+haylen::gpu::Device::PipelineDesc::label field std::string_view
+haylen::gpu::Device::PipelineDesc::label field std::string_view default { }
+haylen::gpu::Device::PipelineDesc::primitive field Primitive
+haylen::gpu::Device::PipelineDesc::primitive field Primitive default Primitive :: Triangles
+haylen::gpu::Device::PipelineDesc::program field Program
+haylen::gpu::Device::PipelineDesc::program field Program default { }
+haylen::gpu::Device::PipelineDesc::sampleCount field int
+haylen::gpu::Device::PipelineDesc::sampleCount field int default 1
+haylen::gpu::Device::PipelineDesc::swapchain field bool
+haylen::gpu::Device::PipelineDesc::swapchain field bool default false
+haylen::gpu::Device::PipelineState alias haylen::gpu::PipelineState
+haylen::gpu::Device::PixelFormat alias haylen::gpu::PixelFormat
+haylen::gpu::Device::PixelLayout alias haylen::gpu::PixelLayout
+haylen::gpu::Device::Pool class
+haylen::gpu::Device::Pool::name field std::string_view
+haylen::gpu::Device::Pool::name field std::string_view default { }
+haylen::gpu::Device::Pool::size field int
+haylen::gpu::Device::Pool::size field int default 0
+haylen::gpu::Device::Pool::used field int
+haylen::gpu::Device::Pool::used field int default 0
+haylen::gpu::Device::Preparation class
+haylen::gpu::Device::Preparation::Preparation() -> void
+haylen::gpu::Device::Preparation::Preparation(std::function<bool ()>) -> void
+haylen::gpu::Device::Preparation::isDone() -> bool const
+haylen::gpu::Device::Primitive alias haylen::gpu::Primitive
+haylen::gpu::Device::Program class
+haylen::gpu::Device::Program::id field std::uint64_t
+haylen::gpu::Device::Program::id field std::uint64_t default 0
+haylen::gpu::Device::Program::isValid() -> bool const
+haylen::gpu::Device::ProgramDesc class
+haylen::gpu::Device::ProgramDesc::attributes field std::span<const Attribute>
+haylen::gpu::Device::ProgramDesc::attributes field std::span<const Attribute> default { }
+haylen::gpu::Device::ProgramDesc::blocks field std::span<const BlockBinding>
+haylen::gpu::Device::ProgramDesc::blocks field std::span<const BlockBinding> default { }
+haylen::gpu::Device::ProgramDesc::compute field StageCode
+haylen::gpu::Device::ProgramDesc::compute field StageCode default { }
+haylen::gpu::Device::ProgramDesc::constants field std::uint64_t
+haylen::gpu::Device::ProgramDesc::constants field std::uint64_t default 0
+haylen::gpu::Device::ProgramDesc::fragment field StageCode
+haylen::gpu::Device::ProgramDesc::fragment field StageCode default { }
+haylen::gpu::Device::ProgramDesc::frames field std::span<const FrameBinding>
+haylen::gpu::Device::ProgramDesc::frames field std::span<const FrameBinding> default { }
+haylen::gpu::Device::ProgramDesc::isCompute() -> bool const
+haylen::gpu::Device::ProgramDesc::kept field Program
+haylen::gpu::Device::ProgramDesc::kept field Program default { }
+haylen::gpu::Device::ProgramDesc::label field std::string_view
+haylen::gpu::Device::ProgramDesc::label field std::string_view default { }
+haylen::gpu::Device::ProgramDesc::pairs field std::span<const TexturePair>
+haylen::gpu::Device::ProgramDesc::pairs field std::span<const TexturePair> default { }
+haylen::gpu::Device::ProgramDesc::samplers field std::span<const SamplerBinding>
+haylen::gpu::Device::ProgramDesc::samplers field std::span<const SamplerBinding> default { }
+haylen::gpu::Device::ProgramDesc::storageBuffers field std::span<const StorageBinding>
+haylen::gpu::Device::ProgramDesc::storageBuffers field std::span<const StorageBinding> default { }
+haylen::gpu::Device::ProgramDesc::storageImages field std::span<const StorageImageBinding>
+haylen::gpu::Device::ProgramDesc::storageImages field std::span<const StorageImageBinding> default { }
+haylen::gpu::Device::ProgramDesc::textures field std::span<const TextureBinding>
+haylen::gpu::Device::ProgramDesc::textures field std::span<const TextureBinding> default { }
+haylen::gpu::Device::ProgramDesc::vertex field StageCode
+haylen::gpu::Device::ProgramDesc::vertex field StageCode default { }
+haylen::gpu::Device::ProgramDesc::views field int
+haylen::gpu::Device::ProgramDesc::views field int default 1
+haylen::gpu::Device::ProgramDesc::workgroupSize field std::array<int, 3>
+haylen::gpu::Device::ProgramDesc::workgroupSize field std::array<int, 3> default { 1 , 1 , 1 }
+haylen::gpu::Device::QuerySet class
+haylen::gpu::Device::QuerySet::id field std::uint64_t
+haylen::gpu::Device::QuerySet::id field std::uint64_t default 0
+haylen::gpu::Device::QuerySet::isValid() -> bool const
+haylen::gpu::Device::QuerySetDesc class
+haylen::gpu::Device::QuerySetDesc::count field int
+haylen::gpu::Device::QuerySetDesc::count field int default 1
+haylen::gpu::Device::QuerySetDesc::kept field QuerySet
+haylen::gpu::Device::QuerySetDesc::kept field QuerySet default { }
+haylen::gpu::Device::QuerySetDesc::label field std::string_view
+haylen::gpu::Device::QuerySetDesc::label field std::string_view default { }
+haylen::gpu::Device::Readback class
+haylen::gpu::Device::Readback::poll() -> std::optional<std::vector<std::uint8_t>>
+haylen::gpu::Device::Readback::poll() -> std::optional<std::vector<std::uint8_t>> required
+haylen::gpu::Device::Region class
+haylen::gpu::Device::Region::height field int
+haylen::gpu::Device::Region::height field int default 0
+haylen::gpu::Device::Region::intersected(Region) -> Region const
+haylen::gpu::Device::Region::isEmpty() -> bool const
+haylen::gpu::Device::Region::merged(Region) -> Region const
+haylen::gpu::Device::Region::width field int
+haylen::gpu::Device::Region::width field int default 0
+haylen::gpu::Device::Region::x field int
+haylen::gpu::Device::Region::x field int default 0
+haylen::gpu::Device::Region::y field int
+haylen::gpu::Device::Region::y field int default 0
+haylen::gpu::Device::SampleType alias haylen::gpu::SampleType
+haylen::gpu::Device::Sampler class
+haylen::gpu::Device::Sampler::id field std::uint64_t
+haylen::gpu::Device::Sampler::id field std::uint64_t default 0
+haylen::gpu::Device::Sampler::isValid() -> bool const
+haylen::gpu::Device::SamplerBinding class
+haylen::gpu::Device::SamplerBinding::binding field int
+haylen::gpu::Device::SamplerBinding::binding field int default 0
+haylen::gpu::Device::SamplerBinding::set field int
+haylen::gpu::Device::SamplerBinding::set field int default 0
+haylen::gpu::Device::SamplerBinding::slot field int
+haylen::gpu::Device::SamplerBinding::slot field int default 0
+haylen::gpu::Device::SamplerBinding::stage field Stage
+haylen::gpu::Device::SamplerBinding::stage field Stage default Stage :: Fragment
+haylen::gpu::Device::SamplerBinding::type field SamplerType
+haylen::gpu::Device::SamplerBinding::type field SamplerType default SamplerType :: Filtering
+haylen::gpu::Device::SamplerDesc class
+haylen::gpu::Device::SamplerDesc::borderColor field BorderColor
+haylen::gpu::Device::SamplerDesc::borderColor field BorderColor default BorderColor :: TransparentBlack
+haylen::gpu::Device::SamplerDesc::compare field std::optional<CompareFunction>
+haylen::gpu::Device::SamplerDesc::compare field std::optional<CompareFunction> default { }
+haylen::gpu::Device::SamplerDesc::kept field Sampler
+haylen::gpu::Device::SamplerDesc::kept field Sampler default { }
+haylen::gpu::Device::SamplerDesc::label field std::string_view
+haylen::gpu::Device::SamplerDesc::label field std::string_view default { }
+haylen::gpu::Device::SamplerDesc::lodBias field float
+haylen::gpu::Device::SamplerDesc::lodBias field float default 0.0F
+haylen::gpu::Device::SamplerDesc::magnification field Filter
+haylen::gpu::Device::SamplerDesc::magnification field Filter default Filter :: Linear
+haylen::gpu::Device::SamplerDesc::maxAnisotropy field int
+haylen::gpu::Device::SamplerDesc::maxAnisotropy field int default 1
+haylen::gpu::Device::SamplerDesc::maxLod field float
+haylen::gpu::Device::SamplerDesc::maxLod field float default 1000.0F
+haylen::gpu::Device::SamplerDesc::minLod field float
+haylen::gpu::Device::SamplerDesc::minLod field float default 0.0F
+haylen::gpu::Device::SamplerDesc::minification field Filter
+haylen::gpu::Device::SamplerDesc::minification field Filter default Filter :: Linear
+haylen::gpu::Device::SamplerDesc::mipmap field Filter
+haylen::gpu::Device::SamplerDesc::mipmap field Filter default Filter :: Nearest
+haylen::gpu::Device::SamplerDesc::wrapU field Wrap
+haylen::gpu::Device::SamplerDesc::wrapU field Wrap default Wrap :: Clamp
+haylen::gpu::Device::SamplerDesc::wrapV field Wrap
+haylen::gpu::Device::SamplerDesc::wrapV field Wrap default Wrap :: Clamp
+haylen::gpu::Device::SamplerDesc::wrapW field Wrap
+haylen::gpu::Device::SamplerDesc::wrapW field Wrap default Wrap :: Clamp
+haylen::gpu::Device::SamplerType alias haylen::gpu::SamplerType
+haylen::gpu::Device::Stage alias haylen::gpu::Stage
+haylen::gpu::Device::StageCode class
+haylen::gpu::Device::StageCode::bytecode field std::span<const std::byte>
+haylen::gpu::Device::StageCode::bytecode field std::span<const std::byte> default { }
+haylen::gpu::Device::StageCode::entry field std::string_view
+haylen::gpu::Device::StageCode::entry field std::string_view default { }
+haylen::gpu::Device::StageCode::profile field std::string_view
+haylen::gpu::Device::StageCode::profile field std::string_view default { }
+haylen::gpu::Device::StageCode::source field std::string_view
+haylen::gpu::Device::StageCode::source field std::string_view default { }
+haylen::gpu::Device::Stages class
+haylen::gpu::Device::Stages::compute field bool
+haylen::gpu::Device::Stages::compute field bool default false
+haylen::gpu::Device::Stages::fragment field bool
+haylen::gpu::Device::Stages::fragment field bool default false
+haylen::gpu::Device::Stages::has(Stage) -> bool const
+haylen::gpu::Device::Stages::vertex field bool
+haylen::gpu::Device::Stages::vertex field bool default false
+haylen::gpu::Device::StencilFace class
+haylen::gpu::Device::StencilFace::compare field CompareFunction
+haylen::gpu::Device::StencilFace::compare field CompareFunction default CompareFunction :: Always
+haylen::gpu::Device::StencilFace::depthFail field StencilOperation
+haylen::gpu::Device::StencilFace::depthFail field StencilOperation default StencilOperation :: Keep
+haylen::gpu::Device::StencilFace::fail field StencilOperation
+haylen::gpu::Device::StencilFace::fail field StencilOperation default StencilOperation :: Keep
+haylen::gpu::Device::StencilFace::pass field StencilOperation
+haylen::gpu::Device::StencilFace::pass field StencilOperation default StencilOperation :: Keep
+haylen::gpu::Device::StencilOperation alias haylen::gpu::StencilOperation
+haylen::gpu::Device::StorageBinding class
+haylen::gpu::Device::StorageBinding::binding field int
+haylen::gpu::Device::StorageBinding::binding field int default 0
+haylen::gpu::Device::StorageBinding::set field int
+haylen::gpu::Device::StorageBinding::set field int default 0
+haylen::gpu::Device::StorageBinding::size field std::uint32_t
+haylen::gpu::Device::StorageBinding::size field std::uint32_t default 0
+haylen::gpu::Device::StorageBinding::slot field int
+haylen::gpu::Device::StorageBinding::slot field int default 0
+haylen::gpu::Device::StorageBinding::stage field Stage
+haylen::gpu::Device::StorageBinding::stage field Stage default Stage :: Vertex
+haylen::gpu::Device::StorageBinding::stride field std::uint32_t
+haylen::gpu::Device::StorageBinding::stride field std::uint32_t default 0
+haylen::gpu::Device::StorageBinding::writable field bool
+haylen::gpu::Device::StorageBinding::writable field bool default false
+haylen::gpu::Device::StorageImage class
+haylen::gpu::Device::StorageImage::image field Image
+haylen::gpu::Device::StorageImage::image field Image default { }
+haylen::gpu::Device::StorageImage::mipLevel field int
+haylen::gpu::Device::StorageImage::mipLevel field int default 0
+haylen::gpu::Device::StorageImageBinding class
+haylen::gpu::Device::StorageImageBinding::binding field int
+haylen::gpu::Device::StorageImageBinding::binding field int default 0
+haylen::gpu::Device::StorageImageBinding::format field PixelFormat
+haylen::gpu::Device::StorageImageBinding::format field PixelFormat default PixelFormat :: Rgba8
+haylen::gpu::Device::StorageImageBinding::readable field bool
+haylen::gpu::Device::StorageImageBinding::readable field bool default false
+haylen::gpu::Device::StorageImageBinding::set field int
+haylen::gpu::Device::StorageImageBinding::set field int default 0
+haylen::gpu::Device::StorageImageBinding::slot field int
+haylen::gpu::Device::StorageImageBinding::slot field int default 0
+haylen::gpu::Device::StorageImageBinding::type field TextureType
+haylen::gpu::Device::StorageImageBinding::type field TextureType default TextureType :: Flat
+haylen::gpu::Device::Store alias haylen::gpu::Store
+haylen::gpu::Device::TextureBinding class
+haylen::gpu::Device::TextureBinding::binding field int
+haylen::gpu::Device::TextureBinding::binding field int default 0
+haylen::gpu::Device::TextureBinding::multisampled field bool
+haylen::gpu::Device::TextureBinding::multisampled field bool default false
+haylen::gpu::Device::TextureBinding::sampleType field SampleType
+haylen::gpu::Device::TextureBinding::sampleType field SampleType default SampleType :: Float
+haylen::gpu::Device::TextureBinding::set field int
+haylen::gpu::Device::TextureBinding::set field int default 0
+haylen::gpu::Device::TextureBinding::slot field int
+haylen::gpu::Device::TextureBinding::slot field int default 0
+haylen::gpu::Device::TextureBinding::stage field Stage
+haylen::gpu::Device::TextureBinding::stage field Stage default Stage :: Fragment
+haylen::gpu::Device::TextureBinding::type field TextureType
+haylen::gpu::Device::TextureBinding::type field TextureType default TextureType :: Flat
+haylen::gpu::Device::TexturePair class
+haylen::gpu::Device::TexturePair::glslName field std::string_view
+haylen::gpu::Device::TexturePair::glslName field std::string_view default { }
+haylen::gpu::Device::TexturePair::sampler field int
+haylen::gpu::Device::TexturePair::sampler field int default 0
+haylen::gpu::Device::TexturePair::stage field Stage
+haylen::gpu::Device::TexturePair::stage field Stage default Stage :: Fragment
+haylen::gpu::Device::TexturePair::texture field int
+haylen::gpu::Device::TexturePair::texture field int default 0
+haylen::gpu::Device::TextureType alias haylen::gpu::TextureType
+haylen::gpu::Device::VertexAttribute class
+haylen::gpu::Device::VertexAttribute::buffer field int
+haylen::gpu::Device::VertexAttribute::buffer field int default 0
+haylen::gpu::Device::VertexAttribute::format field VertexFormat
+haylen::gpu::Device::VertexAttribute::format field VertexFormat default VertexFormat :: Float
+haylen::gpu::Device::VertexAttribute::location field int
+haylen::gpu::Device::VertexAttribute::location field int default 0
+haylen::gpu::Device::VertexAttribute::offset field int
+haylen::gpu::Device::VertexAttribute::offset field int default 0
+haylen::gpu::Device::VertexBufferLayout class
+haylen::gpu::Device::VertexBufferLayout::perInstance field bool
+haylen::gpu::Device::VertexBufferLayout::perInstance field bool default false
+haylen::gpu::Device::VertexBufferLayout::stride field int
+haylen::gpu::Device::VertexBufferLayout::stride field int default 0
+haylen::gpu::Device::VertexFormat alias haylen::gpu::VertexFormat
+haylen::gpu::Device::ViewDesc class
+haylen::gpu::Device::ViewDesc::baseLayer field int
+haylen::gpu::Device::ViewDesc::baseLayer field int default 0
+haylen::gpu::Device::ViewDesc::baseMipLevel field int
+haylen::gpu::Device::ViewDesc::baseMipLevel field int default 0
+haylen::gpu::Device::ViewDesc::image field Image
+haylen::gpu::Device::ViewDesc::image field Image default { }
+haylen::gpu::Device::ViewDesc::kept field Image
+haylen::gpu::Device::ViewDesc::kept field Image default { }
+haylen::gpu::Device::ViewDesc::label field std::string_view
+haylen::gpu::Device::ViewDesc::label field std::string_view default { }
+haylen::gpu::Device::ViewDesc::layers field int
+haylen::gpu::Device::ViewDesc::layers field int default 1
+haylen::gpu::Device::ViewDesc::mipLevels field int
+haylen::gpu::Device::ViewDesc::mipLevels field int default 1
+haylen::gpu::Device::ViewDesc::type field TextureType
+haylen::gpu::Device::ViewDesc::type field TextureType default TextureType :: Flat
+haylen::gpu::Device::Wrap alias haylen::gpu::Wrap
+haylen::gpu::Device::addSurface(const Surface &) -> int
+haylen::gpu::Device::addSurface(const Surface &) -> int required
+haylen::gpu::Device::applyBindings(const Bindings &) -> void
+haylen::gpu::Device::applyBindings(const Bindings &) -> void required
+haylen::gpu::Device::applyBlendColor(math::Color) -> void
+haylen::gpu::Device::applyBlendColor(math::Color) -> void required
+haylen::gpu::Device::applyComputeBindings(const ComputeBindings &) -> void
+haylen::gpu::Device::applyComputeBindings(const ComputeBindings &) -> void required
+haylen::gpu::Device::applyComputePipeline(Pipeline) -> void
+haylen::gpu::Device::applyComputePipeline(Pipeline) -> void required
+haylen::gpu::Device::applyPipeline(Pipeline) -> void
+haylen::gpu::Device::applyPipeline(Pipeline) -> void required
+haylen::gpu::Device::applyScissor(const math::Rect2D &) -> void
+haylen::gpu::Device::applyScissor(const math::Rect2D &) -> void required
+haylen::gpu::Device::applyStencilReference(std::uint8_t) -> void
+haylen::gpu::Device::applyStencilReference(std::uint8_t) -> void required
+haylen::gpu::Device::applyUniforms(int, std::span<const std::byte>) -> void
+haylen::gpu::Device::applyUniforms(int, std::span<const std::byte>) -> void required
+haylen::gpu::Device::applyViewport(const math::Rect2D &) -> void
+haylen::gpu::Device::applyViewport(const math::Rect2D &) -> void required
+haylen::gpu::Device::attachSurface(const Surface &) -> void
+haylen::gpu::Device::attachSurface(const Surface &) -> void required
+haylen::gpu::Device::beginBundle(const BundleDesc &) -> void
+haylen::gpu::Device::beginBundle(const BundleDesc &) -> void required
+haylen::gpu::Device::beginCapture(const std::filesystem::path &) -> void
+haylen::gpu::Device::beginCapture(const std::filesystem::path &) -> void required
+haylen::gpu::Device::beginComputePass(std::string_view) -> void
+haylen::gpu::Device::beginComputePass(std::string_view) -> void required
+haylen::gpu::Device::beginNativeScope(std::span<const NativeUse>) -> NativeScope
+haylen::gpu::Device::beginNativeScope(std::span<const NativeUse>) -> NativeScope required
+haylen::gpu::Device::beginOcclusionQuery(int) -> void
+haylen::gpu::Device::beginOcclusionQuery(int) -> void required
+haylen::gpu::Device::beginPass(const PassDesc &) -> void
+haylen::gpu::Device::beginPass(const PassDesc &) -> void required
+haylen::gpu::Device::canTakeFrame() -> bool const
+haylen::gpu::Device::canTakeFrame() -> bool const required
+haylen::gpu::Device::commit() -> void
+haylen::gpu::Device::commit() -> void required
+haylen::gpu::Device::continueHandles(std::uint32_t, std::size_t) -> void
+haylen::gpu::Device::continueHandles(std::uint32_t, std::size_t) -> void required
+haylen::gpu::Device::copyBlocks(Buffer, std::size_t, Image, int, int) -> void
+haylen::gpu::Device::copyBlocks(Buffer, std::size_t, Image, int, int) -> void required
+haylen::gpu::Device::copyBuffer(Buffer, std::size_t, Buffer, std::size_t, std::size_t) -> void
+haylen::gpu::Device::copyBuffer(Buffer, std::size_t, Buffer, std::size_t, std::size_t) -> void required
+haylen::gpu::Device::destroy(Buffer) -> void
+haylen::gpu::Device::destroy(Buffer) -> void required
+haylen::gpu::Device::destroy(Bundle) -> void
+haylen::gpu::Device::destroy(Bundle) -> void required
+haylen::gpu::Device::destroy(Image) -> void
+haylen::gpu::Device::destroy(Image) -> void required
+haylen::gpu::Device::destroy(Pipeline) -> void
+haylen::gpu::Device::destroy(Pipeline) -> void required
+haylen::gpu::Device::destroy(Program) -> void
+haylen::gpu::Device::destroy(Program) -> void required
+haylen::gpu::Device::destroy(QuerySet) -> void
+haylen::gpu::Device::destroy(QuerySet) -> void required
+haylen::gpu::Device::destroy(Sampler) -> void
+haylen::gpu::Device::destroy(Sampler) -> void required
+haylen::gpu::Device::detachSurface() -> void
+haylen::gpu::Device::detachSurface() -> void required
+haylen::gpu::Device::dispatch(int, int, int) -> void
+haylen::gpu::Device::dispatch(int, int, int) -> void required
+haylen::gpu::Device::dispatchIndirect(Buffer, std::size_t) -> void
+haylen::gpu::Device::dispatchIndirect(Buffer, std::size_t) -> void required
+haylen::gpu::Device::draw(int, int, int) -> void
+haylen::gpu::Device::draw(int, int, int) -> void required
+haylen::gpu::Device::drawIndirect(const IndirectDraws &) -> void
+haylen::gpu::Device::drawIndirect(const IndirectDraws &) -> void required
+haylen::gpu::Device::endBundle() -> Bundle
+haylen::gpu::Device::endBundle() -> Bundle required
+haylen::gpu::Device::endCapture() -> std::filesystem::path
+haylen::gpu::Device::endCapture() -> std::filesystem::path required
+haylen::gpu::Device::endComputePass() -> void
+haylen::gpu::Device::endComputePass() -> void required
+haylen::gpu::Device::endNativeScope(std::span<const NativeUse>) -> void
+haylen::gpu::Device::endNativeScope(std::span<const NativeUse>) -> void required
+haylen::gpu::Device::endOcclusionQuery() -> void
+haylen::gpu::Device::endOcclusionQuery() -> void required
+haylen::gpu::Device::endPass() -> void
+haylen::gpu::Device::endPass() -> void required
+haylen::gpu::Device::generateMipmaps(Image) -> void
+haylen::gpu::Device::generateMipmaps(Image) -> void required
+haylen::gpu::Device::getAdapterName() -> std::string const
+haylen::gpu::Device::getAdapterName() -> std::string const required
+haylen::gpu::Device::getApi() -> Api const
+haylen::gpu::Device::getApi() -> Api const required
+haylen::gpu::Device::getCapabilities() -> const Capabilities & const
+haylen::gpu::Device::getCapabilities() -> const Capabilities & const required
+haylen::gpu::Device::getCaptureSupport() -> CaptureSupport const
+haylen::gpu::Device::getCaptureSupport() -> CaptureSupport const required
+haylen::gpu::Device::getDynamicRange() -> DynamicRange const
+haylen::gpu::Device::getDynamicRange() -> DynamicRange const required
+haylen::gpu::Device::getGamut() -> Gamut const
+haylen::gpu::Device::getGamut() -> Gamut const required
+haylen::gpu::Device::getGpuFrameTime() -> std::optional<GpuFrameTime> const
+haylen::gpu::Device::getGpuFrameTime() -> std::optional<GpuFrameTime> const required
+haylen::gpu::Device::getInputAge() -> std::optional<double> const
+haylen::gpu::Device::getInputAge() -> std::optional<double> const required
+haylen::gpu::Device::getLanguage() -> Language const
+haylen::gpu::Device::getLanguage() -> Language const required
+haylen::gpu::Device::getLastSlot() -> std::size_t const
+haylen::gpu::Device::getLastSlot() -> std::size_t const required
+haylen::gpu::Device::getNativeBuffer(Buffer) -> NativeBuffer const
+haylen::gpu::Device::getNativeBuffer(Buffer) -> NativeBuffer const required
+haylen::gpu::Device::getNativeHandles() -> NativeHandles const
+haylen::gpu::Device::getNativeHandles() -> NativeHandles const required
+haylen::gpu::Device::getNativeImage(Image) -> NativeImage const
+haylen::gpu::Device::getNativeImage(Image) -> NativeImage const required
+haylen::gpu::Device::getOcclusionResult(QuerySet, int) -> std::optional<bool> const
+haylen::gpu::Device::getOcclusionResult(QuerySet, int) -> std::optional<bool> const required
+haylen::gpu::Device::getPassTimes() -> std::span<const PassTime> const
+haylen::gpu::Device::getPassTimes() -> std::span<const PassTime> const required
+haylen::gpu::Device::getPassTurns() -> int const
+haylen::gpu::Device::getPassTurns() -> int const required
+haylen::gpu::Device::getPipelineCounts() -> PipelineCounts const
+haylen::gpu::Device::getPipelineCounts() -> PipelineCounts const required
+haylen::gpu::Device::getPipelineState(Pipeline) -> PipelineState const
+haylen::gpu::Device::getPipelineState(Pipeline) -> PipelineState const required
+haylen::gpu::Device::getSize(VertexFormat) -> int static
+haylen::gpu::Device::getSpareBytes() -> std::size_t const
+haylen::gpu::Device::getSpareBytes() -> std::size_t const required
+haylen::gpu::Device::importFrame(ExternalFrame &&) -> Image
+haylen::gpu::Device::importFrame(ExternalFrame &&) -> Image required
+haylen::gpu::Device::importImage(const ExternalImage &) -> Image
+haylen::gpu::Device::importImage(const ExternalImage &) -> Image required
+haylen::gpu::Device::isLost() -> bool const
+haylen::gpu::Device::isLost() -> bool const required
+haylen::gpu::Device::kBlockOffsetAlignment field const std::size_t
+haylen::gpu::Device::kBlockOffsetAlignment field const std::size_t default 512
+haylen::gpu::Device::kBlockRowAlignment field const std::size_t
+haylen::gpu::Device::kBlockRowAlignment field const std::size_t default 256
+haylen::gpu::Device::kDrawArgumentsSize field const std::size_t
+haylen::gpu::Device::kDrawArgumentsSize field const std::size_t default 16
+haylen::gpu::Device::kIndexedDrawArgumentsSize field const std::size_t
+haylen::gpu::Device::kIndexedDrawArgumentsSize field const std::size_t default 20
+haylen::gpu::Device::kMaxAttributes field const std::size_t
+haylen::gpu::Device::kMaxAttributes field const std::size_t default 16
+haylen::gpu::Device::kMaxBlocks field const std::size_t
+haylen::gpu::Device::kMaxBlocks field const std::size_t default 8
+haylen::gpu::Device::kMaxColorTargets field const std::size_t
+haylen::gpu::Device::kMaxColorTargets field const std::size_t default 4
+haylen::gpu::Device::kMaxQueries field const int
+haylen::gpu::Device::kMaxQueries field const int default 4096
+haylen::gpu::Device::kMaxSamplers field const std::size_t
+haylen::gpu::Device::kMaxSamplers field const std::size_t default 12
+haylen::gpu::Device::kMaxStorageBuffers field const std::size_t
+haylen::gpu::Device::kMaxStorageBuffers field const std::size_t default 8
+haylen::gpu::Device::kMaxStorageImages field const std::size_t
+haylen::gpu::Device::kMaxStorageImages field const std::size_t default 4
+haylen::gpu::Device::kMaxTextures field const std::size_t
+haylen::gpu::Device::kMaxTextures field const std::size_t default 32
+haylen::gpu::Device::kMaxVertexBuffers field const std::size_t
+haylen::gpu::Device::kMaxVertexBuffers field const std::size_t default 4
+haylen::gpu::Device::kMinStorageBuffers field const int
+haylen::gpu::Device::kMinStorageBuffers field const int default 4
+haylen::gpu::Device::kMultiviewViews field const int
+haylen::gpu::Device::kMultiviewViews field const int default 2
+haylen::gpu::Device::kPixelFormatCount field const std::size_t
+haylen::gpu::Device::kPixelFormatCount field const std::size_t default core :: EnumNames < PixelFormat > :: kNames . size ( )
+haylen::gpu::Device::kProcessorSilenceLimit field const std::chrono::seconds
+haylen::gpu::Device::kSilenceLimit field const std::chrono::seconds
+haylen::gpu::Device::kUniformBufferAlignment field const std::size_t
+haylen::gpu::Device::kUniformBufferAlignment field const std::size_t default 256
+haylen::gpu::Device::keepPipelines(core::SerialQueue &) -> void
+haylen::gpu::Device::keepPipelines(core::SerialQueue &) -> void required
+haylen::gpu::Device::makeBuffer(const BufferDesc &) -> Buffer
+haylen::gpu::Device::makeBuffer(const BufferDesc &) -> Buffer required
+haylen::gpu::Device::makeComputePipeline(const ComputePipelineDesc &) -> Pipeline
+haylen::gpu::Device::makeComputePipeline(const ComputePipelineDesc &) -> Pipeline required
+haylen::gpu::Device::makeImage(const ImageDesc &) -> Image
+haylen::gpu::Device::makeImage(const ImageDesc &) -> Image required
+haylen::gpu::Device::makePipeline(const PipelineDesc &) -> Pipeline
+haylen::gpu::Device::makePipeline(const PipelineDesc &) -> Pipeline required
+haylen::gpu::Device::makeProgram(const ProgramDesc &) -> Program
+haylen::gpu::Device::makeProgram(const ProgramDesc &) -> Program required
+haylen::gpu::Device::makeQuerySet(const QuerySetDesc &) -> QuerySet
+haylen::gpu::Device::makeQuerySet(const QuerySetDesc &) -> QuerySet required
+haylen::gpu::Device::makeSampler(const SamplerDesc &) -> Sampler
+haylen::gpu::Device::makeSampler(const SamplerDesc &) -> Sampler required
+haylen::gpu::Device::makeView(const ViewDesc &) -> Image
+haylen::gpu::Device::makeView(const ViewDesc &) -> Image required
+haylen::gpu::Device::operator=(const Device &) -> Device &
+haylen::gpu::Device::paceWindow(int, std::function<void ()>) -> bool
+haylen::gpu::Device::paceWindow(int, std::function<void ()>) -> bool required
+haylen::gpu::Device::popDebugGroup() -> void
+haylen::gpu::Device::popDebugGroup() -> void required
+haylen::gpu::Device::prepareProgram(const ProgramDesc &, core::SerialQueue &) -> Preparation
+haylen::gpu::Device::prepareProgram(const ProgramDesc &, core::SerialQueue &) -> Preparation required
+haylen::gpu::Device::presentWithWindow() -> void
+haylen::gpu::Device::presentWithWindow() -> void required
+haylen::gpu::Device::pushDebugGroup(std::string_view) -> void
+haylen::gpu::Device::pushDebugGroup(std::string_view) -> void required
+haylen::gpu::Device::readBuffer(Buffer, std::size_t, std::size_t) -> std::unique_ptr<Readback>
+haylen::gpu::Device::readBuffer(Buffer, std::size_t, std::size_t) -> std::unique_ptr<Readback> required
+haylen::gpu::Device::readImage(Image, int, int, PixelLayout) -> std::unique_ptr<Readback>
+haylen::gpu::Device::readImage(Image, int, int, PixelLayout) -> std::unique_ptr<Readback> required
+haylen::gpu::Device::readPools(std::vector<Pool> &) -> void const
+haylen::gpu::Device::readPools(std::vector<Pool> &) -> void const required
+haylen::gpu::Device::readsStorageBuffers(Language) -> bool static
+haylen::gpu::Device::removeSurface(int) -> void
+haylen::gpu::Device::removeSurface(int) -> void required
+haylen::gpu::Device::resizeSurface(const Surface::Size &) -> void
+haylen::gpu::Device::resizeSurface(const Surface::Size &) -> void required
+haylen::gpu::Device::resizeSurface(int, const Surface::Size &) -> void
+haylen::gpu::Device::resizeSurface(int, const Surface::Size &) -> void required
+haylen::gpu::Device::runBundle(Bundle) -> void
+haylen::gpu::Device::runBundle(Bundle) -> void required
+haylen::gpu::Device::setPassTiming(bool) -> void
+haylen::gpu::Device::setPassTiming(bool) -> void required
+haylen::gpu::Device::setVsync(bool) -> void
+haylen::gpu::Device::setVsync(bool) -> void required
+haylen::gpu::Device::trim() -> void
+haylen::gpu::Device::trim() -> void required
+haylen::gpu::Device::waitForDisplay() -> void
+haylen::gpu::Device::waitForDisplay() -> void required
+haylen::gpu::Device::writeBuffer(Buffer, std::size_t, std::span<const std::byte>) -> void
+haylen::gpu::Device::writeBuffer(Buffer, std::size_t, std::span<const std::byte>) -> void required
+haylen::gpu::Device::writeImages(std::span<const ImageWrite>) -> void
+haylen::gpu::Device::writeImages(std::span<const ImageWrite>) -> void required
+haylen::gpu::DeviceOptions class
+haylen::gpu::DeviceOptions::Adapter alias haylen::gpu::Adapter
+haylen::gpu::DeviceOptions::adapter field Adapter
+haylen::gpu::DeviceOptions::adapter field Adapter default Adapter :: HighPerformance
+haylen::gpu::DeviceOptions::displayP3 field bool
+haylen::gpu::DeviceOptions::displayP3 field bool default false
+haylen::gpu::DeviceOptions::extendedRange field bool
+haylen::gpu::DeviceOptions::extendedRange field bool default false
+haylen::gpu::DeviceOptions::pipelineCache field std::optional<PipelineFile::Location>
+haylen::gpu::DeviceOptions::pipelineCache field std::optional<PipelineFile::Location> default { }
+haylen::gpu::DeviceOptions::requests field std::vector<std::shared_ptr<const DeviceRequest>>
+haylen::gpu::DeviceOptions::requests field std::vector<std::shared_ptr<const DeviceRequest>> default { }
+haylen::gpu::DeviceOptions::validation field bool
+haylen::gpu::DeviceOptions::validation field bool default false
+haylen::gpu::DeviceOptions::xrCompatible field bool
+haylen::gpu::DeviceOptions::xrCompatible field bool default false
+haylen::gpu::DeviceRequest class
+haylen::gpu::DeviceRequest::Version class
+haylen::gpu::DeviceRequest::Version::major field int
+haylen::gpu::DeviceRequest::Version::major field int default 0
+haylen::gpu::DeviceRequest::Version::minor field int
+haylen::gpu::DeviceRequest::Version::minor field int default 0
+haylen::gpu::DeviceRequest::Vulkan class
+haylen::gpu::DeviceRequest::Vulkan::Function alias void (*)()
+haylen::gpu::DeviceRequest::Vulkan::createDevice field std::function<std::int32_t (void *, const void *, Function, void **)>
+haylen::gpu::DeviceRequest::Vulkan::createDevice field std::function<std::int32_t (void *, const void *, Function, void **)> default { }
+haylen::gpu::DeviceRequest::Vulkan::createInstance field std::function<std::int32_t (const void *, Function, void **)>
+haylen::gpu::DeviceRequest::Vulkan::createInstance field std::function<std::int32_t (const void *, Function, void **)> default { }
+haylen::gpu::DeviceRequest::Vulkan::deviceExtensions field std::vector<std::string>
+haylen::gpu::DeviceRequest::Vulkan::deviceExtensions field std::vector<std::string> default { }
+haylen::gpu::DeviceRequest::Vulkan::features field std::vector<std::vector<std::byte>>
+haylen::gpu::DeviceRequest::Vulkan::features field std::vector<std::vector<std::byte>> default { }
+haylen::gpu::DeviceRequest::Vulkan::getPhysicalDevice field std::function<void *(void *)>
+haylen::gpu::DeviceRequest::Vulkan::getPhysicalDevice field std::function<void *(void *)> default { }
+haylen::gpu::DeviceRequest::Vulkan::instanceExtensions field std::vector<std::string>
+haylen::gpu::DeviceRequest::Vulkan::instanceExtensions field std::vector<std::string> default { }
+haylen::gpu::DeviceRequest::Vulkan::layers field std::vector<std::string>
+haylen::gpu::DeviceRequest::Vulkan::layers field std::vector<std::string> default { }
+haylen::gpu::DeviceRequest::Vulkan::makesObjects() -> bool const
+haylen::gpu::DeviceRequest::adapter field std::optional<std::uint64_t>
+haylen::gpu::DeviceRequest::adapter field std::optional<std::uint64_t> default { }
+haylen::gpu::DeviceRequest::libraries field std::vector<std::string>
+haylen::gpu::DeviceRequest::libraries field std::vector<std::string> default { }
+haylen::gpu::DeviceRequest::oldest field Version
+haylen::gpu::DeviceRequest::oldest field Version default { }
+haylen::gpu::DeviceRequest::onDeclined field std::function<void (const std::string &)>
+haylen::gpu::DeviceRequest::onDeclined field std::function<void (const std::string &)> default { }
+haylen::gpu::DeviceRequest::owner field std::string
+haylen::gpu::DeviceRequest::owner field std::string default { }
+haylen::gpu::DeviceRequest::required field bool
+haylen::gpu::DeviceRequest::required field bool default true
+haylen::gpu::DeviceRequest::vulkan field std::optional<Vulkan>
+haylen::gpu::DeviceRequest::vulkan field std::optional<Vulkan> default { }
+haylen::gpu::DeviceRequest::webGpuFeatures field std::vector<std::uint32_t>
+haylen::gpu::DeviceRequest::webGpuFeatures field std::vector<std::uint32_t> default { }
+haylen::gpu::DeviceRequests class
+haylen::gpu::DeviceRequests::Requester class
+haylen::gpu::DeviceRequests::Requester::Outcome alias DeviceRequesterClient::Outcome
+haylen::gpu::DeviceRequests::Requester::Requester() -> void
+haylen::gpu::DeviceRequests::Requester::Requester(const Requester &) -> void
+haylen::gpu::DeviceRequests::Requester::answer(Api, Outcome, const std::string &) -> void
+haylen::gpu::DeviceRequests::Requester::answer(Api, Outcome, const std::string &) -> void required
+haylen::gpu::DeviceRequests::Requester::operator=(const Requester &) -> Requester &
+haylen::gpu::DeviceRequests::Requester::request(Api) -> std::optional<DeviceRequest>
+haylen::gpu::DeviceRequests::Requester::request(Api) -> std::optional<DeviceRequest> required
+haylen::gpu::DeviceRequests::add(std::shared_ptr<Requester>, core::Lifetime) -> void static
+haylen::gpu::DeviceRequests::getRequesters() -> std::vector<std::shared_ptr<Requester>> static
+haylen::gpu::DeviceRequests::remove(const Requester &) -> void static
+haylen::gpu::Devices class
+haylen::gpu::Devices::Provider class
+haylen::gpu::Devices::Provider::Provider() -> void
+haylen::gpu::Devices::Provider::Provider(const Provider &) -> void
+haylen::gpu::Devices::Provider::create(const std::optional<Surface> &, const DeviceOptions &) -> std::unique_ptr<Device>
+haylen::gpu::Devices::Provider::create(const std::optional<Surface> &, const DeviceOptions &) -> std::unique_ptr<Device> required
+haylen::gpu::Devices::Provider::operator=(const Provider &) -> Provider &
+haylen::gpu::Devices::Provider::prepare(const DeviceOptions &) -> bool
+haylen::gpu::Devices::Provider::prepare(const DeviceOptions &) -> bool required
+haylen::gpu::Devices::add(Api, std::unique_ptr<Provider>, core::Lifetime) -> void static
+haylen::gpu::Devices::create(Api, const std::optional<Surface> &, const DeviceOptions &) -> std::unique_ptr<Device> static
+haylen::gpu::Devices::createChecking(Api, Language) -> std::unique_ptr<Device> static
+haylen::gpu::Devices::createLost(const Device &) -> std::unique_ptr<Device> static
+haylen::gpu::Devices::createUnder(Api, const Provider &, const std::optional<Surface> &, const DeviceOptions &) -> std::unique_ptr<Device> static
+haylen::gpu::Devices::getApis() -> std::vector<Api> static
+haylen::gpu::Devices::order(std::span<const Api>) -> std::vector<Api> static
+haylen::gpu::Devices::prepare(Api, const DeviceOptions &) -> bool static
+haylen::gpu::Devices::prepareUnder(Api, const Provider &, const DeviceOptions &) -> bool static
+haylen::gpu::Devices::remove(const Provider &) -> void static
+haylen::gpu::Devices::usesGlContext(Api) -> bool static
+haylen::gpu::GlContext class
+haylen::gpu::GlContext::GlContext() -> void
+haylen::gpu::GlContext::GlContext(const GlContext &) -> void
+haylen::gpu::GlContext::getLossCount() -> int const
+haylen::gpu::GlContext::getNativeHandles() -> NativeHandles const
+haylen::gpu::GlContext::getProcAddress(const char *) -> void *
+haylen::gpu::GlContext::getProcAddress(const char *) -> void * required
+haylen::gpu::GlContext::makeCurrent() -> void
+haylen::gpu::GlContext::makeCurrent() -> void required
+haylen::gpu::GlContext::operator=(const GlContext &) -> GlContext &
+haylen::gpu::GlContext::setSwapInterval(int) -> void
+haylen::gpu::GlContext::setSwapInterval(int) -> void required
+haylen::gpu::GlContext::showDisplayP3() -> std::string
+haylen::gpu::GlContext::swapBuffers() -> void
+haylen::gpu::GlContext::swapBuffers() -> void required
+haylen::gpu::PipelineFile class
+haylen::gpu::PipelineFile::Content enum
+haylen::gpu::PipelineFile::Content::Code value
+haylen::gpu::PipelineFile::Content::Pipelines value
+haylen::gpu::PipelineFile::Driver class
+haylen::gpu::PipelineFile::Driver::adapter field std::string
+haylen::gpu::PipelineFile::Driver::adapter field std::string default { }
+haylen::gpu::PipelineFile::Driver::api field Api
+haylen::gpu::PipelineFile::Driver::api field Api default Api :: None
+haylen::gpu::PipelineFile::Driver::version field std::string
+haylen::gpu::PipelineFile::Driver::version field std::string default { }
+haylen::gpu::PipelineFile::Location class
+haylen::gpu::PipelineFile::Location::build field std::string
+haylen::gpu::PipelineFile::Location::build field std::string default { }
+haylen::gpu::PipelineFile::Location::folder field std::filesystem::path
+haylen::gpu::PipelineFile::Location::folder field std::filesystem::path default { }
+haylen::gpu::PipelineFile::PipelineFile(const PipelineFile &) -> void
+haylen::gpu::PipelineFile::PipelineFile(const std::optional<Location> &, const Driver &, Content) -> void
+haylen::gpu::PipelineFile::PipelineFile(const std::optional<Location> &, const Driver &, Content) -> void default 3 Content :: Pipelines
+haylen::gpu::PipelineFile::close() -> void
+haylen::gpu::PipelineFile::isEnabled() -> bool const
+haylen::gpu::PipelineFile::kMaxSize field const std::size_t
+haylen::gpu::PipelineFile::kMaxSize field const std::size_t default 128ULL * 1024 * 1024
+haylen::gpu::PipelineFile::operator=(const PipelineFile &) -> PipelineFile &
+haylen::gpu::PipelineFile::read() -> std::vector<std::byte> const
+haylen::gpu::PipelineFile::write(core::SerialQueue &, std::function<std::vector<std::byte> ()>) -> void
+haylen::gpu::Surface class
+haylen::gpu::Surface::Pacing class
+haylen::gpu::Surface::Pacing::activity field void *
+haylen::gpu::Surface::Pacing::activity field void * default nullptr
+haylen::gpu::Surface::Pacing::isWanted() -> bool const
+haylen::gpu::Surface::Pacing::refreshNanoseconds field std::uint64_t
+haylen::gpu::Surface::Pacing::refreshNanoseconds field std::uint64_t default 0
+haylen::gpu::Surface::Pacing::vm field void *
+haylen::gpu::Surface::Pacing::vm field void * default nullptr
+haylen::gpu::Surface::Size class
+haylen::gpu::Surface::Size::hasArea() -> bool const
+haylen::gpu::Surface::Size::height field int
+haylen::gpu::Surface::Size::height field int default 0
+haylen::gpu::Surface::Size::isScaled() -> bool const
+haylen::gpu::Surface::Size::width field int
+haylen::gpu::Surface::Size::width field int default 0
+haylen::gpu::Surface::Size::windowHeight field int
+haylen::gpu::Surface::Size::windowHeight field int default 0
+haylen::gpu::Surface::Size::windowWidth field int
+haylen::gpu::Surface::Size::windowWidth field int default 0
+haylen::gpu::Surface::canvas field std::string_view
+haylen::gpu::Surface::canvas field std::string_view default { }
+haylen::gpu::Surface::display field void *
+haylen::gpu::Surface::display field void * default nullptr
+haylen::gpu::Surface::gl field GlContext *
+haylen::gpu::Surface::gl field GlContext * default nullptr
+haylen::gpu::Surface::kHeldPresentSeconds field const double
+haylen::gpu::Surface::kHeldPresentSeconds field const double default 0.25
+haylen::gpu::Surface::kind field SurfaceKind
+haylen::gpu::Surface::kind field SurfaceKind default SurfaceKind :: MetalLayer
+haylen::gpu::Surface::layer field void *
+haylen::gpu::Surface::layer field void * default nullptr
+haylen::gpu::Surface::pacing field Pacing
+haylen::gpu::Surface::pacing field Pacing default { }
+haylen::gpu::Surface::sampleCount field int
+haylen::gpu::Surface::sampleCount field int default 1
+haylen::gpu::Surface::size field Size
+haylen::gpu::Surface::size field Size default { }
+haylen::gpu::Surface::transactions field WindowTransactions *
+haylen::gpu::Surface::transactions field WindowTransactions * default nullptr
+haylen::gpu::Surface::transparent field bool
+haylen::gpu::Surface::transparent field bool default false
+haylen::gpu::Surface::vsync field bool
+haylen::gpu::Surface::vsync field bool default true
+haylen::gpu::Surface::window field void *
+haylen::gpu::Surface::window field void * default nullptr
+haylen::gpu::SurfaceTurn class
+haylen::gpu::SurfaceTurn::Matrix alias std::array<float, 16>
+haylen::gpu::SurfaceTurn::turnClip(const Matrix &, int) -> Matrix static
+haylen::gpu::SurfaceTurn::turnPixels(const math::Rect2D &, math::Vec2, int) -> math::Rect2D static
+haylen::gpu::WindowTransactions class
+haylen::gpu::WindowTransactions::ColorSpace alias WindowTransactionsClient::ColorSpace
+haylen::gpu::WindowTransactions::Frame class
+haylen::gpu::WindowTransactions::Frame::buffer field void *
+haylen::gpu::WindowTransactions::Frame::buffer field void * default nullptr
+haylen::gpu::WindowTransactions::Frame::colorSpace field ColorSpace
+haylen::gpu::WindowTransactions::Frame::colorSpace field ColorSpace default ColorSpace :: Srgb
+haylen::gpu::WindowTransactions::Frame::fence field int
+haylen::gpu::WindowTransactions::Frame::fence field int default - 1
+haylen::gpu::WindowTransactions::Frame::height field int
+haylen::gpu::WindowTransactions::Frame::height field int default 0
+haylen::gpu::WindowTransactions::Frame::id field std::uint32_t
+haylen::gpu::WindowTransactions::Frame::id field std::uint32_t default 0
+haylen::gpu::WindowTransactions::Frame::opaque field bool
+haylen::gpu::WindowTransactions::Frame::opaque field bool default true
+haylen::gpu::WindowTransactions::Frame::turns field int
+haylen::gpu::WindowTransactions::Frame::turns field int default 0
+haylen::gpu::WindowTransactions::Frame::width field int
+haylen::gpu::WindowTransactions::Frame::width field int default 0
+haylen::gpu::WindowTransactions::Listener class
+haylen::gpu::WindowTransactions::Listener::Listener() -> void
+haylen::gpu::WindowTransactions::Listener::Listener(const Listener &) -> void
+haylen::gpu::WindowTransactions::Listener::committed() -> void
+haylen::gpu::WindowTransactions::Listener::committed() -> void required
+haylen::gpu::WindowTransactions::Listener::operator=(const Listener &) -> Listener &
+haylen::gpu::WindowTransactions::Listener::released(std::uint32_t, int) -> void
+haylen::gpu::WindowTransactions::Listener::released(std::uint32_t, int) -> void required
+haylen::gpu::WindowTransactions::WindowTransactions() -> void
+haylen::gpu::WindowTransactions::WindowTransactions(const WindowTransactions &) -> void
+haylen::gpu::WindowTransactions::isAvailable() -> bool const
+haylen::gpu::WindowTransactions::isAvailable() -> bool const required
+haylen::gpu::WindowTransactions::isCommitted() -> bool const
+haylen::gpu::WindowTransactions::isCommitted() -> bool const required
+haylen::gpu::WindowTransactions::listen(Listener *) -> void
+haylen::gpu::WindowTransactions::listen(Listener *) -> void required
+haylen::gpu::WindowTransactions::operator=(const WindowTransactions &) -> WindowTransactions &
+haylen::gpu::WindowTransactions::preparePlainPresent() -> bool
+haylen::gpu::WindowTransactions::preparePlainPresent() -> bool required
+haylen::gpu::WindowTransactions::present(const Frame &) -> void
+haylen::gpu::WindowTransactions::present(const Frame &) -> void required

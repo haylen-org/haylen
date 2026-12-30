@@ -1,0 +1,1308 @@
+haylen::text::Alignment enum
+haylen::text::Alignment::Center value
+haylen::text::Alignment::End value
+haylen::text::Alignment::Fill value
+haylen::text::Alignment::Left value
+haylen::text::Alignment::Right value
+haylen::text::Alignment::Start value
+haylen::text::Balance enum
+haylen::text::Balance::AllLines value
+haylen::text::Balance::LastLine value
+haylen::text::Balance::None value
+haylen::text::BidiParagraph class
+haylen::text::BidiParagraph::BidiParagraph() -> void
+haylen::text::BidiParagraph::BidiParagraph(const BidiParagraph &) -> void
+haylen::text::BidiParagraph::BidiParagraph(std::u32string_view, Direction) -> void
+haylen::text::BidiParagraph::Run class
+haylen::text::BidiParagraph::Run::begin field std::size_t
+haylen::text::BidiParagraph::Run::begin field std::size_t default 0
+haylen::text::BidiParagraph::Run::end field std::size_t
+haylen::text::BidiParagraph::Run::end field std::size_t default 0
+haylen::text::BidiParagraph::Run::level field std::uint8_t
+haylen::text::BidiParagraph::Run::level field std::uint8_t default 0
+haylen::text::BidiParagraph::analyze(std::u32string_view, Direction) -> void
+haylen::text::BidiParagraph::findVisualRuns(std::size_t, std::size_t, std::vector<Run> &) -> void const
+haylen::text::BidiParagraph::getLevel(std::size_t) -> std::uint8_t const
+haylen::text::BidiParagraph::isRightToLeft() -> bool const
+haylen::text::BidiParagraph::operator=(const BidiParagraph &) -> BidiParagraph &
+haylen::text::BitmapFont class
+haylen::text::BitmapFont class extends Font
+haylen::text::BitmapFont::BitmapFont(const Description &, std::vector<graphics::Texture>, std::shared_ptr<Typesetter>) -> void
+haylen::text::BitmapFont::BitmapFont(const Description &, std::vector<graphics::Texture>, std::shared_ptr<Typesetter>) -> void default 3 nullptr
+haylen::text::BitmapFont::Character class
+haylen::text::BitmapFont::Character::advance field float
+haylen::text::BitmapFont::Character::advance field float default 0.0F
+haylen::text::BitmapFont::Character::codePoint field char32_t
+haylen::text::BitmapFont::Character::codePoint field char32_t default 0
+haylen::text::BitmapFont::Character::offset field math::Vec2
+haylen::text::BitmapFont::Character::offset field math::Vec2 default { }
+haylen::text::BitmapFont::Character::page field std::uint16_t
+haylen::text::BitmapFont::Character::page field std::uint16_t default 0
+haylen::text::BitmapFont::Character::source field math::Rect2D
+haylen::text::BitmapFont::Character::source field math::Rect2D default { }
+haylen::text::BitmapFont::Description class
+haylen::text::BitmapFont::Description::base field float
+haylen::text::BitmapFont::Description::base field float default 0.0F
+haylen::text::BitmapFont::Description::characters field std::vector<Character>
+haylen::text::BitmapFont::Description::characters field std::vector<Character> default { }
+haylen::text::BitmapFont::Description::kernings field std::vector<Kerning>
+haylen::text::BitmapFont::Description::kernings field std::vector<Kerning> default { }
+haylen::text::BitmapFont::Description::lineHeight field float
+haylen::text::BitmapFont::Description::lineHeight field float default 0.0F
+haylen::text::BitmapFont::Description::pages field std::vector<std::string>
+haylen::text::BitmapFont::Description::size field float
+haylen::text::BitmapFont::Description::size field float default 0.0F
+haylen::text::BitmapFont::Grid class
+haylen::text::BitmapFont::Grid::advance field float
+haylen::text::BitmapFont::Grid::advance field float default 0.0F
+haylen::text::BitmapFont::Grid::baseline field float
+haylen::text::BitmapFont::Grid::baseline field float default 0.0F
+haylen::text::BitmapFont::Grid::cellHeight field float
+haylen::text::BitmapFont::Grid::cellHeight field float default 0.0F
+haylen::text::BitmapFont::Grid::cellWidth field float
+haylen::text::BitmapFont::Grid::cellWidth field float default 0.0F
+haylen::text::BitmapFont::Grid::characters field std::string
+haylen::text::BitmapFont::Grid::lineHeight field float
+haylen::text::BitmapFont::Grid::lineHeight field float default 0.0F
+haylen::text::BitmapFont::Grid::margin field math::Vec2
+haylen::text::BitmapFont::Grid::margin field math::Vec2 default { }
+haylen::text::BitmapFont::Grid::spacing field math::Vec2
+haylen::text::BitmapFont::Grid::spacing field math::Vec2 default { }
+haylen::text::BitmapFont::Kerning class
+haylen::text::BitmapFont::Kerning::amount field float
+haylen::text::BitmapFont::Kerning::amount field float default 0.0F
+haylen::text::BitmapFont::Kerning::left field char32_t
+haylen::text::BitmapFont::Kerning::left field char32_t default 0
+haylen::text::BitmapFont::Kerning::right field char32_t
+haylen::text::BitmapFont::Kerning::right field char32_t default 0
+haylen::text::BitmapFont::describeGrid(const Grid &, math::Vec2) -> Description static
+haylen::text::BitmapFont::getGlyph(std::uint32_t) -> const Glyph &
+haylen::text::BitmapFont::getOutlines(std::uint32_t, float) -> std::vector<std::vector<math::Vec2>>
+haylen::text::BitmapFont::getPage(std::size_t) -> const graphics::Texture & const
+haylen::text::BitmapFont::getPageCount() -> std::size_t const
+haylen::text::BitmapFont::hasColorGlyph(char32_t) -> bool
+haylen::text::BitmapFont::hasGlyph(char32_t) -> bool
+haylen::text::BitmapFont::isDistanceField() -> bool const
+haylen::text::BitmapFont::parse(std::span<const std::uint8_t>) -> Description static
+haylen::text::BitmapFont::shape(const Run &, std::vector<ShapedGlyph> &) -> void
+haylen::text::BitmapFont::sync() -> void
+haylen::text::Buffer class
+haylen::text::Buffer::Buffer() -> void
+haylen::text::Buffer::Buffer(Document, const History::Options &) -> void
+haylen::text::Buffer::Buffer(Document, const History::Options &) -> void default 2 { }
+haylen::text::Buffer::Change class
+haylen::text::Buffer::Change::after field const Document &
+haylen::text::Buffer::Change::before field const Document &
+haylen::text::Buffer::Change::source field Source
+haylen::text::Buffer::Change::source field Source default Source :: Edit
+haylen::text::Buffer::Change::transaction field const Transaction &
+haylen::text::Buffer::Source enum
+haylen::text::Buffer::Source::Edit value
+haylen::text::Buffer::Source::Redo value
+haylen::text::Buffer::Source::Reset value
+haylen::text::Buffer::Source::Undo value
+haylen::text::Buffer::apply(const Transaction &) -> void
+haylen::text::Buffer::changed field core::Signal<const Change &>
+haylen::text::Buffer::completeSelection(Selection) -> void
+haylen::text::Buffer::getDocument() -> const Document & const
+haylen::text::Buffer::getHistory() -> History &
+haylen::text::Buffer::getHistory() -> const History & const
+haylen::text::Buffer::getSelection() -> const Selection & const
+haylen::text::Buffer::redo() -> bool
+haylen::text::Buffer::replace(std::size_t, std::size_t, std::string_view, Transaction::Kind, double) -> void
+haylen::text::Buffer::replace(std::size_t, std::size_t, std::string_view, Transaction::Kind, double) -> void default 4 Transaction :: Kind :: Command
+haylen::text::Buffer::replace(std::size_t, std::size_t, std::string_view, Transaction::Kind, double) -> void default 5 0.0
+haylen::text::Buffer::reset(Document) -> void
+haylen::text::Buffer::setSelection(Selection) -> void
+haylen::text::Buffer::undo() -> bool
+haylen::text::ChangeSet class
+haylen::text::ChangeSet::Change class
+haylen::text::ChangeSet::Change::from field std::size_t
+haylen::text::ChangeSet::Change::from field std::size_t default 0
+haylen::text::ChangeSet::Change::text field std::string
+haylen::text::ChangeSet::Change::text field std::string default { }
+haylen::text::ChangeSet::Change::to field std::size_t
+haylen::text::ChangeSet::Change::to field std::size_t default 0
+haylen::text::ChangeSet::ChangeSet(std::size_t) -> void
+haylen::text::ChangeSet::ChangeSet(std::size_t) -> void default 1 0
+haylen::text::ChangeSet::ChangeSet(std::size_t, std::vector<Change>) -> void
+haylen::text::ChangeSet::Side enum
+haylen::text::ChangeSet::Side::After value
+haylen::text::ChangeSet::Side::Before value
+haylen::text::ChangeSet::apply(const Document &) -> Document const
+haylen::text::ChangeSet::compose(const ChangeSet &) -> ChangeSet const
+haylen::text::ChangeSet::empty() -> bool const
+haylen::text::ChangeSet::getChanges() -> const std::vector<Change> & const
+haylen::text::ChangeSet::getLength() -> std::size_t const
+haylen::text::ChangeSet::getNewLength() -> std::size_t const
+haylen::text::ChangeSet::invert(const Document &) -> ChangeSet const
+haylen::text::ChangeSet::map(std::size_t, Side) -> std::size_t const
+haylen::text::ChangeSet::map(std::size_t, Side) -> std::size_t const default 2 Side :: After
+haylen::text::ColorRun class
+haylen::text::ColorRun::begin field std::size_t
+haylen::text::ColorRun::begin field std::size_t default 0
+haylen::text::ColorRun::check(std::span<const ColorRun>) -> void static
+haylen::text::ColorRun::color field math::Color
+haylen::text::ColorRun::color field math::Color default math :: Color :: white ( )
+haylen::text::ColorRun::end field std::size_t
+haylen::text::ColorRun::end field std::size_t default 0
+haylen::text::Direction enum
+haylen::text::Direction::Auto value
+haylen::text::Direction::LeftToRight value
+haylen::text::Direction::RightToLeft value
+haylen::text::Document class
+haylen::text::Document::Document() -> void
+haylen::text::Document::Document(std::string_view) -> void
+haylen::text::Document::Unit enum
+haylen::text::Document::Unit::Byte value
+haylen::text::Document::Unit::CodePoint value
+haylen::text::Document::Unit::Utf16 value
+haylen::text::Document::appendText(std::size_t, std::size_t, std::string &) -> void const
+haylen::text::Document::convert(std::size_t, Unit, Unit) -> std::size_t const
+haylen::text::Document::count(Unit) -> std::size_t const
+haylen::text::Document::empty() -> bool const
+haylen::text::Document::getCodePoint(std::size_t) -> char32_t const
+haylen::text::Document::getLine(std::size_t) -> std::string const
+haylen::text::Document::getLineCount() -> std::size_t const
+haylen::text::Document::getLineEnd(std::size_t) -> std::size_t const
+haylen::text::Document::getLineOf(std::size_t) -> std::size_t const
+haylen::text::Document::getLineStart(std::size_t) -> std::size_t const
+haylen::text::Document::getText() -> std::string const
+haylen::text::Document::getText(std::size_t, std::size_t) -> std::string const
+haylen::text::Document::isBoundary(std::size_t) -> bool const
+haylen::text::Document::isCopyOf(const Document &) -> bool const
+haylen::text::Document::replace(std::size_t, std::size_t, std::string_view) -> Document const
+haylen::text::Document::size() -> std::size_t const
+haylen::text::Document::visitChunks(std::size_t, std::size_t, Visit &&) -> void const
+haylen::text::Effect class
+haylen::text::Effect::Function alias std::function<void (const Run &, const Parameters &)>
+haylen::text::Effect::Glyph class
+haylen::text::Effect::Glyph::character field std::size_t
+haylen::text::Effect::Glyph::character field std::size_t default 0
+haylen::text::Effect::Glyph::codePoint field char32_t
+haylen::text::Effect::Glyph::codePoint field char32_t default 0
+haylen::text::Effect::Glyph::color field math::Color
+haylen::text::Effect::Glyph::color field math::Color default math :: Color :: white ( )
+haylen::text::Effect::Glyph::index field std::size_t
+haylen::text::Effect::Glyph::index field std::size_t default 0
+haylen::text::Effect::Glyph::offset field math::Vec2
+haylen::text::Effect::Glyph::offset field math::Vec2 default { }
+haylen::text::Effect::Glyph::position field math::Vec2
+haylen::text::Effect::Glyph::position field math::Vec2 default { }
+haylen::text::Effect::Glyph::visible field bool
+haylen::text::Effect::Glyph::visible field bool default true
+haylen::text::Effect::Parameters class
+haylen::text::Effect::Parameters::Parameters() -> void
+haylen::text::Effect::Parameters::Parameters(std::string, std::map<std::string, std::string, std::less<>>) -> void
+haylen::text::Effect::Parameters::getColor(std::string_view, math::Color) -> math::Color const
+haylen::text::Effect::Parameters::getEffect() -> const std::string & const
+haylen::text::Effect::Parameters::getNumber(std::string_view, float) -> float const
+haylen::text::Effect::Parameters::getValues() -> const std::map<std::string, std::string, std::less<>> & const
+haylen::text::Effect::Parameters::has(std::string_view) -> bool const
+haylen::text::Effect::Run class
+haylen::text::Effect::Run::glyphs field std::span<Glyph>
+haylen::text::Effect::Run::time field double
+haylen::text::Effect::Run::time field double default 0.0
+haylen::text::Effect::fade(const Run &, const Parameters &) -> void static
+haylen::text::Effect::pulse(const Run &, const Parameters &) -> void static
+haylen::text::Effect::rainbow(const Run &, const Parameters &) -> void static
+haylen::text::Effect::shake(const Run &, const Parameters &) -> void static
+haylen::text::Effect::tornado(const Run &, const Parameters &) -> void static
+haylen::text::Effect::wave(const Run &, const Parameters &) -> void static
+haylen::text::Font class
+haylen::text::Font::Font(Metrics, std::shared_ptr<Typesetter>) -> void
+haylen::text::Font::Font(const Font &) -> void
+haylen::text::Font::Glyph class
+haylen::text::Font::Glyph::advance field float
+haylen::text::Font::Glyph::advance field float default 0.0F
+haylen::text::Font::Glyph::image field graphics::VectorImage
+haylen::text::Font::Glyph::image field graphics::VectorImage default { }
+haylen::text::Font::Glyph::ink field math::Rect2D
+haylen::text::Font::Glyph::ink field math::Rect2D default { }
+haylen::text::Font::Glyph::offset field math::Vec2
+haylen::text::Font::Glyph::offset field math::Vec2 default { }
+haylen::text::Font::Glyph::page field std::uint32_t
+haylen::text::Font::Glyph::page field std::uint32_t default 0
+haylen::text::Font::Glyph::source field math::Rect2D
+haylen::text::Font::Glyph::source field math::Rect2D default { }
+haylen::text::Font::Glyph::visible field bool
+haylen::text::Font::Glyph::visible field bool default false
+haylen::text::Font::Metrics class
+haylen::text::Font::Metrics::ascent field float
+haylen::text::Font::Metrics::ascent field float default 0.0F
+haylen::text::Font::Metrics::capHeight field float
+haylen::text::Font::Metrics::capHeight field float default 0.0F
+haylen::text::Font::Metrics::counter field float
+haylen::text::Font::Metrics::counter field float default 0.0F
+haylen::text::Font::Metrics::lineHeight field float
+haylen::text::Font::Metrics::lineHeight field float default 0.0F
+haylen::text::Font::Metrics::nativeSize field float
+haylen::text::Font::Metrics::nativeSize field float default 0.0F
+haylen::text::Font::Metrics::spread field float
+haylen::text::Font::Metrics::spread field float default 0.0F
+haylen::text::Font::Place class
+haylen::text::Font::Place::page field const graphics::Texture *
+haylen::text::Font::Place::page field const graphics::Texture * default nullptr
+haylen::text::Font::Place::source field math::Rect2D
+haylen::text::Font::Place::source field math::Rect2D default { }
+haylen::text::Font::Run class
+haylen::text::Font::Run::begin field std::size_t
+haylen::text::Font::Run::begin field std::size_t default 0
+haylen::text::Font::Run::end field std::size_t
+haylen::text::Font::Run::end field std::size_t default 0
+haylen::text::Font::Run::language field std::string_view
+haylen::text::Font::Run::language field std::string_view default { }
+haylen::text::Font::Run::ligatures field bool
+haylen::text::Font::Run::ligatures field bool default true
+haylen::text::Font::Run::pluginShapers field bool
+haylen::text::Font::Run::pluginShapers field bool default true
+haylen::text::Font::Run::rightToLeft field bool
+haylen::text::Font::Run::rightToLeft field bool default false
+haylen::text::Font::Run::script field std::uint32_t
+haylen::text::Font::Run::script field std::uint32_t default 0
+haylen::text::Font::Run::text field std::u32string_view
+haylen::text::Font::ShapedGlyph class
+haylen::text::Font::ShapedGlyph::advance field float
+haylen::text::Font::ShapedGlyph::advance field float default 0.0F
+haylen::text::Font::ShapedGlyph::cluster field std::size_t
+haylen::text::Font::ShapedGlyph::cluster field std::size_t default 0
+haylen::text::Font::ShapedGlyph::index field std::uint32_t
+haylen::text::Font::ShapedGlyph::index field std::uint32_t default 0
+haylen::text::Font::ShapedGlyph::offset field math::Vec2
+haylen::text::Font::ShapedGlyph::offset field math::Vec2 default { }
+haylen::text::Font::change(Metrics) -> void
+haylen::text::Font::finish(const Layout &) -> void
+haylen::text::Font::getAscent(float) -> float const
+haylen::text::Font::getCapHeight(float) -> float const
+haylen::text::Font::getCounterWidth(float) -> float const
+haylen::text::Font::getGlyph(std::uint32_t) -> const Glyph &
+haylen::text::Font::getGlyph(std::uint32_t) -> const Glyph & required
+haylen::text::Font::getLineHeight(float) -> float const
+haylen::text::Font::getNativeSize() -> float const
+haylen::text::Font::getOutlines(std::uint32_t, float) -> std::vector<std::vector<math::Vec2>>
+haylen::text::Font::getOutlines(std::uint32_t, float) -> std::vector<std::vector<math::Vec2>> required
+haylen::text::Font::getPage(std::size_t) -> const graphics::Texture & const
+haylen::text::Font::getPage(std::size_t) -> const graphics::Texture & const required
+haylen::text::Font::getPageCount() -> std::size_t const
+haylen::text::Font::getPageCount() -> std::size_t const required
+haylen::text::Font::getRevision() -> std::uint64_t const
+haylen::text::Font::getTypesetter() -> const std::shared_ptr<Typesetter> & const
+haylen::text::Font::hasColorGlyph(char32_t) -> bool
+haylen::text::Font::hasColorGlyph(char32_t) -> bool required
+haylen::text::Font::hasGlyph(char32_t) -> bool
+haylen::text::Font::hasGlyph(char32_t) -> bool required
+haylen::text::Font::isDistanceField() -> bool const
+haylen::text::Font::isDistanceField() -> bool const required
+haylen::text::Font::layout(std::string_view, const Style &) -> std::shared_ptr<const Layout>
+haylen::text::Font::measure(std::string_view, const Style &) -> math::Vec2
+haylen::text::Font::operator=(const Font &) -> Font &
+haylen::text::Font::place(const Layout::Glyph &) -> Place
+haylen::text::Font::shape(const Run &, std::vector<ShapedGlyph> &) -> void
+haylen::text::Font::shape(const Run &, std::vector<ShapedGlyph> &) -> void required
+haylen::text::Font::sync() -> void
+haylen::text::Font::sync() -> void required
+haylen::text::Font::toDistance(float, float) -> float const
+haylen::text::FontAssetOptions class
+haylen::text::FontAssetOptions::kKeys field const std::array<std::string_view, 4>
+haylen::text::FontAssetOptions::read(const core::Json &) -> TrueTypeFont::Options static
+haylen::text::FontAssetOptions::write(const TrueTypeFont::Options &) -> core::Json static
+haylen::text::FontFace class
+haylen::text::FontFace::FontFace() -> void
+haylen::text::FontFace::FontFace(const FontFace &) -> void
+haylen::text::FontFace::Glyph class
+haylen::text::FontFace::Glyph::advance field int
+haylen::text::FontFace::Glyph::advance field int default 0
+haylen::text::FontFace::Glyph::bottom field int
+haylen::text::FontFace::Glyph::bottom field int default 0
+haylen::text::FontFace::Glyph::colored field bool
+haylen::text::FontFace::Glyph::colored field bool default false
+haylen::text::FontFace::Glyph::left field int
+haylen::text::FontFace::Glyph::left field int default 0
+haylen::text::FontFace::Glyph::right field int
+haylen::text::FontFace::Glyph::right field int default 0
+haylen::text::FontFace::Glyph::top field int
+haylen::text::FontFace::Glyph::top field int default 0
+haylen::text::FontFace::Metrics class
+haylen::text::FontFace::Metrics::ascender field int
+haylen::text::FontFace::Metrics::ascender field int default 0
+haylen::text::FontFace::Metrics::descender field int
+haylen::text::FontFace::Metrics::descender field int default 0
+haylen::text::FontFace::Metrics::glyphCount field unsigned int
+haylen::text::FontFace::Metrics::glyphCount field unsigned int default 0
+haylen::text::FontFace::Metrics::lineGap field int
+haylen::text::FontFace::Metrics::lineGap field int default 0
+haylen::text::FontFace::Metrics::unitsPerEm field int
+haylen::text::FontFace::Metrics::unitsPerEm field int default 0
+haylen::text::FontFace::Pen class
+haylen::text::FontFace::Pen::cubicTo(math::Vec2, math::Vec2, math::Vec2) -> void
+haylen::text::FontFace::Pen::cubicTo(math::Vec2, math::Vec2, math::Vec2) -> void required
+haylen::text::FontFace::Pen::lineTo(math::Vec2) -> void
+haylen::text::FontFace::Pen::lineTo(math::Vec2) -> void required
+haylen::text::FontFace::Pen::moveTo(math::Vec2) -> void
+haylen::text::FontFace::Pen::moveTo(math::Vec2) -> void required
+haylen::text::FontFace::Pen::quadraticTo(math::Vec2, math::Vec2) -> void
+haylen::text::FontFace::Pen::quadraticTo(math::Vec2, math::Vec2) -> void required
+haylen::text::FontFace::drawOutline(std::uint32_t, Pen &) -> void const
+haylen::text::FontFace::drawOutline(std::uint32_t, Pen &) -> void const required
+haylen::text::FontFace::findGlyph(char32_t) -> std::uint32_t const
+haylen::text::FontFace::findGlyph(char32_t) -> std::uint32_t const required
+haylen::text::FontFace::getMetrics() -> Metrics const
+haylen::text::FontFace::getMetrics() -> Metrics const required
+haylen::text::FontFace::measure(std::uint32_t) -> Glyph const
+haylen::text::FontFace::measure(std::uint32_t) -> Glyph const required
+haylen::text::FontFace::operator=(const FontFace &) -> FontFace &
+haylen::text::FontFace::paint(std::uint32_t, int, int, std::span<std::uint8_t>) -> void const
+haylen::text::FontFace::paint(std::uint32_t, int, int, std::span<std::uint8_t>) -> void const required
+haylen::text::FontFamily class
+haylen::text::FontFamily::Faces class
+haylen::text::FontFamily::Faces::bold field std::shared_ptr<Font>
+haylen::text::FontFamily::Faces::bold field std::shared_ptr<Font> default { }
+haylen::text::FontFamily::Faces::boldItalic field std::shared_ptr<Font>
+haylen::text::FontFamily::Faces::boldItalic field std::shared_ptr<Font> default { }
+haylen::text::FontFamily::Faces::fallbacks field std::vector<std::shared_ptr<Font>>
+haylen::text::FontFamily::Faces::fallbacks field std::vector<std::shared_ptr<Font>> default { }
+haylen::text::FontFamily::Faces::italic field std::shared_ptr<Font>
+haylen::text::FontFamily::Faces::italic field std::shared_ptr<Font> default { }
+haylen::text::FontFamily::Faces::mono field std::shared_ptr<Font>
+haylen::text::FontFamily::Faces::mono field std::shared_ptr<Font> default { }
+haylen::text::FontFamily::Faces::pluginShapers field bool
+haylen::text::FontFamily::Faces::pluginShapers field bool default true
+haylen::text::FontFamily::Faces::regular field std::shared_ptr<Font>
+haylen::text::FontFamily::Faces::systemFonts field std::shared_ptr<SystemFonts>
+haylen::text::FontFamily::Faces::systemFonts field std::shared_ptr<SystemFonts> default { }
+haylen::text::FontFamily::FontFamily(Faces) -> void
+haylen::text::FontFamily::FontFamily(const FontFamily &) -> void
+haylen::text::FontFamily::Selection class
+haylen::text::FontFamily::Selection::font field Font *
+haylen::text::FontFamily::Selection::font field Font * default nullptr
+haylen::text::FontFamily::Selection::loading field bool
+haylen::text::FontFamily::Selection::loading field bool default false
+haylen::text::FontFamily::Selection::syntheticBold field bool
+haylen::text::FontFamily::Selection::syntheticBold field bool default false
+haylen::text::FontFamily::Selection::syntheticItalic field bool
+haylen::text::FontFamily::Selection::syntheticItalic field bool default false
+haylen::text::FontFamily::getFaces() -> const Faces & const
+haylen::text::FontFamily::getRevision() -> std::uint64_t const
+haylen::text::FontFamily::layout(std::string_view, const Style &) -> std::shared_ptr<const Layout>
+haylen::text::FontFamily::measure(std::string_view, const Style &) -> math::Vec2
+haylen::text::FontFamily::operator=(const FontFamily &) -> FontFamily &
+haylen::text::FontFamily::resolve(const Selection &, std::u32string_view, bool, bool, Font *) -> Selection const
+haylen::text::FontFamily::resolve(const Selection &, std::u32string_view, bool, bool, Font *) -> Selection const default 5 nullptr
+haylen::text::FontFamily::select(bool, bool, bool) -> Selection const
+haylen::text::FontFormat class
+haylen::text::FontFormat::Decoded class
+haylen::text::FontFormat::Decoded::bytes field std::vector<std::uint8_t>
+haylen::text::FontFormat::Decoded::bytes field std::vector<std::uint8_t> default { }
+haylen::text::FontFormat::Decoded::face field std::shared_ptr<const FontFace>
+haylen::text::FontFormat::Decoded::face field std::shared_ptr<const FontFace> default { }
+haylen::text::FontFormat::FontFormat() -> void
+haylen::text::FontFormat::FontFormat(const FontFormat &) -> void
+haylen::text::FontFormat::decode(std::vector<std::uint8_t>, unsigned int) -> Decoded const
+haylen::text::FontFormat::decode(std::vector<std::uint8_t>, unsigned int) -> Decoded const required
+haylen::text::FontFormat::getExtensions() -> std::span<const std::string_view> const
+haylen::text::FontFormat::getExtensions() -> std::span<const std::string_view> const required
+haylen::text::FontFormat::operator=(const FontFormat &) -> FontFormat &
+haylen::text::FontFormat::recognizes(std::span<const std::uint8_t>) -> bool const
+haylen::text::FontFormat::recognizes(std::span<const std::uint8_t>) -> bool const required
+haylen::text::FontFormats class
+haylen::text::FontFormats::FontFormats() -> void
+haylen::text::FontFormats::FontFormats(const FontFormats &) -> void
+haylen::text::FontFormats::add(std::shared_ptr<const FontFormat>, core::Lifetime) -> core::Connection
+haylen::text::FontFormats::decode(std::vector<std::uint8_t>, unsigned int, std::string_view) -> FontFormat::Decoded const
+haylen::text::FontFormats::decode(std::vector<std::uint8_t>, unsigned int, std::string_view) -> FontFormat::Decoded const default 2 0
+haylen::text::FontFormats::decode(std::vector<std::uint8_t>, unsigned int, std::string_view) -> FontFormat::Decoded const default 3 { }
+haylen::text::FontFormats::getExtensions() -> std::vector<std::string> const
+haylen::text::FontFormats::operator=(const FontFormats &) -> FontFormats &
+haylen::text::FontFormats::recognizes(std::span<const std::uint8_t>) -> bool const
+haylen::text::FontLibrary class
+haylen::text::FontLibrary::BuiltIn enum
+haylen::text::FontLibrary::BuiltIn::Monospace value
+haylen::text::FontLibrary::BuiltIn::Regular value
+haylen::text::FontLibrary::BuiltInMaker alias std::function<std::shared_ptr<Font> (BuiltIn, std::shared_ptr<Typesetter>)>
+haylen::text::FontLibrary::FontLibrary() -> void
+haylen::text::FontLibrary::FontLibrary(const FontLibrary &) -> void
+haylen::text::FontLibrary::addFamily(std::string, std::shared_ptr<FontFamily>, core::Lifetime) -> core::Connection
+haylen::text::FontLibrary::clear() -> void
+haylen::text::FontLibrary::findFamily(std::string_view) -> std::shared_ptr<FontFamily>
+haylen::text::FontLibrary::getDefaultFamily() -> std::shared_ptr<FontFamily>
+haylen::text::FontLibrary::getDefaultFont() -> std::shared_ptr<Font>
+haylen::text::FontLibrary::getEngineFamily() -> std::shared_ptr<FontFamily>
+haylen::text::FontLibrary::getFamilyNames() -> std::vector<std::string>
+haylen::text::FontLibrary::getFormats() -> FontFormats &
+haylen::text::FontLibrary::getFormats() -> const FontFormats & const
+haylen::text::FontLibrary::getMonospaceFamily() -> std::shared_ptr<FontFamily>
+haylen::text::FontLibrary::getMonospaceFont() -> std::shared_ptr<Font>
+haylen::text::FontLibrary::getRevision() -> std::uint64_t
+haylen::text::FontLibrary::getSystemFonts() -> const std::shared_ptr<SystemFonts> & const
+haylen::text::FontLibrary::getTypesetter() -> const std::shared_ptr<Typesetter> & const
+haylen::text::FontLibrary::kDefaultName field const std::string_view
+haylen::text::FontLibrary::kDefaultName field const std::string_view default "default"
+haylen::text::FontLibrary::kEngineMonospaceName field const std::string_view
+haylen::text::FontLibrary::kEngineMonospaceName field const std::string_view default "engineMonospace"
+haylen::text::FontLibrary::kEngineName field const std::string_view
+haylen::text::FontLibrary::kEngineName field const std::string_view default "engine"
+haylen::text::FontLibrary::kMonospaceName field const std::string_view
+haylen::text::FontLibrary::kMonospaceName field const std::string_view default "monospace"
+haylen::text::FontLibrary::kService field const std::string_view
+haylen::text::FontLibrary::kService field const std::string_view default "haylen.text.FontLibrary"
+haylen::text::FontLibrary::operator=(const FontLibrary &) -> FontLibrary &
+haylen::text::FontLibrary::setBuiltInFonts(BuiltInMaker) -> void
+haylen::text::Gradient class
+haylen::text::Gradient::Gradient(std::span<const Stop>, float) -> void
+haylen::text::Gradient::Gradient(std::span<const Stop>, float) -> void default 2 kDown
+haylen::text::Gradient::Line class
+haylen::text::Gradient::Line::base field float
+haylen::text::Gradient::Line::base field float default 0.5F
+haylen::text::Gradient::Line::slope field math::Vec2
+haylen::text::Gradient::Line::slope field math::Vec2 default { }
+haylen::text::Gradient::Stop alias graphics::Gradient::Stop
+haylen::text::Gradient::fromColors(std::span<const math::Color>, float) -> Gradient static
+haylen::text::Gradient::fromColors(std::span<const math::Color>, float) -> Gradient static default 2 kDown
+haylen::text::Gradient::getAngle() -> float const
+haylen::text::Gradient::getColor(float) -> math::Color const
+haylen::text::Gradient::getLine(const math::Rect2D &) -> Line const
+haylen::text::Gradient::getStops() -> std::span<const Stop> const
+haylen::text::Gradient::kDown field const float
+haylen::text::Gradient::kDown field const float default std :: numbers :: pi_v < float > * 0.5F
+haylen::text::Gradient::kMaxStops field const std::size_t
+haylen::text::Gradient::kMaxStops field const std::size_t default 4
+haylen::text::Gradient::setAngle(float) -> void
+haylen::text::HighlightRules class
+haylen::text::HighlightRules::BuiltIn enum
+haylen::text::HighlightRules::BuiltIn::Json value
+haylen::text::HighlightRules::BuiltIn::Lua value
+haylen::text::HighlightRules::BuiltIn::Shader value
+haylen::text::HighlightRules::Delimiter class
+haylen::text::HighlightRules::Delimiter::prefix field std::string
+haylen::text::HighlightRules::Delimiter::repeats field bool
+haylen::text::HighlightRules::Delimiter::repeats field bool default false
+haylen::text::HighlightRules::Delimiter::suffix field std::string
+haylen::text::HighlightRules::Region class
+haylen::text::HighlightRules::Region::begin field Delimiter
+haylen::text::HighlightRules::Region::contains field std::vector<std::uint32_t>
+haylen::text::HighlightRules::Region::end field Delimiter
+haylen::text::HighlightRules::Region::endsWithLine field bool
+haylen::text::HighlightRules::Region::endsWithLine field bool default false
+haylen::text::HighlightRules::Region::escape field char
+haylen::text::HighlightRules::Region::escape field char default '\0'
+haylen::text::HighlightRules::Region::escapeToken field std::optional<std::uint32_t>
+haylen::text::HighlightRules::Region::followedBy field std::string
+haylen::text::HighlightRules::Region::followedToken field std::uint32_t
+haylen::text::HighlightRules::Region::followedToken field std::uint32_t default 0
+haylen::text::HighlightRules::Region::level field char
+haylen::text::HighlightRules::Region::level field char default '\0'
+haylen::text::HighlightRules::Region::multiline field bool
+haylen::text::HighlightRules::Region::multiline field bool default true
+haylen::text::HighlightRules::Region::name field std::string
+haylen::text::HighlightRules::Region::root field bool
+haylen::text::HighlightRules::Region::root field bool default true
+haylen::text::HighlightRules::Region::token field std::uint32_t
+haylen::text::HighlightRules::Region::token field std::uint32_t default 0
+haylen::text::HighlightRules::findKeyword(std::string_view) -> std::optional<std::uint32_t> const
+haylen::text::HighlightRules::findToken(std::string_view) -> std::optional<std::uint32_t> const
+haylen::text::HighlightRules::fromJson(const core::Json &, std::string_view) -> HighlightRules static
+haylen::text::HighlightRules::getBuiltIn(std::string_view) -> HighlightRules static
+haylen::text::HighlightRules::getCallToken() -> std::optional<std::uint32_t> const
+haylen::text::HighlightRules::getName() -> const std::string & const
+haylen::text::HighlightRules::getNumberToken() -> std::optional<std::uint32_t> const
+haylen::text::HighlightRules::getPunctuationToken(char) -> std::optional<std::uint32_t> const
+haylen::text::HighlightRules::getRegions() -> std::span<const Region> const
+haylen::text::HighlightRules::getTokens() -> std::span<const std::string> const
+haylen::text::HighlightRules::isIdentifierPart(unsigned char) -> bool const
+haylen::text::HighlightRules::isIdentifierStart(unsigned char) -> bool const
+haylen::text::HighlightRules::kMaxDelimiter field const std::size_t
+haylen::text::HighlightRules::kMaxDelimiter field const std::size_t default 16
+haylen::text::HighlightRules::kMaxLevel field const std::size_t
+haylen::text::HighlightRules::kMaxLevel field const std::size_t default 255
+haylen::text::HighlightRules::kMaxRegions field const std::size_t
+haylen::text::HighlightRules::kMaxRegions field const std::size_t default 64
+haylen::text::HighlightRules::kMaxTokens field const std::size_t
+haylen::text::HighlightRules::kMaxTokens field const std::size_t default 256
+haylen::text::HighlightRules::kMaxWords field const std::size_t
+haylen::text::HighlightRules::kMaxWords field const std::size_t default 4096
+haylen::text::HighlightRules::matchOperator(std::string_view) -> std::optional<std::pair<std::size_t, std::uint32_t>> const
+haylen::text::HighlightRules::parse(std::string_view, std::string_view) -> HighlightRules static
+haylen::text::History class
+haylen::text::History::History() -> void
+haylen::text::History::History(const Options &) -> void
+haylen::text::History::Options class
+haylen::text::History::Options::limit field std::size_t
+haylen::text::History::Options::limit field std::size_t default 200
+haylen::text::History::Options::memory field std::size_t
+haylen::text::History::Options::memory field std::size_t default kDefaultMemory
+haylen::text::History::Options::pause field double
+haylen::text::History::Options::pause field double default 0.5
+haylen::text::History::add(const Transaction &, const Document &) -> void
+haylen::text::History::beginComposition() -> void
+haylen::text::History::beginGroup() -> void
+haylen::text::History::breakGroup() -> void
+haylen::text::History::canRedo() -> bool const
+haylen::text::History::canUndo() -> bool const
+haylen::text::History::clear() -> void
+haylen::text::History::completeLast(const Selection &) -> void
+haylen::text::History::endComposition() -> void
+haylen::text::History::endGroup() -> void
+haylen::text::History::getOptions() -> const Options & const
+haylen::text::History::getRedoCount() -> std::size_t const
+haylen::text::History::getRevision() -> std::uint64_t const
+haylen::text::History::getUndoCount() -> std::size_t const
+haylen::text::History::hasRevision(std::uint64_t) -> bool const
+haylen::text::History::isSaved() -> bool const
+haylen::text::History::kDefaultMemory field const std::size_t
+haylen::text::History::kDefaultMemory field const std::size_t default std :: size_t { 8 } * 1024U * 1024U
+haylen::text::History::markSaved() -> void
+haylen::text::History::noteMemory(std::size_t) -> void
+haylen::text::History::redo(const Document &) -> std::optional<Transaction>
+haylen::text::History::setOptions(const Options &) -> void
+haylen::text::History::undo(const Document &) -> std::optional<Transaction>
+haylen::text::KeyframeEffect class
+haylen::text::KeyframeEffect::Key class
+haylen::text::KeyframeEffect::Key::color field math::Color
+haylen::text::KeyframeEffect::Key::color field math::Color default math :: Color :: white ( )
+haylen::text::KeyframeEffect::Key::ease field math::Easing::Type
+haylen::text::KeyframeEffect::Key::ease field math::Easing::Type default math :: Easing :: Type :: Linear
+haylen::text::KeyframeEffect::Key::offset field math::Vec2
+haylen::text::KeyframeEffect::Key::offset field math::Vec2 default { }
+haylen::text::KeyframeEffect::Key::time field float
+haylen::text::KeyframeEffect::Key::time field float default 0.0F
+haylen::text::KeyframeEffect::KeyframeEffect(Options) -> void
+haylen::text::KeyframeEffect::Options class
+haylen::text::KeyframeEffect::Options::keys field std::vector<Key>
+haylen::text::KeyframeEffect::Options::loop field bool
+haylen::text::KeyframeEffect::Options::loop field bool default true
+haylen::text::KeyframeEffect::Options::stagger field float
+haylen::text::KeyframeEffect::Options::stagger field float default 0.0F
+haylen::text::KeyframeEffect::apply(const Effect::Run &, const Effect::Parameters &) -> void const
+haylen::text::KeyframeEffect::getOptions() -> const Options & const
+haylen::text::LanguageSegmenter class
+haylen::text::LanguageSegmenter::LanguageSegmenter() -> void
+haylen::text::LanguageSegmenter::LanguageSegmenter(const LanguageSegmenter &) -> void
+haylen::text::LanguageSegmenter::operator=(const LanguageSegmenter &) -> LanguageSegmenter &
+haylen::text::LanguageSegmenter::segmentCharacters(std::u32string_view, std::vector<bool> &) -> void
+haylen::text::LanguageSegmenter::segmentLines(std::u32string_view, std::string_view, std::span<Segmenter::Break>) -> void
+haylen::text::LanguageSegmenter::segmentScripts(std::u32string_view, std::span<std::uint32_t>) -> void
+haylen::text::LanguageSegmenters class
+haylen::text::LanguageSegmenters::LanguageSegmenters() -> void
+haylen::text::LanguageSegmenters::LanguageSegmenters(const LanguageSegmenters &) -> void
+haylen::text::LanguageSegmenters::add(std::shared_ptr<LanguageSegmenter>, core::Lifetime) -> core::Connection
+haylen::text::LanguageSegmenters::getRevision() -> std::uint64_t const
+haylen::text::LanguageSegmenters::operator=(const LanguageSegmenters &) -> LanguageSegmenters &
+haylen::text::LanguageSegmenters::segmentCharacters(std::u32string_view, std::vector<bool> &) -> void const
+haylen::text::LanguageSegmenters::segmentLines(std::u32string_view, std::string_view, std::span<Segmenter::Break>) -> void const
+haylen::text::LanguageSegmenters::segmentScripts(std::u32string_view, std::span<std::uint32_t>) -> void const
+haylen::text::Layout class
+haylen::text::Layout::Area class
+haylen::text::Layout::Area::firstCharacter field std::size_t
+haylen::text::Layout::Area::firstCharacter field std::size_t default 0
+haylen::text::Layout::Area::index field std::size_t
+haylen::text::Layout::Area::index field std::size_t default 0
+haylen::text::Layout::Area::rect field math::Rect2D
+haylen::text::Layout::Area::rect field math::Rect2D default { }
+haylen::text::Layout::Area::visible field bool
+haylen::text::Layout::Area::visible field bool default true
+haylen::text::Layout::Box class
+haylen::text::Layout::Box::Kind enum
+haylen::text::Layout::Box::Kind::Background value
+haylen::text::Layout::Box::Kind::CellBackground value
+haylen::text::Layout::Box::Kind::CellBorder value
+haylen::text::Layout::Box::Kind::Rule value
+haylen::text::Layout::Box::Kind::Strike value
+haylen::text::Layout::Box::Kind::Underline value
+haylen::text::Layout::Box::color field math::Color
+haylen::text::Layout::Box::color field math::Color default math :: Color :: white ( )
+haylen::text::Layout::Box::firstCharacter field std::size_t
+haylen::text::Layout::Box::firstCharacter field std::size_t default 0
+haylen::text::Layout::Box::kind field Kind
+haylen::text::Layout::Box::kind field Kind default Kind :: Background
+haylen::text::Layout::Box::lastCharacter field std::size_t
+haylen::text::Layout::Box::lastCharacter field std::size_t default 0
+haylen::text::Layout::Box::rect field math::Rect2D
+haylen::text::Layout::Box::rect field math::Rect2D default { }
+haylen::text::Layout::Box::rightToLeft field bool
+haylen::text::Layout::Box::rightToLeft field bool default false
+haylen::text::Layout::Box::visible field bool
+haylen::text::Layout::Box::visible field bool default true
+haylen::text::Layout::Character class
+haylen::text::Layout::Character::begin field std::size_t
+haylen::text::Layout::Character::begin field std::size_t default 0
+haylen::text::Layout::Character::box field math::Rect2D
+haylen::text::Layout::Character::box field math::Rect2D default { }
+haylen::text::Layout::Character::end field std::size_t
+haylen::text::Layout::Character::end field std::size_t default 0
+haylen::text::Layout::Character::pause field float
+haylen::text::Layout::Character::pause field float default 0.0F
+haylen::text::Layout::Character::rightToLeft field bool
+haylen::text::Layout::Character::rightToLeft field bool default false
+haylen::text::Layout::Character::speed field float
+haylen::text::Layout::Character::speed field float default 1.0F
+haylen::text::Layout::Character::style field std::size_t
+haylen::text::Layout::Character::style field std::size_t default 0
+haylen::text::Layout::Glyph class
+haylen::text::Layout::Glyph::baseline field float
+haylen::text::Layout::Glyph::baseline field float default 0.0F
+haylen::text::Layout::Glyph::character field std::size_t
+haylen::text::Layout::Glyph::character field std::size_t default 0
+haylen::text::Layout::Glyph::codePoint field char32_t
+haylen::text::Layout::Glyph::codePoint field char32_t default 0
+haylen::text::Layout::Glyph::color field math::Color
+haylen::text::Layout::Glyph::color field math::Color default math :: Color :: white ( )
+haylen::text::Layout::Glyph::image field graphics::VectorImage
+haylen::text::Layout::Glyph::index field std::uint32_t
+haylen::text::Layout::Glyph::index field std::uint32_t default 0
+haylen::text::Layout::Glyph::look field std::size_t
+haylen::text::Layout::Glyph::look field std::size_t default 0
+haylen::text::Layout::Glyph::page field std::uint32_t
+haylen::text::Layout::Glyph::page field std::uint32_t default 0
+haylen::text::Layout::Glyph::position field math::Vec2
+haylen::text::Layout::Glyph::position field math::Vec2 default { }
+haylen::text::Layout::Glyph::size field math::Vec2
+haylen::text::Layout::Glyph::size field math::Vec2 default { }
+haylen::text::Layout::Glyph::source field math::Rect2D
+haylen::text::Layout::Glyph::source field math::Rect2D default { }
+haylen::text::Layout::Glyph::style field std::size_t
+haylen::text::Layout::Glyph::style field std::size_t default 0
+haylen::text::Layout::Glyph::visible field bool
+haylen::text::Layout::Glyph::visible field bool default true
+haylen::text::Layout::Image class
+haylen::text::Layout::Image::character field std::size_t
+haylen::text::Layout::Image::character field std::size_t default 0
+haylen::text::Layout::Image::color field math::Color
+haylen::text::Layout::Image::color field math::Color default math :: Color :: white ( )
+haylen::text::Layout::Image::rect field math::Rect2D
+haylen::text::Layout::Image::rect field math::Rect2D default { }
+haylen::text::Layout::Image::source field math::Rect2D
+haylen::text::Layout::Image::source field math::Rect2D default { }
+haylen::text::Layout::Image::texture field graphics::Texture
+haylen::text::Layout::Image::visible field bool
+haylen::text::Layout::Image::visible field bool default true
+haylen::text::Layout::Line class
+haylen::text::Layout::Line::baseline field float
+haylen::text::Layout::Line::baseline field float default 0.0F
+haylen::text::Layout::Line::begin field std::size_t
+haylen::text::Layout::Line::begin field std::size_t default 0
+haylen::text::Layout::Line::box field math::Rect2D
+haylen::text::Layout::Line::box field math::Rect2D default { }
+haylen::text::Layout::Line::end field std::size_t
+haylen::text::Layout::Line::end field std::size_t default 0
+haylen::text::Layout::Line::endCharacter field std::size_t
+haylen::text::Layout::Line::endCharacter field std::size_t default 0
+haylen::text::Layout::Line::firstCharacter field std::size_t
+haylen::text::Layout::Line::firstCharacter field std::size_t default 0
+haylen::text::Layout::Line::rightToLeft field bool
+haylen::text::Layout::Line::rightToLeft field bool default false
+haylen::text::Layout::Look class
+haylen::text::Layout::Look::emboldenOffset field float
+haylen::text::Layout::Look::emboldenOffset field float default 0.0F
+haylen::text::Layout::Look::font field Font *
+haylen::text::Layout::Look::font field Font * default nullptr
+haylen::text::Layout::Look::glow field std::optional<RichTextDocument::Glow>
+haylen::text::Layout::Look::glow field std::optional<RichTextDocument::Glow> default { }
+haylen::text::Layout::Look::gradient field std::optional<Gradient>
+haylen::text::Layout::Look::gradient field std::optional<Gradient> default { }
+haylen::text::Layout::Look::outlineColor field math::Color
+haylen::text::Layout::Look::outlineColor field math::Color default math :: Color :: black ( )
+haylen::text::Layout::Look::outlineWidth field float
+haylen::text::Layout::Look::outlineWidth field float default 0.0F
+haylen::text::Layout::Look::shadow field std::optional<RichTextDocument::Shadow>
+haylen::text::Layout::Look::shadow field std::optional<RichTextDocument::Shadow> default { }
+haylen::text::Layout::Look::size field float
+haylen::text::Layout::Look::size field float default 0.0F
+haylen::text::Layout::Look::skew field float
+haylen::text::Layout::Look::skew field float default 0.0F
+haylen::text::Layout::Look::weight field float
+haylen::text::Layout::Look::weight field float default 0.0F
+haylen::text::Layout::boxes field std::vector<Box>
+haylen::text::Layout::characters field std::vector<Character>
+haylen::text::Layout::families field std::vector<std::shared_ptr<FontFamily>>
+haylen::text::Layout::getColor(const Glyph &, std::span<const ColorRun>, math::Color) -> math::Color const
+haylen::text::Layout::getLineBox(const Glyph &) -> math::Rect2D const
+haylen::text::Layout::glyphs field std::vector<Glyph>
+haylen::text::Layout::hints field std::vector<Area>
+haylen::text::Layout::images field std::vector<Image>
+haylen::text::Layout::lineCount field std::size_t
+haylen::text::Layout::lineCount field std::size_t default 0
+haylen::text::Layout::lines field std::vector<Line>
+haylen::text::Layout::links field std::vector<Area>
+haylen::text::Layout::looks field std::vector<Look>
+haylen::text::Layout::minWidth field float
+haylen::text::Layout::minWidth field float default 0.0F
+haylen::text::Layout::size field math::Vec2
+haylen::text::Layout::size field math::Vec2 default { }
+haylen::text::Layout::syncFonts(bool) -> void const
+haylen::text::Layout::waitingForFonts field bool
+haylen::text::Layout::waitingForFonts field bool default false
+haylen::text::Layout::waitingForImages field bool
+haylen::text::Layout::waitingForImages field bool default false
+haylen::text::LineDiff class
+haylen::text::LineDiff::Hunk class
+haylen::text::LineDiff::Hunk::afterCount field std::size_t
+haylen::text::LineDiff::Hunk::afterCount field std::size_t default 0
+haylen::text::LineDiff::Hunk::afterFirst field std::size_t
+haylen::text::LineDiff::Hunk::afterFirst field std::size_t default 0
+haylen::text::LineDiff::Hunk::beforeCount field std::size_t
+haylen::text::LineDiff::Hunk::beforeCount field std::size_t default 0
+haylen::text::LineDiff::Hunk::beforeFirst field std::size_t
+haylen::text::LineDiff::Hunk::beforeFirst field std::size_t default 0
+haylen::text::LineDiff::compare(const Document &) -> std::span<const Hunk>
+haylen::text::LineDiff::kMaxChanges field const std::size_t
+haylen::text::LineDiff::kMaxChanges field const std::size_t default 1000
+haylen::text::LineDiff::setBefore(const Document &) -> void
+haylen::text::LineHeight enum
+haylen::text::LineHeight::Natural value
+haylen::text::LineHeight::Uniform value
+haylen::text::LineHeights class
+haylen::text::LineHeights::LineHeights(float, std::size_t) -> void
+haylen::text::LineHeights::LineHeights(float, std::size_t) -> void default 1 0.0F
+haylen::text::LineHeights::LineHeights(float, std::size_t) -> void default 2 0
+haylen::text::LineHeights::findLine(double) -> std::size_t const
+haylen::text::LineHeights::get(std::size_t) -> float const
+haylen::text::LineHeights::getEstimate() -> float const
+haylen::text::LineHeights::getTop(std::size_t) -> double const
+haylen::text::LineHeights::getTotal() -> double const
+haylen::text::LineHeights::isMeasured(std::size_t) -> bool const
+haylen::text::LineHeights::set(std::size_t, float) -> void
+haylen::text::LineHeights::setEstimate(float) -> void
+haylen::text::LineHeights::size() -> std::size_t const
+haylen::text::LineHeights::splice(std::size_t, std::size_t, std::size_t) -> void
+haylen::text::Outlines class
+haylen::text::Outlines::make(const Layout &, float) -> std::vector<std::vector<math::Vec2>> static
+haylen::text::Outlines::make(const Layout &, float) -> std::vector<std::vector<math::Vec2>> static default 2 0.0F
+haylen::text::RangeSet class
+haylen::text::RangeSet::Range class
+haylen::text::RangeSet::Range::from field std::size_t
+haylen::text::RangeSet::Range::from field std::size_t default 0
+haylen::text::RangeSet::Range::to field std::size_t
+haylen::text::RangeSet::Range::to field std::size_t default 0
+haylen::text::RangeSet::Range::value field std::uint32_t
+haylen::text::RangeSet::Range::value field std::uint32_t default 0
+haylen::text::RangeSet::add(const Range &) -> void
+haylen::text::RangeSet::clear() -> void
+haylen::text::RangeSet::empty() -> bool const
+haylen::text::RangeSet::findOverlapping(std::size_t, std::size_t, std::vector<Range> &) -> void const
+haylen::text::RangeSet::findStarting(std::size_t, std::size_t, std::vector<Range> &) -> void const
+haylen::text::RangeSet::map(const ChangeSet &) -> void
+haylen::text::RangeSet::replace(std::size_t, std::size_t, std::span<const Range>) -> void
+haylen::text::RangeSet::size() -> std::size_t const
+haylen::text::RichText class
+haylen::text::RichText::RichText(std::string, RichTextOptions, std::shared_ptr<RichTextRegistry>) -> void
+haylen::text::RichText::escape(std::string_view) -> std::string static
+haylen::text::RichText::getCharacterCount() -> std::size_t
+haylen::text::RichText::getDocument() -> const RichTextDocument & const
+haylen::text::RichText::getFrame() -> const Layout &
+haylen::text::RichText::getFrameRevision() -> std::uint64_t const
+haylen::text::RichText::getHintAt(math::Vec2) -> std::optional<std::string>
+haylen::text::RichText::getLayout() -> const Layout &
+haylen::text::RichText::getLayout(float) -> const Layout &
+haylen::text::RichText::getLinkAt(math::Vec2) -> std::optional<std::string>
+haylen::text::RichText::getMarkup() -> const std::string & const
+haylen::text::RichText::getOptions() -> const RichTextOptions & const
+haylen::text::RichText::getSize() -> math::Vec2
+haylen::text::RichText::getTime() -> double const
+haylen::text::RichText::getVisibleCharacters() -> std::size_t
+haylen::text::RichText::getVisibleRatio() -> float
+haylen::text::RichText::isAnimating() -> bool
+haylen::text::RichText::isRevealing() -> bool
+haylen::text::RichText::parse(std::string_view) -> RichTextDocument static
+haylen::text::RichText::setMarkup(std::string) -> void
+haylen::text::RichText::setMaxWidth(float) -> void
+haylen::text::RichText::setOptions(RichTextOptions) -> void
+haylen::text::RichText::setScale(float) -> void
+haylen::text::RichText::setVisibleCharacters(std::size_t) -> void
+haylen::text::RichText::setVisibleRatio(float) -> void
+haylen::text::RichText::update(float) -> void
+haylen::text::RichTextDocument class
+haylen::text::RichTextDocument::Cell class
+haylen::text::RichTextDocument::Cell::background field std::optional<math::Color>
+haylen::text::RichTextDocument::Cell::border field std::optional<math::Color>
+haylen::text::RichTextDocument::Cell::padding field float
+haylen::text::RichTextDocument::Cell::padding field float default 4.0F
+haylen::text::RichTextDocument::Cell::paragraphs field std::vector<Paragraph>
+haylen::text::RichTextDocument::DropCap class
+haylen::text::RichTextDocument::DropCap::margin field float
+haylen::text::RichTextDocument::DropCap::margin field float default 0.0F
+haylen::text::RichTextDocument::DropCap::style field std::size_t
+haylen::text::RichTextDocument::DropCap::style field std::size_t default 0
+haylen::text::RichTextDocument::DropCap::text field std::u32string
+haylen::text::RichTextDocument::DropCap::text field std::u32string default { }
+haylen::text::RichTextDocument::Effect class
+haylen::text::RichTextDocument::Effect::column field std::size_t
+haylen::text::RichTextDocument::Effect::column field std::size_t default 0
+haylen::text::RichTextDocument::Effect::line field std::size_t
+haylen::text::RichTextDocument::Effect::line field std::size_t default 0
+haylen::text::RichTextDocument::Effect::name field std::string
+haylen::text::RichTextDocument::Effect::parameters field std::map<std::string, std::string, std::less<>>
+haylen::text::RichTextDocument::Glow class
+haylen::text::RichTextDocument::Glow::color field math::Color
+haylen::text::RichTextDocument::Glow::color field math::Color default math :: Color :: white ( )
+haylen::text::RichTextDocument::Glow::width field float
+haylen::text::RichTextDocument::Glow::width field float default 0.0F
+haylen::text::RichTextDocument::Icon class
+haylen::text::RichTextDocument::Icon::align field VerticalAlign
+haylen::text::RichTextDocument::Icon::align field VerticalAlign default VerticalAlign :: Center
+haylen::text::RichTextDocument::Icon::color field math::Color
+haylen::text::RichTextDocument::Icon::color field math::Color default math :: Color :: white ( )
+haylen::text::RichTextDocument::Icon::height field std::optional<float>
+haylen::text::RichTextDocument::Icon::height field std::optional<float> default { }
+haylen::text::RichTextDocument::Icon::name field std::string
+haylen::text::RichTextDocument::Icon::width field std::optional<float>
+haylen::text::RichTextDocument::Icon::width field std::optional<float> default { }
+haylen::text::RichTextDocument::Image class
+haylen::text::RichTextDocument::Image::align field VerticalAlign
+haylen::text::RichTextDocument::Image::align field VerticalAlign default VerticalAlign :: Center
+haylen::text::RichTextDocument::Image::color field math::Color
+haylen::text::RichTextDocument::Image::color field math::Color default math :: Color :: white ( )
+haylen::text::RichTextDocument::Image::height field std::optional<float>
+haylen::text::RichTextDocument::Image::height field std::optional<float> default { }
+haylen::text::RichTextDocument::Image::path field std::string
+haylen::text::RichTextDocument::Image::region field std::optional<math::Rect2D>
+haylen::text::RichTextDocument::Image::region field std::optional<math::Rect2D> default { }
+haylen::text::RichTextDocument::Image::width field std::optional<float>
+haylen::text::RichTextDocument::Image::width field std::optional<float> default { }
+haylen::text::RichTextDocument::Inline class
+haylen::text::RichTextDocument::Inline::Kind enum
+haylen::text::RichTextDocument::Inline::Kind::Icon value
+haylen::text::RichTextDocument::Inline::Kind::Image value
+haylen::text::RichTextDocument::Inline::Kind::LineBreak value
+haylen::text::RichTextDocument::Inline::Kind::Pause value
+haylen::text::RichTextDocument::Inline::Kind::Text value
+haylen::text::RichTextDocument::Inline::kind field Kind
+haylen::text::RichTextDocument::Inline::kind field Kind default Kind :: Text
+haylen::text::RichTextDocument::Inline::object field std::size_t
+haylen::text::RichTextDocument::Inline::object field std::size_t default 0
+haylen::text::RichTextDocument::Inline::seconds field float
+haylen::text::RichTextDocument::Inline::seconds field float default 0.0F
+haylen::text::RichTextDocument::Inline::style field std::size_t
+haylen::text::RichTextDocument::Inline::style field std::size_t default 0
+haylen::text::RichTextDocument::Inline::text field std::u32string
+haylen::text::RichTextDocument::Inline::text field std::u32string default { }
+haylen::text::RichTextDocument::ListKind enum
+haylen::text::RichTextDocument::ListKind::Bullet value
+haylen::text::RichTextDocument::ListKind::Decimal value
+haylen::text::RichTextDocument::ListKind::LowerAlpha value
+haylen::text::RichTextDocument::ListKind::LowerRoman value
+haylen::text::RichTextDocument::ListKind::UpperAlpha value
+haylen::text::RichTextDocument::ListKind::UpperRoman value
+haylen::text::RichTextDocument::Paragraph class
+haylen::text::RichTextDocument::Paragraph::Kind enum
+haylen::text::RichTextDocument::Paragraph::Kind::Rule value
+haylen::text::RichTextDocument::Paragraph::Kind::Table value
+haylen::text::RichTextDocument::Paragraph::Kind::Text value
+haylen::text::RichTextDocument::Paragraph::align field std::optional<Alignment>
+haylen::text::RichTextDocument::Paragraph::align field std::optional<Alignment> default { }
+haylen::text::RichTextDocument::Paragraph::direction field std::optional<Direction>
+haylen::text::RichTextDocument::Paragraph::dropCap field std::optional<DropCap>
+haylen::text::RichTextDocument::Paragraph::dropCap field std::optional<DropCap> default { }
+haylen::text::RichTextDocument::Paragraph::hang field float
+haylen::text::RichTextDocument::Paragraph::hang field float default 0.0F
+haylen::text::RichTextDocument::Paragraph::indent field float
+haylen::text::RichTextDocument::Paragraph::indent field float default 0.0F
+haylen::text::RichTextDocument::Paragraph::inlines field std::vector<Inline>
+haylen::text::RichTextDocument::Paragraph::inlines field std::vector<Inline> default { }
+haylen::text::RichTextDocument::Paragraph::kind field Kind
+haylen::text::RichTextDocument::Paragraph::kind field Kind default Kind :: Text
+haylen::text::RichTextDocument::Paragraph::marker field std::u32string
+haylen::text::RichTextDocument::Paragraph::marker field std::u32string default { }
+haylen::text::RichTextDocument::Paragraph::markerStyle field std::size_t
+haylen::text::RichTextDocument::Paragraph::markerStyle field std::size_t default 0
+haylen::text::RichTextDocument::Paragraph::ruleColor field std::optional<math::Color>
+haylen::text::RichTextDocument::Paragraph::ruleColor field std::optional<math::Color> default { }
+haylen::text::RichTextDocument::Paragraph::ruleThickness field float
+haylen::text::RichTextDocument::Paragraph::ruleThickness field float default 2.0F
+haylen::text::RichTextDocument::Paragraph::ruleWidth field float
+haylen::text::RichTextDocument::Paragraph::ruleWidth field float default 1.0F
+haylen::text::RichTextDocument::Paragraph::table field std::size_t
+haylen::text::RichTextDocument::Paragraph::table field std::size_t default 0
+haylen::text::RichTextDocument::Shadow class
+haylen::text::RichTextDocument::Shadow::blur field float
+haylen::text::RichTextDocument::Shadow::blur field float default 0.0F
+haylen::text::RichTextDocument::Shadow::color field math::Color
+haylen::text::RichTextDocument::Shadow::color field math::Color default math :: Color :: black ( )
+haylen::text::RichTextDocument::Shadow::offset field math::Vec2
+haylen::text::RichTextDocument::Shadow::offset field math::Vec2 default { }
+haylen::text::RichTextDocument::Style class
+haylen::text::RichTextDocument::Style::alpha field float
+haylen::text::RichTextDocument::Style::alpha field float default 1.0F
+haylen::text::RichTextDocument::Style::background field std::optional<math::Color>
+haylen::text::RichTextDocument::Style::background field std::optional<math::Color> default { }
+haylen::text::RichTextDocument::Style::bold field bool
+haylen::text::RichTextDocument::Style::bold field bool default false
+haylen::text::RichTextDocument::Style::color field std::optional<math::Color>
+haylen::text::RichTextDocument::Style::color field std::optional<math::Color> default { }
+haylen::text::RichTextDocument::Style::effects field std::vector<std::size_t>
+haylen::text::RichTextDocument::Style::effects field std::vector<std::size_t> default { }
+haylen::text::RichTextDocument::Style::font field std::string
+haylen::text::RichTextDocument::Style::font field std::string default { }
+haylen::text::RichTextDocument::Style::glow field std::optional<Glow>
+haylen::text::RichTextDocument::Style::glow field std::optional<Glow> default { }
+haylen::text::RichTextDocument::Style::gradient field std::optional<Gradient>
+haylen::text::RichTextDocument::Style::gradient field std::optional<Gradient> default { }
+haylen::text::RichTextDocument::Style::hint field std::optional<std::size_t>
+haylen::text::RichTextDocument::Style::hint field std::optional<std::size_t> default { }
+haylen::text::RichTextDocument::Style::italic field bool
+haylen::text::RichTextDocument::Style::italic field bool default false
+haylen::text::RichTextDocument::Style::link field std::optional<std::size_t>
+haylen::text::RichTextDocument::Style::link field std::optional<std::size_t> default { }
+haylen::text::RichTextDocument::Style::mono field bool
+haylen::text::RichTextDocument::Style::mono field bool default false
+haylen::text::RichTextDocument::Style::outlineColor field math::Color
+haylen::text::RichTextDocument::Style::outlineColor field math::Color default math :: Color :: black ( )
+haylen::text::RichTextDocument::Style::outlineWidth field float
+haylen::text::RichTextDocument::Style::outlineWidth field float default 0.0F
+haylen::text::RichTextDocument::Style::revealSpeed field float
+haylen::text::RichTextDocument::Style::revealSpeed field float default 1.0F
+haylen::text::RichTextDocument::Style::shadow field std::optional<Shadow>
+haylen::text::RichTextDocument::Style::shadow field std::optional<Shadow> default { }
+haylen::text::RichTextDocument::Style::size field std::optional<float>
+haylen::text::RichTextDocument::Style::size field std::optional<float> default { }
+haylen::text::RichTextDocument::Style::sizeFactor field float
+haylen::text::RichTextDocument::Style::sizeFactor field float default 1.0F
+haylen::text::RichTextDocument::Style::strike field bool
+haylen::text::RichTextDocument::Style::strike field bool default false
+haylen::text::RichTextDocument::Style::underline field bool
+haylen::text::RichTextDocument::Style::underline field bool default false
+haylen::text::RichTextDocument::Table class
+haylen::text::RichTextDocument::Table::cells field std::vector<Cell>
+haylen::text::RichTextDocument::Table::cells field std::vector<Cell> default { }
+haylen::text::RichTextDocument::Table::columns field std::size_t
+haylen::text::RichTextDocument::Table::columns field std::size_t default 1
+haylen::text::RichTextDocument::VerticalAlign enum
+haylen::text::RichTextDocument::VerticalAlign::Baseline value
+haylen::text::RichTextDocument::VerticalAlign::Bottom value
+haylen::text::RichTextDocument::VerticalAlign::Center value
+haylen::text::RichTextDocument::VerticalAlign::Top value
+haylen::text::RichTextDocument::effects field std::vector<Effect>
+haylen::text::RichTextDocument::effects field std::vector<Effect> default { }
+haylen::text::RichTextDocument::hints field std::vector<std::string>
+haylen::text::RichTextDocument::hints field std::vector<std::string> default { }
+haylen::text::RichTextDocument::icons field std::vector<Icon>
+haylen::text::RichTextDocument::icons field std::vector<Icon> default { }
+haylen::text::RichTextDocument::images field std::vector<Image>
+haylen::text::RichTextDocument::images field std::vector<Image> default { }
+haylen::text::RichTextDocument::links field std::vector<std::string>
+haylen::text::RichTextDocument::links field std::vector<std::string> default { }
+haylen::text::RichTextDocument::paragraphs field std::vector<Paragraph>
+haylen::text::RichTextDocument::paragraphs field std::vector<Paragraph> default { }
+haylen::text::RichTextDocument::styles field std::vector<Style>
+haylen::text::RichTextDocument::tables field std::vector<Table>
+haylen::text::RichTextDocument::tables field std::vector<Table> default { }
+haylen::text::RichTextOptions class
+haylen::text::RichTextOptions::align field Alignment
+haylen::text::RichTextOptions::align field Alignment default Alignment :: Start
+haylen::text::RichTextOptions::balance field Balance
+haylen::text::RichTextOptions::balance field Balance default Balance :: LastLine
+haylen::text::RichTextOptions::bold field bool
+haylen::text::RichTextOptions::bold field bool default false
+haylen::text::RichTextOptions::code field bool
+haylen::text::RichTextOptions::code field bool default false
+haylen::text::RichTextOptions::color field math::Color
+haylen::text::RichTextOptions::color field math::Color default math :: Color :: white ( )
+haylen::text::RichTextOptions::direction field Direction
+haylen::text::RichTextOptions::direction field Direction default Direction :: Auto
+haylen::text::RichTextOptions::family field std::shared_ptr<FontFamily>
+haylen::text::RichTextOptions::family field std::shared_ptr<FontFamily> default { }
+haylen::text::RichTextOptions::fonts field std::function<std::shared_ptr<FontFamily> (std::string_view)>
+haylen::text::RichTextOptions::fonts field std::function<std::shared_ptr<FontFamily> (std::string_view)> default { }
+haylen::text::RichTextOptions::images field std::function<graphics::Texture (std::string_view)>
+haylen::text::RichTextOptions::images field std::function<graphics::Texture (std::string_view)> default { }
+haylen::text::RichTextOptions::italic field bool
+haylen::text::RichTextOptions::italic field bool default false
+haylen::text::RichTextOptions::language field std::string
+haylen::text::RichTextOptions::language field std::string default { }
+haylen::text::RichTextOptions::ligatures field bool
+haylen::text::RichTextOptions::ligatures field bool default true
+haylen::text::RichTextOptions::lineHeight field LineHeight
+haylen::text::RichTextOptions::lineHeight field LineHeight default LineHeight :: Natural
+haylen::text::RichTextOptions::lineSpacing field float
+haylen::text::RichTextOptions::lineSpacing field float default 1.2F
+haylen::text::RichTextOptions::maxWidth field float
+haylen::text::RichTextOptions::maxWidth field float default 0.0F
+haylen::text::RichTextOptions::pixelSnap field bool
+haylen::text::RichTextOptions::pixelSnap field bool default false
+haylen::text::RichTextOptions::revealSpeed field float
+haylen::text::RichTextOptions::revealSpeed field float default 0.0F
+haylen::text::RichTextOptions::scale field float
+haylen::text::RichTextOptions::scale field float default 1.0F
+haylen::text::RichTextOptions::size field float
+haylen::text::RichTextOptions::size field float default 32.0F
+haylen::text::RichTextOptions::tableDirection field Direction
+haylen::text::RichTextOptions::tableDirection field Direction default Direction :: Auto
+haylen::text::RichTextOptions::underlineLinks field bool
+haylen::text::RichTextOptions::underlineLinks field bool default true
+haylen::text::RichTextRegistry class
+haylen::text::RichTextRegistry::Icon class
+haylen::text::RichTextRegistry::Icon::size field math::Vec2
+haylen::text::RichTextRegistry::Icon::size field math::Vec2 default { }
+haylen::text::RichTextRegistry::Icon::source field math::Rect2D
+haylen::text::RichTextRegistry::Icon::source field math::Rect2D default { }
+haylen::text::RichTextRegistry::Icon::texture field graphics::Texture
+haylen::text::RichTextRegistry::RichTextRegistry() -> void
+haylen::text::RichTextRegistry::addEffect(std::string, Effect::Function, core::Lifetime) -> core::Connection
+haylen::text::RichTextRegistry::addEffect(std::string, Effect::Function, core::Lifetime) -> core::Connection default 3 { }
+haylen::text::RichTextRegistry::addIcon(std::string, Icon, core::Lifetime) -> core::Connection
+haylen::text::RichTextRegistry::addIcon(std::string, Icon, core::Lifetime) -> core::Connection default 3 { }
+haylen::text::RichTextRegistry::clear() -> void
+haylen::text::RichTextRegistry::findEffect(std::string_view) -> const Effect::Function * const
+haylen::text::RichTextRegistry::findIcon(std::string_view) -> const Icon * const
+haylen::text::RichTextRegistry::getEffectNames() -> std::vector<std::string> const
+haylen::text::RichTextRegistry::getEffectRevision() -> std::uint64_t
+haylen::text::RichTextRegistry::getIconRevision() -> std::uint64_t
+haylen::text::RuleHighlighter class
+haylen::text::RuleHighlighter::RuleHighlighter(const RuleHighlighter &) -> void
+haylen::text::RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules>, Buffer &) -> void
+haylen::text::RuleHighlighter::RuleHighlighter(std::shared_ptr<const HighlightRules>, const Document &) -> void
+haylen::text::RuleHighlighter::edit(const ChangeSet &, const Document &) -> void
+haylen::text::RuleHighlighter::findTokens(std::size_t, std::vector<RangeSet::Range> &) -> void const
+haylen::text::RuleHighlighter::getDocument() -> const Document & const
+haylen::text::RuleHighlighter::getRules() -> const HighlightRules & const
+haylen::text::RuleHighlighter::getTokens() -> const RangeSet & const
+haylen::text::RuleHighlighter::isDone() -> bool const
+haylen::text::RuleHighlighter::isRegionOpen(std::size_t) -> bool const
+haylen::text::RuleHighlighter::operator=(const RuleHighlighter &) -> RuleHighlighter &
+haylen::text::RuleHighlighter::reset(const Document &) -> void
+haylen::text::RuleHighlighter::update(std::chrono::nanoseconds) -> bool
+haylen::text::Search class
+haylen::text::Search::Match class
+haylen::text::Search::Match::from field std::size_t
+haylen::text::Search::Match::from field std::size_t default 0
+haylen::text::Search::Match::to field std::size_t
+haylen::text::Search::Match::to field std::size_t default 0
+haylen::text::Search::Options class
+haylen::text::Search::Options::matchCase field bool
+haylen::text::Search::Options::matchCase field bool default false
+haylen::text::Search::Options::regex field bool
+haylen::text::Search::Options::regex field bool default false
+haylen::text::Search::Options::wholeWord field bool
+haylen::text::Search::Options::wholeWord field bool default false
+haylen::text::Search::expand(const Document &, std::string_view, const Options &, const Match &, std::string_view) -> std::string static
+haylen::text::Search::findAll(const Document &, std::string_view, const Options &, std::vector<Match> &, std::size_t, std::size_t, std::size_t) -> bool static
+haylen::text::Search::findAll(const Document &, std::string_view, const Options &, std::vector<Match> &, std::size_t, std::size_t, std::size_t) -> bool static default 5 0
+haylen::text::Search::findAll(const Document &, std::string_view, const Options &, std::vector<Match> &, std::size_t, std::size_t, std::size_t) -> bool static default 6 std :: numeric_limits < std :: size_t > :: max ( )
+haylen::text::Search::findAll(const Document &, std::string_view, const Options &, std::vector<Match> &, std::size_t, std::size_t, std::size_t) -> bool static default 7 std :: numeric_limits < std :: size_t > :: max ( )
+haylen::text::Search::findNext(const Document &, std::string_view, std::size_t, const Options &, bool) -> std::optional<Match> static
+haylen::text::Search::findNext(const Document &, std::string_view, std::size_t, const Options &, bool) -> std::optional<Match> static default 5 true
+haylen::text::Search::findPrevious(const Document &, std::string_view, std::size_t, const Options &, bool) -> std::optional<Match> static
+haylen::text::Search::findPrevious(const Document &, std::string_view, std::size_t, const Options &, bool) -> std::optional<Match> static default 5 true
+haylen::text::Segmenter class
+haylen::text::Segmenter::Break enum
+haylen::text::Segmenter::Break::Allowed value
+haylen::text::Segmenter::Break::Mandatory value
+haylen::text::Segmenter::Break::Never value
+haylen::text::Segmenter::Break::Overflow value
+haylen::text::Segmenter::Segmenter(const Segmenter &) -> void
+haylen::text::Segmenter::Segmenter(std::shared_ptr<const LanguageSegmenters>) -> void
+haylen::text::Segmenter::Segmenter(std::shared_ptr<const LanguageSegmenters>) -> void default 1 nullptr
+haylen::text::Segmenter::findGraphemeStarts(std::u32string_view, std::vector<bool> &) -> void
+haylen::text::Segmenter::findLineBreaks(std::u32string_view, std::string_view, std::vector<Break> &) -> void
+haylen::text::Segmenter::findScripts(std::u32string_view, std::vector<std::uint32_t> &) -> void
+haylen::text::Segmenter::findUnicodeCharacters(std::u32string_view, std::vector<char> &, std::vector<bool> &) -> void static
+haylen::text::Segmenter::getMirror(char32_t) -> char32_t static
+haylen::text::Segmenter::hasEmojiPresentation(char32_t) -> bool static
+haylen::text::Segmenter::isCommon(char32_t) -> bool static
+haylen::text::Segmenter::isInvisible(char32_t) -> bool static
+haylen::text::Segmenter::isParagraphSeparator(char32_t) -> bool static
+haylen::text::Segmenter::isPunctuation(char32_t) -> bool static
+haylen::text::Segmenter::isSpace(char32_t) -> bool static
+haylen::text::Segmenter::isSymbolOrSeparator(char32_t) -> bool static
+haylen::text::Segmenter::keepCode(std::u32string_view, std::size_t, std::size_t, std::vector<Break> &) -> void static
+haylen::text::Segmenter::operator=(const Segmenter &) -> Segmenter &
+haylen::text::Selection class
+haylen::text::Selection::Range class
+haylen::text::Selection::Range::anchor field std::size_t
+haylen::text::Selection::Range::anchor field std::size_t default 0
+haylen::text::Selection::Range::empty() -> bool const
+haylen::text::Selection::Range::endsRow field bool
+haylen::text::Selection::Range::endsRow field bool default false
+haylen::text::Selection::Range::getFrom() -> std::size_t const
+haylen::text::Selection::Range::getTo() -> std::size_t const
+haylen::text::Selection::Range::goalColumn field std::optional<std::size_t>
+haylen::text::Selection::Range::goalColumn field std::optional<std::size_t> default { }
+haylen::text::Selection::Range::head field std::size_t
+haylen::text::Selection::Range::head field std::size_t default 0
+haylen::text::Selection::Selection() -> void
+haylen::text::Selection::Selection(std::vector<Range>, std::size_t) -> void
+haylen::text::Selection::Selection(std::vector<Range>, std::size_t) -> void default 2 0
+haylen::text::Selection::cursor(std::size_t) -> Selection static
+haylen::text::Selection::findColumn(const Document &, std::size_t, std::size_t, std::size_t) -> std::size_t static
+haylen::text::Selection::findColumn(const Document &, std::size_t, std::size_t, std::size_t) -> std::size_t static default 4 4
+haylen::text::Selection::fits(const Document &) -> bool const
+haylen::text::Selection::getColumn(const Document &, std::size_t, std::size_t) -> std::size_t static
+haylen::text::Selection::getColumn(const Document &, std::size_t, std::size_t) -> std::size_t static default 3 4
+haylen::text::Selection::getMain() -> const Range & const
+haylen::text::Selection::getMainIndex() -> std::size_t const
+haylen::text::Selection::getRanges() -> const std::vector<Range> & const
+haylen::text::Selection::map(const ChangeSet &) -> Selection const
+haylen::text::Selection::rectangle(const Document &, std::size_t, std::size_t, std::size_t, std::size_t, std::size_t) -> Selection static
+haylen::text::Selection::rectangle(const Document &, std::size_t, std::size_t, std::size_t, std::size_t, std::size_t) -> Selection static default 6 4
+haylen::text::Selection::size() -> std::size_t const
+haylen::text::Shaper class
+haylen::text::Shaper::Glyph class
+haylen::text::Shaper::Glyph::advance field float
+haylen::text::Shaper::Glyph::advance field float default 0.0F
+haylen::text::Shaper::Glyph::cluster field std::size_t
+haylen::text::Shaper::Glyph::cluster field std::size_t default 0
+haylen::text::Shaper::Glyph::index field std::uint32_t
+haylen::text::Shaper::Glyph::index field std::uint32_t default 0
+haylen::text::Shaper::Glyph::offset field math::Vec2
+haylen::text::Shaper::Glyph::offset field math::Vec2 default { }
+haylen::text::Shaper::Shaper() -> void
+haylen::text::Shaper::Shaper(const Shaper &) -> void
+haylen::text::Shaper::Source class
+haylen::text::Shaper::Source::face field unsigned int
+haylen::text::Shaper::Source::face field unsigned int default 0
+haylen::text::Shaper::Source::file field std::span<const std::uint8_t>
+haylen::text::Shaper::Source::glyphCount field unsigned int
+haylen::text::Shaper::Source::glyphCount field unsigned int default 0
+haylen::text::Shaper::Source::id field std::uint64_t
+haylen::text::Shaper::Source::id field std::uint64_t default 0
+haylen::text::Shaper::Source::unitsPerEm field unsigned int
+haylen::text::Shaper::Source::unitsPerEm field unsigned int default 0
+haylen::text::Shaper::operator=(const Shaper &) -> Shaper &
+haylen::text::Shaper::releaseFont(std::uint64_t) -> void
+haylen::text::Shaper::shape(const Source &, const Font::Run &, std::vector<Glyph> &) -> bool
+haylen::text::Shaper::shape(const Source &, const Font::Run &, std::vector<Glyph> &) -> bool required
+haylen::text::Shapers class
+haylen::text::Shapers::Shapers() -> void
+haylen::text::Shapers::Shapers(const Shapers &) -> void
+haylen::text::Shapers::add(std::shared_ptr<Shaper>, core::Lifetime) -> core::Connection
+haylen::text::Shapers::addFont() -> std::uint64_t
+haylen::text::Shapers::getRevision() -> std::uint64_t const
+haylen::text::Shapers::operator=(const Shapers &) -> Shapers &
+haylen::text::Shapers::releaseFont(std::uint64_t) -> void const
+haylen::text::Shapers::shape(const Shaper::Source &, const Font::Run &, std::vector<Shaper::Glyph> &) -> bool const
+haylen::text::Style class
+haylen::text::Style::align field Alignment
+haylen::text::Style::align field Alignment default Alignment :: Start
+haylen::text::Style::anchor field math::Vec2
+haylen::text::Style::anchor field math::Vec2 default { }
+haylen::text::Style::balance field Balance
+haylen::text::Style::balance field Balance default Balance :: LastLine
+haylen::text::Style::bold field bool
+haylen::text::Style::bold field bool default false
+haylen::text::Style::code field bool
+haylen::text::Style::code field bool default false
+haylen::text::Style::color field math::Color
+haylen::text::Style::color field math::Color default math :: Color :: white ( )
+haylen::text::Style::direction field Direction
+haylen::text::Style::direction field Direction default Direction :: Auto
+haylen::text::Style::gradient field std::optional<Gradient>
+haylen::text::Style::gradient field std::optional<Gradient> default { }
+haylen::text::Style::italic field bool
+haylen::text::Style::italic field bool default false
+haylen::text::Style::language field std::string
+haylen::text::Style::language field std::string default { }
+haylen::text::Style::ligatures field bool
+haylen::text::Style::ligatures field bool default true
+haylen::text::Style::lineHeight field LineHeight
+haylen::text::Style::lineHeight field LineHeight default LineHeight :: Natural
+haylen::text::Style::lineSpacing field float
+haylen::text::Style::lineSpacing field float default 1.2F
+haylen::text::Style::maxHeight field float
+haylen::text::Style::maxHeight field float default 0.0F
+haylen::text::Style::maxWidth field float
+haylen::text::Style::maxWidth field float default 0.0F
+haylen::text::Style::minScale field float
+haylen::text::Style::minScale field float default 1.0F
+haylen::text::Style::outlineColor field math::Color
+haylen::text::Style::outlineColor field math::Color default math :: Color :: black ( )
+haylen::text::Style::outlineWidth field float
+haylen::text::Style::outlineWidth field float default 0.0F
+haylen::text::Style::pixelSnap field bool
+haylen::text::Style::pixelSnap field bool default false
+haylen::text::Style::rotation field float
+haylen::text::Style::rotation field float default 0.0F
+haylen::text::Style::scale field math::Vec2
+haylen::text::Style::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::text::Style::shadowBlur field float
+haylen::text::Style::shadowBlur field float default 0.0F
+haylen::text::Style::shadowColor field math::Color
+haylen::text::Style::shadowColor field math::Color default math :: Color :: transparent ( )
+haylen::text::Style::shadowOffset field math::Vec2
+haylen::text::Style::shadowOffset field math::Vec2 default { }
+haylen::text::Style::size field float
+haylen::text::Style::size field float default 32.0F
+haylen::text::Style::strike field bool
+haylen::text::Style::strike field bool default false
+haylen::text::Style::underline field bool
+haylen::text::Style::underline field bool default false
+haylen::text::Style::wrap field bool
+haylen::text::Style::wrap field bool default true
+haylen::text::SystemFonts class
+haylen::text::SystemFonts::Face class
+haylen::text::SystemFonts::Face::font field std::shared_ptr<Font>
+haylen::text::SystemFonts::Face::name field std::string
+haylen::text::SystemFonts::add(Face) -> void
+haylen::text::SystemFonts::askAgain(std::span<const char32_t>) -> void
+haylen::text::SystemFonts::finish(std::span<const char32_t>) -> void
+haylen::text::SystemFonts::getFaces() -> std::span<const Face> const
+haylen::text::SystemFonts::getKnownNames() -> std::vector<std::string> const
+haylen::text::SystemFonts::getRevision() -> std::uint64_t const
+haylen::text::SystemFonts::isWaiting() -> bool const
+haylen::text::SystemFonts::refuse(std::string) -> void
+haylen::text::SystemFonts::request(char32_t) -> bool
+haylen::text::SystemFonts::takeRequests(std::vector<char32_t> &) -> void
+haylen::text::TextPlugin class
+haylen::text::TextPlugin class extends core::Plugin
+haylen::text::TextPlugin::FontName alias std::pair<std::string_view, std::shared_ptr<FontFamily>>
+haylen::text::TextPlugin::TextPlugin() -> void
+haylen::text::TextPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::text::TextPlugin::define(core::PluginDefinition &) -> void
+haylen::text::TextPlugin::endFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::text::TextPlugin::getDrawnFonts() -> std::vector<FontName> &
+haylen::text::TextPlugin::getDrawnText(std::string_view, const RichTextOptions &, std::span<const FontName>, double) -> RichText &
+haylen::text::TextPlugin::getRegistry() -> const std::shared_ptr<RichTextRegistry> & const
+haylen::text::TextPlugin::kService field const std::string_view
+haylen::text::TextPlugin::kService field const std::string_view default "haylen.text.Text"
+haylen::text::TextPlugin::makeFontLookup(std::span<const FontName>) -> std::function<std::shared_ptr<FontFamily> (std::string_view)>
+haylen::text::TextPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::text::TextPlugin::start(core::Engine &) -> void
+haylen::text::TextPlugin::stop(core::Engine &) -> void
+haylen::text::Transaction class
+haylen::text::Transaction::Kind enum
+haylen::text::Transaction::Kind::Backspacing value
+haylen::text::Transaction::Kind::Command value
+haylen::text::Transaction::Kind::Deleting value
+haylen::text::Transaction::Kind::Format value
+haylen::text::Transaction::Kind::Pasting value
+haylen::text::Transaction::Kind::Typing value
+haylen::text::Transaction::changes field ChangeSet
+haylen::text::Transaction::kind field Kind
+haylen::text::Transaction::kind field Kind default Kind :: Command
+haylen::text::Transaction::selectionAfter field Selection
+haylen::text::Transaction::selectionBefore field Selection
+haylen::text::Transaction::time field double
+haylen::text::Transaction::time field double default 0.0
+haylen::text::TrueTypeFont class
+haylen::text::TrueTypeFont class extends Font
+haylen::text::TrueTypeFont::Options class
+haylen::text::TrueTypeFont::Options::atlasSize field int
+haylen::text::TrueTypeFont::Options::atlasSize field int default 512
+haylen::text::TrueTypeFont::Options::bakeSize field float
+haylen::text::TrueTypeFont::Options::bakeSize field float default 48.0F
+haylen::text::TrueTypeFont::Options::face field int
+haylen::text::TrueTypeFont::Options::face field int default 0
+haylen::text::TrueTypeFont::Options::spread field int
+haylen::text::TrueTypeFont::Options::spread field int default 8
+haylen::text::TrueTypeFont::TrueTypeFont(graphics::Device &, FontFormat::Decoded, const Options &, std::shared_ptr<Typesetter>) -> void
+haylen::text::TrueTypeFont::TrueTypeFont(graphics::Device &, FontFormat::Decoded, const Options &, std::shared_ptr<Typesetter>) -> void default 3 kDefaultOptions
+haylen::text::TrueTypeFont::TrueTypeFont(graphics::Device &, FontFormat::Decoded, const Options &, std::shared_ptr<Typesetter>) -> void default 4 nullptr
+haylen::text::TrueTypeFont::TrueTypeFont(graphics::Device &, std::vector<std::uint8_t>, const Options &) -> void
+haylen::text::TrueTypeFont::TrueTypeFont(graphics::Device &, std::vector<std::uint8_t>, const Options &) -> void default 3 kDefaultOptions
+haylen::text::TrueTypeFont::finish(const Layout &) -> void
+haylen::text::TrueTypeFont::getGlyph(std::uint32_t) -> const Glyph &
+haylen::text::TrueTypeFont::getOutlines(std::uint32_t, float) -> std::vector<std::vector<math::Vec2>>
+haylen::text::TrueTypeFont::getPage(std::size_t) -> const graphics::Texture & const
+haylen::text::TrueTypeFont::getPageCount() -> std::size_t const
+haylen::text::TrueTypeFont::hasColorGlyph(char32_t) -> bool
+haylen::text::TrueTypeFont::hasGlyph(char32_t) -> bool
+haylen::text::TrueTypeFont::isDistanceField() -> bool const
+haylen::text::TrueTypeFont::place(const Layout::Glyph &) -> Place
+haylen::text::TrueTypeFont::replace(FontFormat::Decoded) -> void
+haylen::text::TrueTypeFont::shape(const Run &, std::vector<ShapedGlyph> &) -> void
+haylen::text::TrueTypeFont::sync() -> void
+haylen::text::Typesetter class
+haylen::text::Typesetter::getGlyphFields() -> const std::weak_ptr<GlyphFields> & const
+haylen::text::Typesetter::getRevision() -> std::uint64_t const
+haylen::text::Typesetter::getSegmenters() -> LanguageSegmenters &
+haylen::text::Typesetter::getShapers() -> Shapers &
+haylen::text::Typesetter::setGlyphFields(std::weak_ptr<GlyphFields>) -> void
+haylen::text::Typesetter::shareSegmenters(const std::shared_ptr<Typesetter> &) -> std::shared_ptr<const LanguageSegmenters> static

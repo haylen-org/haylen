@@ -1,0 +1,135 @@
+haylen BackgroundTask
+haylen BackgroundTask member task.active
+haylen BackgroundTask member task.active type boolean
+haylen BackgroundTask member task.name
+haylen BackgroundTask member task.name type string
+haylen BackgroundTask member task.seconds
+haylen BackgroundTask member task.seconds type number
+haylen BackgroundTask member task:finish(options)
+haylen BackgroundTask member task:finish(options) type method
+haylen Cancellation
+haylen Cancellation member cancellation.cancelled
+haylen Cancellation member cancellation.cancelled type boolean
+haylen Cancellation member cancellation:cancel()
+haylen Cancellation member cancellation:cancel() type method
+haylen Task
+haylen Task member task.active
+haylen Task member task.active type boolean
+haylen Task member task.promise
+haylen Task member task.promise type promise
+haylen Task member task:cancel()
+haylen Task member task:cancel() type method
+haylen function haylen.appCovered
+haylen function haylen.appState
+haylen function haylen.appState state 'active'
+haylen function haylen.appState state 'background'
+haylen function haylen.appState state 'inactive'
+haylen function haylen.appVariant
+haylen function haylen.autoload
+haylen function haylen.autoload argument 1 name
+haylen function haylen.autoload argument 1 name required
+haylen function haylen.autoload argument 2 module
+haylen function haylen.autoload argument 2 module required
+haylen function haylen.backgroundTasks
+haylen function haylen.canQuit
+haylen function haylen.class
+haylen function haylen.class argument 1 name
+haylen function haylen.class argument 1 name required
+haylen function haylen.class argument 2 parent
+haylen function haylen.class argument 2 parent required
+haylen function haylen.class argument 3 ...
+haylen function haylen.class argument 3 ... required
+haylen function haylen.class member Class(...)
+haylen function haylen.class member Class.mixins
+haylen function haylen.class member Class.name
+haylen function haylen.class member Class.new(...)
+haylen function haylen.class member Class.super
+haylen function haylen.class member Class:include(mixin)
+haylen function haylen.class member object:is(Class)
+haylen function haylen.class member tostring(Class)
+haylen function haylen.class member tostring(object)
+haylen function haylen.delta
+haylen function haylen.drawing
+haylen function haylen.elapsed
+haylen function haylen.fixedStep
+haylen function haylen.frameComplete
+haylen function haylen.frameIndex
+haylen function haylen.halted
+haylen function haylen.interpolation
+haylen function haylen.launch
+haylen function haylen.launch argument 1 path
+haylen function haylen.launch argument 1 path required
+haylen function haylen.launch argument 2 options
+haylen function haylen.launch option address
+haylen function haylen.launch option address type string
+haylen function haylen.launch option developmentServer
+haylen function haylen.launch option developmentServer type string
+haylen function haylen.launch option nativeAccess
+haylen function haylen.launch option nativeAccess default true
+haylen function haylen.launch option nativeAccess type boolean
+haylen function haylen.launch option returnHold
+haylen function haylen.launch option returnHold type table
+haylen function haylen.launch option returnOverlay
+haylen function haylen.launch option returnOverlay type table
+haylen function haylen.launchArguments
+haylen function haylen.launchReason
+haylen function haylen.launched
+haylen function haylen.lifecycle
+haylen function haylen.networkState
+haylen function haylen.newCancellation
+haylen function haylen.owedSteps
+haylen function haylen.packageInfoAsync
+haylen function haylen.packageInfoAsync argument 1 path
+haylen function haylen.packageInfoAsync argument 1 path required
+haylen function haylen.packageInfoAsync argument 2 options
+haylen function haylen.packageInfoAsync field build
+haylen function haylen.packageInfoAsync field build type integer
+haylen function haylen.packageInfoAsync field identifier
+haylen function haylen.packageInfoAsync field identifier type string
+haylen function haylen.packageInfoAsync field logo
+haylen function haylen.packageInfoAsync field logo type nil
+haylen function haylen.packageInfoAsync field logo type string
+haylen function haylen.packageInfoAsync field logoBytes
+haylen function haylen.packageInfoAsync field logoBytes type nil
+haylen function haylen.packageInfoAsync field logoBytes type string
+haylen function haylen.packageInfoAsync field name
+haylen function haylen.packageInfoAsync field name type string
+haylen function haylen.packageInfoAsync field version
+haylen function haylen.packageInfoAsync field version type string
+haylen function haylen.packageInfoAsync option cancel
+haylen function haylen.packageInfoAsync option cancel type Cancellation
+haylen function haylen.packageInfoAsync option owner
+haylen function haylen.packageInfoAsync option owner type table
+haylen function haylen.packageInfoAsync option owner type userdata
+haylen function haylen.paused
+haylen function haylen.quit
+haylen function haylen.quit argument 1 options
+haylen function haylen.quit option status
+haylen function haylen.quit option status default 0
+haylen function haylen.quit option status type integer
+haylen function haylen.recover
+haylen function haylen.recoverable
+haylen function haylen.reportError
+haylen function haylen.reportError argument 1 message
+haylen function haylen.reportError argument 1 message required
+haylen function haylen.requestRestart
+haylen function haylen.setLifecycle
+haylen function haylen.setLifecycle argument 1 options
+haylen function haylen.setLifecycle key halt
+haylen function haylen.setLifecycle key muteOnFocusLoss
+haylen function haylen.setPaused
+haylen function haylen.setPaused argument 1 paused
+haylen function haylen.setPaused argument 1 paused required
+haylen function haylen.setRecoverable
+haylen function haylen.setRecoverable argument 1 recoverable
+haylen function haylen.setRecoverable argument 1 recoverable required
+haylen function haylen.setTimeScale
+haylen function haylen.setTimeScale argument 1 scale
+haylen function haylen.setTimeScale argument 1 scale required
+haylen function haylen.spawn
+haylen function haylen.spawn argument 1 fn
+haylen function haylen.spawn argument 1 fn required
+haylen function haylen.spawn argument 2 options
+haylen function haylen.timeScale
+haylen function haylen.unscaledDelta
+haylen module

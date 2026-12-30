@@ -1,0 +1,319 @@
+haylen.events Network
+haylen.events Network event networkOffline
+haylen.events Network event networkOnline
+haylen.events Network event webSocketConnected
+haylen.events Network event webSocketConnected gives {url, protocol}
+haylen.events Network event webSocketDisconnected
+haylen.events Network event webSocketDisconnected gives {url, code, reason}
+haylen.events Network event webSocketReconnecting
+haylen.events Network event webSocketReconnecting gives attempt
+haylen.events Network event webSocketReconnecting gives delay
+haylen.events Network event webSocketReconnecting gives {url, attempt, delay}
+haylen.events function events.emit
+haylen.events function events.emit argument 1 name
+haylen.events function events.emit argument 1 name required
+haylen.events function events.emit argument 2 ...
+haylen.events function events.emit argument 2 ... required
+haylen.events function events.emitTo
+haylen.events function events.emitTo argument 1 channel
+haylen.events function events.emitTo argument 1 channel required
+haylen.events function events.emitTo argument 2 name
+haylen.events function events.emitTo argument 2 name required
+haylen.events function events.emitTo argument 3 ...
+haylen.events function events.emitTo argument 3 ... required
+haylen.events function events.on
+haylen.events function events.on argument 1 name
+haylen.events function events.on argument 1 name required
+haylen.events function events.on argument 2 fn
+haylen.events function events.on argument 2 fn required
+haylen.events function events.on argument 3 options
+haylen.events function events.on option channel
+haylen.events function events.on option channel default ''
+haylen.events function events.on option channel type string
+haylen.events function events.on option filter
+haylen.events function events.on option filter type function
+haylen.events function events.on option once
+haylen.events function events.on option once default false
+haylen.events function events.on option once type boolean
+haylen.events function events.on option owner
+haylen.events function events.on option owner type table
+haylen.events function events.on option owner type userdata
+haylen.events function events.on option priority
+haylen.events function events.on option priority default 0
+haylen.events function events.on option priority type integer
+haylen.events function events.post
+haylen.events function events.post argument 1 name
+haylen.events function events.post argument 1 name required
+haylen.events function events.post argument 2 ...
+haylen.events function events.post argument 2 ... required
+haylen.events function events.postTo
+haylen.events function events.postTo argument 1 channel
+haylen.events function events.postTo argument 1 channel required
+haylen.events function events.postTo argument 2 name
+haylen.events function events.postTo argument 2 name required
+haylen.events function events.postTo argument 3 ...
+haylen.events function events.postTo argument 3 ... required
+haylen.events function events.topics
+haylen.events function events.topics field emissions
+haylen.events function events.topics field emissions type integer
+haylen.events function events.topics field listeners
+haylen.events function events.topics field listeners type integer
+haylen.events function events.topics field name
+haylen.events function events.topics field name type string
+haylen.events function events.topics field stale
+haylen.events function events.topics field stale type integer
+haylen.events module
+haylen.events module event accessibilitySettingsChanged
+haylen.events module event accessibilitySettingsChanged gives {textScale, reducedMotion, highContrast, reducedTransparency, screenReader, forcedColors, doubleClickInterval, doubleTapInterval, longPressDuration}
+haylen.events module event ambientChanged
+haylen.events module event ambientChanged gives window.ambient()
+haylen.events module event ambientChanged gives {active, lowBit, burnInProtection}
+haylen.events module event appActive
+haylen.events module event appBackground
+haylen.events module event appErrorRaised
+haylen.events module event appErrorRaised gives callback
+haylen.events module event appErrorRaised gives onError
+haylen.events module event appErrorRaised gives {code, phase, message, file, line, traceback, frames}
+haylen.events module event appInactive
+haylen.events module event appLowMemory
+haylen.events module event appLowMemory gives 'critical'
+haylen.events module event appLowMemory gives 'warning'
+haylen.events module event appLowMemory gives {level}
+haylen.events module event appQuitRequested
+haylen.events module event appRecovered
+haylen.events module event appRecovered gives appErrorRaised
+haylen.events module event appStarted
+haylen.events module event appStopping
+haylen.events module event assetChanged
+haylen.events module event assetChanged gives {type, path}
+haylen.events module event assetLoaded
+haylen.events module event assetLoaded gives {type, path}
+haylen.events module event assetReloaded
+haylen.events module event assetReloaded gives {type, path}
+haylen.events module event assetUnloaded
+haylen.events module event assetUnloaded gives {type, path}
+haylen.events module event audioBuffering
+haylen.events module event audioBuffering gives {voice, buffering}
+haylen.events module event audioFocusChanged
+haylen.events module event audioFocusChanged gives false
+haylen.events module event audioFocusChanged gives focused
+haylen.events module event audioInterrupted
+haylen.events module event audioPlaybackFailed
+haylen.events module event audioPlaybackFailed gives {voice, message}
+haylen.events module event audioResumed
+haylen.events module event audioRouteChanged
+haylen.events module event audioServicesReset
+haylen.events module event audioSessionChanged
+haylen.events module event audioSessionChanged gives {active, category, record, voice, mixWithOthers, yield}
+haylen.events module event audioUnlocked
+haylen.events module event autoloadStarted
+haylen.events module event autoloadStarted gives {name}
+haylen.events module event autoloadStopped
+haylen.events module event autoloadStopped gives {name}
+haylen.events module event backRequested
+haylen.events module event backgroundTaskEnded
+haylen.events module event backgroundTaskEnded gives 'expired'
+haylen.events module event backgroundTaskEnded gives 'failed'
+haylen.events module event backgroundTaskEnded gives 'finished'
+haylen.events module event backgroundTaskEnded gives BackgroundTask
+haylen.events module event backgroundTaskEnded gives reason
+haylen.events module event backgroundTaskEnded gives {task, name, reason}
+haylen.events module event backgroundTaskStarted
+haylen.events module event backgroundTaskStarted gives BackgroundTask
+haylen.events module event backgroundTaskStarted gives {task, name, seconds}
+haylen.events module event batteryChanged
+haylen.events module event batteryChanged gives level
+haylen.events module event batteryChanged gives {level, charging, state}
+haylen.events module event breadcrumbAdded
+haylen.events module event breadcrumbAdded gives time
+haylen.events module event breadcrumbAdded gives {message, data, time}
+haylen.events module event contentRecovered
+haylen.events module event contentRecovered gives manifest
+haylen.events module event contentRecovered gives {manifest, reason}
+haylen.events module event contentUpdateAvailable
+haylen.events module event contentUpdateAvailable gives {generation, downloadBytes}
+haylen.events module event contentUpdateFailed
+haylen.events module event contentUpdateFailed gives {code, message}
+haylen.events module event contentUpdateReady
+haylen.events module event contentUpdateReady gives {generation}
+haylen.events module event displayChanged
+haylen.events module event displayChanged gives {display, name}
+haylen.events module event displayConnected
+haylen.events module event displayConnected gives {display, name}
+haylen.events module event displayDisconnected
+haylen.events module event displayDisconnected gives {display, name}
+haylen.events module event fileOpened
+haylen.events module event fileOpened gives {path, name}
+haylen.events module event filesDragged
+haylen.events module event filesDragged gives {x, y, over}
+haylen.events module event filesDropped
+haylen.events module event filesDropped gives files
+haylen.events module event filesDropped gives {files, x, y}
+haylen.events module event filesDropped gives {path, name}
+haylen.events module event gamepadConnected
+haylen.events module event gamepadConnected gives gamepad
+haylen.events module event gamepadConnected gives haylen.input
+haylen.events module event gamepadConnected gives {gamepad, name}
+haylen.events module event gamepadDisconnected
+haylen.events module event gamepadDisconnected gives gamepad
+haylen.events module event gamepadDisconnected gives haylen.input
+haylen.events module event gamepadDisconnected gives {gamepad, name}
+haylen.events module event graphicsRestored
+haylen.events module event graphicsRestored gives {textures, renderTargets, buffers}
+haylen.events module event guiMounted
+haylen.events module event guiMounted gives {gui}
+haylen.events module event guiUnmounted
+haylen.events module event guiUnmounted gives {gui}
+haylen.events module event keyboardHidden
+haylen.events module event keyboardShown
+haylen.events module event keyboardShown gives viewport.safeRect()
+haylen.events module event keyboardShown gives {x, y, width, height}
+haylen.events module event languageChanged
+haylen.events module event languageChanged gives previous
+haylen.events module event languageChanged gives {language, previous}
+haylen.events module event linkOpened
+haylen.events module event linkOpened gives {url}
+haylen.events module event memoryReclaim
+haylen.events module event memoryReclaim gives {}
+haylen.events module event moduleReloaded
+haylen.events module event moduleReloaded gives {module, path}
+haylen.events module event objectCreated
+haylen.events module event objectCreated gives 'Texture'
+haylen.events module event objectCreated gives 'haylen.Sprite2D'
+haylen.events module event objectCreated gives type
+haylen.events module event objectCreated gives {type, count}
+haylen.events module event objectDestroyed
+haylen.events module event objectDestroyed gives 'Texture'
+haylen.events module event objectDestroyed gives 'haylen.Sprite2D'
+haylen.events module event objectDestroyed gives type
+haylen.events module event objectDestroyed gives {type, count}
+haylen.events module event originShifted
+haylen.events module event originShifted gives DVec3
+haylen.events module event originShifted gives key
+haylen.events module event originShifted gives offset
+haylen.events module event originShifted gives origin
+haylen.events module event originShifted gives restored
+haylen.events module event originShifted gives tree
+haylen.events module event originShifted gives world
+haylen.events module event originShifted gives {tree, world, origin, offset, restored}
+haylen.events module event outputClosed
+haylen.events module event outputClosed gives {output, display, ending, reason}
+haylen.events module event outputHidden
+haylen.events module event outputHidden gives {output}
+haylen.events module event outputInput
+haylen.events module event outputInput gives {output, type, x, y}
+haylen.events module event outputResized
+haylen.events module event outputResized gives {output, display, width, height, pixelDensity}
+haylen.events module event outputShown
+haylen.events module event outputShown gives {output, display, width, height, pixelDensity}
+haylen.events module event packageChanged
+haylen.events module event packageChanged gives content/ui/theme.json
+haylen.events module event packageChanged gives {paths}
+haylen.events module event paused
+haylen.events module event pluginStarted
+haylen.events module event pluginStarted gives {id}
+haylen.events module event pluginStopped
+haylen.events module event pluginStopped gives {id}
+haylen.events module event powerSavingChanged
+haylen.events module event powerSavingChanged gives {enabled}
+haylen.events module event resimulationChanged
+haylen.events module event resimulationChanged gives {resimulating}
+haylen.events module event saveSlotWritten
+haylen.events module event saveSlotWritten gives {slot, version}
+haylen.events module event sceneCovered
+haylen.events module event sceneCovered gives {scene}
+haylen.events module event sceneEnterTransitionFinished
+haylen.events module event sceneEnterTransitionFinished gives {scene}
+haylen.events module event sceneEntered
+haylen.events module event sceneEntered gives {scene}
+haylen.events module event sceneExitTransitionStarted
+haylen.events module event sceneExitTransitionStarted gives {scene}
+haylen.events module event sceneExited
+haylen.events module event sceneExited gives {scene}
+haylen.events module event sceneLoadFailed
+haylen.events module event sceneLoadFailed gives error
+haylen.events module event sceneLoadFailed gives {scene, error}
+haylen.events module event sceneLoaded
+haylen.events module event sceneLoaded gives {scene}
+haylen.events module event sceneLoading
+haylen.events module event sceneLoading gives {scene}
+haylen.events module event sceneUncovered
+haylen.events module event sceneUncovered gives {scene}
+haylen.events module event sceneUnloaded
+haylen.events module event sceneUnloaded gives {scene}
+haylen.events module event systemLanguagesChanged
+haylen.events module event systemLanguagesChanged gives {languages}
+haylen.events module event systemThemeChanged
+haylen.events module event systemThemeChanged gives 'dark'
+haylen.events module event systemThemeChanged gives 'light'
+haylen.events module event systemThemeChanged gives {theme}
+haylen.events module event thermalStateChanged
+haylen.events module event thermalStateChanged gives 'critical'
+haylen.events module event thermalStateChanged gives 'fair'
+haylen.events module event thermalStateChanged gives 'nominal'
+haylen.events module event thermalStateChanged gives 'serious'
+haylen.events module event thermalStateChanged gives 'unknown'
+haylen.events module event thermalStateChanged gives {state}
+haylen.events module event timeZoneChanged
+haylen.events module event timeZoneChanged gives {timeZone}
+haylen.events module event transitionInFinished
+haylen.events module event transitionInFinished gives to
+haylen.events module event transitionInFinished gives {from, to}
+haylen.events module event transitionInStarted
+haylen.events module event transitionInStarted gives to
+haylen.events module event transitionInStarted gives {from, to}
+haylen.events module event transitionOutFinished
+haylen.events module event transitionOutFinished gives {from, to}
+haylen.events module event transitionOutStarted
+haylen.events module event transitionOutStarted gives {from, to}
+haylen.events module event unpaused
+haylen.events module event userDeviceLost
+haylen.events module event userDeviceLost gives gamepad
+haylen.events module event userDeviceLost gives id
+haylen.events module event userDeviceLost gives user
+haylen.events module event userDeviceLost gives {user, gamepad}
+haylen.events module event userDeviceRegained
+haylen.events module event userDeviceRegained gives gamepad
+haylen.events module event userDeviceRegained gives id
+haylen.events module event userDeviceRegained gives user
+haylen.events module event userDeviceRegained gives {user, gamepad}
+haylen.events module event windowAttached
+haylen.events module event windowCutoutsChanged
+haylen.events module event windowCutoutsChanged gives {cutouts}
+haylen.events module event windowCutoutsChanged gives {x, y, width, height}
+haylen.events module event windowDetached
+haylen.events module event windowDisplayChanged
+haylen.events module event windowDisplayChanged gives {display}
+haylen.events module event windowFocusGained
+haylen.events module event windowFocusLost
+haylen.events module event windowFoldChanged
+haylen.events module event windowFoldChanged gives 'book'
+haylen.events module event windowFoldChanged gives 'flat'
+haylen.events module event windowFoldChanged gives 'tabletop'
+haylen.events module event windowFoldChanged gives axis
+haylen.events module event windowFoldChanged gives fold
+haylen.events module event windowFoldChanged gives height
+haylen.events module event windowFoldChanged gives occluding
+haylen.events module event windowFoldChanged gives posture
+haylen.events module event windowFoldChanged gives segments
+haylen.events module event windowFoldChanged gives separating
+haylen.events module event windowFoldChanged gives state
+haylen.events module event windowFoldChanged gives width
+haylen.events module event windowFoldChanged gives x
+haylen.events module event windowFoldChanged gives y
+haylen.events module event windowFoldChanged gives {posture, segments, fold}
+haylen.events module event windowFoldChanged gives {x, y, width, height}
+haylen.events module event windowFullscreenChanged
+haylen.events module event windowFullscreenChanged gives {fullscreen}
+haylen.events module event windowMoved
+haylen.events module event windowMoved gives window.frame()
+haylen.events module event windowMoved gives {x, y}
+haylen.events module event windowOrientationChanged
+haylen.events module event windowOrientationChanged gives 'landscape'
+haylen.events module event windowOrientationChanged gives 'portrait'
+haylen.events module event windowOrientationChanged gives {orientation}
+haylen.events module event windowResized
+haylen.events module event windowResized gives {width, height}
+haylen.events module event windowSafeAreaChanged
+haylen.events module event windowSafeAreaChanged gives viewport.safeRect()
+haylen.events module event windowSafeAreaChanged gives {x, y, width, height}

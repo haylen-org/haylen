@@ -1,0 +1,75 @@
+haylen::ui::Interpolation class
+haylen::ui::Interpolation::Part alias ResolvedStyle::Part
+haylen::ui::Interpolation::align(Part &, Part &, Transition::Property) -> void static
+haylen::ui::Interpolation::fromOklab(const std::array<float, 4> &) -> math::Color static
+haylen::ui::Interpolation::gather(const Part &, const Part &, Transition::Property, std::vector<float> &) -> void static
+haylen::ui::Interpolation::gatherStyleProperty(const StyleProperty::Resolved &, bool, std::vector<float> &) -> void static
+haylen::ui::Interpolation::kContinuousExponent field const float
+haylen::ui::Interpolation::kContinuousExponent field const float default 5.0F
+haylen::ui::Interpolation::lerpColor(math::Color, math::Color, float) -> math::Color static
+haylen::ui::Interpolation::scatter(std::span<const float>, const Part &, const Part &, bool, Transition::Property, Part &) -> void static
+haylen::ui::Interpolation::scatterStyleProperty(std::span<const float>, bool, StyleProperty::Resolved &) -> void static
+haylen::ui::Interpolation::toExponent(const graphics2d::Box2D::Corner &) -> float static
+haylen::ui::Interpolation::toOklab(math::Color) -> std::array<float, 4> static
+haylen::ui::MotionStyle class
+haylen::ui::MotionStyle::PropertyTransition alias std::pair<std::string, Transition>
+haylen::ui::MotionStyle::apply(const MotionStyle &) -> void
+haylen::ui::MotionStyle::find(Transition::Property) -> const std::optional<Transition> & const
+haylen::ui::MotionStyle::findStyleProperty(std::string_view) -> const Transition * const
+haylen::ui::MotionStyle::isEmpty() -> bool const
+haylen::ui::MotionStyle::setStyleProperty(std::string_view, const Transition &) -> void
+haylen::ui::MotionStyle::styleProperties field std::vector<PropertyTransition>
+haylen::ui::MotionStyle::transition field std::optional<Transition>
+haylen::ui::MotionStyle::transitions field std::array<std::optional<Transition>, Transition::kPropertyCount>
+haylen::ui::MotionStyle::transitions field std::array<std::optional<Transition>, Transition::kPropertyCount> default { }
+haylen::ui::Transition class
+haylen::ui::Transition::Category enum
+haylen::ui::Transition::Category::Decorative value
+haylen::ui::Transition::Category::Essential value
+haylen::ui::Transition::Property enum
+haylen::ui::Transition::Property::Background value
+haylen::ui::Transition::Property::Border value
+haylen::ui::Transition::Property::Color value
+haylen::ui::Transition::Property::Height value
+haylen::ui::Transition::Property::Margin value
+haylen::ui::Transition::Property::Opacity value
+haylen::ui::Transition::Property::Outline value
+haylen::ui::Transition::Property::Padding value
+haylen::ui::Transition::Property::Radius value
+haylen::ui::Transition::Property::Shadows value
+haylen::ui::Transition::Property::Tint value
+haylen::ui::Transition::Property::Transform value
+haylen::ui::Transition::Property::Width value
+haylen::ui::Transition::Timing enum
+haylen::ui::Transition::Timing::Curve value
+haylen::ui::Transition::Timing::Spring value
+haylen::ui::Transition::category field Category
+haylen::ui::Transition::category field Category default Category :: Decorative
+haylen::ui::Transition::curve(float, Theme::Bezier) -> Transition static
+haylen::ui::Transition::delay field float
+haylen::ui::Transition::delay field float default 0.0F
+haylen::ui::Transition::delayToken field std::optional<Theme::Duration>
+haylen::ui::Transition::delayToken field std::optional<Theme::Duration> default { }
+haylen::ui::Transition::duration field float
+haylen::ui::Transition::duration field float default 0.0F
+haylen::ui::Transition::durationToken field std::optional<Theme::Duration>
+haylen::ui::Transition::durationToken field std::optional<Theme::Duration> default { }
+haylen::ui::Transition::ease field Theme::Bezier
+haylen::ui::Transition::ease field Theme::Bezier default { }
+haylen::ui::Transition::easeToken field std::optional<Theme::Easing>
+haylen::ui::Transition::easeToken field std::optional<Theme::Easing> default { }
+haylen::ui::Transition::isGeometry(Property) -> bool static
+haylen::ui::Transition::isInstant() -> bool const
+haylen::ui::Transition::kPropertyCount field const std::size_t
+haylen::ui::Transition::kPropertyCount field const std::size_t default static_cast < std :: size_t > ( Property :: Height ) + 1
+haylen::ui::Transition::kReducedDuration field const float
+haylen::ui::Transition::kReducedDuration field const float default 0.15F
+haylen::ui::Transition::reduced(Property) -> Transition const
+haylen::ui::Transition::resolveTokens(const Theme &) -> void
+haylen::ui::Transition::spring field Theme::SpringValues
+haylen::ui::Transition::spring field Theme::SpringValues default { }
+haylen::ui::Transition::springOf(Theme::SpringValues) -> Transition static
+haylen::ui::Transition::springToken field std::optional<Theme::Spring>
+haylen::ui::Transition::springToken field std::optional<Theme::Spring> default { }
+haylen::ui::Transition::timing field Timing
+haylen::ui::Transition::timing field Timing default Timing :: Curve

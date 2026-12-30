@@ -1,0 +1,225 @@
+haylen.window function window.addCursor
+haylen.window function window.addCursor argument 1 name
+haylen.window function window.addCursor argument 1 name required
+haylen.window function window.addCursor argument 2 options
+haylen.window function window.addFrameRate
+haylen.window function window.addFrameRate argument 1 framesPerSecond
+haylen.window function window.addFrameRate argument 1 framesPerSecond required
+haylen.window function window.addFrameRate argument 2 options
+haylen.window function window.addFullscreen
+haylen.window function window.addFullscreen argument 1 enabled
+haylen.window function window.addFullscreen argument 1 enabled required
+haylen.window function window.addFullscreen argument 2 options
+haylen.window function window.addKeepScreenOn
+haylen.window function window.addKeepScreenOn argument 1 options
+haylen.window function window.addMouseMode
+haylen.window function window.addMouseMode argument 1 mode
+haylen.window function window.addMouseMode argument 1 mode required
+haylen.window function window.addMouseMode argument 2 options
+haylen.window function window.addNavigationBar
+haylen.window function window.addNavigationBar argument 1 visible
+haylen.window function window.addNavigationBar argument 1 visible required
+haylen.window function window.addNavigationBar argument 2 options
+haylen.window function window.addOrientationLock
+haylen.window function window.addOrientationLock argument 1 orientation
+haylen.window function window.addOrientationLock argument 1 orientation required
+haylen.window function window.addOrientationLock argument 2 options
+haylen.window function window.addStatusBar
+haylen.window function window.addStatusBar argument 1 value
+haylen.window function window.addStatusBar argument 1 value required
+haylen.window function window.addStatusBar argument 2 options
+haylen.window function window.alwaysOnTop
+haylen.window function window.ambient
+haylen.window function window.attached
+haylen.window function window.backLeavesApp
+haylen.window function window.canBeTransparent
+haylen.window function window.colorSpace
+haylen.window function window.cursor
+haylen.window function window.decorated
+haylen.window function window.dynamicRange
+haylen.window function window.focusable
+haylen.window function window.fold
+haylen.window function window.fold field axis
+haylen.window function window.fold field axis type string
+haylen.window function window.fold field bounds
+haylen.window function window.fold field bounds type Rect2D
+haylen.window function window.fold field occluding
+haylen.window function window.fold field occluding type boolean
+haylen.window function window.fold field separating
+haylen.window function window.fold field separating type boolean
+haylen.window function window.fold field state
+haylen.window function window.fold field state type string
+haylen.window function window.foldSimulation
+haylen.window function window.frame
+haylen.window function window.frameRate
+haylen.window function window.framebufferSize
+haylen.window function window.fullscreen
+haylen.window function window.hasEdgeBack
+haylen.window function window.hasKeyRepeats
+haylen.window function window.hasPointerDevice
+haylen.window function window.keepScreenOn
+haylen.window function window.lockOrientationAsync
+haylen.window function window.lockOrientationAsync argument 1 orientation
+haylen.window function window.lockOrientationAsync argument 1 orientation required
+haylen.window function window.lockOrientationAsync argument 2 options
+haylen.window function window.lockOrientationAsync option cancel
+haylen.window function window.lockOrientationAsync option cancel type Cancellation
+haylen.window function window.lockOrientationAsync option owner
+haylen.window function window.lockOrientationAsync option owner type table
+haylen.window function window.lockOrientationAsync option owner type userdata
+haylen.window function window.maxPixelDensity
+haylen.window function window.mouseMode
+haylen.window function window.mousePassthrough
+haylen.window function window.mouseRaw
+haylen.window function window.navigationBarVisible
+haylen.window function window.orientation
+haylen.window function window.pixelDensity
+haylen.window function window.place
+haylen.window function window.place argument 1 position
+haylen.window function window.place argument 1 position required
+haylen.window function window.place field anchor
+haylen.window function window.place field anchor default 'center'
+haylen.window function window.place field area
+haylen.window function window.place field area default 'work'
+haylen.window function window.place field display
+haylen.window function window.place field display default 'primary'
+haylen.window function window.place field fill
+haylen.window function window.place field fill default 'none'
+haylen.window function window.place field offset
+haylen.window function window.place field offset default {0, 0}
+haylen.window function window.posture
+haylen.window function window.redraw
+haylen.window function window.requestRedraw
+haylen.window function window.requestRedraw argument 1 options
+haylen.window function window.requestRedraw option after
+haylen.window function window.requestRedraw option after default 0
+haylen.window function window.requestRedraw option after type number
+haylen.window function window.requestRedraw option owner
+haylen.window function window.requestRedraw option owner type table
+haylen.window function window.requestRedraw option owner type userdata
+haylen.window function window.resizable
+haylen.window function window.round
+haylen.window function window.segments
+haylen.window function window.setAlwaysOnTop
+haylen.window function window.setAlwaysOnTop argument 1 enabled
+haylen.window function window.setAlwaysOnTop argument 1 enabled required
+haylen.window function window.setBackLeavesApp
+haylen.window function window.setBackLeavesApp argument 1 enabled
+haylen.window function window.setBackLeavesApp argument 1 enabled required
+haylen.window function window.setCursor
+haylen.window function window.setCursor argument 1 name
+haylen.window function window.setCursor argument 1 name required
+haylen.window function window.setDecorated
+haylen.window function window.setDecorated argument 1 enabled
+haylen.window function window.setDecorated argument 1 enabled required
+haylen.window function window.setFocusable
+haylen.window function window.setFocusable argument 1 enabled
+haylen.window function window.setFocusable argument 1 enabled required
+haylen.window function window.setFoldSimulation
+haylen.window function window.setFoldSimulation argument 1 value
+haylen.window function window.setFoldSimulation argument 1 value required
+haylen.window function window.setFoldSimulation key axis
+haylen.window function window.setFoldSimulation key axis default 'vertical'
+haylen.window function window.setFoldSimulation key hinge
+haylen.window function window.setFoldSimulation key hinge default 0
+haylen.window function window.setFoldSimulation key state
+haylen.window function window.setFoldSimulation key state default 'flat'
+haylen.window function window.setFrame
+haylen.window function window.setFrame argument 1 frame
+haylen.window function window.setFrame argument 1 frame required
+haylen.window function window.setFrameRate
+haylen.window function window.setFrameRate argument 1 framesPerSecond
+haylen.window function window.setFrameRate argument 1 framesPerSecond required
+haylen.window function window.setFullscreenAsync
+haylen.window function window.setFullscreenAsync argument 1 enabled
+haylen.window function window.setFullscreenAsync argument 1 enabled required
+haylen.window function window.setFullscreenAsync argument 2 options
+haylen.window function window.setFullscreenAsync option cancel
+haylen.window function window.setFullscreenAsync option display
+haylen.window function window.setFullscreenAsync option mode
+haylen.window function window.setFullscreenAsync option owner
+haylen.window function window.setKeepScreenOnAsync
+haylen.window function window.setKeepScreenOnAsync argument 1 enabled
+haylen.window function window.setKeepScreenOnAsync argument 1 enabled required
+haylen.window function window.setKeepScreenOnAsync argument 2 options
+haylen.window function window.setKeepScreenOnAsync option cancel
+haylen.window function window.setKeepScreenOnAsync option cancel type Cancellation
+haylen.window function window.setKeepScreenOnAsync option owner
+haylen.window function window.setKeepScreenOnAsync option owner type table
+haylen.window function window.setKeepScreenOnAsync option owner type userdata
+haylen.window function window.setKeyboardVisible
+haylen.window function window.setKeyboardVisible argument 1 visible
+haylen.window function window.setKeyboardVisible argument 1 visible required
+haylen.window function window.setMaxPixelDensity
+haylen.window function window.setMaxPixelDensity argument 1 cap
+haylen.window function window.setMaxPixelDensity argument 1 cap required
+haylen.window function window.setMouseModeAsync
+haylen.window function window.setMouseModeAsync argument 1 mode
+haylen.window function window.setMouseModeAsync argument 1 mode required
+haylen.window function window.setMouseModeAsync argument 2 options
+haylen.window function window.setMouseModeAsync option cancel
+haylen.window function window.setMouseModeAsync option cancel type Cancellation
+haylen.window function window.setMouseModeAsync option owner
+haylen.window function window.setMouseModeAsync option owner type table
+haylen.window function window.setMouseModeAsync option owner type userdata
+haylen.window function window.setMouseModeAsync option raw
+haylen.window function window.setMouseModeAsync option raw default false
+haylen.window function window.setMouseModeAsync option raw type boolean
+haylen.window function window.setMousePassthrough
+haylen.window function window.setMousePassthrough argument 1 value
+haylen.window function window.setMousePassthrough argument 1 value required
+haylen.window function window.setMousePassthrough argument 2 options
+haylen.window function window.setNavigationBarVisible
+haylen.window function window.setNavigationBarVisible argument 1 visible
+haylen.window function window.setNavigationBarVisible argument 1 visible required
+haylen.window function window.setRedraw
+haylen.window function window.setRedraw argument 1 value
+haylen.window function window.setRedraw argument 1 value required
+haylen.window function window.setResizable
+haylen.window function window.setResizable argument 1 enabled
+haylen.window function window.setResizable argument 1 enabled required
+haylen.window function window.setShowInTaskbar
+haylen.window function window.setShowInTaskbar argument 1 enabled
+haylen.window function window.setShowInTaskbar argument 1 enabled required
+haylen.window function window.setStatusBar
+haylen.window function window.setStatusBar argument 1 value
+haylen.window function window.setStatusBar argument 1 value required
+haylen.window function window.setStatusBarColor
+haylen.window function window.setStatusBarColor argument 1 color
+haylen.window function window.setStatusBarColor argument 1 color required
+haylen.window function window.setSystemGestures
+haylen.window function window.setSystemGestures argument 1 value
+haylen.window function window.setSystemGestures argument 1 value required
+haylen.window function window.setTitle
+haylen.window function window.setTitle argument 1 title
+haylen.window function window.setTitle argument 1 title required
+haylen.window function window.setTransparent
+haylen.window function window.setTransparent argument 1 enabled
+haylen.window function window.setTransparent argument 1 enabled required
+haylen.window function window.setVsync
+haylen.window function window.setVsync argument 1 enabled
+haylen.window function window.setVsync argument 1 enabled required
+haylen.window function window.showInTaskbar
+haylen.window function window.startDrag
+haylen.window function window.statusBar
+haylen.window function window.statusBarColor
+haylen.window function window.systemGestures
+haylen.window function window.transparent
+haylen.window function window.vsync
+haylen.window module
+haylen.window module event ambientChanged
+haylen.window module event windowAttached
+haylen.window module event windowCutoutsChanged
+haylen.window module event windowDetached
+haylen.window module event windowDisplayChanged
+haylen.window module event windowFocusGained
+haylen.window module event windowFocusLost
+haylen.window module event windowFoldChanged
+haylen.window module event windowFullscreenChanged
+haylen.window module event windowMoved
+haylen.window module event windowOrientationChanged
+haylen.window module event windowResized
+haylen.window module event windowSafeAreaChanged
+haylen.window module option owner
+haylen.window module option owner type table
+haylen.window module option owner type userdata

@@ -1,0 +1,1005 @@
+haylen::input::ActionMap class
+haylen::input::ActionMap class extends std::enable_shared_from_this<ActionMap>
+haylen::input::ActionMap::Action class
+haylen::input::ActionMap::Action::Type enum
+haylen::input::ActionMap::Action::Type::Axis value
+haylen::input::ActionMap::Action::Type::Button value
+haylen::input::ActionMap::Action::Type::Vector value
+haylen::input::ActionMap::Action::bindings field std::vector<Binding>
+haylen::input::ActionMap::Action::bindings field std::vector<Binding> default { }
+haylen::input::ActionMap::Action::buffer field float
+haylen::input::ActionMap::Action::buffer field float default 0.0F
+haylen::input::ActionMap::Action::context field std::string
+haylen::input::ActionMap::Action::context field std::string default { }
+haylen::input::ActionMap::Action::down field std::vector<Binding>
+haylen::input::ActionMap::Action::down field std::vector<Binding> default { }
+haylen::input::ActionMap::Action::fromJson(const core::Json &) -> Action static
+haylen::input::ActionMap::Action::getLists() -> std::array<const std::vector<Binding> *, 7> const
+haylen::input::ActionMap::Action::kListKeys field const std::array<std::string_view, 7>
+haylen::input::ActionMap::Action::left field std::vector<Binding>
+haylen::input::ActionMap::Action::left field std::vector<Binding> default { }
+haylen::input::ActionMap::Action::name field std::string
+haylen::input::ActionMap::Action::negative field std::vector<Binding>
+haylen::input::ActionMap::Action::negative field std::vector<Binding> default { }
+haylen::input::ActionMap::Action::operator==(const Action &) -> bool const
+haylen::input::ActionMap::Action::positive field std::vector<Binding>
+haylen::input::ActionMap::Action::positive field std::vector<Binding> default { }
+haylen::input::ActionMap::Action::right field std::vector<Binding>
+haylen::input::ActionMap::Action::right field std::vector<Binding> default { }
+haylen::input::ActionMap::Action::toJson() -> core::Json const
+haylen::input::ActionMap::Action::trigger field Trigger
+haylen::input::ActionMap::Action::trigger field Trigger default { }
+haylen::input::ActionMap::Action::type field Type
+haylen::input::ActionMap::Action::type field Type default Type :: Button
+haylen::input::ActionMap::Action::up field std::vector<Binding>
+haylen::input::ActionMap::Action::up field std::vector<Binding> default { }
+haylen::input::ActionMap::Binding class
+haylen::input::ActionMap::Binding::Prefix enum
+haylen::input::ActionMap::Binding::Prefix::Axis value
+haylen::input::ActionMap::Binding::Prefix::Button value
+haylen::input::ActionMap::Binding::Prefix::Key value
+haylen::input::ActionMap::Binding::Prefix::Mouse value
+haylen::input::ActionMap::Binding::Prefix::Rotary value
+haylen::input::ActionMap::Binding::Prefix::Stick value
+haylen::input::ActionMap::Binding::Prefix::Tilt value
+haylen::input::ActionMap::Binding::Prefix::Virtual value
+haylen::input::ActionMap::Binding::Prefix::VirtualStick value
+haylen::input::ActionMap::Binding::Source enum
+haylen::input::ActionMap::Binding::Source::Control value
+haylen::input::ActionMap::Binding::Source::GamepadAxis value
+haylen::input::ActionMap::Binding::Source::GamepadButton value
+haylen::input::ActionMap::Binding::Source::GamepadStick value
+haylen::input::ActionMap::Binding::Source::Key value
+haylen::input::ActionMap::Binding::Source::MouseButton value
+haylen::input::ActionMap::Binding::Source::Rotary value
+haylen::input::ActionMap::Binding::Source::Tilt value
+haylen::input::ActionMap::Binding::Source::TiltStick value
+haylen::input::ActionMap::Binding::Source::VirtualButton value
+haylen::input::ActionMap::Binding::Source::VirtualStick value
+haylen::input::ActionMap::Binding::Stick enum
+haylen::input::ActionMap::Binding::Stick::Left value
+haylen::input::ActionMap::Binding::Stick::Right value
+haylen::input::ActionMap::Binding::Stick::Tilt value
+haylen::input::ActionMap::Binding::Turn enum
+haylen::input::ActionMap::Binding::Turn::Clockwise value
+haylen::input::ActionMap::Binding::Turn::CounterClockwise value
+haylen::input::ActionMap::Binding::angularDeadZone field float
+haylen::input::ActionMap::Binding::angularDeadZone field float default 0.0F
+haylen::input::ActionMap::Binding::curve field float
+haylen::input::ActionMap::Binding::curve field float default 1.0F
+haylen::input::ActionMap::Binding::deadZone field float
+haylen::input::ActionMap::Binding::deadZone field float default 0.0F
+haylen::input::ActionMap::Binding::directed field bool
+haylen::input::ActionMap::Binding::directed field bool default false
+haylen::input::ActionMap::Binding::direction field float
+haylen::input::ActionMap::Binding::direction field float default 1.0F
+haylen::input::ActionMap::Binding::gamepadAxis field GamepadAxis
+haylen::input::ActionMap::Binding::gamepadAxis field GamepadAxis default GamepadAxis :: LeftX
+haylen::input::ActionMap::Binding::gamepadButton field GamepadButton
+haylen::input::ActionMap::Binding::gamepadButton field GamepadButton default GamepadButton :: South
+haylen::input::ActionMap::Binding::gamepadStick field GamepadStick
+haylen::input::ActionMap::Binding::gamepadStick field GamepadStick default GamepadStick :: Left
+haylen::input::ActionMap::Binding::hasModifiers() -> bool const
+haylen::input::ActionMap::Binding::invertX field bool
+haylen::input::ActionMap::Binding::invertX field bool default false
+haylen::input::ActionMap::Binding::invertY field bool
+haylen::input::ActionMap::Binding::invertY field bool default false
+haylen::input::ActionMap::Binding::isStick() -> bool const
+haylen::input::ActionMap::Binding::key field Key
+haylen::input::ActionMap::Binding::key field Key default Key :: Unknown
+haylen::input::ActionMap::Binding::modify(float) -> float const
+haylen::input::ActionMap::Binding::modify(math::Vec2) -> math::Vec2 const
+haylen::input::ActionMap::Binding::mouseButton field MouseButton
+haylen::input::ActionMap::Binding::mouseButton field MouseButton default MouseButton :: Left
+haylen::input::ActionMap::Binding::name field std::string
+haylen::input::ActionMap::Binding::name field std::string default { }
+haylen::input::ActionMap::Binding::operator==(const Binding &) -> bool const
+haylen::input::ActionMap::Binding::outerDeadZone field float
+haylen::input::ActionMap::Binding::outerDeadZone field float default 0.0F
+haylen::input::ActionMap::Binding::parse(std::string_view) -> std::optional<Binding> static
+haylen::input::ActionMap::Binding::require(std::string_view) -> Binding static
+haylen::input::ActionMap::Binding::scale field float
+haylen::input::ActionMap::Binding::scale field float default 1.0F
+haylen::input::ActionMap::Binding::source field Source
+haylen::input::ActionMap::Binding::source field Source default Source :: Key
+haylen::input::ActionMap::Binding::tiltY field bool
+haylen::input::ActionMap::Binding::tiltY field bool default false
+haylen::input::ActionMap::Binding::toString() -> std::string const
+haylen::input::ActionMap::Capture class
+haylen::input::ActionMap::Capture::axes field std::bitset<Controls::kGamepadAxisCount>
+haylen::input::ActionMap::Capture::axes field std::bitset<Controls::kGamepadAxisCount> default { }
+haylen::input::ActionMap::Capture::buttons field std::bitset<Controls::kGamepadButtonCount>
+haylen::input::ActionMap::Capture::buttons field std::bitset<Controls::kGamepadButtonCount> default { }
+haylen::input::ActionMap::Capture::gamepads field std::bitset<Input::kMaxGamepads>
+haylen::input::ActionMap::Capture::gamepads field std::bitset<Input::kMaxGamepads> default { }
+haylen::input::ActionMap::Capture::keyboard field bool
+haylen::input::ActionMap::Capture::keyboard field bool default false
+haylen::input::ActionMap::Capture::keys field std::bitset<Controls::kKeyCount>
+haylen::input::ActionMap::Capture::keys field std::bitset<Controls::kKeyCount> default { }
+haylen::input::ActionMap::Context class
+haylen::input::ActionMap::Context::enabled field bool
+haylen::input::ActionMap::Context::enabled field bool default true
+haylen::input::ActionMap::Context::name field std::string
+haylen::input::ActionMap::Context::operator==(const Context &) -> bool const
+haylen::input::ActionMap::Context::priority field int
+haylen::input::ActionMap::Context::priority field int default 0
+haylen::input::ActionMap::Devices class
+haylen::input::ActionMap::Devices::Gamepads enum
+haylen::input::ActionMap::Devices::Gamepads::Every value
+haylen::input::ActionMap::Devices::Gamepads::None value
+haylen::input::ActionMap::Devices::Gamepads::One value
+haylen::input::ActionMap::Devices::gamepad field std::size_t
+haylen::input::ActionMap::Devices::gamepad field std::size_t default 0
+haylen::input::ActionMap::Devices::gamepads field Gamepads
+haylen::input::ActionMap::Devices::gamepads field Gamepads default Gamepads :: Every
+haylen::input::ActionMap::Devices::keyboard field bool
+haylen::input::ActionMap::Devices::keyboard field bool default true
+haylen::input::ActionMap::Devices::mouse field bool
+haylen::input::ActionMap::Devices::mouse field bool default true
+haylen::input::ActionMap::Devices::operator==(const Devices &) -> bool const
+haylen::input::ActionMap::Devices::virtualControls field bool
+haylen::input::ActionMap::Devices::virtualControls field bool default true
+haylen::input::ActionMap::Devices::virtualPrefix field std::string
+haylen::input::ActionMap::Devices::virtualPrefix field std::string default { }
+haylen::input::ActionMap::Directions class
+haylen::input::ActionMap::Directions::back field std::string
+haylen::input::ActionMap::Directions::forward field std::string
+haylen::input::ActionMap::Directions::operator==(const Directions &) -> bool const
+haylen::input::ActionMap::Edge class
+haylen::input::ActionMap::Edge::action field std::string
+haylen::input::ActionMap::Edge::event field ActionEvent
+haylen::input::ActionMap::Edge::event field ActionEvent default ActionEvent :: Pressed
+haylen::input::ActionMap::Edge::value field float
+haylen::input::ActionMap::Edge::value field float default 0.0F
+haylen::input::ActionMap::Edge::vector field math::Vec2
+haylen::input::ActionMap::Edge::vector field math::Vec2 default { }
+haylen::input::ActionMap::Listener alias std::function<void (const Edge &)>
+haylen::input::ActionMap::Reading class
+haylen::input::ActionMap::Reading::action field std::string_view
+haylen::input::ActionMap::Reading::down field bool
+haylen::input::ActionMap::Reading::down field bool default false
+haylen::input::ActionMap::Reading::pressed field bool
+haylen::input::ActionMap::Reading::pressed field bool default false
+haylen::input::ActionMap::Reading::released field bool
+haylen::input::ActionMap::Reading::released field bool default false
+haylen::input::ActionMap::Reading::stepDown field bool
+haylen::input::ActionMap::Reading::stepDown field bool default false
+haylen::input::ActionMap::Reading::stepPressed field bool
+haylen::input::ActionMap::Reading::stepPressed field bool default false
+haylen::input::ActionMap::Reading::stepReleased field bool
+haylen::input::ActionMap::Reading::stepReleased field bool default false
+haylen::input::ActionMap::Reading::value field float
+haylen::input::ActionMap::Reading::value field float default 0.0F
+haylen::input::ActionMap::Reading::vector field math::Vec2
+haylen::input::ActionMap::Reading::vector field math::Vec2 default { }
+haylen::input::ActionMap::Trigger class
+haylen::input::ActionMap::Trigger::Type enum
+haylen::input::ActionMap::Trigger::Type::Chord value
+haylen::input::ActionMap::Trigger::Type::DoubleTap value
+haylen::input::ActionMap::Trigger::Type::Hold value
+haylen::input::ActionMap::Trigger::Type::Press value
+haylen::input::ActionMap::Trigger::Type::Release value
+haylen::input::ActionMap::Trigger::Type::Sequence value
+haylen::input::ActionMap::Trigger::Type::Tap value
+haylen::input::ActionMap::Trigger::actions field std::vector<std::string>
+haylen::input::ActionMap::Trigger::actions field std::vector<std::string> default { }
+haylen::input::ActionMap::Trigger::fromJson(const core::Json &) -> Trigger static
+haylen::input::ActionMap::Trigger::kMaxSequence field const std::size_t
+haylen::input::ActionMap::Trigger::kMaxSequence field const std::size_t default 16
+haylen::input::ActionMap::Trigger::name field std::string
+haylen::input::ActionMap::Trigger::name field std::string default { }
+haylen::input::ActionMap::Trigger::operator==(const Trigger &) -> bool const
+haylen::input::ActionMap::Trigger::priority field int
+haylen::input::ActionMap::Trigger::priority field int default 0
+haylen::input::ActionMap::Trigger::seconds field float
+haylen::input::ActionMap::Trigger::seconds field float default 0.0F
+haylen::input::ActionMap::Trigger::toJson() -> core::Json const
+haylen::input::ActionMap::Trigger::type field Type
+haylen::input::ActionMap::Trigger::type field Type default Type :: Press
+haylen::input::ActionMap::beginStep(float) -> void
+haylen::input::ActionMap::clear() -> void
+haylen::input::ActionMap::consumePress(std::string_view) -> bool
+haylen::input::ActionMap::define(Action) -> void
+haylen::input::ActionMap::describe(core::TypeBuilder<ActionMap> &) -> void static
+haylen::input::ActionMap::findAction(std::string_view) -> const Action * const
+haylen::input::ActionMap::getContexts() -> std::span<const Context> const
+haylen::input::ActionMap::getDevices() -> const Devices & const
+haylen::input::ActionMap::getDirections() -> const std::optional<Directions> & const
+haylen::input::ActionMap::getFacing() -> int const
+haylen::input::ActionMap::getNames() -> std::vector<std::string> const
+haylen::input::ActionMap::getPressThreshold() -> float const
+haylen::input::ActionMap::getValue(std::string_view) -> float const
+haylen::input::ActionMap::getVector(std::string_view) -> math::Vec2 const
+haylen::input::ActionMap::isDown(std::string_view) -> bool const
+haylen::input::ActionMap::isFrozen() -> bool const
+haylen::input::ActionMap::isGamepadAxisCaptured(std::size_t, GamepadAxis) -> bool const
+haylen::input::ActionMap::isGamepadButtonCaptured(std::size_t, GamepadButton) -> bool const
+haylen::input::ActionMap::isKeyCaptured(Key) -> bool const
+haylen::input::ActionMap::isMouseButtonCaptured(MouseButton) -> bool const
+haylen::input::ActionMap::isPlaying() -> bool const
+haylen::input::ActionMap::isPressed(std::string_view) -> bool const
+haylen::input::ActionMap::isReleased(std::string_view) -> bool const
+haylen::input::ActionMap::isStepDown(std::string_view) -> bool const
+haylen::input::ActionMap::isStepPressed(std::string_view) -> bool const
+haylen::input::ActionMap::isStepReleased(std::string_view) -> bool const
+haylen::input::ActionMap::load(const core::Json &) -> void
+haylen::input::ActionMap::notify() -> std::vector<std::exception_ptr>
+haylen::input::ActionMap::on(ActionEvent, Listener, core::Lifetime) -> core::Connection
+haylen::input::ActionMap::play(std::shared_ptr<const Playback>, std::size_t) -> void
+haylen::input::ActionMap::read(std::string_view) -> Reading const
+haylen::input::ActionMap::readAt(std::size_t) -> Reading const
+haylen::input::ActionMap::readsGamepad(std::size_t) -> bool const
+haylen::input::ActionMap::remove(std::string_view) -> void
+haylen::input::ActionMap::removeContext(std::string_view) -> void
+haylen::input::ActionMap::removeListeners() -> void
+haylen::input::ActionMap::save() -> core::Json const
+haylen::input::ActionMap::setCapture(const Capture &) -> void
+haylen::input::ActionMap::setContext(Context) -> void
+haylen::input::ActionMap::setDevices(Devices) -> void
+haylen::input::ActionMap::setDirections(std::optional<Directions>) -> void
+haylen::input::ActionMap::setFacing(int) -> void
+haylen::input::ActionMap::setFrozen(bool) -> void
+haylen::input::ActionMap::setPressThreshold(float) -> void
+haylen::input::ActionMap::size() -> std::size_t const
+haylen::input::ActionMap::stop() -> void
+haylen::input::ActionMap::update(const Input &, const VirtualInput &, bool) -> void
+haylen::input::ActionMaps class
+haylen::input::ActionMaps::ActionMaps() -> void
+haylen::input::ActionMaps::beginStep(float) -> void
+haylen::input::ActionMaps::create(const ActionMap::Devices &) -> std::shared_ptr<ActionMap>
+haylen::input::ActionMaps::getDefault() -> const std::shared_ptr<ActionMap> & const
+haylen::input::ActionMaps::getUsers() -> Users &
+haylen::input::ActionMaps::getUsers() -> const Users & const
+haylen::input::ActionMaps::kService field const std::string_view
+haylen::input::ActionMaps::kService field const std::string_view default "haylen.input.Actions"
+haylen::input::ActionMaps::notify() -> std::vector<std::exception_ptr>
+haylen::input::ActionMaps::removeListeners() -> void
+haylen::input::ActionMaps::setCapture(const ActionMap::Capture &) -> void
+haylen::input::ActionMaps::size() -> std::size_t const
+haylen::input::ActionMaps::update(const Input &, const VirtualInput &, bool) -> void
+haylen::input::ActionSources class
+haylen::input::ActionSources::Source class
+haylen::input::ActionSources::Source::action field std::string
+haylen::input::ActionSources::Source::id field std::uint64_t
+haylen::input::ActionSources::Source::id field std::uint64_t default 0
+haylen::input::ActionSources::Source::layouts field std::vector<std::string>
+haylen::input::ActionSources::Source::value field float
+haylen::input::ActionSources::Source::value field float default 0.0F
+haylen::input::ActionSources::Source::vector field math::Vec2
+haylen::input::ActionSources::Source::vector field math::Vec2 default { }
+haylen::input::ActionSources::add(std::string, std::vector<std::string>, core::Lifetime) -> std::uint64_t
+haylen::input::ActionSources::clear() -> void
+haylen::input::ActionSources::contains(std::uint64_t) -> bool const
+haylen::input::ActionSources::find(std::string_view) -> const Source * const
+haylen::input::ActionSources::remove(std::uint64_t) -> void
+haylen::input::ActionSources::standsIn(const Source &, std::string_view) -> bool static
+haylen::input::ActionSources::update(std::uint64_t, float, math::Vec2) -> void
+haylen::input::AppTextField class
+haylen::input::AppTextField::AppTextField(const AppTextField &) -> void
+haylen::input::AppTextField::AppTextField(platform::TextInput &) -> void
+haylen::input::AppTextField::State class
+haylen::input::AppTextField::State::bounds field math::Rect2D
+haylen::input::AppTextField::State::bounds field math::Rect2D default { }
+haylen::input::AppTextField::State::keepsHistory field bool
+haylen::input::AppTextField::State::keepsHistory field bool default false
+haylen::input::AppTextField::State::options field platform::TextInput::Options
+haylen::input::AppTextField::State::options field platform::TextInput::Options default { }
+haylen::input::AppTextField::State::selectionBackward field bool
+haylen::input::AppTextField::State::selectionBackward field bool default false
+haylen::input::AppTextField::State::selectionEnd field int
+haylen::input::AppTextField::State::selectionEnd field int default 0
+haylen::input::AppTextField::State::selectionStart field int
+haylen::input::AppTextField::State::selectionStart field int default 0
+haylen::input::AppTextField::State::text field std::string
+haylen::input::AppTextField::edit(State) -> void
+haylen::input::AppTextField::finish() -> void
+haylen::input::AppTextField::hear(const platform::Event &, platform::System &, double) -> const platform::Event *
+haylen::input::AppTextField::isEditing() -> bool const
+haylen::input::AppTextField::kField field const std::uint64_t
+haylen::input::AppTextField::kField field const std::uint64_t default 1ULL << 32U
+haylen::input::AppTextField::kService field const std::string_view
+haylen::input::AppTextField::kService field const std::string_view default "haylen.input.AppTextField"
+haylen::input::AppTextField::operator=(const AppTextField &) -> AppTextField &
+haylen::input::AppTextField::publishAgain() -> void
+haylen::input::AppTextField::setTakenOver(bool) -> void
+haylen::input::ControlPath class
+haylen::input::ControlPath::control field std::string_view
+haylen::input::ControlPath::isName(std::string_view) -> bool static
+haylen::input::ControlPath::isPath(std::string_view) -> bool static
+haylen::input::ControlPath::layout field std::string_view
+haylen::input::ControlPath::parse(std::string_view) -> ControlPath static
+haylen::input::Controls class
+haylen::input::Controls::kGamepadAxisCount field const std::size_t
+haylen::input::Controls::kGamepadAxisCount field const std::size_t default 6
+haylen::input::Controls::kGamepadButtonCount field const std::size_t
+haylen::input::Controls::kGamepadButtonCount field const std::size_t default 15
+haylen::input::Controls::kKeyCount field const std::size_t
+haylen::input::Controls::kKeyCount field const std::size_t default 349
+haylen::input::Controls::kMotionSensorCount field const std::size_t
+haylen::input::Controls::kMotionSensorCount field const std::size_t default 3
+haylen::input::Controls::kMouseButtonCount field const std::size_t
+haylen::input::Controls::kMouseButtonCount field const std::size_t default 5
+haylen::input::Controls::kTouchpadFingerCount field const std::size_t
+haylen::input::Controls::kTouchpadFingerCount field const std::size_t default 4
+haylen::input::DeviceState class
+haylen::input::DeviceState::Control class
+haylen::input::DeviceState::Control::kind field ControlKind
+haylen::input::DeviceState::Control::kind field ControlKind default ControlKind :: Button
+haylen::input::DeviceState::Control::name field std::string
+haylen::input::DeviceState::controls field std::vector<Control>
+haylen::input::DeviceState::controls field std::vector<Control> default { }
+haylen::input::DeviceState::id field HaylenHandle
+haylen::input::DeviceState::id field HaylenHandle default 0
+haylen::input::DeviceState::layout field std::string
+haylen::input::DeviceState::name field std::string
+haylen::input::DeviceState::previousValues field std::vector<math::Vec4>
+haylen::input::DeviceState::previousValues field std::vector<math::Vec4> default { }
+haylen::input::DeviceState::values field std::vector<math::Vec4>
+haylen::input::DeviceState::values field std::vector<math::Vec4> default { }
+haylen::input::Filters class
+haylen::input::Filters::Filter alias std::function<bool (const platform::Event &)>
+haylen::input::Filters::add(Filter, core::Lifetime) -> core::Connection
+haylen::input::Filters::apply(const platform::Event &) -> const platform::Event *
+haylen::input::Filters::clear() -> void
+haylen::input::Filters::releaseAll() -> void
+haylen::input::Filters::takeFailures() -> std::vector<std::exception_ptr>
+haylen::input::GamepadAxis enum
+haylen::input::GamepadAxis::LeftTrigger value
+haylen::input::GamepadAxis::LeftX value
+haylen::input::GamepadAxis::LeftY value
+haylen::input::GamepadAxis::RightTrigger value
+haylen::input::GamepadAxis::RightX value
+haylen::input::GamepadAxis::RightY value
+haylen::input::GamepadButton enum
+haylen::input::GamepadButton::Back value
+haylen::input::GamepadButton::DpadDown value
+haylen::input::GamepadButton::DpadLeft value
+haylen::input::GamepadButton::DpadRight value
+haylen::input::GamepadButton::DpadUp value
+haylen::input::GamepadButton::East value
+haylen::input::GamepadButton::Guide value
+haylen::input::GamepadButton::LeftShoulder value
+haylen::input::GamepadButton::LeftStick value
+haylen::input::GamepadButton::North value
+haylen::input::GamepadButton::RightShoulder value
+haylen::input::GamepadButton::RightStick value
+haylen::input::GamepadButton::South value
+haylen::input::GamepadButton::Start value
+haylen::input::GamepadButton::West value
+haylen::input::GamepadMappings class
+haylen::input::GamepadMappings::Mapping class
+haylen::input::GamepadMappings::Mapping::labels field platform::GamepadLabels
+haylen::input::GamepadMappings::Mapping::labels field platform::GamepadLabels default platform :: GamepadLabels :: Unknown
+haylen::input::GamepadMappings::Mapping::product field std::uint32_t
+haylen::input::GamepadMappings::Mapping::product field std::uint32_t default 0
+haylen::input::GamepadMappings::Mapping::vendor field std::uint32_t
+haylen::input::GamepadMappings::Mapping::vendor field std::uint32_t default 0
+haylen::input::GamepadMappings::add(const Mapping &, core::Lifetime) -> core::Connection
+haylen::input::GamepadMappings::clear() -> void
+haylen::input::GamepadMappings::find(std::uint16_t, std::uint16_t) -> std::optional<platform::GamepadLabels> const
+haylen::input::GamepadMappings::kMaxId field const std::uint32_t
+haylen::input::GamepadMappings::kMaxId field const std::uint32_t default 0xFFFF
+haylen::input::GamepadMotion class
+haylen::input::GamepadMotion::GamepadMotion() -> void
+haylen::input::GamepadMotion::GamepadMotion(const GamepadMotion &) -> void
+haylen::input::GamepadMotion::Sensors alias std::bitset<Controls::kMotionSensorCount>
+haylen::input::GamepadMotion::clear() -> void
+haylen::input::GamepadMotion::isRunning(std::uint64_t) -> bool const
+haylen::input::GamepadMotion::kService field const std::string_view
+haylen::input::GamepadMotion::kService field const std::string_view default "haylen.input.GamepadMotion"
+haylen::input::GamepadMotion::operator=(const GamepadMotion &) -> GamepadMotion &
+haylen::input::GamepadMotion::setGamepads(platform::GamepadsClient) -> void
+haylen::input::GamepadMotion::start(const Sensors &, core::Lifetime) -> std::uint64_t
+haylen::input::GamepadMotion::stop(std::uint64_t) -> void
+haylen::input::GamepadMotion::update(bool) -> void
+haylen::input::GamepadState class
+haylen::input::GamepadState::axes field std::array<float, Controls::kGamepadAxisCount>
+haylen::input::GamepadState::axes field std::array<float, Controls::kGamepadAxisCount> default { }
+haylen::input::GamepadState::buttons field std::array<bool, Controls::kGamepadButtonCount>
+haylen::input::GamepadState::buttons field std::array<bool, Controls::kGamepadButtonCount> default { }
+haylen::input::GamepadState::connected field bool
+haylen::input::GamepadState::connected field bool default false
+haylen::input::GamepadState::labels field platform::GamepadLabels
+haylen::input::GamepadState::labels field platform::GamepadLabels default platform :: GamepadLabels :: Unknown
+haylen::input::GamepadState::motion field MotionState
+haylen::input::GamepadState::motion field MotionState default { }
+haylen::input::GamepadState::motionSensors field std::bitset<Controls::kMotionSensorCount>
+haylen::input::GamepadState::motionSensors field std::bitset<Controls::kMotionSensorCount> default { }
+haylen::input::GamepadState::name field std::string
+haylen::input::GamepadState::name field std::string default { }
+haylen::input::GamepadState::presses field std::array<std::uint32_t, Controls::kGamepadButtonCount>
+haylen::input::GamepadState::presses field std::array<std::uint32_t, Controls::kGamepadButtonCount> default { }
+haylen::input::GamepadState::product field std::uint16_t
+haylen::input::GamepadState::product field std::uint16_t default 0
+haylen::input::GamepadState::touchpad field std::array<TouchpadFinger, Controls::kTouchpadFingerCount>
+haylen::input::GamepadState::touchpad field std::array<TouchpadFinger, Controls::kTouchpadFingerCount> default { }
+haylen::input::GamepadState::vendor field std::uint16_t
+haylen::input::GamepadState::vendor field std::uint16_t default 0
+haylen::input::GamepadStick enum
+haylen::input::GamepadStick::Left value
+haylen::input::GamepadStick::Right value
+haylen::input::Gamepads class
+haylen::input::Gamepads::State class
+haylen::input::Gamepads::State::axes field std::array<float, Controls::kGamepadAxisCount>
+haylen::input::Gamepads::State::axes field std::array<float, Controls::kGamepadAxisCount> default { }
+haylen::input::Gamepads::State::buttons field std::array<bool, Controls::kGamepadButtonCount>
+haylen::input::Gamepads::State::buttons field std::array<bool, Controls::kGamepadButtonCount> default { }
+haylen::input::Gamepads::Virtual class
+haylen::input::Gamepads::Virtual::labels field platform::GamepadLabels
+haylen::input::Gamepads::Virtual::labels field platform::GamepadLabels default platform :: GamepadLabels :: Unknown
+haylen::input::Gamepads::Virtual::name field std::string
+haylen::input::Gamepads::Virtual::rumble field std::function<void (const platform::Rumble &)>
+haylen::input::Gamepads::add(Virtual, core::Lifetime) -> std::uint64_t
+haylen::input::Gamepads::clear() -> void
+haylen::input::Gamepads::contains(std::uint64_t) -> bool const
+haylen::input::Gamepads::findGamepad(std::uint64_t) -> std::optional<std::size_t> const
+haylen::input::Gamepads::kService field const std::string_view
+haylen::input::Gamepads::kService field const std::string_view default "haylen.input.Gamepads"
+haylen::input::Gamepads::remove(std::uint64_t) -> void
+haylen::input::Gamepads::rumble(std::size_t, const platform::Rumble &) -> void
+haylen::input::Gamepads::setPlatform(platform::GamepadsClient) -> void
+haylen::input::Gamepads::stopRumbles() -> void
+haylen::input::Gamepads::takeFailures() -> std::vector<std::exception_ptr>
+haylen::input::Gamepads::update(std::span<GamepadState, Input::kMaxGamepads>) -> void
+haylen::input::Gamepads::write(std::uint64_t, const State &) -> bool
+haylen::input::Gesture class
+haylen::input::Gesture::delta field math::Vec2
+haylen::input::Gesture::delta field math::Vec2 default { }
+haylen::input::Gesture::kBuiltInTypes field const std::array<std::string_view, 5>
+haylen::input::Gesture::kDoubleTap field const std::string_view
+haylen::input::Gesture::kDoubleTap field const std::string_view default "doubleTap"
+haylen::input::Gesture::kLongPress field const std::string_view
+haylen::input::Gesture::kLongPress field const std::string_view default "longPress"
+haylen::input::Gesture::kPinch field const std::string_view
+haylen::input::Gesture::kPinch field const std::string_view default "pinch"
+haylen::input::Gesture::kSwipe field const std::string_view
+haylen::input::Gesture::kSwipe field const std::string_view default "swipe"
+haylen::input::Gesture::kTap field const std::string_view
+haylen::input::Gesture::kTap field const std::string_view default "tap"
+haylen::input::Gesture::position field math::Vec2
+haylen::input::Gesture::rotation field float
+haylen::input::Gesture::rotation field float default 0.0F
+haylen::input::Gesture::scale field float
+haylen::input::Gesture::scale field float default 1.0F
+haylen::input::Gesture::type field std::string_view
+haylen::input::Gesture::type field std::string_view default kTap
+haylen::input::GestureRecognizer class
+haylen::input::GestureRecognizer::GestureRecognizer(const Settings &) -> void
+haylen::input::GestureRecognizer::GestureRecognizer(const Settings &) -> void default 1 kDefaultSettings
+haylen::input::GestureRecognizer::Settings class
+haylen::input::GestureRecognizer::Settings::doubleClickDistance field float
+haylen::input::GestureRecognizer::Settings::doubleClickDistance field float default PressSeries :: kMouse . distance
+haylen::input::GestureRecognizer::Settings::doubleClickInterval field std::optional<float>
+haylen::input::GestureRecognizer::Settings::doubleClickInterval field std::optional<float> default { }
+haylen::input::GestureRecognizer::Settings::doubleTapDistance field float
+haylen::input::GestureRecognizer::Settings::doubleTapDistance field float default PressSeries :: kFinger . distance
+haylen::input::GestureRecognizer::Settings::doubleTapInterval field std::optional<float>
+haylen::input::GestureRecognizer::Settings::doubleTapInterval field std::optional<float> default { }
+haylen::input::GestureRecognizer::Settings::getPressSeries() -> PressSeries const
+haylen::input::GestureRecognizer::Settings::longPressDuration field std::optional<float>
+haylen::input::GestureRecognizer::Settings::longPressDuration field std::optional<float> default { }
+haylen::input::GestureRecognizer::Settings::mouse field bool
+haylen::input::GestureRecognizer::Settings::mouse field bool default true
+haylen::input::GestureRecognizer::Settings::resolve(const PressTimes &) -> Settings const
+haylen::input::GestureRecognizer::Settings::swipeMaxDuration field float
+haylen::input::GestureRecognizer::Settings::swipeMaxDuration field float default 0.5F
+haylen::input::GestureRecognizer::Settings::swipeMinDistance field float
+haylen::input::GestureRecognizer::Settings::swipeMinDistance field float default 90.0F
+haylen::input::GestureRecognizer::Settings::tapMaxDuration field float
+haylen::input::GestureRecognizer::Settings::tapMaxDuration field float default 0.3F
+haylen::input::GestureRecognizer::Settings::tapMaxMovement field float
+haylen::input::GestureRecognizer::Settings::tapMaxMovement field float default 24.0F
+haylen::input::GestureRecognizer::Settings::validate() -> void const
+haylen::input::GestureRecognizer::Settings::with(const input::Settings::Gestures &) -> Settings const
+haylen::input::GestureRecognizer::cancel() -> void
+haylen::input::GestureRecognizer::follow(const Input &) -> void
+haylen::input::GestureRecognizer::getActing(const GestureRecognizer *, const PressTimes &) -> Settings static
+haylen::input::GestureRecognizer::getAppSettings() -> const Settings & const
+haylen::input::GestureRecognizer::getGestures() -> std::span<const Gesture> const
+haylen::input::GestureRecognizer::getSettings() -> Settings const
+haylen::input::GestureRecognizer::kService field const std::string_view
+haylen::input::GestureRecognizer::kService field const std::string_view default "haylen.input.GestureRecognizer"
+haylen::input::GestureRecognizer::setPressTimes(const PressTimes &) -> void
+haylen::input::GestureRecognizer::setSettings(const Settings &) -> void
+haylen::input::GestureRecognizer::update(const Input &) -> void
+haylen::input::GlyphSets class
+haylen::input::GlyphSets::GlyphSet alias std::function<std::string (const Request &)>
+haylen::input::GlyphSets::Request class
+haylen::input::GlyphSets::Request::binding field std::string_view
+haylen::input::GlyphSets::Request::gamepad field std::uint32_t
+haylen::input::GlyphSets::Request::gamepad field std::uint32_t default 0
+haylen::input::GlyphSets::Request::gamepadName field std::string_view
+haylen::input::GlyphSets::Request::labels field platform::GamepadLabels
+haylen::input::GlyphSets::Request::labels field platform::GamepadLabels default platform :: GamepadLabels :: Unknown
+haylen::input::GlyphSets::add(GlyphSet, core::Lifetime) -> core::Connection
+haylen::input::GlyphSets::clear() -> void
+haylen::input::GlyphSets::find(const Request &) -> std::string
+haylen::input::Input class
+haylen::input::Input::ControlValue class
+haylen::input::Input::ControlValue::kind field ControlKind
+haylen::input::Input::ControlValue::kind field ControlKind default ControlKind :: Button
+haylen::input::Input::ControlValue::value field math::Vec4
+haylen::input::Input::ControlValue::value field math::Vec4 default { }
+haylen::input::Input::Listener alias std::function<void (const platform::Event &)>
+haylen::input::Input::addDevice(DeviceState) -> void
+haylen::input::Input::addSettings(const Settings &, const core::Lifetime &) -> core::Connection
+haylen::input::Input::advance(float, std::uint64_t) -> void
+haylen::input::Input::advance(float, std::uint64_t) -> void default 2 platform :: InputClock :: now ( )
+haylen::input::Input::dispatch(const platform::Event &) -> void
+haylen::input::Input::endFrame() -> void
+haylen::input::Input::findControl(std::string_view) -> std::optional<ControlValue> const
+haylen::input::Input::findControlTouch(std::uint64_t) -> const Touch * const
+haylen::input::Input::findDevice(HaylenHandle) -> const DeviceState * const
+haylen::input::Input::findGlyph(std::string_view, std::uint32_t) -> std::string
+haylen::input::Input::findMousePress() -> const Touch * const
+haylen::input::Input::findSetting(std::optional<Value> Settings::*) -> std::optional<Value> const
+haylen::input::Input::findTouch(std::uint64_t) -> const Touch * const
+haylen::input::Input::followViewport(const graphics::Viewport &, const graphics::Viewport &) -> void
+haylen::input::Input::forEachSettings(const std::function<void (const Settings &)> &) -> void const
+haylen::input::Input::getActionSources() -> ActionSources &
+haylen::input::Input::getActionSources() -> const ActionSources & const
+haylen::input::Input::getControlTouches() -> std::span<const Touch> const
+haylen::input::Input::getDevices() -> std::span<const DeviceState> const
+haylen::input::Input::getFilters() -> Filters &
+haylen::input::Input::getFrameSeconds() -> float const
+haylen::input::Input::getGamepad(std::size_t) -> const GamepadState & const
+haylen::input::Input::getGamepadAxis(std::size_t, GamepadAxis) -> float const
+haylen::input::Input::getGamepadDeadZone() -> float const
+haylen::input::Input::getGamepadMappings() -> GamepadMappings &
+haylen::input::Input::getGamepadMappings() -> const GamepadMappings & const
+haylen::input::Input::getGamepadStick(std::size_t, GamepadStick) -> math::Vec2 const
+haylen::input::Input::getGamepadTilt(std::size_t) -> math::Vec2 const
+haylen::input::Input::getGlyphSets() -> GlyphSets &
+haylen::input::Input::getLastDevice() -> InputDevice const
+haylen::input::Input::getModifiers() -> KeyModifiers const
+haylen::input::Input::getMouseDelta() -> math::Vec2 const
+haylen::input::Input::getMouseFramebufferPosition() -> math::Vec2 const
+haylen::input::Input::getMousePosition() -> math::Vec2 const
+haylen::input::Input::getMouseRawDelta() -> math::Vec2 const
+haylen::input::Input::getMouseScroll() -> math::Vec2 const
+haylen::input::Input::getMouseScroll(std::string_view) -> math::Vec2 const
+haylen::input::Input::getRecognizers() -> Recognizers &
+haylen::input::Input::getRecognizers() -> const Recognizers & const
+haylen::input::Input::getRotary() -> float const
+haylen::input::Input::getScrollSpeed() -> float const
+haylen::input::Input::getText() -> std::span<const char32_t> const
+haylen::input::Input::getTouches() -> std::span<const Touch> const
+haylen::input::Input::getTriggers() -> Triggers &
+haylen::input::Input::getTriggers() -> const Triggers & const
+haylen::input::Input::handleEvent(const platform::Event &, const graphics::Viewport &) -> void
+haylen::input::Input::hideHeldButtons() -> void
+haylen::input::Input::isActive() -> bool const
+haylen::input::Input::isAnyKeyPressed() -> bool const
+haylen::input::Input::isControlDown(std::string_view) -> bool const
+haylen::input::Input::isControlPressed(std::string_view) -> bool const
+haylen::input::Input::isControlReleased(std::string_view) -> bool const
+haylen::input::Input::isGamepadDown(std::size_t, GamepadButton) -> bool const
+haylen::input::Input::isGamepadPressed(std::size_t, GamepadButton) -> bool const
+haylen::input::Input::isGamepadReleased(std::size_t, GamepadButton) -> bool const
+haylen::input::Input::isKeyDown(Key) -> bool const
+haylen::input::Input::isKeyPressed(Key) -> bool const
+haylen::input::Input::isKeyReleased(Key) -> bool const
+haylen::input::Input::isMouseDown(MouseButton) -> bool const
+haylen::input::Input::isMouseInside() -> bool const
+haylen::input::Input::isMousePressed(MouseButton) -> bool const
+haylen::input::Input::isMouseReleased(MouseButton) -> bool const
+haylen::input::Input::isMouseReported() -> bool const
+haylen::input::Input::isOnControl(math::Vec2) -> bool const
+haylen::input::Input::isPointerCaptured() -> bool const
+haylen::input::Input::isScrollCaptured() -> bool const
+haylen::input::Input::kControlDownPoint field const float
+haylen::input::Input::kControlDownPoint field const float default 0.5F
+haylen::input::Input::kMaxGamepads field const std::size_t
+haylen::input::Input::kMaxGamepads field const std::size_t default 8
+haylen::input::Input::kPointsPerLine field const float
+haylen::input::Input::kPointsPerLine field const float default 40.0F
+haylen::input::Input::kService field const std::string_view
+haylen::input::Input::kService field const std::string_view default "haylen.input.Input"
+haylen::input::Input::on(Listener, core::Lifetime) -> core::Connection
+haylen::input::Input::releaseAll() -> void
+haylen::input::Input::removeAll() -> void
+haylen::input::Input::removeDevice(HaylenHandle) -> void
+haylen::input::Input::setControlAreas(std::span<const math::Rect2D>) -> void
+haylen::input::Input::setGamepadDeadZone(float) -> void
+haylen::input::Input::setPointerCaptured(bool) -> void
+haylen::input::Input::setScrollCaptured(bool) -> void
+haylen::input::Input::setScrollSpeed(float) -> void
+haylen::input::Input::updateDevice(HaylenHandle, std::span<const math::Vec4>) -> void
+haylen::input::Input::updateGamepads(std::span<const GamepadState>) -> void
+haylen::input::Key enum
+haylen::input::Key::A value
+haylen::input::Key::Apostrophe value
+haylen::input::Key::B value
+haylen::input::Key::Backslash value
+haylen::input::Key::Backspace value
+haylen::input::Key::C value
+haylen::input::Key::CapsLock value
+haylen::input::Key::Comma value
+haylen::input::Key::D value
+haylen::input::Key::Delete value
+haylen::input::Key::Digit0 value
+haylen::input::Key::Digit1 value
+haylen::input::Key::Digit2 value
+haylen::input::Key::Digit3 value
+haylen::input::Key::Digit4 value
+haylen::input::Key::Digit5 value
+haylen::input::Key::Digit6 value
+haylen::input::Key::Digit7 value
+haylen::input::Key::Digit8 value
+haylen::input::Key::Digit9 value
+haylen::input::Key::Down value
+haylen::input::Key::E value
+haylen::input::Key::End value
+haylen::input::Key::Enter value
+haylen::input::Key::Equal value
+haylen::input::Key::Escape value
+haylen::input::Key::F value
+haylen::input::Key::F1 value
+haylen::input::Key::F10 value
+haylen::input::Key::F11 value
+haylen::input::Key::F12 value
+haylen::input::Key::F13 value
+haylen::input::Key::F14 value
+haylen::input::Key::F15 value
+haylen::input::Key::F16 value
+haylen::input::Key::F17 value
+haylen::input::Key::F18 value
+haylen::input::Key::F19 value
+haylen::input::Key::F2 value
+haylen::input::Key::F20 value
+haylen::input::Key::F21 value
+haylen::input::Key::F22 value
+haylen::input::Key::F23 value
+haylen::input::Key::F24 value
+haylen::input::Key::F25 value
+haylen::input::Key::F3 value
+haylen::input::Key::F4 value
+haylen::input::Key::F5 value
+haylen::input::Key::F6 value
+haylen::input::Key::F7 value
+haylen::input::Key::F8 value
+haylen::input::Key::F9 value
+haylen::input::Key::G value
+haylen::input::Key::GraveAccent value
+haylen::input::Key::H value
+haylen::input::Key::Home value
+haylen::input::Key::I value
+haylen::input::Key::Insert value
+haylen::input::Key::J value
+haylen::input::Key::K value
+haylen::input::Key::Keypad0 value
+haylen::input::Key::Keypad1 value
+haylen::input::Key::Keypad2 value
+haylen::input::Key::Keypad3 value
+haylen::input::Key::Keypad4 value
+haylen::input::Key::Keypad5 value
+haylen::input::Key::Keypad6 value
+haylen::input::Key::Keypad7 value
+haylen::input::Key::Keypad8 value
+haylen::input::Key::Keypad9 value
+haylen::input::Key::KeypadAdd value
+haylen::input::Key::KeypadDecimal value
+haylen::input::Key::KeypadDivide value
+haylen::input::Key::KeypadEnter value
+haylen::input::Key::KeypadEqual value
+haylen::input::Key::KeypadMultiply value
+haylen::input::Key::KeypadSubtract value
+haylen::input::Key::L value
+haylen::input::Key::Left value
+haylen::input::Key::LeftAlt value
+haylen::input::Key::LeftBracket value
+haylen::input::Key::LeftControl value
+haylen::input::Key::LeftShift value
+haylen::input::Key::LeftSuper value
+haylen::input::Key::M value
+haylen::input::Key::Menu value
+haylen::input::Key::Minus value
+haylen::input::Key::N value
+haylen::input::Key::NumLock value
+haylen::input::Key::O value
+haylen::input::Key::P value
+haylen::input::Key::PageDown value
+haylen::input::Key::PageUp value
+haylen::input::Key::Pause value
+haylen::input::Key::Period value
+haylen::input::Key::PrintScreen value
+haylen::input::Key::Q value
+haylen::input::Key::R value
+haylen::input::Key::Right value
+haylen::input::Key::RightAlt value
+haylen::input::Key::RightBracket value
+haylen::input::Key::RightControl value
+haylen::input::Key::RightShift value
+haylen::input::Key::RightSuper value
+haylen::input::Key::S value
+haylen::input::Key::ScrollLock value
+haylen::input::Key::Semicolon value
+haylen::input::Key::Slash value
+haylen::input::Key::Space value
+haylen::input::Key::T value
+haylen::input::Key::Tab value
+haylen::input::Key::U value
+haylen::input::Key::Unknown value
+haylen::input::Key::Up value
+haylen::input::Key::V value
+haylen::input::Key::W value
+haylen::input::Key::World1 value
+haylen::input::Key::World2 value
+haylen::input::Key::X value
+haylen::input::Key::Y value
+haylen::input::Key::Z value
+haylen::input::KeyModifiers class
+haylen::input::KeyModifiers::alt field bool
+haylen::input::KeyModifiers::alt field bool default false
+haylen::input::KeyModifiers::control field bool
+haylen::input::KeyModifiers::control field bool default false
+haylen::input::KeyModifiers::operator==(const KeyModifiers &) -> bool const
+haylen::input::KeyModifiers::shift field bool
+haylen::input::KeyModifiers::shift field bool default false
+haylen::input::KeyModifiers::super field bool
+haylen::input::KeyModifiers::super field bool default false
+haylen::input::MotionSensor enum
+haylen::input::MotionSensor::Accelerometer value
+haylen::input::MotionSensor::Attitude value
+haylen::input::MotionSensor::Gyroscope value
+haylen::input::MotionState class
+haylen::input::MotionState::acceleration field std::array<float, 3>
+haylen::input::MotionState::acceleration field std::array<float, 3> default { }
+haylen::input::MotionState::attitude field std::array<float, 4>
+haylen::input::MotionState::attitude field std::array<float, 4> default { 0.0F , 0.0F , 0.0F , 1.0F }
+haylen::input::MotionState::rotationRate field std::array<float, 3>
+haylen::input::MotionState::rotationRate field std::array<float, 3> default { }
+haylen::input::MotionState::sensors field std::bitset<Controls::kMotionSensorCount>
+haylen::input::MouseButton enum
+haylen::input::MouseButton::Back value
+haylen::input::MouseButton::Forward value
+haylen::input::MouseButton::Left value
+haylen::input::MouseButton::Middle value
+haylen::input::MouseButton::Right value
+haylen::input::PinchMotion class
+haylen::input::PinchMotion::getCenter() -> math::Vec2 const
+haylen::input::PinchMotion::getRotation() -> float const
+haylen::input::PinchMotion::getScale() -> float const
+haylen::input::PinchMotion::getTravel() -> math::Vec2 const
+haylen::input::PinchMotion::kLeastSpread field const float
+haylen::input::PinchMotion::kLeastSpread field const float default 8.0F
+haylen::input::PinchMotion::move(math::Vec2, math::Vec2) -> bool
+haylen::input::PinchMotion::operator==(const PinchMotion &) -> bool const
+haylen::input::Playback class
+haylen::input::Playback::Playback(std::shared_ptr<const Recording>) -> void
+haylen::input::Playback::advance() -> void
+haylen::input::Playback::getHash() -> std::optional<std::uint32_t> const
+haylen::input::Playback::getMask(std::size_t) -> std::uint32_t const
+haylen::input::Playback::getRecording() -> const Recording & const
+haylen::input::Playback::getStep() -> std::uint32_t const
+haylen::input::Playback::isFinished() -> bool const
+haylen::input::Playback::seek(std::uint32_t) -> void
+haylen::input::PlayerInput class
+haylen::input::PlayerInput::PlayerInput() -> void
+haylen::input::PlayerInput::PlayerInput(PlayerInput &&) -> void
+haylen::input::PlayerInput::PlayerInput(const PlayerInput &) -> void
+haylen::input::PlayerInput::convert(const platform::Event &) -> std::span<const platform::Event>
+haylen::input::PlayerInput::convert(const platform::Event &) -> std::span<const platform::Event> required
+haylen::input::PlayerInput::endFrame() -> void
+haylen::input::PlayerInput::endFrame() -> void required
+haylen::input::PlayerInput::kService field const std::string_view
+haylen::input::PlayerInput::kService field const std::string_view default "haylen.input.PlayerInput"
+haylen::input::PlayerInput::operator=(PlayerInput &&) -> PlayerInput &
+haylen::input::PlayerInput::operator=(const PlayerInput &) -> PlayerInput &
+haylen::input::PlayerInput::receive(const platform::Event &) -> void
+haylen::input::PlayerInput::receive(const platform::Event &) -> void required
+haylen::input::PointerEmulation class
+haylen::input::PointerEmulation::PointerEmulation(const Input &) -> void
+haylen::input::PointerEmulation::convert(const platform::Event &, const graphics::Viewport &) -> std::span<const platform::Event>
+haylen::input::PointerEmulation::getMouseFinger() -> std::optional<std::uint64_t> const
+haylen::input::PointerEmulation::isMouseAsTouch() -> bool const
+haylen::input::PointerEmulation::isTouchAsMouse() -> bool const
+haylen::input::PointerEmulation::kMouseTouchId field const std::uint64_t
+haylen::input::PointerEmulation::kMouseTouchId field const std::uint64_t default ( 1ULL << 53U ) - 1U
+haylen::input::PointerEmulation::kService field const std::string_view
+haylen::input::PointerEmulation::kService field const std::string_view default "haylen.input.PointerEmulation"
+haylen::input::PointerEmulation::releaseAll() -> void
+haylen::input::PointerEmulation::setMouseAsTouch(bool) -> void
+haylen::input::PointerEmulation::setTouchAsMouse(bool) -> void
+haylen::input::PressCounter class
+haylen::input::PressCounter::getCount() -> int const
+haylen::input::PressCounter::move(math::Vec2) -> void
+haylen::input::PressCounter::press(double, math::Vec2, const PressSeries::Limits &) -> int
+haylen::input::PressSeries class
+haylen::input::PressSeries::Limits class
+haylen::input::PressSeries::Limits::distance field float
+haylen::input::PressSeries::Limits::distance field float default 0.0F
+haylen::input::PressSeries::Limits::interval field float
+haylen::input::PressSeries::Limits::interval field float default 0.0F
+haylen::input::PressSeries::Limits::joins(double, math::Vec2) -> bool const
+haylen::input::PressSeries::finger field Limits
+haylen::input::PressSeries::finger field Limits default kFinger
+haylen::input::PressSeries::get(bool) -> const Limits & const
+haylen::input::PressSeries::kFinger field const Limits
+haylen::input::PressSeries::kFinger field const Limits default 0.35F , . distance = 48.0F }
+haylen::input::PressSeries::kMouse field const Limits
+haylen::input::PressSeries::kMouse field const Limits default 0.5F , . distance = 6.0F }
+haylen::input::PressSeries::mouse field Limits
+haylen::input::PressSeries::mouse field Limits default kMouse
+haylen::input::PressTimes class
+haylen::input::PressTimes::doubleClickInterval field float
+haylen::input::PressTimes::doubleClickInterval field float default PressSeries :: kMouse . interval
+haylen::input::PressTimes::doubleTapInterval field float
+haylen::input::PressTimes::doubleTapInterval field float default PressSeries :: kFinger . interval
+haylen::input::PressTimes::kLongPress field const float
+haylen::input::PressTimes::kLongPress field const float default 0.5F
+haylen::input::PressTimes::longPressDuration field float
+haylen::input::PressTimes::longPressDuration field float default kLongPress
+haylen::input::Recognizers class
+haylen::input::Recognizers::Recognizer class
+haylen::input::Recognizers::Recognizer::cancel field std::function<void ()>
+haylen::input::Recognizers::Recognizer::update field std::function<void (const Input &)>
+haylen::input::Recognizers::add(Recognizer, std::span<const std::string_view>, core::Lifetime) -> core::Connection
+haylen::input::Recognizers::cancel() -> void
+haylen::input::Recognizers::clear() -> void
+haylen::input::Recognizers::emit(const Gesture &) -> void
+haylen::input::Recognizers::getGestures() -> std::span<const Gesture> const
+haylen::input::Recognizers::takeFailures() -> std::vector<std::exception_ptr>
+haylen::input::Recognizers::update(const Input &) -> void
+haylen::input::Recording class
+haylen::input::Recording::Header class
+haylen::input::Recording::Header::buttons field std::vector<std::string>
+haylen::input::Recording::Header::buttons field std::vector<std::string> default { }
+haylen::input::Recording::Header::data field std::string
+haylen::input::Recording::Header::data field std::string default { }
+haylen::input::Recording::Header::fixedRate field double
+haylen::input::Recording::Header::fixedRate field double default 60.0
+haylen::input::Recording::Header::identifier field std::string
+haylen::input::Recording::Header::identifier field std::string default { }
+haylen::input::Recording::Header::players field std::size_t
+haylen::input::Recording::Header::players field std::size_t default 1
+haylen::input::Recording::Recording(Header) -> void
+haylen::input::Recording::advance(std::optional<std::uint32_t>) -> void
+haylen::input::Recording::advance(std::optional<std::uint32_t>) -> void default 1 std :: nullopt
+haylen::input::Recording::checkApp(std::string_view, double) -> void const
+haylen::input::Recording::decode(std::span<const std::byte>) -> Recording static
+haylen::input::Recording::encode() -> std::vector<std::byte> const
+haylen::input::Recording::getHash(std::uint32_t) -> std::optional<std::uint32_t> const
+haylen::input::Recording::getHeader() -> const Header & const
+haylen::input::Recording::getMask(std::uint32_t, std::size_t) -> std::uint32_t const
+haylen::input::Recording::getStepCount() -> std::uint32_t const
+haylen::input::Recording::kMaxButtons field const std::size_t
+haylen::input::Recording::kMaxButtons field const std::size_t default 32
+haylen::input::Recording::kMaxDataSize field const std::size_t
+haylen::input::Recording::kMaxDataSize field const std::size_t default 1U << 20U
+haylen::input::Recording::kMaxNameSize field const std::size_t
+haylen::input::Recording::kMaxNameSize field const std::size_t default 255
+haylen::input::Recording::kMaxPlayers field const std::size_t
+haylen::input::Recording::kMaxPlayers field const std::size_t default 16
+haylen::input::Recording::kMaxSteps field const std::uint32_t
+haylen::input::Recording::kMaxSteps field const std::uint32_t default 1U << 26U
+haylen::input::Recording::write(std::size_t, std::uint32_t) -> void
+haylen::input::Settings class
+haylen::input::Settings::Gestures class
+haylen::input::Settings::Gestures::doubleClickDistance field std::optional<float>
+haylen::input::Settings::Gestures::doubleClickDistance field std::optional<float> default { }
+haylen::input::Settings::Gestures::doubleClickInterval field std::optional<float>
+haylen::input::Settings::Gestures::doubleClickInterval field std::optional<float> default { }
+haylen::input::Settings::Gestures::doubleTapDistance field std::optional<float>
+haylen::input::Settings::Gestures::doubleTapDistance field std::optional<float> default { }
+haylen::input::Settings::Gestures::doubleTapInterval field std::optional<float>
+haylen::input::Settings::Gestures::doubleTapInterval field std::optional<float> default { }
+haylen::input::Settings::Gestures::longPressDuration field std::optional<float>
+haylen::input::Settings::Gestures::longPressDuration field std::optional<float> default { }
+haylen::input::Settings::Gestures::mouse field std::optional<bool>
+haylen::input::Settings::Gestures::mouse field std::optional<bool> default { }
+haylen::input::Settings::Gestures::operator==(const Gestures &) -> bool const
+haylen::input::Settings::Gestures::swipeMaxDuration field std::optional<float>
+haylen::input::Settings::Gestures::swipeMaxDuration field std::optional<float> default { }
+haylen::input::Settings::Gestures::swipeMinDistance field std::optional<float>
+haylen::input::Settings::Gestures::swipeMinDistance field std::optional<float> default { }
+haylen::input::Settings::Gestures::tapMaxDuration field std::optional<float>
+haylen::input::Settings::Gestures::tapMaxDuration field std::optional<float> default { }
+haylen::input::Settings::Gestures::tapMaxMovement field std::optional<float>
+haylen::input::Settings::Gestures::tapMaxMovement field std::optional<float> default { }
+haylen::input::Settings::gamepadDeadZone field std::optional<float>
+haylen::input::Settings::gamepadDeadZone field std::optional<float> default { }
+haylen::input::Settings::gestures field Gestures
+haylen::input::Settings::gestures field Gestures default { }
+haylen::input::Settings::mouseAsTouch field std::optional<bool>
+haylen::input::Settings::mouseAsTouch field std::optional<bool> default { }
+haylen::input::Settings::scrollSpeed field std::optional<float>
+haylen::input::Settings::scrollSpeed field std::optional<float> default { }
+haylen::input::Settings::touchAsMouse field std::optional<bool>
+haylen::input::Settings::touchAsMouse field std::optional<bool> default { }
+haylen::input::Touch class
+haylen::input::Touch::began field bool
+haylen::input::Touch::began field bool default true
+haylen::input::Touch::duration field float
+haylen::input::Touch::duration field float default 0.0F
+haylen::input::Touch::id field std::uint64_t
+haylen::input::Touch::id field std::uint64_t default 0
+haylen::input::Touch::isActive() -> bool const
+haylen::input::Touch::phase field TouchPhase
+haylen::input::Touch::phase field TouchPhase default TouchPhase :: Began
+haylen::input::Touch::position field math::Vec2
+haylen::input::Touch::position field math::Vec2 default { }
+haylen::input::Touch::previousPosition field math::Vec2
+haylen::input::Touch::previousPosition field math::Vec2 default { }
+haylen::input::Touch::reported field bool
+haylen::input::Touch::reported field bool default true
+haylen::input::Touch::startPosition field math::Vec2
+haylen::input::Touch::startPosition field math::Vec2 default { }
+haylen::input::Touch::startTime field std::uint64_t
+haylen::input::Touch::startTime field std::uint64_t default 0
+haylen::input::Touch::time field std::uint64_t
+haylen::input::Touch::time field std::uint64_t default 0
+haylen::input::Touch::travel field float
+haylen::input::Touch::travel field float default 0.0F
+haylen::input::TouchpadFinger class
+haylen::input::TouchpadFinger::down field bool
+haylen::input::TouchpadFinger::down field bool default false
+haylen::input::TouchpadFinger::position field math::Vec2
+haylen::input::TouchpadFinger::position field math::Vec2 default { }
+haylen::input::TouchpadFinger::pressure field float
+haylen::input::TouchpadFinger::pressure field float default 0.0F
+haylen::input::TouchpadFinger::touchpad field std::uint8_t
+haylen::input::TouchpadFinger::touchpad field std::uint8_t default 0
+haylen::input::Triggers class
+haylen::input::Triggers::Frame class
+haylen::input::Triggers::Frame::action field std::string_view
+haylen::input::Triggers::Frame::bound field bool
+haylen::input::Triggers::Frame::bound field bool default false
+haylen::input::Triggers::Frame::boundSeconds field float
+haylen::input::Triggers::Frame::boundSeconds field float default 0.0F
+haylen::input::Triggers::Frame::frameSeconds field float
+haylen::input::Triggers::Frame::frameSeconds field float default 0.0F
+haylen::input::Triggers::Frame::memory field double
+haylen::input::Triggers::Frame::memory field double default 0.0
+haylen::input::Triggers::Frame::seconds field float
+haylen::input::Triggers::Frame::seconds field float default 0.0F
+haylen::input::Triggers::Press class
+haylen::input::Triggers::Press::down field bool
+haylen::input::Triggers::Press::down field bool default false
+haylen::input::Triggers::Press::memory field double
+haylen::input::Triggers::Press::memory field double default 0.0
+haylen::input::Triggers::Trigger alias std::function<Press (const Frame &)>
+haylen::input::Triggers::add(std::string, Trigger, core::Lifetime) -> std::uint64_t
+haylen::input::Triggers::clear() -> void
+haylen::input::Triggers::contains(std::uint64_t) -> bool const
+haylen::input::Triggers::find(std::string_view) -> const Trigger * const
+haylen::input::Triggers::isAddedName(std::string_view) -> bool static
+haylen::input::Triggers::remove(std::uint64_t) -> void
+haylen::input::Users class
+haylen::input::Users::Pairing class
+haylen::input::Users::Pairing::gamepad field std::optional<std::size_t>
+haylen::input::Users::Pairing::gamepad field std::optional<std::size_t> default { }
+haylen::input::Users::Pairing::keyboard field bool
+haylen::input::Users::Pairing::keyboard field bool default false
+haylen::input::Users::Pairing::mouse field bool
+haylen::input::Users::Pairing::mouse field bool default false
+haylen::input::Users::Pairing::virtualControls field bool
+haylen::input::Users::Pairing::virtualControls field bool default false
+haylen::input::Users::Pairing::virtualPrefix field std::string
+haylen::input::Users::Pairing::virtualPrefix field std::string default { }
+haylen::input::Users::User class
+haylen::input::Users::User::actions field std::shared_ptr<ActionMap>
+haylen::input::Users::User::id field std::uint32_t
+haylen::input::Users::User::id field std::uint32_t default 0
+haylen::input::Users::User::lost field bool
+haylen::input::Users::User::lost field bool default false
+haylen::input::Users::User::owner field core::Lifetime
+haylen::input::Users::add(std::shared_ptr<ActionMap>, const Pairing &, const Input &, core::Lifetime) -> const User &
+haylen::input::Users::findGamepadUser(std::size_t) -> const User * const
+haylen::input::Users::findUser(std::uint32_t) -> const User * const
+haylen::input::Users::getUsers() -> std::span<const User> const
+haylen::input::Users::pair(std::uint32_t, const Pairing &, const Input &) -> void
+haylen::input::Users::remove(std::uint32_t) -> void
+haylen::input::Users::start(const core::TypesClient &, core::EventsClient) -> void
+haylen::input::Users::update(const Input &) -> void
+haylen::input::VirtualInput class
+haylen::input::VirtualInput::beginFrame() -> void
+haylen::input::VirtualInput::clear() -> void
+haylen::input::VirtualInput::getStick(std::string_view) -> math::Vec2 const
+haylen::input::VirtualInput::isButtonDown(std::string_view) -> bool const
+haylen::input::VirtualInput::isButtonPressed(std::string_view) -> bool const
+haylen::input::VirtualInput::isButtonReleased(std::string_view) -> bool const
+haylen::input::VirtualInput::kService field const std::string_view
+haylen::input::VirtualInput::kService field const std::string_view default "haylen.input.VirtualInput"
+haylen::input::VirtualInput::setButton(std::string_view, bool) -> void
+haylen::input::VirtualInput::setStick(std::string_view, math::Vec2) -> void

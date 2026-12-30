@@ -1,0 +1,547 @@
+haylen.json accessibility
+haylen.json accessibility type object
+haylen.json accessibility.outputMirror
+haylen.json accessibility.outputMirror type boolean
+haylen.json audio
+haylen.json audio type object
+haylen.json audio.channels
+haylen.json audio.channels value "auto"
+haylen.json audio.channels value "mono"
+haylen.json audio.channels value "quad"
+haylen.json audio.channels value "stereo"
+haylen.json audio.channels value "surround51"
+haylen.json audio.channels value "surround71"
+haylen.json audio.latency
+haylen.json audio.latency value "balanced"
+haylen.json audio.latency value "low"
+haylen.json audio.latency value "powerSaving"
+haylen.json audio.limiter
+haylen.json audio.limiter type boolean
+haylen.json audio.mixWithOthers
+haylen.json audio.mixWithOthers type boolean
+haylen.json audio.session
+haylen.json audio.session required
+haylen.json audio.session value "ambient"
+haylen.json audio.session value "playback"
+haylen.json audio.session value "soloAmbient"
+haylen.json build
+haylen.json build type integer
+haylen.json category
+haylen.json category value "developer"
+haylen.json category value "education"
+haylen.json category value "entertainment"
+haylen.json category value "game"
+haylen.json category value "graphics"
+haylen.json category value "music"
+haylen.json category value "productivity"
+haylen.json category value "social"
+haylen.json category value "utility"
+haylen.json category value "video"
+haylen.json clearColor
+haylen.json clearColor type string
+haylen.json company
+haylen.json company type string
+haylen.json content
+haylen.json content type object
+haylen.json content.delivery
+haylen.json content.delivery type array
+haylen.json content.delivery[]
+haylen.json content.delivery[] type object
+haylen.json content.delivery[].group
+haylen.json content.delivery[].group type string
+haylen.json content.delivery[].match
+haylen.json content.delivery[].match type string
+haylen.json content.delivery[].mode
+haylen.json content.delivery[].mode value "onDemand"
+haylen.json content.delivery[].mode value "prefetch"
+haylen.json content.delivery[].mode value "required"
+haylen.json content.delivery[].pack
+haylen.json content.delivery[].pack type string
+haylen.json content.groups
+haylen.json content.groups type string
+haylen.json content.updates
+haylen.json content.updates type object
+haylen.json content.updates.baseUrl
+haylen.json content.updates.baseUrl required
+haylen.json content.updates.baseUrl type string
+haylen.json content.updates.channel
+haylen.json content.updates.channel type string
+haylen.json content.updates.enabled
+haylen.json content.updates.enabled type boolean
+haylen.json copyright
+haylen.json copyright type string
+haylen.json cpp
+haylen.json cpp type object
+haylen.json cpp.definitions
+haylen.json cpp.definitions type array
+haylen.json cpp.definitions[]
+haylen.json cpp.definitions[] type string
+haylen.json cpp.includeFolders
+haylen.json cpp.includeFolders type array
+haylen.json cpp.includeFolders[]
+haylen.json cpp.includeFolders[] type string
+haylen.json cpp.lua
+haylen.json cpp.lua type boolean
+haylen.json cpp.sources
+haylen.json cpp.sources required
+haylen.json cpp.sources type array
+haylen.json cpp.sources[]
+haylen.json cpp.sources[] type string
+haylen.json debug
+haylen.json debug type object
+haylen.json debug.console
+haylen.json debug.console type boolean
+haylen.json debug.drawings
+haylen.json debug.drawings type array
+haylen.json debug.drawings[]
+haylen.json debug.drawings[] type string
+haylen.json debug.fold
+haylen.json debug.fold type object
+haylen.json debug.fold type string
+haylen.json debug.objectEvents
+haylen.json debug.objectEvents type boolean
+haylen.json debug.safeArea
+haylen.json debug.safeArea type array
+haylen.json debug.safeArea type number
+haylen.json debug.safeArea type string
+haylen.json debug.safeArea[]
+haylen.json debug.safeArea[] type number
+haylen.json debug.showSafeArea
+haylen.json debug.showSafeArea type boolean
+haylen.json debug.stats
+haylen.json debug.stats value "compact"
+haylen.json debug.stats value "full"
+haylen.json debug.stats value "off"
+haylen.json debug.statsItems
+haylen.json debug.statsItems type array
+haylen.json debug.statsItems[]
+haylen.json debug.statsItems[] type string
+haylen.json debug.statsItems[] value "audio"
+haylen.json debug.statsItems[] value "counters"
+haylen.json debug.statsItems[] value "drawCalls"
+haylen.json debug.statsItems[] value "frameRate"
+haylen.json debug.statsItems[] value "geometry"
+haylen.json debug.statsItems[] value "memory"
+haylen.json debug.statsItems[] value "particles2d"
+haylen.json debug.statsItems[] value "physics2d"
+haylen.json debug.statsItems[] value "physics3d"
+haylen.json debug.xrSimulator
+haylen.json debug.xrSimulator type boolean
+haylen.json description
+haylen.json description type string
+haylen.json design
+haylen.json design type object
+haylen.json design.height
+haylen.json design.height type number
+haylen.json design.scaling
+haylen.json design.scaling value "expand"
+haylen.json design.scaling value "fill"
+haylen.json design.scaling value "fit"
+haylen.json design.scaling value "fitWidth"
+haylen.json design.scaling value "none"
+haylen.json design.scaling value "pixelPerfect"
+haylen.json design.scaling value "stretch"
+haylen.json design.width
+haylen.json design.width type number
+haylen.json engine
+haylen.json engine type object
+haylen.json engine.add
+haylen.json engine.add type array
+haylen.json engine.add[]
+haylen.json engine.add[] type string
+haylen.json engine.choose
+haylen.json engine.choose type object
+haylen.json engine.choose.*
+haylen.json engine.choose.* type string
+haylen.json engine.remove
+haylen.json engine.remove type array
+haylen.json engine.remove[]
+haylen.json engine.remove[] type string
+haylen.json fixedRate
+haylen.json fixedRate type number
+haylen.json graphics
+haylen.json graphics type object
+haylen.json graphics.textureFilter
+haylen.json graphics.textureFilter value "linear"
+haylen.json graphics.textureFilter value "nearest"
+haylen.json graphics.textureFilter value "pixelArt"
+haylen.json icon
+haylen.json icon type object
+haylen.json icon type string
+haylen.json icon.background
+haylen.json icon.background type string
+haylen.json icon.foreground
+haylen.json icon.foreground type string
+haylen.json icon.image
+haylen.json icon.image required
+haylen.json icon.image type string
+haylen.json icon.monochrome
+haylen.json icon.monochrome type string
+haylen.json identifier
+haylen.json identifier type string
+haylen.json input
+haylen.json input type object
+haylen.json input.mouseAsTouch
+haylen.json input.mouseAsTouch type boolean
+haylen.json input.returnHold
+haylen.json input.returnHold type object
+haylen.json input.returnHold.back
+haylen.json input.returnHold.back type boolean
+haylen.json input.returnHold.escape
+haylen.json input.returnHold.escape type boolean
+haylen.json input.returnHold.fingers
+haylen.json input.returnHold.fingers type boolean
+haylen.json input.returnHold.gamepad
+haylen.json input.returnHold.gamepad type boolean
+haylen.json input.returnHold.playPause
+haylen.json input.returnHold.playPause type boolean
+haylen.json input.scrollSpeed
+haylen.json input.scrollSpeed type number
+haylen.json input.touchAsMouse
+haylen.json input.touchAsMouse type boolean
+haylen.json kind
+haylen.json kind type string
+haylen.json lifecycle
+haylen.json lifecycle type object
+haylen.json lifecycle.halt
+haylen.json lifecycle.halt value "background"
+haylen.json lifecycle.halt value "inactive"
+haylen.json lifecycle.halt value "never"
+haylen.json lifecycle.muteOnFocusLoss
+haylen.json lifecycle.muteOnFocusLoss type boolean
+haylen.json localization
+haylen.json localization type object
+haylen.json localization.fallback
+haylen.json localization.fallback type string
+haylen.json localization.folder
+haylen.json localization.folder type string
+haylen.json localization.language
+haylen.json localization.language type string
+haylen.json lua
+haylen.json lua type object
+haylen.json lua.autoloads
+haylen.json lua.autoloads type array
+haylen.json lua.autoloads[]
+haylen.json lua.autoloads[] type string
+haylen.json lua.collector
+haylen.json lua.collector value "app"
+haylen.json lua.collector value "engine"
+haylen.json lua.executionBudget
+haylen.json lua.executionBudget type number
+haylen.json lua.hashSeed
+haylen.json lua.hashSeed type integer
+haylen.json lua.memoryBudget
+haylen.json lua.memoryBudget type integer
+haylen.json lua.reload
+haylen.json lua.reload value "module"
+haylen.json lua.reload value "restart"
+haylen.json maxFixedSteps
+haylen.json maxFixedSteps type integer
+haylen.json maxFrameTime
+haylen.json maxFrameTime type number
+haylen.json name
+haylen.json name type null
+haylen.json name type string
+haylen.json native
+haylen.json native type object
+haylen.json native.*
+haylen.json native.* type object
+haylen.json native.*.cmake
+haylen.json native.*.cmake type string
+haylen.json native.*.files
+haylen.json native.*.files type object
+haylen.json native.*.files.*
+haylen.json native.*.files.* type string
+haylen.json native.*.link
+haylen.json native.*.link value "dynamic"
+haylen.json native.*.link value "static"
+haylen.json native.*.platforms
+haylen.json native.*.platforms type array
+haylen.json native.*.platforms[]
+haylen.json native.*.platforms[] type string
+haylen.json native.*.symbols
+haylen.json native.*.symbols type array
+haylen.json native.*.symbols[]
+haylen.json native.*.symbols[] type string
+haylen.json navigation2d
+haylen.json navigation2d type object
+haylen.json navigation2d.backend
+haylen.json navigation2d.backend type string
+haylen.json orientation
+haylen.json orientation value "any"
+haylen.json orientation value "landscape"
+haylen.json orientation value "portrait"
+haylen.json physics2d
+haylen.json physics2d type object
+haylen.json physics2d.backend
+haylen.json physics2d.backend type string
+haylen.json physics2d.categories
+haylen.json physics2d.categories type array
+haylen.json physics2d.categories[]
+haylen.json physics2d.categories[] type string
+haylen.json physics2d.contactPushSpeed
+haylen.json physics2d.contactPushSpeed type number
+haylen.json physics2d.contactSpring
+haylen.json physics2d.contactSpring type object
+haylen.json physics2d.contactSpring.damping
+haylen.json physics2d.contactSpring.damping type number
+haylen.json physics2d.contactSpring.frequency
+haylen.json physics2d.contactSpring.frequency type number
+haylen.json physics2d.continuous
+haylen.json physics2d.continuous type boolean
+haylen.json physics2d.gravity
+haylen.json physics2d.gravity type array
+haylen.json physics2d.gravity[]
+haylen.json physics2d.gravity[] type number
+haylen.json physics2d.hitThreshold
+haylen.json physics2d.hitThreshold type number
+haylen.json physics2d.interpolate
+haylen.json physics2d.interpolate type boolean
+haylen.json physics2d.maxLinearSpeed
+haylen.json physics2d.maxLinearSpeed type number
+haylen.json physics2d.pixelsPerMeter
+haylen.json physics2d.pixelsPerMeter type number
+haylen.json physics2d.restitutionThreshold
+haylen.json physics2d.restitutionThreshold type number
+haylen.json physics2d.sleepEnabled
+haylen.json physics2d.sleepEnabled type boolean
+haylen.json physics2d.subSteps
+haylen.json physics2d.subSteps type integer
+haylen.json physics2d.threads
+haylen.json physics2d.threads type integer
+haylen.json platforms
+haylen.json platforms type object
+haylen.json platforms.*
+haylen.json platforms.* type object
+haylen.json plugins
+haylen.json plugins type object
+haylen.json plugins.*
+haylen.json plugins.* type object
+haylen.json plugins.*.archive
+haylen.json plugins.*.archive type string
+haylen.json plugins.*.git
+haylen.json plugins.*.git type string
+haylen.json plugins.*.parameters
+haylen.json plugins.*.parameters type object
+haylen.json plugins.*.path
+haylen.json plugins.*.path type string
+haylen.json plugins.*.ref
+haylen.json plugins.*.ref type string
+haylen.json plugins.*.settings
+haylen.json plugins.*.settings type object
+haylen.json profiles
+haylen.json profiles type object
+haylen.json profiles.*
+haylen.json profiles.* type object
+haylen.json profiles.*.formats
+haylen.json profiles.*.formats type array
+haylen.json profiles.*.formats[]
+haylen.json profiles.*.formats[] type string
+haylen.json profiles.*.parameters
+haylen.json profiles.*.parameters type object
+haylen.json profiles.*.parameters.*
+haylen.json profiles.*.parameters.* type object
+haylen.json profiles.*.plugins
+haylen.json profiles.*.plugins type object
+haylen.json profiles.*.plugins.*
+haylen.json profiles.*.plugins.* type object
+haylen.json profiles.*.plugins.*.archive
+haylen.json profiles.*.plugins.*.archive type string
+haylen.json profiles.*.plugins.*.git
+haylen.json profiles.*.plugins.*.git type string
+haylen.json profiles.*.plugins.*.parameters
+haylen.json profiles.*.plugins.*.parameters type object
+haylen.json profiles.*.plugins.*.path
+haylen.json profiles.*.plugins.*.path type string
+haylen.json profiles.*.plugins.*.ref
+haylen.json profiles.*.plugins.*.ref type string
+haylen.json profiles.*.plugins.*.settings
+haylen.json profiles.*.plugins.*.settings type object
+haylen.json profiles.*.removePlugins
+haylen.json profiles.*.removePlugins type array
+haylen.json profiles.*.removePlugins[]
+haylen.json profiles.*.removePlugins[] type string
+haylen.json splash
+haylen.json splash type object
+haylen.json splash.background
+haylen.json splash.background type string
+haylen.json splash.darkBackground
+haylen.json splash.darkBackground type string
+haylen.json splash.duration
+haylen.json splash.duration type number
+haylen.json splash.fadeOut
+haylen.json splash.fadeOut type number
+haylen.json splash.logo
+haylen.json splash.logo type string
+haylen.json storage
+haylen.json storage type object
+haylen.json storage.appGroups
+haylen.json storage.appGroups type array
+haylen.json storage.appGroups[]
+haylen.json storage.appGroups[] type string
+haylen.json textures
+haylen.json textures type object
+haylen.json textures.profiles
+haylen.json textures.profiles type object
+haylen.json textures.profiles.*
+haylen.json textures.profiles.* type object
+haylen.json textures.profiles.*.colorSpace
+haylen.json textures.profiles.*.colorSpace value "linear"
+haylen.json textures.profiles.*.colorSpace value "srgb"
+haylen.json textures.profiles.*.formats
+haylen.json textures.profiles.*.formats type object
+haylen.json textures.profiles.*.formats.*
+haylen.json textures.profiles.*.formats.* type array
+haylen.json textures.profiles.*.formats.*[]
+haylen.json textures.profiles.*.formats.*[] value "astc"
+haylen.json textures.profiles.*.formats.*[] value "bc"
+haylen.json textures.profiles.*.formats.*[] value "etc1s"
+haylen.json textures.profiles.*.formats.*[] value "none"
+haylen.json textures.profiles.*.formats.*[] value "uastc"
+haylen.json textures.profiles.*.maxSize
+haylen.json textures.profiles.*.maxSize type integer
+haylen.json textures.profiles.*.mipmaps
+haylen.json textures.profiles.*.mipmaps type boolean
+haylen.json textures.profiles.*.normalMap
+haylen.json textures.profiles.*.normalMap type boolean
+haylen.json textures.profiles.*.quality
+haylen.json textures.profiles.*.quality type number
+haylen.json textures.rules
+haylen.json textures.rules type array
+haylen.json textures.rules[]
+haylen.json textures.rules[] type object
+haylen.json textures.rules[].match
+haylen.json textures.rules[].match required
+haylen.json textures.rules[].match type string
+haylen.json textures.rules[].profile
+haylen.json textures.rules[].profile type string
+haylen.json type object
+haylen.json ui
+haylen.json ui type object
+haylen.json ui.scale
+haylen.json ui.scale type number
+haylen.json ui.scaleMode
+haylen.json ui.scaleMode value "design"
+haylen.json ui.scaleMode value "physical"
+haylen.json version
+haylen.json version type string
+haylen.json website
+haylen.json website type string
+haylen.json window
+haylen.json window type object
+haylen.json window.adapter
+haylen.json window.adapter value "highPerformance"
+haylen.json window.adapter value "lowPower"
+haylen.json window.adapter value "software"
+haylen.json window.alwaysOnTop
+haylen.json window.alwaysOnTop type boolean
+haylen.json window.colorSpace
+haylen.json window.colorSpace value "displayP3"
+haylen.json window.colorSpace value "srgb"
+haylen.json window.decorated
+haylen.json window.decorated type boolean
+haylen.json window.dynamicRange
+haylen.json window.dynamicRange value "extended"
+haylen.json window.dynamicRange value "standard"
+haylen.json window.externalDisplays
+haylen.json window.externalDisplays type boolean
+haylen.json window.focusable
+haylen.json window.focusable type boolean
+haylen.json window.framePacing
+haylen.json window.framePacing type boolean
+haylen.json window.frameRate
+haylen.json window.frameRate type integer
+haylen.json window.frameRate type null
+haylen.json window.fullscreen
+haylen.json window.fullscreen type boolean
+haylen.json window.graphicsApis
+haylen.json window.graphicsApis type array
+haylen.json window.graphicsApis[]
+haylen.json window.graphicsApis[] value "direct3D11"
+haylen.json window.graphicsApis[] value "direct3D12"
+haylen.json window.graphicsApis[] value "metal"
+haylen.json window.graphicsApis[] value "openGl"
+haylen.json window.graphicsApis[] value "openGlEs"
+haylen.json window.graphicsApis[] value "port"
+haylen.json window.graphicsApis[] value "vulkan"
+haylen.json window.graphicsApis[] value "webGl2"
+haylen.json window.graphicsApis[] value "webGpu"
+haylen.json window.height
+haylen.json window.height type integer
+haylen.json window.keepScreenOn
+haylen.json window.keepScreenOn type boolean
+haylen.json window.maxPixelDensity
+haylen.json window.maxPixelDensity type null
+haylen.json window.maxPixelDensity type number
+haylen.json window.mousePassthrough
+haylen.json window.mousePassthrough value "off"
+haylen.json window.mousePassthrough value "whole"
+haylen.json window.navigationBar
+haylen.json window.navigationBar type boolean
+haylen.json window.position
+haylen.json window.position type object
+haylen.json window.position value "center"
+haylen.json window.position.anchor
+haylen.json window.position.anchor value "bottom"
+haylen.json window.position.anchor value "bottomLeft"
+haylen.json window.position.anchor value "bottomRight"
+haylen.json window.position.anchor value "center"
+haylen.json window.position.anchor value "left"
+haylen.json window.position.anchor value "right"
+haylen.json window.position.anchor value "top"
+haylen.json window.position.anchor value "topLeft"
+haylen.json window.position.anchor value "topRight"
+haylen.json window.position.area
+haylen.json window.position.area value "full"
+haylen.json window.position.area value "work"
+haylen.json window.position.display
+haylen.json window.position.display type integer
+haylen.json window.position.display type string
+haylen.json window.position.fill
+haylen.json window.position.fill value "both"
+haylen.json window.position.fill value "height"
+haylen.json window.position.fill value "none"
+haylen.json window.position.fill value "width"
+haylen.json window.position.offset
+haylen.json window.position.offset type array
+haylen.json window.position.offset[]
+haylen.json window.position.offset[] type number
+haylen.json window.position.x
+haylen.json window.position.x required
+haylen.json window.position.x type number
+haylen.json window.position.y
+haylen.json window.position.y required
+haylen.json window.position.y type number
+haylen.json window.raiseOnLink
+haylen.json window.raiseOnLink type boolean
+haylen.json window.redraw
+haylen.json window.redraw value "always"
+haylen.json window.redraw value "onChange"
+haylen.json window.resizable
+haylen.json window.resizable type boolean
+haylen.json window.sampleCount
+haylen.json window.sampleCount value 1
+haylen.json window.sampleCount value 2
+haylen.json window.sampleCount value 4
+haylen.json window.sampleCount value 8
+haylen.json window.showInTaskbar
+haylen.json window.showInTaskbar type boolean
+haylen.json window.statusBar
+haylen.json window.statusBar value "auto"
+haylen.json window.statusBar value "dark"
+haylen.json window.statusBar value "hidden"
+haylen.json window.statusBar value "light"
+haylen.json window.statusBarColor
+haylen.json window.statusBarColor type string
+haylen.json window.systemGestures
+haylen.json window.systemGestures value "autoHideIndicator"
+haylen.json window.systemGestures value "deferred"
+haylen.json window.systemGestures value "system"
+haylen.json window.title
+haylen.json window.title type string
+haylen.json window.transparent
+haylen.json window.transparent type boolean
+haylen.json window.vsync
+haylen.json window.vsync type boolean
+haylen.json window.width
+haylen.json window.width type integer

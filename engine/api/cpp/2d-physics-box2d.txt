@@ -1,0 +1,4 @@
+haylen::physics2d::box2d::Box2DPlugin class
+haylen::physics2d::box2d::Box2DPlugin class extends core::Plugin
+haylen::physics2d::box2d::Box2DPlugin::define(core::PluginDefinition &) -> void
+haylen::physics2d::box2d::Box2DPlugin::start(core::Engine &) -> void

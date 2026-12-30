@@ -1,0 +1,281 @@
+haylen::procedural2d::Autotile2D class
+haylen::procedural2d::Autotile2D::Options class
+haylen::procedural2d::Autotile2D::Options::edgesMatch field bool
+haylen::procedural2d::Autotile2D::Options::edgesMatch field bool default true
+haylen::procedural2d::Autotile2D::WangOptions class
+haylen::procedural2d::Autotile2D::WangOptions::seed field std::uint64_t
+haylen::procedural2d::Autotile2D::WangOptions::seed field std::uint64_t default 0
+haylen::procedural2d::Autotile2D::apply4(const spatial2d::CellGrid2D &, std::int32_t, const Options &) -> spatial2d::CellGrid2D static
+haylen::procedural2d::Autotile2D::apply4(const spatial2d::CellGrid2D &, std::int32_t, const Options &) -> spatial2d::CellGrid2D static default 3 kDefaultOptions
+haylen::procedural2d::Autotile2D::apply8(const spatial2d::CellGrid2D &, std::int32_t, const Options &) -> spatial2d::CellGrid2D static
+haylen::procedural2d::Autotile2D::apply8(const spatial2d::CellGrid2D &, std::int32_t, const Options &) -> spatial2d::CellGrid2D static default 3 kDefaultOptions
+haylen::procedural2d::Autotile2D::applyWang(const spatial2d::CellGrid2D &, const tiled::WangSet2D &, const WangOptions &) -> spatial2d::CellGrid2D static
+haylen::procedural2d::Autotile2D::applyWang(const spatial2d::CellGrid2D &, const tiled::WangSet2D &, const WangOptions &) -> spatial2d::CellGrid2D static default 3 kDefaultWangOptions
+haylen::procedural2d::Autotile2D::getBlobIndex(std::uint8_t) -> int static
+haylen::procedural2d::Autotile2D::getMask4(const spatial2d::CellGrid2D &, spatial2d::Cell2D, const Options &) -> std::uint8_t static
+haylen::procedural2d::Autotile2D::getMask4(const spatial2d::CellGrid2D &, spatial2d::Cell2D, const Options &) -> std::uint8_t static default 3 kDefaultOptions
+haylen::procedural2d::Autotile2D::getMask8(const spatial2d::CellGrid2D &, spatial2d::Cell2D, const Options &) -> std::uint8_t static
+haylen::procedural2d::Autotile2D::getMask8(const spatial2d::CellGrid2D &, spatial2d::Cell2D, const Options &) -> std::uint8_t static default 3 kDefaultOptions
+haylen::procedural2d::CellularAutomaton2D class
+haylen::procedural2d::CellularAutomaton2D::Options class
+haylen::procedural2d::CellularAutomaton2D::Options::birthLimit field int
+haylen::procedural2d::CellularAutomaton2D::Options::birthLimit field int default 5
+haylen::procedural2d::CellularAutomaton2D::Options::fillChance field float
+haylen::procedural2d::CellularAutomaton2D::Options::fillChance field float default 0.45F
+haylen::procedural2d::CellularAutomaton2D::Options::height field int
+haylen::procedural2d::CellularAutomaton2D::Options::height field int default 64
+haylen::procedural2d::CellularAutomaton2D::Options::solidBorder field bool
+haylen::procedural2d::CellularAutomaton2D::Options::solidBorder field bool default true
+haylen::procedural2d::CellularAutomaton2D::Options::steps field int
+haylen::procedural2d::CellularAutomaton2D::Options::steps field int default 5
+haylen::procedural2d::CellularAutomaton2D::Options::survivalLimit field int
+haylen::procedural2d::CellularAutomaton2D::Options::survivalLimit field int default 4
+haylen::procedural2d::CellularAutomaton2D::Options::width field int
+haylen::procedural2d::CellularAutomaton2D::Options::width field int default 64
+haylen::procedural2d::CellularAutomaton2D::generate(const Options &, math::Random &) -> spatial2d::CellGrid2D static
+haylen::procedural2d::CellularAutomaton2D::kFloor field const std::int32_t
+haylen::procedural2d::CellularAutomaton2D::kFloor field const std::int32_t default 0
+haylen::procedural2d::CellularAutomaton2D::kMaxSteps field const int
+haylen::procedural2d::CellularAutomaton2D::kMaxSteps field const int default 1000
+haylen::procedural2d::CellularAutomaton2D::kWall field const std::int32_t
+haylen::procedural2d::CellularAutomaton2D::kWall field const std::int32_t default 1
+haylen::procedural2d::CellularAutomaton2D::step(const spatial2d::CellGrid2D &, const Options &) -> spatial2d::CellGrid2D static
+haylen::procedural2d::DrunkardWalk2D class
+haylen::procedural2d::DrunkardWalk2D::Options class
+haylen::procedural2d::DrunkardWalk2D::Options::coverage field float
+haylen::procedural2d::DrunkardWalk2D::Options::coverage field float default 0.4F
+haylen::procedural2d::DrunkardWalk2D::Options::height field int
+haylen::procedural2d::DrunkardWalk2D::Options::height field int default 64
+haylen::procedural2d::DrunkardWalk2D::Options::maxSteps field int
+haylen::procedural2d::DrunkardWalk2D::Options::maxSteps field int default 100000
+haylen::procedural2d::DrunkardWalk2D::Options::walkers field int
+haylen::procedural2d::DrunkardWalk2D::Options::walkers field int default 1
+haylen::procedural2d::DrunkardWalk2D::Options::width field int
+haylen::procedural2d::DrunkardWalk2D::Options::width field int default 64
+haylen::procedural2d::DrunkardWalk2D::generate(const Options &, math::Random &) -> spatial2d::CellGrid2D static
+haylen::procedural2d::DrunkardWalk2D::kFloor field const std::int32_t
+haylen::procedural2d::DrunkardWalk2D::kFloor field const std::int32_t default 0
+haylen::procedural2d::DrunkardWalk2D::kMaxSteps field const int
+haylen::procedural2d::DrunkardWalk2D::kMaxSteps field const int default 1 << 26
+haylen::procedural2d::DrunkardWalk2D::kMaxWalkers field const int
+haylen::procedural2d::DrunkardWalk2D::kMaxWalkers field const int default 4096
+haylen::procedural2d::DrunkardWalk2D::kWall field const std::int32_t
+haylen::procedural2d::DrunkardWalk2D::kWall field const std::int32_t default 1
+haylen::procedural2d::Dungeon2D class
+haylen::procedural2d::Dungeon2D::Connection class
+haylen::procedural2d::Dungeon2D::Connection::first field std::size_t
+haylen::procedural2d::Dungeon2D::Connection::first field std::size_t default 0
+haylen::procedural2d::Dungeon2D::Connection::second field std::size_t
+haylen::procedural2d::Dungeon2D::Connection::second field std::size_t default 0
+haylen::procedural2d::Dungeon2D::Options class
+haylen::procedural2d::Dungeon2D::Options::height field int
+haylen::procedural2d::Dungeon2D::Options::height field int default 48
+haylen::procedural2d::Dungeon2D::Options::maxRoomSize field int
+haylen::procedural2d::Dungeon2D::Options::maxRoomSize field int default 10
+haylen::procedural2d::Dungeon2D::Options::maxRooms field int
+haylen::procedural2d::Dungeon2D::Options::maxRooms field int default 12
+haylen::procedural2d::Dungeon2D::Options::method field DungeonMethod2D
+haylen::procedural2d::Dungeon2D::Options::method field DungeonMethod2D default DungeonMethod2D :: Bsp
+haylen::procedural2d::Dungeon2D::Options::minLeafSize field int
+haylen::procedural2d::Dungeon2D::Options::minLeafSize field int default 10
+haylen::procedural2d::Dungeon2D::Options::minRoomSize field int
+haylen::procedural2d::Dungeon2D::Options::minRoomSize field int default 4
+haylen::procedural2d::Dungeon2D::Options::padding field int
+haylen::procedural2d::Dungeon2D::Options::padding field int default 1
+haylen::procedural2d::Dungeon2D::Options::roomAttempts field int
+haylen::procedural2d::Dungeon2D::Options::roomAttempts field int default 200
+haylen::procedural2d::Dungeon2D::Options::width field int
+haylen::procedural2d::Dungeon2D::Options::width field int default 64
+haylen::procedural2d::Dungeon2D::Result class
+haylen::procedural2d::Dungeon2D::Result::connections field std::vector<Connection>
+haylen::procedural2d::Dungeon2D::Result::connections field std::vector<Connection> default { }
+haylen::procedural2d::Dungeon2D::Result::grid field spatial2d::CellGrid2D
+haylen::procedural2d::Dungeon2D::Result::rooms field std::vector<Room>
+haylen::procedural2d::Dungeon2D::Result::rooms field std::vector<Room> default { }
+haylen::procedural2d::Dungeon2D::Room class
+haylen::procedural2d::Dungeon2D::Room::getCenterX() -> int const
+haylen::procedural2d::Dungeon2D::Room::getCenterY() -> int const
+haylen::procedural2d::Dungeon2D::Room::height field int
+haylen::procedural2d::Dungeon2D::Room::height field int default 0
+haylen::procedural2d::Dungeon2D::Room::width field int
+haylen::procedural2d::Dungeon2D::Room::width field int default 0
+haylen::procedural2d::Dungeon2D::Room::x field int
+haylen::procedural2d::Dungeon2D::Room::x field int default 0
+haylen::procedural2d::Dungeon2D::Room::y field int
+haylen::procedural2d::Dungeon2D::Room::y field int default 0
+haylen::procedural2d::Dungeon2D::generate(const Options &, math::Random &) -> Result static
+haylen::procedural2d::Dungeon2D::kFloor field const std::int32_t
+haylen::procedural2d::Dungeon2D::kFloor field const std::int32_t default 0
+haylen::procedural2d::Dungeon2D::kMaxRoomAttempts field const int
+haylen::procedural2d::Dungeon2D::kMaxRoomAttempts field const int default 1 << 20
+haylen::procedural2d::Dungeon2D::kMaxRooms field const int
+haylen::procedural2d::Dungeon2D::kMaxRooms field const int default 4096
+haylen::procedural2d::Dungeon2D::kWall field const std::int32_t
+haylen::procedural2d::Dungeon2D::kWall field const std::int32_t default 1
+haylen::procedural2d::Maze2D class
+haylen::procedural2d::Maze2D::Maze2D(int, int) -> void
+haylen::procedural2d::Maze2D::Openings class
+haylen::procedural2d::Maze2D::Openings::down field bool
+haylen::procedural2d::Maze2D::Openings::down field bool default false
+haylen::procedural2d::Maze2D::Openings::left field bool
+haylen::procedural2d::Maze2D::Openings::left field bool default false
+haylen::procedural2d::Maze2D::Openings::operator==(const Openings &) -> bool const
+haylen::procedural2d::Maze2D::Openings::right field bool
+haylen::procedural2d::Maze2D::Openings::right field bool default false
+haylen::procedural2d::Maze2D::Openings::up field bool
+haylen::procedural2d::Maze2D::Openings::up field bool default false
+haylen::procedural2d::Maze2D::generate(int, int, MazeAlgorithm2D, math::Random &) -> Maze2D static
+haylen::procedural2d::Maze2D::getHeight() -> int const
+haylen::procedural2d::Maze2D::getOpenings(int, int) -> Openings const
+haylen::procedural2d::Maze2D::getPassageCount() -> std::size_t const
+haylen::procedural2d::Maze2D::getWidth() -> int const
+haylen::procedural2d::Maze2D::open(int, int, Side2D) -> void
+haylen::procedural2d::Maze2D::toGrid() -> spatial2d::CellGrid2D const
+haylen::procedural2d::Placement2D class
+haylen::procedural2d::Placement2D::Entity class
+haylen::procedural2d::Placement2D::Entity::kind field std::uint32_t
+haylen::procedural2d::Placement2D::Entity::kind field std::uint32_t default 0
+haylen::procedural2d::Placement2D::Entity::position field math::Vec2
+haylen::procedural2d::Placement2D::Entity::position field math::Vec2 default { }
+haylen::procedural2d::Placement2D::Entity::rotation field float
+haylen::procedural2d::Placement2D::Entity::rotation field float default 0.0F
+haylen::procedural2d::Placement2D::Kind class
+haylen::procedural2d::Placement2D::Kind::count field std::size_t
+haylen::procedural2d::Placement2D::Kind::count field std::size_t default 0
+haylen::procedural2d::Placement2D::Kind::margin field float
+haylen::procedural2d::Placement2D::Kind::margin field float default 0.0F
+haylen::procedural2d::Placement2D::Kind::rotate field bool
+haylen::procedural2d::Placement2D::Kind::rotate field bool default false
+haylen::procedural2d::Placement2D::Kind::shape field Shape
+haylen::procedural2d::Placement2D::Kind::spacing field float
+haylen::procedural2d::Placement2D::Kind::spacing field float default 0.0F
+haylen::procedural2d::Placement2D::Options class
+haylen::procedural2d::Placement2D::Options::area field math::Rect2D
+haylen::procedural2d::Placement2D::Options::area field math::Rect2D default { }
+haylen::procedural2d::Placement2D::Options::attempts field int
+haylen::procedural2d::Placement2D::Options::attempts field int default 30
+haylen::procedural2d::Placement2D::Options::exclude field std::vector<Shape>
+haylen::procedural2d::Placement2D::Options::exclude field std::vector<Shape> default { }
+haylen::procedural2d::Placement2D::Options::kinds field std::vector<Kind>
+haylen::procedural2d::Placement2D::Options::kinds field std::vector<Kind> default { }
+haylen::procedural2d::Placement2D::Options::order field Order
+haylen::procedural2d::Placement2D::Options::order field Order default Order :: Shuffled
+haylen::procedural2d::Placement2D::Order enum
+haylen::procedural2d::Placement2D::Order::Listed value
+haylen::procedural2d::Placement2D::Order::Shuffled value
+haylen::procedural2d::Placement2D::Result class
+haylen::procedural2d::Placement2D::Result::entities field std::vector<Entity>
+haylen::procedural2d::Placement2D::Result::missing field std::vector<std::size_t>
+haylen::procedural2d::Placement2D::Shape class
+haylen::procedural2d::Placement2D::Shape::Kind enum
+haylen::procedural2d::Placement2D::Shape::Kind::Circle value
+haylen::procedural2d::Placement2D::Shape::Kind::Polygon value
+haylen::procedural2d::Placement2D::Shape::Kind::Rectangle value
+haylen::procedural2d::Placement2D::Shape::center field math::Vec2
+haylen::procedural2d::Placement2D::Shape::center field math::Vec2 default { }
+haylen::procedural2d::Placement2D::Shape::kind field Kind
+haylen::procedural2d::Placement2D::Shape::kind field Kind default Kind :: Circle
+haylen::procedural2d::Placement2D::Shape::points field std::vector<math::Vec2>
+haylen::procedural2d::Placement2D::Shape::points field std::vector<math::Vec2> default { }
+haylen::procedural2d::Placement2D::Shape::radius field float
+haylen::procedural2d::Placement2D::Shape::radius field float default 0.0F
+haylen::procedural2d::Placement2D::Shape::rotation field float
+haylen::procedural2d::Placement2D::Shape::rotation field float default 0.0F
+haylen::procedural2d::Placement2D::Shape::size field math::Vec2
+haylen::procedural2d::Placement2D::Shape::size field math::Vec2 default { }
+haylen::procedural2d::Placement2D::kMaxAttempts field const int
+haylen::procedural2d::Placement2D::kMaxAttempts field const int default 1000
+haylen::procedural2d::Placement2D::kMaxEntities field const std::size_t
+haylen::procedural2d::Placement2D::kMaxEntities field const std::size_t default 1U << 20U
+haylen::procedural2d::Placement2D::place(const Options &, math::Random &) -> Result static
+haylen::procedural2d::Region2D class
+haylen::procedural2d::Region2D::Kind enum
+haylen::procedural2d::Region2D::Kind::Circle value
+haylen::procedural2d::Region2D::Kind::Polygon value
+haylen::procedural2d::Region2D::Kind::Rect value
+haylen::procedural2d::Region2D::Kind::Ring value
+haylen::procedural2d::Region2D::circle(math::Vec2, float) -> Region2D static
+haylen::procedural2d::Region2D::contains(math::Vec2) -> bool const
+haylen::procedural2d::Region2D::fromObject(const tiled::Object2D &) -> Region2D static
+haylen::procedural2d::Region2D::getArea() -> float const
+haylen::procedural2d::Region2D::getBounds() -> math::Rect2D const
+haylen::procedural2d::Region2D::getKind() -> Kind const
+haylen::procedural2d::Region2D::getRandomPoint(math::Random &) -> math::Vec2 const
+haylen::procedural2d::Region2D::polygon(std::span<const std::vector<math::Vec2>>) -> Region2D static
+haylen::procedural2d::Region2D::rect(const math::Rect2D &) -> Region2D static
+haylen::procedural2d::Region2D::ring(math::Vec2, float, float) -> Region2D static
+haylen::procedural2d::Scatter2D class
+haylen::procedural2d::Scatter2D::Layer alias procedural::ScatterTypes::Layer
+haylen::procedural2d::Scatter2D::Method enum
+haylen::procedural2d::Scatter2D::Method::Grid value
+haylen::procedural2d::Scatter2D::Method::Poisson value
+haylen::procedural2d::Scatter2D::Method::Random value
+haylen::procedural2d::Scatter2D::Options class
+haylen::procedural2d::Scatter2D::Options::attempts field int
+haylen::procedural2d::Scatter2D::Options::attempts field int default 30
+haylen::procedural2d::Scatter2D::Options::biome field std::function<float (math::Vec2)>
+haylen::procedural2d::Scatter2D::Options::biome field std::function<float (math::Vec2)> default { }
+haylen::procedural2d::Scatter2D::Options::density field float
+haylen::procedural2d::Scatter2D::Options::density field float default 0.001F
+haylen::procedural2d::Scatter2D::Options::densityMap field std::function<float (math::Vec2)>
+haylen::procedural2d::Scatter2D::Options::densityMap field std::function<float (math::Vec2)> default { }
+haylen::procedural2d::Scatter2D::Options::exclude field std::vector<Region2D>
+haylen::procedural2d::Scatter2D::Options::exclude field std::vector<Region2D> default { }
+haylen::procedural2d::Scatter2D::Options::jitter field float
+haylen::procedural2d::Scatter2D::Options::jitter field float default 1.0F
+haylen::procedural2d::Scatter2D::Options::layers field std::vector<Layer>
+haylen::procedural2d::Scatter2D::Options::layers field std::vector<Layer> default { }
+haylen::procedural2d::Scatter2D::Options::maxSpacing field float
+haylen::procedural2d::Scatter2D::Options::maxSpacing field float default 0.0F
+haylen::procedural2d::Scatter2D::Options::method field Method
+haylen::procedural2d::Scatter2D::Options::method field Method default Method :: Random
+haylen::procedural2d::Scatter2D::Options::spacing field float
+haylen::procedural2d::Scatter2D::Options::spacing field float default 32.0F
+haylen::procedural2d::Scatter2D::Options::weights field std::vector<float>
+haylen::procedural2d::Scatter2D::Options::weights field std::vector<float> default { }
+haylen::procedural2d::Scatter2D::Point class
+haylen::procedural2d::Scatter2D::Point::position field math::Vec2
+haylen::procedural2d::Scatter2D::Point::position field math::Vec2 default { }
+haylen::procedural2d::Scatter2D::Point::type field std::uint32_t
+haylen::procedural2d::Scatter2D::Point::type field std::uint32_t default 0
+haylen::procedural2d::Scatter2D::generate(const Region2D &, const Options &, math::Random &) -> std::vector<Point> static
+haylen::procedural2d::Side2D enum
+haylen::procedural2d::Side2D::Down value
+haylen::procedural2d::Side2D::Left value
+haylen::procedural2d::Side2D::Right value
+haylen::procedural2d::Side2D::Up value
+haylen::procedural2d::WaveFunctionCollapse2D class
+haylen::procedural2d::WaveFunctionCollapse2D::CheckOptions class
+haylen::procedural2d::WaveFunctionCollapse2D::CheckOptions::periodic field bool
+haylen::procedural2d::WaveFunctionCollapse2D::CheckOptions::periodic field bool default false
+haylen::procedural2d::WaveFunctionCollapse2D::Learning class
+haylen::procedural2d::WaveFunctionCollapse2D::Learning::periodic field bool
+haylen::procedural2d::WaveFunctionCollapse2D::Learning::periodic field bool default false
+haylen::procedural2d::WaveFunctionCollapse2D::Options class
+haylen::procedural2d::WaveFunctionCollapse2D::Options::attempts field int
+haylen::procedural2d::WaveFunctionCollapse2D::Options::attempts field int default 10
+haylen::procedural2d::WaveFunctionCollapse2D::Options::fixed field std::optional<spatial2d::CellGrid2D>
+haylen::procedural2d::WaveFunctionCollapse2D::Options::fixed field std::optional<spatial2d::CellGrid2D> default { }
+haylen::procedural2d::WaveFunctionCollapse2D::Options::height field int
+haylen::procedural2d::WaveFunctionCollapse2D::Options::height field int default 32
+haylen::procedural2d::WaveFunctionCollapse2D::Options::periodic field bool
+haylen::procedural2d::WaveFunctionCollapse2D::Options::periodic field bool default false
+haylen::procedural2d::WaveFunctionCollapse2D::Options::width field int
+haylen::procedural2d::WaveFunctionCollapse2D::Options::width field int default 32
+haylen::procedural2d::WaveFunctionCollapse2D::Rules class
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::Rules(std::size_t) -> void
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::allow(std::size_t, std::size_t, Side2D) -> void
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::fromSample(const spatial2d::CellGrid2D &, const Learning &) -> Rules static
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::getTileCount() -> std::size_t const
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::getWeight(std::size_t) -> float const
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::isAllowed(std::size_t, std::size_t, Side2D) -> bool const
+haylen::procedural2d::WaveFunctionCollapse2D::Rules::setWeight(std::size_t, float) -> void
+haylen::procedural2d::WaveFunctionCollapse2D::generate(const Rules &, const Options &, math::Random &) -> std::optional<spatial2d::CellGrid2D> static
+haylen::procedural2d::WaveFunctionCollapse2D::isValid(const spatial2d::CellGrid2D &, const Rules &, const CheckOptions &) -> bool static
+haylen::procedural2d::WaveFunctionCollapse2D::isValid(const spatial2d::CellGrid2D &, const Rules &, const CheckOptions &) -> bool static default 3 kDefaultCheck
+haylen::procedural2d::WaveFunctionCollapse2D::kMaxAttempts field const int
+haylen::procedural2d::WaveFunctionCollapse2D::kMaxAttempts field const int default procedural :: TileSolver :: kMaxAttempts
+haylen::procedural2d::WaveFunctionCollapse2D::kMaxStates field const std::size_t
+haylen::procedural2d::WaveFunctionCollapse2D::kMaxStates field const std::size_t default procedural :: TileSolver :: kMaxStates
+haylen::procedural2d::WaveFunctionCollapse2D::kMaxTiles field const std::size_t
+haylen::procedural2d::WaveFunctionCollapse2D::kMaxTiles field const std::size_t default procedural :: TileRules :: kMaxTiles

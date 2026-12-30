@@ -1,0 +1,250 @@
+haylen.storage SharedStorage
+haylen.storage SharedStorage property group
+haylen.storage SharedStorage property group type string
+haylen.storage function shared:exists
+haylen.storage function shared:exists argument 1 path
+haylen.storage function shared:exists argument 1 path required
+haylen.storage function shared:flush
+haylen.storage function shared:list
+haylen.storage function shared:list argument 1 folder
+haylen.storage function shared:list argument 1 folder required
+haylen.storage function shared:listAsync
+haylen.storage function shared:listAsync argument 1 folder
+haylen.storage function shared:listAsync argument 1 folder required
+haylen.storage function shared:listAsync argument 2 options
+haylen.storage function shared:readJson
+haylen.storage function shared:readJson argument 1 path
+haylen.storage function shared:readJson argument 1 path required
+haylen.storage function shared:readJsonAsync
+haylen.storage function shared:readJsonAsync argument 1 path
+haylen.storage function shared:readJsonAsync argument 1 path required
+haylen.storage function shared:readJsonAsync argument 2 options
+haylen.storage function shared:readText
+haylen.storage function shared:readText argument 1 path
+haylen.storage function shared:readText argument 1 path required
+haylen.storage function shared:readTextAsync
+haylen.storage function shared:readTextAsync argument 1 path
+haylen.storage function shared:readTextAsync argument 1 path required
+haylen.storage function shared:readTextAsync argument 2 options
+haylen.storage function shared:remove
+haylen.storage function shared:remove argument 1 path
+haylen.storage function shared:remove argument 1 path required
+haylen.storage function shared:removeAsync
+haylen.storage function shared:removeAsync argument 1 path
+haylen.storage function shared:removeAsync argument 1 path required
+haylen.storage function shared:removeAsync argument 2 options
+haylen.storage function shared:root
+haylen.storage function shared:writeJson
+haylen.storage function shared:writeJson argument 1 path
+haylen.storage function shared:writeJson argument 1 path required
+haylen.storage function shared:writeJson argument 2 value
+haylen.storage function shared:writeJson argument 2 value required
+haylen.storage function shared:writeJsonAsync
+haylen.storage function shared:writeJsonAsync argument 1 path
+haylen.storage function shared:writeJsonAsync argument 1 path required
+haylen.storage function shared:writeJsonAsync argument 2 value
+haylen.storage function shared:writeJsonAsync argument 2 value required
+haylen.storage function shared:writeJsonAsync argument 3 options
+haylen.storage function shared:writeText
+haylen.storage function shared:writeText argument 1 path
+haylen.storage function shared:writeText argument 1 path required
+haylen.storage function shared:writeText argument 2 text
+haylen.storage function shared:writeText argument 2 text required
+haylen.storage function shared:writeTextAsync
+haylen.storage function shared:writeTextAsync argument 1 path
+haylen.storage function shared:writeTextAsync argument 1 path required
+haylen.storage function shared:writeTextAsync argument 2 text
+haylen.storage function shared:writeTextAsync argument 2 text required
+haylen.storage function shared:writeTextAsync argument 3 options
+haylen.storage function storage.addMigration
+haylen.storage function storage.addMigration argument 1 fromVersion
+haylen.storage function storage.addMigration argument 1 fromVersion required
+haylen.storage function storage.addMigration argument 2 migration
+haylen.storage function storage.addMigration argument 2 migration required
+haylen.storage function storage.addMigration argument 3 options
+haylen.storage function storage.exists
+haylen.storage function storage.exists argument 1 path
+haylen.storage function storage.exists argument 1 path required
+haylen.storage function storage.exportSlot
+haylen.storage function storage.exportSlot argument 1 slot
+haylen.storage function storage.exportSlot argument 1 slot required
+haylen.storage function storage.flush
+haylen.storage function storage.importSlot
+haylen.storage function storage.importSlot argument 1 slot
+haylen.storage function storage.importSlot argument 1 slot required
+haylen.storage function storage.importSlot argument 2 bytes
+haylen.storage function storage.importSlot argument 2 bytes required
+haylen.storage function storage.importSlot argument 3 options
+haylen.storage function storage.importSlot option policy
+haylen.storage function storage.importSlot option policy default 'refuse'
+haylen.storage function storage.importSlot option policy type string
+haylen.storage function storage.list
+haylen.storage function storage.list argument 1 folder
+haylen.storage function storage.list argument 1 folder required
+haylen.storage function storage.listAsync
+haylen.storage function storage.listAsync argument 1 folder
+haylen.storage function storage.listAsync argument 1 folder required
+haylen.storage function storage.listAsync argument 2 options
+haylen.storage function storage.listRemoteSlotsAsync
+haylen.storage function storage.listRemoteSlotsAsync argument 1 backend
+haylen.storage function storage.listRemoteSlotsAsync argument 1 backend required
+haylen.storage function storage.listRemoteSlotsAsync argument 2 options
+haylen.storage function storage.listSlots
+haylen.storage function storage.listSlotsAsync
+haylen.storage function storage.listSlotsAsync argument 1 options
+haylen.storage function storage.pullSlotAsync
+haylen.storage function storage.pullSlotAsync argument 1 backend
+haylen.storage function storage.pullSlotAsync argument 1 backend required
+haylen.storage function storage.pullSlotAsync argument 2 slot
+haylen.storage function storage.pullSlotAsync argument 2 slot required
+haylen.storage function storage.pullSlotAsync argument 3 options
+haylen.storage function storage.pullSlotAsync state 'conflict'
+haylen.storage function storage.pullSlotAsync state 'replaced'
+haylen.storage function storage.pullSlotAsync state 'unchanged'
+haylen.storage function storage.pushSlotAsync
+haylen.storage function storage.pushSlotAsync argument 1 backend
+haylen.storage function storage.pushSlotAsync argument 1 backend required
+haylen.storage function storage.pushSlotAsync argument 2 slot
+haylen.storage function storage.pushSlotAsync argument 2 slot required
+haylen.storage function storage.pushSlotAsync argument 3 options
+haylen.storage function storage.pushSlotAsync state 'behind'
+haylen.storage function storage.pushSlotAsync state 'conflict'
+haylen.storage function storage.pushSlotAsync state 'stored'
+haylen.storage function storage.pushSlotAsync state 'unchanged'
+haylen.storage function storage.readJson
+haylen.storage function storage.readJson argument 1 path
+haylen.storage function storage.readJson argument 1 path required
+haylen.storage function storage.readJsonAsync
+haylen.storage function storage.readJsonAsync argument 1 path
+haylen.storage function storage.readJsonAsync argument 1 path required
+haylen.storage function storage.readJsonAsync argument 2 options
+haylen.storage function storage.readRemoteSlotAsync
+haylen.storage function storage.readRemoteSlotAsync argument 1 backend
+haylen.storage function storage.readRemoteSlotAsync argument 1 backend required
+haylen.storage function storage.readRemoteSlotAsync argument 2 slot
+haylen.storage function storage.readRemoteSlotAsync argument 2 slot required
+haylen.storage function storage.readRemoteSlotAsync argument 3 options
+haylen.storage function storage.readSlot
+haylen.storage function storage.readSlot argument 1 slot
+haylen.storage function storage.readSlot argument 1 slot required
+haylen.storage function storage.readSlotAsync
+haylen.storage function storage.readSlotAsync argument 1 slot
+haylen.storage function storage.readSlotAsync argument 1 slot required
+haylen.storage function storage.readSlotAsync argument 2 options
+haylen.storage function storage.readText
+haylen.storage function storage.readText argument 1 path
+haylen.storage function storage.readText argument 1 path required
+haylen.storage function storage.readTextAsync
+haylen.storage function storage.readTextAsync argument 1 path
+haylen.storage function storage.readTextAsync argument 1 path required
+haylen.storage function storage.readTextAsync argument 2 options
+haylen.storage function storage.refusal
+haylen.storage function storage.remove
+haylen.storage function storage.remove argument 1 path
+haylen.storage function storage.remove argument 1 path required
+haylen.storage function storage.removeAsync
+haylen.storage function storage.removeAsync argument 1 path
+haylen.storage function storage.removeAsync argument 1 path required
+haylen.storage function storage.removeAsync argument 2 options
+haylen.storage function storage.removeRemoteSlotAsync
+haylen.storage function storage.removeRemoteSlotAsync argument 1 backend
+haylen.storage function storage.removeRemoteSlotAsync argument 1 backend required
+haylen.storage function storage.removeRemoteSlotAsync argument 2 slot
+haylen.storage function storage.removeRemoteSlotAsync argument 2 slot required
+haylen.storage function storage.removeRemoteSlotAsync argument 3 options
+haylen.storage function storage.removeSlot
+haylen.storage function storage.removeSlot argument 1 slot
+haylen.storage function storage.removeSlot argument 1 slot required
+haylen.storage function storage.removeSlotAsync
+haylen.storage function storage.removeSlotAsync argument 1 slot
+haylen.storage function storage.removeSlotAsync argument 1 slot required
+haylen.storage function storage.removeSlotAsync argument 2 options
+haylen.storage function storage.resolveSlotAsync
+haylen.storage function storage.resolveSlotAsync argument 1 backend
+haylen.storage function storage.resolveSlotAsync argument 1 backend required
+haylen.storage function storage.resolveSlotAsync argument 2 slot
+haylen.storage function storage.resolveSlotAsync argument 2 slot required
+haylen.storage function storage.resolveSlotAsync argument 3 answer
+haylen.storage function storage.resolveSlotAsync argument 3 answer required
+haylen.storage function storage.resolveSlotAsync argument 4 choice
+haylen.storage function storage.resolveSlotAsync argument 4 choice required
+haylen.storage function storage.resolveSlotAsync argument 5 options
+haylen.storage function storage.resumeState
+haylen.storage function storage.root
+haylen.storage function storage.saveVersion
+haylen.storage function storage.setResumeState
+haylen.storage function storage.setResumeState argument 1 value
+haylen.storage function storage.setResumeState argument 1 value required
+haylen.storage function storage.setSaveVersion
+haylen.storage function storage.setSaveVersion argument 1 version
+haylen.storage function storage.setSaveVersion argument 1 version required
+haylen.storage function storage.shared
+haylen.storage function storage.shared argument 1 group
+haylen.storage function storage.shared argument 1 group required
+haylen.storage function storage.slotExists
+haylen.storage function storage.slotExists argument 1 slot
+haylen.storage function storage.slotExists argument 1 slot required
+haylen.storage function storage.slotInfo
+haylen.storage function storage.slotInfo argument 1 slot
+haylen.storage function storage.slotInfo argument 1 slot required
+haylen.storage function storage.slotInfo field id
+haylen.storage function storage.slotInfo field id type string
+haylen.storage function storage.slotInfo field recovered
+haylen.storage function storage.slotInfo field recovered type boolean
+haylen.storage function storage.slotInfo field savedAt
+haylen.storage function storage.slotInfo field savedAt type integer
+haylen.storage function storage.slotInfo field slot
+haylen.storage function storage.slotInfo field slot type string
+haylen.storage function storage.slotInfo field summary
+haylen.storage function storage.slotInfo field summary type table
+haylen.storage function storage.slotInfo field version
+haylen.storage function storage.slotInfo field version type integer
+haylen.storage function storage.slotInfoAsync
+haylen.storage function storage.slotInfoAsync argument 1 slot
+haylen.storage function storage.slotInfoAsync argument 1 slot required
+haylen.storage function storage.slotInfoAsync argument 2 options
+haylen.storage function storage.writeJson
+haylen.storage function storage.writeJson argument 1 path
+haylen.storage function storage.writeJson argument 1 path required
+haylen.storage function storage.writeJson argument 2 value
+haylen.storage function storage.writeJson argument 2 value required
+haylen.storage function storage.writeJsonAsync
+haylen.storage function storage.writeJsonAsync argument 1 path
+haylen.storage function storage.writeJsonAsync argument 1 path required
+haylen.storage function storage.writeJsonAsync argument 2 value
+haylen.storage function storage.writeJsonAsync argument 2 value required
+haylen.storage function storage.writeJsonAsync argument 3 options
+haylen.storage function storage.writeSlot
+haylen.storage function storage.writeSlot argument 1 slot
+haylen.storage function storage.writeSlot argument 1 slot required
+haylen.storage function storage.writeSlot argument 2 data
+haylen.storage function storage.writeSlot argument 2 data required
+haylen.storage function storage.writeSlot argument 3 options
+haylen.storage function storage.writeSlotAsync
+haylen.storage function storage.writeSlotAsync argument 1 slot
+haylen.storage function storage.writeSlotAsync argument 1 slot required
+haylen.storage function storage.writeSlotAsync argument 2 data
+haylen.storage function storage.writeSlotAsync argument 2 data required
+haylen.storage function storage.writeSlotAsync argument 3 options
+haylen.storage function storage.writeText
+haylen.storage function storage.writeText argument 1 path
+haylen.storage function storage.writeText argument 1 path required
+haylen.storage function storage.writeText argument 2 text
+haylen.storage function storage.writeText argument 2 text required
+haylen.storage function storage.writeTextAsync
+haylen.storage function storage.writeTextAsync argument 1 path
+haylen.storage function storage.writeTextAsync argument 1 path required
+haylen.storage function storage.writeTextAsync argument 2 text
+haylen.storage function storage.writeTextAsync argument 2 text required
+haylen.storage function storage.writeTextAsync argument 3 options
+haylen.storage module
+haylen.storage module code diskFull
+haylen.storage module code folderNotFound
+haylen.storage module code permissionDenied
+haylen.storage module code unavailable
+haylen.storage module event saveSlotWritten
+haylen.storage module option cancel
+haylen.storage module option cancel type Cancellation
+haylen.storage module option owner
+haylen.storage module option owner type table
+haylen.storage module option owner type userdata

@@ -1,0 +1,54 @@
+haylen.types function types.describe
+haylen.types function types.describe argument 1 name
+haylen.types function types.describe argument 1 name required
+haylen.types function types.describe field base
+haylen.types function types.describe field base type nil
+haylen.types function types.describe field base type string
+haylen.types function types.describe field category
+haylen.types function types.describe field category type string
+haylen.types function types.describe field eventName
+haylen.types function types.describe field eventName type nil
+haylen.types function types.describe field eventName type string
+haylen.types function types.describe field methods
+haylen.types function types.describe field methods type table
+haylen.types function types.describe field name
+haylen.types function types.describe field name type string
+haylen.types function types.describe field properties
+haylen.types function types.describe field properties type table
+haylen.types function types.list
+haylen.types module
+haylen.types module field animate
+haylen.types module field animate type boolean
+haylen.types module field arity
+haylen.types module field arity type integer
+haylen.types module field asset
+haylen.types module field asset type boolean
+haylen.types module field defaultValue
+haylen.types module field defaultValue type any
+haylen.types module field group
+haylen.types module field group type nil
+haylen.types module field group type string
+haylen.types module field hint
+haylen.types module field hint type nil
+haylen.types module field hint type string
+haylen.types module field inspect
+haylen.types module field inspect type boolean
+haylen.types module field kind
+haylen.types module field kind type string
+haylen.types module field name
+haylen.types module field name type string
+haylen.types module field nullable
+haylen.types module field nullable type boolean
+haylen.types module field options
+haylen.types module field options type nil
+haylen.types module field options type table
+haylen.types module field range
+haylen.types module field range type nil
+haylen.types module field range type table
+haylen.types module field readOnly
+haylen.types module field readOnly type boolean
+haylen.types module field serialize
+haylen.types module field serialize type boolean
+haylen.types module field unit
+haylen.types module field unit type nil
+haylen.types module field unit type string

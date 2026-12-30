@@ -1,0 +1,290 @@
+haylen.ai BehaviorTree
+haylen.ai BehaviorTree property blackboard
+haylen.ai BehaviorTree property blackboard type table
+haylen.ai BehaviorTree property nodeCount
+haylen.ai BehaviorTree property nodeCount type integer
+haylen.ai BehaviorTree property status
+haylen.ai BehaviorTree property status default 'success'
+haylen.ai BehaviorTree property status type string
+haylen.ai BehaviorTree property time
+haylen.ai BehaviorTree property time default 0
+haylen.ai BehaviorTree property time type number
+haylen.ai InfluenceMap
+haylen.ai InfluenceMap property cellSize
+haylen.ai InfluenceMap property cellSize default 32
+haylen.ai InfluenceMap property cellSize type number
+haylen.ai InfluenceMap property columns
+haylen.ai InfluenceMap property columns type integer
+haylen.ai InfluenceMap property origin
+haylen.ai InfluenceMap property origin default Vec2(0, 0)
+haylen.ai InfluenceMap property origin type Vec2
+haylen.ai InfluenceMap property rows
+haylen.ai InfluenceMap property rows type integer
+haylen.ai Perception
+haylen.ai Perception property forgetAfter
+haylen.ai Perception property forgetAfter type number
+haylen.ai Perception property maxRecords
+haylen.ai Perception property maxRecords type integer
+haylen.ai Perception property size
+haylen.ai Perception property size type integer
+haylen.ai Perception property time
+haylen.ai Perception property time type number
+haylen.ai Records
+haylen.ai Records field age
+haylen.ai Records field age type number
+haylen.ai Records field position
+haylen.ai Records field position type Vec2
+haylen.ai Records field position type Vec3
+haylen.ai Records field sense
+haylen.ai Records field sense type string
+haylen.ai Records field sensed
+haylen.ai Records field sensed type boolean
+haylen.ai Records field strength
+haylen.ai Records field strength type number
+haylen.ai Records field target
+haylen.ai Records field target type body
+haylen.ai Records field target type integer
+haylen.ai Records field target type nil
+haylen.ai Records field team
+haylen.ai Records field team type integer
+haylen.ai Records field time
+haylen.ai Records field time type number
+haylen.ai function ai.action
+haylen.ai function ai.action argument 1 fn
+haylen.ai function ai.action argument 1 fn required
+haylen.ai function ai.condition
+haylen.ai function ai.condition argument 1 fn
+haylen.ai function ai.condition argument 1 fn required
+haylen.ai function ai.cooldown
+haylen.ai function ai.cooldown argument 1 child
+haylen.ai function ai.cooldown argument 1 child required
+haylen.ai function ai.cooldown argument 2 seconds
+haylen.ai function ai.cooldown argument 2 seconds required
+haylen.ai function ai.failer
+haylen.ai function ai.failer argument 1 child
+haylen.ai function ai.failer argument 1 child required
+haylen.ai function ai.inverter
+haylen.ai function ai.inverter argument 1 child
+haylen.ai function ai.inverter argument 1 child required
+haylen.ai function ai.newBehaviorTree
+haylen.ai function ai.newBehaviorTree argument 1 root
+haylen.ai function ai.newBehaviorTree argument 1 root required
+haylen.ai function ai.newBehaviorTree argument 2 blackboard
+haylen.ai function ai.newBehaviorTree argument 2 blackboard required
+haylen.ai function ai.newInfluenceMap
+haylen.ai function ai.newInfluenceMap argument 1 options
+haylen.ai function ai.newInfluenceMap option cellSize
+haylen.ai function ai.newInfluenceMap option cellSize default 32
+haylen.ai function ai.newInfluenceMap option cellSize type number
+haylen.ai function ai.newInfluenceMap option columns
+haylen.ai function ai.newInfluenceMap option columns type integer
+haylen.ai function ai.newInfluenceMap option rows
+haylen.ai function ai.newInfluenceMap option rows type integer
+haylen.ai function ai.newInfluenceMap option x
+haylen.ai function ai.newInfluenceMap option x default 0
+haylen.ai function ai.newInfluenceMap option x type number
+haylen.ai function ai.newInfluenceMap option y
+haylen.ai function ai.newInfluenceMap option y default 0
+haylen.ai function ai.newInfluenceMap option y type number
+haylen.ai function ai.newPerception
+haylen.ai function ai.newPerception argument 1 options
+haylen.ai function ai.newPerception option forgetAfter
+haylen.ai function ai.newPerception option forgetAfter default 5
+haylen.ai function ai.newPerception option forgetAfter type number
+haylen.ai function ai.newPerception option maxRecords
+haylen.ai function ai.newPerception option maxRecords default 32
+haylen.ai function ai.newPerception option maxRecords type integer
+haylen.ai function ai.newStateMachine
+haylen.ai function ai.newStateMachine argument 1 states
+haylen.ai function ai.newStateMachine argument 1 states required
+haylen.ai function ai.newStateMachine field enter
+haylen.ai function ai.newStateMachine field exit
+haylen.ai function ai.newStateMachine field update
+haylen.ai function ai.newUtilitySelector
+haylen.ai function ai.newUtilitySelector argument 1 options
+haylen.ai function ai.node
+haylen.ai function ai.node argument 1 name
+haylen.ai function ai.node argument 1 name required
+haylen.ai function ai.node argument 2 options
+haylen.ai function ai.node argument 3 children
+haylen.ai function ai.node argument 3 children required
+haylen.ai function ai.parallel
+haylen.ai function ai.parallel argument 1 children
+haylen.ai function ai.parallel argument 1 children required
+haylen.ai function ai.parallel argument 2 successes
+haylen.ai function ai.parallel argument 2 successes required
+haylen.ai function ai.repeater
+haylen.ai function ai.repeater argument 1 child
+haylen.ai function ai.repeater argument 1 child required
+haylen.ai function ai.repeater argument 2 count
+haylen.ai function ai.repeater argument 2 count required
+haylen.ai function ai.retry
+haylen.ai function ai.retry argument 1 child
+haylen.ai function ai.retry argument 1 child required
+haylen.ai function ai.retry argument 2 count
+haylen.ai function ai.retry argument 2 count required
+haylen.ai function ai.selector
+haylen.ai function ai.selector argument 1 children
+haylen.ai function ai.selector argument 1 children required
+haylen.ai function ai.sequence
+haylen.ai function ai.sequence argument 1 children
+haylen.ai function ai.sequence argument 1 children required
+haylen.ai function ai.succeeder
+haylen.ai function ai.succeeder argument 1 child
+haylen.ai function ai.succeeder argument 1 child required
+haylen.ai function ai.timeout
+haylen.ai function ai.timeout argument 1 child
+haylen.ai function ai.timeout argument 1 child required
+haylen.ai function ai.timeout argument 2 seconds
+haylen.ai function ai.timeout argument 2 seconds required
+haylen.ai function ai.wait
+haylen.ai function ai.wait argument 1 seconds
+haylen.ai function ai.wait argument 1 seconds required
+haylen.ai function machine:change
+haylen.ai function machine:change argument 1 name
+haylen.ai function machine:change argument 1 name required
+haylen.ai function machine:change argument 2 ...
+haylen.ai function machine:change argument 2 ... required
+haylen.ai function machine:has
+haylen.ai function machine:has argument 1 name
+haylen.ai function machine:has argument 1 name required
+haylen.ai function machine:on
+haylen.ai function machine:on argument 1 event
+haylen.ai function machine:on argument 1 event required
+haylen.ai function machine:on argument 2 listener
+haylen.ai function machine:on argument 2 listener required
+haylen.ai function machine:on argument 3 options
+haylen.ai function machine:update
+haylen.ai function machine:update argument 1 dt
+haylen.ai function machine:update argument 1 dt required
+haylen.ai function map:add
+haylen.ai function map:add argument 1 other
+haylen.ai function map:add argument 1 other required
+haylen.ai function map:add argument 2 weight
+haylen.ai function map:add argument 2 weight required
+haylen.ai function map:cellCenter
+haylen.ai function map:cellCenter argument 1 column
+haylen.ai function map:cellCenter argument 1 column required
+haylen.ai function map:cellCenter argument 2 row
+haylen.ai function map:cellCenter argument 2 row required
+haylen.ai function map:fill
+haylen.ai function map:fill argument 1 value
+haylen.ai function map:fill argument 1 value required
+haylen.ai function map:findHighest
+haylen.ai function map:findHighest argument 1 x
+haylen.ai function map:findHighest argument 1 x required
+haylen.ai function map:findHighest argument 2 y
+haylen.ai function map:findHighest argument 2 y required
+haylen.ai function map:findHighest argument 3 radius
+haylen.ai function map:findHighest argument 3 radius required
+haylen.ai function map:findLowest
+haylen.ai function map:findLowest argument 1 x
+haylen.ai function map:findLowest argument 1 x required
+haylen.ai function map:findLowest argument 2 y
+haylen.ai function map:findLowest argument 2 y required
+haylen.ai function map:findLowest argument 3 radius
+haylen.ai function map:findLowest argument 3 radius required
+haylen.ai function map:get
+haylen.ai function map:get argument 1 column
+haylen.ai function map:get argument 1 column required
+haylen.ai function map:get argument 2 row
+haylen.ai function map:get argument 2 row required
+haylen.ai function map:propagate
+haylen.ai function map:propagate argument 1 decay
+haylen.ai function map:propagate argument 1 decay required
+haylen.ai function map:propagate argument 2 momentum
+haylen.ai function map:propagate argument 2 momentum required
+haylen.ai function map:sample
+haylen.ai function map:sample argument 1 x
+haylen.ai function map:sample argument 1 x required
+haylen.ai function map:sample argument 2 y
+haylen.ai function map:sample argument 2 y required
+haylen.ai function map:scale
+haylen.ai function map:scale argument 1 factor
+haylen.ai function map:scale argument 1 factor required
+haylen.ai function map:set
+haylen.ai function map:set argument 1 column
+haylen.ai function map:set argument 1 column required
+haylen.ai function map:set argument 2 row
+haylen.ai function map:set argument 2 row required
+haylen.ai function map:set argument 3 value
+haylen.ai function map:set argument 3 value required
+haylen.ai function map:stamp
+haylen.ai function map:stamp argument 1 x
+haylen.ai function map:stamp argument 1 x required
+haylen.ai function map:stamp argument 2 y
+haylen.ai function map:stamp argument 2 y required
+haylen.ai function map:stamp argument 3 strength
+haylen.ai function map:stamp argument 3 strength required
+haylen.ai function map:stamp argument 4 radius
+haylen.ai function map:stamp argument 4 radius required
+haylen.ai function map:stamp argument 5 falloff
+haylen.ai function map:stamp argument 5 falloff required
+haylen.ai function map:values
+haylen.ai function perception:clear
+haylen.ai function perception:find
+haylen.ai function perception:find argument 1 target
+haylen.ai function perception:find argument 1 target required
+haylen.ai function perception:forget
+haylen.ai function perception:forget argument 1 target
+haylen.ai function perception:forget argument 1 target required
+haylen.ai function perception:on
+haylen.ai function perception:on argument 1 event
+haylen.ai function perception:on argument 1 event required
+haylen.ai function perception:on argument 2 listener
+haylen.ai function perception:on argument 2 listener required
+haylen.ai function perception:on argument 3 options
+haylen.ai function perception:records
+haylen.ai function perception:report
+haylen.ai function perception:report argument 1 stimulus
+haylen.ai function perception:report argument 1 stimulus required
+haylen.ai function perception:shiftOrigin
+haylen.ai function perception:shiftOrigin argument 1 offset
+haylen.ai function perception:shiftOrigin argument 1 offset required
+haylen.ai function perception:strongest
+haylen.ai function perception:strongest argument 1 sense
+haylen.ai function perception:strongest argument 1 sense required
+haylen.ai function perception:update
+haylen.ai function perception:update argument 1 dt
+haylen.ai function perception:update argument 1 dt required
+haylen.ai function selector:choose
+haylen.ai function selector:choose argument 1 context
+haylen.ai function selector:choose argument 1 context required
+haylen.ai function selector:choose argument 2 options
+haylen.ai function selector:choose option random
+haylen.ai function selector:choose option random type Random
+haylen.ai function selector:choose option tolerance
+haylen.ai function selector:choose option tolerance default 0.9
+haylen.ai function selector:choose option tolerance type number
+haylen.ai function selector:score
+haylen.ai function selector:score argument 1 option
+haylen.ai function selector:score argument 1 option required
+haylen.ai function selector:score argument 2 context
+haylen.ai function selector:score argument 2 context required
+haylen.ai function tree:get
+haylen.ai function tree:get argument 1 key
+haylen.ai function tree:get argument 1 key required
+haylen.ai function tree:reset
+haylen.ai function tree:set
+haylen.ai function tree:set argument 1 key
+haylen.ai function tree:set argument 1 key required
+haylen.ai function tree:set argument 2 value
+haylen.ai function tree:set argument 2 value required
+haylen.ai function tree:tick
+haylen.ai function tree:tick argument 1 dt
+haylen.ai function tree:tick argument 1 dt required
+haylen.ai module
+haylen.ai module kind 'action'
+haylen.ai module kind 'combat.attack'
+haylen.ai module kind 'condition'
+haylen.ai module kind 'cooldown'
+haylen.ai module kind 'failer'
+haylen.ai module kind 'inverter'
+haylen.ai module kind 'parallel'
+haylen.ai module kind 'repeater'
+haylen.ai module kind 'retry'
+haylen.ai module kind 'selector'
+haylen.ai module kind 'sequence'
+haylen.ai module kind 'succeeder'
+haylen.ai module kind 'timeout'
+haylen.ai module kind 'wait'

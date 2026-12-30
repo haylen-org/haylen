@@ -1,0 +1,77 @@
+haylen::platform::AppNativeLibraries class
+haylen::platform::AppNativeLibraries::add(NativeLibraries &) -> void static
+haylen::platform::NativeCallback class
+haylen::platform::NativeCallback::Link class
+haylen::platform::NativeCallback::Link::frameThread field std::thread::id
+haylen::platform::NativeCallback::Link::id field std::uint64_t
+haylen::platform::NativeCallback::Link::id field std::uint64_t default 0
+haylen::platform::NativeCallback::Link::mailbox field Bridge::Mailbox
+haylen::platform::NativeCallback::Link::owner field std::weak_ptr<Receiver>
+haylen::platform::NativeCallback::NativeCallback(const NativeCallback &) -> void
+haylen::platform::NativeCallback::Receiver class
+haylen::platform::NativeCallback::Receiver::deliver(std::uint64_t, const std::vector<Value> &) -> void
+haylen::platform::NativeCallback::Receiver::deliver(std::uint64_t, const std::vector<Value> &) -> void required
+haylen::platform::NativeCallback::Receiver::fail(std::uint64_t, const std::string &) -> void
+haylen::platform::NativeCallback::Receiver::fail(std::uint64_t, const std::string &) -> void required
+haylen::platform::NativeCallback::Thread enum
+haylen::platform::NativeCallback::Thread::Any value
+haylen::platform::NativeCallback::Thread::Frame value
+haylen::platform::NativeCallback::Value alias std::variant<std::monostate, bool, std::int64_t, double, void *, std::string>
+haylen::platform::NativeCallback::create(NativeSignature, Thread, Link) -> std::shared_ptr<NativeCallback> static
+haylen::platform::NativeCallback::getAddress() -> void * const
+haylen::platform::NativeCallback::getId() -> std::uint64_t const
+haylen::platform::NativeCallback::operator=(const NativeCallback &) -> NativeCallback &
+haylen::platform::NativeLibraries class
+haylen::platform::NativeLibraries::Library class
+haylen::platform::NativeLibraries::Library::handle field void *
+haylen::platform::NativeLibraries::Library::handle field void * default nullptr
+haylen::platform::NativeLibraries::Library::linked field bool
+haylen::platform::NativeLibraries::Library::linked field bool default false
+haylen::platform::NativeLibraries::Library::name field std::string
+haylen::platform::NativeLibraries::Library::path field std::string
+haylen::platform::NativeLibraries::Library::path field std::string default { }
+haylen::platform::NativeLibraries::LinkedSymbol class
+haylen::platform::NativeLibraries::LinkedSymbol::address field void *
+haylen::platform::NativeLibraries::LinkedSymbol::address field void * default nullptr
+haylen::platform::NativeLibraries::LinkedSymbol::library field std::string
+haylen::platform::NativeLibraries::LinkedSymbol::name field std::string
+haylen::platform::NativeLibraries::NativeLibraries() -> void
+haylen::platform::NativeLibraries::NativeLibraries(const NativeLibraries &) -> void
+haylen::platform::NativeLibraries::Symbol class
+haylen::platform::NativeLibraries::Symbol::address field void *
+haylen::platform::NativeLibraries::Symbol::address field void * default nullptr
+haylen::platform::NativeLibraries::Symbol::name field const char *
+haylen::platform::NativeLibraries::Symbol::name field const char * default nullptr
+haylen::platform::NativeLibraries::addLinked(std::string, std::initializer_list<Symbol>) -> void
+haylen::platform::NativeLibraries::addSearchFolder(std::filesystem::path) -> void
+haylen::platform::NativeLibraries::findSymbol(const Library &, std::string_view) -> void *
+haylen::platform::NativeLibraries::findSymbol(std::string_view) -> void *
+haylen::platform::NativeLibraries::getFileNames(std::string_view) -> std::vector<std::string> static
+haylen::platform::NativeLibraries::getLinkedSymbols() -> std::vector<LinkedSymbol>
+haylen::platform::NativeLibraries::isSupported() -> bool static
+haylen::platform::NativeLibraries::open(std::string_view) -> Library
+haylen::platform::NativeLibraries::operator=(const NativeLibraries &) -> NativeLibraries &
+haylen::platform::NativeLibraries::releaseCallback(const NativeCallback &) -> void
+haylen::platform::NativeLibraries::retainCallback(std::shared_ptr<NativeCallback>) -> void
+haylen::platform::NativeSignature class
+haylen::platform::NativeSignature::Parameter class
+haylen::platform::NativeSignature::Parameter::Kind enum
+haylen::platform::NativeSignature::Parameter::Kind::Boolean value
+haylen::platform::NativeSignature::Parameter::Kind::Bytes value
+haylen::platform::NativeSignature::Parameter::Kind::Double value
+haylen::platform::NativeSignature::Parameter::Kind::Float value
+haylen::platform::NativeSignature::Parameter::Kind::Integer value
+haylen::platform::NativeSignature::Parameter::Kind::Pointer value
+haylen::platform::NativeSignature::Parameter::Kind::Text value
+haylen::platform::NativeSignature::Parameter::count field std::size_t
+haylen::platform::NativeSignature::Parameter::count field std::size_t default 0
+haylen::platform::NativeSignature::Parameter::isSigned field bool
+haylen::platform::NativeSignature::Parameter::isSigned field bool default false
+haylen::platform::NativeSignature::Parameter::kind field Kind
+haylen::platform::NativeSignature::Parameter::kind field Kind default Kind :: Integer
+haylen::platform::NativeSignature::Parameter::lengthParameter field std::optional<std::size_t>
+haylen::platform::NativeSignature::Parameter::name field std::string
+haylen::platform::NativeSignature::Parameter::size field std::size_t
+haylen::platform::NativeSignature::Parameter::size field std::size_t default 0
+haylen::platform::NativeSignature::getParameters() -> const std::vector<Parameter> & const
+haylen::platform::NativeSignature::parse(std::string_view) -> NativeSignature static

@@ -1,0 +1,1067 @@
+haylen.graphics Buffer
+haylen.graphics Buffer property label
+haylen.graphics Buffer property label access read
+haylen.graphics Buffer property label type string
+haylen.graphics Buffer property size
+haylen.graphics Buffer property size access read
+haylen.graphics Buffer property size type integer
+haylen.graphics Buffer property update
+haylen.graphics Buffer property update access read
+haylen.graphics Buffer property update type string
+haylen.graphics Buffer property usage
+haylen.graphics Buffer property usage access read
+haylen.graphics Buffer property usage type table
+haylen.graphics ComputeProgram
+haylen.graphics ComputeProgram property bindings
+haylen.graphics ComputeProgram property bindings access read
+haylen.graphics ComputeProgram property bindings type table
+haylen.graphics ComputeProgram property name
+haylen.graphics ComputeProgram property name access read
+haylen.graphics ComputeProgram property name type string
+haylen.graphics ComputeProgram property ready
+haylen.graphics ComputeProgram property ready access read
+haylen.graphics ComputeProgram property ready type boolean
+haylen.graphics ComputeProgram property shader
+haylen.graphics ComputeProgram property shader access read
+haylen.graphics ComputeProgram property shader type Shader
+haylen.graphics ComputeProgram property workgroupSize
+haylen.graphics ComputeProgram property workgroupSize access read
+haylen.graphics ComputeProgram property workgroupSize type table
+haylen.graphics ExternalTexture
+haylen.graphics ExternalTexture property copiedFrameCount
+haylen.graphics ExternalTexture property copiedFrameCount type integer
+haylen.graphics ExternalTexture property frameCount
+haylen.graphics ExternalTexture property frameCount type integer
+haylen.graphics ExternalTexture property height
+haylen.graphics ExternalTexture property height type integer
+haylen.graphics ExternalTexture property texture
+haylen.graphics ExternalTexture property texture type Texture
+haylen.graphics ExternalTexture property timestamp
+haylen.graphics ExternalTexture property timestamp type number
+haylen.graphics ExternalTexture property width
+haylen.graphics ExternalTexture property width type integer
+haylen.graphics Gradients
+haylen.graphics Gradients key angle
+haylen.graphics Gradients key angle default 0
+haylen.graphics Gradients key angle type number
+haylen.graphics Gradients key center
+haylen.graphics Gradients key center default {0.5, 0.5}
+haylen.graphics Gradients key center type Vec2
+haylen.graphics Gradients key colors
+haylen.graphics Gradients key colors type list of Color
+haylen.graphics Gradients key dither
+haylen.graphics Gradients key dither default true
+haylen.graphics Gradients key dither type boolean
+haylen.graphics Gradients key kind
+haylen.graphics Gradients key kind default 'linear'
+haylen.graphics Gradients key kind type string
+haylen.graphics Gradients key radius
+haylen.graphics Gradients key radius default 0.5
+haylen.graphics Gradients key radius type Vec2
+haylen.graphics Gradients key radius type number
+haylen.graphics Gradients key stops
+haylen.graphics Gradients key stops type list
+haylen.graphics Image
+haylen.graphics Image property height
+haylen.graphics Image property height access read
+haylen.graphics Image property height type integer
+haylen.graphics Image property width
+haylen.graphics Image property width access read
+haylen.graphics Image property width type integer
+haylen.graphics RenderTarget
+haylen.graphics RenderTarget property colorFormats
+haylen.graphics RenderTarget property colorFormats access read
+haylen.graphics RenderTarget property colorFormats type list of strings
+haylen.graphics RenderTarget property depthFormat
+haylen.graphics RenderTarget property depthFormat access read
+haylen.graphics RenderTarget property depthFormat type nil
+haylen.graphics RenderTarget property depthFormat type string
+haylen.graphics RenderTarget property depthTexture
+haylen.graphics RenderTarget property depthTexture access read
+haylen.graphics RenderTarget property depthTexture type Texture
+haylen.graphics RenderTarget property depthTexture type nil
+haylen.graphics RenderTarget property height
+haylen.graphics RenderTarget property height access read
+haylen.graphics RenderTarget property height type integer
+haylen.graphics RenderTarget property memoryless
+haylen.graphics RenderTarget property memoryless access read
+haylen.graphics RenderTarget property memoryless type boolean
+haylen.graphics RenderTarget property sampleCount
+haylen.graphics RenderTarget property sampleCount access read
+haylen.graphics RenderTarget property sampleCount type integer
+haylen.graphics RenderTarget property texture
+haylen.graphics RenderTarget property texture access read
+haylen.graphics RenderTarget property texture type Texture
+haylen.graphics RenderTarget property textures
+haylen.graphics RenderTarget property textures access read
+haylen.graphics RenderTarget property textures type list of Textures
+haylen.graphics RenderTarget property width
+haylen.graphics RenderTarget property width access read
+haylen.graphics RenderTarget property width type integer
+haylen.graphics Shader
+haylen.graphics Shader property name
+haylen.graphics Shader property name access read
+haylen.graphics Shader property name type string
+haylen.graphics Shader property properties
+haylen.graphics Shader property properties access read
+haylen.graphics Shader property properties type table
+haylen.graphics Shader property readUniforms
+haylen.graphics Shader property readUniforms access read
+haylen.graphics Shader property readUniforms type table
+haylen.graphics Shader property storageBuffers
+haylen.graphics Shader property storageBuffers access read
+haylen.graphics Shader property storageBuffers type table
+haylen.graphics Shader property textures
+haylen.graphics Shader property textures access read
+haylen.graphics Shader property textures type table
+haylen.graphics Shader property uniforms
+haylen.graphics Shader property uniforms access read
+haylen.graphics Shader property uniforms type table
+haylen.graphics Texture
+haylen.graphics Texture property anisotropy
+haylen.graphics Texture property anisotropy access read
+haylen.graphics Texture property anisotropy type integer
+haylen.graphics Texture property borderColor
+haylen.graphics Texture property borderColor access read
+haylen.graphics Texture property borderColor type string
+haylen.graphics Texture property colorSpace
+haylen.graphics Texture property colorSpace access read
+haylen.graphics Texture property colorSpace type string
+haylen.graphics Texture property depth
+haylen.graphics Texture property depth access read
+haylen.graphics Texture property depth type integer
+haylen.graphics Texture property filter
+haylen.graphics Texture property filter access read
+haylen.graphics Texture property filter type string
+haylen.graphics Texture property format
+haylen.graphics Texture property format access read
+haylen.graphics Texture property format type string
+haylen.graphics Texture property height
+haylen.graphics Texture property height access read
+haylen.graphics Texture property height type integer
+haylen.graphics Texture property kind
+haylen.graphics Texture property kind access read
+haylen.graphics Texture property kind type string
+haylen.graphics Texture property layers
+haylen.graphics Texture property layers access read
+haylen.graphics Texture property layers type integer
+haylen.graphics Texture property loadedLevel
+haylen.graphics Texture property loadedLevel access read
+haylen.graphics Texture property loadedLevel type integer
+haylen.graphics Texture property lodBias
+haylen.graphics Texture property lodBias access read
+haylen.graphics Texture property lodBias type number
+haylen.graphics Texture property maxLod
+haylen.graphics Texture property maxLod access read
+haylen.graphics Texture property maxLod type number
+haylen.graphics Texture property minFilter
+haylen.graphics Texture property minFilter access read
+haylen.graphics Texture property minFilter type string
+haylen.graphics Texture property minLod
+haylen.graphics Texture property minLod access read
+haylen.graphics Texture property minLod type number
+haylen.graphics Texture property mipFilter
+haylen.graphics Texture property mipFilter access read
+haylen.graphics Texture property mipFilter type string
+haylen.graphics Texture property mipLevels
+haylen.graphics Texture property mipLevels access read
+haylen.graphics Texture property mipLevels type integer
+haylen.graphics Texture property mipmaps
+haylen.graphics Texture property mipmaps access read
+haylen.graphics Texture property mipmaps type boolean
+haylen.graphics Texture property opaque
+haylen.graphics Texture property opaque access read
+haylen.graphics Texture property opaque type boolean
+haylen.graphics Texture property storage
+haylen.graphics Texture property storage access read
+haylen.graphics Texture property storage type boolean
+haylen.graphics Texture property streamed
+haylen.graphics Texture property streamed access read
+haylen.graphics Texture property streamed type boolean
+haylen.graphics Texture property width
+haylen.graphics Texture property width access read
+haylen.graphics Texture property width type integer
+haylen.graphics Texture property wrapU
+haylen.graphics Texture property wrapU access read
+haylen.graphics Texture property wrapU type string
+haylen.graphics Texture property wrapV
+haylen.graphics Texture property wrapV access read
+haylen.graphics Texture property wrapV type string
+haylen.graphics Texture property wrapW
+haylen.graphics Texture property wrapW access read
+haylen.graphics Texture property wrapW type string
+haylen.graphics TextureSimulation
+haylen.graphics TextureSimulation property height
+haylen.graphics TextureSimulation property height access read
+haylen.graphics TextureSimulation property height type integer
+haylen.graphics TextureSimulation property ready
+haylen.graphics TextureSimulation property ready access read
+haylen.graphics TextureSimulation property ready type boolean
+haylen.graphics TextureSimulation property shader
+haylen.graphics TextureSimulation property shader access read
+haylen.graphics TextureSimulation property shader type Shader
+haylen.graphics TextureSimulation property states
+haylen.graphics TextureSimulation property states access read
+haylen.graphics TextureSimulation property states type table
+haylen.graphics TextureSimulation property width
+haylen.graphics TextureSimulation property width access read
+haylen.graphics TextureSimulation property width type integer
+haylen.graphics VectorImage
+haylen.graphics VectorImage property height
+haylen.graphics VectorImage property height access read
+haylen.graphics VectorImage property height type number
+haylen.graphics VectorImage property width
+haylen.graphics VectorImage property width access read
+haylen.graphics VectorImage property width type number
+haylen.graphics function buffer:copy
+haylen.graphics function buffer:copy argument 1 source
+haylen.graphics function buffer:copy argument 1 source required
+haylen.graphics function buffer:copy argument 2 options
+haylen.graphics function buffer:readAsync
+haylen.graphics function buffer:readAsync argument 1 options
+haylen.graphics function buffer:readAsync option cancel
+haylen.graphics function buffer:readAsync option cancel type Cancellation
+haylen.graphics function buffer:readAsync option offset
+haylen.graphics function buffer:readAsync option offset default 0
+haylen.graphics function buffer:readAsync option offset type integer
+haylen.graphics function buffer:readAsync option owner
+haylen.graphics function buffer:readAsync option owner type table
+haylen.graphics function buffer:readAsync option owner type userdata
+haylen.graphics function buffer:readAsync option size
+haylen.graphics function buffer:readAsync option size type integer
+haylen.graphics function buffer:write
+haylen.graphics function buffer:write argument 1 offset
+haylen.graphics function buffer:write argument 1 offset required
+haylen.graphics function buffer:write argument 2 bytes
+haylen.graphics function buffer:write argument 2 bytes required
+haylen.graphics function external:on
+haylen.graphics function external:on argument 1 event
+haylen.graphics function external:on argument 1 event required
+haylen.graphics function external:on argument 2 listener
+haylen.graphics function external:on argument 2 listener required
+haylen.graphics function external:on argument 3 options
+haylen.graphics function graphics.apiName
+haylen.graphics function graphics.beginCapture
+haylen.graphics function graphics.beginCapture argument 1 target
+haylen.graphics function graphics.beginCapture argument 1 target required
+haylen.graphics function graphics.beginCapture argument 2 options
+haylen.graphics function graphics.beginCapture key clear
+haylen.graphics function graphics.beginCapture key clear type Color
+haylen.graphics function graphics.beginCapture key everyFrame
+haylen.graphics function graphics.beginCapture key everyFrame default false
+haylen.graphics function graphics.beginCapture key everyFrame type boolean
+haylen.graphics function graphics.bufferAlgorithmsReady
+haylen.graphics function graphics.capabilities
+haylen.graphics function graphics.capabilities field borderColors
+haylen.graphics function graphics.capabilities field borderColors type boolean
+haylen.graphics function graphics.capabilities field colorlessFragmentDepth
+haylen.graphics function graphics.capabilities field colorlessFragmentDepth type boolean
+haylen.graphics function graphics.capabilities field compute
+haylen.graphics function graphics.capabilities field compute type boolean
+haylen.graphics function graphics.capabilities field cubeArrays
+haylen.graphics function graphics.capabilities field cubeArrays type boolean
+haylen.graphics function graphics.capabilities field depthLayers
+haylen.graphics function graphics.capabilities field depthLayers type boolean
+haylen.graphics function graphics.capabilities field depthRange
+haylen.graphics function graphics.capabilities field depthRange type string
+haylen.graphics function graphics.capabilities field depthReadsBesideComparisons
+haylen.graphics function graphics.capabilities field depthReadsBesideComparisons type boolean
+haylen.graphics function graphics.capabilities field depthResolves
+haylen.graphics function graphics.capabilities field depthResolves type list of strings
+haylen.graphics function graphics.capabilities field gpuTiming
+haylen.graphics function graphics.capabilities field gpuTiming type boolean
+haylen.graphics function graphics.capabilities field imageViews
+haylen.graphics function graphics.capabilities field imageViews type boolean
+haylen.graphics function graphics.capabilities field independentBlend
+haylen.graphics function graphics.capabilities field independentBlend type boolean
+haylen.graphics function graphics.capabilities field indirectBuffers
+haylen.graphics function graphics.capabilities field indirectBuffers type boolean
+haylen.graphics function graphics.capabilities field indirectDrawCount
+haylen.graphics function graphics.capabilities field indirectDrawCount type boolean
+haylen.graphics function graphics.capabilities field indirectFirstInstance
+haylen.graphics function graphics.capabilities field indirectFirstInstance type boolean
+haylen.graphics function graphics.capabilities field largeComputePrograms
+haylen.graphics function graphics.capabilities field largeComputePrograms type boolean
+haylen.graphics function graphics.capabilities field maxAnisotropy
+haylen.graphics function graphics.capabilities field maxAnisotropy type integer
+haylen.graphics function graphics.capabilities field maxArrayLayers
+haylen.graphics function graphics.capabilities field maxArrayLayers type integer
+haylen.graphics function graphics.capabilities field maxBufferSize
+haylen.graphics function graphics.capabilities field maxBufferSize type integer
+haylen.graphics function graphics.capabilities field maxComputeStorageBuffers
+haylen.graphics function graphics.capabilities field maxComputeStorageBuffers type integer
+haylen.graphics function graphics.capabilities field maxCubeSize
+haylen.graphics function graphics.capabilities field maxCubeSize type integer
+haylen.graphics function graphics.capabilities field maxFragmentStorageBuffers
+haylen.graphics function graphics.capabilities field maxFragmentStorageBuffers type integer
+haylen.graphics function graphics.capabilities field maxLodBias
+haylen.graphics function graphics.capabilities field maxLodBias type number
+haylen.graphics function graphics.capabilities field maxStorageBufferSize
+haylen.graphics function graphics.capabilities field maxStorageBufferSize type integer
+haylen.graphics function graphics.capabilities field maxStorageImages
+haylen.graphics function graphics.capabilities field maxStorageImages type integer
+haylen.graphics function graphics.capabilities field maxTextureSize
+haylen.graphics function graphics.capabilities field maxTextureSize type integer
+haylen.graphics function graphics.capabilities field maxUniformBlockSize
+haylen.graphics function graphics.capabilities field maxUniformBlockSize type integer
+haylen.graphics function graphics.capabilities field maxVertexStorageBuffers
+haylen.graphics function graphics.capabilities field maxVertexStorageBuffers type integer
+haylen.graphics function graphics.capabilities field maxVolumeSize
+haylen.graphics function graphics.capabilities field maxVolumeSize type integer
+haylen.graphics function graphics.capabilities field maxWorkgroupCount
+haylen.graphics function graphics.capabilities field maxWorkgroupCount type integer
+haylen.graphics function graphics.capabilities field maxWorkgroupInvocations
+haylen.graphics function graphics.capabilities field maxWorkgroupInvocations type integer
+haylen.graphics function graphics.capabilities field maxWorkgroupSize
+haylen.graphics function graphics.capabilities field maxWorkgroupSize type list of integers
+haylen.graphics function graphics.capabilities field memorylessAttachments
+haylen.graphics function graphics.capabilities field memorylessAttachments type boolean
+haylen.graphics function graphics.capabilities field mobileGpu
+haylen.graphics function graphics.capabilities field mobileGpu type boolean
+haylen.graphics function graphics.capabilities field multiDrawIndirect
+haylen.graphics function graphics.capabilities field multiDrawIndirect type boolean
+haylen.graphics function graphics.capabilities field multisampledTextures
+haylen.graphics function graphics.capabilities field multisampledTextures type boolean
+haylen.graphics function graphics.capabilities field multiview
+haylen.graphics function graphics.capabilities field multiview type boolean
+haylen.graphics function graphics.capabilities field multiviewFaces
+haylen.graphics function graphics.capabilities field multiviewFaces type boolean
+haylen.graphics function graphics.capabilities field nativeBundles
+haylen.graphics function graphics.capabilities field nativeBundles type boolean
+haylen.graphics function graphics.capabilities field occlusionQueries
+haylen.graphics function graphics.capabilities field occlusionQueries type boolean
+haylen.graphics function graphics.capabilities field passTiming
+haylen.graphics function graphics.capabilities field passTiming type boolean
+haylen.graphics function graphics.capabilities field readableStorageImages
+haylen.graphics function graphics.capabilities field readableStorageImages type boolean
+haylen.graphics function graphics.capabilities field shadingRateTile
+haylen.graphics function graphics.capabilities field shadingRateTile type integer
+haylen.graphics function graphics.capabilities field subgroups
+haylen.graphics function graphics.capabilities field subgroups type boolean
+haylen.graphics function graphics.capabilities field uniformBufferAlignment
+haylen.graphics function graphics.capabilities field uniformBufferAlignment type integer
+haylen.graphics function graphics.captureScreenAsync
+haylen.graphics function graphics.captureScreenAsync argument 1 options
+haylen.graphics function graphics.captureScreenAsync option cancel
+haylen.graphics function graphics.captureScreenAsync option cancel type Cancellation
+haylen.graphics function graphics.captureScreenAsync option owner
+haylen.graphics function graphics.captureScreenAsync option owner type table
+haylen.graphics function graphics.captureScreenAsync option owner type userdata
+haylen.graphics function graphics.capturing
+haylen.graphics function graphics.compactBuffer
+haylen.graphics function graphics.compactBuffer argument 1 flags
+haylen.graphics function graphics.compactBuffer argument 1 flags required
+haylen.graphics function graphics.compactBuffer argument 2 target
+haylen.graphics function graphics.compactBuffer argument 2 target required
+haylen.graphics function graphics.compactBuffer argument 3 options
+haylen.graphics function graphics.compactBuffer option count
+haylen.graphics function graphics.compactBuffer option count type integer
+haylen.graphics function graphics.compactBuffer option counter
+haylen.graphics function graphics.compactBuffer option counter type Buffer
+haylen.graphics function graphics.compactBuffer option counterOffset
+haylen.graphics function graphics.compactBuffer option counterOffset default 0
+haylen.graphics function graphics.compactBuffer option counterOffset type integer
+haylen.graphics function graphics.compactBuffer option source
+haylen.graphics function graphics.compactBuffer option source type Buffer
+haylen.graphics function graphics.compressTextureAsync
+haylen.graphics function graphics.compressTextureAsync argument 1 texture
+haylen.graphics function graphics.compressTextureAsync argument 1 texture required
+haylen.graphics function graphics.compressTextureAsync argument 2 options
+haylen.graphics function graphics.compressTextureAsync option alpha
+haylen.graphics function graphics.compressTextureAsync option alpha default true
+haylen.graphics function graphics.compressTextureAsync option alpha type boolean
+haylen.graphics function graphics.compressTextureAsync option cancel
+haylen.graphics function graphics.compressTextureAsync option cancel type Cancellation
+haylen.graphics function graphics.compressTextureAsync option filter
+haylen.graphics function graphics.compressTextureAsync option filter default texture
+haylen.graphics function graphics.compressTextureAsync option format
+haylen.graphics function graphics.compressTextureAsync option format type string
+haylen.graphics function graphics.compressTextureAsync option owner
+haylen.graphics function graphics.compressTextureAsync option owner type table
+haylen.graphics function graphics.compressTextureAsync option owner type userdata
+haylen.graphics function graphics.compressTextureAsync option target
+haylen.graphics function graphics.compressTextureAsync option target type Texture
+haylen.graphics function graphics.compressTextureAsync option wrap
+haylen.graphics function graphics.compressTextureAsync option wrap default texture
+haylen.graphics function graphics.compressionSupport
+haylen.graphics function graphics.compressionSupport argument 1 texture
+haylen.graphics function graphics.compressionSupport argument 1 texture required
+haylen.graphics function graphics.compressionSupport argument 2 options
+haylen.graphics function graphics.decodeImage
+haylen.graphics function graphics.decodeImage argument 1 bytes
+haylen.graphics function graphics.decodeImage argument 1 bytes required
+haylen.graphics function graphics.decodeImage argument 2 options
+haylen.graphics function graphics.decodeImageAsync
+haylen.graphics function graphics.decodeImageAsync argument 1 bytes
+haylen.graphics function graphics.decodeImageAsync argument 1 bytes required
+haylen.graphics function graphics.decodeImageAsync argument 2 options
+haylen.graphics function graphics.decodeImageAsync option cancel
+haylen.graphics function graphics.decodeImageAsync option cancel type Cancellation
+haylen.graphics function graphics.decodeImageAsync option owner
+haylen.graphics function graphics.decodeImageAsync option owner type table
+haylen.graphics function graphics.decodeImageAsync option owner type userdata
+haylen.graphics function graphics.decodePlaceholder
+haylen.graphics function graphics.decodePlaceholder argument 1 code
+haylen.graphics function graphics.decodePlaceholder argument 1 code required
+haylen.graphics function graphics.decodePlaceholder argument 2 width
+haylen.graphics function graphics.decodePlaceholder argument 2 width required
+haylen.graphics function graphics.decodePlaceholder argument 3 height
+haylen.graphics function graphics.decodePlaceholder argument 3 height required
+haylen.graphics function graphics.depthRange
+haylen.graphics function graphics.dispatch
+haylen.graphics function graphics.dispatch argument 1 program
+haylen.graphics function graphics.dispatch argument 1 program required
+haylen.graphics function graphics.dispatch argument 2 options
+haylen.graphics function graphics.dispatch option bindings
+haylen.graphics function graphics.dispatch option bindings default {}
+haylen.graphics function graphics.dispatch option bindings type table
+haylen.graphics function graphics.dispatch option groups
+haylen.graphics function graphics.dispatch option groups default {1, 1, 1}
+haylen.graphics function graphics.dispatch option groups type table
+haylen.graphics function graphics.dispatch option indirect
+haylen.graphics function graphics.dispatch option indirect default nil
+haylen.graphics function graphics.dispatch option indirect type Buffer
+haylen.graphics function graphics.dispatch option indirectOffset
+haylen.graphics function graphics.dispatch option indirectOffset default 0
+haylen.graphics function graphics.dispatch option indirectOffset type integer
+haylen.graphics function graphics.endCapture
+haylen.graphics function graphics.formatSupport
+haylen.graphics function graphics.formatSupport argument 1 format
+haylen.graphics function graphics.formatSupport argument 1 format required
+haylen.graphics function graphics.formatSupport field blend
+haylen.graphics function graphics.formatSupport field blend type boolean
+haylen.graphics function graphics.formatSupport field blockCopies
+haylen.graphics function graphics.formatSupport field blockCopies type boolean
+haylen.graphics function graphics.formatSupport field compareFilter
+haylen.graphics function graphics.formatSupport field compareFilter type boolean
+haylen.graphics function graphics.formatSupport field filter
+haylen.graphics function graphics.formatSupport field filter type boolean
+haylen.graphics function graphics.formatSupport field mipmaps
+haylen.graphics function graphics.formatSupport field mipmaps type boolean
+haylen.graphics function graphics.formatSupport field render
+haylen.graphics function graphics.formatSupport field render type boolean
+haylen.graphics function graphics.formatSupport field sample
+haylen.graphics function graphics.formatSupport field sample type boolean
+haylen.graphics function graphics.formatSupport field sampleCounts
+haylen.graphics function graphics.formatSupport field sampleCounts type list of integers
+haylen.graphics function graphics.formatSupport field sampledCounts
+haylen.graphics function graphics.formatSupport field sampledCounts type list of integers
+haylen.graphics function graphics.formatSupport field storage
+haylen.graphics function graphics.formatSupport field storage type boolean
+haylen.graphics function graphics.histogramBuffer
+haylen.graphics function graphics.histogramBuffer argument 1 numbers
+haylen.graphics function graphics.histogramBuffer argument 1 numbers required
+haylen.graphics function graphics.histogramBuffer argument 2 target
+haylen.graphics function graphics.histogramBuffer argument 2 target required
+haylen.graphics function graphics.histogramBuffer argument 3 options
+haylen.graphics function graphics.histogramBuffer option bins
+haylen.graphics function graphics.histogramBuffer option bins default target
+haylen.graphics function graphics.histogramBuffer option bins type integer
+haylen.graphics function graphics.histogramBuffer option count
+haylen.graphics function graphics.histogramBuffer option count type integer
+haylen.graphics function graphics.histogramBuffer option max
+haylen.graphics function graphics.histogramBuffer option max default 0
+haylen.graphics function graphics.histogramBuffer option max default 1
+haylen.graphics function graphics.histogramBuffer option max type number
+haylen.graphics function graphics.histogramBuffer option min
+haylen.graphics function graphics.histogramBuffer option min default 0
+haylen.graphics function graphics.histogramBuffer option min default 1
+haylen.graphics function graphics.histogramBuffer option min type number
+haylen.graphics function graphics.histogramBuffer option type
+haylen.graphics function graphics.histogramBuffer option type default 'float'
+haylen.graphics function graphics.histogramBuffer option type type string
+haylen.graphics function graphics.maxImageSize
+haylen.graphics function graphics.maxTextureSize
+haylen.graphics function graphics.newBuffer
+haylen.graphics function graphics.newBuffer argument 1 size
+haylen.graphics function graphics.newBuffer argument 1 size required
+haylen.graphics function graphics.newBuffer argument 2 options
+haylen.graphics function graphics.newBuffer option announcesLoss
+haylen.graphics function graphics.newBuffer option announcesLoss default true
+haylen.graphics function graphics.newBuffer option announcesLoss type boolean
+haylen.graphics function graphics.newBuffer option keepContent
+haylen.graphics function graphics.newBuffer option keepContent default true
+haylen.graphics function graphics.newBuffer option keepContent type boolean
+haylen.graphics function graphics.newBuffer option label
+haylen.graphics function graphics.newBuffer option label default ''
+haylen.graphics function graphics.newBuffer option label type string
+haylen.graphics function graphics.newBuffer option update
+haylen.graphics function graphics.newBuffer option update default 'immutable'
+haylen.graphics function graphics.newBuffer option update type string
+haylen.graphics function graphics.newBuffer option usage
+haylen.graphics function graphics.newBuffer option usage type table
+haylen.graphics function graphics.newComputeProgram
+haylen.graphics function graphics.newComputeProgram argument 1 shader
+haylen.graphics function graphics.newComputeProgram argument 1 shader required
+haylen.graphics function graphics.newComputeProgram argument 2 program
+haylen.graphics function graphics.newComputeProgram argument 2 program required
+haylen.graphics function graphics.newImage
+haylen.graphics function graphics.newImage argument 1 width
+haylen.graphics function graphics.newImage argument 1 width required
+haylen.graphics function graphics.newImage argument 2 height
+haylen.graphics function graphics.newImage argument 2 height required
+haylen.graphics function graphics.newImage argument 3 fill
+haylen.graphics function graphics.newImage argument 3 fill required
+haylen.graphics function graphics.newImageFromPixels
+haylen.graphics function graphics.newImageFromPixels argument 1 width
+haylen.graphics function graphics.newImageFromPixels argument 1 width required
+haylen.graphics function graphics.newImageFromPixels argument 2 height
+haylen.graphics function graphics.newImageFromPixels argument 2 height required
+haylen.graphics function graphics.newImageFromPixels argument 3 pixels
+haylen.graphics function graphics.newImageFromPixels argument 3 pixels required
+haylen.graphics function graphics.newRenderTarget
+haylen.graphics function graphics.newRenderTarget argument 1 width
+haylen.graphics function graphics.newRenderTarget argument 1 width required
+haylen.graphics function graphics.newRenderTarget argument 2 height
+haylen.graphics function graphics.newRenderTarget argument 2 height required
+haylen.graphics function graphics.newRenderTarget argument 3 options
+haylen.graphics function graphics.newRenderTarget key anisotropy
+haylen.graphics function graphics.newRenderTarget key announcesLoss
+haylen.graphics function graphics.newRenderTarget key announcesLoss default true
+haylen.graphics function graphics.newRenderTarget key announcesLoss type boolean
+haylen.graphics function graphics.newRenderTarget key borderColor
+haylen.graphics function graphics.newRenderTarget key colorFormats
+haylen.graphics function graphics.newRenderTarget key colorFormats default {'rgba8'}
+haylen.graphics function graphics.newRenderTarget key colorFormats type list of strings
+haylen.graphics function graphics.newRenderTarget key colorSpace
+haylen.graphics function graphics.newRenderTarget key depthFormat
+haylen.graphics function graphics.newRenderTarget key depthFormat type string
+haylen.graphics function graphics.newRenderTarget key depthResolve
+haylen.graphics function graphics.newRenderTarget key depthResolve default 'sampleZero'
+haylen.graphics function graphics.newRenderTarget key depthResolve type string
+haylen.graphics function graphics.newRenderTarget key depthTexture
+haylen.graphics function graphics.newRenderTarget key depthTexture default false
+haylen.graphics function graphics.newRenderTarget key depthTexture type boolean
+haylen.graphics function graphics.newRenderTarget key filter
+haylen.graphics function graphics.newRenderTarget key filter type string
+haylen.graphics function graphics.newRenderTarget key lodBias
+haylen.graphics function graphics.newRenderTarget key maxLod
+haylen.graphics function graphics.newRenderTarget key memoryless
+haylen.graphics function graphics.newRenderTarget key memoryless default false
+haylen.graphics function graphics.newRenderTarget key memoryless type boolean
+haylen.graphics function graphics.newRenderTarget key minFilter
+haylen.graphics function graphics.newRenderTarget key minLod
+haylen.graphics function graphics.newRenderTarget key mipFilter
+haylen.graphics function graphics.newRenderTarget key mipmaps
+haylen.graphics function graphics.newRenderTarget key mipmaps default false
+haylen.graphics function graphics.newRenderTarget key mipmaps type boolean
+haylen.graphics function graphics.newRenderTarget key sampleCount
+haylen.graphics function graphics.newRenderTarget key sampleCount default 1
+haylen.graphics function graphics.newRenderTarget key sampleCount type integer
+haylen.graphics function graphics.newRenderTarget key wrap
+haylen.graphics function graphics.newRenderTarget key wrap default 'clamp'
+haylen.graphics function graphics.newRenderTarget key wrap type string
+haylen.graphics function graphics.newRenderTarget key wrapU
+haylen.graphics function graphics.newRenderTarget key wrapV
+haylen.graphics function graphics.newRenderTarget key wrapW
+haylen.graphics function graphics.newStorageTexture
+haylen.graphics function graphics.newStorageTexture argument 1 width
+haylen.graphics function graphics.newStorageTexture argument 1 width required
+haylen.graphics function graphics.newStorageTexture argument 2 height
+haylen.graphics function graphics.newStorageTexture argument 2 height required
+haylen.graphics function graphics.newStorageTexture argument 3 options
+haylen.graphics function graphics.newStorageTexture option announcesLoss
+haylen.graphics function graphics.newStorageTexture option announcesLoss default true
+haylen.graphics function graphics.newStorageTexture option announcesLoss type boolean
+haylen.graphics function graphics.newStorageTexture option format
+haylen.graphics function graphics.newStorageTexture option format default 'rgba8'
+haylen.graphics function graphics.newStorageTexture option format type string
+haylen.graphics function graphics.newStorageTexture option mipmaps
+haylen.graphics function graphics.newStorageTexture option mipmaps default false
+haylen.graphics function graphics.newStorageTexture option mipmaps type boolean
+haylen.graphics function graphics.newTexture
+haylen.graphics function graphics.newTexture argument 1 bytes
+haylen.graphics function graphics.newTexture argument 1 bytes required
+haylen.graphics function graphics.newTexture argument 1 image
+haylen.graphics function graphics.newTexture argument 1 image required
+haylen.graphics function graphics.newTexture argument 1 width
+haylen.graphics function graphics.newTexture argument 1 width required
+haylen.graphics function graphics.newTexture argument 2 height
+haylen.graphics function graphics.newTexture argument 2 height required
+haylen.graphics function graphics.newTexture argument 2 options
+haylen.graphics function graphics.newTexture argument 3 options
+haylen.graphics function graphics.newTexture option anisotropy
+haylen.graphics function graphics.newTexture option anisotropy default 'linear'
+haylen.graphics function graphics.newTexture option anisotropy default maxAnisotropy
+haylen.graphics function graphics.newTexture option anisotropy type integer
+haylen.graphics function graphics.newTexture option announcesLoss
+haylen.graphics function graphics.newTexture option announcesLoss default true
+haylen.graphics function graphics.newTexture option announcesLoss type boolean
+haylen.graphics function graphics.newTexture option borderColor
+haylen.graphics function graphics.newTexture option borderColor default 'transparentBlack'
+haylen.graphics function graphics.newTexture option borderColor type string
+haylen.graphics function graphics.newTexture option colorSpace
+haylen.graphics function graphics.newTexture option colorSpace default 'linear'
+haylen.graphics function graphics.newTexture option colorSpace default 'srgb'
+haylen.graphics function graphics.newTexture option colorSpace type string
+haylen.graphics function graphics.newTexture option depth
+haylen.graphics function graphics.newTexture option depth type integer
+haylen.graphics function graphics.newTexture option dynamic
+haylen.graphics function graphics.newTexture option dynamic default false
+haylen.graphics function graphics.newTexture option dynamic type boolean
+haylen.graphics function graphics.newTexture option fill
+haylen.graphics function graphics.newTexture option fill default '#FFFFFFFF'
+haylen.graphics function graphics.newTexture option fill type Color
+haylen.graphics function graphics.newTexture option filter
+haylen.graphics function graphics.newTexture option filter type string
+haylen.graphics function graphics.newTexture option format
+haylen.graphics function graphics.newTexture option format default 'rgba8'
+haylen.graphics function graphics.newTexture option format type string
+haylen.graphics function graphics.newTexture option keepContent
+haylen.graphics function graphics.newTexture option keepContent default true
+haylen.graphics function graphics.newTexture option keepContent type boolean
+haylen.graphics function graphics.newTexture option kind
+haylen.graphics function graphics.newTexture option kind default 'flat'
+haylen.graphics function graphics.newTexture option kind type string
+haylen.graphics function graphics.newTexture option layers
+haylen.graphics function graphics.newTexture option layers default 'cube'
+haylen.graphics function graphics.newTexture option layers default 'cubeArray'
+haylen.graphics function graphics.newTexture option layers type integer
+haylen.graphics function graphics.newTexture option levels
+haylen.graphics function graphics.newTexture option levels type data views
+haylen.graphics function graphics.newTexture option levels type list of strings
+haylen.graphics function graphics.newTexture option lodBias
+haylen.graphics function graphics.newTexture option lodBias default 0
+haylen.graphics function graphics.newTexture option lodBias type number
+haylen.graphics function graphics.newTexture option maxLod
+haylen.graphics function graphics.newTexture option maxLod default 0
+haylen.graphics function graphics.newTexture option maxLod default 1000
+haylen.graphics function graphics.newTexture option maxLod type number
+haylen.graphics function graphics.newTexture option minFilter
+haylen.graphics function graphics.newTexture option minFilter default filter
+haylen.graphics function graphics.newTexture option minFilter type string
+haylen.graphics function graphics.newTexture option minLod
+haylen.graphics function graphics.newTexture option minLod default 0
+haylen.graphics function graphics.newTexture option minLod default 1000
+haylen.graphics function graphics.newTexture option minLod type number
+haylen.graphics function graphics.newTexture option mipFilter
+haylen.graphics function graphics.newTexture option mipFilter default minFilter
+haylen.graphics function graphics.newTexture option mipFilter type string
+haylen.graphics function graphics.newTexture option mipmaps
+haylen.graphics function graphics.newTexture option mipmaps default 'linear'
+haylen.graphics function graphics.newTexture option mipmaps default false
+haylen.graphics function graphics.newTexture option mipmaps default minFilter
+haylen.graphics function graphics.newTexture option mipmaps default true
+haylen.graphics function graphics.newTexture option mipmaps type boolean
+haylen.graphics function graphics.newTexture option pixels
+haylen.graphics function graphics.newTexture option pixels type data view
+haylen.graphics function graphics.newTexture option pixels type string
+haylen.graphics function graphics.newTexture option wrap
+haylen.graphics function graphics.newTexture option wrap default 'clamp'
+haylen.graphics function graphics.newTexture option wrap type string
+haylen.graphics function graphics.newTexture option wrapU
+haylen.graphics function graphics.newTexture option wrapU default wrap
+haylen.graphics function graphics.newTexture option wrapU type string
+haylen.graphics function graphics.newTexture option wrapV
+haylen.graphics function graphics.newTexture option wrapV default wrap
+haylen.graphics function graphics.newTexture option wrapV type string
+haylen.graphics function graphics.newTexture option wrapW
+haylen.graphics function graphics.newTexture option wrapW default wrap
+haylen.graphics function graphics.newTexture option wrapW type string
+haylen.graphics function graphics.newTextureSimulation
+haylen.graphics function graphics.newTextureSimulation argument 1 shader
+haylen.graphics function graphics.newTextureSimulation argument 1 shader required
+haylen.graphics function graphics.newTextureSimulation argument 2 options
+haylen.graphics function graphics.newTextureSimulation option format
+haylen.graphics function graphics.newTextureSimulation option format default 'rgba32Float'
+haylen.graphics function graphics.newTextureSimulation option format type string
+haylen.graphics function graphics.newTextureSimulation option height
+haylen.graphics function graphics.newTextureSimulation option height type integer
+haylen.graphics function graphics.newTextureSimulation option program
+haylen.graphics function graphics.newTextureSimulation option program type string
+haylen.graphics function graphics.newTextureSimulation option states
+haylen.graphics function graphics.newTextureSimulation option states type table
+haylen.graphics function graphics.newTextureSimulation option uniforms
+haylen.graphics function graphics.newTextureSimulation option uniforms type table
+haylen.graphics function graphics.newTextureSimulation option width
+haylen.graphics function graphics.newTextureSimulation option width type integer
+haylen.graphics function graphics.newVectorImage
+haylen.graphics function graphics.newVectorImage argument 1 text
+haylen.graphics function graphics.newVectorImage argument 1 text required
+haylen.graphics function graphics.readTargetAsync
+haylen.graphics function graphics.readTargetAsync argument 1 target
+haylen.graphics function graphics.readTargetAsync argument 1 target required
+haylen.graphics function graphics.readTargetAsync argument 2 options
+haylen.graphics function graphics.readTargetAsync option cancel
+haylen.graphics function graphics.readTargetAsync option cancel type Cancellation
+haylen.graphics function graphics.readTargetAsync option offset
+haylen.graphics function graphics.readTargetAsync option offset default 0
+haylen.graphics function graphics.readTargetAsync option offset type integer
+haylen.graphics function graphics.readTargetAsync option owner
+haylen.graphics function graphics.readTargetAsync option owner type table
+haylen.graphics function graphics.readTargetAsync option owner type userdata
+haylen.graphics function graphics.readTargetAsync option size
+haylen.graphics function graphics.readTargetAsync option size type integer
+haylen.graphics function graphics.readTargetLightAsync
+haylen.graphics function graphics.readTargetLightAsync argument 1 target
+haylen.graphics function graphics.readTargetLightAsync argument 1 target required
+haylen.graphics function graphics.readTargetLightAsync argument 2 options
+haylen.graphics function graphics.readTargetLightAsync option cancel
+haylen.graphics function graphics.readTargetLightAsync option cancel type Cancellation
+haylen.graphics function graphics.readTargetLightAsync option offset
+haylen.graphics function graphics.readTargetLightAsync option offset default 0
+haylen.graphics function graphics.readTargetLightAsync option offset type integer
+haylen.graphics function graphics.readTargetLightAsync option owner
+haylen.graphics function graphics.readTargetLightAsync option owner type table
+haylen.graphics function graphics.readTargetLightAsync option owner type userdata
+haylen.graphics function graphics.readTargetLightAsync option size
+haylen.graphics function graphics.readTargetLightAsync option size type integer
+haylen.graphics function graphics.reduceBuffer
+haylen.graphics function graphics.reduceBuffer argument 1 numbers
+haylen.graphics function graphics.reduceBuffer argument 1 numbers required
+haylen.graphics function graphics.reduceBuffer argument 2 target
+haylen.graphics function graphics.reduceBuffer argument 2 target required
+haylen.graphics function graphics.reduceBuffer argument 3 options
+haylen.graphics function graphics.reduceBuffer option count
+haylen.graphics function graphics.reduceBuffer option count type integer
+haylen.graphics function graphics.reduceBuffer option offset
+haylen.graphics function graphics.reduceBuffer option offset default 0
+haylen.graphics function graphics.reduceBuffer option offset type integer
+haylen.graphics function graphics.reduceBuffer option operation
+haylen.graphics function graphics.reduceBuffer option operation default 'sum'
+haylen.graphics function graphics.reduceBuffer option operation type string
+haylen.graphics function graphics.reduceBuffer option type
+haylen.graphics function graphics.reduceBuffer option type default 'uint'
+haylen.graphics function graphics.reduceBuffer option type type string
+haylen.graphics function graphics.renderGraph
+haylen.graphics function graphics.renderGraph field deviceImageBytes
+haylen.graphics function graphics.renderGraph field deviceImageBytes type integer
+haylen.graphics function graphics.renderGraph field deviceImages
+haylen.graphics function graphics.renderGraph field deviceImages type integer
+haylen.graphics function graphics.renderGraph field devicePasses
+haylen.graphics function graphics.renderGraph field devicePasses type integer
+haylen.graphics function graphics.renderGraph field imageBytes
+haylen.graphics function graphics.renderGraph field imageBytes type integer
+haylen.graphics function graphics.renderGraph field images
+haylen.graphics function graphics.renderGraph field images type table
+haylen.graphics function graphics.renderGraph field passes
+haylen.graphics function graphics.renderGraph field passes type table
+haylen.graphics function graphics.scanBuffer
+haylen.graphics function graphics.scanBuffer argument 1 numbers
+haylen.graphics function graphics.scanBuffer argument 1 numbers required
+haylen.graphics function graphics.scanBuffer argument 2 options
+haylen.graphics function graphics.scanBuffer option count
+haylen.graphics function graphics.scanBuffer option count type integer
+haylen.graphics function graphics.scanBuffer option inclusive
+haylen.graphics function graphics.scanBuffer option inclusive default false
+haylen.graphics function graphics.scanBuffer option inclusive type boolean
+haylen.graphics function graphics.scanBuffer option target
+haylen.graphics function graphics.scanBuffer option target default numbers
+haylen.graphics function graphics.scanBuffer option target type Buffer
+haylen.graphics function graphics.scanBuffer option type
+haylen.graphics function graphics.scanBuffer option type default 'uint'
+haylen.graphics function graphics.scanBuffer option type type string
+haylen.graphics function graphics.setStreaming
+haylen.graphics function graphics.setStreaming argument 1 options
+haylen.graphics function graphics.setStreaming option budget
+haylen.graphics function graphics.setStreaming option budget default 268435456
+haylen.graphics function graphics.setStreaming option budget type integer
+haylen.graphics function graphics.sortBuffer
+haylen.graphics function graphics.sortBuffer argument 1 keys
+haylen.graphics function graphics.sortBuffer argument 1 keys required
+haylen.graphics function graphics.sortBuffer argument 2 options
+haylen.graphics function graphics.sortBuffer option bits
+haylen.graphics function graphics.sortBuffer option bits default 32
+haylen.graphics function graphics.sortBuffer option bits type integer
+haylen.graphics function graphics.sortBuffer option count
+haylen.graphics function graphics.sortBuffer option count type integer
+haylen.graphics function graphics.sortBuffer option descending
+haylen.graphics function graphics.sortBuffer option descending default false
+haylen.graphics function graphics.sortBuffer option descending type boolean
+haylen.graphics function graphics.sortBuffer option keyCount
+haylen.graphics function graphics.sortBuffer option keyCount default 'counting'
+haylen.graphics function graphics.sortBuffer option keyCount type integer
+haylen.graphics function graphics.sortBuffer option method
+haylen.graphics function graphics.sortBuffer option method default 'radix'
+haylen.graphics function graphics.sortBuffer option method type string
+haylen.graphics function graphics.sortBuffer option starts
+haylen.graphics function graphics.sortBuffer option starts type Buffer
+haylen.graphics function graphics.sortBuffer option type
+haylen.graphics function graphics.sortBuffer option type default 'uint'
+haylen.graphics function graphics.sortBuffer option type type string
+haylen.graphics function graphics.sortBuffer option values
+haylen.graphics function graphics.sortBuffer option values type Buffer
+haylen.graphics function graphics.streaming
+haylen.graphics function graphics.streaming field budget
+haylen.graphics function graphics.streaming field budget type integer
+haylen.graphics function graphics.streaming field bytes
+haylen.graphics function graphics.streaming field bytes type integer
+haylen.graphics function graphics.streaming field loading
+haylen.graphics function graphics.streaming field loading type integer
+haylen.graphics function graphics.streaming field meshes
+haylen.graphics function graphics.streaming field meshes type integer
+haylen.graphics function graphics.streaming field pageBytes
+haylen.graphics function graphics.streaming field pageBytes type integer
+haylen.graphics function graphics.streaming field reduced
+haylen.graphics function graphics.streaming field reduced type integer
+haylen.graphics function graphics.streaming field textures
+haylen.graphics function graphics.streaming field textures type integer
+haylen.graphics function graphics.streaming field wantedBytes
+haylen.graphics function graphics.streaming field wantedBytes type integer
+haylen.graphics function graphics.trim
+haylen.graphics function graphics.whiteTexture
+haylen.graphics function image:adjust
+haylen.graphics function image:adjust argument 1 options
+haylen.graphics function image:adjust option brightness
+haylen.graphics function image:adjust option brightness default 0
+haylen.graphics function image:adjust option contrast
+haylen.graphics function image:adjust option contrast default 1
+haylen.graphics function image:adjust option hue
+haylen.graphics function image:adjust option hue default 0
+haylen.graphics function image:adjust option saturation
+haylen.graphics function image:adjust option saturation default 1
+haylen.graphics function image:applyAsync
+haylen.graphics function image:applyAsync argument 1 effects
+haylen.graphics function image:applyAsync argument 1 effects required
+haylen.graphics function image:applyAsync argument 2 options
+haylen.graphics function image:applyAsync option cancel
+haylen.graphics function image:applyAsync option cancel type Cancellation
+haylen.graphics function image:applyAsync option owner
+haylen.graphics function image:applyAsync option owner type table
+haylen.graphics function image:applyAsync option owner type userdata
+haylen.graphics function image:bleed
+haylen.graphics function image:blit
+haylen.graphics function image:blit argument 1 source
+haylen.graphics function image:blit argument 1 source required
+haylen.graphics function image:blit argument 2 x
+haylen.graphics function image:blit argument 2 x required
+haylen.graphics function image:blit argument 3 y
+haylen.graphics function image:blit argument 3 y required
+haylen.graphics function image:blit argument 4 options
+haylen.graphics function image:blitAsync
+haylen.graphics function image:blitAsync argument 1 source
+haylen.graphics function image:blitAsync argument 1 source required
+haylen.graphics function image:blitAsync argument 2 x
+haylen.graphics function image:blitAsync argument 2 x required
+haylen.graphics function image:blitAsync argument 3 y
+haylen.graphics function image:blitAsync argument 3 y required
+haylen.graphics function image:blitAsync argument 4 options
+haylen.graphics function image:blitAsync option cancel
+haylen.graphics function image:blitAsync option cancel type Cancellation
+haylen.graphics function image:blitAsync option owner
+haylen.graphics function image:blitAsync option owner type table
+haylen.graphics function image:blitAsync option owner type userdata
+haylen.graphics function image:blur
+haylen.graphics function image:blur argument 1 radius
+haylen.graphics function image:blur argument 1 radius required
+haylen.graphics function image:clone
+haylen.graphics function image:compare
+haylen.graphics function image:compare argument 1 reference
+haylen.graphics function image:compare argument 1 reference required
+haylen.graphics function image:compare argument 2 options
+haylen.graphics function image:compare field area
+haylen.graphics function image:compare field area type Rect2D
+haylen.graphics function image:compare field area type nil
+haylen.graphics function image:compare field differing
+haylen.graphics function image:compare field differing type integer
+haylen.graphics function image:compare field largest
+haylen.graphics function image:compare field largest type integer
+haylen.graphics function image:compare field matches
+haylen.graphics function image:compare field matches type boolean
+haylen.graphics function image:compare field share
+haylen.graphics function image:compare field share type number
+haylen.graphics function image:compare option share
+haylen.graphics function image:compare option share default 0
+haylen.graphics function image:compare option share type number from 0 to 1
+haylen.graphics function image:compare option tolerance
+haylen.graphics function image:compare option tolerance default 2
+haylen.graphics function image:compare option tolerance type integer from 0 to 255
+haylen.graphics function image:compareAsync
+haylen.graphics function image:compareAsync argument 1 reference
+haylen.graphics function image:compareAsync argument 1 reference required
+haylen.graphics function image:compareAsync argument 2 options
+haylen.graphics function image:crop
+haylen.graphics function image:crop argument 1 area
+haylen.graphics function image:crop argument 1 area required
+haylen.graphics function image:difference
+haylen.graphics function image:difference argument 1 reference
+haylen.graphics function image:difference argument 1 reference required
+haylen.graphics function image:encodeJpeg
+haylen.graphics function image:encodeJpeg argument 1 options
+haylen.graphics function image:encodeJpegAsync
+haylen.graphics function image:encodeJpegAsync argument 1 options
+haylen.graphics function image:encodePng
+haylen.graphics function image:encodePngAsync
+haylen.graphics function image:encodePngAsync argument 1 options
+haylen.graphics function image:encodePngAsync option cancel
+haylen.graphics function image:encodePngAsync option cancel type Cancellation
+haylen.graphics function image:encodePngAsync option owner
+haylen.graphics function image:encodePngAsync option owner type table
+haylen.graphics function image:encodePngAsync option owner type userdata
+haylen.graphics function image:fill
+haylen.graphics function image:fill argument 1 color
+haylen.graphics function image:fill argument 1 color required
+haylen.graphics function image:fill argument 2 area
+haylen.graphics function image:fill argument 2 area required
+haylen.graphics function image:fillGradient
+haylen.graphics function image:fillGradient argument 1 gradient
+haylen.graphics function image:fillGradient argument 1 gradient required
+haylen.graphics function image:fillGradient argument 2 area
+haylen.graphics function image:fillGradient argument 2 area required
+haylen.graphics function image:grayscale
+haylen.graphics function image:grayscale argument 1 amount
+haylen.graphics function image:grayscale argument 1 amount required
+haylen.graphics function image:invert
+haylen.graphics function image:outline
+haylen.graphics function image:outline argument 1 color
+haylen.graphics function image:outline argument 1 color required
+haylen.graphics function image:outline argument 2 thickness
+haylen.graphics function image:outline argument 2 thickness required
+haylen.graphics function image:palette
+haylen.graphics function image:palette argument 1 count
+haylen.graphics function image:palette argument 1 count required
+haylen.graphics function image:pixel
+haylen.graphics function image:pixel argument 1 x
+haylen.graphics function image:pixel argument 1 x required
+haylen.graphics function image:pixel argument 2 y
+haylen.graphics function image:pixel argument 2 y required
+haylen.graphics function image:pixelate
+haylen.graphics function image:pixelate argument 1 size
+haylen.graphics function image:pixelate argument 1 size required
+haylen.graphics function image:placeholder
+haylen.graphics function image:placeholder argument 1 options
+haylen.graphics function image:readPixels
+haylen.graphics function image:readPixels argument 1 area
+haylen.graphics function image:readPixels argument 1 area required
+haylen.graphics function image:setPixel
+haylen.graphics function image:setPixel argument 1 x
+haylen.graphics function image:setPixel argument 1 x required
+haylen.graphics function image:setPixel argument 2 y
+haylen.graphics function image:setPixel argument 2 y required
+haylen.graphics function image:setPixel argument 3 color
+haylen.graphics function image:setPixel argument 3 color required
+haylen.graphics function image:sharpen
+haylen.graphics function image:sharpen argument 1 amount
+haylen.graphics function image:sharpen argument 1 amount required
+haylen.graphics function image:swatches
+haylen.graphics function image:swatches argument 1 count
+haylen.graphics function image:swatches argument 1 count required
+haylen.graphics function image:tint
+haylen.graphics function image:tint argument 1 color
+haylen.graphics function image:tint argument 1 color required
+haylen.graphics function image:tint argument 2 amount
+haylen.graphics function image:tint argument 2 amount required
+haylen.graphics function image:visibleArea
+haylen.graphics function image:writePixels
+haylen.graphics function image:writePixels argument 1 pixels
+haylen.graphics function image:writePixels argument 1 pixels required
+haylen.graphics function image:writePixels argument 2 area
+haylen.graphics function image:writePixels argument 2 area required
+haylen.graphics function simulation:get
+haylen.graphics function simulation:get argument 1 name
+haylen.graphics function simulation:get argument 1 name required
+haylen.graphics function simulation:set
+haylen.graphics function simulation:set argument 1 name
+haylen.graphics function simulation:set argument 1 name required
+haylen.graphics function simulation:set argument 2 value
+haylen.graphics function simulation:set argument 2 value required
+haylen.graphics function simulation:step
+haylen.graphics function simulation:step argument 1 options
+haylen.graphics function simulation:step option count
+haylen.graphics function simulation:step option count default 1
+haylen.graphics function simulation:step option count type integer
+haylen.graphics function simulation:step option programs
+haylen.graphics function simulation:step option programs type table
+haylen.graphics function simulation:texture
+haylen.graphics function simulation:texture argument 1 state
+haylen.graphics function simulation:texture argument 1 state required
+haylen.graphics function simulation:write
+haylen.graphics function simulation:write argument 1 state
+haylen.graphics function simulation:write argument 1 state required
+haylen.graphics function simulation:write argument 2 texture
+haylen.graphics function simulation:write argument 2 texture required
+haylen.graphics function texture:encodeAsync
+haylen.graphics function texture:encodeAsync argument 1 format
+haylen.graphics function texture:encodeAsync argument 1 format required
+haylen.graphics function texture:encodeAsync argument 2 options
+haylen.graphics function texture:encodeAsync option cancel
+haylen.graphics function texture:encodeAsync option cancel type Cancellation
+haylen.graphics function texture:encodeAsync option compression
+haylen.graphics function texture:encodeAsync option compression default 3
+haylen.graphics function texture:encodeAsync option compression type integer
+haylen.graphics function texture:encodeAsync option layer
+haylen.graphics function texture:encodeAsync option layer default 0
+haylen.graphics function texture:encodeAsync option layer type integer
+haylen.graphics function texture:encodeAsync option mipLevel
+haylen.graphics function texture:encodeAsync option mipLevel default 0
+haylen.graphics function texture:encodeAsync option mipLevel type integer
+haylen.graphics function texture:encodeAsync option owner
+haylen.graphics function texture:encodeAsync option owner type table
+haylen.graphics function texture:encodeAsync option owner type userdata
+haylen.graphics function texture:encodeAsync option quality
+haylen.graphics function texture:encodeAsync option quality default 90
+haylen.graphics function texture:encodeAsync option quality type integer
+haylen.graphics function texture:readAsync
+haylen.graphics function texture:readAsync argument 1 options
+haylen.graphics function texture:readAsync option cancel
+haylen.graphics function texture:readAsync option cancel type Cancellation
+haylen.graphics function texture:readAsync option layer
+haylen.graphics function texture:readAsync option layer default 0
+haylen.graphics function texture:readAsync option layer type integer
+haylen.graphics function texture:readAsync option mipLevel
+haylen.graphics function texture:readAsync option mipLevel default 0
+haylen.graphics function texture:readAsync option mipLevel type integer
+haylen.graphics function texture:readAsync option owner
+haylen.graphics function texture:readAsync option owner type table
+haylen.graphics function texture:readAsync option owner type userdata
+haylen.graphics function texture:readLightAsync
+haylen.graphics function texture:readLightAsync argument 1 options
+haylen.graphics function texture:requestLevels
+haylen.graphics function texture:requestLevels argument 1 pixels
+haylen.graphics function texture:requestLevels argument 1 pixels required
+haylen.graphics function texture:update
+haylen.graphics function texture:update argument 1 pixels
+haylen.graphics function texture:update argument 1 pixels required
+haylen.graphics function texture:update argument 2 options
+haylen.graphics function texture:update option layer
+haylen.graphics function texture:update option layer default 0
+haylen.graphics function texture:update option layer type integer
+haylen.graphics function texture:update option region
+haylen.graphics function texture:update option region type rectangle
+haylen.graphics function texture:view
+haylen.graphics function texture:view argument 1 options
+haylen.graphics function texture:view option kind
+haylen.graphics function texture:view option kind type string
+haylen.graphics function texture:view option layer
+haylen.graphics function texture:view option layer default 0
+haylen.graphics function texture:view option layer type integer
+haylen.graphics function texture:view option layers
+haylen.graphics function texture:view option layers default layer
+haylen.graphics function texture:view option layers type integer
+haylen.graphics function texture:view option mipLevel
+haylen.graphics function texture:view option mipLevel default 0
+haylen.graphics function texture:view option mipLevel type integer
+haylen.graphics function texture:view option mipLevels
+haylen.graphics function texture:view option mipLevels default mipLevel
+haylen.graphics function texture:view option mipLevels type integer
+haylen.graphics function texture:writeAsync
+haylen.graphics function texture:writeAsync argument 1 path
+haylen.graphics function texture:writeAsync argument 1 path required
+haylen.graphics function texture:writeAsync argument 2 options
+haylen.graphics function vectorImage:areas
+haylen.graphics function vectorImage:areas argument 1 tolerance
+haylen.graphics function vectorImage:areas argument 1 tolerance required
+haylen.graphics function vectorImage:rasterizeAsync
+haylen.graphics function vectorImage:rasterizeAsync argument 1 scale
+haylen.graphics function vectorImage:rasterizeAsync argument 1 scale required
+haylen.graphics function vectorImage:rasterizeAsync argument 2 options
+haylen.graphics function vectorImage:rasterizeAsync option cancel
+haylen.graphics function vectorImage:rasterizeAsync option cancel type Cancellation
+haylen.graphics function vectorImage:rasterizeAsync option owner
+haylen.graphics function vectorImage:rasterizeAsync option owner type table
+haylen.graphics function vectorImage:rasterizeAsync option owner type userdata
+haylen.graphics function vectorImage:rasterizeImageAsync
+haylen.graphics function vectorImage:rasterizeImageAsync argument 1 scale
+haylen.graphics function vectorImage:rasterizeImageAsync argument 1 scale required
+haylen.graphics function vectorImage:rasterizeImageAsync argument 2 options
+haylen.graphics function vectorImage:rasterizeImageAsync option cancel
+haylen.graphics function vectorImage:rasterizeImageAsync option cancel type Cancellation
+haylen.graphics function vectorImage:rasterizeImageAsync option owner
+haylen.graphics function vectorImage:rasterizeImageAsync option owner type table
+haylen.graphics function vectorImage:rasterizeImageAsync option owner type userdata
+haylen.graphics module
+haylen.graphics module event graphicsRestored
+haylen.graphics module event graphicsRestored gives Buffer
+haylen.graphics module event graphicsRestored gives RenderTarget
+haylen.graphics module event graphicsRestored gives Texture
+haylen.graphics module event graphicsRestored gives {textures, renderTargets, buffers}

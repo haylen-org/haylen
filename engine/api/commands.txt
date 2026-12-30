@@ -1,0 +1,709 @@
+haylen app bake boolean
+haylen app bake boolean --model
+haylen app bake boolean --model required
+haylen app bake boolean --model value
+haylen app bake boolean --node
+haylen app bake boolean --node required
+haylen app bake boolean --node value
+haylen app bake boolean --operation
+haylen app bake boolean --operation default "union"
+haylen app bake boolean --operation takes intersect
+haylen app bake boolean --operation takes subtract
+haylen app bake boolean --operation takes union
+haylen app bake boolean --operation value
+haylen app bake boolean --output
+haylen app bake boolean --output value
+haylen app bake boolean --with
+haylen app bake boolean --with required
+haylen app bake boolean --with value
+haylen app bake boolean argument 1 app
+haylen app bake boolean argument 1 app default "."
+haylen app bake collision
+haylen app bake collision --max-hulls
+haylen app bake collision --max-hulls value
+haylen app bake collision --max-vertices
+haylen app bake collision --max-vertices value
+haylen app bake collision --model
+haylen app bake collision --model required
+haylen app bake collision --model value
+haylen app bake collision --output
+haylen app bake collision --output value
+haylen app bake collision --resolution
+haylen app bake collision --resolution value
+haylen app bake collision argument 1 app
+haylen app bake collision argument 1 app default "."
+haylen app bake fracture
+haylen app bake fracture --min-piece-size
+haylen app bake fracture --min-piece-size value
+haylen app bake fracture --model
+haylen app bake fracture --model required
+haylen app bake fracture --model value
+haylen app bake fracture --node
+haylen app bake fracture --node required
+haylen app bake fracture --node value
+haylen app bake fracture --output
+haylen app bake fracture --output value
+haylen app bake fracture --pieces
+haylen app bake fracture --pieces value
+haylen app bake fracture --seed
+haylen app bake fracture --seed value
+haylen app bake fracture argument 1 app
+haylen app bake fracture argument 1 app default "."
+haylen app bake impostors
+haylen app bake impostors --hemisphere
+haylen app bake impostors --hemisphere switch
+haylen app bake impostors --model
+haylen app bake impostors --model required
+haylen app bake impostors --model value
+haylen app bake impostors --node
+haylen app bake impostors --node value
+haylen app bake impostors --output
+haylen app bake impostors --output value
+haylen app bake impostors --view-size
+haylen app bake impostors --view-size value
+haylen app bake impostors --views
+haylen app bake impostors --views value
+haylen app bake impostors argument 1 app
+haylen app bake impostors argument 1 app default "."
+haylen app bake lightmaps
+haylen app bake lightmaps --bicubic
+haylen app bake lightmaps --bicubic switch
+haylen app bake lightmaps --bounces
+haylen app bake lightmaps --bounces value
+haylen app bake lightmaps --density
+haylen app bake lightmaps --density value
+haylen app bake lightmaps --directional
+haylen app bake lightmaps --directional switch
+haylen app bake lightmaps --light-probes
+haylen app bake lightmaps --light-probes switch
+haylen app bake lightmaps --light-radius
+haylen app bake lightmaps --light-radius value
+haylen app bake lightmaps --mixed
+haylen app bake lightmaps --mixed default []
+haylen app bake lightmaps --mixed value
+haylen app bake lightmaps --model
+haylen app bake lightmaps --model required
+haylen app bake lightmaps --model value
+haylen app bake lightmaps --moving
+haylen app bake lightmaps --moving default []
+haylen app bake lightmaps --moving value
+haylen app bake lightmaps --output
+haylen app bake lightmaps --output value
+haylen app bake lightmaps --probe-resolution
+haylen app bake lightmaps --probe-resolution value
+haylen app bake lightmaps --probe-spacing
+haylen app bake lightmaps --probe-spacing value
+haylen app bake lightmaps --real-time
+haylen app bake lightmaps --real-time default []
+haylen app bake lightmaps --real-time value
+haylen app bake lightmaps --reflection-probes
+haylen app bake lightmaps --reflection-probes switch
+haylen app bake lightmaps --room
+haylen app bake lightmaps --room default []
+haylen app bake lightmaps --room value
+haylen app bake lightmaps --samples
+haylen app bake lightmaps --samples value
+haylen app bake lightmaps --size
+haylen app bake lightmaps --size value
+haylen app bake lightmaps --sky
+haylen app bake lightmaps --sky value
+haylen app bake lightmaps --sky-color
+haylen app bake lightmaps --sky-color value
+haylen app bake lightmaps --sky-intensity
+haylen app bake lightmaps --sky-intensity value
+haylen app bake lightmaps --threads
+haylen app bake lightmaps --threads value
+haylen app bake lightmaps argument 1 app
+haylen app bake lightmaps argument 1 app default "."
+haylen app bake navmesh
+haylen app bake navmesh --agent-height
+haylen app bake navmesh --agent-height value
+haylen app bake navmesh --agent-max-climb
+haylen app bake navmesh --agent-max-climb value
+haylen app bake navmesh --agent-max-slope
+haylen app bake navmesh --agent-max-slope value
+haylen app bake navmesh --agent-radius
+haylen app bake navmesh --agent-radius value
+haylen app bake navmesh --area
+haylen app bake navmesh --area default []
+haylen app bake navmesh --area value
+haylen app bake navmesh --bounds
+haylen app bake navmesh --bounds value
+haylen app bake navmesh --cell-height
+haylen app bake navmesh --cell-height value
+haylen app bake navmesh --cell-size
+haylen app bake navmesh --cell-size value
+haylen app bake navmesh --detail-sample-distance
+haylen app bake navmesh --detail-sample-distance value
+haylen app bake navmesh --detail-sample-max-error
+haylen app bake navmesh --detail-sample-max-error value
+haylen app bake navmesh --edge-max-error
+haylen app bake navmesh --edge-max-error value
+haylen app bake navmesh --edge-max-length
+haylen app bake navmesh --edge-max-length value
+haylen app bake navmesh --max-obstacles
+haylen app bake navmesh --max-obstacles value
+haylen app bake navmesh --model
+haylen app bake navmesh --model required
+haylen app bake navmesh --model value
+haylen app bake navmesh --moving
+haylen app bake navmesh --moving default []
+haylen app bake navmesh --moving value
+haylen app bake navmesh --no-filter-ledges
+haylen app bake navmesh --no-filter-ledges switch
+haylen app bake navmesh --no-filter-low-ceilings
+haylen app bake navmesh --no-filter-low-ceilings switch
+haylen app bake navmesh --no-filter-low-obstacles
+haylen app bake navmesh --no-filter-low-obstacles switch
+haylen app bake navmesh --obstacles
+haylen app bake navmesh --obstacles switch
+haylen app bake navmesh --output
+haylen app bake navmesh --output value
+haylen app bake navmesh --partition
+haylen app bake navmesh --partition takes layers
+haylen app bake navmesh --partition takes monotone
+haylen app bake navmesh --partition takes watershed
+haylen app bake navmesh --partition value
+haylen app bake navmesh --polygon-max-vertices
+haylen app bake navmesh --polygon-max-vertices value
+haylen app bake navmesh --region-merge-area
+haylen app bake navmesh --region-merge-area value
+haylen app bake navmesh --region-min-area
+haylen app bake navmesh --region-min-area value
+haylen app bake navmesh --tile-size
+haylen app bake navmesh --tile-size value
+haylen app bake navmesh argument 1 app
+haylen app bake navmesh argument 1 app default "."
+haylen app bake vertex-animation
+haylen app bake vertex-animation --clips
+haylen app bake vertex-animation --clips value
+haylen app bake vertex-animation --frames-per-second
+haylen app bake vertex-animation --frames-per-second value
+haylen app bake vertex-animation --held-clips
+haylen app bake vertex-animation --held-clips value
+haylen app bake vertex-animation --levels
+haylen app bake vertex-animation --levels value
+haylen app bake vertex-animation --model
+haylen app bake vertex-animation --model required
+haylen app bake vertex-animation --model value
+haylen app bake vertex-animation --node
+haylen app bake vertex-animation --node value
+haylen app bake vertex-animation --output
+haylen app bake vertex-animation --output value
+haylen app bake vertex-animation --tangents
+haylen app bake vertex-animation --tangents switch
+haylen app bake vertex-animation argument 1 app
+haylen app bake vertex-animation argument 1 app default "."
+haylen app build
+haylen app build --architecture
+haylen app build --architecture value
+haylen app build --config
+haylen app build --config default "Debug"
+haylen app build --config takes Debug
+haylen app build --config takes Release
+haylen app build --config value
+haylen app build --engine-config
+haylen app build --engine-config default "Release"
+haylen app build --engine-config takes Debug
+haylen app build --engine-config takes Release
+haylen app build --engine-config value
+haylen app build --previous-release
+haylen app build --previous-release value
+haylen app build --profile
+haylen app build --profile value
+haylen app build --target
+haylen app build --target value
+haylen app build argument 1 app
+haylen app build argument 1 app default "."
+haylen app capture
+haylen app capture --frames
+haylen app capture --frames default 1
+haylen app capture --frames value
+haylen app capture --port
+haylen app capture --port value
+haylen app capture argument 1 app
+haylen app capture argument 1 app default "."
+haylen app check
+haylen app check --architecture
+haylen app check --architecture value
+haylen app check --config
+haylen app check --config default "Debug"
+haylen app check --config takes Debug
+haylen app check --config takes Release
+haylen app check --config value
+haylen app check --device
+haylen app check --device value
+haylen app check --engine-config
+haylen app check --engine-config default "Release"
+haylen app check --engine-config takes Debug
+haylen app check --engine-config takes Release
+haylen app check --engine-config value
+haylen app check --graphics-api
+haylen app check --graphics-api takes direct3D11
+haylen app check --graphics-api takes direct3D12
+haylen app check --graphics-api takes metal
+haylen app check --graphics-api takes openGl
+haylen app check --graphics-api takes openGlEs
+haylen app check --graphics-api takes vulkan
+haylen app check --graphics-api takes webGl2
+haylen app check --graphics-api takes webGpu
+haylen app check --graphics-api value
+haylen app check --profile
+haylen app check --profile value
+haylen app check --target
+haylen app check --target required
+haylen app check --target value
+haylen app check --until-quit
+haylen app check --until-quit switch
+haylen app check argument 1 app
+haylen app check argument 1 app default "."
+haylen app export
+haylen app export --format
+haylen app export --format required
+haylen app export --format takes fbx
+haylen app export --format takes obj
+haylen app export --format takes ply
+haylen app export --format takes stl
+haylen app export --format takes usd
+haylen app export --format takes usdz
+haylen app export --format value
+haylen app export --model
+haylen app export --model required
+haylen app export --model value
+haylen app export --output
+haylen app export --output required
+haylen app export --output value
+haylen app export --scale
+haylen app export --scale default 1.0
+haylen app export --scale value
+haylen app export argument 1 app
+haylen app export argument 1 app default "."
+haylen app import
+haylen app import --author
+haylen app import --author value
+haylen app import --license
+haylen app import --license value
+haylen app import --model
+haylen app import --model required
+haylen app import --model value
+haylen app import --output
+haylen app import --output value
+haylen app import --scale
+haylen app import --scale default 1.0
+haylen app import --scale value
+haylen app import --source
+haylen app import --source value
+haylen app import argument 1 app
+haylen app import argument 1 app default "."
+haylen app new
+haylen app new --category
+haylen app new --category takes developer
+haylen app new --category takes education
+haylen app new --category takes entertainment
+haylen app new --category takes game
+haylen app new --category takes graphics
+haylen app new --category takes music
+haylen app new --category takes productivity
+haylen app new --category takes social
+haylen app new --category takes utility
+haylen app new --category takes video
+haylen app new --category value
+haylen app new --dimension
+haylen app new --dimension default "2d"
+haylen app new --dimension takes 2d
+haylen app new --dimension takes 3d
+haylen app new --dimension value
+haylen app new --identifier
+haylen app new --identifier value
+haylen app new --kind
+haylen app new --kind default "lua"
+haylen app new --kind takes cpp
+haylen app new --kind takes lua
+haylen app new --kind value
+haylen app new --name
+haylen app new --name value
+haylen app new --orientation
+haylen app new --orientation default "landscape"
+haylen app new --orientation takes any
+haylen app new --orientation takes landscape
+haylen app new --orientation takes portrait
+haylen app new --orientation value
+haylen app new --starter
+haylen app new --starter default "app"
+haylen app new --starter takes app
+haylen app new --starter takes lobby-server
+haylen app new --starter value
+haylen app new argument 1 folder
+haylen app new argument 1 folder required
+haylen app package
+haylen app package --architecture
+haylen app package --architecture value
+haylen app package --config
+haylen app package --config default "Release"
+haylen app package --config takes Debug
+haylen app package --config takes Release
+haylen app package --config value
+haylen app package --engine-config
+haylen app package --engine-config default "Release"
+haylen app package --engine-config takes Debug
+haylen app package --engine-config takes Release
+haylen app package --engine-config value
+haylen app package --format
+haylen app package --format value
+haylen app package --option
+haylen app package --option default []
+haylen app package --option value
+haylen app package --output
+haylen app package --output value
+haylen app package --previous-release
+haylen app package --previous-release value
+haylen app package --profile
+haylen app package --profile value
+haylen app package --target
+haylen app package --target required
+haylen app package --target value
+haylen app package -o
+haylen app package -o value
+haylen app package argument 1 app
+haylen app package argument 1 app default "."
+haylen app prepare
+haylen app prepare --architecture
+haylen app prepare --architecture value
+haylen app prepare --config
+haylen app prepare --config default "Debug"
+haylen app prepare --config takes Debug
+haylen app prepare --config takes Release
+haylen app prepare --config value
+haylen app prepare --engine-config
+haylen app prepare --engine-config default "Release"
+haylen app prepare --engine-config takes Debug
+haylen app prepare --engine-config takes Release
+haylen app prepare --engine-config value
+haylen app prepare --previous-release
+haylen app prepare --previous-release value
+haylen app prepare --profile
+haylen app prepare --profile value
+haylen app prepare --target
+haylen app prepare --target value
+haylen app prepare argument 1 app
+haylen app prepare argument 1 app default "."
+haylen app run
+haylen app run --architecture
+haylen app run --architecture value
+haylen app run --config
+haylen app run --config default "Debug"
+haylen app run --config takes Debug
+haylen app run --config takes Release
+haylen app run --config value
+haylen app run --debugger-port
+haylen app run --debugger-port value
+haylen app run --device
+haylen app run --device value
+haylen app run --engine-config
+haylen app run --engine-config default "Release"
+haylen app run --engine-config takes Debug
+haylen app run --engine-config takes Release
+haylen app run --engine-config value
+haylen app run --host
+haylen app run --host value
+haylen app run --open
+haylen app run --open switch
+haylen app run --port
+haylen app run --port value
+haylen app run --previous-release
+haylen app run --previous-release value
+haylen app run --profile
+haylen app run --profile value
+haylen app run --server-port
+haylen app run --server-port value
+haylen app run --target
+haylen app run --target value
+haylen app run --watch
+haylen app run --watch value
+haylen app run --with-server
+haylen app run --with-server switch
+haylen app run argument 1 app
+haylen app run argument 1 app default "."
+haylen app serve
+haylen app serve --host
+haylen app serve --host value
+haylen app serve --port
+haylen app serve --port value
+haylen app serve --profile
+haylen app serve --profile value
+haylen app serve argument 1 app
+haylen app serve argument 1 app default "."
+haylen app sign
+haylen app sign --kind
+haylen app sign --kind default "release"
+haylen app sign --kind takes debug
+haylen app sign --kind takes release
+haylen app sign --kind value
+haylen app sign --option
+haylen app sign --option default []
+haylen app sign --option value
+haylen app sign --target
+haylen app sign --target required
+haylen app sign --target value
+haylen app sign argument 1 app
+haylen app sign argument 1 app default "."
+haylen app test
+haylen app test --architecture
+haylen app test --architecture value
+haylen app test --config
+haylen app test --config default "Debug"
+haylen app test --config takes Debug
+haylen app test --config takes Release
+haylen app test --config value
+haylen app test --device
+haylen app test --device value
+haylen app test --device-farm
+haylen app test --device-farm default []
+haylen app test --device-farm value
+haylen app test --engine-config
+haylen app test --engine-config default "Release"
+haylen app test --engine-config takes Debug
+haylen app test --engine-config takes Release
+haylen app test --engine-config value
+haylen app test --profile
+haylen app test --profile value
+haylen app test --target
+haylen app test --target required
+haylen app test --target value
+haylen app test --ui-test
+haylen app test --ui-test default []
+haylen app test --ui-test value
+haylen app test --watch
+haylen app test --watch value
+haylen app test argument 1 app
+haylen app test argument 1 app default "."
+haylen app verify
+haylen app verify --architecture
+haylen app verify --architecture value
+haylen app verify --config
+haylen app verify --config default "Debug"
+haylen app verify --config takes Debug
+haylen app verify --config takes Release
+haylen app verify --config value
+haylen app verify --engine-config
+haylen app verify --engine-config default "Release"
+haylen app verify --engine-config takes Debug
+haylen app verify --engine-config takes Release
+haylen app verify --engine-config value
+haylen app verify --profile
+haylen app verify --profile value
+haylen app verify --target
+haylen app verify --target value
+haylen app verify argument 1 app
+haylen app verify argument 1 app default "."
+haylen app zip
+haylen app zip --output
+haylen app zip --output default "app.zip"
+haylen app zip --output value
+haylen app zip --profile
+haylen app zip --profile value
+haylen app zip -o
+haylen app zip -o default "app.zip"
+haylen app zip -o value
+haylen app zip argument 1 app
+haylen app zip argument 1 app default "."
+haylen content build
+haylen content build --previous-release
+haylen content build --previous-release value
+haylen content build --profile
+haylen content build --profile value
+haylen content build --target
+haylen content build --target required
+haylen content build --target value
+haylen content build argument 1 app
+haylen content build argument 1 app default "."
+haylen content compact
+haylen content compact --keep
+haylen content compact --keep default 2
+haylen content compact --keep value
+haylen content compact --oldest-build
+haylen content compact --oldest-build value
+haylen content compact argument 1 app
+haylen content compact argument 1 app default "."
+haylen content compact argument 2 tree
+haylen content compact argument 2 tree required
+haylen content diff
+haylen content diff argument 1 app
+haylen content diff argument 1 app default "."
+haylen content diff argument 2 earlier
+haylen content diff argument 2 earlier required
+haylen content diff argument 3 later
+haylen content diff argument 3 later required
+haylen content inspect
+haylen content inspect --chunks
+haylen content inspect --chunks switch
+haylen content inspect --release
+haylen content inspect --release value
+haylen content inspect --target
+haylen content inspect --target required
+haylen content inspect --target value
+haylen content inspect argument 1 app
+haylen content inspect argument 1 app default "."
+haylen content keys
+haylen content keys --rotate
+haylen content keys --rotate switch
+haylen content keys argument 1 app
+haylen content keys argument 1 app default "."
+haylen content publish
+haylen content publish --channel
+haylen content publish --channel value
+haylen content publish --output
+haylen content publish --output required
+haylen content publish --output value
+haylen content publish --profile
+haylen content publish --profile value
+haylen content publish --target
+haylen content publish --target required
+haylen content publish --target value
+haylen content publish argument 1 app
+haylen content publish argument 1 app default "."
+haylen content verify
+haylen content verify --release
+haylen content verify --release value
+haylen content verify --target
+haylen content verify --target required
+haylen content verify --target value
+haylen content verify argument 1 app
+haylen content verify argument 1 app default "."
+haylen devices
+haylen doctor
+haylen doctor --target
+haylen doctor --target value
+haylen plugin add
+haylen plugin add --path
+haylen plugin add --path value
+haylen plugin add --ref
+haylen plugin add --ref value
+haylen plugin add --reference
+haylen plugin add --reference switch
+haylen plugin add argument 1 plugin
+haylen plugin add argument 1 plugin required
+haylen plugin add argument 2 app
+haylen plugin add argument 2 app default "."
+haylen plugin list
+haylen plugin list argument 1 app
+haylen plugin list argument 1 app default "."
+haylen plugin new
+haylen plugin new --id
+haylen plugin new --id value
+haylen plugin new --package
+haylen plugin new --package value
+haylen plugin new argument 1 folder
+haylen plugin new argument 1 folder required
+haylen plugin package
+haylen plugin package --architecture
+haylen plugin package --architecture value
+haylen plugin package --output
+haylen plugin package --output required
+haylen plugin package --output value
+haylen plugin package --target
+haylen plugin package --target required
+haylen plugin package --target value
+haylen plugin package argument 1 folder
+haylen plugin package argument 1 folder required
+haylen plugin remove
+haylen plugin remove argument 1 id
+haylen plugin remove argument 1 id required
+haylen plugin remove argument 2 app
+haylen plugin remove argument 2 app default "."
+haylen plugin run
+haylen plugin run --architecture
+haylen plugin run --architecture value
+haylen plugin run --config
+haylen plugin run --config default "Debug"
+haylen plugin run --config takes Debug
+haylen plugin run --config takes Release
+haylen plugin run --config value
+haylen plugin run --engine-config
+haylen plugin run --engine-config default "Release"
+haylen plugin run --engine-config takes Debug
+haylen plugin run --engine-config takes Release
+haylen plugin run --engine-config value
+haylen plugin run --plugin
+haylen plugin run --plugin value
+haylen plugin run --profile
+haylen plugin run --profile value
+haylen plugin run --target
+haylen plugin run --target value
+haylen plugin run argument 1 name
+haylen plugin run argument 1 name required
+haylen plugin run argument 2 app
+haylen plugin run argument 2 app default "."
+haylen plugin test
+haylen plugin test argument 1 folder
+haylen plugin test argument 1 folder required
+haylen plugin update
+haylen plugin update argument 1 id
+haylen plugin update argument 1 id required
+haylen plugin update argument 2 app
+haylen plugin update argument 2 app default "."
+haylen project inspect
+haylen project inspect --architecture
+haylen project inspect --architecture value
+haylen project inspect --config
+haylen project inspect --config default "Debug"
+haylen project inspect --config takes Debug
+haylen project inspect --config takes Release
+haylen project inspect --config value
+haylen project inspect --engine-config
+haylen project inspect --engine-config default "Release"
+haylen project inspect --engine-config takes Debug
+haylen project inspect --engine-config takes Release
+haylen project inspect --engine-config value
+haylen project inspect --profile
+haylen project inspect --profile value
+haylen project inspect --target
+haylen project inspect --target value
+haylen project inspect argument 1 app
+haylen project inspect argument 1 app default "."
+haylen sdk build
+haylen sdk build --architecture
+haylen sdk build --architecture value
+haylen sdk build --config
+haylen sdk build --config default "Release"
+haylen sdk build --config takes Debug
+haylen sdk build --config takes Release
+haylen sdk build --config value
+haylen sdk build --dynamic-runtime
+haylen sdk build --dynamic-runtime switch
+haylen sdk build --keep-going
+haylen sdk build --keep-going switch
+haylen sdk build --output
+haylen sdk build --output value
+haylen sdk build --slices-only
+haylen sdk build --slices-only switch
+haylen sdk build --target
+haylen sdk build --target required
+haylen sdk build --target value
+haylen sdk join
+haylen sdk join --output
+haylen sdk join --output value
+haylen sdk join argument 1 folders
+haylen sdk join argument 1 folders required
+haylen sdk list
+haylen serve
+haylen serve --coep
+haylen serve --coep default "off"
+haylen serve --coep takes credentialless
+haylen serve --coep takes off
+haylen serve --coep takes require-corp
+haylen serve --coep value
+haylen serve --coop
+haylen serve --coop default "off"
+haylen serve --coop takes off
+haylen serve --coop takes same-origin
+haylen serve --coop takes same-origin-allow-popups
+haylen serve --coop value
+haylen serve --host
+haylen serve --host value
+haylen serve --open
+haylen serve --open switch
+haylen serve --port
+haylen serve --port value
+haylen serve argument 1 folder
+haylen serve argument 1 folder default "."

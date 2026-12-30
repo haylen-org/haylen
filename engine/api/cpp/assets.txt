@@ -1,0 +1,255 @@
+haylen::assets::AssetIds class
+haylen::assets::AssetIds::findId(std::string_view) -> std::optional<std::string_view> const
+haylen::assets::AssetIds::findPath(std::string_view) -> std::optional<std::string_view> const
+haylen::assets::AssetIds::isReference(std::string_view) -> bool static
+haylen::assets::AssetIds::isValid(std::string_view) -> bool static
+haylen::assets::AssetIds::kMaxLength field const std::size_t
+haylen::assets::AssetIds::kMaxLength field const std::size_t default 128
+haylen::assets::AssetIds::kPrefix field const std::string_view
+haylen::assets::AssetIds::kPrefix field const std::string_view default "id:"
+haylen::assets::AssetIds::read(const io::Package &) -> void
+haylen::assets::AssetIds::refer(std::string_view) -> std::string const
+haylen::assets::AssetIds::resolve(std::string_view) -> std::string_view const
+haylen::assets::AssetIds::size() -> std::size_t const
+haylen::assets::ContractAsset class
+haylen::assets::ContractAsset::ContractAsset(AssetClient, std::string, std::string) -> void
+haylen::assets::ContractAsset::ContractAsset(const ContractAsset &) -> void
+haylen::assets::ContractAsset::getClient() -> AssetClient const
+haylen::assets::ContractAsset::getPath() -> const std::string & const
+haylen::assets::ContractAsset::getType() -> const std::string & const
+haylen::assets::ContractAsset::getValue() -> HaylenInstance const
+haylen::assets::ContractAsset::operator=(const ContractAsset &) -> ContractAsset &
+haylen::assets::GroupManifest class
+haylen::assets::GroupManifest::Entry class
+haylen::assets::GroupManifest::Entry::options field core::Json
+haylen::assets::GroupManifest::Entry::options field core::Json default core :: Json :: object ( )
+haylen::assets::GroupManifest::Entry::path field std::string
+haylen::assets::GroupManifest::Entry::type field std::string
+haylen::assets::GroupManifest::Entry::type field std::string default { }
+haylen::assets::GroupManifest::read(const core::JsonReader &) -> std::map<std::string, std::vector<Entry>> static
+haylen::assets::GroupManifest::readEntries(const core::JsonReader &) -> std::vector<Entry> static
+haylen::assets::Handle class template
+haylen::assets::Handle::get() -> const T & const
+haylen::assets::Handle::getError() -> const LoadError * const
+haylen::assets::Handle::getState() -> LoadState const
+haylen::assets::Handle::onDone(std::function<void (const Handle<T> &)>, core::Lifetime) -> core::Connection const
+haylen::assets::LoadError class
+haylen::assets::LoadError class extends core::FailureSource
+haylen::assets::LoadError class extends std::runtime_error
+haylen::assets::LoadError::LoadError(Problem, const std::string &) -> void
+haylen::assets::LoadError::Problem enum
+haylen::assets::LoadError::Problem::Cancelled value
+haylen::assets::LoadError::Problem::Creation value
+haylen::assets::LoadError::Problem::Download value
+haylen::assets::LoadError::Problem::NotFound value
+haylen::assets::LoadError::Problem::NotLocal value
+haylen::assets::LoadError::Problem::Options value
+haylen::assets::LoadError::Problem::OtherKind value
+haylen::assets::LoadError::Problem::TypeRemoved value
+haylen::assets::LoadError::Problem::UnknownType value
+haylen::assets::LoadError::Problem::Unreadable value
+haylen::assets::LoadError::getFailure() -> core::Failure const
+haylen::assets::LoadError::getProblem() -> Problem const
+haylen::assets::LoadListeners class
+haylen::assets::LoadListeners::Callback alias std::function<void (const std::shared_ptr<void> &)>
+haylen::assets::LoadListeners::add(Callback, core::Lifetime) -> core::Connection
+haylen::assets::LoadListeners::call(const std::shared_ptr<void> &) -> void
+haylen::assets::LoadListeners::callLater(core::JobSystem &, std::shared_ptr<void>, Callback, core::Lifetime) -> core::Connection static
+haylen::assets::LoadState enum
+haylen::assets::LoadState::Failed value
+haylen::assets::LoadState::Loading value
+haylen::assets::LoadState::Ready value
+haylen::assets::Manager class
+haylen::assets::Manager::AssetChanged class
+haylen::assets::Manager::AssetChanged::describe(core::TypeBuilder<AssetChanged> &) -> void static
+haylen::assets::Manager::AssetChanged::path field std::string
+haylen::assets::Manager::AssetChanged::type field std::string
+haylen::assets::Manager::AssetLoaded class
+haylen::assets::Manager::AssetLoaded::describe(core::TypeBuilder<AssetLoaded> &) -> void static
+haylen::assets::Manager::AssetLoaded::path field std::string
+haylen::assets::Manager::AssetLoaded::type field std::string
+haylen::assets::Manager::AssetReloaded class
+haylen::assets::Manager::AssetReloaded::describe(core::TypeBuilder<AssetReloaded> &) -> void static
+haylen::assets::Manager::AssetReloaded::path field std::string
+haylen::assets::Manager::AssetReloaded::type field std::string
+haylen::assets::Manager::AssetUnloaded class
+haylen::assets::Manager::AssetUnloaded::describe(core::TypeBuilder<AssetUnloaded> &) -> void static
+haylen::assets::Manager::AssetUnloaded::path field std::string
+haylen::assets::Manager::AssetUnloaded::type field std::string
+haylen::assets::Manager::AsyncOptions class
+haylen::assets::Manager::AsyncOptions::cancellation field core::Lifetime
+haylen::assets::Manager::AsyncOptions::cancellation field core::Lifetime default { }
+haylen::assets::Manager::AsyncOptions::options field core::Json
+haylen::assets::Manager::AsyncOptions::options field core::Json default core :: Json :: object ( )
+haylen::assets::Manager::BytesCallback alias std::function<void (core::Result<std::vector<std::uint8_t>, LoadError>)>
+haylen::assets::Manager::Converter alias std::function<std::vector<std::uint8_t> (Request &)>
+haylen::assets::Manager::Dependency class
+haylen::assets::Manager::Dependency::options field core::Json
+haylen::assets::Manager::Dependency::path field std::string
+haylen::assets::Manager::Dependency::type field std::string
+haylen::assets::Manager::FileReload class
+haylen::assets::Manager::FileReload::error field std::optional<LoadError>
+haylen::assets::Manager::FileReload::error field std::optional<LoadError> default { }
+haylen::assets::Manager::FileReload::path field std::string
+haylen::assets::Manager::FileReload::reload field Reload
+haylen::assets::Manager::FileReload::reload field Reload default { }
+haylen::assets::Manager::GroupCompletion alias std::function<void (const std::vector<GroupFailure> &)>
+haylen::assets::Manager::GroupFailure class
+haylen::assets::Manager::GroupFailure::describe() -> std::string const
+haylen::assets::Manager::GroupFailure::error field LoadError
+haylen::assets::Manager::GroupFailure::path field std::string
+haylen::assets::Manager::GroupFailure::type field std::string
+haylen::assets::Manager::GroupProgress alias std::function<void (float)>
+haylen::assets::Manager::Manager(const Manager &) -> void
+haylen::assets::Manager::Manager(io::Package &, core::JobSystem &, core::EventBus &) -> void
+haylen::assets::Manager::Registered class template
+haylen::assets::Manager::Registered::Type alias T
+haylen::assets::Manager::Reload class
+haylen::assets::Manager::Reload::inPlace field std::size_t
+haylen::assets::Manager::Reload::inPlace field std::size_t default 0
+haylen::assets::Manager::Reload::stale field std::size_t
+haylen::assets::Manager::Reload::stale field std::size_t default 0
+haylen::assets::Manager::Request class
+haylen::assets::Manager::Request::bytes field std::vector<std::uint8_t>
+haylen::assets::Manager::Request::bytes field std::vector<std::uint8_t> default { }
+haylen::assets::Manager::Request::converted field bool
+haylen::assets::Manager::Request::converted field bool default false
+haylen::assets::Manager::Request::converter field std::shared_ptr<const Converter>
+haylen::assets::Manager::Request::converter field std::shared_ptr<const Converter> default { }
+haylen::assets::Manager::Request::expect(const std::vector<std::string> &) -> void const
+haylen::assets::Manager::Request::inMemory field bool
+haylen::assets::Manager::Request::inMemory field bool default false
+haylen::assets::Manager::Request::isApart() -> bool const
+haylen::assets::Manager::Request::options field core::Json
+haylen::assets::Manager::Request::package field std::shared_ptr<const io::Package>
+haylen::assets::Manager::Request::package field std::shared_ptr<const io::Package> default { }
+haylen::assets::Manager::Request::path field std::string
+haylen::assets::Manager::Request::reader field std::shared_ptr<io::PackageReader>
+haylen::assets::Manager::Request::reader field std::shared_ptr<io::PackageReader> default { }
+haylen::assets::Manager::Request::restores field bool
+haylen::assets::Manager::Request::restores field bool default false
+haylen::assets::Manager::Request::type field std::string
+haylen::assets::Manager::Type class template
+haylen::assets::Manager::Type::decode field std::function<Decoded (Request &)>
+haylen::assets::Manager::Type::decode field std::function<Decoded (Request &)> default { }
+haylen::assets::Manager::Type::dependencies field std::function<std::vector<Dependency> (const Decoded &, const Request &)>
+haylen::assets::Manager::Type::dependencies field std::function<std::vector<Dependency> (const Decoded &, const Request &)> default { }
+haylen::assets::Manager::Type::extensions field std::vector<std::string>
+haylen::assets::Manager::Type::extensions field std::vector<std::string> default { }
+haylen::assets::Manager::Type::finalize field std::function<std::shared_ptr<Resource> (Decoded, const Request &)>
+haylen::assets::Manager::Type::finalize field std::function<std::shared_ptr<Resource> (Decoded, const Request &)> default { }
+haylen::assets::Manager::Type::guards field std::vector<std::string>
+haylen::assets::Manager::Type::guards field std::vector<std::string> default { }
+haylen::assets::Manager::Type::name field std::string
+haylen::assets::Manager::Type::normalize field std::function<core::Json (const core::Json &)>
+haylen::assets::Manager::Type::normalize field std::function<core::Json (const core::Json &)> default { }
+haylen::assets::Manager::Type::options field std::vector<std::string>
+haylen::assets::Manager::Type::options field std::vector<std::string> default { }
+haylen::assets::Manager::Type::reload field std::function<void (const std::shared_ptr<Resource> &, Request &)>
+haylen::assets::Manager::Type::reload field std::function<void (const std::shared_ptr<Resource> &, Request &)> default { }
+haylen::assets::Manager::Type::restore field std::function<void (const std::shared_ptr<Resource> &, const std::shared_ptr<Resource> &)>
+haylen::assets::Manager::Type::restore field std::function<void (const std::shared_ptr<Resource> &, const std::shared_ptr<Resource> &)> default { }
+haylen::assets::Manager::Type::streams field std::function<bool (const core::Json &)>
+haylen::assets::Manager::Type::streams field std::function<bool (const core::Json &)> default { }
+haylen::assets::Manager::Type::upload field std::function<bool (Decoded &, const Request &)>
+haylen::assets::Manager::Type::upload field std::function<bool (Decoded &, const Request &)> default { }
+haylen::assets::Manager::Type::view field std::function<T (std::shared_ptr<Resource>)>
+haylen::assets::Manager::Type::view field std::function<T (std::shared_ptr<Resource>)> default { }
+haylen::assets::Manager::Use class
+haylen::assets::Manager::Use::path field std::string
+haylen::assets::Manager::Use::type field std::string
+haylen::assets::Manager::acquireAsync(std::vector<std::string>, std::function<void (core::Result<void, LoadError>)>, core::Lifetime) -> void
+haylen::assets::Manager::acquireAsync(std::vector<std::string>, std::function<void (core::Result<void, LoadError>)>, core::Lifetime) -> void default 3 { }
+haylen::assets::Manager::addConverter(std::string_view, std::vector<std::string>, Converter, core::Lifetime) -> core::Connection
+haylen::assets::Manager::addEvents(core::TypeRegistry &) -> void static
+haylen::assets::Manager::addExtensions(std::string_view, std::vector<std::string>, core::Lifetime) -> core::Connection
+haylen::assets::Manager::addKind(std::string_view, const core::TypeRegistry &, std::function<std::shared_ptr<Resource> (KindValue<T> &, const Request &)>, std::function<void (const std::shared_ptr<Resource> &, const std::shared_ptr<Resource> &, const Request &)>) -> void
+haylen::assets::Manager::addKind(std::string_view, const core::TypeRegistry &, std::function<std::shared_ptr<Resource> (KindValue<T> &, const Request &)>, std::function<void (const std::shared_ptr<Resource> &, const std::shared_ptr<Resource> &, const Request &)>) -> void default 4 { }
+haylen::assets::Manager::addSource(std::shared_ptr<Source>, core::Lifetime) -> core::Connection
+haylen::assets::Manager::addSource(std::shared_ptr<Source>, core::Lifetime) -> core::Connection default 2 { }
+haylen::assets::Manager::addType(Type<T, Decoded, Resource>, core::Lifetime) -> core::Connection
+haylen::assets::Manager::bytes(std::string_view) -> std::vector<std::uint8_t> const
+haylen::assets::Manager::bytes(std::string_view, std::uint64_t, std::size_t) -> std::vector<std::uint8_t> const
+haylen::assets::Manager::bytesAsync(std::string_view, BytesCallback, core::Lifetime) -> void
+haylen::assets::Manager::bytesAsync(std::string_view, BytesCallback, core::Lifetime) -> void default 3 { }
+haylen::assets::Manager::bytesAsync(std::string_view, std::uint64_t, std::size_t, BytesCallback, core::Lifetime) -> void
+haylen::assets::Manager::bytesAsync(std::string_view, std::uint64_t, std::size_t, BytesCallback, core::Lifetime) -> void default 5 { }
+haylen::assets::Manager::decode(std::string_view, std::string_view, std::vector<std::uint8_t>, const core::Json &) -> T
+haylen::assets::Manager::decode(std::string_view, std::string_view, std::vector<std::uint8_t>, const core::Json &) -> T default 4 core :: Json :: object ( )
+haylen::assets::Manager::decodeAsync(std::string_view, std::string_view, std::vector<std::uint8_t>, AsyncOptions) -> Handle<T>
+haylen::assets::Manager::defineGroup(std::string, std::vector<GroupManifest::Entry>) -> void
+haylen::assets::Manager::defineGroups(const core::JsonReader &) -> void
+haylen::assets::Manager::exists(std::string_view) -> bool const
+haylen::assets::Manager::finalizePending() -> bool
+haylen::assets::Manager::find(std::string_view, std::string_view) -> std::optional<T> const
+haylen::assets::Manager::findTypeForPath(std::string_view) -> std::string const
+haylen::assets::Manager::getCachedCount() -> std::size_t const
+haylen::assets::Manager::getDependencies(std::string_view, std::string_view, const core::Json &) -> std::optional<std::vector<Use>> const
+haylen::assets::Manager::getDependencies(std::string_view, std::string_view, const core::Json &) -> std::optional<std::vector<Use>> const default 3 core :: Json :: object ( )
+haylen::assets::Manager::getFileSize(std::string_view) -> std::uint64_t const
+haylen::assets::Manager::getGroupPaths(std::string_view) -> std::vector<std::string> const
+haylen::assets::Manager::getGroupProgress(std::string_view) -> float const
+haylen::assets::Manager::getGroups() -> std::vector<std::string> const
+haylen::assets::Manager::getIds() -> const AssetIds & const
+haylen::assets::Manager::getKind(std::string_view) -> std::string const
+haylen::assets::Manager::getPendingCount() -> std::size_t const
+haylen::assets::Manager::getRestoring() -> const std::vector<std::string> & const
+haylen::assets::Manager::getTypeForPath(std::string_view) -> std::string const
+haylen::assets::Manager::getUploadBudget() -> double const
+haylen::assets::Manager::getUploadCount() -> std::size_t const
+haylen::assets::Manager::handsOut(std::string_view) -> bool const
+haylen::assets::Manager::hasType(std::string_view) -> bool const
+haylen::assets::Manager::hold(std::string_view, std::string_view, const core::Json &) -> std::shared_ptr<void>
+haylen::assets::Manager::hold(std::string_view, std::string_view, const core::Json &) -> std::shared_ptr<void> default 3 core :: Json :: object ( )
+haylen::assets::Manager::holdAsync(std::string_view, std::string_view, AsyncOptions) -> Handle<std::shared_ptr<void>>
+haylen::assets::Manager::holdDecoded(std::string_view, std::string_view, std::vector<std::uint8_t>, const core::Json &) -> std::shared_ptr<void>
+haylen::assets::Manager::holdDecoded(std::string_view, std::string_view, std::vector<std::uint8_t>, const core::Json &) -> std::shared_ptr<void> default 4 core :: Json :: object ( )
+haylen::assets::Manager::isGroupLoaded(std::string_view) -> bool const
+haylen::assets::Manager::isLoaded(std::string_view, std::string_view, const core::Json &) -> bool const
+haylen::assets::Manager::isLoaded(std::string_view, std::string_view, const core::Json &) -> bool const default 3 core :: Json :: object ( )
+haylen::assets::Manager::isRestoring() -> bool const
+haylen::assets::Manager::kFirstSweep field const std::size_t
+haylen::assets::Manager::kFirstSweep field const std::size_t default 256
+haylen::assets::Manager::kMaxReturned field const std::size_t
+haylen::assets::Manager::kMaxReturned field const std::size_t default 32
+haylen::assets::Manager::kReservedOptions field const std::array<std::string_view, 2>
+haylen::assets::Manager::kReturnTime field const std::chrono::seconds
+haylen::assets::Manager::list(std::string_view) -> std::vector<std::string> const
+haylen::assets::Manager::load(std::string_view, std::string_view, const core::Json &) -> T
+haylen::assets::Manager::load(std::string_view, std::string_view, const core::Json &) -> T default 3 core :: Json :: object ( )
+haylen::assets::Manager::loadAsync(std::string_view, std::string_view) -> Handle<T>
+haylen::assets::Manager::loadAsync(std::string_view, std::string_view, AsyncOptions) -> Handle<T>
+haylen::assets::Manager::locate(std::string_view) -> std::string const
+haylen::assets::Manager::normalizeOptions(std::string_view, const core::Json &) -> core::Json const
+haylen::assets::Manager::operator=(const Manager &) -> Manager &
+haylen::assets::Manager::preload(std::string_view, GroupProgress, GroupCompletion, core::Lifetime) -> void
+haylen::assets::Manager::preload(std::string_view, GroupProgress, GroupCompletion, core::Lifetime) -> void default 2 { }
+haylen::assets::Manager::preload(std::string_view, GroupProgress, GroupCompletion, core::Lifetime) -> void default 3 { }
+haylen::assets::Manager::preload(std::string_view, GroupProgress, GroupCompletion, core::Lifetime) -> void default 4 { }
+haylen::assets::Manager::readAsync(std::string_view, std::function<std::shared_ptr<T> (Request &)>, std::function<void (core::Result<std::shared_ptr<T>, LoadError>)>, core::Lifetime) -> void
+haylen::assets::Manager::readAsync(std::string_view, std::function<std::shared_ptr<T> (Request &)>, std::function<void (core::Result<std::shared_ptr<T>, LoadError>)>, core::Lifetime) -> void default 4 { }
+haylen::assets::Manager::readIds() -> void
+haylen::assets::Manager::releaseUnused() -> std::size_t
+haylen::assets::Manager::reload(std::span<const std::string>) -> std::vector<FileReload>
+haylen::assets::Manager::reload(std::string_view) -> Reload
+haylen::assets::Manager::replaceType(Type<T, Decoded, Resource>, core::Lifetime) -> core::Connection
+haylen::assets::Manager::requireLocal(std::string_view) -> void const
+haylen::assets::Manager::restore() -> void
+haylen::assets::Manager::setUploadBudget(double) -> void
+haylen::assets::Manager::text(std::string_view) -> std::string const
+haylen::assets::Manager::unloadGroup(std::string_view) -> void
+haylen::assets::SharedAsset class template
+haylen::assets::SharedAsset class template extends std::enable_shared_from_this<T>
+haylen::assets::SharedAsset::SharedAsset<T>() -> void
+haylen::assets::SharedAsset::SharedAsset<T>(const SharedAsset<T> &) -> void
+haylen::assets::SharedAsset::addHolder(const std::shared_ptr<void> &) -> void
+haylen::assets::SharedAsset::operator=(const SharedAsset<T> &) -> SharedAsset<T> &
+haylen::assets::SharedAsset::shared_from_this() -> std::shared_ptr<T>
+haylen::assets::SharedAsset::shared_from_this() -> std::shared_ptr<const T> const
+haylen::assets::Source class
+haylen::assets::Source::Completion alias std::function<void (core::Result<void>)>
+haylen::assets::Source::Progress alias std::function<void (float)>
+haylen::assets::Source::acquire(std::vector<std::string>, Progress, Completion) -> void
+haylen::assets::Source::acquire(std::vector<std::string>, Progress, Completion) -> void required
+haylen::assets::Source::isLocal(std::string_view) -> bool const
+haylen::assets::Source::isLocal(std::string_view) -> bool const required

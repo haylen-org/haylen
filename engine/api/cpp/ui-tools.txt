@@ -1,0 +1,134 @@
+haylen::ui::FilePreviews class
+haylen::ui::FilePreviews::FilePreviews(const FilePreviews &) -> void
+haylen::ui::FilePreviews::FilePreviews(const assets::Manager &) -> void
+haylen::ui::FilePreviews::View class
+haylen::ui::FilePreviews::View::kind field std::string
+haylen::ui::FilePreviews::View::property field std::string
+haylen::ui::FilePreviews::add(std::string, View, core::Lifetime) -> core::Connection
+haylen::ui::FilePreviews::find(std::string_view) -> const View * const
+haylen::ui::FilePreviews::getType(std::string_view) -> std::string const
+haylen::ui::FilePreviews::operator=(const FilePreviews &) -> FilePreviews &
+haylen::ui::GuiInspector class
+haylen::ui::GuiInspector::Event class
+haylen::ui::GuiInspector::Event::frame field std::uint64_t
+haylen::ui::GuiInspector::Event::frame field std::uint64_t default 0
+haylen::ui::GuiInspector::Event::index field std::optional<std::size_t>
+haylen::ui::GuiInspector::Event::item field std::string
+haylen::ui::GuiInspector::Event::kind field std::string
+haylen::ui::GuiInspector::Event::name field std::string
+haylen::ui::GuiInspector::Event::node field std::string
+haylen::ui::GuiInspector::Event::value field core::Json
+haylen::ui::GuiInspector::Motion class
+haylen::ui::GuiInspector::Motion::elapsed field float
+haylen::ui::GuiInspector::Motion::elapsed field float default 0.0F
+haylen::ui::GuiInspector::Motion::part field std::string
+haylen::ui::GuiInspector::Motion::property field std::string
+haylen::ui::GuiInspector::Motion::transition field Transition
+haylen::ui::GuiInspector::Node class
+haylen::ui::GuiInspector::Node::bounds field math::Rect2D
+haylen::ui::GuiInspector::Node::clip field std::optional<math::Rect2D>
+haylen::ui::GuiInspector::Node::constraints field std::optional<Constraints>
+haylen::ui::GuiInspector::Node::depth field std::size_t
+haylen::ui::GuiInspector::Node::depth field std::size_t default 0
+haylen::ui::GuiInspector::Node::details field core::Json
+haylen::ui::GuiInspector::Node::details field core::Json default core :: Json :: object ( )
+haylen::ui::GuiInspector::Node::enabled field bool
+haylen::ui::GuiInspector::Node::enabled field bool default true
+haylen::ui::GuiInspector::Node::id field std::string_view
+haylen::ui::GuiInspector::Node::kind field std::string_view
+haylen::ui::GuiInspector::Node::margin field math::Insets
+haylen::ui::GuiInspector::Node::measured field std::optional<math::Vec2>
+haylen::ui::GuiInspector::Node::padding field math::Insets
+haylen::ui::GuiInspector::Node::states field InteractionState
+haylen::ui::GuiInspector::Node::visible field bool
+haylen::ui::GuiInspector::Node::visible field bool default true
+haylen::ui::GuiInspector::NodeStyle class
+haylen::ui::GuiInspector::NodeStyle::key field std::string
+haylen::ui::GuiInspector::NodeStyle::motions field std::vector<Motion>
+haylen::ui::GuiInspector::NodeStyle::motions field std::vector<Motion> default { }
+haylen::ui::GuiInspector::NodeStyle::values field std::vector<StyleValue>
+haylen::ui::GuiInspector::NodeStyle::values field std::vector<StyleValue> default { }
+haylen::ui::GuiInspector::StyleValue class
+haylen::ui::GuiInspector::StyleValue::applied field bool
+haylen::ui::GuiInspector::StyleValue::applied field bool default false
+haylen::ui::GuiInspector::StyleValue::block field std::string
+haylen::ui::GuiInspector::StyleValue::block field std::string default { }
+haylen::ui::GuiInspector::StyleValue::key field std::string
+haylen::ui::GuiInspector::StyleValue::key field std::string default { }
+haylen::ui::GuiInspector::StyleValue::layer field StyleLayer
+haylen::ui::GuiInspector::StyleValue::layer field StyleLayer default StyleLayer :: Kind
+haylen::ui::GuiInspector::StyleValue::name field std::string
+haylen::ui::GuiInspector::StyleValue::part field std::string
+haylen::ui::GuiInspector::StyleValue::value field core::Json
+haylen::ui::GuiInspector::StyleValue::value field core::Json default { }
+haylen::ui::GuiInspector::beginFrame() -> void
+haylen::ui::GuiInspector::clearEvents() -> void
+haylen::ui::GuiInspector::collectFocusPath(const Gui &, std::vector<const Component *> &) -> void static
+haylen::ui::GuiInspector::collectNodes(Context &, const Gui &, std::vector<Node> &) -> void const
+haylen::ui::GuiInspector::drawLayoutBounds(Context &, std::size_t) -> void const
+haylen::ui::GuiInspector::getEvents() -> const std::deque<Event> & const
+haylen::ui::GuiInspector::getRecordedCount() -> std::size_t const
+haylen::ui::GuiInspector::inspectStyle(Context &, const Component &) -> NodeStyle static
+haylen::ui::GuiInspector::isInspecting() -> bool const
+haylen::ui::GuiInspector::isLayoutBoundsVisible() -> bool const
+haylen::ui::GuiInspector::isRecording() -> bool const
+haylen::ui::GuiInspector::kEventLimit field const std::size_t
+haylen::ui::GuiInspector::kEventLimit field const std::size_t default 200
+haylen::ui::GuiInspector::logEvent(std::string_view, const NodeEvent &) -> void
+haylen::ui::GuiInspector::noteDrawn(Context &, const Component &, const math::Rect2D &) -> void
+haylen::ui::GuiInspector::setInspecting(bool) -> void
+haylen::ui::GuiInspector::setLayoutBoundsVisible(bool) -> void
+haylen::ui::PropertyEditors class
+haylen::ui::PropertyEditors::Accepts alias std::function<bool (const Field &, const core::Variant &)>
+haylen::ui::PropertyEditors::Editor class
+haylen::ui::PropertyEditors::Editor::accepts field Accepts
+haylen::ui::PropertyEditors::Editor::cell field core::Json
+haylen::ui::PropertyEditors::Editor::read field Read
+haylen::ui::PropertyEditors::Editor::show field Show
+haylen::ui::PropertyEditors::Field class
+haylen::ui::PropertyEditors::Field::choices field std::span<const std::string>
+haylen::ui::PropertyEditors::Field::choices field std::span<const std::string> default { }
+haylen::ui::PropertyEditors::Field::name field std::string_view
+haylen::ui::PropertyEditors::Field::name field std::string_view default { }
+haylen::ui::PropertyEditors::Field::property field const core::TypeDescriptor::Property *
+haylen::ui::PropertyEditors::Field::property field const core::TypeDescriptor::Property * default nullptr
+haylen::ui::PropertyEditors::Field::range field std::optional<core::TypeDescriptor::Range>
+haylen::ui::PropertyEditors::Field::range field std::optional<core::TypeDescriptor::Range> default { }
+haylen::ui::PropertyEditors::Field::readOnly field bool
+haylen::ui::PropertyEditors::Field::readOnly field bool default false
+haylen::ui::PropertyEditors::Field::type field std::string_view
+haylen::ui::PropertyEditors::Field::type field std::string_view default { }
+haylen::ui::PropertyEditors::Field::unit field std::string_view
+haylen::ui::PropertyEditors::Field::unit field std::string_view default { }
+haylen::ui::PropertyEditors::Found class
+haylen::ui::PropertyEditors::Found::cellType field std::string_view
+haylen::ui::PropertyEditors::Found::editor field std::shared_ptr<const Editor>
+haylen::ui::PropertyEditors::Match class
+haylen::ui::PropertyEditors::Match::property field std::string
+haylen::ui::PropertyEditors::Match::type field std::string
+haylen::ui::PropertyEditors::PropertyEditors() -> void
+haylen::ui::PropertyEditors::PropertyEditors(const PropertyEditors &) -> void
+haylen::ui::PropertyEditors::Read alias std::function<core::Variant (const Field &, const core::Variant &, std::string_view, const core::Json &)>
+haylen::ui::PropertyEditors::Show alias std::function<void (const Field &, const core::Variant &, core::Json &)>
+haylen::ui::PropertyEditors::add(Match, Editor, core::Lifetime) -> core::Connection
+haylen::ui::PropertyEditors::clear() -> void
+haylen::ui::PropertyEditors::find(const Field &, const core::Variant &) -> Found const
+haylen::ui::PropertyEditors::forEach(const std::function<void (std::string_view, const core::Json &)> &) -> void const
+haylen::ui::PropertyEditors::getRevision() -> std::uint64_t const
+haylen::ui::PropertyEditors::getType(const core::TypeDescriptor::Property &) -> std::string_view static
+haylen::ui::PropertyEditors::kBorder field const std::string_view
+haylen::ui::PropertyEditors::kBorder field const std::string_view default "border"
+haylen::ui::PropertyEditors::kChoice field const std::string_view
+haylen::ui::PropertyEditors::kChoice field const std::string_view default "choice"
+haylen::ui::PropertyEditors::kCorners field const std::string_view
+haylen::ui::PropertyEditors::kCorners field const std::string_view default "corners"
+haylen::ui::PropertyEditors::kEdges field const std::string_view
+haylen::ui::PropertyEditors::kEdges field const std::string_view default "edges"
+haylen::ui::PropertyEditors::kPaint field const std::string_view
+haylen::ui::PropertyEditors::kPaint field const std::string_view default "paint"
+haylen::ui::PropertyEditors::kRowFields field const std::array<std::string_view, 5>
+haylen::ui::PropertyEditors::kShadow field const std::string_view
+haylen::ui::PropertyEditors::kShadow field const std::string_view default "shadow"
+haylen::ui::PropertyEditors::kText field const std::string_view
+haylen::ui::PropertyEditors::kText field const std::string_view default "text"
+haylen::ui::PropertyEditors::operator=(const PropertyEditors &) -> PropertyEditors &

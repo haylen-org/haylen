@@ -1,0 +1,2161 @@
+haylen.math Circle2D
+haylen.math Circle2D property center
+haylen.math Circle2D property center access read and write
+haylen.math Circle2D property center type Vec2
+haylen.math Circle2D property radius
+haylen.math Circle2D property radius access read and write
+haylen.math Circle2D property radius type number
+haylen.math Color
+haylen.math Color property a
+haylen.math Color property a access read and write
+haylen.math Color property a type number
+haylen.math Color property b
+haylen.math Color property b access read and write
+haylen.math Color property b type number
+haylen.math Color property g
+haylen.math Color property g access read and write
+haylen.math Color property g type number
+haylen.math Color property r
+haylen.math Color property r access read and write
+haylen.math Color property r type number
+haylen.math CurvePath3D
+haylen.math CurvePath3D property closed
+haylen.math CurvePath3D property closed access read
+haylen.math CurvePath3D property closed type boolean
+haylen.math CurvePath3D property curveCount
+haylen.math CurvePath3D property curveCount access read
+haylen.math CurvePath3D property curveCount type integer
+haylen.math CurvePath3D property joins
+haylen.math CurvePath3D property joins access read
+haylen.math CurvePath3D property joins type list of strings
+haylen.math CurvePath3D property length
+haylen.math CurvePath3D property length access read
+haylen.math CurvePath3D property length type number
+haylen.math Cylindrical
+haylen.math Cylindrical property azimuth
+haylen.math Cylindrical property azimuth access read and write
+haylen.math Cylindrical property azimuth type number
+haylen.math Cylindrical property height
+haylen.math Cylindrical property height access read and write
+haylen.math Cylindrical property height type number
+haylen.math Cylindrical property radius
+haylen.math Cylindrical property radius access read and write
+haylen.math Cylindrical property radius type number
+haylen.math DVec3
+haylen.math DVec3 property x
+haylen.math DVec3 property x access read and write
+haylen.math DVec3 property x type number
+haylen.math DVec3 property y
+haylen.math DVec3 property y access read and write
+haylen.math DVec3 property y type number
+haylen.math DVec3 property z
+haylen.math DVec3 property z access read and write
+haylen.math DVec3 property z type number
+haylen.math GerstnerWaves3D
+haylen.math GerstnerWaves3D property maxHeight
+haylen.math GerstnerWaves3D property maxHeight type number
+haylen.math GerstnerWaves3D property waveCount
+haylen.math GerstnerWaves3D property waveCount type integer
+haylen.math HampelFilter
+haylen.math HampelFilter property dimensions
+haylen.math HampelFilter property dimensions access read
+haylen.math HampelFilter property dimensions type integer
+haylen.math HampelFilter property outlier
+haylen.math HampelFilter property outlier access read
+haylen.math HampelFilter property outlier type boolean
+haylen.math HampelFilter property threshold
+haylen.math HampelFilter property threshold access read
+haylen.math HampelFilter property threshold type number
+haylen.math HampelFilter property window
+haylen.math HampelFilter property window access read
+haylen.math HampelFilter property window type integer
+haylen.math KalmanFilter
+haylen.math KalmanFilter property dimensions
+haylen.math KalmanFilter property dimensions access read
+haylen.math KalmanFilter property dimensions type integer
+haylen.math KalmanFilter property uncertainty
+haylen.math KalmanFilter property uncertainty access read
+haylen.math KalmanFilter property uncertainty type number
+haylen.math LowPassFilter
+haylen.math LowPassFilter property cutoff
+haylen.math LowPassFilter property cutoff access read and write
+haylen.math LowPassFilter property cutoff type number
+haylen.math LowPassFilter property dimensions
+haylen.math LowPassFilter property dimensions access read
+haylen.math LowPassFilter property dimensions type integer
+haylen.math MedianFilter
+haylen.math MedianFilter property dimensions
+haylen.math MedianFilter property dimensions access read
+haylen.math MedianFilter property dimensions type integer
+haylen.math MedianFilter property window
+haylen.math MedianFilter property window access read
+haylen.math MedianFilter property window type integer
+haylen.math MovingAverage
+haylen.math MovingAverage property dimensions
+haylen.math MovingAverage property dimensions access read
+haylen.math MovingAverage property dimensions type integer
+haylen.math MovingAverage property window
+haylen.math MovingAverage property window access read
+haylen.math MovingAverage property window type integer
+haylen.math NurbsSurface
+haylen.math NurbsSurface property columns
+haylen.math NurbsSurface property columns access read
+haylen.math NurbsSurface property columns type integer
+haylen.math NurbsSurface property rows
+haylen.math NurbsSurface property rows access read
+haylen.math NurbsSurface property rows type integer
+haylen.math NurbsVolume
+haylen.math NurbsVolume property columns
+haylen.math NurbsVolume property columns access read
+haylen.math NurbsVolume property columns type integer
+haylen.math NurbsVolume property layers
+haylen.math NurbsVolume property layers access read
+haylen.math NurbsVolume property layers type integer
+haylen.math NurbsVolume property rows
+haylen.math NurbsVolume property rows access read
+haylen.math NurbsVolume property rows type integer
+haylen.math ParametricCurve3D
+haylen.math ParametricCurve3D property closed
+haylen.math ParametricCurve3D property closed access read
+haylen.math ParametricCurve3D property closed type boolean
+haylen.math ParametricCurve3D property length
+haylen.math ParametricCurve3D property length access read
+haylen.math ParametricCurve3D property length type number
+haylen.math Plane3D
+haylen.math Plane3D property distance
+haylen.math Plane3D property distance access read and write
+haylen.math Plane3D property distance type number
+haylen.math Plane3D property normal
+haylen.math Plane3D property normal access read and write
+haylen.math Plane3D property normal type Vec3
+haylen.math Quat
+haylen.math Quat property w
+haylen.math Quat property w access read and write
+haylen.math Quat property w type number
+haylen.math Quat property x
+haylen.math Quat property x access read and write
+haylen.math Quat property x type number
+haylen.math Quat property y
+haylen.math Quat property y access read and write
+haylen.math Quat property y type number
+haylen.math Quat property z
+haylen.math Quat property z access read and write
+haylen.math Quat property z type number
+haylen.math Ray2D
+haylen.math Ray2D field distance
+haylen.math Ray2D field distance type number
+haylen.math Ray2D field fraction
+haylen.math Ray2D field fraction type number
+haylen.math Ray2D field index
+haylen.math Ray2D field index type integer
+haylen.math Ray2D field normal
+haylen.math Ray2D field normal type Vec2
+haylen.math Ray2D field point
+haylen.math Ray2D field point type Vec2
+haylen.math Rect2D
+haylen.math Rect2D property height
+haylen.math Rect2D property height access read and write
+haylen.math Rect2D property height type number
+haylen.math Rect2D property width
+haylen.math Rect2D property width access read and write
+haylen.math Rect2D property width type number
+haylen.math Rect2D property x
+haylen.math Rect2D property x access read and write
+haylen.math Rect2D property x type number
+haylen.math Rect2D property y
+haylen.math Rect2D property y access read and write
+haylen.math Rect2D property y type number
+haylen.math ShuffleBag
+haylen.math ShuffleBag property remaining
+haylen.math ShuffleBag property remaining access read
+haylen.math ShuffleBag property remaining type integer
+haylen.math ShuffleBag property size
+haylen.math ShuffleBag property size access read
+haylen.math ShuffleBag property size type integer
+haylen.math Spherical
+haylen.math Spherical property azimuth
+haylen.math Spherical property azimuth access read and write
+haylen.math Spherical property azimuth type number
+haylen.math Spherical property polar
+haylen.math Spherical property polar access read and write
+haylen.math Spherical property polar type number
+haylen.math Spherical property radius
+haylen.math Spherical property radius access read and write
+haylen.math Spherical property radius type number
+haylen.math SphericalHarmonics
+haylen.math SphericalHarmonics property coefficients
+haylen.math SphericalHarmonics property coefficients access read
+haylen.math SphericalHarmonics property coefficients type list of Vec3
+haylen.math Spline2D
+haylen.math Spline2D property closed
+haylen.math Spline2D property closed access read
+haylen.math Spline2D property closed type boolean
+haylen.math Spline2D property kind
+haylen.math Spline2D property kind access read
+haylen.math Spline2D property kind type string
+haylen.math Spline2D property length
+haylen.math Spline2D property length access read
+haylen.math Spline2D property length type number
+haylen.math Spline2D property points
+haylen.math Spline2D property points access read
+haylen.math Spline2D property points type list of Vec2
+haylen.math Spline2D property segmentCount
+haylen.math Spline2D property segmentCount access read
+haylen.math Spline2D property segmentCount type integer
+haylen.math Spline3D
+haylen.math Spline3D property alpha
+haylen.math Spline3D property alpha access read
+haylen.math Spline3D property alpha type number
+haylen.math Spline3D property closed
+haylen.math Spline3D property closed access read
+haylen.math Spline3D property closed type boolean
+haylen.math Spline3D property degree
+haylen.math Spline3D property degree access read
+haylen.math Spline3D property degree type integer
+haylen.math Spline3D property kind
+haylen.math Spline3D property kind access read
+haylen.math Spline3D property kind type string
+haylen.math Spline3D property knots
+haylen.math Spline3D property knots access read
+haylen.math Spline3D property knots type list of numbers
+haylen.math Spline3D property length
+haylen.math Spline3D property length access read
+haylen.math Spline3D property length type number
+haylen.math Spline3D property points
+haylen.math Spline3D property points access read
+haylen.math Spline3D property points type list of Vec3
+haylen.math Spline3D property segmentCount
+haylen.math Spline3D property segmentCount access read
+haylen.math Spline3D property segmentCount type integer
+haylen.math Spline3D property tension
+haylen.math Spline3D property tension access read
+haylen.math Spline3D property tension type number
+haylen.math Spline3D property weights
+haylen.math Spline3D property weights access read
+haylen.math Spline3D property weights type list of numbers
+haylen.math Spring
+haylen.math Spring property smoothTime
+haylen.math Spring property smoothTime access read and write
+haylen.math Spring property smoothTime type number
+haylen.math Spring property value
+haylen.math Spring property value access read and write
+haylen.math Spring property value type number
+haylen.math Spring property velocity
+haylen.math Spring property velocity access read and write
+haylen.math Spring property velocity type number
+haylen.math Transform2D
+haylen.math Transform2D property a
+haylen.math Transform2D property a access read and write
+haylen.math Transform2D property a type number
+haylen.math Transform2D property b
+haylen.math Transform2D property b access read and write
+haylen.math Transform2D property b type number
+haylen.math Transform2D property c
+haylen.math Transform2D property c access read and write
+haylen.math Transform2D property c type number
+haylen.math Transform2D property d
+haylen.math Transform2D property d access read and write
+haylen.math Transform2D property d type number
+haylen.math Transform2D property tx
+haylen.math Transform2D property tx access read and write
+haylen.math Transform2D property tx type number
+haylen.math Transform2D property ty
+haylen.math Transform2D property ty access read and write
+haylen.math Transform2D property ty type number
+haylen.math Transform3D
+haylen.math Transform3D property position
+haylen.math Transform3D property position access read and write
+haylen.math Transform3D property position type Vec3
+haylen.math Transform3D property rotation
+haylen.math Transform3D property rotation access read and write
+haylen.math Transform3D property rotation type Quat
+haylen.math Transform3D property scale
+haylen.math Transform3D property scale access read and write
+haylen.math Transform3D property scale type Vec3
+haylen.math Transform3D property x
+haylen.math Transform3D property x access read and write
+haylen.math Transform3D property x type number
+haylen.math Transform3D property y
+haylen.math Transform3D property y access read and write
+haylen.math Transform3D property y type number
+haylen.math Transform3D property z
+haylen.math Transform3D property z access read and write
+haylen.math Transform3D property z type number
+haylen.math Vec2
+haylen.math Vec2 property x
+haylen.math Vec2 property x access read and write
+haylen.math Vec2 property x type number
+haylen.math Vec2 property y
+haylen.math Vec2 property y access read and write
+haylen.math Vec2 property y type number
+haylen.math Vec3
+haylen.math Vec3 property x
+haylen.math Vec3 property x access read and write
+haylen.math Vec3 property x type number
+haylen.math Vec3 property y
+haylen.math Vec3 property y access read and write
+haylen.math Vec3 property y type number
+haylen.math Vec3 property z
+haylen.math Vec3 property z access read and write
+haylen.math Vec3 property z type number
+haylen.math Vec4
+haylen.math Vec4 property w
+haylen.math Vec4 property w access read and write
+haylen.math Vec4 property w type number
+haylen.math Vec4 property x
+haylen.math Vec4 property x access read and write
+haylen.math Vec4 property x type number
+haylen.math Vec4 property y
+haylen.math Vec4 property y access read and write
+haylen.math Vec4 property y type number
+haylen.math Vec4 property z
+haylen.math Vec4 property z access read and write
+haylen.math Vec4 property z type number
+haylen.math WaveSpectrum3D
+haylen.math WaveSpectrum3D property detailHeight
+haylen.math WaveSpectrum3D property detailHeight type number
+haylen.math WaveSpectrum3D property detailWavelength
+haylen.math WaveSpectrum3D property detailWavelength type number
+haylen.math WaveSpectrum3D property height
+haylen.math WaveSpectrum3D property height type number
+haylen.math WaveSpectrum3D property peakFrequency
+haylen.math WaveSpectrum3D property peakFrequency type number
+haylen.math WaveSpectrum3D property scale
+haylen.math WaveSpectrum3D property scale type number
+haylen.math WaveSpectrum3D property waves
+haylen.math WaveSpectrum3D property waves type GerstnerWaves3D
+haylen.math WeightedChoice
+haylen.math WeightedChoice property size
+haylen.math WeightedChoice property size access read
+haylen.math WeightedChoice property size type integer
+haylen.math function average:reset
+haylen.math function average:update
+haylen.math function average:update argument 1 ...
+haylen.math function average:update argument 1 ... required
+haylen.math function bag:next
+haylen.math function bag:next argument 1 random
+haylen.math function bag:next argument 1 random required
+haylen.math function bag:refill
+haylen.math function box:center
+haylen.math function box:clamp
+haylen.math function box:clamp argument 1 point
+haylen.math function box:clamp argument 1 point required
+haylen.math function box:contains
+haylen.math function box:contains argument 1 value
+haylen.math function box:contains argument 1 value required
+haylen.math function box:expanded
+haylen.math function box:expanded argument 1 amount
+haylen.math function box:expanded argument 1 amount required
+haylen.math function box:halfExtents
+haylen.math function box:intersects
+haylen.math function box:intersects argument 1 shape
+haylen.math function box:intersects argument 1 shape required
+haylen.math function box:isEmpty
+haylen.math function box:merged
+haylen.math function box:merged argument 1 value
+haylen.math function box:merged argument 1 value required
+haylen.math function box:size
+haylen.math function box:transformed
+haylen.math function box:transformed argument 1 placement
+haylen.math function box:transformed argument 1 placement required
+haylen.math function capsule:axis
+haylen.math function capsule:bounds
+haylen.math function capsule:contains
+haylen.math function capsule:contains argument 1 point
+haylen.math function capsule:contains argument 1 point required
+haylen.math function choice:pick
+haylen.math function choice:pick argument 1 random
+haylen.math function choice:pick argument 1 random required
+haylen.math function choice:probability
+haylen.math function choice:probability argument 1 item
+haylen.math function choice:probability argument 1 item required
+haylen.math function circle:bounds
+haylen.math function circle:contains
+haylen.math function circle:contains argument 1 point
+haylen.math function circle:contains argument 1 point required
+haylen.math function circle:intersects
+haylen.math function circle:intersects argument 1 other
+haylen.math function circle:intersects argument 1 other required
+haylen.math function color:contrastingColor
+haylen.math function color:isDark
+haylen.math function color:isFinite
+haylen.math function color:lerp
+haylen.math function color:lerp argument 1 to
+haylen.math function color:lerp argument 1 to required
+haylen.math function color:lerp argument 2 t
+haylen.math function color:lerp argument 2 t required
+haylen.math function color:lerpHsv
+haylen.math function color:lerpHsv argument 1 to
+haylen.math function color:lerpHsv argument 1 to required
+haylen.math function color:lerpHsv argument 2 t
+haylen.math function color:lerpHsv argument 2 t required
+haylen.math function color:linear
+haylen.math function color:luminance
+haylen.math function color:premultiplied
+haylen.math function color:toHex
+haylen.math function color:toHsv
+haylen.math function color:withAlpha
+haylen.math function color:withAlpha argument 1 alpha
+haylen.math function color:withAlpha argument 1 alpha required
+haylen.math function curve:closestPoint
+haylen.math function curve:closestPoint argument 1 point
+haylen.math function curve:closestPoint argument 1 point required
+haylen.math function curve:derivatives
+haylen.math function curve:derivatives argument 1 t
+haylen.math function curve:derivatives argument 1 t required
+haylen.math function curve:distanceAtParameter
+haylen.math function curve:distanceAtParameter argument 1 t
+haylen.math function curve:distanceAtParameter argument 1 t required
+haylen.math function curve:frames
+haylen.math function curve:frames argument 1 count
+haylen.math function curve:frames argument 1 count required
+haylen.math function curve:frames argument 2 options
+haylen.math function curve:parameterAtDistance
+haylen.math function curve:parameterAtDistance argument 1 distance
+haylen.math function curve:parameterAtDistance argument 1 distance required
+haylen.math function curve:point
+haylen.math function curve:point argument 1 t
+haylen.math function curve:point argument 1 t required
+haylen.math function curve:pointAtDistance
+haylen.math function curve:pointAtDistance argument 1 distance
+haylen.math function curve:pointAtDistance argument 1 distance required
+haylen.math function curve:sample
+haylen.math function curve:sample argument 1 count
+haylen.math function curve:sample argument 1 count required
+haylen.math function curve:sampleByDistance
+haylen.math function curve:sampleByDistance argument 1 spacing
+haylen.math function curve:sampleByDistance argument 1 spacing required
+haylen.math function curve:sampleEvenly
+haylen.math function curve:sampleEvenly argument 1 count
+haylen.math function curve:sampleEvenly argument 1 count required
+haylen.math function curve:tangent
+haylen.math function curve:tangent argument 1 t
+haylen.math function curve:tangent argument 1 t required
+haylen.math function curve:tangentAtDistance
+haylen.math function curve:tangentAtDistance argument 1 distance
+haylen.math function curve:tangentAtDistance argument 1 distance required
+haylen.math function cylindrical:vector
+haylen.math function dualQuat:apply
+haylen.math function dualQuat:apply argument 1 point
+haylen.math function dualQuat:apply argument 1 point required
+haylen.math function dualQuat:approximately
+haylen.math function dualQuat:approximately argument 1 other
+haylen.math function dualQuat:approximately argument 1 other required
+haylen.math function dualQuat:approximately argument 2 epsilon
+haylen.math function dualQuat:approximately argument 2 epsilon required
+haylen.math function dualQuat:matrix
+haylen.math function dualQuat:normalized
+haylen.math function dualQuat:rotation
+haylen.math function dualQuat:translation
+haylen.math function dvec3:cross
+haylen.math function dvec3:cross argument 1 other
+haylen.math function dvec3:cross argument 1 other required
+haylen.math function dvec3:distance
+haylen.math function dvec3:distance argument 1 other
+haylen.math function dvec3:distance argument 1 other required
+haylen.math function dvec3:dot
+haylen.math function dvec3:dot argument 1 other
+haylen.math function dvec3:dot argument 1 other required
+haylen.math function dvec3:isFinite
+haylen.math function dvec3:isZero
+haylen.math function dvec3:length
+haylen.math function dvec3:rebase
+haylen.math function dvec3:rebase argument 1 value
+haylen.math function dvec3:rebase argument 1 value required
+haylen.math function dvec3:toVec3
+haylen.math function dvec3:unpack
+haylen.math function frustum:classify
+haylen.math function frustum:classify argument 1 shape
+haylen.math function frustum:classify argument 1 shape required
+haylen.math function frustum:classify argument 2 tolerance
+haylen.math function frustum:classify argument 2 tolerance required
+haylen.math function frustum:contains
+haylen.math function frustum:contains argument 1 point
+haylen.math function frustum:contains argument 1 point required
+haylen.math function frustum:contains argument 2 tolerance
+haylen.math function frustum:contains argument 2 tolerance required
+haylen.math function frustum:cull
+haylen.math function frustum:cull argument 1 boxes
+haylen.math function frustum:cull argument 1 boxes required
+haylen.math function frustum:cull argument 2 tolerance
+haylen.math function frustum:cull argument 2 tolerance required
+haylen.math function frustum:planes
+haylen.math function hampel:reset
+haylen.math function hampel:update
+haylen.math function hampel:update argument 1 ...
+haylen.math function hampel:update argument 1 ... required
+haylen.math function harmonics:convolveLambert
+haylen.math function harmonics:evaluate
+haylen.math function harmonics:evaluate argument 1 direction
+haylen.math function harmonics:evaluate argument 1 direction required
+haylen.math function harmonics:lerp
+haylen.math function harmonics:lerp argument 1 to
+haylen.math function harmonics:lerp argument 1 to required
+haylen.math function harmonics:lerp argument 2 t
+haylen.math function harmonics:lerp argument 2 t required
+haylen.math function harmonics:projectDirection
+haylen.math function harmonics:projectDirection argument 1 direction
+haylen.math function harmonics:projectDirection argument 1 direction required
+haylen.math function harmonics:projectDirection argument 2 color
+haylen.math function harmonics:projectDirection argument 2 color required
+haylen.math function harmonics:projectDirection argument 3 weight
+haylen.math function harmonics:projectDirection argument 3 weight required
+haylen.math function kalman:reset
+haylen.math function kalman:update
+haylen.math function kalman:update argument 1 ...
+haylen.math function kalman:update argument 1 ... required
+haylen.math function lowPass:reset
+haylen.math function lowPass:update
+haylen.math function lowPass:update argument 1 dt
+haylen.math function lowPass:update argument 1 dt required
+haylen.math function lowPass:update argument 2 ...
+haylen.math function lowPass:update argument 2 ... required
+haylen.math function m.acos
+haylen.math function m.acos argument 1 value
+haylen.math function m.acos argument 1 value required
+haylen.math function m.approximately
+haylen.math function m.approximately argument 1 a
+haylen.math function m.approximately argument 1 a required
+haylen.math function m.approximately argument 2 b
+haylen.math function m.approximately argument 2 b required
+haylen.math function m.approximately argument 3 epsilon
+haylen.math function m.approximately argument 3 epsilon required
+haylen.math function m.arc3d
+haylen.math function m.arc3d argument 1 center
+haylen.math function m.arc3d argument 1 center required
+haylen.math function m.arc3d argument 2 start
+haylen.math function m.arc3d argument 2 start required
+haylen.math function m.arc3d argument 3 normal
+haylen.math function m.arc3d argument 3 normal required
+haylen.math function m.arc3d argument 4 angle
+haylen.math function m.arc3d argument 4 angle required
+haylen.math function m.arcThrough3d
+haylen.math function m.arcThrough3d argument 1 start
+haylen.math function m.arcThrough3d argument 1 start required
+haylen.math function m.arcThrough3d argument 2 through
+haylen.math function m.arcThrough3d argument 2 through required
+haylen.math function m.arcThrough3d argument 3 end
+haylen.math function m.arcThrough3d argument 3 end required
+haylen.math function m.asin
+haylen.math function m.asin argument 1 value
+haylen.math function m.asin argument 1 value required
+haylen.math function m.asymmetricPerspective
+haylen.math function m.asymmetricPerspective argument 1 options
+haylen.math function m.atan2
+haylen.math function m.atan2 argument 1 y
+haylen.math function m.atan2 argument 1 y required
+haylen.math function m.atan2 argument 2 x
+haylen.math function m.atan2 argument 2 x required
+haylen.math function m.black
+haylen.math function m.blendDualQuats
+haylen.math function m.blendDualQuats argument 1 dualQuats
+haylen.math function m.blendDualQuats argument 1 dualQuats required
+haylen.math function m.blendDualQuats argument 2 weights
+haylen.math function m.blendDualQuats argument 2 weights required
+haylen.math function m.box3d
+haylen.math function m.box3d argument 1 min
+haylen.math function m.box3d argument 1 min required
+haylen.math function m.box3d argument 2 max
+haylen.math function m.box3d argument 2 max required
+haylen.math function m.box3dBounds
+haylen.math function m.box3dBounds argument 1 points
+haylen.math function m.box3dBounds argument 1 points required
+haylen.math function m.box3dFromCenter
+haylen.math function m.box3dFromCenter argument 1 center
+haylen.math function m.box3dFromCenter argument 1 center required
+haylen.math function m.box3dFromCenter argument 2 size
+haylen.math function m.box3dFromCenter argument 2 size required
+haylen.math function m.capsule3d
+haylen.math function m.capsule3d argument 1 start
+haylen.math function m.capsule3d argument 1 start required
+haylen.math function m.capsule3d argument 2 end
+haylen.math function m.capsule3d argument 2 end required
+haylen.math function m.capsule3d argument 3 radius
+haylen.math function m.capsule3d argument 3 radius required
+haylen.math function m.circle2d
+haylen.math function m.circle2d argument 1 center
+haylen.math function m.circle2d argument 1 center required
+haylen.math function m.circle2d argument 2 radius
+haylen.math function m.circle2d argument 2 radius required
+haylen.math function m.clamp
+haylen.math function m.clamp argument 1 value
+haylen.math function m.clamp argument 1 value required
+haylen.math function m.clamp argument 2 minimum
+haylen.math function m.clamp argument 2 minimum required
+haylen.math function m.clamp argument 3 maximum
+haylen.math function m.clamp argument 3 maximum required
+haylen.math function m.color
+haylen.math function m.color argument 1 r
+haylen.math function m.color argument 1 r required
+haylen.math function m.color argument 1 value
+haylen.math function m.color argument 1 value required
+haylen.math function m.color argument 2 g
+haylen.math function m.color argument 2 g required
+haylen.math function m.color argument 3 b
+haylen.math function m.color argument 3 b required
+haylen.math function m.color argument 4 a
+haylen.math function m.color argument 4 a required
+haylen.math function m.colorSpace.convert
+haylen.math function m.colorSpace.convert argument 1 color
+haylen.math function m.colorSpace.convert argument 1 color required
+haylen.math function m.colorSpace.convert argument 2 from
+haylen.math function m.colorSpace.convert argument 2 from required
+haylen.math function m.colorSpace.convert argument 3 to
+haylen.math function m.colorSpace.convert argument 3 to required
+haylen.math function m.colorSpace.decode
+haylen.math function m.colorSpace.decode argument 1 signal
+haylen.math function m.colorSpace.decode argument 1 signal required
+haylen.math function m.colorSpace.decode argument 2 space
+haylen.math function m.colorSpace.decode argument 2 space required
+haylen.math function m.colorSpace.decode argument 3 options
+haylen.math function m.colorSpace.decodePq
+haylen.math function m.colorSpace.decodePq argument 1 signal
+haylen.math function m.colorSpace.decodePq argument 1 signal required
+haylen.math function m.colorSpace.decodeSrgb
+haylen.math function m.colorSpace.decodeSrgb argument 1 value
+haylen.math function m.colorSpace.decodeSrgb argument 1 value required
+haylen.math function m.colorSpace.encode
+haylen.math function m.colorSpace.encode argument 1 color
+haylen.math function m.colorSpace.encode argument 1 color required
+haylen.math function m.colorSpace.encode argument 2 space
+haylen.math function m.colorSpace.encode argument 2 space required
+haylen.math function m.colorSpace.encode argument 3 options
+haylen.math function m.colorSpace.encode option referenceWhite
+haylen.math function m.colorSpace.encode option referenceWhite default 203
+haylen.math function m.colorSpace.encode option referenceWhite type number
+haylen.math function m.colorSpace.encodePq
+haylen.math function m.colorSpace.encodePq argument 1 nits
+haylen.math function m.colorSpace.encodePq argument 1 nits required
+haylen.math function m.colorSpace.encodeSrgb
+haylen.math function m.colorSpace.encodeSrgb argument 1 value
+haylen.math function m.colorSpace.encodeSrgb argument 1 value required
+haylen.math function m.colorSpace.fromXyz
+haylen.math function m.colorSpace.fromXyz argument 1 xyz
+haylen.math function m.colorSpace.fromXyz argument 1 xyz required
+haylen.math function m.colorSpace.fromXyz argument 2 space
+haylen.math function m.colorSpace.fromXyz argument 2 space required
+haylen.math function m.colorSpace.luminance
+haylen.math function m.colorSpace.luminance argument 1 color
+haylen.math function m.colorSpace.luminance argument 1 color required
+haylen.math function m.colorSpace.luminance argument 2 space
+haylen.math function m.colorSpace.luminance argument 2 space required
+haylen.math function m.colorSpace.toXyz
+haylen.math function m.colorSpace.toXyz argument 1 color
+haylen.math function m.colorSpace.toXyz argument 1 color required
+haylen.math function m.colorSpace.toXyz argument 2 space
+haylen.math function m.colorSpace.toXyz argument 2 space required
+haylen.math function m.compose
+haylen.math function m.compose argument 1 translation
+haylen.math function m.compose argument 1 translation required
+haylen.math function m.compose argument 2 rotation
+haylen.math function m.compose argument 2 rotation required
+haylen.math function m.compose argument 3 scale
+haylen.math function m.compose argument 3 scale required
+haylen.math function m.contrast
+haylen.math function m.contrast argument 1 first
+haylen.math function m.contrast argument 1 first required
+haylen.math function m.contrast argument 2 second
+haylen.math function m.contrast argument 2 second required
+haylen.math function m.convexHull
+haylen.math function m.convexHull argument 1 points
+haylen.math function m.convexHull argument 1 points required
+haylen.math function m.cos
+haylen.math function m.cos argument 1 radians
+haylen.math function m.cos argument 1 radians required
+haylen.math function m.curvePath3d
+haylen.math function m.curvePath3d argument 1 curves
+haylen.math function m.curvePath3d argument 1 curves required
+haylen.math function m.curvePath3d argument 2 options
+haylen.math function m.curvePath3d option closed
+haylen.math function m.curvePath3d option closed default false
+haylen.math function m.curvePath3d option closed type boolean
+haylen.math function m.cylindrical
+haylen.math function m.cylindrical argument 1 point
+haylen.math function m.cylindrical argument 1 point required
+haylen.math function m.cylindrical argument 1 radius
+haylen.math function m.cylindrical argument 1 radius required
+haylen.math function m.cylindrical argument 2 azimuth
+haylen.math function m.cylindrical argument 2 azimuth required
+haylen.math function m.cylindrical argument 3 height
+haylen.math function m.cylindrical argument 3 height required
+haylen.math function m.dampFactor
+haylen.math function m.dampFactor argument 1 rate
+haylen.math function m.dampFactor argument 1 rate required
+haylen.math function m.dampFactor argument 2 dt
+haylen.math function m.dampFactor argument 2 dt required
+haylen.math function m.degrees
+haylen.math function m.degrees argument 1 radians
+haylen.math function m.degrees argument 1 radians required
+haylen.math function m.depthRangeConversion
+haylen.math function m.depthRangeConversion argument 1 from
+haylen.math function m.depthRangeConversion argument 1 from required
+haylen.math function m.depthRangeConversion argument 2 to
+haylen.math function m.depthRangeConversion argument 2 to required
+haylen.math function m.dualQuat
+haylen.math function m.dualQuat argument 1 rotation
+haylen.math function m.dualQuat argument 1 rotation required
+haylen.math function m.dualQuat argument 2 translation
+haylen.math function m.dualQuat argument 2 translation required
+haylen.math function m.dvec3
+haylen.math function m.dvec3 argument 1 value
+haylen.math function m.dvec3 argument 1 value required
+haylen.math function m.dvec3 argument 1 x
+haylen.math function m.dvec3 argument 1 x required
+haylen.math function m.dvec3 argument 2 y
+haylen.math function m.dvec3 argument 2 y required
+haylen.math function m.dvec3 argument 3 z
+haylen.math function m.dvec3 argument 3 z required
+haylen.math function m.ease
+haylen.math function m.ease argument 1 curve
+haylen.math function m.ease argument 1 curve required
+haylen.math function m.ease argument 2 t
+haylen.math function m.ease argument 2 t required
+haylen.math function m.ellipse3d
+haylen.math function m.ellipse3d argument 1 center
+haylen.math function m.ellipse3d argument 1 center required
+haylen.math function m.ellipse3d argument 2 xAxis
+haylen.math function m.ellipse3d argument 2 xAxis required
+haylen.math function m.ellipse3d argument 3 yAxis
+haylen.math function m.ellipse3d argument 3 yAxis required
+haylen.math function m.ellipse3d argument 4 options
+haylen.math function m.ellipse3d option endAngle
+haylen.math function m.ellipse3d option endAngle default 2 * math.pi
+haylen.math function m.ellipse3d option endAngle type number
+haylen.math function m.ellipse3d option startAngle
+haylen.math function m.ellipse3d option startAngle default 0
+haylen.math function m.ellipse3d option startAngle type number
+haylen.math function m.exp
+haylen.math function m.exp argument 1 power
+haylen.math function m.exp argument 1 power required
+haylen.math function m.forward
+haylen.math function m.fromAngle
+haylen.math function m.fromAngle argument 1 radians
+haylen.math function m.fromAngle argument 1 radians required
+haylen.math function m.fromAngle argument 2 length
+haylen.math function m.fromAngle argument 2 length required
+haylen.math function m.fromAxisAngle
+haylen.math function m.fromAxisAngle argument 1 axis
+haylen.math function m.fromAxisAngle argument 1 axis required
+haylen.math function m.fromAxisAngle argument 2 angle
+haylen.math function m.fromAxisAngle argument 2 angle required
+haylen.math function m.fromEuler
+haylen.math function m.fromEuler argument 1 angles
+haylen.math function m.fromEuler argument 1 angles required
+haylen.math function m.fromEuler argument 2 order
+haylen.math function m.fromEuler argument 2 order required
+haylen.math function m.fromHex
+haylen.math function m.fromHex argument 1 aarrggbb
+haylen.math function m.fromHex argument 1 aarrggbb required
+haylen.math function m.fromHsv
+haylen.math function m.fromHsv argument 1 hue
+haylen.math function m.fromHsv argument 1 hue required
+haylen.math function m.fromHsv argument 2 saturation
+haylen.math function m.fromHsv argument 2 saturation required
+haylen.math function m.fromHsv argument 3 value
+haylen.math function m.fromHsv argument 3 value required
+haylen.math function m.fromHsv argument 4 alpha
+haylen.math function m.fromHsv argument 4 alpha required
+haylen.math function m.fromLinear
+haylen.math function m.fromLinear argument 1 color
+haylen.math function m.fromLinear argument 1 color required
+haylen.math function m.fromRgba8
+haylen.math function m.fromRgba8 argument 1 red
+haylen.math function m.fromRgba8 argument 1 red required
+haylen.math function m.fromRgba8 argument 2 green
+haylen.math function m.fromRgba8 argument 2 green required
+haylen.math function m.fromRgba8 argument 3 blue
+haylen.math function m.fromRgba8 argument 3 blue required
+haylen.math function m.fromRgba8 argument 4 alpha
+haylen.math function m.fromRgba8 argument 4 alpha required
+haylen.math function m.fromTemperature
+haylen.math function m.fromTemperature argument 1 kelvin
+haylen.math function m.fromTemperature argument 1 kelvin required
+haylen.math function m.frustum3d
+haylen.math function m.frustum3d argument 1 viewProjection
+haylen.math function m.frustum3d argument 1 viewProjection required
+haylen.math function m.frustum3d argument 2 depthRange
+haylen.math function m.frustum3d argument 2 depthRange required
+haylen.math function m.gerstnerWaves3d
+haylen.math function m.gerstnerWaves3d argument 1 waves
+haylen.math function m.gerstnerWaves3d argument 1 waves required
+haylen.math function m.helix
+haylen.math function m.helix argument 1 options
+haylen.math function m.helix option endRadius
+haylen.math function m.helix option endRadius default radius
+haylen.math function m.helix option endRadius type number
+haylen.math function m.helix option pitch
+haylen.math function m.helix option pitch default 1
+haylen.math function m.helix option pitch type number
+haylen.math function m.helix option radius
+haylen.math function m.helix option radius default 1
+haylen.math function m.helix option radius type number
+haylen.math function m.helix option turns
+haylen.math function m.helix option turns default 1
+haylen.math function m.helix option turns type number
+haylen.math function m.inverseLerp
+haylen.math function m.inverseLerp argument 1 from
+haylen.math function m.inverseLerp argument 1 from required
+haylen.math function m.inverseLerp argument 2 to
+haylen.math function m.inverseLerp argument 2 to required
+haylen.math function m.inverseLerp argument 3 value
+haylen.math function m.inverseLerp argument 3 value required
+haylen.math function m.lerp
+haylen.math function m.lerp argument 1 from
+haylen.math function m.lerp argument 1 from required
+haylen.math function m.lerp argument 2 to
+haylen.math function m.lerp argument 2 to required
+haylen.math function m.lerp argument 3 t
+haylen.math function m.lerp argument 3 t required
+haylen.math function m.lissajous3d
+haylen.math function m.lissajous3d argument 1 options
+haylen.math function m.lissajous3d option amplitude
+haylen.math function m.lissajous3d option amplitude default {1, 1, 1}
+haylen.math function m.lissajous3d option amplitude type Vec3
+haylen.math function m.lissajous3d option frequency
+haylen.math function m.lissajous3d option frequency default {1, 2, 3}
+haylen.math function m.lissajous3d option frequency type Vec3
+haylen.math function m.lissajous3d option phase
+haylen.math function m.lissajous3d option phase default {0, 0, 0}
+haylen.math function m.lissajous3d option phase type Vec3
+haylen.math function m.log
+haylen.math function m.log argument 1 value
+haylen.math function m.log argument 1 value required
+haylen.math function m.lookAt
+haylen.math function m.lookAt argument 1 eye
+haylen.math function m.lookAt argument 1 eye required
+haylen.math function m.lookAt argument 2 target
+haylen.math function m.lookAt argument 2 target required
+haylen.math function m.lookAt argument 3 up
+haylen.math function m.lookAt argument 3 up required
+haylen.math function m.lookRotation
+haylen.math function m.lookRotation argument 1 direction
+haylen.math function m.lookRotation argument 1 direction required
+haylen.math function m.lookRotation argument 2 up
+haylen.math function m.lookRotation argument 2 up required
+haylen.math function m.marchingSquares.trace
+haylen.math function m.marchingSquares.trace argument 1 values
+haylen.math function m.marchingSquares.trace argument 1 values required
+haylen.math function m.marchingSquares.trace argument 2 width
+haylen.math function m.marchingSquares.trace argument 2 width required
+haylen.math function m.marchingSquares.trace argument 3 height
+haylen.math function m.marchingSquares.trace argument 3 height required
+haylen.math function m.marchingSquares.trace argument 4 options
+haylen.math function m.marchingSquares.trace key origin
+haylen.math function m.marchingSquares.trace key origin default {0, 0}
+haylen.math function m.marchingSquares.trace key origin type Vec2
+haylen.math function m.marchingSquares.trace key spacing
+haylen.math function m.marchingSquares.trace key spacing default 1
+haylen.math function m.marchingSquares.trace key spacing type number
+haylen.math function m.marchingSquares.trace key threshold
+haylen.math function m.marchingSquares.trace key threshold default 0.5
+haylen.math function m.marchingSquares.trace key threshold type number
+haylen.math function m.marchingSquares.traceBitmap
+haylen.math function m.marchingSquares.traceBitmap argument 1 pixels
+haylen.math function m.marchingSquares.traceBitmap argument 1 pixels required
+haylen.math function m.marchingSquares.traceBitmap argument 2 width
+haylen.math function m.marchingSquares.traceBitmap argument 2 width required
+haylen.math function m.marchingSquares.traceBitmap argument 3 height
+haylen.math function m.marchingSquares.traceBitmap argument 3 height required
+haylen.math function m.marchingSquares.traceBitmap argument 4 options
+haylen.math function m.mat3
+haylen.math function m.mat3 argument 1 ...
+haylen.math function m.mat3 argument 1 ... required
+haylen.math function m.mat3 argument 1 value
+haylen.math function m.mat3 argument 1 value required
+haylen.math function m.mat4
+haylen.math function m.mat4 argument 1 ...
+haylen.math function m.mat4 argument 1 ... required
+haylen.math function m.mat4 argument 1 value
+haylen.math function m.mat4 argument 1 value required
+haylen.math function m.matrixBatch.multiply
+haylen.math function m.matrixBatch.multiply argument 1 parent
+haylen.math function m.matrixBatch.multiply argument 1 parent required
+haylen.math function m.matrixBatch.multiply argument 2 matrices
+haylen.math function m.matrixBatch.multiply argument 2 matrices required
+haylen.math function m.matrixBatch.multiplyPairs
+haylen.math function m.matrixBatch.multiplyPairs argument 1 lhs
+haylen.math function m.matrixBatch.multiplyPairs argument 1 lhs required
+haylen.math function m.matrixBatch.multiplyPairs argument 2 rhs
+haylen.math function m.matrixBatch.multiplyPairs argument 2 rhs required
+haylen.math function m.matrixBatch.transformPoints
+haylen.math function m.matrixBatch.transformPoints argument 1 matrix
+haylen.math function m.matrixBatch.transformPoints argument 1 matrix required
+haylen.math function m.matrixBatch.transformPoints argument 2 points
+haylen.math function m.matrixBatch.transformPoints argument 2 points required
+haylen.math function m.moveToward
+haylen.math function m.moveToward argument 1 current
+haylen.math function m.moveToward argument 1 current required
+haylen.math function m.moveToward argument 2 target
+haylen.math function m.moveToward argument 2 target required
+haylen.math function m.moveToward argument 3 maxDelta
+haylen.math function m.moveToward argument 3 maxDelta required
+haylen.math function m.newHampelFilter
+haylen.math function m.newHampelFilter argument 1 options
+haylen.math function m.newKalmanFilter
+haylen.math function m.newKalmanFilter argument 1 options
+haylen.math function m.newLowPassFilter
+haylen.math function m.newLowPassFilter argument 1 options
+haylen.math function m.newMedianFilter
+haylen.math function m.newMedianFilter argument 1 options
+haylen.math function m.newMovingAverage
+haylen.math function m.newMovingAverage argument 1 options
+haylen.math function m.newShuffleBag
+haylen.math function m.newShuffleBag argument 1 items
+haylen.math function m.newShuffleBag argument 1 items required
+haylen.math function m.newShuffleBag argument 2 options
+haylen.math function m.newSpring
+haylen.math function m.newSpring argument 1 value
+haylen.math function m.newSpring argument 1 value required
+haylen.math function m.newSpring argument 2 smoothTime
+haylen.math function m.newSpring argument 2 smoothTime required
+haylen.math function m.newWeightedChoice
+haylen.math function m.newWeightedChoice argument 1 items
+haylen.math function m.newWeightedChoice argument 1 items required
+haylen.math function m.newWeightedChoice argument 2 weights
+haylen.math function m.newWeightedChoice argument 2 weights required
+haylen.math function m.newWeightedChoice argument 3 options
+haylen.math function m.noise2d
+haylen.math function m.noise2d argument 1 seed
+haylen.math function m.noise2d argument 1 seed required
+haylen.math function m.noise3d
+haylen.math function m.noise3d argument 1 seed
+haylen.math function m.noise3d argument 1 seed required
+haylen.math function m.nurbsSurface
+haylen.math function m.nurbsSurface argument 1 points
+haylen.math function m.nurbsSurface argument 1 points required
+haylen.math function m.nurbsSurface argument 2 options
+haylen.math function m.nurbsSurface option columns
+haylen.math function m.nurbsSurface option columns type integer
+haylen.math function m.nurbsSurface option degreeU
+haylen.math function m.nurbsSurface option degreeU default 3
+haylen.math function m.nurbsSurface option degreeU type integer
+haylen.math function m.nurbsSurface option degreeV
+haylen.math function m.nurbsSurface option degreeV default 3
+haylen.math function m.nurbsSurface option degreeV type integer
+haylen.math function m.nurbsSurface option knotsU
+haylen.math function m.nurbsSurface option knotsU type list of numbers
+haylen.math function m.nurbsSurface option knotsV
+haylen.math function m.nurbsSurface option knotsV type list of numbers
+haylen.math function m.nurbsSurface option weights
+haylen.math function m.nurbsSurface option weights default 1
+haylen.math function m.nurbsSurface option weights type list of numbers
+haylen.math function m.nurbsVolume
+haylen.math function m.nurbsVolume argument 1 points
+haylen.math function m.nurbsVolume argument 1 points required
+haylen.math function m.nurbsVolume argument 2 options
+haylen.math function m.nurbsVolume option columns
+haylen.math function m.nurbsVolume option columns type integer
+haylen.math function m.nurbsVolume option degreeU
+haylen.math function m.nurbsVolume option degreeU default 3
+haylen.math function m.nurbsVolume option degreeU type integer
+haylen.math function m.nurbsVolume option degreeV
+haylen.math function m.nurbsVolume option degreeV default 3
+haylen.math function m.nurbsVolume option degreeV type integer
+haylen.math function m.nurbsVolume option degreeW
+haylen.math function m.nurbsVolume option degreeW default 3
+haylen.math function m.nurbsVolume option degreeW type integer
+haylen.math function m.nurbsVolume option knotsU
+haylen.math function m.nurbsVolume option knotsU type list of numbers
+haylen.math function m.nurbsVolume option knotsV
+haylen.math function m.nurbsVolume option knotsV type list of numbers
+haylen.math function m.nurbsVolume option knotsW
+haylen.math function m.nurbsVolume option knotsW type list of numbers
+haylen.math function m.nurbsVolume option rows
+haylen.math function m.nurbsVolume option rows type integer
+haylen.math function m.nurbsVolume option weights
+haylen.math function m.nurbsVolume option weights default 1
+haylen.math function m.nurbsVolume option weights type list of numbers
+haylen.math function m.obb3d
+haylen.math function m.obb3d argument 1 center
+haylen.math function m.obb3d argument 1 center required
+haylen.math function m.obb3d argument 2 rotation
+haylen.math function m.obb3d argument 2 rotation required
+haylen.math function m.obb3d argument 3 halfExtents
+haylen.math function m.obb3d argument 3 halfExtents required
+haylen.math function m.obb3dFromTransform
+haylen.math function m.obb3dFromTransform argument 1 box
+haylen.math function m.obb3dFromTransform argument 1 box required
+haylen.math function m.obb3dFromTransform argument 2 transform
+haylen.math function m.obb3dFromTransform argument 2 transform required
+haylen.math function m.orthographic
+haylen.math function m.orthographic argument 1 options
+haylen.math function m.perspective
+haylen.math function m.perspective argument 1 options
+haylen.math function m.perspective option aspect
+haylen.math function m.perspective option aspect default 1
+haylen.math function m.perspective option depthRange
+haylen.math function m.perspective option depthRange default 'zeroToOne'
+haylen.math function m.perspective option farPlane
+haylen.math function m.perspective option farPlane default math.huge
+haylen.math function m.perspective option fieldOfView
+haylen.math function m.perspective option fieldOfView default m.pi / 3
+haylen.math function m.perspective option nearPlane
+haylen.math function m.perspective option nearPlane default 0.1
+haylen.math function m.perspective option reversedDepth
+haylen.math function m.perspective option reversedDepth default true
+haylen.math function m.photometry.ev100FromCamera
+haylen.math function m.photometry.ev100FromCamera argument 1 aperture
+haylen.math function m.photometry.ev100FromCamera argument 1 aperture required
+haylen.math function m.photometry.ev100FromCamera argument 2 shutterTime
+haylen.math function m.photometry.ev100FromCamera argument 2 shutterTime required
+haylen.math function m.photometry.ev100FromCamera argument 3 iso
+haylen.math function m.photometry.ev100FromCamera argument 3 iso required
+haylen.math function m.photometry.ev100FromLuminance
+haylen.math function m.photometry.ev100FromLuminance argument 1 nits
+haylen.math function m.photometry.ev100FromLuminance argument 1 nits required
+haylen.math function m.photometry.exposure
+haylen.math function m.photometry.exposure argument 1 ev100
+haylen.math function m.photometry.exposure argument 1 ev100 required
+haylen.math function m.photometry.illuminance
+haylen.math function m.photometry.illuminance argument 1 candelas
+haylen.math function m.photometry.illuminance argument 1 candelas required
+haylen.math function m.photometry.illuminance argument 2 distance
+haylen.math function m.photometry.illuminance argument 2 distance required
+haylen.math function m.photometry.pointIntensity
+haylen.math function m.photometry.pointIntensity argument 1 lumens
+haylen.math function m.photometry.pointIntensity argument 1 lumens required
+haylen.math function m.photometry.spotIntensity
+haylen.math function m.photometry.spotIntensity argument 1 lumens
+haylen.math function m.photometry.spotIntensity argument 1 lumens required
+haylen.math function m.photometry.spotIntensity argument 2 outerAngle
+haylen.math function m.photometry.spotIntensity argument 2 outerAngle required
+haylen.math function m.plane3d
+haylen.math function m.plane3d argument 1 normal
+haylen.math function m.plane3d argument 1 normal required
+haylen.math function m.plane3d argument 2 distance
+haylen.math function m.plane3d argument 2 distance required
+haylen.math function m.plane3dFromPoint
+haylen.math function m.plane3dFromPoint argument 1 normal
+haylen.math function m.plane3dFromPoint argument 1 normal required
+haylen.math function m.plane3dFromPoint argument 2 point
+haylen.math function m.plane3dFromPoint argument 2 point required
+haylen.math function m.plane3dFromPoints
+haylen.math function m.plane3dFromPoints argument 1 a
+haylen.math function m.plane3dFromPoints argument 1 a required
+haylen.math function m.plane3dFromPoints argument 2 b
+haylen.math function m.plane3dFromPoints argument 2 b required
+haylen.math function m.plane3dFromPoints argument 3 c
+haylen.math function m.plane3dFromPoints argument 3 c required
+haylen.math function m.poissonDisk2d
+haylen.math function m.poissonDisk2d argument 1 options
+haylen.math function m.poissonDisk2d key accept
+haylen.math function m.poissonDisk2d key accept type function
+haylen.math function m.poissonDisk2d key area
+haylen.math function m.poissonDisk2d key area type Rect
+haylen.math function m.poissonDisk2d key attempts
+haylen.math function m.poissonDisk2d key attempts default 30
+haylen.math function m.poissonDisk2d key attempts type integer
+haylen.math function m.poissonDisk2d key distance
+haylen.math function m.poissonDisk2d key distance type function
+haylen.math function m.poissonDisk2d key maxDistance
+haylen.math function m.poissonDisk2d key maxDistance default 0
+haylen.math function m.poissonDisk2d key maxDistance type number
+haylen.math function m.poissonDisk2d key minDistance
+haylen.math function m.poissonDisk2d key minDistance default 64
+haylen.math function m.poissonDisk2d key minDistance type number
+haylen.math function m.poissonDisk2d key random
+haylen.math function m.poissonDisk2d key random type Random
+haylen.math function m.poissonDisk2d key seed
+haylen.math function m.poissonDisk2d key seed default 0
+haylen.math function m.poissonDisk2d key seed type integer
+haylen.math function m.poissonDisk3d
+haylen.math function m.poissonDisk3d argument 1 options
+haylen.math function m.poissonDisk3d option accept
+haylen.math function m.poissonDisk3d option accept type function
+haylen.math function m.poissonDisk3d option attempts
+haylen.math function m.poissonDisk3d option attempts default 30
+haylen.math function m.poissonDisk3d option attempts type integer
+haylen.math function m.poissonDisk3d option minDistance
+haylen.math function m.poissonDisk3d option minDistance default 1
+haylen.math function m.poissonDisk3d option minDistance type number
+haylen.math function m.poissonDisk3d option random
+haylen.math function m.poissonDisk3d option random type Random
+haylen.math function m.poissonDisk3d option seed
+haylen.math function m.poissonDisk3d option seed default 0
+haylen.math function m.poissonDisk3d option seed type integer
+haylen.math function m.poissonDisk3d option volume
+haylen.math function m.poissonDisk3d option volume type Box3D
+haylen.math function m.polygon.area
+haylen.math function m.polygon.area argument 1 shape
+haylen.math function m.polygon.area argument 1 shape required
+haylen.math function m.polygon.decompose
+haylen.math function m.polygon.decompose argument 1 shape
+haylen.math function m.polygon.decompose argument 1 shape required
+haylen.math function m.polygon.decompose argument 2 maxVertices
+haylen.math function m.polygon.decompose argument 2 maxVertices required
+haylen.math function m.polygon.exclude
+haylen.math function m.polygon.exclude argument 1 shape
+haylen.math function m.polygon.exclude argument 1 shape required
+haylen.math function m.polygon.exclude argument 2 other
+haylen.math function m.polygon.exclude argument 2 other required
+haylen.math function m.polygon.intersect
+haylen.math function m.polygon.intersect argument 1 shape
+haylen.math function m.polygon.intersect argument 1 shape required
+haylen.math function m.polygon.intersect argument 2 other
+haylen.math function m.polygon.intersect argument 2 other required
+haylen.math function m.polygon.offset
+haylen.math function m.polygon.offset argument 1 shape
+haylen.math function m.polygon.offset argument 1 shape required
+haylen.math function m.polygon.offset argument 2 distance
+haylen.math function m.polygon.offset argument 2 distance required
+haylen.math function m.polygon.offset argument 3 options
+haylen.math function m.polygon.offset key join
+haylen.math function m.polygon.offset key join default 'round'
+haylen.math function m.polygon.offset key join type string
+haylen.math function m.polygon.offset key miterLimit
+haylen.math function m.polygon.offset key miterLimit default 2
+haylen.math function m.polygon.offset key miterLimit type number
+haylen.math function m.polygon.resolve
+haylen.math function m.polygon.resolve argument 1 outlines
+haylen.math function m.polygon.resolve argument 1 outlines required
+haylen.math function m.polygon.resolve argument 2 rule
+haylen.math function m.polygon.resolve argument 2 rule required
+haylen.math function m.polygon.simplify
+haylen.math function m.polygon.simplify argument 1 points
+haylen.math function m.polygon.simplify argument 1 points required
+haylen.math function m.polygon.simplify argument 2 tolerance
+haylen.math function m.polygon.simplify argument 2 tolerance required
+haylen.math function m.polygon.simplify argument 3 closed
+haylen.math function m.polygon.simplify argument 3 closed required
+haylen.math function m.polygon.stroke
+haylen.math function m.polygon.stroke argument 1 lines
+haylen.math function m.polygon.stroke argument 1 lines required
+haylen.math function m.polygon.stroke argument 2 width
+haylen.math function m.polygon.stroke argument 2 width required
+haylen.math function m.polygon.stroke argument 3 options
+haylen.math function m.polygon.stroke key cap
+haylen.math function m.polygon.stroke key cap default 'butt'
+haylen.math function m.polygon.stroke key cap type string
+haylen.math function m.polygon.stroke key closed
+haylen.math function m.polygon.stroke key closed default false
+haylen.math function m.polygon.stroke key closed type boolean
+haylen.math function m.polygon.stroke key join
+haylen.math function m.polygon.stroke key join default 'miter'
+haylen.math function m.polygon.stroke key join type string
+haylen.math function m.polygon.stroke key miterLimit
+haylen.math function m.polygon.stroke key miterLimit default 4
+haylen.math function m.polygon.stroke key miterLimit type number
+haylen.math function m.polygon.subtract
+haylen.math function m.polygon.subtract argument 1 shape
+haylen.math function m.polygon.subtract argument 1 shape required
+haylen.math function m.polygon.subtract argument 2 other
+haylen.math function m.polygon.subtract argument 2 other required
+haylen.math function m.polygon.unite
+haylen.math function m.polygon.unite argument 1 shape
+haylen.math function m.polygon.unite argument 1 shape required
+haylen.math function m.polygon.unite argument 2 other
+haylen.math function m.polygon.unite argument 2 other required
+haylen.math function m.polygonCentroid
+haylen.math function m.polygonCentroid argument 1 polygon
+haylen.math function m.polygonCentroid argument 1 polygon required
+haylen.math function m.polygonContains
+haylen.math function m.polygonContains argument 1 polygon
+haylen.math function m.polygonContains argument 1 polygon required
+haylen.math function m.polygonContains argument 2 point
+haylen.math function m.polygonContains argument 2 point required
+haylen.math function m.polygonConvex
+haylen.math function m.polygonConvex argument 1 polygon
+haylen.math function m.polygonConvex argument 1 polygon required
+haylen.math function m.polygonSignedArea
+haylen.math function m.polygonSignedArea argument 1 polygon
+haylen.math function m.polygonSignedArea argument 1 polygon required
+haylen.math function m.pow
+haylen.math function m.pow argument 1 base
+haylen.math function m.pow argument 1 base required
+haylen.math function m.pow argument 2 exponent
+haylen.math function m.pow argument 2 exponent required
+haylen.math function m.quat
+haylen.math function m.quat argument 1 value
+haylen.math function m.quat argument 1 value required
+haylen.math function m.quat argument 1 x
+haylen.math function m.quat argument 1 x required
+haylen.math function m.quat argument 2 y
+haylen.math function m.quat argument 2 y required
+haylen.math function m.quat argument 3 z
+haylen.math function m.quat argument 3 z required
+haylen.math function m.quat argument 4 w
+haylen.math function m.quat argument 4 w required
+haylen.math function m.radians
+haylen.math function m.radians argument 1 degrees
+haylen.math function m.radians argument 1 degrees required
+haylen.math function m.random
+haylen.math function m.random argument 1 seed
+haylen.math function m.random argument 1 seed required
+haylen.math function m.ray2d
+haylen.math function m.ray2d argument 1 origin
+haylen.math function m.ray2d argument 1 origin required
+haylen.math function m.ray2d argument 2 direction
+haylen.math function m.ray2d argument 2 direction required
+haylen.math function m.ray2d argument 3 length
+haylen.math function m.ray2d argument 3 length required
+haylen.math function m.ray2dBetween
+haylen.math function m.ray2dBetween argument 1 from
+haylen.math function m.ray2dBetween argument 1 from required
+haylen.math function m.ray2dBetween argument 2 to
+haylen.math function m.ray2dBetween argument 2 to required
+haylen.math function m.ray3d
+haylen.math function m.ray3d argument 1 origin
+haylen.math function m.ray3d argument 1 origin required
+haylen.math function m.ray3d argument 2 direction
+haylen.math function m.ray3d argument 2 direction required
+haylen.math function m.ray3d argument 3 length
+haylen.math function m.ray3d argument 3 length required
+haylen.math function m.ray3dBetween
+haylen.math function m.ray3dBetween argument 1 from
+haylen.math function m.ray3dBetween argument 1 from required
+haylen.math function m.ray3dBetween argument 2 to
+haylen.math function m.ray3dBetween argument 2 to required
+haylen.math function m.ray3dFromView
+haylen.math function m.ray3dFromView argument 1 viewProjection
+haylen.math function m.ray3dFromView argument 1 viewProjection required
+haylen.math function m.ray3dFromView argument 2 point
+haylen.math function m.ray3dFromView argument 2 point required
+haylen.math function m.ray3dFromView argument 3 options
+haylen.math function m.rect2d
+haylen.math function m.rect2d argument 1 value
+haylen.math function m.rect2d argument 1 value required
+haylen.math function m.rect2d argument 1 x
+haylen.math function m.rect2d argument 1 x required
+haylen.math function m.rect2d argument 2 y
+haylen.math function m.rect2d argument 2 y required
+haylen.math function m.rect2d argument 3 width
+haylen.math function m.rect2d argument 3 width required
+haylen.math function m.rect2d argument 4 height
+haylen.math function m.rect2d argument 4 height required
+haylen.math function m.rect2dBounds
+haylen.math function m.rect2dBounds argument 1 points
+haylen.math function m.rect2dBounds argument 1 points required
+haylen.math function m.rect2dFromCenter
+haylen.math function m.rect2dFromCenter argument 1 center
+haylen.math function m.rect2dFromCenter argument 1 center required
+haylen.math function m.rect2dFromCenter argument 2 size
+haylen.math function m.rect2dFromCenter argument 2 size required
+haylen.math function m.rect2dFromMinMax
+haylen.math function m.rect2dFromMinMax argument 1 minimum
+haylen.math function m.rect2dFromMinMax argument 1 minimum required
+haylen.math function m.rect2dFromMinMax argument 2 maximum
+haylen.math function m.rect2dFromMinMax argument 2 maximum required
+haylen.math function m.remap
+haylen.math function m.remap argument 1 value
+haylen.math function m.remap argument 1 value required
+haylen.math function m.remap argument 2 fromMin
+haylen.math function m.remap argument 2 fromMin required
+haylen.math function m.remap argument 3 fromMax
+haylen.math function m.remap argument 3 fromMax required
+haylen.math function m.remap argument 4 toMin
+haylen.math function m.remap argument 4 toMin required
+haylen.math function m.remap argument 5 toMax
+haylen.math function m.remap argument 5 toMax required
+haylen.math function m.right
+haylen.math function m.rotationBetween
+haylen.math function m.rotationBetween argument 1 from
+haylen.math function m.rotationBetween argument 1 from required
+haylen.math function m.rotationBetween argument 2 to
+haylen.math function m.rotationBetween argument 2 to required
+haylen.math function m.saturate
+haylen.math function m.saturate argument 1 value
+haylen.math function m.saturate argument 1 value required
+haylen.math function m.segment2d
+haylen.math function m.segment2d argument 1 start
+haylen.math function m.segment2d argument 1 start required
+haylen.math function m.segment2d argument 2 end
+haylen.math function m.segment2d argument 2 end required
+haylen.math function m.segment3d
+haylen.math function m.segment3d argument 1 start
+haylen.math function m.segment3d argument 1 start required
+haylen.math function m.segment3d argument 2 end
+haylen.math function m.segment3d argument 2 end required
+haylen.math function m.sign
+haylen.math function m.sign argument 1 value
+haylen.math function m.sign argument 1 value required
+haylen.math function m.sin
+haylen.math function m.sin argument 1 radians
+haylen.math function m.sin argument 1 radians required
+haylen.math function m.smoothDamp
+haylen.math function m.smoothDamp argument 1 current
+haylen.math function m.smoothDamp argument 1 current required
+haylen.math function m.smoothDamp argument 2 target
+haylen.math function m.smoothDamp argument 2 target required
+haylen.math function m.smoothDamp argument 3 velocity
+haylen.math function m.smoothDamp argument 3 velocity required
+haylen.math function m.smoothDamp argument 4 smoothTime
+haylen.math function m.smoothDamp argument 4 smoothTime required
+haylen.math function m.smoothDamp argument 5 dt
+haylen.math function m.smoothDamp argument 5 dt required
+haylen.math function m.smoothstep
+haylen.math function m.smoothstep argument 1 edge0
+haylen.math function m.smoothstep argument 1 edge0 required
+haylen.math function m.smoothstep argument 2 edge1
+haylen.math function m.smoothstep argument 2 edge1 required
+haylen.math function m.smoothstep argument 3 value
+haylen.math function m.smoothstep argument 3 value required
+haylen.math function m.sphere3d
+haylen.math function m.sphere3d argument 1 center
+haylen.math function m.sphere3d argument 1 center required
+haylen.math function m.sphere3d argument 2 radius
+haylen.math function m.sphere3d argument 2 radius required
+haylen.math function m.spherical
+haylen.math function m.spherical argument 1 point
+haylen.math function m.spherical argument 1 point required
+haylen.math function m.spherical argument 1 radius
+haylen.math function m.spherical argument 1 radius required
+haylen.math function m.spherical argument 2 polar
+haylen.math function m.spherical argument 2 polar required
+haylen.math function m.spherical argument 3 azimuth
+haylen.math function m.spherical argument 3 azimuth required
+haylen.math function m.sphericalHarmonics
+haylen.math function m.sphericalHarmonics argument 1 coefficients
+haylen.math function m.sphericalHarmonics argument 1 coefficients required
+haylen.math function m.sphericalHarmonicsFromCubemap
+haylen.math function m.sphericalHarmonicsFromCubemap argument 1 buffer
+haylen.math function m.sphericalHarmonicsFromCubemap argument 1 buffer required
+haylen.math function m.sphericalHarmonicsFromCubemap argument 2 size
+haylen.math function m.sphericalHarmonicsFromCubemap argument 2 size required
+haylen.math function m.sphericalHarmonicsFromPanorama
+haylen.math function m.sphericalHarmonicsFromPanorama argument 1 buffer
+haylen.math function m.sphericalHarmonicsFromPanorama argument 1 buffer required
+haylen.math function m.sphericalHarmonicsFromPanorama argument 2 width
+haylen.math function m.sphericalHarmonicsFromPanorama argument 2 width required
+haylen.math function m.sphericalHarmonicsFromPanorama argument 3 height
+haylen.math function m.sphericalHarmonicsFromPanorama argument 3 height required
+haylen.math function m.spline2d
+haylen.math function m.spline2d argument 1 points
+haylen.math function m.spline2d argument 1 points required
+haylen.math function m.spline2d argument 2 options
+haylen.math function m.spline2d key closed
+haylen.math function m.spline2d key closed default false
+haylen.math function m.spline2d key closed type boolean
+haylen.math function m.spline2d key kind
+haylen.math function m.spline2d key kind default 'catmullRom'
+haylen.math function m.spline2d key kind type string
+haylen.math function m.spline3d
+haylen.math function m.spline3d argument 1 points
+haylen.math function m.spline3d argument 1 points required
+haylen.math function m.spline3d argument 2 options
+haylen.math function m.spline3d kind 'bSpline'
+haylen.math function m.spline3d kind 'bezier'
+haylen.math function m.spline3d kind 'catmullRom'
+haylen.math function m.spline3d kind 'linear'
+haylen.math function m.spline3d kind 'nurbs'
+haylen.math function m.spline3d kind 'quadraticBezier'
+haylen.math function m.spline3d option alpha
+haylen.math function m.spline3d option alpha default 0.5
+haylen.math function m.spline3d option alpha type number
+haylen.math function m.spline3d option closed
+haylen.math function m.spline3d option closed default false
+haylen.math function m.spline3d option closed type boolean
+haylen.math function m.spline3d option degree
+haylen.math function m.spline3d option degree default 3
+haylen.math function m.spline3d option degree type integer
+haylen.math function m.spline3d option kind
+haylen.math function m.spline3d option kind default 'catmullRom'
+haylen.math function m.spline3d option kind type string
+haylen.math function m.spline3d option knots
+haylen.math function m.spline3d option knots type list of numbers
+haylen.math function m.spline3d option tension
+haylen.math function m.spline3d option tension default 0
+haylen.math function m.spline3d option tension type number
+haylen.math function m.spline3d option weights
+haylen.math function m.spline3d option weights default 1
+haylen.math function m.spline3d option weights type list of numbers
+haylen.math function m.torusKnot
+haylen.math function m.torusKnot argument 1 options
+haylen.math function m.torusKnot option p
+haylen.math function m.torusKnot option p default 2
+haylen.math function m.torusKnot option p type integer
+haylen.math function m.torusKnot option q
+haylen.math function m.torusKnot option q default 3
+haylen.math function m.torusKnot option q type integer
+haylen.math function m.torusKnot option radius
+haylen.math function m.torusKnot option radius default 1
+haylen.math function m.torusKnot option radius type number
+haylen.math function m.torusKnot option tubeRadius
+haylen.math function m.torusKnot option tubeRadius default 0.4
+haylen.math function m.torusKnot option tubeRadius type number
+haylen.math function m.transform2d
+haylen.math function m.transform2d argument 1 position
+haylen.math function m.transform2d argument 1 position required
+haylen.math function m.transform2d argument 2 rotation
+haylen.math function m.transform2d argument 2 rotation required
+haylen.math function m.transform2d argument 3 scale
+haylen.math function m.transform2d argument 3 scale required
+haylen.math function m.transform2d argument 4 skew
+haylen.math function m.transform2d argument 4 skew required
+haylen.math function m.transform2dFromRotation
+haylen.math function m.transform2dFromRotation argument 1 radians
+haylen.math function m.transform2dFromRotation argument 1 radians required
+haylen.math function m.transform2dFromScale
+haylen.math function m.transform2dFromScale argument 1 scale
+haylen.math function m.transform2dFromScale argument 1 scale required
+haylen.math function m.transform2dFromTranslation
+haylen.math function m.transform2dFromTranslation argument 1 offset
+haylen.math function m.transform2dFromTranslation argument 1 offset required
+haylen.math function m.transform3d
+haylen.math function m.transform3d argument 1 position
+haylen.math function m.transform3d argument 1 position required
+haylen.math function m.transform3d argument 1 value
+haylen.math function m.transform3d argument 1 value required
+haylen.math function m.transform3d argument 2 rotation
+haylen.math function m.transform3d argument 2 rotation required
+haylen.math function m.transform3d argument 3 scale
+haylen.math function m.transform3d argument 3 scale required
+haylen.math function m.transparent
+haylen.math function m.triangle3d
+haylen.math function m.triangle3d argument 1 a
+haylen.math function m.triangle3d argument 1 a required
+haylen.math function m.triangle3d argument 2 b
+haylen.math function m.triangle3d argument 2 b required
+haylen.math function m.triangle3d argument 3 c
+haylen.math function m.triangle3d argument 3 c required
+haylen.math function m.triangulate
+haylen.math function m.triangulate argument 1 polygon
+haylen.math function m.triangulate argument 1 polygon required
+haylen.math function m.up
+haylen.math function m.vec2
+haylen.math function m.vec2 argument 1 value
+haylen.math function m.vec2 argument 1 value required
+haylen.math function m.vec2 argument 1 x
+haylen.math function m.vec2 argument 1 x required
+haylen.math function m.vec2 argument 2 y
+haylen.math function m.vec2 argument 2 y required
+haylen.math function m.vec3
+haylen.math function m.vec3 argument 1 value
+haylen.math function m.vec3 argument 1 value required
+haylen.math function m.vec3 argument 1 x
+haylen.math function m.vec3 argument 1 x required
+haylen.math function m.vec3 argument 2 y
+haylen.math function m.vec3 argument 2 y required
+haylen.math function m.vec3 argument 3 z
+haylen.math function m.vec3 argument 3 z required
+haylen.math function m.vec4
+haylen.math function m.vec4 argument 1 value
+haylen.math function m.vec4 argument 1 value required
+haylen.math function m.vec4 argument 1 x
+haylen.math function m.vec4 argument 1 x required
+haylen.math function m.vec4 argument 1 xyz
+haylen.math function m.vec4 argument 1 xyz required
+haylen.math function m.vec4 argument 2 w
+haylen.math function m.vec4 argument 2 w required
+haylen.math function m.vec4 argument 2 y
+haylen.math function m.vec4 argument 2 y required
+haylen.math function m.vec4 argument 3 z
+haylen.math function m.vec4 argument 3 z required
+haylen.math function m.vec4 argument 4 w
+haylen.math function m.vec4 argument 4 w required
+haylen.math function m.waveSpectrum3d
+haylen.math function m.waveSpectrum3d argument 1 options
+haylen.math function m.waveSpectrum3d key choppiness
+haylen.math function m.waveSpectrum3d key choppiness default 1
+haylen.math function m.waveSpectrum3d key choppiness type number
+haylen.math function m.waveSpectrum3d key direction
+haylen.math function m.waveSpectrum3d key direction default {1, 0}
+haylen.math function m.waveSpectrum3d key direction type Vec2
+haylen.math function m.waveSpectrum3d key fetch
+haylen.math function m.waveSpectrum3d key fetch default 100000
+haylen.math function m.waveSpectrum3d key fetch type number
+haylen.math function m.waveSpectrum3d key height
+haylen.math function m.waveSpectrum3d key height type number
+haylen.math function m.waveSpectrum3d key seed
+haylen.math function m.waveSpectrum3d key seed default 1
+haylen.math function m.waveSpectrum3d key seed type integer
+haylen.math function m.waveSpectrum3d key spread
+haylen.math function m.waveSpectrum3d key spread default 0.2
+haylen.math function m.waveSpectrum3d key spread type number
+haylen.math function m.waveSpectrum3d key windSpeed
+haylen.math function m.waveSpectrum3d key windSpeed default 8
+haylen.math function m.waveSpectrum3d key windSpeed type number
+haylen.math function m.white
+haylen.math function m.wrapAngle
+haylen.math function m.wrapAngle argument 1 radians
+haylen.math function m.wrapAngle argument 1 radians required
+haylen.math function mat3:approximately
+haylen.math function mat3:approximately argument 1 other
+haylen.math function mat3:approximately argument 1 other required
+haylen.math function mat3:approximately argument 2 epsilon
+haylen.math function mat3:approximately argument 2 epsilon required
+haylen.math function mat3:column
+haylen.math function mat3:column argument 1 index
+haylen.math function mat3:column argument 1 index required
+haylen.math function mat3:determinant
+haylen.math function mat3:get
+haylen.math function mat3:get argument 1 row
+haylen.math function mat3:get argument 1 row required
+haylen.math function mat3:get argument 2 column
+haylen.math function mat3:get argument 2 column required
+haylen.math function mat3:inverse
+haylen.math function mat3:isInvertible
+haylen.math function mat3:rotation
+haylen.math function mat3:row
+haylen.math function mat3:row argument 1 index
+haylen.math function mat3:row argument 1 index required
+haylen.math function mat3:transposed
+haylen.math function mat3:unpack
+haylen.math function mat4:affineInverse
+haylen.math function mat4:apply
+haylen.math function mat4:apply argument 1 point
+haylen.math function mat4:apply argument 1 point required
+haylen.math function mat4:applyVector
+haylen.math function mat4:applyVector argument 1 vector
+haylen.math function mat4:applyVector argument 1 vector required
+haylen.math function mat4:approximately
+haylen.math function mat4:approximately argument 1 other
+haylen.math function mat4:approximately argument 1 other required
+haylen.math function mat4:approximately argument 2 epsilon
+haylen.math function mat4:approximately argument 2 epsilon required
+haylen.math function mat4:column
+haylen.math function mat4:column argument 1 index
+haylen.math function mat4:column argument 1 index required
+haylen.math function mat4:decompose
+haylen.math function mat4:determinant
+haylen.math function mat4:get
+haylen.math function mat4:get argument 1 row
+haylen.math function mat4:get argument 1 row required
+haylen.math function mat4:get argument 2 column
+haylen.math function mat4:get argument 2 column required
+haylen.math function mat4:inverse
+haylen.math function mat4:isAffine
+haylen.math function mat4:isInvertible
+haylen.math function mat4:linear
+haylen.math function mat4:normalMatrix
+haylen.math function mat4:obliqueNearPlane
+haylen.math function mat4:obliqueNearPlane argument 1 plane
+haylen.math function mat4:obliqueNearPlane argument 1 plane required
+haylen.math function mat4:obliqueNearPlane argument 2 options
+haylen.math function mat4:row
+haylen.math function mat4:row argument 1 index
+haylen.math function mat4:row argument 1 index required
+haylen.math function mat4:translation
+haylen.math function mat4:transposed
+haylen.math function mat4:unpack
+haylen.math function median:reset
+haylen.math function median:update
+haylen.math function median:update argument 1 ...
+haylen.math function median:update argument 1 ... required
+haylen.math function noise:cellular
+haylen.math function noise:cellular argument 1 x
+haylen.math function noise:cellular argument 1 x required
+haylen.math function noise:cellular argument 2 y
+haylen.math function noise:cellular argument 2 y required
+haylen.math function noise:cellular argument 3 z
+haylen.math function noise:cellular argument 3 z required
+haylen.math function noise:cellular argument 4 w
+haylen.math function noise:cellular argument 4 w required
+haylen.math function noise:fractal
+haylen.math function noise:fractal argument 1 x
+haylen.math function noise:fractal argument 1 x required
+haylen.math function noise:fractal argument 2 y
+haylen.math function noise:fractal argument 2 y required
+haylen.math function noise:fractal argument 3 options
+haylen.math function noise:fractal argument 3 z
+haylen.math function noise:fractal argument 3 z required
+haylen.math function noise:fractal argument 4 w
+haylen.math function noise:fractal argument 4 w required
+haylen.math function noise:fractal argument 5 options
+haylen.math function noise:fractal option basis
+haylen.math function noise:fractal option basis default 'simplex'
+haylen.math function noise:fractal option basis type string
+haylen.math function noise:fractal option fractal
+haylen.math function noise:fractal option fractal default 'fbm'
+haylen.math function noise:fractal option fractal type string
+haylen.math function noise:fractal option gain
+haylen.math function noise:fractal option gain default 0.5
+haylen.math function noise:fractal option gain type number
+haylen.math function noise:fractal option lacunarity
+haylen.math function noise:fractal option lacunarity default 2
+haylen.math function noise:fractal option lacunarity type number
+haylen.math function noise:fractal option octaves
+haylen.math function noise:fractal option octaves default 4
+haylen.math function noise:fractal option octaves type integer
+haylen.math function noise:fractal option pingPongStrength
+haylen.math function noise:fractal option pingPongStrength default 2
+haylen.math function noise:fractal option pingPongStrength type number
+haylen.math function noise:perlin
+haylen.math function noise:perlin argument 1 x
+haylen.math function noise:perlin argument 1 x required
+haylen.math function noise:perlin argument 2 y
+haylen.math function noise:perlin argument 2 y required
+haylen.math function noise:perlin argument 3 z
+haylen.math function noise:perlin argument 3 z required
+haylen.math function noise:perlin argument 4 w
+haylen.math function noise:perlin argument 4 w required
+haylen.math function noise:sampleGrid
+haylen.math function noise:sampleGrid argument 1 options
+haylen.math function noise:sampleGrid option columns
+haylen.math function noise:sampleGrid option columns type integer from 1 to 16384
+haylen.math function noise:sampleGrid option gain
+haylen.math function noise:sampleGrid option gain default 0.5
+haylen.math function noise:sampleGrid option gain default 2
+haylen.math function noise:sampleGrid option gain type number
+haylen.math function noise:sampleGrid option into
+haylen.math function noise:sampleGrid option into type FloatBuffer
+haylen.math function noise:sampleGrid option kind
+haylen.math function noise:sampleGrid option kind default 'fractal'
+haylen.math function noise:sampleGrid option kind type string
+haylen.math function noise:sampleGrid option lacunarity
+haylen.math function noise:sampleGrid option lacunarity default 0.5
+haylen.math function noise:sampleGrid option lacunarity default 2
+haylen.math function noise:sampleGrid option lacunarity type number
+haylen.math function noise:sampleGrid option octaves
+haylen.math function noise:sampleGrid option octaves default 4
+haylen.math function noise:sampleGrid option octaves type integer from 1 to 16
+haylen.math function noise:sampleGrid option rows
+haylen.math function noise:sampleGrid option rows type integer from 1 to 16384
+haylen.math function noise:sampleGrid option step
+haylen.math function noise:sampleGrid option step default 1
+haylen.math function noise:sampleGrid option step type Vec2
+haylen.math function noise:sampleGrid option step type number
+haylen.math function noise:sampleGrid option x
+haylen.math function noise:sampleGrid option x default 0
+haylen.math function noise:sampleGrid option x type number
+haylen.math function noise:sampleGrid option y
+haylen.math function noise:sampleGrid option y default 0
+haylen.math function noise:sampleGrid option y type number
+haylen.math function noise:sampleGridAsync
+haylen.math function noise:sampleGridAsync argument 1 options
+haylen.math function noise:sampleGridAsync option cancel
+haylen.math function noise:sampleGridAsync option cancel type Cancellation
+haylen.math function noise:sampleGridAsync option owner
+haylen.math function noise:sampleGridAsync option owner type table
+haylen.math function noise:sampleGridAsync option owner type userdata
+haylen.math function noise:simplex
+haylen.math function noise:simplex argument 1 x
+haylen.math function noise:simplex argument 1 x required
+haylen.math function noise:simplex argument 2 y
+haylen.math function noise:simplex argument 2 y required
+haylen.math function noise:simplex argument 3 z
+haylen.math function noise:simplex argument 3 z required
+haylen.math function noise:simplex argument 4 w
+haylen.math function noise:simplex argument 4 w required
+haylen.math function noise:value
+haylen.math function noise:value argument 1 x
+haylen.math function noise:value argument 1 x required
+haylen.math function noise:value argument 2 y
+haylen.math function noise:value argument 2 y required
+haylen.math function noise:value argument 3 z
+haylen.math function noise:value argument 3 z required
+haylen.math function noise:value argument 4 w
+haylen.math function noise:value argument 4 w required
+haylen.math function noise:warp
+haylen.math function noise:warp argument 1 x
+haylen.math function noise:warp argument 1 x required
+haylen.math function noise:warp argument 2 y
+haylen.math function noise:warp argument 2 y required
+haylen.math function noise:warp argument 3 amplitude
+haylen.math function noise:warp argument 3 amplitude required
+haylen.math function noise:warp argument 3 z
+haylen.math function noise:warp argument 3 z required
+haylen.math function noise:warp argument 4 amplitude
+haylen.math function noise:warp argument 4 amplitude required
+haylen.math function noise:warp argument 4 frequency
+haylen.math function noise:warp argument 4 frequency required
+haylen.math function noise:warp argument 5 frequency
+haylen.math function noise:warp argument 5 frequency required
+haylen.math function noise:warp argument 5 octaves
+haylen.math function noise:warp argument 5 octaves required
+haylen.math function noise:warp argument 6 octaves
+haylen.math function noise:warp argument 6 octaves required
+haylen.math function obb:axes
+haylen.math function obb:bounds
+haylen.math function obb:closestPoint
+haylen.math function obb:closestPoint argument 1 point
+haylen.math function obb:closestPoint argument 1 point required
+haylen.math function obb:contains
+haylen.math function obb:contains argument 1 point
+haylen.math function obb:contains argument 1 point required
+haylen.math function obb:intersects
+haylen.math function obb:intersects argument 1 other
+haylen.math function obb:intersects argument 1 other required
+haylen.math function path:closestPoint
+haylen.math function path:closestPoint argument 1 point
+haylen.math function path:closestPoint argument 1 point required
+haylen.math function path:frames
+haylen.math function path:frames argument 1 count
+haylen.math function path:frames argument 1 count required
+haylen.math function path:frames argument 2 options
+haylen.math function path:point
+haylen.math function path:point argument 1 t
+haylen.math function path:point argument 1 t required
+haylen.math function path:pointAtDistance
+haylen.math function path:pointAtDistance argument 1 distance
+haylen.math function path:pointAtDistance argument 1 distance required
+haylen.math function path:sampleByDistance
+haylen.math function path:sampleByDistance argument 1 spacing
+haylen.math function path:sampleByDistance argument 1 spacing required
+haylen.math function path:sampleEvenly
+haylen.math function path:sampleEvenly argument 1 count
+haylen.math function path:sampleEvenly argument 1 count required
+haylen.math function path:tangent
+haylen.math function path:tangent argument 1 t
+haylen.math function path:tangent argument 1 t required
+haylen.math function path:tangentAtDistance
+haylen.math function path:tangentAtDistance argument 1 distance
+haylen.math function path:tangentAtDistance argument 1 distance required
+haylen.math function plane:closestPoint
+haylen.math function plane:closestPoint argument 1 point
+haylen.math function plane:closestPoint argument 1 point required
+haylen.math function plane:coefficients
+haylen.math function plane:signedDistance
+haylen.math function plane:signedDistance argument 1 point
+haylen.math function plane:signedDistance argument 1 point required
+haylen.math function quat:angle
+haylen.math function quat:angleTo
+haylen.math function quat:angleTo argument 1 other
+haylen.math function quat:angleTo argument 1 other required
+haylen.math function quat:approximately
+haylen.math function quat:approximately argument 1 other
+haylen.math function quat:approximately argument 1 other required
+haylen.math function quat:approximately argument 2 epsilon
+haylen.math function quat:approximately argument 2 epsilon required
+haylen.math function quat:axis
+haylen.math function quat:dot
+haylen.math function quat:dot argument 1 other
+haylen.math function quat:dot argument 1 other required
+haylen.math function quat:inverse
+haylen.math function quat:length
+haylen.math function quat:matrix
+haylen.math function quat:nlerp
+haylen.math function quat:nlerp argument 1 to
+haylen.math function quat:nlerp argument 1 to required
+haylen.math function quat:nlerp argument 2 t
+haylen.math function quat:nlerp argument 2 t required
+haylen.math function quat:normalized
+haylen.math function quat:rotate
+haylen.math function quat:rotate argument 1 vector
+haylen.math function quat:rotate argument 1 vector required
+haylen.math function quat:slerp
+haylen.math function quat:slerp argument 1 to
+haylen.math function quat:slerp argument 1 to required
+haylen.math function quat:slerp argument 2 t
+haylen.math function quat:slerp argument 2 t required
+haylen.math function quat:swingTwist
+haylen.math function quat:swingTwist argument 1 axis
+haylen.math function quat:swingTwist argument 1 axis required
+haylen.math function quat:toEuler
+haylen.math function quat:toEuler argument 1 order
+haylen.math function quat:toEuler argument 1 order required
+haylen.math function quat:twistAngle
+haylen.math function quat:twistAngle argument 1 axis
+haylen.math function quat:twistAngle argument 1 axis required
+haylen.math function quat:unpack
+haylen.math function random:chance
+haylen.math function random:chance argument 1 probability
+haylen.math function random:chance argument 1 probability required
+haylen.math function random:inBox
+haylen.math function random:inBox argument 1 box
+haylen.math function random:inBox argument 1 box required
+haylen.math function random:inCone
+haylen.math function random:inCone argument 1 axis
+haylen.math function random:inCone argument 1 axis required
+haylen.math function random:inCone argument 2 angle
+haylen.math function random:inCone argument 2 angle required
+haylen.math function random:inSphere
+haylen.math function random:inSphere argument 1 radius
+haylen.math function random:inSphere argument 1 radius required
+haylen.math function random:integer
+haylen.math function random:integer argument 1 minimum
+haylen.math function random:integer argument 1 minimum required
+haylen.math function random:integer argument 2 maximum
+haylen.math function random:integer argument 2 maximum required
+haylen.math function random:nextFloat
+haylen.math function random:onSphere
+haylen.math function random:onSphere argument 1 radius
+haylen.math function random:onSphere argument 1 radius required
+haylen.math function random:range
+haylen.math function random:range argument 1 minimum
+haylen.math function random:range argument 1 minimum required
+haylen.math function random:range argument 2 maximum
+haylen.math function random:range argument 2 maximum required
+haylen.math function random:reseed
+haylen.math function random:reseed argument 1 seed
+haylen.math function random:reseed argument 1 seed required
+haylen.math function random:restore
+haylen.math function random:restore argument 1 saved
+haylen.math function random:restore argument 1 saved required
+haylen.math function random:save
+haylen.math function random:shuffle
+haylen.math function random:shuffle argument 1 list
+haylen.math function random:shuffle argument 1 list required
+haylen.math function random:weightedIndex
+haylen.math function random:weightedIndex argument 1 weights
+haylen.math function random:weightedIndex argument 1 weights required
+haylen.math function ray2d:at
+haylen.math function ray2d:at argument 1 distance
+haylen.math function ray2d:at argument 1 distance required
+haylen.math function ray2d:bounce
+haylen.math function ray2d:bounce argument 1 segments
+haylen.math function ray2d:bounce argument 1 segments required
+haylen.math function ray2d:bounce argument 2 bounces
+haylen.math function ray2d:bounce argument 2 bounces required
+haylen.math function ray2d:cast
+haylen.math function ray2d:cast argument 1 shape
+haylen.math function ray2d:cast argument 1 shape required
+haylen.math function ray2d:castChain
+haylen.math function ray2d:castChain argument 1 points
+haylen.math function ray2d:castChain argument 1 points required
+haylen.math function ray2d:castChain argument 2 options
+haylen.math function ray2d:castFan
+haylen.math function ray2d:castFan argument 1 segments
+haylen.math function ray2d:castFan argument 1 segments required
+haylen.math function ray2d:castFan argument 2 spread
+haylen.math function ray2d:castFan argument 2 spread required
+haylen.math function ray2d:castFan argument 3 count
+haylen.math function ray2d:castFan argument 3 count required
+haylen.math function ray2d:castPolygon
+haylen.math function ray2d:castPolygon argument 1 points
+haylen.math function ray2d:castPolygon argument 1 points required
+haylen.math function ray2d:castSegments
+haylen.math function ray2d:castSegments argument 1 segments
+haylen.math function ray2d:castSegments argument 1 segments required
+haylen.math function ray2d:castSegmentsAll
+haylen.math function ray2d:castSegmentsAll argument 1 segments
+haylen.math function ray2d:castSegmentsAll argument 1 segments required
+haylen.math function ray2d:castSegmentsAll argument 2 options
+haylen.math function ray2d:endPoint
+haylen.math function ray2d:fractionAt
+haylen.math function ray2d:fractionAt argument 1 distance
+haylen.math function ray2d:fractionAt argument 1 distance required
+haylen.math function ray:at
+haylen.math function ray:at argument 1 distance
+haylen.math function ray:at argument 1 distance required
+haylen.math function ray:cast
+haylen.math function ray:cast argument 1 shape
+haylen.math function ray:cast argument 1 shape required
+haylen.math function ray:endPoint
+haylen.math function ray:fractionAt
+haylen.math function ray:fractionAt argument 1 distance
+haylen.math function ray:fractionAt argument 1 distance required
+haylen.math function rect:area
+haylen.math function rect:bottom
+haylen.math function rect:center
+haylen.math function rect:clamp
+haylen.math function rect:clamp argument 1 point
+haylen.math function rect:clamp argument 1 point required
+haylen.math function rect:contains
+haylen.math function rect:contains argument 1 value
+haylen.math function rect:contains argument 1 value required
+haylen.math function rect:expanded
+haylen.math function rect:expanded argument 1 amount
+haylen.math function rect:expanded argument 1 amount required
+haylen.math function rect:inset
+haylen.math function rect:inset argument 1 insets
+haylen.math function rect:inset argument 1 insets required
+haylen.math function rect:intersection
+haylen.math function rect:intersection argument 1 other
+haylen.math function rect:intersection argument 1 other required
+haylen.math function rect:intersects
+haylen.math function rect:intersects argument 1 other
+haylen.math function rect:intersects argument 1 other required
+haylen.math function rect:isEmpty
+haylen.math function rect:left
+haylen.math function rect:max
+haylen.math function rect:merged
+haylen.math function rect:merged argument 1 other
+haylen.math function rect:merged argument 1 other required
+haylen.math function rect:min
+haylen.math function rect:position
+haylen.math function rect:right
+haylen.math function rect:size
+haylen.math function rect:top
+haylen.math function rect:translated
+haylen.math function rect:translated argument 1 offset
+haylen.math function rect:translated argument 1 offset required
+haylen.math function segment2d:closestPoint
+haylen.math function segment2d:closestPoint argument 1 point
+haylen.math function segment2d:closestPoint argument 1 point required
+haylen.math function segment2d:distance
+haylen.math function segment2d:distance argument 1 point
+haylen.math function segment2d:distance argument 1 point required
+haylen.math function segment2d:intersection
+haylen.math function segment2d:intersection argument 1 other
+haylen.math function segment2d:intersection argument 1 other required
+haylen.math function segment2d:length
+haylen.math function segment:closestPoint
+haylen.math function segment:closestPoint argument 1 point
+haylen.math function segment:closestPoint argument 1 point required
+haylen.math function segment:closestPoints
+haylen.math function segment:closestPoints argument 1 other
+haylen.math function segment:closestPoints argument 1 other required
+haylen.math function segment:distance
+haylen.math function segment:distance argument 1 point
+haylen.math function segment:distance argument 1 point required
+haylen.math function segment:length
+haylen.math function sphere:bounds
+haylen.math function sphere:contains
+haylen.math function sphere:contains argument 1 point
+haylen.math function sphere:contains argument 1 point required
+haylen.math function sphere:intersects
+haylen.math function sphere:intersects argument 1 shape
+haylen.math function sphere:intersects argument 1 shape required
+haylen.math function spherical:vector
+haylen.math function spline:closestPoint
+haylen.math function spline:closestPoint argument 1 point
+haylen.math function spline:closestPoint argument 1 point required
+haylen.math function spline:derivatives
+haylen.math function spline:derivatives argument 1 t
+haylen.math function spline:derivatives argument 1 t required
+haylen.math function spline:distanceAtParameter
+haylen.math function spline:distanceAtParameter argument 1 t
+haylen.math function spline:distanceAtParameter argument 1 t required
+haylen.math function spline:flatten
+haylen.math function spline:flatten argument 1 tolerance
+haylen.math function spline:flatten argument 1 tolerance required
+haylen.math function spline:frames
+haylen.math function spline:frames argument 1 count
+haylen.math function spline:frames argument 1 count required
+haylen.math function spline:frames argument 2 options
+haylen.math function spline:frames option up
+haylen.math function spline:frames option up default m.up()
+haylen.math function spline:frames option up type Vec3
+haylen.math function spline:parameterAtDistance
+haylen.math function spline:parameterAtDistance argument 1 distance
+haylen.math function spline:parameterAtDistance argument 1 distance required
+haylen.math function spline:point
+haylen.math function spline:point argument 1 t
+haylen.math function spline:point argument 1 t required
+haylen.math function spline:pointAtDistance
+haylen.math function spline:pointAtDistance argument 1 distance
+haylen.math function spline:pointAtDistance argument 1 distance required
+haylen.math function spline:sample
+haylen.math function spline:sample argument 1 count
+haylen.math function spline:sample argument 1 count required
+haylen.math function spline:sampleByDistance
+haylen.math function spline:sampleByDistance argument 1 spacing
+haylen.math function spline:sampleByDistance argument 1 spacing required
+haylen.math function spline:sampleEvenly
+haylen.math function spline:sampleEvenly argument 1 count
+haylen.math function spline:sampleEvenly argument 1 count required
+haylen.math function spline:shiftOrigin
+haylen.math function spline:shiftOrigin argument 1 offset
+haylen.math function spline:shiftOrigin argument 1 offset required
+haylen.math function spline:tangent
+haylen.math function spline:tangent argument 1 t
+haylen.math function spline:tangent argument 1 t required
+haylen.math function spline:tangentAtDistance
+haylen.math function spline:tangentAtDistance argument 1 distance
+haylen.math function spline:tangentAtDistance argument 1 distance required
+haylen.math function spring:update
+haylen.math function spring:update argument 1 target
+haylen.math function spring:update argument 1 target required
+haylen.math function spring:update argument 2 dt
+haylen.math function spring:update argument 2 dt required
+haylen.math function surface:derivatives
+haylen.math function surface:derivatives argument 1 u
+haylen.math function surface:derivatives argument 1 u required
+haylen.math function surface:derivatives argument 2 v
+haylen.math function surface:derivatives argument 2 v required
+haylen.math function surface:normal
+haylen.math function surface:normal argument 1 u
+haylen.math function surface:normal argument 1 u required
+haylen.math function surface:normal argument 2 v
+haylen.math function surface:normal argument 2 v required
+haylen.math function surface:point
+haylen.math function surface:point argument 1 u
+haylen.math function surface:point argument 1 u required
+haylen.math function surface:point argument 2 v
+haylen.math function surface:point argument 2 v required
+haylen.math function transform:apply
+haylen.math function transform:apply argument 1 point
+haylen.math function transform:apply argument 1 point required
+haylen.math function transform:applyInverse
+haylen.math function transform:applyInverse argument 1 point
+haylen.math function transform:applyInverse argument 1 point required
+haylen.math function transform:applyInverseRotation
+haylen.math function transform:applyInverseRotation argument 1 rotation
+haylen.math function transform:applyInverseRotation argument 1 rotation required
+haylen.math function transform:applyInverseVector
+haylen.math function transform:applyInverseVector argument 1 vector
+haylen.math function transform:applyInverseVector argument 1 vector required
+haylen.math function transform:applyNormal
+haylen.math function transform:applyNormal argument 1 normal
+haylen.math function transform:applyNormal argument 1 normal required
+haylen.math function transform:applyVector
+haylen.math function transform:applyVector argument 1 vector
+haylen.math function transform:applyVector argument 1 vector required
+haylen.math function transform:approximately
+haylen.math function transform:approximately argument 1 other
+haylen.math function transform:approximately argument 1 other required
+haylen.math function transform:approximately argument 2 epsilon
+haylen.math function transform:approximately argument 2 epsilon required
+haylen.math function transform:determinant
+haylen.math function transform:foldMirrors
+haylen.math function transform:inverse
+haylen.math function transform:isInvertible
+haylen.math function transform:lerp
+haylen.math function transform:lerp argument 1 to
+haylen.math function transform:lerp argument 1 to required
+haylen.math function transform:lerp argument 2 t
+haylen.math function transform:lerp argument 2 t required
+haylen.math function transform:matrix
+haylen.math function transform:translation
+haylen.math function triangle:area
+haylen.math function triangle:barycentric
+haylen.math function triangle:barycentric argument 1 point
+haylen.math function triangle:barycentric argument 1 point required
+haylen.math function triangle:closestPoint
+haylen.math function triangle:closestPoint argument 1 point
+haylen.math function triangle:closestPoint argument 1 point required
+haylen.math function triangle:normal
+haylen.math function vec3:approximately
+haylen.math function vec3:approximately argument 1 other
+haylen.math function vec3:approximately argument 1 other required
+haylen.math function vec3:approximately argument 2 epsilon
+haylen.math function vec3:approximately argument 2 epsilon required
+haylen.math function vec3:cross
+haylen.math function vec3:cross argument 1 other
+haylen.math function vec3:cross argument 1 other required
+haylen.math function vec3:distance
+haylen.math function vec3:distance argument 1 other
+haylen.math function vec3:distance argument 1 other required
+haylen.math function vec3:distanceSquared
+haylen.math function vec3:distanceSquared argument 1 other
+haylen.math function vec3:distanceSquared argument 1 other required
+haylen.math function vec3:dot
+haylen.math function vec3:dot argument 1 other
+haylen.math function vec3:dot argument 1 other required
+haylen.math function vec3:isFinite
+haylen.math function vec3:isZero
+haylen.math function vec3:length
+haylen.math function vec3:lengthSquared
+haylen.math function vec3:lerp
+haylen.math function vec3:lerp argument 1 to
+haylen.math function vec3:lerp argument 1 to required
+haylen.math function vec3:lerp argument 2 t
+haylen.math function vec3:lerp argument 2 t required
+haylen.math function vec3:max
+haylen.math function vec3:max argument 1 other
+haylen.math function vec3:max argument 1 other required
+haylen.math function vec3:min
+haylen.math function vec3:min argument 1 other
+haylen.math function vec3:min argument 1 other required
+haylen.math function vec3:normalized
+haylen.math function vec3:project
+haylen.math function vec3:project argument 1 onto
+haylen.math function vec3:project argument 1 onto required
+haylen.math function vec3:projectOnPlane
+haylen.math function vec3:projectOnPlane argument 1 normal
+haylen.math function vec3:projectOnPlane argument 1 normal required
+haylen.math function vec3:reflect
+haylen.math function vec3:reflect argument 1 normal
+haylen.math function vec3:reflect argument 1 normal required
+haylen.math function vec3:refract
+haylen.math function vec3:refract argument 1 normal
+haylen.math function vec3:refract argument 1 normal required
+haylen.math function vec3:refract argument 2 ratio
+haylen.math function vec3:refract argument 2 ratio required
+haylen.math function vec3:unpack
+haylen.math function vec4:approximately
+haylen.math function vec4:approximately argument 1 other
+haylen.math function vec4:approximately argument 1 other required
+haylen.math function vec4:approximately argument 2 epsilon
+haylen.math function vec4:approximately argument 2 epsilon required
+haylen.math function vec4:distance
+haylen.math function vec4:distance argument 1 other
+haylen.math function vec4:distance argument 1 other required
+haylen.math function vec4:distanceSquared
+haylen.math function vec4:distanceSquared argument 1 other
+haylen.math function vec4:distanceSquared argument 1 other required
+haylen.math function vec4:dot
+haylen.math function vec4:dot argument 1 other
+haylen.math function vec4:dot argument 1 other required
+haylen.math function vec4:isFinite
+haylen.math function vec4:isZero
+haylen.math function vec4:length
+haylen.math function vec4:lengthSquared
+haylen.math function vec4:lerp
+haylen.math function vec4:lerp argument 1 to
+haylen.math function vec4:lerp argument 1 to required
+haylen.math function vec4:lerp argument 2 t
+haylen.math function vec4:lerp argument 2 t required
+haylen.math function vec4:max
+haylen.math function vec4:max argument 1 other
+haylen.math function vec4:max argument 1 other required
+haylen.math function vec4:min
+haylen.math function vec4:min argument 1 other
+haylen.math function vec4:min argument 1 other required
+haylen.math function vec4:normalized
+haylen.math function vec4:unpack
+haylen.math function vec4:xyz
+haylen.math function vec:angle
+haylen.math function vec:clampedLength
+haylen.math function vec:clampedLength argument 1 maximum
+haylen.math function vec:clampedLength argument 1 maximum required
+haylen.math function vec:cross
+haylen.math function vec:cross argument 1 other
+haylen.math function vec:cross argument 1 other required
+haylen.math function vec:distance
+haylen.math function vec:distance argument 1 other
+haylen.math function vec:distance argument 1 other required
+haylen.math function vec:distanceSquared
+haylen.math function vec:distanceSquared argument 1 other
+haylen.math function vec:distanceSquared argument 1 other required
+haylen.math function vec:dot
+haylen.math function vec:dot argument 1 other
+haylen.math function vec:dot argument 1 other required
+haylen.math function vec:floor
+haylen.math function vec:isFinite
+haylen.math function vec:isZero
+haylen.math function vec:length
+haylen.math function vec:lengthSquared
+haylen.math function vec:lerp
+haylen.math function vec:lerp argument 1 to
+haylen.math function vec:lerp argument 1 to required
+haylen.math function vec:lerp argument 2 t
+haylen.math function vec:lerp argument 2 t required
+haylen.math function vec:max
+haylen.math function vec:max argument 1 other
+haylen.math function vec:max argument 1 other required
+haylen.math function vec:min
+haylen.math function vec:min argument 1 other
+haylen.math function vec:min argument 1 other required
+haylen.math function vec:normalized
+haylen.math function vec:perpendicular
+haylen.math function vec:rotated
+haylen.math function vec:rotated argument 1 radians
+haylen.math function vec:rotated argument 1 radians required
+haylen.math function vec:round
+haylen.math function vec:unpack
+haylen.math function volume:point
+haylen.math function volume:point argument 1 u
+haylen.math function volume:point argument 1 u required
+haylen.math function volume:point argument 2 v
+haylen.math function volume:point argument 2 v required
+haylen.math function volume:point argument 3 w
+haylen.math function volume:point argument 3 w required
+haylen.math function waves:displacement
+haylen.math function waves:displacement argument 1 point
+haylen.math function waves:displacement argument 1 point required
+haylen.math function waves:displacement argument 2 time
+haylen.math function waves:displacement argument 2 time required
+haylen.math function waves:sample
+haylen.math function waves:sample argument 1 point
+haylen.math function waves:sample argument 1 point required
+haylen.math function waves:sample argument 2 time
+haylen.math function waves:sample argument 2 time required
+haylen.math function waves:sampleGrid
+haylen.math function waves:sampleGrid argument 1 options
+haylen.math function waves:sampleGrid key columns
+haylen.math function waves:sampleGrid key columns type integer from 2 to 4096
+haylen.math function waves:sampleGrid key normals
+haylen.math function waves:sampleGrid key normals type FloatBuffer
+haylen.math function waves:sampleGrid key positions
+haylen.math function waves:sampleGrid key positions type FloatBuffer
+haylen.math function waves:sampleGrid key rows
+haylen.math function waves:sampleGrid key rows type integer from 2 to 4096
+haylen.math function waves:sampleGrid key step
+haylen.math function waves:sampleGrid key step default 1
+haylen.math function waves:sampleGrid key step type Vec2
+haylen.math function waves:sampleGrid key step type number
+haylen.math function waves:sampleGrid key time
+haylen.math function waves:sampleGrid key time default 0
+haylen.math function waves:sampleGrid key time type number
+haylen.math function waves:sampleGrid key x
+haylen.math function waves:sampleGrid key x default 0
+haylen.math function waves:sampleGrid key x type number
+haylen.math function waves:sampleGrid key z
+haylen.math function waves:sampleGrid key z default 0
+haylen.math function waves:sampleGrid key z type number
+haylen.math module
+haylen.math module field peakNits
+haylen.math module field peakNits type number
+haylen.math module field referenceWhite
+haylen.math module field referenceWhite type number

@@ -1,0 +1,405 @@
+haylen.tween Options
+haylen.tween Options option angles
+haylen.tween Options option autoRemove
+haylen.tween Options option autoRemove default true
+haylen.tween Options option autoRemove type boolean
+haylen.tween Options option colorSpace
+haylen.tween Options option delay
+haylen.tween Options option delay default 0
+haylen.tween Options option delay type number
+haylen.tween Options option ease
+haylen.tween Options option ease default 'linear'
+haylen.tween Options option ease type curve
+haylen.tween Options option integers
+haylen.tween Options option interpolator
+haylen.tween Options option interpolator type string
+haylen.tween Options option loopMode
+haylen.tween Options option loopMode default 'restart'
+haylen.tween Options option loopMode type string
+haylen.tween Options option motion
+haylen.tween Options option motion type string
+haylen.tween Options option motionParameters
+haylen.tween Options option motionParameters default nil
+haylen.tween Options option motionParameters type any
+haylen.tween Options option onCancel
+haylen.tween Options option onComplete
+haylen.tween Options option onLoop
+haylen.tween Options option onStart
+haylen.tween Options option onStep
+haylen.tween Options option onUpdate
+haylen.tween Options option overwrite
+haylen.tween Options option overwrite default false
+haylen.tween Options option overwrite type boolean
+haylen.tween Options option owner
+haylen.tween Options option owner type table
+haylen.tween Options option owner type userdata
+haylen.tween Options option paused
+haylen.tween Options option paused default false
+haylen.tween Options option paused type boolean
+haylen.tween Options option processMode
+haylen.tween Options option processMode default 'inherit'
+haylen.tween Options option processMode type string
+haylen.tween Options option reducedMotion
+haylen.tween Options option reducedMotion default 'keep'
+haylen.tween Options option reducedMotion type string
+haylen.tween Options option repeatCount
+haylen.tween Options option repeatCount default 0
+haylen.tween Options option repeatCount type integer
+haylen.tween Options option repeatDelay
+haylen.tween Options option repeatDelay default 0
+haylen.tween Options option repeatDelay type number
+haylen.tween Options option speedBased
+haylen.tween Options option speedBased default false
+haylen.tween Options option speedBased type boolean
+haylen.tween Options option tag
+haylen.tween Options option tag default ''
+haylen.tween Options option tag type string
+haylen.tween Options option timeScale
+haylen.tween Options option timeScale default 1
+haylen.tween Options option timeScale type number
+haylen.tween Options option timeSource
+haylen.tween Options option timeSource default 'scaled'
+haylen.tween Options option timeSource type string
+haylen.tween Tween
+haylen.tween Tween property active
+haylen.tween Tween property active access read
+haylen.tween Tween property active type boolean
+haylen.tween Tween property completed
+haylen.tween Tween property completed access read
+haylen.tween Tween property completed type boolean
+haylen.tween Tween property delay
+haylen.tween Tween property delay access read
+haylen.tween Tween property delay type number
+haylen.tween Tween property duration
+haylen.tween Tween property duration access read
+haylen.tween Tween property duration type number
+haylen.tween Tween property paused
+haylen.tween Tween property paused access read
+haylen.tween Tween property paused type boolean
+haylen.tween Tween property playing
+haylen.tween Tween property playing access read
+haylen.tween Tween property playing type boolean
+haylen.tween Tween property progress
+haylen.tween Tween property progress access read and write
+haylen.tween Tween property progress type number
+haylen.tween Tween property reversed
+haylen.tween Tween property reversed access read
+haylen.tween Tween property reversed type boolean
+haylen.tween Tween property tag
+haylen.tween Tween property tag access read
+haylen.tween Tween property tag type string
+haylen.tween Tween property time
+haylen.tween Tween property time access read and write
+haylen.tween Tween property time type number
+haylen.tween Tween property timeScale
+haylen.tween Tween property timeScale access read and write
+haylen.tween Tween property timeScale type number
+haylen.tween Tween property totalDuration
+haylen.tween Tween property totalDuration access read
+haylen.tween Tween property totalDuration type number
+haylen.tween Values
+haylen.tween Values kind Color
+haylen.tween Values kind Quat
+haylen.tween Values kind Vec2
+haylen.tween Values kind Vec3
+haylen.tween Values option angles
+haylen.tween Values option angles type list of field names
+haylen.tween Values option colorSpace
+haylen.tween Values option colorSpace default 'rgb'
+haylen.tween Values option colorSpace type string
+haylen.tween Values option integers
+haylen.tween Values option integers type list of field names
+haylen.tween function handle:cancel
+haylen.tween function handle:complete
+haylen.tween function handle:complete argument 1 options
+haylen.tween function handle:pause
+haylen.tween function handle:play
+haylen.tween function handle:restart
+haylen.tween function handle:resume
+haylen.tween function handle:reverse
+haylen.tween function handle:seek
+haylen.tween function handle:seek argument 1 position
+haylen.tween function handle:seek argument 1 position required
+haylen.tween function handle:waitAsync
+haylen.tween function handle:waitAsync argument 1 options
+haylen.tween function handle:waitAsync option cancel
+haylen.tween function handle:waitAsync option cancel type Cancellation
+haylen.tween function handle:waitAsync option owner
+haylen.tween function handle:waitAsync option owner type table
+haylen.tween function handle:waitAsync option owner type userdata
+haylen.tween function scheduler:advance
+haylen.tween function scheduler:advance argument 1 seconds
+haylen.tween function scheduler:advance argument 1 seconds required
+haylen.tween function scheduler:by
+haylen.tween function scheduler:by argument 1 target
+haylen.tween function scheduler:by argument 1 target required
+haylen.tween function scheduler:by argument 2 seconds
+haylen.tween function scheduler:by argument 2 seconds required
+haylen.tween function scheduler:by argument 3 offsets
+haylen.tween function scheduler:by argument 3 offsets required
+haylen.tween function scheduler:by argument 4 options
+haylen.tween function scheduler:from
+haylen.tween function scheduler:from argument 1 target
+haylen.tween function scheduler:from argument 1 target required
+haylen.tween function scheduler:from argument 2 seconds
+haylen.tween function scheduler:from argument 2 seconds required
+haylen.tween function scheduler:from argument 3 values
+haylen.tween function scheduler:from argument 3 values required
+haylen.tween function scheduler:from argument 4 options
+haylen.tween function scheduler:fromTo
+haylen.tween function scheduler:fromTo argument 1 target
+haylen.tween function scheduler:fromTo argument 1 target required
+haylen.tween function scheduler:fromTo argument 2 seconds
+haylen.tween function scheduler:fromTo argument 2 seconds required
+haylen.tween function scheduler:fromTo argument 3 from
+haylen.tween function scheduler:fromTo argument 3 from required
+haylen.tween function scheduler:fromTo argument 4 to
+haylen.tween function scheduler:fromTo argument 4 to required
+haylen.tween function scheduler:fromTo argument 5 options
+haylen.tween function scheduler:to
+haylen.tween function scheduler:to argument 1 target
+haylen.tween function scheduler:to argument 1 target required
+haylen.tween function scheduler:to argument 2 seconds
+haylen.tween function scheduler:to argument 2 seconds required
+haylen.tween function scheduler:to argument 3 values
+haylen.tween function scheduler:to argument 3 values required
+haylen.tween function scheduler:to argument 4 options
+haylen.tween function timeline:addLabel
+haylen.tween function timeline:addLabel argument 1 name
+haylen.tween function timeline:addLabel argument 1 name required
+haylen.tween function timeline:addLabel argument 2 seconds
+haylen.tween function timeline:addLabel argument 2 seconds required
+haylen.tween function timeline:append
+haylen.tween function timeline:append argument 1 item
+haylen.tween function timeline:append argument 1 item required
+haylen.tween function timeline:insert
+haylen.tween function timeline:insert argument 1 position
+haylen.tween function timeline:insert argument 1 position required
+haylen.tween function timeline:insert argument 2 item
+haylen.tween function timeline:insert argument 2 item required
+haylen.tween function timeline:join
+haylen.tween function timeline:join argument 1 item
+haylen.tween function timeline:join argument 1 item required
+haylen.tween function tween.addEasing
+haylen.tween function tween.addEasing argument 1 name
+haylen.tween function tween.addEasing argument 1 name required
+haylen.tween function tween.addEasing argument 2 curve
+haylen.tween function tween.addEasing argument 2 curve required
+haylen.tween function tween.addEasing argument 3 options
+haylen.tween function tween.addEasing option owner
+haylen.tween function tween.addEasing option owner type table
+haylen.tween function tween.addEasing option owner type userdata
+haylen.tween function tween.addInterpolator
+haylen.tween function tween.addInterpolator argument 1 name
+haylen.tween function tween.addInterpolator argument 1 name required
+haylen.tween function tween.addInterpolator argument 2 interpolate
+haylen.tween function tween.addInterpolator argument 2 interpolate required
+haylen.tween function tween.addInterpolator argument 3 options
+haylen.tween function tween.addInterpolator option owner
+haylen.tween function tween.addInterpolator option owner type table
+haylen.tween function tween.addInterpolator option owner type userdata
+haylen.tween function tween.addMotion
+haylen.tween function tween.addMotion argument 1 name
+haylen.tween function tween.addMotion argument 1 name required
+haylen.tween function tween.addMotion argument 2 functions
+haylen.tween function tween.addMotion argument 2 functions required
+haylen.tween function tween.addMotion argument 3 options
+haylen.tween function tween.addMotion option owner
+haylen.tween function tween.addMotion option owner type table
+haylen.tween function tween.addMotion option owner type userdata
+haylen.tween function tween.bezier
+haylen.tween function tween.bezier argument 1 target
+haylen.tween function tween.bezier argument 1 target required
+haylen.tween function tween.bezier argument 2 seconds
+haylen.tween function tween.bezier argument 2 seconds required
+haylen.tween function tween.bezier argument 3 points
+haylen.tween function tween.bezier argument 3 points required
+haylen.tween function tween.bezier argument 4 options
+haylen.tween function tween.blink
+haylen.tween function tween.blink argument 1 target
+haylen.tween function tween.blink argument 1 target required
+haylen.tween function tween.blink argument 2 seconds
+haylen.tween function tween.blink argument 2 seconds required
+haylen.tween function tween.blink argument 3 count
+haylen.tween function tween.blink argument 3 count required
+haylen.tween function tween.blink argument 4 options
+haylen.tween function tween.blink option hidden
+haylen.tween function tween.blink option hidden default 0
+haylen.tween function tween.blink option hidden type value
+haylen.tween function tween.by
+haylen.tween function tween.by argument 1 target
+haylen.tween function tween.by argument 1 target required
+haylen.tween function tween.by argument 2 seconds
+haylen.tween function tween.by argument 2 seconds required
+haylen.tween function tween.by argument 3 offsets
+haylen.tween function tween.by argument 3 offsets required
+haylen.tween function tween.by argument 4 options
+haylen.tween function tween.cancelAll
+haylen.tween function tween.cancelTag
+haylen.tween function tween.cancelTag argument 1 tag
+haylen.tween function tween.cancelTag argument 1 tag required
+haylen.tween function tween.cancelTarget
+haylen.tween function tween.cancelTarget argument 1 target
+haylen.tween function tween.cancelTarget argument 1 target required
+haylen.tween function tween.completeTag
+haylen.tween function tween.completeTag argument 1 tag
+haylen.tween function tween.completeTag argument 1 tag required
+haylen.tween function tween.completeTag argument 2 options
+haylen.tween function tween.fade
+haylen.tween function tween.fade argument 1 target
+haylen.tween function tween.fade argument 1 target required
+haylen.tween function tween.fade argument 2 seconds
+haylen.tween function tween.fade argument 2 seconds required
+haylen.tween function tween.fade argument 3 alpha
+haylen.tween function tween.fade argument 3 alpha required
+haylen.tween function tween.fade argument 4 options
+haylen.tween function tween.from
+haylen.tween function tween.from argument 1 target
+haylen.tween function tween.from argument 1 target required
+haylen.tween function tween.from argument 2 seconds
+haylen.tween function tween.from argument 2 seconds required
+haylen.tween function tween.from argument 3 values
+haylen.tween function tween.from argument 3 values required
+haylen.tween function tween.from argument 4 options
+haylen.tween function tween.fromTo
+haylen.tween function tween.fromTo argument 1 target
+haylen.tween function tween.fromTo argument 1 target required
+haylen.tween function tween.fromTo argument 2 seconds
+haylen.tween function tween.fromTo argument 2 seconds required
+haylen.tween function tween.fromTo argument 3 from
+haylen.tween function tween.fromTo argument 3 from required
+haylen.tween function tween.fromTo argument 4 to
+haylen.tween function tween.fromTo argument 4 to required
+haylen.tween function tween.fromTo argument 5 options
+haylen.tween function tween.jump
+haylen.tween function tween.jump argument 1 target
+haylen.tween function tween.jump argument 1 target required
+haylen.tween function tween.jump argument 2 seconds
+haylen.tween function tween.jump argument 2 seconds required
+haylen.tween function tween.jump argument 3 position
+haylen.tween function tween.jump argument 3 position required
+haylen.tween function tween.jump argument 4 options
+haylen.tween function tween.jump option jumps
+haylen.tween function tween.jump option jumps default 1
+haylen.tween function tween.jump option jumps type integer
+haylen.tween function tween.jump option power
+haylen.tween function tween.jump option power default 1
+haylen.tween function tween.jump option power default 100
+haylen.tween function tween.jump option power type number
+haylen.tween function tween.move
+haylen.tween function tween.move argument 1 target
+haylen.tween function tween.move argument 1 target required
+haylen.tween function tween.move argument 2 seconds
+haylen.tween function tween.move argument 2 seconds required
+haylen.tween function tween.move argument 3 position
+haylen.tween function tween.move argument 3 position required
+haylen.tween function tween.move argument 4 options
+haylen.tween function tween.newScheduler
+haylen.tween function tween.path
+haylen.tween function tween.path argument 1 target
+haylen.tween function tween.path argument 1 target required
+haylen.tween function tween.path argument 2 seconds
+haylen.tween function tween.path argument 2 seconds required
+haylen.tween function tween.path argument 3 points
+haylen.tween function tween.path argument 3 points required
+haylen.tween function tween.path argument 4 options
+haylen.tween function tween.path option closed
+haylen.tween function tween.path option closed default false
+haylen.tween function tween.path option closed type boolean
+haylen.tween function tween.path option curved
+haylen.tween function tween.path option curved default true
+haylen.tween function tween.path option curved type boolean
+haylen.tween function tween.path option orient
+haylen.tween function tween.path option orient default false
+haylen.tween function tween.path option orient type boolean
+haylen.tween function tween.path option orientField
+haylen.tween function tween.path option orientField default 'rotation'
+haylen.tween function tween.path option orientField type string
+haylen.tween function tween.pauseTag
+haylen.tween function tween.pauseTag argument 1 tag
+haylen.tween function tween.pauseTag argument 1 tag required
+haylen.tween function tween.punch
+haylen.tween function tween.punch argument 1 target
+haylen.tween function tween.punch argument 1 target required
+haylen.tween function tween.punch argument 2 seconds
+haylen.tween function tween.punch argument 2 seconds required
+haylen.tween function tween.punch argument 3 offset
+haylen.tween function tween.punch argument 3 offset required
+haylen.tween function tween.punch argument 4 options
+haylen.tween function tween.punch option elasticity
+haylen.tween function tween.punch option elasticity default 1
+haylen.tween function tween.punch option elasticity type number
+haylen.tween function tween.punch option vibrato
+haylen.tween function tween.punch option vibrato default 10
+haylen.tween function tween.punch option vibrato type integer
+haylen.tween function tween.resumeTag
+haylen.tween function tween.resumeTag argument 1 tag
+haylen.tween function tween.resumeTag argument 1 tag required
+haylen.tween function tween.rotate
+haylen.tween function tween.rotate argument 1 target
+haylen.tween function tween.rotate argument 1 target required
+haylen.tween function tween.rotate argument 2 seconds
+haylen.tween function tween.rotate argument 2 seconds required
+haylen.tween function tween.rotate argument 3 angle
+haylen.tween function tween.rotate argument 3 angle required
+haylen.tween function tween.rotate argument 4 options
+haylen.tween function tween.scale
+haylen.tween function tween.scale argument 1 target
+haylen.tween function tween.scale argument 1 target required
+haylen.tween function tween.scale argument 2 seconds
+haylen.tween function tween.scale argument 2 seconds required
+haylen.tween function tween.scale argument 3 scale
+haylen.tween function tween.scale argument 3 scale required
+haylen.tween function tween.scale argument 4 options
+haylen.tween function tween.setTagTimeScale
+haylen.tween function tween.setTagTimeScale argument 1 tag
+haylen.tween function tween.setTagTimeScale argument 1 tag required
+haylen.tween function tween.setTagTimeScale argument 2 scale
+haylen.tween function tween.setTagTimeScale argument 2 scale required
+haylen.tween function tween.shake
+haylen.tween function tween.shake argument 1 target
+haylen.tween function tween.shake argument 1 target required
+haylen.tween function tween.shake argument 2 seconds
+haylen.tween function tween.shake argument 2 seconds required
+haylen.tween function tween.shake argument 3 strength
+haylen.tween function tween.shake argument 3 strength required
+haylen.tween function tween.shake argument 4 options
+haylen.tween function tween.shake option randomness
+haylen.tween function tween.shake option randomness default math.pi / 2
+haylen.tween function tween.shake option randomness type number
+haylen.tween function tween.shake option seed
+haylen.tween function tween.shake option seed type integer
+haylen.tween function tween.shake option vibrato
+haylen.tween function tween.shake option vibrato default 10
+haylen.tween function tween.shake option vibrato type integer
+haylen.tween function tween.size
+haylen.tween function tween.stagger
+haylen.tween function tween.stagger argument 1 targets
+haylen.tween function tween.stagger argument 1 targets required
+haylen.tween function tween.stagger argument 2 seconds
+haylen.tween function tween.stagger argument 2 seconds required
+haylen.tween function tween.stagger argument 3 make
+haylen.tween function tween.stagger argument 3 make required
+haylen.tween function tween.stagger argument 4 options
+haylen.tween function tween.tagTimeScale
+haylen.tween function tween.tagTimeScale argument 1 tag
+haylen.tween function tween.tagTimeScale argument 1 tag required
+haylen.tween function tween.timeline
+haylen.tween function tween.timeline argument 1 options
+haylen.tween function tween.tint
+haylen.tween function tween.tint argument 1 target
+haylen.tween function tween.tint argument 1 target required
+haylen.tween function tween.tint argument 2 seconds
+haylen.tween function tween.tint argument 2 seconds required
+haylen.tween function tween.tint argument 3 color
+haylen.tween function tween.tint argument 3 color required
+haylen.tween function tween.tint argument 4 options
+haylen.tween function tween.to
+haylen.tween function tween.to argument 1 target
+haylen.tween function tween.to argument 1 target required
+haylen.tween function tween.to argument 2 seconds
+haylen.tween function tween.to argument 2 seconds required
+haylen.tween function tween.to argument 3 values
+haylen.tween function tween.to argument 3 values required
+haylen.tween function tween.to argument 4 options
+haylen.tween module

@@ -1,0 +1,438 @@
+haylen.procedural2d Delaunay2D
+haylen.procedural2d Delaunay2D property halfedges
+haylen.procedural2d Delaunay2D property halfedges access read
+haylen.procedural2d Delaunay2D property halfedges type list of integers
+haylen.procedural2d Delaunay2D property hull
+haylen.procedural2d Delaunay2D property hull access read
+haylen.procedural2d Delaunay2D property hull type list of integers
+haylen.procedural2d Delaunay2D property neighbors
+haylen.procedural2d Delaunay2D property neighbors access read
+haylen.procedural2d Delaunay2D property neighbors type list of lists
+haylen.procedural2d Delaunay2D property points
+haylen.procedural2d Delaunay2D property points access read
+haylen.procedural2d Delaunay2D property points type list of Vec2
+haylen.procedural2d Delaunay2D property triangleCount
+haylen.procedural2d Delaunay2D property triangleCount access read
+haylen.procedural2d Delaunay2D property triangleCount type integer
+haylen.procedural2d Delaunay2D property triangles
+haylen.procedural2d Delaunay2D property triangles access read
+haylen.procedural2d Delaunay2D property triangles type list of integers
+haylen.procedural2d Maze2D
+haylen.procedural2d Maze2D property height
+haylen.procedural2d Maze2D property height access read
+haylen.procedural2d Maze2D property height type integer
+haylen.procedural2d Maze2D property passageCount
+haylen.procedural2d Maze2D property passageCount access read
+haylen.procedural2d Maze2D property passageCount type integer
+haylen.procedural2d Maze2D property width
+haylen.procedural2d Maze2D property width access read
+haylen.procedural2d Maze2D property width type integer
+haylen.procedural2d Region2D
+haylen.procedural2d Region2D property area
+haylen.procedural2d Region2D property area access read
+haylen.procedural2d Region2D property area type number
+haylen.procedural2d Region2D property bounds
+haylen.procedural2d Region2D property bounds access read
+haylen.procedural2d Region2D property bounds type Rect
+haylen.procedural2d Region2D property kind
+haylen.procedural2d Region2D property kind access read
+haylen.procedural2d Region2D property kind type string
+haylen.procedural2d WaveFunctionCollapseRules2D
+haylen.procedural2d WaveFunctionCollapseRules2D property tileCount
+haylen.procedural2d WaveFunctionCollapseRules2D property tileCount access read
+haylen.procedural2d WaveFunctionCollapseRules2D property tileCount type integer
+haylen.procedural2d function maze:open
+haylen.procedural2d function maze:open argument 1 x
+haylen.procedural2d function maze:open argument 1 x required
+haylen.procedural2d function maze:open argument 2 y
+haylen.procedural2d function maze:open argument 2 y required
+haylen.procedural2d function maze:open argument 3 side
+haylen.procedural2d function maze:open argument 3 side required
+haylen.procedural2d function maze:openings
+haylen.procedural2d function maze:openings argument 1 x
+haylen.procedural2d function maze:openings argument 1 x required
+haylen.procedural2d function maze:openings argument 2 y
+haylen.procedural2d function maze:openings argument 2 y required
+haylen.procedural2d function maze:toGrid
+haylen.procedural2d function mesh:circumcenter
+haylen.procedural2d function mesh:circumcenter argument 1 triangle
+haylen.procedural2d function mesh:circumcenter argument 1 triangle required
+haylen.procedural2d function mesh:findNearest
+haylen.procedural2d function mesh:findNearest argument 1 position
+haylen.procedural2d function mesh:findNearest argument 1 position required
+haylen.procedural2d function mesh:findNearest argument 2 start
+haylen.procedural2d function mesh:findNearest argument 2 start required
+haylen.procedural2d function procedural2d.autotile4
+haylen.procedural2d function procedural2d.autotile4 argument 1 grid
+haylen.procedural2d function procedural2d.autotile4 argument 1 grid required
+haylen.procedural2d function procedural2d.autotile4 argument 2 value
+haylen.procedural2d function procedural2d.autotile4 argument 2 value required
+haylen.procedural2d function procedural2d.autotile4 argument 3 options
+haylen.procedural2d function procedural2d.autotile8
+haylen.procedural2d function procedural2d.autotile8 argument 1 grid
+haylen.procedural2d function procedural2d.autotile8 argument 1 grid required
+haylen.procedural2d function procedural2d.autotile8 argument 2 value
+haylen.procedural2d function procedural2d.autotile8 argument 2 value required
+haylen.procedural2d function procedural2d.autotile8 argument 3 options
+haylen.procedural2d function procedural2d.autotileWang
+haylen.procedural2d function procedural2d.autotileWang argument 1 colors
+haylen.procedural2d function procedural2d.autotileWang argument 1 colors required
+haylen.procedural2d function procedural2d.autotileWang argument 2 wangSet
+haylen.procedural2d function procedural2d.autotileWang argument 2 wangSet required
+haylen.procedural2d function procedural2d.autotileWang argument 3 options
+haylen.procedural2d function procedural2d.blobIndex
+haylen.procedural2d function procedural2d.blobIndex argument 1 mask
+haylen.procedural2d function procedural2d.blobIndex argument 1 mask required
+haylen.procedural2d function procedural2d.cellularAutomaton
+haylen.procedural2d function procedural2d.cellularAutomaton argument 1 options
+haylen.procedural2d function procedural2d.cellularAutomaton key birthLimit
+haylen.procedural2d function procedural2d.cellularAutomaton key birthLimit default 5
+haylen.procedural2d function procedural2d.cellularAutomaton key birthLimit type integer
+haylen.procedural2d function procedural2d.cellularAutomaton key fillChance
+haylen.procedural2d function procedural2d.cellularAutomaton key fillChance default 0.45
+haylen.procedural2d function procedural2d.cellularAutomaton key fillChance type number
+haylen.procedural2d function procedural2d.cellularAutomaton key height
+haylen.procedural2d function procedural2d.cellularAutomaton key height default 64
+haylen.procedural2d function procedural2d.cellularAutomaton key height type integer
+haylen.procedural2d function procedural2d.cellularAutomaton key random
+haylen.procedural2d function procedural2d.cellularAutomaton key seed
+haylen.procedural2d function procedural2d.cellularAutomaton key solidBorder
+haylen.procedural2d function procedural2d.cellularAutomaton key solidBorder default true
+haylen.procedural2d function procedural2d.cellularAutomaton key solidBorder type boolean
+haylen.procedural2d function procedural2d.cellularAutomaton key steps
+haylen.procedural2d function procedural2d.cellularAutomaton key steps default 5
+haylen.procedural2d function procedural2d.cellularAutomaton key steps type integer
+haylen.procedural2d function procedural2d.cellularAutomaton key survivalLimit
+haylen.procedural2d function procedural2d.cellularAutomaton key survivalLimit default 4
+haylen.procedural2d function procedural2d.cellularAutomaton key survivalLimit type integer
+haylen.procedural2d function procedural2d.cellularAutomaton key width
+haylen.procedural2d function procedural2d.cellularAutomaton key width default 64
+haylen.procedural2d function procedural2d.cellularAutomaton key width type integer
+haylen.procedural2d function procedural2d.cellularAutomatonAsync
+haylen.procedural2d function procedural2d.cellularAutomatonAsync argument 1 options
+haylen.procedural2d function procedural2d.cellularAutomatonAsync key cancel
+haylen.procedural2d function procedural2d.cellularAutomatonAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.cellularAutomatonAsync key owner
+haylen.procedural2d function procedural2d.cellularAutomatonAsync key owner type table
+haylen.procedural2d function procedural2d.cellularAutomatonAsync key owner type userdata
+haylen.procedural2d function procedural2d.cellularAutomatonStep
+haylen.procedural2d function procedural2d.cellularAutomatonStep argument 1 grid
+haylen.procedural2d function procedural2d.cellularAutomatonStep argument 1 grid required
+haylen.procedural2d function procedural2d.cellularAutomatonStep argument 2 options
+haylen.procedural2d function procedural2d.delaunay
+haylen.procedural2d function procedural2d.delaunay argument 1 points
+haylen.procedural2d function procedural2d.delaunay argument 1 points required
+haylen.procedural2d function procedural2d.drunkardWalk
+haylen.procedural2d function procedural2d.drunkardWalk argument 1 options
+haylen.procedural2d function procedural2d.drunkardWalk key coverage
+haylen.procedural2d function procedural2d.drunkardWalk key coverage default 0.4
+haylen.procedural2d function procedural2d.drunkardWalk key coverage type number
+haylen.procedural2d function procedural2d.drunkardWalk key height
+haylen.procedural2d function procedural2d.drunkardWalk key height default 64
+haylen.procedural2d function procedural2d.drunkardWalk key height type integer
+haylen.procedural2d function procedural2d.drunkardWalk key maxSteps
+haylen.procedural2d function procedural2d.drunkardWalk key maxSteps default 100000
+haylen.procedural2d function procedural2d.drunkardWalk key maxSteps type integer
+haylen.procedural2d function procedural2d.drunkardWalk key random
+haylen.procedural2d function procedural2d.drunkardWalk key seed
+haylen.procedural2d function procedural2d.drunkardWalk key walkers
+haylen.procedural2d function procedural2d.drunkardWalk key walkers default 1
+haylen.procedural2d function procedural2d.drunkardWalk key walkers type integer
+haylen.procedural2d function procedural2d.drunkardWalk key width
+haylen.procedural2d function procedural2d.drunkardWalk key width default 64
+haylen.procedural2d function procedural2d.drunkardWalk key width type integer
+haylen.procedural2d function procedural2d.drunkardWalkAsync
+haylen.procedural2d function procedural2d.drunkardWalkAsync argument 1 options
+haylen.procedural2d function procedural2d.drunkardWalkAsync key cancel
+haylen.procedural2d function procedural2d.drunkardWalkAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.drunkardWalkAsync key owner
+haylen.procedural2d function procedural2d.drunkardWalkAsync key owner type table
+haylen.procedural2d function procedural2d.drunkardWalkAsync key owner type userdata
+haylen.procedural2d function procedural2d.dungeon
+haylen.procedural2d function procedural2d.dungeon argument 1 options
+haylen.procedural2d function procedural2d.dungeon key height
+haylen.procedural2d function procedural2d.dungeon key height default 48
+haylen.procedural2d function procedural2d.dungeon key height default 64
+haylen.procedural2d function procedural2d.dungeon key height type integer
+haylen.procedural2d function procedural2d.dungeon key maxRoomSize
+haylen.procedural2d function procedural2d.dungeon key maxRoomSize default 10
+haylen.procedural2d function procedural2d.dungeon key maxRoomSize default 4
+haylen.procedural2d function procedural2d.dungeon key maxRoomSize type integer
+haylen.procedural2d function procedural2d.dungeon key maxRooms
+haylen.procedural2d function procedural2d.dungeon key maxRooms default 12
+haylen.procedural2d function procedural2d.dungeon key maxRooms type integer
+haylen.procedural2d function procedural2d.dungeon key method
+haylen.procedural2d function procedural2d.dungeon key method default 'bsp'
+haylen.procedural2d function procedural2d.dungeon key method type string
+haylen.procedural2d function procedural2d.dungeon key minLeafSize
+haylen.procedural2d function procedural2d.dungeon key minLeafSize default 10
+haylen.procedural2d function procedural2d.dungeon key minLeafSize type integer
+haylen.procedural2d function procedural2d.dungeon key minRoomSize
+haylen.procedural2d function procedural2d.dungeon key minRoomSize default 10
+haylen.procedural2d function procedural2d.dungeon key minRoomSize default 4
+haylen.procedural2d function procedural2d.dungeon key minRoomSize type integer
+haylen.procedural2d function procedural2d.dungeon key padding
+haylen.procedural2d function procedural2d.dungeon key padding default 1
+haylen.procedural2d function procedural2d.dungeon key padding type integer
+haylen.procedural2d function procedural2d.dungeon key random
+haylen.procedural2d function procedural2d.dungeon key roomAttempts
+haylen.procedural2d function procedural2d.dungeon key roomAttempts default 200
+haylen.procedural2d function procedural2d.dungeon key roomAttempts type integer
+haylen.procedural2d function procedural2d.dungeon key seed
+haylen.procedural2d function procedural2d.dungeon key width
+haylen.procedural2d function procedural2d.dungeon key width default 48
+haylen.procedural2d function procedural2d.dungeon key width default 64
+haylen.procedural2d function procedural2d.dungeon key width type integer
+haylen.procedural2d function procedural2d.dungeonAsync
+haylen.procedural2d function procedural2d.dungeonAsync argument 1 options
+haylen.procedural2d function procedural2d.dungeonAsync key cancel
+haylen.procedural2d function procedural2d.dungeonAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.dungeonAsync key owner
+haylen.procedural2d function procedural2d.dungeonAsync key owner type table
+haylen.procedural2d function procedural2d.dungeonAsync key owner type userdata
+haylen.procedural2d function procedural2d.mask4
+haylen.procedural2d function procedural2d.mask4 argument 1 grid
+haylen.procedural2d function procedural2d.mask4 argument 1 grid required
+haylen.procedural2d function procedural2d.mask4 argument 2 x
+haylen.procedural2d function procedural2d.mask4 argument 2 x required
+haylen.procedural2d function procedural2d.mask4 argument 3 y
+haylen.procedural2d function procedural2d.mask4 argument 3 y required
+haylen.procedural2d function procedural2d.mask4 argument 4 options
+haylen.procedural2d function procedural2d.mask8
+haylen.procedural2d function procedural2d.mask8 argument 1 grid
+haylen.procedural2d function procedural2d.mask8 argument 1 grid required
+haylen.procedural2d function procedural2d.mask8 argument 2 x
+haylen.procedural2d function procedural2d.mask8 argument 2 x required
+haylen.procedural2d function procedural2d.mask8 argument 3 y
+haylen.procedural2d function procedural2d.mask8 argument 3 y required
+haylen.procedural2d function procedural2d.mask8 argument 4 options
+haylen.procedural2d function procedural2d.maze
+haylen.procedural2d function procedural2d.maze argument 1 options
+haylen.procedural2d function procedural2d.maze key algorithm
+haylen.procedural2d function procedural2d.maze key algorithm default 'backtracker'
+haylen.procedural2d function procedural2d.maze key algorithm type string
+haylen.procedural2d function procedural2d.maze key height
+haylen.procedural2d function procedural2d.maze key height default 16
+haylen.procedural2d function procedural2d.maze key height type integer
+haylen.procedural2d function procedural2d.maze key random
+haylen.procedural2d function procedural2d.maze key seed
+haylen.procedural2d function procedural2d.maze key width
+haylen.procedural2d function procedural2d.maze key width default 16
+haylen.procedural2d function procedural2d.maze key width type integer
+haylen.procedural2d function procedural2d.mazeAsync
+haylen.procedural2d function procedural2d.mazeAsync argument 1 options
+haylen.procedural2d function procedural2d.mazeAsync key cancel
+haylen.procedural2d function procedural2d.mazeAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.mazeAsync key owner
+haylen.procedural2d function procedural2d.mazeAsync key owner type table
+haylen.procedural2d function procedural2d.mazeAsync key owner type userdata
+haylen.procedural2d function procedural2d.newMaze
+haylen.procedural2d function procedural2d.newMaze argument 1 width
+haylen.procedural2d function procedural2d.newMaze argument 1 width required
+haylen.procedural2d function procedural2d.newMaze argument 2 height
+haylen.procedural2d function procedural2d.newMaze argument 2 height required
+haylen.procedural2d function procedural2d.place
+haylen.procedural2d function procedural2d.place argument 1 options
+haylen.procedural2d function procedural2d.place key area
+haylen.procedural2d function procedural2d.place key area type Rect
+haylen.procedural2d function procedural2d.place key attempts
+haylen.procedural2d function procedural2d.place key attempts default 30
+haylen.procedural2d function procedural2d.place key attempts type integer
+haylen.procedural2d function procedural2d.place key center
+haylen.procedural2d function procedural2d.place key center default {0, 0}
+haylen.procedural2d function procedural2d.place key center type Vec2
+haylen.procedural2d function procedural2d.place key count
+haylen.procedural2d function procedural2d.place key count default 0
+haylen.procedural2d function procedural2d.place key count type integer
+haylen.procedural2d function procedural2d.place key exclude
+haylen.procedural2d function procedural2d.place key exclude default {}
+haylen.procedural2d function procedural2d.place key exclude type list of shapes
+haylen.procedural2d function procedural2d.place key height
+haylen.procedural2d function procedural2d.place key height default 0
+haylen.procedural2d function procedural2d.place key height type number
+haylen.procedural2d function procedural2d.place key kind
+haylen.procedural2d function procedural2d.place key kind default 'circle'
+haylen.procedural2d function procedural2d.place key kind type string
+haylen.procedural2d function procedural2d.place key kinds
+haylen.procedural2d function procedural2d.place key kinds type list
+haylen.procedural2d function procedural2d.place key margin
+haylen.procedural2d function procedural2d.place key margin default 0
+haylen.procedural2d function procedural2d.place key margin type number
+haylen.procedural2d function procedural2d.place key order
+haylen.procedural2d function procedural2d.place key order default 'shuffled'
+haylen.procedural2d function procedural2d.place key order type string
+haylen.procedural2d function procedural2d.place key points
+haylen.procedural2d function procedural2d.place key points default {}
+haylen.procedural2d function procedural2d.place key points type list of Vec2
+haylen.procedural2d function procedural2d.place key radius
+haylen.procedural2d function procedural2d.place key radius default 0
+haylen.procedural2d function procedural2d.place key radius type number
+haylen.procedural2d function procedural2d.place key random
+haylen.procedural2d function procedural2d.place key rotate
+haylen.procedural2d function procedural2d.place key rotate default false
+haylen.procedural2d function procedural2d.place key rotate type boolean
+haylen.procedural2d function procedural2d.place key rotation
+haylen.procedural2d function procedural2d.place key rotation default 0
+haylen.procedural2d function procedural2d.place key rotation type number
+haylen.procedural2d function procedural2d.place key seed
+haylen.procedural2d function procedural2d.place key shape
+haylen.procedural2d function procedural2d.place key shape type shape
+haylen.procedural2d function procedural2d.place key spacing
+haylen.procedural2d function procedural2d.place key spacing default 0
+haylen.procedural2d function procedural2d.place key spacing type number
+haylen.procedural2d function procedural2d.place key width
+haylen.procedural2d function procedural2d.place key width default 0
+haylen.procedural2d function procedural2d.place key width type number
+haylen.procedural2d function procedural2d.placeAsync
+haylen.procedural2d function procedural2d.placeAsync argument 1 options
+haylen.procedural2d function procedural2d.placeAsync key cancel
+haylen.procedural2d function procedural2d.placeAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.placeAsync key owner
+haylen.procedural2d function procedural2d.placeAsync key owner type table
+haylen.procedural2d function procedural2d.placeAsync key owner type userdata
+haylen.procedural2d function procedural2d.region
+haylen.procedural2d function procedural2d.region argument 1 description
+haylen.procedural2d function procedural2d.region argument 1 description required
+haylen.procedural2d function procedural2d.relax
+haylen.procedural2d function procedural2d.relax argument 1 points
+haylen.procedural2d function procedural2d.relax argument 1 points required
+haylen.procedural2d function procedural2d.relax argument 2 bounds
+haylen.procedural2d function procedural2d.relax argument 2 bounds required
+haylen.procedural2d function procedural2d.relax argument 3 iterations
+haylen.procedural2d function procedural2d.relax argument 3 iterations required
+haylen.procedural2d function procedural2d.relaxAsync
+haylen.procedural2d function procedural2d.relaxAsync argument 1 points
+haylen.procedural2d function procedural2d.relaxAsync argument 1 points required
+haylen.procedural2d function procedural2d.relaxAsync argument 2 bounds
+haylen.procedural2d function procedural2d.relaxAsync argument 2 bounds required
+haylen.procedural2d function procedural2d.relaxAsync argument 3 iterations
+haylen.procedural2d function procedural2d.relaxAsync argument 3 iterations required
+haylen.procedural2d function procedural2d.relaxAsync argument 4 options
+haylen.procedural2d function procedural2d.relaxAsync key cancel
+haylen.procedural2d function procedural2d.relaxAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.relaxAsync key owner
+haylen.procedural2d function procedural2d.relaxAsync key owner type table
+haylen.procedural2d function procedural2d.relaxAsync key owner type userdata
+haylen.procedural2d function procedural2d.scatter
+haylen.procedural2d function procedural2d.scatter argument 1 options
+haylen.procedural2d function procedural2d.scatter key attempts
+haylen.procedural2d function procedural2d.scatter key attempts default 30
+haylen.procedural2d function procedural2d.scatter key attempts type integer
+haylen.procedural2d function procedural2d.scatter key biome
+haylen.procedural2d function procedural2d.scatter key biome type function
+haylen.procedural2d function procedural2d.scatter key biome type noise table
+haylen.procedural2d function procedural2d.scatter key density
+haylen.procedural2d function procedural2d.scatter key density default 0.001
+haylen.procedural2d function procedural2d.scatter key density type number
+haylen.procedural2d function procedural2d.scatter key densityMap
+haylen.procedural2d function procedural2d.scatter key densityMap type function
+haylen.procedural2d function procedural2d.scatter key densityMap type noise table
+haylen.procedural2d function procedural2d.scatter key exclude
+haylen.procedural2d function procedural2d.scatter key exclude default {}
+haylen.procedural2d function procedural2d.scatter key exclude type list of regions
+haylen.procedural2d function procedural2d.scatter key jitter
+haylen.procedural2d function procedural2d.scatter key jitter default 1
+haylen.procedural2d function procedural2d.scatter key jitter type number
+haylen.procedural2d function procedural2d.scatter key layers
+haylen.procedural2d function procedural2d.scatter key layers default {}
+haylen.procedural2d function procedural2d.scatter key layers type list
+haylen.procedural2d function procedural2d.scatter key maxSpacing
+haylen.procedural2d function procedural2d.scatter key maxSpacing default 'poisson'
+haylen.procedural2d function procedural2d.scatter key maxSpacing type number
+haylen.procedural2d function procedural2d.scatter key method
+haylen.procedural2d function procedural2d.scatter key method default 'random'
+haylen.procedural2d function procedural2d.scatter key method type string
+haylen.procedural2d function procedural2d.scatter key random
+haylen.procedural2d function procedural2d.scatter key region
+haylen.procedural2d function procedural2d.scatter key region type region
+haylen.procedural2d function procedural2d.scatter key seed
+haylen.procedural2d function procedural2d.scatter key spacing
+haylen.procedural2d function procedural2d.scatter key spacing default 32
+haylen.procedural2d function procedural2d.scatter key spacing type number
+haylen.procedural2d function procedural2d.scatter key weights
+haylen.procedural2d function procedural2d.scatter key weights default {}
+haylen.procedural2d function procedural2d.scatter key weights type list of numbers
+haylen.procedural2d function procedural2d.scatterAsync
+haylen.procedural2d function procedural2d.scatterAsync argument 1 options
+haylen.procedural2d function procedural2d.scatterAsync key cancel
+haylen.procedural2d function procedural2d.scatterAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.scatterAsync key owner
+haylen.procedural2d function procedural2d.scatterAsync key owner type table
+haylen.procedural2d function procedural2d.scatterAsync key owner type userdata
+haylen.procedural2d function procedural2d.voronoi
+haylen.procedural2d function procedural2d.voronoi argument 1 points
+haylen.procedural2d function procedural2d.voronoi argument 1 points required
+haylen.procedural2d function procedural2d.voronoi argument 2 bounds
+haylen.procedural2d function procedural2d.voronoi argument 2 bounds required
+haylen.procedural2d function procedural2d.voronoiAsync
+haylen.procedural2d function procedural2d.voronoiAsync argument 1 points
+haylen.procedural2d function procedural2d.voronoiAsync argument 1 points required
+haylen.procedural2d function procedural2d.voronoiAsync argument 2 bounds
+haylen.procedural2d function procedural2d.voronoiAsync argument 2 bounds required
+haylen.procedural2d function procedural2d.voronoiAsync argument 3 options
+haylen.procedural2d function procedural2d.voronoiAsync key cancel
+haylen.procedural2d function procedural2d.voronoiAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.voronoiAsync key owner
+haylen.procedural2d function procedural2d.voronoiAsync key owner type table
+haylen.procedural2d function procedural2d.voronoiAsync key owner type userdata
+haylen.procedural2d function procedural2d.waveFunctionCollapse
+haylen.procedural2d function procedural2d.waveFunctionCollapse argument 1 options
+haylen.procedural2d function procedural2d.waveFunctionCollapse key allow
+haylen.procedural2d function procedural2d.waveFunctionCollapse key allow default {}
+haylen.procedural2d function procedural2d.waveFunctionCollapse key allow type list
+haylen.procedural2d function procedural2d.waveFunctionCollapse key attempts
+haylen.procedural2d function procedural2d.waveFunctionCollapse key attempts default 10
+haylen.procedural2d function procedural2d.waveFunctionCollapse key attempts type integer
+haylen.procedural2d function procedural2d.waveFunctionCollapse key fixed
+haylen.procedural2d function procedural2d.waveFunctionCollapse key fixed type CellGrid
+haylen.procedural2d function procedural2d.waveFunctionCollapse key height
+haylen.procedural2d function procedural2d.waveFunctionCollapse key height default 32
+haylen.procedural2d function procedural2d.waveFunctionCollapse key height type integer
+haylen.procedural2d function procedural2d.waveFunctionCollapse key periodic
+haylen.procedural2d function procedural2d.waveFunctionCollapse key periodic default false
+haylen.procedural2d function procedural2d.waveFunctionCollapse key periodic type boolean
+haylen.procedural2d function procedural2d.waveFunctionCollapse key periodicSample
+haylen.procedural2d function procedural2d.waveFunctionCollapse key periodicSample default false
+haylen.procedural2d function procedural2d.waveFunctionCollapse key periodicSample type boolean
+haylen.procedural2d function procedural2d.waveFunctionCollapse key random
+haylen.procedural2d function procedural2d.waveFunctionCollapse key sample
+haylen.procedural2d function procedural2d.waveFunctionCollapse key sample type CellGrid
+haylen.procedural2d function procedural2d.waveFunctionCollapse key seed
+haylen.procedural2d function procedural2d.waveFunctionCollapse key tiles
+haylen.procedural2d function procedural2d.waveFunctionCollapse key tiles type integer
+haylen.procedural2d function procedural2d.waveFunctionCollapse key weights
+haylen.procedural2d function procedural2d.waveFunctionCollapse key weights default 1
+haylen.procedural2d function procedural2d.waveFunctionCollapse key weights type list of numbers
+haylen.procedural2d function procedural2d.waveFunctionCollapse key width
+haylen.procedural2d function procedural2d.waveFunctionCollapse key width default 32
+haylen.procedural2d function procedural2d.waveFunctionCollapse key width type integer
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync argument 1 options
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync key cancel
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync key cancel type Cancellation
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync key owner
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync key owner type table
+haylen.procedural2d function procedural2d.waveFunctionCollapseAsync key owner type userdata
+haylen.procedural2d function procedural2d.waveFunctionCollapseRules
+haylen.procedural2d function procedural2d.waveFunctionCollapseRules argument 1 options
+haylen.procedural2d function region:contains
+haylen.procedural2d function region:contains argument 1 point
+haylen.procedural2d function region:contains argument 1 point required
+haylen.procedural2d function region:randomPoint
+haylen.procedural2d function region:randomPoint argument 1 random
+haylen.procedural2d function region:randomPoint argument 1 random required
+haylen.procedural2d function rules:allowed
+haylen.procedural2d function rules:allowed argument 1 first
+haylen.procedural2d function rules:allowed argument 1 first required
+haylen.procedural2d function rules:allowed argument 2 second
+haylen.procedural2d function rules:allowed argument 2 second required
+haylen.procedural2d function rules:allowed argument 3 side
+haylen.procedural2d function rules:allowed argument 3 side required
+haylen.procedural2d function rules:valid
+haylen.procedural2d function rules:valid argument 1 grid
+haylen.procedural2d function rules:valid argument 1 grid required
+haylen.procedural2d function rules:valid argument 2 options
+haylen.procedural2d function rules:weight
+haylen.procedural2d function rules:weight argument 1 tile
+haylen.procedural2d function rules:weight argument 1 tile required
+haylen.procedural2d module

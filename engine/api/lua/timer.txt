@@ -1,0 +1,55 @@
+haylen.timer Options
+haylen.timer Options option cancel
+haylen.timer Options option cancel type Cancellation
+haylen.timer Options option count
+haylen.timer Options option count default -1
+haylen.timer Options option count type integer
+haylen.timer Options option owner
+haylen.timer Options option owner type table
+haylen.timer Options option owner type userdata
+haylen.timer Options option processMode
+haylen.timer Options option processMode default 'inherit'
+haylen.timer Options option processMode type string
+haylen.timer Options option unscaled
+haylen.timer Options option unscaled default false
+haylen.timer Options option unscaled type boolean
+haylen.timer Timer
+haylen.timer Timer property active
+haylen.timer Timer property active type boolean
+haylen.timer Timer property active type read-only
+haylen.timer Timer property paused
+haylen.timer Timer property paused type boolean
+haylen.timer function handle:cancel
+haylen.timer function scheduler:advance
+haylen.timer function scheduler:advance argument 1 seconds
+haylen.timer function scheduler:advance argument 1 seconds required
+haylen.timer function scheduler:after
+haylen.timer function scheduler:after argument 1 seconds
+haylen.timer function scheduler:after argument 1 seconds required
+haylen.timer function scheduler:after argument 2 callback
+haylen.timer function scheduler:after argument 2 callback required
+haylen.timer function scheduler:after argument 3 options
+haylen.timer function scheduler:every
+haylen.timer function scheduler:every argument 1 seconds
+haylen.timer function scheduler:every argument 1 seconds required
+haylen.timer function scheduler:every argument 2 callback
+haylen.timer function scheduler:every argument 2 callback required
+haylen.timer function scheduler:every argument 3 options
+haylen.timer function timer.after
+haylen.timer function timer.after argument 1 seconds
+haylen.timer function timer.after argument 1 seconds required
+haylen.timer function timer.after argument 2 callback
+haylen.timer function timer.after argument 2 callback required
+haylen.timer function timer.after argument 3 options
+haylen.timer function timer.every
+haylen.timer function timer.every argument 1 seconds
+haylen.timer function timer.every argument 1 seconds required
+haylen.timer function timer.every argument 2 callback
+haylen.timer function timer.every argument 2 callback required
+haylen.timer function timer.every argument 3 options
+haylen.timer function timer.newScheduler
+haylen.timer function timer.waitAsync
+haylen.timer function timer.waitAsync argument 1 seconds
+haylen.timer function timer.waitAsync argument 1 seconds required
+haylen.timer function timer.waitAsync argument 2 options
+haylen.timer module

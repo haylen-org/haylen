@@ -1,0 +1,264 @@
+haylen::ai::AiPlugin class
+haylen::ai::AiPlugin class extends core::Plugin
+haylen::ai::AiPlugin::AiPlugin() -> void
+haylen::ai::AiPlugin::define(core::PluginDefinition &) -> void
+haylen::ai::AiPlugin::describeNode(std::string_view, core::Variant, std::vector<BehaviorTree::Node>) -> BehaviorTree::Node const
+haylen::ai::AiPlugin::findCurveShape(std::string_view) -> ResponseCurve::AddedShape const
+haylen::ai::AiPlugin::hasCurveShape(std::string_view) -> bool const
+haylen::ai::AiPlugin::kService field const std::string_view
+haylen::ai::AiPlugin::kService field const std::string_view default "haylen.ai.Ai"
+haylen::ai::AiPlugin::start(core::Engine &) -> void
+haylen::ai::AiPlugin::stop(core::Engine &) -> void
+haylen::ai::BehaviorTree class
+haylen::ai::BehaviorTree::ActionFunction alias std::function<BehaviorStatus (Blackboard &, float)>
+haylen::ai::BehaviorTree::Behavior class
+haylen::ai::BehaviorTree::Behavior::Behavior() -> void
+haylen::ai::BehaviorTree::Behavior::Behavior(const Behavior &) -> void
+haylen::ai::BehaviorTree::Behavior::operator=(const Behavior &) -> Behavior &
+haylen::ai::BehaviorTree::Behavior::reset() -> void
+haylen::ai::BehaviorTree::Behavior::reset() -> void required
+haylen::ai::BehaviorTree::Behavior::tick(Children &, Blackboard &, float) -> BehaviorStatus
+haylen::ai::BehaviorTree::Behavior::tick(Children &, Blackboard &, float) -> BehaviorStatus required
+haylen::ai::BehaviorTree::BehaviorFactory alias std::function<std::unique_ptr<Behavior> ()>
+haylen::ai::BehaviorTree::BehaviorTree(Node) -> void
+haylen::ai::BehaviorTree::Children class
+haylen::ai::BehaviorTree::Children::reset(std::size_t) -> void
+haylen::ai::BehaviorTree::Children::size() -> std::size_t const
+haylen::ai::BehaviorTree::Children::tick(std::size_t, float) -> BehaviorStatus
+haylen::ai::BehaviorTree::ConditionFunction alias std::function<bool (Blackboard &)>
+haylen::ai::BehaviorTree::Kind enum
+haylen::ai::BehaviorTree::Kind::Action value
+haylen::ai::BehaviorTree::Kind::Added value
+haylen::ai::BehaviorTree::Kind::Condition value
+haylen::ai::BehaviorTree::Kind::Cooldown value
+haylen::ai::BehaviorTree::Kind::Failer value
+haylen::ai::BehaviorTree::Kind::Inverter value
+haylen::ai::BehaviorTree::Kind::Parallel value
+haylen::ai::BehaviorTree::Kind::Repeater value
+haylen::ai::BehaviorTree::Kind::Retry value
+haylen::ai::BehaviorTree::Kind::Selector value
+haylen::ai::BehaviorTree::Kind::Sequence value
+haylen::ai::BehaviorTree::Kind::Succeeder value
+haylen::ai::BehaviorTree::Kind::Timeout value
+haylen::ai::BehaviorTree::Kind::Wait value
+haylen::ai::BehaviorTree::Node class
+haylen::ai::BehaviorTree::Node::action field ActionFunction
+haylen::ai::BehaviorTree::Node::action field ActionFunction default { }
+haylen::ai::BehaviorTree::Node::behavior field BehaviorFactory
+haylen::ai::BehaviorTree::Node::behavior field BehaviorFactory default { }
+haylen::ai::BehaviorTree::Node::children field std::vector<Node>
+haylen::ai::BehaviorTree::Node::children field std::vector<Node> default { }
+haylen::ai::BehaviorTree::Node::condition field ConditionFunction
+haylen::ai::BehaviorTree::Node::condition field ConditionFunction default { }
+haylen::ai::BehaviorTree::Node::count field int
+haylen::ai::BehaviorTree::Node::count field int default 0
+haylen::ai::BehaviorTree::Node::kind field Kind
+haylen::ai::BehaviorTree::Node::kind field Kind default Kind :: Sequence
+haylen::ai::BehaviorTree::Node::seconds field float
+haylen::ai::BehaviorTree::Node::seconds field float default 0.0F
+haylen::ai::BehaviorTree::action(ActionFunction) -> Node static
+haylen::ai::BehaviorTree::added(BehaviorFactory, std::vector<Node>) -> Node static
+haylen::ai::BehaviorTree::condition(ConditionFunction) -> Node static
+haylen::ai::BehaviorTree::cooldown(Node, float) -> Node static
+haylen::ai::BehaviorTree::failer(Node) -> Node static
+haylen::ai::BehaviorTree::getBlackboard() -> Blackboard &
+haylen::ai::BehaviorTree::getNodeCount() -> std::size_t const
+haylen::ai::BehaviorTree::getStatus() -> BehaviorStatus const
+haylen::ai::BehaviorTree::getTime() -> double const
+haylen::ai::BehaviorTree::inverter(Node) -> Node static
+haylen::ai::BehaviorTree::parallel(std::vector<Node>, int) -> Node static
+haylen::ai::BehaviorTree::repeater(Node, int) -> Node static
+haylen::ai::BehaviorTree::repeater(Node, int) -> Node static default 2 0
+haylen::ai::BehaviorTree::reset() -> void
+haylen::ai::BehaviorTree::retry(Node, int) -> Node static
+haylen::ai::BehaviorTree::retry(Node, int) -> Node static default 2 0
+haylen::ai::BehaviorTree::selector(std::vector<Node>) -> Node static
+haylen::ai::BehaviorTree::sequence(std::vector<Node>) -> Node static
+haylen::ai::BehaviorTree::succeeder(Node) -> Node static
+haylen::ai::BehaviorTree::tick(float) -> BehaviorStatus
+haylen::ai::BehaviorTree::timeout(Node, float) -> Node static
+haylen::ai::BehaviorTree::wait(float) -> Node static
+haylen::ai::Blackboard class
+haylen::ai::Blackboard::Values alias std::map<std::string, core::Variant, std::less<>>
+haylen::ai::Blackboard::clear() -> void
+haylen::ai::Blackboard::erase(std::string_view) -> void
+haylen::ai::Blackboard::find(std::string_view) -> const core::Variant * const
+haylen::ai::Blackboard::find(std::string_view) -> core::Variant *
+haylen::ai::Blackboard::getValues() -> const Values & const
+haylen::ai::Blackboard::has(std::string_view) -> bool const
+haylen::ai::Blackboard::set(std::string, core::Variant) -> void
+haylen::ai::Blackboard::size() -> std::size_t const
+haylen::ai::InfluenceMap class
+haylen::ai::InfluenceMap::InfluenceMap(const Options &) -> void
+haylen::ai::InfluenceMap::Options class
+haylen::ai::InfluenceMap::Options::cellSize field float
+haylen::ai::InfluenceMap::Options::cellSize field float default 32.0F
+haylen::ai::InfluenceMap::Options::columns field int
+haylen::ai::InfluenceMap::Options::columns field int default 0
+haylen::ai::InfluenceMap::Options::origin field math::Vec2
+haylen::ai::InfluenceMap::Options::origin field math::Vec2 default { }
+haylen::ai::InfluenceMap::Options::rows field int
+haylen::ai::InfluenceMap::Options::rows field int default 0
+haylen::ai::InfluenceMap::Spot class
+haylen::ai::InfluenceMap::Spot::position field math::Vec2
+haylen::ai::InfluenceMap::Spot::position field math::Vec2 default { }
+haylen::ai::InfluenceMap::Spot::value field float
+haylen::ai::InfluenceMap::Spot::value field float default 0.0F
+haylen::ai::InfluenceMap::add(const InfluenceMap &, float) -> void
+haylen::ai::InfluenceMap::add(const InfluenceMap &, float) -> void default 2 1.0F
+haylen::ai::InfluenceMap::fill(float) -> void
+haylen::ai::InfluenceMap::findHighest(math::Vec2, float) -> std::optional<Spot> const
+haylen::ai::InfluenceMap::findLowest(math::Vec2, float) -> std::optional<Spot> const
+haylen::ai::InfluenceMap::get(int, int) -> float const
+haylen::ai::InfluenceMap::getCellCenter(int, int) -> math::Vec2 const
+haylen::ai::InfluenceMap::getCellSize() -> float const
+haylen::ai::InfluenceMap::getColumns() -> int const
+haylen::ai::InfluenceMap::getOrigin() -> math::Vec2 const
+haylen::ai::InfluenceMap::getRows() -> int const
+haylen::ai::InfluenceMap::getValues() -> std::span<const float> const
+haylen::ai::InfluenceMap::kMaxCells field const std::int64_t
+haylen::ai::InfluenceMap::kMaxCells field const std::int64_t default std :: int64_t { 1 } << 24
+haylen::ai::InfluenceMap::propagate(float, float) -> void
+haylen::ai::InfluenceMap::sample(math::Vec2) -> float const
+haylen::ai::InfluenceMap::scale(float) -> void
+haylen::ai::InfluenceMap::set(int, int, float) -> void
+haylen::ai::InfluenceMap::stamp(math::Vec2, float, float, Falloff) -> void
+haylen::ai::InfluenceMap::stamp(math::Vec2, float, float, Falloff) -> void default 4 Falloff :: Linear
+haylen::ai::Perception class
+haylen::ai::Perception::Event class
+haylen::ai::Perception::Event::change field PerceptionChange
+haylen::ai::Perception::Event::change field PerceptionChange default PerceptionChange :: Perceived
+haylen::ai::Perception::Event::record field Record
+haylen::ai::Perception::Options class
+haylen::ai::Perception::Options::forgetAfter field float
+haylen::ai::Perception::Options::forgetAfter field float default 5.0F
+haylen::ai::Perception::Options::kMaxRecords field const std::size_t
+haylen::ai::Perception::Options::kMaxRecords field const std::size_t default 4096
+haylen::ai::Perception::Options::maxRecords field std::size_t
+haylen::ai::Perception::Options::maxRecords field std::size_t default 32
+haylen::ai::Perception::Options::validate() -> void const
+haylen::ai::Perception::Perception() -> void
+haylen::ai::Perception::Perception(const Options &) -> void
+haylen::ai::Perception::Record class
+haylen::ai::Perception::Record::body field bool
+haylen::ai::Perception::Record::body field bool default false
+haylen::ai::Perception::Record::position field math::Vec3
+haylen::ai::Perception::Record::sense field Sense
+haylen::ai::Perception::Record::sense field Sense default Sense :: Sight
+haylen::ai::Perception::Record::sensed field bool
+haylen::ai::Perception::Record::sensed field bool default false
+haylen::ai::Perception::Record::strength field float
+haylen::ai::Perception::Record::strength field float default 0.0F
+haylen::ai::Perception::Record::target field std::uint64_t
+haylen::ai::Perception::Record::target field std::uint64_t default 0
+haylen::ai::Perception::Record::team field std::uint64_t
+haylen::ai::Perception::Record::team field std::uint64_t default 0
+haylen::ai::Perception::Record::time field double
+haylen::ai::Perception::Record::time field double default 0.0
+haylen::ai::Perception::Stimulus class
+haylen::ai::Perception::Stimulus::body field bool
+haylen::ai::Perception::Stimulus::body field bool default false
+haylen::ai::Perception::Stimulus::position field math::Vec3
+haylen::ai::Perception::Stimulus::sense field Sense
+haylen::ai::Perception::Stimulus::sense field Sense default Sense :: Sight
+haylen::ai::Perception::Stimulus::strength field float
+haylen::ai::Perception::Stimulus::strength field float default 1.0F
+haylen::ai::Perception::Stimulus::target field std::uint64_t
+haylen::ai::Perception::Stimulus::target field std::uint64_t default 0
+haylen::ai::Perception::Stimulus::team field std::uint64_t
+haylen::ai::Perception::Stimulus::team field std::uint64_t default 0
+haylen::ai::Perception::clear() -> void
+haylen::ai::Perception::find(std::uint64_t) -> const Record * const
+haylen::ai::Perception::findBody(std::uint64_t) -> const Record * const
+haylen::ai::Perception::findStrongest(std::optional<Sense>) -> const Record * const
+haylen::ai::Perception::findStrongest(std::optional<Sense>) -> const Record * const default 1 std :: nullopt
+haylen::ai::Perception::forget(std::uint64_t) -> bool
+haylen::ai::Perception::forgetBody(std::uint64_t) -> bool
+haylen::ai::Perception::getEvents() -> std::span<const Event> const
+haylen::ai::Perception::getOptions() -> const Options & const
+haylen::ai::Perception::getRecords() -> std::span<const Record> const
+haylen::ai::Perception::getTime() -> double const
+haylen::ai::Perception::kUnknownTarget field const std::uint64_t
+haylen::ai::Perception::kUnknownTarget field const std::uint64_t default ~ std :: uint64_t { 0 }
+haylen::ai::Perception::report(const Stimulus &) -> void
+haylen::ai::Perception::setOptions(const Options &) -> void
+haylen::ai::Perception::shiftOrigin(const math::DVec3 &) -> void
+haylen::ai::Perception::update(float) -> void
+haylen::ai::PerceptionClock class
+haylen::ai::PerceptionClock::PerceptionClock() -> void
+haylen::ai::PerceptionClock::PerceptionClock(const PerceptionClock &) -> void
+haylen::ai::PerceptionClock::advance(float) -> void
+haylen::ai::PerceptionClock::end() -> void
+haylen::ai::PerceptionClock::follow(const std::shared_ptr<Perception> &) -> void
+haylen::ai::PerceptionClock::getUpdated() -> const std::vector<Perception *> & const
+haylen::ai::PerceptionClock::operator=(const PerceptionClock &) -> PerceptionClock &
+haylen::ai::PerceptionClock::shiftOrigin(const math::DVec3 &) -> void
+haylen::ai::ResponseCurve class
+haylen::ai::ResponseCurve::AddedShape alias std::function<float (float, const ResponseCurve &)>
+haylen::ai::ResponseCurve::Shape enum
+haylen::ai::ResponseCurve::Shape::Added value
+haylen::ai::ResponseCurve::Shape::Linear value
+haylen::ai::ResponseCurve::Shape::Logistic value
+haylen::ai::ResponseCurve::Shape::Logit value
+haylen::ai::ResponseCurve::Shape::Normal value
+haylen::ai::ResponseCurve::Shape::Polynomial value
+haylen::ai::ResponseCurve::addedShape field AddedShape
+haylen::ai::ResponseCurve::addedShape field AddedShape default { }
+haylen::ai::ResponseCurve::evaluate(float) -> float const
+haylen::ai::ResponseCurve::exponent field float
+haylen::ai::ResponseCurve::exponent field float default 1.0F
+haylen::ai::ResponseCurve::offset field float
+haylen::ai::ResponseCurve::offset field float default 0.0F
+haylen::ai::ResponseCurve::shape field Shape
+haylen::ai::ResponseCurve::shape field Shape default Shape :: Linear
+haylen::ai::ResponseCurve::shift field float
+haylen::ai::ResponseCurve::shift field float default 0.0F
+haylen::ai::ResponseCurve::slope field float
+haylen::ai::ResponseCurve::slope field float default 1.0F
+haylen::ai::StateMachine class
+haylen::ai::StateMachine::Callbacks class
+haylen::ai::StateMachine::Callbacks::enter field std::function<void ()>
+haylen::ai::StateMachine::Callbacks::exit field std::function<void ()>
+haylen::ai::StateMachine::Callbacks::update field std::function<void (float)>
+haylen::ai::StateMachine::add(std::string, Callbacks) -> void
+haylen::ai::StateMachine::change(std::string_view) -> void
+haylen::ai::StateMachine::getCurrent() -> const std::string & const
+haylen::ai::StateMachine::getElapsed() -> double const
+haylen::ai::StateMachine::getPrevious() -> const std::string & const
+haylen::ai::StateMachine::has(std::string_view) -> bool const
+haylen::ai::StateMachine::stateChanged field core::Signal<std::string_view, std::string_view>
+haylen::ai::StateMachine::update(float) -> void
+haylen::ai::UtilitySelector class
+haylen::ai::UtilitySelector::Choice class
+haylen::ai::UtilitySelector::Choice::index field std::size_t
+haylen::ai::UtilitySelector::Choice::index field std::size_t default 0
+haylen::ai::UtilitySelector::Choice::score field float
+haylen::ai::UtilitySelector::Choice::score field float default 0.0F
+haylen::ai::UtilitySelector::Consideration class
+haylen::ai::UtilitySelector::Consideration::curve field ResponseCurve
+haylen::ai::UtilitySelector::Consideration::curve field ResponseCurve default { }
+haylen::ai::UtilitySelector::Consideration::input field std::function<float ()>
+haylen::ai::UtilitySelector::Consideration::max field float
+haylen::ai::UtilitySelector::Consideration::max field float default 1.0F
+haylen::ai::UtilitySelector::Consideration::min field float
+haylen::ai::UtilitySelector::Consideration::min field float default 0.0F
+haylen::ai::UtilitySelector::Consideration::name field std::string
+haylen::ai::UtilitySelector::Consideration::name field std::string default { }
+haylen::ai::UtilitySelector::Option class
+haylen::ai::UtilitySelector::Option::considerations field std::vector<Consideration>
+haylen::ai::UtilitySelector::Option::considerations field std::vector<Consideration> default { }
+haylen::ai::UtilitySelector::Option::name field std::string
+haylen::ai::UtilitySelector::Option::name field std::string default { }
+haylen::ai::UtilitySelector::Option::weight field float
+haylen::ai::UtilitySelector::Option::weight field float default 1.0F
+haylen::ai::UtilitySelector::RandomChoice class
+haylen::ai::UtilitySelector::RandomChoice::random field math::Random &
+haylen::ai::UtilitySelector::RandomChoice::tolerance field float
+haylen::ai::UtilitySelector::RandomChoice::tolerance field float default 0.9F
+haylen::ai::UtilitySelector::add(Option) -> std::size_t
+haylen::ai::UtilitySelector::addConsideration(std::size_t, Consideration) -> std::size_t
+haylen::ai::UtilitySelector::choose() -> std::optional<Choice> const
+haylen::ai::UtilitySelector::choose(const RandomChoice &) -> std::optional<Choice>
+haylen::ai::UtilitySelector::getOptions() -> const std::vector<Option> & const
+haylen::ai::UtilitySelector::score(std::size_t) -> float const
+haylen::ai::UtilitySelector::size() -> std::size_t const

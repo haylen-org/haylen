@@ -1,0 +1,109 @@
+haylen.system Failures
+haylen.system Failures code 'denied'
+haylen.system Failures code 'failed'
+haylen.system Failures code 'unsupported'
+haylen.system function system.battery
+haylen.system function system.battery field charging
+haylen.system function system.battery field charging type boolean
+haylen.system function system.battery field level
+haylen.system function system.battery field level type nil
+haylen.system function system.battery field level type number
+haylen.system function system.battery field state
+haylen.system function system.battery field state type string
+haylen.system function system.info
+haylen.system function system.info field architecture
+haylen.system function system.info field architecture type string
+haylen.system function system.info field bits
+haylen.system function system.info field bits type integer
+haylen.system function system.info field cpuCores
+haylen.system function system.info field cpuCores type integer
+haylen.system function system.info field cpuCores type nil
+haylen.system function system.info field cpuName
+haylen.system function system.info field cpuName type nil
+haylen.system function system.info field cpuName type string
+haylen.system function system.info field deviceKind
+haylen.system function system.info field deviceKind type string
+haylen.system function system.info field deviceModel
+haylen.system function system.info field deviceModel type nil
+haylen.system function system.info field deviceModel type string
+haylen.system function system.info field manufacturer
+haylen.system function system.info field manufacturer type nil
+haylen.system function system.info field manufacturer type string
+haylen.system function system.info field maximumFlingSpeed
+haylen.system function system.info field maximumFlingSpeed type nil
+haylen.system function system.info field maximumFlingSpeed type number
+haylen.system function system.info field memoryBytes
+haylen.system function system.info field memoryBytes type integer
+haylen.system function system.info field memoryBytes type nil
+haylen.system function system.info field minimumFlingSpeed
+haylen.system function system.info field minimumFlingSpeed type nil
+haylen.system function system.info field minimumFlingSpeed type number
+haylen.system function system.info field os
+haylen.system function system.info field os type string
+haylen.system function system.info field osVersion
+haylen.system function system.info field osVersion type nil
+haylen.system function system.info field osVersion type string
+haylen.system function system.info field scrollFriction
+haylen.system function system.info field scrollFriction type nil
+haylen.system function system.info field scrollFriction type number
+haylen.system function system.info field touchSlop
+haylen.system function system.info field touchSlop type nil
+haylen.system function system.info field touchSlop type number
+haylen.system function system.languages
+haylen.system function system.licensesAsync
+haylen.system function system.licensesAsync argument 1 options
+haylen.system function system.licensesAsync field license
+haylen.system function system.licensesAsync field license type string
+haylen.system function system.licensesAsync field name
+haylen.system function system.licensesAsync field name type string
+haylen.system function system.licensesAsync field text
+haylen.system function system.licensesAsync field text type string
+haylen.system function system.licensesAsync option cancel
+haylen.system function system.licensesAsync option cancel type Cancellation
+haylen.system function system.licensesAsync option owner
+haylen.system function system.licensesAsync option owner type table
+haylen.system function system.licensesAsync option owner type userdata
+haylen.system function system.powerSaving
+haylen.system function system.readClipboardAsync
+haylen.system function system.readClipboardAsync argument 1 options
+haylen.system function system.readClipboardAsync option cancel
+haylen.system function system.readClipboardAsync option cancel type Cancellation
+haylen.system function system.readClipboardAsync option owner
+haylen.system function system.readClipboardAsync option owner type table
+haylen.system function system.readClipboardAsync option owner type userdata
+haylen.system function system.theme
+haylen.system function system.thermalState
+haylen.system function system.thermalState state 'critical'
+haylen.system function system.thermalState state 'fair'
+haylen.system function system.thermalState state 'nominal'
+haylen.system function system.thermalState state 'serious'
+haylen.system function system.thermalState state 'unknown'
+haylen.system function system.timeZone
+haylen.system function system.writeClipboardAsync
+haylen.system function system.writeClipboardAsync argument 1 text
+haylen.system function system.writeClipboardAsync argument 1 text required
+haylen.system function system.writeClipboardAsync argument 2 options
+haylen.system function system.writeClipboardAsync option cancel
+haylen.system function system.writeClipboardAsync option cancel type Cancellation
+haylen.system function system.writeClipboardAsync option owner
+haylen.system function system.writeClipboardAsync option owner type table
+haylen.system function system.writeClipboardAsync option owner type userdata
+haylen.system module
+haylen.system module event batteryChanged
+haylen.system module event batteryChanged gives system.battery()
+haylen.system module event powerSavingChanged
+haylen.system module event powerSavingChanged gives system.powerSaving()
+haylen.system module event powerSavingChanged gives {enabled}
+haylen.system module event systemLanguagesChanged
+haylen.system module event systemLanguagesChanged gives system.languages()
+haylen.system module event systemLanguagesChanged gives {languages}
+haylen.system module event systemThemeChanged
+haylen.system module event systemThemeChanged gives 'dark'
+haylen.system module event systemThemeChanged gives 'light'
+haylen.system module event systemThemeChanged gives {theme}
+haylen.system module event thermalStateChanged
+haylen.system module event thermalStateChanged gives system.thermalState()
+haylen.system module event thermalStateChanged gives {state}
+haylen.system module event timeZoneChanged
+haylen.system module event timeZoneChanged gives system.timeZone()
+haylen.system module event timeZoneChanged gives {timeZone}

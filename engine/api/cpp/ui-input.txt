@@ -1,0 +1,443 @@
+haylen::ui::ActionEvent class
+haylen::ui::ActionEvent::action field NavigationInput::Action
+haylen::ui::ActionEvent::action field NavigationInput::Action default NavigationInput :: Action :: Accept
+haylen::ui::ActionEvent::cancelled field bool
+haylen::ui::ActionEvent::cancelled field bool default false
+haylen::ui::ActionEvent::down field bool
+haylen::ui::ActionEvent::down field bool default true
+haylen::ui::FlingLimits class
+haylen::ui::FlingLimits::choose(const platform::SystemInfo &) -> FlingLimits static
+haylen::ui::FlingLimits::friction field float
+haylen::ui::FlingLimits::friction field float default kFriction
+haylen::ui::FlingLimits::kFriction field const float
+haylen::ui::FlingLimits::kFriction field const float default 0.015F
+haylen::ui::FlingLimits::kMaximumSpeed field const float
+haylen::ui::FlingLimits::kMaximumSpeed field const float default 12000.0F
+haylen::ui::FlingLimits::kMinimumSpeed field const float
+haylen::ui::FlingLimits::kMinimumSpeed field const float default 12.0F
+haylen::ui::FlingLimits::maximumSpeed field float
+haylen::ui::FlingLimits::maximumSpeed field float default kMaximumSpeed
+haylen::ui::FlingLimits::minimumSpeed field float
+haylen::ui::FlingLimits::minimumSpeed field float default kMinimumSpeed
+haylen::ui::GestureArena class
+haylen::ui::GestureArena::Decision class
+haylen::ui::GestureArena::Decision::device field PointerEvent::Device
+haylen::ui::GestureArena::Decision::device field PointerEvent::Device default PointerEvent :: Device :: Mouse
+haylen::ui::GestureArena::Decision::gesture field Gesture
+haylen::ui::GestureArena::Decision::gesture field Gesture default Gesture :: Tap
+haylen::ui::GestureArena::Decision::pointer field std::uint64_t
+haylen::ui::GestureArena::Decision::pointer field std::uint64_t default 0
+haylen::ui::GestureArena::Decision::reason field Reason
+haylen::ui::GestureArena::Decision::reason field Reason default Reason :: Unwanted
+haylen::ui::GestureArena::Decision::winner field std::optional<std::size_t>
+haylen::ui::GestureArena::Decision::winner field std::optional<std::size_t> default { }
+haylen::ui::GestureArena::Gesture enum
+haylen::ui::GestureArena::Gesture::Claim value
+haylen::ui::GestureArena::Gesture::DragSource value
+haylen::ui::GestureArena::Gesture::LongPress value
+haylen::ui::GestureArena::Gesture::PanHorizontal value
+haylen::ui::GestureArena::Gesture::PanVertical value
+haylen::ui::GestureArena::Gesture::Pinch value
+haylen::ui::GestureArena::Gesture::ScrollHorizontal value
+haylen::ui::GestureArena::Gesture::ScrollVertical value
+haylen::ui::GestureArena::Gesture::Swipe value
+haylen::ui::GestureArena::Gesture::Tap value
+haylen::ui::GestureArena::Member class
+haylen::ui::GestureArena::Member::gesture field Gesture
+haylen::ui::GestureArena::Member::gesture field Gesture default Gesture :: Tap
+haylen::ui::GestureArena::Member::gliding field bool
+haylen::ui::GestureArena::Member::gliding field bool default false
+haylen::ui::GestureArena::Member::rests field bool
+haylen::ui::GestureArena::Member::rests field bool default false
+haylen::ui::GestureArena::Member::side field int
+haylen::ui::GestureArena::Member::side field int default 0
+haylen::ui::GestureArena::Reason enum
+haylen::ui::GestureArena::Reason::Cancelled value
+haylen::ui::GestureArena::Reason::Caught value
+haylen::ui::GestureArena::Reason::Claimed value
+haylen::ui::GestureArena::Reason::LongPress value
+haylen::ui::GestureArena::Reason::Pinched value
+haylen::ui::GestureArena::Reason::Released value
+haylen::ui::GestureArena::Reason::Slop value
+haylen::ui::GestureArena::Reason::Unwanted value
+haylen::ui::GestureArena::advance(double) -> void
+haylen::ui::GestureArena::chooseSlop(float) -> float static
+haylen::ui::GestureArena::clearDecisions() -> void
+haylen::ui::GestureArena::close(const PointerEvent &) -> void
+haylen::ui::GestureArena::getDecisions() -> std::span<const Decision> const
+haylen::ui::GestureArena::getSlop() -> float const
+haylen::ui::GestureArena::getWinner(PointerEvent::Device, std::uint64_t) -> std::optional<std::size_t> const
+haylen::ui::GestureArena::isUndecided(PointerEvent::Device, std::uint64_t) -> bool const
+haylen::ui::GestureArena::isWaiting() -> bool const
+haylen::ui::GestureArena::kGestureCount field const std::size_t
+haylen::ui::GestureArena::kGestureCount field const std::size_t default 10
+haylen::ui::GestureArena::kMaxMembers field const std::size_t
+haylen::ui::GestureArena::kMaxMembers field const std::size_t default 16
+haylen::ui::GestureArena::kMaxPointers field const std::size_t
+haylen::ui::GestureArena::kMaxPointers field const std::size_t default 10
+haylen::ui::GestureArena::kReasonCount field const std::size_t
+haylen::ui::GestureArena::kReasonCount field const std::size_t default 8
+haylen::ui::GestureArena::kSlopPoints field const float
+haylen::ui::GestureArena::kSlopPoints field const float default 12.0F
+haylen::ui::GestureArena::move(const PointerEvent &) -> void
+haylen::ui::GestureArena::open(const PointerEvent &, std::span<const Member>) -> void
+haylen::ui::GestureArena::pinch(const PointerEvent &, std::span<const Member>, std::size_t, std::uint64_t, std::size_t) -> void
+haylen::ui::GestureArena::reset() -> void
+haylen::ui::GestureArena::setLongPressDuration(float) -> void
+haylen::ui::GestureArena::setPointsPerUnit(float) -> void
+haylen::ui::GestureArena::setSlop(float) -> void
+haylen::ui::GestureInterest class
+haylen::ui::GestureInterest::appPress field bool
+haylen::ui::GestureInterest::appPress field bool default false
+haylen::ui::GestureInterest::claim field bool
+haylen::ui::GestureInterest::claim field bool default false
+haylen::ui::GestureInterest::dragRests field bool
+haylen::ui::GestureInterest::dragRests field bool default false
+haylen::ui::GestureInterest::dragSource field bool
+haylen::ui::GestureInterest::dragSource field bool default false
+haylen::ui::GestureInterest::gliding field bool
+haylen::ui::GestureInterest::gliding field bool default false
+haylen::ui::GestureInterest::isEmpty() -> bool const
+haylen::ui::GestureInterest::longPress field bool
+haylen::ui::GestureInterest::longPress field bool default false
+haylen::ui::GestureInterest::panSide field int
+haylen::ui::GestureInterest::panSide field int default 0
+haylen::ui::GestureInterest::pansHorizontally field bool
+haylen::ui::GestureInterest::pansHorizontally field bool default false
+haylen::ui::GestureInterest::pansVertically field bool
+haylen::ui::GestureInterest::pansVertically field bool default false
+haylen::ui::GestureInterest::penScrolls field bool
+haylen::ui::GestureInterest::penScrolls field bool default true
+haylen::ui::GestureInterest::pinches field bool
+haylen::ui::GestureInterest::pinches field bool default false
+haylen::ui::GestureInterest::scrollsHorizontally field bool
+haylen::ui::GestureInterest::scrollsHorizontally field bool default false
+haylen::ui::GestureInterest::scrollsVertically field bool
+haylen::ui::GestureInterest::scrollsVertically field bool default false
+haylen::ui::GestureInterest::slideIn field bool
+haylen::ui::GestureInterest::slideIn field bool default false
+haylen::ui::GestureInterest::swipes field bool
+haylen::ui::GestureInterest::swipes field bool default false
+haylen::ui::GestureInterest::tap field bool
+haylen::ui::GestureInterest::tap field bool default false
+haylen::ui::InputContext class
+haylen::ui::InputContext::InputContext(Gui &) -> void
+haylen::ui::InputContext::InputContext(const InputContext &) -> void
+haylen::ui::InputContext::getGui() -> Gui & const
+haylen::ui::InputContext::isReleased() -> bool const
+haylen::ui::InputContext::operator=(const InputContext &) -> InputContext &
+haylen::ui::InputContext::releasePointer() -> void
+haylen::ui::InputRouter class
+haylen::ui::InputRouter::InputRouter(LayerStack &) -> void
+haylen::ui::InputRouter::Presses enum
+haylen::ui::InputRouter::Presses::All value
+haylen::ui::InputRouter::Presses::OnScreen value
+haylen::ui::InputRouter::getActionHolder(NavigationInput::Action) -> const Layer * const
+haylen::ui::InputRouter::handle(const ActionEvent &) -> bool
+haylen::ui::InputRouter::handle(const KeyEvent &) -> bool
+haylen::ui::InputRouter::handle(const PointerEvent &) -> bool
+haylen::ui::InputRouter::handle(const TextEvent &) -> bool
+haylen::ui::InputRouter::handle(const platform::Event &) -> bool
+haylen::ui::InputRouter::handleActions(const NavigationInput &) -> void
+haylen::ui::InputRouter::handleQueued() -> void
+haylen::ui::InputRouter::hasQueued() -> bool const
+haylen::ui::InputRouter::isActionDown(NavigationInput::Action) -> bool const
+haylen::ui::InputRouter::isCovering(math::Vec2) -> bool const
+haylen::ui::InputRouter::isUsingKeyboard() -> bool const
+haylen::ui::InputRouter::isUsingPointer() -> bool const
+haylen::ui::InputRouter::isUsingPointer(std::uint64_t) -> bool const
+haylen::ui::InputRouter::isUsingWheel() -> bool const
+haylen::ui::InputRouter::queue(const platform::Event &) -> void
+haylen::ui::InputRouter::queueCancel(Presses) -> void
+haylen::ui::InputRouter::reset() -> void
+haylen::ui::InputRouter::setMapping(const graphics::Viewport *, math::Vec2, float) -> void
+haylen::ui::InputRouter::setTime(double) -> void
+haylen::ui::KeyEvent class
+haylen::ui::KeyEvent::cancelled field bool
+haylen::ui::KeyEvent::cancelled field bool default false
+haylen::ui::KeyEvent::down field bool
+haylen::ui::KeyEvent::down field bool default true
+haylen::ui::KeyEvent::fromBackButton field bool
+haylen::ui::KeyEvent::fromBackButton field bool default false
+haylen::ui::KeyEvent::key field input::Key
+haylen::ui::KeyEvent::key field input::Key default input :: Key :: Unknown
+haylen::ui::KeyEvent::modifiers field input::KeyModifiers
+haylen::ui::KeyEvent::modifiers field input::KeyModifiers default { }
+haylen::ui::KeyEvent::posted field bool
+haylen::ui::KeyEvent::posted field bool default false
+haylen::ui::KeyEvent::repeat field bool
+haylen::ui::KeyEvent::repeat field bool default false
+haylen::ui::KeyEvent::typedOnScreen field bool
+haylen::ui::KeyEvent::typedOnScreen field bool default false
+haylen::ui::KeyState class
+haylen::ui::KeyState::KeyState(bool) -> void
+haylen::ui::KeyState::beginFrame(float, const NavigationInput &, const std::bitset<NavigationInput::kActionCount> &) -> void
+haylen::ui::KeyState::clear() -> void
+haylen::ui::KeyState::getHeldSeconds(NavigationInput::Action) -> float const
+haylen::ui::KeyState::getModifiers() -> const input::KeyModifiers & const
+haylen::ui::KeyState::handleKey(const KeyEvent &) -> void
+haylen::ui::KeyState::hasWaitingPresses() -> bool const
+haylen::ui::KeyState::isDown(NavigationInput::Action) -> bool const
+haylen::ui::KeyState::isDown(input::Key) -> bool const
+haylen::ui::KeyState::isPressed(NavigationInput::Action, bool) -> bool const
+haylen::ui::KeyState::isPressed(NavigationInput::Action, bool) -> bool const default 2 false
+haylen::ui::KeyState::isPressed(input::Key, bool) -> bool const
+haylen::ui::KeyState::isPressed(input::Key, bool) -> bool const default 2 false
+haylen::ui::KeyState::isReleased(NavigationInput::Action) -> bool const
+haylen::ui::KeyState::kKeyRepeatDelay field const float
+haylen::ui::KeyState::kKeyRepeatDelay field const float default 0.275F
+haylen::ui::KeyState::kKeyRepeatRate field const float
+haylen::ui::KeyState::kKeyRepeatRate field const float default 0.05F
+haylen::ui::KeyState::kNavigationRepeatDelay field const float
+haylen::ui::KeyState::kNavigationRepeatDelay field const float default 0.4F
+haylen::ui::KeyState::kNavigationRepeatRate field const float
+haylen::ui::KeyState::kNavigationRepeatRate field const float default 0.05F
+haylen::ui::PointerCoverage enum
+haylen::ui::PointerCoverage::Block value
+haylen::ui::PointerCoverage::Pass value
+haylen::ui::PointerCoverage::Take value
+haylen::ui::PointerEvent class
+haylen::ui::PointerEvent::Device enum
+haylen::ui::PointerEvent::Device::Mouse value
+haylen::ui::PointerEvent::Device::Pen value
+haylen::ui::PointerEvent::Device::Touch value
+haylen::ui::PointerEvent::Kind enum
+haylen::ui::PointerEvent::Kind::Cancel value
+haylen::ui::PointerEvent::Kind::Down value
+haylen::ui::PointerEvent::Kind::Enter value
+haylen::ui::PointerEvent::Kind::Leave value
+haylen::ui::PointerEvent::Kind::Move value
+haylen::ui::PointerEvent::Kind::Up value
+haylen::ui::PointerEvent::Kind::Wheel value
+haylen::ui::PointerEvent::button field input::MouseButton
+haylen::ui::PointerEvent::button field input::MouseButton default input :: MouseButton :: Left
+haylen::ui::PointerEvent::clicks field int
+haylen::ui::PointerEvent::clicks field int default 0
+haylen::ui::PointerEvent::device field Device
+haylen::ui::PointerEvent::device field Device default Device :: Mouse
+haylen::ui::PointerEvent::endsPress(input::MouseButton) -> bool const
+haylen::ui::PointerEvent::framebufferPosition field math::Vec2
+haylen::ui::PointerEvent::framebufferPosition field math::Vec2 default { }
+haylen::ui::PointerEvent::hovering field bool
+haylen::ui::PointerEvent::hovering field bool default false
+haylen::ui::PointerEvent::id field std::uint64_t
+haylen::ui::PointerEvent::id field std::uint64_t default 0
+haylen::ui::PointerEvent::inScroll field bool
+haylen::ui::PointerEvent::inScroll field bool default false
+haylen::ui::PointerEvent::inputTime field double
+haylen::ui::PointerEvent::inputTime field double default 0.0
+haylen::ui::PointerEvent::isFingerLike() -> bool const
+haylen::ui::PointerEvent::isFingerLike(Device, bool, bool) -> bool static
+haylen::ui::PointerEvent::isOnScreen() -> bool const
+haylen::ui::PointerEvent::kind field Kind
+haylen::ui::PointerEvent::kind field Kind default Kind :: Move
+haylen::ui::PointerEvent::modifiers field input::KeyModifiers
+haylen::ui::PointerEvent::modifiers field input::KeyModifiers default { }
+haylen::ui::PointerEvent::pen field platform::Pen
+haylen::ui::PointerEvent::pen field platform::Pen default { }
+haylen::ui::PointerEvent::position field math::Vec2
+haylen::ui::PointerEvent::position field math::Vec2 default { }
+haylen::ui::PointerEvent::precise field bool
+haylen::ui::PointerEvent::precise field bool default false
+haylen::ui::PointerEvent::preciseScroll field bool
+haylen::ui::PointerEvent::preciseScroll field bool default false
+haylen::ui::PointerEvent::rotation field float
+haylen::ui::PointerEvent::rotation field float default 0.0F
+haylen::ui::PointerEvent::scroll field math::Vec2
+haylen::ui::PointerEvent::scroll field math::Vec2 default { }
+haylen::ui::PointerEvent::scrollPhase field platform::Event::ScrollPhase
+haylen::ui::PointerEvent::scrollPhase field platform::Event::ScrollPhase default platform :: Event :: ScrollPhase :: None
+haylen::ui::PointerEvent::time field double
+haylen::ui::PointerEvent::time field double default 0.0
+haylen::ui::PointerFrame class
+haylen::ui::PointerFrame::Button class
+haylen::ui::PointerFrame::Button::began field bool
+haylen::ui::PointerFrame::Button::began field bool default false
+haylen::ui::PointerFrame::Button::cancelled field bool
+haylen::ui::PointerFrame::Button::cancelled field bool default false
+haylen::ui::PointerFrame::Button::clicks field int
+haylen::ui::PointerFrame::Button::clicks field int default 0
+haylen::ui::PointerFrame::Button::down field bool
+haylen::ui::PointerFrame::Button::down field bool default false
+haylen::ui::PointerFrame::Button::heldSeconds field float
+haylen::ui::PointerFrame::Button::heldSeconds field float default - 1.0F
+haylen::ui::PointerFrame::Button::lifted field bool
+haylen::ui::PointerFrame::Button::lifted field bool default false
+haylen::ui::PointerFrame::Button::modifiers field input::KeyModifiers
+haylen::ui::PointerFrame::Button::modifiers field input::KeyModifiers default { }
+haylen::ui::PointerFrame::Button::series field int
+haylen::ui::PointerFrame::Button::series field int default 0
+haylen::ui::PointerFrame::Button::start field math::Vec2
+haylen::ui::PointerFrame::Button::start field math::Vec2 default { }
+haylen::ui::PointerFrame::Button::travelSquared field float
+haylen::ui::PointerFrame::Button::travelSquared field float default 0.0F
+haylen::ui::PointerFrame::Input class
+haylen::ui::PointerFrame::Input::Kind enum
+haylen::ui::PointerFrame::Input::Kind::Button value
+haylen::ui::PointerFrame::Input::Kind::Handover value
+haylen::ui::PointerFrame::Input::Kind::Position value
+haylen::ui::PointerFrame::Input::Kind::Taken value
+haylen::ui::PointerFrame::Input::button field input::MouseButton
+haylen::ui::PointerFrame::Input::button field input::MouseButton default input :: MouseButton :: Left
+haylen::ui::PointerFrame::Input::cancelled field bool
+haylen::ui::PointerFrame::Input::cancelled field bool default false
+haylen::ui::PointerFrame::Input::device field PointerEvent::Device
+haylen::ui::PointerFrame::Input::device field PointerEvent::Device default PointerEvent :: Device :: Mouse
+haylen::ui::PointerFrame::Input::down field bool
+haylen::ui::PointerFrame::Input::down field bool default false
+haylen::ui::PointerFrame::Input::hovering field bool
+haylen::ui::PointerFrame::Input::hovering field bool default false
+haylen::ui::PointerFrame::Input::kind field Kind
+haylen::ui::PointerFrame::Input::kind field Kind default Kind :: Position
+haylen::ui::PointerFrame::Input::modifiers field input::KeyModifiers
+haylen::ui::PointerFrame::Input::modifiers field input::KeyModifiers default { }
+haylen::ui::PointerFrame::Input::pen field platform::Pen
+haylen::ui::PointerFrame::Input::pen field platform::Pen default { }
+haylen::ui::PointerFrame::Input::position field std::optional<math::Vec2>
+haylen::ui::PointerFrame::Input::position field std::optional<math::Vec2> default { }
+haylen::ui::PointerFrame::Input::precise field bool
+haylen::ui::PointerFrame::Input::precise field bool default false
+haylen::ui::PointerFrame::Input::time field double
+haylen::ui::PointerFrame::Input::time field double default 0.0
+haylen::ui::PointerFrame::advance(float) -> void
+haylen::ui::PointerFrame::apply(const Input &) -> void
+haylen::ui::PointerFrame::clear() -> void
+haylen::ui::PointerFrame::getButton(input::MouseButton) -> const Button & const
+haylen::ui::PointerFrame::getButton(input::MouseButton) -> const Button & const default 1 input :: MouseButton :: Left
+haylen::ui::PointerFrame::getDevice() -> PointerEvent::Device const
+haylen::ui::PointerFrame::getHandover() -> math::Vec2 const
+haylen::ui::PointerFrame::getLastPosition() -> math::Vec2 const
+haylen::ui::PointerFrame::getLiftTime() -> double const
+haylen::ui::PointerFrame::getMotion() -> math::Vec2 const
+haylen::ui::PointerFrame::getPen() -> const platform::Pen & const
+haylen::ui::PointerFrame::getPosition() -> std::optional<math::Vec2> const
+haylen::ui::PointerFrame::getPressSeries() -> const input::PressSeries & const
+haylen::ui::PointerFrame::getSettledVelocity() -> math::Vec2 const
+haylen::ui::PointerFrame::getTravel(input::MouseButton) -> math::Vec2 const
+haylen::ui::PointerFrame::getTravel(input::MouseButton) -> math::Vec2 const default 1 input :: MouseButton :: Left
+haylen::ui::PointerFrame::getVelocity() -> math::Vec2 const
+haylen::ui::PointerFrame::hasAnyBegun() -> bool const
+haylen::ui::PointerFrame::hasBegun(input::MouseButton) -> bool const
+haylen::ui::PointerFrame::hasBegun(input::MouseButton) -> bool const default 1 input :: MouseButton :: Left
+haylen::ui::PointerFrame::hasLifted(input::MouseButton) -> bool const
+haylen::ui::PointerFrame::hasLifted(input::MouseButton) -> bool const default 1 input :: MouseButton :: Left
+haylen::ui::PointerFrame::isAnyDown() -> bool const
+haylen::ui::PointerFrame::isDown(input::MouseButton) -> bool const
+haylen::ui::PointerFrame::isDown(input::MouseButton) -> bool const default 1 input :: MouseButton :: Left
+haylen::ui::PointerFrame::isDragging(input::MouseButton, float) -> bool const
+haylen::ui::PointerFrame::isFingerLike() -> bool const
+haylen::ui::PointerFrame::isHovering() -> bool const
+haylen::ui::PointerFrame::kButtonCount field const std::size_t
+haylen::ui::PointerFrame::kButtonCount field const std::size_t default input :: Controls :: kMouseButtonCount
+haylen::ui::PointerFrame::setPressSeries(const input::PressSeries &) -> void
+haylen::ui::PointerRegion class
+haylen::ui::PointerRegion::getInterest() -> const GestureInterest & const
+haylen::ui::PointerRegion::getState() -> PointerState &
+haylen::ui::PointerRegion::getState() -> const PointerState & const
+haylen::ui::PointerRegion::kWhole field const std::uint32_t
+haylen::ui::PointerRegion::kWhole field const std::uint32_t default 1
+haylen::ui::PointerRegion::setInterest(const GestureInterest &) -> void
+haylen::ui::PointerState class
+haylen::ui::PointerState::Look class
+haylen::ui::PointerState::Look::change field std::optional<double>
+haylen::ui::PointerState::Look::change field std::optional<double> default { }
+haylen::ui::PointerState::Look::pressed field bool
+haylen::ui::PointerState::Look::pressed field bool default false
+haylen::ui::PointerState::Press class
+haylen::ui::PointerState::Press::began field bool
+haylen::ui::PointerState::Press::began field bool default true
+haylen::ui::PointerState::Press::button field input::MouseButton
+haylen::ui::PointerState::Press::button field input::MouseButton default input :: MouseButton :: Left
+haylen::ui::PointerState::Press::cancelled field bool
+haylen::ui::PointerState::Press::cancelled field bool default false
+haylen::ui::PointerState::Press::clicks field int
+haylen::ui::PointerState::Press::clicks field int default 1
+haylen::ui::PointerState::Press::device field PointerEvent::Device
+haylen::ui::PointerState::Press::device field PointerEvent::Device default PointerEvent :: Device :: Mouse
+haylen::ui::PointerState::Press::down field bool
+haylen::ui::PointerState::Press::down field bool default true
+haylen::ui::PointerState::Press::fingerLike field bool
+haylen::ui::PointerState::Press::fingerLike field bool default false
+haylen::ui::PointerState::Press::flick field std::optional<math::Vec2>
+haylen::ui::PointerState::Press::flick field std::optional<math::Vec2> default { }
+haylen::ui::PointerState::Press::id field std::uint64_t
+haylen::ui::PointerState::Press::id field std::uint64_t default 0
+haylen::ui::PointerState::Press::inScroll field bool
+haylen::ui::PointerState::Press::inScroll field bool default false
+haylen::ui::PointerState::Press::inputTime field double
+haylen::ui::PointerState::Press::inputTime field double default 0.0
+haylen::ui::PointerState::Press::isFrom(const PointerEvent &) -> bool const
+haylen::ui::PointerState::Press::isHeld() -> bool const
+haylen::ui::PointerState::Press::over field std::uint32_t
+haylen::ui::PointerState::Press::over field std::uint32_t default 0
+haylen::ui::PointerState::Press::part field std::uint32_t
+haylen::ui::PointerState::Press::part field std::uint32_t default 0
+haylen::ui::PointerState::Press::position field math::Vec2
+haylen::ui::PointerState::Press::rested field bool
+haylen::ui::PointerState::Press::rested field bool default false
+haylen::ui::PointerState::Press::start field math::Vec2
+haylen::ui::PointerState::Press::startTime field double
+haylen::ui::PointerState::Press::startTime field double default 0.0
+haylen::ui::PointerState::Press::swiped field std::optional<float>
+haylen::ui::PointerState::Press::swiped field std::optional<float> default { }
+haylen::ui::PointerState::Press::tapped field bool
+haylen::ui::PointerState::Press::tapped field bool default false
+haylen::ui::PointerState::Press::won field std::optional<GestureArena::Gesture>
+haylen::ui::PointerState::Press::won field std::optional<GestureArena::Gesture> default { }
+haylen::ui::PointerState::apply(const PointerEvent &, std::uint32_t) -> void
+haylen::ui::PointerState::apply(const PointerEvent &, std::uint32_t) -> void default 2 0
+haylen::ui::PointerState::cancelPresses() -> void
+haylen::ui::PointerState::clear() -> void
+haylen::ui::PointerState::getHoveredPart() -> std::uint32_t const
+haylen::ui::PointerState::getLook(std::uint32_t, double) -> Look const
+haylen::ui::PointerState::getPartner() -> const std::optional<Press> & const
+haylen::ui::PointerState::getPress() -> const std::optional<Press> & const
+haylen::ui::PointerState::isHovered() -> bool const
+haylen::ui::PointerState::isOver() -> bool const
+haylen::ui::PointerState::isPinched() -> bool const
+haylen::ui::PointerState::isPressed() -> bool const
+haylen::ui::PointerState::kPressDelay field const double
+haylen::ui::PointerState::kPressDelay field const double default 0.1
+haylen::ui::PointerState::kTapLook field const double
+haylen::ui::PointerState::kTapLook field const double default 0.064
+haylen::ui::PointerState::rest() -> void
+haylen::ui::PointerState::setHoveredPart(std::uint32_t) -> void
+haylen::ui::PointerState::setOver(bool) -> void
+haylen::ui::PointerState::settle() -> void
+haylen::ui::PointerState::swipe(float) -> void
+haylen::ui::PointerState::win(GestureArena::Gesture) -> void
+haylen::ui::TextEvent class
+haylen::ui::TextEvent::Kind enum
+haylen::ui::TextEvent::Kind::Action value
+haylen::ui::TextEvent::Kind::Autofill value
+haylen::ui::TextEvent::Kind::Character value
+haylen::ui::TextEvent::Kind::Command value
+haylen::ui::TextEvent::Kind::Edit value
+haylen::ui::TextEvent::action field platform::TextInput::Action
+haylen::ui::TextEvent::action field platform::TextInput::Action default platform :: TextInput :: Action :: Submit
+haylen::ui::TextEvent::character field char32_t
+haylen::ui::TextEvent::character field char32_t default 0
+haylen::ui::TextEvent::command field platform::TextInput::EditCommand
+haylen::ui::TextEvent::command field platform::TextInput::EditCommand default platform :: TextInput :: EditCommand :: Cut
+haylen::ui::TextEvent::edit field platform::TextInput::Edit
+haylen::ui::TextEvent::edit field platform::TextInput::Edit default { }
+haylen::ui::TextEvent::kind field Kind
+haylen::ui::TextEvent::kind field Kind default Kind :: Character
+haylen::ui::TextEvent::posted field bool
+haylen::ui::TextEvent::posted field bool default false
+haylen::ui::VelocityTracker class
+haylen::ui::VelocityTracker::add(double, math::Vec2) -> void
+haylen::ui::VelocityTracker::clear() -> void
+haylen::ui::VelocityTracker::getSettledVelocity(double) -> math::Vec2 const
+haylen::ui::VelocityTracker::getVelocity() -> math::Vec2 const
+haylen::ui::VelocityTracker::getVelocity(double) -> math::Vec2 const
+haylen::ui::VelocityTracker::kHorizon field const double
+haylen::ui::VelocityTracker::kHorizon field const double default 0.1
+haylen::ui::VelocityTracker::kMaxSamples field const std::size_t
+haylen::ui::VelocityTracker::kMaxSamples field const std::size_t default 20
+haylen::ui::VelocityTracker::kPause field const double
+haylen::ui::VelocityTracker::kPause field const double default 0.04
+haylen::ui::VelocityTracker::kSettledSpan field const double
+haylen::ui::VelocityTracker::kSettledSpan field const double default 1.0 / 30.0
+haylen::ui::VelocityTracker::kSettledTail field const double
+haylen::ui::VelocityTracker::kSettledTail field const double default 1.0 / 60.0

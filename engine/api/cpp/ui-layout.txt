@@ -1,0 +1,108 @@
+haylen::ui::Constraints class
+haylen::ui::Constraints::Constraints() -> void
+haylen::ui::Constraints::Mode enum
+haylen::ui::Constraints::Mode::AtMost value
+haylen::ui::Constraints::Mode::Exactly value
+haylen::ui::Constraints::Mode::Unbounded value
+haylen::ui::Constraints::atMost(math::Vec2) -> Constraints static
+haylen::ui::Constraints::constrain(math::Vec2) -> math::Vec2 const
+haylen::ui::Constraints::deflate(float, float) -> Constraints const
+haylen::ui::Constraints::exactly(math::Vec2) -> Constraints static
+haylen::ui::Constraints::forExactWidth(float) -> Constraints static
+haylen::ui::Constraints::forWidth(float) -> Constraints static
+haylen::ui::Constraints::fromRoom(math::Vec2) -> Constraints static
+haylen::ui::Constraints::getAvailableHeight() -> float const
+haylen::ui::Constraints::getAvailableWidth() -> float const
+haylen::ui::Constraints::getHeightMode() -> Mode const
+haylen::ui::Constraints::getMinHeight() -> float const
+haylen::ui::Constraints::getMinWidth() -> float const
+haylen::ui::Constraints::getWidthMode() -> Mode const
+haylen::ui::Constraints::isHeightBounded() -> bool const
+haylen::ui::Constraints::isWidthBounded() -> bool const
+haylen::ui::Constraints::kUnbounded field const float
+haylen::ui::Constraints::kUnbounded field const float default std :: numeric_limits < float > :: max ( )
+haylen::ui::Constraints::unbounded() -> Constraints static
+haylen::ui::DirectionalInsets class
+haylen::ui::DirectionalInsets::DirectionalInsets() -> void
+haylen::ui::DirectionalInsets::Sides class
+haylen::ui::DirectionalInsets::Sides::bottom field std::optional<float>
+haylen::ui::DirectionalInsets::Sides::left field std::optional<float>
+haylen::ui::DirectionalInsets::Sides::right field std::optional<float>
+haylen::ui::DirectionalInsets::Sides::top field std::optional<float>
+haylen::ui::DirectionalInsets::fromSides(const std::optional<float> &, const std::optional<float> &, const std::optional<float> &, const std::optional<float> &, bool) -> DirectionalInsets static
+haylen::ui::DirectionalInsets::getBottom() -> const std::optional<float> & const
+haylen::ui::DirectionalInsets::getFirst() -> const std::optional<float> & const
+haylen::ui::DirectionalInsets::getHorizontal() -> float const
+haylen::ui::DirectionalInsets::getSecond() -> const std::optional<float> & const
+haylen::ui::DirectionalInsets::getTop() -> const std::optional<float> & const
+haylen::ui::DirectionalInsets::getVertical() -> float const
+haylen::ui::DirectionalInsets::isLogical() -> bool const
+haylen::ui::DirectionalInsets::physical(const math::Insets &) -> DirectionalInsets static
+haylen::ui::DirectionalInsets::resolve(bool) -> math::Insets const
+haylen::ui::DirectionalInsets::resolveSides(bool) -> Sides const
+haylen::ui::DirectionalInsets::uniform(float) -> DirectionalInsets static
+haylen::ui::LayoutCache class
+haylen::ui::LayoutCache::Measure class
+haylen::ui::LayoutCache::Measure::baseline field std::optional<float>
+haylen::ui::LayoutCache::Measure::constraints field Constraints
+haylen::ui::LayoutCache::Measure::revision field std::uint64_t
+haylen::ui::LayoutCache::Measure::revision field std::uint64_t default 0
+haylen::ui::LayoutCache::Measure::size field math::Vec2
+haylen::ui::LayoutCache::find(const LayoutContext &, const Constraints &) -> const Measure * const
+haylen::ui::LayoutCache::getArranged() -> const std::optional<math::Rect2D> & const
+haylen::ui::LayoutCache::getLast() -> const Measure * const
+haylen::ui::LayoutCache::invalidate() -> void
+haylen::ui::LayoutCache::isArranged(const LayoutContext &, const math::Rect2D &) -> bool const
+haylen::ui::LayoutCache::kMeasures field const std::size_t
+haylen::ui::LayoutCache::kMeasures field const std::size_t default 4
+haylen::ui::LayoutCache::needsArrange() -> bool const
+haylen::ui::LayoutCache::setArranged(const LayoutContext &, const math::Rect2D &) -> void
+haylen::ui::LayoutCache::store(const LayoutContext &, const Constraints &, math::Vec2, std::optional<float>) -> void
+haylen::ui::LayoutContext class
+haylen::ui::LayoutContext::LayoutContext(Context &, Pass) -> void
+haylen::ui::LayoutContext::LayoutContext(Context &, Pass) -> void default 2 Pass :: Changes
+haylen::ui::LayoutContext::Pass enum
+haylen::ui::LayoutContext::Pass::Ahead value
+haylen::ui::LayoutContext::Pass::Changes value
+haylen::ui::LayoutContext::Pass::Whole value
+haylen::ui::LayoutContext::alignTo(Alignment, float, float, float, float) -> float static
+haylen::ui::LayoutContext::alignX(Alignment, float, float, float) -> float const
+haylen::ui::LayoutContext::alignY(Alignment, float, float, float) -> float const
+haylen::ui::LayoutContext::ceilTo(float, float) -> float static
+haylen::ui::LayoutContext::ceilX(float) -> float const
+haylen::ui::LayoutContext::ceilY(float) -> float const
+haylen::ui::LayoutContext::floorTo(float, float) -> float static
+haylen::ui::LayoutContext::floorX(float) -> float const
+haylen::ui::LayoutContext::getContext() -> Context & const
+haylen::ui::LayoutContext::getDrawnWidth(float, float) -> float const
+haylen::ui::LayoutContext::getRevision() -> std::uint64_t const
+haylen::ui::LayoutContext::getStats() -> LayoutStats & const
+haylen::ui::LayoutContext::isAhead() -> bool const
+haylen::ui::LayoutContext::isForced() -> bool const
+haylen::ui::LayoutContext::roundEdges(const math::Rect2D &) -> math::Rect2D const
+haylen::ui::LayoutContext::roundTo(float, float) -> float static
+haylen::ui::LayoutContext::roundX(float) -> float const
+haylen::ui::LayoutContext::roundY(float) -> float const
+haylen::ui::LayoutEnvironment class
+haylen::ui::LayoutEnvironment::density field math::Vec2
+haylen::ui::LayoutEnvironment::display field math::Rect2D
+haylen::ui::LayoutEnvironment::read(const Context &) -> LayoutEnvironment static
+haylen::ui::LayoutEnvironment::revision field std::uint64_t
+haylen::ui::LayoutEnvironment::revision field std::uint64_t default 0
+haylen::ui::LayoutEnvironment::safe field math::Rect2D
+haylen::ui::LayoutStats class
+haylen::ui::LayoutStats::Roots class
+haylen::ui::LayoutStats::Roots::area field std::uint32_t
+haylen::ui::LayoutStats::Roots::area field std::uint32_t default 0
+haylen::ui::LayoutStats::Roots::change field std::uint32_t
+haylen::ui::LayoutStats::Roots::change field std::uint32_t default 0
+haylen::ui::LayoutStats::Roots::environment field std::uint32_t
+haylen::ui::LayoutStats::Roots::environment field std::uint32_t default 0
+haylen::ui::LayoutStats::arranges field std::uint32_t
+haylen::ui::LayoutStats::arranges field std::uint32_t default 0
+haylen::ui::LayoutStats::cacheHits field std::uint32_t
+haylen::ui::LayoutStats::cacheHits field std::uint32_t default 0
+haylen::ui::LayoutStats::measures field std::uint32_t
+haylen::ui::LayoutStats::measures field std::uint32_t default 0
+haylen::ui::LayoutStats::operator+=(const LayoutStats &) -> LayoutStats &
+haylen::ui::LayoutStats::roots field Roots

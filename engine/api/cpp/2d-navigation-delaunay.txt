@@ -1,0 +1,4 @@
+haylen::navigation2d::delaunay::Delaunay2DPlugin class
+haylen::navigation2d::delaunay::Delaunay2DPlugin class extends core::Plugin
+haylen::navigation2d::delaunay::Delaunay2DPlugin::define(core::PluginDefinition &) -> void
+haylen::navigation2d::delaunay::Delaunay2DPlugin::start(core::Engine &) -> void

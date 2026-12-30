@@ -1,0 +1,298 @@
+haylen::ui::DrawList class
+haylen::ui::DrawList::clear() -> void
+haylen::ui::DrawList::empty() -> bool const
+haylen::ui::DrawList::findChildren() -> std::size_t const
+haylen::ui::DrawList::findLayer(const graphics2d::DrawList2D::Mark &) -> std::optional<PaintLayer> static
+haylen::ui::DrawList::getBounds() -> math::Rect2D const
+haylen::ui::DrawList::getDraws() -> const graphics2d::DrawList2D & const
+haylen::ui::DrawList::getDraws() -> graphics2d::DrawList2D &
+haylen::ui::DrawList::getLayerMark(PaintLayer) -> std::uint32_t static
+haylen::ui::DrawList::hasLayer(PaintLayer) -> bool const
+haylen::ui::DrawList::kChildren field const std::uint32_t
+haylen::ui::DrawList::kChildren field const std::uint32_t default 0
+haylen::ui::DrawList::kEndReplaceClip field const std::uint32_t
+haylen::ui::DrawList::kEndReplaceClip field const std::uint32_t default 2
+haylen::ui::DrawList::kFirstLayer field const std::uint32_t
+haylen::ui::DrawList::kFirstLayer field const std::uint32_t default 16
+haylen::ui::DrawList::kReplaceClip field const std::uint32_t
+haylen::ui::DrawList::kReplaceClip field const std::uint32_t default 1
+haylen::ui::DrawList::size() -> std::size_t const
+haylen::ui::DrawListPlayer class
+haylen::ui::DrawListPlayer::Drawn class
+haylen::ui::DrawListPlayer::Drawn::boxes field std::vector<graphics2d::DrawList2D::Box>
+haylen::ui::DrawListPlayer::Drawn::clips field std::vector<math::Rect2D>
+haylen::ui::DrawListPlayer::Drawn::fades field std::vector<DrawnFade>
+haylen::ui::DrawListPlayer::Drawn::filters field std::vector<graphics2d::Filter2D::ColorMatrix>
+haylen::ui::DrawListPlayer::Drawn::images field std::vector<graphics2d::DrawList2D::Image>
+haylen::ui::DrawListPlayer::Drawn::nineSlices field std::vector<graphics2d::DrawList2D::NineSlice>
+haylen::ui::DrawListPlayer::Drawn::polygons field std::vector<graphics2d::DrawList2D::Polygon>
+haylen::ui::DrawListPlayer::Drawn::polylines field std::vector<graphics2d::DrawList2D::Polyline>
+haylen::ui::DrawListPlayer::Drawn::shapes field std::vector<graphics2d::Shape2D>
+haylen::ui::DrawListPlayer::Drawn::texts field std::vector<DrawnText>
+haylen::ui::DrawListPlayer::DrawnFade class
+haylen::ui::DrawListPlayer::DrawnFade::area field math::Rect2D
+haylen::ui::DrawListPlayer::DrawnFade::edges field graphics2d::Renderer2D::Fade
+haylen::ui::DrawListPlayer::DrawnText class
+haylen::ui::DrawListPlayer::DrawnText::axes field math::Vec2
+haylen::ui::DrawListPlayer::DrawnText::axes field math::Vec2 default { 1.0F , 1.0F }
+haylen::ui::DrawListPlayer::DrawnText::colors field std::vector<text::ColorRun>
+haylen::ui::DrawListPlayer::DrawnText::content field std::string
+haylen::ui::DrawListPlayer::DrawnText::family field std::shared_ptr<text::FontFamily>
+haylen::ui::DrawListPlayer::DrawnText::origin field math::Vec2
+haylen::ui::DrawListPlayer::DrawnText::style field text::Style
+haylen::ui::DrawListPlayer::Part enum
+haylen::ui::DrawListPlayer::Part::AfterChildren value
+haylen::ui::DrawListPlayer::Part::BeforeChildren value
+haylen::ui::DrawListPlayer::Part::Whole value
+haylen::ui::DrawListPlayer::Segment class
+haylen::ui::DrawListPlayer::Segment::clipMap field math::Transform2D
+haylen::ui::DrawListPlayer::Segment::clipMap field math::Transform2D default { }
+haylen::ui::DrawListPlayer::Segment::layers field std::span<const DrawList>
+haylen::ui::DrawListPlayer::Segment::layers field std::span<const DrawList> default { }
+haylen::ui::DrawListPlayer::Segment::list field const DrawList *
+haylen::ui::DrawListPlayer::Segment::list field const DrawList * default nullptr
+haylen::ui::DrawListPlayer::Segment::owner field std::shared_ptr<const void>
+haylen::ui::DrawListPlayer::Segment::owner field std::shared_ptr<const void> default { }
+haylen::ui::DrawListPlayer::Segment::part field Part
+haylen::ui::DrawListPlayer::Segment::part field Part default Part :: Whole
+haylen::ui::DrawListPlayer::Segment::placeClip field math::Rect2D
+haylen::ui::DrawListPlayer::Segment::placeClip field math::Rect2D default { }
+haylen::ui::DrawListPlayer::Segment::tint field math::Color
+haylen::ui::DrawListPlayer::Segment::tint field math::Color default math :: Color :: white ( )
+haylen::ui::DrawListPlayer::Segment::transform field math::Transform2D
+haylen::ui::DrawListPlayer::Segment::transform field math::Transform2D default { }
+haylen::ui::DrawListPlayer::add(const Segment &) -> std::size_t
+haylen::ui::DrawListPlayer::beginFrame() -> void
+haylen::ui::DrawListPlayer::getPainted(const Segment &) -> math::Rect2D static
+haylen::ui::DrawListPlayer::getSegment(std::size_t) -> const Segment & const
+haylen::ui::DrawListPlayer::getSegments() -> std::span<const Segment> const
+haylen::ui::DrawListPlayer::inspect() -> Drawn const
+haylen::ui::DrawListPlayer::mapClip(const Segment &, const math::Rect2D &) -> math::Rect2D static
+haylen::ui::DrawListPlayer::play(graphics2d::Renderer2D &, const Segment &, const math::Rect2D &) -> void const
+haylen::ui::DrawListPlayer::take(std::size_t) -> void
+haylen::ui::NodeEffect class
+haylen::ui::NodeEffect::bounds field math::Rect2D
+haylen::ui::NodeEffect::clip field Effects::Clip
+haylen::ui::NodeEffect::clip field Effects::Clip default Effects :: Clip :: None
+haylen::ui::NodeEffect::group field graphics2d::Renderer2D::GroupOptions
+haylen::ui::NodeEffect::grouped field bool
+haylen::ui::NodeEffect::grouped field bool default false
+haylen::ui::NodeEffect::shape field graphics2d::Box2D
+haylen::ui::PaintContext class
+haylen::ui::PaintContext::PaintContext(Context &, const math::Rect2D &, const math::Insets &, math::Vec2) -> void
+haylen::ui::PaintContext::getBounds() -> const math::Rect2D & const
+haylen::ui::PaintContext::getContent() -> const math::Rect2D & const
+haylen::ui::PaintContext::getContext() -> Context & const
+haylen::ui::PaintContext::getOffset() -> math::Vec2 const
+haylen::ui::PaintLayer enum
+haylen::ui::PaintLayer::Caret value
+haylen::ui::PaintLayer::Focus value
+haylen::ui::PaintLayer::Highlight value
+haylen::ui::PaintLayer::Selection value
+haylen::ui::PaintList class
+haylen::ui::PaintList::Box class
+haylen::ui::PaintList::Box::bounds field math::Rect2D
+haylen::ui::PaintList::Box::part field std::size_t
+haylen::ui::PaintList::Box::part field std::size_t default 0
+haylen::ui::PaintList::Clip class
+haylen::ui::PaintList::Clip::bounds field math::Rect2D
+haylen::ui::PaintList::Clip::radius field float
+haylen::ui::PaintList::Clip::radius field float default 0.0F
+haylen::ui::PaintList::Drawing alias std::variant<graphics2d::Shape2D, Text, Image, Line, Polygon, Box, Clip, Unclip>
+haylen::ui::PaintList::Image class
+haylen::ui::PaintList::Image::bounds field math::Rect2D
+haylen::ui::PaintList::Image::image field std::string
+haylen::ui::PaintList::Image::image field std::string default { }
+haylen::ui::PaintList::Image::radius field float
+haylen::ui::PaintList::Image::radius field float default 0.0F
+haylen::ui::PaintList::Image::tint field math::Color
+haylen::ui::PaintList::Image::tint field math::Color default math :: Color :: white ( )
+haylen::ui::PaintList::Kind enum
+haylen::ui::PaintList::Kind::Box value
+haylen::ui::PaintList::Kind::Clip value
+haylen::ui::PaintList::Kind::Image value
+haylen::ui::PaintList::Kind::Line value
+haylen::ui::PaintList::Kind::Polygon value
+haylen::ui::PaintList::Kind::Shape value
+haylen::ui::PaintList::Kind::Text value
+haylen::ui::PaintList::Kind::Unclip value
+haylen::ui::PaintList::Line class
+haylen::ui::PaintList::Line::closed field bool
+haylen::ui::PaintList::Line::closed field bool default false
+haylen::ui::PaintList::Line::color field math::Color
+haylen::ui::PaintList::Line::color field math::Color default math :: Color :: white ( )
+haylen::ui::PaintList::Line::points field std::vector<math::Vec2>
+haylen::ui::PaintList::Line::width field float
+haylen::ui::PaintList::Line::width field float default 1.0F
+haylen::ui::PaintList::Polygon class
+haylen::ui::PaintList::Polygon::color field math::Color
+haylen::ui::PaintList::Polygon::color field math::Color default math :: Color :: white ( )
+haylen::ui::PaintList::Polygon::points field std::vector<math::Vec2>
+haylen::ui::PaintList::Text class
+haylen::ui::PaintList::Text::align field Alignment
+haylen::ui::PaintList::Text::align field Alignment default Alignment :: Start
+haylen::ui::PaintList::Text::bounds field math::Rect2D
+haylen::ui::PaintList::Text::color field std::optional<math::Color>
+haylen::ui::PaintList::Text::color field std::optional<math::Color> default { }
+haylen::ui::PaintList::Text::font field Theme::Font
+haylen::ui::PaintList::Text::font field Theme::Font default Theme :: Font :: Body
+haylen::ui::PaintList::Text::part field std::optional<std::size_t>
+haylen::ui::PaintList::Text::part field std::optional<std::size_t> default { }
+haylen::ui::PaintList::Text::text field std::string
+haylen::ui::PaintList::Text::text field std::string default { }
+haylen::ui::PaintList::Unclip class
+haylen::ui::PaintList::add(Drawing) -> void
+haylen::ui::PaintList::clear() -> void
+haylen::ui::PaintList::empty() -> bool const
+haylen::ui::PaintList::play(PaintContext &, Painter &, const ResolvedStyle &) -> void const
+haylen::ui::PaintList::size() -> std::size_t const
+haylen::ui::PaintStats class
+haylen::ui::PaintStats::highlights field std::uint32_t
+haylen::ui::PaintStats::highlights field std::uint32_t default 0
+haylen::ui::PaintStats::kept field std::uint32_t
+haylen::ui::PaintStats::kept field std::uint32_t default 0
+haylen::ui::PaintStats::operator+=(const PaintStats &) -> PaintStats &
+haylen::ui::PaintStats::records field std::uint32_t
+haylen::ui::PaintStats::records field std::uint32_t default 0
+haylen::ui::Painter class
+haylen::ui::Painter::ClipMode enum
+haylen::ui::Painter::ClipMode::Intersect value
+haylen::ui::Painter::ClipMode::Replace value
+haylen::ui::Painter::Line class
+haylen::ui::Painter::Line::cap field graphics2d::Stroke2D::Cap
+haylen::ui::Painter::Line::cap field graphics2d::Stroke2D::Cap default graphics2d :: Stroke2D :: Cap :: Round
+haylen::ui::Painter::Line::closed field bool
+haylen::ui::Painter::Line::closed field bool default false
+haylen::ui::Painter::Line::color field math::Color
+haylen::ui::Painter::Line::color field math::Color default math :: Color :: white ( )
+haylen::ui::Painter::Line::join field graphics2d::Stroke2D::Join
+haylen::ui::Painter::Line::join field graphics2d::Stroke2D::Join default graphics2d :: Stroke2D :: Join :: Round
+haylen::ui::Painter::Line::width field float
+haylen::ui::Painter::Line::width field float default 1.0F
+haylen::ui::Painter::Painter(DrawList &) -> void
+haylen::ui::Painter::Painter(const Painter &) -> void
+haylen::ui::Painter::Shadow class
+haylen::ui::Painter::Shadow::color field math::Color
+haylen::ui::Painter::Shadow::color field math::Color default math :: Color :: black ( )
+haylen::ui::Painter::Shadow::offset field math::Vec2
+haylen::ui::Painter::Shadow::offset field math::Vec2 default { }
+haylen::ui::Painter::Shadow::size field float
+haylen::ui::Painter::Shadow::size field float default 0.0F
+haylen::ui::Painter::drawBox(const math::Rect2D &, const graphics2d::Box2D &) -> void
+haylen::ui::Painter::drawBox(const math::Rect2D &, const graphics2d::Box2D &, const std::array<math::Vec2, 4> &, const std::shared_ptr<const graphics2d::PolygonShape2D> &) -> void
+haylen::ui::Painter::drawChildren() -> void
+haylen::ui::Painter::drawGlass(const graphics2d::Shape2D &, const graphics2d::Glass2D &) -> void
+haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, math::Color, math::Rect2D, float) -> void
+haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, math::Color, math::Rect2D, float) -> void default 3 math :: Color :: white ( )
+haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, math::Color, math::Rect2D, float) -> void default 4 { }
+haylen::ui::Painter::drawImage(const graphics::Texture &, const math::Rect2D &, math::Color, math::Rect2D, float) -> void default 5 0.0F
+haylen::ui::Painter::drawLayer(PaintLayer) -> void
+haylen::ui::Painter::drawNineSlice(const graphics2d::NineSlice2D &, const math::Rect2D &, math::Color, float) -> void
+haylen::ui::Painter::drawOutline(const math::Rect2D &, float, float, math::Color) -> void
+haylen::ui::Painter::drawPolygon(std::span<const math::Vec2>, math::Color) -> void
+haylen::ui::Painter::drawPolyline(std::span<const math::Vec2>, const Line &) -> void
+haylen::ui::Painter::drawRichText(std::shared_ptr<text::RichText>, math::Vec2, math::Color) -> void
+haylen::ui::Painter::drawRichText(std::shared_ptr<text::RichText>, math::Vec2, math::Color) -> void default 3 math :: Color :: white ( )
+haylen::ui::Painter::drawShadows(const math::Rect2D &, float, std::span<const Shadow>) -> void
+haylen::ui::Painter::drawShape(const graphics2d::Shape2D &) -> void
+haylen::ui::Painter::drawText(std::shared_ptr<const text::Layout>, std::shared_ptr<text::FontFamily>, std::string_view, math::Vec2, const text::Style &, std::span<const text::ColorRun>) -> void
+haylen::ui::Painter::drawText(std::shared_ptr<const text::Layout>, std::shared_ptr<text::FontFamily>, std::string_view, math::Vec2, const text::Style &, std::span<const text::ColorRun>) -> void default 6 { }
+haylen::ui::Painter::eraseShape(const graphics2d::Shape2D &) -> void
+haylen::ui::Painter::getOpacity() -> float const
+haylen::ui::Painter::operator=(const Painter &) -> Painter &
+haylen::ui::Painter::popClip() -> void
+haylen::ui::Painter::popFade() -> void
+haylen::ui::Painter::popFilter() -> void
+haylen::ui::Painter::popOpacity() -> void
+haylen::ui::Painter::pushClip(const math::Rect2D &, float, ClipMode) -> void
+haylen::ui::Painter::pushClip(const math::Rect2D &, float, ClipMode) -> void default 2 0.0F
+haylen::ui::Painter::pushClip(const math::Rect2D &, float, ClipMode) -> void default 3 ClipMode :: Intersect
+haylen::ui::Painter::pushFade(const math::Rect2D &, const graphics2d::Renderer2D::Fade &) -> void
+haylen::ui::Painter::pushFilter(const graphics2d::Filter2D::ColorMatrix &) -> void
+haylen::ui::Painter::pushOpacity(float) -> void
+haylen::ui::Panes class
+haylen::ui::Panes::Command class
+haylen::ui::Panes::Command::Kind enum
+haylen::ui::Panes::Command::Kind::PopEffectClip value
+haylen::ui::Panes::Command::Kind::PopFade value
+haylen::ui::Panes::Command::Kind::PopGroup value
+haylen::ui::Panes::Command::Kind::PushEffectClip value
+haylen::ui::Panes::Command::Kind::PushFade value
+haylen::ui::Panes::Command::Kind::PushGroup value
+haylen::ui::Panes::Command::Kind::Segment value
+haylen::ui::Panes::Command::clip field math::Rect2D
+haylen::ui::Panes::Command::clip field math::Rect2D default { }
+haylen::ui::Panes::Command::index field std::size_t
+haylen::ui::Panes::Command::index field std::size_t default 0
+haylen::ui::Panes::Command::kind field Kind
+haylen::ui::Panes::Command::kind field Kind default Kind :: Segment
+haylen::ui::Panes::Id alias std::uint32_t
+haylen::ui::Panes::Options class
+haylen::ui::Panes::Options::area field math::Rect2D
+haylen::ui::Panes::Options::area field math::Rect2D default { }
+haylen::ui::Panes::Options::clip field std::optional<math::Rect2D>
+haylen::ui::Panes::Options::clip field std::optional<math::Rect2D> default { }
+haylen::ui::Panes::Options::group field const void *
+haylen::ui::Panes::Options::group field const void * default nullptr
+haylen::ui::Panes::Options::id field Id
+haylen::ui::Panes::Options::id field Id default 0
+haylen::ui::Panes::Options::inert field bool
+haylen::ui::Panes::Options::inert field bool default false
+haylen::ui::Panes::Options::input field bool
+haylen::ui::Panes::Options::input field bool default true
+haylen::ui::Panes::Options::over field std::optional<Id>
+haylen::ui::Panes::Options::over field std::optional<Id> default { }
+haylen::ui::Panes::Options::rank field std::uint64_t
+haylen::ui::Panes::Options::rank field std::uint64_t default 0
+haylen::ui::Panes::Options::stack field Stack
+haylen::ui::Panes::Options::stack field Stack default Stack :: Base
+haylen::ui::Panes::Pane class
+haylen::ui::Panes::Pane::area field math::Rect2D
+haylen::ui::Panes::Pane::area field math::Rect2D default { }
+haylen::ui::Panes::Pane::base field Id
+haylen::ui::Panes::Pane::base field Id default 0
+haylen::ui::Panes::Pane::commands field std::vector<Command>
+haylen::ui::Panes::Pane::drawn field bool
+haylen::ui::Panes::Pane::drawn field bool default false
+haylen::ui::Panes::Pane::first field std::size_t
+haylen::ui::Panes::Pane::first field std::size_t default 0
+haylen::ui::Panes::Pane::group field const void *
+haylen::ui::Panes::Pane::group field const void * default nullptr
+haylen::ui::Panes::Pane::id field Id
+haylen::ui::Panes::Pane::id field Id default 0
+haylen::ui::Panes::Pane::inert field bool
+haylen::ui::Panes::Pane::inert field bool default false
+haylen::ui::Panes::Pane::input field bool
+haylen::ui::Panes::Pane::input field bool default true
+haylen::ui::Panes::Pane::last field std::size_t
+haylen::ui::Panes::Pane::last field std::size_t default 0
+haylen::ui::Panes::Pane::order field std::size_t
+haylen::ui::Panes::Pane::order field std::size_t default 0
+haylen::ui::Panes::Pane::raised field std::size_t
+haylen::ui::Panes::Pane::raised field std::size_t default 0
+haylen::ui::Panes::Pane::rank field std::uint64_t
+haylen::ui::Panes::Pane::rank field std::uint64_t default 0
+haylen::ui::Panes::Pane::stack field Stack
+haylen::ui::Panes::Pane::stack field Stack default Stack :: Base
+haylen::ui::Panes::Stack enum
+haylen::ui::Panes::Stack::Base value
+haylen::ui::Panes::Stack::Floating value
+haylen::ui::Panes::Stack::Front value
+haylen::ui::Panes::begin(const Options &) -> void
+haylen::ui::Panes::beginFrame(const math::Rect2D &) -> void
+haylen::ui::Panes::end() -> void
+haylen::ui::Panes::find(Id) -> const Pane * const
+haylen::ui::Panes::findAt(math::Vec2, bool) -> std::optional<Id> const
+haylen::ui::Panes::findBase(Id, bool) -> Id const
+haylen::ui::Panes::getClip() -> math::Rect2D const
+haylen::ui::Panes::getCurrent() -> std::optional<Id> const
+haylen::ui::Panes::getPanes() -> std::span<const Pane> const
+haylen::ui::Panes::isOpen() -> bool const
+haylen::ui::Panes::makeId(std::string_view, std::uint64_t) -> Id static
+haylen::ui::Panes::makeId(std::string_view, std::uint64_t) -> Id static default 2 0
+haylen::ui::Panes::popClip() -> void
+haylen::ui::Panes::pushClip(const math::Rect2D &) -> void
+haylen::ui::Panes::record(const Command &) -> void
+haylen::ui::Panes::recover() -> void
+haylen::ui::Panes::takeGroup(const void *, std::vector<const Pane *> &) -> void
+haylen::ui::Panes::takeRank() -> std::uint64_t

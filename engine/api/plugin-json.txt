@@ -1,0 +1,187 @@
+plugin.json contract
+plugin.json contract required
+plugin.json contract type integer
+plugin.json contributions
+plugin.json contributions type array
+plugin.json contributions[]
+plugin.json contributions[] type object
+plugin.json contributions[].platforms
+plugin.json contributions[].platforms required
+plugin.json contributions[].platforms type array
+plugin.json contributions[].platforms[]
+plugin.json contributions[].platforms[] type string
+plugin.json contributions[].type
+plugin.json contributions[].type required
+plugin.json contributions[].type type string
+plugin.json contributions[].when
+plugin.json contributions[].when type object
+plugin.json contributions[].when.all
+plugin.json contributions[].when.all required
+plugin.json contributions[].when.all type array
+plugin.json contributions[].when.all[]
+plugin.json contributions[].when.all[] type object
+plugin.json contributions[].when.all[].equals
+plugin.json contributions[].when.all[].in
+plugin.json contributions[].when.all[].in type array
+plugin.json contributions[].when.all[].parameter
+plugin.json contributions[].when.all[].parameter required
+plugin.json contributions[].when.all[].parameter type string
+plugin.json contributions[].when.any
+plugin.json contributions[].when.any required
+plugin.json contributions[].when.any type array
+plugin.json contributions[].when.any[]
+plugin.json contributions[].when.any[] type object
+plugin.json contributions[].when.any[].equals
+plugin.json contributions[].when.any[].in
+plugin.json contributions[].when.any[].in type array
+plugin.json contributions[].when.any[].parameter
+plugin.json contributions[].when.any[].parameter required
+plugin.json contributions[].when.any[].parameter type string
+plugin.json contributions[].when.equals
+plugin.json contributions[].when.in
+plugin.json contributions[].when.in type array
+plugin.json contributions[].when.parameter
+plugin.json contributions[].when.parameter required
+plugin.json contributions[].when.parameter type string
+plugin.json dependencies
+plugin.json dependencies type object
+plugin.json dependencies.*
+plugin.json dependencies.* type string
+plugin.json description
+plugin.json description required
+plugin.json description type string
+plugin.json id
+plugin.json id required
+plugin.json id type string
+plugin.json name
+plugin.json name required
+plugin.json name type string
+plugin.json native
+plugin.json native type object
+plugin.json native.*
+plugin.json native.* type object
+plugin.json native.*.cmake
+plugin.json native.*.cmake type string
+plugin.json native.*.files
+plugin.json native.*.files type object
+plugin.json native.*.files.*
+plugin.json native.*.files.* type string
+plugin.json native.*.link
+plugin.json native.*.link value "dynamic"
+plugin.json native.*.link value "static"
+plugin.json native.*.platforms
+plugin.json native.*.platforms type array
+plugin.json native.*.platforms[]
+plugin.json native.*.platforms[] type string
+plugin.json native.*.symbols
+plugin.json native.*.symbols type array
+plugin.json native.*.symbols[]
+plugin.json native.*.symbols[] type string
+plugin.json parameters
+plugin.json parameters type object
+plugin.json parameters.*
+plugin.json parameters.* type object
+plugin.json parameters.*.default
+plugin.json parameters.*.description
+plugin.json parameters.*.description required
+plugin.json parameters.*.description type string
+plugin.json parameters.*.engine
+plugin.json parameters.*.engine type boolean
+plugin.json parameters.*.environment
+plugin.json parameters.*.environment type string
+plugin.json parameters.*.platforms
+plugin.json parameters.*.platforms type array
+plugin.json parameters.*.platforms[]
+plugin.json parameters.*.platforms[] type string
+plugin.json parameters.*.required
+plugin.json parameters.*.required type boolean
+plugin.json parameters.*.secret
+plugin.json parameters.*.secret type boolean
+plugin.json parameters.*.type
+plugin.json parameters.*.type required
+plugin.json parameters.*.type value "array"
+plugin.json parameters.*.type value "boolean"
+plugin.json parameters.*.type value "file"
+plugin.json parameters.*.type value "integer"
+plugin.json parameters.*.type value "number"
+plugin.json parameters.*.type value "object"
+plugin.json parameters.*.type value "string"
+plugin.json parts
+plugin.json parts type object
+plugin.json parts.android
+plugin.json parts.android type object
+plugin.json parts.android.class
+plugin.json parts.android.class type string
+plugin.json parts.android.module
+plugin.json parts.android.module required
+plugin.json parts.android.module type string
+plugin.json parts.android.platforms
+plugin.json parts.android.platforms type array
+plugin.json parts.android.platforms[]
+plugin.json parts.android.platforms[] type string
+plugin.json parts.apple
+plugin.json parts.apple type object
+plugin.json parts.apple.class
+plugin.json parts.apple.class type string
+plugin.json parts.apple.platforms
+plugin.json parts.apple.platforms type array
+plugin.json parts.apple.platforms[]
+plugin.json parts.apple.platforms[] type string
+plugin.json parts.apple.sources
+plugin.json parts.apple.sources type string
+plugin.json parts.engine
+plugin.json parts.engine type object
+plugin.json parts.engine.cmake
+plugin.json parts.engine.cmake type string
+plugin.json parts.engine.entry
+plugin.json parts.engine.entry type string
+plugin.json parts.engine.platforms
+plugin.json parts.engine.platforms type array
+plugin.json parts.engine.platforms[]
+plugin.json parts.engine.platforms[] type string
+plugin.json parts.engine.prebuilt
+plugin.json parts.engine.prebuilt type string
+plugin.json parts.engine.processEntry
+plugin.json parts.engine.processEntry type string
+plugin.json parts.lua
+plugin.json parts.lua type object
+plugin.json parts.lua.contributes
+plugin.json parts.lua.contributes type array
+plugin.json parts.lua.contributes[]
+plugin.json parts.lua.contributes[] type string
+plugin.json parts.lua.provides
+plugin.json parts.lua.provides type array
+plugin.json parts.lua.provides[]
+plugin.json parts.lua.provides[] type string
+plugin.json parts.lua.wraps
+plugin.json parts.lua.wraps type array
+plugin.json parts.lua.wraps[]
+plugin.json parts.lua.wraps[] type string
+plugin.json parts.web
+plugin.json parts.web type object
+plugin.json parts.web.module
+plugin.json parts.web.module required
+plugin.json parts.web.module type string
+plugin.json parts.web.platforms
+plugin.json parts.web.platforms type array
+plugin.json parts.web.platforms[]
+plugin.json parts.web.platforms[] type string
+plugin.json parts.web.userActivation
+plugin.json parts.web.userActivation type array
+plugin.json parts.web.userActivation[]
+plugin.json parts.web.userActivation[] type string
+plugin.json permissions
+plugin.json permissions type array
+plugin.json permissions[]
+plugin.json permissions[] type string
+plugin.json platforms
+plugin.json platforms required
+plugin.json platforms type array
+plugin.json platforms[]
+plugin.json platforms[] type string
+plugin.json settings
+plugin.json settings type object
+plugin.json type object
+plugin.json version
+plugin.json version required
+plugin.json version type string

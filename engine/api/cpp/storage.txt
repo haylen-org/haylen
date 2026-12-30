@@ -1,0 +1,268 @@
+haylen::storage::CloudSaves class
+haylen::storage::CloudSaves::Backends alias core::NamedRegistry<SaveBackendsProvider, SaveBackendClient>
+haylen::storage::CloudSaves::Choice enum
+haylen::storage::CloudSaves::Choice::Keep value
+haylen::storage::CloudSaves::Choice::Merge value
+haylen::storage::CloudSaves::Choice::Replace value
+haylen::storage::CloudSaves::CloudSaves(core::JobSystem &, UserStorage &, SaveSlots &, const Backends &) -> void
+haylen::storage::CloudSaves::Resolution class
+haylen::storage::CloudSaves::Resolution::choice field Choice
+haylen::storage::CloudSaves::Resolution::choice field Choice default Choice :: Keep
+haylen::storage::CloudSaves::Resolution::cloud field std::string
+haylen::storage::CloudSaves::Resolution::data field core::Json
+haylen::storage::CloudSaves::Resolution::data field core::Json default nullptr
+haylen::storage::CloudSaves::Resolution::device field std::string
+haylen::storage::CloudSaves::Resolution::summary field core::Json
+haylen::storage::CloudSaves::Resolution::summary field core::Json default core :: Json :: object ( )
+haylen::storage::CloudSaves::Synced class
+haylen::storage::CloudSaves::Synced::cloud field std::optional<SaveSlots::Info>
+haylen::storage::CloudSaves::Synced::cloud field std::optional<SaveSlots::Info> default { }
+haylen::storage::CloudSaves::Synced::device field std::optional<SaveSlots::Info>
+haylen::storage::CloudSaves::Synced::device field std::optional<SaveSlots::Info> default { }
+haylen::storage::CloudSaves::Synced::state field SaveSlots::SyncState
+haylen::storage::CloudSaves::Synced::state field SaveSlots::SyncState default SaveSlots :: SyncState :: Unchanged
+haylen::storage::CloudSaves::listRemote(std::string_view, UserStorage::Done<std::vector<SaveSlots::Info>>, core::Lifetime) -> void
+haylen::storage::CloudSaves::listRemote(std::string_view, UserStorage::Done<std::vector<SaveSlots::Info>>, core::Lifetime) -> void default 3 { }
+haylen::storage::CloudSaves::pull(std::string_view, std::string, UserStorage::Done<Synced>, core::Lifetime) -> void
+haylen::storage::CloudSaves::pull(std::string_view, std::string, UserStorage::Done<Synced>, core::Lifetime) -> void default 4 { }
+haylen::storage::CloudSaves::push(std::string_view, std::string, UserStorage::Done<Synced>, core::Lifetime) -> void
+haylen::storage::CloudSaves::push(std::string_view, std::string, UserStorage::Done<Synced>, core::Lifetime) -> void default 4 { }
+haylen::storage::CloudSaves::readRemote(std::string_view, std::string, UserStorage::Done<std::optional<SaveSlots::Stored>>, core::Lifetime) -> void
+haylen::storage::CloudSaves::readRemote(std::string_view, std::string, UserStorage::Done<std::optional<SaveSlots::Stored>>, core::Lifetime) -> void default 4 { }
+haylen::storage::CloudSaves::removeRemote(std::string_view, std::string, UserStorage::Done<void>, core::Lifetime) -> void
+haylen::storage::CloudSaves::removeRemote(std::string_view, std::string, UserStorage::Done<void>, core::Lifetime) -> void default 4 { }
+haylen::storage::CloudSaves::resolve(std::string_view, std::string, Resolution, UserStorage::Done<Synced>, core::Lifetime) -> void
+haylen::storage::CloudSaves::resolve(std::string_view, std::string, Resolution, UserStorage::Done<Synced>, core::Lifetime) -> void default 5 { }
+haylen::storage::JsonSettingsSection class
+haylen::storage::JsonSettingsSection class extends SettingsSectionProvider
+haylen::storage::JsonSettingsSection::Apply alias std::function<void (const core::Json &)>
+haylen::storage::JsonSettingsSection::Capture alias std::function<core::Json (core::Json)>
+haylen::storage::JsonSettingsSection::JsonSettingsSection(const JsonSettingsSection &) -> void
+haylen::storage::JsonSettingsSection::JsonSettingsSection(std::string, Capture, Apply) -> void
+haylen::storage::JsonSettingsSection::add(SettingsSectionsClient, HaylenOwner) -> void
+haylen::storage::JsonSettingsSection::apply(std::string_view) -> void
+haylen::storage::JsonSettingsSection::capture(std::string_view) -> std::string_view
+haylen::storage::JsonSettingsSection::kGroup field const std::string_view
+haylen::storage::JsonSettingsSection::kGroup field const std::string_view default "haylen"
+haylen::storage::JsonSettingsSection::operator=(const JsonSettingsSection &) -> JsonSettingsSection &
+haylen::storage::JsonSettingsSection::readField(const core::Json &, std::string_view, std::string_view, core::Json::value_t) -> core::Json static
+haylen::storage::JsonSettingsSection::remove() -> void
+haylen::storage::NotFoundError class
+haylen::storage::NotFoundError class extends core::FailureSource
+haylen::storage::NotFoundError class extends std::runtime_error
+haylen::storage::NotFoundError::NotFoundError(std::string_view) -> void
+haylen::storage::NotFoundError::getFailure() -> core::Failure const
+haylen::storage::NotFoundError::kCode field const std::string_view
+haylen::storage::NotFoundError::kCode field const std::string_view default "notFound"
+haylen::storage::Preferences class
+haylen::storage::Preferences::Preferences(UserStorage &, std::string) -> void
+haylen::storage::Preferences::Preferences(UserStorage &, std::string) -> void default 2 "preferences.json"
+haylen::storage::Preferences::clear() -> void
+haylen::storage::Preferences::get(std::string_view, const core::Json &) -> core::Json const
+haylen::storage::Preferences::get(std::string_view, const core::Json &) -> core::Json const default 2 nullptr
+haylen::storage::Preferences::getValues() -> const core::Json & const
+haylen::storage::Preferences::has(std::string_view) -> bool const
+haylen::storage::Preferences::isDirty() -> bool const
+haylen::storage::Preferences::isUnread() -> bool const
+haylen::storage::Preferences::load() -> void
+haylen::storage::Preferences::remove(std::string_view) -> bool
+haylen::storage::Preferences::save() -> void
+haylen::storage::Preferences::saveAsync(UserStorage::Done<void>, core::Lifetime) -> core::TaskHandle
+haylen::storage::Preferences::saveAsync(UserStorage::Done<void>, core::Lifetime) -> core::TaskHandle default 2 { }
+haylen::storage::Preferences::set(std::string_view, core::Json) -> void
+haylen::storage::ResumeState class
+haylen::storage::ResumeState::Restored class
+haylen::storage::ResumeState::Restored::age field double
+haylen::storage::ResumeState::Restored::age field double default 0.0
+haylen::storage::ResumeState::Restored::value field core::Json
+haylen::storage::ResumeState::ResumeState(UserStorage &, std::string) -> void
+haylen::storage::ResumeState::discard() -> void
+haylen::storage::ResumeState::discardAsync(UserStorage::Done<void>, core::Lifetime) -> core::TaskHandle
+haylen::storage::ResumeState::discardAsync(UserStorage::Done<void>, core::Lifetime) -> core::TaskHandle default 2 { }
+haylen::storage::ResumeState::getRestored() -> const std::optional<Restored> & const
+haylen::storage::ResumeState::getValue() -> const core::Json & const
+haylen::storage::ResumeState::load() -> void
+haylen::storage::ResumeState::save() -> void
+haylen::storage::ResumeState::saveAsync(UserStorage::Done<void>, core::Lifetime) -> core::TaskHandle
+haylen::storage::ResumeState::saveAsync(UserStorage::Done<void>, core::Lifetime) -> core::TaskHandle default 2 { }
+haylen::storage::ResumeState::set(core::Json) -> void
+haylen::storage::SaveCopy class
+haylen::storage::SaveCopy::Origin enum
+haylen::storage::SaveCopy::Origin::Ahead value
+haylen::storage::SaveCopy::Origin::Apart value
+haylen::storage::SaveCopy::Origin::Behind value
+haylen::storage::SaveCopy::Origin::Same value
+haylen::storage::SaveCopy::SaveCopy(core::Json, core::Json, std::int64_t, int, std::vector<std::string>) -> void
+haylen::storage::SaveCopy::SaveCopy(core::Json, core::Json, std::int64_t, int, std::vector<std::string>) -> void default 5 { }
+haylen::storage::SaveCopy::compare(const SaveCopy &) -> Origin const
+haylen::storage::SaveCopy::getAncestors() -> const std::vector<std::string> & const
+haylen::storage::SaveCopy::getData() -> const core::Json & const
+haylen::storage::SaveCopy::getId() -> const std::string & const
+haylen::storage::SaveCopy::getSavedAt() -> std::int64_t const
+haylen::storage::SaveCopy::getSummary() -> const core::Json & const
+haylen::storage::SaveCopy::getVersion() -> int const
+haylen::storage::SaveCopy::kMaxAncestors field const std::size_t
+haylen::storage::SaveCopy::kMaxAncestors field const std::size_t default 64
+haylen::storage::SaveCopy::kMaxDepth field const std::size_t
+haylen::storage::SaveCopy::kMaxDepth field const std::size_t default 256
+haylen::storage::SaveCopy::markShared() -> bool
+haylen::storage::SaveCopy::parse(std::string_view) -> std::optional<SaveCopy> static
+haylen::storage::SaveCopy::settle(SaveCopy, const SaveCopy &, const SaveCopy &) -> SaveCopy static
+haylen::storage::SaveCopy::toText() -> std::string const
+haylen::storage::SaveSlots class
+haylen::storage::SaveSlots::Clock alias std::function<std::int64_t ()>
+haylen::storage::SaveSlots::ImportPolicy enum
+haylen::storage::SaveSlots::ImportPolicy::Keep value
+haylen::storage::SaveSlots::ImportPolicy::Refuse value
+haylen::storage::SaveSlots::ImportPolicy::Replace value
+haylen::storage::SaveSlots::Info class
+haylen::storage::SaveSlots::Info::damaged field bool
+haylen::storage::SaveSlots::Info::damaged field bool default false
+haylen::storage::SaveSlots::Info::id field std::string
+haylen::storage::SaveSlots::Info::recovered field bool
+haylen::storage::SaveSlots::Info::recovered field bool default false
+haylen::storage::SaveSlots::Info::savedAt field std::int64_t
+haylen::storage::SaveSlots::Info::savedAt field std::int64_t default 0
+haylen::storage::SaveSlots::Info::slot field std::string
+haylen::storage::SaveSlots::Info::summary field core::Json
+haylen::storage::SaveSlots::Info::summary field core::Json default nullptr
+haylen::storage::SaveSlots::Info::version field int
+haylen::storage::SaveSlots::Info::version field int default 1
+haylen::storage::SaveSlots::Migration alias std::function<core::Json (core::Json)>
+haylen::storage::SaveSlots::NewerVersionError class
+haylen::storage::SaveSlots::NewerVersionError class extends core::FailureSource
+haylen::storage::SaveSlots::NewerVersionError class extends std::runtime_error
+haylen::storage::SaveSlots::NewerVersionError::NewerVersionError(std::string_view, int, int) -> void
+haylen::storage::SaveSlots::NewerVersionError::getFailure() -> core::Failure const
+haylen::storage::SaveSlots::NewerVersionError::kCode field const std::string_view
+haylen::storage::SaveSlots::NewerVersionError::kCode field const std::string_view default "newerVersion"
+haylen::storage::SaveSlots::SaveSlots(UserStorage &, std::string, Clock) -> void
+haylen::storage::SaveSlots::SaveSlots(UserStorage &, std::string, Clock) -> void default 2 "saves"
+haylen::storage::SaveSlots::SaveSlots(UserStorage &, std::string, Clock) -> void default 3 { }
+haylen::storage::SaveSlots::Stored class
+haylen::storage::SaveSlots::Stored::data field core::Json
+haylen::storage::SaveSlots::Stored::info field Info
+haylen::storage::SaveSlots::SyncState enum
+haylen::storage::SaveSlots::SyncState::Behind value
+haylen::storage::SaveSlots::SyncState::Conflict value
+haylen::storage::SaveSlots::SyncState::Replaced value
+haylen::storage::SaveSlots::SyncState::Stored value
+haylen::storage::SaveSlots::SyncState::Unchanged value
+haylen::storage::SaveSlots::accept(std::string_view, SaveCopy, ImportPolicy) -> SyncState
+haylen::storage::SaveSlots::addMigration(int, Migration, core::Lifetime) -> core::Connection
+haylen::storage::SaveSlots::addMigration(int, Migration, core::Lifetime) -> core::Connection default 3 { }
+haylen::storage::SaveSlots::exists(std::string_view) -> bool const
+haylen::storage::SaveSlots::exportSlot(std::string_view) -> std::optional<std::string>
+haylen::storage::SaveSlots::exportSlotAsync(std::string, UserStorage::Done<std::optional<std::string>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::exportSlotAsync(std::string, UserStorage::Done<std::optional<std::string>>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::SaveSlots::getInfo(std::string_view) -> std::optional<Info> const
+haylen::storage::SaveSlots::getInfoAsync(std::string, UserStorage::Done<std::optional<Info>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::getInfoAsync(std::string, UserStorage::Done<std::optional<Info>>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::SaveSlots::getVersion() -> int const
+haylen::storage::SaveSlots::importSlot(std::string_view, std::string_view, ImportPolicy) -> SyncState
+haylen::storage::SaveSlots::importSlot(std::string_view, std::string_view, ImportPolicy) -> SyncState default 3 ImportPolicy :: Refuse
+haylen::storage::SaveSlots::importSlotAsync(std::string, std::string, ImportPolicy, UserStorage::Done<SyncState>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::importSlotAsync(std::string, std::string, ImportPolicy, UserStorage::Done<SyncState>, core::Lifetime) -> core::TaskHandle default 5 { }
+haylen::storage::SaveSlots::infoOf(std::string_view, const SaveCopy &, bool) -> Info static
+haylen::storage::SaveSlots::infoOf(std::string_view, const SaveCopy &, bool) -> Info static default 3 false
+haylen::storage::SaveSlots::list() -> std::vector<Info> const
+haylen::storage::SaveSlots::listAsync(UserStorage::Done<std::vector<Info>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::listAsync(UserStorage::Done<std::vector<Info>>, core::Lifetime) -> core::TaskHandle default 2 { }
+haylen::storage::SaveSlots::makeCopy(core::Json, core::Json) -> SaveCopy const
+haylen::storage::SaveSlots::migrate(std::string_view, core::Json, int) -> core::Json const
+haylen::storage::SaveSlots::read(std::string_view) -> std::optional<core::Json> const
+haylen::storage::SaveSlots::readAsync(std::string, UserStorage::Done<std::optional<core::Json>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::readAsync(std::string, UserStorage::Done<std::optional<core::Json>>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::SaveSlots::readStored(std::string_view) -> std::optional<Stored> const
+haylen::storage::SaveSlots::readStoredAsync(std::string, UserStorage::Done<std::optional<Stored>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::readStoredAsync(std::string, UserStorage::Done<std::optional<Stored>>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::SaveSlots::remove(std::string_view) -> bool
+haylen::storage::SaveSlots::removeAsync(std::string, UserStorage::Done<bool>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::removeAsync(std::string, UserStorage::Done<bool>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::SaveSlots::replace(std::string_view, std::string_view, const SaveCopy &) -> bool
+haylen::storage::SaveSlots::report(std::string_view, SyncState) -> void
+haylen::storage::SaveSlots::requireKnownVersion(std::string_view, int, int) -> void static
+haylen::storage::SaveSlots::requireSummary(const core::Json &) -> void static
+haylen::storage::SaveSlots::setVersion(int) -> void
+haylen::storage::SaveSlots::share(std::string_view) -> std::optional<SaveCopy>
+haylen::storage::SaveSlots::textOf(std::string_view, const SaveCopy &) -> std::string static
+haylen::storage::SaveSlots::write(std::string_view, const core::Json &, const core::Json &) -> Info
+haylen::storage::SaveSlots::write(std::string_view, const core::Json &, const core::Json &) -> Info default 3 core :: Json :: object ( )
+haylen::storage::SaveSlots::writeAsync(std::string, core::Json, core::Json, UserStorage::Done<Info>, core::Lifetime) -> core::TaskHandle
+haylen::storage::SaveSlots::writeAsync(std::string, core::Json, core::Json, UserStorage::Done<Info>, core::Lifetime) -> core::TaskHandle default 5 { }
+haylen::storage::StoragePlugin class
+haylen::storage::StoragePlugin class extends core::Plugin
+haylen::storage::StoragePlugin::StoragePlugin() -> void
+haylen::storage::StoragePlugin::StoragePlugin(const StoragePlugin &) -> void
+haylen::storage::StoragePlugin::define(core::PluginDefinition &) -> void
+haylen::storage::StoragePlugin::getAppGroups() -> std::span<const std::string> const
+haylen::storage::StoragePlugin::getCloudSaves() -> CloudSaves &
+haylen::storage::StoragePlugin::getPreferences() -> Preferences &
+haylen::storage::StoragePlugin::getSaveSlots() -> SaveSlots &
+haylen::storage::StoragePlugin::getSharedStorage(std::string_view) -> UserStorage &
+haylen::storage::StoragePlugin::kService field const std::string_view
+haylen::storage::StoragePlugin::kService field const std::string_view default "haylen.storage.Storage"
+haylen::storage::StoragePlugin::operator=(const StoragePlugin &) -> StoragePlugin &
+haylen::storage::StoragePlugin::start(core::Engine &) -> void
+haylen::storage::StoragePlugin::stop(core::Engine &) -> void
+haylen::storage::StoredJson class
+haylen::storage::StoredJson::parse(std::string_view, std::string_view) -> core::Json static
+haylen::storage::UnavailableError class
+haylen::storage::UnavailableError class extends core::FailureSource
+haylen::storage::UnavailableError class extends std::runtime_error
+haylen::storage::UnavailableError::getFailure() -> core::Failure const
+haylen::storage::UnavailableError::kCode field const std::string_view
+haylen::storage::UnavailableError::kCode field const std::string_view default "unavailable"
+haylen::storage::UserStorage class
+haylen::storage::UserStorage::Durability enum
+haylen::storage::UserStorage::Durability::Atomic value
+haylen::storage::UserStorage::Durability::Durable value
+haylen::storage::UserStorage::UserStorage(const UserStorage &) -> void
+haylen::storage::UserStorage::UserStorage(core::JobSystem &, std::filesystem::path, std::function<void ()>, std::string) -> void
+haylen::storage::UserStorage::UserStorage(core::JobSystem &, std::filesystem::path, std::function<void ()>, std::string) -> void default 3 { }
+haylen::storage::UserStorage::UserStorage(core::JobSystem &, std::filesystem::path, std::function<void ()>, std::string) -> void default 4 { }
+haylen::storage::UserStorage::drain() -> std::exception_ptr
+haylen::storage::UserStorage::exists(std::string_view) -> bool const
+haylen::storage::UserStorage::flush() -> void
+haylen::storage::UserStorage::getRefusal() -> std::string_view const
+haylen::storage::UserStorage::getRoot() -> const std::filesystem::path & const
+haylen::storage::UserStorage::isAvailable() -> bool const
+haylen::storage::UserStorage::list(std::string_view) -> std::vector<std::string> const
+haylen::storage::UserStorage::listAsync(std::string, Done<std::vector<std::string>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::listAsync(std::string, Done<std::vector<std::string>>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::UserStorage::openReader(std::string_view) -> std::unique_ptr<io::PackageReader> const
+haylen::storage::UserStorage::operator=(const UserStorage &) -> UserStorage &
+haylen::storage::UserStorage::queue(Work &&, Done<std::invoke_result_t<Work &>>, Durability, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::read(std::string_view) -> std::vector<std::uint8_t> const
+haylen::storage::UserStorage::readAsync(std::string, Done<std::vector<std::uint8_t>>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::readAsync(std::string, Done<std::vector<std::uint8_t>>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::UserStorage::readJsonAsync(std::string, Done<core::Json>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::readJsonAsync(std::string, Done<core::Json>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::UserStorage::readText(std::string_view) -> std::string const
+haylen::storage::UserStorage::readTextAsync(std::string, Done<std::string>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::readTextAsync(std::string, Done<std::string>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::UserStorage::remove(std::string_view) -> bool
+haylen::storage::UserStorage::removeAsync(std::string, Done<bool>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::removeAsync(std::string, Done<bool>, core::Lifetime) -> core::TaskHandle default 3 { }
+haylen::storage::UserStorage::setCodec(FileCodecClient) -> void
+haylen::storage::UserStorage::write(std::string_view, std::span<const std::uint8_t>, Durability) -> void
+haylen::storage::UserStorage::write(std::string_view, std::span<const std::uint8_t>, Durability) -> void default 3 Durability :: Atomic
+haylen::storage::UserStorage::writeAsync(std::string, std::vector<std::uint8_t>, Done<void>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::writeAsync(std::string, std::vector<std::uint8_t>, Done<void>, core::Lifetime) -> core::TaskHandle default 4 { }
+haylen::storage::UserStorage::writeJsonAsync(std::string, core::Json, Done<void>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::writeJsonAsync(std::string, core::Json, Done<void>, core::Lifetime) -> core::TaskHandle default 4 { }
+haylen::storage::UserStorage::writeText(std::string_view, std::string_view, Durability) -> void
+haylen::storage::UserStorage::writeText(std::string_view, std::string_view, Durability) -> void default 3 Durability :: Atomic
+haylen::storage::UserStorage::writeTextAsync(std::string, std::string, Done<void>, core::Lifetime) -> core::TaskHandle
+haylen::storage::UserStorage::writeTextAsync(std::string, std::string, Done<void>, core::Lifetime) -> core::TaskHandle default 4 { }
+haylen::storage::WriteError class
+haylen::storage::WriteError class extends core::FailureSource
+haylen::storage::WriteError class extends std::runtime_error
+haylen::storage::WriteError::Reason enum
+haylen::storage::WriteError::Reason::DiskFull value
+haylen::storage::WriteError::Reason::Failed value
+haylen::storage::WriteError::Reason::FolderNotFound value
+haylen::storage::WriteError::Reason::PermissionDenied value
+haylen::storage::WriteError::WriteError(Reason, std::string_view) -> void
+haylen::storage::WriteError::getFailure() -> core::Failure const
+haylen::storage::WriteError::getReason() -> Reason const

@@ -1,0 +1,539 @@
+haylen::tiled::AutoMapper2D class
+haylen::tiled::AutoMapper2D::AutoMapper2D(std::vector<RuleMap>) -> void
+haylen::tiled::AutoMapper2D::Result class
+haylen::tiled::AutoMapper2D::Result::layers field std::vector<std::uint32_t>
+haylen::tiled::AutoMapper2D::Result::matches field std::size_t
+haylen::tiled::AutoMapper2D::Result::matches field std::size_t default 0
+haylen::tiled::AutoMapper2D::Result::objectLayers field std::vector<std::uint32_t>
+haylen::tiled::AutoMapper2D::RuleMap class
+haylen::tiled::AutoMapper2D::RuleMap::filter field std::string
+haylen::tiled::AutoMapper2D::RuleMap::map field std::shared_ptr<Map2D>
+haylen::tiled::AutoMapper2D::TextReader alias std::function<std::string (const std::string &)>
+haylen::tiled::AutoMapper2D::apply(Map2D &, math::Random &) -> Result const
+haylen::tiled::AutoMapper2D::getRuleMaps() -> const std::vector<RuleMap> & const
+haylen::tiled::AutoMapper2D::load(std::string_view, const TextReader &, const Map2D::FileReader &) -> AutoMapper2D static
+haylen::tiled::AutoMapper2D::matchesFilter(std::string_view, std::string_view) -> bool static
+haylen::tiled::Layer2D class
+haylen::tiled::Layer2D::Chunk class
+haylen::tiled::Layer2D::Chunk::gids field std::vector<std::uint32_t>
+haylen::tiled::Layer2D::Chunk::gids field std::vector<std::uint32_t> default { }
+haylen::tiled::Layer2D::Chunk::height field int
+haylen::tiled::Layer2D::Chunk::height field int default 0
+haylen::tiled::Layer2D::Chunk::width field int
+haylen::tiled::Layer2D::Chunk::width field int default 0
+haylen::tiled::Layer2D::Chunk::x field int
+haylen::tiled::Layer2D::Chunk::x field int default 0
+haylen::tiled::Layer2D::Chunk::y field int
+haylen::tiled::Layer2D::Chunk::y field int default 0
+haylen::tiled::Layer2D::Kind enum
+haylen::tiled::Layer2D::Kind::Group value
+haylen::tiled::Layer2D::Kind::Image value
+haylen::tiled::Layer2D::Kind::Object value
+haylen::tiled::Layer2D::Kind::Tile value
+haylen::tiled::Layer2D::blend field graphics::BlendMode::Type
+haylen::tiled::Layer2D::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::tiled::Layer2D::chunks field std::vector<Chunk>
+haylen::tiled::Layer2D::chunks field std::vector<Chunk> default { }
+haylen::tiled::Layer2D::color field std::optional<math::Color>
+haylen::tiled::Layer2D::color field std::optional<math::Color> default { }
+haylen::tiled::Layer2D::contains(int, int) -> bool const
+haylen::tiled::Layer2D::getGid(int, int) -> std::uint32_t const
+haylen::tiled::Layer2D::gids field std::vector<std::uint32_t>
+haylen::tiled::Layer2D::gids field std::vector<std::uint32_t> default { }
+haylen::tiled::Layer2D::height field int
+haylen::tiled::Layer2D::height field int default 0
+haylen::tiled::Layer2D::id field std::uint32_t
+haylen::tiled::Layer2D::id field std::uint32_t default 0
+haylen::tiled::Layer2D::image field std::string
+haylen::tiled::Layer2D::image field std::string default { }
+haylen::tiled::Layer2D::imageSize field math::Vec2
+haylen::tiled::Layer2D::imageSize field math::Vec2 default { }
+haylen::tiled::Layer2D::indexDrawOrder field bool
+haylen::tiled::Layer2D::indexDrawOrder field bool default false
+haylen::tiled::Layer2D::infinite field bool
+haylen::tiled::Layer2D::infinite field bool default false
+haylen::tiled::Layer2D::isChunkInReach(std::int64_t, std::int64_t, std::int64_t, std::int64_t) -> bool static
+haylen::tiled::Layer2D::kMaxChunkReach field const std::int64_t
+haylen::tiled::Layer2D::kMaxChunkReach field const std::int64_t default std :: int64_t { 1 } << 24U
+haylen::tiled::Layer2D::kind field Kind
+haylen::tiled::Layer2D::kind field Kind default Kind :: Tile
+haylen::tiled::Layer2D::layers field std::vector<Layer2D>
+haylen::tiled::Layer2D::layers field std::vector<Layer2D> default { }
+haylen::tiled::Layer2D::name field std::string
+haylen::tiled::Layer2D::name field std::string default { }
+haylen::tiled::Layer2D::objects field std::vector<Object2D>
+haylen::tiled::Layer2D::objects field std::vector<Object2D> default { }
+haylen::tiled::Layer2D::offset field math::Vec2
+haylen::tiled::Layer2D::offset field math::Vec2 default { }
+haylen::tiled::Layer2D::opacity field float
+haylen::tiled::Layer2D::opacity field float default 1.0F
+haylen::tiled::Layer2D::parallax field math::Vec2
+haylen::tiled::Layer2D::parallax field math::Vec2 default { 1.0F , 1.0F }
+haylen::tiled::Layer2D::properties field Properties2D
+haylen::tiled::Layer2D::properties field Properties2D default { }
+haylen::tiled::Layer2D::repeatX field bool
+haylen::tiled::Layer2D::repeatX field bool default false
+haylen::tiled::Layer2D::repeatY field bool
+haylen::tiled::Layer2D::repeatY field bool default false
+haylen::tiled::Layer2D::requireCell(int, int) -> void const
+haylen::tiled::Layer2D::setGid(int, int, std::uint32_t) -> void
+haylen::tiled::Layer2D::texture field graphics::Texture
+haylen::tiled::Layer2D::texture field graphics::Texture default { }
+haylen::tiled::Layer2D::tint field math::Color
+haylen::tiled::Layer2D::tint field math::Color default math :: Color :: white ( )
+haylen::tiled::Layer2D::transparentColor field std::optional<math::Color>
+haylen::tiled::Layer2D::transparentColor field std::optional<math::Color> default { }
+haylen::tiled::Layer2D::type field std::string
+haylen::tiled::Layer2D::type field std::string default { }
+haylen::tiled::Layer2D::visible field bool
+haylen::tiled::Layer2D::visible field bool default true
+haylen::tiled::Layer2D::width field int
+haylen::tiled::Layer2D::width field int default 0
+haylen::tiled::Map2D class
+haylen::tiled::Map2D class extends assets::SharedAsset<Map2D>
+haylen::tiled::Map2D::CellArea class
+haylen::tiled::Map2D::CellArea::bottom field int
+haylen::tiled::Map2D::CellArea::bottom field int default 0
+haylen::tiled::Map2D::CellArea::left field int
+haylen::tiled::Map2D::CellArea::left field int default 0
+haylen::tiled::Map2D::CellArea::right field int
+haylen::tiled::Map2D::CellArea::right field int default 0
+haylen::tiled::Map2D::CellArea::top field int
+haylen::tiled::Map2D::CellArea::top field int default 0
+haylen::tiled::Map2D::Change class
+haylen::tiled::Map2D::Change::Kind enum
+haylen::tiled::Map2D::Change::Kind::Cells value
+haylen::tiled::Map2D::Change::Kind::Layer value
+haylen::tiled::Map2D::Change::Kind::Removed value
+haylen::tiled::Map2D::Change::column field int
+haylen::tiled::Map2D::Change::column field int default 0
+haylen::tiled::Map2D::Change::height field int
+haylen::tiled::Map2D::Change::height field int default 0
+haylen::tiled::Map2D::Change::kind field Kind
+haylen::tiled::Map2D::Change::kind field Kind default Kind :: Cells
+haylen::tiled::Map2D::Change::layer field std::uint32_t
+haylen::tiled::Map2D::Change::layer field std::uint32_t default 0
+haylen::tiled::Map2D::Change::revision field std::uint64_t
+haylen::tiled::Map2D::Change::revision field std::uint64_t default 0
+haylen::tiled::Map2D::Change::row field int
+haylen::tiled::Map2D::Change::row field int default 0
+haylen::tiled::Map2D::Change::width field int
+haylen::tiled::Map2D::Change::width field int default 0
+haylen::tiled::Map2D::FileReader alias std::function<core::Json (const std::string &)>
+haylen::tiled::Map2D::GridOptions class
+haylen::tiled::Map2D::GridOptions::firstGid field std::uint32_t
+haylen::tiled::Map2D::GridOptions::firstGid field std::uint32_t default 1
+haylen::tiled::Map2D::Image class
+haylen::tiled::Map2D::Image::path field std::string
+haylen::tiled::Map2D::Image::tilesTouch field bool
+haylen::tiled::Map2D::Image::tilesTouch field bool default false
+haylen::tiled::Map2D::Image::transparentColor field std::optional<math::Color>
+haylen::tiled::Map2D::ObjectVisitor alias std::function<void (const Object2D &, math::Vec2)>
+haylen::tiled::Map2D::Orientation enum
+haylen::tiled::Map2D::Orientation::Hexagonal value
+haylen::tiled::Map2D::Orientation::Isometric value
+haylen::tiled::Map2D::Orientation::Oblique value
+haylen::tiled::Map2D::Orientation::Orthogonal value
+haylen::tiled::Map2D::Orientation::Staggered value
+haylen::tiled::Map2D::PaintOptions class
+haylen::tiled::Map2D::PaintOptions::seed field std::uint64_t
+haylen::tiled::Map2D::PaintOptions::seed field std::uint64_t default 0
+haylen::tiled::Map2D::PlacedTile class
+haylen::tiled::Map2D::PlacedTile::center field math::Vec2
+haylen::tiled::Map2D::PlacedTile::center field math::Vec2 default { }
+haylen::tiled::Map2D::PlacedTile::flips field std::uint32_t
+haylen::tiled::Map2D::PlacedTile::flips field std::uint32_t default 0
+haylen::tiled::Map2D::PlacedTile::imageSize field math::Vec2
+haylen::tiled::Map2D::PlacedTile::imageSize field math::Vec2 default { }
+haylen::tiled::Map2D::PlacedTile::rotation field float
+haylen::tiled::Map2D::PlacedTile::rotation field float default 0.0F
+haylen::tiled::Map2D::PlacedTile::scale field math::Vec2
+haylen::tiled::Map2D::PlacedTile::scale field math::Vec2 default { }
+haylen::tiled::Map2D::PlacedTile::size field math::Vec2
+haylen::tiled::Map2D::PlacedTile::size field math::Vec2 default { }
+haylen::tiled::Map2D::PlacedTile::source field math::Rect2D
+haylen::tiled::Map2D::PlacedTile::source field math::Rect2D default { }
+haylen::tiled::Map2D::PlacedTile::toMap(math::Vec2) -> math::Vec2 const
+haylen::tiled::Map2D::RenderOrder enum
+haylen::tiled::Map2D::RenderOrder::LeftDown value
+haylen::tiled::Map2D::RenderOrder::LeftUp value
+haylen::tiled::Map2D::RenderOrder::RightDown value
+haylen::tiled::Map2D::RenderOrder::RightUp value
+haylen::tiled::Map2D::TextureLoader alias std::function<graphics::Texture (const std::string &)>
+haylen::tiled::Map2D::TilesetReference class
+haylen::tiled::Map2D::TilesetReference::firstGid field std::uint32_t
+haylen::tiled::Map2D::TilesetReference::firstGid field std::uint32_t default 0
+haylen::tiled::Map2D::TilesetReference::tileset field std::shared_ptr<Tileset2D>
+haylen::tiled::Map2D::addLayer(Layer2D) -> Layer2D &
+haylen::tiled::Map2D::addTileset(std::shared_ptr<Tileset2D>) -> std::uint32_t
+haylen::tiled::Map2D::applyPropertyTypes(const PropertyTypes2D &) -> void
+haylen::tiled::Map2D::attachTextures(const TextureLoader &) -> void
+haylen::tiled::Map2D::backgroundColor field std::optional<math::Color>
+haylen::tiled::Map2D::cellToWorld(int, int) -> math::Vec2 const
+haylen::tiled::Map2D::describe(core::TypeBuilder<Map2D> &) -> void static
+haylen::tiled::Map2D::fill(std::string_view, int, int, const spatial2d::CellGrid2D &, const GridOptions &) -> void
+haylen::tiled::Map2D::fill(std::string_view, int, int, const spatial2d::CellGrid2D &, const GridOptions &) -> void default 5 kDefaultGridOptions
+haylen::tiled::Map2D::findLayer(std::string_view) -> Layer2D *
+haylen::tiled::Map2D::findLayer(std::string_view) -> const Layer2D * const
+haylen::tiled::Map2D::findLayer(std::string_view, Layer2D::Kind) -> Layer2D *
+haylen::tiled::Map2D::findLayer(std::string_view, Layer2D::Kind) -> const Layer2D * const
+haylen::tiled::Map2D::findLayerById(std::uint32_t) -> const Layer2D * const
+haylen::tiled::Map2D::findTileset(std::uint32_t) -> const TilesetReference * const
+haylen::tiled::Map2D::forEachCell(const Layer2D &, Visit &&) -> void const
+haylen::tiled::Map2D::forEachCell(const Layer2D &, const CellArea &, Visit &&) -> void const
+haylen::tiled::Map2D::forEachObject(std::string_view, const ObjectVisitor &) -> void const
+haylen::tiled::Map2D::getCellAnchor(int, int) -> math::Vec2 const
+haylen::tiled::Map2D::getChangesSince(std::uint64_t) -> std::optional<std::span<const Change>> const
+haylen::tiled::Map2D::getImages() -> std::vector<Image> const
+haylen::tiled::Map2D::getNextFirstGid() -> std::uint32_t const
+haylen::tiled::Map2D::getPixelBounds() -> math::Rect2D const
+haylen::tiled::Map2D::getRevision() -> std::uint64_t const
+haylen::tiled::Map2D::getTile(std::string_view, int, int) -> std::uint32_t const
+haylen::tiled::Map2D::height field int
+haylen::tiled::Map2D::height field int default 0
+haylen::tiled::Map2D::hexSideLength field int
+haylen::tiled::Map2D::hexSideLength field int default 0
+haylen::tiled::Map2D::infinite field bool
+haylen::tiled::Map2D::infinite field bool default false
+haylen::tiled::Map2D::kFlagMask field const std::uint32_t
+haylen::tiled::Map2D::kFlagMask field const std::uint32_t default 0xF0000000U
+haylen::tiled::Map2D::kFlipDiagonal field const std::uint32_t
+haylen::tiled::Map2D::kFlipDiagonal field const std::uint32_t default 0x20000000U
+haylen::tiled::Map2D::kFlipHorizontal field const std::uint32_t
+haylen::tiled::Map2D::kFlipHorizontal field const std::uint32_t default 0x80000000U
+haylen::tiled::Map2D::kFlipVertical field const std::uint32_t
+haylen::tiled::Map2D::kFlipVertical field const std::uint32_t default 0x40000000U
+haylen::tiled::Map2D::kMaxCells field const std::int64_t
+haylen::tiled::Map2D::kMaxCells field const std::int64_t default std :: int64_t { 1 } << 24
+haylen::tiled::Map2D::kMaxChanges field const std::size_t
+haylen::tiled::Map2D::kMaxChanges field const std::size_t default 4096
+haylen::tiled::Map2D::kMaxNesting field const int
+haylen::tiled::Map2D::kMaxNesting field const int default 64
+haylen::tiled::Map2D::kMaxTotalCells field const std::int64_t
+haylen::tiled::Map2D::kMaxTotalCells field const std::int64_t default std :: int64_t { 1 } << 26
+haylen::tiled::Map2D::kRotateHexagonal field const std::uint32_t
+haylen::tiled::Map2D::kRotateHexagonal field const std::uint32_t default 0x10000000U
+haylen::tiled::Map2D::layers field std::vector<Layer2D>
+haylen::tiled::Map2D::objectToWorld(math::Vec2) -> math::Vec2 const
+haylen::tiled::Map2D::orientation field Orientation
+haylen::tiled::Map2D::orientation field Orientation default Orientation :: Orthogonal
+haylen::tiled::Map2D::paintTerrain(std::string_view, std::string_view, int, int, int) -> void
+haylen::tiled::Map2D::paintTerrain(std::string_view, std::string_view, int, int, int, const PaintOptions &) -> void
+haylen::tiled::Map2D::parallaxOrigin field math::Vec2
+haylen::tiled::Map2D::parallaxOrigin field math::Vec2 default { }
+haylen::tiled::Map2D::parse(const core::Json &, std::string_view, const FileReader &) -> Map2D static
+haylen::tiled::Map2D::path field std::string
+haylen::tiled::Map2D::placeTile(const Tileset2D &, std::uint32_t, std::uint32_t, math::Vec2) -> PlacedTile const
+haylen::tiled::Map2D::properties field Properties2D
+haylen::tiled::Map2D::recordChange(Change::Kind, std::uint32_t, int, int, int, int) -> void
+haylen::tiled::Map2D::recordChange(Change::Kind, std::uint32_t, int, int, int, int) -> void default 3 0
+haylen::tiled::Map2D::recordChange(Change::Kind, std::uint32_t, int, int, int, int) -> void default 4 0
+haylen::tiled::Map2D::recordChange(Change::Kind, std::uint32_t, int, int, int, int) -> void default 5 0
+haylen::tiled::Map2D::recordChange(Change::Kind, std::uint32_t, int, int, int, int) -> void default 6 0
+haylen::tiled::Map2D::removeChunk(std::string_view, int, int) -> void
+haylen::tiled::Map2D::removeLayer(std::string_view) -> void
+haylen::tiled::Map2D::renderOrder field RenderOrder
+haylen::tiled::Map2D::renderOrder field RenderOrder default RenderOrder :: RightDown
+haylen::tiled::Map2D::setChunk(std::string_view, int, int, const spatial2d::CellGrid2D &, const GridOptions &) -> void
+haylen::tiled::Map2D::setChunk(std::string_view, int, int, const spatial2d::CellGrid2D &, const GridOptions &) -> void default 5 kDefaultGridOptions
+haylen::tiled::Map2D::setLayerVisible(std::string_view, bool) -> void
+haylen::tiled::Map2D::setTile(std::string_view, int, int, std::uint32_t) -> void
+haylen::tiled::Map2D::skew field math::Vec2
+haylen::tiled::Map2D::skew field math::Vec2 default { }
+haylen::tiled::Map2D::staggerAxis field spatial2d::Stagger2D::Axis
+haylen::tiled::Map2D::staggerAxis field spatial2d::Stagger2D::Axis default spatial2d :: Stagger2D :: Axis :: Y
+haylen::tiled::Map2D::staggerIndex field spatial2d::Stagger2D::Index
+haylen::tiled::Map2D::staggerIndex field spatial2d::Stagger2D::Index default spatial2d :: Stagger2D :: Index :: Odd
+haylen::tiled::Map2D::tileId(std::uint32_t) -> std::uint32_t static
+haylen::tiled::Map2D::tileSize field math::Vec2
+haylen::tiled::Map2D::tileSize field math::Vec2 default { }
+haylen::tiled::Map2D::tilesets field std::vector<TilesetReference>
+haylen::tiled::Map2D::toJson(std::string_view) -> core::Json const
+haylen::tiled::Map2D::type field std::string
+haylen::tiled::Map2D::width field int
+haylen::tiled::Map2D::width field int default 0
+haylen::tiled::Map2D::worldToCell(math::Vec2) -> std::array<int, 2> const
+haylen::tiled::MapQuery2D class
+haylen::tiled::MapQuery2D::AcceptTile alias std::function<bool (std::uint32_t)>
+haylen::tiled::MapQuery2D::MapQuery2D(const Map2D &) -> void
+haylen::tiled::MapQuery2D::ObjectHit class
+haylen::tiled::MapQuery2D::ObjectHit::distance field float
+haylen::tiled::MapQuery2D::ObjectHit::distance field float default 0.0F
+haylen::tiled::MapQuery2D::ObjectHit::normal field math::Vec2
+haylen::tiled::MapQuery2D::ObjectHit::normal field math::Vec2 default { }
+haylen::tiled::MapQuery2D::ObjectHit::object field const Object2D *
+haylen::tiled::MapQuery2D::ObjectHit::object field const Object2D * default nullptr
+haylen::tiled::MapQuery2D::ObjectHit::point field math::Vec2
+haylen::tiled::MapQuery2D::ObjectHit::point field math::Vec2 default { }
+haylen::tiled::MapQuery2D::TileHit class
+haylen::tiled::MapQuery2D::TileHit::column field int
+haylen::tiled::MapQuery2D::TileHit::column field int default 0
+haylen::tiled::MapQuery2D::TileHit::distance field float
+haylen::tiled::MapQuery2D::TileHit::distance field float default 0.0F
+haylen::tiled::MapQuery2D::TileHit::gid field std::uint32_t
+haylen::tiled::MapQuery2D::TileHit::gid field std::uint32_t default 0
+haylen::tiled::MapQuery2D::TileHit::normal field math::Vec2
+haylen::tiled::MapQuery2D::TileHit::normal field math::Vec2 default { }
+haylen::tiled::MapQuery2D::TileHit::point field math::Vec2
+haylen::tiled::MapQuery2D::TileHit::point field math::Vec2 default { }
+haylen::tiled::MapQuery2D::TileHit::row field int
+haylen::tiled::MapQuery2D::TileHit::row field int default 0
+haylen::tiled::MapQuery2D::alignmentPivot(Tileset2D::ObjectAlignment, Map2D::Orientation) -> math::Vec2 static
+haylen::tiled::MapQuery2D::getOutline(const Object2D &, math::Vec2, std::vector<math::Vec2> &) -> void const
+haylen::tiled::MapQuery2D::getOutlines(std::string_view, std::vector<std::vector<math::Vec2>> &) -> void const
+haylen::tiled::MapQuery2D::raycastObjects(std::string_view, const math::Ray2D &) -> std::optional<ObjectHit> const
+haylen::tiled::MapQuery2D::raycastTiles(std::string_view, const math::Ray2D &, const AcceptTile &) -> std::optional<TileHit> const
+haylen::tiled::MapQuery2D::raycastTiles(std::string_view, const math::Ray2D &, const AcceptTile &) -> std::optional<TileHit> const default 3 { }
+haylen::tiled::MapQuery2D::rotateAround(math::Vec2, math::Vec2, float) -> math::Vec2 static
+haylen::tiled::MapQuery2D::traceOutline(const Object2D &, std::vector<math::Vec2> &) -> void const
+haylen::tiled::MapWriter2D class
+haylen::tiled::MapWriter2D::write(const Map2D &, std::string_view) -> core::Json static
+haylen::tiled::Object2D class
+haylen::tiled::Object2D::HorizontalAlign enum
+haylen::tiled::Object2D::HorizontalAlign::Center value
+haylen::tiled::Object2D::HorizontalAlign::Justify value
+haylen::tiled::Object2D::HorizontalAlign::Left value
+haylen::tiled::Object2D::HorizontalAlign::Right value
+haylen::tiled::Object2D::Shape enum
+haylen::tiled::Object2D::Shape::Capsule value
+haylen::tiled::Object2D::Shape::Ellipse value
+haylen::tiled::Object2D::Shape::Point value
+haylen::tiled::Object2D::Shape::Polygon value
+haylen::tiled::Object2D::Shape::Polyline value
+haylen::tiled::Object2D::Shape::Rectangle value
+haylen::tiled::Object2D::Shape::Text value
+haylen::tiled::Object2D::Shape::Tile value
+haylen::tiled::Object2D::Text class
+haylen::tiled::Object2D::Text::bold field bool
+haylen::tiled::Object2D::Text::bold field bool default false
+haylen::tiled::Object2D::Text::color field math::Color
+haylen::tiled::Object2D::Text::color field math::Color default math :: Color :: black ( )
+haylen::tiled::Object2D::Text::fontFamily field std::string
+haylen::tiled::Object2D::Text::horizontalAlign field HorizontalAlign
+haylen::tiled::Object2D::Text::horizontalAlign field HorizontalAlign default HorizontalAlign :: Left
+haylen::tiled::Object2D::Text::italic field bool
+haylen::tiled::Object2D::Text::italic field bool default false
+haylen::tiled::Object2D::Text::kerning field bool
+haylen::tiled::Object2D::Text::kerning field bool default true
+haylen::tiled::Object2D::Text::pixelSize field float
+haylen::tiled::Object2D::Text::pixelSize field float default 16.0F
+haylen::tiled::Object2D::Text::strikeout field bool
+haylen::tiled::Object2D::Text::strikeout field bool default false
+haylen::tiled::Object2D::Text::text field std::string
+haylen::tiled::Object2D::Text::underline field bool
+haylen::tiled::Object2D::Text::underline field bool default false
+haylen::tiled::Object2D::Text::verticalAlign field VerticalAlign
+haylen::tiled::Object2D::Text::verticalAlign field VerticalAlign default VerticalAlign :: Top
+haylen::tiled::Object2D::Text::wrap field bool
+haylen::tiled::Object2D::Text::wrap field bool default false
+haylen::tiled::Object2D::VerticalAlign enum
+haylen::tiled::Object2D::VerticalAlign::Bottom value
+haylen::tiled::Object2D::VerticalAlign::Center value
+haylen::tiled::Object2D::VerticalAlign::Top value
+haylen::tiled::Object2D::gid field std::uint32_t
+haylen::tiled::Object2D::gid field std::uint32_t default 0
+haylen::tiled::Object2D::id field std::uint32_t
+haylen::tiled::Object2D::id field std::uint32_t default 0
+haylen::tiled::Object2D::name field std::string
+haylen::tiled::Object2D::name field std::string default { }
+haylen::tiled::Object2D::opacity field float
+haylen::tiled::Object2D::opacity field float default 1.0F
+haylen::tiled::Object2D::points field std::vector<math::Vec2>
+haylen::tiled::Object2D::points field std::vector<math::Vec2> default { }
+haylen::tiled::Object2D::position field math::Vec2
+haylen::tiled::Object2D::position field math::Vec2 default { }
+haylen::tiled::Object2D::properties field Properties2D
+haylen::tiled::Object2D::properties field Properties2D default { }
+haylen::tiled::Object2D::rotation field float
+haylen::tiled::Object2D::rotation field float default 0.0F
+haylen::tiled::Object2D::shape field Shape
+haylen::tiled::Object2D::shape field Shape default Shape :: Rectangle
+haylen::tiled::Object2D::size field math::Vec2
+haylen::tiled::Object2D::size field math::Vec2 default { }
+haylen::tiled::Object2D::templatePath field std::string
+haylen::tiled::Object2D::templatePath field std::string default { }
+haylen::tiled::Object2D::text field Text
+haylen::tiled::Object2D::text field Text default { }
+haylen::tiled::Object2D::type field std::string
+haylen::tiled::Object2D::type field std::string default { }
+haylen::tiled::Object2D::visible field bool
+haylen::tiled::Object2D::visible field bool default true
+haylen::tiled::ObjectFactories2D class
+haylen::tiled::ObjectFactories2D::Factory alias std::function<void (const Object2D &, math::Vec2)>
+haylen::tiled::ObjectFactories2D::add(std::string, Factory) -> void
+haylen::tiled::ObjectFactories2D::has(std::string_view) -> bool const
+haylen::tiled::ObjectFactories2D::remove(std::string_view) -> void
+haylen::tiled::ObjectFactories2D::spawn(const Map2D &, std::string_view) -> std::size_t const
+haylen::tiled::ObjectFactories2D::spawn(const Map2D &, std::string_view) -> std::size_t const default 2 { }
+haylen::tiled::Properties2D class
+haylen::tiled::Properties2D::Properties2D() -> void
+haylen::tiled::Properties2D::Properties2D(std::vector<Property2D>) -> void
+haylen::tiled::Properties2D::find(std::string_view) -> const Property2D * const
+haylen::tiled::Properties2D::getBool(std::string_view, bool) -> bool const
+haylen::tiled::Properties2D::getItems() -> const std::vector<Property2D> & const
+haylen::tiled::Properties2D::getNumber(std::string_view, double) -> double const
+haylen::tiled::Properties2D::getString(std::string_view, std::string_view) -> std::string const
+haylen::tiled::Properties2D::has(std::string_view) -> bool const
+haylen::tiled::Properties2D::merged(const Properties2D &) -> Properties2D const
+haylen::tiled::Property2D class
+haylen::tiled::Property2D::name field std::string
+haylen::tiled::Property2D::propertyType field std::string
+haylen::tiled::Property2D::propertyType field std::string default { }
+haylen::tiled::Property2D::type field std::string
+haylen::tiled::Property2D::value field core::Json
+haylen::tiled::Property2D::value field core::Json default { }
+haylen::tiled::PropertyTypes2D class
+haylen::tiled::PropertyTypes2D::Class class
+haylen::tiled::PropertyTypes2D::Class::members field std::vector<Member>
+haylen::tiled::PropertyTypes2D::Class::members field std::vector<Member> default { }
+haylen::tiled::PropertyTypes2D::Class::name field std::string
+haylen::tiled::PropertyTypes2D::Member class
+haylen::tiled::PropertyTypes2D::Member::name field std::string
+haylen::tiled::PropertyTypes2D::Member::propertyType field std::string
+haylen::tiled::PropertyTypes2D::Member::type field std::string
+haylen::tiled::PropertyTypes2D::Member::value field core::Json
+haylen::tiled::PropertyTypes2D::complete(const Properties2D &, std::string_view) -> Properties2D const
+haylen::tiled::PropertyTypes2D::findClass(std::string_view) -> const Class * const
+haylen::tiled::PropertyTypes2D::getClasses() -> const std::vector<Class> & const
+haylen::tiled::PropertyTypes2D::kMaxDepth field const int
+haylen::tiled::PropertyTypes2D::kMaxDepth field const int default 32
+haylen::tiled::PropertyTypes2D::parse(const core::Json &, std::string_view) -> PropertyTypes2D static
+haylen::tiled::Tile2D class
+haylen::tiled::Tile2D::AnimationFrame class
+haylen::tiled::Tile2D::AnimationFrame::duration field float
+haylen::tiled::Tile2D::AnimationFrame::duration field float default 0.1F
+haylen::tiled::Tile2D::AnimationFrame::tileId field std::uint32_t
+haylen::tiled::Tile2D::AnimationFrame::tileId field std::uint32_t default 0
+haylen::tiled::Tile2D::animation field std::vector<AnimationFrame>
+haylen::tiled::Tile2D::animation field std::vector<AnimationFrame> default { }
+haylen::tiled::Tile2D::collision field std::vector<Object2D>
+haylen::tiled::Tile2D::collision field std::vector<Object2D> default { }
+haylen::tiled::Tile2D::id field std::uint32_t
+haylen::tiled::Tile2D::id field std::uint32_t default 0
+haylen::tiled::Tile2D::image field std::string
+haylen::tiled::Tile2D::image field std::string default { }
+haylen::tiled::Tile2D::probability field float
+haylen::tiled::Tile2D::probability field float default 1.0F
+haylen::tiled::Tile2D::properties field Properties2D
+haylen::tiled::Tile2D::properties field Properties2D default { }
+haylen::tiled::Tile2D::source field math::Rect2D
+haylen::tiled::Tile2D::source field math::Rect2D default { }
+haylen::tiled::Tile2D::texture field graphics::Texture
+haylen::tiled::Tile2D::texture field graphics::Texture default { }
+haylen::tiled::Tile2D::type field std::string
+haylen::tiled::Tile2D::type field std::string default { }
+haylen::tiled::TiledWorld2D class
+haylen::tiled::TiledWorld2D::Placement class
+haylen::tiled::TiledWorld2D::Placement::bounds field math::Rect2D
+haylen::tiled::TiledWorld2D::Placement::bounds field math::Rect2D default { }
+haylen::tiled::TiledWorld2D::Placement::path field std::string
+haylen::tiled::TiledWorld2D::maps field std::vector<Placement>
+haylen::tiled::TiledWorld2D::parse(const core::Json &, std::string_view, const std::vector<std::string> &) -> TiledWorld2D static
+haylen::tiled::Tileset2D class
+haylen::tiled::Tileset2D::Grid class
+haylen::tiled::Tileset2D::Grid::isometric field bool
+haylen::tiled::Tileset2D::Grid::isometric field bool default false
+haylen::tiled::Tileset2D::Grid::size field math::Vec2
+haylen::tiled::Tileset2D::Grid::size field math::Vec2 default { }
+haylen::tiled::Tileset2D::ObjectAlignment enum
+haylen::tiled::Tileset2D::ObjectAlignment::Bottom value
+haylen::tiled::Tileset2D::ObjectAlignment::BottomLeft value
+haylen::tiled::Tileset2D::ObjectAlignment::BottomRight value
+haylen::tiled::Tileset2D::ObjectAlignment::Center value
+haylen::tiled::Tileset2D::ObjectAlignment::Left value
+haylen::tiled::Tileset2D::ObjectAlignment::Right value
+haylen::tiled::Tileset2D::ObjectAlignment::Top value
+haylen::tiled::Tileset2D::ObjectAlignment::TopLeft value
+haylen::tiled::Tileset2D::ObjectAlignment::TopRight value
+haylen::tiled::Tileset2D::ObjectAlignment::Unspecified value
+haylen::tiled::Tileset2D::Transformations class
+haylen::tiled::Tileset2D::Transformations::flipHorizontal field bool
+haylen::tiled::Tileset2D::Transformations::flipHorizontal field bool default false
+haylen::tiled::Tileset2D::Transformations::flipVertical field bool
+haylen::tiled::Tileset2D::Transformations::flipVertical field bool default false
+haylen::tiled::Tileset2D::Transformations::preferUntransformed field bool
+haylen::tiled::Tileset2D::Transformations::preferUntransformed field bool default false
+haylen::tiled::Tileset2D::Transformations::rotate field bool
+haylen::tiled::Tileset2D::Transformations::rotate field bool default false
+haylen::tiled::Tileset2D::columns field int
+haylen::tiled::Tileset2D::columns field int default 0
+haylen::tiled::Tileset2D::findTile(std::uint32_t) -> const Tile2D * const
+haylen::tiled::Tileset2D::getSource(std::uint32_t) -> math::Rect2D const
+haylen::tiled::Tileset2D::getTexture(std::uint32_t) -> const graphics::Texture & const
+haylen::tiled::Tileset2D::grid field Grid
+haylen::tiled::Tileset2D::grid field Grid default { }
+haylen::tiled::Tileset2D::image field std::string
+haylen::tiled::Tileset2D::imageSize field math::Vec2
+haylen::tiled::Tileset2D::imageSize field math::Vec2 default { }
+haylen::tiled::Tileset2D::isCollection() -> bool const
+haylen::tiled::Tileset2D::margin field int
+haylen::tiled::Tileset2D::margin field int default 0
+haylen::tiled::Tileset2D::name field std::string
+haylen::tiled::Tileset2D::name field std::string default { }
+haylen::tiled::Tileset2D::objectAlignment field ObjectAlignment
+haylen::tiled::Tileset2D::objectAlignment field ObjectAlignment default ObjectAlignment :: Unspecified
+haylen::tiled::Tileset2D::path field std::string
+haylen::tiled::Tileset2D::path field std::string default { }
+haylen::tiled::Tileset2D::preserveAspect field bool
+haylen::tiled::Tileset2D::preserveAspect field bool default false
+haylen::tiled::Tileset2D::properties field Properties2D
+haylen::tiled::Tileset2D::properties field Properties2D default { }
+haylen::tiled::Tileset2D::renderGridSize field bool
+haylen::tiled::Tileset2D::renderGridSize field bool default false
+haylen::tiled::Tileset2D::spacing field int
+haylen::tiled::Tileset2D::spacing field int default 0
+haylen::tiled::Tileset2D::texture field graphics::Texture
+haylen::tiled::Tileset2D::texture field graphics::Texture default { }
+haylen::tiled::Tileset2D::tileCount field int
+haylen::tiled::Tileset2D::tileCount field int default 0
+haylen::tiled::Tileset2D::tileOffset field math::Vec2
+haylen::tiled::Tileset2D::tileOffset field math::Vec2 default { }
+haylen::tiled::Tileset2D::tileSize field math::Vec2
+haylen::tiled::Tileset2D::tileSize field math::Vec2 default { }
+haylen::tiled::Tileset2D::tiles field std::map<std::uint32_t, Tile2D>
+haylen::tiled::Tileset2D::tiles field std::map<std::uint32_t, Tile2D> default { }
+haylen::tiled::Tileset2D::transformations field Transformations
+haylen::tiled::Tileset2D::transformations field Transformations default { }
+haylen::tiled::Tileset2D::transparentColor field std::optional<math::Color>
+haylen::tiled::Tileset2D::transparentColor field std::optional<math::Color> default { }
+haylen::tiled::Tileset2D::type field std::string
+haylen::tiled::Tileset2D::type field std::string default { }
+haylen::tiled::Tileset2D::wangSets field std::vector<WangSet2D>
+haylen::tiled::Tileset2D::wangSets field std::vector<WangSet2D> default { }
+haylen::tiled::WangSet2D class
+haylen::tiled::WangSet2D::Color class
+haylen::tiled::WangSet2D::Color::color field math::Color
+haylen::tiled::WangSet2D::Color::color field math::Color default { }
+haylen::tiled::WangSet2D::Color::name field std::string
+haylen::tiled::WangSet2D::Color::probability field float
+haylen::tiled::WangSet2D::Color::probability field float default 1.0F
+haylen::tiled::WangSet2D::Color::properties field Properties2D
+haylen::tiled::WangSet2D::Color::properties field Properties2D default { }
+haylen::tiled::WangSet2D::Color::tile field std::int32_t
+haylen::tiled::WangSet2D::Color::tile field std::int32_t default - 1
+haylen::tiled::WangSet2D::Color::type field std::string
+haylen::tiled::WangSet2D::Color::type field std::string default { }
+haylen::tiled::WangSet2D::Kind enum
+haylen::tiled::WangSet2D::Kind::Corner value
+haylen::tiled::WangSet2D::Kind::Edge value
+haylen::tiled::WangSet2D::Kind::Mixed value
+haylen::tiled::WangSet2D::Tile class
+haylen::tiled::WangSet2D::Tile::tileId field std::uint32_t
+haylen::tiled::WangSet2D::Tile::tileId field std::uint32_t default 0
+haylen::tiled::WangSet2D::Tile::wangId field std::array<std::uint8_t, 8>
+haylen::tiled::WangSet2D::Tile::wangId field std::array<std::uint8_t, 8> default { }
+haylen::tiled::WangSet2D::colors field std::vector<Color>
+haylen::tiled::WangSet2D::colors field std::vector<Color> default { }
+haylen::tiled::WangSet2D::kind field Kind
+haylen::tiled::WangSet2D::kind field Kind default Kind :: Corner
+haylen::tiled::WangSet2D::name field std::string
+haylen::tiled::WangSet2D::name field std::string default { }
+haylen::tiled::WangSet2D::properties field Properties2D
+haylen::tiled::WangSet2D::properties field Properties2D default { }
+haylen::tiled::WangSet2D::readColor(std::int64_t, std::string_view, std::uint32_t) -> std::uint8_t static
+haylen::tiled::WangSet2D::tile field std::int32_t
+haylen::tiled::WangSet2D::tile field std::int32_t default - 1
+haylen::tiled::WangSet2D::tiles field std::vector<Tile>
+haylen::tiled::WangSet2D::tiles field std::vector<Tile> default { }
+haylen::tiled::WangSet2D::type field std::string
+haylen::tiled::WangSet2D::type field std::string default { }

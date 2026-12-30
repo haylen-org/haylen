@@ -1,0 +1,335 @@
+haylen::animation::AnimationPlugin class
+haylen::animation::AnimationPlugin class extends core::Plugin
+haylen::animation::AnimationPlugin::AnimationPlugin() -> void
+haylen::animation::AnimationPlugin::BlendNode class
+haylen::animation::AnimationPlugin::BlendNode::client field BlendNodeClient
+haylen::animation::AnimationPlugin::BlendNode::client field BlendNodeClient default { }
+haylen::animation::AnimationPlugin::BlendNode::lifetime field core::Lifetime
+haylen::animation::AnimationPlugin::BlendNode::lifetime field core::Lifetime default { }
+haylen::animation::AnimationPlugin::BlendNode::name field std::string
+haylen::animation::AnimationPlugin::Track class
+haylen::animation::AnimationPlugin::Track::client field TrackClient
+haylen::animation::AnimationPlugin::Track::client field TrackClient default { }
+haylen::animation::AnimationPlugin::Track::lifetime field core::Lifetime
+haylen::animation::AnimationPlugin::Track::lifetime field core::Lifetime default { }
+haylen::animation::AnimationPlugin::Track::name field std::string
+haylen::animation::AnimationPlugin::define(core::PluginDefinition &) -> void
+haylen::animation::AnimationPlugin::findBlendNode(std::string_view) -> BlendNode const
+haylen::animation::AnimationPlugin::findTrack(std::string_view) -> Track const
+haylen::animation::AnimationPlugin::hasTrack(std::string_view) -> bool const
+haylen::animation::AnimationPlugin::kService field const std::string_view
+haylen::animation::AnimationPlugin::kService field const std::string_view default "haylen.animation.Animation"
+haylen::animation::AnimationPlugin::readDocument(std::span<const std::uint8_t>, const std::string &) -> core::Json static
+haylen::animation::AnimationPlugin::start(core::Engine &) -> void
+haylen::animation::AnimationPlugin::stop(core::Engine &) -> void
+haylen::animation::BlendTree class
+haylen::animation::BlendTree::Answer class
+haylen::animation::BlendTree::Answer::slot field std::size_t
+haylen::animation::BlendTree::Answer::slot field std::size_t default 0
+haylen::animation::BlendTree::Answer::value field float
+haylen::animation::BlendTree::Answer::value field float default 0.0F
+haylen::animation::BlendTree::ClipDuration alias core::FunctionRef<float (std::string_view)>
+haylen::animation::BlendTree::Kind enum
+haylen::animation::BlendTree::Kind::Add value
+haylen::animation::BlendTree::Kind::Blend2 value
+haylen::animation::BlendTree::Kind::Blend3 value
+haylen::animation::BlendTree::Kind::BlendSpace value
+haylen::animation::BlendTree::Kind::Clip value
+haylen::animation::BlendTree::Kind::OneShot value
+haylen::animation::BlendTree::Kind::Seek value
+haylen::animation::BlendTree::Kind::Select value
+haylen::animation::BlendTree::Kind::TimeScale value
+haylen::animation::BlendTree::Kind::Tree value
+haylen::animation::BlendTree::Leaf class
+haylen::animation::BlendTree::Leaf::additive field bool
+haylen::animation::BlendTree::Leaf::additive field bool default false
+haylen::animation::BlendTree::Leaf::clip field std::string_view
+haylen::animation::BlendTree::Leaf::clip field std::string_view default { }
+haylen::animation::BlendTree::Leaf::group field std::optional<std::size_t>
+haylen::animation::BlendTree::Leaf::group field std::optional<std::size_t> default { }
+haylen::animation::BlendTree::Leaf::key field std::uint64_t
+haylen::animation::BlendTree::Leaf::key field std::uint64_t default 0
+haylen::animation::BlendTree::Leaf::loop field Loop
+haylen::animation::BlendTree::Leaf::loop field Loop default Loop :: Loop
+haylen::animation::BlendTree::Leaf::mask field const Mask *
+haylen::animation::BlendTree::Leaf::mask field const Mask * default nullptr
+haylen::animation::BlendTree::Leaf::node field std::size_t
+haylen::animation::BlendTree::Leaf::node field std::size_t default 0
+haylen::animation::BlendTree::Leaf::seek field std::optional<float>
+haylen::animation::BlendTree::Leaf::seek field std::optional<float> default { }
+haylen::animation::BlendTree::Leaf::speed field float
+haylen::animation::BlendTree::Leaf::speed field float default 1.0F
+haylen::animation::BlendTree::Leaf::weight field float
+haylen::animation::BlendTree::Leaf::weight field float default 0.0F
+haylen::animation::BlendTree::Mask alias std::map<std::string, float, std::less<>>
+haylen::animation::BlendTree::Node class
+haylen::animation::BlendTree::Node::by field std::optional<std::size_t>
+haylen::animation::BlendTree::Node::by field std::optional<std::size_t> default { }
+haylen::animation::BlendTree::Node::clip field std::string
+haylen::animation::BlendTree::Node::clip field std::string default { }
+haylen::animation::BlendTree::Node::fadeIn field float
+haylen::animation::BlendTree::Node::fadeIn field float default 0.0F
+haylen::animation::BlendTree::Node::fadeOut field float
+haylen::animation::BlendTree::Node::fadeOut field float default 0.0F
+haylen::animation::BlendTree::Node::firstClip field std::size_t
+haylen::animation::BlendTree::Node::firstClip field std::size_t default 0
+haylen::animation::BlendTree::Node::hull field std::vector<std::size_t>
+haylen::animation::BlendTree::Node::hull field std::vector<std::size_t> default { }
+haylen::animation::BlendTree::Node::inputs field std::vector<std::size_t>
+haylen::animation::BlendTree::Node::inputs field std::vector<std::size_t> default { }
+haylen::animation::BlendTree::Node::kind field Kind
+haylen::animation::BlendTree::Node::kind field Kind default Kind :: Clip
+haylen::animation::BlendTree::Node::loop field Loop
+haylen::animation::BlendTree::Node::loop field Loop default Loop :: Loop
+haylen::animation::BlendTree::Node::mask field std::size_t
+haylen::animation::BlendTree::Node::mask field std::size_t default 0
+haylen::animation::BlendTree::Node::points field std::vector<math::Vec2>
+haylen::animation::BlendTree::Node::points field std::vector<math::Vec2> default { }
+haylen::animation::BlendTree::Node::sync field bool
+haylen::animation::BlendTree::Node::sync field bool default false
+haylen::animation::BlendTree::Node::triangles field std::vector<std::size_t>
+haylen::animation::BlendTree::Node::triangles field std::vector<std::size_t> default { }
+haylen::animation::BlendTree::Node::value field float
+haylen::animation::BlendTree::Node::value field float default 1.0F
+haylen::animation::BlendTree::ParameterSlot alias core::FunctionRef<std::size_t (const core::JsonReader &, Use)>
+haylen::animation::BlendTree::Playback class
+haylen::animation::BlendTree::Playback::Entry class
+haylen::animation::BlendTree::Playback::Entry::active field bool
+haylen::animation::BlendTree::Playback::Entry::active field bool default false
+haylen::animation::BlendTree::Playback::Entry::current field std::size_t
+haylen::animation::BlendTree::Playback::Entry::current field std::size_t default 0
+haylen::animation::BlendTree::Playback::Entry::duration field float
+haylen::animation::BlendTree::Playback::Entry::duration field float default 0.0F
+haylen::animation::BlendTree::Playback::Entry::elapsed field float
+haylen::animation::BlendTree::Playback::Entry::elapsed field float default 0.0F
+haylen::animation::BlendTree::Playback::Entry::entered field float
+haylen::animation::BlendTree::Playback::Entry::entered field float default 0.0F
+haylen::animation::BlendTree::Playback::Entry::previous field std::optional<std::size_t>
+haylen::animation::BlendTree::Playback::Entry::previous field std::optional<std::size_t> default { }
+haylen::animation::BlendTree::Playback::Entry::restart field bool
+haylen::animation::BlendTree::Playback::Entry::restart field bool default false
+haylen::animation::BlendTree::Playback::entries field std::vector<Entry>
+haylen::animation::BlendTree::Playback::entries field std::vector<Entry> default { }
+haylen::animation::BlendTree::Use enum
+haylen::animation::BlendTree::Use::Number value
+haylen::animation::BlendTree::Use::Trigger value
+haylen::animation::BlendTree::Use::Vector value
+haylen::animation::BlendTree::evaluate(const std::vector<float> &, Playback &, float, float, ClipDuration, std::vector<Leaf> &, std::vector<Answer> &) -> void const
+haylen::animation::BlendTree::getClipNames() -> std::vector<std::string> const
+haylen::animation::BlendTree::getMasks() -> const std::vector<Mask> & const
+haylen::animation::BlendTree::getNodes() -> const std::vector<Node> & const
+haylen::animation::BlendTree::kMaxNodes field const std::size_t
+haylen::animation::BlendTree::kMaxNodes field const std::size_t default 4096
+haylen::animation::BlendTree::makePlayback() -> Playback const
+haylen::animation::BlendTree::parse(const core::JsonReader &, const std::optional<core::JsonReader> &, ParameterSlot) -> BlendTree static
+haylen::animation::Event class
+haylen::animation::Event::data field core::Json
+haylen::animation::Event::data field core::Json default { }
+haylen::animation::Event::name field std::string
+haylen::animation::Event::name field std::string default { }
+haylen::animation::Event::time field float
+haylen::animation::Event::time field float default 0.0F
+haylen::animation::FadeProgress class
+haylen::animation::FadeProgress::elapsed field float
+haylen::animation::FadeProgress::elapsed field float default 0.0F
+haylen::animation::FadeProgress::fade field StateGraph::Fade
+haylen::animation::FadeProgress::fade field StateGraph::Fade default { }
+haylen::animation::FadeProgress::getMix() -> float const
+haylen::animation::FadeProgress::isOver() -> bool const
+haylen::animation::FadeProgress::mix(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::animation::ModifierKinds class
+haylen::animation::ModifierKinds::Factory alias std::function<std::shared_ptr<void> (const core::JsonReader &)>
+haylen::animation::ModifierKinds::add(std::string, Factory, core::Lifetime) -> core::Connection
+haylen::animation::ModifierKinds::getNames() -> std::vector<std::string> const
+haylen::animation::ModifierKinds::has(std::string_view) -> bool const
+haylen::animation::ModifierKinds::make(const core::JsonReader &) -> std::shared_ptr<void> const
+haylen::animation::Playhead class
+haylen::animation::Playhead::State class
+haylen::animation::Playhead::State::duration field float
+haylen::animation::Playhead::State::duration field float default 0.0F
+haylen::animation::Playhead::State::elapsed field double
+haylen::animation::Playhead::State::elapsed field double default 0.0
+haylen::animation::Playhead::State::finished field bool
+haylen::animation::Playhead::State::finished field bool default false
+haylen::animation::Playhead::State::fresh field bool
+haylen::animation::Playhead::State::fresh field bool default true
+haylen::animation::Playhead::State::loop field Loop
+haylen::animation::Playhead::State::loop field Loop default Loop :: Loop
+haylen::animation::Playhead::State::mix(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::animation::Playhead::State::phase field float
+haylen::animation::Playhead::State::phase field float default 0.0F
+haylen::animation::Playhead::State::speed field float
+haylen::animation::Playhead::State::speed field float default 1.0F
+haylen::animation::Playhead::follow(float, std::span<const Event>) -> bool
+haylen::animation::Playhead::getDuration() -> float const
+haylen::animation::Playhead::getElapsed() -> double const
+haylen::animation::Playhead::getLoop() -> Loop const
+haylen::animation::Playhead::getPassed() -> std::span<const std::size_t> const
+haylen::animation::Playhead::getSpeed() -> float const
+haylen::animation::Playhead::getStart(float, float) -> float static
+haylen::animation::Playhead::getTime() -> float const
+haylen::animation::Playhead::getWraps() -> double const
+haylen::animation::Playhead::hold() -> void
+haylen::animation::Playhead::isFinished() -> bool const
+haylen::animation::Playhead::kMaxReportedPasses field const int
+haylen::animation::Playhead::kMaxReportedPasses field const int default 3
+haylen::animation::Playhead::move(float, std::span<const Event>) -> bool
+haylen::animation::Playhead::restore(const State &) -> void
+haylen::animation::Playhead::save() -> State const
+haylen::animation::Playhead::setLoop(Loop) -> void
+haylen::animation::Playhead::setSpeed(float) -> void
+haylen::animation::Playhead::setTime(float) -> void
+haylen::animation::Playhead::start(float) -> void
+haylen::animation::StateGraph class
+haylen::animation::StateGraph class extends assets::SharedAsset<StateGraph>
+haylen::animation::StateGraph::Fade class
+haylen::animation::StateGraph::Fade::curve field math::Easing::Type
+haylen::animation::StateGraph::Fade::curve field math::Easing::Type default math :: Easing :: Type :: Linear
+haylen::animation::StateGraph::Fade::seconds field float
+haylen::animation::StateGraph::Fade::seconds field float default 0.0F
+haylen::animation::StateGraph::Fade::sync field bool
+haylen::animation::StateGraph::Fade::sync field bool default false
+haylen::animation::StateGraph::Kind enum
+haylen::animation::StateGraph::Kind::Boolean value
+haylen::animation::StateGraph::Kind::Number value
+haylen::animation::StateGraph::Kind::Trigger value
+haylen::animation::StateGraph::Kind::Vector value
+haylen::animation::StateGraph::Machine class
+haylen::animation::StateGraph::Machine::end field std::size_t
+haylen::animation::StateGraph::Machine::end field std::size_t default 0
+haylen::animation::StateGraph::Machine::first field std::size_t
+haylen::animation::StateGraph::Machine::first field std::size_t default 0
+haylen::animation::StateGraph::Machine::initial field std::size_t
+haylen::animation::StateGraph::Machine::initial field std::size_t default 0
+haylen::animation::StateGraph::Machine::name field std::string
+haylen::animation::StateGraph::Parameter class
+haylen::animation::StateGraph::Parameter::kind field Kind
+haylen::animation::StateGraph::Parameter::kind field Kind default Kind :: Number
+haylen::animation::StateGraph::Parameter::name field std::string
+haylen::animation::StateGraph::Parameter::slot field std::size_t
+haylen::animation::StateGraph::Parameter::slot field std::size_t default 0
+haylen::animation::StateGraph::Parameter::value field std::array<float, 2>
+haylen::animation::StateGraph::Parameter::value field std::array<float, 2> default { }
+haylen::animation::StateGraph::Point class
+haylen::animation::StateGraph::Point::at field math::Vec2
+haylen::animation::StateGraph::Point::at field math::Vec2 default { }
+haylen::animation::StateGraph::Point::clip field std::string
+haylen::animation::StateGraph::State class
+haylen::animation::StateGraph::State::by field std::optional<std::size_t>
+haylen::animation::StateGraph::State::by field std::optional<std::size_t> default { }
+haylen::animation::StateGraph::State::clip field std::string
+haylen::animation::StateGraph::State::clip field std::string default { }
+haylen::animation::StateGraph::State::name field std::string
+haylen::animation::StateGraph::State::points field std::vector<Point>
+haylen::animation::StateGraph::State::points field std::vector<Point> default { }
+haylen::animation::StateGraph::State::tree field std::optional<std::size_t>
+haylen::animation::StateGraph::State::tree field std::optional<std::size_t> default { }
+haylen::animation::StateGraph::Term class
+haylen::animation::StateGraph::Term::Op enum
+haylen::animation::StateGraph::Term::Op::And value
+haylen::animation::StateGraph::Term::Op::Constant value
+haylen::animation::StateGraph::Term::Op::Equal value
+haylen::animation::StateGraph::Term::Op::Greater value
+haylen::animation::StateGraph::Term::Op::GreaterEqual value
+haylen::animation::StateGraph::Term::Op::Less value
+haylen::animation::StateGraph::Term::Op::LessEqual value
+haylen::animation::StateGraph::Term::Op::Not value
+haylen::animation::StateGraph::Term::Op::NotEqual value
+haylen::animation::StateGraph::Term::Op::Or value
+haylen::animation::StateGraph::Term::Op::Value value
+haylen::animation::StateGraph::Term::constant field float
+haylen::animation::StateGraph::Term::constant field float default 0.0F
+haylen::animation::StateGraph::Term::left field std::size_t
+haylen::animation::StateGraph::Term::left field std::size_t default 0
+haylen::animation::StateGraph::Term::op field Op
+haylen::animation::StateGraph::Term::op field Op default Op :: Constant
+haylen::animation::StateGraph::Term::right field std::size_t
+haylen::animation::StateGraph::Term::right field std::size_t default 0
+haylen::animation::StateGraph::Term::slot field std::size_t
+haylen::animation::StateGraph::Term::slot field std::size_t default 0
+haylen::animation::StateGraph::Transition class
+haylen::animation::StateGraph::Transition::condition field std::optional<std::size_t>
+haylen::animation::StateGraph::Transition::condition field std::optional<std::size_t> default { }
+haylen::animation::StateGraph::Transition::end field std::size_t
+haylen::animation::StateGraph::Transition::end field std::size_t default 0
+haylen::animation::StateGraph::Transition::exitShare field float
+haylen::animation::StateGraph::Transition::exitShare field float default 0.0F
+haylen::animation::StateGraph::Transition::fade field Fade
+haylen::animation::StateGraph::Transition::fade field Fade default { }
+haylen::animation::StateGraph::Transition::first field std::size_t
+haylen::animation::StateGraph::Transition::first field std::size_t default 0
+haylen::animation::StateGraph::Transition::fromAny field bool
+haylen::animation::StateGraph::Transition::fromAny field bool default false
+haylen::animation::StateGraph::Transition::leaves(std::size_t) -> bool const
+haylen::animation::StateGraph::Transition::priority field std::int64_t
+haylen::animation::StateGraph::Transition::priority field std::int64_t default 0
+haylen::animation::StateGraph::Transition::to field std::size_t
+haylen::animation::StateGraph::Transition::to field std::size_t default 0
+haylen::animation::StateGraph::Transition::triggers field std::vector<std::size_t>
+haylen::animation::StateGraph::Transition::triggers field std::vector<std::size_t> default { }
+haylen::animation::StateGraph::describe(core::TypeBuilder<StateGraph> &) -> void static
+haylen::animation::StateGraph::evaluate(std::size_t, const std::vector<float> &) -> bool const
+haylen::animation::StateGraph::findParameter(std::string_view) -> const Parameter * const
+haylen::animation::StateGraph::findRoute(std::size_t, std::size_t) -> std::optional<std::vector<std::size_t>> const
+haylen::animation::StateGraph::findState(std::string_view) -> std::optional<std::size_t> const
+haylen::animation::StateGraph::getClipNames() -> std::vector<std::string> const
+haylen::animation::StateGraph::getInitial() -> std::size_t const
+haylen::animation::StateGraph::getMachines() -> const std::vector<Machine> & const
+haylen::animation::StateGraph::getParameters() -> const std::vector<Parameter> & const
+haylen::animation::StateGraph::getStates() -> const std::vector<State> & const
+haylen::animation::StateGraph::getTransitions() -> const std::vector<Transition> & const
+haylen::animation::StateGraph::getTrees() -> const std::vector<BlendTree> & const
+haylen::animation::StateGraph::getValueCount() -> std::size_t const
+haylen::animation::StateGraph::kAnyState field const std::string_view
+haylen::animation::StateGraph::kAnyState field const std::string_view default "any"
+haylen::animation::StateGraph::kPathSeparator field const char
+haylen::animation::StateGraph::kPathSeparator field const char default '/'
+haylen::animation::StateGraph::nearestPoint(const State &, math::Vec2) -> std::size_t static
+haylen::animation::StateGraph::onChecking(core::Signal<const StateGraph &>::Slot, core::Signal<const StateGraph &>::Options) -> core::Connection const
+haylen::animation::StateGraph::onChecking(core::Signal<const StateGraph &>::Slot, core::Signal<const StateGraph &>::Options) -> core::Connection const default 2 { }
+haylen::animation::StateGraph::onFollowed(core::Signal<>::Slot, core::Signal<>::Options) -> core::Connection const
+haylen::animation::StateGraph::onFollowed(core::Signal<>::Slot, core::Signal<>::Options) -> core::Connection const default 2 { }
+haylen::animation::StateGraph::onReplaced(core::Signal<const StateGraph &>::Slot, core::Signal<const StateGraph &>::Options) -> core::Connection const
+haylen::animation::StateGraph::onReplaced(core::Signal<const StateGraph &>::Slot, core::Signal<const StateGraph &>::Options) -> core::Connection const default 2 { }
+haylen::animation::StateGraph::parse(const core::JsonReader &) -> StateGraph static
+haylen::animation::StateGraph::pickPoint(const State &, const std::vector<float> &, std::size_t) -> std::size_t const
+haylen::animation::StateGraph::replace(StateGraph) -> void
+haylen::animation::StateGraphPlayer class
+haylen::animation::StateGraphPlayer class extends std::enable_shared_from_this<StateGraphPlayer>
+haylen::animation::StateGraphPlayer::StateGraphPlayer(std::shared_ptr<const StateGraph>, std::shared_ptr<Target>) -> void
+haylen::animation::StateGraphPlayer::Target class
+haylen::animation::StateGraphPlayer::Target::blend(std::span<const BlendTree::Leaf>, float) -> void
+haylen::animation::StateGraphPlayer::Target::blend(std::span<const BlendTree::Leaf>, float) -> void required
+haylen::animation::StateGraphPlayer::Target::canBlend() -> bool const
+haylen::animation::StateGraphPlayer::Target::canBlend() -> bool const required
+haylen::animation::StateGraphPlayer::Target::getCycleDuration() -> float const
+haylen::animation::StateGraphPlayer::Target::getCycleDuration() -> float const required
+haylen::animation::StateGraphPlayer::Target::getDuration(std::string_view) -> float const
+haylen::animation::StateGraphPlayer::Target::getDuration(std::string_view) -> float const required
+haylen::animation::StateGraphPlayer::Target::getElapsed() -> double const
+haylen::animation::StateGraphPlayer::Target::getElapsed() -> double const required
+haylen::animation::StateGraphPlayer::Target::getTime() -> double const
+haylen::animation::StateGraphPlayer::Target::getTime() -> double const required
+haylen::animation::StateGraphPlayer::Target::hasClip(std::string_view) -> bool const
+haylen::animation::StateGraphPlayer::Target::hasClip(std::string_view) -> bool const required
+haylen::animation::StateGraphPlayer::Target::play(const std::string &, double, const StateGraph::Fade &) -> void
+haylen::animation::StateGraphPlayer::Target::play(const std::string &, double, const StateGraph::Fade &) -> void required
+haylen::animation::StateGraphPlayer::Target::requireCharacter() -> void const
+haylen::animation::StateGraphPlayer::describe(core::TypeBuilder<StateGraphPlayer> &) -> void static
+haylen::animation::StateGraphPlayer::enter(std::string_view) -> void
+haylen::animation::StateGraphPlayer::getBool(std::string_view) -> bool const
+haylen::animation::StateGraphPlayer::getClip() -> const std::string & const
+haylen::animation::StateGraphPlayer::getGraph() -> const StateGraph & const
+haylen::animation::StateGraphPlayer::getNumber(std::string_view) -> float const
+haylen::animation::StateGraphPlayer::getState() -> const std::string & const
+haylen::animation::StateGraphPlayer::getStateTime() -> double const
+haylen::animation::StateGraphPlayer::getVector(std::string_view) -> math::Vec2 const
+haylen::animation::StateGraphPlayer::isTraveling() -> bool const
+haylen::animation::StateGraphPlayer::setBool(std::string_view, bool) -> void
+haylen::animation::StateGraphPlayer::setNumber(std::string_view, float) -> void
+haylen::animation::StateGraphPlayer::setVector(std::string_view, math::Vec2) -> void
+haylen::animation::StateGraphPlayer::stateChanged field core::Signal<std::string_view, std::string_view>
+haylen::animation::StateGraphPlayer::travel(std::string_view) -> void
+haylen::animation::StateGraphPlayer::trigger(std::string_view) -> void
+haylen::animation::StateGraphPlayer::update(float) -> void
+haylen::animation::StateGraphPlayer::updating field core::Signal<float>

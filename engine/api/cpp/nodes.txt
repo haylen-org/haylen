@@ -1,0 +1,612 @@
+haylen::nodes::Component class
+haylen::nodes::Component::Component() -> void
+haylen::nodes::Component::Component(Node, std::shared_ptr<const ComponentType>) -> void
+haylen::nodes::Component::get(std::string_view) -> core::Variant const
+haylen::nodes::Component::getNode() -> const Node & const
+haylen::nodes::Component::getType() -> const std::shared_ptr<const ComponentType> & const
+haylen::nodes::Component::isValid() -> bool const
+haylen::nodes::Component::on(std::string_view, ComponentEvents::Slot, ComponentEvents::Options) -> core::Connection const
+haylen::nodes::Component::on(std::string_view, ComponentEvents::Slot, ComponentEvents::Options) -> core::Connection const default 3 { }
+haylen::nodes::Component::remove() -> void
+haylen::nodes::Component::save() -> core::Json const
+haylen::nodes::Component::set(std::string_view, const core::Variant &) -> void
+haylen::nodes::ComponentEvents class
+haylen::nodes::ComponentEvents::Options alias core::Signal<const core::Variant &>::Options
+haylen::nodes::ComponentEvents::Slot alias core::Signal<const core::Variant &>::Slot
+haylen::nodes::ComponentEvents::convert(Options) -> typename core::Signal<Args...>::Options static
+haylen::nodes::ComponentEvents::getNames() -> std::span<const std::string> static
+haylen::nodes::ComponentEvents::read(const ComponentType &, std::string_view) -> Kind static
+haylen::nodes::ComponentEvents::refuse(const ComponentType &, std::string_view) -> void static
+haylen::nodes::ComponentEvents::require(const ComponentType &, std::string_view) -> void static
+haylen::nodes::ComponentPool class
+haylen::nodes::ComponentPool::Batch class
+haylen::nodes::ComponentPool::Batch::active field std::span<const std::uint8_t>
+haylen::nodes::ComponentPool::Batch::active field std::span<const std::uint8_t> default { }
+haylen::nodes::ComponentPool::Batch::deltaSeconds field float
+haylen::nodes::ComponentPool::Batch::deltaSeconds field float default 0.0F
+haylen::nodes::ComponentPool::Batch::nodes field std::span<const Node>
+haylen::nodes::ComponentPool::Batch::nodes field std::span<const Node> default { }
+haylen::nodes::ComponentPool::ComponentPool(const ComponentPool &) -> void
+haylen::nodes::ComponentPool::ComponentPool(const ComponentType &) -> void
+haylen::nodes::ComponentPool::add(const Node &) -> void
+haylen::nodes::ComponentPool::add(const Node &) -> void required
+haylen::nodes::ComponentPool::apply(std::size_t) -> void
+haylen::nodes::ComponentPool::copy(std::size_t, const Node &) -> void
+haylen::nodes::ComponentPool::gatherQuestions(Phase, const Batch &) -> void
+haylen::nodes::ComponentPool::getType() -> const ComponentType & const
+haylen::nodes::ComponentPool::getValues(std::size_t) -> const void * const
+haylen::nodes::ComponentPool::getValues(std::size_t) -> const void * const required
+haylen::nodes::ComponentPool::getValues(std::size_t) -> void *
+haylen::nodes::ComponentPool::getValues(std::size_t) -> void * required
+haylen::nodes::ComponentPool::isAnimating(std::span<const std::uint8_t>) -> bool const
+haylen::nodes::ComponentPool::leave(std::size_t) -> void
+haylen::nodes::ComponentPool::limit(std::size_t, std::span<const core::TypeDescriptor::Property *const>) -> void
+haylen::nodes::ComponentPool::operator=(const ComponentPool &) -> ComponentPool &
+haylen::nodes::ComponentPool::remove(std::size_t) -> void
+haylen::nodes::ComponentPool::remove(std::size_t) -> void required
+haylen::nodes::ComponentPool::run(Phase, const Batch &) -> void
+haylen::nodes::ComponentPool::run(Phase, const Batch &) -> void required
+haylen::nodes::ComponentPool::size() -> std::size_t const
+haylen::nodes::ComponentPool::size() -> std::size_t const required
+haylen::nodes::ComponentStore class
+haylen::nodes::ComponentStore::Column class
+haylen::nodes::ComponentStore::Column::indices field std::span<const std::uint32_t>
+haylen::nodes::ComponentStore::Column::pool field ComponentPool &
+haylen::nodes::ComponentStore::ComponentStore(NodeTree &) -> void
+haylen::nodes::ComponentStore::ComponentStore(const ComponentStore &) -> void
+haylen::nodes::ComponentStore::Place class
+haylen::nodes::ComponentStore::Place::index field std::size_t
+haylen::nodes::ComponentStore::Place::index field std::size_t default 0
+haylen::nodes::ComponentStore::Place::pool field ComponentPool &
+haylen::nodes::ComponentStore::State class
+haylen::nodes::ComponentStore::State::Pool class
+haylen::nodes::ComponentStore::State::Pool::membersEnd field std::size_t
+haylen::nodes::ComponentStore::State::Pool::membersEnd field std::size_t default 0
+haylen::nodes::ComponentStore::State::Pool::type field std::shared_ptr<const ComponentType>
+haylen::nodes::ComponentStore::State::Pool::type field std::shared_ptr<const ComponentType> default { }
+haylen::nodes::ComponentStore::State::Pool::valuesEnd field std::size_t
+haylen::nodes::ComponentStore::State::Pool::valuesEnd field std::size_t default 0
+haylen::nodes::ComponentStore::State::members field std::vector<std::uint32_t>
+haylen::nodes::ComponentStore::State::members field std::vector<std::uint32_t> default { }
+haylen::nodes::ComponentStore::State::pools field std::vector<Pool>
+haylen::nodes::ComponentStore::State::pools field std::vector<Pool> default { }
+haylen::nodes::ComponentStore::State::values field std::vector<core::Variant>
+haylen::nodes::ComponentStore::State::values field std::vector<core::Variant> default { }
+haylen::nodes::ComponentStore::add(const Node &, const std::shared_ptr<const ComponentType> &, const core::Json &) -> void
+haylen::nodes::ComponentStore::clear() -> void
+haylen::nodes::ComponentStore::count(const ComponentType &) -> std::size_t const
+haylen::nodes::ComponentStore::emit(const Node &, const ComponentType &, std::string_view, const core::Variant &) -> void
+haylen::nodes::ComponentStore::endLater(core::InplaceFunction<void ()>) -> void
+haylen::nodes::ComponentStore::findComponents(const ComponentType &) -> const ComponentPool * const
+haylen::nodes::ComponentStore::gatherQuestions(const ComponentType &, Phase, float) -> void
+haylen::nodes::ComponentStore::get(const Node &, const ComponentType &, std::string_view) -> core::Variant const
+haylen::nodes::ComponentStore::getColumn(std::size_t) -> Column
+haylen::nodes::ComponentStore::getColumnCount() -> std::size_t const
+haylen::nodes::ComponentStore::getTypes(const Node &) -> std::vector<std::shared_ptr<const ComponentType>> const
+haylen::nodes::ComponentStore::has(const Node &, const ComponentType &) -> bool const
+haylen::nodes::ComponentStore::isAnimating() -> bool const
+haylen::nodes::ComponentStore::kAbsent field const std::uint32_t
+haylen::nodes::ComponentStore::kAbsent field const std::uint32_t default std :: numeric_limits < std :: uint32_t > :: max ( )
+haylen::nodes::ComponentStore::listen(const Node &, const ComponentType &, std::string_view, ComponentEvents::Slot, ComponentEvents::Options) -> core::Connection
+haylen::nodes::ComponentStore::load(const Node &, const core::Json &, const ComponentTypes &) -> void
+haylen::nodes::ComponentStore::locate(const Node &, const ComponentType &) -> Place
+haylen::nodes::ComponentStore::operator=(const ComponentStore &) -> ComponentStore &
+haylen::nodes::ComponentStore::refer(std::string_view) -> std::string const
+haylen::nodes::ComponentStore::remove(const Node &, const ComponentType &) -> void
+haylen::nodes::ComponentStore::removeType(const ComponentType &) -> void
+haylen::nodes::ComponentStore::run(Phase, float) -> void
+haylen::nodes::ComponentStore::run(const ComponentType &, Phase, float) -> void
+haylen::nodes::ComponentStore::save(const Node &) -> core::Json const
+haylen::nodes::ComponentStore::save(const Node &, const ComponentType &) -> core::Json const
+haylen::nodes::ComponentStore::saveChanges(const Node &, const ComponentType &, const core::Json &) -> core::Json const
+haylen::nodes::ComponentStore::set(const Node &, const ComponentType &, std::string_view, const core::Variant &) -> void
+haylen::nodes::ComponentStore::setAssetIds(const assets::AssetIds *) -> void
+haylen::nodes::ComponentStore::size() -> std::size_t const
+haylen::nodes::ComponentType class
+haylen::nodes::ComponentType::Asset class
+haylen::nodes::ComponentType::Asset::options field core::Json
+haylen::nodes::ComponentType::Asset::options field core::Json default core :: Json :: object ( )
+haylen::nodes::ComponentType::Asset::path field std::string
+haylen::nodes::ComponentType::Asset::path field std::string default { }
+haylen::nodes::ComponentType::Asset::type field std::string
+haylen::nodes::ComponentType::Asset::type field std::string default { }
+haylen::nodes::ComponentType::ComponentType(const ComponentType &) -> void
+haylen::nodes::ComponentType::ComponentType(const core::TypeDescriptor &) -> void
+haylen::nodes::ComponentType::createPool(NodeTree &) -> std::unique_ptr<ComponentPool> const
+haylen::nodes::ComponentType::createPool(NodeTree &) -> std::unique_ptr<ComponentPool> const required
+haylen::nodes::ComponentType::findIn(const core::Json &) -> core::Json::const_iterator const
+haylen::nodes::ComponentType::finishPhase(Phase, float) -> void const
+haylen::nodes::ComponentType::getAssets(const core::Json &) -> std::vector<Asset> const
+haylen::nodes::ComponentType::getDimensions() -> std::span<const Dimension> const
+haylen::nodes::ComponentType::getDimensions() -> std::span<const Dimension> const required
+haylen::nodes::ComponentType::getEvents() -> std::span<const std::string> const
+haylen::nodes::ComponentType::getGroup() -> std::string_view const
+haylen::nodes::ComponentType::getKey() -> std::string const
+haylen::nodes::ComponentType::getName() -> std::string_view const
+haylen::nodes::ComponentType::getName() -> std::string_view const required
+haylen::nodes::ComponentType::getPhases() -> std::span<const Phase> const
+haylen::nodes::ComponentType::getPhases() -> std::span<const Phase> const required
+haylen::nodes::ComponentType::getValues() -> const core::TypeDescriptor & const
+haylen::nodes::ComponentType::isBuiltIn() -> bool const
+haylen::nodes::ComponentType::listen(const Component &, std::string_view, ComponentEvents::Slot, ComponentEvents::Options) -> core::Connection const
+haylen::nodes::ComponentType::operator=(const ComponentType &) -> ComponentType &
+haylen::nodes::ComponentType::readOptions(void *, const core::Json &) -> void const
+haylen::nodes::ComponentType::runsIn(Phase) -> bool const
+haylen::nodes::ComponentType::startPhase(Phase, float) -> void const
+haylen::nodes::ComponentType::supports(Dimension) -> bool const
+haylen::nodes::ComponentType::takeOver(ComponentType &) -> bool
+haylen::nodes::ComponentTypes class
+haylen::nodes::ComponentTypes::add(std::shared_ptr<const ComponentType>) -> void
+haylen::nodes::ComponentTypes::addExtension(std::shared_ptr<const ComponentType>) -> void
+haylen::nodes::ComponentTypes::find(std::string_view) -> std::shared_ptr<const ComponentType> const
+haylen::nodes::ComponentTypes::getTypes() -> const std::vector<std::shared_ptr<const ComponentType>> & const
+haylen::nodes::ComponentTypes::remove(const ComponentType &) -> void
+haylen::nodes::Dimension enum
+haylen::nodes::Dimension::ThreeD value
+haylen::nodes::Dimension::TwoD value
+haylen::nodes::MissingNode class
+haylen::nodes::MissingNode::Listener alias std::function<void (const MissingNode &)>
+haylen::nodes::MissingNode::changes field core::Json
+haylen::nodes::MissingNode::changes field core::Json default { }
+haylen::nodes::MissingNode::instance field std::string
+haylen::nodes::MissingNode::instance field std::string default { }
+haylen::nodes::MissingNode::path field std::string
+haylen::nodes::MissingNode::path field std::string default { }
+haylen::nodes::MissingNode::prefab field std::string
+haylen::nodes::MissingNode::prefab field std::string default { }
+haylen::nodes::Node class
+haylen::nodes::Node::Node() -> void
+haylen::nodes::Node::Node(std::weak_ptr<NodeTree>, std::uint32_t, std::uint32_t) -> void
+haylen::nodes::Node::addComponent(const std::shared_ptr<const ComponentType> &, const core::Json &) -> Component const
+haylen::nodes::Node::addComponent(const std::shared_ptr<const ComponentType> &, const core::Json &) -> Component const default 2 core :: Json :: object ( )
+haylen::nodes::Node::addTag(std::string_view) -> void
+haylen::nodes::Node::change() -> std::shared_ptr<NodeTree> const
+haylen::nodes::Node::clone() -> Node const
+haylen::nodes::Node::destroy() -> void
+haylen::nodes::Node::find(std::string_view) -> Node const
+haylen::nodes::Node::findComponent(const std::shared_ptr<const ComponentType> &) -> Component const
+haylen::nodes::Node::generation field std::uint32_t
+haylen::nodes::Node::generation field std::uint32_t default 0
+haylen::nodes::Node::getChildCount() -> std::size_t const
+haylen::nodes::Node::getChildren() -> std::vector<Node> const
+haylen::nodes::Node::getComponents() -> std::vector<Component> const
+haylen::nodes::Node::getData() -> const core::Json & const
+haylen::nodes::Node::getIndex() -> std::uint32_t const
+haylen::nodes::Node::getKey() -> std::uint64_t const
+haylen::nodes::Node::getName() -> const std::string & const
+haylen::nodes::Node::getParent() -> Node const
+haylen::nodes::Node::getPath() -> std::string const
+haylen::nodes::Node::getPrefab() -> std::string const
+haylen::nodes::Node::getTags() -> std::vector<std::string> const
+haylen::nodes::Node::getTree() -> NodeTree & const
+haylen::nodes::Node::hasTag(std::string_view) -> bool const
+haylen::nodes::Node::index field std::uint32_t
+haylen::nodes::Node::index field std::uint32_t default 0
+haylen::nodes::Node::isEnabled() -> bool const
+haylen::nodes::Node::isValid() -> bool const
+haylen::nodes::Node::isWorldEnabled() -> bool const
+haylen::nodes::Node::lock() -> std::shared_ptr<NodeTree> const
+haylen::nodes::Node::on(NodeEvent, core::Signal<const Node &>::Slot, core::Signal<const Node &>::Options) -> core::Connection const
+haylen::nodes::Node::on(NodeEvent, core::Signal<const Node &>::Slot, core::Signal<const Node &>::Options) -> core::Connection const default 3 { }
+haylen::nodes::Node::removeTag(std::string_view) -> void
+haylen::nodes::Node::setData(core::Json) -> void
+haylen::nodes::Node::setEnabled(bool) -> void
+haylen::nodes::Node::setName(std::string) -> void
+haylen::nodes::Node::setParent(const Node &, bool) -> void
+haylen::nodes::Node::setParent(const Node &, bool) -> void default 2 false
+haylen::nodes::Node::tree field std::weak_ptr<NodeTree>
+haylen::nodes::NodeKeys class
+haylen::nodes::NodeKeys::getTree(World &, std::uint32_t) -> std::uint64_t static
+haylen::nodes::NodeKeys::require(const NodeTree &, std::uint64_t) -> Node static
+haylen::nodes::NodeKeys::requireComponent(const core::Engine &, std::uint64_t, std::uint64_t, const std::shared_ptr<const ComponentType> &) -> Component static
+haylen::nodes::NodeKeys::requireOrRoot(const NodeTree &, std::uint64_t) -> Node static
+haylen::nodes::NodeKeys::requirePlugin(const core::Engine &) -> NodesPlugin & static
+haylen::nodes::NodeKeys::requireTree(const NodesPlugin &, std::uint64_t) -> std::shared_ptr<NodeTree> static
+haylen::nodes::NodeKeys::requireTree(const NodesPlugin *, std::uint64_t, Dimension) -> std::shared_ptr<NodeTree> static
+haylen::nodes::NodeKeys::requireType(NodesPlugin &, std::string_view) -> std::shared_ptr<const ComponentType> static
+haylen::nodes::NodeKeys::requireWorld(const core::Engine &, std::uint64_t, Dimension) -> std::shared_ptr<World> static
+haylen::nodes::NodeSerializer class
+haylen::nodes::NodeSerializer::getDimension(const core::Json &) -> Dimension static
+haylen::nodes::NodeSerializer::kMaxDepth field const int
+haylen::nodes::NodeSerializer::kMaxDepth field const int default 64
+haylen::nodes::NodeSerializer::load(NodeTree &, const Node &, const core::Json &, const ComponentTypes &, const PrefabKinds &, const MissingNode::Listener &) -> Node static
+haylen::nodes::NodeSerializer::load(NodeTree &, const Node &, const core::Json &, const ComponentTypes &, const PrefabKinds &, const MissingNode::Listener &) -> Node static default 6 { }
+haylen::nodes::NodeSerializer::save(const Node &) -> core::Json static
+haylen::nodes::NodeSerializer::validate(const core::Json &) -> void static
+haylen::nodes::NodeSerializer::validateOverrides(const core::Json &) -> void static
+haylen::nodes::NodeTree class
+haylen::nodes::NodeTree class extends std::enable_shared_from_this<NodeTree>
+haylen::nodes::NodeTree::CommonProperties class
+haylen::nodes::NodeTree::CommonProperties::data field const core::Json &
+haylen::nodes::NodeTree::CommonProperties::enabled field bool
+haylen::nodes::NodeTree::CommonProperties::enabled field bool default true
+haylen::nodes::NodeTree::CommonProperties::name field const std::string &
+haylen::nodes::NodeTree::CommonProperties::origin field std::shared_ptr<const PrefabNode>
+haylen::nodes::NodeTree::CommonProperties::origin field std::shared_ptr<const PrefabNode> default { }
+haylen::nodes::NodeTree::CommonProperties::tags field std::span<const std::string>
+haylen::nodes::NodeTree::CommonProperties::tags field std::span<const std::string> default { }
+haylen::nodes::NodeTree::HeldChildren class
+haylen::nodes::NodeTree::HeldChildren::HeldChildren(NodeTree &) -> void
+haylen::nodes::NodeTree::HeldChildren::HeldChildren(const HeldChildren &) -> void
+haylen::nodes::NodeTree::HeldChildren::announce(const Node &) -> void
+haylen::nodes::NodeTree::HeldChildren::announce(const Node &) -> void default 1 { }
+haylen::nodes::NodeTree::HeldChildren::complete(const Node &) -> void
+haylen::nodes::NodeTree::HeldChildren::operator=(const HeldChildren &) -> HeldChildren &
+haylen::nodes::NodeTree::NodeTree() -> void
+haylen::nodes::NodeTree::NodeTree(const NodeTree &) -> void
+haylen::nodes::NodeTree::Placed class
+haylen::nodes::NodeTree::Placed::position field bool
+haylen::nodes::NodeTree::Placed::position field bool default false
+haylen::nodes::NodeTree::Placed::rotation field bool
+haylen::nodes::NodeTree::Placed::rotation field bool default false
+haylen::nodes::NodeTree::Placed::slot field std::uint32_t
+haylen::nodes::NodeTree::Placed::slot field std::uint32_t default 0
+haylen::nodes::NodeTree::State class
+haylen::nodes::NodeTree::State::Entry class
+haylen::nodes::NodeTree::State::Entry::data field core::Json
+haylen::nodes::NodeTree::State::Entry::data field core::Json default { }
+haylen::nodes::NodeTree::State::Entry::enabled field bool
+haylen::nodes::NodeTree::State::Entry::enabled field bool default true
+haylen::nodes::NodeTree::State::Entry::generation field std::uint32_t
+haylen::nodes::NodeTree::State::Entry::generation field std::uint32_t default 0
+haylen::nodes::NodeTree::State::Entry::index field std::uint32_t
+haylen::nodes::NodeTree::State::Entry::index field std::uint32_t default 0
+haylen::nodes::NodeTree::State::Entry::name field std::string
+haylen::nodes::NodeTree::State::Entry::name field std::string default { }
+haylen::nodes::NodeTree::State::Entry::origin field std::shared_ptr<const PrefabNode>
+haylen::nodes::NodeTree::State::Entry::origin field std::shared_ptr<const PrefabNode> default { }
+haylen::nodes::NodeTree::State::Entry::parent field std::int32_t
+haylen::nodes::NodeTree::State::Entry::parent field std::int32_t default - 1
+haylen::nodes::NodeTree::State::Entry::tags field std::vector<std::uint32_t>
+haylen::nodes::NodeTree::State::Entry::tags field std::vector<std::uint32_t> default { }
+haylen::nodes::NodeTree::State::Space class
+haylen::nodes::NodeTree::State::Space::distance field float
+haylen::nodes::NodeTree::State::Space::distance field float default 0.0F
+haylen::nodes::NodeTree::State::Space::followed field std::uint64_t
+haylen::nodes::NodeTree::State::Space::followed field std::uint64_t default 0
+haylen::nodes::NodeTree::State::Space::origin field math::DVec3
+haylen::nodes::NodeTree::State::Space::origin field math::DVec3 default { }
+haylen::nodes::NodeTree::State::Space::step field float
+haylen::nodes::NodeTree::State::Space::step field float default 0.0F
+haylen::nodes::NodeTree::State::components field ComponentStore::State
+haylen::nodes::NodeTree::State::components field ComponentStore::State default { }
+haylen::nodes::NodeTree::State::freeSlots field std::vector<std::int32_t>
+haylen::nodes::NodeTree::State::freeSlots field std::vector<std::int32_t> default { }
+haylen::nodes::NodeTree::State::generations field std::vector<std::uint32_t>
+haylen::nodes::NodeTree::State::generations field std::vector<std::uint32_t> default { }
+haylen::nodes::NodeTree::State::local field std::vector<std::uint32_t>
+haylen::nodes::NodeTree::State::local field std::vector<std::uint32_t> default { }
+haylen::nodes::NodeTree::State::nodes field std::vector<Entry>
+haylen::nodes::NodeTree::State::nodes field std::vector<Entry> default { }
+haylen::nodes::NodeTree::State::slots field std::size_t
+haylen::nodes::NodeTree::State::slots field std::size_t default 0
+haylen::nodes::NodeTree::State::space field Space
+haylen::nodes::NodeTree::State::space field Space default { }
+haylen::nodes::NodeTree::Subject class
+haylen::nodes::NodeTree::Subject::added field const std::string *
+haylen::nodes::NodeTree::Subject::added field const std::string * default nullptr
+haylen::nodes::NodeTree::Subject::node field std::int32_t
+haylen::nodes::NodeTree::Subject::node field std::int32_t default kNone
+haylen::nodes::NodeTree::announceChild(const Node &, const Node &) -> void
+haylen::nodes::NodeTree::beginStep() -> void
+haylen::nodes::NodeTree::beginStep() -> void required
+haylen::nodes::NodeTree::blendSteps(float) -> void
+haylen::nodes::NodeTree::blendSteps(float) -> void required
+haylen::nodes::NodeTree::check(const Node &) -> std::uint32_t const
+haylen::nodes::NodeTree::checkAlive(const Node &) -> void const
+haylen::nodes::NodeTree::checkLocal(const core::Json &, std::string_view) -> void const
+haylen::nodes::NodeTree::checkLocal(const core::Json &, std::string_view) -> void const required
+haylen::nodes::NodeTree::checkThread() -> void static
+haylen::nodes::NodeTree::clear() -> void
+haylen::nodes::NodeTree::clear(core::FailureList &) -> void
+haylen::nodes::NodeTree::clone(const Node &, const Node &) -> Node
+haylen::nodes::NodeTree::cloned field core::Signal<const Node &, const Node &>
+haylen::nodes::NodeTree::computeStateHash() -> std::uint64_t const
+haylen::nodes::NodeTree::copySlot(std::uint32_t, std::uint32_t) -> void
+haylen::nodes::NodeTree::copySlot(std::uint32_t, std::uint32_t) -> void required
+haylen::nodes::NodeTree::destroyed field core::Signal<const Node &>
+haylen::nodes::NodeTree::discard(const Node &) -> void
+haylen::nodes::NodeTree::enabled field std::vector<std::uint8_t>
+haylen::nodes::NodeTree::enabledChanged field core::Signal<const Node &>
+haylen::nodes::NodeTree::find(std::string_view) -> Node const
+haylen::nodes::NodeTree::findByKey(std::uint64_t) -> Node const
+haylen::nodes::NodeTree::findTagged(std::string_view) -> std::vector<Node> const
+haylen::nodes::NodeTree::getComponents() -> ComponentStore &
+haylen::nodes::NodeTree::getComponents() -> const ComponentStore & const
+haylen::nodes::NodeTree::getDimension() -> Dimension const
+haylen::nodes::NodeTree::getDimension() -> Dimension const required
+haylen::nodes::NodeTree::getGeneration(std::uint32_t) -> std::uint32_t const
+haylen::nodes::NodeTree::getKey() -> std::uint64_t const
+haylen::nodes::NodeTree::getLocalKeys() -> std::span<const std::string_view> const
+haylen::nodes::NodeTree::getLocalKeys() -> std::span<const std::string_view> const required
+haylen::nodes::NodeTree::getLocalStateSize() -> std::size_t const
+haylen::nodes::NodeTree::getLocalStateSize() -> std::size_t const required
+haylen::nodes::NodeTree::getNodeAt(std::uint32_t) -> Node const
+haylen::nodes::NodeTree::getOrder() -> std::span<const std::uint32_t> const
+haylen::nodes::NodeTree::getOrigin(std::uint32_t) -> const std::shared_ptr<const PrefabNode> & const
+haylen::nodes::NodeTree::getPath(std::int32_t) -> std::string const
+haylen::nodes::NodeTree::getProcessMode() -> core::ProcessMode const
+haylen::nodes::NodeTree::getRoots() -> std::vector<Node> const
+haylen::nodes::NodeTree::getSpaceOrigin() -> math::DVec3 const
+haylen::nodes::NodeTree::getSubtreeEnds() -> std::span<const std::uint32_t> const
+haylen::nodes::NodeTree::getUpdatedCount() -> std::size_t const
+haylen::nodes::NodeTree::handle(std::int32_t) -> Node const
+haylen::nodes::NodeTree::holds(std::size_t, std::uint32_t) -> bool const
+haylen::nodes::NodeTree::insert(std::int32_t, const CommonProperties &) -> std::uint32_t
+haylen::nodes::NodeTree::isAlive(std::uint32_t) -> bool const
+haylen::nodes::NodeTree::isBlending() -> bool const
+haylen::nodes::NodeTree::isBlending() -> bool const required
+haylen::nodes::NodeTree::isEnabledAt(std::int32_t) -> bool const
+haylen::nodes::NodeTree::isGone(std::uint64_t) -> bool const
+haylen::nodes::NodeTree::kMaxLocalWords field const std::size_t
+haylen::nodes::NodeTree::kMaxLocalWords field const std::size_t default 16
+haylen::nodes::NodeTree::kMaxNodes field const std::size_t
+haylen::nodes::NodeTree::kMaxNodes field const std::size_t default std :: size_t { 1 } << 24U
+haylen::nodes::NodeTree::kNone field const std::int32_t
+haylen::nodes::NodeTree::kNone field const std::int32_t default - 1
+haylen::nodes::NodeTree::kParallelNodes field const std::size_t
+haylen::nodes::NodeTree::kParallelNodes field const std::size_t default 4096
+haylen::nodes::NodeTree::markChanged(std::uint32_t) -> void
+haylen::nodes::NodeTree::markPlaced(const Placed &) -> void
+haylen::nodes::NodeTree::mixTree(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::nodes::NodeTree::moveFromOrigin(std::uint32_t, const math::DVec3 &) -> void
+haylen::nodes::NodeTree::moveSlot(std::uint32_t, std::int32_t, bool) -> void
+haylen::nodes::NodeTree::moveSlot(std::uint32_t, std::int32_t, bool) -> void required
+haylen::nodes::NodeTree::on(const Node &, NodeEvent, core::Signal<const Node &>::Slot, core::Signal<const Node &>::Options) -> core::Connection
+haylen::nodes::NodeTree::on(const Node &, NodeEvent, core::Signal<const Node &>::Slot, core::Signal<const Node &>::Options) -> core::Connection default 4 { }
+haylen::nodes::NodeTree::operator=(const NodeTree &) -> NodeTree &
+haylen::nodes::NodeTree::order field std::vector<std::uint32_t>
+haylen::nodes::NodeTree::orderChanged field bool
+haylen::nodes::NodeTree::orderChanged field bool default false
+haylen::nodes::NodeTree::parentChanged field core::Signal<const Node &>
+haylen::nodes::NodeTree::parents field std::vector<std::int32_t>
+haylen::nodes::NodeTree::places field std::vector<std::uint32_t>
+haylen::nodes::NodeTree::readLocal(std::uint32_t, const core::Json &) -> void
+haylen::nodes::NodeTree::readLocal(std::uint32_t, const core::Json &) -> void required
+haylen::nodes::NodeTree::refresh(core::JobSystem *) -> void
+haylen::nodes::NodeTree::refreshNode(std::uint32_t) -> void
+haylen::nodes::NodeTree::refuse(const Subject &, std::string_view, std::string_view, std::span<const float>) -> void const
+haylen::nodes::NodeTree::relink(std::uint32_t, std::int32_t) -> void
+haylen::nodes::NodeTree::removed field core::Signal<const Node &>
+haylen::nodes::NodeTree::requireFinite(const Subject &, std::string_view, const math::Color &) -> void const
+haylen::nodes::NodeTree::requireFinite(const Subject &, std::string_view, float) -> void const
+haylen::nodes::NodeTree::requireFinite(const Subject &, std::string_view, math::Vec2) -> void const
+haylen::nodes::NodeTree::requireFinite(const Subject &, std::string_view, math::Vec3) -> void const
+haylen::nodes::NodeTree::resetSlot(std::uint32_t) -> void
+haylen::nodes::NodeTree::resetSlot(std::uint32_t) -> void required
+haylen::nodes::NodeTree::restore(const State &) -> void
+haylen::nodes::NodeTree::restoreLocal(std::uint32_t, std::span<const std::uint32_t>) -> bool
+haylen::nodes::NodeTree::restoreLocal(std::uint32_t, std::span<const std::uint32_t>) -> bool required
+haylen::nodes::NodeTree::restoreTree(const State &) -> void
+haylen::nodes::NodeTree::save(State &) -> void const
+haylen::nodes::NodeTree::saveLocal(std::uint32_t, std::span<std::uint32_t>) -> void const
+haylen::nodes::NodeTree::saveLocal(std::uint32_t, std::span<std::uint32_t>) -> void const required
+haylen::nodes::NodeTree::saveTree(State &) -> void const
+haylen::nodes::NodeTree::setOrigin(std::uint32_t, std::shared_ptr<const PrefabNode>) -> void
+haylen::nodes::NodeTree::setProcessMode(core::ProcessMode) -> void
+haylen::nodes::NodeTree::setTrackingMoves(bool) -> void
+haylen::nodes::NodeTree::setTrackingPlaces(bool) -> void
+haylen::nodes::NodeTree::size() -> std::size_t const
+haylen::nodes::NodeTree::subtreeEnds field std::vector<std::uint32_t>
+haylen::nodes::NodeTree::takeMoved(std::vector<std::uint32_t> &) -> void
+haylen::nodes::NodeTree::takePlaced(std::vector<Placed> &) -> void
+haylen::nodes::NodeTree::update(core::JobSystem *) -> void
+haylen::nodes::NodeTree::update(core::JobSystem *) -> void default 1 nullptr
+haylen::nodes::NodeTree::updateNode(std::uint32_t) -> void
+haylen::nodes::NodeTree::updateNode(std::uint32_t) -> void required
+haylen::nodes::NodeTree::updateOrder() -> void
+haylen::nodes::NodeTree::updateRange(std::size_t, std::size_t) -> void
+haylen::nodes::NodeTree::updateRange(std::size_t, std::size_t) -> void required
+haylen::nodes::NodeTree::writeLocal(std::uint32_t, core::Json &, const core::Json &) -> void const
+haylen::nodes::NodeTree::writeLocal(std::uint32_t, core::Json &, const core::Json &) -> void const required
+haylen::nodes::NodesPlugin class
+haylen::nodes::NodesPlugin class extends core::Plugin
+haylen::nodes::NodesPlugin::InstanceCallback alias std::function<void (core::Result<Node>)>
+haylen::nodes::NodesPlugin::InstanceOptions class
+haylen::nodes::NodesPlugin::InstanceOptions::onMissing field MissingNode::Listener
+haylen::nodes::NodesPlugin::InstanceOptions::onMissing field MissingNode::Listener default { }
+haylen::nodes::NodesPlugin::InstanceOptions::overrides field core::Json
+haylen::nodes::NodesPlugin::InstanceOptions::overrides field core::Json default core :: Json :: object ( )
+haylen::nodes::NodesPlugin::InstanceOptions::owner field core::Lifetime
+haylen::nodes::NodesPlugin::InstanceOptions::owner field core::Lifetime default { }
+haylen::nodes::NodesPlugin::InstanceOptions::parent field Node
+haylen::nodes::NodesPlugin::InstanceOptions::parent field Node default { }
+haylen::nodes::NodesPlugin::NodesPlugin() -> void
+haylen::nodes::NodesPlugin::NodesPlugin(NodesPlugin &&) -> void
+haylen::nodes::NodesPlugin::NodesPlugin(const NodesPlugin &) -> void
+haylen::nodes::NodesPlugin::addComponentType(std::shared_ptr<ComponentType>, core::Lifetime) -> core::Connection
+haylen::nodes::NodesPlugin::addComponentType(std::shared_ptr<ComponentType>, core::Lifetime) -> core::Connection default 2 { }
+haylen::nodes::NodesPlugin::beginStep(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::blendSteps(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::buildPrefabs(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::createContent(std::string, core::Json, Dimension, PrefabContent::Build) -> std::shared_ptr<const PrefabContent>
+haylen::nodes::NodesPlugin::createWorld() -> std::shared_ptr<World>
+haylen::nodes::NodesPlugin::define(core::PluginDefinition &) -> void
+haylen::nodes::NodesPlugin::emit(const Component &, std::string_view, core::Variant) -> void
+haylen::nodes::NodesPlugin::emit(const Component &, std::string_view, core::Variant) -> void default 3 { }
+haylen::nodes::NodesPlugin::findTree(std::uint64_t) -> std::shared_ptr<NodeTree> const
+haylen::nodes::NodesPlugin::fixedUpdate(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::forEachTree(bool, Visit) -> void
+haylen::nodes::NodesPlugin::forEachWorld(Visit) -> void
+haylen::nodes::NodesPlugin::getBuildBudget() -> double const
+haylen::nodes::NodesPlugin::getComponentTypes() -> ComponentTypes &
+haylen::nodes::NodesPlugin::getPrefabKinds() -> PrefabKinds &
+haylen::nodes::NodesPlugin::holdsTree(const NodeTree &) -> bool const
+haylen::nodes::NodesPlugin::instantiateAsync(std::shared_ptr<const Prefab>, const std::shared_ptr<NodeTree> &, InstanceOptions, InstanceCallback) -> void
+haylen::nodes::NodesPlugin::kDefaultBuildBudget field const double
+haylen::nodes::NodesPlugin::kDefaultBuildBudget field const double default 0.004
+haylen::nodes::NodesPlugin::kService field const std::string_view
+haylen::nodes::NodesPlugin::kService field const std::string_view default "haylen.nodes.Nodes"
+haylen::nodes::NodesPlugin::moveNodes(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::operator=(NodesPlugin &&) -> NodesPlugin &
+haylen::nodes::NodesPlugin::operator=(const NodesPlugin &) -> NodesPlugin &
+haylen::nodes::NodesPlugin::placeFollowers(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::NodesPlugin::setBuildBudget(double) -> void
+haylen::nodes::NodesPlugin::start(core::Engine &) -> void
+haylen::nodes::NodesPlugin::stop(core::Engine &) -> void
+haylen::nodes::NodesPlugin::update(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::nodes::PointerKind enum
+haylen::nodes::PointerKind::Click value
+haylen::nodes::PointerKind::Drag value
+haylen::nodes::PointerKind::DragEnd value
+haylen::nodes::PointerKind::DragStart value
+haylen::nodes::PointerKind::Enter value
+haylen::nodes::PointerKind::Leave value
+haylen::nodes::PointerKind::LongPress value
+haylen::nodes::PointerKind::Move value
+haylen::nodes::PointerKind::Pinch value
+haylen::nodes::PointerKind::PinchEnd value
+haylen::nodes::PointerKind::PinchStart value
+haylen::nodes::PointerKind::Press value
+haylen::nodes::PointerKind::Release value
+haylen::nodes::PointerView class
+haylen::nodes::PointerView::Aim alias std::array<float, 6>
+haylen::nodes::PointerView::Sight class
+haylen::nodes::PointerView::Sight::part field std::uint32_t
+haylen::nodes::PointerView::Sight::part field std::uint32_t default 0
+haylen::nodes::PointerView::Sight::point field math::Vec3
+haylen::nodes::PointerView::Sight::point field math::Vec3 default { }
+haylen::nodes::PointerView::Sight::thing field std::uint64_t
+haylen::nodes::PointerView::Sight::thing field std::uint64_t default 0
+haylen::nodes::PointerView::Sight::world field const PointerWorld *
+haylen::nodes::PointerView::Sight::world field const PointerWorld * default nullptr
+haylen::nodes::PointerView::cast(const ui::PointerEvent &, math::Vec2) -> bool
+haylen::nodes::PointerView::cast(const ui::PointerEvent &, math::Vec2) -> bool required
+haylen::nodes::PointerView::covers(math::Vec2) -> bool const
+haylen::nodes::PointerView::covers(math::Vec2) -> bool const required
+haylen::nodes::PointerView::follow() -> void
+haylen::nodes::PointerView::getAim(math::Vec2) -> Aim const
+haylen::nodes::PointerView::getAim(math::Vec2) -> Aim const required
+haylen::nodes::PointerView::getOrder() -> int const
+haylen::nodes::PointerView::getOrder() -> int const required
+haylen::nodes::PointerView::getWorld() -> std::shared_ptr<PointerWorld> const
+haylen::nodes::PointerView::getWorld() -> std::shared_ptr<PointerWorld> const required
+haylen::nodes::PointerView::look(math::Vec2) -> Sight const
+haylen::nodes::PointerView::look(math::Vec2) -> Sight const required
+haylen::nodes::PointerWorld class
+haylen::nodes::PointerWorld::dropPointer(const ui::PointerEvent &) -> void
+haylen::nodes::PointerWorld::dropPointer(const ui::PointerEvent &) -> void required
+haylen::nodes::PointerWorld::hasPointers() -> bool const
+haylen::nodes::PointerWorld::hasPointers() -> bool const required
+haylen::nodes::PointerWorld::isUsingPointer(const ui::PointerEvent &) -> bool const
+haylen::nodes::PointerWorld::isUsingPointer(const ui::PointerEvent &) -> bool const required
+haylen::nodes::Prefab class
+haylen::nodes::Prefab::findPrefabs(const core::Json &) -> std::vector<std::string> static
+haylen::nodes::Prefab::getContent(const PrefabKinds &, std::vector<MissingNode> *) -> std::shared_ptr<const PrefabContent> const
+haylen::nodes::Prefab::getContent(const PrefabKinds &, std::vector<MissingNode> *) -> std::shared_ptr<const PrefabContent> const default 2 nullptr
+haylen::nodes::Prefab::getDescription() -> const core::Json & const
+haylen::nodes::Prefab::getDimension() -> Dimension const
+haylen::nodes::Prefab::getPrefabs() -> std::vector<std::string> const
+haylen::nodes::Prefab::instantiate(NodeTree &, const Node &, const core::Json &, const ComponentTypes &, const PrefabKinds &, const MissingNode::Listener &) -> Node const
+haylen::nodes::Prefab::instantiate(NodeTree &, const Node &, const core::Json &, const ComponentTypes &, const PrefabKinds &, const MissingNode::Listener &) -> Node const default 6 { }
+haylen::nodes::Prefab::of(const std::string &, Dimension) -> Prefab static
+haylen::nodes::Prefab::parse(core::Json, std::string) -> Prefab static
+haylen::nodes::Prefab::parse(core::Json, std::string) -> Prefab static default 2 { }
+haylen::nodes::Prefab::reload(Prefab) -> void
+haylen::nodes::PrefabContent class
+haylen::nodes::PrefabContent::Build alias std::function<Node (NodeTree &, const Node &)>
+haylen::nodes::PrefabContent::PrefabContent(Settings, Passkey) -> void
+haylen::nodes::PrefabContent::PrefabContent(const PrefabContent &) -> void
+haylen::nodes::PrefabContent::Settings class
+haylen::nodes::PrefabContent::Settings::build field Build
+haylen::nodes::PrefabContent::Settings::build field Build default { }
+haylen::nodes::PrefabContent::Settings::dimension field Dimension
+haylen::nodes::PrefabContent::Settings::dimension field Dimension default Dimension :: TwoD
+haylen::nodes::PrefabContent::Settings::options field core::Json
+haylen::nodes::PrefabContent::Settings::options field core::Json default core :: Json :: object ( )
+haylen::nodes::PrefabContent::Settings::path field std::string
+haylen::nodes::PrefabContent::Settings::path field std::string default { }
+haylen::nodes::PrefabContent::Settings::root field PrefabNode
+haylen::nodes::PrefabContent::Settings::root field PrefabNode default { }
+haylen::nodes::PrefabContent::Settings::uses field std::vector<Use>
+haylen::nodes::PrefabContent::Settings::uses field std::vector<Use> default { }
+haylen::nodes::PrefabContent::Use class
+haylen::nodes::PrefabContent::Use::asset field std::shared_ptr<const void>
+haylen::nodes::PrefabContent::Use::asset field std::shared_ptr<const void> default { }
+haylen::nodes::PrefabContent::Use::content field std::shared_ptr<const PrefabContent>
+haylen::nodes::PrefabContent::Use::content field std::shared_ptr<const PrefabContent> default { }
+haylen::nodes::PrefabContent::copy(const std::shared_ptr<const PrefabContent> &) -> PrefabNode static
+haylen::nodes::PrefabContent::create(Settings) -> std::shared_ptr<const PrefabContent> static
+haylen::nodes::PrefabContent::findCounterpart(const PrefabNode *) -> const PrefabNode * const
+haylen::nodes::PrefabContent::findInstanced(const PrefabNode *) -> const PrefabContent * static
+haylen::nodes::PrefabContent::getBuild() -> const Build & const
+haylen::nodes::PrefabContent::getDepth() -> int const
+haylen::nodes::PrefabContent::getDimension() -> Dimension const
+haylen::nodes::PrefabContent::getNodeCount() -> std::size_t const
+haylen::nodes::PrefabContent::getOptions() -> const core::Json & const
+haylen::nodes::PrefabContent::getPath() -> const std::string & const
+haylen::nodes::PrefabContent::getRoot() -> const PrefabNode & const
+haylen::nodes::PrefabContent::isCurrent() -> bool const
+haylen::nodes::PrefabContent::operator=(const PrefabContent &) -> PrefabContent &
+haylen::nodes::PrefabContent::retire() -> void const
+haylen::nodes::PrefabKinds class
+haylen::nodes::PrefabKinds::Kind class
+haylen::nodes::PrefabKinds::Kind::assetType field std::string
+haylen::nodes::PrefabKinds::Kind::assetType field std::string default { }
+haylen::nodes::PrefabKinds::Kind::check field std::function<void (const core::Json &)>
+haylen::nodes::PrefabKinds::Kind::check field std::function<void (const core::Json &)> default { }
+haylen::nodes::PrefabKinds::Kind::open field std::function<PrefabContent::Use (std::string_view, const core::Json &)>
+haylen::nodes::PrefabKinds::Kind::open field std::function<PrefabContent::Use (std::string_view, const core::Json &)> default { }
+haylen::nodes::PrefabKinds::add(Kind, core::Lifetime) -> core::Connection
+haylen::nodes::PrefabKinds::add(Kind, core::Lifetime) -> core::Connection default 2 { }
+haylen::nodes::PrefabKinds::getDependency(std::string_view) -> assets::Manager::Dependency const
+haylen::nodes::PrefabKinds::open(std::string_view, const core::Json &) -> PrefabContent::Use const
+haylen::nodes::PrefabKinds::setAssets(const assets::Manager *) -> void
+haylen::nodes::PrefabNode class
+haylen::nodes::PrefabNode::builder field std::shared_ptr<const PrefabContent>
+haylen::nodes::PrefabNode::builder field std::shared_ptr<const PrefabContent> default { }
+haylen::nodes::PrefabNode::children field std::vector<PrefabNode>
+haylen::nodes::PrefabNode::children field std::vector<PrefabNode> default { }
+haylen::nodes::PrefabNode::keys field std::shared_ptr<const core::Json>
+haylen::nodes::PrefabNode::owner field const PrefabContent *
+haylen::nodes::PrefabNode::owner field const PrefabContent * default nullptr
+haylen::nodes::PrefabNode::source field std::shared_ptr<const PrefabNode>
+haylen::nodes::PrefabNode::source field std::shared_ptr<const PrefabNode> default { }
+haylen::nodes::PropertyJson class
+haylen::nodes::PropertyJson::accept(std::string_view, const core::TypeDescriptor::Property &, const core::Variant &) -> core::Variant static
+haylen::nodes::PropertyJson::read(std::string_view, const core::TypeDescriptor::Property &, const core::Json &) -> core::Variant static
+haylen::nodes::PropertyJson::write(const core::TypeDescriptor::Property &, const core::Variant &) -> core::Json static
+haylen::nodes::ScreenPointers class
+haylen::nodes::ScreenPointers::ScreenPointers() -> void
+haylen::nodes::ScreenPointers::ScreenPointers(const ScreenPointers &) -> void
+haylen::nodes::ScreenPointers::add(std::shared_ptr<PointerView>) -> void
+haylen::nodes::ScreenPointers::endViews() -> void
+haylen::nodes::ScreenPointers::getLast() -> const PointerView * const
+haylen::nodes::ScreenPointers::kService field const std::string_view
+haylen::nodes::ScreenPointers::kService field const std::string_view default "haylen.nodes.ScreenPointers"
+haylen::nodes::ScreenPointers::operator=(const ScreenPointers &) -> ScreenPointers &
+haylen::nodes::ScreenPointers::settle() -> void
+haylen::nodes::ScreenPointers::start(core::Engine &, ui::Ui &, core::Lifetime) -> void
+haylen::nodes::ScreenPointers::stop() -> void
+haylen::nodes::StepBlend class template
+haylen::nodes::StepBlend::add(std::uint32_t) -> void
+haylen::nodes::StepBlend::begin(Read, Change) -> void
+haylen::nodes::StepBlend::blend(float, Read, Change) -> void
+haylen::nodes::StepBlend::getShown(std::uint32_t, const Placement &) -> Placement const
+haylen::nodes::StepBlend::holds(std::uint32_t) -> bool const
+haylen::nodes::StepBlend::isBlending() -> bool const
+haylen::nodes::StepBlend::movePositions(std::uint32_t, Move) -> void
+haylen::nodes::StepBlend::remove(std::uint32_t) -> void
+haylen::nodes::StepBlend::settle(std::uint32_t) -> void
+haylen::nodes::World class
+haylen::nodes::World class extends std::enable_shared_from_this<World>
+haylen::nodes::World::Part class
+haylen::nodes::World::World(NodesPlugin &, std::uint32_t, Passkey) -> void
+haylen::nodes::World::World(const World &) -> void
+haylen::nodes::World::describe(core::TypeBuilder<World> &) -> void static
+haylen::nodes::World::destroy() -> void
+haylen::nodes::World::findPart(std::string_view) -> Part * const
+haylen::nodes::World::findTree(Dimension) -> std::shared_ptr<NodeTree> const
+haylen::nodes::World::getLifetime() -> core::Lifetime const
+haylen::nodes::World::getNumber() -> std::uint32_t const
+haylen::nodes::World::getTree() -> std::shared_ptr<Tree>
+haylen::nodes::World::getTree(Dimension) -> std::shared_ptr<NodeTree>
+haylen::nodes::World::instantiate(const Prefab &, const core::Json &, const MissingNode::Listener &) -> Node
+haylen::nodes::World::instantiate(const Prefab &, const core::Json &, const MissingNode::Listener &) -> Node default 3 { }
+haylen::nodes::World::isDestroyed() -> bool const
+haylen::nodes::World::isPaused() -> bool const
+haylen::nodes::World::kDimensions field const std::array<Dimension, 2>
+haylen::nodes::World::operator=(const World &) -> World &
+haylen::nodes::World::setPart(std::string_view, std::unique_ptr<Part>) -> void
+haylen::nodes::World::setPaused(bool) -> void

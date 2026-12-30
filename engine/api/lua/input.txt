@@ -1,0 +1,670 @@
+haylen.input ActionSource
+haylen.input ActionSource property action
+haylen.input ActionSource property action type string
+haylen.input ActionSource property layouts
+haylen.input ActionSource property layouts type list
+haylen.input ActionSource property removed
+haylen.input ActionSource property removed type boolean
+haylen.input Bindings
+haylen.input Bindings key angularDeadZone
+haylen.input Bindings key angularDeadZone default 0
+haylen.input Bindings key angularDeadZone type number
+haylen.input Bindings key curve
+haylen.input Bindings key curve default 1
+haylen.input Bindings key curve type number
+haylen.input Bindings key deadZone
+haylen.input Bindings key deadZone default 0
+haylen.input Bindings key deadZone type number
+haylen.input Bindings key invertX
+haylen.input Bindings key invertX default false
+haylen.input Bindings key invertX type boolean
+haylen.input Bindings key invertY
+haylen.input Bindings key invertY default false
+haylen.input Bindings key invertY type boolean
+haylen.input Bindings key outerDeadZone
+haylen.input Bindings key outerDeadZone default 0
+haylen.input Bindings key outerDeadZone type number
+haylen.input Bindings key scale
+haylen.input Bindings key scale default 1
+haylen.input Bindings key scale type number
+haylen.input GamepadMotionRequest
+haylen.input GamepadMotionRequest property running
+haylen.input GamepadMotionRequest property running type boolean
+haylen.input GamepadMotionRequest property sensors
+haylen.input GamepadMotionRequest property sensors type list
+haylen.input InputPlayback
+haylen.input InputPlayback property data
+haylen.input InputPlayback property data type string
+haylen.input InputPlayback property finished
+haylen.input InputPlayback property finished type boolean
+haylen.input InputPlayback property step
+haylen.input InputPlayback property step type integer
+haylen.input InputPlayback property steps
+haylen.input InputPlayback property steps type integer
+haylen.input InputRecording
+haylen.input InputRecording property buttons
+haylen.input InputRecording property buttons type list of strings
+haylen.input InputRecording property data
+haylen.input InputRecording property data type string
+haylen.input InputRecording property players
+haylen.input InputRecording property players type integer
+haylen.input InputRecording property steps
+haylen.input InputRecording property steps type integer
+haylen.input User
+haylen.input User property actions
+haylen.input User property actions type ActionMap
+haylen.input User property devices
+haylen.input User property devices type table
+haylen.input User property id
+haylen.input User property id type integer
+haylen.input User property lost
+haylen.input User property lost type boolean
+haylen.input VirtualGamepad
+haylen.input VirtualGamepad property index
+haylen.input VirtualGamepad property index type integer
+haylen.input VirtualGamepad property index type nil
+haylen.input function gamepad:remove
+haylen.input function gamepad:write
+haylen.input function gamepad:write argument 1 state
+haylen.input function gamepad:write argument 1 state required
+haylen.input function input.actionDefinition
+haylen.input function input.actionDefinition argument 1 name
+haylen.input function input.actionDefinition argument 1 name required
+haylen.input function input.actionNames
+haylen.input function input.actions
+haylen.input function input.addActionSource
+haylen.input function input.addActionSource argument 1 action
+haylen.input function input.addActionSource argument 1 action required
+haylen.input function input.addActionSource argument 2 layouts
+haylen.input function input.addActionSource argument 2 layouts required
+haylen.input function input.addActionSource argument 3 options
+haylen.input function input.addFilter
+haylen.input function input.addFilter argument 1 fn
+haylen.input function input.addFilter argument 1 fn required
+haylen.input function input.addFilter argument 2 options
+haylen.input function input.addGamepad
+haylen.input function input.addGamepad argument 1 options
+haylen.input function input.addGamepad key labels
+haylen.input function input.addGamepad key labels default 'unknown'
+haylen.input function input.addGamepad key labels type string
+haylen.input function input.addGamepad key name
+haylen.input function input.addGamepad key name default 'Virtual Gamepad'
+haylen.input function input.addGamepad key name type string
+haylen.input function input.addGamepad key onRumble
+haylen.input function input.addGamepad key onRumble type function
+haylen.input function input.addGamepad key owner
+haylen.input function input.addGamepad key owner type table
+haylen.input function input.addGamepad key owner type userdata
+haylen.input function input.addGamepadMapping
+haylen.input function input.addGamepadMapping argument 1 mapping
+haylen.input function input.addGamepadMapping argument 1 mapping required
+haylen.input function input.addGlyphSet
+haylen.input function input.addGlyphSet argument 1 fn
+haylen.input function input.addGlyphSet argument 1 fn required
+haylen.input function input.addGlyphSet argument 2 options
+haylen.input function input.addRecognizer
+haylen.input function input.addRecognizer argument 1 types
+haylen.input function input.addRecognizer argument 1 types required
+haylen.input function input.addRecognizer argument 2 fn
+haylen.input function input.addRecognizer argument 2 fn required
+haylen.input function input.addRecognizer argument 3 options
+haylen.input function input.addSettings
+haylen.input function input.addSettings argument 1 settings
+haylen.input function input.addSettings argument 1 settings required
+haylen.input function input.addSettings argument 2 options
+haylen.input function input.addSettings key gamepadDeadZone
+haylen.input function input.addSettings key gamepadDeadZone type number
+haylen.input function input.addSettings key gestures
+haylen.input function input.addSettings key gestures type table
+haylen.input function input.addSettings key mouseAsTouch
+haylen.input function input.addSettings key mouseAsTouch type boolean
+haylen.input function input.addSettings key scrollSpeed
+haylen.input function input.addSettings key scrollSpeed type number
+haylen.input function input.addSettings key touchAsMouse
+haylen.input function input.addSettings key touchAsMouse type boolean
+haylen.input function input.addUser
+haylen.input function input.addUser argument 1 options
+haylen.input function input.addUser key actions
+haylen.input function input.addUser key actions type string
+haylen.input function input.addUser key actions type table
+haylen.input function input.addUser key gamepad
+haylen.input function input.addUser key gamepad default false
+haylen.input function input.addUser key gamepad type false
+haylen.input function input.addUser key gamepad type integer
+haylen.input function input.addUser key keyboard
+haylen.input function input.addUser key keyboard default false
+haylen.input function input.addUser key keyboard type boolean
+haylen.input function input.addUser key mouse
+haylen.input function input.addUser key mouse default false
+haylen.input function input.addUser key mouse type boolean
+haylen.input function input.addUser key owner
+haylen.input function input.addUser key owner type table
+haylen.input function input.addUser key owner type userdata
+haylen.input function input.addUser key virtual
+haylen.input function input.addUser key virtual default false
+haylen.input function input.addUser key virtual type boolean
+haylen.input function input.addUser key virtualPrefix
+haylen.input function input.addUser key virtualPrefix default ''
+haylen.input function input.addUser key virtualPrefix type string
+haylen.input function input.anyKeyPressed
+haylen.input function input.clearActions
+haylen.input function input.clearVirtual
+haylen.input function input.consumePress
+haylen.input function input.consumePress argument 1 action
+haylen.input function input.consumePress argument 1 action required
+haylen.input function input.contexts
+haylen.input function input.control
+haylen.input function input.control argument 1 path
+haylen.input function input.control argument 1 path required
+haylen.input function input.controlDown
+haylen.input function input.controlDown argument 1 path
+haylen.input function input.controlDown argument 1 path required
+haylen.input function input.controlPressed
+haylen.input function input.controlPressed argument 1 path
+haylen.input function input.controlPressed argument 1 path required
+haylen.input function input.controlReleased
+haylen.input function input.controlReleased argument 1 path
+haylen.input function input.controlReleased argument 1 path required
+haylen.input function input.controlTouches
+haylen.input function input.decodeRecording
+haylen.input function input.decodeRecording argument 1 bytes
+haylen.input function input.decodeRecording argument 1 bytes required
+haylen.input function input.defineAction
+haylen.input function input.defineAction argument 1 action
+haylen.input function input.defineAction argument 1 action required
+haylen.input function input.devices
+haylen.input function input.devices field controls
+haylen.input function input.devices field controls type list
+haylen.input function input.devices field id
+haylen.input function input.devices field id type integer
+haylen.input function input.devices field layout
+haylen.input function input.devices field layout type string
+haylen.input function input.devices field name
+haylen.input function input.devices field name type string
+haylen.input function input.down
+haylen.input function input.down argument 1 action
+haylen.input function input.down argument 1 action required
+haylen.input function input.editText
+haylen.input function input.editText argument 1 options
+haylen.input function input.editText option autocapitalize
+haylen.input function input.editText option autocapitalize default 'sentences'
+haylen.input function input.editText option autocapitalize type string
+haylen.input function input.editText option autocorrect
+haylen.input function input.editText option autocorrect default false
+haylen.input function input.editText option autocorrect type boolean
+haylen.input function input.editText option canRedo
+haylen.input function input.editText option canRedo type boolean
+haylen.input function input.editText option canUndo
+haylen.input function input.editText option canUndo type boolean
+haylen.input function input.editText option choosing
+haylen.input function input.editText option choosing default false
+haylen.input function input.editText option choosing type boolean
+haylen.input function input.editText option contentType
+haylen.input function input.editText option contentType default 'none'
+haylen.input function input.editText option contentType type string
+haylen.input function input.editText option height
+haylen.input function input.editText option height default 0
+haylen.input function input.editText option height type number
+haylen.input function input.editText option keyboard
+haylen.input function input.editText option keyboard default 'text'
+haylen.input function input.editText option keyboard type string
+haylen.input function input.editText option maxLength
+haylen.input function input.editText option maxLength default 0
+haylen.input function input.editText option maxLength type integer
+haylen.input function input.editText option returnKey
+haylen.input function input.editText option returnKey default 'default'
+haylen.input function input.editText option returnKey type string
+haylen.input function input.editText option rowMoves
+haylen.input function input.editText option rowMoves default false
+haylen.input function input.editText option rowMoves type boolean
+haylen.input function input.editText option selectionBackward
+haylen.input function input.editText option selectionBackward default false
+haylen.input function input.editText option selectionBackward type boolean
+haylen.input function input.editText option selectionEnd
+haylen.input function input.editText option selectionEnd type integer
+haylen.input function input.editText option selectionStart
+haylen.input function input.editText option selectionStart type integer
+haylen.input function input.editText option text
+haylen.input function input.editText option text type string
+haylen.input function input.editText option width
+haylen.input function input.editText option width default 0
+haylen.input function input.editText option width type number
+haylen.input function input.editText option x
+haylen.input function input.editText option x default 0
+haylen.input function input.editText option x type number
+haylen.input function input.editText option y
+haylen.input function input.editText option y default 0
+haylen.input function input.editText option y type number
+haylen.input function input.editingText
+haylen.input function input.emit
+haylen.input function input.emit argument 1 inputs
+haylen.input function input.emit argument 1 inputs required
+haylen.input function input.emitGesture
+haylen.input function input.emitGesture argument 1 gesture
+haylen.input function input.emitGesture argument 1 gesture required
+haylen.input function input.findGamepadPress
+haylen.input function input.findGamepadPress argument 1 button
+haylen.input function input.findGamepadPress argument 1 button required
+haylen.input function input.findTouch
+haylen.input function input.findTouch argument 1 id
+haylen.input function input.findTouch argument 1 id required
+haylen.input function input.finishText
+haylen.input function input.gamepadAcceleration
+haylen.input function input.gamepadAcceleration argument 1 index
+haylen.input function input.gamepadAcceleration argument 1 index required
+haylen.input function input.gamepadAttitude
+haylen.input function input.gamepadAttitude argument 1 index
+haylen.input function input.gamepadAttitude argument 1 index required
+haylen.input function input.gamepadAxis
+haylen.input function input.gamepadAxis argument 1 axis
+haylen.input function input.gamepadAxis argument 1 axis required
+haylen.input function input.gamepadAxis argument 2 index
+haylen.input function input.gamepadAxis argument 2 index required
+haylen.input function input.gamepadAxisCaptured
+haylen.input function input.gamepadAxisCaptured argument 1 axis
+haylen.input function input.gamepadAxisCaptured argument 1 axis required
+haylen.input function input.gamepadAxisCaptured argument 2 index
+haylen.input function input.gamepadAxisCaptured argument 2 index required
+haylen.input function input.gamepadButtonCaptured
+haylen.input function input.gamepadButtonCaptured argument 1 button
+haylen.input function input.gamepadButtonCaptured argument 1 button required
+haylen.input function input.gamepadButtonCaptured argument 2 index
+haylen.input function input.gamepadButtonCaptured argument 2 index required
+haylen.input function input.gamepadConnected
+haylen.input function input.gamepadConnected argument 1 index
+haylen.input function input.gamepadConnected argument 1 index required
+haylen.input function input.gamepadDeadZone
+haylen.input function input.gamepadDown
+haylen.input function input.gamepadDown argument 1 button
+haylen.input function input.gamepadDown argument 1 button required
+haylen.input function input.gamepadDown argument 2 index
+haylen.input function input.gamepadDown argument 2 index required
+haylen.input function input.gamepadIds
+haylen.input function input.gamepadIds argument 1 index
+haylen.input function input.gamepadIds argument 1 index required
+haylen.input function input.gamepadLabels
+haylen.input function input.gamepadLabels argument 1 index
+haylen.input function input.gamepadLabels argument 1 index required
+haylen.input function input.gamepadName
+haylen.input function input.gamepadName argument 1 index
+haylen.input function input.gamepadName argument 1 index required
+haylen.input function input.gamepadPressed
+haylen.input function input.gamepadPressed argument 1 button
+haylen.input function input.gamepadPressed argument 1 button required
+haylen.input function input.gamepadPressed argument 2 index
+haylen.input function input.gamepadPressed argument 2 index required
+haylen.input function input.gamepadReleased
+haylen.input function input.gamepadReleased argument 1 button
+haylen.input function input.gamepadReleased argument 1 button required
+haylen.input function input.gamepadReleased argument 2 index
+haylen.input function input.gamepadReleased argument 2 index required
+haylen.input function input.gamepadRotationRate
+haylen.input function input.gamepadRotationRate argument 1 index
+haylen.input function input.gamepadRotationRate argument 1 index required
+haylen.input function input.gamepadSensors
+haylen.input function input.gamepadSensors argument 1 index
+haylen.input function input.gamepadSensors argument 1 index required
+haylen.input function input.gamepadStick
+haylen.input function input.gamepadStick argument 1 side
+haylen.input function input.gamepadStick argument 1 side required
+haylen.input function input.gamepadStick argument 2 index
+haylen.input function input.gamepadStick argument 2 index required
+haylen.input function input.gamepadTilt
+haylen.input function input.gamepadTilt argument 1 index
+haylen.input function input.gamepadTilt argument 1 index required
+haylen.input function input.gamepadTouches
+haylen.input function input.gamepadTouches argument 1 index
+haylen.input function input.gamepadTouches argument 1 index required
+haylen.input function input.gamepadUser
+haylen.input function input.gamepadUser argument 1 index
+haylen.input function input.gamepadUser argument 1 index required
+haylen.input function input.gestureSettings
+haylen.input function input.gestures
+haylen.input function input.gestures field deltaX
+haylen.input function input.gestures field deltaX type number
+haylen.input function input.gestures field deltaY
+haylen.input function input.gestures field deltaY type number
+haylen.input function input.gestures field rotation
+haylen.input function input.gestures field rotation type number
+haylen.input function input.gestures field scale
+haylen.input function input.gestures field scale type number
+haylen.input function input.gestures field type
+haylen.input function input.gestures field type type string
+haylen.input function input.gestures field x
+haylen.input function input.gestures field x type number
+haylen.input function input.gestures field y
+haylen.input function input.gestures field y type number
+haylen.input function input.glyph
+haylen.input function input.glyph argument 1 binding
+haylen.input function input.glyph argument 1 binding required
+haylen.input function input.glyph argument 2 options
+haylen.input function input.keyCaptured
+haylen.input function input.keyCaptured argument 1 key
+haylen.input function input.keyCaptured argument 1 key required
+haylen.input function input.keyDown
+haylen.input function input.keyDown argument 1 key
+haylen.input function input.keyDown argument 1 key required
+haylen.input function input.keyPressed
+haylen.input function input.keyPressed argument 1 key
+haylen.input function input.keyPressed argument 1 key required
+haylen.input function input.keyReleased
+haylen.input function input.keyReleased argument 1 key
+haylen.input function input.keyReleased argument 1 key required
+haylen.input function input.lastDevice
+haylen.input function input.loadActions
+haylen.input function input.loadActions argument 1 document
+haylen.input function input.loadActions argument 1 document required
+haylen.input function input.modifiers
+haylen.input function input.mouseAsTouch
+haylen.input function input.mouseDelta
+haylen.input function input.mouseDelta argument 1 options
+haylen.input function input.mouseDelta option raw
+haylen.input function input.mouseDelta option raw default false
+haylen.input function input.mouseDelta option raw type boolean
+haylen.input function input.mouseDown
+haylen.input function input.mouseDown argument 1 button
+haylen.input function input.mouseDown argument 1 button required
+haylen.input function input.mouseFramebufferPosition
+haylen.input function input.mouseInside
+haylen.input function input.mousePosition
+haylen.input function input.mousePressed
+haylen.input function input.mousePressed argument 1 button
+haylen.input function input.mousePressed argument 1 button required
+haylen.input function input.mouseReleased
+haylen.input function input.mouseReleased argument 1 button
+haylen.input function input.mouseReleased argument 1 button required
+haylen.input function input.mouseReported
+haylen.input function input.mouseScroll
+haylen.input function input.mouseScroll argument 1 display
+haylen.input function input.mouseScroll argument 1 display required
+haylen.input function input.newActionMap
+haylen.input function input.newActionMap argument 1 options
+haylen.input function input.newActionMap option actions
+haylen.input function input.newActionMap option actions type string
+haylen.input function input.newActionMap option actions type table
+haylen.input function input.newActionMap option gamepad
+haylen.input function input.newActionMap option gamepad type false
+haylen.input function input.newActionMap option gamepad type integer
+haylen.input function input.newActionMap option keyboard
+haylen.input function input.newActionMap option keyboard default true
+haylen.input function input.newActionMap option keyboard type boolean
+haylen.input function input.newActionMap option mouse
+haylen.input function input.newActionMap option mouse default true
+haylen.input function input.newActionMap option mouse type boolean
+haylen.input function input.newActionMap option virtual
+haylen.input function input.newActionMap option virtual default true
+haylen.input function input.newActionMap option virtual type boolean
+haylen.input function input.newActionMap option virtualPrefix
+haylen.input function input.newActionMap option virtualPrefix default ''
+haylen.input function input.newActionMap option virtualPrefix type string
+haylen.input function input.newPlayback
+haylen.input function input.newPlayback argument 1 recording
+haylen.input function input.newPlayback argument 1 recording required
+haylen.input function input.newRecording
+haylen.input function input.newRecording argument 1 options
+haylen.input function input.newRecording option buttons
+haylen.input function input.newRecording option buttons type list of strings
+haylen.input function input.newRecording option data
+haylen.input function input.newRecording option data default ''
+haylen.input function input.newRecording option data type string
+haylen.input function input.newRecording option players
+haylen.input function input.newRecording option players default 1
+haylen.input function input.newRecording option players type integer
+haylen.input function input.on
+haylen.input function input.on argument 1 type
+haylen.input function input.on argument 1 type required
+haylen.input function input.on argument 2 fn
+haylen.input function input.on argument 2 fn required
+haylen.input function input.on argument 3 options
+haylen.input function input.on key owner
+haylen.input function input.on key owner type table
+haylen.input function input.on key owner type userdata
+haylen.input function input.pointerCaptured
+haylen.input function input.pressed
+haylen.input function input.pressed argument 1 action
+haylen.input function input.pressed argument 1 action required
+haylen.input function input.released
+haylen.input function input.released argument 1 action
+haylen.input function input.released argument 1 action required
+haylen.input function input.removeAction
+haylen.input function input.removeAction argument 1 name
+haylen.input function input.removeAction argument 1 name required
+haylen.input function input.removeContext
+haylen.input function input.removeContext argument 1 name
+haylen.input function input.removeContext argument 1 name required
+haylen.input function input.rotary
+haylen.input function input.rumble
+haylen.input function input.rumble argument 1 index
+haylen.input function input.rumble argument 1 index required
+haylen.input function input.rumble argument 2 options
+haylen.input function input.rumble key duration
+haylen.input function input.rumble key duration default 0.2
+haylen.input function input.rumble key duration type number
+haylen.input function input.rumble key high
+haylen.input function input.rumble key high default 0
+haylen.input function input.rumble key high type number
+haylen.input function input.rumble key low
+haylen.input function input.rumble key low default 0
+haylen.input function input.rumble key low type number
+haylen.input function input.rumbleDevice
+haylen.input function input.rumbleDevice argument 1 id
+haylen.input function input.rumbleDevice argument 1 id required
+haylen.input function input.rumbleDevice argument 2 options
+haylen.input function input.saveActions
+haylen.input function input.scrollCaptured
+haylen.input function input.scrollSpeed
+haylen.input function input.setContext
+haylen.input function input.setContext argument 1 name
+haylen.input function input.setContext argument 1 name required
+haylen.input function input.setContext argument 2 options
+haylen.input function input.setGamepadDeadZone
+haylen.input function input.setGamepadDeadZone argument 1 deadzone
+haylen.input function input.setGamepadDeadZone argument 1 deadzone required
+haylen.input function input.setGestureSettings
+haylen.input function input.setGestureSettings argument 1 settings
+haylen.input function input.setGestureSettings argument 1 settings required
+haylen.input function input.setGestureSettings key doubleClickDistance
+haylen.input function input.setGestureSettings key doubleClickDistance default 6
+haylen.input function input.setGestureSettings key doubleClickDistance type number
+haylen.input function input.setGestureSettings key doubleClickInterval
+haylen.input function input.setGestureSettings key doubleClickInterval default nil
+haylen.input function input.setGestureSettings key doubleClickInterval type nil
+haylen.input function input.setGestureSettings key doubleClickInterval type number
+haylen.input function input.setGestureSettings key doubleTapDistance
+haylen.input function input.setGestureSettings key doubleTapDistance default 48
+haylen.input function input.setGestureSettings key doubleTapDistance type number
+haylen.input function input.setGestureSettings key doubleTapInterval
+haylen.input function input.setGestureSettings key doubleTapInterval default nil
+haylen.input function input.setGestureSettings key doubleTapInterval type nil
+haylen.input function input.setGestureSettings key doubleTapInterval type number
+haylen.input function input.setGestureSettings key longPressDuration
+haylen.input function input.setGestureSettings key longPressDuration default nil
+haylen.input function input.setGestureSettings key longPressDuration type nil
+haylen.input function input.setGestureSettings key longPressDuration type number
+haylen.input function input.setGestureSettings key mouse
+haylen.input function input.setGestureSettings key mouse default true
+haylen.input function input.setGestureSettings key mouse type boolean
+haylen.input function input.setGestureSettings key swipeMaxDuration
+haylen.input function input.setGestureSettings key swipeMaxDuration default 0.5
+haylen.input function input.setGestureSettings key swipeMaxDuration type number
+haylen.input function input.setGestureSettings key swipeMinDistance
+haylen.input function input.setGestureSettings key swipeMinDistance default 90
+haylen.input function input.setGestureSettings key swipeMinDistance type number
+haylen.input function input.setGestureSettings key tapMaxDuration
+haylen.input function input.setGestureSettings key tapMaxDuration default 0.3
+haylen.input function input.setGestureSettings key tapMaxDuration type number
+haylen.input function input.setGestureSettings key tapMaxMovement
+haylen.input function input.setGestureSettings key tapMaxMovement default 24
+haylen.input function input.setGestureSettings key tapMaxMovement type number
+haylen.input function input.setMouseAsTouch
+haylen.input function input.setMouseAsTouch argument 1 enabled
+haylen.input function input.setMouseAsTouch argument 1 enabled required
+haylen.input function input.setPressThreshold
+haylen.input function input.setPressThreshold argument 1 threshold
+haylen.input function input.setPressThreshold argument 1 threshold required
+haylen.input function input.setScrollSpeed
+haylen.input function input.setScrollSpeed argument 1 speed
+haylen.input function input.setScrollSpeed argument 1 speed required
+haylen.input function input.setTouchAsMouse
+haylen.input function input.setTouchAsMouse argument 1 enabled
+haylen.input function input.setTouchAsMouse argument 1 enabled required
+haylen.input function input.setVirtualButton
+haylen.input function input.setVirtualButton argument 1 name
+haylen.input function input.setVirtualButton argument 1 name required
+haylen.input function input.setVirtualButton argument 2 down
+haylen.input function input.setVirtualButton argument 2 down required
+haylen.input function input.setVirtualStick
+haylen.input function input.setVirtualStick argument 1 name
+haylen.input function input.setVirtualStick argument 1 name required
+haylen.input function input.setVirtualStick argument 2 x
+haylen.input function input.setVirtualStick argument 2 x required
+haylen.input function input.setVirtualStick argument 3 y
+haylen.input function input.setVirtualStick argument 3 y required
+haylen.input function input.startGamepadMotion
+haylen.input function input.startGamepadMotion argument 1 options
+haylen.input function input.startGamepadMotion key owner
+haylen.input function input.startGamepadMotion key owner type table
+haylen.input function input.startGamepadMotion key owner type userdata
+haylen.input function input.startGamepadMotion key sensors
+haylen.input function input.startGamepadMotion key sensors default {'accelerometer'}
+haylen.input function input.startGamepadMotion key sensors type list
+haylen.input function input.stepDown
+haylen.input function input.stepDown argument 1 action
+haylen.input function input.stepDown argument 1 action required
+haylen.input function input.stepPressed
+haylen.input function input.stepPressed argument 1 action
+haylen.input function input.stepPressed argument 1 action required
+haylen.input function input.stepReleased
+haylen.input function input.stepReleased argument 1 action
+haylen.input function input.stepReleased argument 1 action required
+haylen.input function input.text
+haylen.input function input.touchAsMouse
+haylen.input function input.touches
+haylen.input function input.touches field began
+haylen.input function input.touches field began type boolean
+haylen.input function input.touches field deltaX
+haylen.input function input.touches field deltaX type number
+haylen.input function input.touches field deltaY
+haylen.input function input.touches field deltaY type number
+haylen.input function input.touches field duration
+haylen.input function input.touches field duration type number
+haylen.input function input.touches field id
+haylen.input function input.touches field id type integer
+haylen.input function input.touches field phase
+haylen.input function input.touches field phase type string
+haylen.input function input.touches field reported
+haylen.input function input.touches field reported type boolean
+haylen.input function input.touches field startX
+haylen.input function input.touches field startX type number
+haylen.input function input.touches field startY
+haylen.input function input.touches field startY type number
+haylen.input function input.touches field travel
+haylen.input function input.touches field travel type number
+haylen.input function input.touches field x
+haylen.input function input.touches field x type number
+haylen.input function input.touches field y
+haylen.input function input.touches field y type number
+haylen.input function input.users
+haylen.input function input.value
+haylen.input function input.value argument 1 action
+haylen.input function input.value argument 1 action required
+haylen.input function input.vector
+haylen.input function input.vector argument 1 action
+haylen.input function input.vector argument 1 action required
+haylen.input function map:clear
+haylen.input function map:consumePress
+haylen.input function map:consumePress argument 1 action
+haylen.input function map:consumePress argument 1 action required
+haylen.input function map:contexts
+haylen.input function map:define
+haylen.input function map:define argument 1 action
+haylen.input function map:define argument 1 action required
+haylen.input function map:definition
+haylen.input function map:definition argument 1 name
+haylen.input function map:definition argument 1 name required
+haylen.input function map:down
+haylen.input function map:down argument 1 action
+haylen.input function map:down argument 1 action required
+haylen.input function map:load
+haylen.input function map:load argument 1 document
+haylen.input function map:load argument 1 document required
+haylen.input function map:names
+haylen.input function map:on
+haylen.input function map:on argument 1 event
+haylen.input function map:on argument 1 event required
+haylen.input function map:on argument 2 listener
+haylen.input function map:on argument 2 listener required
+haylen.input function map:on argument 3 options
+haylen.input function map:on field action
+haylen.input function map:on field value
+haylen.input function map:on field x
+haylen.input function map:on field y
+haylen.input function map:on key owner
+haylen.input function map:on key owner type table
+haylen.input function map:on key owner type userdata
+haylen.input function map:play
+haylen.input function map:play argument 1 playback
+haylen.input function map:play argument 1 playback required
+haylen.input function map:play argument 2 options
+haylen.input function map:pressed
+haylen.input function map:pressed argument 1 action
+haylen.input function map:pressed argument 1 action required
+haylen.input function map:released
+haylen.input function map:released argument 1 action
+haylen.input function map:released argument 1 action required
+haylen.input function map:remove
+haylen.input function map:remove argument 1 name
+haylen.input function map:remove argument 1 name required
+haylen.input function map:removeContext
+haylen.input function map:removeContext argument 1 name
+haylen.input function map:removeContext argument 1 name required
+haylen.input function map:save
+haylen.input function map:setContext
+haylen.input function map:setContext argument 1 name
+haylen.input function map:setContext argument 1 name required
+haylen.input function map:setContext argument 2 options
+haylen.input function map:stepButtons
+haylen.input function map:stepButtons argument 1 list
+haylen.input function map:stepButtons argument 1 list required
+haylen.input function map:stepDown
+haylen.input function map:stepDown argument 1 action
+haylen.input function map:stepDown argument 1 action required
+haylen.input function map:stepPressed
+haylen.input function map:stepPressed argument 1 action
+haylen.input function map:stepPressed argument 1 action required
+haylen.input function map:stepReleased
+haylen.input function map:stepReleased argument 1 action
+haylen.input function map:stepReleased argument 1 action required
+haylen.input function map:stop
+haylen.input function map:value
+haylen.input function map:value argument 1 action
+haylen.input function map:value argument 1 action required
+haylen.input function map:vector
+haylen.input function map:vector argument 1 action
+haylen.input function map:vector argument 1 action required
+haylen.input function playback:advance
+haylen.input function playback:hash
+haylen.input function playback:mask
+haylen.input function playback:mask argument 1 player
+haylen.input function playback:mask argument 1 player required
+haylen.input function playback:seek
+haylen.input function playback:seek argument 1 step
+haylen.input function playback:seek argument 1 step required
+haylen.input function recording:advance
+haylen.input function recording:advance argument 1 hash
+haylen.input function recording:advance argument 1 hash required
+haylen.input function recording:encode
+haylen.input function recording:write
+haylen.input function recording:write argument 1 player
+haylen.input function recording:write argument 1 player required
+haylen.input function recording:write argument 2 maskOrMap
+haylen.input function recording:write argument 2 maskOrMap required
+haylen.input function request:stop
+haylen.input function source:remove
+haylen.input function source:update
+haylen.input function source:update argument 1 value
+haylen.input function source:update argument 1 value required
+haylen.input function source:update argument 2 vector
+haylen.input function source:update argument 2 vector required
+haylen.input function user:remove
+haylen.input module

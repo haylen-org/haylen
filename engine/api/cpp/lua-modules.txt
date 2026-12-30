@@ -1,0 +1,71 @@
+haylen::lua::modules::Animation3DModule class
+haylen::lua::modules::Animation3DModule class extends Module
+haylen::lua::modules::Animation3DModule::getName() -> std::string_view const
+haylen::lua::modules::Animation3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Animation3DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::AssetsModule class
+haylen::lua::modules::AssetsModule class extends Module
+haylen::lua::modules::AssetsModule::AssetsModule() -> void
+haylen::lua::modules::AssetsModule::Source class
+haylen::lua::modules::AssetsModule::Source::bytes field std::optional<std::vector<std::uint8_t>>
+haylen::lua::modules::AssetsModule::Source::bytes field std::optional<std::vector<std::uint8_t>> default { }
+haylen::lua::modules::AssetsModule::Source::path field std::string
+haylen::lua::modules::AssetsModule::addPusher(std::string, Pusher<T>) -> void
+haylen::lua::modules::AssetsModule::addScriptedForm(const std::string &) -> void
+haylen::lua::modules::AssetsModule::getLifetime() -> haylen::core::Lifetime const
+haylen::lua::modules::AssetsModule::getName() -> std::string_view const
+haylen::lua::modules::AssetsModule::getPlugin() -> std::string_view const
+haylen::lua::modules::AssetsModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::AssetsModule::load(lua_State *, std::string_view, Source, const haylen::core::Json &) -> void const
+haylen::lua::modules::AssetsModule::loadAsync(lua_State *, std::string_view, Source, const haylen::core::Json &, int, std::string_view) -> void const
+haylen::lua::modules::AssetsModule::stop(haylen::core::Engine &) -> void
+haylen::lua::modules::GltfModule class
+haylen::lua::modules::GltfModule class extends Module
+haylen::lua::modules::GltfModule::getName() -> std::string_view const
+haylen::lua::modules::GltfModule::getPlugin() -> std::string_view const
+haylen::lua::modules::GltfModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Graphics3DModule class
+haylen::lua::modules::Graphics3DModule class extends Module
+haylen::lua::modules::Graphics3DModule::getName() -> std::string_view const
+haylen::lua::modules::Graphics3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Graphics3DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Navigation2DModule class
+haylen::lua::modules::Navigation2DModule class extends Module
+haylen::lua::modules::Navigation2DModule::getName() -> std::string_view const
+haylen::lua::modules::Navigation2DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Navigation2DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Navigation3DModule class
+haylen::lua::modules::Navigation3DModule class extends Module
+haylen::lua::modules::Navigation3DModule::getName() -> std::string_view const
+haylen::lua::modules::Navigation3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Navigation3DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Particles2DModule class
+haylen::lua::modules::Particles2DModule class extends Module
+haylen::lua::modules::Particles2DModule::getName() -> std::string_view const
+haylen::lua::modules::Particles2DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Particles2DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Particles3DModule class
+haylen::lua::modules::Particles3DModule class extends Module
+haylen::lua::modules::Particles3DModule::getName() -> std::string_view const
+haylen::lua::modules::Particles3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Particles3DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Physics2DModule class
+haylen::lua::modules::Physics2DModule class extends Module
+haylen::lua::modules::Physics2DModule::getName() -> std::string_view const
+haylen::lua::modules::Physics2DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Physics2DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Physics3DModule class
+haylen::lua::modules::Physics3DModule class extends Module
+haylen::lua::modules::Physics3DModule::getName() -> std::string_view const
+haylen::lua::modules::Physics3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Physics3DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Procedural3DModule class
+haylen::lua::modules::Procedural3DModule class extends Module
+haylen::lua::modules::Procedural3DModule::getName() -> std::string_view const
+haylen::lua::modules::Procedural3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Procedural3DModule::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::modules::Terrain3DModule class
+haylen::lua::modules::Terrain3DModule class extends Module
+haylen::lua::modules::Terrain3DModule::getName() -> std::string_view const
+haylen::lua::modules::Terrain3DModule::getPlugin() -> std::string_view const
+haylen::lua::modules::Terrain3DModule::install(haylen::core::Engine &, lua_State *) -> void

@@ -1,0 +1,132 @@
+haylen::spatial::AabbTree class template
+haylen::spatial::AabbTree::AabbTree<Bounds, Hit>(float) -> void
+haylen::spatial::AabbTree::Ball alias typename Space<Bounds>::Ball
+haylen::spatial::AabbTree::Geometry alias Space<Bounds>
+haylen::spatial::AabbTree::Point alias typename Space<Bounds>::Point
+haylen::spatial::AabbTree::Ray alias typename Space<Bounds>::Ray
+haylen::spatial::AabbTree::clear() -> void
+haylen::spatial::AabbTree::forEachNode(const Visit &) -> void const
+haylen::spatial::AabbTree::getBounds(std::uint64_t) -> std::optional<Bounds> const
+haylen::spatial::AabbTree::getHeight() -> int const
+haylen::spatial::AabbTree::getMargin() -> float const
+haylen::spatial::AabbTree::has(std::uint64_t) -> bool const
+haylen::spatial::AabbTree::nearest(Point, std::size_t, float, std::vector<Neighbor> &) -> void const
+haylen::spatial::AabbTree::query(const Bounds &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::AabbTree::queryBall(const Ball &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::AabbTree::queryPoint(Point, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::AabbTree::queryRegion(const Region &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::AabbTree::raycast(const Ray &, std::size_t, std::vector<Hit> &) -> void const
+haylen::spatial::AabbTree::remove(std::uint64_t) -> bool
+haylen::spatial::AabbTree::set(std::uint64_t, const Bounds &) -> void
+haylen::spatial::AabbTree::setAll(std::span<const std::uint64_t>, std::span<const Bounds>) -> void
+haylen::spatial::AabbTree::size() -> std::size_t const
+haylen::spatial::GridRay class template
+haylen::spatial::GridRay::Cell alias std::array<int, Geometry::kAxes>
+haylen::spatial::GridRay::Geometry alias Space<Bounds>
+haylen::spatial::GridRay::Point alias typename Geometry::Point
+haylen::spatial::GridRay::Ray alias typename Geometry::Ray
+haylen::spatial::GridRay::requireCellSize(Point) -> void static
+haylen::spatial::GridRay::traverse(const Ray &, Point, Visit &&) -> void static
+haylen::spatial::HashGrid class template
+haylen::spatial::HashGrid::Ball alias typename Space<Bounds>::Ball
+haylen::spatial::HashGrid::Geometry alias Space<Bounds>
+haylen::spatial::HashGrid::HashGrid<Bounds, Hit>(float) -> void
+haylen::spatial::HashGrid::Point alias typename Space<Bounds>::Point
+haylen::spatial::HashGrid::Ray alias typename Space<Bounds>::Ray
+haylen::spatial::HashGrid::clear() -> void
+haylen::spatial::HashGrid::getBounds(std::uint64_t) -> std::optional<Bounds> const
+haylen::spatial::HashGrid::getCellSize() -> float const
+haylen::spatial::HashGrid::has(std::uint64_t) -> bool const
+haylen::spatial::HashGrid::nearest(Point, std::size_t, float, std::vector<Neighbor> &) -> void const
+haylen::spatial::HashGrid::query(const Bounds &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::HashGrid::queryBall(const Ball &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::HashGrid::queryPoint(Point, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::HashGrid::queryRegion(const Region &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::HashGrid::raycast(const Ray &, std::size_t, std::vector<Hit> &) -> void const
+haylen::spatial::HashGrid::remove(std::uint64_t) -> bool
+haylen::spatial::HashGrid::set(std::uint64_t, const Bounds &) -> void
+haylen::spatial::HashGrid::setAll(std::span<const std::uint64_t>, std::span<const Bounds>) -> void
+haylen::spatial::HashGrid::size() -> std::size_t const
+haylen::spatial::KdTree class template
+haylen::spatial::KdTree::Ball alias typename Space<Bounds>::Ball
+haylen::spatial::KdTree::Geometry alias Space<Bounds>
+haylen::spatial::KdTree::Point alias typename Space<Bounds>::Point
+haylen::spatial::KdTree::Ray alias typename Space<Bounds>::Ray
+haylen::spatial::KdTree::build() -> void
+haylen::spatial::KdTree::clear() -> void
+haylen::spatial::KdTree::getBall(std::uint64_t) -> std::optional<Ball> const
+haylen::spatial::KdTree::has(std::uint64_t) -> bool const
+haylen::spatial::KdTree::isBuilt() -> bool const
+haylen::spatial::KdTree::nearest(Point, std::size_t, float, std::vector<Neighbor> &) -> void const
+haylen::spatial::KdTree::query(const Bounds &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::KdTree::queryBall(const Ball &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::KdTree::queryPoint(Point, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::KdTree::queryRegion(const Region &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial::KdTree::raycast(const Ray &, std::size_t, std::vector<Hit> &) -> void const
+haylen::spatial::KdTree::remove(std::uint64_t) -> bool
+haylen::spatial::KdTree::set(std::uint64_t, Point, float) -> void
+haylen::spatial::KdTree::set(std::uint64_t, Point, float) -> void default 3 0.0F
+haylen::spatial::KdTree::setAll(std::span<const std::uint64_t>, std::span<const Ball>) -> void
+haylen::spatial::KdTree::size() -> std::size_t const
+haylen::spatial::Neighbor class
+haylen::spatial::Neighbor::distance field float
+haylen::spatial::Neighbor::distance field float default 0.0F
+haylen::spatial::Neighbor::id field std::uint64_t
+haylen::spatial::Neighbor::id field std::uint64_t default 0
+haylen::spatial::Neighbor::operator<(const Neighbor &) -> bool const
+haylen::spatial::Space class
+haylen::spatial::Space::Ball alias math::Circle2D
+haylen::spatial::Space::Ball alias math::Sphere3D
+haylen::spatial::Space::Point alias math::Vec2
+haylen::spatial::Space::Point alias math::Vec3
+haylen::spatial::Space::Ray alias math::Ray2D
+haylen::spatial::Space::Ray alias math::Ray3D
+haylen::spatial::Space::RayHit alias math::RayHit2D
+haylen::spatial::Space::RayHit alias math::RayHit3D
+haylen::spatial::Space::clip(const Ray &, const math::Box3D &) -> std::optional<std::array<float, 2>> static
+haylen::spatial::Space::clip(const Ray &, const math::Rect2D &) -> std::optional<std::array<float, 2>> static
+haylen::spatial::Space::fromCorners(Point, Point) -> math::Box3D static
+haylen::spatial::Space::fromCorners(Point, Point) -> math::Rect2D static
+haylen::spatial::Space::getCost(const math::Box3D &) -> float static
+haylen::spatial::Space::getCost(const math::Rect2D &) -> float static
+haylen::spatial::Space::getHigh(const math::Box3D &) -> Point static
+haylen::spatial::Space::getHigh(const math::Rect2D &) -> Point static
+haylen::spatial::Space::getLow(const math::Box3D &) -> Point static
+haylen::spatial::Space::getLow(const math::Rect2D &) -> Point static
+haylen::spatial::Space::kAxes field const std::size_t
+haylen::spatial::Space::kAxes field const std::size_t default 2
+haylen::spatial::Space::kAxes field const std::size_t default 3
+haylen::spatial::Space::kMaxHashCell field const float
+haylen::spatial::Space::kMaxHashCell field const float default 1048575.0F
+haylen::spatial::Space::kMaxHashCell field const float default 536870912.0F
+haylen::spatial::Space::merge(const math::Box3D &, const math::Box3D &) -> math::Box3D static
+haylen::spatial::Space::merge(const math::Rect2D &, const math::Rect2D &) -> math::Rect2D static
+haylen::spatial::Space::overlaps(const math::Box3D &, const math::Box3D &) -> bool static
+haylen::spatial::Space::overlaps(const math::Circle2D &, const math::Circle2D &) -> bool static
+haylen::spatial::Space::overlaps(const math::Rect2D &, const math::Rect2D &) -> bool static
+haylen::spatial::Space::overlaps(const math::Sphere3D &, const math::Sphere3D &) -> bool static
+haylen::spatial::Space::raycast(const Ray &, const math::Box3D &) -> std::optional<RayHit> static
+haylen::spatial::Space::raycast(const Ray &, const math::Circle2D &) -> std::optional<RayHit> static
+haylen::spatial::Space::raycast(const Ray &, const math::Rect2D &) -> std::optional<RayHit> static
+haylen::spatial::Space::raycast(const Ray &, const math::Sphere3D &) -> std::optional<RayHit> static
+haylen::spatial::Space::requireBall(const math::Circle2D &) -> void static
+haylen::spatial::Space::requireBall(const math::Sphere3D &) -> void static
+haylen::spatial::Space::requireValid(const math::Box3D &) -> void static
+haylen::spatial::Space::requireValid(const math::Rect2D &) -> void static
+haylen::spatial::Space::toArray(Point) -> std::array<float, kAxes> static
+haylen::spatial::Space::toPoint(const std::array<float, kAxes> &) -> Point static
+haylen::spatial::SpatialHelper class
+haylen::spatial::SpatialHelper::addHit(std::vector<Hit> &, std::uint64_t, const Ray &, const Shape &) -> void static
+haylen::spatial::SpatialHelper::distanceSquared(const Bounds &, Point) -> float static
+haylen::spatial::SpatialHelper::enter(const Ray &, const Bounds &) -> std::optional<float> static
+haylen::spatial::SpatialHelper::finishHits(std::vector<Hit> &, std::size_t) -> void static
+haylen::spatial::SpatialHelper::finishNearest(std::vector<Neighbor> &) -> void static
+haylen::spatial::SpatialHelper::hasHit(const std::vector<Hit> &, std::uint64_t) -> bool static
+haylen::spatial::SpatialHelper::insertHit(std::vector<Hit> &, const Hit &) -> void static
+haylen::spatial::SpatialHelper::isBeyond(const std::vector<Neighbor> &, std::size_t, float, float) -> bool static
+haylen::spatial::SpatialHelper::isSettled(const std::vector<Hit> &, std::size_t, float) -> bool static
+haylen::spatial::SpatialHelper::keepNearest(std::vector<Neighbor> &, const Neighbor &, std::size_t) -> void static
+haylen::spatial::SpatialHelper::requireBatch(std::size_t, std::size_t) -> void static
+haylen::spatial::SpatialHelper::requirePoint(Point) -> void static
+haylen::spatial::SpatialHelper::requireRadius(float) -> void static
+haylen::spatial::SpatialHelper::touches(const Bounds &, const Ball &) -> bool static

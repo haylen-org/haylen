@@ -1,0 +1,31 @@
+haylen.viewport function viewport.cutouts
+haylen.viewport function viewport.designSize
+haylen.viewport function viewport.pixelRect
+haylen.viewport function viewport.pixelsPerUnit
+haylen.viewport function viewport.reservedInsets
+haylen.viewport function viewport.safeAreaSimulation
+haylen.viewport function viewport.safeRect
+haylen.viewport function viewport.scaling
+haylen.viewport function viewport.setDesignSize
+haylen.viewport function viewport.setDesignSize argument 1 width
+haylen.viewport function viewport.setDesignSize argument 1 width required
+haylen.viewport function viewport.setDesignSize argument 2 height
+haylen.viewport function viewport.setDesignSize argument 2 height required
+haylen.viewport function viewport.setSafeAreaSimulation
+haylen.viewport function viewport.setSafeAreaSimulation argument 1 value
+haylen.viewport function viewport.setSafeAreaSimulation argument 1 value required
+haylen.viewport function viewport.setScaling
+haylen.viewport function viewport.setScaling argument 1 policy
+haylen.viewport function viewport.setScaling argument 1 policy required
+haylen.viewport function viewport.toDesign
+haylen.viewport function viewport.toDesign argument 1 x
+haylen.viewport function viewport.toDesign argument 1 x required
+haylen.viewport function viewport.toDesign argument 2 y
+haylen.viewport function viewport.toDesign argument 2 y required
+haylen.viewport function viewport.toFramebuffer
+haylen.viewport function viewport.toFramebuffer argument 1 x
+haylen.viewport function viewport.toFramebuffer argument 1 x required
+haylen.viewport function viewport.toFramebuffer argument 2 y
+haylen.viewport function viewport.toFramebuffer argument 2 y required
+haylen.viewport function viewport.visibleRect
+haylen.viewport module

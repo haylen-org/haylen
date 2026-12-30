@@ -1,0 +1,28 @@
+haylen.preferences function preferences.apply
+haylen.preferences function preferences.capture
+haylen.preferences function preferences.clear
+haylen.preferences function preferences.dirty
+haylen.preferences function preferences.get
+haylen.preferences function preferences.get argument 1 key
+haylen.preferences function preferences.get argument 1 key required
+haylen.preferences function preferences.get argument 2 default
+haylen.preferences function preferences.get argument 2 default required
+haylen.preferences function preferences.has
+haylen.preferences function preferences.has argument 1 key
+haylen.preferences function preferences.has argument 1 key required
+haylen.preferences function preferences.load
+haylen.preferences function preferences.remove
+haylen.preferences function preferences.remove argument 1 key
+haylen.preferences function preferences.remove argument 1 key required
+haylen.preferences function preferences.save
+haylen.preferences function preferences.set
+haylen.preferences function preferences.set argument 1 key
+haylen.preferences function preferences.set argument 1 key required
+haylen.preferences function preferences.set argument 2 value
+haylen.preferences function preferences.set argument 2 value required
+haylen.preferences function preferences.values
+haylen.preferences module
+haylen.preferences module key haylen.audio.muted
+haylen.preferences module key haylen.audio.volume
+haylen.preferences module key haylen.input.actions
+haylen.preferences module key haylen.window.fullscreen

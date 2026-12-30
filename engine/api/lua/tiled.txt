@@ -1,0 +1,530 @@
+haylen.tiled AutoMapper2D
+haylen.tiled AutoMapper2D property ruleMaps
+haylen.tiled AutoMapper2D property ruleMaps access read
+haylen.tiled AutoMapper2D property ruleMaps type table
+haylen.tiled Map2D
+haylen.tiled Map2D property backgroundColor
+haylen.tiled Map2D property backgroundColor access read
+haylen.tiled Map2D property backgroundColor type Color
+haylen.tiled Map2D property backgroundColor type nil
+haylen.tiled Map2D property height
+haylen.tiled Map2D property height access read
+haylen.tiled Map2D property height type integer
+haylen.tiled Map2D property hexSideLength
+haylen.tiled Map2D property hexSideLength access read
+haylen.tiled Map2D property hexSideLength type integer
+haylen.tiled Map2D property infinite
+haylen.tiled Map2D property infinite access read
+haylen.tiled Map2D property infinite type boolean
+haylen.tiled Map2D property orientation
+haylen.tiled Map2D property orientation access read
+haylen.tiled Map2D property orientation type string
+haylen.tiled Map2D property parallaxOrigin
+haylen.tiled Map2D property parallaxOrigin access read
+haylen.tiled Map2D property parallaxOrigin type Vec2
+haylen.tiled Map2D property path
+haylen.tiled Map2D property path access read
+haylen.tiled Map2D property path type string
+haylen.tiled Map2D property pixelBounds
+haylen.tiled Map2D property pixelBounds access read
+haylen.tiled Map2D property pixelBounds type Rect
+haylen.tiled Map2D property properties
+haylen.tiled Map2D property properties access read
+haylen.tiled Map2D property properties type table
+haylen.tiled Map2D property propertyTypes
+haylen.tiled Map2D property propertyTypes access read
+haylen.tiled Map2D property propertyTypes type table
+haylen.tiled Map2D property renderOrder
+haylen.tiled Map2D property renderOrder access read
+haylen.tiled Map2D property renderOrder type string
+haylen.tiled Map2D property revision
+haylen.tiled Map2D property revision access read
+haylen.tiled Map2D property revision type integer
+haylen.tiled Map2D property skewX
+haylen.tiled Map2D property skewX access read
+haylen.tiled Map2D property skewX type number
+haylen.tiled Map2D property skewY
+haylen.tiled Map2D property skewY access read
+haylen.tiled Map2D property skewY type number
+haylen.tiled Map2D property staggerAxis
+haylen.tiled Map2D property staggerAxis access read
+haylen.tiled Map2D property staggerAxis type string
+haylen.tiled Map2D property staggerIndex
+haylen.tiled Map2D property staggerIndex access read
+haylen.tiled Map2D property staggerIndex type string
+haylen.tiled Map2D property tileHeight
+haylen.tiled Map2D property tileHeight access read
+haylen.tiled Map2D property tileHeight type number
+haylen.tiled Map2D property tileWidth
+haylen.tiled Map2D property tileWidth access read
+haylen.tiled Map2D property tileWidth type number
+haylen.tiled Map2D property type
+haylen.tiled Map2D property type access read
+haylen.tiled Map2D property type type string
+haylen.tiled Map2D property width
+haylen.tiled Map2D property width access read
+haylen.tiled Map2D property width type integer
+haylen.tiled MapAsset2D
+haylen.tiled MapAsset2D property path
+haylen.tiled MapAsset2D property path access read
+haylen.tiled MapAsset2D property path type string
+haylen.tiled function map:addLayer
+haylen.tiled function map:addLayer argument 1 options
+haylen.tiled function map:addLayer option blend
+haylen.tiled function map:addLayer option blend default 'alpha'
+haylen.tiled function map:addLayer option blend type string
+haylen.tiled function map:addLayer option kind
+haylen.tiled function map:addLayer option kind default 'tile'
+haylen.tiled function map:addLayer option kind type string
+haylen.tiled function map:addLayer option name
+haylen.tiled function map:addLayer option name type string
+haylen.tiled function map:addLayer option offsetX
+haylen.tiled function map:addLayer option offsetX default 0
+haylen.tiled function map:addLayer option offsetX type number
+haylen.tiled function map:addLayer option offsetY
+haylen.tiled function map:addLayer option offsetY default 0
+haylen.tiled function map:addLayer option offsetY type number
+haylen.tiled function map:addLayer option opacity
+haylen.tiled function map:addLayer option opacity default 1
+haylen.tiled function map:addLayer option opacity type number
+haylen.tiled function map:addLayer option parallaxX
+haylen.tiled function map:addLayer option parallaxX default 1
+haylen.tiled function map:addLayer option parallaxX type number
+haylen.tiled function map:addLayer option parallaxY
+haylen.tiled function map:addLayer option parallaxY default 1
+haylen.tiled function map:addLayer option parallaxY type number
+haylen.tiled function map:addLayer option tint
+haylen.tiled function map:addLayer option tint type Color
+haylen.tiled function map:addLayer option visible
+haylen.tiled function map:addLayer option visible default true
+haylen.tiled function map:addLayer option visible type boolean
+haylen.tiled function map:addTileset
+haylen.tiled function map:addTileset argument 1 options
+haylen.tiled function map:addTileset option filter
+haylen.tiled function map:addTileset option filter default 'clamp'
+haylen.tiled function map:addTileset option filter default 'nearest'
+haylen.tiled function map:addTileset option filter default false
+haylen.tiled function map:addTileset option filter default spacing
+haylen.tiled function map:addTileset option filter default true
+haylen.tiled function map:addTileset option filter type boolean
+haylen.tiled function map:addTileset option filter type string
+haylen.tiled function map:addTileset option image
+haylen.tiled function map:addTileset option image type string
+haylen.tiled function map:addTileset option margin
+haylen.tiled function map:addTileset option margin default 0
+haylen.tiled function map:addTileset option margin type integer
+haylen.tiled function map:addTileset option mipmaps
+haylen.tiled function map:addTileset option mipmaps default 'clamp'
+haylen.tiled function map:addTileset option mipmaps default 'nearest'
+haylen.tiled function map:addTileset option mipmaps default false
+haylen.tiled function map:addTileset option mipmaps default spacing
+haylen.tiled function map:addTileset option mipmaps default true
+haylen.tiled function map:addTileset option mipmaps type boolean
+haylen.tiled function map:addTileset option mipmaps type string
+haylen.tiled function map:addTileset option name
+haylen.tiled function map:addTileset option name default ''
+haylen.tiled function map:addTileset option name type string
+haylen.tiled function map:addTileset option offsetX
+haylen.tiled function map:addTileset option offsetX default 0
+haylen.tiled function map:addTileset option offsetX type number
+haylen.tiled function map:addTileset option offsetY
+haylen.tiled function map:addTileset option offsetY default 0
+haylen.tiled function map:addTileset option offsetY type number
+haylen.tiled function map:addTileset option preserveAspect
+haylen.tiled function map:addTileset option preserveAspect default false
+haylen.tiled function map:addTileset option preserveAspect type boolean
+haylen.tiled function map:addTileset option renderGridSize
+haylen.tiled function map:addTileset option renderGridSize default false
+haylen.tiled function map:addTileset option renderGridSize type boolean
+haylen.tiled function map:addTileset option spacing
+haylen.tiled function map:addTileset option spacing default 0
+haylen.tiled function map:addTileset option spacing type integer
+haylen.tiled function map:addTileset option texture
+haylen.tiled function map:addTileset option texture type Texture
+haylen.tiled function map:addTileset option tileCount
+haylen.tiled function map:addTileset option tileCount type integer
+haylen.tiled function map:addTileset option tileHeight
+haylen.tiled function map:addTileset option tileHeight default 0
+haylen.tiled function map:addTileset option tileHeight type number
+haylen.tiled function map:addTileset option tileWidth
+haylen.tiled function map:addTileset option tileWidth default 0
+haylen.tiled function map:addTileset option tileWidth type number
+haylen.tiled function map:addTileset option wangSets
+haylen.tiled function map:addTileset option wangSets type table
+haylen.tiled function map:addTileset option wrap
+haylen.tiled function map:addTileset option wrap default 'clamp'
+haylen.tiled function map:addTileset option wrap default 'nearest'
+haylen.tiled function map:addTileset option wrap default false
+haylen.tiled function map:addTileset option wrap default spacing
+haylen.tiled function map:addTileset option wrap default true
+haylen.tiled function map:addTileset option wrap type boolean
+haylen.tiled function map:addTileset option wrap type string
+haylen.tiled function map:automap
+haylen.tiled function map:automap argument 1 rules
+haylen.tiled function map:automap argument 1 rules required
+haylen.tiled function map:automap argument 2 options
+haylen.tiled function map:cellToWorld
+haylen.tiled function map:cellToWorld argument 1 column
+haylen.tiled function map:cellToWorld argument 1 column required
+haylen.tiled function map:cellToWorld argument 2 row
+haylen.tiled function map:cellToWorld argument 2 row required
+haylen.tiled function map:changesSince
+haylen.tiled function map:changesSince argument 1 revision
+haylen.tiled function map:changesSince argument 1 revision required
+haylen.tiled function map:changesSince field height
+haylen.tiled function map:changesSince field height type integer
+haylen.tiled function map:changesSince field kind
+haylen.tiled function map:changesSince field kind type string
+haylen.tiled function map:changesSince field layer
+haylen.tiled function map:changesSince field layer type integer
+haylen.tiled function map:changesSince field revision
+haylen.tiled function map:changesSince field revision type integer
+haylen.tiled function map:changesSince field width
+haylen.tiled function map:changesSince field width type integer
+haylen.tiled function map:changesSince field x
+haylen.tiled function map:changesSince field x type integer
+haylen.tiled function map:changesSince field y
+haylen.tiled function map:changesSince field y type integer
+haylen.tiled function map:fill
+haylen.tiled function map:fill argument 1 layer
+haylen.tiled function map:fill argument 1 layer required
+haylen.tiled function map:fill argument 2 column
+haylen.tiled function map:fill argument 2 column required
+haylen.tiled function map:fill argument 3 row
+haylen.tiled function map:fill argument 3 row required
+haylen.tiled function map:fill argument 4 grid
+haylen.tiled function map:fill argument 4 grid required
+haylen.tiled function map:fill argument 5 options
+haylen.tiled function map:layer
+haylen.tiled function map:layer argument 1 name
+haylen.tiled function map:layer argument 1 name required
+haylen.tiled function map:layers
+haylen.tiled function map:layers field blend
+haylen.tiled function map:layers field blend type string
+haylen.tiled function map:layers field chunks
+haylen.tiled function map:layers field chunks type table
+haylen.tiled function map:layers field color
+haylen.tiled function map:layers field color type Color
+haylen.tiled function map:layers field color type nil
+haylen.tiled function map:layers field height
+haylen.tiled function map:layers field height type integer
+haylen.tiled function map:layers field id
+haylen.tiled function map:layers field id type integer
+haylen.tiled function map:layers field image
+haylen.tiled function map:layers field image type boolean
+haylen.tiled function map:layers field image type string
+haylen.tiled function map:layers field imageSize
+haylen.tiled function map:layers field imageSize type Vec2
+haylen.tiled function map:layers field indexDrawOrder
+haylen.tiled function map:layers field indexDrawOrder type boolean
+haylen.tiled function map:layers field infinite
+haylen.tiled function map:layers field infinite type boolean
+haylen.tiled function map:layers field kind
+haylen.tiled function map:layers field kind type string
+haylen.tiled function map:layers field layers
+haylen.tiled function map:layers field layers type table
+haylen.tiled function map:layers field name
+haylen.tiled function map:layers field name type string
+haylen.tiled function map:layers field objects
+haylen.tiled function map:layers field objects type table
+haylen.tiled function map:layers field offsetX
+haylen.tiled function map:layers field offsetX type number
+haylen.tiled function map:layers field offsetY
+haylen.tiled function map:layers field offsetY type number
+haylen.tiled function map:layers field opacity
+haylen.tiled function map:layers field opacity type number
+haylen.tiled function map:layers field parallaxX
+haylen.tiled function map:layers field parallaxX type number
+haylen.tiled function map:layers field parallaxY
+haylen.tiled function map:layers field parallaxY type number
+haylen.tiled function map:layers field properties
+haylen.tiled function map:layers field properties type table
+haylen.tiled function map:layers field propertyTypes
+haylen.tiled function map:layers field propertyTypes type table
+haylen.tiled function map:layers field repeatX
+haylen.tiled function map:layers field repeatX type boolean
+haylen.tiled function map:layers field repeatX type string
+haylen.tiled function map:layers field repeatY
+haylen.tiled function map:layers field repeatY type boolean
+haylen.tiled function map:layers field repeatY type string
+haylen.tiled function map:layers field tint
+haylen.tiled function map:layers field tint type Color
+haylen.tiled function map:layers field transparentColor
+haylen.tiled function map:layers field transparentColor type Color
+haylen.tiled function map:layers field transparentColor type nil
+haylen.tiled function map:layers field type
+haylen.tiled function map:layers field type type string
+haylen.tiled function map:layers field visible
+haylen.tiled function map:layers field visible type boolean
+haylen.tiled function map:layers field width
+haylen.tiled function map:layers field width type integer
+haylen.tiled function map:objectOutlines
+haylen.tiled function map:objectOutlines argument 1 layer
+haylen.tiled function map:objectOutlines argument 1 layer required
+haylen.tiled function map:objectToWorld
+haylen.tiled function map:objectToWorld argument 1 x
+haylen.tiled function map:objectToWorld argument 1 x required
+haylen.tiled function map:objectToWorld argument 2 y
+haylen.tiled function map:objectToWorld argument 2 y required
+haylen.tiled function map:objects
+haylen.tiled function map:objects argument 1 layer
+haylen.tiled function map:objects argument 1 layer required
+haylen.tiled function map:objects field gid
+haylen.tiled function map:objects field gid type integer
+haylen.tiled function map:objects field height
+haylen.tiled function map:objects field height type number
+haylen.tiled function map:objects field id
+haylen.tiled function map:objects field id type integer
+haylen.tiled function map:objects field name
+haylen.tiled function map:objects field name type string
+haylen.tiled function map:objects field opacity
+haylen.tiled function map:objects field opacity type number
+haylen.tiled function map:objects field points
+haylen.tiled function map:objects field points type table
+haylen.tiled function map:objects field properties
+haylen.tiled function map:objects field properties type table
+haylen.tiled function map:objects field propertyTypes
+haylen.tiled function map:objects field propertyTypes type table
+haylen.tiled function map:objects field rotation
+haylen.tiled function map:objects field rotation type number
+haylen.tiled function map:objects field shape
+haylen.tiled function map:objects field shape type string
+haylen.tiled function map:objects field template
+haylen.tiled function map:objects field template type string
+haylen.tiled function map:objects field text
+haylen.tiled function map:objects field text type table
+haylen.tiled function map:objects field type
+haylen.tiled function map:objects field type type string
+haylen.tiled function map:objects field visible
+haylen.tiled function map:objects field visible type boolean
+haylen.tiled function map:objects field width
+haylen.tiled function map:objects field width type number
+haylen.tiled function map:objects field x
+haylen.tiled function map:objects field x type number
+haylen.tiled function map:objects field y
+haylen.tiled function map:objects field y type number
+haylen.tiled function map:paintTerrain
+haylen.tiled function map:paintTerrain argument 1 layer
+haylen.tiled function map:paintTerrain argument 1 layer required
+haylen.tiled function map:paintTerrain argument 2 wangSet
+haylen.tiled function map:paintTerrain argument 2 wangSet required
+haylen.tiled function map:paintTerrain argument 3 column
+haylen.tiled function map:paintTerrain argument 3 column required
+haylen.tiled function map:paintTerrain argument 4 row
+haylen.tiled function map:paintTerrain argument 4 row required
+haylen.tiled function map:paintTerrain argument 5 color
+haylen.tiled function map:paintTerrain argument 5 color required
+haylen.tiled function map:paintTerrain argument 6 options
+haylen.tiled function map:raycastObjects
+haylen.tiled function map:raycastObjects argument 1 layer
+haylen.tiled function map:raycastObjects argument 1 layer required
+haylen.tiled function map:raycastObjects argument 2 from
+haylen.tiled function map:raycastObjects argument 2 from required
+haylen.tiled function map:raycastObjects argument 3 to
+haylen.tiled function map:raycastObjects argument 3 to required
+haylen.tiled function map:raycastTiles
+haylen.tiled function map:raycastTiles argument 1 layer
+haylen.tiled function map:raycastTiles argument 1 layer required
+haylen.tiled function map:raycastTiles argument 2 from
+haylen.tiled function map:raycastTiles argument 2 from required
+haylen.tiled function map:raycastTiles argument 3 to
+haylen.tiled function map:raycastTiles argument 3 to required
+haylen.tiled function map:raycastTiles argument 4 options
+haylen.tiled function map:removeChunk
+haylen.tiled function map:removeChunk argument 1 layer
+haylen.tiled function map:removeChunk argument 1 layer required
+haylen.tiled function map:removeChunk argument 2 column
+haylen.tiled function map:removeChunk argument 2 column required
+haylen.tiled function map:removeChunk argument 3 row
+haylen.tiled function map:removeChunk argument 3 row required
+haylen.tiled function map:removeLayer
+haylen.tiled function map:removeLayer argument 1 name
+haylen.tiled function map:removeLayer argument 1 name required
+haylen.tiled function map:setChunk
+haylen.tiled function map:setChunk argument 1 layer
+haylen.tiled function map:setChunk argument 1 layer required
+haylen.tiled function map:setChunk argument 2 column
+haylen.tiled function map:setChunk argument 2 column required
+haylen.tiled function map:setChunk argument 3 row
+haylen.tiled function map:setChunk argument 3 row required
+haylen.tiled function map:setChunk argument 4 grid
+haylen.tiled function map:setChunk argument 4 grid required
+haylen.tiled function map:setChunk argument 5 options
+haylen.tiled function map:setLayerVisible
+haylen.tiled function map:setLayerVisible argument 1 name
+haylen.tiled function map:setLayerVisible argument 1 name required
+haylen.tiled function map:setLayerVisible argument 2 visible
+haylen.tiled function map:setLayerVisible argument 2 visible required
+haylen.tiled function map:setTile
+haylen.tiled function map:setTile argument 1 layer
+haylen.tiled function map:setTile argument 1 layer required
+haylen.tiled function map:setTile argument 2 column
+haylen.tiled function map:setTile argument 2 column required
+haylen.tiled function map:setTile argument 3 row
+haylen.tiled function map:setTile argument 3 row required
+haylen.tiled function map:setTile argument 4 gid
+haylen.tiled function map:setTile argument 4 gid required
+haylen.tiled function map:spawn
+haylen.tiled function map:spawn argument 1 factories
+haylen.tiled function map:spawn argument 1 factories required
+haylen.tiled function map:spawn argument 2 layer
+haylen.tiled function map:spawn argument 2 layer required
+haylen.tiled function map:tile
+haylen.tiled function map:tile argument 1 layer
+haylen.tiled function map:tile argument 1 layer required
+haylen.tiled function map:tile argument 2 column
+haylen.tiled function map:tile argument 2 column required
+haylen.tiled function map:tile argument 3 row
+haylen.tiled function map:tile argument 3 row required
+haylen.tiled function map:tileInfo
+haylen.tiled function map:tileInfo argument 1 gid
+haylen.tiled function map:tileInfo argument 1 gid required
+haylen.tiled function map:tileInfo field animation
+haylen.tiled function map:tileInfo field animation type table
+haylen.tiled function map:tileInfo field collision
+haylen.tiled function map:tileInfo field collision type table
+haylen.tiled function map:tileInfo field flipDiagonal
+haylen.tiled function map:tileInfo field flipDiagonal type boolean
+haylen.tiled function map:tileInfo field flipHorizontal
+haylen.tiled function map:tileInfo field flipHorizontal type boolean
+haylen.tiled function map:tileInfo field flipVertical
+haylen.tiled function map:tileInfo field flipVertical type boolean
+haylen.tiled function map:tileInfo field id
+haylen.tiled function map:tileInfo field id type integer
+haylen.tiled function map:tileInfo field image
+haylen.tiled function map:tileInfo field image type string
+haylen.tiled function map:tileInfo field probability
+haylen.tiled function map:tileInfo field probability type number
+haylen.tiled function map:tileInfo field properties
+haylen.tiled function map:tileInfo field properties type table
+haylen.tiled function map:tileInfo field propertyTypes
+haylen.tiled function map:tileInfo field propertyTypes type table
+haylen.tiled function map:tileInfo field rotateHexagonal
+haylen.tiled function map:tileInfo field rotateHexagonal type boolean
+haylen.tiled function map:tileInfo field source
+haylen.tiled function map:tileInfo field source type Rect
+haylen.tiled function map:tileInfo field tileset
+haylen.tiled function map:tileInfo field tileset type string
+haylen.tiled function map:tileInfo field type
+haylen.tiled function map:tileInfo field type type string
+haylen.tiled function map:tilesets
+haylen.tiled function map:tilesets field columns
+haylen.tiled function map:tilesets field columns type integer
+haylen.tiled function map:tilesets field firstGid
+haylen.tiled function map:tilesets field firstGid type integer
+haylen.tiled function map:tilesets field grid
+haylen.tiled function map:tilesets field grid type table
+haylen.tiled function map:tilesets field image
+haylen.tiled function map:tilesets field image type string
+haylen.tiled function map:tilesets field imageSize
+haylen.tiled function map:tilesets field imageSize type Vec2
+haylen.tiled function map:tilesets field margin
+haylen.tiled function map:tilesets field margin type integer
+haylen.tiled function map:tilesets field name
+haylen.tiled function map:tilesets field name type string
+haylen.tiled function map:tilesets field objectAlignment
+haylen.tiled function map:tilesets field objectAlignment type string
+haylen.tiled function map:tilesets field path
+haylen.tiled function map:tilesets field path type string
+haylen.tiled function map:tilesets field preserveAspect
+haylen.tiled function map:tilesets field preserveAspect type boolean
+haylen.tiled function map:tilesets field properties
+haylen.tiled function map:tilesets field properties type table
+haylen.tiled function map:tilesets field propertyTypes
+haylen.tiled function map:tilesets field propertyTypes type table
+haylen.tiled function map:tilesets field renderGridSize
+haylen.tiled function map:tilesets field renderGridSize type boolean
+haylen.tiled function map:tilesets field spacing
+haylen.tiled function map:tilesets field spacing type integer
+haylen.tiled function map:tilesets field texture
+haylen.tiled function map:tilesets field texture type Texture
+haylen.tiled function map:tilesets field texture type nil
+haylen.tiled function map:tilesets field tileCount
+haylen.tiled function map:tilesets field tileCount type integer
+haylen.tiled function map:tilesets field tileHeight
+haylen.tiled function map:tilesets field tileHeight type number
+haylen.tiled function map:tilesets field tileOffset
+haylen.tiled function map:tilesets field tileOffset type Vec2
+haylen.tiled function map:tilesets field tileWidth
+haylen.tiled function map:tilesets field tileWidth type number
+haylen.tiled function map:tilesets field transformations
+haylen.tiled function map:tilesets field transformations type table
+haylen.tiled function map:tilesets field transparentColor
+haylen.tiled function map:tilesets field transparentColor type Color
+haylen.tiled function map:tilesets field transparentColor type nil
+haylen.tiled function map:tilesets field type
+haylen.tiled function map:tilesets field type type string
+haylen.tiled function map:tilesets field wangSets
+haylen.tiled function map:tilesets field wangSets type table
+haylen.tiled function map:toJson
+haylen.tiled function map:toJson argument 1 path
+haylen.tiled function map:toJson argument 1 path required
+haylen.tiled function map:worldToCell
+haylen.tiled function map:worldToCell argument 1 x
+haylen.tiled function map:worldToCell argument 1 x required
+haylen.tiled function map:worldToCell argument 2 y
+haylen.tiled function map:worldToCell argument 2 y required
+haylen.tiled function tiled.newMap
+haylen.tiled function tiled.newMap argument 1 asset
+haylen.tiled function tiled.newMap argument 1 asset required
+haylen.tiled function tiled.newMap argument 1 options
+haylen.tiled function tiled.newMap option backgroundColor
+haylen.tiled function tiled.newMap option backgroundColor type Color
+haylen.tiled function tiled.newMap option height
+haylen.tiled function tiled.newMap option height default 0
+haylen.tiled function tiled.newMap option height type integer
+haylen.tiled function tiled.newMap option hexSideLength
+haylen.tiled function tiled.newMap option hexSideLength default 0
+haylen.tiled function tiled.newMap option hexSideLength type integer
+haylen.tiled function tiled.newMap option infinite
+haylen.tiled function tiled.newMap option infinite default false
+haylen.tiled function tiled.newMap option infinite type boolean
+haylen.tiled function tiled.newMap option orientation
+haylen.tiled function tiled.newMap option orientation default 'orthogonal'
+haylen.tiled function tiled.newMap option orientation type string
+haylen.tiled function tiled.newMap option renderOrder
+haylen.tiled function tiled.newMap option renderOrder default 'rightDown'
+haylen.tiled function tiled.newMap option renderOrder type string
+haylen.tiled function tiled.newMap option staggerAxis
+haylen.tiled function tiled.newMap option staggerAxis default 'odd'
+haylen.tiled function tiled.newMap option staggerAxis default 'y'
+haylen.tiled function tiled.newMap option staggerAxis type string
+haylen.tiled function tiled.newMap option staggerIndex
+haylen.tiled function tiled.newMap option staggerIndex default 'odd'
+haylen.tiled function tiled.newMap option staggerIndex default 'y'
+haylen.tiled function tiled.newMap option staggerIndex type string
+haylen.tiled function tiled.newMap option tileHeight
+haylen.tiled function tiled.newMap option tileHeight default 0
+haylen.tiled function tiled.newMap option tileHeight type number
+haylen.tiled function tiled.newMap option tileWidth
+haylen.tiled function tiled.newMap option tileWidth default 0
+haylen.tiled function tiled.newMap option tileWidth type number
+haylen.tiled function tiled.newMap option width
+haylen.tiled function tiled.newMap option width default 0
+haylen.tiled function tiled.newMap option width type integer
+haylen.tiled function tiled.tileId
+haylen.tiled function tiled.tileId argument 1 gid
+haylen.tiled function tiled.tileId argument 1 gid required
+haylen.tiled module
+haylen.tiled module field height
+haylen.tiled module field height type number
+haylen.tiled module field path
+haylen.tiled module field path type string
+haylen.tiled module field width
+haylen.tiled module field width type number
+haylen.tiled module field x
+haylen.tiled module field x type number
+haylen.tiled module field y
+haylen.tiled module field y type number
+haylen.tiled module option filter
+haylen.tiled module option filter type string
+haylen.tiled module option mipmaps
+haylen.tiled module option mipmaps default 'nearest'
+haylen.tiled module option mipmaps default false
+haylen.tiled module option mipmaps default true
+haylen.tiled module option mipmaps type boolean
+haylen.tiled module option project
+haylen.tiled module option project type string
+haylen.tiled module option wrap
+haylen.tiled module option wrap default 'clamp'
+haylen.tiled module option wrap type string

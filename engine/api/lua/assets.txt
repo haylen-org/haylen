@@ -1,0 +1,227 @@
+haylen.assets Asset
+haylen.assets Asset property path
+haylen.assets Asset property path type string
+haylen.assets Asset property type
+haylen.assets Asset property type type string
+haylen.assets Asset property value
+haylen.assets Asset property value type any
+haylen.assets function assets.acquireAsync
+haylen.assets function assets.acquireAsync argument 1 paths
+haylen.assets function assets.acquireAsync argument 1 paths required
+haylen.assets function assets.acquireAsync argument 2 options
+haylen.assets function assets.acquireAsync option cancel
+haylen.assets function assets.acquireAsync option cancel type Cancellation
+haylen.assets function assets.acquireAsync option owner
+haylen.assets function assets.acquireAsync option owner type table
+haylen.assets function assets.acquireAsync option owner type userdata
+haylen.assets function assets.addExtensions
+haylen.assets function assets.addExtensions argument 1 type
+haylen.assets function assets.addExtensions argument 1 type required
+haylen.assets function assets.addExtensions argument 2 extensions
+haylen.assets function assets.addExtensions argument 2 extensions required
+haylen.assets function assets.addExtensions argument 3 options
+haylen.assets function assets.addPackage
+haylen.assets function assets.addPackage argument 1 path
+haylen.assets function assets.addPackage argument 1 path required
+haylen.assets function assets.addPackage argument 2 options
+haylen.assets function assets.addSource
+haylen.assets function assets.addSource argument 1 source
+haylen.assets function assets.addSource argument 1 source required
+haylen.assets function assets.addSource argument 2 options
+haylen.assets function assets.addSource key acquire
+haylen.assets function assets.addSource key isLocal
+haylen.assets function assets.addType
+haylen.assets function assets.addType argument 1 type
+haylen.assets function assets.addType argument 1 type required
+haylen.assets function assets.addType argument 2 options
+haylen.assets function assets.addType key extensions
+haylen.assets function assets.addType key extensions type list of strings
+haylen.assets function assets.addType key load
+haylen.assets function assets.addType key load type load(bytes
+haylen.assets function assets.addType key load type options)
+haylen.assets function assets.addType key load type path
+haylen.assets function assets.addType key name
+haylen.assets function assets.addType key name type string
+haylen.assets function assets.addType key options
+haylen.assets function assets.addType key options type list of strings
+haylen.assets function assets.addType key reload
+haylen.assets function assets.addType key reload type bytes
+haylen.assets function assets.addType key reload type options)
+haylen.assets function assets.addType key reload type path
+haylen.assets function assets.addType key reload type reload(value
+haylen.assets function assets.bytes
+haylen.assets function assets.bytes argument 1 path
+haylen.assets function assets.bytes argument 1 path required
+haylen.assets function assets.bytes argument 2 options
+haylen.assets function assets.bytes option offset
+haylen.assets function assets.bytes option offset default 0
+haylen.assets function assets.bytes option offset type integer
+haylen.assets function assets.bytes option size
+haylen.assets function assets.bytes option size type integer
+haylen.assets function assets.bytesAsync
+haylen.assets function assets.bytesAsync argument 1 path
+haylen.assets function assets.bytesAsync argument 1 path required
+haylen.assets function assets.bytesAsync argument 2 options
+haylen.assets function assets.bytesAsync option cancel
+haylen.assets function assets.bytesAsync option cancel type Cancellation
+haylen.assets function assets.bytesAsync option offset
+haylen.assets function assets.bytesAsync option offset type integer
+haylen.assets function assets.bytesAsync option owner
+haylen.assets function assets.bytesAsync option owner type table
+haylen.assets function assets.bytesAsync option owner type userdata
+haylen.assets function assets.bytesAsync option size
+haylen.assets function assets.bytesAsync option size type integer
+haylen.assets function assets.cachedCount
+haylen.assets function assets.decode
+haylen.assets function assets.decode argument 1 name
+haylen.assets function assets.decode argument 1 name required
+haylen.assets function assets.decode argument 2 bytes
+haylen.assets function assets.decode argument 2 bytes required
+haylen.assets function assets.decode argument 3 type
+haylen.assets function assets.decode argument 3 type required
+haylen.assets function assets.decode argument 4 options
+haylen.assets function assets.decodeAsync
+haylen.assets function assets.decodeAsync argument 1 name
+haylen.assets function assets.decodeAsync argument 1 name required
+haylen.assets function assets.decodeAsync argument 2 bytes
+haylen.assets function assets.decodeAsync argument 2 bytes required
+haylen.assets function assets.decodeAsync argument 3 type
+haylen.assets function assets.decodeAsync argument 3 type required
+haylen.assets function assets.decodeAsync argument 4 options
+haylen.assets function assets.defineGroup
+haylen.assets function assets.defineGroup argument 1 name
+haylen.assets function assets.defineGroup argument 1 name required
+haylen.assets function assets.defineGroup argument 2 entries
+haylen.assets function assets.defineGroup argument 2 entries required
+haylen.assets function assets.defineGroups
+haylen.assets function assets.defineGroups argument 1 manifest
+haylen.assets function assets.defineGroups argument 1 manifest required
+haylen.assets function assets.dependencies
+haylen.assets function assets.dependencies argument 1 path
+haylen.assets function assets.dependencies argument 1 path required
+haylen.assets function assets.dependencies argument 2 type
+haylen.assets function assets.dependencies argument 2 type required
+haylen.assets function assets.dependencies argument 3 options
+haylen.assets function assets.exists
+haylen.assets function assets.exists argument 1 path
+haylen.assets function assets.exists argument 1 path required
+haylen.assets function assets.fileSize
+haylen.assets function assets.fileSize argument 1 path
+haylen.assets function assets.fileSize argument 1 path required
+haylen.assets function assets.findId
+haylen.assets function assets.findId argument 1 path
+haylen.assets function assets.findId argument 1 path required
+haylen.assets function assets.findPath
+haylen.assets function assets.findPath argument 1 id
+haylen.assets function assets.findPath argument 1 id required
+haylen.assets function assets.font
+haylen.assets function assets.font argument 1 path
+haylen.assets function assets.font argument 1 path required
+haylen.assets function assets.font argument 2 options
+haylen.assets function assets.groupLoaded
+haylen.assets function assets.groupLoaded argument 1 name
+haylen.assets function assets.groupLoaded argument 1 name required
+haylen.assets function assets.groupPaths
+haylen.assets function assets.groupPaths argument 1 name
+haylen.assets function assets.groupPaths argument 1 name required
+haylen.assets function assets.groupProgress
+haylen.assets function assets.groupProgress argument 1 name
+haylen.assets function assets.groupProgress argument 1 name required
+haylen.assets function assets.groups
+haylen.assets function assets.hasType
+haylen.assets function assets.hasType argument 1 name
+haylen.assets function assets.hasType argument 1 name required
+haylen.assets function assets.json
+haylen.assets function assets.json argument 1 path
+haylen.assets function assets.json argument 1 path required
+haylen.assets function assets.list
+haylen.assets function assets.list argument 1 folder
+haylen.assets function assets.list argument 1 folder required
+haylen.assets function assets.load
+haylen.assets function assets.load argument 1 path
+haylen.assets function assets.load argument 1 path required
+haylen.assets function assets.load argument 2 type
+haylen.assets function assets.load argument 2 type required
+haylen.assets function assets.load argument 3 options
+haylen.assets function assets.loadAsync
+haylen.assets function assets.loadAsync argument 1 path
+haylen.assets function assets.loadAsync argument 1 path required
+haylen.assets function assets.loadAsync argument 2 type
+haylen.assets function assets.loadAsync argument 2 type required
+haylen.assets function assets.loadAsync argument 3 options
+haylen.assets function assets.loadAsync code cancelled
+haylen.assets function assets.loadAsync code creation
+haylen.assets function assets.loadAsync code download
+haylen.assets function assets.loadAsync code notFound
+haylen.assets function assets.loadAsync code typeRemoved
+haylen.assets function assets.loadAsync code unreadable
+haylen.assets function assets.loadAsync option cancel
+haylen.assets function assets.loadAsync option cancel type Cancellation
+haylen.assets function assets.loadAsync option owner
+haylen.assets function assets.loadAsync option owner type table
+haylen.assets function assets.loadAsync option owner type userdata
+haylen.assets function assets.loaded
+haylen.assets function assets.loaded argument 1 path
+haylen.assets function assets.loaded argument 1 path required
+haylen.assets function assets.loaded argument 2 type
+haylen.assets function assets.loaded argument 2 type required
+haylen.assets function assets.loaded argument 3 options
+haylen.assets function assets.locate
+haylen.assets function assets.locate argument 1 path
+haylen.assets function assets.locate argument 1 path required
+haylen.assets function assets.normalizeOptions
+haylen.assets function assets.normalizeOptions argument 1 type
+haylen.assets function assets.normalizeOptions argument 1 type required
+haylen.assets function assets.normalizeOptions argument 2 options
+haylen.assets function assets.pendingCount
+haylen.assets function assets.preloadAsync
+haylen.assets function assets.preloadAsync argument 1 name
+haylen.assets function assets.preloadAsync argument 1 name required
+haylen.assets function assets.preloadAsync argument 2 options
+haylen.assets function assets.preloadAsync option cancel
+haylen.assets function assets.preloadAsync option cancel type Cancellation
+haylen.assets function assets.preloadAsync option onProgress
+haylen.assets function assets.preloadAsync option onProgress type function(fraction)
+haylen.assets function assets.preloadAsync option owner
+haylen.assets function assets.preloadAsync option owner type table
+haylen.assets function assets.preloadAsync option owner type userdata
+haylen.assets function assets.releaseUnused
+haylen.assets function assets.reload
+haylen.assets function assets.reload argument 1 path
+haylen.assets function assets.reload argument 1 path required
+haylen.assets function assets.replaceType
+haylen.assets function assets.replaceType argument 1 type
+haylen.assets function assets.replaceType argument 1 type required
+haylen.assets function assets.replaceType argument 2 options
+haylen.assets function assets.requireLocal
+haylen.assets function assets.requireLocal argument 1 path
+haylen.assets function assets.requireLocal argument 1 path required
+haylen.assets function assets.setUploadBudget
+haylen.assets function assets.setUploadBudget argument 1 seconds
+haylen.assets function assets.setUploadBudget argument 1 seconds required
+haylen.assets function assets.shader
+haylen.assets function assets.shader argument 1 path
+haylen.assets function assets.shader argument 1 path required
+haylen.assets function assets.text
+haylen.assets function assets.text argument 1 path
+haylen.assets function assets.text argument 1 path required
+haylen.assets function assets.texture
+haylen.assets function assets.texture argument 1 path
+haylen.assets function assets.texture argument 1 path required
+haylen.assets function assets.texture argument 2 options
+haylen.assets function assets.typeForPath
+haylen.assets function assets.typeForPath argument 1 path
+haylen.assets function assets.typeForPath argument 1 path required
+haylen.assets function assets.unloadGroup
+haylen.assets function assets.unloadGroup argument 1 name
+haylen.assets function assets.unloadGroup argument 1 name required
+haylen.assets function assets.uploadBudget
+haylen.assets function assets.uploadCount
+haylen.assets function assets.vectorImage
+haylen.assets function assets.vectorImage argument 1 path
+haylen.assets function assets.vectorImage argument 1 path required
+haylen.assets module
+haylen.assets module event assetChanged
+haylen.assets module event assetLoaded
+haylen.assets module event assetReloaded
+haylen.assets module event assetUnloaded

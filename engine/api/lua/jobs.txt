@@ -1,0 +1,14 @@
+haylen.jobs function jobs.budget
+haylen.jobs function jobs.checkpoint
+haylen.jobs function jobs.runningCount
+haylen.jobs function jobs.setBudget
+haylen.jobs function jobs.setBudget argument 1 seconds
+haylen.jobs function jobs.setBudget argument 1 seconds required
+haylen.jobs function jobs.spawn
+haylen.jobs function jobs.spawn argument 1 fn
+haylen.jobs function jobs.spawn argument 1 fn required
+haylen.jobs function jobs.spawn argument 2 options
+haylen.jobs function jobs.spawn option owner
+haylen.jobs function jobs.spawn option owner type table
+haylen.jobs function jobs.spawn option owner type userdata
+haylen.jobs module

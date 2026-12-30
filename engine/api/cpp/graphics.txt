@@ -1,0 +1,2020 @@
+haylen::graphics::BlendMode class
+haylen::graphics::BlendMode::Type enum
+haylen::graphics::BlendMode::Type::Additive value
+haylen::graphics::BlendMode::Type::Alpha value
+haylen::graphics::BlendMode::Type::ColorBurn value
+haylen::graphics::BlendMode::Type::ColorDodge value
+haylen::graphics::BlendMode::Type::Darken value
+haylen::graphics::BlendMode::Type::Difference value
+haylen::graphics::BlendMode::Type::Erase value
+haylen::graphics::BlendMode::Type::Exclusion value
+haylen::graphics::BlendMode::Type::HardLight value
+haylen::graphics::BlendMode::Type::Lighten value
+haylen::graphics::BlendMode::Type::Multiply value
+haylen::graphics::BlendMode::Type::Opaque value
+haylen::graphics::BlendMode::Type::Overlay value
+haylen::graphics::BlendMode::Type::Premultiplied value
+haylen::graphics::BlendMode::Type::Screen value
+haylen::graphics::BlendMode::Type::SoftLight value
+haylen::graphics::BlendMode::readsBackdrop(Type) -> bool static
+haylen::graphics::Buffer class
+haylen::graphics::Buffer::Buffer() -> void
+haylen::graphics::Buffer::Buffer(std::shared_ptr<BufferResource>) -> void
+haylen::graphics::Buffer::Options class
+haylen::graphics::Buffer::Options::announcesLoss field bool
+haylen::graphics::Buffer::Options::announcesLoss field bool default true
+haylen::graphics::Buffer::Options::keepContent field bool
+haylen::graphics::Buffer::Options::keepContent field bool default true
+haylen::graphics::Buffer::Options::label field std::string_view
+haylen::graphics::Buffer::Options::label field std::string_view default { }
+haylen::graphics::Buffer::Options::update field Update
+haylen::graphics::Buffer::Options::update field Update default Update :: Immutable
+haylen::graphics::Buffer::Options::usage field Usage
+haylen::graphics::Buffer::Options::usage field Usage default { }
+haylen::graphics::Buffer::Update alias gpu::Device::BufferUpdate
+haylen::graphics::Buffer::Usage alias gpu::Device::BufferUsage
+haylen::graphics::Buffer::addUsage(Usage &, std::string_view) -> bool static
+haylen::graphics::Buffer::getGpuBuffer() -> gpu::Device::Buffer const
+haylen::graphics::Buffer::getLabel() -> std::string_view const
+haylen::graphics::Buffer::getResource() -> const std::shared_ptr<BufferResource> & const
+haylen::graphics::Buffer::getSize() -> std::size_t const
+haylen::graphics::Buffer::getUpdate() -> Update const
+haylen::graphics::Buffer::getUsage() -> Usage const
+haylen::graphics::Buffer::isValid() -> bool const
+haylen::graphics::Buffer::operator==(const Buffer &) -> bool const
+haylen::graphics::Buffer::visitUsages(const Usage &, Visit &&) -> void static
+haylen::graphics::ColorLut class
+haylen::graphics::ColorLut::fromStrip(const Image &, std::string_view) -> ColorLut static
+haylen::graphics::ColorLut::getColors() -> std::span<const math::Vec3> const
+haylen::graphics::ColorLut::getSize() -> int const
+haylen::graphics::ColorLut::identity(int) -> ColorLut static
+haylen::graphics::ColorLut::kMaxSize field const int
+haylen::graphics::ColorLut::kMaxSize field const int default 128
+haylen::graphics::ColorLut::kMinSize field const int
+haylen::graphics::ColorLut::kMinSize field const int default 2
+haylen::graphics::ColorLut::parse(std::span<const std::uint8_t>, std::string_view) -> std::optional<ColorLut> static
+haylen::graphics::ColorLut::parse3dl(std::span<const std::uint8_t>, std::string_view) -> ColorLut static
+haylen::graphics::ColorLut::parseCube(std::span<const std::uint8_t>, std::string_view) -> ColorLut static
+haylen::graphics::ColorLut::sample(math::Vec3) -> math::Vec3 const
+haylen::graphics::ColorLut::toHalfTexels() -> std::vector<std::byte> const
+haylen::graphics::ColorVision class
+haylen::graphics::ColorVision::Kind enum
+haylen::graphics::ColorVision::Kind::Deuteranopia value
+haylen::graphics::ColorVision::Kind::Normal value
+haylen::graphics::ColorVision::Kind::Protanopia value
+haylen::graphics::ColorVision::Kind::Tritanopia value
+haylen::graphics::ColorVision::Matrix alias std::array<std::array<float, 3>, 3>
+haylen::graphics::ColorVision::getMatrix(Kind, bool) -> Matrix static
+haylen::graphics::ComponentTextures class
+haylen::graphics::ComponentTextures::describe(const Texture &, std::string &, std::optional<Texture::Filter> &, Texture::Wrap &) -> void static
+haylen::graphics::ComponentTextures::resolve(assets::Manager &, Texture &, const std::string &, Texture::Filter, Texture::Wrap) -> void static
+haylen::graphics::ComponentTextures::resolve(assets::Manager &, Texture &, const std::string &, const Texture::Options &) -> void static
+haylen::graphics::ComponentTextures::writeOptions(std::optional<Texture::Filter>, Texture::Wrap) -> core::Json static
+haylen::graphics::ComputeProgram class
+haylen::graphics::ComputeProgram::Binding class
+haylen::graphics::ComputeProgram::Binding::format field std::optional<gpu::Device::PixelFormat>
+haylen::graphics::ComputeProgram::Binding::format field std::optional<gpu::Device::PixelFormat> default { }
+haylen::graphics::ComputeProgram::Binding::kind field Kind
+haylen::graphics::ComputeProgram::Binding::kind field Kind default Kind :: UniformBuffer
+haylen::graphics::ComputeProgram::Binding::multisampled field bool
+haylen::graphics::ComputeProgram::Binding::multisampled field bool default false
+haylen::graphics::ComputeProgram::Binding::name field std::string
+haylen::graphics::ComputeProgram::Binding::readable field bool
+haylen::graphics::ComputeProgram::Binding::readable field bool default false
+haylen::graphics::ComputeProgram::Binding::sampleType field gpu::Device::SampleType
+haylen::graphics::ComputeProgram::Binding::sampleType field gpu::Device::SampleType default gpu :: Device :: SampleType :: Float
+haylen::graphics::ComputeProgram::Binding::samplerType field gpu::Device::SamplerType
+haylen::graphics::ComputeProgram::Binding::samplerType field gpu::Device::SamplerType default gpu :: Device :: SamplerType :: Filtering
+haylen::graphics::ComputeProgram::Binding::size field std::uint32_t
+haylen::graphics::ComputeProgram::Binding::size field std::uint32_t default 0
+haylen::graphics::ComputeProgram::Binding::slot field int
+haylen::graphics::ComputeProgram::Binding::slot field int default 0
+haylen::graphics::ComputeProgram::Binding::stride field std::uint32_t
+haylen::graphics::ComputeProgram::Binding::stride field std::uint32_t default 0
+haylen::graphics::ComputeProgram::Binding::type field gpu::Device::TextureType
+haylen::graphics::ComputeProgram::Binding::type field gpu::Device::TextureType default gpu :: Device :: TextureType :: Flat
+haylen::graphics::ComputeProgram::Binding::writable field bool
+haylen::graphics::ComputeProgram::Binding::writable field bool default false
+haylen::graphics::ComputeProgram::ComputeProgram(Device &, Shader, std::string_view) -> void
+haylen::graphics::ComputeProgram::Dispatch class
+haylen::graphics::ComputeProgram::Dispatch::groups field std::array<int, 3>
+haylen::graphics::ComputeProgram::Dispatch::groups field std::array<int, 3> default { 1 , 1 , 1 }
+haylen::graphics::ComputeProgram::Dispatch::indirect field Buffer
+haylen::graphics::ComputeProgram::Dispatch::indirectOffset field std::size_t
+haylen::graphics::ComputeProgram::Dispatch::indirectOffset field std::size_t default 0
+haylen::graphics::ComputeProgram::Dispatch::resources field std::array<Resource, kMaxBindings>
+haylen::graphics::ComputeProgram::Dispatch::resources field std::array<Resource, kMaxBindings> default { }
+haylen::graphics::ComputeProgram::Kind enum
+haylen::graphics::ComputeProgram::Kind::StorageBuffer value
+haylen::graphics::ComputeProgram::Kind::StorageImage value
+haylen::graphics::ComputeProgram::Kind::Texture value
+haylen::graphics::ComputeProgram::Kind::UniformBuffer value
+haylen::graphics::ComputeProgram::Resource class
+haylen::graphics::ComputeProgram::Resource::buffer field Buffer
+haylen::graphics::ComputeProgram::Resource::buffer field Buffer default { }
+haylen::graphics::ComputeProgram::Resource::mipLevel field int
+haylen::graphics::ComputeProgram::Resource::mipLevel field int default 0
+haylen::graphics::ComputeProgram::Resource::offset field std::size_t
+haylen::graphics::ComputeProgram::Resource::offset field std::size_t default 0
+haylen::graphics::ComputeProgram::Resource::texture field Texture
+haylen::graphics::ComputeProgram::Resource::texture field Texture default { }
+haylen::graphics::ComputeProgram::bind(Device &, const Dispatch &) -> gpu::Device::ComputeBindings const
+haylen::graphics::ComputeProgram::check(Device &, const Dispatch &) -> void const
+haylen::graphics::ComputeProgram::findBinding(Device &, std::string_view) -> std::optional<std::size_t> const
+haylen::graphics::ComputeProgram::getBindings(Device &) -> const std::vector<Binding> & const
+haylen::graphics::ComputeProgram::getName() -> const std::string & const
+haylen::graphics::ComputeProgram::getPipeline(Device &) -> gpu::Device::Pipeline const
+haylen::graphics::ComputeProgram::getShader() -> const Shader & const
+haylen::graphics::ComputeProgram::getWorkgroupSize(Device &) -> std::array<int, 3> const
+haylen::graphics::ComputeProgram::isReady(Device &) -> bool const
+haylen::graphics::ComputeProgram::kMaxBindings field const std::size_t
+haylen::graphics::ComputeProgram::kMaxBindings field const std::size_t default gpu :: Device :: kMaxBlocks + gpu :: Device :: kMaxStorageBuffers + gpu :: Device :: kMaxStorageImages + gpu :: Device :: kMaxTextures
+haylen::graphics::ComputeProgram::operator==(const ComputeProgram &) -> bool const
+haylen::graphics::ComputePrograms class
+haylen::graphics::ComputePrograms::ComputePrograms(Device &, FrameComposer &, std::string_view, std::vector<std::string_view>, Loader) -> void
+haylen::graphics::ComputePrograms::ComputePrograms(const ComputePrograms &) -> void
+haylen::graphics::ComputePrograms::Loader alias std::function<Shader ()>
+haylen::graphics::ComputePrograms::Named class
+haylen::graphics::ComputePrograms::Named::name field std::string_view
+haylen::graphics::ComputePrograms::Named::resource field ComputeProgram::Resource
+haylen::graphics::ComputePrograms::Needs class
+haylen::graphics::ComputePrograms::Needs::invocations field int
+haylen::graphics::ComputePrograms::Needs::invocations field int default 128
+haylen::graphics::ComputePrograms::Needs::storageBuffers field int
+haylen::graphics::ComputePrograms::Needs::storageBuffers field int default 4
+haylen::graphics::ComputePrograms::Words class
+haylen::graphics::ComputePrograms::dispatch(const ComputeProgram &, std::initializer_list<Named>, const Buffer &, std::size_t) -> void
+haylen::graphics::ComputePrograms::dispatch(const ComputeProgram &, std::initializer_list<Named>, const std::array<int, 3> &) -> void
+haylen::graphics::ComputePrograms::dispatch(const ComputeProgram &, std::initializer_list<Named>, int) -> void
+haylen::graphics::ComputePrograms::dispatch(const ComputeProgram &, std::span<const Named>, const std::array<int, 3> &) -> void
+haylen::graphics::ComputePrograms::get(std::size_t) -> const ComputeProgram &
+haylen::graphics::ComputePrograms::getComposer() -> FrameComposer & const
+haylen::graphics::ComputePrograms::getDevice() -> Device & const
+haylen::graphics::ComputePrograms::getFrame() -> std::uint64_t const
+haylen::graphics::ComputePrograms::getRefusal(const gpu::Device::Capabilities &, const Needs &) -> std::optional<std::string> static
+haylen::graphics::ComputePrograms::isReady() -> bool
+haylen::graphics::ComputePrograms::operator=(const ComputePrograms &) -> ComputePrograms &
+haylen::graphics::ComputePrograms::readWords(Words &) -> ComputeProgram::Resource const
+haylen::graphics::ComputePrograms::writeUniforms(std::span<const std::byte>) -> ComputeProgram::Resource
+haylen::graphics::ComputePrograms::writeWords(Words &, std::span<const std::uint32_t>, std::string_view) -> void
+haylen::graphics::ContentCopy class
+haylen::graphics::ContentCopy::ContentCopy(std::span<const std::span<const std::byte>>, core::JobSystem &) -> void
+haylen::graphics::ContentCopy::read() -> std::vector<std::byte> const
+haylen::graphics::ContractTextures class
+haylen::graphics::ContractTextures::getTarget(const core::Engine &, HaylenHandle) -> RenderTarget static
+haylen::graphics::ContractTextures::getTexture(const core::Engine &, HaylenHandle) -> Texture static
+haylen::graphics::ContractTextures::share(core::Engine &, Texture, HaylenOwner) -> HaylenHandle static
+haylen::graphics::Device class
+haylen::graphics::Device::BufferReadCallback alias std::function<void (core::Result<std::vector<std::uint8_t>>)>
+haylen::graphics::Device::CaptureCallback alias std::function<void (core::Result<std::filesystem::path>)>
+haylen::graphics::Device::CompressCallback alias std::function<void (core::Result<Texture>)>
+haylen::graphics::Device::Content class
+haylen::graphics::Device::Content::Content() -> void
+haylen::graphics::Device::Content::Content(const Content &) -> void
+haylen::graphics::Device::Content::operator=(const Content &) -> Content &
+haylen::graphics::Device::Content::write(Device &) -> void
+haylen::graphics::Device::Content::write(Device &) -> void required
+haylen::graphics::Device::Device(const Device &) -> void
+haylen::graphics::Device::Device(std::unique_ptr<gpu::Device>, core::JobSystem &) -> void
+haylen::graphics::Device::Follower class
+haylen::graphics::Device::Follower::refill field std::function<void ()>
+haylen::graphics::Device::Follower::refill field std::function<void ()> default { }
+haylen::graphics::Device::Follower::released field std::function<void (gpu::Device &)>
+haylen::graphics::Device::Follower::released field std::function<void (gpu::Device &)> default { }
+haylen::graphics::Device::Follower::restored field std::function<void (gpu::Device &)>
+haylen::graphics::Device::Follower::restored field std::function<void (gpu::Device &)> default { }
+haylen::graphics::Device::GraphicsRestored class
+haylen::graphics::Device::GraphicsRestored::buffers field std::vector<Buffer>
+haylen::graphics::Device::GraphicsRestored::describe(core::TypeBuilder<GraphicsRestored> &) -> void static
+haylen::graphics::Device::GraphicsRestored::renderTargets field std::vector<RenderTarget>
+haylen::graphics::Device::GraphicsRestored::textures field std::vector<Texture>
+haylen::graphics::Device::LightReadCallback alias std::function<void (core::Result<TargetLight>)>
+haylen::graphics::Device::Pool alias gpu::Device::Pool
+haylen::graphics::Device::ReadCallback alias std::function<void (core::Result<Image>)>
+haylen::graphics::Device::Region alias gpu::Device::Region
+haylen::graphics::Device::StreamingStats class
+haylen::graphics::Device::StreamingStats::budget field std::size_t
+haylen::graphics::Device::StreamingStats::budget field std::size_t default 0
+haylen::graphics::Device::StreamingStats::bytes field std::size_t
+haylen::graphics::Device::StreamingStats::bytes field std::size_t default 0
+haylen::graphics::Device::StreamingStats::loading field std::size_t
+haylen::graphics::Device::StreamingStats::loading field std::size_t default 0
+haylen::graphics::Device::StreamingStats::meshes field std::size_t
+haylen::graphics::Device::StreamingStats::meshes field std::size_t default 0
+haylen::graphics::Device::StreamingStats::pageBytes field std::size_t
+haylen::graphics::Device::StreamingStats::pageBytes field std::size_t default 0
+haylen::graphics::Device::StreamingStats::reduced field std::size_t
+haylen::graphics::Device::StreamingStats::reduced field std::size_t default 0
+haylen::graphics::Device::StreamingStats::textures field std::size_t
+haylen::graphics::Device::StreamingStats::textures field std::size_t default 0
+haylen::graphics::Device::StreamingStats::wantedBytes field std::size_t
+haylen::graphics::Device::StreamingStats::wantedBytes field std::size_t default 0
+haylen::graphics::Device::TargetLight class
+haylen::graphics::Device::TargetLight::height field int
+haylen::graphics::Device::TargetLight::height field int default 0
+haylen::graphics::Device::TargetLight::values field std::vector<float>
+haylen::graphics::Device::TargetLight::values field std::vector<float> default { }
+haylen::graphics::Device::TargetLight::width field int
+haylen::graphics::Device::TargetLight::width field int default 0
+haylen::graphics::Device::TextureData class
+haylen::graphics::Device::TextureData::depth field int
+haylen::graphics::Device::TextureData::depth field int default 1
+haylen::graphics::Device::TextureData::format field gpu::Device::PixelFormat
+haylen::graphics::Device::TextureData::format field gpu::Device::PixelFormat default gpu :: Device :: PixelFormat :: Rgba8
+haylen::graphics::Device::TextureData::height field int
+haylen::graphics::Device::TextureData::height field int default 0
+haylen::graphics::Device::TextureData::layers field int
+haylen::graphics::Device::TextureData::layers field int default 1
+haylen::graphics::Device::TextureData::levels field std::span<const std::span<const std::byte>>
+haylen::graphics::Device::TextureData::levels field std::span<const std::span<const std::byte>> default { }
+haylen::graphics::Device::TextureData::type field gpu::Device::TextureType
+haylen::graphics::Device::TextureData::type field gpu::Device::TextureType default gpu :: Device :: TextureType :: Flat
+haylen::graphics::Device::TextureData::width field int
+haylen::graphics::Device::TextureData::width field int default 0
+haylen::graphics::Device::TextureLayer class
+haylen::graphics::Device::TextureLayer::layer field int
+haylen::graphics::Device::TextureLayer::layer field int default 0
+haylen::graphics::Device::TextureLayer::mipLevel field int
+haylen::graphics::Device::TextureLayer::mipLevel field int default 0
+haylen::graphics::Device::TextureView class
+haylen::graphics::Device::TextureView::layer field int
+haylen::graphics::Device::TextureView::layer field int default 0
+haylen::graphics::Device::TextureView::layers field int
+haylen::graphics::Device::TextureView::layers field int default 1
+haylen::graphics::Device::TextureView::mipLevel field int
+haylen::graphics::Device::TextureView::mipLevel field int default 0
+haylen::graphics::Device::TextureView::mipLevels field int
+haylen::graphics::Device::TextureView::mipLevels field int default 1
+haylen::graphics::Device::TextureView::type field gpu::Device::TextureType
+haylen::graphics::Device::TextureView::type field gpu::Device::TextureType default gpu :: Device :: TextureType :: Flat
+haylen::graphics::Device::addStreamedResource(std::shared_ptr<StreamedResource>) -> void
+haylen::graphics::Device::advanceCompiles() -> bool
+haylen::graphics::Device::beginNativeScope(std::span<const gpu::Device::NativeUse>) -> gpu::Device::NativeScope
+haylen::graphics::Device::canRestore(const gpu::Device &) -> bool const
+haylen::graphics::Device::cancelCapture() -> void
+haylen::graphics::Device::cancelReads() -> void
+haylen::graphics::Device::captureFrames(int, const std::filesystem::path &, CaptureCallback, core::Lifetime) -> void
+haylen::graphics::Device::captureFrames(int, const std::filesystem::path &, CaptureCallback, core::Lifetime) -> void default 4 { }
+haylen::graphics::Device::closeNativeScope() -> void
+haylen::graphics::Device::collectGarbage() -> void
+haylen::graphics::Device::compressTexture(const Texture &, const TextureCompression &, CompressCallback, core::Lifetime) -> void
+haylen::graphics::Device::compressTexture(const Texture &, const TextureCompression &, CompressCallback, core::Lifetime) -> void default 4 { }
+haylen::graphics::Device::copyBuffer(const Buffer &, std::size_t, const Buffer &, std::size_t, std::size_t) -> void
+haylen::graphics::Device::copyContent(std::span<const std::span<const std::byte>>) -> ContentCopy const
+haylen::graphics::Device::createAttachment(const gpu::Device::ImageDesc &, std::string_view, Texture::Filter) -> Texture
+haylen::graphics::Device::createAttachment(const gpu::Device::ImageDesc &, std::string_view, Texture::Filter) -> Texture default 3 Texture :: Filter :: Linear
+haylen::graphics::Device::createBuffer(std::size_t, const Buffer::Options &) -> Buffer
+haylen::graphics::Device::createBuffer(std::span<const std::byte>, const Buffer::Options &) -> Buffer
+haylen::graphics::Device::createDynamicDistanceTexture(int, int, std::span<const std::uint16_t>, Texture::Options) -> Texture
+haylen::graphics::Device::createDynamicDistanceTexture(int, int, std::span<const std::uint16_t>, Texture::Options) -> Texture default 4 { }
+haylen::graphics::Device::createDynamicTexture(const Image &, Texture::Options) -> Texture
+haylen::graphics::Device::createDynamicTexture(const Image &, Texture::Options) -> Texture default 2 { }
+haylen::graphics::Device::createDynamicTexture(const TextureData &, Texture::Options) -> Texture
+haylen::graphics::Device::createDynamicTexture(const TextureData &, Texture::Options) -> Texture default 2 { }
+haylen::graphics::Device::createDynamicTexture(const TextureData &, math::Color, Texture::Options) -> Texture
+haylen::graphics::Device::createDynamicTexture(const TextureData &, math::Color, Texture::Options) -> Texture default 3 { }
+haylen::graphics::Device::createDynamicTexture(int, int, math::Color, Texture::Options) -> Texture
+haylen::graphics::Device::createDynamicTexture(int, int, math::Color, Texture::Options) -> Texture default 4 { }
+haylen::graphics::Device::createRenderTarget(int, int, Texture::Options, const RenderTarget::Options &) -> RenderTarget
+haylen::graphics::Device::createRenderTarget(int, int, Texture::Options, const RenderTarget::Options &) -> RenderTarget default 3 { }
+haylen::graphics::Device::createRenderTarget(int, int, Texture::Options, const RenderTarget::Options &) -> RenderTarget default 4 { }
+haylen::graphics::Device::createStorageTexture(const TextureData &, Texture::Options) -> Texture
+haylen::graphics::Device::createStorageTexture(const TextureData &, Texture::Options) -> Texture default 2 { }
+haylen::graphics::Device::createTexture(const Image &, Texture::Options) -> Texture
+haylen::graphics::Device::createTexture(const Image &, Texture::Options) -> Texture default 2 { }
+haylen::graphics::Device::createTexture(const TextureData &, Texture::Options) -> Texture
+haylen::graphics::Device::createTexture(const TextureData &, Texture::Options) -> Texture default 2 { }
+haylen::graphics::Device::createTexture(const TextureData &, math::Color, Texture::Options) -> Texture
+haylen::graphics::Device::createTexture(const TextureData &, math::Color, Texture::Options) -> Texture default 3 { }
+haylen::graphics::Device::createTexture(const TextureImage &, Texture::Options) -> Texture
+haylen::graphics::Device::createTexture(const TextureImage &, Texture::Options) -> Texture default 2 { }
+haylen::graphics::Device::createTexture(int, int, math::Color, Texture::Options) -> Texture
+haylen::graphics::Device::createTexture(int, int, math::Color, Texture::Options) -> Texture default 4 { }
+haylen::graphics::Device::createView(const Texture &, const TextureView &) -> Texture
+haylen::graphics::Device::describeRestored() -> GraphicsRestored const
+haylen::graphics::Device::displayTexture(FrameComposer &, const Texture &, const TextureDisplay &, const RenderTarget &) -> void
+haylen::graphics::Device::drawCompressions() -> void
+haylen::graphics::Device::drawImageClears(FrameComposer &) -> void
+haylen::graphics::Device::drawTextureReads() -> void
+haylen::graphics::Device::endNativeScope(std::span<const gpu::Device::NativeUse>) -> void
+haylen::graphics::Device::finishPipelines() -> void
+haylen::graphics::Device::finishUploads() -> void
+haylen::graphics::Device::follow(Follower, const core::Lifetime &) -> void
+haylen::graphics::Device::follow(const std::shared_ptr<Content> &) -> void
+haylen::graphics::Device::followPipelines(double) -> void
+haylen::graphics::Device::followShaderCode(double) -> void
+haylen::graphics::Device::followSpareMemory(double) -> void
+haylen::graphics::Device::gatherReads() -> void
+haylen::graphics::Device::gatherUploads(std::vector<gpu::Device::ImageWrite> &) -> std::size_t
+haylen::graphics::Device::generateMipmaps(const RenderTarget &) -> void
+haylen::graphics::Device::getAdapterName() -> std::string const
+haylen::graphics::Device::getAnisotropy(const Texture &) -> int const
+haylen::graphics::Device::getApiName() -> std::string_view const
+haylen::graphics::Device::getCaptureSupport() -> gpu::Device::CaptureSupport const
+haylen::graphics::Device::getCompressionSupport(const Texture &, const TextureCompression &) -> TextureCompression::Support const
+haylen::graphics::Device::getCompressionSupport(const Texture &, const TextureCompression &) -> TextureCompression::Support const default 2 { }
+haylen::graphics::Device::getDefaultFilter() -> Texture::Filter const
+haylen::graphics::Device::getFrameFormats(const gpu::Device::Capabilities &) -> std::uint8_t static
+haylen::graphics::Device::getFrameRefusal(gpu::Api, gpu::FrameFormat) -> std::string static
+haylen::graphics::Device::getFrameRefusal(gpu::Api, gpu::FrameKind) -> std::string static
+haylen::graphics::Device::getGpu() -> gpu::Device &
+haylen::graphics::Device::getGpuFrameTime() -> std::optional<gpu::Device::GpuFrameTime> const
+haylen::graphics::Device::getInputAge() -> std::optional<double> const
+haylen::graphics::Device::getLastWrite(const Texture &) -> std::uint64_t const
+haylen::graphics::Device::getMaxTextureSize() -> int const
+haylen::graphics::Device::getOffscreenFormat() -> gpu::Device::PixelFormat const
+haylen::graphics::Device::getPassTimes() -> std::span<const gpu::Device::PassTime> const
+haylen::graphics::Device::getPendingCompressionCount() -> std::size_t const
+haylen::graphics::Device::getPendingReadCount() -> std::size_t const
+haylen::graphics::Device::getPipelineQueue() -> core::SerialQueue &
+haylen::graphics::Device::getPreparations() -> core::SerialQueue &
+haylen::graphics::Device::getRegionBytes(const Texture &, Region) -> std::size_t static
+haylen::graphics::Device::getSampler(const Texture::Options &) -> gpu::Device::Sampler
+haylen::graphics::Device::getSpareBytes() -> std::size_t const
+haylen::graphics::Device::getStreaming() -> StreamingStats const
+haylen::graphics::Device::getStreamingLimit() -> std::size_t const
+haylen::graphics::Device::getWhiteTexture() -> const Texture & const
+haylen::graphics::Device::getWhiteTexture(gpu::Device::TextureType) -> const Texture &
+haylen::graphics::Device::holdPages(std::size_t) -> void
+haylen::graphics::Device::importRenderTarget(const RenderTarget::External &) -> RenderTarget
+haylen::graphics::Device::isCapturing() -> bool const
+haylen::graphics::Device::isRestoringLevels() -> bool const
+haylen::graphics::Device::isStreaming() -> bool const
+haylen::graphics::Device::kCodeKeepDelay field const double
+haylen::graphics::Device::kCodeKeepDelay field const double default 2.0
+haylen::graphics::Device::kEveryLevel field const float
+haylen::graphics::Device::kEveryLevel field const float default std :: numeric_limits < float > :: infinity ( )
+haylen::graphics::Device::kLongestTrimDelay field const double
+haylen::graphics::Device::kLongestTrimDelay field const double default 64.0
+haylen::graphics::Device::kPipelineRound field const double
+haylen::graphics::Device::kPipelineRound field const double default 60.0
+haylen::graphics::Device::kPipelineWriteDelay field const double
+haylen::graphics::Device::kPipelineWriteDelay field const double default 3.0
+haylen::graphics::Device::kPipelineWriteLimit field const double
+haylen::graphics::Device::kPipelineWriteLimit field const double default 30.0
+haylen::graphics::Device::kStreamingBudget field const std::size_t
+haylen::graphics::Device::kStreamingBudget field const std::size_t default std :: size_t { 256 } * 1024 * 1024
+haylen::graphics::Device::kTrimDelay field const double
+haylen::graphics::Device::kTrimDelay field const double default 2.0
+haylen::graphics::Device::keepPipelines() -> void
+haylen::graphics::Device::leaveOut(std::string_view) -> void
+haylen::graphics::Device::leavesOut(std::string_view) -> bool const
+haylen::graphics::Device::makeBuffer(const gpu::Device::BufferDesc &, bool) -> GpuObject<gpu::Device::Buffer>
+haylen::graphics::Device::makeBuffer(const gpu::Device::BufferDesc &, bool) -> GpuObject<gpu::Device::Buffer> default 2 true
+haylen::graphics::Device::makeComputePipeline(const gpu::Device::ComputePipelineDesc &) -> GpuObject<gpu::Device::Pipeline>
+haylen::graphics::Device::makeImage(const gpu::Device::ImageDesc &, bool) -> GpuObject<gpu::Device::Image>
+haylen::graphics::Device::makeImage(const gpu::Device::ImageDesc &, bool) -> GpuObject<gpu::Device::Image> default 2 true
+haylen::graphics::Device::makePipeline(const gpu::Device::PipelineDesc &) -> GpuObject<gpu::Device::Pipeline>
+haylen::graphics::Device::makeQuerySet(const gpu::Device::QuerySetDesc &) -> GpuObject<gpu::Device::QuerySet>
+haylen::graphics::Device::makeSampler(const gpu::Device::SamplerDesc &) -> GpuObject<gpu::Device::Sampler>
+haylen::graphics::Device::makeView(const gpu::Device::ViewDesc &) -> GpuObject<gpu::Device::Image>
+haylen::graphics::Device::noteWritten(const Texture &) -> void
+haylen::graphics::Device::noteWritten(const gpu::Device::PassDesc &) -> void
+haylen::graphics::Device::operator=(const Device &) -> Device &
+haylen::graphics::Device::own(Handle) -> GpuObject<Handle> const
+haylen::graphics::Device::processCapture() -> void
+haylen::graphics::Device::processPreparations() -> void
+haylen::graphics::Device::processReads(core::JobSystem &) -> void
+haylen::graphics::Device::readBuffer(const Buffer &, std::size_t, std::size_t, BufferReadCallback, core::Lifetime) -> void
+haylen::graphics::Device::readBuffer(const Buffer &, std::size_t, std::size_t, BufferReadCallback, core::Lifetime) -> void default 5 { }
+haylen::graphics::Device::readPools(std::vector<Pool> &) -> void const
+haylen::graphics::Device::readTarget(const RenderTarget &, ReadCallback, core::Lifetime) -> void
+haylen::graphics::Device::readTarget(const RenderTarget &, ReadCallback, core::Lifetime) -> void default 3 { }
+haylen::graphics::Device::readTargetLight(const RenderTarget &, LightReadCallback, core::Lifetime) -> void
+haylen::graphics::Device::readTargetLight(const RenderTarget &, LightReadCallback, core::Lifetime) -> void default 3 { }
+haylen::graphics::Device::readTexture(const Texture &, TextureLayer, ReadCallback, core::Lifetime) -> void
+haylen::graphics::Device::readTexture(const Texture &, TextureLayer, ReadCallback, core::Lifetime) -> void default 4 { }
+haylen::graphics::Device::readTextureLight(const Texture &, TextureLayer, LightReadCallback, core::Lifetime) -> void
+haylen::graphics::Device::readTextureLight(const Texture &, TextureLayer, LightReadCallback, core::Lifetime) -> void default 4 { }
+haylen::graphics::Device::readTextures(std::vector<Texture> &) -> void const
+haylen::graphics::Device::refill() -> std::vector<std::exception_ptr>
+haylen::graphics::Device::releaseGpu(std::unique_ptr<gpu::Device>) -> std::vector<std::exception_ptr>
+haylen::graphics::Device::releaseIdlePipelines() -> void
+haylen::graphics::Device::releaseLevels(bool) -> void
+haylen::graphics::Device::releaseObjects(gpu::Device &) -> std::vector<std::exception_ptr>
+haylen::graphics::Device::releasePages(std::size_t) -> void
+haylen::graphics::Device::replaceTexture(const Texture &, const Image &) -> void
+haylen::graphics::Device::replaceTexture(const Texture &, const TextureImage &) -> void
+haylen::graphics::Device::replaceTexture(const Texture &, gpu::Device::ExternalFrame &&) -> void
+haylen::graphics::Device::requestLevels(const Texture &, float) -> void
+haylen::graphics::Device::requestLevels(const Texture &, float) -> void default 2 kEveryLevel
+haylen::graphics::Device::restore(std::unique_ptr<gpu::Device>) -> void
+haylen::graphics::Device::restoreBuffer(const Buffer &, const Buffer &) -> void static
+haylen::graphics::Device::restoreObjects() -> void
+haylen::graphics::Device::restoreTexture(const Texture &, const Texture &) -> void
+haylen::graphics::Device::retain(const Texture &) -> void
+haylen::graphics::Device::setDefaultFilter(Texture::Filter) -> void
+haylen::graphics::Device::setPassTiming(bool) -> void
+haylen::graphics::Device::setStreamingBudget(std::size_t) -> void
+haylen::graphics::Device::setTextureLabel(const Texture &, std::string_view) -> void
+haylen::graphics::Device::setTexturePath(const Texture &, std::string_view) -> void
+haylen::graphics::Device::settleFilter(Texture::Options, gpu::Device::PixelFormat) -> Texture::Options const
+haylen::graphics::Device::settleFilter(Texture::Options, gpu::Device::PixelFormat) -> Texture::Options const default 2 gpu :: Device :: PixelFormat :: Rgba8
+haylen::graphics::Device::streamLevels(bool) -> void
+haylen::graphics::Device::trim() -> void
+haylen::graphics::Device::updateTexture(const Texture &, int, std::span<const std::uint8_t>, Region) -> void
+haylen::graphics::Device::updateTexture(const Texture &, std::span<const std::uint8_t>) -> void
+haylen::graphics::Device::updateTexture(const Texture &, std::span<const std::uint8_t>, Region) -> void
+haylen::graphics::Device::updateTextureRegion(const Texture &, int, std::span<const std::uint8_t>, Region, std::size_t) -> void
+haylen::graphics::Device::updateTextureRegion(const Texture &, int, std::span<const std::uint8_t>, Region, std::size_t) -> void default 5 0
+haylen::graphics::Device::validateDisplay(const Texture &, const TextureDisplay &) -> void static
+haylen::graphics::Device::writeBuffer(const Buffer &, std::size_t, std::span<const std::byte>) -> void
+haylen::graphics::DeviceCalls class
+haylen::graphics::DeviceCalls::run(Body &&) -> auto static
+haylen::graphics::DeviceCalls::toInt(std::uint32_t) -> int static
+haylen::graphics::ExternalTexture class
+haylen::graphics::ExternalTexture::BufferFrame class
+haylen::graphics::ExternalTexture::BufferFrame::frame field gpu::Device::ExternalFrame
+haylen::graphics::ExternalTexture::BufferFrame::frame field gpu::Device::ExternalFrame default { }
+haylen::graphics::ExternalTexture::BufferFrame::timestamp field double
+haylen::graphics::ExternalTexture::BufferFrame::timestamp field double default 0.0
+haylen::graphics::ExternalTexture::ExternalTexture(Texture) -> void
+haylen::graphics::ExternalTexture::ExternalTexture(const ExternalTexture &) -> void
+haylen::graphics::ExternalTexture::ExternalTexture(int, int) -> void
+haylen::graphics::ExternalTexture::Frame class
+haylen::graphics::ExternalTexture::Frame::height field int
+haylen::graphics::ExternalTexture::Frame::height field int default 0
+haylen::graphics::ExternalTexture::Frame::pixels field std::vector<std::uint8_t>
+haylen::graphics::ExternalTexture::Frame::timestamp field double
+haylen::graphics::ExternalTexture::Frame::timestamp field double default 0.0
+haylen::graphics::ExternalTexture::Frame::width field int
+haylen::graphics::ExternalTexture::Frame::width field int default 0
+haylen::graphics::ExternalTexture::detach() -> void
+haylen::graphics::ExternalTexture::frameReceived field core::Signal<double>
+haylen::graphics::ExternalTexture::getCopiedFrameCount() -> std::uint64_t const
+haylen::graphics::ExternalTexture::getFrameCount() -> std::uint64_t const
+haylen::graphics::ExternalTexture::getHeight() -> int const
+haylen::graphics::ExternalTexture::getTexture(Device &) -> const Texture &
+haylen::graphics::ExternalTexture::getTimestamp() -> double const
+haylen::graphics::ExternalTexture::getWidth() -> int const
+haylen::graphics::ExternalTexture::hasNewFrame() -> bool
+haylen::graphics::ExternalTexture::importsFrames(gpu::FrameKind, gpu::FrameFormat) -> bool const
+haylen::graphics::ExternalTexture::operator=(const ExternalTexture &) -> ExternalTexture &
+haylen::graphics::ExternalTexture::push(BufferFrame &&) -> void
+haylen::graphics::ExternalTexture::push(Frame &) -> void
+haylen::graphics::ExternalTexture::refill(Device &) -> void
+haylen::graphics::ExternalTexture::update(Device &) -> bool
+haylen::graphics::ExternalTextures class
+haylen::graphics::ExternalTextures::ExternalTextures() -> void
+haylen::graphics::ExternalTextures::ExternalTextures(const ExternalTextures &) -> void
+haylen::graphics::ExternalTextures::add(std::shared_ptr<ExternalTexture>, core::Lifetime) -> core::Connection
+haylen::graphics::ExternalTextures::clear() -> void
+haylen::graphics::ExternalTextures::hasNewFrame() -> bool const
+haylen::graphics::ExternalTextures::kService field const std::string_view
+haylen::graphics::ExternalTextures::kService field const std::string_view default "haylen.graphics.ExternalTextures"
+haylen::graphics::ExternalTextures::operator=(const ExternalTextures &) -> ExternalTextures &
+haylen::graphics::ExternalTextures::refill(Device &) -> void
+haylen::graphics::ExternalTextures::size() -> std::size_t const
+haylen::graphics::ExternalTextures::update(Device &) -> void
+haylen::graphics::FrameComposer class
+haylen::graphics::FrameComposer class extends debug::StatsSource
+haylen::graphics::FrameComposer::FrameComposer(Device &, core::JobSystem &, bool) -> void
+haylen::graphics::FrameComposer::FrameComposer(Device &, core::JobSystem &, bool) -> void default 3 false
+haylen::graphics::FrameComposer::FrameComposer(const FrameComposer &) -> void
+haylen::graphics::FrameComposer::ImagePass class
+haylen::graphics::FrameComposer::ImagePass::Block class
+haylen::graphics::FrameComposer::ImagePass::Block::bytes field std::span<const std::byte>
+haylen::graphics::FrameComposer::ImagePass::Block::slot field int
+haylen::graphics::FrameComposer::ImagePass::Block::slot field int default 0
+haylen::graphics::FrameComposer::ImagePass::bindings field gpu::Device::Bindings
+haylen::graphics::FrameComposer::ImagePass::bindings field gpu::Device::Bindings default { }
+haylen::graphics::FrameComposer::ImagePass::height field int
+haylen::graphics::FrameComposer::ImagePass::height field int default 0
+haylen::graphics::FrameComposer::ImagePass::image field gpu::Device::Image
+haylen::graphics::FrameComposer::ImagePass::image field gpu::Device::Image default { }
+haylen::graphics::FrameComposer::ImagePass::label field std::string_view
+haylen::graphics::FrameComposer::ImagePass::label field std::string_view default { }
+haylen::graphics::FrameComposer::ImagePass::owner field std::shared_ptr<const void>
+haylen::graphics::FrameComposer::ImagePass::owner field std::shared_ptr<const void> default { }
+haylen::graphics::FrameComposer::ImagePass::pipeline field gpu::Device::Pipeline
+haylen::graphics::FrameComposer::ImagePass::pipeline field gpu::Device::Pipeline default { }
+haylen::graphics::FrameComposer::ImagePass::width field int
+haylen::graphics::FrameComposer::ImagePass::width field int default 0
+haylen::graphics::FrameComposer::OutputImage class
+haylen::graphics::FrameComposer::OutputImage::image field gpu::Device::Image
+haylen::graphics::FrameComposer::OutputImage::image field gpu::Device::Image default { }
+haylen::graphics::FrameComposer::OutputImage::size field math::Vec2
+haylen::graphics::FrameComposer::OutputImage::surface field int
+haylen::graphics::FrameComposer::OutputImage::surface field int default 0
+haylen::graphics::FrameComposer::PassInfo class
+haylen::graphics::FrameComposer::PassInfo::Attachment class
+haylen::graphics::FrameComposer::PassInfo::Attachment::load field gpu::Device::Load
+haylen::graphics::FrameComposer::PassInfo::Attachment::load field gpu::Device::Load default gpu :: Device :: Load :: Clear
+haylen::graphics::FrameComposer::PassInfo::Attachment::resolves field bool
+haylen::graphics::FrameComposer::PassInfo::Attachment::resolves field bool default false
+haylen::graphics::FrameComposer::PassInfo::Attachment::store field gpu::Device::Store
+haylen::graphics::FrameComposer::PassInfo::Attachment::store field gpu::Device::Store default gpu :: Device :: Store :: Store
+haylen::graphics::FrameComposer::PassInfo::colorCount field std::size_t
+haylen::graphics::FrameComposer::PassInfo::colorCount field std::size_t default 0
+haylen::graphics::FrameComposer::PassInfo::colors field std::array<Attachment, gpu::Device::kMaxColorTargets>
+haylen::graphics::FrameComposer::PassInfo::colors field std::array<Attachment, gpu::Device::kMaxColorTargets> default { }
+haylen::graphics::FrameComposer::PassInfo::compute field bool
+haylen::graphics::FrameComposer::PassInfo::compute field bool default false
+haylen::graphics::FrameComposer::PassInfo::depth field std::optional<Attachment>
+haylen::graphics::FrameComposer::PassInfo::group field std::string
+haylen::graphics::FrameComposer::PassInfo::label field std::string
+haylen::graphics::FrameComposer::PassInfo::surface field std::optional<int>
+haylen::graphics::FrameComposer::PassInfo::views field int
+haylen::graphics::FrameComposer::PassInfo::views field int default 1
+haylen::graphics::FrameComposer::Stats class
+haylen::graphics::FrameComposer::Stats::drawCalls field std::size_t
+haylen::graphics::FrameComposer::Stats::drawCalls field std::size_t default 0
+haylen::graphics::FrameComposer::Stats::passes field std::size_t
+haylen::graphics::FrameComposer::Stats::passes field std::size_t default 0
+haylen::graphics::FrameComposer::Stats::uploadedBytes field std::size_t
+haylen::graphics::FrameComposer::Stats::uploadedBytes field std::size_t default 0
+haylen::graphics::FrameComposer::addEntry(FrameSource &, std::size_t, std::optional<int>) -> std::size_t
+haylen::graphics::FrameComposer::addImagePass(ImagePass, std::span<const ImagePass::Block>, std::span<const Texture>) -> void
+haylen::graphics::FrameComposer::addImageWrite(const gpu::Device::ImageWrite &) -> void
+haylen::graphics::FrameComposer::addMipmaps(const RenderTarget &, RenderGraph::Resource) -> void
+haylen::graphics::FrameComposer::addSource(FrameSource &) -> void
+haylen::graphics::FrameComposer::advanceSimulations() -> bool
+haylen::graphics::FrameComposer::beginBundle(const gpu::Device::BundleDesc &) -> void
+haylen::graphics::FrameComposer::beginCapture(const RenderTarget &, math::Color, bool) -> void
+haylen::graphics::FrameComposer::beginCapture(const RenderTarget &, math::Color, bool) -> void default 2 math :: Color :: transparent ( )
+haylen::graphics::FrameComposer::beginCapture(const RenderTarget &, math::Color, bool) -> void default 3 false
+haylen::graphics::FrameComposer::beginComputePass(std::string_view) -> void
+haylen::graphics::FrameComposer::beginFrame(const Viewport &, math::Color) -> void
+haylen::graphics::FrameComposer::beginOcclusionQuery(int) -> void
+haylen::graphics::FrameComposer::beginPass(const gpu::Device::PassDesc &) -> void
+haylen::graphics::FrameComposer::cancelScreenReads() -> void
+haylen::graphics::FrameComposer::cutWindow() -> void
+haylen::graphics::FrameComposer::dispatch(const ComputeProgram &, const ComputeProgram::Dispatch &) -> void
+haylen::graphics::FrameComposer::dropDraws() -> void
+haylen::graphics::FrameComposer::dropFrame() -> void
+haylen::graphics::FrameComposer::dropImageWrites(gpu::Device::Image) -> void
+haylen::graphics::FrameComposer::dropWork() -> void
+haylen::graphics::FrameComposer::endBundle() -> gpu::Device::Bundle
+haylen::graphics::FrameComposer::endCapture() -> void
+haylen::graphics::FrameComposer::endComputePass() -> void
+haylen::graphics::FrameComposer::endFrame(bool) -> void
+haylen::graphics::FrameComposer::endOcclusionQuery() -> void
+haylen::graphics::FrameComposer::endPass() -> void
+haylen::graphics::FrameComposer::followSimulation(const TextureSimulation &) -> void
+haylen::graphics::FrameComposer::getAlgorithms() -> GpuAlgorithms &
+haylen::graphics::FrameComposer::getCaptureTarget(std::size_t) -> const RenderTarget & const
+haylen::graphics::FrameComposer::getClearColor() -> math::Color const
+haylen::graphics::FrameComposer::getCurrentDestination() -> std::size_t const
+haylen::graphics::FrameComposer::getDebugGroupDepth() -> std::size_t const
+haylen::graphics::FrameComposer::getDevice() -> Device & const
+haylen::graphics::FrameComposer::getPasses() -> std::span<const PassInfo> const
+haylen::graphics::FrameComposer::getPipelineWaits() -> PipelineWaits &
+haylen::graphics::FrameComposer::getPresenter() -> PresenterClient const
+haylen::graphics::FrameComposer::getPresenterObject() -> HaylenObject
+haylen::graphics::FrameComposer::getRenderGraph() -> RenderGraph &
+haylen::graphics::FrameComposer::getRenderGraph() -> const RenderGraph & const
+haylen::graphics::FrameComposer::getScreenCanvas() -> ScreenCanvas & const
+haylen::graphics::FrameComposer::getStats() -> const Stats & const
+haylen::graphics::FrameComposer::getSubmission() -> std::uint64_t const
+haylen::graphics::FrameComposer::getViewport() -> const Viewport & const
+haylen::graphics::FrameComposer::hasCommittedFrame() -> bool const
+haylen::graphics::FrameComposer::hasWrittenImages() -> bool const
+haylen::graphics::FrameComposer::holdWork(bool) -> void
+haylen::graphics::FrameComposer::isCapturing() -> bool const
+haylen::graphics::FrameComposer::isComputePassOpen() -> bool const
+haylen::graphics::FrameComposer::isFollowingSimulations() -> bool const
+haylen::graphics::FrameComposer::isHoldingWork() -> bool const
+haylen::graphics::FrameComposer::isKeepingImage() -> bool const
+haylen::graphics::FrameComposer::isPassOpen() -> bool const
+haylen::graphics::FrameComposer::isReadingScreen() -> bool const
+haylen::graphics::FrameComposer::isUnseen() -> bool const
+haylen::graphics::FrameComposer::isWaiting() -> bool const
+haylen::graphics::FrameComposer::joinFrames(FrameComposer &, std::function<void ()>) -> void
+haylen::graphics::FrameComposer::makeUnseenFailure() -> core::Failure static
+haylen::graphics::FrameComposer::operator=(const FrameComposer &) -> FrameComposer &
+haylen::graphics::FrameComposer::outputDrawn field core::Signal<const OutputImage &>
+haylen::graphics::FrameComposer::popDebugGroup() -> void
+haylen::graphics::FrameComposer::present(const RenderTarget &, int, math::Vec2, math::Color, bool) -> void
+haylen::graphics::FrameComposer::presentFrame(const PresenterClient::Frame &) -> void
+haylen::graphics::FrameComposer::presentImage(std::uint64_t, int) -> void
+haylen::graphics::FrameComposer::processReads() -> void
+haylen::graphics::FrameComposer::pushDebugGroup(std::string_view) -> void
+haylen::graphics::FrameComposer::queueImageWrite(const gpu::Device::ImageWrite &) -> void
+haylen::graphics::FrameComposer::reachesScreen() -> bool const
+haylen::graphics::FrameComposer::readScreen(Device::ReadCallback, core::Lifetime) -> void
+haylen::graphics::FrameComposer::readScreen(Device::ReadCallback, core::Lifetime) -> void default 2 { }
+haylen::graphics::FrameComposer::removeSource(FrameSource &) -> void
+haylen::graphics::FrameComposer::renderFrame() -> void
+haylen::graphics::FrameComposer::reportStats(debug::Counters &) -> void const
+haylen::graphics::FrameComposer::setFrameNumber(std::uint64_t) -> void
+haylen::graphics::FrameComposer::setPresenter(PresenterClient) -> void
+haylen::graphics::FrameComposer::setScreenCanvas(ScreenCanvas *) -> void
+haylen::graphics::FrameComposer::setWindowShown(bool) -> void
+haylen::graphics::FrameComposer::submitWork() -> void
+haylen::graphics::FramePass class
+haylen::graphics::FramePass::Kind enum
+haylen::graphics::FramePass::Kind::Image value
+haylen::graphics::FramePass::Kind::Swapchain value
+haylen::graphics::FramePass::bounds field math::Rect2D
+haylen::graphics::FramePass::bounds field math::Rect2D default { }
+haylen::graphics::FramePass::color field gpu::Device::PixelFormat
+haylen::graphics::FramePass::color field gpu::Device::PixelFormat default gpu :: Device :: PixelFormat :: Rgba8
+haylen::graphics::FramePass::destination field std::size_t
+haylen::graphics::FramePass::destination field std::size_t default 0
+haylen::graphics::FramePass::kind field Kind
+haylen::graphics::FramePass::kind field Kind default Kind :: Swapchain
+haylen::graphics::FramePass::samples field int
+haylen::graphics::FramePass::samples field int default 1
+haylen::graphics::FramePass::transparent field bool
+haylen::graphics::FramePass::transparent field bool default false
+haylen::graphics::FrameSource class
+haylen::graphics::FrameSource class extends debug::StatsSource
+haylen::graphics::FrameSource::addCompositePasses(FrameComposer &, std::size_t, FrameTarget &) -> void
+haylen::graphics::FrameSource::addCompositePasses(FrameComposer &, std::size_t, FrameTarget &) -> void required
+haylen::graphics::FrameSource::addOffscreenPasses(FrameComposer &, std::size_t) -> void
+haylen::graphics::FrameSource::addOffscreenPasses(FrameComposer &, std::size_t) -> void required
+haylen::graphics::FrameSource::beginFrame(FrameComposer &) -> void
+haylen::graphics::FrameSource::beginFrame(FrameComposer &) -> void required
+haylen::graphics::FrameSource::closeEntry() -> void
+haylen::graphics::FrameSource::closeEntry() -> void required
+haylen::graphics::FrameSource::endFrame() -> void
+haylen::graphics::FrameSource::endFrame() -> void required
+haylen::graphics::FrameSource::prepare(FrameComposer &) -> void
+haylen::graphics::FrameSource::prepare(FrameComposer &) -> void required
+haylen::graphics::FrameSource::readsScreen() -> bool const
+haylen::graphics::FrameSource::readsScreen() -> bool const required
+haylen::graphics::FrameSource::upload(FrameComposer &) -> void
+haylen::graphics::FrameSource::upload(FrameComposer &) -> void required
+haylen::graphics::FrameTarget class
+haylen::graphics::FrameTarget::FrameTarget(RenderGraph &, RenderGraph::Resource, const FramePass &) -> void
+haylen::graphics::FrameTarget::addPass(std::string_view, RenderGraph::Execute) -> RenderGraph::Pass
+haylen::graphics::FrameTarget::getImage() -> RenderGraph::Resource const
+haylen::graphics::FrameTarget::getPass() -> const FramePass & const
+haylen::graphics::FrameTarget::setImage(RenderGraph::Resource) -> void
+haylen::graphics::Gizmo class
+haylen::graphics::Gizmo::Axes class
+haylen::graphics::Gizmo::Axes::x field bool
+haylen::graphics::Gizmo::Axes::x field bool default true
+haylen::graphics::Gizmo::Axes::y field bool
+haylen::graphics::Gizmo::Axes::y field bool default true
+haylen::graphics::Gizmo::Axes::z field bool
+haylen::graphics::Gizmo::Axes::z field bool default true
+haylen::graphics::Gizmo::Gizmo(const Gizmo &) -> void
+haylen::graphics::Gizmo::Gizmo(const Options &) -> void
+haylen::graphics::Gizmo::Input class
+haylen::graphics::Gizmo::Input::down field bool
+haylen::graphics::Gizmo::Input::down field bool default false
+haylen::graphics::Gizmo::Input::mode field std::optional<GizmoMode>
+haylen::graphics::Gizmo::Input::mode field std::optional<GizmoMode> default { }
+haylen::graphics::Gizmo::Input::nextHandle field bool
+haylen::graphics::Gizmo::Input::nextHandle field bool default false
+haylen::graphics::Gizmo::Input::nextMode field bool
+haylen::graphics::Gizmo::Input::nextMode field bool default false
+haylen::graphics::Gizmo::Input::pointer field std::optional<math::Vec2>
+haylen::graphics::Gizmo::Input::pointer field std::optional<math::Vec2> default { }
+haylen::graphics::Gizmo::Input::ray field std::optional<math::Ray3D>
+haylen::graphics::Gizmo::Input::ray field std::optional<math::Ray3D> default { }
+haylen::graphics::Gizmo::Input::reported field bool
+haylen::graphics::Gizmo::Input::reported field bool default true
+haylen::graphics::Gizmo::Input::snap field bool
+haylen::graphics::Gizmo::Input::snap field bool default false
+haylen::graphics::Gizmo::Input::start field std::optional<math::Vec2>
+haylen::graphics::Gizmo::Input::start field std::optional<math::Vec2> default { }
+haylen::graphics::Gizmo::Input::steer field math::Vec2
+haylen::graphics::Gizmo::Input::steer field math::Vec2 default { }
+haylen::graphics::Gizmo::Input::toggleSpace field bool
+haylen::graphics::Gizmo::Input::toggleSpace field bool default false
+haylen::graphics::Gizmo::Input::touch field bool
+haylen::graphics::Gizmo::Input::touch field bool default false
+haylen::graphics::Gizmo::Modes class
+haylen::graphics::Gizmo::Modes::move field bool
+haylen::graphics::Gizmo::Modes::move field bool default true
+haylen::graphics::Gizmo::Modes::rotate field bool
+haylen::graphics::Gizmo::Modes::rotate field bool default true
+haylen::graphics::Gizmo::Modes::scale field bool
+haylen::graphics::Gizmo::Modes::scale field bool default true
+haylen::graphics::Gizmo::Options class
+haylen::graphics::Gizmo::Options::check() -> void const
+haylen::graphics::Gizmo::Options::hitRadius field float
+haylen::graphics::Gizmo::Options::hitRadius field float default 8.0F
+haylen::graphics::Gizmo::Options::mode field GizmoMode
+haylen::graphics::Gizmo::Options::mode field GizmoMode default GizmoMode :: Move
+haylen::graphics::Gizmo::Options::modes field Modes
+haylen::graphics::Gizmo::Options::modes field Modes default { }
+haylen::graphics::Gizmo::Options::moveAxes field Axes
+haylen::graphics::Gizmo::Options::moveAxes field Axes default { }
+haylen::graphics::Gizmo::Options::rotateAxes field Axes
+haylen::graphics::Gizmo::Options::rotateAxes field Axes default { }
+haylen::graphics::Gizmo::Options::scaleAxes field Axes
+haylen::graphics::Gizmo::Options::scaleAxes field Axes default { }
+haylen::graphics::Gizmo::Options::size field float
+haylen::graphics::Gizmo::Options::size field float default 100.0F
+haylen::graphics::Gizmo::Options::snap field Snap
+haylen::graphics::Gizmo::Options::snap field Snap default { }
+haylen::graphics::Gizmo::Options::snapping field bool
+haylen::graphics::Gizmo::Options::snapping field bool default false
+haylen::graphics::Gizmo::Options::space field Space
+haylen::graphics::Gizmo::Options::space field Space default Space :: World
+haylen::graphics::Gizmo::Options::steerSpeed field float
+haylen::graphics::Gizmo::Options::steerSpeed field float default 300.0F
+haylen::graphics::Gizmo::Options::touchHitRadius field float
+haylen::graphics::Gizmo::Options::touchHitRadius field float default 24.0F
+haylen::graphics::Gizmo::Options::uniformScale field bool
+haylen::graphics::Gizmo::Options::uniformScale field bool default true
+haylen::graphics::Gizmo::Options::viewMove field bool
+haylen::graphics::Gizmo::Options::viewMove field bool default true
+haylen::graphics::Gizmo::Options::viewRotate field bool
+haylen::graphics::Gizmo::Options::viewRotate field bool default true
+haylen::graphics::Gizmo::ReadOptions class
+haylen::graphics::Gizmo::ReadOptions::gamepad field std::size_t
+haylen::graphics::Gizmo::ReadOptions::gamepad field std::size_t default 0
+haylen::graphics::Gizmo::Snap class
+haylen::graphics::Gizmo::Snap::move field float
+haylen::graphics::Gizmo::Snap::move field float default 0.0F
+haylen::graphics::Gizmo::Snap::rotate field float
+haylen::graphics::Gizmo::Snap::rotate field float default 0.0F
+haylen::graphics::Gizmo::Snap::scale field float
+haylen::graphics::Gizmo::Snap::scale field float default 0.0F
+haylen::graphics::Gizmo::Space enum
+haylen::graphics::Gizmo::Space::Local value
+haylen::graphics::Gizmo::Space::World value
+haylen::graphics::Gizmo::addHandle(std::shared_ptr<GizmoHandle>) -> void
+haylen::graphics::Gizmo::drag(const GizmoView &, const math::Ray3D &) -> bool
+haylen::graphics::Gizmo::drag(const GizmoView &, math::Vec2, bool) -> bool
+haylen::graphics::Gizmo::drag(const GizmoView &, math::Vec2, bool) -> bool default 3 true
+haylen::graphics::Gizmo::focusNext(const GizmoView &, int) -> void
+haylen::graphics::Gizmo::getContext(const GizmoView &) -> GizmoHandle::Context const
+haylen::graphics::Gizmo::getFocus() -> GizmoHandle * const
+haylen::graphics::Gizmo::getHandles() -> std::span<const std::shared_ptr<GizmoHandle>> const
+haylen::graphics::Gizmo::getHeld() -> GizmoHandle * const
+haylen::graphics::Gizmo::getHovered() -> GizmoHandle * const
+haylen::graphics::Gizmo::getMode() -> GizmoMode const
+haylen::graphics::Gizmo::getOptions() -> const Options & const
+haylen::graphics::Gizmo::getPieces() -> std::span<const GizmoPiece> const
+haylen::graphics::Gizmo::getSpace() -> Space const
+haylen::graphics::Gizmo::getTransform() -> const math::Transform3D & const
+haylen::graphics::Gizmo::hit(const GizmoView &, const math::Ray3D &, bool) -> GizmoHandle * const
+haylen::graphics::Gizmo::hit(const GizmoView &, math::Vec2, bool) -> GizmoHandle * const
+haylen::graphics::Gizmo::hover(const GizmoView &, const std::optional<math::Ray3D> &, bool) -> void
+haylen::graphics::Gizmo::isDragging() -> bool const
+haylen::graphics::Gizmo::isSnapping() -> bool const
+haylen::graphics::Gizmo::isSteering() -> bool const
+haylen::graphics::Gizmo::layout(const GizmoView &) -> void
+haylen::graphics::Gizmo::nextMode() -> void
+haylen::graphics::Gizmo::operator=(const Gizmo &) -> Gizmo &
+haylen::graphics::Gizmo::press(const GizmoView &, const math::Ray3D &, bool) -> bool
+haylen::graphics::Gizmo::press(const GizmoView &, math::Vec2, bool) -> bool
+haylen::graphics::Gizmo::readInput(const input::Input &, const ReadOptions &) -> Input static
+haylen::graphics::Gizmo::release() -> void
+haylen::graphics::Gizmo::removeHandle(const GizmoHandle &) -> bool
+haylen::graphics::Gizmo::setMode(GizmoMode) -> void
+haylen::graphics::Gizmo::setOptions(const Options &) -> void
+haylen::graphics::Gizmo::setSpace(Space) -> void
+haylen::graphics::Gizmo::setTransform(const math::Transform3D &) -> void
+haylen::graphics::Gizmo::steer(const GizmoView &, math::Vec2) -> bool
+haylen::graphics::Gizmo::update(const GizmoView &, const Input &, float) -> bool
+haylen::graphics::GizmoDrag class
+haylen::graphics::GizmoDrag::Turn class
+haylen::graphics::GizmoDrag::Turn::begin(const GizmoView &, math::Vec3, math::Vec3, float, const math::Ray3D &, bool) -> void
+haylen::graphics::GizmoDrag::Turn::follow(const math::Ray3D &) -> float
+haylen::graphics::GizmoDrag::Turn::isAlongRing() -> bool const
+haylen::graphics::GizmoDrag::cast(const math::Ray3D &, math::Vec3, math::Vec3) -> std::optional<math::Vec3> static
+haylen::graphics::GizmoDrag::getAxisOpacity(const GizmoView &, math::Vec3, math::Vec3, float) -> float static
+haylen::graphics::GizmoDrag::getAxisPlane(math::Vec3, math::Vec3) -> std::optional<math::Vec3> static
+haylen::graphics::GizmoDrag::getAxisTravel(math::Vec3, math::Vec3, const math::Ray3D &, const math::Ray3D &) -> std::optional<float> static
+haylen::graphics::GizmoDrag::getClosestPoints(const math::Ray3D &, math::Vec3, math::Vec3) -> std::pair<math::Vec3, math::Vec3> static
+haylen::graphics::GizmoDrag::getPlaneOpacity(const GizmoView &, math::Vec3, math::Vec3, math::Vec3, float) -> float static
+haylen::graphics::GizmoDrag::getPlaneTravel(math::Vec3, math::Vec3, const math::Ray3D &, const math::Ray3D &) -> std::optional<math::Vec3> static
+haylen::graphics::GizmoDrag::getPointDistance(const GizmoView &, const math::Ray3D &, math::Vec3) -> std::optional<float> static
+haylen::graphics::GizmoDrag::getRingBasis(math::Vec3) -> std::pair<math::Vec3, math::Vec3> static
+haylen::graphics::GizmoDrag::getRingDistance(const GizmoView &, const math::Ray3D &, math::Vec3, math::Vec3, float) -> std::optional<float> static
+haylen::graphics::GizmoDrag::getRingGrabPoint(const GizmoView &, math::Vec3, math::Vec3, float) -> std::optional<math::Vec2> static
+haylen::graphics::GizmoDrag::getSegmentDistance(const GizmoView &, const math::Ray3D &, math::Vec3, math::Vec3) -> std::optional<float> static
+haylen::graphics::GizmoDrag::kEdgeFacing field const float
+haylen::graphics::GizmoDrag::kEdgeFacing field const float default 0.25F
+haylen::graphics::GizmoDrag::kFadeShare field const float
+haylen::graphics::GizmoDrag::kFadeShare field const float default 0.4F
+haylen::graphics::GizmoDrag::kHiddenShare field const float
+haylen::graphics::GizmoDrag::kHiddenShare field const float default 0.2F
+haylen::graphics::GizmoDrag::kRingSamples field const std::size_t
+haylen::graphics::GizmoDrag::kRingSamples field const std::size_t default 64
+haylen::graphics::GizmoDrag::kStillReach field const float
+haylen::graphics::GizmoDrag::kStillReach field const float default 4.0F
+haylen::graphics::GizmoDrag::snap(float, float) -> float static
+haylen::graphics::GizmoHandle class
+haylen::graphics::GizmoHandle::Context class
+haylen::graphics::GizmoHandle::Context::axes field math::Quat
+haylen::graphics::GizmoHandle::Context::axes field math::Quat default math :: Quat :: identity ( )
+haylen::graphics::GizmoHandle::Context::mode field GizmoMode
+haylen::graphics::GizmoHandle::Context::mode field GizmoMode default GizmoMode :: Move
+haylen::graphics::GizmoHandle::Context::moveStep field float
+haylen::graphics::GizmoHandle::Context::moveStep field float default 0.0F
+haylen::graphics::GizmoHandle::Context::origin field math::Vec3
+haylen::graphics::GizmoHandle::Context::origin field math::Vec3 default { }
+haylen::graphics::GizmoHandle::Context::rotateStep field float
+haylen::graphics::GizmoHandle::Context::rotateStep field float default 0.0F
+haylen::graphics::GizmoHandle::Context::rotation field math::Quat
+haylen::graphics::GizmoHandle::Context::rotation field math::Quat default math :: Quat :: identity ( )
+haylen::graphics::GizmoHandle::Context::scaleStep field float
+haylen::graphics::GizmoHandle::Context::scaleStep field float default 0.0F
+haylen::graphics::GizmoHandle::Context::size field float
+haylen::graphics::GizmoHandle::Context::size field float default 1.0F
+haylen::graphics::GizmoHandle::Context::unit field float
+haylen::graphics::GizmoHandle::Context::unit field float default 0.01F
+haylen::graphics::GizmoHandle::Context::view field const GizmoView *
+haylen::graphics::GizmoHandle::Context::view field const GizmoView * default nullptr
+haylen::graphics::GizmoHandle::GizmoHandle() -> void
+haylen::graphics::GizmoHandle::GizmoHandle(const GizmoHandle &) -> void
+haylen::graphics::GizmoHandle::State enum
+haylen::graphics::GizmoHandle::State::Dimmed value
+haylen::graphics::GizmoHandle::State::Held value
+haylen::graphics::GizmoHandle::State::Hovered value
+haylen::graphics::GizmoHandle::State::Idle value
+haylen::graphics::GizmoHandle::begin(const Context &, const math::Ray3D &, bool) -> void
+haylen::graphics::GizmoHandle::begin(const Context &, const math::Ray3D &, bool) -> void required
+haylen::graphics::GizmoHandle::drag(const Context &, const math::Ray3D &) -> bool
+haylen::graphics::GizmoHandle::drag(const Context &, const math::Ray3D &) -> bool required
+haylen::graphics::GizmoHandle::draw(const Context &, State, float, std::vector<GizmoPiece> &) -> void const
+haylen::graphics::GizmoHandle::draw(const Context &, State, float, std::vector<GizmoPiece> &) -> void const required
+haylen::graphics::GizmoHandle::end() -> void
+haylen::graphics::GizmoHandle::end() -> void required
+haylen::graphics::GizmoHandle::getDistance(const Context &, const math::Ray3D &) -> std::optional<float> const
+haylen::graphics::GizmoHandle::getDistance(const Context &, const math::Ray3D &) -> std::optional<float> const required
+haylen::graphics::GizmoHandle::getGrabPoint(const Context &) -> std::optional<math::Vec2> const
+haylen::graphics::GizmoHandle::getGrabPoint(const Context &) -> std::optional<math::Vec2> const required
+haylen::graphics::GizmoHandle::getName() -> std::string_view const
+haylen::graphics::GizmoHandle::getName() -> std::string_view const required
+haylen::graphics::GizmoHandle::getOpacity(const Context &) -> float const
+haylen::graphics::GizmoHandle::getOpacity(const Context &) -> float const required
+haylen::graphics::GizmoHandle::kAxisColors field const std::array<math::Color, 3>
+haylen::graphics::GizmoHandle::kDimmedOpacity field const float
+haylen::graphics::GizmoHandle::kDimmedOpacity field const float default 0.2F
+haylen::graphics::GizmoHandle::kHighlightColor field const math::Color
+haylen::graphics::GizmoHandle::kViewColor field const math::Color
+haylen::graphics::GizmoHandle::operator=(const GizmoHandle &) -> GizmoHandle &
+haylen::graphics::GizmoHandle::shade(math::Color, State, float) -> math::Color static
+haylen::graphics::GizmoMode enum
+haylen::graphics::GizmoMode::Move value
+haylen::graphics::GizmoMode::Rotate value
+haylen::graphics::GizmoMode::Scale value
+haylen::graphics::GizmoPiece class
+haylen::graphics::GizmoPiece::Shape enum
+haylen::graphics::GizmoPiece::Shape::Cone value
+haylen::graphics::GizmoPiece::Shape::Cube value
+haylen::graphics::GizmoPiece::Shape::Line value
+haylen::graphics::GizmoPiece::Shape::Quad value
+haylen::graphics::GizmoPiece::Shape::Ring value
+haylen::graphics::GizmoPiece::Shape::Sphere value
+haylen::graphics::GizmoPiece::color field math::Color
+haylen::graphics::GizmoPiece::color field math::Color default math :: Color :: white ( )
+haylen::graphics::GizmoPiece::shape field Shape
+haylen::graphics::GizmoPiece::shape field Shape default Shape :: Line
+haylen::graphics::GizmoPiece::transform field math::Mat4
+haylen::graphics::GizmoPiece::transform field math::Mat4 default math :: Mat4 :: identity ( )
+haylen::graphics::GizmoPiece::tube field float
+haylen::graphics::GizmoPiece::tube field float default 0.0F
+haylen::graphics::GizmoPointHandle class
+haylen::graphics::GizmoPointHandle class extends GizmoHandle
+haylen::graphics::GizmoPointHandle::Constraint enum
+haylen::graphics::GizmoPointHandle::Constraint::Axis value
+haylen::graphics::GizmoPointHandle::Constraint::Plane value
+haylen::graphics::GizmoPointHandle::Constraint::View value
+haylen::graphics::GizmoPointHandle::GizmoPointHandle(const Options &) -> void
+haylen::graphics::GizmoPointHandle::Options class
+haylen::graphics::GizmoPointHandle::Options::anchor field std::optional<math::Vec3>
+haylen::graphics::GizmoPointHandle::Options::anchor field std::optional<math::Vec3> default { }
+haylen::graphics::GizmoPointHandle::Options::check() -> void const
+haylen::graphics::GizmoPointHandle::Options::color field math::Color
+haylen::graphics::GizmoPointHandle::Options::color field math::Color default kViewColor
+haylen::graphics::GizmoPointHandle::Options::constraint field Constraint
+haylen::graphics::GizmoPointHandle::Options::constraint field Constraint default Constraint :: View
+haylen::graphics::GizmoPointHandle::Options::direction field math::Vec3
+haylen::graphics::GizmoPointHandle::Options::direction field math::Vec3 default math :: Vec3 :: up ( )
+haylen::graphics::GizmoPointHandle::Options::modes field Gizmo::Modes
+haylen::graphics::GizmoPointHandle::Options::modes field Gizmo::Modes default { }
+haylen::graphics::GizmoPointHandle::Options::name field std::string
+haylen::graphics::GizmoPointHandle::Options::name field std::string default { }
+haylen::graphics::GizmoPointHandle::Options::point field math::Vec3
+haylen::graphics::GizmoPointHandle::Options::point field math::Vec3 default { }
+haylen::graphics::GizmoPointHandle::Options::radius field float
+haylen::graphics::GizmoPointHandle::Options::radius field float default 7.0F
+haylen::graphics::GizmoPointHandle::begin(const Context &, const math::Ray3D &, bool) -> void
+haylen::graphics::GizmoPointHandle::drag(const Context &, const math::Ray3D &) -> bool
+haylen::graphics::GizmoPointHandle::draw(const Context &, State, float, std::vector<GizmoPiece> &) -> void const
+haylen::graphics::GizmoPointHandle::end() -> void
+haylen::graphics::GizmoPointHandle::getAnchor() -> const std::optional<math::Vec3> & const
+haylen::graphics::GizmoPointHandle::getDistance(const Context &, const math::Ray3D &) -> std::optional<float> const
+haylen::graphics::GizmoPointHandle::getGrabPoint(const Context &) -> std::optional<math::Vec2> const
+haylen::graphics::GizmoPointHandle::getName() -> std::string_view const
+haylen::graphics::GizmoPointHandle::getOpacity(const Context &) -> float const
+haylen::graphics::GizmoPointHandle::getOptions() -> const Options & const
+haylen::graphics::GizmoPointHandle::getPoint() -> math::Vec3 const
+haylen::graphics::GizmoPointHandle::kLineRadius field const float
+haylen::graphics::GizmoPointHandle::kLineRadius field const float default 1.25F
+haylen::graphics::GizmoPointHandle::setAnchor(const std::optional<math::Vec3> &) -> void
+haylen::graphics::GizmoPointHandle::setPoint(math::Vec3) -> void
+haylen::graphics::GizmoView class
+haylen::graphics::GizmoView::GizmoView(const math::Mat4 &, const math::Rect2D &) -> void
+haylen::graphics::GizmoView::flat(const math::Transform2D &, const math::Rect2D &) -> GizmoView static
+haylen::graphics::GizmoView::getArea() -> const math::Rect2D & const
+haylen::graphics::GizmoView::getDirection(math::Vec3) -> math::Vec3 const
+haylen::graphics::GizmoView::getRay(math::Vec2) -> math::Ray3D const
+haylen::graphics::GizmoView::getUnitLength(math::Vec3) -> float const
+haylen::graphics::GizmoView::getViewProjection() -> const math::Mat4 & const
+haylen::graphics::GizmoView::kFlatDepthScale field const float
+haylen::graphics::GizmoView::kFlatDepthScale field const float default 1.0e-4F
+haylen::graphics::GizmoView::project(math::Vec3) -> std::optional<math::Vec2> const
+haylen::graphics::GpuAlgorithms class
+haylen::graphics::GpuAlgorithms::CompactOptions class
+haylen::graphics::GpuAlgorithms::CompactOptions::count field std::optional<std::size_t>
+haylen::graphics::GpuAlgorithms::CompactOptions::count field std::optional<std::size_t> default { }
+haylen::graphics::GpuAlgorithms::CompactOptions::counter field Buffer
+haylen::graphics::GpuAlgorithms::CompactOptions::counter field Buffer default { }
+haylen::graphics::GpuAlgorithms::CompactOptions::counterOffset field std::size_t
+haylen::graphics::GpuAlgorithms::CompactOptions::counterOffset field std::size_t default 0
+haylen::graphics::GpuAlgorithms::CompactOptions::source field Buffer
+haylen::graphics::GpuAlgorithms::CompactOptions::source field Buffer default { }
+haylen::graphics::GpuAlgorithms::GpuAlgorithms(FrameComposer &) -> void
+haylen::graphics::GpuAlgorithms::GpuAlgorithms(const GpuAlgorithms &) -> void
+haylen::graphics::GpuAlgorithms::HistogramOptions class
+haylen::graphics::GpuAlgorithms::HistogramOptions::bins field std::optional<std::size_t>
+haylen::graphics::GpuAlgorithms::HistogramOptions::bins field std::optional<std::size_t> default { }
+haylen::graphics::GpuAlgorithms::HistogramOptions::count field std::optional<std::size_t>
+haylen::graphics::GpuAlgorithms::HistogramOptions::count field std::optional<std::size_t> default { }
+haylen::graphics::GpuAlgorithms::HistogramOptions::max field float
+haylen::graphics::GpuAlgorithms::HistogramOptions::max field float default 1.0F
+haylen::graphics::GpuAlgorithms::HistogramOptions::min field float
+haylen::graphics::GpuAlgorithms::HistogramOptions::min field float default 0.0F
+haylen::graphics::GpuAlgorithms::HistogramOptions::type field Type
+haylen::graphics::GpuAlgorithms::HistogramOptions::type field Type default Type :: Float
+haylen::graphics::GpuAlgorithms::Operation enum
+haylen::graphics::GpuAlgorithms::Operation::Max value
+haylen::graphics::GpuAlgorithms::Operation::Min value
+haylen::graphics::GpuAlgorithms::Operation::Sum value
+haylen::graphics::GpuAlgorithms::ReduceOptions class
+haylen::graphics::GpuAlgorithms::ReduceOptions::count field std::optional<std::size_t>
+haylen::graphics::GpuAlgorithms::ReduceOptions::count field std::optional<std::size_t> default { }
+haylen::graphics::GpuAlgorithms::ReduceOptions::offset field std::size_t
+haylen::graphics::GpuAlgorithms::ReduceOptions::offset field std::size_t default 0
+haylen::graphics::GpuAlgorithms::ReduceOptions::operation field Operation
+haylen::graphics::GpuAlgorithms::ReduceOptions::operation field Operation default Operation :: Sum
+haylen::graphics::GpuAlgorithms::ReduceOptions::type field Type
+haylen::graphics::GpuAlgorithms::ReduceOptions::type field Type default Type :: Uint
+haylen::graphics::GpuAlgorithms::ScanOptions class
+haylen::graphics::GpuAlgorithms::ScanOptions::count field std::optional<std::size_t>
+haylen::graphics::GpuAlgorithms::ScanOptions::count field std::optional<std::size_t> default { }
+haylen::graphics::GpuAlgorithms::ScanOptions::inclusive field bool
+haylen::graphics::GpuAlgorithms::ScanOptions::inclusive field bool default false
+haylen::graphics::GpuAlgorithms::ScanOptions::target field Buffer
+haylen::graphics::GpuAlgorithms::ScanOptions::target field Buffer default { }
+haylen::graphics::GpuAlgorithms::ScanOptions::type field Type
+haylen::graphics::GpuAlgorithms::ScanOptions::type field Type default Type :: Uint
+haylen::graphics::GpuAlgorithms::SortMethod enum
+haylen::graphics::GpuAlgorithms::SortMethod::Bitonic value
+haylen::graphics::GpuAlgorithms::SortMethod::Counting value
+haylen::graphics::GpuAlgorithms::SortMethod::Radix value
+haylen::graphics::GpuAlgorithms::SortOptions class
+haylen::graphics::GpuAlgorithms::SortOptions::bits field int
+haylen::graphics::GpuAlgorithms::SortOptions::bits field int default 32
+haylen::graphics::GpuAlgorithms::SortOptions::count field std::optional<std::size_t>
+haylen::graphics::GpuAlgorithms::SortOptions::count field std::optional<std::size_t> default { }
+haylen::graphics::GpuAlgorithms::SortOptions::descending field bool
+haylen::graphics::GpuAlgorithms::SortOptions::descending field bool default false
+haylen::graphics::GpuAlgorithms::SortOptions::keyCount field std::size_t
+haylen::graphics::GpuAlgorithms::SortOptions::keyCount field std::size_t default 0
+haylen::graphics::GpuAlgorithms::SortOptions::method field SortMethod
+haylen::graphics::GpuAlgorithms::SortOptions::method field SortMethod default SortMethod :: Radix
+haylen::graphics::GpuAlgorithms::SortOptions::starts field Buffer
+haylen::graphics::GpuAlgorithms::SortOptions::starts field Buffer default { }
+haylen::graphics::GpuAlgorithms::SortOptions::type field Type
+haylen::graphics::GpuAlgorithms::SortOptions::type field Type default Type :: Uint
+haylen::graphics::GpuAlgorithms::SortOptions::values field Buffer
+haylen::graphics::GpuAlgorithms::SortOptions::values field Buffer default { }
+haylen::graphics::GpuAlgorithms::Type enum
+haylen::graphics::GpuAlgorithms::Type::Float value
+haylen::graphics::GpuAlgorithms::Type::Int value
+haylen::graphics::GpuAlgorithms::Type::Uint value
+haylen::graphics::GpuAlgorithms::compact(const Buffer &, const Buffer &, const CompactOptions &) -> void
+haylen::graphics::GpuAlgorithms::finishFrame() -> void
+haylen::graphics::GpuAlgorithms::getRefusal(const gpu::Device::Capabilities &) -> std::optional<std::string> static
+haylen::graphics::GpuAlgorithms::histogram(const Buffer &, const Buffer &, const HistogramOptions &) -> void
+haylen::graphics::GpuAlgorithms::isReady() -> bool
+haylen::graphics::GpuAlgorithms::kSortBlock field const std::size_t
+haylen::graphics::GpuAlgorithms::kSortBlock field const std::size_t default 256
+haylen::graphics::GpuAlgorithms::operator=(const GpuAlgorithms &) -> GpuAlgorithms &
+haylen::graphics::GpuAlgorithms::reduce(const Buffer &, const Buffer &, const ReduceOptions &) -> void
+haylen::graphics::GpuAlgorithms::scan(const Buffer &, const ScanOptions &) -> void
+haylen::graphics::GpuAlgorithms::sort(const Buffer &, const SortOptions &) -> void
+haylen::graphics::GpuAlgorithms::upload() -> void
+haylen::graphics::GpuObject class
+haylen::graphics::GpuObject class template
+haylen::graphics::GpuObject::GpuObject<Handle>() -> void
+haylen::graphics::GpuObject::GpuObject<Handle>(GpuObject<Handle> &&) -> void
+haylen::graphics::GpuObject::GpuObject<Handle>(const GpuObject<Handle> &) -> void
+haylen::graphics::GpuObject::GpuObject<Handle>(std::weak_ptr<ResourceGraveyard>, Handle) -> void
+haylen::graphics::GpuObject::get() -> Handle const
+haylen::graphics::GpuObject::isValid() -> bool const
+haylen::graphics::GpuObject::operator=(GpuObject<Handle> &&) -> GpuObject<Handle> &
+haylen::graphics::GpuObject::operator=(const GpuObject<Handle> &) -> GpuObject<Handle> &
+haylen::graphics::GpuObject::reset() -> void
+haylen::graphics::Gradient class
+haylen::graphics::Gradient::Gradient(std::vector<Stop>, Kind) -> void
+haylen::graphics::Gradient::Gradient(std::vector<Stop>, Kind) -> void default 2 Kind :: Linear
+haylen::graphics::Gradient::Kind enum
+haylen::graphics::Gradient::Kind::Conic value
+haylen::graphics::Gradient::Kind::Linear value
+haylen::graphics::Gradient::Kind::Radial value
+haylen::graphics::Gradient::Stop class
+haylen::graphics::Gradient::Stop::color field math::Color
+haylen::graphics::Gradient::Stop::offset field float
+haylen::graphics::Gradient::Stop::offset field float default 0.0F
+haylen::graphics::Gradient::fromColors(std::span<const math::Color>, Kind) -> Gradient static
+haylen::graphics::Gradient::fromColors(std::span<const math::Color>, Kind) -> Gradient static default 2 Kind :: Linear
+haylen::graphics::Gradient::getAngle() -> float const
+haylen::graphics::Gradient::getCenter() -> math::Vec2 const
+haylen::graphics::Gradient::getColor(float) -> math::Color const
+haylen::graphics::Gradient::getColor(std::span<const Stop>, float) -> math::Color static
+haylen::graphics::Gradient::getKind() -> Kind const
+haylen::graphics::Gradient::getRadius() -> math::Vec2 const
+haylen::graphics::Gradient::getStops() -> const std::vector<Stop> & const
+haylen::graphics::Gradient::isDithered() -> bool const
+haylen::graphics::Gradient::paint(Image &, const Image::Area &) -> void const
+haylen::graphics::Gradient::setAngle(float) -> void
+haylen::graphics::Gradient::setCenter(math::Vec2) -> void
+haylen::graphics::Gradient::setDithered(bool) -> void
+haylen::graphics::Gradient::setRadius(math::Vec2) -> void
+haylen::graphics::Image class
+haylen::graphics::Image::Area class
+haylen::graphics::Image::Area::height field int
+haylen::graphics::Image::Area::height field int default 0
+haylen::graphics::Image::Area::operator==(const Area &) -> bool const
+haylen::graphics::Image::Area::width field int
+haylen::graphics::Image::Area::width field int default 0
+haylen::graphics::Image::Area::x field int
+haylen::graphics::Image::Area::x field int default 0
+haylen::graphics::Image::Area::y field int
+haylen::graphics::Image::Area::y field int default 0
+haylen::graphics::Image::BlitMode enum
+haylen::graphics::Image::BlitMode::Blend value
+haylen::graphics::Image::BlitMode::Replace value
+haylen::graphics::Image::Image() -> void
+haylen::graphics::Image::Image(int, int, math::Color) -> void
+haylen::graphics::Image::Image(int, int, math::Color) -> void default 3 math :: Color :: transparent ( )
+haylen::graphics::Image::Image(int, int, std::vector<std::uint8_t>) -> void
+haylen::graphics::Image::bleed() -> void
+haylen::graphics::Image::blit(const Image &, const Area &, int, int, BlitMode) -> void
+haylen::graphics::Image::blit(const Image &, const Area &, int, int, BlitMode) -> void default 5 BlitMode :: Replace
+haylen::graphics::Image::buildMipmaps() -> void
+haylen::graphics::Image::checkJpegQuality(int) -> void static
+haylen::graphics::Image::crop(const Area &) -> Image const
+haylen::graphics::Image::decode(std::span<const std::uint8_t>, int, std::string_view) -> Image static
+haylen::graphics::Image::decode(std::span<const std::uint8_t>, int, std::string_view) -> Image static default 2 kMaxSide
+haylen::graphics::Image::decode(std::span<const std::uint8_t>, int, std::string_view) -> Image static default 3 { }
+haylen::graphics::Image::describe(std::string_view) -> std::string static
+haylen::graphics::Image::encodeJpeg(int) -> std::vector<std::uint8_t> const
+haylen::graphics::Image::encodeJpeg(int) -> std::vector<std::uint8_t> const default 1 kDefaultJpegQuality
+haylen::graphics::Image::encodePng() -> std::vector<std::uint8_t> const
+haylen::graphics::Image::extrude(const Area &, int) -> void
+haylen::graphics::Image::fill(const Area &, math::Color) -> void
+haylen::graphics::Image::fromRendered(std::vector<std::uint8_t>, int, int) -> Image static
+haylen::graphics::Image::getArea() -> Area const
+haylen::graphics::Image::getHeight() -> int const
+haylen::graphics::Image::getMipmaps() -> std::span<const Image> const
+haylen::graphics::Image::getPixel(int, int) -> math::Color const
+haylen::graphics::Image::getPixels() -> std::span<const std::uint8_t> const
+haylen::graphics::Image::getVisibleArea() -> Area const
+haylen::graphics::Image::getWidth() -> int const
+haylen::graphics::Image::getWritablePixels() -> std::span<std::uint8_t>
+haylen::graphics::Image::halved() -> Image const
+haylen::graphics::Image::hasSignature(std::span<const std::uint8_t>, std::size_t, std::string_view) -> bool static
+haylen::graphics::Image::isEmpty() -> bool const
+haylen::graphics::Image::isOpaque() -> bool const
+haylen::graphics::Image::kBestJpegQuality field const int
+haylen::graphics::Image::kBestJpegQuality field const int default 100
+haylen::graphics::Image::kBleedReach field const int
+haylen::graphics::Image::kBleedReach field const int default 4
+haylen::graphics::Image::kDefaultJpegQuality field const int
+haylen::graphics::Image::kDefaultJpegQuality field const int default 90
+haylen::graphics::Image::kMaxSide field const int
+haylen::graphics::Image::kMaxSide field const int default 16384
+haylen::graphics::Image::measure(std::span<const std::uint8_t>, std::string_view) -> Area static
+haylen::graphics::Image::measure(std::span<const std::uint8_t>, std::string_view) -> Area static default 2 { }
+haylen::graphics::Image::readPixels(const Area &, std::span<std::uint8_t>) -> void const
+haylen::graphics::Image::recognizes(std::span<const std::uint8_t>) -> bool static
+haylen::graphics::Image::setPixel(int, int, math::Color) -> void
+haylen::graphics::Image::writePixels(const Area &, std::span<const std::uint8_t>) -> void
+haylen::graphics::ImageComparison class
+haylen::graphics::ImageComparison::ImageComparison() -> void
+haylen::graphics::ImageComparison::Result class
+haylen::graphics::ImageComparison::Result::area field Image::Area
+haylen::graphics::ImageComparison::Result::area field Image::Area default { }
+haylen::graphics::ImageComparison::Result::differing field std::size_t
+haylen::graphics::ImageComparison::Result::differing field std::size_t default 0
+haylen::graphics::ImageComparison::Result::largest field int
+haylen::graphics::ImageComparison::Result::largest field int default 0
+haylen::graphics::ImageComparison::Result::matches field bool
+haylen::graphics::ImageComparison::Result::matches field bool default false
+haylen::graphics::ImageComparison::Result::share field float
+haylen::graphics::ImageComparison::Result::share field float default 0.0F
+haylen::graphics::ImageComparison::Tolerance class
+haylen::graphics::ImageComparison::Tolerance::channel field int
+haylen::graphics::ImageComparison::Tolerance::channel field int default 2
+haylen::graphics::ImageComparison::Tolerance::share field float
+haylen::graphics::ImageComparison::Tolerance::share field float default 0.0F
+haylen::graphics::ImageComparison::compare(const Image &, const Image &, Tolerance) -> Result static
+haylen::graphics::ImageComparison::makeDifference(const Image &, const Image &) -> Image static
+haylen::graphics::ImageDecoder class
+haylen::graphics::ImageDecoder::Decoded class
+haylen::graphics::ImageDecoder::Decoded::height field int
+haylen::graphics::ImageDecoder::Decoded::height field int default 0
+haylen::graphics::ImageDecoder::Decoded::image field Image
+haylen::graphics::ImageDecoder::Decoded::image field Image default { }
+haylen::graphics::ImageDecoder::Decoded::light field std::vector<float>
+haylen::graphics::ImageDecoder::Decoded::light field std::vector<float> default { }
+haylen::graphics::ImageDecoder::Decoded::width field int
+haylen::graphics::ImageDecoder::Decoded::width field int default 0
+haylen::graphics::ImageDecoder::ImageDecoder() -> void
+haylen::graphics::ImageDecoder::ImageDecoder(const ImageDecoder &) -> void
+haylen::graphics::ImageDecoder::Size class
+haylen::graphics::ImageDecoder::Size::height field int
+haylen::graphics::ImageDecoder::Size::height field int default 0
+haylen::graphics::ImageDecoder::Size::layout field gpu::PixelLayout
+haylen::graphics::ImageDecoder::Size::layout field gpu::PixelLayout default gpu :: PixelLayout :: Rgba8
+haylen::graphics::ImageDecoder::Size::width field int
+haylen::graphics::ImageDecoder::Size::width field int default 0
+haylen::graphics::ImageDecoder::decode(std::span<const std::uint8_t>, const Size &, std::string_view) -> Decoded const
+haylen::graphics::ImageDecoder::decode(std::span<const std::uint8_t>, const Size &, std::string_view) -> Decoded const required
+haylen::graphics::ImageDecoder::getExtensions() -> std::span<const std::string_view> const
+haylen::graphics::ImageDecoder::getExtensions() -> std::span<const std::string_view> const required
+haylen::graphics::ImageDecoder::measure(std::span<const std::uint8_t>, std::string_view) -> Size const
+haylen::graphics::ImageDecoder::measure(std::span<const std::uint8_t>, std::string_view) -> Size const required
+haylen::graphics::ImageDecoder::operator=(const ImageDecoder &) -> ImageDecoder &
+haylen::graphics::ImageDecoder::recognizes(std::span<const std::uint8_t>) -> bool const
+haylen::graphics::ImageDecoder::recognizes(std::span<const std::uint8_t>) -> bool const required
+haylen::graphics::ImageDecoders class
+haylen::graphics::ImageDecoders::ImageDecoders() -> void
+haylen::graphics::ImageDecoders::ImageDecoders(const ImageDecoders &) -> void
+haylen::graphics::ImageDecoders::add(std::shared_ptr<const ImageDecoder>, core::Lifetime) -> core::Connection
+haylen::graphics::ImageDecoders::decode(std::span<const std::uint8_t>, int, std::string_view) -> Image const
+haylen::graphics::ImageDecoders::decode(std::span<const std::uint8_t>, int, std::string_view) -> Image const default 2 Image :: kMaxSide
+haylen::graphics::ImageDecoders::decode(std::span<const std::uint8_t>, int, std::string_view) -> Image const default 3 { }
+haylen::graphics::ImageDecoders::decodePixels(std::span<const std::uint8_t>, int, std::string_view) -> ImageDecoder::Decoded const
+haylen::graphics::ImageDecoders::decodePixels(std::span<const std::uint8_t>, int, std::string_view) -> ImageDecoder::Decoded const default 2 Image :: kMaxSide
+haylen::graphics::ImageDecoders::decodePixels(std::span<const std::uint8_t>, int, std::string_view) -> ImageDecoder::Decoded const default 3 { }
+haylen::graphics::ImageDecoders::find(std::span<const std::uint8_t>, std::string_view) -> std::shared_ptr<const ImageDecoder> const
+haylen::graphics::ImageDecoders::find(std::span<const std::uint8_t>, std::string_view) -> std::shared_ptr<const ImageDecoder> const default 2 { }
+haylen::graphics::ImageDecoders::getExtensions() -> std::vector<std::string> const
+haylen::graphics::ImageDecoders::kService field const std::string_view
+haylen::graphics::ImageDecoders::kService field const std::string_view default "haylen.graphics.ImageFormats"
+haylen::graphics::ImageDecoders::measure(std::span<const std::uint8_t>, std::string_view) -> ImageDecoder::Size const
+haylen::graphics::ImageDecoders::measure(std::span<const std::uint8_t>, std::string_view) -> ImageDecoder::Size const default 2 { }
+haylen::graphics::ImageDecoders::operator=(const ImageDecoders &) -> ImageDecoders &
+haylen::graphics::ImageFilters class
+haylen::graphics::ImageFilters::Adjustment class
+haylen::graphics::ImageFilters::Adjustment::brightness field float
+haylen::graphics::ImageFilters::Adjustment::brightness field float default 0.0F
+haylen::graphics::ImageFilters::Adjustment::contrast field float
+haylen::graphics::ImageFilters::Adjustment::contrast field float default 1.0F
+haylen::graphics::ImageFilters::Adjustment::hue field float
+haylen::graphics::ImageFilters::Adjustment::hue field float default 0.0F
+haylen::graphics::ImageFilters::Adjustment::saturation field float
+haylen::graphics::ImageFilters::Adjustment::saturation field float default 1.0F
+haylen::graphics::ImageFilters::adjust(Image &, const Adjustment &) -> void static
+haylen::graphics::ImageFilters::blur(Image &, float) -> void static
+haylen::graphics::ImageFilters::grayscale(Image &, float) -> void static
+haylen::graphics::ImageFilters::invert(Image &) -> void static
+haylen::graphics::ImageFilters::kMaxRadius field const float
+haylen::graphics::ImageFilters::kMaxRadius field const float default 64.0F
+haylen::graphics::ImageFilters::kMaxThickness field const float
+haylen::graphics::ImageFilters::kMaxThickness field const float default 32.0F
+haylen::graphics::ImageFilters::outline(Image &, math::Color, float) -> void static
+haylen::graphics::ImageFilters::pixelate(Image &, int) -> void static
+haylen::graphics::ImageFilters::sharpen(Image &, float) -> void static
+haylen::graphics::ImageFilters::tint(Image &, math::Color, float) -> void static
+haylen::graphics::ImageOutline class
+haylen::graphics::ImageOutline::getCorners(std::size_t) -> std::span<const math::Vec2> const
+haylen::graphics::ImageOutline::getCorners(std::size_t) -> std::span<const math::Vec2> const default 1 0
+haylen::graphics::ImageOutline::getCoverage() -> float const
+haylen::graphics::ImageOutline::getLevelCount() -> std::size_t const
+haylen::graphics::ImageOutline::kMaxCorners field const std::size_t
+haylen::graphics::ImageOutline::kMaxCorners field const std::size_t default 8
+haylen::graphics::ImageOutline::kMaxCoverage field const float
+haylen::graphics::ImageOutline::kMaxCoverage field const float default 0.85F
+haylen::graphics::ImageOutline::kMinCorners field const std::size_t
+haylen::graphics::ImageOutline::kMinCorners field const std::size_t default 3
+haylen::graphics::ImageOutline::trace(const Image &, const Image::Area &, std::size_t) -> std::optional<ImageOutline> static
+haylen::graphics::ImagePalette class
+haylen::graphics::ImagePalette::Swatch class
+haylen::graphics::ImagePalette::Swatch::color field math::Color
+haylen::graphics::ImagePalette::Swatch::population field float
+haylen::graphics::ImagePalette::Swatch::population field float default 0.0F
+haylen::graphics::ImagePalette::Swatches class
+haylen::graphics::ImagePalette::Swatches::darkMuted field std::optional<math::Color>
+haylen::graphics::ImagePalette::Swatches::darkVibrant field std::optional<math::Color>
+haylen::graphics::ImagePalette::Swatches::dominant field math::Color
+haylen::graphics::ImagePalette::Swatches::dominant field math::Color default math :: Color :: transparent ( )
+haylen::graphics::ImagePalette::Swatches::lightMuted field std::optional<math::Color>
+haylen::graphics::ImagePalette::Swatches::lightVibrant field std::optional<math::Color>
+haylen::graphics::ImagePalette::Swatches::muted field std::optional<math::Color>
+haylen::graphics::ImagePalette::Swatches::vibrant field std::optional<math::Color>
+haylen::graphics::ImagePalette::choose(std::span<const Swatch>) -> Swatches static
+haylen::graphics::ImagePalette::extract(const Image &, std::int64_t) -> std::vector<Swatch> static
+haylen::graphics::ImagePalette::kMaxColors field const int
+haylen::graphics::ImagePalette::kMaxColors field const int default 64
+haylen::graphics::ImagePlaceholder class
+haylen::graphics::ImagePlaceholder::Options class
+haylen::graphics::ImagePlaceholder::Options::columns field int
+haylen::graphics::ImagePlaceholder::Options::columns field int default 4
+haylen::graphics::ImagePlaceholder::Options::rows field int
+haylen::graphics::ImagePlaceholder::Options::rows field int default 3
+haylen::graphics::ImagePlaceholder::decode(std::string_view, int, int) -> Image static
+haylen::graphics::ImagePlaceholder::encode(const Image &, Options) -> std::string static
+haylen::graphics::ImagePlaceholder::kMaxComponents field const int
+haylen::graphics::ImagePlaceholder::kMaxComponents field const int default 9
+haylen::graphics::ImagePlaceholder::kMaxSize field const int
+haylen::graphics::ImagePlaceholder::kMaxSize field const int default 512
+haylen::graphics::ParticleKernels class
+haylen::graphics::ParticleKernels::ParticleKernels(Device &) -> void
+haylen::graphics::ParticleKernels::ParticleKernels(const ParticleKernels &) -> void
+haylen::graphics::ParticleKernels::Source class
+haylen::graphics::ParticleKernels::Source::module field std::string_view
+haylen::graphics::ParticleKernels::Source::package field std::span<const std::byte>
+haylen::graphics::ParticleKernels::Source::program field std::string_view
+haylen::graphics::ParticleKernels::get(const Source &) -> const ComputeProgram &
+haylen::graphics::ParticleKernels::kWorkgroupSize field const int
+haylen::graphics::ParticleKernels::kWorkgroupSize field const int default 128
+haylen::graphics::ParticleKernels::operator=(const ParticleKernels &) -> ParticleKernels &
+haylen::graphics::ParticleKernels::require(const Source &) -> void static
+haylen::graphics::PipelineWaits class
+haylen::graphics::PipelineWaits::PipelineWaits(Device &) -> void
+haylen::graphics::PipelineWaits::PipelineWaits(const PipelineWaits &) -> void
+haylen::graphics::PipelineWaits::add() -> void
+haylen::graphics::PipelineWaits::beginFrame() -> void
+haylen::graphics::PipelineWaits::getCount() -> std::size_t const
+haylen::graphics::PipelineWaits::getLeftOut() -> std::size_t const
+haylen::graphics::PipelineWaits::getQueue() -> core::SerialQueue * const
+haylen::graphics::PipelineWaits::hasWaited() -> bool const
+haylen::graphics::PipelineWaits::leavesOut(gpu::Device::Pipeline) -> bool
+haylen::graphics::PipelineWaits::operator=(const PipelineWaits &) -> PipelineWaits &
+haylen::graphics::PipelineWaits::restore(std::size_t) -> void
+haylen::graphics::PipelineWaits::serves(gpu::Device::Pipeline) -> bool const
+haylen::graphics::PipelineWaits::setPatient(bool) -> void
+haylen::graphics::RenderGraph class
+haylen::graphics::RenderGraph::Attachment class
+haylen::graphics::RenderGraph::Attachment::clear field math::Color
+haylen::graphics::RenderGraph::Attachment::clear field math::Color default math :: Color :: transparent ( )
+haylen::graphics::RenderGraph::Attachment::clearDepth field float
+haylen::graphics::RenderGraph::Attachment::clearDepth field float default 1.0F
+haylen::graphics::RenderGraph::Attachment::clearStencil field std::uint8_t
+haylen::graphics::RenderGraph::Attachment::clearStencil field std::uint8_t default 0
+haylen::graphics::RenderGraph::Attachment::load field gpu::Device::Load
+haylen::graphics::RenderGraph::Attachment::load field gpu::Device::Load default gpu :: Device :: Load :: Clear
+haylen::graphics::RenderGraph::Description class
+haylen::graphics::RenderGraph::Description::ImageInfo class
+haylen::graphics::RenderGraph::Description::ImageInfo::desc field ImageDesc
+haylen::graphics::RenderGraph::Description::ImageInfo::deviceImage field std::optional<std::size_t>
+haylen::graphics::RenderGraph::Description::ImageInfo::imported field bool
+haylen::graphics::RenderGraph::Description::ImageInfo::imported field bool default false
+haylen::graphics::RenderGraph::Description::ImageInfo::memoryless field bool
+haylen::graphics::RenderGraph::Description::ImageInfo::memoryless field bool default false
+haylen::graphics::RenderGraph::Description::ImageInfo::name field std::string
+haylen::graphics::RenderGraph::Description::PassInfo class
+haylen::graphics::RenderGraph::Description::PassInfo::devicePass field std::optional<std::size_t>
+haylen::graphics::RenderGraph::Description::PassInfo::name field std::string
+haylen::graphics::RenderGraph::Description::PassInfo::step field bool
+haylen::graphics::RenderGraph::Description::PassInfo::step field bool default false
+haylen::graphics::RenderGraph::Description::deviceImageBytes field std::size_t
+haylen::graphics::RenderGraph::Description::deviceImageBytes field std::size_t default 0
+haylen::graphics::RenderGraph::Description::deviceImages field std::size_t
+haylen::graphics::RenderGraph::Description::deviceImages field std::size_t default 0
+haylen::graphics::RenderGraph::Description::devicePasses field std::size_t
+haylen::graphics::RenderGraph::Description::devicePasses field std::size_t default 0
+haylen::graphics::RenderGraph::Description::imageBytes field std::size_t
+haylen::graphics::RenderGraph::Description::imageBytes field std::size_t default 0
+haylen::graphics::RenderGraph::Description::images field std::vector<ImageInfo>
+haylen::graphics::RenderGraph::Description::passes field std::vector<PassInfo>
+haylen::graphics::RenderGraph::Execute alias core::InplaceFunction<void (const RenderGraph &)>
+haylen::graphics::RenderGraph::ImageDesc class
+haylen::graphics::RenderGraph::ImageDesc::format field gpu::Device::PixelFormat
+haylen::graphics::RenderGraph::ImageDesc::format field gpu::Device::PixelFormat default gpu :: Device :: PixelFormat :: Rgba8
+haylen::graphics::RenderGraph::ImageDesc::height field int
+haylen::graphics::RenderGraph::ImageDesc::height field int default 1
+haylen::graphics::RenderGraph::ImageDesc::width field int
+haylen::graphics::RenderGraph::ImageDesc::width field int default 1
+haylen::graphics::RenderGraph::Pass class
+haylen::graphics::RenderGraph::Pass::index field std::uint32_t
+haylen::graphics::RenderGraph::Pass::index field std::uint32_t default kNone
+haylen::graphics::RenderGraph::RenderGraph(Device &) -> void
+haylen::graphics::RenderGraph::RenderGraph(const RenderGraph &) -> void
+haylen::graphics::RenderGraph::Resource class
+haylen::graphics::RenderGraph::Resource::index field std::uint32_t
+haylen::graphics::RenderGraph::Resource::index field std::uint32_t default kNone
+haylen::graphics::RenderGraph::Resource::isValid() -> bool const
+haylen::graphics::RenderGraph::addPass(std::string_view, Execute) -> Pass
+haylen::graphics::RenderGraph::addStep(std::string_view, Execute) -> Pass
+haylen::graphics::RenderGraph::clear() -> void
+haylen::graphics::RenderGraph::compile() -> void
+haylen::graphics::RenderGraph::createImage(std::string_view, const ImageDesc &) -> Resource
+haylen::graphics::RenderGraph::dropFunctions(std::size_t, std::size_t) -> void
+haylen::graphics::RenderGraph::execute(FrameComposer &) -> void
+haylen::graphics::RenderGraph::getDescription() -> Description const
+haylen::graphics::RenderGraph::getImage(Resource) -> gpu::Device::Image const
+haylen::graphics::RenderGraph::getPassCount() -> std::size_t const
+haylen::graphics::RenderGraph::importImage(std::string_view, gpu::Device::Image, const ImageDesc &) -> Resource
+haylen::graphics::RenderGraph::importSwapchain(std::string_view, int, int, int) -> Resource
+haylen::graphics::RenderGraph::importSwapchain(std::string_view, int, int, int) -> Resource default 4 0
+haylen::graphics::RenderGraph::importTarget(std::string_view, const RenderTarget &) -> Resource
+haylen::graphics::RenderGraph::kMaxColors field const std::size_t
+haylen::graphics::RenderGraph::kMaxColors field const std::size_t default 4
+haylen::graphics::RenderGraph::kNone field const std::uint32_t
+haylen::graphics::RenderGraph::kNone field const std::uint32_t default 0xFFFFFFFFU
+haylen::graphics::RenderGraph::kSpareBytes field const std::size_t
+haylen::graphics::RenderGraph::kSpareBytes field const std::size_t default 32U * 1024U * 1024U
+haylen::graphics::RenderGraph::kSpareFrames field const std::uint32_t
+haylen::graphics::RenderGraph::kSpareFrames field const std::uint32_t default 120
+haylen::graphics::RenderGraph::opensDevicePass() -> bool const
+haylen::graphics::RenderGraph::operator=(const RenderGraph &) -> RenderGraph &
+haylen::graphics::RenderGraph::popGroup() -> void
+haylen::graphics::RenderGraph::pushGroup(std::string_view) -> void
+haylen::graphics::RenderGraph::read(Pass, Resource) -> void
+haylen::graphics::RenderGraph::writeColor(Pass, Resource) -> Resource
+haylen::graphics::RenderGraph::writeColor(Pass, Resource, const Attachment &) -> Resource
+haylen::graphics::RenderGraph::writeDepth(Pass, Resource) -> Resource
+haylen::graphics::RenderGraph::writeDepth(Pass, Resource, const Attachment &) -> Resource
+haylen::graphics::RenderTarget class
+haylen::graphics::RenderTarget::External class
+haylen::graphics::RenderTarget::External::color field gpu::Device::ExternalImage
+haylen::graphics::RenderTarget::External::color field gpu::Device::ExternalImage default { }
+haylen::graphics::RenderTarget::External::depth field std::optional<gpu::Device::ExternalImage>
+haylen::graphics::RenderTarget::External::depth field std::optional<gpu::Device::ExternalImage> default { }
+haylen::graphics::RenderTarget::Options class
+haylen::graphics::RenderTarget::Options::announcesLoss field bool
+haylen::graphics::RenderTarget::Options::announcesLoss field bool default true
+haylen::graphics::RenderTarget::Options::colorFormats field std::vector<gpu::Device::PixelFormat>
+haylen::graphics::RenderTarget::Options::colorFormats field std::vector<gpu::Device::PixelFormat> default { gpu :: Device :: PixelFormat :: Rgba8 }
+haylen::graphics::RenderTarget::Options::depthFormat field std::optional<gpu::Device::PixelFormat>
+haylen::graphics::RenderTarget::Options::depthFormat field std::optional<gpu::Device::PixelFormat> default { }
+haylen::graphics::RenderTarget::Options::depthResolve field gpu::Device::DepthResolve
+haylen::graphics::RenderTarget::Options::depthResolve field gpu::Device::DepthResolve default gpu :: Device :: DepthResolve :: SampleZero
+haylen::graphics::RenderTarget::Options::depthTexture field bool
+haylen::graphics::RenderTarget::Options::depthTexture field bool default false
+haylen::graphics::RenderTarget::Options::memoryless field bool
+haylen::graphics::RenderTarget::Options::memoryless field bool default false
+haylen::graphics::RenderTarget::Options::sampleCount field int
+haylen::graphics::RenderTarget::Options::sampleCount field int default 1
+haylen::graphics::RenderTarget::RenderTarget() -> void
+haylen::graphics::RenderTarget::RenderTarget(std::shared_ptr<RenderTargetResource>) -> void
+haylen::graphics::RenderTarget::describe(core::TypeBuilder<RenderTarget> &) -> void static
+haylen::graphics::RenderTarget::getColorAttachment(std::size_t) -> gpu::Device::Image const
+haylen::graphics::RenderTarget::getColorCount() -> std::size_t const
+haylen::graphics::RenderTarget::getDepthAttachment() -> gpu::Device::Image const
+haylen::graphics::RenderTarget::getDepthTexture() -> const Texture & const
+haylen::graphics::RenderTarget::getHeight() -> int const
+haylen::graphics::RenderTarget::getOptions() -> const Options & const
+haylen::graphics::RenderTarget::getResource() -> const std::shared_ptr<RenderTargetResource> & const
+haylen::graphics::RenderTarget::getSize() -> math::Vec2 const
+haylen::graphics::RenderTarget::getTexture() -> const Texture & const
+haylen::graphics::RenderTarget::getTexture(std::size_t) -> const Texture & const
+haylen::graphics::RenderTarget::getWidth() -> int const
+haylen::graphics::RenderTarget::isImported() -> bool const
+haylen::graphics::RenderTarget::isValid() -> bool const
+haylen::graphics::RenderTarget::losesSamples() -> bool const
+haylen::graphics::RenderTarget::operator==(const RenderTarget &) -> bool const
+haylen::graphics::ScreenCanvas class
+haylen::graphics::ScreenCanvas::Options class
+haylen::graphics::ScreenCanvas::Options::order field int
+haylen::graphics::ScreenCanvas::Options::order field int default 0
+haylen::graphics::ScreenCanvas::Panel class
+haylen::graphics::ScreenCanvas::Panel::borderColor field math::Color
+haylen::graphics::ScreenCanvas::Panel::borderColor field math::Color default math :: Color :: transparent ( )
+haylen::graphics::ScreenCanvas::Panel::borderWidth field float
+haylen::graphics::ScreenCanvas::Panel::borderWidth field float default 0.0F
+haylen::graphics::ScreenCanvas::Panel::bounds field math::Rect2D
+haylen::graphics::ScreenCanvas::Panel::bounds field math::Rect2D default { }
+haylen::graphics::ScreenCanvas::Panel::color field math::Color
+haylen::graphics::ScreenCanvas::Panel::color field math::Color default math :: Color :: white ( )
+haylen::graphics::ScreenCanvas::Panel::radius field float
+haylen::graphics::ScreenCanvas::Panel::radius field float default 0.0F
+haylen::graphics::ScreenCanvas::ScreenCanvas() -> void
+haylen::graphics::ScreenCanvas::ScreenCanvas(const ScreenCanvas &) -> void
+haylen::graphics::ScreenCanvas::begin(const Options &) -> void
+haylen::graphics::ScreenCanvas::begin(const Options &) -> void required
+haylen::graphics::ScreenCanvas::drawImage(const Texture &, const math::Rect2D &, BlendMode::Type, math::Color) -> void
+haylen::graphics::ScreenCanvas::drawImage(const Texture &, const math::Rect2D &, BlendMode::Type, math::Color) -> void required
+haylen::graphics::ScreenCanvas::drawLine(math::Vec2, math::Vec2, float, math::Color) -> void
+haylen::graphics::ScreenCanvas::drawLine(math::Vec2, math::Vec2, float, math::Color) -> void required
+haylen::graphics::ScreenCanvas::drawPanel(const Panel &) -> void
+haylen::graphics::ScreenCanvas::drawPanel(const Panel &) -> void required
+haylen::graphics::ScreenCanvas::drawProgress(const math::Rect2D &, float, math::Color, math::Color) -> void
+haylen::graphics::ScreenCanvas::drawRect(const math::Rect2D &, math::Color) -> void
+haylen::graphics::ScreenCanvas::drawRect(const math::Rect2D &, math::Color) -> void required
+haylen::graphics::ScreenCanvas::drawRectOutline(const math::Rect2D &, float, math::Color) -> void
+haylen::graphics::ScreenCanvas::drawRectOutline(const math::Rect2D &, float, math::Color) -> void required
+haylen::graphics::ScreenCanvas::drawText(text::FontFamily &, std::string_view, math::Vec2, const text::Style &) -> void
+haylen::graphics::ScreenCanvas::drawText(text::FontFamily &, std::string_view, math::Vec2, const text::Style &) -> void required
+haylen::graphics::ScreenCanvas::getBounds() -> math::Rect2D const
+haylen::graphics::ScreenCanvas::getBounds() -> math::Rect2D const required
+haylen::graphics::ScreenCanvas::operator=(const ScreenCanvas &) -> ScreenCanvas &
+haylen::graphics::ScreenCanvas::popClip() -> void
+haylen::graphics::ScreenCanvas::popClip() -> void required
+haylen::graphics::ScreenCanvas::pushClip(const math::Rect2D &) -> void
+haylen::graphics::ScreenCanvas::pushClip(const math::Rect2D &) -> void required
+haylen::graphics::Shader class
+haylen::graphics::Shader::Block class
+haylen::graphics::Shader::Block::name field std::string
+haylen::graphics::Shader::Block::size field std::uint32_t
+haylen::graphics::Shader::Block::size field std::uint32_t default 0
+haylen::graphics::Shader::Block::slot field int
+haylen::graphics::Shader::Block::slot field int default 0
+haylen::graphics::Shader::Default class
+haylen::graphics::Shader::Default::name field std::string_view
+haylen::graphics::Shader::Default::numbers field std::span<const float>
+haylen::graphics::Shader::Program class
+haylen::graphics::Shader::Program::blockSizes field std::array<std::uint32_t, gpu::Device::kMaxBlocks>
+haylen::graphics::Shader::Program::blockSizes field std::array<std::uint32_t, gpu::Device::kMaxBlocks> default { }
+haylen::graphics::Shader::Program::blocks field std::vector<int>
+haylen::graphics::Shader::Program::compute field bool
+haylen::graphics::Shader::Program::compute field bool default false
+haylen::graphics::Shader::Program::program field GpuObject<gpu::Device::Program>
+haylen::graphics::Shader::Program::samplers field std::vector<std::pair<int, int>>
+haylen::graphics::Shader::Program::storageBuffers field std::vector<int>
+haylen::graphics::Shader::Program::storageImages field std::vector<int>
+haylen::graphics::Shader::Program::textures field std::vector<int>
+haylen::graphics::Shader::Program::views field int
+haylen::graphics::Shader::Program::views field int default 1
+haylen::graphics::Shader::Program::workgroupSize field std::array<int, 3>
+haylen::graphics::Shader::Program::workgroupSize field std::array<int, 3> default { }
+haylen::graphics::Shader::Property class
+haylen::graphics::Shader::Property::Range class
+haylen::graphics::Shader::Property::Range::max field float
+haylen::graphics::Shader::Property::Range::max field float default 0.0F
+haylen::graphics::Shader::Property::Range::min field float
+haylen::graphics::Shader::Property::Range::min field float default 0.0F
+haylen::graphics::Shader::Property::color field bool
+haylen::graphics::Shader::Property::color field bool default false
+haylen::graphics::Shader::Property::group field std::string
+haylen::graphics::Shader::Property::name field std::string
+haylen::graphics::Shader::Property::options field std::vector<std::string>
+haylen::graphics::Shader::Property::range field std::optional<Range>
+haylen::graphics::Shader::Property::unit field std::string
+haylen::graphics::Shader::Shader() -> void
+haylen::graphics::Shader::Shader(std::shared_ptr<ShaderResource>) -> void
+haylen::graphics::Shader::TextureSlot class
+haylen::graphics::Shader::TextureSlot::multisampled field bool
+haylen::graphics::Shader::TextureSlot::multisampled field bool default false
+haylen::graphics::Shader::TextureSlot::name field std::string
+haylen::graphics::Shader::TextureSlot::sampleType field gpu::Device::SampleType
+haylen::graphics::Shader::TextureSlot::sampleType field gpu::Device::SampleType default gpu :: Device :: SampleType :: Float
+haylen::graphics::Shader::TextureSlot::slot field int
+haylen::graphics::Shader::TextureSlot::slot field int default 0
+haylen::graphics::Shader::TextureSlot::type field gpu::Device::TextureType
+haylen::graphics::Shader::TextureSlot::type field gpu::Device::TextureType default gpu :: Device :: TextureType :: Flat
+haylen::graphics::Shader::Uniform class
+haylen::graphics::Shader::Uniform::block field std::size_t
+haylen::graphics::Shader::Uniform::block field std::size_t default 0
+haylen::graphics::Shader::Uniform::count field int
+haylen::graphics::Shader::Uniform::count field int default 1
+haylen::graphics::Shader::Uniform::name field std::string
+haylen::graphics::Shader::Uniform::offset field std::uint32_t
+haylen::graphics::Shader::Uniform::offset field std::uint32_t default 0
+haylen::graphics::Shader::Uniform::type field UniformType
+haylen::graphics::Shader::Uniform::type field UniformType default UniformType :: Float
+haylen::graphics::Shader::UniformType enum
+haylen::graphics::Shader::UniformType::Float value
+haylen::graphics::Shader::UniformType::IVec2 value
+haylen::graphics::Shader::UniformType::IVec3 value
+haylen::graphics::Shader::UniformType::IVec4 value
+haylen::graphics::Shader::UniformType::Int value
+haylen::graphics::Shader::UniformType::Mat4 value
+haylen::graphics::Shader::UniformType::Vec2 value
+haylen::graphics::Shader::UniformType::Vec3 value
+haylen::graphics::Shader::UniformType::Vec4 value
+haylen::graphics::Shader::checkCode() -> void const
+haylen::graphics::Shader::findAttribute(Device &, std::string_view, std::string_view) -> std::optional<int> const
+haylen::graphics::Shader::findPipeline(std::uint64_t) -> gpu::Device::Pipeline const
+haylen::graphics::Shader::findProperty(std::string_view) -> const Property * const
+haylen::graphics::Shader::findTexture(std::string_view) -> const TextureSlot * const
+haylen::graphics::Shader::findUniform(std::string_view) -> const Uniform * const
+haylen::graphics::Shader::findVariant(std::string_view, std::span<const std::string_view>) -> std::optional<std::string> const
+haylen::graphics::Shader::findVariantNumber(std::string_view, std::span<const std::string_view>) -> std::optional<std::uint32_t> const
+haylen::graphics::Shader::getArrayStride(UniformType) -> std::uint32_t static
+haylen::graphics::Shader::getBlocks() -> const std::vector<Block> & const
+haylen::graphics::Shader::getComponentCount(UniformType) -> int static
+haylen::graphics::Shader::getFeatures() -> std::vector<std::string_view> const
+haylen::graphics::Shader::getGraphFeatures() -> std::optional<std::vector<std::string_view>> const
+haylen::graphics::Shader::getName() -> const std::string & const
+haylen::graphics::Shader::getProgram(Device &, std::string_view, int) -> const Program & const
+haylen::graphics::Shader::getProgram(Device &, std::string_view, int) -> const Program & const default 3 1
+haylen::graphics::Shader::getProgramFeatures(std::string_view) -> std::vector<std::string_view> const
+haylen::graphics::Shader::getProgramNumber(std::string_view) -> std::uint32_t const
+haylen::graphics::Shader::getProperties() -> const std::vector<Property> & const
+haylen::graphics::Shader::getReadUniforms() -> const std::vector<std::string> & const
+haylen::graphics::Shader::getResource() -> const std::shared_ptr<ShaderResource> & const
+haylen::graphics::Shader::getSourcePrograms() -> std::vector<std::string> const
+haylen::graphics::Shader::getStorageBuffers() -> const std::vector<std::string> & const
+haylen::graphics::Shader::getTakenFeatures() -> std::vector<std::string_view> const
+haylen::graphics::Shader::getTextures() -> const std::vector<TextureSlot> & const
+haylen::graphics::Shader::getUniforms() -> const std::vector<Uniform> & const
+haylen::graphics::Shader::getVariants(std::string_view) -> std::vector<std::vector<std::string_view>> const
+haylen::graphics::Shader::getVersion() -> std::uint32_t const
+haylen::graphics::Shader::hasProgram(std::string_view) -> bool const
+haylen::graphics::Shader::isProgramReady(Device &, std::string_view) -> bool const
+haylen::graphics::Shader::isValid() -> bool const
+haylen::graphics::Shader::isWaiting() -> bool const
+haylen::graphics::Shader::keepPipeline(std::uint64_t, GpuObject<gpu::Device::Pipeline>) -> gpu::Device::Pipeline const
+haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static
+haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static default 2 { }
+haylen::graphics::Shader::open(std::unique_ptr<io::PackageReader>, std::string_view, std::span<const Default>) -> Shader static default 3 { }
+haylen::graphics::Shader::operator==(const Shader &) -> bool const
+haylen::graphics::Shader::parse(std::span<const std::uint8_t>, std::string_view) -> Shader static
+haylen::graphics::Shader::parse(std::span<const std::uint8_t>, std::string_view) -> Shader static default 2 { }
+haylen::graphics::Shader::parse(std::vector<std::uint8_t>, std::string_view) -> Shader static
+haylen::graphics::Shader::parse(std::vector<std::uint8_t>, std::string_view) -> Shader static default 2 { }
+haylen::graphics::Shader::prepare(Device &) -> void const
+haylen::graphics::Shader::prepareWithout(Device &, std::string_view) -> void const
+haylen::graphics::Shader::readsUniform(std::string_view) -> bool const
+haylen::graphics::Shader::replace(const Shader &) -> void
+haylen::graphics::Shader::request(Device &, std::string_view) -> void const
+haylen::graphics::Shader::sharesLibraryWith(Device &, std::string_view, std::span<const Shader>) -> bool const
+haylen::graphics::ShaderPackageError class
+haylen::graphics::ShaderPackageError class extends std::invalid_argument
+haylen::graphics::ShaderPackageError::Problem enum
+haylen::graphics::ShaderPackageError::Problem::BindingRange value
+haylen::graphics::ShaderPackageError::Problem::BlockSize value
+haylen::graphics::ShaderPackageError::Problem::Code value
+haylen::graphics::ShaderPackageError::Problem::MaterialBlock value
+haylen::graphics::ShaderPackageError::Problem::MissingBinding value
+haylen::graphics::ShaderPackageError::Problem::MissingSource value
+haylen::graphics::ShaderPackageError::Problem::NoPrograms value
+haylen::graphics::ShaderPackageError::Problem::OpenGlBlock value
+haylen::graphics::ShaderPackageError::Problem::Outputs value
+haylen::graphics::ShaderPackageError::Problem::SampleType value
+haylen::graphics::ShaderPackageError::Problem::SamplerType value
+haylen::graphics::ShaderPackageError::Problem::SharedSlot value
+haylen::graphics::ShaderPackageError::Problem::SlotRange value
+haylen::graphics::ShaderPackageError::Problem::Stage value
+haylen::graphics::ShaderPackageError::Problem::Structure value
+haylen::graphics::ShaderPackageError::Problem::TextureType value
+haylen::graphics::ShaderPackageError::Problem::UniformLayout value
+haylen::graphics::ShaderPackageError::Problem::UniformType value
+haylen::graphics::ShaderPackageError::Problem::UnknownLanguage value
+haylen::graphics::ShaderPackageError::Problem::UnknownPair value
+haylen::graphics::ShaderPackageError::Problem::Version value
+haylen::graphics::ShaderPackageError::ShaderPackageError(Problem, std::string_view) -> void
+haylen::graphics::ShaderPackageError::ShaderPackageError(Problem, std::string_view) -> void default 2 { }
+haylen::graphics::ShaderPackageError::getProblem() -> Problem const
+haylen::graphics::ShaderPipeline class
+haylen::graphics::ShaderPipeline::ShaderPipeline(Shader, std::string, std::string_view, std::optional<gpu::Device::ColorTarget>) -> void
+haylen::graphics::ShaderPipeline::ShaderPipeline(Shader, std::string, std::string_view, std::optional<gpu::Device::ColorTarget>) -> void default 4 std :: nullopt
+haylen::graphics::ShaderPipeline::advance(Device &) -> bool
+haylen::graphics::ShaderPipeline::get(Device &) -> gpu::Device::Pipeline
+haylen::graphics::ShaderPipeline::getFormat() -> std::optional<gpu::Device::PixelFormat> const
+haylen::graphics::ShaderPipeline::getProgram() -> const std::string & const
+haylen::graphics::ShaderValues class
+haylen::graphics::ShaderValues::ShaderValues() -> void
+haylen::graphics::ShaderValues::ShaderValues(ShaderValues &&) -> void
+haylen::graphics::ShaderValues::ShaderValues(const ShaderValues &) -> void
+haylen::graphics::ShaderValues::check(const Shader &) -> void const
+haylen::graphics::ShaderValues::empty() -> bool const
+haylen::graphics::ShaderValues::get(const Shader &, std::string_view) -> std::vector<float> const
+haylen::graphics::ShaderValues::getCount(const Shader::Uniform &) -> std::size_t static
+haylen::graphics::ShaderValues::getPackedSize(const Shader &) -> std::size_t static
+haylen::graphics::ShaderValues::getTexture(const Shader &, std::string_view) -> Texture const
+haylen::graphics::ShaderValues::getTextureAt(const Shader &, int) -> Texture const
+haylen::graphics::ShaderValues::has(std::string_view) -> bool const
+haylen::graphics::ShaderValues::operator=(ShaderValues &&) -> ShaderValues &
+haylen::graphics::ShaderValues::operator=(const ShaderValues &) -> ShaderValues &
+haylen::graphics::ShaderValues::operator==(const ShaderValues &) -> bool const
+haylen::graphics::ShaderValues::pack(const Shader &, std::span<std::byte>) -> void const
+haylen::graphics::ShaderValues::set(const Shader &, std::string_view, math::Color) -> bool
+haylen::graphics::ShaderValues::set(const Shader &, std::string_view, std::span<const float>) -> bool
+haylen::graphics::ShaderValues::setTexture(const Shader &, std::string_view, Texture) -> bool
+haylen::graphics::ShaderValues::write(const Shader::Uniform &, std::span<const float>, std::span<std::byte>) -> void static
+haylen::graphics::StreamedResource class
+haylen::graphics::StreamedResource::Kind enum
+haylen::graphics::StreamedResource::Kind::Mesh value
+haylen::graphics::StreamedResource::Kind::Texture value
+haylen::graphics::StreamedResource::Load class
+haylen::graphics::StreamedResource::Load::decode() -> void
+haylen::graphics::StreamedResource::Load::decode() -> void required
+haylen::graphics::StreamedResource::Load::isWaiting(std::uint64_t) -> bool const
+haylen::graphics::StreamedResource::Load::isWaiting(std::uint64_t) -> bool const required
+haylen::graphics::StreamedResource::Load::read() -> void
+haylen::graphics::StreamedResource::Load::read() -> void required
+haylen::graphics::StreamedResource::Start class
+haylen::graphics::StreamedResource::Start::bytes field std::size_t
+haylen::graphics::StreamedResource::Start::bytes field std::size_t default 0
+haylen::graphics::StreamedResource::Start::level field int
+haylen::graphics::StreamedResource::Start::level field int default 0
+haylen::graphics::StreamedResource::getFile() -> std::string_view const
+haylen::graphics::StreamedResource::getFile() -> std::string_view const required
+haylen::graphics::StreamedResource::getKind() -> Kind const
+haylen::graphics::StreamedResource::getKind() -> Kind const required
+haylen::graphics::StreamedResource::getStarts() -> std::span<const Start> const
+haylen::graphics::StreamedResource::getStarts() -> std::span<const Start> const required
+haylen::graphics::StreamedResource::hold() -> std::shared_ptr<const void> const
+haylen::graphics::StreamedResource::hold() -> std::shared_ptr<const void> const required
+haylen::graphics::StreamedResource::makeLoad(std::size_t) -> std::unique_ptr<Load> const
+haylen::graphics::StreamedResource::makeLoad(std::size_t) -> std::unique_ptr<Load> const required
+haylen::graphics::StreamedResource::restore(Device &) -> bool
+haylen::graphics::StreamedResource::restore(Device &) -> bool required
+haylen::graphics::StreamedResource::show(Device &, std::size_t, Load &) -> void
+haylen::graphics::StreamedResource::show(Device &, std::size_t, Load &) -> void required
+haylen::graphics::StreamedResource::showSmallest(Device &) -> void
+haylen::graphics::StreamedResource::showSmallest(Device &) -> void required
+haylen::graphics::StreamedResource::takeRequest(std::size_t) -> std::optional<std::size_t>
+haylen::graphics::StreamedResource::takeRequest(std::size_t) -> std::optional<std::size_t> required
+haylen::graphics::Texture class
+haylen::graphics::Texture::BorderColor alias haylen::gpu::BorderColor
+haylen::graphics::Texture::ColorSpace enum
+haylen::graphics::Texture::ColorSpace::DisplayP3 value
+haylen::graphics::Texture::ColorSpace::Linear value
+haylen::graphics::Texture::ColorSpace::Srgb value
+haylen::graphics::Texture::Filter enum
+haylen::graphics::Texture::Filter::Linear value
+haylen::graphics::Texture::Filter::Nearest value
+haylen::graphics::Texture::Filter::PixelArt value
+haylen::graphics::Texture::Options class
+haylen::graphics::Texture::Options::anisotropy field std::optional<int>
+haylen::graphics::Texture::Options::anisotropy field std::optional<int> default { }
+haylen::graphics::Texture::Options::announcesLoss field bool
+haylen::graphics::Texture::Options::announcesLoss field bool default true
+haylen::graphics::Texture::Options::blendsPixels() -> bool const
+haylen::graphics::Texture::Options::borderColor field BorderColor
+haylen::graphics::Texture::Options::borderColor field BorderColor default BorderColor :: TransparentBlack
+haylen::graphics::Texture::Options::colorSpace field std::optional<ColorSpace>
+haylen::graphics::Texture::Options::colorSpace field std::optional<ColorSpace> default { }
+haylen::graphics::Texture::Options::filter field std::optional<Filter>
+haylen::graphics::Texture::Options::filter field std::optional<Filter> default { }
+haylen::graphics::Texture::Options::filters() -> bool const
+haylen::graphics::Texture::Options::getAnisotropy(int) -> int const
+haylen::graphics::Texture::Options::getFilter() -> Filter const
+haylen::graphics::Texture::Options::getMinFilter() -> Filter const
+haylen::graphics::Texture::Options::getMipFilter() -> Filter const
+haylen::graphics::Texture::Options::hasMipmaps() -> bool const
+haylen::graphics::Texture::Options::keepContent field bool
+haylen::graphics::Texture::Options::keepContent field bool default true
+haylen::graphics::Texture::Options::lodBias field float
+haylen::graphics::Texture::Options::lodBias field float default 0.0F
+haylen::graphics::Texture::Options::maxLod field float
+haylen::graphics::Texture::Options::maxLod field float default 1000.0F
+haylen::graphics::Texture::Options::minFilter field std::optional<Filter>
+haylen::graphics::Texture::Options::minFilter field std::optional<Filter> default { }
+haylen::graphics::Texture::Options::minLod field float
+haylen::graphics::Texture::Options::minLod field float default 0.0F
+haylen::graphics::Texture::Options::mipFilter field std::optional<Filter>
+haylen::graphics::Texture::Options::mipFilter field std::optional<Filter> default { }
+haylen::graphics::Texture::Options::mipmaps field std::optional<bool>
+haylen::graphics::Texture::Options::mipmaps field std::optional<bool> default { }
+haylen::graphics::Texture::Options::operator==(const Options &) -> bool const
+haylen::graphics::Texture::Options::setWrap(Wrap) -> void
+haylen::graphics::Texture::Options::takesAnisotropy() -> bool const
+haylen::graphics::Texture::Options::wrapU field Wrap
+haylen::graphics::Texture::Options::wrapU field Wrap default Wrap :: Clamp
+haylen::graphics::Texture::Options::wrapV field Wrap
+haylen::graphics::Texture::Options::wrapV field Wrap default Wrap :: Clamp
+haylen::graphics::Texture::Options::wrapW field Wrap
+haylen::graphics::Texture::Options::wrapW field Wrap default Wrap :: Clamp
+haylen::graphics::Texture::Texture() -> void
+haylen::graphics::Texture::Texture(std::shared_ptr<TextureResource>) -> void
+haylen::graphics::Texture::Wrap alias haylen::gpu::Wrap
+haylen::graphics::Texture::describe(core::TypeBuilder<Texture> &) -> void static
+haylen::graphics::Texture::getColorSpace() -> ColorSpace const
+haylen::graphics::Texture::getDepth() -> int const
+haylen::graphics::Texture::getFormat() -> gpu::Device::PixelFormat const
+haylen::graphics::Texture::getHeight() -> int const
+haylen::graphics::Texture::getId() -> std::uint32_t const
+haylen::graphics::Texture::getLabel() -> std::string_view const
+haylen::graphics::Texture::getLayers() -> int const
+haylen::graphics::Texture::getLevelLayers(int) -> int const
+haylen::graphics::Texture::getLoadedLevel() -> int const
+haylen::graphics::Texture::getMipLevels() -> int const
+haylen::graphics::Texture::getOptions() -> Options const
+haylen::graphics::Texture::getPath() -> std::string_view const
+haylen::graphics::Texture::getResource() -> const std::shared_ptr<TextureResource> & const
+haylen::graphics::Texture::getSize() -> math::Vec2 const
+haylen::graphics::Texture::getType() -> gpu::Device::TextureType const
+haylen::graphics::Texture::getWidth() -> int const
+haylen::graphics::Texture::isOpaque() -> bool const
+haylen::graphics::Texture::isSampledEncoded() -> bool const
+haylen::graphics::Texture::isStorage() -> bool const
+haylen::graphics::Texture::isStreamed() -> bool const
+haylen::graphics::Texture::isValid() -> bool const
+haylen::graphics::Texture::isView() -> bool const
+haylen::graphics::Texture::operator==(const Texture &) -> bool const
+haylen::graphics::Texture::typeName(gpu::Device::TextureType) -> std::string_view static
+haylen::graphics::TextureAssetOptions class
+haylen::graphics::TextureAssetOptions::checkAnisotropy(int, int) -> void static
+haylen::graphics::TextureAssetOptions::kKeys field const std::array<std::string_view, 14>
+haylen::graphics::TextureAssetOptions::pick(const core::Json &) -> core::Json static
+haylen::graphics::TextureAssetOptions::read(const core::Json &) -> Texture::Options static
+haylen::graphics::TextureAssetOptions::readAnisotropy(const core::Json &) -> std::optional<int> static
+haylen::graphics::TextureAssetOptions::write(Texture::Options) -> core::Json static
+haylen::graphics::TextureCompression class
+haylen::graphics::TextureCompression::Support class
+haylen::graphics::TextureCompression::Support::format field std::optional<gpu::Device::PixelFormat>
+haylen::graphics::TextureCompression::Support::format field std::optional<gpu::Device::PixelFormat> default { }
+haylen::graphics::TextureCompression::Support::reason field std::string
+haylen::graphics::TextureCompression::Support::reason field std::string default { }
+haylen::graphics::TextureCompression::alpha field bool
+haylen::graphics::TextureCompression::alpha field bool default true
+haylen::graphics::TextureCompression::format field std::optional<gpu::Device::PixelFormat>
+haylen::graphics::TextureCompression::format field std::optional<gpu::Device::PixelFormat> default { }
+haylen::graphics::TextureCompression::getSampling(const Texture &) -> Texture::Options static
+haylen::graphics::TextureCompression::sampling field std::optional<Texture::Options>
+haylen::graphics::TextureCompression::sampling field std::optional<Texture::Options> default { }
+haylen::graphics::TextureCompression::target field Texture
+haylen::graphics::TextureCompression::target field Texture default { }
+haylen::graphics::TextureDisplay class
+haylen::graphics::TextureDisplay::Channels enum
+haylen::graphics::TextureDisplay::Channels::Alpha value
+haylen::graphics::TextureDisplay::Channels::Blue value
+haylen::graphics::TextureDisplay::Channels::Green value
+haylen::graphics::TextureDisplay::Channels::Red value
+haylen::graphics::TextureDisplay::Channels::Rgb value
+haylen::graphics::TextureDisplay::Channels::Rgba value
+haylen::graphics::TextureDisplay::channels field std::optional<Channels>
+haylen::graphics::TextureDisplay::channels field std::optional<Channels> default { }
+haylen::graphics::TextureDisplay::high field float
+haylen::graphics::TextureDisplay::high field float default 1.0F
+haylen::graphics::TextureDisplay::low field float
+haylen::graphics::TextureDisplay::low field float default 0.0F
+haylen::graphics::TextureDisplay::place field Device::TextureLayer
+haylen::graphics::TextureDisplay::place field Device::TextureLayer default { }
+haylen::graphics::TextureImage class
+haylen::graphics::TextureImage::Sampling enum
+haylen::graphics::TextureImage::Sampling::Decoded value
+haylen::graphics::TextureImage::Sampling::Encoded value
+haylen::graphics::TextureImage::TextureImage() -> void
+haylen::graphics::TextureImage::decode(std::span<const std::uint8_t>, Texture::Options, const gpu::Device::Capabilities &, const ImageDecoders &, std::string_view, Sampling) -> TextureImage static
+haylen::graphics::TextureImage::decode(std::span<const std::uint8_t>, Texture::Options, const gpu::Device::Capabilities &, const ImageDecoders &, std::string_view, Sampling) -> TextureImage static default 5 { }
+haylen::graphics::TextureImage::decode(std::span<const std::uint8_t>, Texture::Options, const gpu::Device::Capabilities &, const ImageDecoders &, std::string_view, Sampling) -> TextureImage static default 6 Sampling :: Encoded
+haylen::graphics::TextureImage::fromLight(int, int, std::vector<float>, Texture::Options) -> TextureImage static
+haylen::graphics::TextureImage::getColorSpace() -> Texture::ColorSpace const
+haylen::graphics::TextureImage::getDepth() -> int const
+haylen::graphics::TextureImage::getFileLevels() -> std::span<const std::vector<std::byte>> const
+haylen::graphics::TextureImage::getFormat() -> gpu::Device::PixelFormat const
+haylen::graphics::TextureImage::getHalfLevels() -> std::span<const std::vector<std::uint16_t>> const
+haylen::graphics::TextureImage::getHeight() -> int const
+haylen::graphics::TextureImage::getImage() -> const Image & const
+haylen::graphics::TextureImage::getLayers() -> int const
+haylen::graphics::TextureImage::getStream() -> const std::shared_ptr<const TextureStream> & const
+haylen::graphics::TextureImage::getType() -> gpu::Device::TextureType const
+haylen::graphics::TextureImage::getWidth() -> int const
+haylen::graphics::TextureImage::isOpaque() -> bool const
+haylen::graphics::TextureImage::prepare(Image, Texture::Options) -> TextureImage static
+haylen::graphics::TextureImage::stream(std::shared_ptr<io::PackageReader>, std::uint64_t, std::uint64_t, Texture::Options, const gpu::Device::Capabilities &, std::string_view, Sampling) -> std::optional<TextureImage> static
+haylen::graphics::TextureImage::stream(std::shared_ptr<io::PackageReader>, std::uint64_t, std::uint64_t, Texture::Options, const gpu::Device::Capabilities &, std::string_view, Sampling) -> std::optional<TextureImage> static default 6 { }
+haylen::graphics::TextureImage::stream(std::shared_ptr<io::PackageReader>, std::uint64_t, std::uint64_t, Texture::Options, const gpu::Device::Capabilities &, std::string_view, Sampling) -> std::optional<TextureImage> static default 7 Sampling :: Encoded
+haylen::graphics::TextureResource class
+haylen::graphics::TextureResource::TextureResource(const TextureResource &) -> void
+haylen::graphics::TextureResource::TextureResource(debug::ObjectCounter &) -> void
+haylen::graphics::TextureResource::TextureResource(debug::ObjectCounter &) -> void default 1 textures
+haylen::graphics::TextureResource::getBaseMipLevel() -> int const
+haylen::graphics::TextureResource::getBytes() -> std::size_t const
+haylen::graphics::TextureResource::getFormat() -> gpu::Device::PixelFormat const
+haylen::graphics::TextureResource::getHeight() -> int const
+haylen::graphics::TextureResource::getId() -> std::uint32_t const
+haylen::graphics::TextureResource::getImage() -> gpu::Device::Image const
+haylen::graphics::TextureResource::getLabel() -> std::string_view const
+haylen::graphics::TextureResource::getLayers() -> int const
+haylen::graphics::TextureResource::getLoadedLevel() -> int const
+haylen::graphics::TextureResource::getMipLevels() -> int const
+haylen::graphics::TextureResource::getOptions() -> const Texture::Options & const
+haylen::graphics::TextureResource::getPath() -> std::string_view const
+haylen::graphics::TextureResource::getRevision() -> std::uint64_t const
+haylen::graphics::TextureResource::getSampler() -> gpu::Device::Sampler const
+haylen::graphics::TextureResource::getType() -> gpu::Device::TextureType const
+haylen::graphics::TextureResource::getViewed() -> const TextureResource & const
+haylen::graphics::TextureResource::getWaitingRegion(int) -> std::optional<gpu::Device::Region> const
+haylen::graphics::TextureResource::getWidth() -> int const
+haylen::graphics::TextureResource::isDynamic() -> bool const
+haylen::graphics::TextureResource::isEmptied() -> bool const
+haylen::graphics::TextureResource::isFilterable() -> bool const
+haylen::graphics::TextureResource::isFrame() -> bool const
+haylen::graphics::TextureResource::isOpaque() -> bool const
+haylen::graphics::TextureResource::isPremultiplied() -> bool const
+haylen::graphics::TextureResource::isSimulated() -> bool const
+haylen::graphics::TextureResource::isStorage() -> bool const
+haylen::graphics::TextureResource::isStreamed() -> bool const
+haylen::graphics::TextureResource::isTarget() -> bool const
+haylen::graphics::TextureResource::isView() -> bool const
+haylen::graphics::TextureResource::operator=(const TextureResource &) -> TextureResource &
+haylen::graphics::TextureResource::requireFilterable(std::string_view) -> void const
+haylen::graphics::TextureResource::takesBlocks() -> bool const
+haylen::graphics::TextureResource::targets field debug::ObjectCounter &
+haylen::graphics::TextureResource::textures field debug::ObjectCounter &
+haylen::graphics::TextureSimulation class
+haylen::graphics::TextureSimulation::Options class
+haylen::graphics::TextureSimulation::Options::height field int
+haylen::graphics::TextureSimulation::Options::height field int default 0
+haylen::graphics::TextureSimulation::Options::shader field Shader
+haylen::graphics::TextureSimulation::Options::states field std::vector<State>
+haylen::graphics::TextureSimulation::Options::width field int
+haylen::graphics::TextureSimulation::Options::width field int default 0
+haylen::graphics::TextureSimulation::Progress enum
+haylen::graphics::TextureSimulation::Progress::Compiling value
+haylen::graphics::TextureSimulation::Progress::Holding value
+haylen::graphics::TextureSimulation::Progress::Ready value
+haylen::graphics::TextureSimulation::State class
+haylen::graphics::TextureSimulation::State::format field gpu::Device::PixelFormat
+haylen::graphics::TextureSimulation::State::format field gpu::Device::PixelFormat default gpu :: Device :: PixelFormat :: Rgba32Float
+haylen::graphics::TextureSimulation::State::name field std::string
+haylen::graphics::TextureSimulation::State::program field std::string
+haylen::graphics::TextureSimulation::State::program field std::string default { }
+haylen::graphics::TextureSimulation::State::sampling field Texture::Options
+haylen::graphics::TextureSimulation::State::sampling field Texture::Options default { }
+haylen::graphics::TextureSimulation::TextureSimulation(FrameComposer &, Options) -> void
+haylen::graphics::TextureSimulation::Update class
+haylen::graphics::TextureSimulation::Update::program field std::string_view
+haylen::graphics::TextureSimulation::Update::program field std::string_view default { }
+haylen::graphics::TextureSimulation::Update::state field std::string_view
+haylen::graphics::TextureSimulation::advance(FrameComposer &) -> Progress const
+haylen::graphics::TextureSimulation::getOptions() -> const Options & const
+haylen::graphics::TextureSimulation::getRefusal(Device &, std::span<const State>) -> std::optional<std::string> static
+haylen::graphics::TextureSimulation::getTexture(std::string_view) -> const Texture & const
+haylen::graphics::TextureSimulation::getValues() -> const ShaderValues & const
+haylen::graphics::TextureSimulation::isReady(FrameComposer &) -> bool const
+haylen::graphics::TextureSimulation::kMaxStates field const std::size_t
+haylen::graphics::TextureSimulation::kMaxStates field const std::size_t default 8
+haylen::graphics::TextureSimulation::kMaxSteps field const int
+haylen::graphics::TextureSimulation::kMaxSteps field const int default 1024
+haylen::graphics::TextureSimulation::operator==(const TextureSimulation &) -> bool const
+haylen::graphics::TextureSimulation::set(std::string_view, std::span<const float>) -> void
+haylen::graphics::TextureSimulation::setTexture(std::string_view, Texture) -> void
+haylen::graphics::TextureSimulation::setValues(ShaderValues) -> void
+haylen::graphics::TextureSimulation::step(FrameComposer &, int, std::span<const Update>) -> void
+haylen::graphics::TextureSimulation::step(FrameComposer &, int, std::span<const Update>) -> void default 2 1
+haylen::graphics::TextureSimulation::step(FrameComposer &, int, std::span<const Update>) -> void default 3 { }
+haylen::graphics::TextureSimulation::write(FrameComposer &, std::string_view, const Texture &) -> void
+haylen::graphics::TextureWriter class
+haylen::graphics::TextureWriter::Callback alias std::function<void (core::Result<std::vector<std::uint8_t>>)>
+haylen::graphics::TextureWriter::Format enum
+haylen::graphics::TextureWriter::Format::Exr value
+haylen::graphics::TextureWriter::Format::Jpeg value
+haylen::graphics::TextureWriter::Format::Ktx2 value
+haylen::graphics::TextureWriter::Format::Png value
+haylen::graphics::TextureWriter::Options class
+haylen::graphics::TextureWriter::Options::compression field std::optional<int>
+haylen::graphics::TextureWriter::Options::compression field std::optional<int> default std :: nullopt
+haylen::graphics::TextureWriter::Options::place field Device::TextureLayer
+haylen::graphics::TextureWriter::Options::place field Device::TextureLayer default { }
+haylen::graphics::TextureWriter::Options::quality field std::optional<int>
+haylen::graphics::TextureWriter::Options::quality field std::optional<int> default std :: nullopt
+haylen::graphics::TextureWriter::TextureWriter() -> void
+haylen::graphics::TextureWriter::encode(Device &, core::JobSystem &, const Texture &, Format, const Options &, Callback, core::Lifetime) -> void static
+haylen::graphics::TextureWriter::encode(Device &, core::JobSystem &, const Texture &, Format, const Options &, Callback, core::Lifetime) -> void static default 7 { }
+haylen::graphics::TextureWriter::findFormat(std::string_view) -> std::optional<Format> static
+haylen::graphics::TextureWriter::kDefaultCompression field const int
+haylen::graphics::TextureWriter::kDefaultCompression field const int default 3
+haylen::graphics::UnsupportedError class
+haylen::graphics::UnsupportedError class extends core::FailureSource
+haylen::graphics::UnsupportedError class extends std::invalid_argument
+haylen::graphics::UnsupportedError::getFailure() -> core::Failure const
+haylen::graphics::VectorFormat class
+haylen::graphics::VectorFormat::VectorFormat() -> void
+haylen::graphics::VectorFormat::VectorFormat(const VectorFormat &) -> void
+haylen::graphics::VectorFormat::getExtensions() -> std::span<const std::string_view> const
+haylen::graphics::VectorFormat::getExtensions() -> std::span<const std::string_view> const required
+haylen::graphics::VectorFormat::open(std::span<const std::uint8_t>, std::string_view) -> std::unique_ptr<const VectorPicture> const
+haylen::graphics::VectorFormat::open(std::span<const std::uint8_t>, std::string_view) -> std::unique_ptr<const VectorPicture> const required
+haylen::graphics::VectorFormat::operator=(const VectorFormat &) -> VectorFormat &
+haylen::graphics::VectorFormat::recognizes(std::span<const std::uint8_t>) -> bool const
+haylen::graphics::VectorFormat::recognizes(std::span<const std::uint8_t>) -> bool const required
+haylen::graphics::VectorFormats class
+haylen::graphics::VectorFormats::VectorFormats() -> void
+haylen::graphics::VectorFormats::VectorFormats(const VectorFormats &) -> void
+haylen::graphics::VectorFormats::add(std::shared_ptr<const VectorFormat>, core::Lifetime) -> core::Connection
+haylen::graphics::VectorFormats::getExtensions() -> std::vector<std::string> const
+haylen::graphics::VectorFormats::kService field const std::string_view
+haylen::graphics::VectorFormats::kService field const std::string_view default "haylen.graphics.VectorImages"
+haylen::graphics::VectorFormats::open(std::span<const std::uint8_t>, std::string_view) -> VectorImage const
+haylen::graphics::VectorFormats::open(std::span<const std::uint8_t>, std::string_view) -> VectorImage const default 2 { }
+haylen::graphics::VectorFormats::operator=(const VectorFormats &) -> VectorFormats &
+haylen::graphics::VectorImage class
+haylen::graphics::VectorImage::Area class
+haylen::graphics::VectorImage::Area::color field math::Color
+haylen::graphics::VectorImage::Area::color field math::Color default math :: Color :: white ( )
+haylen::graphics::VectorImage::Area::outlines field std::vector<std::vector<math::Vec2>>
+haylen::graphics::VectorImage::Area::outlines field std::vector<std::vector<math::Vec2>> default { }
+haylen::graphics::VectorImage::VectorImage() -> void
+haylen::graphics::VectorImage::VectorImage(std::shared_ptr<VectorImageResource>) -> void
+haylen::graphics::VectorImage::VectorImage(std::unique_ptr<const VectorPicture>) -> void
+haylen::graphics::VectorImage::getAreas(float) -> std::vector<Area> const
+haylen::graphics::VectorImage::getAreas(float) -> std::vector<Area> const default 1 0.0F
+haylen::graphics::VectorImage::getId() -> std::uint32_t const
+haylen::graphics::VectorImage::getRasterSize(math::Vec2, float) -> std::pair<int, int> static
+haylen::graphics::VectorImage::getResource() -> const std::shared_ptr<VectorImageResource> & const
+haylen::graphics::VectorImage::getSize() -> math::Vec2 const
+haylen::graphics::VectorImage::isValid() -> bool const
+haylen::graphics::VectorImage::operator==(const VectorImage &) -> bool const
+haylen::graphics::VectorImage::rasterize(float) -> Image const
+haylen::graphics::VectorPicture class
+haylen::graphics::VectorPicture::VectorPicture() -> void
+haylen::graphics::VectorPicture::VectorPicture(const VectorPicture &) -> void
+haylen::graphics::VectorPicture::getAreas(float) -> std::vector<VectorImage::Area> const
+haylen::graphics::VectorPicture::getAreas(float) -> std::vector<VectorImage::Area> const required
+haylen::graphics::VectorPicture::getSize() -> math::Vec2 const
+haylen::graphics::VectorPicture::getSize() -> math::Vec2 const required
+haylen::graphics::VectorPicture::operator=(const VectorPicture &) -> VectorPicture &
+haylen::graphics::VectorPicture::rasterize(float) -> Image const
+haylen::graphics::VectorPicture::rasterize(float) -> Image const required
+haylen::graphics::Video class
+haylen::graphics::Video::Opener alias std::function<platform::VideoReaderClient ()>
+haylen::graphics::Video::Options class
+haylen::graphics::Video::Options::autoplay field bool
+haylen::graphics::Video::Options::autoplay field bool default false
+haylen::graphics::Video::Options::bus field std::string
+haylen::graphics::Video::Options::bus field std::string default { "music" }
+haylen::graphics::Video::Options::loop field bool
+haylen::graphics::Video::Options::loop field bool default false
+haylen::graphics::Video::Options::muted field bool
+haylen::graphics::Video::Options::muted field bool default false
+haylen::graphics::Video::Options::processMode field core::ProcessMode
+haylen::graphics::Video::Options::processMode field core::ProcessMode default core :: ProcessMode :: Inherit
+haylen::graphics::Video::Options::speed field float
+haylen::graphics::Video::Options::speed field float default 1.0F
+haylen::graphics::Video::Options::target field Texture
+haylen::graphics::Video::Options::target field Texture default { }
+haylen::graphics::Video::Options::volume field float
+haylen::graphics::Video::Options::volume field float default 1.0F
+haylen::graphics::Video::State enum
+haylen::graphics::Video::State::Failed value
+haylen::graphics::Video::State::Loading value
+haylen::graphics::Video::State::Ready value
+haylen::graphics::Video::Video(const Video &) -> void
+haylen::graphics::Video::Video(core::JobSystem &, Device &, ExternalTextures &, audio::MixerClient, const Options &) -> void
+haylen::graphics::Video::checkSpeed(float) -> void static
+haylen::graphics::Video::checkVolume(float) -> void static
+haylen::graphics::Video::completed field core::Signal<>
+haylen::graphics::Video::failed field core::Signal<const core::Failure &>
+haylen::graphics::Video::follow(double) -> void
+haylen::graphics::Video::getDuration() -> double const
+haylen::graphics::Video::getFailure() -> const std::optional<core::Failure> & const
+haylen::graphics::Video::getFile() -> const std::shared_ptr<VideoFile> & const
+haylen::graphics::Video::getFrameCount() -> std::uint64_t const
+haylen::graphics::Video::getHeight() -> int const
+haylen::graphics::Video::getProcessMode() -> core::ProcessMode const
+haylen::graphics::Video::getSpeed() -> float const
+haylen::graphics::Video::getState() -> State const
+haylen::graphics::Video::getTexture() -> const Texture &
+haylen::graphics::Video::getTime() -> double const
+haylen::graphics::Video::getVolume() -> float const
+haylen::graphics::Video::getWidth() -> int const
+haylen::graphics::Video::isCompleted() -> bool const
+haylen::graphics::Video::isLooping() -> bool const
+haylen::graphics::Video::isMuted() -> bool const
+haylen::graphics::Video::isPlaying() -> bool const
+haylen::graphics::Video::isReleased() -> bool const
+haylen::graphics::Video::isSeeking() -> bool const
+haylen::graphics::Video::kFramesAhead field const std::size_t
+haylen::graphics::Video::kFramesAhead field const std::size_t default 4
+haylen::graphics::Video::kMaxSpeed field const float
+haylen::graphics::Video::kMaxSpeed field const float default 4.0F
+haylen::graphics::Video::kMinSpeed field const float
+haylen::graphics::Video::kMinSpeed field const float default 0.25F
+haylen::graphics::Video::load(std::shared_ptr<VideoFile>, Opener) -> void
+haylen::graphics::Video::operator=(const Video &) -> Video &
+haylen::graphics::Video::pause() -> void
+haylen::graphics::Video::play() -> void
+haylen::graphics::Video::ready field core::Signal<>
+haylen::graphics::Video::refuse(core::Failure) -> void
+haylen::graphics::Video::release() -> void
+haylen::graphics::Video::reopen(Opener) -> void
+haylen::graphics::Video::setLoop(bool) -> void
+haylen::graphics::Video::setMuted(bool) -> void
+haylen::graphics::Video::setSpeed(float) -> void
+haylen::graphics::Video::setTime(double) -> void
+haylen::graphics::Video::setVolume(float) -> void
+haylen::graphics::Video::update(double, bool) -> void
+haylen::graphics::VideoFile class
+haylen::graphics::VideoFile::VideoFile(std::string, std::shared_ptr<io::PackageReader>) -> void
+haylen::graphics::VideoFile::VideoFile(std::string, std::shared_ptr<io::PackageReader>) -> void default 2 nullptr
+haylen::graphics::VideoFile::getPath() -> const std::string & const
+haylen::graphics::VideoFile::getReader() -> const std::shared_ptr<io::PackageReader> & const
+haylen::graphics::VideoFile::isConverted() -> bool const
+haylen::graphics::VideoFile::setConverted(std::shared_ptr<io::PackageReader>) -> void
+haylen::graphics::VideoPlugin class
+haylen::graphics::VideoPlugin class extends core::Plugin
+haylen::graphics::VideoPlugin::VideoPlugin() -> void
+haylen::graphics::VideoPlugin::VideoPlugin(const VideoPlugin &) -> void
+haylen::graphics::VideoPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::graphics::VideoPlugin::create(core::Engine &, std::shared_ptr<VideoFile>, const Video::Options &) -> std::shared_ptr<Video>
+haylen::graphics::VideoPlugin::create(core::Engine &, std::string_view, const Video::Options &) -> std::shared_ptr<Video>
+haylen::graphics::VideoPlugin::define(core::PluginDefinition &) -> void
+haylen::graphics::VideoPlugin::getVideoCount() -> std::size_t const
+haylen::graphics::VideoPlugin::kService field const std::string_view
+haylen::graphics::VideoPlugin::kService field const std::string_view default "haylen.video.Video"
+haylen::graphics::VideoPlugin::operator=(const VideoPlugin &) -> VideoPlugin &
+haylen::graphics::VideoPlugin::release(Video &) -> void
+haylen::graphics::VideoPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::graphics::VideoPlugin::start(core::Engine &) -> void
+haylen::graphics::VideoPlugin::stop(core::Engine &) -> void
+haylen::graphics::VideoValues class
+haylen::graphics::VideoValues::makeOptions() -> VideosClient::Options static
+haylen::graphics::VideoValues::makePlayback() -> VideosClient::Playback static
+haylen::graphics::Viewport class
+haylen::graphics::Viewport::getDesignSize() -> math::Vec2 const
+haylen::graphics::Viewport::getFramebufferSize() -> math::Vec2 const
+haylen::graphics::Viewport::getPixelRect() -> const math::Rect2D & const
+haylen::graphics::Viewport::getPixelsPerUnit() -> math::Vec2 const
+haylen::graphics::Viewport::getSafeRect() -> const math::Rect2D & const
+haylen::graphics::Viewport::getScaling() -> viewport::ScalingPolicy const
+haylen::graphics::Viewport::getVisibleRect() -> const math::Rect2D & const
+haylen::graphics::Viewport::kService field const std::string_view
+haylen::graphics::Viewport::kService field const std::string_view default "haylen.graphics.Viewport"
+haylen::graphics::Viewport::toDesign(math::Vec2) -> math::Vec2 const
+haylen::graphics::Viewport::toFramebuffer(math::Vec2) -> math::Vec2 const
+haylen::graphics::Viewport::update(math::Vec2, math::Vec2, viewport::ScalingPolicy, const math::Insets &, float) -> void
+haylen::graphics::Viewport::update(math::Vec2, math::Vec2, viewport::ScalingPolicy, const math::Insets &, float) -> void default 4 { }
+haylen::graphics::Viewport::update(math::Vec2, math::Vec2, viewport::ScalingPolicy, const math::Insets &, float) -> void default 5 1.0F

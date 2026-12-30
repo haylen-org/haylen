@@ -1,0 +1,86 @@
+haylen::conversation::Conversation class
+haylen::conversation::Conversation::Choice class
+haylen::conversation::Conversation::Choice::condition field std::optional<Expression>
+haylen::conversation::Conversation::Choice::next field std::optional<std::size_t>
+haylen::conversation::Conversation::Choice::once field bool
+haylen::conversation::Conversation::Choice::once field bool default false
+haylen::conversation::Conversation::Choice::text field std::string
+haylen::conversation::Conversation::Node class
+haylen::conversation::Conversation::Node::choices field std::vector<Choice>
+haylen::conversation::Conversation::Node::name field std::string
+haylen::conversation::Conversation::Node::next field std::optional<std::size_t>
+haylen::conversation::Conversation::Node::steps field std::vector<Step>
+haylen::conversation::Conversation::Step class
+haylen::conversation::Conversation::Step::Kind enum
+haylen::conversation::Conversation::Step::Kind::Added value
+haylen::conversation::Conversation::Step::Kind::Command value
+haylen::conversation::Conversation::Step::Kind::Jump value
+haylen::conversation::Conversation::Step::Kind::Line value
+haylen::conversation::Conversation::Step::Kind::Set value
+haylen::conversation::Conversation::Step::arguments field core::Json
+haylen::conversation::Conversation::Step::assignments field std::vector<std::pair<std::string, Expression>>
+haylen::conversation::Conversation::Step::command field std::string
+haylen::conversation::Conversation::Step::condition field std::optional<Expression>
+haylen::conversation::Conversation::Step::kind field Kind
+haylen::conversation::Conversation::Step::kind field Kind default Kind :: Line
+haylen::conversation::Conversation::Step::speaker field std::string
+haylen::conversation::Conversation::Step::tags field std::vector<std::string>
+haylen::conversation::Conversation::Step::target field std::size_t
+haylen::conversation::Conversation::Step::target field std::size_t default 0
+haylen::conversation::Conversation::Step::texts field std::vector<std::string>
+haylen::conversation::Conversation::Step::type field std::string
+haylen::conversation::Conversation::findNode(std::string_view) -> std::optional<std::size_t> const
+haylen::conversation::Conversation::getNode(std::size_t) -> const Node & const
+haylen::conversation::Conversation::getNodes() -> const std::vector<Node> & const
+haylen::conversation::Conversation::getTexts() -> std::vector<std::string> const
+haylen::conversation::Conversation::getVariables() -> const core::Json & const
+haylen::conversation::Conversation::parse(const core::JsonReader &) -> Conversation static
+haylen::conversation::ConversationState class
+haylen::conversation::ConversationState::Choice class
+haylen::conversation::ConversationState::Choice::index field std::size_t
+haylen::conversation::ConversationState::Choice::index field std::size_t default 0
+haylen::conversation::ConversationState::Choice::text field std::string
+haylen::conversation::ConversationState::Command class
+haylen::conversation::ConversationState::Command::arguments field core::Json
+haylen::conversation::ConversationState::Command::name field std::string
+haylen::conversation::ConversationState::ConversationState(const ConversationState &) -> void
+haylen::conversation::ConversationState::ConversationState(std::shared_ptr<const Conversation>, const Extensions &, const core::Json &, std::uint64_t) -> void
+haylen::conversation::ConversationState::Line class
+haylen::conversation::ConversationState::Line::speaker field std::string
+haylen::conversation::ConversationState::Line::tags field std::vector<std::string>
+haylen::conversation::ConversationState::Line::text field std::string
+haylen::conversation::ConversationState::advance() -> void
+haylen::conversation::ConversationState::choose(std::size_t) -> void
+haylen::conversation::ConversationState::commanded field core::Signal<std::string_view, const core::Json &>
+haylen::conversation::ConversationState::deliverCommands() -> void
+haylen::conversation::ConversationState::getArguments() -> core::Variant const
+haylen::conversation::ConversationState::getChoices() -> const std::vector<Choice> & const
+haylen::conversation::ConversationState::getConversation() -> const std::shared_ptr<const Conversation> & const
+haylen::conversation::ConversationState::getLine() -> const std::optional<Line> & const
+haylen::conversation::ConversationState::getNodeName() -> std::string_view const
+haylen::conversation::ConversationState::getVariables() -> const core::Json & const
+haylen::conversation::ConversationState::getVisits(std::string_view) -> std::int64_t const
+haylen::conversation::ConversationState::isFinished() -> bool const
+haylen::conversation::ConversationState::operator=(const ConversationState &) -> ConversationState &
+haylen::conversation::ConversationState::refreshChoices() -> bool
+haylen::conversation::ConversationState::restore(std::shared_ptr<const Conversation>, const Extensions &, const core::Json &) -> std::shared_ptr<ConversationState> static
+haylen::conversation::ConversationState::save() -> core::Json const
+haylen::conversation::ConversationState::setVariable(const std::string &, core::Json) -> void
+haylen::conversation::ConversationState::start(std::string_view) -> void
+haylen::conversation::Expression class
+haylen::conversation::Expression::Call alias std::function<core::Json (std::string_view, std::span<const core::Json>)>
+haylen::conversation::Expression::Lookup alias std::function<core::Json (std::string_view)>
+haylen::conversation::Expression::evaluate(const Lookup &, const Call &) -> core::Json const
+haylen::conversation::Expression::getText() -> const std::string & const
+haylen::conversation::Expression::isTrue(const core::Json &) -> bool static
+haylen::conversation::Expression::parse(std::string_view) -> Expression static
+haylen::conversation::Expression::test(const Lookup &, const Call &) -> bool const
+haylen::conversation::Extensions class
+haylen::conversation::Extensions::Function alias std::function<core::Json (std::span<const core::Json>)>
+haylen::conversation::Extensions::StepType alias std::function<core::Json (const core::Json &, const core::Json &)>
+haylen::conversation::Extensions::addFunction(std::string_view, Function, core::Lifetime) -> core::Connection
+haylen::conversation::Extensions::addStepType(std::string_view, StepType, core::Lifetime) -> core::Connection
+haylen::conversation::Extensions::findFunction(std::string_view) -> std::shared_ptr<const Function> const
+haylen::conversation::Extensions::findStepType(std::string_view) -> std::shared_ptr<const StepType> const
+haylen::conversation::Extensions::kService field const std::string_view
+haylen::conversation::Extensions::kService field const std::string_view default "haylen.conversation.Extensions"

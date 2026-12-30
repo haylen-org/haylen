@@ -1,0 +1,2984 @@
+haylen.ui Items
+haylen.ui Items key caption
+haylen.ui Items key caption type text
+haylen.ui Items key children
+haylen.ui Items key children type list of items
+haylen.ui Items key enabled
+haylen.ui Items key enabled default true
+haylen.ui Items key enabled type boolean
+haylen.ui Items key iconColor
+haylen.ui Items key iconColor type false
+haylen.ui Items key iconColor type theme color
+haylen.ui Items key id
+haylen.ui Items key id type string
+haylen.ui Items key image
+haylen.ui Items key image type image
+haylen.ui Items key text
+haylen.ui Items key text type text
+haylen.ui Message
+haylen.ui Message property dismissed
+haylen.ui Message property dismissed type boolean
+haylen.ui Message property result
+haylen.ui Message property result type promise
+haylen.ui Message property shown
+haylen.ui Message property shown type boolean
+haylen.ui Message property style
+haylen.ui Message property style type string
+haylen.ui NavigationSplit
+haylen.ui NavigationSplit property closed
+haylen.ui NavigationSplit property closed type boolean
+haylen.ui NavigationSplit property collapsed
+haylen.ui NavigationSplit property collapsed type boolean
+haylen.ui NavigationSplit property detail
+haylen.ui NavigationSplit property detail type NavigationStack
+haylen.ui NavigationSplit property hasDetail
+haylen.ui NavigationSplit property hasDetail type boolean
+haylen.ui NavigationSplit property primary
+haylen.ui NavigationSplit property primary type NavigationStack
+haylen.ui NavigationStack
+haylen.ui NavigationStack property canGoBack
+haylen.ui NavigationStack property canGoBack type boolean
+haylen.ui NavigationStack property closed
+haylen.ui NavigationStack property closed type boolean
+haylen.ui NavigationStack property edgeBack
+haylen.ui NavigationStack property edgeBack type boolean
+haylen.ui NavigationStack property edgeBack type nil
+haylen.ui NavigationStack property screens
+haylen.ui NavigationStack property screens type list
+haylen.ui NavigationStack property shown
+haylen.ui NavigationStack property shown type boolean
+haylen.ui NavigationStack property size
+haylen.ui NavigationStack property size type integer
+haylen.ui NavigationStack property top
+haylen.ui NavigationStack property top type screen
+haylen.ui NavigationStack property transitioning
+haylen.ui NavigationStack property transitioning type boolean
+haylen.ui NavigationTabs
+haylen.ui NavigationTabs property closed
+haylen.ui NavigationTabs property closed type boolean
+haylen.ui NavigationTabs property current
+haylen.ui NavigationTabs property current type NavigationStack
+haylen.ui NavigationTabs property selected
+haylen.ui NavigationTabs property selected type string
+haylen.ui Presentation
+haylen.ui Presentation property detent
+haylen.ui Presentation property detent type integer
+haylen.ui Presentation property dismissed
+haylen.ui Presentation property dismissed type boolean
+haylen.ui Presentation property dismissible
+haylen.ui Presentation property dismissible type boolean
+haylen.ui Presentation property modal
+haylen.ui Presentation property modal type boolean
+haylen.ui Presentation property result
+haylen.ui Presentation property result type promise
+haylen.ui Presentation property screen
+haylen.ui Presentation property screen type screen
+haylen.ui Presentation property style
+haylen.ui Presentation property style type string
+haylen.ui Router
+haylen.ui Router property closed
+haylen.ui Router property closed type boolean
+haylen.ui Router property waitingLink
+haylen.ui Router property waitingLink type nil
+haylen.ui Router property waitingLink type string
+haylen.ui Styles
+haylen.ui Styles key backdrop
+haylen.ui Styles key background
+haylen.ui Styles key blendMode
+haylen.ui Styles key bold
+haylen.ui Styles key border
+haylen.ui Styles key borderAlign
+haylen.ui Styles key clip
+haylen.ui Styles key color
+haylen.ui Styles key colors
+haylen.ui Styles key cornerShape
+haylen.ui Styles key delay
+haylen.ui Styles key delay default 0
+haylen.ui Styles key duration
+haylen.ui Styles key duration default 'motion.medium'
+haylen.ui Styles key ease
+haylen.ui Styles key ease default 'motion.standard'
+haylen.ui Styles key elevation
+haylen.ui Styles key filter
+haylen.ui Styles key font
+haylen.ui Styles key fonts
+haylen.ui Styles key height
+haylen.ui Styles key italic
+haylen.ui Styles key margin
+haylen.ui Styles key mask
+haylen.ui Styles key maxHeight
+haylen.ui Styles key maxWidth
+haylen.ui Styles key metrics
+haylen.ui Styles key minHeight
+haylen.ui Styles key minWidth
+haylen.ui Styles key motion
+haylen.ui Styles key motion default 'decorative'
+haylen.ui Styles key opacity
+haylen.ui Styles key outline
+haylen.ui Styles key padding
+haylen.ui Styles key polygon
+haylen.ui Styles key properties
+haylen.ui Styles key radius
+haylen.ui Styles key shadows
+haylen.ui Styles key size
+haylen.ui Styles key sounds
+haylen.ui Styles key spring
+haylen.ui Styles key surfaces
+haylen.ui Styles key tint
+haylen.ui Styles key transform
+haylen.ui Styles key transition
+haylen.ui Styles key transitions
+haylen.ui Styles key width
+haylen.ui Styles kind button
+haylen.ui Styles kind checkbox
+haylen.ui Styles kind codeEditor
+haylen.ui Styles kind colorField
+haylen.ui Styles kind combo
+haylen.ui Styles kind contextMenu
+haylen.ui Styles kind dataGrid
+haylen.ui Styles kind datePicker
+haylen.ui Styles kind menuButton
+haylen.ui Styles kind progress
+haylen.ui Styles kind slider
+haylen.ui Styles kind splitter
+haylen.ui Styles kind timePicker
+haylen.ui Styles kind toggle
+haylen.ui Styles kind xrButton
+haylen.ui Transitions
+haylen.ui Transitions field duration
+haylen.ui Transitions field duration default 0.3
+haylen.ui Transitions field duration type number
+haylen.ui Transitions field ease
+haylen.ui Transitions field ease default 'cubicOut'
+haylen.ui Transitions field ease type easing
+haylen.ui Transitions field effect
+haylen.ui Transitions field effect default 'slide'
+haylen.ui Transitions field effect type string
+haylen.ui UiCell
+haylen.ui UiCell property bound
+haylen.ui UiCell property bound access read
+haylen.ui UiCell property bound type boolean
+haylen.ui UiCell property index
+haylen.ui UiCell property index access read
+haylen.ui UiCell property index type integer
+haylen.ui UiCell property item
+haylen.ui UiCell property item access read
+haylen.ui UiCell property item type string
+haylen.ui UiCell property type
+haylen.ui UiCell property type access read
+haylen.ui UiCell property type type string
+haylen.ui UiCollection
+haylen.ui UiCollection property contentLength
+haylen.ui UiCollection property contentLength access read
+haylen.ui UiCollection property contentLength type number
+haylen.ui UiCollection property count
+haylen.ui UiCollection property count access read
+haylen.ui UiCollection property count type integer
+haylen.ui UiCollection property focusedItem
+haylen.ui UiCollection property focusedItem access read
+haylen.ui UiCollection property focusedItem type string
+haylen.ui UiCollection property scrollOffset
+haylen.ui UiCollection property scrollOffset access read and write
+haylen.ui UiCollection property scrollOffset type number
+haylen.ui UiCollection property selected
+haylen.ui UiCollection property selected access read
+haylen.ui UiCollection property selected type list of strings
+haylen.ui UiCollection property viewportLength
+haylen.ui UiCollection property viewportLength access read
+haylen.ui UiCollection property viewportLength type number
+haylen.ui UiModel
+haylen.ui UiModel property fields
+haylen.ui UiModel property fields type UiModelFields
+haylen.ui UiNode
+haylen.ui UiNode property id
+haylen.ui UiNode property id type string
+haylen.ui UiNode property kind
+haylen.ui UiNode property kind type string
+haylen.ui UiTransform
+haylen.ui UiTransform property offset
+haylen.ui UiTransform property offset default (0, 0)
+haylen.ui UiTransform property offset type Vec2
+haylen.ui UiTransform property opacity
+haylen.ui UiTransform property opacity default 1
+haylen.ui UiTransform property opacity type number
+haylen.ui UiTransform property polygon
+haylen.ui UiTransform property polygon default nil
+haylen.ui UiTransform property polygon type PolygonShape2D
+haylen.ui UiTransform property polygon type nil
+haylen.ui UiTransform property polygon type table
+haylen.ui UiTransform property scale
+haylen.ui UiTransform property scale default (1, 1)
+haylen.ui UiTransform property scale type Vec2
+haylen.ui UiTransform property tint
+haylen.ui UiTransform property tint type Color
+haylen.ui function cell:bounds
+haylen.ui function cell:bounds argument 1 part
+haylen.ui function cell:bounds argument 1 part required
+haylen.ui function cell:command
+haylen.ui function cell:command argument 1 part
+haylen.ui function cell:command argument 1 part required
+haylen.ui function cell:command argument 2 name
+haylen.ui function cell:command argument 2 name required
+haylen.ui function cell:command argument 3 arguments
+haylen.ui function cell:command argument 3 arguments required
+haylen.ui function cell:set
+haylen.ui function cell:set argument 1 part
+haylen.ui function cell:set argument 1 part required
+haylen.ui function cell:set argument 2 properties
+haylen.ui function cell:set argument 2 properties required
+haylen.ui function cell:transform
+haylen.ui function cell:transform argument 1 part
+haylen.ui function cell:transform argument 1 part required
+haylen.ui function collection:cellOf
+haylen.ui function collection:cellOf argument 1 target
+haylen.ui function collection:cellOf argument 1 target required
+haylen.ui function collection:focus
+haylen.ui function collection:focus argument 1 target
+haylen.ui function collection:focus argument 1 target required
+haylen.ui function collection:indexOf
+haylen.ui function collection:indexOf argument 1 id
+haylen.ui function collection:indexOf argument 1 id required
+haylen.ui function collection:insert
+haylen.ui function collection:insert argument 1 index
+haylen.ui function collection:insert argument 1 index required
+haylen.ui function collection:insert argument 2 items
+haylen.ui function collection:insert argument 2 items required
+haylen.ui function collection:move
+haylen.ui function collection:move argument 1 from
+haylen.ui function collection:move argument 1 from required
+haylen.ui function collection:move argument 2 to
+haylen.ui function collection:move argument 2 to required
+haylen.ui function collection:reload
+haylen.ui function collection:reload argument 1 target
+haylen.ui function collection:reload argument 1 target required
+haylen.ui function collection:remove
+haylen.ui function collection:remove argument 1 index
+haylen.ui function collection:remove argument 1 index required
+haylen.ui function collection:remove argument 2 count
+haylen.ui function collection:remove argument 2 count required
+haylen.ui function collection:replace
+haylen.ui function collection:replace argument 1 index
+haylen.ui function collection:replace argument 1 index required
+haylen.ui function collection:replace argument 2 item
+haylen.ui function collection:replace argument 2 item required
+haylen.ui function collection:restore
+haylen.ui function collection:restore argument 1 state
+haylen.ui function collection:restore argument 1 state required
+haylen.ui function collection:save
+haylen.ui function collection:scrollBy
+haylen.ui function collection:scrollBy argument 1 distance
+haylen.ui function collection:scrollBy argument 1 distance required
+haylen.ui function collection:scrollBy argument 2 options
+haylen.ui function collection:scrollTo
+haylen.ui function collection:scrollTo argument 1 target
+haylen.ui function collection:scrollTo argument 1 target required
+haylen.ui function collection:scrollTo argument 2 options
+haylen.ui function collection:scrollTo option align
+haylen.ui function collection:scrollTo option align default 'nearest'
+haylen.ui function collection:scrollTo option align type string
+haylen.ui function collection:scrollTo option animated
+haylen.ui function collection:scrollTo option animated default true
+haylen.ui function collection:scrollTo option animated type boolean
+haylen.ui function collection:scrollTo option offset
+haylen.ui function collection:scrollTo option offset default 0
+haylen.ui function collection:scrollTo option offset type number
+haylen.ui function collection:setBinder
+haylen.ui function collection:setBinder argument 1 type
+haylen.ui function collection:setBinder argument 1 type required
+haylen.ui function collection:setBinder argument 2 binder
+haylen.ui function collection:setBinder argument 2 binder required
+haylen.ui function collection:setItems
+haylen.ui function collection:setItems argument 1 items
+haylen.ui function collection:setItems argument 1 items required
+haylen.ui function collection:setPages
+haylen.ui function collection:setPages argument 1 options
+haylen.ui function collection:setPages option count
+haylen.ui function collection:setPages option count type integer from 0 to 16777216
+haylen.ui function collection:setPages option load
+haylen.ui function collection:setPages option load type function
+haylen.ui function collection:setPages option maxPages
+haylen.ui function collection:setPages option maxPages default 16
+haylen.ui function collection:setPages option maxPages type at least 1
+haylen.ui function collection:setPages option maxPages type integer
+haylen.ui function collection:setPages option pageSize
+haylen.ui function collection:setPages option pageSize default 50
+haylen.ui function collection:setPages option pageSize type at least 1
+haylen.ui function collection:setPages option pageSize type integer
+haylen.ui function collection:visibleRange
+haylen.ui function gui:anchorTo
+haylen.ui function gui:anchorTo argument 1 anchor
+haylen.ui function gui:anchorTo argument 1 anchor required
+haylen.ui function gui:bounds
+haylen.ui function gui:bounds argument 1 id
+haylen.ui function gui:bounds argument 1 id required
+haylen.ui function gui:close
+haylen.ui function gui:collection
+haylen.ui function gui:collection argument 1 id
+haylen.ui function gui:collection argument 1 id required
+haylen.ui function gui:command
+haylen.ui function gui:command argument 1 id
+haylen.ui function gui:command argument 1 id required
+haylen.ui function gui:command argument 2 name
+haylen.ui function gui:command argument 2 name required
+haylen.ui function gui:command argument 3 arguments
+haylen.ui function gui:command argument 3 arguments required
+haylen.ui function gui:describeElements
+haylen.ui function gui:describeElements argument 1 id
+haylen.ui function gui:describeElements argument 1 id required
+haylen.ui function gui:describeElements argument 2 elements
+haylen.ui function gui:describeElements argument 2 elements required
+haylen.ui function gui:describeElements key actions
+haylen.ui function gui:describeElements key actions type list of strings
+haylen.ui function gui:describeElements key bounds
+haylen.ui function gui:describeElements key bounds type Rect2D
+haylen.ui function gui:describeElements key busy
+haylen.ui function gui:describeElements key busy type boolean
+haylen.ui function gui:describeElements key checked
+haylen.ui function gui:describeElements key checked type boolean
+haylen.ui function gui:describeElements key disabled
+haylen.ui function gui:describeElements key disabled type boolean
+haylen.ui function gui:describeElements key expanded
+haylen.ui function gui:describeElements key expanded type boolean
+haylen.ui function gui:describeElements key hint
+haylen.ui function gui:describeElements key hint type string
+haylen.ui function gui:describeElements key id
+haylen.ui function gui:describeElements key id type string
+haylen.ui function gui:describeElements key label
+haylen.ui function gui:describeElements key label type string
+haylen.ui function gui:describeElements key parent
+haylen.ui function gui:describeElements key parent type string
+haylen.ui function gui:describeElements key role
+haylen.ui function gui:describeElements key role type string
+haylen.ui function gui:describeElements key roleDescription
+haylen.ui function gui:describeElements key roleDescription type string
+haylen.ui function gui:describeElements key selected
+haylen.ui function gui:describeElements key selected type boolean
+haylen.ui function gui:describeElements key value
+haylen.ui function gui:describeElements key value type string
+haylen.ui function gui:get
+haylen.ui function gui:get argument 1 id
+haylen.ui function gui:get argument 1 id required
+haylen.ui function gui:has
+haylen.ui function gui:has argument 1 id
+haylen.ui function gui:has argument 1 id required
+haylen.ui function gui:hitTest
+haylen.ui function gui:hitTest argument 1 x
+haylen.ui function gui:hitTest argument 1 x required
+haylen.ui function gui:hitTest argument 2 y
+haylen.ui function gui:hitTest argument 2 y required
+haylen.ui function gui:inspect
+haylen.ui function gui:inspect field bounds
+haylen.ui function gui:inspect field clip
+haylen.ui function gui:inspect field constraints
+haylen.ui function gui:inspect field depth
+haylen.ui function gui:inspect field details
+haylen.ui function gui:inspect field enabled
+haylen.ui function gui:inspect field id
+haylen.ui function gui:inspect field kind
+haylen.ui function gui:inspect field margin
+haylen.ui function gui:inspect field measured
+haylen.ui function gui:inspect field padding
+haylen.ui function gui:inspect field states
+haylen.ui function gui:inspect field visible
+haylen.ui function gui:inspectStyle
+haylen.ui function gui:inspectStyle argument 1 id
+haylen.ui function gui:inspectStyle argument 1 id required
+haylen.ui function gui:measure
+haylen.ui function gui:measure argument 1 width
+haylen.ui function gui:measure argument 1 width required
+haylen.ui function gui:node
+haylen.ui function gui:node argument 1 id
+haylen.ui function gui:node argument 1 id required
+haylen.ui function gui:removeHandler
+haylen.ui function gui:removeHandler argument 1 id
+haylen.ui function gui:removeHandler argument 1 id required
+haylen.ui function gui:removeHandler argument 2 event
+haylen.ui function gui:removeHandler argument 2 event required
+haylen.ui function gui:replaceChildren
+haylen.ui function gui:replaceChildren argument 1 id
+haylen.ui function gui:replaceChildren argument 1 id required
+haylen.ui function gui:replaceChildren argument 2 children
+haylen.ui function gui:replaceChildren argument 2 children required
+haylen.ui function gui:set
+haylen.ui function gui:set argument 1 id
+haylen.ui function gui:set argument 1 id required
+haylen.ui function gui:set argument 2 properties
+haylen.ui function gui:set argument 2 properties required
+haylen.ui function gui:setStyle
+haylen.ui function gui:setStyle argument 1 id
+haylen.ui function gui:setStyle argument 1 id required
+haylen.ui function gui:setStyle argument 2 style
+haylen.ui function gui:setStyle argument 2 style required
+haylen.ui function gui:states
+haylen.ui function gui:states argument 1 id
+haylen.ui function gui:states argument 1 id required
+haylen.ui function gui:transform
+haylen.ui function gui:transform argument 1 id
+haylen.ui function gui:transform argument 1 id required
+haylen.ui function message:dismiss
+haylen.ui function message:update
+haylen.ui function message:update argument 1 options
+haylen.ui function model:on
+haylen.ui function model:on argument 1 event
+haylen.ui function model:on argument 1 event required
+haylen.ui function model:on argument 2 listener
+haylen.ui function model:on argument 2 listener required
+haylen.ui function model:on argument 3 options
+haylen.ui function node:callAsync
+haylen.ui function node:callAsync argument 1 method
+haylen.ui function node:callAsync argument 1 method required
+haylen.ui function node:callAsync argument 2 params
+haylen.ui function node:callAsync argument 2 params required
+haylen.ui function node:callAsync argument 3 options
+haylen.ui function presentation:dismiss
+haylen.ui function presentation:dismiss argument 1 options
+haylen.ui function presentation:on
+haylen.ui function presentation:on argument 1 event
+haylen.ui function presentation:on argument 1 event required
+haylen.ui function presentation:on argument 2 listener
+haylen.ui function presentation:on argument 2 listener required
+haylen.ui function presentation:on argument 3 options
+haylen.ui function router:close
+haylen.ui function router:dropWaitingLink
+haylen.ui function router:location
+haylen.ui function router:location argument 1 screen
+haylen.ui function router:location argument 1 screen required
+haylen.ui function router:match
+haylen.ui function router:match argument 1 link
+haylen.ui function router:match argument 1 link required
+haylen.ui function router:on
+haylen.ui function router:on argument 1 event
+haylen.ui function router:on argument 1 event required
+haylen.ui function router:on argument 2 listener
+haylen.ui function router:on argument 2 listener required
+haylen.ui function router:on argument 3 options
+haylen.ui function router:open
+haylen.ui function router:open argument 1 link
+haylen.ui function router:open argument 1 link required
+haylen.ui function router:open argument 2 transition
+haylen.ui function router:open argument 2 transition required
+haylen.ui function router:push
+haylen.ui function router:push argument 1 location
+haylen.ui function router:push argument 1 location required
+haylen.ui function router:push argument 2 transition
+haylen.ui function router:push argument 2 transition required
+haylen.ui function router:restore
+haylen.ui function router:restore argument 1 state
+haylen.ui function router:restore argument 1 state required
+haylen.ui function router:save
+haylen.ui function split:clearDetail
+haylen.ui function split:clearDetail argument 1 transition
+haylen.ui function split:clearDetail argument 1 transition required
+haylen.ui function split:close
+haylen.ui function split:showDetail
+haylen.ui function split:showDetail argument 1 screen
+haylen.ui function split:showDetail argument 1 screen required
+haylen.ui function split:showDetail argument 2 transition
+haylen.ui function split:showDetail argument 2 transition required
+haylen.ui function stack:close
+haylen.ui function stack:on
+haylen.ui function stack:on argument 1 event
+haylen.ui function stack:on argument 1 event required
+haylen.ui function stack:on argument 2 listener
+haylen.ui function stack:on argument 2 listener required
+haylen.ui function stack:on argument 3 options
+haylen.ui function stack:pop
+haylen.ui function stack:pop argument 1 transition
+haylen.ui function stack:pop argument 1 transition required
+haylen.ui function stack:popTo
+haylen.ui function stack:popTo argument 1 screen
+haylen.ui function stack:popTo argument 1 screen required
+haylen.ui function stack:popTo argument 2 transition
+haylen.ui function stack:popTo argument 2 transition required
+haylen.ui function stack:popToRoot
+haylen.ui function stack:popToRoot argument 1 transition
+haylen.ui function stack:popToRoot argument 1 transition required
+haylen.ui function stack:push
+haylen.ui function stack:push argument 1 screen
+haylen.ui function stack:push argument 1 screen required
+haylen.ui function stack:push argument 2 transition
+haylen.ui function stack:push argument 2 transition required
+haylen.ui function stack:replace
+haylen.ui function stack:replace argument 1 screen
+haylen.ui function stack:replace argument 1 screen required
+haylen.ui function stack:replace argument 2 transition
+haylen.ui function stack:replace argument 2 transition required
+haylen.ui function stack:replaceAll
+haylen.ui function stack:replaceAll argument 1 screens
+haylen.ui function stack:replaceAll argument 1 screens required
+haylen.ui function stack:replaceAll argument 2 transition
+haylen.ui function stack:replaceAll argument 2 transition required
+haylen.ui function surface:close
+haylen.ui function surface:pointer
+haylen.ui function surface:pointer argument 1 kind
+haylen.ui function surface:pointer argument 1 kind required
+haylen.ui function surface:pointer argument 2 x
+haylen.ui function surface:pointer argument 2 x required
+haylen.ui function surface:pointer argument 3 y
+haylen.ui function surface:pointer argument 3 y required
+haylen.ui function surface:pointer argument 4 options
+haylen.ui function surface:reshape
+haylen.ui function surface:reshape argument 1 options
+haylen.ui function surface:setScreenMap
+haylen.ui function surface:setScreenMap argument 1 map
+haylen.ui function surface:setScreenMap argument 1 map required
+haylen.ui function surface:setScreenMap argument 2 options
+haylen.ui function surface:setSharedTarget
+haylen.ui function surface:setSharedTarget argument 1 target
+haylen.ui function surface:setSharedTarget argument 1 target required
+haylen.ui function tabs:close
+haylen.ui function tabs:on
+haylen.ui function tabs:on argument 1 event
+haylen.ui function tabs:on argument 1 event required
+haylen.ui function tabs:on argument 2 listener
+haylen.ui function tabs:on argument 2 listener required
+haylen.ui function tabs:on argument 3 options
+haylen.ui function tabs:select
+haylen.ui function tabs:select argument 1 id
+haylen.ui function tabs:select argument 1 id required
+haylen.ui function tabs:stack
+haylen.ui function tabs:stack argument 1 id
+haylen.ui function tabs:stack argument 1 id required
+haylen.ui function ui.accordion
+haylen.ui function ui.accordion argument 1 properties
+haylen.ui function ui.accordion argument 1 properties required
+haylen.ui function ui.accordion property expanded
+haylen.ui function ui.accordion property expanded type list of strings
+haylen.ui function ui.accordion property items
+haylen.ui function ui.accordion property items type items
+haylen.ui function ui.accordion property multiple
+haylen.ui function ui.accordion property multiple default false
+haylen.ui function ui.accordion property multiple type boolean
+haylen.ui function ui.addComponent
+haylen.ui function ui.addComponent argument 1 kind
+haylen.ui function ui.addComponent argument 1 kind required
+haylen.ui function ui.addComponent argument 2 definition
+haylen.ui function ui.addComponent argument 2 definition required
+haylen.ui function ui.addComponent argument 3 options
+haylen.ui function ui.addComponent key build
+haylen.ui function ui.addComponent key build type function
+haylen.ui function ui.addComponent key paint
+haylen.ui function ui.addComponent key paint type function
+haylen.ui function ui.addComponent key parts
+haylen.ui function ui.addComponent key parts type list of strings
+haylen.ui function ui.addComponent key properties
+haylen.ui function ui.addComponent key properties type table
+haylen.ui function ui.addComponent key states
+haylen.ui function ui.addComponent key states type list of strings
+haylen.ui function ui.addComponent key style
+haylen.ui function ui.addComponent key style type table
+haylen.ui function ui.addComponent key styleProperties
+haylen.ui function ui.addComponent key styleProperties type table
+haylen.ui function ui.addComponent key variants
+haylen.ui function ui.addComponent key variants type table
+haylen.ui function ui.addFilePreview
+haylen.ui function ui.addFilePreview argument 1 definition
+haylen.ui function ui.addFilePreview argument 1 definition required
+haylen.ui function ui.addFilePreview key kind
+haylen.ui function ui.addFilePreview key kind type string
+haylen.ui function ui.addFilePreview key owner
+haylen.ui function ui.addFilePreview key owner type table
+haylen.ui function ui.addFilePreview key owner type userdata
+haylen.ui function ui.addFilePreview key property
+haylen.ui function ui.addFilePreview key property type string
+haylen.ui function ui.addFilePreview key type
+haylen.ui function ui.addFilePreview key type type string
+haylen.ui function ui.addImage
+haylen.ui function ui.addImage argument 1 name
+haylen.ui function ui.addImage argument 1 name required
+haylen.ui function ui.addImage argument 2 source
+haylen.ui function ui.addImage argument 2 source required
+haylen.ui function ui.addImage argument 3 options
+haylen.ui function ui.addLanguageProvider
+haylen.ui function ui.addLanguageProvider argument 1 definition
+haylen.ui function ui.addLanguageProvider argument 1 definition required
+haylen.ui function ui.addLanguageProvider key cancel
+haylen.ui function ui.addLanguageProvider key cancel type function
+haylen.ui function ui.addLanguageProvider key diagnose
+haylen.ui function ui.addLanguageProvider key diagnose type function
+haylen.ui function ui.addLanguageProvider key findActions
+haylen.ui function ui.addLanguageProvider key findActions type function
+haylen.ui function ui.addLanguageProvider key format
+haylen.ui function ui.addLanguageProvider key format type function
+haylen.ui function ui.addLanguageProvider key hover
+haylen.ui function ui.addLanguageProvider key hover type function
+haylen.ui function ui.addLanguageProvider key language
+haylen.ui function ui.addLanguageProvider key language type string
+haylen.ui function ui.addLanguageProvider key owner
+haylen.ui function ui.addLanguageProvider key owner type table
+haylen.ui function ui.addLanguageProvider key owner type userdata
+haylen.ui function ui.addLanguageProvider key signature
+haylen.ui function ui.addLanguageProvider key signature type function
+haylen.ui function ui.addLanguageProvider key signatureTriggers
+haylen.ui function ui.addLanguageProvider key signatureTriggers type string
+haylen.ui function ui.addLanguageProvider key suggest
+haylen.ui function ui.addLanguageProvider key suggest type function
+haylen.ui function ui.addLanguageProvider key suggestionTriggers
+haylen.ui function ui.addLanguageProvider key suggestionTriggers type string
+haylen.ui function ui.addMessageStyle
+haylen.ui function ui.addMessageStyle argument 1 name
+haylen.ui function ui.addMessageStyle argument 1 name required
+haylen.ui function ui.addMessageStyle argument 2 style
+haylen.ui function ui.addMessageStyle argument 2 style required
+haylen.ui function ui.addMessageStyle argument 3 options
+haylen.ui function ui.addNavigationEffect
+haylen.ui function ui.addNavigationEffect argument 1 name
+haylen.ui function ui.addNavigationEffect argument 1 name required
+haylen.ui function ui.addNavigationEffect argument 2 pose
+haylen.ui function ui.addNavigationEffect argument 2 pose required
+haylen.ui function ui.addNavigationEffect argument 3 options
+haylen.ui function ui.addPresentationStyle
+haylen.ui function ui.addPresentationStyle argument 1 name
+haylen.ui function ui.addPresentationStyle argument 1 name required
+haylen.ui function ui.addPresentationStyle argument 2 style
+haylen.ui function ui.addPresentationStyle argument 2 style required
+haylen.ui function ui.addPresentationStyle argument 3 options
+haylen.ui function ui.addPropertyEditor
+haylen.ui function ui.addPropertyEditor argument 1 definition
+haylen.ui function ui.addPropertyEditor argument 1 definition required
+haylen.ui function ui.addPropertyEditor key accepts
+haylen.ui function ui.addPropertyEditor key accepts type function
+haylen.ui function ui.addPropertyEditor key cell
+haylen.ui function ui.addPropertyEditor key cell type node table
+haylen.ui function ui.addPropertyEditor key owner
+haylen.ui function ui.addPropertyEditor key owner type table
+haylen.ui function ui.addPropertyEditor key owner type userdata
+haylen.ui function ui.addPropertyEditor key property
+haylen.ui function ui.addPropertyEditor key property type string
+haylen.ui function ui.addPropertyEditor key read
+haylen.ui function ui.addPropertyEditor key read type function
+haylen.ui function ui.addPropertyEditor key show
+haylen.ui function ui.addPropertyEditor key show type function
+haylen.ui function ui.addPropertyEditor key type
+haylen.ui function ui.addPropertyEditor key type type string
+haylen.ui function ui.addTheme
+haylen.ui function ui.addTheme argument 1 definition
+haylen.ui function ui.addTheme argument 1 definition required
+haylen.ui function ui.addTheme argument 2 options
+haylen.ui function ui.alert
+haylen.ui function ui.alert argument 1 properties
+haylen.ui function ui.alert argument 1 properties required
+haylen.ui function ui.alert property message
+haylen.ui function ui.alert property message type text
+haylen.ui function ui.alert property title
+haylen.ui function ui.alert property title type text
+haylen.ui function ui.alert property tone
+haylen.ui function ui.alert property tone default 'information'
+haylen.ui function ui.alert property tone type tone
+haylen.ui function ui.avatar
+haylen.ui function ui.avatar argument 1 properties
+haylen.ui function ui.avatar argument 1 properties required
+haylen.ui function ui.avatar property image
+haylen.ui function ui.avatar property image type image
+haylen.ui function ui.avatar property name
+haylen.ui function ui.avatar property name type text
+haylen.ui function ui.avatar property size
+haylen.ui function ui.avatar property size default 64
+haylen.ui function ui.avatar property size type number from 8 to 1024
+haylen.ui function ui.badge
+haylen.ui function ui.badge argument 1 properties
+haylen.ui function ui.badge argument 1 properties required
+haylen.ui function ui.badge property solid
+haylen.ui function ui.badge property solid default false
+haylen.ui function ui.badge property solid type boolean
+haylen.ui function ui.badge property text
+haylen.ui function ui.badge property text type text
+haylen.ui function ui.badge property tone
+haylen.ui function ui.badge property tone default 'neutral'
+haylen.ui function ui.badge property tone type tone
+haylen.ui function ui.busyIndicator
+haylen.ui function ui.busyIndicator argument 1 properties
+haylen.ui function ui.busyIndicator argument 1 properties required
+haylen.ui function ui.busyIndicator property color
+haylen.ui function ui.busyIndicator property color default 'accent'
+haylen.ui function ui.busyIndicator property color type theme color
+haylen.ui function ui.busyIndicator property size
+haylen.ui function ui.busyIndicator property size default 48
+haylen.ui function ui.busyIndicator property size type number from 4 to 1024
+haylen.ui function ui.button
+haylen.ui function ui.button argument 1 properties
+haylen.ui function ui.button argument 1 properties required
+haylen.ui function ui.button property checked
+haylen.ui function ui.button property checked default false
+haylen.ui function ui.button property checked type boolean
+haylen.ui function ui.button property icon
+haylen.ui function ui.button property icon type image
+haylen.ui function ui.button property iconColor
+haylen.ui function ui.button property iconColor type false
+haylen.ui function ui.button property iconColor type theme color
+haylen.ui function ui.button property iconPlacement
+haylen.ui function ui.button property iconPlacement default 'start'
+haylen.ui function ui.button property iconPlacement type string
+haylen.ui function ui.button property justify
+haylen.ui function ui.button property justify default 'center'
+haylen.ui function ui.button property justify type string
+haylen.ui function ui.button property text
+haylen.ui function ui.button property text type text
+haylen.ui function ui.button property variant
+haylen.ui function ui.button property variant type string
+haylen.ui function ui.canGoBack
+haylen.ui function ui.card
+haylen.ui function ui.card argument 1 properties
+haylen.ui function ui.card argument 1 properties required
+haylen.ui function ui.carousel
+haylen.ui function ui.carousel argument 1 properties
+haylen.ui function ui.carousel argument 1 properties required
+haylen.ui function ui.carousel property arrows
+haylen.ui function ui.carousel property arrows default true
+haylen.ui function ui.carousel property arrows type boolean
+haylen.ui function ui.carousel property indicators
+haylen.ui function ui.carousel property indicators default true
+haylen.ui function ui.carousel property indicators type boolean
+haylen.ui function ui.carousel property interval
+haylen.ui function ui.carousel property interval default 0
+haylen.ui function ui.carousel property interval type number from 0 to 3600
+haylen.ui function ui.carousel property loop
+haylen.ui function ui.carousel property loop default false
+haylen.ui function ui.carousel property loop type boolean
+haylen.ui function ui.carousel property page
+haylen.ui function ui.carousel property page default 1
+haylen.ui function ui.carousel property page type integer from 1 to 1048576
+haylen.ui function ui.chart
+haylen.ui function ui.chart argument 1 properties
+haylen.ui function ui.chart argument 1 properties required
+haylen.ui function ui.chart event zoom
+haylen.ui function ui.chart event zoom gives zoom
+haylen.ui function ui.chart key color
+haylen.ui function ui.chart key color type color
+haylen.ui function ui.chart key id
+haylen.ui function ui.chart key id type string
+haylen.ui function ui.chart key points
+haylen.ui function ui.chart key points type list of tables
+haylen.ui function ui.chart key text
+haylen.ui function ui.chart key text type text
+haylen.ui function ui.chart key type
+haylen.ui function ui.chart key type default 'line'
+haylen.ui function ui.chart key type type string
+haylen.ui function ui.chart key values
+haylen.ui function ui.chart key values type list of numbers
+haylen.ui function ui.chart property axes
+haylen.ui function ui.chart property axes default false
+haylen.ui function ui.chart property axes type boolean
+haylen.ui function ui.chart property bins
+haylen.ui function ui.chart property bins default 10
+haylen.ui function ui.chart property bins type whole number from 1 to 1000
+haylen.ui function ui.chart property decimals
+haylen.ui function ui.chart property decimals default 2
+haylen.ui function ui.chart property decimals type whole number
+haylen.ui function ui.chart property labels
+haylen.ui function ui.chart property labels type list of texts
+haylen.ui function ui.chart property legend
+haylen.ui function ui.chart property legend default false
+haylen.ui function ui.chart property legend type boolean
+haylen.ui function ui.chart property lineWidth
+haylen.ui function ui.chart property lineWidth default 2
+haylen.ui function ui.chart property lineWidth type number from 0.5 to 32
+haylen.ui function ui.chart property max
+haylen.ui function ui.chart property max default 0
+haylen.ui function ui.chart property max type number
+haylen.ui function ui.chart property min
+haylen.ui function ui.chart property min default 0
+haylen.ui function ui.chart property min type number
+haylen.ui function ui.chart property series
+haylen.ui function ui.chart property series type list of series
+haylen.ui function ui.chart property zoom
+haylen.ui function ui.chart property zoom default 1
+haylen.ui function ui.chart property zoom type number from 1 to 1000
+haylen.ui function ui.checkbox
+haylen.ui function ui.checkbox argument 1 properties
+haylen.ui function ui.checkbox argument 1 properties required
+haylen.ui function ui.checkbox property checked
+haylen.ui function ui.checkbox property checked default false
+haylen.ui function ui.checkbox property checked type boolean
+haylen.ui function ui.checkbox property text
+haylen.ui function ui.checkbox property text type text
+haylen.ui function ui.chip
+haylen.ui function ui.chip argument 1 properties
+haylen.ui function ui.chip argument 1 properties required
+haylen.ui function ui.chip property removable
+haylen.ui function ui.chip property removable default false
+haylen.ui function ui.chip property removable type boolean
+haylen.ui function ui.chip property selected
+haylen.ui function ui.chip property selected default false
+haylen.ui function ui.chip property selected type boolean
+haylen.ui function ui.chip property text
+haylen.ui function ui.chip property text type text
+haylen.ui function ui.circularProgress
+haylen.ui function ui.circularProgress argument 1 properties
+haylen.ui function ui.circularProgress argument 1 properties required
+haylen.ui function ui.circularProgress property image
+haylen.ui function ui.circularProgress property image type image
+haylen.ui function ui.circularProgress property size
+haylen.ui function ui.circularProgress property size default circularProgressSize
+haylen.ui function ui.circularProgress property size type number from 1 to 2048
+haylen.ui function ui.circularProgress property text
+haylen.ui function ui.circularProgress property text type text
+haylen.ui function ui.circularProgress property thickness
+haylen.ui function ui.circularProgress property thickness default circularProgressThickness
+haylen.ui function ui.circularProgress property thickness type number from 1 to 512
+haylen.ui function ui.circularProgress property tone
+haylen.ui function ui.circularProgress property tone default 'accent'
+haylen.ui function ui.circularProgress property tone type tone
+haylen.ui function ui.circularProgress property value
+haylen.ui function ui.circularProgress property value default 0
+haylen.ui function ui.circularProgress property value type number from 0 to 1
+haylen.ui function ui.circularProgress property variant
+haylen.ui function ui.circularProgress property variant type string
+haylen.ui function ui.clearEventLog
+haylen.ui function ui.clearFocus
+haylen.ui function ui.codeEditor
+haylen.ui function ui.codeEditor argument 1 properties
+haylen.ui function ui.codeEditor argument 1 properties required
+haylen.ui function ui.codeEditor event diagnostics
+haylen.ui function ui.codeEditor event diagnostics gives errors
+haylen.ui function ui.codeEditor event diagnostics gives hints
+haylen.ui function ui.codeEditor event diagnostics gives information
+haylen.ui function ui.codeEditor event diagnostics gives warnings
+haylen.ui function ui.codeEditor event gutter
+haylen.ui function ui.codeEditor event gutter gives line
+haylen.ui function ui.codeEditor property brackets
+haylen.ui function ui.codeEditor property brackets default true
+haylen.ui function ui.codeEditor property brackets type boolean
+haylen.ui function ui.codeEditor property codeLanguage
+haylen.ui function ui.codeEditor property codeLanguage default nil
+haylen.ui function ui.codeEditor property codeLanguage type nil
+haylen.ui function ui.codeEditor property codeLanguage type string
+haylen.ui function ui.codeEditor property codeLanguage type table
+haylen.ui function ui.codeEditor property compare
+haylen.ui function ui.codeEditor property compare default nil
+haylen.ui function ui.codeEditor property compare type false
+haylen.ui function ui.codeEditor property compare type table
+haylen.ui function ui.codeEditor property decorations
+haylen.ui function ui.codeEditor property decorations default {}
+haylen.ui function ui.codeEditor property decorations type list of tables
+haylen.ui function ui.codeEditor property diagnostics
+haylen.ui function ui.codeEditor property diagnostics default {}
+haylen.ui function ui.codeEditor property diagnostics type list of tables
+haylen.ui function ui.codeEditor property folding
+haylen.ui function ui.codeEditor property folding default true
+haylen.ui function ui.codeEditor property folding type boolean
+haylen.ui function ui.codeEditor property indent
+haylen.ui function ui.codeEditor property indent default 4
+haylen.ui function ui.codeEditor property indent type integer from 0 to 16
+haylen.ui function ui.codeEditor property markers
+haylen.ui function ui.codeEditor property markers default {}
+haylen.ui function ui.codeEditor property markers type list of tables
+haylen.ui function ui.codeEditor property minimap
+haylen.ui function ui.codeEditor property minimap default false
+haylen.ui function ui.codeEditor property minimap type boolean
+haylen.ui function ui.codeEditor property pairs
+haylen.ui function ui.codeEditor property pairs default true
+haylen.ui function ui.codeEditor property pairs type boolean
+haylen.ui function ui.collection
+haylen.ui function ui.collection argument 1 properties
+haylen.ui function ui.collection argument 1 properties required
+haylen.ui function ui.collection event dragStart
+haylen.ui function ui.collection event dragStart gives index
+haylen.ui function ui.collection event dragStart gives item
+haylen.ui function ui.collection event endReached
+haylen.ui function ui.collection event endReached gives count
+haylen.ui function ui.collection event fail
+haylen.ui function ui.collection event fail gives code
+haylen.ui function ui.collection event fail gives count
+haylen.ui function ui.collection event fail gives first
+haylen.ui function ui.collection event fail gives message
+haylen.ui function ui.collection event itemFocus
+haylen.ui function ui.collection event itemFocus gives index
+haylen.ui function ui.collection event itemFocus gives item
+haylen.ui function ui.collection event offsetChange
+haylen.ui function ui.collection event offsetChange gives maxOffset
+haylen.ui function ui.collection event offsetChange gives offset
+haylen.ui function ui.collection event refresh
+haylen.ui function ui.collection event reorder
+haylen.ui function ui.collection event reorder gives from
+haylen.ui function ui.collection event reorder gives item
+haylen.ui function ui.collection event reorder gives to
+haylen.ui function ui.collection event scrollEnd
+haylen.ui function ui.collection event scrollEnd gives item
+haylen.ui function ui.collection event scrollEnd gives offset
+haylen.ui function ui.collection event scrollStart
+haylen.ui function ui.collection event scrollStart gives offset
+haylen.ui function ui.collection event select
+haylen.ui function ui.collection event select gives 'none'
+haylen.ui function ui.collection event select gives clicks
+haylen.ui function ui.collection event select gives index
+haylen.ui function ui.collection event select gives item
+haylen.ui function ui.collection event select gives selected
+haylen.ui function ui.collection event select gives selection
+haylen.ui function ui.collection event startReached
+haylen.ui function ui.collection event startReached gives count
+haylen.ui function ui.collection event visibleChange
+haylen.ui function ui.collection event visibleChange gives first
+haylen.ui function ui.collection event visibleChange gives last
+haylen.ui function ui.collection property animateChanges
+haylen.ui function ui.collection property animateChanges default true
+haylen.ui function ui.collection property animateChanges type boolean
+haylen.ui function ui.collection property axis
+haylen.ui function ui.collection property axis default 'vertical'
+haylen.ui function ui.collection property axis type string
+haylen.ui function ui.collection property cacheAhead
+haylen.ui function ui.collection property cacheAhead default 0.5
+haylen.ui function ui.collection property cacheAhead type number from 0 to 4
+haylen.ui function ui.collection property cacheBehind
+haylen.ui function ui.collection property cacheBehind default 0.5
+haylen.ui function ui.collection property cacheBehind type number from 0 to 4
+haylen.ui function ui.collection property cellAspect
+haylen.ui function ui.collection property cellAspect default 0
+haylen.ui function ui.collection property cellAspect type number from 0 to 100
+haylen.ui function ui.collection property endThreshold
+haylen.ui function ui.collection property endThreshold default 5
+haylen.ui function ui.collection property endThreshold type integer from 0 to 10000
+haylen.ui function ui.collection property focusAlign
+haylen.ui function ui.collection property focusAlign default 'nearest'
+haylen.ui function ui.collection property focusAlign type string
+haylen.ui function ui.collection property gap
+haylen.ui function ui.collection property gap default itemSpacing
+haylen.ui function ui.collection property gap type number from 0 to 10000
+haylen.ui function ui.collection property lanes
+haylen.ui function ui.collection property lanes default 2
+haylen.ui function ui.collection property lanes type integer from 1 to 64
+haylen.ui function ui.collection property layout
+haylen.ui function ui.collection property layout default 'linear'
+haylen.ui function ui.collection property layout type string
+haylen.ui function ui.collection property minCellSize
+haylen.ui function ui.collection property minCellSize default 0
+haylen.ui function ui.collection property minCellSize type number from 0 to 10000
+haylen.ui function ui.collection property padding
+haylen.ui function ui.collection property padding default 0
+haylen.ui function ui.collection property padding type insets
+haylen.ui function ui.collection property penScrolls
+haylen.ui function ui.collection property penScrolls default true
+haylen.ui function ui.collection property penScrolls type boolean
+haylen.ui function ui.collection property placeholder
+haylen.ui function ui.collection property placeholder type string
+haylen.ui function ui.collection property poolSize
+haylen.ui function ui.collection property poolSize default 8
+haylen.ui function ui.collection property poolSize type integer from 0 to 256
+haylen.ui function ui.collection property refreshable
+haylen.ui function ui.collection property refreshable default false
+haylen.ui function ui.collection property refreshable type boolean
+haylen.ui function ui.collection property refreshing
+haylen.ui function ui.collection property refreshing default false
+haylen.ui function ui.collection property refreshing type boolean
+haylen.ui function ui.collection property rememberFocus
+haylen.ui function ui.collection property rememberFocus default false
+haylen.ui function ui.collection property rememberFocus type boolean
+haylen.ui function ui.collection property reorderable
+haylen.ui function ui.collection property reorderable default false
+haylen.ui function ui.collection property reorderable type boolean
+haylen.ui function ui.collection property scrollPhysics
+haylen.ui function ui.collection property scrollPhysics default scrollPhysics
+haylen.ui function ui.collection property scrollPhysics type string
+haylen.ui function ui.collection property scrollbar
+haylen.ui function ui.collection property scrollbar default false
+haylen.ui function ui.collection property scrollbar type boolean
+haylen.ui function ui.collection property selected
+haylen.ui function ui.collection property selected type list of strings
+haylen.ui function ui.collection property selection
+haylen.ui function ui.collection property selection default 'none'
+haylen.ui function ui.collection property selection type string
+haylen.ui function ui.collection property selectionFollowsFocus
+haylen.ui function ui.collection property selectionFollowsFocus default false
+haylen.ui function ui.collection property selectionFollowsFocus type boolean
+haylen.ui function ui.collection property snap
+haylen.ui function ui.collection property snap default 'none'
+haylen.ui function ui.collection property snap type string
+haylen.ui function ui.collection property stickToEnd
+haylen.ui function ui.collection property stickToEnd default false
+haylen.ui function ui.collection property stickToEnd type boolean
+haylen.ui function ui.collection property types
+haylen.ui function ui.collection property types type object
+haylen.ui function ui.colorField
+haylen.ui function ui.colorField argument 1 properties
+haylen.ui function ui.colorField argument 1 properties required
+haylen.ui function ui.colorField property alpha
+haylen.ui function ui.colorField property alpha default true
+haylen.ui function ui.colorField property alpha type boolean
+haylen.ui function ui.colorField property value
+haylen.ui function ui.colorField property value default '#FFFFFFFF'
+haylen.ui function ui.colorField property value type color
+haylen.ui function ui.column
+haylen.ui function ui.column argument 1 properties
+haylen.ui function ui.column argument 1 properties required
+haylen.ui function ui.column property alignItems
+haylen.ui function ui.column property alignItems type string
+haylen.ui function ui.column property alignLines
+haylen.ui function ui.column property alignLines default 'stretch'
+haylen.ui function ui.column property alignLines type string
+haylen.ui function ui.column property gap
+haylen.ui function ui.column property gap default itemSpacing
+haylen.ui function ui.column property gap type number from 0 to 10000
+haylen.ui function ui.column property justify
+haylen.ui function ui.column property justify default 'start'
+haylen.ui function ui.column property justify type string
+haylen.ui function ui.column property lineGap
+haylen.ui function ui.column property lineGap default gap
+haylen.ui function ui.column property lineGap type number from 0 to 10000
+haylen.ui function ui.column property maxItemsPerLine
+haylen.ui function ui.column property maxItemsPerLine default 0
+haylen.ui function ui.column property maxItemsPerLine type whole number from 0 to 10000
+haylen.ui function ui.column property padding
+haylen.ui function ui.column property padding default 0
+haylen.ui function ui.column property padding type insets
+haylen.ui function ui.column property wrap
+haylen.ui function ui.column property wrap default false
+haylen.ui function ui.column property wrap type boolean
+haylen.ui function ui.combo
+haylen.ui function ui.combo argument 1 properties
+haylen.ui function ui.combo argument 1 properties required
+haylen.ui function ui.combo property items
+haylen.ui function ui.combo property items type items
+haylen.ui function ui.combo property placeholder
+haylen.ui function ui.combo property placeholder type text
+haylen.ui function ui.combo property selected
+haylen.ui function ui.combo property selected type string
+haylen.ui function ui.commandPalette
+haylen.ui function ui.commandPalette argument 1 properties
+haylen.ui function ui.commandPalette argument 1 properties required
+haylen.ui function ui.commandPalette event cancel
+haylen.ui function ui.commandPalette event run
+haylen.ui function ui.commandPalette event run gives command
+haylen.ui function ui.commandPalette property commands
+haylen.ui function ui.commandPalette property commands type list of commands
+haylen.ui function ui.commandPalette property placeholder
+haylen.ui function ui.commandPalette property placeholder default {key = 'haylen.ui.commandPlaceholder'}
+haylen.ui function ui.commandPalette property placeholder type text
+haylen.ui function ui.commandPalette property query
+haylen.ui function ui.commandPalette property query default ''
+haylen.ui function ui.commandPalette property query type string
+haylen.ui function ui.commandPalette property recent
+haylen.ui function ui.commandPalette property recent type list of strings
+haylen.ui function ui.commandPalette property recentLimit
+haylen.ui function ui.commandPalette property recentLimit default 5
+haylen.ui function ui.commandPalette property recentLimit type integer from 0 to 50
+haylen.ui function ui.contextMenu
+haylen.ui function ui.contextMenu argument 1 properties
+haylen.ui function ui.contextMenu argument 1 properties required
+haylen.ui function ui.contextMenu property items
+haylen.ui function ui.contextMenu property items type items
+haylen.ui function ui.counters
+haylen.ui function ui.counters field layout.arranges
+haylen.ui function ui.counters field layout.cacheHits
+haylen.ui function ui.counters field layout.measures
+haylen.ui function ui.counters field layout.roots.area
+haylen.ui function ui.counters field layout.roots.change
+haylen.ui function ui.counters field layout.roots.environment
+haylen.ui function ui.counters field paint.highlights
+haylen.ui function ui.counters field paint.kept
+haylen.ui function ui.counters field paint.records
+haylen.ui function ui.counters field style.cacheHits
+haylen.ui function ui.counters field style.changes
+haylen.ui function ui.counters field style.resolves
+haylen.ui function ui.covering
+haylen.ui function ui.covering argument 1 x
+haylen.ui function ui.covering argument 1 x required
+haylen.ui function ui.covering argument 2 y
+haylen.ui function ui.covering argument 2 y required
+haylen.ui function ui.dataGrid
+haylen.ui function ui.dataGrid argument 1 properties
+haylen.ui function ui.dataGrid argument 1 properties required
+haylen.ui function ui.dataGrid event edit
+haylen.ui function ui.dataGrid event edit gives checked
+haylen.ui function ui.dataGrid event edit gives column
+haylen.ui function ui.dataGrid event edit gives index
+haylen.ui function ui.dataGrid event edit gives item
+haylen.ui function ui.dataGrid event edit gives number
+haylen.ui function ui.dataGrid event edit gives text
+haylen.ui function ui.dataGrid event filter
+haylen.ui function ui.dataGrid event filter gives column
+haylen.ui function ui.dataGrid event filter gives text
+haylen.ui function ui.dataGrid event moveColumn
+haylen.ui function ui.dataGrid event moveColumn gives column
+haylen.ui function ui.dataGrid event moveColumn gives index
+haylen.ui function ui.dataGrid event resizeColumn
+haylen.ui function ui.dataGrid event resizeColumn gives column
+haylen.ui function ui.dataGrid event resizeColumn gives width
+haylen.ui function ui.dataGrid event sort
+haylen.ui function ui.dataGrid event sort gives column
+haylen.ui function ui.dataGrid event sort gives descending
+haylen.ui function ui.dataGrid key align
+haylen.ui function ui.dataGrid key align default 'end'
+haylen.ui function ui.dataGrid key align default 'start'
+haylen.ui function ui.dataGrid key align type string
+haylen.ui function ui.dataGrid key editable
+haylen.ui function ui.dataGrid key editable default false
+haylen.ui function ui.dataGrid key editable type boolean
+haylen.ui function ui.dataGrid key filterable
+haylen.ui function ui.dataGrid key filterable default false
+haylen.ui function ui.dataGrid key filterable type boolean
+haylen.ui function ui.dataGrid key key
+haylen.ui function ui.dataGrid key key type string
+haylen.ui function ui.dataGrid key minWidth
+haylen.ui function ui.dataGrid key minWidth default 0
+haylen.ui function ui.dataGrid key minWidth type number from 0 to 10000
+haylen.ui function ui.dataGrid key movable
+haylen.ui function ui.dataGrid key movable default true
+haylen.ui function ui.dataGrid key movable type boolean
+haylen.ui function ui.dataGrid key options
+haylen.ui function ui.dataGrid key options type list of strings
+haylen.ui function ui.dataGrid key pin
+haylen.ui function ui.dataGrid key pin default 'none'
+haylen.ui function ui.dataGrid key pin type string
+haylen.ui function ui.dataGrid key resizable
+haylen.ui function ui.dataGrid key resizable default true
+haylen.ui function ui.dataGrid key resizable type boolean
+haylen.ui function ui.dataGrid key sortable
+haylen.ui function ui.dataGrid key sortable default true
+haylen.ui function ui.dataGrid key sortable type boolean
+haylen.ui function ui.dataGrid key text
+haylen.ui function ui.dataGrid key text type text
+haylen.ui function ui.dataGrid key type
+haylen.ui function ui.dataGrid key type default 'text'
+haylen.ui function ui.dataGrid key type type string
+haylen.ui function ui.dataGrid key width
+haylen.ui function ui.dataGrid key width type number from 0 to 10000
+haylen.ui function ui.dataGrid property columns
+haylen.ui function ui.dataGrid property columns type list of columns
+haylen.ui function ui.dataGrid property filters
+haylen.ui function ui.dataGrid property filters type table
+haylen.ui function ui.dataGrid property selectedColumn
+haylen.ui function ui.dataGrid property selectedColumn type string
+haylen.ui function ui.dataGrid property selectionUnit
+haylen.ui function ui.dataGrid property selectionUnit default 'row'
+haylen.ui function ui.dataGrid property selectionUnit type string
+haylen.ui function ui.dataGrid property sortColumn
+haylen.ui function ui.dataGrid property sortColumn type string
+haylen.ui function ui.dataGrid property sortDescending
+haylen.ui function ui.dataGrid property sortDescending default false
+haylen.ui function ui.dataGrid property sortDescending type boolean
+haylen.ui function ui.datePicker
+haylen.ui function ui.datePicker argument 1 properties
+haylen.ui function ui.datePicker argument 1 properties required
+haylen.ui function ui.datePicker property dateStyle
+haylen.ui function ui.datePicker property dateStyle default 'medium'
+haylen.ui function ui.datePicker property dateStyle type string
+haylen.ui function ui.datePicker property max
+haylen.ui function ui.datePicker property max default ''
+haylen.ui function ui.datePicker property max type string
+haylen.ui function ui.datePicker property min
+haylen.ui function ui.datePicker property min default ''
+haylen.ui function ui.datePicker property min type string
+haylen.ui function ui.datePicker property placeholder
+haylen.ui function ui.datePicker property placeholder default ''
+haylen.ui function ui.datePicker property placeholder type text
+haylen.ui function ui.datePicker property value
+haylen.ui function ui.datePicker property value default ''
+haylen.ui function ui.datePicker property value type string
+haylen.ui function ui.dialog
+haylen.ui function ui.dialog argument 1 properties
+haylen.ui function ui.dialog argument 1 properties required
+haylen.ui function ui.dialog property buttons
+haylen.ui function ui.dialog property buttons type list of buttons
+haylen.ui function ui.dialog property glass
+haylen.ui function ui.dialog property glass default false
+haylen.ui function ui.dialog property glass type boolean
+haylen.ui function ui.dialog property message
+haylen.ui function ui.dialog property message type text
+haylen.ui function ui.dialog property title
+haylen.ui function ui.dialog property title type text
+haylen.ui function ui.direction
+haylen.ui function ui.divider
+haylen.ui function ui.divider argument 1 properties
+haylen.ui function ui.divider argument 1 properties required
+haylen.ui function ui.divider property color
+haylen.ui function ui.divider property color default 'border'
+haylen.ui function ui.divider property color type theme color
+haylen.ui function ui.divider property vertical
+haylen.ui function ui.divider property vertical default false
+haylen.ui function ui.divider property vertical type boolean
+haylen.ui function ui.emptyState
+haylen.ui function ui.emptyState argument 1 properties
+haylen.ui function ui.emptyState argument 1 properties required
+haylen.ui function ui.emptyState property image
+haylen.ui function ui.emptyState property image type image
+haylen.ui function ui.emptyState property imageSize
+haylen.ui function ui.emptyState property imageSize default 128
+haylen.ui function ui.emptyState property imageSize type number from 0 to 4096
+haylen.ui function ui.emptyState property message
+haylen.ui function ui.emptyState property message type text
+haylen.ui function ui.emptyState property title
+haylen.ui function ui.emptyState property title type text
+haylen.ui function ui.eventLog
+haylen.ui function ui.filePreview
+haylen.ui function ui.filePreview argument 1 properties
+haylen.ui function ui.filePreview argument 1 properties required
+haylen.ui function ui.filePreview property file
+haylen.ui function ui.filePreview property file default ''
+haylen.ui function ui.filePreview property file type string
+haylen.ui function ui.filePreview property noPreviewText
+haylen.ui function ui.filePreview property noPreviewText default {key = 'haylen.ui.noPreview'}
+haylen.ui function ui.filePreview property noPreviewText type text
+haylen.ui function ui.filterField
+haylen.ui function ui.filterField argument 1 properties
+haylen.ui function ui.filterField argument 1 properties required
+haylen.ui function ui.focusOwner
+haylen.ui function ui.focusPath
+haylen.ui function ui.focusRingVisible
+haylen.ui function ui.focusTargets
+haylen.ui function ui.focused
+haylen.ui function ui.form
+haylen.ui function ui.form argument 1 properties
+haylen.ui function ui.form argument 1 properties required
+haylen.ui function ui.formField
+haylen.ui function ui.formField argument 1 properties
+haylen.ui function ui.formField argument 1 properties required
+haylen.ui function ui.formField property error
+haylen.ui function ui.formField property error type text
+haylen.ui function ui.formField property help
+haylen.ui function ui.formField property help type text
+haylen.ui function ui.formField property label
+haylen.ui function ui.formField property label type text
+haylen.ui function ui.formField property required
+haylen.ui function ui.formField property required default false
+haylen.ui function ui.formField property required type boolean
+haylen.ui function ui.gestureDecisions
+haylen.ui function ui.gestureDecisions field device
+haylen.ui function ui.gestureDecisions field device type string
+haylen.ui function ui.gestureDecisions field gesture
+haylen.ui function ui.gestureDecisions field gesture type string
+haylen.ui function ui.gestureDecisions field id
+haylen.ui function ui.gestureDecisions field id type string
+haylen.ui function ui.gestureDecisions field kind
+haylen.ui function ui.gestureDecisions field kind type string
+haylen.ui function ui.gestureDecisions field pointer
+haylen.ui function ui.gestureDecisions field pointer type integer
+haylen.ui function ui.gestureDecisions field reason
+haylen.ui function ui.gestureDecisions field reason type string
+haylen.ui function ui.gestureDecisions field time
+haylen.ui function ui.gestureDecisions field time type number
+haylen.ui function ui.goBack
+haylen.ui function ui.grid
+haylen.ui function ui.grid argument 1 properties
+haylen.ui function ui.grid argument 1 properties required
+haylen.ui function ui.grid property alignItems
+haylen.ui function ui.grid property alignItems type string
+haylen.ui function ui.grid property columns
+haylen.ui function ui.grid property columns default 2
+haylen.ui function ui.grid property columns type integer from 1 to 64
+haylen.ui function ui.grid property gap
+haylen.ui function ui.grid property gap default itemSpacing
+haylen.ui function ui.grid property gap type number from 0 to 10000
+haylen.ui function ui.grid property minColumnWidth
+haylen.ui function ui.grid property minColumnWidth default 0
+haylen.ui function ui.grid property minColumnWidth type number from 0 to 10000
+haylen.ui function ui.grid property padding
+haylen.ui function ui.grid property padding default 0
+haylen.ui function ui.grid property padding type insets
+haylen.ui function ui.grid property rowGap
+haylen.ui function ui.grid property rowGap default gap
+haylen.ui function ui.grid property rowGap type number from 0 to 10000
+haylen.ui function ui.icon
+haylen.ui function ui.icon argument 1 properties
+haylen.ui function ui.icon argument 1 properties required
+haylen.ui function ui.icon property color
+haylen.ui function ui.icon property color type theme color
+haylen.ui function ui.icon property image
+haylen.ui function ui.icon property image type image
+haylen.ui function ui.icon property size
+haylen.ui function ui.icon property size default iconSize
+haylen.ui function ui.icon property size type number from 1 to 1024
+haylen.ui function ui.image
+haylen.ui function ui.image argument 1 properties
+haylen.ui function ui.image argument 1 properties required
+haylen.ui function ui.image property fit
+haylen.ui function ui.image property fit default 'contain'
+haylen.ui function ui.image property fit type string
+haylen.ui function ui.image property image
+haylen.ui function ui.image property image type image
+haylen.ui function ui.image property radius
+haylen.ui function ui.image property radius default 0
+haylen.ui function ui.image property radius type number from 0 to 4096
+haylen.ui function ui.image property scale
+haylen.ui function ui.image property scale default 1
+haylen.ui function ui.image property scale type number from 0 to 64
+haylen.ui function ui.image property tint
+haylen.ui function ui.image property tint default '#FFFFFFFF'
+haylen.ui function ui.image property tint type color
+haylen.ui function ui.imageButton
+haylen.ui function ui.imageButton argument 1 properties
+haylen.ui function ui.imageButton argument 1 properties required
+haylen.ui function ui.imageButton property hoverImage
+haylen.ui function ui.imageButton property hoverImage type image
+haylen.ui function ui.imageButton property image
+haylen.ui function ui.imageButton property image type image
+haylen.ui function ui.imageButton property pressedImage
+haylen.ui function ui.imageButton property pressedImage type image
+haylen.ui function ui.imageButton property scale
+haylen.ui function ui.imageButton property scale default 1
+haylen.ui function ui.imageButton property scale type number from 0 to 64
+haylen.ui function ui.imageButton property text
+haylen.ui function ui.imageButton property text type text
+haylen.ui function ui.imageButton property tint
+haylen.ui function ui.imageButton property tint default '#FFFFFFFF'
+haylen.ui function ui.imageButton property tint type color
+haylen.ui function ui.imageView
+haylen.ui function ui.imageView argument 1 properties
+haylen.ui function ui.imageView argument 1 properties required
+haylen.ui function ui.imageView event pixel
+haylen.ui function ui.imageView event pixel gives color
+haylen.ui function ui.imageView event pixel gives delayed
+haylen.ui function ui.imageView event pixel gives x
+haylen.ui function ui.imageView event pixel gives y
+haylen.ui function ui.imageView event zoom
+haylen.ui function ui.imageView event zoom gives zoom
+haylen.ui function ui.imageView property background
+haylen.ui function ui.imageView property background type color
+haylen.ui function ui.imageView property channel
+haylen.ui function ui.imageView property channel default 'all'
+haylen.ui function ui.imageView property channel type string
+haylen.ui function ui.imageView property fit
+haylen.ui function ui.imageView property fit default 'contain'
+haylen.ui function ui.imageView property fit type string
+haylen.ui function ui.imageView property image
+haylen.ui function ui.imageView property image default ''
+haylen.ui function ui.imageView property image type string
+haylen.ui function ui.imageView property zoom
+haylen.ui function ui.imageView property zoom default 1
+haylen.ui function ui.imageView property zoom type number from 1 to 64
+haylen.ui function ui.inspecting
+haylen.ui function ui.inspector
+haylen.ui function ui.inspector argument 1 properties
+haylen.ui function ui.inspector argument 1 properties required
+haylen.ui function ui.inspector event edit
+haylen.ui function ui.inspector event edit gives action
+haylen.ui function ui.inspector event edit gives canRedo
+haylen.ui function ui.inspector event edit gives canUndo
+haylen.ui function ui.inspector event edit gives property
+haylen.ui function ui.inspector property labelWidth
+haylen.ui function ui.inspector property labelWidth default 160
+haylen.ui function ui.inspector property labelWidth type number from 0 to 10000
+haylen.ui function ui.inspector property properties
+haylen.ui function ui.inspector property properties type list of properties
+haylen.ui function ui.inspector property values
+haylen.ui function ui.inspector property values type table
+haylen.ui function ui.keyCapture
+haylen.ui function ui.keyCapture argument 1 properties
+haylen.ui function ui.keyCapture argument 1 properties required
+haylen.ui function ui.keyCapture property cancelWith
+haylen.ui function ui.keyCapture property cancelWith default {'key:escape'}
+haylen.ui function ui.keyCapture property cancelWith type list of bindings
+haylen.ui function ui.keyCapture property placeholder
+haylen.ui function ui.keyCapture property placeholder type text
+haylen.ui function ui.keyCapture property prompt
+haylen.ui function ui.keyCapture property prompt default '…'
+haylen.ui function ui.keyCapture property prompt type text
+haylen.ui function ui.keyCapture property sources
+haylen.ui function ui.keyCapture property sources type list of strings
+haylen.ui function ui.keyCapture property value
+haylen.ui function ui.keyCapture property value default ''
+haylen.ui function ui.keyCapture property value type string
+haylen.ui function ui.kinds
+haylen.ui function ui.label
+haylen.ui function ui.label argument 1 properties
+haylen.ui function ui.label argument 1 properties required
+haylen.ui function ui.label property color
+haylen.ui function ui.label property color default 'text'
+haylen.ui function ui.label property color type theme color
+haylen.ui function ui.label property font
+haylen.ui function ui.label property font default 'body'
+haylen.ui function ui.label property font type string
+haylen.ui function ui.label property gradient
+haylen.ui function ui.label property gradient type table
+haylen.ui function ui.label property minScale
+haylen.ui function ui.label property minScale default 1
+haylen.ui function ui.label property minScale type number from 0.25 to 1
+haylen.ui function ui.label property outline
+haylen.ui function ui.label property outline type color
+haylen.ui function ui.label property outlineWidth
+haylen.ui function ui.label property outlineWidth default 2
+haylen.ui function ui.label property outlineWidth type number from 0 to 16
+haylen.ui function ui.label property text
+haylen.ui function ui.label property text type text
+haylen.ui function ui.label property textAlign
+haylen.ui function ui.label property textAlign default 'start'
+haylen.ui function ui.label property textAlign type string
+haylen.ui function ui.label property wrap
+haylen.ui function ui.label property wrap default true
+haylen.ui function ui.label property wrap type boolean
+haylen.ui function ui.layoutBoundsVisible
+haylen.ui function ui.list
+haylen.ui function ui.list argument 1 properties
+haylen.ui function ui.list argument 1 properties required
+haylen.ui function ui.list event dragStart
+haylen.ui function ui.list event dragStart gives item
+haylen.ui function ui.list event drop
+haylen.ui function ui.list event drop gives item
+haylen.ui function ui.list event drop gives source
+haylen.ui function ui.list event drop gives sourceItem
+haylen.ui function ui.list event select
+haylen.ui function ui.list event select gives clicks
+haylen.ui function ui.list event select gives item
+haylen.ui function ui.list property draggable
+haylen.ui function ui.list property draggable default false
+haylen.ui function ui.list property draggable type boolean
+haylen.ui function ui.list property items
+haylen.ui function ui.list property items type items
+haylen.ui function ui.list property selected
+haylen.ui function ui.list property selected type string
+haylen.ui function ui.loadTheme
+haylen.ui function ui.loadTheme argument 1 path
+haylen.ui function ui.loadTheme argument 1 path required
+haylen.ui function ui.loadTheme argument 2 options
+haylen.ui function ui.loadTheme option base
+haylen.ui function ui.loadTheme option base default 'dark'
+haylen.ui function ui.loadTheme option base type string
+haylen.ui function ui.loadTheme option owner
+haylen.ui function ui.loadTheme option owner type table
+haylen.ui function ui.loadTheme option owner type userdata
+haylen.ui function ui.menuButton
+haylen.ui function ui.menuButton argument 1 properties
+haylen.ui function ui.menuButton argument 1 properties required
+haylen.ui function ui.menuButton property items
+haylen.ui function ui.menuButton property items type items
+haylen.ui function ui.messages
+haylen.ui function ui.modelView3d
+haylen.ui function ui.modelView3d argument 1 properties
+haylen.ui function ui.modelView3d argument 1 properties required
+haylen.ui function ui.modelView3d property animation
+haylen.ui function ui.modelView3d property animation default ''
+haylen.ui function ui.modelView3d property animation type string
+haylen.ui function ui.modelView3d property anisotropy
+haylen.ui function ui.modelView3d property anisotropy default maxAnisotropy
+haylen.ui function ui.modelView3d property anisotropy type integer
+haylen.ui function ui.modelView3d property background
+haylen.ui function ui.modelView3d property background default '#FF2A2F38'
+haylen.ui function ui.modelView3d property background type color
+haylen.ui function ui.modelView3d property model
+haylen.ui function ui.modelView3d property model default ''
+haylen.ui function ui.modelView3d property model type string
+haylen.ui function ui.mount
+haylen.ui function ui.mount argument 1 tree
+haylen.ui function ui.mount argument 1 tree required
+haylen.ui function ui.mount argument 2 options
+haylen.ui function ui.mount option layer
+haylen.ui function ui.mount option layer default 0
+haylen.ui function ui.mount option layer type integer
+haylen.ui function ui.mount option model
+haylen.ui function ui.mount option model type UiModel
+haylen.ui function ui.mount option owner
+haylen.ui function ui.mount option owner type table
+haylen.ui function ui.mount option owner type userdata
+haylen.ui function ui.mount option placement
+haylen.ui function ui.mount option placement default 'safe'
+haylen.ui function ui.mount option placement type string
+haylen.ui function ui.mount option sharedFocus
+haylen.ui function ui.mount option sharedFocus default false
+haylen.ui function ui.mount option sharedFocus type boolean
+haylen.ui function ui.mount option surface
+haylen.ui function ui.mount option surface type Surface
+haylen.ui function ui.nativeView
+haylen.ui function ui.nativeView argument 1 properties
+haylen.ui function ui.nativeView argument 1 properties required
+haylen.ui function ui.nativeView event fail
+haylen.ui function ui.nativeView event fail gives code
+haylen.ui function ui.nativeView event fail gives message
+haylen.ui function ui.nativeView event nativeEvent
+haylen.ui function ui.nativeView event nativeEvent gives data
+haylen.ui function ui.nativeView event nativeEvent gives kind
+haylen.ui function ui.nativeView event ready
+haylen.ui function ui.nativeView property exclusive
+haylen.ui function ui.nativeView property exclusive default false
+haylen.ui function ui.nativeView property exclusive type boolean
+haylen.ui function ui.nativeView property fit
+haylen.ui function ui.nativeView property fit default 'fixed'
+haylen.ui function ui.nativeView property fit type 'content'
+haylen.ui function ui.nativeView property fit type 'fixed'
+haylen.ui function ui.nativeView property focusable
+haylen.ui function ui.nativeView property focusable default false
+haylen.ui function ui.nativeView property focusable type boolean
+haylen.ui function ui.nativeView property interaction
+haylen.ui function ui.nativeView property interaction default 'cooperative'
+haylen.ui function ui.nativeView property interaction type 'cooperative'
+haylen.ui function ui.nativeView property interaction type 'nativeFirst'
+haylen.ui function ui.nativeView property interaction type 'none'
+haylen.ui function ui.nativeView property mode
+haylen.ui function ui.nativeView property mode default 'layered'
+haylen.ui function ui.nativeView property mode type 'layered'
+haylen.ui function ui.nativeView property mode type 'stream'
+haylen.ui function ui.nativeView property mode type 'texture'
+haylen.ui function ui.nativeView property params
+haylen.ui function ui.nativeView property params default {}
+haylen.ui function ui.nativeView property params type table
+haylen.ui function ui.nativeView property plugin
+haylen.ui function ui.nativeView property plugin type string
+haylen.ui function ui.nativeView property view
+haylen.ui function ui.nativeView property view type string
+haylen.ui function ui.newModel
+haylen.ui function ui.newModel argument 1 fields
+haylen.ui function ui.newModel argument 1 fields required
+haylen.ui function ui.newNavigationSplit
+haylen.ui function ui.newNavigationSplit argument 1 options
+haylen.ui function ui.newNavigationSplit option collapsed
+haylen.ui function ui.newNavigationSplit option collapsed default false
+haylen.ui function ui.newNavigationSplit option collapsed type boolean
+haylen.ui function ui.newNavigationSplit option detail
+haylen.ui function ui.newNavigationSplit option detail type table
+haylen.ui function ui.newNavigationSplit option owner
+haylen.ui function ui.newNavigationSplit option owner type table
+haylen.ui function ui.newNavigationSplit option owner type userdata
+haylen.ui function ui.newNavigationSplit option placeholder
+haylen.ui function ui.newNavigationSplit option placeholder type function
+haylen.ui function ui.newNavigationSplit option primary
+haylen.ui function ui.newNavigationSplit option primary type table
+haylen.ui function ui.newNavigationSplit option root
+haylen.ui function ui.newNavigationSplit option root type screen
+haylen.ui function ui.newNavigationStack
+haylen.ui function ui.newNavigationStack argument 1 options
+haylen.ui function ui.newNavigationStack option edgeBack
+haylen.ui function ui.newNavigationStack option edgeBack type boolean
+haylen.ui function ui.newNavigationStack option gui
+haylen.ui function ui.newNavigationStack option gui type Gui
+haylen.ui function ui.newNavigationStack option id
+haylen.ui function ui.newNavigationStack option id type string
+haylen.ui function ui.newNavigationStack option owner
+haylen.ui function ui.newNavigationStack option owner type table
+haylen.ui function ui.newNavigationStack option owner type userdata
+haylen.ui function ui.newNavigationStack option root
+haylen.ui function ui.newNavigationStack option root type screen
+haylen.ui function ui.newNavigationTabs
+haylen.ui function ui.newNavigationTabs argument 1 options
+haylen.ui function ui.newNavigationTabs option gui
+haylen.ui function ui.newNavigationTabs option gui type Gui
+haylen.ui function ui.newNavigationTabs option id
+haylen.ui function ui.newNavigationTabs option id type string
+haylen.ui function ui.newNavigationTabs option owner
+haylen.ui function ui.newNavigationTabs option owner type table
+haylen.ui function ui.newNavigationTabs option owner type userdata
+haylen.ui function ui.newNavigationTabs option selected
+haylen.ui function ui.newNavigationTabs option selected type string
+haylen.ui function ui.newNavigationTabs option tabs
+haylen.ui function ui.newNavigationTabs option tabs type list
+haylen.ui function ui.newRouter
+haylen.ui function ui.newRouter argument 1 options
+haylen.ui function ui.newRouter option hosts
+haylen.ui function ui.newRouter option hosts type list of strings
+haylen.ui function ui.newRouter option links
+haylen.ui function ui.newRouter option links default true
+haylen.ui function ui.newRouter option links type boolean
+haylen.ui function ui.newRouter option owner
+haylen.ui function ui.newRouter option owner type table
+haylen.ui function ui.newRouter option owner type userdata
+haylen.ui function ui.newRouter option restore
+haylen.ui function ui.newRouter option restore default false
+haylen.ui function ui.newRouter option restore type boolean
+haylen.ui function ui.newRouter option routes
+haylen.ui function ui.newRouter option routes type list
+haylen.ui function ui.newRouter option schemes
+haylen.ui function ui.newRouter option schemes type list of strings
+haylen.ui function ui.newRouter option stack
+haylen.ui function ui.newRouter option stack type NavigationStack
+haylen.ui function ui.newRouter option tabs
+haylen.ui function ui.newRouter option tabs type NavigationTabs
+haylen.ui function ui.newSurface
+haylen.ui function ui.newSurface argument 1 options
+haylen.ui function ui.newSurface option clearColor
+haylen.ui function ui.newSurface option clearColor type color
+haylen.ui function ui.newSurface option decorative
+haylen.ui function ui.newSurface option decorative default false
+haylen.ui function ui.newSurface option decorative type boolean
+haylen.ui function ui.newSurface option height
+haylen.ui function ui.newSurface option height type integer
+haylen.ui function ui.newSurface option mipmaps
+haylen.ui function ui.newSurface option mipmaps default false
+haylen.ui function ui.newSurface option mipmaps type boolean
+haylen.ui function ui.newSurface option name
+haylen.ui function ui.newSurface option name default ''
+haylen.ui function ui.newSurface option name type string
+haylen.ui function ui.newSurface option output
+haylen.ui function ui.newSurface option output type Output
+haylen.ui function ui.newSurface option owner
+haylen.ui function ui.newSurface option owner type table
+haylen.ui function ui.newSurface option owner type userdata
+haylen.ui function ui.newSurface option pixelDensity
+haylen.ui function ui.newSurface option pixelDensity default 1
+haylen.ui function ui.newSurface option pixelDensity type number
+haylen.ui function ui.newSurface option safeInsets
+haylen.ui function ui.newSurface option safeInsets default 0
+haylen.ui function ui.newSurface option safeInsets type number
+haylen.ui function ui.newSurface option safeInsets type table
+haylen.ui function ui.newSurface option width
+haylen.ui function ui.newSurface option width type integer
+haylen.ui function ui.node
+haylen.ui function ui.node argument 1 kind
+haylen.ui function ui.node argument 1 kind required
+haylen.ui function ui.node argument 2 properties
+haylen.ui function ui.node argument 2 properties required
+haylen.ui function ui.numberField
+haylen.ui function ui.numberField argument 1 properties
+haylen.ui function ui.numberField argument 1 properties required
+haylen.ui function ui.numberField property decimals
+haylen.ui function ui.numberField property decimals default 0
+haylen.ui function ui.numberField property decimals type integer from 0 to 6
+haylen.ui function ui.numberField property max
+haylen.ui function ui.numberField property max default 100
+haylen.ui function ui.numberField property max type number
+haylen.ui function ui.numberField property min
+haylen.ui function ui.numberField property min default 0
+haylen.ui function ui.numberField property min type number
+haylen.ui function ui.numberField property returnKey
+haylen.ui function ui.numberField property returnKey default 'default'
+haylen.ui function ui.numberField property returnKey type string
+haylen.ui function ui.numberField property step
+haylen.ui function ui.numberField property step default 1
+haylen.ui function ui.numberField property step type at least 0
+haylen.ui function ui.numberField property step type number
+haylen.ui function ui.numberField property value
+haylen.ui function ui.numberField property value default 0
+haylen.ui function ui.numberField property value type number
+haylen.ui function ui.on
+haylen.ui function ui.on argument 1 name
+haylen.ui function ui.on argument 1 name required
+haylen.ui function ui.on argument 2 listener
+haylen.ui function ui.on argument 2 listener required
+haylen.ui function ui.on argument 3 options
+haylen.ui function ui.pageHeader
+haylen.ui function ui.pageHeader argument 1 properties
+haylen.ui function ui.pageHeader argument 1 properties required
+haylen.ui function ui.pageHeader property banner
+haylen.ui function ui.pageHeader property banner default false
+haylen.ui function ui.pageHeader property banner type boolean
+haylen.ui function ui.pageHeader property caption
+haylen.ui function ui.pageHeader property caption type text
+haylen.ui function ui.pageHeader property textAlign
+haylen.ui function ui.pageHeader property textAlign default 'start'
+haylen.ui function ui.pageHeader property textAlign type string
+haylen.ui function ui.pageHeader property title
+haylen.ui function ui.pageHeader property title type text
+haylen.ui function ui.panel
+haylen.ui function ui.panel argument 1 properties
+haylen.ui function ui.panel argument 1 properties required
+haylen.ui function ui.placePopup
+haylen.ui function ui.placePopup argument 1 anchor
+haylen.ui function ui.placePopup argument 1 anchor required
+haylen.ui function ui.placePopup argument 2 size
+haylen.ui function ui.placePopup argument 2 size required
+haylen.ui function ui.placePopup argument 3 area
+haylen.ui function ui.placePopup argument 3 area required
+haylen.ui function ui.placePopup argument 4 options
+haylen.ui function ui.placePopup option align
+haylen.ui function ui.placePopup option align default 'start'
+haylen.ui function ui.placePopup option align type string
+haylen.ui function ui.placePopup option gap
+haylen.ui function ui.placePopup option gap default 0
+haylen.ui function ui.placePopup option gap type number
+haylen.ui function ui.placePopup option side
+haylen.ui function ui.placePopup option side default 'bottom'
+haylen.ui function ui.placePopup option side type string
+haylen.ui function ui.playArea
+haylen.ui function ui.playArea argument 1 properties
+haylen.ui function ui.playArea argument 1 properties required
+haylen.ui function ui.playArea property cornerColor
+haylen.ui function ui.playArea property cornerColor default background
+haylen.ui function ui.playArea property cornerColor type color
+haylen.ui function ui.playArea property radius
+haylen.ui function ui.playArea property radius default 0
+haylen.ui function ui.playArea property radius type number from 0 to 10000
+haylen.ui function ui.popupArea
+haylen.ui function ui.present
+haylen.ui function ui.present argument 1 screen
+haylen.ui function ui.present argument 1 screen required
+haylen.ui function ui.present argument 2 options
+haylen.ui function ui.present option anchor
+haylen.ui function ui.present option anchor type table
+haylen.ui function ui.present option blur
+haylen.ui function ui.present option blur default overlayBlur
+haylen.ui function ui.present option blur type number
+haylen.ui function ui.present option color
+haylen.ui function ui.present option color type color
+haylen.ui function ui.present option contentDrags
+haylen.ui function ui.present option contentDrags default true
+haylen.ui function ui.present option contentDrags type boolean
+haylen.ui function ui.present option detent
+haylen.ui function ui.present option detent default 1
+haylen.ui function ui.present option detent type integer
+haylen.ui function ui.present option detents
+haylen.ui function ui.present option detents default {'large'}
+haylen.ui function ui.present option detents type list
+haylen.ui function ui.present option dismissible
+haylen.ui function ui.present option dismissible default true
+haylen.ui function ui.present option dismissible type boolean
+haylen.ui function ui.present option grabber
+haylen.ui function ui.present option grabber default true
+haylen.ui function ui.present option grabber type boolean
+haylen.ui function ui.present option maxHeight
+haylen.ui function ui.present option maxHeight default 1000
+haylen.ui function ui.present option maxHeight type number
+haylen.ui function ui.present option maxWidth
+haylen.ui function ui.present option maxWidth default 760
+haylen.ui function ui.present option maxWidth type number
+haylen.ui function ui.present option modal
+haylen.ui function ui.present option modal default true
+haylen.ui function ui.present option modal type boolean
+haylen.ui function ui.present option onDismiss
+haylen.ui function ui.present option onDismiss type function
+haylen.ui function ui.present option opacity
+haylen.ui function ui.present option opacity default overlayOpacity
+haylen.ui function ui.present option opacity type number
+haylen.ui function ui.present option owner
+haylen.ui function ui.present option owner type table
+haylen.ui function ui.present option owner type userdata
+haylen.ui function ui.present option size
+haylen.ui function ui.present option size default 'form'
+haylen.ui function ui.present option size type string
+haylen.ui function ui.present option style
+haylen.ui function ui.present option style default 'sheet'
+haylen.ui function ui.present option style type string
+haylen.ui function ui.present option transition
+haylen.ui function ui.present option transition type table
+haylen.ui function ui.present option width
+haylen.ui function ui.present option width default 480
+haylen.ui function ui.present option width default 560
+haylen.ui function ui.present option width type number
+haylen.ui function ui.presentAlert
+haylen.ui function ui.presentAlert argument 1 options
+haylen.ui function ui.presentAlert option actions
+haylen.ui function ui.presentAlert option actions type list
+haylen.ui function ui.presentAlert option anchor
+haylen.ui function ui.presentAlert option anchor type table
+haylen.ui function ui.presentAlert option message
+haylen.ui function ui.presentAlert option message type text
+haylen.ui function ui.presentAlert option onDismiss
+haylen.ui function ui.presentAlert option onDismiss type function
+haylen.ui function ui.presentAlert option owner
+haylen.ui function ui.presentAlert option owner type table
+haylen.ui function ui.presentAlert option owner type userdata
+haylen.ui function ui.presentAlert option style
+haylen.ui function ui.presentAlert option style default 'alert'
+haylen.ui function ui.presentAlert option style type string
+haylen.ui function ui.presentAlert option title
+haylen.ui function ui.presentAlert option title type text
+haylen.ui function ui.presentations
+haylen.ui function ui.progress
+haylen.ui function ui.progress argument 1 properties
+haylen.ui function ui.progress argument 1 properties required
+haylen.ui function ui.progress property text
+haylen.ui function ui.progress property text type text
+haylen.ui function ui.progress property tone
+haylen.ui function ui.progress property tone default 'accent'
+haylen.ui function ui.progress property tone type tone
+haylen.ui function ui.progress property value
+haylen.ui function ui.progress property value default 0
+haylen.ui function ui.progress property value type number from 0 to 1
+haylen.ui function ui.radioGroup
+haylen.ui function ui.radioGroup argument 1 properties
+haylen.ui function ui.radioGroup argument 1 properties required
+haylen.ui function ui.radioGroup property horizontal
+haylen.ui function ui.radioGroup property horizontal default false
+haylen.ui function ui.radioGroup property horizontal type boolean
+haylen.ui function ui.radioGroup property items
+haylen.ui function ui.radioGroup property items type items
+haylen.ui function ui.radioGroup property selected
+haylen.ui function ui.radioGroup property selected type string
+haylen.ui function ui.rangeSlider
+haylen.ui function ui.rangeSlider argument 1 properties
+haylen.ui function ui.rangeSlider argument 1 properties required
+haylen.ui function ui.rangeSlider property decimals
+haylen.ui function ui.rangeSlider property decimals default 2
+haylen.ui function ui.rangeSlider property decimals type integer from 0 to 6
+haylen.ui function ui.rangeSlider property high
+haylen.ui function ui.rangeSlider property high default 1
+haylen.ui function ui.rangeSlider property high type number
+haylen.ui function ui.rangeSlider property low
+haylen.ui function ui.rangeSlider property low default 0
+haylen.ui function ui.rangeSlider property low type number
+haylen.ui function ui.rangeSlider property max
+haylen.ui function ui.rangeSlider property max default 1
+haylen.ui function ui.rangeSlider property max type number from -1e15 to 1e15
+haylen.ui function ui.rangeSlider property min
+haylen.ui function ui.rangeSlider property min default 0
+haylen.ui function ui.rangeSlider property min type number from -1e15 to 1e15
+haylen.ui function ui.rangeSlider property showValue
+haylen.ui function ui.rangeSlider property showValue default false
+haylen.ui function ui.rangeSlider property showValue type boolean
+haylen.ui function ui.rangeSlider property step
+haylen.ui function ui.rangeSlider property step default 0
+haylen.ui function ui.rangeSlider property step type at least 0
+haylen.ui function ui.rangeSlider property step type number
+haylen.ui function ui.resolvedDirection
+haylen.ui function ui.resolvedTextScale
+haylen.ui function ui.richText
+haylen.ui function ui.richText argument 1 properties
+haylen.ui function ui.richText argument 1 properties required
+haylen.ui function ui.richText event link
+haylen.ui function ui.richText event link gives link
+haylen.ui function ui.richText event linkHover
+haylen.ui function ui.richText event linkHover gives hovered
+haylen.ui function ui.richText event linkHover gives link
+haylen.ui function ui.richText property color
+haylen.ui function ui.richText property color default 'text'
+haylen.ui function ui.richText property color type theme color
+haylen.ui function ui.richText property font
+haylen.ui function ui.richText property font default 'body'
+haylen.ui function ui.richText property font type string
+haylen.ui function ui.richText property revealSpeed
+haylen.ui function ui.richText property revealSpeed default 0
+haylen.ui function ui.richText property revealSpeed type number
+haylen.ui function ui.richText property text
+haylen.ui function ui.richText property text type text
+haylen.ui function ui.richText property textAlign
+haylen.ui function ui.richText property textAlign default 'start'
+haylen.ui function ui.richText property textAlign type string
+haylen.ui function ui.richText property visibleCharacters
+haylen.ui function ui.richText property visibleCharacters default -1
+haylen.ui function ui.richText property visibleCharacters type integer
+haylen.ui function ui.richText property wrap
+haylen.ui function ui.richText property wrap default true
+haylen.ui function ui.richText property wrap type boolean
+haylen.ui function ui.richTextEditor
+haylen.ui function ui.richTextEditor argument 1 properties
+haylen.ui function ui.richTextEditor argument 1 properties required
+haylen.ui function ui.richTextEditor event format
+haylen.ui function ui.richTextEditor event format gives bold
+haylen.ui function ui.richTextEditor event format gives color
+haylen.ui function ui.richTextEditor event format gives font
+haylen.ui function ui.richTextEditor event format gives italic
+haylen.ui function ui.richTextEditor event format gives link
+haylen.ui function ui.richTextEditor event format gives list
+haylen.ui function ui.richTextEditor event format gives size
+haylen.ui function ui.richTextEditor event format gives strike
+haylen.ui function ui.richTextEditor event format gives underline
+haylen.ui function ui.richTextEditor property markup
+haylen.ui function ui.richTextEditor property markup default ''
+haylen.ui function ui.richTextEditor property markup type string
+haylen.ui function ui.row
+haylen.ui function ui.row argument 1 properties
+haylen.ui function ui.row argument 1 properties required
+haylen.ui function ui.runtimeView
+haylen.ui function ui.runtimeView argument 1 properties
+haylen.ui function ui.runtimeView argument 1 properties required
+haylen.ui function ui.runtimeView property alignX
+haylen.ui function ui.runtimeView property alignX default 'center'
+haylen.ui function ui.runtimeView property alignX type string
+haylen.ui function ui.runtimeView property alignY
+haylen.ui function ui.runtimeView property alignY default 'center'
+haylen.ui function ui.runtimeView property alignY type string
+haylen.ui function ui.runtimeView property fit
+haylen.ui function ui.runtimeView property fit default 'resize'
+haylen.ui function ui.runtimeView property fit type string
+haylen.ui function ui.runtimeView property runtime
+haylen.ui function ui.runtimeView property runtime default 0
+haylen.ui function ui.runtimeView property runtime type integer from 0
+haylen.ui function ui.safeArea
+haylen.ui function ui.safeArea argument 1 properties
+haylen.ui function ui.safeArea argument 1 properties required
+haylen.ui function ui.safeAreaVisible
+haylen.ui function ui.scale
+haylen.ui function ui.scaleMode
+haylen.ui function ui.scaling
+haylen.ui function ui.scaling field points
+haylen.ui function ui.scaling field points type number
+haylen.ui function ui.scaling field units
+haylen.ui function ui.scaling field units type number
+haylen.ui function ui.screenState
+haylen.ui function ui.screenState argument 1 screen
+haylen.ui function ui.screenState argument 1 screen required
+haylen.ui function ui.scroll
+haylen.ui function ui.scroll argument 1 properties
+haylen.ui function ui.scroll argument 1 properties required
+haylen.ui function ui.scroll event offsetChange
+haylen.ui function ui.scroll event offsetChange gives maxOffset
+haylen.ui function ui.scroll event offsetChange gives offset
+haylen.ui function ui.scroll event scrollEnd
+haylen.ui function ui.scroll event scrollEnd gives offset
+haylen.ui function ui.scroll event scrollStart
+haylen.ui function ui.scroll event scrollStart gives offset
+haylen.ui function ui.scroll property axis
+haylen.ui function ui.scroll property axis default 'vertical'
+haylen.ui function ui.scroll property axis type string
+haylen.ui function ui.scroll property fill
+haylen.ui function ui.scroll property fill default false
+haylen.ui function ui.scroll property fill type boolean
+haylen.ui function ui.scroll property penScrolls
+haylen.ui function ui.scroll property penScrolls default true
+haylen.ui function ui.scroll property penScrolls type boolean
+haylen.ui function ui.scroll property scrollPhysics
+haylen.ui function ui.scroll property scrollPhysics default scrollPhysics
+haylen.ui function ui.scroll property scrollPhysics type string
+haylen.ui function ui.scroll property scrollbar
+haylen.ui function ui.scroll property scrollbar default false
+haylen.ui function ui.scroll property scrollbar type boolean
+haylen.ui function ui.scroll property snap
+haylen.ui function ui.scroll property snap default 'none'
+haylen.ui function ui.scroll property snap type string
+haylen.ui function ui.secretField
+haylen.ui function ui.secretField argument 1 properties
+haylen.ui function ui.secretField argument 1 properties required
+haylen.ui function ui.sectionTitle
+haylen.ui function ui.sectionTitle argument 1 properties
+haylen.ui function ui.sectionTitle argument 1 properties required
+haylen.ui function ui.sectionTitle property text
+haylen.ui function ui.sectionTitle property text type text
+haylen.ui function ui.segmentedControl
+haylen.ui function ui.segmentedControl argument 1 properties
+haylen.ui function ui.segmentedControl argument 1 properties required
+haylen.ui function ui.segmentedControl property items
+haylen.ui function ui.segmentedControl property items type items
+haylen.ui function ui.segmentedControl property selected
+haylen.ui function ui.segmentedControl property selected type string
+haylen.ui function ui.setDirection
+haylen.ui function ui.setDirection argument 1 direction
+haylen.ui function ui.setDirection argument 1 direction required
+haylen.ui function ui.setEdgeBack
+haylen.ui function ui.setEdgeBack argument 1 value
+haylen.ui function ui.setEdgeBack argument 1 value required
+haylen.ui function ui.setForcedColors
+haylen.ui function ui.setForcedColors argument 1 colors
+haylen.ui function ui.setForcedColors argument 1 colors required
+haylen.ui function ui.setInspecting
+haylen.ui function ui.setInspecting argument 1 inspecting
+haylen.ui function ui.setInspecting argument 1 inspecting required
+haylen.ui function ui.setLayoutBoundsVisible
+haylen.ui function ui.setLayoutBoundsVisible argument 1 visible
+haylen.ui function ui.setLayoutBoundsVisible argument 1 visible required
+haylen.ui function ui.setMessageArea
+haylen.ui function ui.setMessageArea argument 1 area
+haylen.ui function ui.setMessageArea argument 1 area required
+haylen.ui function ui.setSafeAreaVisible
+haylen.ui function ui.setSafeAreaVisible argument 1 visible
+haylen.ui function ui.setSafeAreaVisible argument 1 visible required
+haylen.ui function ui.setScale
+haylen.ui function ui.setScale argument 1 factor
+haylen.ui function ui.setScale argument 1 factor required
+haylen.ui function ui.setScaleMode
+haylen.ui function ui.setScaleMode argument 1 mode
+haylen.ui function ui.setScaleMode argument 1 mode required
+haylen.ui function ui.setTextScale
+haylen.ui function ui.setTextScale argument 1 scale
+haylen.ui function ui.setTextScale argument 1 scale required
+haylen.ui function ui.setTheme
+haylen.ui function ui.setTheme argument 1 name
+haylen.ui function ui.setTheme argument 1 name required
+haylen.ui function ui.setTheme argument 2 options
+haylen.ui function ui.setTheme option transition
+haylen.ui function ui.setTheme option transition default 'none'
+haylen.ui function ui.setTheme option transition type number
+haylen.ui function ui.setTheme option transition type string
+haylen.ui function ui.setTheme option transition type table
+haylen.ui function ui.settingsActions
+haylen.ui function ui.settingsActions argument 1 properties
+haylen.ui function ui.settingsActions argument 1 properties required
+haylen.ui function ui.settingsForm
+haylen.ui function ui.settingsForm argument 1 properties
+haylen.ui function ui.settingsForm argument 1 properties required
+haylen.ui function ui.settingsRow
+haylen.ui function ui.settingsRow argument 1 properties
+haylen.ui function ui.settingsRow argument 1 properties required
+haylen.ui function ui.settingsRow property caption
+haylen.ui function ui.settingsRow property caption type text
+haylen.ui function ui.settingsRow property label
+haylen.ui function ui.settingsRow property label type text
+haylen.ui function ui.showMessage
+haylen.ui function ui.showMessage argument 1 options
+haylen.ui function ui.showMessage option action
+haylen.ui function ui.showMessage option action type text
+haylen.ui function ui.showMessage option arrangement
+haylen.ui function ui.showMessage option arrangement default 'list'
+haylen.ui function ui.showMessage option arrangement type string
+haylen.ui function ui.showMessage option closable
+haylen.ui function ui.showMessage option closable default false
+haylen.ui function ui.showMessage option closable type boolean
+haylen.ui function ui.showMessage option duration
+haylen.ui function ui.showMessage option duration type number from 0 to 3600
+haylen.ui function ui.showMessage option expandable
+haylen.ui function ui.showMessage option expandable default true
+haylen.ui function ui.showMessage option expandable type boolean
+haylen.ui function ui.showMessage option icon
+haylen.ui function ui.showMessage option icon type string
+haylen.ui function ui.showMessage option indicator
+haylen.ui function ui.showMessage option indicator default 'none'
+haylen.ui function ui.showMessage option indicator type string
+haylen.ui function ui.showMessage option onAction
+haylen.ui function ui.showMessage option onAction type function
+haylen.ui function ui.showMessage option onDismiss
+haylen.ui function ui.showMessage option onDismiss type function
+haylen.ui function ui.showMessage option onShow
+haylen.ui function ui.showMessage option onShow type function
+haylen.ui function ui.showMessage option onTap
+haylen.ui function ui.showMessage option onTap type function
+haylen.ui function ui.showMessage option owner
+haylen.ui function ui.showMessage option owner type table
+haylen.ui function ui.showMessage option owner type userdata
+haylen.ui function ui.showMessage option position
+haylen.ui function ui.showMessage option position default 'bottom'
+haylen.ui function ui.showMessage option position default 'top'
+haylen.ui function ui.showMessage option position type string
+haylen.ui function ui.showMessage option priority
+haylen.ui function ui.showMessage option priority default 'normal'
+haylen.ui function ui.showMessage option priority type string
+haylen.ui function ui.showMessage option progress
+haylen.ui function ui.showMessage option progress default 0
+haylen.ui function ui.showMessage option progress type number from 0 to 1
+haylen.ui function ui.showMessage option style
+haylen.ui function ui.showMessage option style default 'toast'
+haylen.ui function ui.showMessage option style type string
+haylen.ui function ui.showMessage option text
+haylen.ui function ui.showMessage option text type text
+haylen.ui function ui.showMessage option title
+haylen.ui function ui.showMessage option title type text
+haylen.ui function ui.showMessage option tone
+haylen.ui function ui.showMessage option tone default 'neutral'
+haylen.ui function ui.showMessage option tone type tone
+haylen.ui function ui.showMessage option variant
+haylen.ui function ui.showMessage option variant default 'solid'
+haylen.ui function ui.showMessage option variant type string
+haylen.ui function ui.slider
+haylen.ui function ui.slider argument 1 properties
+haylen.ui function ui.slider argument 1 properties required
+haylen.ui function ui.slider property decimals
+haylen.ui function ui.slider property decimals default 2
+haylen.ui function ui.slider property decimals type integer from 0 to 6
+haylen.ui function ui.slider property max
+haylen.ui function ui.slider property max default 1
+haylen.ui function ui.slider property max type number from -1e15 to 1e15
+haylen.ui function ui.slider property min
+haylen.ui function ui.slider property min default 0
+haylen.ui function ui.slider property min type number from -1e15 to 1e15
+haylen.ui function ui.slider property showValue
+haylen.ui function ui.slider property showValue default false
+haylen.ui function ui.slider property showValue type boolean
+haylen.ui function ui.slider property step
+haylen.ui function ui.slider property step default 0
+haylen.ui function ui.slider property step type at least 0
+haylen.ui function ui.slider property step type number
+haylen.ui function ui.slider property value
+haylen.ui function ui.slider property value default 0
+haylen.ui function ui.slider property value type number
+haylen.ui function ui.slotGrid
+haylen.ui function ui.slotGrid argument 1 properties
+haylen.ui function ui.slotGrid argument 1 properties required
+haylen.ui function ui.slotGrid property columns
+haylen.ui function ui.slotGrid property columns default 4
+haylen.ui function ui.slotGrid property columns type integer from 1 to 64
+haylen.ui function ui.slotGrid property draggable
+haylen.ui function ui.slotGrid property draggable default true
+haylen.ui function ui.slotGrid property draggable type boolean
+haylen.ui function ui.slotGrid property gap
+haylen.ui function ui.slotGrid property gap default itemSpacing
+haylen.ui function ui.slotGrid property gap type number from 0 to 1024
+haylen.ui function ui.slotGrid property selected
+haylen.ui function ui.slotGrid property selected type string
+haylen.ui function ui.slotGrid property slotSize
+haylen.ui function ui.slotGrid property slotSize default slotSize
+haylen.ui function ui.slotGrid property slotSize type number from 1 to 1024
+haylen.ui function ui.slotGrid property slots
+haylen.ui function ui.slotGrid property slots type list of slots
+haylen.ui function ui.soundView
+haylen.ui function ui.soundView argument 1 properties
+haylen.ui function ui.soundView argument 1 properties required
+haylen.ui function ui.soundView event change
+haylen.ui function ui.soundView event change gives playing
+haylen.ui function ui.soundView event seek
+haylen.ui function ui.soundView event seek gives time
+haylen.ui function ui.soundView property bus
+haylen.ui function ui.soundView property bus default 'ui'
+haylen.ui function ui.soundView property bus type string
+haylen.ui function ui.soundView property loop
+haylen.ui function ui.soundView property loop default false
+haylen.ui function ui.soundView property loop type boolean
+haylen.ui function ui.soundView property playing
+haylen.ui function ui.soundView property playing default false
+haylen.ui function ui.soundView property playing type boolean
+haylen.ui function ui.soundView property sound
+haylen.ui function ui.soundView property sound default ''
+haylen.ui function ui.soundView property sound type string
+haylen.ui function ui.soundView property time
+haylen.ui function ui.soundView property time default 0
+haylen.ui function ui.soundView property time type number from 0
+haylen.ui function ui.spacer
+haylen.ui function ui.spacer argument 1 properties
+haylen.ui function ui.spacer argument 1 properties required
+haylen.ui function ui.splitter
+haylen.ui function ui.splitter argument 1 properties
+haylen.ui function ui.splitter argument 1 properties required
+haylen.ui function ui.splitter event collapse
+haylen.ui function ui.splitter event collapse gives collapsed
+haylen.ui function ui.splitter event resize
+haylen.ui function ui.splitter event resize gives sizes
+haylen.ui function ui.splitter property axis
+haylen.ui function ui.splitter property axis default 'horizontal'
+haylen.ui function ui.splitter property axis type 'horizontal'
+haylen.ui function ui.splitter property axis type 'vertical'
+haylen.ui function ui.splitter property collapse
+haylen.ui function ui.splitter property collapse type number
+haylen.ui function ui.splitter property handle
+haylen.ui function ui.splitter property handle default 'line'
+haylen.ui function ui.splitter property handle type 'grip'
+haylen.ui function ui.splitter property handle type 'line'
+haylen.ui function ui.splitter property minSizes
+haylen.ui function ui.splitter property minSizes default minHeight
+haylen.ui function ui.splitter property minSizes default minWidth
+haylen.ui function ui.splitter property minSizes type list of numbers from 0
+haylen.ui function ui.splitter property sizes
+haylen.ui function ui.splitter property sizes type list of numbers from 0
+haylen.ui function ui.stack
+haylen.ui function ui.stack argument 1 properties
+haylen.ui function ui.stack argument 1 properties required
+haylen.ui function ui.stack property alignItems
+haylen.ui function ui.stack property alignItems type string
+haylen.ui function ui.stack property padding
+haylen.ui function ui.stack property padding default 0
+haylen.ui function ui.stack property padding type insets
+haylen.ui function ui.statusIndicator
+haylen.ui function ui.statusIndicator argument 1 properties
+haylen.ui function ui.statusIndicator argument 1 properties required
+haylen.ui function ui.statusIndicator property text
+haylen.ui function ui.statusIndicator property text type text
+haylen.ui function ui.statusIndicator property tone
+haylen.ui function ui.statusIndicator property tone default 'success'
+haylen.ui function ui.statusIndicator property tone type tone
+haylen.ui function ui.stepper
+haylen.ui function ui.stepper argument 1 properties
+haylen.ui function ui.stepper argument 1 properties required
+haylen.ui function ui.stepper property decimals
+haylen.ui function ui.stepper property decimals default 0
+haylen.ui function ui.stepper property decimals type integer from 0 to 6
+haylen.ui function ui.stepper property items
+haylen.ui function ui.stepper property items type items
+haylen.ui function ui.stepper property loop
+haylen.ui function ui.stepper property loop default false
+haylen.ui function ui.stepper property loop type boolean
+haylen.ui function ui.stepper property max
+haylen.ui function ui.stepper property max default 10
+haylen.ui function ui.stepper property max type number
+haylen.ui function ui.stepper property min
+haylen.ui function ui.stepper property min default 0
+haylen.ui function ui.stepper property min type number
+haylen.ui function ui.stepper property selected
+haylen.ui function ui.stepper property selected type string
+haylen.ui function ui.stepper property step
+haylen.ui function ui.stepper property step default 1
+haylen.ui function ui.stepper property step type number above 0
+haylen.ui function ui.stepper property value
+haylen.ui function ui.stepper property value default 0
+haylen.ui function ui.stepper property value type number
+haylen.ui function ui.table
+haylen.ui function ui.table argument 1 properties
+haylen.ui function ui.table argument 1 properties required
+haylen.ui function ui.table key align
+haylen.ui function ui.table key align default 'start'
+haylen.ui function ui.table key align type string
+haylen.ui function ui.table key text
+haylen.ui function ui.table key text type text
+haylen.ui function ui.table key width
+haylen.ui function ui.table key width type number from 0 to 10000
+haylen.ui function ui.table property columns
+haylen.ui function ui.table property columns type list of columns
+haylen.ui function ui.table property rows
+haylen.ui function ui.table property rows type list of rows
+haylen.ui function ui.table property selected
+haylen.ui function ui.table property selected type string
+haylen.ui function ui.tabs
+haylen.ui function ui.tabs argument 1 properties
+haylen.ui function ui.tabs argument 1 properties required
+haylen.ui function ui.tabs property items
+haylen.ui function ui.tabs property items type items
+haylen.ui function ui.tabs property selected
+haylen.ui function ui.tabs property selected type string
+haylen.ui function ui.textArea
+haylen.ui function ui.textArea argument 1 properties
+haylen.ui function ui.textArea argument 1 properties required
+haylen.ui function ui.textArea property penScrolls
+haylen.ui function ui.textArea property penScrolls default true
+haylen.ui function ui.textArea property penScrolls type boolean
+haylen.ui function ui.textArea property rows
+haylen.ui function ui.textArea property rows default 4
+haylen.ui function ui.textArea property rows type integer from 1 to 200
+haylen.ui function ui.textArea property scrollPhysics
+haylen.ui function ui.textArea property scrollPhysics default scrollPhysics
+haylen.ui function ui.textArea property scrollPhysics type string
+haylen.ui function ui.textArea property scrollbar
+haylen.ui function ui.textArea property scrollbar default false
+haylen.ui function ui.textArea property scrollbar type boolean
+haylen.ui function ui.textEditor
+haylen.ui function ui.textEditor argument 1 properties
+haylen.ui function ui.textEditor argument 1 properties required
+haylen.ui function ui.textEditor event change
+haylen.ui function ui.textEditor event change gives saved
+haylen.ui function ui.textEditor event search
+haylen.ui function ui.textEditor event search gives count
+haylen.ui function ui.textEditor event search gives error
+haylen.ui function ui.textEditor property document
+haylen.ui function ui.textEditor property document default ''
+haylen.ui function ui.textEditor property document type string
+haylen.ui function ui.textEditor property font
+haylen.ui function ui.textEditor property font default 'body'
+haylen.ui function ui.textEditor property font type string
+haylen.ui function ui.textEditor property lineNumbers
+haylen.ui function ui.textEditor property lineNumbers default false
+haylen.ui function ui.textEditor property lineNumbers type boolean
+haylen.ui function ui.textEditor property penScrolls
+haylen.ui function ui.textEditor property penScrolls default true
+haylen.ui function ui.textEditor property penScrolls type boolean
+haylen.ui function ui.textEditor property readOnly
+haylen.ui function ui.textEditor property readOnly default false
+haylen.ui function ui.textEditor property readOnly type boolean
+haylen.ui function ui.textEditor property rows
+haylen.ui function ui.textEditor property rows default 10
+haylen.ui function ui.textEditor property rows type integer from 1 to 1000
+haylen.ui function ui.textEditor property scrollPhysics
+haylen.ui function ui.textEditor property scrollPhysics default scrollPhysics
+haylen.ui function ui.textEditor property scrollPhysics type string
+haylen.ui function ui.textEditor property scrollbar
+haylen.ui function ui.textEditor property scrollbar default false
+haylen.ui function ui.textEditor property scrollbar type boolean
+haylen.ui function ui.textEditor property search
+haylen.ui function ui.textEditor property search default nil
+haylen.ui function ui.textEditor property search type nil
+haylen.ui function ui.textEditor property search type table
+haylen.ui function ui.textEditor property undo
+haylen.ui function ui.textEditor property undo default {pause = 0.5, limit = 200, memory = 8388608}
+haylen.ui function ui.textEditor property undo type table
+haylen.ui function ui.textEditor property value
+haylen.ui function ui.textEditor property value default ''
+haylen.ui function ui.textEditor property value type string
+haylen.ui function ui.textEditor property wrap
+haylen.ui function ui.textEditor property wrap default true
+haylen.ui function ui.textEditor property wrap type boolean
+haylen.ui function ui.textField
+haylen.ui function ui.textField argument 1 properties
+haylen.ui function ui.textField argument 1 properties required
+haylen.ui function ui.textField property allowedCharacters
+haylen.ui function ui.textField property allowedCharacters default ''
+haylen.ui function ui.textField property allowedCharacters type string
+haylen.ui function ui.textField property autocapitalize
+haylen.ui function ui.textField property autocapitalize default 'none'
+haylen.ui function ui.textField property autocapitalize default 'sentences'
+haylen.ui function ui.textField property autocapitalize default 'text'
+haylen.ui function ui.textField property autocapitalize type string
+haylen.ui function ui.textField property autocorrect
+haylen.ui function ui.textField property autocorrect default false
+haylen.ui function ui.textField property autocorrect type boolean
+haylen.ui function ui.textField property contentType
+haylen.ui function ui.textField property contentType default 'none'
+haylen.ui function ui.textField property contentType type string
+haylen.ui function ui.textField property keyboard
+haylen.ui function ui.textField property keyboard default 'text'
+haylen.ui function ui.textField property keyboard type string
+haylen.ui function ui.textField property maxLength
+haylen.ui function ui.textField property maxLength default 0
+haylen.ui function ui.textField property maxLength type integer from 0 to 1048576
+haylen.ui function ui.textField property placeholder
+haylen.ui function ui.textField property placeholder type text
+haylen.ui function ui.textField property returnKey
+haylen.ui function ui.textField property returnKey default 'default'
+haylen.ui function ui.textField property returnKey type string
+haylen.ui function ui.textField property value
+haylen.ui function ui.textField property value default ''
+haylen.ui function ui.textField property value type string
+haylen.ui function ui.textScale
+haylen.ui function ui.theme
+haylen.ui function ui.themeColor
+haylen.ui function ui.themeColor argument 1 role
+haylen.ui function ui.themeColor argument 1 role required
+haylen.ui function ui.themeFont
+haylen.ui function ui.themeFont argument 1 role
+haylen.ui function ui.themeFont argument 1 role required
+haylen.ui function ui.themeImageFilter
+haylen.ui function ui.themeMetric
+haylen.ui function ui.themeMetric argument 1 name
+haylen.ui function ui.themeMetric argument 1 name required
+haylen.ui function ui.themeSound
+haylen.ui function ui.themeSound argument 1 interaction
+haylen.ui function ui.themeSound argument 1 interaction required
+haylen.ui function ui.themeSurface
+haylen.ui function ui.themeSurface argument 1 surface
+haylen.ui function ui.themeSurface argument 1 surface required
+haylen.ui function ui.themeToken
+haylen.ui function ui.themeToken argument 1 name
+haylen.ui function ui.themeToken argument 1 name required
+haylen.ui function ui.themes
+haylen.ui function ui.timePicker
+haylen.ui function ui.timePicker argument 1 properties
+haylen.ui function ui.timePicker argument 1 properties required
+haylen.ui function ui.timePicker property minuteStep
+haylen.ui function ui.timePicker property minuteStep default 5
+haylen.ui function ui.timePicker property minuteStep type integer
+haylen.ui function ui.timePicker property placeholder
+haylen.ui function ui.timePicker property placeholder default ''
+haylen.ui function ui.timePicker property placeholder type text
+haylen.ui function ui.timePicker property value
+haylen.ui function ui.timePicker property value default ''
+haylen.ui function ui.timePicker property value type string
+haylen.ui function ui.timeline
+haylen.ui function ui.timeline argument 1 properties
+haylen.ui function ui.timeline argument 1 properties required
+haylen.ui function ui.timeline event moveClip
+haylen.ui function ui.timeline event moveClip gives clip
+haylen.ui function ui.timeline event moveClip gives start
+haylen.ui function ui.timeline event moveClip gives track
+haylen.ui function ui.timeline event moveKey
+haylen.ui function ui.timeline event moveKey gives key
+haylen.ui function ui.timeline event moveKey gives time
+haylen.ui function ui.timeline event moveKey gives track
+haylen.ui function ui.timeline event resizeClip
+haylen.ui function ui.timeline event resizeClip gives clip
+haylen.ui function ui.timeline event resizeClip gives length
+haylen.ui function ui.timeline event resizeClip gives start
+haylen.ui function ui.timeline event seek
+haylen.ui function ui.timeline event seek gives time
+haylen.ui function ui.timeline property duration
+haylen.ui function ui.timeline property duration default 10
+haylen.ui function ui.timeline property duration type number from 0.001 to 1000000
+haylen.ui function ui.timeline property labelWidth
+haylen.ui function ui.timeline property labelWidth default 120
+haylen.ui function ui.timeline property labelWidth type number from 0 to 2000
+haylen.ui function ui.timeline property snapStep
+haylen.ui function ui.timeline property snapStep default 0
+haylen.ui function ui.timeline property snapStep type number
+haylen.ui function ui.timeline property time
+haylen.ui function ui.timeline property time default 0
+haylen.ui function ui.timeline property time type number
+haylen.ui function ui.timeline property tracks
+haylen.ui function ui.timeline property tracks type list of tracks
+haylen.ui function ui.timeline property zoom
+haylen.ui function ui.timeline property zoom default 1
+haylen.ui function ui.timeline property zoom type number from 1 to 1000
+haylen.ui function ui.toggle
+haylen.ui function ui.toggle argument 1 properties
+haylen.ui function ui.toggle argument 1 properties required
+haylen.ui function ui.touchButton
+haylen.ui function ui.touchButton argument 1 properties
+haylen.ui function ui.touchButton argument 1 properties required
+haylen.ui function ui.touchButton property action
+haylen.ui function ui.touchButton property action type string
+haylen.ui function ui.touchButton property image
+haylen.ui function ui.touchButton property image type image
+haylen.ui function ui.touchButton property size
+haylen.ui function ui.touchButton property size default 120
+haylen.ui function ui.touchButton property size type number from 8 to 2048
+haylen.ui function ui.touchButton property slideIn
+haylen.ui function ui.touchButton property slideIn default false
+haylen.ui function ui.touchButton property slideIn type boolean
+haylen.ui function ui.touchButton property text
+haylen.ui function ui.touchButton property text type text
+haylen.ui function ui.touchButton property touchOnly
+haylen.ui function ui.touchButton property touchOnly default false
+haylen.ui function ui.touchButton property touchOnly type boolean
+haylen.ui function ui.touchStick
+haylen.ui function ui.touchStick argument 1 properties
+haylen.ui function ui.touchStick argument 1 properties required
+haylen.ui function ui.touchStick property action
+haylen.ui function ui.touchStick property action type string
+haylen.ui function ui.touchStick property deadZone
+haylen.ui function ui.touchStick property deadZone default 0.15
+haylen.ui function ui.touchStick property deadZone type number from 0 to 0.95
+haylen.ui function ui.touchStick property mode
+haylen.ui function ui.touchStick property mode default 'fixed'
+haylen.ui function ui.touchStick property mode type string
+haylen.ui function ui.touchStick property radius
+haylen.ui function ui.touchStick property radius default 110
+haylen.ui function ui.touchStick property radius type number from 8 to 2048
+haylen.ui function ui.touchStick property touchOnly
+haylen.ui function ui.touchStick property touchOnly default false
+haylen.ui function ui.touchStick property touchOnly type boolean
+haylen.ui function ui.tree
+haylen.ui function ui.tree argument 1 properties
+haylen.ui function ui.tree argument 1 properties required
+haylen.ui function ui.tree property expanded
+haylen.ui function ui.tree property expanded type list of strings
+haylen.ui function ui.tree property items
+haylen.ui function ui.tree property items type items
+haylen.ui function ui.tree property selected
+haylen.ui function ui.tree property selected type string
+haylen.ui function ui.treeTable
+haylen.ui function ui.treeTable argument 1 properties
+haylen.ui function ui.treeTable argument 1 properties required
+haylen.ui function ui.treeTable event loadChildren
+haylen.ui function ui.treeTable event loadChildren gives item
+haylen.ui function ui.treeTable event toggle
+haylen.ui function ui.treeTable event toggle gives expanded
+haylen.ui function ui.treeTable event toggle gives item
+haylen.ui function ui.treeTable property columns
+haylen.ui function ui.treeTable property columns type list of columns
+haylen.ui function ui.treeTable property expanded
+haylen.ui function ui.treeTable property expanded type list of strings
+haylen.ui function ui.treeTable property filters
+haylen.ui function ui.treeTable property filters type table
+haylen.ui function ui.treeTable property items
+haylen.ui function ui.treeTable property items type list of items
+haylen.ui function ui.usingKeyboard
+haylen.ui function ui.usingPointer
+haylen.ui function ui.usingPointer argument 1 id
+haylen.ui function ui.usingPointer argument 1 id required
+haylen.ui function ui.usingWheel
+haylen.ui function ui.videoView
+haylen.ui function ui.videoView argument 1 properties
+haylen.ui function ui.videoView argument 1 properties required
+haylen.ui function ui.videoView event change
+haylen.ui function ui.videoView event change gives playing
+haylen.ui function ui.videoView event fail
+haylen.ui function ui.videoView event fail gives code
+haylen.ui function ui.videoView event fail gives message
+haylen.ui function ui.videoView event fail gives path
+haylen.ui function ui.videoView event load
+haylen.ui function ui.videoView event load gives height
+haylen.ui function ui.videoView event load gives path
+haylen.ui function ui.videoView event load gives width
+haylen.ui function ui.videoView event seek
+haylen.ui function ui.videoView event seek gives time
+haylen.ui function ui.videoView property bus
+haylen.ui function ui.videoView property bus default 'music'
+haylen.ui function ui.videoView property bus type string
+haylen.ui function ui.videoView property controls
+haylen.ui function ui.videoView property controls default true
+haylen.ui function ui.videoView property controls type boolean
+haylen.ui function ui.videoView property fit
+haylen.ui function ui.videoView property fit default 'contain'
+haylen.ui function ui.videoView property fit type string
+haylen.ui function ui.videoView property loop
+haylen.ui function ui.videoView property loop default false
+haylen.ui function ui.videoView property loop type boolean
+haylen.ui function ui.videoView property muted
+haylen.ui function ui.videoView property muted default false
+haylen.ui function ui.videoView property muted type boolean
+haylen.ui function ui.videoView property playing
+haylen.ui function ui.videoView property playing default false
+haylen.ui function ui.videoView property playing type boolean
+haylen.ui function ui.videoView property time
+haylen.ui function ui.videoView property time default 0
+haylen.ui function ui.videoView property time type number from 0
+haylen.ui function ui.videoView property video
+haylen.ui function ui.videoView property video default ''
+haylen.ui function ui.videoView property video type string
+haylen.ui function ui.videoView property volume
+haylen.ui function ui.videoView property volume default 1
+haylen.ui function ui.videoView property volume type number from 0
+haylen.ui function ui.window
+haylen.ui function ui.window argument 1 properties
+haylen.ui function ui.window argument 1 properties required
+haylen.ui function ui.window property closable
+haylen.ui function ui.window property closable default false
+haylen.ui function ui.window property closable type boolean
+haylen.ui function ui.window property movable
+haylen.ui function ui.window property movable default true
+haylen.ui function ui.window property movable type boolean
+haylen.ui function ui.window property open
+haylen.ui function ui.window property open default true
+haylen.ui function ui.window property open type boolean
+haylen.ui function ui.window property title
+haylen.ui function ui.window property title type text
+haylen.ui function ui.window property x
+haylen.ui function ui.window property x type number
+haylen.ui function ui.window property y
+haylen.ui function ui.window property y type number
+haylen.ui function ui.xrButton
+haylen.ui function ui.xrButton argument 1 properties
+haylen.ui function ui.xrButton argument 1 properties required
+haylen.ui function ui.xrButton property exitText
+haylen.ui function ui.xrButton property exitText default 'Exit AR'
+haylen.ui function ui.xrButton property exitText default 'Exit VR'
+haylen.ui function ui.xrButton property exitText type text
+haylen.ui function ui.xrButton property mode
+haylen.ui function ui.xrButton property mode default 'immersiveVr'
+haylen.ui function ui.xrButton property mode type string
+haylen.ui function ui.xrButton property optional
+haylen.ui function ui.xrButton property optional type list of strings
+haylen.ui function ui.xrButton property required
+haylen.ui function ui.xrButton property required type list of strings
+haylen.ui function ui.xrButton property space
+haylen.ui function ui.xrButton property space default 'local'
+haylen.ui function ui.xrButton property space type string
+haylen.ui function ui.xrButton property text
+haylen.ui function ui.xrButton property text default 'Enter AR'
+haylen.ui function ui.xrButton property text default 'Enter VR'
+haylen.ui function ui.xrButton property text type text
+haylen.ui function ui.xrButton property unsupportedText
+haylen.ui function ui.xrButton property unsupportedText default 'AR is not available'
+haylen.ui function ui.xrButton property unsupportedText default 'VR is not available'
+haylen.ui function ui.xrButton property unsupportedText type text
+haylen.ui module
+haylen.ui module event accessibilityAction
+haylen.ui module event accessibilityAction gives action
+haylen.ui module event accessibilityAction gives element
+haylen.ui module event action
+haylen.ui module event action gives action
+haylen.ui module event action gives down
+haylen.ui module event blur
+haylen.ui module event copy
+haylen.ui module event cut
+haylen.ui module event drag
+haylen.ui module event drag gives button
+haylen.ui module event drag gives deltaX
+haylen.ui module event drag gives deltaY
+haylen.ui module event drag gives device
+haylen.ui module event drag gives pressure
+haylen.ui module event drag gives rotation
+haylen.ui module event drag gives tiltX
+haylen.ui module event drag gives tiltY
+haylen.ui module event drag gives x
+haylen.ui module event drag gives y
+haylen.ui module event dragEnd
+haylen.ui module event dragEnd gives dropped
+haylen.ui module event dragEnd gives item
+haylen.ui module event dragEnd gives type
+haylen.ui module event dragEnter
+haylen.ui module event dragEnter gives source
+haylen.ui module event dragEnter gives sourceItem
+haylen.ui module event dragEnter gives type
+haylen.ui module event dragLeave
+haylen.ui module event dragOver
+haylen.ui module event dragOver gives x
+haylen.ui module event dragOver gives y
+haylen.ui module event dragStart
+haylen.ui module event dragStart gives item
+haylen.ui module event dragStart gives type
+haylen.ui module event drop
+haylen.ui module event drop gives source
+haylen.ui module event drop gives sourceItem
+haylen.ui module event drop gives type
+haylen.ui module event drop gives x
+haylen.ui module event drop gives y
+haylen.ui module event enterView
+haylen.ui module event fail
+haylen.ui module event fail gives code
+haylen.ui module event fail gives message
+haylen.ui module event fail gives path
+haylen.ui module event filesDrop
+haylen.ui module event filesDrop gives files
+haylen.ui module event filesDrop gives x
+haylen.ui module event filesDrop gives y
+haylen.ui module event filesDrop gives {path, name}
+haylen.ui module event filesEnter
+haylen.ui module event filesEnter gives x
+haylen.ui module event filesEnter gives y
+haylen.ui module event filesLeave
+haylen.ui module event filesOver
+haylen.ui module event filesOver gives x
+haylen.ui module event filesOver gives y
+haylen.ui module event focus
+haylen.ui module event hide
+haylen.ui module event hover
+haylen.ui module event hover gives 'mouse'
+haylen.ui module event hover gives 'pen'
+haylen.ui module event hover gives 'touch'
+haylen.ui module event hover gives device
+haylen.ui module event hover gives hovered
+haylen.ui module event key
+haylen.ui module event key gives alt
+haylen.ui module event key gives control
+haylen.ui module event key gives down
+haylen.ui module event key gives key
+haylen.ui module event key gives repeat
+haylen.ui module event key gives shift
+haylen.ui module event key gives super
+haylen.ui module event layout
+haylen.ui module event layout gives height
+haylen.ui module event layout gives width
+haylen.ui module event layout gives x
+haylen.ui module event layout gives y
+haylen.ui module event leaveView
+haylen.ui module event load
+haylen.ui module event load gives height
+haylen.ui module event load gives path
+haylen.ui module event load gives width
+haylen.ui module event longPress
+haylen.ui module event longPress gives button
+haylen.ui module event longPress gives device
+haylen.ui module event longPress gives item
+haylen.ui module event longPress gives pressure
+haylen.ui module event longPress gives rotation
+haylen.ui module event longPress gives tiltX
+haylen.ui module event longPress gives tiltY
+haylen.ui module event longPress gives x
+haylen.ui module event longPress gives y
+haylen.ui module event mount
+haylen.ui module event move
+haylen.ui module event move gives device
+haylen.ui module event move gives hovering
+haylen.ui module event move gives pressure
+haylen.ui module event move gives rotation
+haylen.ui module event move gives tiltX
+haylen.ui module event move gives tiltY
+haylen.ui module event move gives x
+haylen.ui module event move gives y
+haylen.ui module event paste
+haylen.ui module event paste gives text
+haylen.ui module event pinch
+haylen.ui module event pinch gives deltaX
+haylen.ui module event pinch gives deltaY
+haylen.ui module event pinch gives rotation
+haylen.ui module event pinch gives scale
+haylen.ui module event pinch gives x
+haylen.ui module event pinch gives y
+haylen.ui module event pinchEnd
+haylen.ui module event pinchEnd gives cancelled
+haylen.ui module event pinchEnd gives rotation
+haylen.ui module event pinchEnd gives scale
+haylen.ui module event pinchEnd gives x
+haylen.ui module event pinchEnd gives y
+haylen.ui module event pinchStart
+haylen.ui module event pinchStart gives x
+haylen.ui module event pinchStart gives y
+haylen.ui module event press
+haylen.ui module event press gives 'back'
+haylen.ui module event press gives 'forward'
+haylen.ui module event press gives 'left'
+haylen.ui module event press gives 'middle'
+haylen.ui module event press gives 'right'
+haylen.ui module event press gives button
+haylen.ui module event press gives clicks
+haylen.ui module event press gives device
+haylen.ui module event press gives item
+haylen.ui module event press gives pressure
+haylen.ui module event press gives rotation
+haylen.ui module event press gives tiltX
+haylen.ui module event press gives tiltY
+haylen.ui module event press gives x
+haylen.ui module event press gives y
+haylen.ui module event release
+haylen.ui module event release gives button
+haylen.ui module event release gives cancelled
+haylen.ui module event release gives device
+haylen.ui module event release gives inside
+haylen.ui module event release gives pressure
+haylen.ui module event release gives rotation
+haylen.ui module event release gives tiltX
+haylen.ui module event release gives tiltY
+haylen.ui module event release gives x
+haylen.ui module event release gives y
+haylen.ui module event scroll
+haylen.ui module event scroll gives deltaX
+haylen.ui module event scroll gives deltaY
+haylen.ui module event selectionChange
+haylen.ui module event selectionChange gives anchor
+haylen.ui module event selectionChange gives carets
+haylen.ui module event selectionChange gives from
+haylen.ui module event selectionChange gives head
+haylen.ui module event selectionChange gives to
+haylen.ui module event show
+haylen.ui module event swipe
+haylen.ui module event swipe gives 'down'
+haylen.ui module event swipe gives 'left'
+haylen.ui module event swipe gives 'right'
+haylen.ui module event swipe gives 'up'
+haylen.ui module event swipe gives deltaX
+haylen.ui module event swipe gives deltaY
+haylen.ui module event swipe gives device
+haylen.ui module event swipe gives direction
+haylen.ui module event swipe gives speed
+haylen.ui module event swipe gives x
+haylen.ui module event swipe gives y
+haylen.ui module event transitionEnd
+haylen.ui module event transitionEnd gives cancelled
+haylen.ui module event transitionEnd gives part
+haylen.ui module event transitionEnd gives property
+haylen.ui module event unmount
+haylen.ui module field gui
+haylen.ui module field gui type Gui
+haylen.ui module field id
+haylen.ui module field id type string
+haylen.ui module field name
+haylen.ui module field name type string
+haylen.ui module field presentation
+haylen.ui module field stack
+haylen.ui module key bus
+haylen.ui module key bus default 'ui'
+haylen.ui module key bus type string
+haylen.ui module key children
+haylen.ui module key children type list of nodes
+haylen.ui module key classes
+haylen.ui module key classes type object
+haylen.ui module key colorize
+haylen.ui module key colorize default false
+haylen.ui module key colorize type boolean
+haylen.ui module key colors
+haylen.ui module key colors type object
+haylen.ui module key components
+haylen.ui module key components type object
+haylen.ui module key estimatedSize
+haylen.ui module key estimatedSize default 0
+haylen.ui module key estimatedSize type number from 0 to 100000
+haylen.ui module key fill
+haylen.ui module key fill default 'stretch'
+haylen.ui module key fill type string
+haylen.ui module key filter
+haylen.ui module key filter type string
+haylen.ui module key fontFiles
+haylen.ui module key fontFiles type object
+haylen.ui module key fonts
+haylen.ui module key fonts type object
+haylen.ui module key forcedColors
+haylen.ui module key forcedColors type object
+haylen.ui module key highContrast
+haylen.ui module key highContrast type false
+haylen.ui module key highContrast type string
+haylen.ui module key id
+haylen.ui module key id type string
+haylen.ui module key image
+haylen.ui module key image type string
+haylen.ui module key imageFilter
+haylen.ui module key imageFilter type string
+haylen.ui module key interactive
+haylen.ui module key interactive type boolean
+haylen.ui module key interval
+haylen.ui module key interval default 0.05
+haylen.ui module key interval type number
+haylen.ui module key kind
+haylen.ui module key kind type string
+haylen.ui module key metrics
+haylen.ui module key metrics type object
+haylen.ui module key name
+haylen.ui module key name type string
+haylen.ui module key onX
+haylen.ui module key onX type function
+haylen.ui module key padding
+haylen.ui module key padding default 0
+haylen.ui module key padding type insets
+haylen.ui module key palette
+haylen.ui module key palette type object
+haylen.ui module key pieces
+haylen.ui module key pieces type height]
+haylen.ui module key pieces type list of nine [x
+haylen.ui module key pieces type width
+haylen.ui module key pieces type y
+haylen.ui module key scale
+haylen.ui module key scale default 1
+haylen.ui module key scale type number above 0
+haylen.ui module key scrollPhysics
+haylen.ui module key scrollPhysics type string
+haylen.ui module key slice
+haylen.ui module key slice default 0
+haylen.ui module key slice type insets
+haylen.ui module key sound
+haylen.ui module key sound type string
+haylen.ui module key sounds
+haylen.ui module key sounds type object
+haylen.ui module key source
+haylen.ui module key source type [x
+haylen.ui module key source type height]
+haylen.ui module key source type width
+haylen.ui module key source type y
+haylen.ui module key span
+haylen.ui module key span default 1
+haylen.ui module key span type 'full'
+haylen.ui module key span type integer from 1 to 64
+haylen.ui module key sticky
+haylen.ui module key sticky default false
+haylen.ui module key sticky type boolean
+haylen.ui module key surfaces
+haylen.ui module key surfaces type object
+haylen.ui module key template
+haylen.ui module key template type node
+haylen.ui module key tint
+haylen.ui module key tint default '#FFFFFFFF'
+haylen.ui module key tint type color
+haylen.ui module key tokens
+haylen.ui module key tokens type object
+haylen.ui module key volume
+haylen.ui module key volume default 1
+haylen.ui module key volume type number
+haylen.ui module kind accordion
+haylen.ui module kind alert
+haylen.ui module kind avatar
+haylen.ui module kind badge
+haylen.ui module kind busyIndicator
+haylen.ui module kind button
+haylen.ui module kind card
+haylen.ui module kind carousel
+haylen.ui module kind chart
+haylen.ui module kind checkbox
+haylen.ui module kind chip
+haylen.ui module kind circularProgress
+haylen.ui module kind codeEditor
+haylen.ui module kind collection
+haylen.ui module kind colorField
+haylen.ui module kind column
+haylen.ui module kind combo
+haylen.ui module kind commandPalette
+haylen.ui module kind contextMenu
+haylen.ui module kind dataGrid
+haylen.ui module kind datePicker
+haylen.ui module kind dialog
+haylen.ui module kind divider
+haylen.ui module kind emptyState
+haylen.ui module kind filePreview
+haylen.ui module kind filterField
+haylen.ui module kind form
+haylen.ui module kind formField
+haylen.ui module kind grid
+haylen.ui module kind icon
+haylen.ui module kind image
+haylen.ui module kind imageButton
+haylen.ui module kind imageView
+haylen.ui module kind inspector
+haylen.ui module kind keyCapture
+haylen.ui module kind label
+haylen.ui module kind list
+haylen.ui module kind menuButton
+haylen.ui module kind modelView3d
+haylen.ui module kind nativeView
+haylen.ui module kind numberField
+haylen.ui module kind pageHeader
+haylen.ui module kind panel
+haylen.ui module kind playArea
+haylen.ui module kind progress
+haylen.ui module kind radioGroup
+haylen.ui module kind rangeSlider
+haylen.ui module kind richText
+haylen.ui module kind richTextEditor
+haylen.ui module kind row
+haylen.ui module kind runtimeView
+haylen.ui module kind safeArea
+haylen.ui module kind scroll
+haylen.ui module kind secretField
+haylen.ui module kind sectionTitle
+haylen.ui module kind segmentedControl
+haylen.ui module kind settingsActions
+haylen.ui module kind settingsForm
+haylen.ui module kind settingsRow
+haylen.ui module kind slider
+haylen.ui module kind slotGrid
+haylen.ui module kind soundView
+haylen.ui module kind spacer
+haylen.ui module kind splitter
+haylen.ui module kind stack
+haylen.ui module kind statusIndicator
+haylen.ui module kind stepper
+haylen.ui module kind table
+haylen.ui module kind tabs
+haylen.ui module kind textArea
+haylen.ui module kind textEditor
+haylen.ui module kind textField
+haylen.ui module kind timePicker
+haylen.ui module kind timeline
+haylen.ui module kind toggle
+haylen.ui module kind touchButton
+haylen.ui module kind touchStick
+haylen.ui module kind tree
+haylen.ui module kind treeTable
+haylen.ui module kind videoView
+haylen.ui module kind window
+haylen.ui module kind xrButton
+haylen.ui module property accepts
+haylen.ui module property accepts default {}
+haylen.ui module property accepts type list of strings
+haylen.ui module property accessibilityHidden
+haylen.ui module property accessibilityHidden default false
+haylen.ui module property accessibilityHidden type boolean
+haylen.ui module property accessibilityHint
+haylen.ui module property accessibilityHint type text
+haylen.ui module property accessibilityLabel
+haylen.ui module property accessibilityLabel type text
+haylen.ui module property accessibilityLive
+haylen.ui module property accessibilityLive type string
+haylen.ui module property accessibilityRole
+haylen.ui module property accessibilityRole type string
+haylen.ui module property accessibilityRoleDescription
+haylen.ui module property accessibilityRoleDescription type text
+haylen.ui module property actions
+haylen.ui module property actions default {}
+haylen.ui module property actions type list of strings
+haylen.ui module property align
+haylen.ui module property align type string
+haylen.ui module property anchor
+haylen.ui module property anchor type string
+haylen.ui module property anchorTo
+haylen.ui module property anchorTo default 'safe'
+haylen.ui module property anchorTo type string
+haylen.ui module property animateLayout
+haylen.ui module property animateLayout default false
+haylen.ui module property animateLayout type boolean
+haylen.ui module property animateLayout type transition
+haylen.ui module property aspectRatio
+haylen.ui module property aspectRatio type number from 0.01 to 100
+haylen.ui module property autofocus
+haylen.ui module property autofocus default false
+haylen.ui module property autofocus type boolean
+haylen.ui module property bind
+haylen.ui module property bind type table
+haylen.ui module property class
+haylen.ui module property class type list
+haylen.ui module property class type string
+haylen.ui module property cursor
+haylen.ui module property cursor type string
+haylen.ui module property direction
+haylen.ui module property direction default 'inherit'
+haylen.ui module property direction type string
+haylen.ui module property dragType
+haylen.ui module property dragType default 'item'
+haylen.ui module property dragType type string
+haylen.ui module property draggable
+haylen.ui module property draggable default false
+haylen.ui module property draggable type boolean
+haylen.ui module property enabled
+haylen.ui module property enabled default true
+haylen.ui module property enabled type boolean
+haylen.ui module property focusDown
+haylen.ui module property focusDown type string
+haylen.ui module property focusLeft
+haylen.ui module property focusLeft type string
+haylen.ui module property focusMode
+haylen.ui module property focusMode default 'navigation'
+haylen.ui module property focusMode type string
+haylen.ui module property focusRight
+haylen.ui module property focusRight type string
+haylen.ui module property focusRing
+haylen.ui module property focusRing default true
+haylen.ui module property focusRing type boolean
+haylen.ui module property focusScope
+haylen.ui module property focusScope default false
+haylen.ui module property focusScope type boolean
+haylen.ui module property focusUp
+haylen.ui module property focusUp type string
+haylen.ui module property focusWrap
+haylen.ui module property focusWrap default 'none'
+haylen.ui module property focusWrap type string
+haylen.ui module property focusable
+haylen.ui module property focusable default true
+haylen.ui module property focusable type boolean
+haylen.ui module property grow
+haylen.ui module property grow default 0
+haylen.ui module property grow type number from 0 to 1000
+haylen.ui module property height
+haylen.ui module property height default 'auto'
+haylen.ui module property height type length
+haylen.ui module property inset
+haylen.ui module property inset type sides
+haylen.ui module property keys
+haylen.ui module property keys default {}
+haylen.ui module property keys type list of strings
+haylen.ui module property language
+haylen.ui module property language type string
+haylen.ui module property margin
+haylen.ui module property margin default 0
+haylen.ui module property margin type insets
+haylen.ui module property maxHeight
+haylen.ui module property maxHeight type number
+haylen.ui module property maxTextScale
+haylen.ui module property maxTextScale type number from 1
+haylen.ui module property maxWidth
+haylen.ui module property maxWidth type number
+haylen.ui module property minHeight
+haylen.ui module property minHeight default 0
+haylen.ui module property minHeight type number
+haylen.ui module property minWidth
+haylen.ui module property minWidth default 0
+haylen.ui module property minWidth type number
+haylen.ui module property overflow
+haylen.ui module property overflow default 'visible'
+haylen.ui module property overflow type string
+haylen.ui module property pointer
+haylen.ui module property pointer default 'auto'
+haylen.ui module property pointer type string
+haylen.ui module property position
+haylen.ui module property position default 'relative'
+haylen.ui module property position type string
+haylen.ui module property style
+haylen.ui module property style type table
+haylen.ui module property theme
+haylen.ui module property theme type string
+haylen.ui module property tooltip
+haylen.ui module property tooltip type text
+haylen.ui module property transitionId
+haylen.ui module property transitionId type string
+haylen.ui module property variant
+haylen.ui module property variant type string
+haylen.ui module property visible
+haylen.ui module property visible default true
+haylen.ui module property visible type boolean
+haylen.ui module property width
+haylen.ui module property width default 'auto'
+haylen.ui module property width type length
+haylen.ui module property zIndex
+haylen.ui module property zIndex default 0
+haylen.ui module property zIndex type integer from -1000000 to 1000000

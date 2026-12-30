@@ -1,0 +1,2214 @@
+haylen.physics2d Body2D
+haylen.physics2d Body2D property angularDamping
+haylen.physics2d Body2D property angularDamping access read and write
+haylen.physics2d Body2D property angularDamping type number
+haylen.physics2d Body2D property angularVelocity
+haylen.physics2d Body2D property angularVelocity access read and write
+haylen.physics2d Body2D property angularVelocity type number
+haylen.physics2d Body2D property awake
+haylen.physics2d Body2D property awake access read and write
+haylen.physics2d Body2D property awake type boolean
+haylen.physics2d Body2D property bounds
+haylen.physics2d Body2D property bounds access read
+haylen.physics2d Body2D property bounds type Rect2D
+haylen.physics2d Body2D property bullet
+haylen.physics2d Body2D property bullet access read and write
+haylen.physics2d Body2D property bullet type boolean
+haylen.physics2d Body2D property category
+haylen.physics2d Body2D property category access read and write
+haylen.physics2d Body2D property category type integer
+haylen.physics2d Body2D property centerOfMass
+haylen.physics2d Body2D property centerOfMass access read and write
+haylen.physics2d Body2D property centerOfMass type Vec2
+haylen.physics2d Body2D property childCount
+haylen.physics2d Body2D property childCount access read
+haylen.physics2d Body2D property childCount type integer
+haylen.physics2d Body2D property contactEvents
+haylen.physics2d Body2D property contactEvents access read and write
+haylen.physics2d Body2D property contactEvents type boolean
+haylen.physics2d Body2D property continuousThreshold
+haylen.physics2d Body2D property continuousThreshold access read and write
+haylen.physics2d Body2D property continuousThreshold type number
+haylen.physics2d Body2D property data
+haylen.physics2d Body2D property data access read and write
+haylen.physics2d Body2D property data type any
+haylen.physics2d Body2D property density
+haylen.physics2d Body2D property density access read and write
+haylen.physics2d Body2D property density type number
+haylen.physics2d Body2D property droppingThrough
+haylen.physics2d Body2D property droppingThrough access read
+haylen.physics2d Body2D property droppingThrough type boolean
+haylen.physics2d Body2D property enabled
+haylen.physics2d Body2D property enabled access read and write
+haylen.physics2d Body2D property enabled type boolean
+haylen.physics2d Body2D property friction
+haylen.physics2d Body2D property friction access read and write
+haylen.physics2d Body2D property friction type number
+haylen.physics2d Body2D property gravityScale
+haylen.physics2d Body2D property gravityScale access read and write
+haylen.physics2d Body2D property gravityScale type number
+haylen.physics2d Body2D property group
+haylen.physics2d Body2D property group access read and write
+haylen.physics2d Body2D property group type integer
+haylen.physics2d Body2D property hitEvents
+haylen.physics2d Body2D property hitEvents access read and write
+haylen.physics2d Body2D property hitEvents type boolean
+haylen.physics2d Body2D property inertia
+haylen.physics2d Body2D property inertia access read and write
+haylen.physics2d Body2D property inertia type number
+haylen.physics2d Body2D property linearDamping
+haylen.physics2d Body2D property linearDamping access read and write
+haylen.physics2d Body2D property linearDamping type number
+haylen.physics2d Body2D property linearVelocity
+haylen.physics2d Body2D property linearVelocity access read and write
+haylen.physics2d Body2D property linearVelocity type Vec2
+haylen.physics2d Body2D property locks
+haylen.physics2d Body2D property locks access read and write
+haylen.physics2d Body2D property locks type table
+haylen.physics2d Body2D property mask
+haylen.physics2d Body2D property mask access read and write
+haylen.physics2d Body2D property mask type integer
+haylen.physics2d Body2D property mass
+haylen.physics2d Body2D property mass access read and write
+haylen.physics2d Body2D property mass type number
+haylen.physics2d Body2D property oneWay
+haylen.physics2d Body2D property oneWay access read and write
+haylen.physics2d Body2D property oneWay type Vec2
+haylen.physics2d Body2D property oneWay type nil
+haylen.physics2d Body2D property persistEvents
+haylen.physics2d Body2D property persistEvents access read and write
+haylen.physics2d Body2D property persistEvents type boolean
+haylen.physics2d Body2D property position
+haylen.physics2d Body2D property position access read and write
+haylen.physics2d Body2D property position type Vec2
+haylen.physics2d Body2D property restitution
+haylen.physics2d Body2D property restitution access read and write
+haylen.physics2d Body2D property restitution type number
+haylen.physics2d Body2D property rollingResistance
+haylen.physics2d Body2D property rollingResistance access read and write
+haylen.physics2d Body2D property rollingResistance type number
+haylen.physics2d Body2D property rotation
+haylen.physics2d Body2D property rotation access read and write
+haylen.physics2d Body2D property rotation type number
+haylen.physics2d Body2D property sensor
+haylen.physics2d Body2D property sensor access read and write
+haylen.physics2d Body2D property sensor type boolean
+haylen.physics2d Body2D property sensorEvents
+haylen.physics2d Body2D property sensorEvents access read and write
+haylen.physics2d Body2D property sensorEvents type boolean
+haylen.physics2d Body2D property shape
+haylen.physics2d Body2D property shape access read and write
+haylen.physics2d Body2D property shape type CollisionShape2D
+haylen.physics2d Body2D property shape type nil
+haylen.physics2d Body2D property sleepEnabled
+haylen.physics2d Body2D property sleepEnabled access read and write
+haylen.physics2d Body2D property sleepEnabled type boolean
+haylen.physics2d Body2D property sleepEvents
+haylen.physics2d Body2D property sleepEvents access read and write
+haylen.physics2d Body2D property sleepEvents type boolean
+haylen.physics2d Body2D property sleepVelocity
+haylen.physics2d Body2D property sleepVelocity access read and write
+haylen.physics2d Body2D property sleepVelocity type number
+haylen.physics2d Body2D property tangentSpeed
+haylen.physics2d Body2D property tangentSpeed access read and write
+haylen.physics2d Body2D property tangentSpeed type number
+haylen.physics2d Body2D property type
+haylen.physics2d Body2D property type access read and write
+haylen.physics2d Body2D property type type string
+haylen.physics2d Body2D property valid
+haylen.physics2d Body2D property valid access read
+haylen.physics2d Body2D property valid type boolean
+haylen.physics2d Body2D property world
+haylen.physics2d Body2D property world access read
+haylen.physics2d Body2D property world type World2D
+haylen.physics2d Body2D property worldCenter
+haylen.physics2d Body2D property worldCenter access read
+haylen.physics2d Body2D property worldCenter type Vec2
+haylen.physics2d Body2D property x
+haylen.physics2d Body2D property x access read and write
+haylen.physics2d Body2D property x type number
+haylen.physics2d Body2D property y
+haylen.physics2d Body2D property y access read and write
+haylen.physics2d Body2D property y type number
+haylen.physics2d BodyEvents2D
+haylen.physics2d BodyEvents2D property component
+haylen.physics2d BodyEvents2D property component access read
+haylen.physics2d BodyEvents2D property component type Component
+haylen.physics2d BodyList2D
+haylen.physics2d BodyList2D member #list
+haylen.physics2d BodyList2D member list:add(body)
+haylen.physics2d BodyList2D member list:clear()
+haylen.physics2d BodyList2D member list:remove(index)
+haylen.physics2d BodyList2D member list[index]
+haylen.physics2d BodyList2D member list[index] = body
+haylen.physics2d Character2D
+haylen.physics2d Character2D property body
+haylen.physics2d Character2D property body access read
+haylen.physics2d Character2D property body type Body2D
+haylen.physics2d Character2D property floorDistance
+haylen.physics2d Character2D property floorDistance access read and write
+haylen.physics2d Character2D property floorDistance type number
+haylen.physics2d Character2D property maxSlopeAngle
+haylen.physics2d Character2D property maxSlopeAngle access read and write
+haylen.physics2d Character2D property maxSlopeAngle type number
+haylen.physics2d Character2D property onCeiling
+haylen.physics2d Character2D property onCeiling access read
+haylen.physics2d Character2D property onCeiling type boolean
+haylen.physics2d Character2D property onGround
+haylen.physics2d Character2D property onGround access read
+haylen.physics2d Character2D property onGround type boolean
+haylen.physics2d Character2D property onWall
+haylen.physics2d Character2D property onWall access read
+haylen.physics2d Character2D property onWall type boolean
+haylen.physics2d Character2D property position
+haylen.physics2d Character2D property position access read and write
+haylen.physics2d Character2D property position type Vec2
+haylen.physics2d Character2D property shape
+haylen.physics2d Character2D property shape access read
+haylen.physics2d Character2D property shape type CollisionShape2D
+haylen.physics2d Character2D property stepHeight
+haylen.physics2d Character2D property stepHeight access read
+haylen.physics2d Character2D property stepHeight type number
+haylen.physics2d Character2D property strength
+haylen.physics2d Character2D property strength access read
+haylen.physics2d Character2D property strength type number
+haylen.physics2d Character2D property valid
+haylen.physics2d Character2D property valid access read
+haylen.physics2d Character2D property valid type boolean
+haylen.physics2d Character2D property x
+haylen.physics2d Character2D property x access read
+haylen.physics2d Character2D property x type number
+haylen.physics2d Character2D property y
+haylen.physics2d Character2D property y access read
+haylen.physics2d Character2D property y type number
+haylen.physics2d CollisionShape2D
+haylen.physics2d CollisionShape2D property children
+haylen.physics2d CollisionShape2D property children type list of tables
+haylen.physics2d CollisionShape2D property first
+haylen.physics2d CollisionShape2D property first type Vec2
+haylen.physics2d CollisionShape2D property ghosts
+haylen.physics2d CollisionShape2D property ghosts type list
+haylen.physics2d CollisionShape2D property ghosts type nil
+haylen.physics2d CollisionShape2D property kind
+haylen.physics2d CollisionShape2D property kind type string
+haylen.physics2d CollisionShape2D property loop
+haylen.physics2d CollisionShape2D property loop type boolean
+haylen.physics2d CollisionShape2D property pieces
+haylen.physics2d CollisionShape2D property pieces type list of lists of Vec2
+haylen.physics2d CollisionShape2D property points
+haylen.physics2d CollisionShape2D property points type list of Vec2
+haylen.physics2d CollisionShape2D property radius
+haylen.physics2d CollisionShape2D property radius type number
+haylen.physics2d CollisionShape2D property second
+haylen.physics2d CollisionShape2D property second type Vec2
+haylen.physics2d CollisionShape2D property size
+haylen.physics2d CollisionShape2D property size type Vec2
+haylen.physics2d Fluid2D
+haylen.physics2d Fluid2D property count
+haylen.physics2d Fluid2D property count access read
+haylen.physics2d Fluid2D property count type integer
+haylen.physics2d Fluid2D property radius
+haylen.physics2d Fluid2D property radius access read
+haylen.physics2d Fluid2D property radius type number
+haylen.physics2d Fluid2D property stepTime
+haylen.physics2d Fluid2D property stepTime access read
+haylen.physics2d Fluid2D property stepTime type number
+haylen.physics2d Fluid2D property valid
+haylen.physics2d Fluid2D property valid access read
+haylen.physics2d Fluid2D property valid type boolean
+haylen.physics2d ForceField2D
+haylen.physics2d ForceField2D property airDrag
+haylen.physics2d ForceField2D property airDrag access read and write
+haylen.physics2d ForceField2D property airDrag type number
+haylen.physics2d ForceField2D property angularDrag
+haylen.physics2d ForceField2D property angularDrag access read and write
+haylen.physics2d ForceField2D property angularDrag type number
+haylen.physics2d ForceField2D property bodyCount
+haylen.physics2d ForceField2D property bodyCount access read
+haylen.physics2d ForceField2D property bodyCount type integer
+haylen.physics2d ForceField2D property bounds
+haylen.physics2d ForceField2D property bounds access read
+haylen.physics2d ForceField2D property bounds type Rect
+haylen.physics2d ForceField2D property density
+haylen.physics2d ForceField2D property density access read and write
+haylen.physics2d ForceField2D property density type number
+haylen.physics2d ForceField2D property direction
+haylen.physics2d ForceField2D property direction access read and write
+haylen.physics2d ForceField2D property direction type Vec2
+haylen.physics2d ForceField2D property enabled
+haylen.physics2d ForceField2D property enabled access read and write
+haylen.physics2d ForceField2D property enabled type boolean
+haylen.physics2d ForceField2D property exclusions
+haylen.physics2d ForceField2D property exclusions access read and write
+haylen.physics2d ForceField2D property exclusions type list
+haylen.physics2d ForceField2D property flow
+haylen.physics2d ForceField2D property flow access read and write
+haylen.physics2d ForceField2D property flow type Vec2
+haylen.physics2d ForceField2D property kind
+haylen.physics2d ForceField2D property kind access read
+haylen.physics2d ForceField2D property kind type string
+haylen.physics2d ForceField2D property lift
+haylen.physics2d ForceField2D property lift access read and write
+haylen.physics2d ForceField2D property lift type number
+haylen.physics2d ForceField2D property linearDrag
+haylen.physics2d ForceField2D property linearDrag access read and write
+haylen.physics2d ForceField2D property linearDrag type number
+haylen.physics2d ForceField2D property position
+haylen.physics2d ForceField2D property position access read and write
+haylen.physics2d ForceField2D property position type Vec2
+haylen.physics2d ForceField2D property strength
+haylen.physics2d ForceField2D property strength access read and write
+haylen.physics2d ForceField2D property strength type number
+haylen.physics2d ForceField2D property valid
+haylen.physics2d ForceField2D property valid access read
+haylen.physics2d ForceField2D property valid type boolean
+haylen.physics2d Grabber2D
+haylen.physics2d Grabber2D property body
+haylen.physics2d Grabber2D property body access read
+haylen.physics2d Grabber2D property body type Body2D
+haylen.physics2d Grabber2D property body type nil
+haylen.physics2d Grabber2D property force
+haylen.physics2d Grabber2D property force access read
+haylen.physics2d Grabber2D property force type number
+haylen.physics2d Grabber2D property handle
+haylen.physics2d Grabber2D property handle access read
+haylen.physics2d Grabber2D property handle type Vec2
+haylen.physics2d Grabber2D property holding
+haylen.physics2d Grabber2D property holding access read
+haylen.physics2d Grabber2D property holding type boolean
+haylen.physics2d Grabber2D property pickRadius
+haylen.physics2d Grabber2D property pickRadius access read and write
+haylen.physics2d Grabber2D property pickRadius type number
+haylen.physics2d Grabber2D property spring
+haylen.physics2d Grabber2D property spring access read and write
+haylen.physics2d Grabber2D property spring type table
+haylen.physics2d Grabber2D property strength
+haylen.physics2d Grabber2D property strength access read and write
+haylen.physics2d Grabber2D property strength type number
+haylen.physics2d Grabber2D property target
+haylen.physics2d Grabber2D property target access read
+haylen.physics2d Grabber2D property target type Vec2
+haylen.physics2d Grabber2D property valid
+haylen.physics2d Grabber2D property valid access read
+haylen.physics2d Grabber2D property valid type boolean
+haylen.physics2d Hearing2D
+haylen.physics2d Hearing2D property ear
+haylen.physics2d Hearing2D property ear access read and write
+haylen.physics2d Hearing2D property enabled
+haylen.physics2d Hearing2D property enabled access read and write
+haylen.physics2d Hearing2D property mask
+haylen.physics2d Hearing2D property mask access read and write
+haylen.physics2d Hearing2D property occluders
+haylen.physics2d Hearing2D property occluders access read and write
+haylen.physics2d Hearing2D property occlusion
+haylen.physics2d Hearing2D property occlusion access read and write
+haylen.physics2d Hearing2D property perception
+haylen.physics2d Hearing2D property perception access read
+haylen.physics2d Hearing2D property perception type Perception
+haylen.physics2d Hearing2D property range
+haylen.physics2d Hearing2D property range access read and write
+haylen.physics2d Hearing2D property valid
+haylen.physics2d Hearing2D property valid access read
+haylen.physics2d Hearing2D property valid type boolean
+haylen.physics2d Joint2D
+haylen.physics2d Joint2D property angle
+haylen.physics2d Joint2D property angle access read
+haylen.physics2d Joint2D property angle type number
+haylen.physics2d Joint2D property angularOffset
+haylen.physics2d Joint2D property angularOffset access read and write
+haylen.physics2d Joint2D property angularOffset type Vec2
+haylen.physics2d Joint2D property angularOffset type number
+haylen.physics2d Joint2D property angularSeparation
+haylen.physics2d Joint2D property angularSeparation access read
+haylen.physics2d Joint2D property angularSeparation type number
+haylen.physics2d Joint2D property breakForce
+haylen.physics2d Joint2D property breakForce access read and write
+haylen.physics2d Joint2D property breakForce type nil
+haylen.physics2d Joint2D property breakForce type number
+haylen.physics2d Joint2D property breakTorque
+haylen.physics2d Joint2D property breakTorque access read and write
+haylen.physics2d Joint2D property breakTorque type nil
+haylen.physics2d Joint2D property breakTorque type number
+haylen.physics2d Joint2D property constraintSpring
+haylen.physics2d Joint2D property constraintSpring access read and write
+haylen.physics2d Joint2D property constraintSpring type table
+haylen.physics2d Joint2D property enabled
+haylen.physics2d Joint2D property enabled access read and write
+haylen.physics2d Joint2D property enabled type boolean
+haylen.physics2d Joint2D property first
+haylen.physics2d Joint2D property first access read
+haylen.physics2d Joint2D property first type Body2D
+haylen.physics2d Joint2D property force
+haylen.physics2d Joint2D property force access read
+haylen.physics2d Joint2D property force type number
+haylen.physics2d Joint2D property friction
+haylen.physics2d Joint2D property friction access read and write
+haylen.physics2d Joint2D property friction type number
+haylen.physics2d Joint2D property length
+haylen.physics2d Joint2D property length access read
+haylen.physics2d Joint2D property length type number
+haylen.physics2d Joint2D property linearOffset
+haylen.physics2d Joint2D property linearOffset access read and write
+haylen.physics2d Joint2D property linearOffset type Vec2
+haylen.physics2d Joint2D property linearOffset type number
+haylen.physics2d Joint2D property linearSeparation
+haylen.physics2d Joint2D property linearSeparation access read
+haylen.physics2d Joint2D property linearSeparation type number
+haylen.physics2d Joint2D property lower
+haylen.physics2d Joint2D property lower access read
+haylen.physics2d Joint2D property lower type number
+haylen.physics2d Joint2D property motor
+haylen.physics2d Joint2D property motor access read and write
+haylen.physics2d Joint2D property motor type table
+haylen.physics2d Joint2D property motorForce
+haylen.physics2d Joint2D property motorForce access read
+haylen.physics2d Joint2D property motorForce type number
+haylen.physics2d Joint2D property motorTorque
+haylen.physics2d Joint2D property motorTorque access read
+haylen.physics2d Joint2D property motorTorque type number
+haylen.physics2d Joint2D property point
+haylen.physics2d Joint2D property point access read
+haylen.physics2d Joint2D property point type Vec2
+haylen.physics2d Joint2D property position
+haylen.physics2d Joint2D property position access read
+haylen.physics2d Joint2D property position type number
+haylen.physics2d Joint2D property restLength
+haylen.physics2d Joint2D property restLength access read and write
+haylen.physics2d Joint2D property restLength type number
+haylen.physics2d Joint2D property second
+haylen.physics2d Joint2D property second access read
+haylen.physics2d Joint2D property second type Body2D
+haylen.physics2d Joint2D property secondPoint
+haylen.physics2d Joint2D property secondPoint access read
+haylen.physics2d Joint2D property secondPoint type Vec2
+haylen.physics2d Joint2D property spring
+haylen.physics2d Joint2D property spring access read and write
+haylen.physics2d Joint2D property spring type table
+haylen.physics2d Joint2D property target
+haylen.physics2d Joint2D property target access read and write
+haylen.physics2d Joint2D property target type Vec2
+haylen.physics2d Joint2D property torque
+haylen.physics2d Joint2D property torque access read
+haylen.physics2d Joint2D property torque type number
+haylen.physics2d Joint2D property type
+haylen.physics2d Joint2D property type access read
+haylen.physics2d Joint2D property type type string
+haylen.physics2d Joint2D property upper
+haylen.physics2d Joint2D property upper access read
+haylen.physics2d Joint2D property upper type number
+haylen.physics2d Joint2D property valid
+haylen.physics2d Joint2D property valid access read
+haylen.physics2d Joint2D property valid type boolean
+haylen.physics2d PhysicsWorld2D
+haylen.physics2d PhysicsWorld2D field body
+haylen.physics2d PhysicsWorld2D field body type Body2D
+haylen.physics2d PhysicsWorld2D field distance
+haylen.physics2d PhysicsWorld2D field distance type number
+haylen.physics2d PhysicsWorld2D field first
+haylen.physics2d PhysicsWorld2D field first type Body2D
+haylen.physics2d PhysicsWorld2D field first type nil
+haylen.physics2d PhysicsWorld2D field firstShape
+haylen.physics2d PhysicsWorld2D field firstShape type integer
+haylen.physics2d PhysicsWorld2D field firstShape type nil
+haylen.physics2d PhysicsWorld2D field fraction
+haylen.physics2d PhysicsWorld2D field fraction type number
+haylen.physics2d PhysicsWorld2D field normal
+haylen.physics2d PhysicsWorld2D field normal type Vec2
+haylen.physics2d PhysicsWorld2D field point
+haylen.physics2d PhysicsWorld2D field point type Vec2
+haylen.physics2d PhysicsWorld2D field point type nil
+haylen.physics2d PhysicsWorld2D field points
+haylen.physics2d PhysicsWorld2D field points type list
+haylen.physics2d PhysicsWorld2D field second
+haylen.physics2d PhysicsWorld2D field second type Body2D
+haylen.physics2d PhysicsWorld2D field second type nil
+haylen.physics2d PhysicsWorld2D field secondShape
+haylen.physics2d PhysicsWorld2D field secondShape type integer
+haylen.physics2d PhysicsWorld2D field secondShape type nil
+haylen.physics2d PhysicsWorld2D field shape
+haylen.physics2d PhysicsWorld2D field shape type integer
+haylen.physics2d PhysicsWorld2D field shape type nil
+haylen.physics2d PhysicsWorld2D field speed
+haylen.physics2d PhysicsWorld2D field speed type number
+haylen.physics2d PhysicsWorld2D key accept
+haylen.physics2d PhysicsWorld2D key accept type function
+haylen.physics2d PhysicsWorld2D key ignore
+haylen.physics2d PhysicsWorld2D key ignore type Body2D
+haylen.physics2d PhysicsWorld2D key ignore type list
+haylen.physics2d PhysicsWorld2D key mask
+haylen.physics2d PhysicsWorld2D key mask type integer
+haylen.physics2d PhysicsWorld2D key mask type list
+haylen.physics2d PhysicsWorld2D key sensors
+haylen.physics2d PhysicsWorld2D key sensors default false
+haylen.physics2d PhysicsWorld2D key sensors type boolean
+haylen.physics2d PhysicsWorld2D property activeBodyCount
+haylen.physics2d PhysicsWorld2D property activeBodyCount access read
+haylen.physics2d PhysicsWorld2D property activeBodyCount type integer
+haylen.physics2d PhysicsWorld2D property backend
+haylen.physics2d PhysicsWorld2D property backend access read
+haylen.physics2d PhysicsWorld2D property backend type string
+haylen.physics2d PhysicsWorld2D property bodyCount
+haylen.physics2d PhysicsWorld2D property bodyCount access read
+haylen.physics2d PhysicsWorld2D property bodyCount type integer
+haylen.physics2d PhysicsWorld2D property capabilities
+haylen.physics2d PhysicsWorld2D property capabilities access read
+haylen.physics2d PhysicsWorld2D property capabilities type table
+haylen.physics2d PhysicsWorld2D property contactPushSpeed
+haylen.physics2d PhysicsWorld2D property contactPushSpeed access read and write
+haylen.physics2d PhysicsWorld2D property contactPushSpeed type number
+haylen.physics2d PhysicsWorld2D property contactRules
+haylen.physics2d PhysicsWorld2D property contactRules access read and write
+haylen.physics2d PhysicsWorld2D property contactRules type table
+haylen.physics2d PhysicsWorld2D property contactSpring
+haylen.physics2d PhysicsWorld2D property contactSpring access read and write
+haylen.physics2d PhysicsWorld2D property contactSpring type table
+haylen.physics2d PhysicsWorld2D property continuous
+haylen.physics2d PhysicsWorld2D property continuous access read and write
+haylen.physics2d PhysicsWorld2D property continuous type boolean
+haylen.physics2d PhysicsWorld2D property debugRays
+haylen.physics2d PhysicsWorld2D property debugRays access read and write
+haylen.physics2d PhysicsWorld2D property debugRays type boolean
+haylen.physics2d PhysicsWorld2D property destroyed
+haylen.physics2d PhysicsWorld2D property destroyed access read
+haylen.physics2d PhysicsWorld2D property destroyed type boolean
+haylen.physics2d PhysicsWorld2D property gravity
+haylen.physics2d PhysicsWorld2D property gravity access read and write
+haylen.physics2d PhysicsWorld2D property gravity type Vec2
+haylen.physics2d PhysicsWorld2D property hitThreshold
+haylen.physics2d PhysicsWorld2D property hitThreshold access read and write
+haylen.physics2d PhysicsWorld2D property hitThreshold type number
+haylen.physics2d PhysicsWorld2D property interpolate
+haylen.physics2d PhysicsWorld2D property interpolate access read
+haylen.physics2d PhysicsWorld2D property interpolate type boolean
+haylen.physics2d PhysicsWorld2D property maxLinearSpeed
+haylen.physics2d PhysicsWorld2D property maxLinearSpeed access read and write
+haylen.physics2d PhysicsWorld2D property maxLinearSpeed type number
+haylen.physics2d PhysicsWorld2D property pixelsPerMeter
+haylen.physics2d PhysicsWorld2D property pixelsPerMeter access read
+haylen.physics2d PhysicsWorld2D property pixelsPerMeter type number
+haylen.physics2d PhysicsWorld2D property restitutionThreshold
+haylen.physics2d PhysicsWorld2D property restitutionThreshold access read and write
+haylen.physics2d PhysicsWorld2D property restitutionThreshold type number
+haylen.physics2d PhysicsWorld2D property sleepEnabled
+haylen.physics2d PhysicsWorld2D property sleepEnabled access read and write
+haylen.physics2d PhysicsWorld2D property sleepEnabled type boolean
+haylen.physics2d PhysicsWorld2D property subSteps
+haylen.physics2d PhysicsWorld2D property subSteps access read and write
+haylen.physics2d PhysicsWorld2D property subSteps type integer
+haylen.physics2d PhysicsWorld2D property threads
+haylen.physics2d PhysicsWorld2D property threads access read
+haylen.physics2d PhysicsWorld2D property threads type integer
+haylen.physics2d Ragdoll2D
+haylen.physics2d Ragdoll2D property mass
+haylen.physics2d Ragdoll2D property mass access read
+haylen.physics2d Ragdoll2D property mass type number
+haylen.physics2d Ragdoll2D property valid
+haylen.physics2d Ragdoll2D property valid access read
+haylen.physics2d Ragdoll2D property valid type boolean
+haylen.physics2d RayBatch2D
+haylen.physics2d RayBatch2D property casting
+haylen.physics2d RayBatch2D property casting access read
+haylen.physics2d RayBatch2D property casting type boolean
+haylen.physics2d RayBatch2D property size
+haylen.physics2d RayBatch2D property size access read and write
+haylen.physics2d RayBatch2D property size type integer
+haylen.physics2d RigidCharacter2D
+haylen.physics2d RigidCharacter2D property body
+haylen.physics2d RigidCharacter2D property body access read
+haylen.physics2d RigidCharacter2D property body type Body2D
+haylen.physics2d RigidCharacter2D property maxSlopeAngle
+haylen.physics2d RigidCharacter2D property maxSlopeAngle access read and write
+haylen.physics2d RigidCharacter2D property maxSlopeAngle type number
+haylen.physics2d RigidCharacter2D property onGround
+haylen.physics2d RigidCharacter2D property onGround access read
+haylen.physics2d RigidCharacter2D property onGround type boolean
+haylen.physics2d RigidCharacter2D property position
+haylen.physics2d RigidCharacter2D property position access read and write
+haylen.physics2d RigidCharacter2D property position type Vec2
+haylen.physics2d RigidCharacter2D property shape
+haylen.physics2d RigidCharacter2D property shape access read
+haylen.physics2d RigidCharacter2D property shape type CollisionShape2D
+haylen.physics2d RigidCharacter2D property valid
+haylen.physics2d RigidCharacter2D property valid access read
+haylen.physics2d RigidCharacter2D property valid type boolean
+haylen.physics2d RigidCharacter2D property velocity
+haylen.physics2d RigidCharacter2D property velocity access read and write
+haylen.physics2d RigidCharacter2D property velocity type Vec2
+haylen.physics2d RigidCharacter2D property x
+haylen.physics2d RigidCharacter2D property x access read
+haylen.physics2d RigidCharacter2D property x type number
+haylen.physics2d RigidCharacter2D property y
+haylen.physics2d RigidCharacter2D property y access read
+haylen.physics2d RigidCharacter2D property y type number
+haylen.physics2d Rope2D
+haylen.physics2d Rope2D property segmentLength
+haylen.physics2d Rope2D property segmentLength access read
+haylen.physics2d Rope2D property segmentLength type number
+haylen.physics2d Rope2D property valid
+haylen.physics2d Rope2D property valid access read
+haylen.physics2d Rope2D property valid type boolean
+haylen.physics2d Sight2D
+haylen.physics2d Sight2D property angle
+haylen.physics2d Sight2D property angle access read and write
+haylen.physics2d Sight2D property enabled
+haylen.physics2d Sight2D property enabled access read and write
+haylen.physics2d Sight2D property eye
+haylen.physics2d Sight2D property eye access read and write
+haylen.physics2d Sight2D property forward
+haylen.physics2d Sight2D property forward access read and write
+haylen.physics2d Sight2D property loseRange
+haylen.physics2d Sight2D property loseRange access read and write
+haylen.physics2d Sight2D property mask
+haylen.physics2d Sight2D property mask access read and write
+haylen.physics2d Sight2D property occluders
+haylen.physics2d Sight2D property occluders access read and write
+haylen.physics2d Sight2D property perception
+haylen.physics2d Sight2D property perception access read
+haylen.physics2d Sight2D property perception type Perception
+haylen.physics2d Sight2D property range
+haylen.physics2d Sight2D property range access read and write
+haylen.physics2d Sight2D property valid
+haylen.physics2d Sight2D property valid access read
+haylen.physics2d Sight2D property valid type boolean
+haylen.physics2d Sight2D property visible
+haylen.physics2d Sight2D property visible access read
+haylen.physics2d Sight2D property visible type list
+haylen.physics2d SoundOcclusion2D
+haylen.physics2d SoundOcclusion2D property count
+haylen.physics2d SoundOcclusion2D property count access read
+haylen.physics2d SoundOcclusion2D property count type integer
+haylen.physics2d SoundOcclusion2D property direct
+haylen.physics2d SoundOcclusion2D property direct access read and write
+haylen.physics2d SoundOcclusion2D property direct type number
+haylen.physics2d SoundOcclusion2D property ignore
+haylen.physics2d SoundOcclusion2D property ignore access read and write
+haylen.physics2d SoundOcclusion2D property mask
+haylen.physics2d SoundOcclusion2D property mask access read and write
+haylen.physics2d SoundOcclusion2D property reverb
+haylen.physics2d SoundOcclusion2D property reverb access read and write
+haylen.physics2d SoundOcclusion2D property reverb type number
+haylen.physics2d SoundOcclusion2D property sensors
+haylen.physics2d SoundOcclusion2D property sensors access read and write
+haylen.physics2d SoundOcclusion2D property smoothing
+haylen.physics2d SoundOcclusion2D property smoothing access read and write
+haylen.physics2d SoundOcclusion2D property smoothing type number
+haylen.physics2d SoundOcclusion2D property spread
+haylen.physics2d SoundOcclusion2D property spread access read and write
+haylen.physics2d SoundOcclusion2D property spread type number
+haylen.physics2d SoundOcclusion2D property valid
+haylen.physics2d SoundOcclusion2D property valid access read
+haylen.physics2d SoundOcclusion2D property valid type boolean
+haylen.physics2d Terrain2D
+haylen.physics2d Terrain2D property bounds
+haylen.physics2d Terrain2D property bounds access read
+haylen.physics2d Terrain2D property bounds type Rect
+haylen.physics2d Terrain2D property cellSize
+haylen.physics2d Terrain2D property cellSize access read
+haylen.physics2d Terrain2D property cellSize type number
+haylen.physics2d Terrain2D property chunkCount
+haylen.physics2d Terrain2D property chunkCount access read
+haylen.physics2d Terrain2D property chunkCount type integer
+haylen.physics2d Terrain2D property columns
+haylen.physics2d Terrain2D property columns access read
+haylen.physics2d Terrain2D property columns type integer
+haylen.physics2d Terrain2D property dirtyChunkCount
+haylen.physics2d Terrain2D property dirtyChunkCount access read
+haylen.physics2d Terrain2D property dirtyChunkCount type integer
+haylen.physics2d Terrain2D property rows
+haylen.physics2d Terrain2D property rows access read
+haylen.physics2d Terrain2D property rows type integer
+haylen.physics2d Terrain2D property samples
+haylen.physics2d Terrain2D property samples access read and write
+haylen.physics2d Terrain2D property samples type list of numbers
+haylen.physics2d Terrain2D property valid
+haylen.physics2d Terrain2D property valid access read
+haylen.physics2d Terrain2D property valid type boolean
+haylen.physics2d TileCollision2D
+haylen.physics2d TileCollision2D property valid
+haylen.physics2d TileCollision2D property valid access read
+haylen.physics2d TileCollision2D property valid type boolean
+haylen.physics2d TopDownVehicle2D
+haylen.physics2d TopDownVehicle2D property body
+haylen.physics2d TopDownVehicle2D property body access read
+haylen.physics2d TopDownVehicle2D property body type Body2D
+haylen.physics2d TopDownVehicle2D property brake
+haylen.physics2d TopDownVehicle2D property brake access read and write
+haylen.physics2d TopDownVehicle2D property brake type number
+haylen.physics2d TopDownVehicle2D property drifting
+haylen.physics2d TopDownVehicle2D property drifting access read
+haylen.physics2d TopDownVehicle2D property drifting type boolean
+haylen.physics2d TopDownVehicle2D property forward
+haylen.physics2d TopDownVehicle2D property forward access read and write
+haylen.physics2d TopDownVehicle2D property forward type number
+haylen.physics2d TopDownVehicle2D property handBrake
+haylen.physics2d TopDownVehicle2D property handBrake access read and write
+haylen.physics2d TopDownVehicle2D property handBrake type boolean
+haylen.physics2d TopDownVehicle2D property right
+haylen.physics2d TopDownVehicle2D property right access read and write
+haylen.physics2d TopDownVehicle2D property right type number
+haylen.physics2d TopDownVehicle2D property slip
+haylen.physics2d TopDownVehicle2D property slip access read
+haylen.physics2d TopDownVehicle2D property slip type number
+haylen.physics2d TopDownVehicle2D property speed
+haylen.physics2d TopDownVehicle2D property speed access read
+haylen.physics2d TopDownVehicle2D property speed type number
+haylen.physics2d TopDownVehicle2D property steeringAngle
+haylen.physics2d TopDownVehicle2D property steeringAngle access read
+haylen.physics2d TopDownVehicle2D property steeringAngle type number
+haylen.physics2d TopDownVehicle2D property valid
+haylen.physics2d TopDownVehicle2D property valid access read
+haylen.physics2d TopDownVehicle2D property valid type boolean
+haylen.physics2d Vehicle2D
+haylen.physics2d Vehicle2D property body
+haylen.physics2d Vehicle2D property body access read
+haylen.physics2d Vehicle2D property body type Body2D
+haylen.physics2d Vehicle2D property brake
+haylen.physics2d Vehicle2D property brake access read and write
+haylen.physics2d Vehicle2D property brake type number
+haylen.physics2d Vehicle2D property drive
+haylen.physics2d Vehicle2D property drive access read
+haylen.physics2d Vehicle2D property drive type string
+haylen.physics2d Vehicle2D property forward
+haylen.physics2d Vehicle2D property forward access read and write
+haylen.physics2d Vehicle2D property forward type number
+haylen.physics2d Vehicle2D property frontWheel
+haylen.physics2d Vehicle2D property frontWheel access read
+haylen.physics2d Vehicle2D property frontWheel type Body2D
+haylen.physics2d Vehicle2D property onGround
+haylen.physics2d Vehicle2D property onGround access read
+haylen.physics2d Vehicle2D property onGround type boolean
+haylen.physics2d Vehicle2D property rearWheel
+haylen.physics2d Vehicle2D property rearWheel access read
+haylen.physics2d Vehicle2D property rearWheel type Body2D
+haylen.physics2d Vehicle2D property speed
+haylen.physics2d Vehicle2D property speed access read
+haylen.physics2d Vehicle2D property speed type number
+haylen.physics2d Vehicle2D property valid
+haylen.physics2d Vehicle2D property valid access read
+haylen.physics2d Vehicle2D property valid type boolean
+haylen.physics2d function batch:body
+haylen.physics2d function batch:body argument 1 index
+haylen.physics2d function batch:body argument 1 index required
+haylen.physics2d function batch:hit
+haylen.physics2d function batch:hit argument 1 index
+haylen.physics2d function batch:hit argument 1 index required
+haylen.physics2d function batch:ray
+haylen.physics2d function batch:ray argument 1 index
+haylen.physics2d function batch:ray argument 1 index required
+haylen.physics2d function batch:readHits
+haylen.physics2d function batch:readHits argument 1 buffer
+haylen.physics2d function batch:readHits argument 1 buffer required
+haylen.physics2d function batch:readHits argument 2 first
+haylen.physics2d function batch:readHits argument 2 first required
+haylen.physics2d function batch:setRay
+haylen.physics2d function batch:setRay argument 1 index
+haylen.physics2d function batch:setRay argument 1 index required
+haylen.physics2d function batch:setRay argument 2 ray
+haylen.physics2d function batch:setRay argument 2 ray required
+haylen.physics2d function batch:writeRays
+haylen.physics2d function batch:writeRays argument 1 buffer
+haylen.physics2d function batch:writeRays argument 1 buffer required
+haylen.physics2d function batch:writeRays argument 2 first
+haylen.physics2d function batch:writeRays argument 2 first required
+haylen.physics2d function body:addChild
+haylen.physics2d function body:addChild argument 1 shape
+haylen.physics2d function body:addChild argument 1 shape required
+haylen.physics2d function body:addChild argument 2 options
+haylen.physics2d function body:addHearing
+haylen.physics2d function body:addHearing argument 1 options
+haylen.physics2d function body:addHearing option ear
+haylen.physics2d function body:addHearing option ear default {0, 0}
+haylen.physics2d function body:addHearing option ear type Vec2
+haylen.physics2d function body:addHearing option enabled
+haylen.physics2d function body:addHearing option enabled default true
+haylen.physics2d function body:addHearing option enabled type boolean
+haylen.physics2d function body:addHearing option mask
+haylen.physics2d function body:addHearing option mask type integer
+haylen.physics2d function body:addHearing option occluders
+haylen.physics2d function body:addHearing option occluders type integer
+haylen.physics2d function body:addHearing option occlusion
+haylen.physics2d function body:addHearing option occlusion default 0
+haylen.physics2d function body:addHearing option occlusion type number
+haylen.physics2d function body:addHearing option perception
+haylen.physics2d function body:addHearing option perception type Perception
+haylen.physics2d function body:addHearing option range
+haylen.physics2d function body:addHearing option range default 500
+haylen.physics2d function body:addHearing option range type number
+haylen.physics2d function body:addSight
+haylen.physics2d function body:addSight argument 1 options
+haylen.physics2d function body:addSight option angle
+haylen.physics2d function body:addSight option angle default 2.0944
+haylen.physics2d function body:addSight option angle type number
+haylen.physics2d function body:addSight option enabled
+haylen.physics2d function body:addSight option enabled default true
+haylen.physics2d function body:addSight option enabled type boolean
+haylen.physics2d function body:addSight option eye
+haylen.physics2d function body:addSight option eye default {0, 0}
+haylen.physics2d function body:addSight option eye type Vec2
+haylen.physics2d function body:addSight option forward
+haylen.physics2d function body:addSight option forward default {1, 0}
+haylen.physics2d function body:addSight option forward type Vec2
+haylen.physics2d function body:addSight option loseRange
+haylen.physics2d function body:addSight option loseRange type number
+haylen.physics2d function body:addSight option mask
+haylen.physics2d function body:addSight option mask type integer
+haylen.physics2d function body:addSight option occluders
+haylen.physics2d function body:addSight option occluders type integer
+haylen.physics2d function body:addSight option perception
+haylen.physics2d function body:addSight option perception type Perception
+haylen.physics2d function body:addSight option range
+haylen.physics2d function body:addSight option range default 300
+haylen.physics2d function body:addSight option range type number
+haylen.physics2d function body:applyAngularImpulse
+haylen.physics2d function body:applyAngularImpulse argument 1 impulse
+haylen.physics2d function body:applyAngularImpulse argument 1 impulse required
+haylen.physics2d function body:applyForce
+haylen.physics2d function body:applyForce argument 1 force
+haylen.physics2d function body:applyForce argument 1 force required
+haylen.physics2d function body:applyForce argument 2 point
+haylen.physics2d function body:applyForce argument 2 point required
+haylen.physics2d function body:applyForce argument 3 options
+haylen.physics2d function body:applyImpulse
+haylen.physics2d function body:applyImpulse argument 1 impulse
+haylen.physics2d function body:applyImpulse argument 1 impulse required
+haylen.physics2d function body:applyImpulse argument 2 point
+haylen.physics2d function body:applyImpulse argument 2 point required
+haylen.physics2d function body:applyTorque
+haylen.physics2d function body:applyTorque argument 1 torque
+haylen.physics2d function body:applyTorque argument 1 torque required
+haylen.physics2d function body:applyTorque argument 2 options
+haylen.physics2d function body:changeChildren
+haylen.physics2d function body:changeChildren argument 1 removed
+haylen.physics2d function body:changeChildren argument 1 removed required
+haylen.physics2d function body:changeChildren argument 2 added
+haylen.physics2d function body:changeChildren argument 2 added required
+haylen.physics2d function body:contacts
+haylen.physics2d function body:dropThrough
+haylen.physics2d function body:dropThrough argument 1 seconds
+haylen.physics2d function body:dropThrough argument 1 seconds required
+haylen.physics2d function body:moveTo
+haylen.physics2d function body:moveTo argument 1 position
+haylen.physics2d function body:moveTo argument 1 position required
+haylen.physics2d function body:moveTo argument 2 rotation
+haylen.physics2d function body:moveTo argument 2 rotation required
+haylen.physics2d function body:moveTo argument 3 seconds
+haylen.physics2d function body:moveTo argument 3 seconds required
+haylen.physics2d function body:moveToWorld
+haylen.physics2d function body:moveToWorld argument 1 world
+haylen.physics2d function body:moveToWorld argument 1 world required
+haylen.physics2d function body:occluders
+haylen.physics2d function body:outlines
+haylen.physics2d function body:overlaps
+haylen.physics2d function body:remove
+haylen.physics2d function body:removeChild
+haylen.physics2d function body:removeChild argument 1 index
+haylen.physics2d function body:removeChild argument 1 index required
+haylen.physics2d function body:renderTransform
+haylen.physics2d function body:resetMass
+haylen.physics2d function body:setTransform
+haylen.physics2d function body:setTransform argument 1 position
+haylen.physics2d function body:setTransform argument 1 position required
+haylen.physics2d function body:setTransform argument 2 rotation
+haylen.physics2d function body:setTransform argument 2 rotation required
+haylen.physics2d function body:velocityAt
+haylen.physics2d function body:velocityAt argument 1 point
+haylen.physics2d function body:velocityAt argument 1 point required
+haylen.physics2d function bodyEvents:on
+haylen.physics2d function bodyEvents:on argument 1 event
+haylen.physics2d function bodyEvents:on argument 1 event required
+haylen.physics2d function bodyEvents:on argument 2 listener
+haylen.physics2d function bodyEvents:on argument 2 listener required
+haylen.physics2d function bodyEvents:on argument 3 options
+haylen.physics2d function bodyEvents:on event contactBegin
+haylen.physics2d function bodyEvents:on event contactEnd
+haylen.physics2d function bodyEvents:on event hit
+haylen.physics2d function bodyEvents:on event sensorBegin
+haylen.physics2d function bodyEvents:on event sensorEnd
+haylen.physics2d function bodySleep
+haylen.physics2d function bodySleep argument 1 body
+haylen.physics2d function bodySleep argument 1 body required
+haylen.physics2d function bodyWake
+haylen.physics2d function bodyWake argument 1 body
+haylen.physics2d function bodyWake argument 1 body required
+haylen.physics2d function car:remove
+haylen.physics2d function character:clip
+haylen.physics2d function character:clip argument 1 velocity
+haylen.physics2d function character:clip argument 1 velocity required
+haylen.physics2d function character:dropThrough
+haylen.physics2d function character:dropThrough argument 1 seconds
+haylen.physics2d function character:dropThrough argument 1 seconds required
+haylen.physics2d function character:ground
+haylen.physics2d function character:ground field body
+haylen.physics2d function character:ground field body type Body2D
+haylen.physics2d function character:ground field body type nil
+haylen.physics2d function character:ground field normal
+haylen.physics2d function character:ground field normal type Vec2
+haylen.physics2d function character:ground field position
+haylen.physics2d function character:ground field position type Vec2
+haylen.physics2d function character:ground field state
+haylen.physics2d function character:ground field state type string
+haylen.physics2d function character:ground field velocity
+haylen.physics2d function character:ground field velocity type Vec2
+haylen.physics2d function character:move
+haylen.physics2d function character:move argument 1 delta
+haylen.physics2d function character:move argument 1 delta required
+haylen.physics2d function character:remove
+haylen.physics2d function character:switchShape
+haylen.physics2d function character:switchShape argument 1 shape
+haylen.physics2d function character:switchShape argument 1 shape required
+haylen.physics2d function collision:bodies
+haylen.physics2d function collision:remove
+haylen.physics2d function collision:update
+haylen.physics2d function contactBegin
+haylen.physics2d function contactBegin argument 1 contact
+haylen.physics2d function contactBegin argument 1 contact required
+haylen.physics2d function contactEnd
+haylen.physics2d function contactEnd argument 1 contact
+haylen.physics2d function contactEnd argument 1 contact required
+haylen.physics2d function contactPersist
+haylen.physics2d function contactPersist argument 1 contact
+haylen.physics2d function contactPersist argument 1 contact required
+haylen.physics2d function field:remove
+haylen.physics2d function fluid:clear
+haylen.physics2d function fluid:draw
+haylen.physics2d function fluid:draw argument 1 options
+haylen.physics2d function fluid:fill
+haylen.physics2d function fluid:fill argument 1 rect
+haylen.physics2d function fluid:fill argument 1 rect required
+haylen.physics2d function fluid:fill argument 2 velocity
+haylen.physics2d function fluid:fill argument 2 velocity required
+haylen.physics2d function fluid:readPositions
+haylen.physics2d function fluid:readPositions argument 1 buffer
+haylen.physics2d function fluid:readPositions argument 1 buffer required
+haylen.physics2d function fluid:readPositions argument 2 first
+haylen.physics2d function fluid:readPositions argument 2 first required
+haylen.physics2d function fluid:readVelocities
+haylen.physics2d function fluid:readVelocities argument 1 buffer
+haylen.physics2d function fluid:readVelocities argument 1 buffer required
+haylen.physics2d function fluid:readVelocities argument 2 first
+haylen.physics2d function fluid:readVelocities argument 2 first required
+haylen.physics2d function fluid:remove
+haylen.physics2d function fluid:removeParticle
+haylen.physics2d function fluid:removeParticle argument 1 index
+haylen.physics2d function fluid:removeParticle argument 1 index required
+haylen.physics2d function fluid:spawn
+haylen.physics2d function fluid:spawn argument 1 position
+haylen.physics2d function fluid:spawn argument 1 position required
+haylen.physics2d function fluid:spawn argument 2 velocity
+haylen.physics2d function fluid:spawn argument 2 velocity required
+haylen.physics2d function grabber:grab
+haylen.physics2d function grabber:grab argument 1 point
+haylen.physics2d function grabber:grab argument 1 point required
+haylen.physics2d function grabber:moveTo
+haylen.physics2d function grabber:moveTo argument 1 target
+haylen.physics2d function grabber:moveTo argument 1 target required
+haylen.physics2d function grabber:release
+haylen.physics2d function grabber:remove
+haylen.physics2d function hearing:remove
+haylen.physics2d function hit
+haylen.physics2d function hit argument 1 contact
+haylen.physics2d function hit argument 1 contact required
+haylen.physics2d function joint:remove
+haylen.physics2d function joint:setLimits
+haylen.physics2d function joint:setLimits argument 1 lower
+haylen.physics2d function joint:setLimits argument 1 lower required
+haylen.physics2d function joint:setLimits argument 2 upper
+haylen.physics2d function joint:setLimits argument 2 upper required
+haylen.physics2d function jointBreak
+haylen.physics2d function jointBreak argument 1 joint
+haylen.physics2d function jointBreak argument 1 joint required
+haylen.physics2d function jointBreak argument 2 info
+haylen.physics2d function jointBreak argument 2 info required
+haylen.physics2d function occlusion:addVoice
+haylen.physics2d function occlusion:addVoice argument 1 voice
+haylen.physics2d function occlusion:addVoice argument 1 voice required
+haylen.physics2d function occlusion:blocked
+haylen.physics2d function occlusion:blocked argument 1 voice
+haylen.physics2d function occlusion:blocked argument 1 voice required
+haylen.physics2d function occlusion:hasVoice
+haylen.physics2d function occlusion:hasVoice argument 1 voice
+haylen.physics2d function occlusion:hasVoice argument 1 voice required
+haylen.physics2d function occlusion:remove
+haylen.physics2d function occlusion:removeVoice
+haylen.physics2d function occlusion:removeVoice argument 1 voice
+haylen.physics2d function occlusion:removeVoice argument 1 voice required
+haylen.physics2d function physics2d.backends
+haylen.physics2d function physics2d.body
+haylen.physics2d function physics2d.body argument 1 component
+haylen.physics2d function physics2d.body argument 1 component required
+haylen.physics2d function physics2d.bodyEvents
+haylen.physics2d function physics2d.bodyEvents argument 1 component
+haylen.physics2d function physics2d.bodyEvents argument 1 component required
+haylen.physics2d function physics2d.capabilities
+haylen.physics2d function physics2d.capabilities argument 1 backend
+haylen.physics2d function physics2d.capabilities argument 1 backend required
+haylen.physics2d function physics2d.capabilities field characters
+haylen.physics2d function physics2d.capabilities field characters type boolean
+haylen.physics2d function physics2d.capabilities field contactFilter
+haylen.physics2d function physics2d.capabilities field contactFilter type boolean
+haylen.physics2d function physics2d.capabilities field contacts
+haylen.physics2d function physics2d.capabilities field contacts type boolean
+haylen.physics2d function physics2d.capabilities field debugDrawing
+haylen.physics2d function physics2d.capabilities field debugDrawing type boolean
+haylen.physics2d function physics2d.capabilities field joints
+haylen.physics2d function physics2d.capabilities field joints type boolean
+haylen.physics2d function physics2d.capabilities field massSettings
+haylen.physics2d function physics2d.capabilities field massSettings type boolean
+haylen.physics2d function physics2d.capabilities field motionLocks
+haylen.physics2d function physics2d.capabilities field motionLocks type boolean
+haylen.physics2d function physics2d.capabilities field mutableCompounds
+haylen.physics2d function physics2d.capabilities field mutableCompounds type boolean
+haylen.physics2d function physics2d.capabilities field oneWayPlatforms
+haylen.physics2d function physics2d.capabilities field oneWayPlatforms type boolean
+haylen.physics2d function physics2d.capabilities field rayQueries
+haylen.physics2d function physics2d.capabilities field rayQueries type boolean
+haylen.physics2d function physics2d.capabilities field shapeParts
+haylen.physics2d function physics2d.capabilities field shapeParts type boolean
+haylen.physics2d function physics2d.capabilities field shapeQueries
+haylen.physics2d function physics2d.capabilities field shapeQueries type boolean
+haylen.physics2d function physics2d.capabilities field snapshots
+haylen.physics2d function physics2d.capabilities field snapshots type boolean
+haylen.physics2d function physics2d.categories
+haylen.physics2d function physics2d.category
+haylen.physics2d function physics2d.category argument 1 name
+haylen.physics2d function physics2d.category argument 1 name required
+haylen.physics2d function physics2d.drawRay
+haylen.physics2d function physics2d.drawRay argument 1 from
+haylen.physics2d function physics2d.drawRay argument 1 from required
+haylen.physics2d function physics2d.drawRay argument 2 to
+haylen.physics2d function physics2d.drawRay argument 2 to required
+haylen.physics2d function physics2d.drawRay argument 3 hit
+haylen.physics2d function physics2d.drawRay argument 3 hit required
+haylen.physics2d function physics2d.drawRay argument 4 order
+haylen.physics2d function physics2d.drawRay argument 4 order required
+haylen.physics2d function physics2d.fracture
+haylen.physics2d function physics2d.fracture argument 1 body
+haylen.physics2d function physics2d.fracture argument 1 body required
+haylen.physics2d function physics2d.fracture argument 2 options
+haylen.physics2d function physics2d.fracture key impact
+haylen.physics2d function physics2d.fracture key impact default nil
+haylen.physics2d function physics2d.fracture key impact type Vec2
+haylen.physics2d function physics2d.fracture key minPieceArea
+haylen.physics2d function physics2d.fracture key minPieceArea default 4
+haylen.physics2d function physics2d.fracture key minPieceArea type number
+haylen.physics2d function physics2d.fracture key pieces
+haylen.physics2d function physics2d.fracture key pieces default 8
+haylen.physics2d function physics2d.fracture key pieces type integer
+haylen.physics2d function physics2d.fracture key seed
+haylen.physics2d function physics2d.fracture key seed default 0
+haylen.physics2d function physics2d.fracture key seed type integer
+haylen.physics2d function physics2d.newBox
+haylen.physics2d function physics2d.newBox argument 1 size
+haylen.physics2d function physics2d.newBox argument 1 size required
+haylen.physics2d function physics2d.newCapsule
+haylen.physics2d function physics2d.newCapsule argument 1 first
+haylen.physics2d function physics2d.newCapsule argument 1 first required
+haylen.physics2d function physics2d.newCapsule argument 2 second
+haylen.physics2d function physics2d.newCapsule argument 2 second required
+haylen.physics2d function physics2d.newCapsule argument 3 radius
+haylen.physics2d function physics2d.newCapsule argument 3 radius required
+haylen.physics2d function physics2d.newChain
+haylen.physics2d function physics2d.newChain argument 1 points
+haylen.physics2d function physics2d.newChain argument 1 points required
+haylen.physics2d function physics2d.newChain argument 2 options
+haylen.physics2d function physics2d.newCircle
+haylen.physics2d function physics2d.newCircle argument 1 radius
+haylen.physics2d function physics2d.newCircle argument 1 radius required
+haylen.physics2d function physics2d.newCompound
+haylen.physics2d function physics2d.newCompound argument 1 children
+haylen.physics2d function physics2d.newCompound argument 1 children required
+haylen.physics2d function physics2d.newCompound key category
+haylen.physics2d function physics2d.newCompound key category type integer
+haylen.physics2d function physics2d.newCompound key density
+haylen.physics2d function physics2d.newCompound key density type Vec2
+haylen.physics2d function physics2d.newCompound key density type number
+haylen.physics2d function physics2d.newCompound key friction
+haylen.physics2d function physics2d.newCompound key friction type Vec2
+haylen.physics2d function physics2d.newCompound key friction type number
+haylen.physics2d function physics2d.newCompound key group
+haylen.physics2d function physics2d.newCompound key group type integer
+haylen.physics2d function physics2d.newCompound key mask
+haylen.physics2d function physics2d.newCompound key mask type integer
+haylen.physics2d function physics2d.newCompound key oneWay
+haylen.physics2d function physics2d.newCompound key oneWay type Vec2
+haylen.physics2d function physics2d.newCompound key oneWay type number
+haylen.physics2d function physics2d.newCompound key position
+haylen.physics2d function physics2d.newCompound key position default {0, 0}
+haylen.physics2d function physics2d.newCompound key position type Vec2
+haylen.physics2d function physics2d.newCompound key restitution
+haylen.physics2d function physics2d.newCompound key restitution type Vec2
+haylen.physics2d function physics2d.newCompound key restitution type number
+haylen.physics2d function physics2d.newCompound key rollingResistance
+haylen.physics2d function physics2d.newCompound key rollingResistance type Vec2
+haylen.physics2d function physics2d.newCompound key rollingResistance type number
+haylen.physics2d function physics2d.newCompound key rotation
+haylen.physics2d function physics2d.newCompound key rotation default 0
+haylen.physics2d function physics2d.newCompound key rotation type number
+haylen.physics2d function physics2d.newCompound key sensor
+haylen.physics2d function physics2d.newCompound key sensor type boolean
+haylen.physics2d function physics2d.newCompound key shape
+haylen.physics2d function physics2d.newCompound key shape type CollisionShape2D
+haylen.physics2d function physics2d.newCompound key tangentSpeed
+haylen.physics2d function physics2d.newCompound key tangentSpeed type Vec2
+haylen.physics2d function physics2d.newCompound key tangentSpeed type number
+haylen.physics2d function physics2d.newPolygon
+haylen.physics2d function physics2d.newPolygon argument 1 points
+haylen.physics2d function physics2d.newPolygon argument 1 points required
+haylen.physics2d function physics2d.newRayBatch
+haylen.physics2d function physics2d.newRayBatch argument 1 count
+haylen.physics2d function physics2d.newRayBatch argument 1 count required
+haylen.physics2d function physics2d.newSegment
+haylen.physics2d function physics2d.newSegment argument 1 first
+haylen.physics2d function physics2d.newSegment argument 1 first required
+haylen.physics2d function physics2d.newSegment argument 2 second
+haylen.physics2d function physics2d.newSegment argument 2 second required
+haylen.physics2d function physics2d.node
+haylen.physics2d function physics2d.node argument 1 body
+haylen.physics2d function physics2d.node argument 1 body required
+haylen.physics2d function physics2d.splitPolygon
+haylen.physics2d function physics2d.splitPolygon argument 1 shape
+haylen.physics2d function physics2d.splitPolygon argument 1 shape required
+haylen.physics2d function physics2d.splitPolygon argument 2 options
+haylen.physics2d function physics2d.world
+haylen.physics2d function physics2d.world argument 1 world
+haylen.physics2d function physics2d.world argument 1 world required
+haylen.physics2d function physics2d.world argument 2 options
+haylen.physics2d function physics2d.world option backend
+haylen.physics2d function physics2d.world option backend type string
+haylen.physics2d function physics2d.world option contactPushSpeed
+haylen.physics2d function physics2d.world option contactPushSpeed default 3 * pixelsPerMeter
+haylen.physics2d function physics2d.world option contactPushSpeed type number
+haylen.physics2d function physics2d.world option contactSpring
+haylen.physics2d function physics2d.world option contactSpring default {frequency = 30, damping = 10}
+haylen.physics2d function physics2d.world option contactSpring type table
+haylen.physics2d function physics2d.world option continuous
+haylen.physics2d function physics2d.world option continuous default true
+haylen.physics2d function physics2d.world option continuous type boolean
+haylen.physics2d function physics2d.world option gravity
+haylen.physics2d function physics2d.world option gravity default {0, 980}
+haylen.physics2d function physics2d.world option gravity type Vec2
+haylen.physics2d function physics2d.world option gravity type y}
+haylen.physics2d function physics2d.world option gravity type {x
+haylen.physics2d function physics2d.world option hitThreshold
+haylen.physics2d function physics2d.world option hitThreshold default pixelsPerMeter
+haylen.physics2d function physics2d.world option hitThreshold type number
+haylen.physics2d function physics2d.world option interpolate
+haylen.physics2d function physics2d.world option interpolate default false
+haylen.physics2d function physics2d.world option interpolate type boolean
+haylen.physics2d function physics2d.world option maxLinearSpeed
+haylen.physics2d function physics2d.world option maxLinearSpeed default 400 * pixelsPerMeter
+haylen.physics2d function physics2d.world option maxLinearSpeed type number
+haylen.physics2d function physics2d.world option pixelsPerMeter
+haylen.physics2d function physics2d.world option pixelsPerMeter default 64
+haylen.physics2d function physics2d.world option pixelsPerMeter type number
+haylen.physics2d function physics2d.world option restitutionThreshold
+haylen.physics2d function physics2d.world option restitutionThreshold default pixelsPerMeter
+haylen.physics2d function physics2d.world option restitutionThreshold type number
+haylen.physics2d function physics2d.world option sleepEnabled
+haylen.physics2d function physics2d.world option sleepEnabled default true
+haylen.physics2d function physics2d.world option sleepEnabled type boolean
+haylen.physics2d function physics2d.world option subSteps
+haylen.physics2d function physics2d.world option subSteps default 4
+haylen.physics2d function physics2d.world option subSteps type integer
+haylen.physics2d function physics2d.world option threads
+haylen.physics2d function physics2d.world option threads default 4
+haylen.physics2d function physics2d.world option threads type integer
+haylen.physics2d function ragdoll:bodies
+haylen.physics2d function ragdoll:body
+haylen.physics2d function ragdoll:body argument 1 part
+haylen.physics2d function ragdoll:body argument 1 part required
+haylen.physics2d function ragdoll:joint
+haylen.physics2d function ragdoll:joint argument 1 part
+haylen.physics2d function ragdoll:joint argument 1 part required
+haylen.physics2d function ragdoll:joints
+haylen.physics2d function ragdoll:remove
+haylen.physics2d function rigidCharacter:ground
+haylen.physics2d function rigidCharacter:remove
+haylen.physics2d function rigidCharacter:switchShape
+haylen.physics2d function rigidCharacter:switchShape argument 1 shape
+haylen.physics2d function rigidCharacter:switchShape argument 1 shape required
+haylen.physics2d function rope:bodies
+haylen.physics2d function rope:joints
+haylen.physics2d function rope:points
+haylen.physics2d function rope:remove
+haylen.physics2d function rope:segments
+haylen.physics2d function sensorBegin
+haylen.physics2d function sensorBegin argument 1 event
+haylen.physics2d function sensorBegin argument 1 event required
+haylen.physics2d function sensorEnd
+haylen.physics2d function sensorEnd argument 1 event
+haylen.physics2d function sensorEnd argument 1 event required
+haylen.physics2d function sight:debugDraw
+haylen.physics2d function sight:debugDraw argument 1 order
+haylen.physics2d function sight:debugDraw argument 1 order required
+haylen.physics2d function sight:remove
+haylen.physics2d function terrain:bodies
+haylen.physics2d function terrain:carve
+haylen.physics2d function terrain:carve argument 1 circle
+haylen.physics2d function terrain:carve argument 1 circle required
+haylen.physics2d function terrain:carvePolygon
+haylen.physics2d function terrain:carvePolygon argument 1 points
+haylen.physics2d function terrain:carvePolygon argument 1 points required
+haylen.physics2d function terrain:explode
+haylen.physics2d function terrain:explode argument 1 circle
+haylen.physics2d function terrain:explode argument 1 circle required
+haylen.physics2d function terrain:explode argument 2 blast
+haylen.physics2d function terrain:explode argument 2 blast required
+haylen.physics2d function terrain:fill
+haylen.physics2d function terrain:fill argument 1 circle
+haylen.physics2d function terrain:fill argument 1 circle required
+haylen.physics2d function terrain:fillPolygon
+haylen.physics2d function terrain:fillPolygon argument 1 points
+haylen.physics2d function terrain:fillPolygon argument 1 points required
+haylen.physics2d function terrain:isSolid
+haylen.physics2d function terrain:isSolid argument 1 point
+haylen.physics2d function terrain:isSolid argument 1 point required
+haylen.physics2d function terrain:outlines
+haylen.physics2d function terrain:remove
+haylen.physics2d function terrain:sample
+haylen.physics2d function terrain:sample argument 1 column
+haylen.physics2d function terrain:sample argument 1 column required
+haylen.physics2d function terrain:sample argument 2 row
+haylen.physics2d function terrain:sample argument 2 row required
+haylen.physics2d function terrain:update
+haylen.physics2d function vehicle:joints
+haylen.physics2d function vehicle:remove
+haylen.physics2d function world:addBody
+haylen.physics2d function world:addBody argument 1 options
+haylen.physics2d function world:addBody option angularDamping
+haylen.physics2d function world:addBody option angularDamping default 0
+haylen.physics2d function world:addBody option angularDamping type number
+haylen.physics2d function world:addBody option angularVelocity
+haylen.physics2d function world:addBody option angularVelocity default 0
+haylen.physics2d function world:addBody option angularVelocity type number
+haylen.physics2d function world:addBody option bullet
+haylen.physics2d function world:addBody option bullet default false
+haylen.physics2d function world:addBody option bullet type boolean
+haylen.physics2d function world:addBody option category
+haylen.physics2d function world:addBody option category default 1
+haylen.physics2d function world:addBody option category type integer
+haylen.physics2d function world:addBody option category type list
+haylen.physics2d function world:addBody option contactEvents
+haylen.physics2d function world:addBody option contactEvents default true
+haylen.physics2d function world:addBody option contactEvents type boolean
+haylen.physics2d function world:addBody option continuousThreshold
+haylen.physics2d function world:addBody option continuousThreshold default 0.5
+haylen.physics2d function world:addBody option continuousThreshold type number
+haylen.physics2d function world:addBody option density
+haylen.physics2d function world:addBody option density default 1
+haylen.physics2d function world:addBody option density type number
+haylen.physics2d function world:addBody option fastRotation
+haylen.physics2d function world:addBody option fastRotation default false
+haylen.physics2d function world:addBody option fastRotation type boolean
+haylen.physics2d function world:addBody option friction
+haylen.physics2d function world:addBody option friction default 0.6
+haylen.physics2d function world:addBody option friction type number
+haylen.physics2d function world:addBody option gravityScale
+haylen.physics2d function world:addBody option gravityScale default 1
+haylen.physics2d function world:addBody option gravityScale type number
+haylen.physics2d function world:addBody option group
+haylen.physics2d function world:addBody option group default 0
+haylen.physics2d function world:addBody option group type integer
+haylen.physics2d function world:addBody option hitEvents
+haylen.physics2d function world:addBody option hitEvents default true
+haylen.physics2d function world:addBody option hitEvents type boolean
+haylen.physics2d function world:addBody option linearDamping
+haylen.physics2d function world:addBody option linearDamping default 0
+haylen.physics2d function world:addBody option linearDamping type number
+haylen.physics2d function world:addBody option linearVelocity
+haylen.physics2d function world:addBody option linearVelocity default {0, 0}
+haylen.physics2d function world:addBody option linearVelocity type Vec2
+haylen.physics2d function world:addBody option locks
+haylen.physics2d function world:addBody option locks type table
+haylen.physics2d function world:addBody option mask
+haylen.physics2d function world:addBody option mask default 0xFFFFFFFF
+haylen.physics2d function world:addBody option mask type integer
+haylen.physics2d function world:addBody option mask type list
+haylen.physics2d function world:addBody option oneWay
+haylen.physics2d function world:addBody option oneWay default nil
+haylen.physics2d function world:addBody option oneWay type Vec2
+haylen.physics2d function world:addBody option persistEvents
+haylen.physics2d function world:addBody option persistEvents default false
+haylen.physics2d function world:addBody option persistEvents type boolean
+haylen.physics2d function world:addBody option position
+haylen.physics2d function world:addBody option position default {0, 0}
+haylen.physics2d function world:addBody option position type Vec2
+haylen.physics2d function world:addBody option restitution
+haylen.physics2d function world:addBody option restitution default 0
+haylen.physics2d function world:addBody option restitution type number
+haylen.physics2d function world:addBody option rollingResistance
+haylen.physics2d function world:addBody option rollingResistance default 0
+haylen.physics2d function world:addBody option rollingResistance type number
+haylen.physics2d function world:addBody option rotation
+haylen.physics2d function world:addBody option rotation default 0
+haylen.physics2d function world:addBody option rotation type number
+haylen.physics2d function world:addBody option sensor
+haylen.physics2d function world:addBody option sensor default false
+haylen.physics2d function world:addBody option sensor type boolean
+haylen.physics2d function world:addBody option sensorEvents
+haylen.physics2d function world:addBody option sensorEvents default true
+haylen.physics2d function world:addBody option sensorEvents type boolean
+haylen.physics2d function world:addBody option shape
+haylen.physics2d function world:addBody option shape default nil
+haylen.physics2d function world:addBody option shape type CollisionShape2D
+haylen.physics2d function world:addBody option sleepEnabled
+haylen.physics2d function world:addBody option sleepEnabled default true
+haylen.physics2d function world:addBody option sleepEnabled type boolean
+haylen.physics2d function world:addBody option sleepEvents
+haylen.physics2d function world:addBody option sleepEvents default false
+haylen.physics2d function world:addBody option sleepEvents type boolean
+haylen.physics2d function world:addBody option sleepVelocity
+haylen.physics2d function world:addBody option sleepVelocity default 0.05 * pixelsPerMeter
+haylen.physics2d function world:addBody option sleepVelocity type number
+haylen.physics2d function world:addBody option tangentSpeed
+haylen.physics2d function world:addBody option tangentSpeed default 0
+haylen.physics2d function world:addBody option tangentSpeed type number
+haylen.physics2d function world:addBody option type
+haylen.physics2d function world:addBody option type default 'dynamic'
+haylen.physics2d function world:addBody option type type string
+haylen.physics2d function world:addBridge
+haylen.physics2d function world:addBridge argument 1 options
+haylen.physics2d function world:addCharacter
+haylen.physics2d function world:addCharacter argument 1 options
+haylen.physics2d function world:addCharacter key category
+haylen.physics2d function world:addCharacter key category default 0
+haylen.physics2d function world:addCharacter key category default 1
+haylen.physics2d function world:addCharacter key category type integer
+haylen.physics2d function world:addCharacter key floorDistance
+haylen.physics2d function world:addCharacter key floorDistance default 8
+haylen.physics2d function world:addCharacter key floorDistance type number
+haylen.physics2d function world:addCharacter key group
+haylen.physics2d function world:addCharacter key group default 0
+haylen.physics2d function world:addCharacter key group default 1
+haylen.physics2d function world:addCharacter key group type integer
+haylen.physics2d function world:addCharacter key mask
+haylen.physics2d function world:addCharacter key mask default 0
+haylen.physics2d function world:addCharacter key mask default 1
+haylen.physics2d function world:addCharacter key mask type integer
+haylen.physics2d function world:addCharacter key maxSlopeAngle
+haylen.physics2d function world:addCharacter key maxSlopeAngle default 0.87
+haylen.physics2d function world:addCharacter key maxSlopeAngle type number
+haylen.physics2d function world:addCharacter key position
+haylen.physics2d function world:addCharacter key position default {0, 0}
+haylen.physics2d function world:addCharacter key position type Vec2
+haylen.physics2d function world:addCharacter key shape
+haylen.physics2d function world:addCharacter key shape type CollisionShape2D
+haylen.physics2d function world:addCharacter key stepHeight
+haylen.physics2d function world:addCharacter key stepHeight default 0
+haylen.physics2d function world:addCharacter key stepHeight type number
+haylen.physics2d function world:addCharacter key strength
+haylen.physics2d function world:addCharacter key strength default 20000
+haylen.physics2d function world:addCharacter key strength type number
+haylen.physics2d function world:addFluid
+haylen.physics2d function world:addFluid argument 1 options
+haylen.physics2d function world:addFluid key category
+haylen.physics2d function world:addFluid key category default 0
+haylen.physics2d function world:addFluid key category default 1
+haylen.physics2d function world:addFluid key category type integer
+haylen.physics2d function world:addFluid key density
+haylen.physics2d function world:addFluid key density default 1
+haylen.physics2d function world:addFluid key density type number
+haylen.physics2d function world:addFluid key friction
+haylen.physics2d function world:addFluid key friction default 0.1
+haylen.physics2d function world:addFluid key friction type number
+haylen.physics2d function world:addFluid key gravityScale
+haylen.physics2d function world:addFluid key gravityScale default 1
+haylen.physics2d function world:addFluid key gravityScale type number
+haylen.physics2d function world:addFluid key group
+haylen.physics2d function world:addFluid key group default 0
+haylen.physics2d function world:addFluid key group default 1
+haylen.physics2d function world:addFluid key group type integer
+haylen.physics2d function world:addFluid key iterations
+haylen.physics2d function world:addFluid key iterations default 5
+haylen.physics2d function world:addFluid key iterations type integer
+haylen.physics2d function world:addFluid key mask
+haylen.physics2d function world:addFluid key mask default 0
+haylen.physics2d function world:addFluid key mask default 1
+haylen.physics2d function world:addFluid key mask type integer
+haylen.physics2d function world:addFluid key maxLinearSpeed
+haylen.physics2d function world:addFluid key maxLinearSpeed default 3000
+haylen.physics2d function world:addFluid key maxLinearSpeed type number
+haylen.physics2d function world:addFluid key maxParticles
+haylen.physics2d function world:addFluid key maxParticles default 8192
+haylen.physics2d function world:addFluid key maxParticles type integer
+haylen.physics2d function world:addFluid key radius
+haylen.physics2d function world:addFluid key radius default 4
+haylen.physics2d function world:addFluid key radius type number
+haylen.physics2d function world:addFluid key restitution
+haylen.physics2d function world:addFluid key restitution default 0
+haylen.physics2d function world:addFluid key restitution type number
+haylen.physics2d function world:addFluid key smoothingRadius
+haylen.physics2d function world:addFluid key smoothingRadius default 16
+haylen.physics2d function world:addFluid key smoothingRadius type number
+haylen.physics2d function world:addFluid key viscosity
+haylen.physics2d function world:addFluid key viscosity default 0.1
+haylen.physics2d function world:addFluid key viscosity type number
+haylen.physics2d function world:addForceField
+haylen.physics2d function world:addForceField argument 1 options
+haylen.physics2d function world:addForceField key acceleration
+haylen.physics2d function world:addForceField key acceleration default true
+haylen.physics2d function world:addForceField key acceleration type boolean
+haylen.physics2d function world:addForceField key airDrag
+haylen.physics2d function world:addForceField key airDrag default 1
+haylen.physics2d function world:addForceField key airDrag type number
+haylen.physics2d function world:addForceField key angularDrag
+haylen.physics2d function world:addForceField key angularDrag default 0
+haylen.physics2d function world:addForceField key angularDrag type number
+haylen.physics2d function world:addForceField key category
+haylen.physics2d function world:addForceField key category default 0
+haylen.physics2d function world:addForceField key category default 1
+haylen.physics2d function world:addForceField key category type integer
+haylen.physics2d function world:addForceField key density
+haylen.physics2d function world:addForceField key density default 1
+haylen.physics2d function world:addForceField key density type number
+haylen.physics2d function world:addForceField key direction
+haylen.physics2d function world:addForceField key direction default {1, 0}
+haylen.physics2d function world:addForceField key direction type Vec2
+haylen.physics2d function world:addForceField key enabled
+haylen.physics2d function world:addForceField key enabled default true
+haylen.physics2d function world:addForceField key enabled type boolean
+haylen.physics2d function world:addForceField key exclusions
+haylen.physics2d function world:addForceField key exclusions type list
+haylen.physics2d function world:addForceField key falloff
+haylen.physics2d function world:addForceField key falloff default 'none'
+haylen.physics2d function world:addForceField key falloff type string
+haylen.physics2d function world:addForceField key flow
+haylen.physics2d function world:addForceField key flow default {0, 0}
+haylen.physics2d function world:addForceField key flow type Vec2
+haylen.physics2d function world:addForceField key group
+haylen.physics2d function world:addForceField key group default 0
+haylen.physics2d function world:addForceField key group default 1
+haylen.physics2d function world:addForceField key group type integer
+haylen.physics2d function world:addForceField key kind
+haylen.physics2d function world:addForceField key kind default 'radial'
+haylen.physics2d function world:addForceField key kind type string
+haylen.physics2d function world:addForceField key lift
+haylen.physics2d function world:addForceField key lift default 0
+haylen.physics2d function world:addForceField key lift type number
+haylen.physics2d function world:addForceField key linearDrag
+haylen.physics2d function world:addForceField key linearDrag default 0
+haylen.physics2d function world:addForceField key linearDrag type number
+haylen.physics2d function world:addForceField key mask
+haylen.physics2d function world:addForceField key mask default 0
+haylen.physics2d function world:addForceField key mask default 1
+haylen.physics2d function world:addForceField key mask type integer
+haylen.physics2d function world:addForceField key minDistance
+haylen.physics2d function world:addForceField key minDistance default 0
+haylen.physics2d function world:addForceField key minDistance type number
+haylen.physics2d function world:addForceField key points
+haylen.physics2d function world:addForceField key points type list of Vec2
+haylen.physics2d function world:addForceField key position
+haylen.physics2d function world:addForceField key position default {0, 0}
+haylen.physics2d function world:addForceField key position type Vec2
+haylen.physics2d function world:addForceField key radius
+haylen.physics2d function world:addForceField key radius default 0
+haylen.physics2d function world:addForceField key radius type number
+haylen.physics2d function world:addForceField key size
+haylen.physics2d function world:addForceField key size default {0, 0}
+haylen.physics2d function world:addForceField key size type Vec2
+haylen.physics2d function world:addForceField key strength
+haylen.physics2d function world:addForceField key strength default 0
+haylen.physics2d function world:addForceField key strength type number
+haylen.physics2d function world:addGrabber
+haylen.physics2d function world:addGrabber argument 1 options
+haylen.physics2d function world:addGrabber key mask
+haylen.physics2d function world:addGrabber key mask type integer
+haylen.physics2d function world:addGrabber key mask type list
+haylen.physics2d function world:addGrabber key pickRadius
+haylen.physics2d function world:addGrabber key pickRadius default 0
+haylen.physics2d function world:addGrabber key pickRadius type number
+haylen.physics2d function world:addGrabber key spring
+haylen.physics2d function world:addGrabber key spring default {frequency = 5, damping = 0.7}
+haylen.physics2d function world:addGrabber key spring type table
+haylen.physics2d function world:addGrabber key strength
+haylen.physics2d function world:addGrabber key strength default 30
+haylen.physics2d function world:addGrabber key strength type number
+haylen.physics2d function world:addJoint
+haylen.physics2d function world:addJoint argument 1 type
+haylen.physics2d function world:addJoint argument 1 type required
+haylen.physics2d function world:addJoint argument 2 first
+haylen.physics2d function world:addJoint argument 2 first required
+haylen.physics2d function world:addJoint argument 3 second
+haylen.physics2d function world:addJoint argument 3 second required
+haylen.physics2d function world:addJoint argument 4 options
+haylen.physics2d function world:addJoint option axis
+haylen.physics2d function world:addJoint option axis default {1, 0}
+haylen.physics2d function world:addJoint option axis type Vec2
+haylen.physics2d function world:addJoint option axis type y}
+haylen.physics2d function world:addJoint option axis type {x
+haylen.physics2d function world:addJoint option breakForce
+haylen.physics2d function world:addJoint option breakForce type number
+haylen.physics2d function world:addJoint option breakTorque
+haylen.physics2d function world:addJoint option breakTorque type number
+haylen.physics2d function world:addJoint option collideConnected
+haylen.physics2d function world:addJoint option collideConnected default false
+haylen.physics2d function world:addJoint option collideConnected type boolean
+haylen.physics2d function world:addJoint option enabled
+haylen.physics2d function world:addJoint option enabled default true
+haylen.physics2d function world:addJoint option enabled type boolean
+haylen.physics2d function world:addJoint option friction
+haylen.physics2d function world:addJoint option friction default 0
+haylen.physics2d function world:addJoint option friction type number
+haylen.physics2d function world:addJoint option lower
+haylen.physics2d function world:addJoint option lower type number
+haylen.physics2d function world:addJoint option motor
+haylen.physics2d function world:addJoint option motor type table
+haylen.physics2d function world:addJoint option point
+haylen.physics2d function world:addJoint option point default {0, 0}
+haylen.physics2d function world:addJoint option point type Vec2
+haylen.physics2d function world:addJoint option point type y}
+haylen.physics2d function world:addJoint option point type {x
+haylen.physics2d function world:addJoint option restLength
+haylen.physics2d function world:addJoint option restLength default 0
+haylen.physics2d function world:addJoint option restLength type number
+haylen.physics2d function world:addJoint option secondPoint
+haylen.physics2d function world:addJoint option secondPoint default point
+haylen.physics2d function world:addJoint option secondPoint type Vec2
+haylen.physics2d function world:addJoint option secondPoint type y}
+haylen.physics2d function world:addJoint option secondPoint type {x
+haylen.physics2d function world:addJoint option spring
+haylen.physics2d function world:addJoint option spring type table
+haylen.physics2d function world:addJoint option upper
+haylen.physics2d function world:addJoint option upper type number
+haylen.physics2d function world:addRagdoll
+haylen.physics2d function world:addRagdoll argument 1 options
+haylen.physics2d function world:addRagdoll key category
+haylen.physics2d function world:addRagdoll key category default 1
+haylen.physics2d function world:addRagdoll key category type integer
+haylen.physics2d function world:addRagdoll key density
+haylen.physics2d function world:addRagdoll key density default 0.6
+haylen.physics2d function world:addRagdoll key density default 1
+haylen.physics2d function world:addRagdoll key density type number
+haylen.physics2d function world:addRagdoll key friction
+haylen.physics2d function world:addRagdoll key friction default 0.6
+haylen.physics2d function world:addRagdoll key friction default 1
+haylen.physics2d function world:addRagdoll key friction type number
+haylen.physics2d function world:addRagdoll key group
+haylen.physics2d function world:addRagdoll key group default -1
+haylen.physics2d function world:addRagdoll key group type integer
+haylen.physics2d function world:addRagdoll key height
+haylen.physics2d function world:addRagdoll key height default 128
+haylen.physics2d function world:addRagdoll key height type number
+haylen.physics2d function world:addRagdoll key linearVelocity
+haylen.physics2d function world:addRagdoll key linearVelocity default {0, 0}
+haylen.physics2d function world:addRagdoll key linearVelocity type Vec2
+haylen.physics2d function world:addRagdoll key mask
+haylen.physics2d function world:addRagdoll key mask default 1
+haylen.physics2d function world:addRagdoll key mask type integer
+haylen.physics2d function world:addRagdoll key position
+haylen.physics2d function world:addRagdoll key position default {0, 0}
+haylen.physics2d function world:addRagdoll key position type Vec2
+haylen.physics2d function world:addRagdoll key stiffness
+haylen.physics2d function world:addRagdoll key stiffness default 0.2
+haylen.physics2d function world:addRagdoll key stiffness type number
+haylen.physics2d function world:addRigidCharacter
+haylen.physics2d function world:addRigidCharacter argument 1 options
+haylen.physics2d function world:addRigidCharacter option category
+haylen.physics2d function world:addRigidCharacter option category default 0
+haylen.physics2d function world:addRigidCharacter option category default 1
+haylen.physics2d function world:addRigidCharacter option category type integer
+haylen.physics2d function world:addRigidCharacter option friction
+haylen.physics2d function world:addRigidCharacter option friction default 0.2
+haylen.physics2d function world:addRigidCharacter option friction default 1
+haylen.physics2d function world:addRigidCharacter option friction default 70
+haylen.physics2d function world:addRigidCharacter option friction type number
+haylen.physics2d function world:addRigidCharacter option gravityScale
+haylen.physics2d function world:addRigidCharacter option gravityScale default 0.2
+haylen.physics2d function world:addRigidCharacter option gravityScale default 1
+haylen.physics2d function world:addRigidCharacter option gravityScale default 70
+haylen.physics2d function world:addRigidCharacter option gravityScale type number
+haylen.physics2d function world:addRigidCharacter option group
+haylen.physics2d function world:addRigidCharacter option group default 0
+haylen.physics2d function world:addRigidCharacter option group default 1
+haylen.physics2d function world:addRigidCharacter option group type integer
+haylen.physics2d function world:addRigidCharacter option mask
+haylen.physics2d function world:addRigidCharacter option mask default 0
+haylen.physics2d function world:addRigidCharacter option mask default 1
+haylen.physics2d function world:addRigidCharacter option mask type integer
+haylen.physics2d function world:addRigidCharacter option mass
+haylen.physics2d function world:addRigidCharacter option mass default 0.2
+haylen.physics2d function world:addRigidCharacter option mass default 1
+haylen.physics2d function world:addRigidCharacter option mass default 70
+haylen.physics2d function world:addRigidCharacter option mass type number
+haylen.physics2d function world:addRigidCharacter option maxSlopeAngle
+haylen.physics2d function world:addRigidCharacter option maxSlopeAngle default 0.87
+haylen.physics2d function world:addRigidCharacter option maxSlopeAngle type number
+haylen.physics2d function world:addRigidCharacter option position
+haylen.physics2d function world:addRigidCharacter option position default {0, 0}
+haylen.physics2d function world:addRigidCharacter option position type Vec2
+haylen.physics2d function world:addRigidCharacter option shape
+haylen.physics2d function world:addRigidCharacter option shape type CollisionShape2D
+haylen.physics2d function world:addRope
+haylen.physics2d function world:addRope argument 1 options
+haylen.physics2d function world:addRope key angularDamping
+haylen.physics2d function world:addRope key angularDamping default 0
+haylen.physics2d function world:addRope key angularDamping default 0.5
+haylen.physics2d function world:addRope key angularDamping type number
+haylen.physics2d function world:addRope key category
+haylen.physics2d function world:addRope key category default 0
+haylen.physics2d function world:addRope key category default 1
+haylen.physics2d function world:addRope key category type integer
+haylen.physics2d function world:addRope key density
+haylen.physics2d function world:addRope key density default 0.6
+haylen.physics2d function world:addRope key density default 1
+haylen.physics2d function world:addRope key density type number
+haylen.physics2d function world:addRope key endBody
+haylen.physics2d function world:addRope key endBody default nil
+haylen.physics2d function world:addRope key endBody type Body2D
+haylen.physics2d function world:addRope key friction
+haylen.physics2d function world:addRope key friction default 0.6
+haylen.physics2d function world:addRope key friction default 1
+haylen.physics2d function world:addRope key friction type number
+haylen.physics2d function world:addRope key from
+haylen.physics2d function world:addRope key from default {0, 0}
+haylen.physics2d function world:addRope key from type Vec2
+haylen.physics2d function world:addRope key group
+haylen.physics2d function world:addRope key group default 0
+haylen.physics2d function world:addRope key group default 1
+haylen.physics2d function world:addRope key group type integer
+haylen.physics2d function world:addRope key limitLength
+haylen.physics2d function world:addRope key limitLength default true
+haylen.physics2d function world:addRope key limitLength type boolean
+haylen.physics2d function world:addRope key linearDamping
+haylen.physics2d function world:addRope key linearDamping default 0
+haylen.physics2d function world:addRope key linearDamping default 0.5
+haylen.physics2d function world:addRope key linearDamping type number
+haylen.physics2d function world:addRope key mask
+haylen.physics2d function world:addRope key mask default 0
+haylen.physics2d function world:addRope key mask default 1
+haylen.physics2d function world:addRope key mask type integer
+haylen.physics2d function world:addRope key pinEnd
+haylen.physics2d function world:addRope key pinEnd default false
+haylen.physics2d function world:addRope key pinEnd type boolean
+haylen.physics2d function world:addRope key pinStart
+haylen.physics2d function world:addRope key pinStart default false
+haylen.physics2d function world:addRope key pinStart type boolean
+haylen.physics2d function world:addRope key planks
+haylen.physics2d function world:addRope key planks default false
+haylen.physics2d function world:addRope key planks type boolean
+haylen.physics2d function world:addRope key segments
+haylen.physics2d function world:addRope key segments default 10
+haylen.physics2d function world:addRope key segments type integer
+haylen.physics2d function world:addRope key startBody
+haylen.physics2d function world:addRope key startBody default nil
+haylen.physics2d function world:addRope key startBody type Body2D
+haylen.physics2d function world:addRope key thickness
+haylen.physics2d function world:addRope key thickness default 4
+haylen.physics2d function world:addRope key thickness type number
+haylen.physics2d function world:addRope key to
+haylen.physics2d function world:addRope key to default {0, 0}
+haylen.physics2d function world:addRope key to type Vec2
+haylen.physics2d function world:addSoundOcclusion
+haylen.physics2d function world:addSoundOcclusion argument 1 options
+haylen.physics2d function world:addSoundOcclusion option direct
+haylen.physics2d function world:addSoundOcclusion option direct default 1
+haylen.physics2d function world:addSoundOcclusion option direct type number
+haylen.physics2d function world:addSoundOcclusion option ignore
+haylen.physics2d function world:addSoundOcclusion option mask
+haylen.physics2d function world:addSoundOcclusion option reverb
+haylen.physics2d function world:addSoundOcclusion option reverb default 0.5
+haylen.physics2d function world:addSoundOcclusion option reverb type number
+haylen.physics2d function world:addSoundOcclusion option sensors
+haylen.physics2d function world:addSoundOcclusion option smoothing
+haylen.physics2d function world:addSoundOcclusion option smoothing default 0.1
+haylen.physics2d function world:addSoundOcclusion option smoothing type number
+haylen.physics2d function world:addSoundOcclusion option spread
+haylen.physics2d function world:addSoundOcclusion option spread default 16
+haylen.physics2d function world:addSoundOcclusion option spread type number
+haylen.physics2d function world:addStepHook
+haylen.physics2d function world:addStepHook argument 1 phase
+haylen.physics2d function world:addStepHook argument 1 phase required
+haylen.physics2d function world:addStepHook argument 2 hook
+haylen.physics2d function world:addStepHook argument 2 hook required
+haylen.physics2d function world:addStepHook argument 3 options
+haylen.physics2d function world:addTerrain
+haylen.physics2d function world:addTerrain argument 1 options
+haylen.physics2d function world:addTerrain key category
+haylen.physics2d function world:addTerrain key category default 0
+haylen.physics2d function world:addTerrain key category default 1
+haylen.physics2d function world:addTerrain key category type integer
+haylen.physics2d function world:addTerrain key cellSize
+haylen.physics2d function world:addTerrain key cellSize default 4
+haylen.physics2d function world:addTerrain key cellSize type number
+haylen.physics2d function world:addTerrain key chunkSize
+haylen.physics2d function world:addTerrain key chunkSize default 32
+haylen.physics2d function world:addTerrain key chunkSize type integer
+haylen.physics2d function world:addTerrain key columns
+haylen.physics2d function world:addTerrain key columns default 129
+haylen.physics2d function world:addTerrain key columns default 257
+haylen.physics2d function world:addTerrain key columns type integer
+haylen.physics2d function world:addTerrain key density
+haylen.physics2d function world:addTerrain key density default world:addBody
+haylen.physics2d function world:addTerrain key density type Vec2
+haylen.physics2d function world:addTerrain key density type number
+haylen.physics2d function world:addTerrain key friction
+haylen.physics2d function world:addTerrain key friction default world:addBody
+haylen.physics2d function world:addTerrain key friction type Vec2
+haylen.physics2d function world:addTerrain key friction type number
+haylen.physics2d function world:addTerrain key group
+haylen.physics2d function world:addTerrain key group default 0
+haylen.physics2d function world:addTerrain key group default 1
+haylen.physics2d function world:addTerrain key group type integer
+haylen.physics2d function world:addTerrain key mask
+haylen.physics2d function world:addTerrain key mask default 0
+haylen.physics2d function world:addTerrain key mask default 1
+haylen.physics2d function world:addTerrain key mask type integer
+haylen.physics2d function world:addTerrain key oneWay
+haylen.physics2d function world:addTerrain key oneWay default world:addBody
+haylen.physics2d function world:addTerrain key oneWay type Vec2
+haylen.physics2d function world:addTerrain key oneWay type number
+haylen.physics2d function world:addTerrain key position
+haylen.physics2d function world:addTerrain key position default {0, 0}
+haylen.physics2d function world:addTerrain key position type Vec2
+haylen.physics2d function world:addTerrain key restitution
+haylen.physics2d function world:addTerrain key restitution default world:addBody
+haylen.physics2d function world:addTerrain key restitution type Vec2
+haylen.physics2d function world:addTerrain key restitution type number
+haylen.physics2d function world:addTerrain key rollingResistance
+haylen.physics2d function world:addTerrain key rollingResistance default world:addBody
+haylen.physics2d function world:addTerrain key rollingResistance type Vec2
+haylen.physics2d function world:addTerrain key rollingResistance type number
+haylen.physics2d function world:addTerrain key rows
+haylen.physics2d function world:addTerrain key rows default 129
+haylen.physics2d function world:addTerrain key rows default 257
+haylen.physics2d function world:addTerrain key rows type integer
+haylen.physics2d function world:addTerrain key simplifyTolerance
+haylen.physics2d function world:addTerrain key simplifyTolerance default 1
+haylen.physics2d function world:addTerrain key simplifyTolerance type number
+haylen.physics2d function world:addTerrain key tangentSpeed
+haylen.physics2d function world:addTerrain key tangentSpeed default world:addBody
+haylen.physics2d function world:addTerrain key tangentSpeed type Vec2
+haylen.physics2d function world:addTerrain key tangentSpeed type number
+haylen.physics2d function world:addTileCollision
+haylen.physics2d function world:addTileCollision argument 1 map
+haylen.physics2d function world:addTileCollision argument 1 map required
+haylen.physics2d function world:addTileCollision argument 2 options
+haylen.physics2d function world:addTopDownVehicle
+haylen.physics2d function world:addTopDownVehicle argument 1 options
+haylen.physics2d function world:addTopDownVehicle key acceleration
+haylen.physics2d function world:addTopDownVehicle key acceleration default 350
+haylen.physics2d function world:addTopDownVehicle key acceleration default 700
+haylen.physics2d function world:addTopDownVehicle key acceleration type number
+haylen.physics2d function world:addTopDownVehicle key angularDamping
+haylen.physics2d function world:addTopDownVehicle key angularDamping default 2
+haylen.physics2d function world:addTopDownVehicle key angularDamping type number
+haylen.physics2d function world:addTopDownVehicle key brakeAcceleration
+haylen.physics2d function world:addTopDownVehicle key brakeAcceleration default 1500
+haylen.physics2d function world:addTopDownVehicle key brakeAcceleration type number
+haylen.physics2d function world:addTopDownVehicle key bullet
+haylen.physics2d function world:addTopDownVehicle key bullet default false
+haylen.physics2d function world:addTopDownVehicle key bullet type boolean
+haylen.physics2d function world:addTopDownVehicle key category
+haylen.physics2d function world:addTopDownVehicle key category default 0
+haylen.physics2d function world:addTopDownVehicle key category default 1
+haylen.physics2d function world:addTopDownVehicle key category type integer
+haylen.physics2d function world:addTopDownVehicle key density
+haylen.physics2d function world:addTopDownVehicle key density default 0.2
+haylen.physics2d function world:addTopDownVehicle key density default 0.3
+haylen.physics2d function world:addTopDownVehicle key density default 1
+haylen.physics2d function world:addTopDownVehicle key density type number
+haylen.physics2d function world:addTopDownVehicle key drive
+haylen.physics2d function world:addTopDownVehicle key drive default 'rear'
+haylen.physics2d function world:addTopDownVehicle key drive type string
+haylen.physics2d function world:addTopDownVehicle key friction
+haylen.physics2d function world:addTopDownVehicle key friction default 0.2
+haylen.physics2d function world:addTopDownVehicle key friction default 0.3
+haylen.physics2d function world:addTopDownVehicle key friction default 1
+haylen.physics2d function world:addTopDownVehicle key friction type number
+haylen.physics2d function world:addTopDownVehicle key frontAxle
+haylen.physics2d function world:addTopDownVehicle key frontAxle default -26
+haylen.physics2d function world:addTopDownVehicle key frontAxle default 26
+haylen.physics2d function world:addTopDownVehicle key frontAxle type number
+haylen.physics2d function world:addTopDownVehicle key grip
+haylen.physics2d function world:addTopDownVehicle key grip default 1400
+haylen.physics2d function world:addTopDownVehicle key grip type number
+haylen.physics2d function world:addTopDownVehicle key group
+haylen.physics2d function world:addTopDownVehicle key group default 0
+haylen.physics2d function world:addTopDownVehicle key group default 1
+haylen.physics2d function world:addTopDownVehicle key group type integer
+haylen.physics2d function world:addTopDownVehicle key handBrakeGrip
+haylen.physics2d function world:addTopDownVehicle key handBrakeGrip default 0.25
+haylen.physics2d function world:addTopDownVehicle key handBrakeGrip type number
+haylen.physics2d function world:addTopDownVehicle key highSpeedLock
+haylen.physics2d function world:addTopDownVehicle key highSpeedLock default 0.4
+haylen.physics2d function world:addTopDownVehicle key highSpeedLock type number
+haylen.physics2d function world:addTopDownVehicle key length
+haylen.physics2d function world:addTopDownVehicle key length default 40
+haylen.physics2d function world:addTopDownVehicle key length default 80
+haylen.physics2d function world:addTopDownVehicle key length type number
+haylen.physics2d function world:addTopDownVehicle key mask
+haylen.physics2d function world:addTopDownVehicle key mask default 0
+haylen.physics2d function world:addTopDownVehicle key mask default 1
+haylen.physics2d function world:addTopDownVehicle key mask type integer
+haylen.physics2d function world:addTopDownVehicle key maxSteerAngle
+haylen.physics2d function world:addTopDownVehicle key maxSteerAngle default 0.6
+haylen.physics2d function world:addTopDownVehicle key maxSteerAngle type number
+haylen.physics2d function world:addTopDownVehicle key position
+haylen.physics2d function world:addTopDownVehicle key position default {0, 0}
+haylen.physics2d function world:addTopDownVehicle key position type Vec2
+haylen.physics2d function world:addTopDownVehicle key rearAxle
+haylen.physics2d function world:addTopDownVehicle key rearAxle default -26
+haylen.physics2d function world:addTopDownVehicle key rearAxle default 26
+haylen.physics2d function world:addTopDownVehicle key rearAxle type number
+haylen.physics2d function world:addTopDownVehicle key restitution
+haylen.physics2d function world:addTopDownVehicle key restitution default 0.2
+haylen.physics2d function world:addTopDownVehicle key restitution default 0.3
+haylen.physics2d function world:addTopDownVehicle key restitution default 1
+haylen.physics2d function world:addTopDownVehicle key restitution type number
+haylen.physics2d function world:addTopDownVehicle key reverseAcceleration
+haylen.physics2d function world:addTopDownVehicle key reverseAcceleration default 350
+haylen.physics2d function world:addTopDownVehicle key reverseAcceleration default 700
+haylen.physics2d function world:addTopDownVehicle key reverseAcceleration type number
+haylen.physics2d function world:addTopDownVehicle key reverseSpeed
+haylen.physics2d function world:addTopDownVehicle key reverseSpeed default 300
+haylen.physics2d function world:addTopDownVehicle key reverseSpeed default 900
+haylen.physics2d function world:addTopDownVehicle key reverseSpeed type number
+haylen.physics2d function world:addTopDownVehicle key rollingDrag
+haylen.physics2d function world:addTopDownVehicle key rollingDrag default 0.4
+haylen.physics2d function world:addTopDownVehicle key rollingDrag type number
+haylen.physics2d function world:addTopDownVehicle key rotation
+haylen.physics2d function world:addTopDownVehicle key rotation default 0
+haylen.physics2d function world:addTopDownVehicle key rotation type number
+haylen.physics2d function world:addTopDownVehicle key steeringSpeed
+haylen.physics2d function world:addTopDownVehicle key steeringSpeed default 4
+haylen.physics2d function world:addTopDownVehicle key steeringSpeed type number
+haylen.physics2d function world:addTopDownVehicle key topSpeed
+haylen.physics2d function world:addTopDownVehicle key topSpeed default 300
+haylen.physics2d function world:addTopDownVehicle key topSpeed default 900
+haylen.physics2d function world:addTopDownVehicle key topSpeed type number
+haylen.physics2d function world:addTopDownVehicle key width
+haylen.physics2d function world:addTopDownVehicle key width default 40
+haylen.physics2d function world:addTopDownVehicle key width default 80
+haylen.physics2d function world:addTopDownVehicle key width type number
+haylen.physics2d function world:addVehicle
+haylen.physics2d function world:addVehicle argument 1 options
+haylen.physics2d function world:addVehicle key acceleration
+haylen.physics2d function world:addVehicle key acceleration default 600
+haylen.physics2d function world:addVehicle key acceleration type number
+haylen.physics2d function world:addVehicle key airControl
+haylen.physics2d function world:addVehicle key airControl default 6
+haylen.physics2d function world:addVehicle key airControl type number
+haylen.physics2d function world:addVehicle key antiRoll
+haylen.physics2d function world:addVehicle key antiRoll default 0.5
+haylen.physics2d function world:addVehicle key antiRoll type number
+haylen.physics2d function world:addVehicle key brakeAcceleration
+haylen.physics2d function world:addVehicle key brakeAcceleration default 1600
+haylen.physics2d function world:addVehicle key brakeAcceleration type number
+haylen.physics2d function world:addVehicle key bullet
+haylen.physics2d function world:addVehicle key bullet default false
+haylen.physics2d function world:addVehicle key bullet type boolean
+haylen.physics2d function world:addVehicle key category
+haylen.physics2d function world:addVehicle key category default -2
+haylen.physics2d function world:addVehicle key category default 1
+haylen.physics2d function world:addVehicle key category type integer
+haylen.physics2d function world:addVehicle key centerOfMass
+haylen.physics2d function world:addVehicle key centerOfMass type Vec2
+haylen.physics2d function world:addVehicle key chassisHeight
+haylen.physics2d function world:addVehicle key chassisHeight default 120
+haylen.physics2d function world:addVehicle key chassisHeight default 30
+haylen.physics2d function world:addVehicle key chassisHeight type number
+haylen.physics2d function world:addVehicle key chassisWidth
+haylen.physics2d function world:addVehicle key chassisWidth default 120
+haylen.physics2d function world:addVehicle key chassisWidth default 30
+haylen.physics2d function world:addVehicle key chassisWidth type number
+haylen.physics2d function world:addVehicle key density
+haylen.physics2d function world:addVehicle key density default 0.9
+haylen.physics2d function world:addVehicle key density default 1
+haylen.physics2d function world:addVehicle key density default 2
+haylen.physics2d function world:addVehicle key density type number
+haylen.physics2d function world:addVehicle key drive
+haylen.physics2d function world:addVehicle key drive default 'rear'
+haylen.physics2d function world:addVehicle key drive type string
+haylen.physics2d function world:addVehicle key frontWheel
+haylen.physics2d function world:addVehicle key frontWheel default {-40, 20}
+haylen.physics2d function world:addVehicle key frontWheel default {40, 20}
+haylen.physics2d function world:addVehicle key frontWheel type Vec2
+haylen.physics2d function world:addVehicle key group
+haylen.physics2d function world:addVehicle key group default -2
+haylen.physics2d function world:addVehicle key group default 1
+haylen.physics2d function world:addVehicle key group type integer
+haylen.physics2d function world:addVehicle key mask
+haylen.physics2d function world:addVehicle key mask default -2
+haylen.physics2d function world:addVehicle key mask default 1
+haylen.physics2d function world:addVehicle key mask type integer
+haylen.physics2d function world:addVehicle key position
+haylen.physics2d function world:addVehicle key position default {0, 0}
+haylen.physics2d function world:addVehicle key position type Vec2
+haylen.physics2d function world:addVehicle key rearWheel
+haylen.physics2d function world:addVehicle key rearWheel default {-40, 20}
+haylen.physics2d function world:addVehicle key rearWheel default {40, 20}
+haylen.physics2d function world:addVehicle key rearWheel type Vec2
+haylen.physics2d function world:addVehicle key suspensionDamping
+haylen.physics2d function world:addVehicle key suspensionDamping default 0.7
+haylen.physics2d function world:addVehicle key suspensionDamping default 5
+haylen.physics2d function world:addVehicle key suspensionDamping type number
+haylen.physics2d function world:addVehicle key suspensionFrequency
+haylen.physics2d function world:addVehicle key suspensionFrequency default 0.7
+haylen.physics2d function world:addVehicle key suspensionFrequency default 5
+haylen.physics2d function world:addVehicle key suspensionFrequency type number
+haylen.physics2d function world:addVehicle key suspensionTravel
+haylen.physics2d function world:addVehicle key suspensionTravel default 10
+haylen.physics2d function world:addVehicle key suspensionTravel type number
+haylen.physics2d function world:addVehicle key topSpeed
+haylen.physics2d function world:addVehicle key topSpeed default 900
+haylen.physics2d function world:addVehicle key topSpeed type number
+haylen.physics2d function world:addVehicle key wheelDensity
+haylen.physics2d function world:addVehicle key wheelDensity default 0.9
+haylen.physics2d function world:addVehicle key wheelDensity default 1
+haylen.physics2d function world:addVehicle key wheelDensity default 2
+haylen.physics2d function world:addVehicle key wheelDensity type number
+haylen.physics2d function world:addVehicle key wheelFriction
+haylen.physics2d function world:addVehicle key wheelFriction default 0.9
+haylen.physics2d function world:addVehicle key wheelFriction default 1
+haylen.physics2d function world:addVehicle key wheelFriction default 2
+haylen.physics2d function world:addVehicle key wheelFriction type number
+haylen.physics2d function world:addVehicle key wheelRadius
+haylen.physics2d function world:addVehicle key wheelRadius default 16
+haylen.physics2d function world:addVehicle key wheelRadius type number
+haylen.physics2d function world:bounceRay
+haylen.physics2d function world:bounceRay argument 1 ray
+haylen.physics2d function world:bounceRay argument 1 ray required
+haylen.physics2d function world:bounceRay argument 2 bounces
+haylen.physics2d function world:bounceRay argument 2 bounces required
+haylen.physics2d function world:bounceRay argument 3 filter
+haylen.physics2d function world:bounceRay argument 3 filter required
+haylen.physics2d function world:castShape
+haylen.physics2d function world:castShape argument 1 shape
+haylen.physics2d function world:castShape argument 1 shape required
+haylen.physics2d function world:castShape argument 2 position
+haylen.physics2d function world:castShape argument 2 position required
+haylen.physics2d function world:castShape argument 3 motion
+haylen.physics2d function world:castShape argument 3 motion required
+haylen.physics2d function world:castShape argument 4 options
+haylen.physics2d function world:castShapeAll
+haylen.physics2d function world:castShapeAll argument 1 shape
+haylen.physics2d function world:castShapeAll argument 1 shape required
+haylen.physics2d function world:castShapeAll argument 2 position
+haylen.physics2d function world:castShapeAll argument 2 position required
+haylen.physics2d function world:castShapeAll argument 3 motion
+haylen.physics2d function world:castShapeAll argument 3 motion required
+haylen.physics2d function world:castShapeAll argument 4 options
+haylen.physics2d function world:castShapeAny
+haylen.physics2d function world:castShapeAny argument 1 shape
+haylen.physics2d function world:castShapeAny argument 1 shape required
+haylen.physics2d function world:castShapeAny argument 2 position
+haylen.physics2d function world:castShapeAny argument 2 position required
+haylen.physics2d function world:castShapeAny argument 3 motion
+haylen.physics2d function world:castShapeAny argument 3 motion required
+haylen.physics2d function world:castShapeAny argument 4 options
+haylen.physics2d function world:debugDraw
+haylen.physics2d function world:debugDraw argument 1 order
+haylen.physics2d function world:debugDraw argument 1 order required
+haylen.physics2d function world:debugDrawRays
+haylen.physics2d function world:debugDrawRays argument 1 order
+haylen.physics2d function world:debugDrawRays argument 1 order required
+haylen.physics2d function world:destroy
+haylen.physics2d function world:explode
+haylen.physics2d function world:explode argument 1 options
+haylen.physics2d function world:explode key center
+haylen.physics2d function world:explode key center default {0, 0}
+haylen.physics2d function world:explode key center type Vec2
+haylen.physics2d function world:explode key falloff
+haylen.physics2d function world:explode key falloff default 'linear'
+haylen.physics2d function world:explode key falloff type string
+haylen.physics2d function world:explode key impulse
+haylen.physics2d function world:explode key impulse default 500
+haylen.physics2d function world:explode key impulse type number
+haylen.physics2d function world:explode key mask
+haylen.physics2d function world:explode key mask type integer
+haylen.physics2d function world:explode key mask type list
+haylen.physics2d function world:explode key occlusion
+haylen.physics2d function world:explode key occlusion default false
+haylen.physics2d function world:explode key occlusion type boolean
+haylen.physics2d function world:explode key radius
+haylen.physics2d function world:explode key radius default 100
+haylen.physics2d function world:explode key radius type number
+haylen.physics2d function world:newBodyList
+haylen.physics2d function world:newBodyList argument 1 bodies
+haylen.physics2d function world:newBodyList argument 1 bodies required
+haylen.physics2d function world:on
+haylen.physics2d function world:on argument 1 event
+haylen.physics2d function world:on argument 1 event required
+haylen.physics2d function world:on argument 2 listener
+haylen.physics2d function world:on argument 2 listener required
+haylen.physics2d function world:on argument 3 options
+haylen.physics2d function world:overlapShape
+haylen.physics2d function world:overlapShape argument 1 shape
+haylen.physics2d function world:overlapShape argument 1 shape required
+haylen.physics2d function world:overlapShape argument 2 position
+haylen.physics2d function world:overlapShape argument 2 position required
+haylen.physics2d function world:overlapShape argument 3 options
+haylen.physics2d function world:pick
+haylen.physics2d function world:pick argument 1 point
+haylen.physics2d function world:pick argument 1 point required
+haylen.physics2d function world:pick argument 2 options
+haylen.physics2d function world:predictPath
+haylen.physics2d function world:predictPath argument 1 position
+haylen.physics2d function world:predictPath argument 1 position required
+haylen.physics2d function world:predictPath argument 2 velocity
+haylen.physics2d function world:predictPath argument 2 velocity required
+haylen.physics2d function world:predictPath argument 3 options
+haylen.physics2d function world:predictPath option gravityScale
+haylen.physics2d function world:predictPath option gravityScale default 1
+haylen.physics2d function world:predictPath option gravityScale type number
+haylen.physics2d function world:predictPath option ignore
+haylen.physics2d function world:predictPath option ignore type Body2D
+haylen.physics2d function world:predictPath option ignore type list
+haylen.physics2d function world:predictPath option linearDamping
+haylen.physics2d function world:predictPath option linearDamping default 0
+haylen.physics2d function world:predictPath option linearDamping type number
+haylen.physics2d function world:predictPath option mask
+haylen.physics2d function world:predictPath option mask type integer
+haylen.physics2d function world:predictPath option mask type list
+haylen.physics2d function world:predictPath option radius
+haylen.physics2d function world:predictPath option radius default 0
+haylen.physics2d function world:predictPath option radius type number
+haylen.physics2d function world:predictPath option sensors
+haylen.physics2d function world:predictPath option sensors default false
+haylen.physics2d function world:predictPath option sensors type boolean
+haylen.physics2d function world:predictPath option step
+haylen.physics2d function world:predictPath option step default haylen.fixedStep()
+haylen.physics2d function world:predictPath option step type number
+haylen.physics2d function world:predictPath option steps
+haylen.physics2d function world:predictPath option steps default 120
+haylen.physics2d function world:predictPath option steps type integer
+haylen.physics2d function world:queryCircle
+haylen.physics2d function world:queryCircle argument 1 circle
+haylen.physics2d function world:queryCircle argument 1 circle required
+haylen.physics2d function world:queryCircle argument 2 filter
+haylen.physics2d function world:queryCircle argument 2 filter required
+haylen.physics2d function world:queryPoint
+haylen.physics2d function world:queryPoint argument 1 point
+haylen.physics2d function world:queryPoint argument 1 point required
+haylen.physics2d function world:queryPoint argument 2 filter
+haylen.physics2d function world:queryPoint argument 2 filter required
+haylen.physics2d function world:queryRect
+haylen.physics2d function world:queryRect argument 1 rect
+haylen.physics2d function world:queryRect argument 1 rect required
+haylen.physics2d function world:queryRect argument 2 filter
+haylen.physics2d function world:queryRect argument 2 filter required
+haylen.physics2d function world:rayFan
+haylen.physics2d function world:rayFan argument 1 origin
+haylen.physics2d function world:rayFan argument 1 origin required
+haylen.physics2d function world:rayFan argument 2 angle
+haylen.physics2d function world:rayFan argument 2 angle required
+haylen.physics2d function world:rayFan argument 3 spread
+haylen.physics2d function world:rayFan argument 3 spread required
+haylen.physics2d function world:rayFan argument 4 count
+haylen.physics2d function world:rayFan argument 4 count required
+haylen.physics2d function world:rayFan argument 5 length
+haylen.physics2d function world:rayFan argument 5 length required
+haylen.physics2d function world:rayFan argument 6 filter
+haylen.physics2d function world:rayFan argument 6 filter required
+haylen.physics2d function world:raycast
+haylen.physics2d function world:raycast argument 1 ray
+haylen.physics2d function world:raycast argument 1 ray required
+haylen.physics2d function world:raycast argument 2 filter
+haylen.physics2d function world:raycast argument 2 filter required
+haylen.physics2d function world:raycastAll
+haylen.physics2d function world:raycastAll argument 1 ray
+haylen.physics2d function world:raycastAll argument 1 ray required
+haylen.physics2d function world:raycastAll argument 2 filter
+haylen.physics2d function world:raycastAll argument 2 filter required
+haylen.physics2d function world:raycastAny
+haylen.physics2d function world:raycastAny argument 1 ray
+haylen.physics2d function world:raycastAny argument 1 ray required
+haylen.physics2d function world:raycastAny argument 2 filter
+haylen.physics2d function world:raycastAny argument 2 filter required
+haylen.physics2d function world:raycastBatch
+haylen.physics2d function world:raycastBatch argument 1 batch
+haylen.physics2d function world:raycastBatch argument 1 batch required
+haylen.physics2d function world:raycastBatch argument 2 filter
+haylen.physics2d function world:raycastBatch argument 2 filter required
+haylen.physics2d function world:raycastBatchAsync
+haylen.physics2d function world:raycastBatchAsync argument 1 batch
+haylen.physics2d function world:raycastBatchAsync argument 1 batch required
+haylen.physics2d function world:raycastBatchAsync argument 2 filter
+haylen.physics2d function world:raycastBatchAsync argument 2 filter required
+haylen.physics2d function world:raycastBatchAsync option cancel
+haylen.physics2d function world:raycastBatchAsync option cancel type Cancellation
+haylen.physics2d function world:raycastBatchAsync option owner
+haylen.physics2d function world:raycastBatchAsync option owner type table
+haylen.physics2d function world:raycastBatchAsync option owner type userdata
+haylen.physics2d function world:readContactBegins
+haylen.physics2d function world:readContactBegins argument 1 list
+haylen.physics2d function world:readContactBegins argument 1 list required
+haylen.physics2d function world:readContactBegins field firstData
+haylen.physics2d function world:readContactBegins field firstData type any
+haylen.physics2d function world:readContactBegins field normalX
+haylen.physics2d function world:readContactBegins field normalX type number
+haylen.physics2d function world:readContactBegins field normalY
+haylen.physics2d function world:readContactBegins field normalY type number
+haylen.physics2d function world:readContactBegins field secondData
+haylen.physics2d function world:readContactBegins field secondData type any
+haylen.physics2d function world:readContactBegins field speed
+haylen.physics2d function world:readContactBegins field speed type number
+haylen.physics2d function world:readContactBegins field x
+haylen.physics2d function world:readContactBegins field x type number
+haylen.physics2d function world:readContactBegins field y
+haylen.physics2d function world:readContactBegins field y type number
+haylen.physics2d function world:readContactEnds
+haylen.physics2d function world:readContactEnds argument 1 list
+haylen.physics2d function world:readContactEnds argument 1 list required
+haylen.physics2d function world:readContactPersists
+haylen.physics2d function world:readContactPersists argument 1 list
+haylen.physics2d function world:readContactPersists argument 1 list required
+haylen.physics2d function world:readHits
+haylen.physics2d function world:readHits argument 1 list
+haylen.physics2d function world:readHits argument 1 list required
+haylen.physics2d function world:readSensorBegins
+haylen.physics2d function world:readSensorBegins argument 1 list
+haylen.physics2d function world:readSensorBegins argument 1 list required
+haylen.physics2d function world:readSensorEnds
+haylen.physics2d function world:readSensorEnds argument 1 list
+haylen.physics2d function world:readSensorEnds argument 1 list required
+haylen.physics2d function world:readTransforms
+haylen.physics2d function world:readTransforms argument 1 bodies
+haylen.physics2d function world:readTransforms argument 1 bodies required
+haylen.physics2d function world:readTransforms argument 2 buffer
+haylen.physics2d function world:readTransforms argument 2 buffer required
+haylen.physics2d function world:readTransforms argument 3 first
+haylen.physics2d function world:readTransforms argument 3 first required
+haylen.physics2d function world:readTransforms argument 4 options
+haylen.physics2d function world:reportNoise
+haylen.physics2d function world:reportNoise argument 1 position
+haylen.physics2d function world:reportNoise argument 1 position required
+haylen.physics2d function world:reportNoise argument 2 options
+haylen.physics2d function world:reportNoise option loudness
+haylen.physics2d function world:reportNoise option loudness default 1
+haylen.physics2d function world:reportNoise option loudness type number
+haylen.physics2d function world:reportNoise option range
+haylen.physics2d function world:reportNoise option range default 300
+haylen.physics2d function world:reportNoise option range type number
+haylen.physics2d function world:reportNoise option source
+haylen.physics2d function world:reportNoise option source type Body2D
+haylen.physics2d function world:reportNoise option team
+haylen.physics2d function world:reportNoise option team type integer
+haylen.physics2d function world:stateHash
+haylen.physics2d function world:stats
+haylen.physics2d function world:stats field activeBodies
+haylen.physics2d function world:stats field bodies
+haylen.physics2d function world:stats field collideTime
+haylen.physics2d function world:stats field contacts
+haylen.physics2d function world:stats field continuousTime
+haylen.physics2d function world:stats field hookTime
+haylen.physics2d function world:stats field islands
+haylen.physics2d function world:stats field joints
+haylen.physics2d function world:stats field shapes
+haylen.physics2d function world:stats field sleepTime
+haylen.physics2d function world:stats field solveTime
+haylen.physics2d function world:stats field stepTime
+haylen.physics2d function world:step
+haylen.physics2d function world:step argument 1 deltaSeconds
+haylen.physics2d function world:step argument 1 deltaSeconds required
+haylen.physics2d function world:wakeAll
+haylen.physics2d function world:writeTransforms
+haylen.physics2d function world:writeTransforms argument 1 bodies
+haylen.physics2d function world:writeTransforms argument 1 bodies required
+haylen.physics2d function world:writeTransforms argument 2 buffer
+haylen.physics2d function world:writeTransforms argument 2 buffer required
+haylen.physics2d function world:writeTransforms argument 3 first
+haylen.physics2d function world:writeTransforms argument 3 first required
+haylen.physics2d module
+haylen.physics2d module property angularDamping
+haylen.physics2d module property angularDamping default 0
+haylen.physics2d module property angularDamping type number
+haylen.physics2d module property category
+haylen.physics2d module property category type list of strings
+haylen.physics2d module property category type nil
+haylen.physics2d module property contactEvents
+haylen.physics2d module property contactEvents default true
+haylen.physics2d module property contactEvents type boolean
+haylen.physics2d module property density
+haylen.physics2d module property density default 0
+haylen.physics2d module property density default 0.6
+haylen.physics2d module property density default 1
+haylen.physics2d module property density default nil
+haylen.physics2d module property density type Vec2
+haylen.physics2d module property density type nil for oneWay
+haylen.physics2d module property density type number
+haylen.physics2d module property friction
+haylen.physics2d module property friction default 0
+haylen.physics2d module property friction default 0.6
+haylen.physics2d module property friction default 1
+haylen.physics2d module property friction default nil
+haylen.physics2d module property friction type Vec2
+haylen.physics2d module property friction type nil for oneWay
+haylen.physics2d module property friction type number
+haylen.physics2d module property gravityScale
+haylen.physics2d module property gravityScale default 1
+haylen.physics2d module property gravityScale type number
+haylen.physics2d module property group
+haylen.physics2d module property group default 0
+haylen.physics2d module property group type integer
+haylen.physics2d module property hitEvents
+haylen.physics2d module property hitEvents default true
+haylen.physics2d module property hitEvents type boolean
+haylen.physics2d module property linearDamping
+haylen.physics2d module property linearDamping default 0
+haylen.physics2d module property linearDamping type number
+haylen.physics2d module property loop
+haylen.physics2d module property loop default false
+haylen.physics2d module property loop type boolean
+haylen.physics2d module property mask
+haylen.physics2d module property mask type list of strings
+haylen.physics2d module property mask type nil
+haylen.physics2d module property oneWay
+haylen.physics2d module property oneWay default 0
+haylen.physics2d module property oneWay default 0.6
+haylen.physics2d module property oneWay default 1
+haylen.physics2d module property oneWay default nil
+haylen.physics2d module property oneWay type Vec2
+haylen.physics2d module property oneWay type nil for oneWay
+haylen.physics2d module property oneWay type number
+haylen.physics2d module property persistEvents
+haylen.physics2d module property persistEvents default false
+haylen.physics2d module property persistEvents type boolean
+haylen.physics2d module property points
+haylen.physics2d module property points default {}
+haylen.physics2d module property points type list of Vec2
+haylen.physics2d module property restitution
+haylen.physics2d module property restitution default 0
+haylen.physics2d module property restitution default 0.6
+haylen.physics2d module property restitution default 1
+haylen.physics2d module property restitution default nil
+haylen.physics2d module property restitution type Vec2
+haylen.physics2d module property restitution type nil for oneWay
+haylen.physics2d module property restitution type number
+haylen.physics2d module property rollingResistance
+haylen.physics2d module property rollingResistance default 0
+haylen.physics2d module property rollingResistance default 0.6
+haylen.physics2d module property rollingResistance default 1
+haylen.physics2d module property rollingResistance default nil
+haylen.physics2d module property rollingResistance type Vec2
+haylen.physics2d module property rollingResistance type nil for oneWay
+haylen.physics2d module property rollingResistance type number
+haylen.physics2d module property sensor
+haylen.physics2d module property sensor default false
+haylen.physics2d module property sensor type boolean
+haylen.physics2d module property sensorEvents
+haylen.physics2d module property sensorEvents default true
+haylen.physics2d module property sensorEvents type boolean
+haylen.physics2d module property shape
+haylen.physics2d module property shape default 'box'
+haylen.physics2d module property shape type string
+haylen.physics2d module property size
+haylen.physics2d module property size default (32, 32)
+haylen.physics2d module property size type Vec2
+haylen.physics2d module property sleepEvents
+haylen.physics2d module property sleepEvents default false
+haylen.physics2d module property sleepEvents type boolean
+haylen.physics2d module property sync
+haylen.physics2d module property sync default 'type'
+haylen.physics2d module property sync type string
+haylen.physics2d module property tangentSpeed
+haylen.physics2d module property tangentSpeed default 0
+haylen.physics2d module property tangentSpeed default 0.6
+haylen.physics2d module property tangentSpeed default 1
+haylen.physics2d module property tangentSpeed default nil
+haylen.physics2d module property tangentSpeed type Vec2
+haylen.physics2d module property tangentSpeed type nil for oneWay
+haylen.physics2d module property tangentSpeed type number
+haylen.physics2d module property type
+haylen.physics2d module property type default 'dynamic'
+haylen.physics2d module property type type string

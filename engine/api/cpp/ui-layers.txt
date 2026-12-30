@@ -1,0 +1,106 @@
+haylen::ui::GuiLayer class
+haylen::ui::GuiLayer class extends Layer
+haylen::ui::GuiLayer::ActionAnswer alias std::function<bool (NavigationInput::Action)>
+haylen::ui::GuiLayer::Decision class
+haylen::ui::GuiLayer::Decision::arena field GestureArena::Decision
+haylen::ui::GuiLayer::Decision::gui field std::weak_ptr<Gui>
+haylen::ui::GuiLayer::Decision::gui field std::weak_ptr<Gui> default { }
+haylen::ui::GuiLayer::Decision::node field NodeHandle
+haylen::ui::GuiLayer::Decision::time field double
+haylen::ui::GuiLayer::Decision::time field double default 0.0
+haylen::ui::GuiLayer::FileTarget class
+haylen::ui::GuiLayer::FileTarget::gui field std::shared_ptr<Gui>
+haylen::ui::GuiLayer::FileTarget::node field Component *
+haylen::ui::GuiLayer::FileTarget::node field Component * default nullptr
+haylen::ui::GuiLayer::Focused class
+haylen::ui::GuiLayer::Focused::alone field bool
+haylen::ui::GuiLayer::Focused::alone field bool default false
+haylen::ui::GuiLayer::Focused::gui field std::shared_ptr<Gui>
+haylen::ui::GuiLayer::Focused::node field Component *
+haylen::ui::GuiLayer::Focused::node field Component * default nullptr
+haylen::ui::GuiLayer::GuiLayer(Backend &, FocusNavigator &) -> void
+haylen::ui::GuiLayer::Settings class
+haylen::ui::GuiLayer::Settings::longPressDuration field float
+haylen::ui::GuiLayer::Settings::longPressDuration field float default 0.0F
+haylen::ui::GuiLayer::Settings::slopPoints field float
+haylen::ui::GuiLayer::Settings::slopPoints field float default GestureArena :: kSlopPoints
+haylen::ui::GuiLayer::Settings::swipeMaxDuration field float
+haylen::ui::GuiLayer::Settings::swipeMaxDuration field float default 0.0F
+haylen::ui::GuiLayer::Settings::swipeMinDistance field float
+haylen::ui::GuiLayer::Settings::swipeMinDistance field float default 0.0F
+haylen::ui::GuiLayer::advance(double) -> void
+haylen::ui::GuiLayer::beginFrame(float, const graphics::Viewport &, const input::Input &, const NavigationInput &, const InputRouter &) -> void
+haylen::ui::GuiLayer::beginShowing() -> void
+haylen::ui::GuiLayer::configure(float, const Settings &) -> void
+haylen::ui::GuiLayer::endShowing(std::uint64_t) -> void
+haylen::ui::GuiLayer::findFileTarget(math::Vec2) -> FileTarget const
+haylen::ui::GuiLayer::findFocused() -> Focused const
+haylen::ui::GuiLayer::getDecisions() -> std::span<const Decision> const
+haylen::ui::GuiLayer::getHeldKeys() -> std::bitset<input::Controls::kKeyCount> const
+haylen::ui::GuiLayer::getOrder() -> int const
+haylen::ui::GuiLayer::getWithheldActions() -> const std::bitset<NavigationInput::kActionCount> & const
+haylen::ui::GuiLayer::handleAction(const ActionEvent &) -> bool
+haylen::ui::GuiLayer::handleKey(const KeyEvent &) -> bool
+haylen::ui::GuiLayer::handlePointer(const PointerEvent &) -> bool
+haylen::ui::GuiLayer::handleText(const TextEvent &) -> bool
+haylen::ui::GuiLayer::hitTest(math::Vec2) -> bool const
+haylen::ui::GuiLayer::isActionTaken(NavigationInput::Action, const InputRouter &) -> bool const
+haylen::ui::GuiLayer::isAnimating() -> bool const
+haylen::ui::GuiLayer::isPressing() -> bool const
+haylen::ui::GuiLayer::isUsingKeyboard(bool) -> bool const
+haylen::ui::GuiLayer::isUsingPointer(bool) -> bool const
+haylen::ui::GuiLayer::isUsingPress(const PointerEvent &) -> bool const
+haylen::ui::GuiLayer::kKeptDecisions field const std::size_t
+haylen::ui::GuiLayer::kKeptDecisions field const std::size_t default 16
+haylen::ui::GuiLayer::reset() -> void
+haylen::ui::GuiLayer::setActionAnswer(ActionAnswer) -> void
+haylen::ui::GuiLayer::setFront(const Layer *) -> void
+haylen::ui::GuiLayer::setPlayAreasOpen(bool) -> void
+haylen::ui::GuiLayer::show(const std::shared_ptr<Gui> &, const std::optional<math::Rect2D> &, bool) -> void
+haylen::ui::GuiLayer::showEdge(const std::shared_ptr<PointerRegion> &, const math::Rect2D &, std::optional<Panes::Id>, bool) -> void
+haylen::ui::GuiLayer::showRegion(const std::shared_ptr<PointerRegion> &, const math::Rect2D &, std::optional<Panes::Id>) -> void
+haylen::ui::GuiLayer::trackPointer(const std::optional<math::Vec2> &, bool) -> void
+haylen::ui::Layer class
+haylen::ui::Layer::DrawContext class
+haylen::ui::Layer::DrawContext::list field DrawList &
+haylen::ui::Layer::Layer() -> void
+haylen::ui::Layer::Layer(const Layer &) -> void
+haylen::ui::Layer::describeAccessibility(AccessibilityTree &, const Context &) -> void
+haylen::ui::Layer::draw(const DrawContext &) -> void
+haylen::ui::Layer::getOrder() -> int const
+haylen::ui::Layer::getOrder() -> int const required
+haylen::ui::Layer::handleAction(const ActionEvent &) -> bool
+haylen::ui::Layer::handleKey(const KeyEvent &) -> bool
+haylen::ui::Layer::handlePointer(const PointerEvent &) -> bool
+haylen::ui::Layer::handleText(const TextEvent &) -> bool
+haylen::ui::Layer::hitTest(math::Vec2) -> bool const
+haylen::ui::Layer::isAnimating() -> bool const
+haylen::ui::Layer::isUsingKeyboard(bool) -> bool const
+haylen::ui::Layer::isUsingPointer(bool) -> bool const
+haylen::ui::Layer::isUsingPress(const PointerEvent &) -> bool const
+haylen::ui::Layer::isUsingWheel(bool) -> bool const
+haylen::ui::Layer::kDebugOrder field const int
+haylen::ui::Layer::kDebugOrder field const int default std :: numeric_limits < int > :: max ( )
+haylen::ui::Layer::kGuiOrder field const int
+haylen::ui::Layer::kGuiOrder field const int default 0
+haylen::ui::Layer::operator=(const Layer &) -> Layer &
+haylen::ui::LayerStack class
+haylen::ui::LayerStack::Entry class
+haylen::ui::LayerStack::Entry::layer field std::shared_ptr<Layer>
+haylen::ui::LayerStack::Entry::lifetime field core::Lifetime
+haylen::ui::LayerStack::Entry::lifetime field core::Lifetime default { }
+haylen::ui::LayerStack::Entry::order field int
+haylen::ui::LayerStack::Entry::order field int default 0
+haylen::ui::LayerStack::Entry::serial field std::uint64_t
+haylen::ui::LayerStack::Entry::serial field std::uint64_t default 0
+haylen::ui::LayerStack::add(std::shared_ptr<Layer>, core::Lifetime) -> void
+haylen::ui::LayerStack::add(std::shared_ptr<Layer>, core::Lifetime) -> void default 2 { }
+haylen::ui::LayerStack::clear() -> void
+haylen::ui::LayerStack::contains(const Layer &) -> bool const
+haylen::ui::LayerStack::describeAccessibility(AccessibilityTree &, const Context &) -> void
+haylen::ui::LayerStack::draw(Context &, graphics2d::Renderer2D &, const Layer &) -> void
+haylen::ui::LayerStack::find(std::uint64_t) -> Layer * const
+haylen::ui::LayerStack::getLayers() -> std::span<const Entry> const
+haylen::ui::LayerStack::isAnimating() -> bool const
+haylen::ui::LayerStack::remove(const Layer &) -> bool
+haylen::ui::LayerStack::removeEnded() -> void

@@ -1,0 +1,107 @@
+haylen.collections ByteReader
+haylen.collections ByteReader property position
+haylen.collections ByteReader property position type integer
+haylen.collections ByteReader property remaining
+haylen.collections ByteReader property remaining type integer
+haylen.collections ByteReader property size
+haylen.collections ByteReader property size type integer
+haylen.collections Pool
+haylen.collections Pool property active
+haylen.collections Pool property active access read
+haylen.collections Pool property active type integer
+haylen.collections Pool property capacity
+haylen.collections Pool property capacity access read
+haylen.collections Pool property capacity type integer
+haylen.collections Pool property idle
+haylen.collections Pool property idle access read
+haylen.collections Pool property idle type integer
+haylen.collections RingBuffer
+haylen.collections RingBuffer property capacity
+haylen.collections RingBuffer property capacity access read
+haylen.collections RingBuffer property capacity type integer
+haylen.collections RingBuffer property full
+haylen.collections RingBuffer property full access read
+haylen.collections RingBuffer property full type boolean
+haylen.collections RingBuffer property size
+haylen.collections RingBuffer property size access read
+haylen.collections RingBuffer property size type integer
+haylen.collections function buffer:fill
+haylen.collections function buffer:fill argument 1 value
+haylen.collections function buffer:fill argument 1 value required
+haylen.collections function buffer:fill argument 2 first
+haylen.collections function buffer:fill argument 2 first required
+haylen.collections function buffer:fill argument 3 count
+haylen.collections function buffer:fill argument 3 count required
+haylen.collections function buffer:get
+haylen.collections function buffer:get argument 1 first
+haylen.collections function buffer:get argument 1 first required
+haylen.collections function buffer:get argument 2 count
+haylen.collections function buffer:get argument 2 count required
+haylen.collections function buffer:set
+haylen.collections function buffer:set argument 1 first
+haylen.collections function buffer:set argument 1 first required
+haylen.collections function buffer:set argument 2 ...
+haylen.collections function buffer:set argument 2 ... required
+haylen.collections function collections.newByteReader
+haylen.collections function collections.newByteReader argument 1 data
+haylen.collections function collections.newByteReader argument 1 data required
+haylen.collections function collections.newByteReader argument 2 options
+haylen.collections function collections.newByteWriter
+haylen.collections function collections.newByteWriter argument 1 options
+haylen.collections function collections.newFloatBuffer
+haylen.collections function collections.newFloatBuffer argument 1 size
+haylen.collections function collections.newFloatBuffer argument 1 size required
+haylen.collections function collections.newFloatBuffer argument 1 view
+haylen.collections function collections.newFloatBuffer argument 1 view required
+haylen.collections function collections.newFloatBuffer argument 2 value
+haylen.collections function collections.newFloatBuffer argument 2 value required
+haylen.collections function collections.newPool
+haylen.collections function collections.newPool argument 1 options
+haylen.collections function collections.newPool option capacity
+haylen.collections function collections.newPool option capacity default 0
+haylen.collections function collections.newPool option capacity type integer
+haylen.collections function collections.newPool option create
+haylen.collections function collections.newPool option create type function
+haylen.collections function collections.newPool option prewarm
+haylen.collections function collections.newPool option prewarm default 0
+haylen.collections function collections.newPool option prewarm type integer
+haylen.collections function collections.newPool option release
+haylen.collections function collections.newPool option release type function
+haylen.collections function collections.newPool option reset
+haylen.collections function collections.newPool option reset type function
+haylen.collections function collections.newRingBuffer
+haylen.collections function collections.newRingBuffer argument 1 capacity
+haylen.collections function collections.newRingBuffer argument 1 capacity required
+haylen.collections function pool:acquire
+haylen.collections function pool:acquire argument 1 ...
+haylen.collections function pool:acquire argument 1 ... required
+haylen.collections function pool:each
+haylen.collections function pool:each argument 1 fn
+haylen.collections function pool:each argument 1 fn required
+haylen.collections function pool:prewarm
+haylen.collections function pool:prewarm argument 1 count
+haylen.collections function pool:prewarm argument 1 count required
+haylen.collections function pool:release
+haylen.collections function pool:release argument 1 object
+haylen.collections function pool:release argument 1 object required
+haylen.collections function pool:releaseAll
+haylen.collections function reader:seek
+haylen.collections function reader:seek argument 1 position
+haylen.collections function reader:seek argument 1 position required
+haylen.collections function reader:skip
+haylen.collections function reader:skip argument 1 count
+haylen.collections function reader:skip argument 1 count required
+haylen.collections function ring:back
+haylen.collections function ring:clear
+haylen.collections function ring:front
+haylen.collections function ring:get
+haylen.collections function ring:get argument 1 position
+haylen.collections function ring:get argument 1 position required
+haylen.collections function ring:pop
+haylen.collections function ring:push
+haylen.collections function ring:push argument 1 value
+haylen.collections function ring:push argument 1 value required
+haylen.collections function ring:values
+haylen.collections function writer:clear
+haylen.collections function writer:toString
+haylen.collections module

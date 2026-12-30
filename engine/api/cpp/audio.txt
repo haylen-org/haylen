@@ -1,0 +1,1131 @@
+haylen::audio::Analyzer class
+haylen::audio::Analyzer class extends Effect
+haylen::audio::Analyzer::Analyzer(const Settings &) -> void
+haylen::audio::Analyzer::Settings class
+haylen::audio::Analyzer::Settings::maxDecibels field float
+haylen::audio::Analyzer::Settings::maxDecibels field float default - 30.0F
+haylen::audio::Analyzer::Settings::minDecibels field float
+haylen::audio::Analyzer::Settings::minDecibels field float default - 100.0F
+haylen::audio::Analyzer::Settings::size field std::uint32_t
+haylen::audio::Analyzer::Settings::size field std::uint32_t default 2048
+haylen::audio::Analyzer::Settings::smoothing field float
+haylen::audio::Analyzer::Settings::smoothing field float default 0.8F
+haylen::audio::Analyzer::describe(core::TypeBuilder<Analyzer> &) -> void static
+haylen::audio::Analyzer::getBinWidth() -> float const
+haylen::audio::Analyzer::getBins() -> std::uint32_t const
+haylen::audio::Analyzer::getMaxDecibels() -> float const
+haylen::audio::Analyzer::getMinDecibels() -> float const
+haylen::audio::Analyzer::getSampleRate() -> std::uint32_t const
+haylen::audio::Analyzer::getSize() -> std::uint32_t const
+haylen::audio::Analyzer::getSmoothing() -> float const
+haylen::audio::Analyzer::getTail() -> float const
+haylen::audio::Analyzer::kMaxSize field const std::uint32_t
+haylen::audio::Analyzer::kMaxSize field const std::uint32_t default 32768
+haylen::audio::Analyzer::kMinSize field const std::uint32_t
+haylen::audio::Analyzer::kMinSize field const std::uint32_t default 32
+haylen::audio::Analyzer::readFrequencies(std::span<float>) -> std::size_t
+haylen::audio::Analyzer::readWaveform(std::span<float>) -> std::size_t
+haylen::audio::Analyzer::setMaxDecibels(float) -> void
+haylen::audio::Analyzer::setMinDecibels(float) -> void
+haylen::audio::Analyzer::setSmoothing(float) -> void
+haylen::audio::Audio class
+haylen::audio::Audio::Audio() -> void
+haylen::audio::Audio::Audio(const Audio &) -> void
+haylen::audio::Audio::endMixer(core::JobSystem &) -> void
+haylen::audio::Audio::getMixer() -> Mixer &
+haylen::audio::Audio::kService field const std::string_view
+haylen::audio::Audio::kService field const std::string_view default "haylen.audio.Audio"
+haylen::audio::Audio::openMixer(const Mixer::Setup &, core::JobSystem &) -> Mixer &
+haylen::audio::Audio::operator=(const Audio &) -> Audio &
+haylen::audio::Audio::setBackground(core::Engine &, bool) -> void
+haylen::audio::Audio::setBackground(core::Engine &, bool) -> void required
+haylen::audio::AudioPlugin class
+haylen::audio::AudioPlugin class extends Audio
+haylen::audio::AudioPlugin class extends core::Plugin
+haylen::audio::AudioPlugin::AudioPlugin(Mixer::Setup) -> void
+haylen::audio::AudioPlugin::AudioPlugin(const AudioPlugin &) -> void
+haylen::audio::AudioPlugin::advance(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::audio::AudioPlugin::define(core::PluginDefinition &) -> void
+haylen::audio::AudioPlugin::operator=(const AudioPlugin &) -> AudioPlugin &
+haylen::audio::AudioPlugin::setBackground(core::Engine &, bool) -> void
+haylen::audio::AudioPlugin::start(core::Engine &) -> void
+haylen::audio::AudioPlugin::stop(core::Engine &) -> void
+haylen::audio::AudioPlugin::update(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::audio::Bitcrusher class
+haylen::audio::Bitcrusher class extends Effect
+haylen::audio::Bitcrusher::Bitcrusher(const Settings &) -> void
+haylen::audio::Bitcrusher::Settings class
+haylen::audio::Bitcrusher::Settings::bits field float
+haylen::audio::Bitcrusher::Settings::bits field float default 8.0F
+haylen::audio::Bitcrusher::Settings::downsample field float
+haylen::audio::Bitcrusher::Settings::downsample field float default 4.0F
+haylen::audio::Bitcrusher::Settings::dry field float
+haylen::audio::Bitcrusher::Settings::dry field float default 0.0F
+haylen::audio::Bitcrusher::Settings::wet field float
+haylen::audio::Bitcrusher::Settings::wet field float default 1.0F
+haylen::audio::Bitcrusher::describe(core::TypeBuilder<Bitcrusher> &) -> void static
+haylen::audio::Bitcrusher::getBits() -> float const
+haylen::audio::Bitcrusher::getDownsample() -> float const
+haylen::audio::Bitcrusher::getDry() -> float const
+haylen::audio::Bitcrusher::getTail() -> float const
+haylen::audio::Bitcrusher::getWet() -> float const
+haylen::audio::Bitcrusher::setBits(float) -> void
+haylen::audio::Bitcrusher::setDownsample(float) -> void
+haylen::audio::Bitcrusher::setDry(float) -> void
+haylen::audio::Bitcrusher::setWet(float) -> void
+haylen::audio::Capture class
+haylen::audio::Capture class extends SinkProvider
+haylen::audio::Capture::Capture(Passkey) -> void
+haylen::audio::Capture::Capture(const Capture &) -> void
+haylen::audio::Capture::Options class
+haylen::audio::Capture::Options::channels field std::uint32_t
+haylen::audio::Capture::Options::channels field std::uint32_t default 0
+haylen::audio::Capture::Options::processing field Processing
+haylen::audio::Capture::Options::processing field Processing default Processing :: None
+haylen::audio::Capture::Options::sampleRate field std::uint32_t
+haylen::audio::Capture::Options::sampleRate field std::uint32_t default 0
+haylen::audio::Capture::Options::seconds field float
+haylen::audio::Capture::Options::seconds field float default kDefaultSeconds
+haylen::audio::Capture::Processing alias InputClient::Processing
+haylen::audio::Capture::close() -> void
+haylen::audio::Capture::getFailure() -> std::optional<core::Failure> const
+haylen::audio::Capture::getStream() -> const std::shared_ptr<platform::AudioStream> & const
+haylen::audio::Capture::isOpen() -> bool const
+haylen::audio::Capture::kDefaultSeconds field const float
+haylen::audio::Capture::kDefaultSeconds field const float default 1.0F
+haylen::audio::Capture::kMaxSeconds field const float
+haylen::audio::Capture::kMaxSeconds field const float default 60.0F
+haylen::audio::Capture::open(core::Engine &, const Options &, const core::Lifetime &) -> std::shared_ptr<Capture> static
+haylen::audio::Capture::operator=(const Capture &) -> Capture &
+haylen::audio::Capture::write(std::span<const std::byte>) -> std::uint64_t
+haylen::audio::ChannelLayout class
+haylen::audio::ChannelLayout::ChannelLayout() -> void
+haylen::audio::ChannelLayout::ChannelLayout(Kind) -> void
+haylen::audio::ChannelLayout::ChannelLayout(std::vector<Speaker>) -> void
+haylen::audio::ChannelLayout::Kind enum
+haylen::audio::ChannelLayout::Kind::Mono value
+haylen::audio::ChannelLayout::Kind::Quad value
+haylen::audio::ChannelLayout::Kind::Stereo value
+haylen::audio::ChannelLayout::Kind::Surround51 value
+haylen::audio::ChannelLayout::Kind::Surround71 value
+haylen::audio::ChannelLayout::Speaker alias MixerClient::Speaker
+haylen::audio::ChannelLayout::findSpeaker(Speaker) -> std::optional<std::size_t> const
+haylen::audio::ChannelLayout::getAzimuth(Speaker) -> std::optional<float> static
+haylen::audio::ChannelLayout::getChannels() -> std::uint32_t const
+haylen::audio::ChannelLayout::getKind() -> std::optional<Kind> const
+haylen::audio::ChannelLayout::getSpeakers() -> const std::vector<Speaker> & const
+haylen::audio::ChannelLayout::isSurround() -> bool const
+haylen::audio::ChannelLayout::kFrontAngle field const float
+haylen::audio::ChannelLayout::kFrontAngle field const float default math :: Math :: kPi / 6.0F
+haylen::audio::ChannelLayout::pan(float, float, std::span<float>) -> void const
+haylen::audio::Chorus class
+haylen::audio::Chorus class extends Effect
+haylen::audio::Chorus::Chorus(const Settings &) -> void
+haylen::audio::Chorus::Settings class
+haylen::audio::Chorus::Settings::delay field float
+haylen::audio::Chorus::Settings::delay field float default 0.02F
+haylen::audio::Chorus::Settings::depth field float
+haylen::audio::Chorus::Settings::depth field float default 0.003F
+haylen::audio::Chorus::Settings::dry field float
+haylen::audio::Chorus::Settings::dry field float default 1.0F
+haylen::audio::Chorus::Settings::rate field float
+haylen::audio::Chorus::Settings::rate field float default 0.8F
+haylen::audio::Chorus::Settings::wet field float
+haylen::audio::Chorus::Settings::wet field float default 0.5F
+haylen::audio::Chorus::describe(core::TypeBuilder<Chorus> &) -> void static
+haylen::audio::Chorus::getDelay() -> float const
+haylen::audio::Chorus::getDepth() -> float const
+haylen::audio::Chorus::getDry() -> float const
+haylen::audio::Chorus::getRate() -> float const
+haylen::audio::Chorus::getTail() -> float const
+haylen::audio::Chorus::getWet() -> float const
+haylen::audio::Chorus::setDelay(float) -> void
+haylen::audio::Chorus::setDepth(float) -> void
+haylen::audio::Chorus::setDry(float) -> void
+haylen::audio::Chorus::setRate(float) -> void
+haylen::audio::Chorus::setWet(float) -> void
+haylen::audio::Compressor class
+haylen::audio::Compressor class extends Effect
+haylen::audio::Compressor::Compressor(const Settings &) -> void
+haylen::audio::Compressor::Settings class
+haylen::audio::Compressor::Settings::attack field float
+haylen::audio::Compressor::Settings::attack field float default 0.01F
+haylen::audio::Compressor::Settings::knee field float
+haylen::audio::Compressor::Settings::knee field float default 6.0F
+haylen::audio::Compressor::Settings::makeup field float
+haylen::audio::Compressor::Settings::makeup field float default 0.0F
+haylen::audio::Compressor::Settings::ratio field float
+haylen::audio::Compressor::Settings::ratio field float default 4.0F
+haylen::audio::Compressor::Settings::release field float
+haylen::audio::Compressor::Settings::release field float default 0.15F
+haylen::audio::Compressor::Settings::threshold field float
+haylen::audio::Compressor::Settings::threshold field float default - 24.0F
+haylen::audio::Compressor::describe(core::TypeBuilder<Compressor> &) -> void static
+haylen::audio::Compressor::getAttack() -> float const
+haylen::audio::Compressor::getKnee() -> float const
+haylen::audio::Compressor::getMakeup() -> float const
+haylen::audio::Compressor::getRatio() -> float const
+haylen::audio::Compressor::getReduction() -> float const
+haylen::audio::Compressor::getRelease() -> float const
+haylen::audio::Compressor::getTail() -> float const
+haylen::audio::Compressor::getThreshold() -> float const
+haylen::audio::Compressor::setAttack(float) -> void
+haylen::audio::Compressor::setKnee(float) -> void
+haylen::audio::Compressor::setMakeup(float) -> void
+haylen::audio::Compressor::setRatio(float) -> void
+haylen::audio::Compressor::setRelease(float) -> void
+haylen::audio::Compressor::setThreshold(float) -> void
+haylen::audio::Decoder class
+haylen::audio::Decoder::Decoder() -> void
+haylen::audio::Decoder::Decoder(const Decoder &) -> void
+haylen::audio::Decoder::Stream class
+haylen::audio::Decoder::Stream::Stream() -> void
+haylen::audio::Decoder::Stream::Stream(const Stream &) -> void
+haylen::audio::Decoder::Stream::getChannels() -> std::uint32_t const
+haylen::audio::Decoder::Stream::getChannels() -> std::uint32_t const required
+haylen::audio::Decoder::Stream::getLength() -> std::uint64_t
+haylen::audio::Decoder::Stream::getLength() -> std::uint64_t required
+haylen::audio::Decoder::Stream::getReadAhead() -> double const
+haylen::audio::Decoder::Stream::getSampleRate() -> std::uint32_t const
+haylen::audio::Decoder::Stream::getSampleRate() -> std::uint32_t const required
+haylen::audio::Decoder::Stream::isWaiting() -> bool
+haylen::audio::Decoder::Stream::kReadAheadSeconds field const double
+haylen::audio::Decoder::Stream::kReadAheadSeconds field const double default 1.0
+haylen::audio::Decoder::Stream::operator=(const Stream &) -> Stream &
+haylen::audio::Decoder::Stream::read(std::span<float>) -> std::uint64_t
+haylen::audio::Decoder::Stream::read(std::span<float>) -> std::uint64_t required
+haylen::audio::Decoder::Stream::seek(std::uint64_t) -> bool
+haylen::audio::Decoder::Stream::seek(std::uint64_t) -> bool required
+haylen::audio::Decoder::getExtensions() -> std::span<const std::string_view> const
+haylen::audio::Decoder::getExtensions() -> std::span<const std::string_view> const required
+haylen::audio::Decoder::open(std::shared_ptr<io::PackageReader>) -> std::unique_ptr<Stream> const
+haylen::audio::Decoder::open(std::shared_ptr<io::PackageReader>) -> std::unique_ptr<Stream> const required
+haylen::audio::Decoder::operator=(const Decoder &) -> Decoder &
+haylen::audio::Decoder::recognizes(io::PackageReader &) -> bool const
+haylen::audio::Decoder::recognizes(io::PackageReader &) -> bool const required
+haylen::audio::Decoders class
+haylen::audio::Decoders::Decoders() -> void
+haylen::audio::Decoders::Decoders(const Decoders &) -> void
+haylen::audio::Decoders::add(std::shared_ptr<const Decoder>, core::Lifetime) -> core::Connection
+haylen::audio::Decoders::find(io::PackageReader &) -> std::shared_ptr<const Decoder> const
+haylen::audio::Decoders::getExtensions() -> std::vector<std::string> const
+haylen::audio::Decoders::kService field const std::string_view
+haylen::audio::Decoders::kService field const std::string_view default "haylen.audio.SoundDecoders"
+haylen::audio::Decoders::open(std::shared_ptr<io::PackageReader>) -> std::unique_ptr<Decoder::Stream> const
+haylen::audio::Decoders::operator=(const Decoders &) -> Decoders &
+haylen::audio::Delay class
+haylen::audio::Delay class extends Effect
+haylen::audio::Delay::Delay(const Settings &) -> void
+haylen::audio::Delay::Settings class
+haylen::audio::Delay::Settings::dry field float
+haylen::audio::Delay::Settings::dry field float default 1.0F
+haylen::audio::Delay::Settings::feedback field float
+haylen::audio::Delay::Settings::feedback field float default 0.4F
+haylen::audio::Delay::Settings::maxTime field float
+haylen::audio::Delay::Settings::maxTime field float default 1.0F
+haylen::audio::Delay::Settings::time field float
+haylen::audio::Delay::Settings::time field float default 0.25F
+haylen::audio::Delay::Settings::wet field float
+haylen::audio::Delay::Settings::wet field float default 0.5F
+haylen::audio::Delay::describe(core::TypeBuilder<Delay> &) -> void static
+haylen::audio::Delay::getDry() -> float const
+haylen::audio::Delay::getFeedback() -> float const
+haylen::audio::Delay::getMaxTime() -> float const
+haylen::audio::Delay::getTail() -> float const
+haylen::audio::Delay::getTime() -> float const
+haylen::audio::Delay::getWet() -> float const
+haylen::audio::Delay::setDry(float) -> void
+haylen::audio::Delay::setFeedback(float) -> void
+haylen::audio::Delay::setTime(float) -> void
+haylen::audio::Delay::setWet(float) -> void
+haylen::audio::Distortion class
+haylen::audio::Distortion class extends Effect
+haylen::audio::Distortion::Distortion(const Settings &) -> void
+haylen::audio::Distortion::Settings class
+haylen::audio::Distortion::Settings::drive field float
+haylen::audio::Distortion::Settings::drive field float default 12.0F
+haylen::audio::Distortion::Settings::dry field float
+haylen::audio::Distortion::Settings::dry field float default 0.0F
+haylen::audio::Distortion::Settings::shape field Shape
+haylen::audio::Distortion::Settings::shape field Shape default Shape :: Soft
+haylen::audio::Distortion::Settings::wet field float
+haylen::audio::Distortion::Settings::wet field float default 1.0F
+haylen::audio::Distortion::Shape enum
+haylen::audio::Distortion::Shape::Hard value
+haylen::audio::Distortion::Shape::Soft value
+haylen::audio::Distortion::describe(core::TypeBuilder<Distortion> &) -> void static
+haylen::audio::Distortion::getDrive() -> float const
+haylen::audio::Distortion::getDry() -> float const
+haylen::audio::Distortion::getShape() -> Shape const
+haylen::audio::Distortion::getTail() -> float const
+haylen::audio::Distortion::getWet() -> float const
+haylen::audio::Distortion::setDrive(float) -> void
+haylen::audio::Distortion::setDry(float) -> void
+haylen::audio::Distortion::setShape(Shape) -> void
+haylen::audio::Distortion::setWet(float) -> void
+haylen::audio::EarlyReflections class
+haylen::audio::EarlyReflections class extends Effect
+haylen::audio::EarlyReflections::EarlyReflections(const Settings &) -> void
+haylen::audio::EarlyReflections::Settings class
+haylen::audio::EarlyReflections::Settings::damping field float
+haylen::audio::EarlyReflections::Settings::damping field float default 0.3F
+haylen::audio::EarlyReflections::Settings::dry field float
+haylen::audio::EarlyReflections::Settings::dry field float default 1.0F
+haylen::audio::EarlyReflections::Settings::roomSize field float
+haylen::audio::EarlyReflections::Settings::roomSize field float default 10.0F
+haylen::audio::EarlyReflections::Settings::wet field float
+haylen::audio::EarlyReflections::Settings::wet field float default 0.4F
+haylen::audio::EarlyReflections::describe(core::TypeBuilder<EarlyReflections> &) -> void static
+haylen::audio::EarlyReflections::getDamping() -> float const
+haylen::audio::EarlyReflections::getDry() -> float const
+haylen::audio::EarlyReflections::getRoomSize() -> float const
+haylen::audio::EarlyReflections::getTail() -> float const
+haylen::audio::EarlyReflections::getWet() -> float const
+haylen::audio::EarlyReflections::kMaxRoomSize field const float
+haylen::audio::EarlyReflections::kMaxRoomSize field const float default 100.0F
+haylen::audio::EarlyReflections::kMinRoomSize field const float
+haylen::audio::EarlyReflections::kMinRoomSize field const float default 1.0F
+haylen::audio::EarlyReflections::setDamping(float) -> void
+haylen::audio::EarlyReflections::setDry(float) -> void
+haylen::audio::EarlyReflections::setRoomSize(float) -> void
+haylen::audio::EarlyReflections::setWet(float) -> void
+haylen::audio::Effect class
+haylen::audio::Effect::Effect() -> void
+haylen::audio::Effect::Effect(const Effect &) -> void
+haylen::audio::Effect::describe(core::TypeBuilder<Effect> &) -> void static
+haylen::audio::Effect::getTail() -> float const
+haylen::audio::Effect::getTail() -> float const required
+haylen::audio::Effect::isAttached() -> bool const
+haylen::audio::Effect::operator=(const Effect &) -> Effect &
+haylen::audio::EffectFactory class
+haylen::audio::EffectFactory::Kind enum
+haylen::audio::EffectFactory::Kind::Allpass value
+haylen::audio::EffectFactory::Kind::Analyzer value
+haylen::audio::EffectFactory::Kind::Bandpass value
+haylen::audio::EffectFactory::Kind::Bitcrusher value
+haylen::audio::EffectFactory::Kind::Chorus value
+haylen::audio::EffectFactory::Kind::Compressor value
+haylen::audio::EffectFactory::Kind::Delay value
+haylen::audio::EffectFactory::Kind::Distortion value
+haylen::audio::EffectFactory::Kind::EarlyReflections value
+haylen::audio::EffectFactory::Kind::Flanger value
+haylen::audio::EffectFactory::Kind::Gain value
+haylen::audio::EffectFactory::Kind::HighShelf value
+haylen::audio::EffectFactory::Kind::Highpass value
+haylen::audio::EffectFactory::Kind::Limiter value
+haylen::audio::EffectFactory::Kind::LowShelf value
+haylen::audio::EffectFactory::Kind::Lowpass value
+haylen::audio::EffectFactory::Kind::Notch value
+haylen::audio::EffectFactory::Kind::Peak value
+haylen::audio::EffectFactory::Kind::PitchShift value
+haylen::audio::EffectFactory::Kind::Reverb value
+haylen::audio::EffectFactory::Options class
+haylen::audio::EffectFactory::Options::read(const char *, Distortion::Shape &) -> void const
+haylen::audio::EffectFactory::Options::read(const char *, Distortion::Shape &) -> void const required
+haylen::audio::EffectFactory::Options::read(const char *, float &) -> void const
+haylen::audio::EffectFactory::Options::read(const char *, float &) -> void const required
+haylen::audio::EffectFactory::Options::read(const char *, std::uint32_t &) -> void const
+haylen::audio::EffectFactory::Options::read(const char *, std::uint32_t &) -> void const required
+haylen::audio::EffectFactory::Options::require(std::span<const std::string_view>) -> void
+haylen::audio::EffectFactory::Options::require(std::span<const std::string_view>) -> void required
+haylen::audio::EffectFactory::addTypes(core::TypeRegistry &) -> void static
+haylen::audio::EffectFactory::create(Kind, Options &) -> std::shared_ptr<Effect> static
+haylen::audio::EffectFactory::readKind(std::string_view) -> Kind static
+haylen::audio::EffectObject class
+haylen::audio::EffectObject::EffectObject() -> void
+haylen::audio::EffectObject::EffectObject(EffectObject &&) -> void
+haylen::audio::EffectObject::EffectObject(const EffectObject &) -> void
+haylen::audio::EffectObject::EffectObject(std::shared_ptr<Effect>) -> void
+haylen::audio::EffectObject::find(const EffectClient &) -> std::shared_ptr<Effect> static
+haylen::audio::EffectObject::getClient() -> const EffectClient & const
+haylen::audio::EffectObject::operator=(EffectObject &&) -> EffectObject &
+haylen::audio::EffectObject::operator=(const EffectObject &) -> EffectObject &
+haylen::audio::EffectObject::take() -> EffectClient
+haylen::audio::Emitter class
+haylen::audio::Emitter::Cone class
+haylen::audio::Emitter::Cone::getGain(float) -> float const
+haylen::audio::Emitter::Cone::getHighGain(float) -> float const
+haylen::audio::Emitter::Cone::innerAngle field float
+haylen::audio::Emitter::Cone::innerAngle field float default math :: Math :: kTau
+haylen::audio::Emitter::Cone::outerAngle field float
+haylen::audio::Emitter::Cone::outerAngle field float default math :: Math :: kTau
+haylen::audio::Emitter::Cone::outerGain field float
+haylen::audio::Emitter::Cone::outerGain field float default 0.0F
+haylen::audio::Emitter::Cone::outerHighGain field float
+haylen::audio::Emitter::Cone::outerHighGain field float default 1.0F
+haylen::audio::Emitter::Falloff class
+haylen::audio::Emitter::Falloff::maxDistance field float
+haylen::audio::Emitter::Falloff::maxDistance field float default 500.0F
+haylen::audio::Emitter::Falloff::minDistance field float
+haylen::audio::Emitter::Falloff::minDistance field float default 1.0F
+haylen::audio::Emitter::Falloff::model field SpatializerClient::DistanceModel
+haylen::audio::Emitter::Falloff::model field SpatializerClient::DistanceModel default SpatializerClient :: DistanceModel :: Inverse
+haylen::audio::Emitter::Falloff::rolloff field float
+haylen::audio::Emitter::Falloff::rolloff field float default 1.0F
+haylen::audio::Emitter::Space alias SpatializerClient::Space
+haylen::audio::Emitter::cone field Cone
+haylen::audio::Emitter::cone field Cone default { }
+haylen::audio::Emitter::direction field math::Vec3
+haylen::audio::Emitter::direction field math::Vec3 default math :: Vec3 :: forward ( )
+haylen::audio::Emitter::falloff field std::optional<Falloff>
+haylen::audio::Emitter::falloff field std::optional<Falloff> default { }
+haylen::audio::Emitter::onPlane(math::Vec2) -> Emitter static
+haylen::audio::Emitter::position field math::Vec3
+haylen::audio::Emitter::position field math::Vec3 default { }
+haylen::audio::Emitter::space field Space
+haylen::audio::Emitter::space field Space default Space :: World
+haylen::audio::Emitter::velocity field std::optional<math::Vec3>
+haylen::audio::Emitter::velocity field std::optional<math::Vec3> default { }
+haylen::audio::FilterEffect class
+haylen::audio::FilterEffect class extends Effect
+haylen::audio::FilterEffect::FilterEffect(Kind, const Settings &) -> void
+haylen::audio::FilterEffect::Kind enum
+haylen::audio::FilterEffect::Kind::Allpass value
+haylen::audio::FilterEffect::Kind::Bandpass value
+haylen::audio::FilterEffect::Kind::HighShelf value
+haylen::audio::FilterEffect::Kind::Highpass value
+haylen::audio::FilterEffect::Kind::LowShelf value
+haylen::audio::FilterEffect::Kind::Lowpass value
+haylen::audio::FilterEffect::Kind::Notch value
+haylen::audio::FilterEffect::Kind::Peak value
+haylen::audio::FilterEffect::Settings class
+haylen::audio::FilterEffect::Settings::cutoff field float
+haylen::audio::FilterEffect::Settings::cutoff field float default 1000.0F
+haylen::audio::FilterEffect::Settings::gain field float
+haylen::audio::FilterEffect::Settings::gain field float default 0.0F
+haylen::audio::FilterEffect::Settings::q field float
+haylen::audio::FilterEffect::Settings::q field float default 0.7071F
+haylen::audio::FilterEffect::describe(core::TypeBuilder<FilterEffect> &) -> void static
+haylen::audio::FilterEffect::getCutoff() -> float const
+haylen::audio::FilterEffect::getGain() -> float const
+haylen::audio::FilterEffect::getKind() -> Kind const
+haylen::audio::FilterEffect::getQ() -> float const
+haylen::audio::FilterEffect::getTail() -> float const
+haylen::audio::FilterEffect::hasGain() -> bool const
+haylen::audio::FilterEffect::kMaxGain field const float
+haylen::audio::FilterEffect::kMaxGain field const float default 96.0F
+haylen::audio::FilterEffect::setCutoff(float) -> void
+haylen::audio::FilterEffect::setGain(float) -> void
+haylen::audio::FilterEffect::setQ(float) -> void
+haylen::audio::Flanger class
+haylen::audio::Flanger class extends Effect
+haylen::audio::Flanger::Flanger(const Settings &) -> void
+haylen::audio::Flanger::Settings class
+haylen::audio::Flanger::Settings::delay field float
+haylen::audio::Flanger::Settings::delay field float default 0.002F
+haylen::audio::Flanger::Settings::depth field float
+haylen::audio::Flanger::Settings::depth field float default 0.002F
+haylen::audio::Flanger::Settings::dry field float
+haylen::audio::Flanger::Settings::dry field float default 0.7F
+haylen::audio::Flanger::Settings::feedback field float
+haylen::audio::Flanger::Settings::feedback field float default 0.5F
+haylen::audio::Flanger::Settings::rate field float
+haylen::audio::Flanger::Settings::rate field float default 0.25F
+haylen::audio::Flanger::Settings::wet field float
+haylen::audio::Flanger::Settings::wet field float default 0.7F
+haylen::audio::Flanger::describe(core::TypeBuilder<Flanger> &) -> void static
+haylen::audio::Flanger::getDelay() -> float const
+haylen::audio::Flanger::getDepth() -> float const
+haylen::audio::Flanger::getDry() -> float const
+haylen::audio::Flanger::getFeedback() -> float const
+haylen::audio::Flanger::getRate() -> float const
+haylen::audio::Flanger::getTail() -> float const
+haylen::audio::Flanger::getWet() -> float const
+haylen::audio::Flanger::setDelay(float) -> void
+haylen::audio::Flanger::setDepth(float) -> void
+haylen::audio::Flanger::setDry(float) -> void
+haylen::audio::Flanger::setFeedback(float) -> void
+haylen::audio::Flanger::setRate(float) -> void
+haylen::audio::Flanger::setWet(float) -> void
+haylen::audio::Gain class
+haylen::audio::Gain class extends Effect
+haylen::audio::Gain::Gain(const Settings &) -> void
+haylen::audio::Gain::Settings class
+haylen::audio::Gain::Settings::pan field float
+haylen::audio::Gain::Settings::pan field float default 0.0F
+haylen::audio::Gain::Settings::volume field float
+haylen::audio::Gain::Settings::volume field float default 1.0F
+haylen::audio::Gain::describe(core::TypeBuilder<Gain> &) -> void static
+haylen::audio::Gain::getPan() -> float const
+haylen::audio::Gain::getTail() -> float const
+haylen::audio::Gain::getVolume() -> float const
+haylen::audio::Gain::setPan(float) -> void
+haylen::audio::Gain::setVolume(float) -> void
+haylen::audio::HrtfSet class
+haylen::audio::HrtfSet::Delays class
+haylen::audio::HrtfSet::Delays::left field float
+haylen::audio::HrtfSet::Delays::left field float default 0.0F
+haylen::audio::HrtfSet::Delays::right field float
+haylen::audio::HrtfSet::Delays::right field float default 0.0F
+haylen::audio::HrtfSet::HrtfSet(std::uint32_t, std::vector<Response>) -> void
+haylen::audio::HrtfSet::Response class
+haylen::audio::HrtfSet::Response::azimuth field float
+haylen::audio::HrtfSet::Response::azimuth field float default 0.0F
+haylen::audio::HrtfSet::Response::elevation field float
+haylen::audio::HrtfSet::Response::elevation field float default 0.0F
+haylen::audio::HrtfSet::Response::left field std::vector<float>
+haylen::audio::HrtfSet::Response::right field std::vector<float>
+haylen::audio::HrtfSet::decode(std::span<const std::byte>, std::string_view) -> HrtfSet static
+haylen::audio::HrtfSet::generate(std::uint32_t) -> HrtfSet static
+haylen::audio::HrtfSet::getFile() -> std::span<const std::byte> const
+haylen::audio::HrtfSet::getLength() -> std::size_t const
+haylen::audio::HrtfSet::getResponseCount() -> std::size_t const
+haylen::audio::HrtfSet::getSampleRate() -> std::uint32_t const
+haylen::audio::HrtfSet::interpolate(float, float, std::span<float>, std::span<float>) -> Delays const
+haylen::audio::HrtfSet::kHeadRadius field const float
+haylen::audio::HrtfSet::kHeadRadius field const float default 0.0875F
+haylen::audio::HrtfSet::kMaxLength field const std::size_t
+haylen::audio::HrtfSet::kMaxLength field const std::size_t default 2048
+haylen::audio::HrtfSet::kMaxResponses field const std::size_t
+haylen::audio::HrtfSet::kMaxResponses field const std::size_t default 16384
+haylen::audio::HrtfSet::kMaxSampleRate field const std::uint32_t
+haylen::audio::HrtfSet::kMaxSampleRate field const std::uint32_t default 384000
+haylen::audio::HrtfSet::kMinSampleRate field const std::uint32_t
+haylen::audio::HrtfSet::kMinSampleRate field const std::uint32_t default 8000
+haylen::audio::Limiter class
+haylen::audio::Limiter class extends Effect
+haylen::audio::Limiter::Limiter(const Settings &) -> void
+haylen::audio::Limiter::Settings class
+haylen::audio::Limiter::Settings::release field float
+haylen::audio::Limiter::Settings::release field float default 0.1F
+haylen::audio::Limiter::Settings::threshold field float
+haylen::audio::Limiter::Settings::threshold field float default - 1.0F
+haylen::audio::Limiter::describe(core::TypeBuilder<Limiter> &) -> void static
+haylen::audio::Limiter::getReduction() -> float const
+haylen::audio::Limiter::getRelease() -> float const
+haylen::audio::Limiter::getTail() -> float const
+haylen::audio::Limiter::getThreshold() -> float const
+haylen::audio::Limiter::setRelease(float) -> void
+haylen::audio::Limiter::setThreshold(float) -> void
+haylen::audio::Listener class
+haylen::audio::Listener::forward field math::Vec3
+haylen::audio::Listener::forward field math::Vec3 default math :: Vec3 :: forward ( )
+haylen::audio::Listener::position field math::Vec3
+haylen::audio::Listener::position field math::Vec3 default { }
+haylen::audio::Listener::up field math::Vec3
+haylen::audio::Listener::up field math::Vec3 default math :: Vec3 :: up ( )
+haylen::audio::Listener::velocity field math::Vec3
+haylen::audio::Listener::velocity field math::Vec3 default { }
+haylen::audio::LiveStream class
+haylen::audio::LiveStream class extends SoundStreamProvider
+haylen::audio::LiveStream::find(SoundStreamClient) -> std::shared_ptr<platform::AudioStream> static
+haylen::audio::LiveStream::getFormat() -> SoundStreamClient::Format
+haylen::audio::LiveStream::lend(std::shared_ptr<platform::AudioStream>) -> SoundStreamClient static
+haylen::audio::LiveStream::read(varn_dataview *) -> std::uint64_t
+haylen::audio::LiveStream::release() -> void
+haylen::audio::LiveStream::seek(std::uint64_t) -> void
+haylen::audio::MiniaudioPlugin class
+haylen::audio::MiniaudioPlugin class extends core::Plugin
+haylen::audio::MiniaudioPlugin::define(core::PluginDefinition &) -> void
+haylen::audio::MiniaudioPlugin::start(core::Engine &) -> void
+haylen::audio::Mixer class
+haylen::audio::Mixer::AudioBuffering class
+haylen::audio::Mixer::AudioBuffering::buffering field bool
+haylen::audio::Mixer::AudioBuffering::buffering field bool default false
+haylen::audio::Mixer::AudioBuffering::describe(core::TypeBuilder<AudioBuffering> &) -> void static
+haylen::audio::Mixer::AudioBuffering::voice field VoiceId
+haylen::audio::Mixer::AudioBuffering::voice field VoiceId default 0
+haylen::audio::Mixer::AudioInterrupted class
+haylen::audio::Mixer::AudioInterrupted::describe(core::TypeBuilder<AudioInterrupted> &) -> void static
+haylen::audio::Mixer::AudioPlaybackFailed class
+haylen::audio::Mixer::AudioPlaybackFailed::describe(core::TypeBuilder<AudioPlaybackFailed> &) -> void static
+haylen::audio::Mixer::AudioPlaybackFailed::message field std::string
+haylen::audio::Mixer::AudioPlaybackFailed::voice field VoiceId
+haylen::audio::Mixer::AudioPlaybackFailed::voice field VoiceId default 0
+haylen::audio::Mixer::AudioResumed class
+haylen::audio::Mixer::AudioResumed::describe(core::TypeBuilder<AudioResumed> &) -> void static
+haylen::audio::Mixer::AudioRouteChanged class
+haylen::audio::Mixer::AudioRouteChanged::describe(core::TypeBuilder<AudioRouteChanged> &) -> void static
+haylen::audio::Mixer::AudioUnlocked class
+haylen::audio::Mixer::AudioUnlocked::describe(core::TypeBuilder<AudioUnlocked> &) -> void static
+haylen::audio::Mixer::BusId class
+haylen::audio::Mixer::BusId::value field std::uint32_t
+haylen::audio::Mixer::BusId::value field std::uint32_t default 0
+haylen::audio::Mixer::BusOptions class
+haylen::audio::Mixer::BusOptions::owner field core::Lifetime
+haylen::audio::Mixer::BusOptions::owner field core::Lifetime default { }
+haylen::audio::Mixer::BusOptions::parent field std::optional<BusId>
+haylen::audio::Mixer::BusOptions::parent field std::optional<BusId> default { }
+haylen::audio::Mixer::BusSession alias MixerClient::BusSession
+haylen::audio::Mixer::BusStats class
+haylen::audio::Mixer::BusStats::bus field BusId
+haylen::audio::Mixer::BusStats::name field std::string
+haylen::audio::Mixer::BusStats::paused field std::size_t
+haylen::audio::Mixer::BusStats::paused field std::size_t default 0
+haylen::audio::Mixer::BusStats::playing field std::size_t
+haylen::audio::Mixer::BusStats::playing field std::size_t default 0
+haylen::audio::Mixer::BusStats::processing field bool
+haylen::audio::Mixer::BusStats::processing field bool default true
+haylen::audio::Mixer::BusStats::voices field std::size_t
+haylen::audio::Mixer::BusStats::voices field std::size_t default 0
+haylen::audio::Mixer::DeviceEvent enum
+haylen::audio::Mixer::DeviceEvent::InterruptionBegan value
+haylen::audio::Mixer::DeviceEvent::InterruptionEnded value
+haylen::audio::Mixer::DeviceEvent::RouteChanged value
+haylen::audio::Mixer::Headphones alias platform::AudioRouteClient::Headphones
+haylen::audio::Mixer::Limit class
+haylen::audio::Mixer::Limit::Steal alias MixerClient::Steal
+haylen::audio::Mixer::Limit::cooldown field float
+haylen::audio::Mixer::Limit::cooldown field float default 0.0F
+haylen::audio::Mixer::Limit::steal field Steal
+haylen::audio::Mixer::Limit::steal field Steal default Steal :: Oldest
+haylen::audio::Mixer::Limit::voices field std::size_t
+haylen::audio::Mixer::Limit::voices field std::size_t default 0
+haylen::audio::Mixer::Mixer(const Mixer &) -> void
+haylen::audio::Mixer::Mixer(const Setup &, core::JobSystem &) -> void
+haylen::audio::Mixer::MusicOptions class
+haylen::audio::Mixer::MusicOptions::bus field BusId
+haylen::audio::Mixer::MusicOptions::bus field BusId default kMusic
+haylen::audio::Mixer::MusicOptions::fade field float
+haylen::audio::Mixer::MusicOptions::fade field float default 1.0F
+haylen::audio::Mixer::MusicOptions::loop field bool
+haylen::audio::Mixer::MusicOptions::loop field bool default true
+haylen::audio::Mixer::MusicOptions::loopEnd field std::optional<float>
+haylen::audio::Mixer::MusicOptions::loopEnd field std::optional<float> default { }
+haylen::audio::Mixer::MusicOptions::loopStart field float
+haylen::audio::Mixer::MusicOptions::loopStart field float default 0.0F
+haylen::audio::Mixer::MusicOptions::startAt field float
+haylen::audio::Mixer::MusicOptions::startAt field float default 0.0F
+haylen::audio::Mixer::MusicOptions::volume field float
+haylen::audio::Mixer::MusicOptions::volume field float default 1.0F
+haylen::audio::Mixer::Occlusion class
+haylen::audio::Mixer::Occlusion::direct field float
+haylen::audio::Mixer::Occlusion::direct field float default 0.0F
+haylen::audio::Mixer::Occlusion::reverb field float
+haylen::audio::Mixer::Occlusion::reverb field float default 0.0F
+haylen::audio::Mixer::OutputState alias MixerClient::OutputState
+haylen::audio::Mixer::PanningModel alias MixerClient::PanningModel
+haylen::audio::Mixer::PauseReason enum
+haylen::audio::Mixer::PauseReason::App value
+haylen::audio::Mixer::PauseReason::Interruption value
+haylen::audio::Mixer::PlayOptions class
+haylen::audio::Mixer::PlayOptions::bus field BusId
+haylen::audio::Mixer::PlayOptions::bus field BusId default kSfx
+haylen::audio::Mixer::PlayOptions::effects field std::vector<std::shared_ptr<Effect>>
+haylen::audio::Mixer::PlayOptions::effects field std::vector<std::shared_ptr<Effect>> default { }
+haylen::audio::Mixer::PlayOptions::emitter field std::optional<Emitter>
+haylen::audio::Mixer::PlayOptions::emitter field std::optional<Emitter> default { }
+haylen::audio::Mixer::PlayOptions::fadeIn field float
+haylen::audio::Mixer::PlayOptions::fadeIn field float default 0.0F
+haylen::audio::Mixer::PlayOptions::loop field bool
+haylen::audio::Mixer::PlayOptions::loop field bool default false
+haylen::audio::Mixer::PlayOptions::loopEnd field std::optional<float>
+haylen::audio::Mixer::PlayOptions::loopEnd field std::optional<float> default { }
+haylen::audio::Mixer::PlayOptions::loopStart field float
+haylen::audio::Mixer::PlayOptions::loopStart field float default 0.0F
+haylen::audio::Mixer::PlayOptions::lowFrequencySend field float
+haylen::audio::Mixer::PlayOptions::lowFrequencySend field float default 0.0F
+haylen::audio::Mixer::PlayOptions::pan field float
+haylen::audio::Mixer::PlayOptions::pan field float default 0.0F
+haylen::audio::Mixer::PlayOptions::panningModel field PanningModel
+haylen::audio::Mixer::PlayOptions::panningModel field PanningModel default PanningModel :: Inherit
+haylen::audio::Mixer::PlayOptions::pitch field float
+haylen::audio::Mixer::PlayOptions::pitch field float default 1.0F
+haylen::audio::Mixer::PlayOptions::pitchVariation field float
+haylen::audio::Mixer::PlayOptions::pitchVariation field float default 0.0F
+haylen::audio::Mixer::PlayOptions::priority field std::uint8_t
+haylen::audio::Mixer::PlayOptions::priority field std::uint8_t default kDefaultPriority
+haylen::audio::Mixer::PlayOptions::processMode field core::ProcessMode
+haylen::audio::Mixer::PlayOptions::processMode field core::ProcessMode default core :: ProcessMode :: Inherit
+haylen::audio::Mixer::PlayOptions::startAt field float
+haylen::audio::Mixer::PlayOptions::startAt field float default 0.0F
+haylen::audio::Mixer::PlayOptions::volume field float
+haylen::audio::Mixer::PlayOptions::volume field float default 1.0F
+haylen::audio::Mixer::Setup class
+haylen::audio::Mixer::Setup::device field bool
+haylen::audio::Mixer::Setup::device field bool default true
+haylen::audio::Mixer::Setup::keepsTime field bool
+haylen::audio::Mixer::Setup::keepsTime field bool default false
+haylen::audio::Mixer::Setup::latency field OutputSettings::Latency
+haylen::audio::Mixer::Setup::latency field OutputSettings::Latency default OutputSettings :: Latency :: Balanced
+haylen::audio::Mixer::Setup::layout field std::optional<ChannelLayout::Kind>
+haylen::audio::Mixer::Setup::layout field std::optional<ChannelLayout::Kind> default ChannelLayout :: Kind :: Stereo
+haylen::audio::Mixer::Setup::maxBinauralVoices field std::size_t
+haylen::audio::Mixer::Setup::maxBinauralVoices field std::size_t default 16
+haylen::audio::Mixer::Setup::maxVoices field std::size_t
+haylen::audio::Mixer::Setup::maxVoices field std::size_t default 128
+haylen::audio::Mixer::Setup::output field audio::OutputClient
+haylen::audio::Mixer::Setup::output field audio::OutputClient default { }
+haylen::audio::Mixer::Setup::route field platform::AudioRouteClient
+haylen::audio::Mixer::Setup::route field platform::AudioRouteClient default { }
+haylen::audio::Mixer::Setup::sampleRate field std::uint32_t
+haylen::audio::Mixer::Setup::sampleRate field std::uint32_t default 48000
+haylen::audio::Mixer::Setup::voice field bool
+haylen::audio::Mixer::Setup::voice field bool default false
+haylen::audio::Mixer::VoiceId alias std::uint64_t
+haylen::audio::Mixer::Zone class
+haylen::audio::Mixer::Zone::Shape alias MixerClient::ZoneShape
+haylen::audio::Mixer::Zone::blend field float
+haylen::audio::Mixer::Zone::blend field float default 0.0F
+haylen::audio::Mixer::Zone::bus field std::optional<BusId>
+haylen::audio::Mixer::Zone::bus field std::optional<BusId> default { }
+haylen::audio::Mixer::Zone::center field math::Vec3
+haylen::audio::Mixer::Zone::center field math::Vec3 default { }
+haylen::audio::Mixer::Zone::getDepth(math::Vec3) -> float const
+haylen::audio::Mixer::Zone::halfExtents field math::Vec3
+haylen::audio::Mixer::Zone::halfExtents field math::Vec3 default { 1.0F , 1.0F , 1.0F }
+haylen::audio::Mixer::Zone::priority field std::int32_t
+haylen::audio::Mixer::Zone::priority field std::int32_t default 0
+haylen::audio::Mixer::Zone::radius field float
+haylen::audio::Mixer::Zone::radius field float default 1.0F
+haylen::audio::Mixer::Zone::reverbBus field std::optional<BusId>
+haylen::audio::Mixer::Zone::reverbBus field std::optional<BusId> default { }
+haylen::audio::Mixer::Zone::rotation field math::Quat
+haylen::audio::Mixer::Zone::rotation field math::Quat default math :: Quat :: identity ( )
+haylen::audio::Mixer::Zone::send field float
+haylen::audio::Mixer::Zone::send field float default 1.0F
+haylen::audio::Mixer::Zone::shape field Shape
+haylen::audio::Mixer::Zone::shape field Shape default Shape :: Box
+haylen::audio::Mixer::Zone::space field Emitter::Space
+haylen::audio::Mixer::Zone::space field Emitter::Space default Emitter :: Space :: World
+haylen::audio::Mixer::ZoneId alias std::uint64_t
+haylen::audio::Mixer::addBus(const std::string &) -> BusId
+haylen::audio::Mixer::addBus(const std::string &, const BusOptions &) -> BusId
+haylen::audio::Mixer::addBusEffect(BusId, std::shared_ptr<Effect>) -> void
+haylen::audio::Mixer::addEffect(VoiceId, std::shared_ptr<Effect>) -> void
+haylen::audio::Mixer::addZone(const Zone &) -> ZoneId
+haylen::audio::Mixer::beginInterruption() -> void
+haylen::audio::Mixer::bufferingChanged field core::Signal<AudioBuffering>
+haylen::audio::Mixer::busAdded field core::Signal<BusId>
+haylen::audio::Mixer::deviceEventReceived field core::Signal<DeviceEvent>
+haylen::audio::Mixer::endInterruption() -> void
+haylen::audio::Mixer::findBus(std::string_view) -> std::optional<BusId> const
+haylen::audio::Mixer::getBusEffects(BusId) -> std::vector<std::shared_ptr<Effect>> const
+haylen::audio::Mixer::getBusName(BusId) -> const std::string & const
+haylen::audio::Mixer::getBusPanningModel(BusId) -> PanningModel const
+haylen::audio::Mixer::getBusProcessMode(BusId) -> core::ProcessMode const
+haylen::audio::Mixer::getBusSession(BusId) -> BusSession const
+haylen::audio::Mixer::getBusVolume(BusId) -> float const
+haylen::audio::Mixer::getBuses() -> std::vector<BusId> const
+haylen::audio::Mixer::getChannels() -> std::uint32_t const
+haylen::audio::Mixer::getEffects(VoiceId) -> std::vector<std::shared_ptr<Effect>> const
+haylen::audio::Mixer::getEmitter(VoiceId) -> std::optional<Emitter> const
+haylen::audio::Mixer::getHeadphones() -> Headphones const
+haylen::audio::Mixer::getHrtfSet() -> const std::shared_ptr<const HrtfSet> & const
+haylen::audio::Mixer::getLayout() -> const ChannelLayout & const
+haylen::audio::Mixer::getLimit(const Sound &) -> std::optional<Limit> const
+haylen::audio::Mixer::getListener() -> const Listener & const
+haylen::audio::Mixer::getLowFrequencySend(VoiceId) -> float const
+haylen::audio::Mixer::getMusic() -> Sound const
+haylen::audio::Mixer::getOcclusion(VoiceId) -> Occlusion const
+haylen::audio::Mixer::getOutputLatency() -> float const
+haylen::audio::Mixer::getOutputState() -> OutputState const
+haylen::audio::Mixer::getPan(VoiceId) -> float const
+haylen::audio::Mixer::getPanningModel(VoiceId) -> PanningModel const
+haylen::audio::Mixer::getPitch(VoiceId) -> float const
+haylen::audio::Mixer::getProcessMode(VoiceId) -> core::ProcessMode const
+haylen::audio::Mixer::getSampleRate() -> std::uint32_t const
+haylen::audio::Mixer::getSend(VoiceId, BusId) -> float const
+haylen::audio::Mixer::getSpatialMix(VoiceId) -> std::optional<Spatializer::Mix> const
+haylen::audio::Mixer::getSpatialization(Emitter::Space) -> const Spatialization & const
+haylen::audio::Mixer::getSpatializer() -> const std::shared_ptr<Spatializer> & const
+haylen::audio::Mixer::getTime(VoiceId) -> double const
+haylen::audio::Mixer::getVoiceBus(VoiceId) -> std::optional<BusId> const
+haylen::audio::Mixer::getVoiceCount() -> std::size_t const
+haylen::audio::Mixer::getVolume(VoiceId) -> float const
+haylen::audio::Mixer::getYield() -> Session::Yield const
+haylen::audio::Mixer::getZone(ZoneId) -> std::optional<Zone> const
+haylen::audio::Mixer::hasBus(BusId) -> bool const
+haylen::audio::Mixer::hasDevice() -> bool const
+haylen::audio::Mixer::isActive(VoiceId) -> bool const
+haylen::audio::Mixer::isBusMuted(BusId) -> bool const
+haylen::audio::Mixer::isHoldingPlays() -> bool const
+haylen::audio::Mixer::isHoldingSession() -> bool const
+haylen::audio::Mixer::isInterrupted() -> bool const
+haylen::audio::Mixer::isOutputAvailable() -> bool const
+haylen::audio::Mixer::isOutputMuted() -> bool const
+haylen::audio::Mixer::isOutputOpening() -> bool const
+haylen::audio::Mixer::isPaused(VoiceId) -> bool const
+haylen::audio::Mixer::isPlaying() -> bool const
+haylen::audio::Mixer::isProcessPaused() -> bool const
+haylen::audio::Mixer::isVoiceOutput() -> bool const
+haylen::audio::Mixer::kAmbience field const BusId
+haylen::audio::Mixer::kDeclickSeconds field const float
+haylen::audio::Mixer::kDeclickSeconds field const float default 0.005F
+haylen::audio::Mixer::kDefaultPriority field const std::uint8_t
+haylen::audio::Mixer::kDefaultPriority field const std::uint8_t default 128
+haylen::audio::Mixer::kDuckSeconds field const float
+haylen::audio::Mixer::kDuckSeconds field const float default 0.25F
+haylen::audio::Mixer::kDuckVolume field const float
+haylen::audio::Mixer::kDuckVolume field const float default 0.25F
+haylen::audio::Mixer::kMaster field const BusId
+haylen::audio::Mixer::kMaxFadeSeconds field const float
+haylen::audio::Mixer::kMaxFadeSeconds field const float default 86400.0F
+haylen::audio::Mixer::kMaxTaps field const std::size_t
+haylen::audio::Mixer::kMaxTaps field const std::size_t default 8
+haylen::audio::Mixer::kMusic field const BusId
+haylen::audio::Mixer::kSfx field const BusId
+haylen::audio::Mixer::kUi field const BusId
+haylen::audio::Mixer::openTap(std::size_t) -> std::shared_ptr<Tap>
+haylen::audio::Mixer::operator=(const Mixer &) -> Mixer &
+haylen::audio::Mixer::outputStateName(OutputState) -> std::string_view static
+haylen::audio::Mixer::pauseAll(PauseReason) -> void
+haylen::audio::Mixer::pauseAll(PauseReason) -> void default 1 PauseReason :: App
+haylen::audio::Mixer::play(const Sound &, const PlayOptions &) -> VoiceId
+haylen::audio::Mixer::play(const Sound &, const PlayOptions &) -> VoiceId default 2 kDefaultPlayOptions
+haylen::audio::Mixer::play(const std::shared_ptr<platform::AudioStream> &, const PlayOptions &) -> VoiceId
+haylen::audio::Mixer::play(const std::shared_ptr<platform::AudioStream> &, const PlayOptions &) -> VoiceId default 2 kDefaultPlayOptions
+haylen::audio::Mixer::playMusic(const Sound &, const MusicOptions &) -> VoiceId
+haylen::audio::Mixer::playMusic(const Sound &, const MusicOptions &) -> VoiceId default 2 kDefaultMusicOptions
+haylen::audio::Mixer::playbackFailed field core::Signal<const AudioPlaybackFailed &>
+haylen::audio::Mixer::readBusStats(std::vector<BusStats> &) -> void const
+haylen::audio::Mixer::readEmitters(std::vector<Emitter> &) -> void const
+haylen::audio::Mixer::removeBus(BusId) -> void
+haylen::audio::Mixer::removeBusEffect(BusId, const Effect &) -> void
+haylen::audio::Mixer::removeEffect(VoiceId, const Effect &) -> void
+haylen::audio::Mixer::removeZone(ZoneId) -> void
+haylen::audio::Mixer::render(std::span<float>) -> void
+haylen::audio::Mixer::reportDeviceEvent(DeviceEvent) -> void
+haylen::audio::Mixer::requireEmitter(const Emitter &) -> void static
+haylen::audio::Mixer::requireFalloff(const Emitter::Falloff &) -> void static
+haylen::audio::Mixer::requirePlayOptions(const PlayOptions &) -> void static
+haylen::audio::Mixer::restartOutput() -> void
+haylen::audio::Mixer::resumeAll(PauseReason) -> void
+haylen::audio::Mixer::resumeAll(PauseReason) -> void default 1 PauseReason :: App
+haylen::audio::Mixer::resumeOutput() -> void
+haylen::audio::Mixer::seedVariation(std::uint64_t) -> void
+haylen::audio::Mixer::setBusMuted(BusId, bool) -> void
+haylen::audio::Mixer::setBusPanningModel(BusId, PanningModel) -> void
+haylen::audio::Mixer::setBusProcessMode(BusId, core::ProcessMode) -> void
+haylen::audio::Mixer::setBusSession(BusId, BusSession) -> void
+haylen::audio::Mixer::setBusVolume(BusId, float, float) -> void
+haylen::audio::Mixer::setBusVolume(BusId, float, float) -> void default 3 0.0F
+haylen::audio::Mixer::setEmitter(VoiceId, const Emitter &) -> void
+haylen::audio::Mixer::setHeadphones(Headphones) -> void
+haylen::audio::Mixer::setHoldingPlays(bool) -> void
+haylen::audio::Mixer::setHrtfSet(std::shared_ptr<const HrtfSet>) -> void
+haylen::audio::Mixer::setLimit(const Sound &, const Limit &) -> void
+haylen::audio::Mixer::setListener(const Listener &) -> void
+haylen::audio::Mixer::setLowFrequencySend(VoiceId, float) -> void
+haylen::audio::Mixer::setOcclusion(VoiceId, const Occlusion &) -> void
+haylen::audio::Mixer::setOutputMuted(bool) -> void
+haylen::audio::Mixer::setPan(VoiceId, float) -> void
+haylen::audio::Mixer::setPanningModel(VoiceId, PanningModel) -> void
+haylen::audio::Mixer::setPaused(VoiceId, bool) -> void
+haylen::audio::Mixer::setPitch(VoiceId, float) -> void
+haylen::audio::Mixer::setPosition(VoiceId, math::Vec2) -> void
+haylen::audio::Mixer::setPosition(VoiceId, math::Vec3) -> void
+haylen::audio::Mixer::setProcessPaused(bool) -> void
+haylen::audio::Mixer::setSend(VoiceId, BusId, float) -> void
+haylen::audio::Mixer::setSpatialization(Emitter::Space, const Spatialization &) -> void
+haylen::audio::Mixer::setSpatializer(std::shared_ptr<Spatializer>) -> void
+haylen::audio::Mixer::setTime(VoiceId, float) -> void
+haylen::audio::Mixer::setVoiceBus(VoiceId, BusId) -> void
+haylen::audio::Mixer::setVoiceOutput(bool) -> void
+haylen::audio::Mixer::setVolume(VoiceId, float) -> void
+haylen::audio::Mixer::setYield(Session::Yield) -> void
+haylen::audio::Mixer::setZone(ZoneId, const Zone &) -> void
+haylen::audio::Mixer::shiftOrigin(const math::DVec3 &) -> void
+haylen::audio::Mixer::stop(VoiceId, float) -> void
+haylen::audio::Mixer::stop(VoiceId, float) -> void default 2 0.0F
+haylen::audio::Mixer::stopAll(float) -> void
+haylen::audio::Mixer::stopAll(float) -> void default 1 0.0F
+haylen::audio::Mixer::stopMusic(float) -> void
+haylen::audio::Mixer::stopMusic(float) -> void default 1 1.0F
+haylen::audio::Mixer::suspendOutput() -> void
+haylen::audio::Mixer::update(float) -> void
+haylen::audio::MixerValues class
+haylen::audio::MixerValues::findBus(const MixerClient &, std::string_view) -> std::optional<HaylenHandle> static
+haylen::audio::MixerValues::fromBus(Mixer::BusId) -> HaylenHandle static
+haylen::audio::MixerValues::fromEmitter(const Emitter &) -> SpatializerClient::Emitter static
+haylen::audio::MixerValues::fromLimit(const Mixer::Limit &) -> MixerClient::Limit static
+haylen::audio::MixerValues::fromListener(const Listener &) -> SpatializerClient::Listener static
+haylen::audio::MixerValues::fromMix(const Spatializer::Mix &) -> SpatializerClient::SpatialMix static
+haylen::audio::MixerValues::fromSpatialization(const Spatialization &) -> SpatializerClient::Spatialization static
+haylen::audio::MixerValues::fromZone(const Mixer::Zone &) -> MixerClient::Zone static
+haylen::audio::MixerValues::makeMusicOptions(HaylenHandle) -> MixerClient::MusicOptions static
+haylen::audio::MixerValues::makePlayOptions(HaylenHandle) -> MixerClient::PlayOptions static
+haylen::audio::MixerValues::toBus(HaylenHandle) -> Mixer::BusId static
+haylen::audio::MixerValues::toEmitter(const SpatializerClient::Emitter &) -> Emitter static
+haylen::audio::MixerValues::toLimit(const MixerClient::Limit &) -> Mixer::Limit static
+haylen::audio::MixerValues::toListener(const SpatializerClient::Listener &) -> Listener static
+haylen::audio::MixerValues::toMix(const SpatializerClient::SpatialMix &) -> Spatializer::Mix static
+haylen::audio::MixerValues::toSpatialization(const SpatializerClient::Spatialization &) -> Spatialization static
+haylen::audio::MixerValues::toZone(const MixerClient::Zone &) -> Mixer::Zone static
+haylen::audio::OpusPlugin class
+haylen::audio::OpusPlugin class extends core::Plugin
+haylen::audio::OpusPlugin::define(core::PluginDefinition &) -> void
+haylen::audio::OpusPlugin::start(core::Engine &) -> void
+haylen::audio::OutputSettings class
+haylen::audio::OutputSettings::Latency enum
+haylen::audio::OutputSettings::Latency::Balanced value
+haylen::audio::OutputSettings::Latency::Low value
+haylen::audio::OutputSettings::Latency::PowerSaving value
+haylen::audio::OutputSettings::channels field std::optional<ChannelLayout::Kind>
+haylen::audio::OutputSettings::channels field std::optional<ChannelLayout::Kind> default { }
+haylen::audio::OutputSettings::latency field Latency
+haylen::audio::OutputSettings::latency field Latency default Latency :: Balanced
+haylen::audio::OutputSettings::limiter field bool
+haylen::audio::OutputSettings::limiter field bool default true
+haylen::audio::PanSpatializer class
+haylen::audio::PanSpatializer class extends Spatializer
+haylen::audio::PanSpatializer::spatialize(const Listener &, const Emitter &, math::Vec3, const Spatialization &) -> Mix
+haylen::audio::PitchShift class
+haylen::audio::PitchShift class extends Effect
+haylen::audio::PitchShift::PitchShift(const Settings &) -> void
+haylen::audio::PitchShift::Settings class
+haylen::audio::PitchShift::Settings::dry field float
+haylen::audio::PitchShift::Settings::dry field float default 0.0F
+haylen::audio::PitchShift::Settings::semitones field float
+haylen::audio::PitchShift::Settings::semitones field float default 0.0F
+haylen::audio::PitchShift::Settings::wet field float
+haylen::audio::PitchShift::Settings::wet field float default 1.0F
+haylen::audio::PitchShift::Settings::window field float
+haylen::audio::PitchShift::Settings::window field float default 0.05F
+haylen::audio::PitchShift::describe(core::TypeBuilder<PitchShift> &) -> void static
+haylen::audio::PitchShift::getDry() -> float const
+haylen::audio::PitchShift::getSemitones() -> float const
+haylen::audio::PitchShift::getTail() -> float const
+haylen::audio::PitchShift::getWet() -> float const
+haylen::audio::PitchShift::getWindow() -> float const
+haylen::audio::PitchShift::setDry(float) -> void
+haylen::audio::PitchShift::setSemitones(float) -> void
+haylen::audio::PitchShift::setWet(float) -> void
+haylen::audio::PitchShift::setWindow(float) -> void
+haylen::audio::Reverb class
+haylen::audio::Reverb class extends Effect
+haylen::audio::Reverb::Reverb(const Settings &) -> void
+haylen::audio::Reverb::Settings class
+haylen::audio::Reverb::Settings::damping field float
+haylen::audio::Reverb::Settings::damping field float default 0.5F
+haylen::audio::Reverb::Settings::dry field float
+haylen::audio::Reverb::Settings::dry field float default 1.0F
+haylen::audio::Reverb::Settings::size field float
+haylen::audio::Reverb::Settings::size field float default 0.5F
+haylen::audio::Reverb::Settings::wet field float
+haylen::audio::Reverb::Settings::wet field float default 0.33F
+haylen::audio::Reverb::Settings::width field float
+haylen::audio::Reverb::Settings::width field float default 1.0F
+haylen::audio::Reverb::describe(core::TypeBuilder<Reverb> &) -> void static
+haylen::audio::Reverb::getDamping() -> float const
+haylen::audio::Reverb::getDry() -> float const
+haylen::audio::Reverb::getSize() -> float const
+haylen::audio::Reverb::getTail() -> float const
+haylen::audio::Reverb::getWet() -> float const
+haylen::audio::Reverb::getWidth() -> float const
+haylen::audio::Reverb::setDamping(float) -> void
+haylen::audio::Reverb::setDry(float) -> void
+haylen::audio::Reverb::setSize(float) -> void
+haylen::audio::Reverb::setWet(float) -> void
+haylen::audio::Reverb::setWidth(float) -> void
+haylen::audio::Session class
+haylen::audio::Session::Category alias platform::AudioSessionClient::Category
+haylen::audio::Session::Request alias SessionClient::Request
+haylen::audio::Session::State alias platform::AudioSessionClient::State
+haylen::audio::Session::Yield alias SessionClient::Yield
+haylen::audio::Session::combine(std::span<const Request>) -> State static
+haylen::audio::Session::combineYield(std::span<const Request>) -> Yield static
+haylen::audio::Session::isSame(const State &, const State &) -> bool static
+haylen::audio::Session::mixes(const Request &) -> bool static
+haylen::audio::Session::require(const Request &) -> void static
+haylen::audio::Sound class
+haylen::audio::Sound::Sound() -> void
+haylen::audio::Sound::Sound(std::shared_ptr<const SoundData>) -> void
+haylen::audio::Sound::decode(const Decoders &, std::shared_ptr<io::PackageReader>, std::string_view) -> Sound static
+haylen::audio::Sound::decode(const Decoders &, std::shared_ptr<io::PackageReader>, std::string_view) -> Sound static default 3 { }
+haylen::audio::Sound::fromSamples(std::span<const float>, std::uint32_t, std::uint32_t) -> Sound static
+haylen::audio::Sound::fromSamples(std::span<const std::int16_t>, std::uint32_t, std::uint32_t) -> Sound static
+haylen::audio::Sound::fromStreams(std::function<std::unique_ptr<Decoder::Stream> ()>) -> Sound static
+haylen::audio::Sound::getChannels() -> std::uint32_t const
+haylen::audio::Sound::getData() -> const std::shared_ptr<const SoundData> & const
+haylen::audio::Sound::getDuration() -> float const
+haylen::audio::Sound::getFrameCount() -> std::uint64_t const
+haylen::audio::Sound::getSampleRate() -> std::uint32_t const
+haylen::audio::Sound::isSeekable() -> bool const
+haylen::audio::Sound::isStreamed() -> bool const
+haylen::audio::Sound::isValid() -> bool const
+haylen::audio::Sound::kMaxSamples field const std::size_t
+haylen::audio::Sound::kMaxSamples field const std::size_t default std :: size_t { 1 } << 27
+haylen::audio::Sound::live(const Decoders &, std::shared_ptr<io::PackageReader>, std::function<std::shared_ptr<io::PackageReader> ()>, std::string) -> Sound static
+haylen::audio::Sound::live(const Decoders &, std::shared_ptr<io::PackageReader>, std::function<std::shared_ptr<io::PackageReader> ()>, std::string) -> Sound static default 4 { }
+haylen::audio::Sound::open() -> std::unique_ptr<Decoder::Stream> const
+haylen::audio::Sound::operator==(const Sound &) -> bool const
+haylen::audio::Sound::stream(const Decoders &, std::shared_ptr<io::PackageReader>, std::string) -> Sound static
+haylen::audio::Sound::stream(const Decoders &, std::shared_ptr<io::PackageReader>, std::string) -> Sound static default 3 { }
+haylen::audio::SoundGraph class
+haylen::audio::SoundGraph::ChannelInterpretation enum
+haylen::audio::SoundGraph::ChannelInterpretation::Discrete value
+haylen::audio::SoundGraph::ChannelInterpretation::Speakers value
+haylen::audio::SoundGraph::Connection class
+haylen::audio::SoundGraph::Connection::from field Port
+haylen::audio::SoundGraph::Connection::from field Port default { }
+haylen::audio::SoundGraph::Connection::to field Port
+haylen::audio::SoundGraph::Connection::to field Port default { }
+haylen::audio::SoundGraph::Input class
+haylen::audio::SoundGraph::Input::source field std::size_t
+haylen::audio::SoundGraph::Input::source field std::size_t default 0
+haylen::audio::SoundGraph::Input::to field Port
+haylen::audio::SoundGraph::Input::to field Port default { }
+haylen::audio::SoundGraph::Interpolation enum
+haylen::audio::SoundGraph::Interpolation::Custom value
+haylen::audio::SoundGraph::Interpolation::Linear value
+haylen::audio::SoundGraph::Kind enum
+haylen::audio::SoundGraph::Kind::Allpass value
+haylen::audio::SoundGraph::Kind::AudioMixer value
+haylen::audio::SoundGraph::Kind::Bandpass value
+haylen::audio::SoundGraph::Kind::ChannelMerger value
+haylen::audio::SoundGraph::Kind::ChannelMixer value
+haylen::audio::SoundGraph::Kind::ChannelSplitter value
+haylen::audio::SoundGraph::Kind::Delay value
+haylen::audio::SoundGraph::Kind::Gain value
+haylen::audio::SoundGraph::Kind::HighShelf value
+haylen::audio::SoundGraph::Kind::Highpass value
+haylen::audio::SoundGraph::Kind::LowShelf value
+haylen::audio::SoundGraph::Kind::Lowpass value
+haylen::audio::SoundGraph::Kind::Notch value
+haylen::audio::SoundGraph::Kind::Oscillator value
+haylen::audio::SoundGraph::Kind::Peak value
+haylen::audio::SoundGraph::Kind::Waveshaper value
+haylen::audio::SoundGraph::Node class
+haylen::audio::SoundGraph::Node::amount field float
+haylen::audio::SoundGraph::Node::amount field float default 0.0F
+haylen::audio::SoundGraph::Node::bypass field bool
+haylen::audio::SoundGraph::Node::bypass field bool default false
+haylen::audio::SoundGraph::Node::channelInterpretation field ChannelInterpretation
+haylen::audio::SoundGraph::Node::channelInterpretation field ChannelInterpretation default ChannelInterpretation :: Speakers
+haylen::audio::SoundGraph::Node::curve field std::vector<float>
+haylen::audio::SoundGraph::Node::curve field std::vector<float> default { }
+haylen::audio::SoundGraph::Node::delayTime field float
+haylen::audio::SoundGraph::Node::delayTime field float default 0.0F
+haylen::audio::SoundGraph::Node::detune field float
+haylen::audio::SoundGraph::Node::detune field float default 0.0F
+haylen::audio::SoundGraph::Node::duration field float
+haylen::audio::SoundGraph::Node::duration field float default 0.0F
+haylen::audio::SoundGraph::Node::frequency field float
+haylen::audio::SoundGraph::Node::frequency field float default 440.0F
+haylen::audio::SoundGraph::Node::gain field float
+haylen::audio::SoundGraph::Node::gain field float default 1.0F
+haylen::audio::SoundGraph::Node::interpolation field Interpolation
+haylen::audio::SoundGraph::Node::interpolation field Interpolation default Interpolation :: Linear
+haylen::audio::SoundGraph::Node::kind field Kind
+haylen::audio::SoundGraph::Node::kind field Kind default Kind :: Gain
+haylen::audio::SoundGraph::Node::label field std::string
+haylen::audio::SoundGraph::Node::label field std::string default { }
+haylen::audio::SoundGraph::Node::maxDelayTime field float
+haylen::audio::SoundGraph::Node::maxDelayTime field float default 1.0F
+haylen::audio::SoundGraph::Node::outputChannels field std::uint32_t
+haylen::audio::SoundGraph::Node::outputChannels field std::uint32_t default 2
+haylen::audio::SoundGraph::Node::oversample field std::uint32_t
+haylen::audio::SoundGraph::Node::oversample field std::uint32_t default 1
+haylen::audio::SoundGraph::Node::pulseWidth field float
+haylen::audio::SoundGraph::Node::pulseWidth field float default 0.5F
+haylen::audio::SoundGraph::Node::qualityFactor field float
+haylen::audio::SoundGraph::Node::qualityFactor field float default 1.0F
+haylen::audio::SoundGraph::Node::waveform field Waveform
+haylen::audio::SoundGraph::Node::waveform field Waveform default Waveform :: Sine
+haylen::audio::SoundGraph::Output class
+haylen::audio::SoundGraph::Output::emitter field std::size_t
+haylen::audio::SoundGraph::Output::emitter field std::size_t default 0
+haylen::audio::SoundGraph::Output::from field Port
+haylen::audio::SoundGraph::Output::from field Port default { }
+haylen::audio::SoundGraph::Port class
+haylen::audio::SoundGraph::Port::index field std::size_t
+haylen::audio::SoundGraph::Port::index field std::size_t default 0
+haylen::audio::SoundGraph::Port::node field std::size_t
+haylen::audio::SoundGraph::Port::node field std::size_t default 0
+haylen::audio::SoundGraph::Waveform enum
+haylen::audio::SoundGraph::Waveform::Custom value
+haylen::audio::SoundGraph::Waveform::Sawtooth value
+haylen::audio::SoundGraph::Waveform::Sine value
+haylen::audio::SoundGraph::Waveform::Square value
+haylen::audio::SoundGraph::Waveform::Triangle value
+haylen::audio::SoundGraph::connections field std::vector<Connection>
+haylen::audio::SoundGraph::connections field std::vector<Connection> default { }
+haylen::audio::SoundGraph::inputs field std::vector<Input>
+haylen::audio::SoundGraph::inputs field std::vector<Input> default { }
+haylen::audio::SoundGraph::kMaxChannels field const std::uint32_t
+haylen::audio::SoundGraph::kMaxChannels field const std::uint32_t default 8
+haylen::audio::SoundGraph::name field std::string
+haylen::audio::SoundGraph::name field std::string default { }
+haylen::audio::SoundGraph::nodes field std::vector<Node>
+haylen::audio::SoundGraph::nodes field std::vector<Node> default { }
+haylen::audio::SoundGraph::outputs field std::vector<Output>
+haylen::audio::SoundGraph::outputs field std::vector<Output> default { }
+haylen::audio::SoundObject class
+haylen::audio::SoundObject::SoundObject() -> void
+haylen::audio::SoundObject::SoundObject(SoundObject &&) -> void
+haylen::audio::SoundObject::SoundObject(const Sound &) -> void
+haylen::audio::SoundObject::SoundObject(const SoundObject &) -> void
+haylen::audio::SoundObject::find(const SoundClient &) -> Sound static
+haylen::audio::SoundObject::getClient() -> const SoundClient & const
+haylen::audio::SoundObject::operator=(SoundObject &&) -> SoundObject &
+haylen::audio::SoundObject::operator=(const SoundObject &) -> SoundObject &
+haylen::audio::Spatialization class
+haylen::audio::Spatialization::Model alias SpatializerClient::DistanceModel
+haylen::audio::Spatialization::airAbsorption field float
+haylen::audio::Spatialization::airAbsorption field float default 0.0F
+haylen::audio::Spatialization::doppler field float
+haylen::audio::Spatialization::doppler field float default 0.0F
+haylen::audio::Spatialization::getDefault(Emitter::Space) -> Spatialization static
+haylen::audio::Spatialization::getDopplerPitch(math::Vec3, math::Vec3, math::Vec3) -> float const
+haylen::audio::Spatialization::getGain(float) -> float const
+haylen::audio::Spatialization::getHighGain(float) -> float const
+haylen::audio::Spatialization::kMaxDopplerPitch field const float
+haylen::audio::Spatialization::kMaxDopplerPitch field const float default 4.0F
+haylen::audio::Spatialization::kMinDopplerPitch field const float
+haylen::audio::Spatialization::kMinDopplerPitch field const float default 0.25F
+haylen::audio::Spatialization::maxDistance field float
+haylen::audio::Spatialization::maxDistance field float default 1500.0F
+haylen::audio::Spatialization::minDistance field float
+haylen::audio::Spatialization::minDistance field float default 100.0F
+haylen::audio::Spatialization::model field Model
+haylen::audio::Spatialization::model field Model default Model :: Linear
+haylen::audio::Spatialization::panDistance field float
+haylen::audio::Spatialization::panDistance field float default 1500.0F
+haylen::audio::Spatialization::rolloff field float
+haylen::audio::Spatialization::rolloff field float default 1.0F
+haylen::audio::Spatialization::speedOfSound field float
+haylen::audio::Spatialization::speedOfSound field float default 3430.0F
+haylen::audio::Spatialization::withFalloff(const std::optional<Emitter::Falloff> &) -> Spatialization const
+haylen::audio::Spatializer class
+haylen::audio::Spatializer::Mix class
+haylen::audio::Spatializer::Mix::azimuth field float
+haylen::audio::Spatializer::Mix::azimuth field float default 0.0F
+haylen::audio::Spatializer::Mix::distance field float
+haylen::audio::Spatializer::Mix::distance field float default 0.0F
+haylen::audio::Spatializer::Mix::elevation field float
+haylen::audio::Spatializer::Mix::elevation field float default 0.0F
+haylen::audio::Spatializer::Mix::gain field float
+haylen::audio::Spatializer::Mix::gain field float default 1.0F
+haylen::audio::Spatializer::Mix::getLeftGain() -> float const
+haylen::audio::Spatializer::Mix::getRightGain() -> float const
+haylen::audio::Spatializer::Mix::highGain field float
+haylen::audio::Spatializer::Mix::highGain field float default 1.0F
+haylen::audio::Spatializer::Mix::pan field float
+haylen::audio::Spatializer::Mix::pan field float default 0.0F
+haylen::audio::Spatializer::Mix::pitch field float
+haylen::audio::Spatializer::Mix::pitch field float default 1.0F
+haylen::audio::Spatializer::Mix::spread field float
+haylen::audio::Spatializer::Mix::spread field float default 0.0F
+haylen::audio::Spatializer::Spatializer() -> void
+haylen::audio::Spatializer::Spatializer(const Spatializer &) -> void
+haylen::audio::Spatializer::operator=(const Spatializer &) -> Spatializer &
+haylen::audio::Spatializer::spatialize(const Listener &, const Emitter &, math::Vec3, const Spatialization &) -> Mix
+haylen::audio::Spatializer::spatialize(const Listener &, const Emitter &, math::Vec3, const Spatialization &) -> Mix required
+haylen::audio::Tap class
+haylen::audio::Tap::Tap(Passkey, TapSet &, std::uint32_t, std::uint32_t, std::size_t) -> void
+haylen::audio::Tap::Tap(const Tap &) -> void
+haylen::audio::Tap::close() -> void
+haylen::audio::Tap::getAvailableFrames() -> std::size_t const
+haylen::audio::Tap::getCapacity() -> std::size_t const
+haylen::audio::Tap::getChannels() -> std::uint32_t const
+haylen::audio::Tap::getDroppedFrames() -> std::uint64_t const
+haylen::audio::Tap::getSampleRate() -> std::uint32_t const
+haylen::audio::Tap::isOpen() -> bool const
+haylen::audio::Tap::operator=(const Tap &) -> Tap &
+haylen::audio::Tap::read(std::span<float>) -> std::size_t
+haylen::audio::VorbisPlugin class
+haylen::audio::VorbisPlugin class extends core::Plugin
+haylen::audio::VorbisPlugin::define(core::PluginDefinition &) -> void
+haylen::audio::VorbisPlugin::start(core::Engine &) -> void
+haylen::audio::Waveform class
+haylen::audio::Waveform::Column class
+haylen::audio::Waveform::Column::high field float
+haylen::audio::Waveform::Column::high field float default 0.0F
+haylen::audio::Waveform::Column::low field float
+haylen::audio::Waveform::Column::low field float default 0.0F
+haylen::audio::Waveform::getColumns() -> std::span<const Column> const
+haylen::audio::Waveform::getRange(double, double) -> Column const
+haylen::audio::Waveform::kMaxColumns field const std::size_t
+haylen::audio::Waveform::kMaxColumns field const std::size_t default std :: size_t { 1 } << 16
+haylen::audio::Waveform::measure(const Sound &, std::size_t) -> Waveform static

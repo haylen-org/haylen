@@ -1,0 +1,564 @@
+haylen.particles2d Collision
+haylen.particles2d Collision key area
+haylen.particles2d Collision key area type Rect
+haylen.particles2d Collision key bounce
+haylen.particles2d Collision key bounce default 0.5
+haylen.particles2d Collision key bounce type number
+haylen.particles2d Collision key friction
+haylen.particles2d Collision key friction default 0
+haylen.particles2d Collision key friction type number
+haylen.particles2d Collision key lifeLoss
+haylen.particles2d Collision key lifeLoss default 0
+haylen.particles2d Collision key lifeLoss type number
+haylen.particles2d Collision key result
+haylen.particles2d Collision key result default 'bounce'
+haylen.particles2d Collision key result type string
+haylen.particles2d Collision key sizeScale
+haylen.particles2d Collision key sizeScale default 1
+haylen.particles2d Collision key sizeScale type number
+haylen.particles2d Collision key type
+haylen.particles2d Collision key type default 'none'
+haylen.particles2d Collision key type type string
+haylen.particles2d Collision key y
+haylen.particles2d Collision key y default 0
+haylen.particles2d Collision key y type number
+haylen.particles2d Emission
+haylen.particles2d Emission key bursts
+haylen.particles2d Emission key bursts type table
+haylen.particles2d Emission key cycle
+haylen.particles2d Emission key cycle default 'endless'
+haylen.particles2d Emission key cycle type string
+haylen.particles2d Emission key delay
+haylen.particles2d Emission key delay default 0
+haylen.particles2d Emission key delay type number
+haylen.particles2d Emission key duration
+haylen.particles2d Emission key duration default 1
+haylen.particles2d Emission key duration type number
+haylen.particles2d Emission key maxParticles
+haylen.particles2d Emission key maxParticles default 256
+haylen.particles2d Emission key maxParticles type integer
+haylen.particles2d Emission key prewarm
+haylen.particles2d Emission key prewarm default 0
+haylen.particles2d Emission key prewarm type number
+haylen.particles2d Emission key rate
+haylen.particles2d Emission key rate default 20
+haylen.particles2d Emission key rate type number
+haylen.particles2d Emission key rateOverDistance
+haylen.particles2d Emission key rateOverDistance default 0
+haylen.particles2d Emission key rateOverDistance type number
+haylen.particles2d Emission key seed
+haylen.particles2d Emission key seed default 0
+haylen.particles2d Emission key seed type integer
+haylen.particles2d Emission key simulation
+haylen.particles2d Emission key simulation default 'cpu'
+haylen.particles2d Emission key simulation type string
+haylen.particles2d ImageShape2D
+haylen.particles2d ImageShape2D option alphaThreshold
+haylen.particles2d ImageShape2D option alphaThreshold default 0.5
+haylen.particles2d ImageShape2D option alphaThreshold type number
+haylen.particles2d ImageShape2D option source
+haylen.particles2d ImageShape2D option source type Rect
+haylen.particles2d ImageShape2D property count
+haylen.particles2d ImageShape2D property count access read
+haylen.particles2d ImageShape2D property count type integer
+haylen.particles2d ImageShape2D property height
+haylen.particles2d ImageShape2D property height access read
+haylen.particles2d ImageShape2D property height type integer
+haylen.particles2d ImageShape2D property width
+haylen.particles2d ImageShape2D property width access read
+haylen.particles2d ImageShape2D property width type integer
+haylen.particles2d Look
+haylen.particles2d Look key alignToVelocity
+haylen.particles2d Look key alignToVelocity default false
+haylen.particles2d Look key alignToVelocity type boolean
+haylen.particles2d Look key aspect
+haylen.particles2d Look key aspect default 1
+haylen.particles2d Look key aspect type range
+haylen.particles2d Look key colorBlend
+haylen.particles2d Look key colorBlend default 'smooth'
+haylen.particles2d Look key colorBlend type string
+haylen.particles2d Look key colorTimes
+haylen.particles2d Look key colorTimes type table
+haylen.particles2d Look key colors
+haylen.particles2d Look key colors default {'#FFFFFFFF'}
+haylen.particles2d Look key colors type table
+haylen.particles2d Look key endSize
+haylen.particles2d Look key endSize default 16
+haylen.particles2d Look key endSize type range
+haylen.particles2d Look key endSizeScale
+haylen.particles2d Look key endSizeScale type range
+haylen.particles2d Look key frameGrid
+haylen.particles2d Look key frameGrid type table
+haylen.particles2d Look key frameMode
+haylen.particles2d Look key frameMode default 'overLife'
+haylen.particles2d Look key frameMode type string
+haylen.particles2d Look key frameRate
+haylen.particles2d Look key frameRate default 10
+haylen.particles2d Look key frameRate type number
+haylen.particles2d Look key frames
+haylen.particles2d Look key frames type table
+haylen.particles2d Look key particleOrder
+haylen.particles2d Look key particleOrder default 'oldestFirst'
+haylen.particles2d Look key particleOrder type string
+haylen.particles2d Look key pixelSnap
+haylen.particles2d Look key pixelSnap default 0
+haylen.particles2d Look key pixelSnap type number
+haylen.particles2d Look key rotation
+haylen.particles2d Look key rotation default 0
+haylen.particles2d Look key rotation type range
+haylen.particles2d Look key rotationStep
+haylen.particles2d Look key rotationStep default 0
+haylen.particles2d Look key rotationStep type number
+haylen.particles2d Look key sizeCurve
+haylen.particles2d Look key sizeCurve default 'linear'
+haylen.particles2d Look key sizeCurve type curve
+haylen.particles2d Look key spin
+haylen.particles2d Look key spin default 0
+haylen.particles2d Look key spin type range
+haylen.particles2d Look key spinCurve
+haylen.particles2d Look key spinCurve type curve
+haylen.particles2d Look key startSize
+haylen.particles2d Look key startSize default 16
+haylen.particles2d Look key startSize type range
+haylen.particles2d Look key stretch
+haylen.particles2d Look key stretch default 0
+haylen.particles2d Look key stretch type number
+haylen.particles2d Look key texture
+haylen.particles2d Look key texture type Texture
+haylen.particles2d Look key tilt
+haylen.particles2d Look key tilt default 0
+haylen.particles2d Look key tilt type number
+haylen.particles2d Look key tintMode
+haylen.particles2d Look key tintMode default 'random'
+haylen.particles2d Look key tintMode type string
+haylen.particles2d Look key tints
+haylen.particles2d Look key tints type table
+haylen.particles2d Modules
+haylen.particles2d Modules key modules
+haylen.particles2d Modules key modules type table
+haylen.particles2d Motion
+haylen.particles2d Motion key attractors
+haylen.particles2d Motion key attractors type table
+haylen.particles2d Motion key bounds
+haylen.particles2d Motion key bounds type Rect
+haylen.particles2d Motion key boundsMode
+haylen.particles2d Motion key boundsMode default 'kill'
+haylen.particles2d Motion key boundsMode type string
+haylen.particles2d Motion key collision
+haylen.particles2d Motion key collision default {type = 'none'}
+haylen.particles2d Motion key collision type table
+haylen.particles2d Motion key damping
+haylen.particles2d Motion key damping default 0
+haylen.particles2d Motion key damping type number
+haylen.particles2d Motion key direction
+haylen.particles2d Motion key direction default -1.5708
+haylen.particles2d Motion key direction type number
+haylen.particles2d Motion key directionMode
+haylen.particles2d Motion key directionMode default 'fixed'
+haylen.particles2d Motion key directionMode type string
+haylen.particles2d Motion key gravity
+haylen.particles2d Motion key gravity default {0, 0}
+haylen.particles2d Motion key gravity type Vec2
+haylen.particles2d Motion key inheritVelocity
+haylen.particles2d Motion key inheritVelocity default 0
+haylen.particles2d Motion key inheritVelocity type number
+haylen.particles2d Motion key lifetime
+haylen.particles2d Motion key lifetime default 1
+haylen.particles2d Motion key lifetime type range
+haylen.particles2d Motion key radialAcceleration
+haylen.particles2d Motion key radialAcceleration default 0
+haylen.particles2d Motion key radialAcceleration type range
+haylen.particles2d Motion key speed
+haylen.particles2d Motion key speed default {50, 100}
+haylen.particles2d Motion key speed type range
+haylen.particles2d Motion key speedCurve
+haylen.particles2d Motion key speedCurve type curve
+haylen.particles2d Motion key spread
+haylen.particles2d Motion key spread default 0.5
+haylen.particles2d Motion key spread type number
+haylen.particles2d Motion key tangentialAcceleration
+haylen.particles2d Motion key tangentialAcceleration default 0
+haylen.particles2d Motion key tangentialAcceleration type range
+haylen.particles2d Motion key turbulence
+haylen.particles2d Motion key turbulence default {strength = 0, frequency = 0.01, speed = 0.5}
+haylen.particles2d Motion key turbulence type table
+haylen.particles2d ParticleEffect2D
+haylen.particles2d ParticleEffect2D property composite
+haylen.particles2d ParticleEffect2D property composite access read
+haylen.particles2d ParticleEffect2D property composite type boolean
+haylen.particles2d ParticleEffect2D property config
+haylen.particles2d ParticleEffect2D property config access read
+haylen.particles2d ParticleEffect2D property config type nil
+haylen.particles2d ParticleEffect2D property config type table
+haylen.particles2d ParticleEffect2D property parts
+haylen.particles2d ParticleEffect2D property parts access read
+haylen.particles2d ParticleEffect2D property parts type table
+haylen.particles2d ParticleEffect2D property texturePath
+haylen.particles2d ParticleEffect2D property texturePath access read
+haylen.particles2d ParticleEffect2D property texturePath type nil
+haylen.particles2d ParticleEffect2D property texturePath type string
+haylen.particles2d ParticleEmitter2D
+haylen.particles2d ParticleEmitter2D property alive
+haylen.particles2d ParticleEmitter2D property alive access read
+haylen.particles2d ParticleEmitter2D property alive type boolean
+haylen.particles2d ParticleEmitter2D property config
+haylen.particles2d ParticleEmitter2D property config access read
+haylen.particles2d ParticleEmitter2D property config type table
+haylen.particles2d ParticleEmitter2D property count
+haylen.particles2d ParticleEmitter2D property count access read
+haylen.particles2d ParticleEmitter2D property count type integer
+haylen.particles2d ParticleEmitter2D property cycleTime
+haylen.particles2d ParticleEmitter2D property cycleTime access read
+haylen.particles2d ParticleEmitter2D property cycleTime type number
+haylen.particles2d ParticleEmitter2D property drawnArea
+haylen.particles2d ParticleEmitter2D property drawnArea access read
+haylen.particles2d ParticleEmitter2D property drawnArea type Rect2D
+haylen.particles2d ParticleEmitter2D property drawnArea type nil
+haylen.particles2d ParticleEmitter2D property emitting
+haylen.particles2d ParticleEmitter2D property emitting access read and write
+haylen.particles2d ParticleEmitter2D property emitting type boolean
+haylen.particles2d ParticleEmitter2D property mirrored
+haylen.particles2d ParticleEmitter2D property mirrored access read and write
+haylen.particles2d ParticleEmitter2D property mirrored type boolean
+haylen.particles2d ParticleEmitter2D property position
+haylen.particles2d ParticleEmitter2D property position access read and write
+haylen.particles2d ParticleEmitter2D property position type Vec2
+haylen.particles2d ParticleEmitter2D property rotation
+haylen.particles2d ParticleEmitter2D property rotation access read and write
+haylen.particles2d ParticleEmitter2D property rotation type number
+haylen.particles2d ParticleEmitter2D property scale
+haylen.particles2d ParticleEmitter2D property scale access read and write
+haylen.particles2d ParticleEmitter2D property scale type number
+haylen.particles2d ParticleEmitter2D property simulation
+haylen.particles2d ParticleEmitter2D property simulation access read
+haylen.particles2d ParticleEmitter2D property simulation type string
+haylen.particles2d ParticleEmitter2D property x
+haylen.particles2d ParticleEmitter2D property x access read and write
+haylen.particles2d ParticleEmitter2D property x type number
+haylen.particles2d ParticleEmitter2D property y
+haylen.particles2d ParticleEmitter2D property y access read and write
+haylen.particles2d ParticleEmitter2D property y type number
+haylen.particles2d ParticleSystem2D
+haylen.particles2d ParticleSystem2D property alive
+haylen.particles2d ParticleSystem2D property alive access read
+haylen.particles2d ParticleSystem2D property alive type boolean
+haylen.particles2d ParticleSystem2D property count
+haylen.particles2d ParticleSystem2D property count access read
+haylen.particles2d ParticleSystem2D property count type integer
+haylen.particles2d ParticleSystem2D property drawnArea
+haylen.particles2d ParticleSystem2D property drawnArea access read
+haylen.particles2d ParticleSystem2D property drawnArea type Rect2D
+haylen.particles2d ParticleSystem2D property drawnArea type nil
+haylen.particles2d ParticleSystem2D property emitting
+haylen.particles2d ParticleSystem2D property emitting access read and write
+haylen.particles2d ParticleSystem2D property emitting type boolean
+haylen.particles2d ParticleSystem2D property mirrored
+haylen.particles2d ParticleSystem2D property mirrored access read and write
+haylen.particles2d ParticleSystem2D property mirrored type boolean
+haylen.particles2d ParticleSystem2D property position
+haylen.particles2d ParticleSystem2D property position access read and write
+haylen.particles2d ParticleSystem2D property position type Vec2
+haylen.particles2d ParticleSystem2D property rotation
+haylen.particles2d ParticleSystem2D property rotation access read and write
+haylen.particles2d ParticleSystem2D property rotation type number
+haylen.particles2d ParticleSystem2D property scale
+haylen.particles2d ParticleSystem2D property scale access read and write
+haylen.particles2d ParticleSystem2D property scale type number
+haylen.particles2d ParticleSystem2D property x
+haylen.particles2d ParticleSystem2D property x access read and write
+haylen.particles2d ParticleSystem2D property x type number
+haylen.particles2d ParticleSystem2D property y
+haylen.particles2d ParticleSystem2D property y access read and write
+haylen.particles2d ParticleSystem2D property y type number
+haylen.particles2d Trail2D
+haylen.particles2d Trail2D property alive
+haylen.particles2d Trail2D property alive access read
+haylen.particles2d Trail2D property alive type boolean
+haylen.particles2d Trail2D property config
+haylen.particles2d Trail2D property config access read
+haylen.particles2d Trail2D property config type table
+haylen.particles2d Trail2D property count
+haylen.particles2d Trail2D property count access read
+haylen.particles2d Trail2D property count type integer
+haylen.particles2d Trail2D property emitting
+haylen.particles2d Trail2D property emitting access read and write
+haylen.particles2d Trail2D property emitting type boolean
+haylen.particles2d Trail2D property position
+haylen.particles2d Trail2D property position access read and write
+haylen.particles2d Trail2D property position type Vec2
+haylen.particles2d Trail2D property x
+haylen.particles2d Trail2D property x access read and write
+haylen.particles2d Trail2D property x type number
+haylen.particles2d Trail2D property y
+haylen.particles2d Trail2D property y access read and write
+haylen.particles2d Trail2D property y type number
+haylen.particles2d function emitter:burst
+haylen.particles2d function emitter:burst argument 1 count
+haylen.particles2d function emitter:burst argument 1 count required
+haylen.particles2d function emitter:clear
+haylen.particles2d function emitter:configure
+haylen.particles2d function emitter:configure argument 1 options
+haylen.particles2d function emitter:draw
+haylen.particles2d function emitter:particle
+haylen.particles2d function emitter:particle argument 1 index
+haylen.particles2d function emitter:particle argument 1 index required
+haylen.particles2d function emitter:positions
+haylen.particles2d function emitter:readPositions
+haylen.particles2d function emitter:readPositions argument 1 buffer
+haylen.particles2d function emitter:readPositions argument 1 buffer required
+haylen.particles2d function emitter:readPositions argument 2 first
+haylen.particles2d function emitter:readPositions argument 2 first required
+haylen.particles2d function emitter:restart
+haylen.particles2d function emitter:setAttractor
+haylen.particles2d function emitter:setAttractor argument 1 index
+haylen.particles2d function emitter:setAttractor argument 1 index required
+haylen.particles2d function emitter:setAttractor argument 2 x
+haylen.particles2d function emitter:setAttractor argument 2 x required
+haylen.particles2d function emitter:setAttractor argument 3 y
+haylen.particles2d function emitter:setAttractor argument 3 y required
+haylen.particles2d function emitter:setCollisionField
+haylen.particles2d function emitter:setCollisionField argument 1 field
+haylen.particles2d function emitter:setCollisionField argument 1 field required
+haylen.particles2d function emitter:setCollisionWorld
+haylen.particles2d function emitter:setCollisionWorld argument 1 world
+haylen.particles2d function emitter:setCollisionWorld argument 1 world required
+haylen.particles2d function emitter:setCollisionWorld argument 2 filter
+haylen.particles2d function emitter:setCollisionWorld argument 2 filter required
+haylen.particles2d function emitter:setShapePoints
+haylen.particles2d function emitter:setShapePoints argument 1 points
+haylen.particles2d function emitter:setShapePoints argument 1 points required
+haylen.particles2d function emitter:update
+haylen.particles2d function emitter:update argument 1 dt
+haylen.particles2d function emitter:update argument 1 dt required
+haylen.particles2d function particles2d.emitter
+haylen.particles2d function particles2d.emitter argument 1 component
+haylen.particles2d function particles2d.emitter argument 1 component required
+haylen.particles2d function particles2d.newEmitter
+haylen.particles2d function particles2d.newEmitter argument 1 effect
+haylen.particles2d function particles2d.newEmitter argument 1 effect required
+haylen.particles2d function particles2d.newEmitter argument 1 options
+haylen.particles2d function particles2d.newEmitter argument 2 overrides
+haylen.particles2d function particles2d.newEmitter argument 2 overrides required
+haylen.particles2d function particles2d.newSystem
+haylen.particles2d function particles2d.newSystem argument 1 effect
+haylen.particles2d function particles2d.newSystem argument 1 effect required
+haylen.particles2d function particles2d.newSystem argument 2 options
+haylen.particles2d function particles2d.newTrail
+haylen.particles2d function particles2d.newTrail argument 1 options
+haylen.particles2d function particles2d.newTrail key blend
+haylen.particles2d function particles2d.newTrail key colorTimes
+haylen.particles2d function particles2d.newTrail key colorTimes type table
+haylen.particles2d function particles2d.newTrail key colors
+haylen.particles2d function particles2d.newTrail key colors default {'#FFFFFFFF', '#00FFFFFF'}
+haylen.particles2d function particles2d.newTrail key colors type table
+haylen.particles2d function particles2d.newTrail key depth
+haylen.particles2d function particles2d.newTrail key emission
+haylen.particles2d function particles2d.newTrail key layer
+haylen.particles2d function particles2d.newTrail key lifetime
+haylen.particles2d function particles2d.newTrail key lifetime default 0.4
+haylen.particles2d function particles2d.newTrail key lifetime type number
+haylen.particles2d function particles2d.newTrail key lightMask
+haylen.particles2d function particles2d.newTrail key material
+haylen.particles2d function particles2d.newTrail key maxPoints
+haylen.particles2d function particles2d.newTrail key maxPoints default 64
+haylen.particles2d function particles2d.newTrail key maxPoints type integer
+haylen.particles2d function particles2d.newTrail key minDistance
+haylen.particles2d function particles2d.newTrail key minDistance default 4
+haylen.particles2d function particles2d.newTrail key minDistance type number
+haylen.particles2d function particles2d.newTrail key sortOffset
+haylen.particles2d function particles2d.newTrail key texture
+haylen.particles2d function particles2d.newTrail key texture type Texture
+haylen.particles2d function particles2d.newTrail key unshaded
+haylen.particles2d function particles2d.newTrail key visibility
+haylen.particles2d function particles2d.newTrail key widthCurve
+haylen.particles2d function particles2d.newTrail key widthCurve default 'linear'
+haylen.particles2d function particles2d.newTrail key widthCurve type curve
+haylen.particles2d function particles2d.newTrail key widthEnd
+haylen.particles2d function particles2d.newTrail key widthEnd default 0
+haylen.particles2d function particles2d.newTrail key widthEnd default 12
+haylen.particles2d function particles2d.newTrail key widthEnd type number
+haylen.particles2d function particles2d.newTrail key widthStart
+haylen.particles2d function particles2d.newTrail key widthStart default 0
+haylen.particles2d function particles2d.newTrail key widthStart default 12
+haylen.particles2d function particles2d.newTrail key widthStart type number
+haylen.particles2d function particles2d.setEffect
+haylen.particles2d function particles2d.setEffect argument 1 component
+haylen.particles2d function particles2d.setEffect argument 1 component required
+haylen.particles2d function particles2d.setEffect argument 2 effect
+haylen.particles2d function particles2d.setEffect argument 2 effect required
+haylen.particles2d function particles2d.setEmitter
+haylen.particles2d function particles2d.setEmitter argument 1 component
+haylen.particles2d function particles2d.setEmitter argument 1 component required
+haylen.particles2d function particles2d.setEmitter argument 2 options
+haylen.particles2d function particles2d.support
+haylen.particles2d function particles2d.system
+haylen.particles2d function particles2d.system argument 1 component
+haylen.particles2d function particles2d.system argument 1 component required
+haylen.particles2d function system:clear
+haylen.particles2d function system:draw
+haylen.particles2d function system:emitter
+haylen.particles2d function system:emitter argument 1 name
+haylen.particles2d function system:emitter argument 1 name required
+haylen.particles2d function system:emitters
+haylen.particles2d function system:restart
+haylen.particles2d function system:update
+haylen.particles2d function system:update argument 1 dt
+haylen.particles2d function system:update argument 1 dt required
+haylen.particles2d function trail:clear
+haylen.particles2d function trail:configure
+haylen.particles2d function trail:configure argument 1 options
+haylen.particles2d function trail:draw
+haylen.particles2d function trail:teleport
+haylen.particles2d function trail:teleport argument 1 position
+haylen.particles2d function trail:teleport argument 1 position required
+haylen.particles2d function trail:update
+haylen.particles2d function trail:update argument 1 dt
+haylen.particles2d function trail:update argument 1 dt required
+haylen.particles2d module
+haylen.particles2d module key alignToVelocity
+haylen.particles2d module key aspect
+haylen.particles2d module key attractors
+haylen.particles2d module key blend
+haylen.particles2d module key blend default 'alpha'
+haylen.particles2d module key blend default 0
+haylen.particles2d module key blend default 1
+haylen.particles2d module key bounds
+haylen.particles2d module key boundsMode
+haylen.particles2d module key bursts
+haylen.particles2d module key collision
+haylen.particles2d module key colorBlend
+haylen.particles2d module key colorFromImage
+haylen.particles2d module key colorFromImage default false
+haylen.particles2d module key colorFromImage type boolean
+haylen.particles2d module key colorTimes
+haylen.particles2d module key colors
+haylen.particles2d module key count
+haylen.particles2d module key count default 1
+haylen.particles2d module key count type integer
+haylen.particles2d module key count type range
+haylen.particles2d module key cycle
+haylen.particles2d module key damping
+haylen.particles2d module key delay
+haylen.particles2d module key depth
+haylen.particles2d module key depth default 'alpha'
+haylen.particles2d module key depth default 0
+haylen.particles2d module key depth default 1
+haylen.particles2d module key direction
+haylen.particles2d module key directionMode
+haylen.particles2d module key distortion
+haylen.particles2d module key distortion default 0
+haylen.particles2d module key distortion type number
+haylen.particles2d module key duration
+haylen.particles2d module key effect
+haylen.particles2d module key effect type ParticleEffect
+haylen.particles2d module key effect type table
+haylen.particles2d module key emission
+haylen.particles2d module key emission default 0
+haylen.particles2d module key emission default 1
+haylen.particles2d module key emission default false
+haylen.particles2d module key endSize
+haylen.particles2d module key endSizeScale
+haylen.particles2d module key filter
+haylen.particles2d module key frameGrid
+haylen.particles2d module key frameMode
+haylen.particles2d module key frameRate
+haylen.particles2d module key frames
+haylen.particles2d module key gravity
+haylen.particles2d module key inheritColor
+haylen.particles2d module key inheritColor default false
+haylen.particles2d module key inheritColor type boolean
+haylen.particles2d module key inheritVelocity
+haylen.particles2d module key inheritVelocity default 0
+haylen.particles2d module key inheritVelocity type number
+haylen.particles2d module key layer
+haylen.particles2d module key layer default 'alpha'
+haylen.particles2d module key layer default 0
+haylen.particles2d module key layer default 1
+haylen.particles2d module key layerOffset
+haylen.particles2d module key lifetime
+haylen.particles2d module key light
+haylen.particles2d module key light type table
+haylen.particles2d module key lightMask
+haylen.particles2d module key lightMask default 0
+haylen.particles2d module key lightMask default 1
+haylen.particles2d module key lightMask default false
+haylen.particles2d module key localSpace
+haylen.particles2d module key localSpace default false
+haylen.particles2d module key localSpace type boolean
+haylen.particles2d module key material
+haylen.particles2d module key material type Material
+haylen.particles2d module key maxParticles
+haylen.particles2d module key modules
+haylen.particles2d module key name
+haylen.particles2d module key offset
+haylen.particles2d module key overrides
+haylen.particles2d module key overrides type table
+haylen.particles2d module key particleLights
+haylen.particles2d module key particleLights type table
+haylen.particles2d module key particleOrder
+haylen.particles2d module key pixelSnap
+haylen.particles2d module key prewarm
+haylen.particles2d module key probability
+haylen.particles2d module key probability default 1
+haylen.particles2d module key probability type number
+haylen.particles2d module key radialAcceleration
+haylen.particles2d module key rate
+haylen.particles2d module key rate default 10
+haylen.particles2d module key rate type number
+haylen.particles2d module key rateOverDistance
+haylen.particles2d module key rotation
+haylen.particles2d module key rotationStep
+haylen.particles2d module key scale
+haylen.particles2d module key shape
+haylen.particles2d module key shape default 'point'
+haylen.particles2d module key shape type string
+haylen.particles2d module key shapeAngle
+haylen.particles2d module key shapeAngle default 0
+haylen.particles2d module key shapeAngle type number
+haylen.particles2d module key shapeArc
+haylen.particles2d module key shapeArc default {0, 6.2832}
+haylen.particles2d module key shapeArc type range
+haylen.particles2d module key shapeImage
+haylen.particles2d module key shapeImage type ImageShape
+haylen.particles2d module key shapePoints
+haylen.particles2d module key shapePoints type table
+haylen.particles2d module key shapeSize
+haylen.particles2d module key shapeSize default {0, 0}
+haylen.particles2d module key shapeSize type Vec2
+haylen.particles2d module key shapeThickness
+haylen.particles2d module key shapeThickness default 0
+haylen.particles2d module key shapeThickness type number
+haylen.particles2d module key sizeCurve
+haylen.particles2d module key sortOffset
+haylen.particles2d module key sortOffset default 'alpha'
+haylen.particles2d module key sortOffset default 0
+haylen.particles2d module key sortOffset default 1
+haylen.particles2d module key speed
+haylen.particles2d module key speedCurve
+haylen.particles2d module key spin
+haylen.particles2d module key spinCurve
+haylen.particles2d module key spread
+haylen.particles2d module key startSize
+haylen.particles2d module key stretch
+haylen.particles2d module key subEmitters
+haylen.particles2d module key tangentialAcceleration
+haylen.particles2d module key texture
+haylen.particles2d module key tilt
+haylen.particles2d module key tintMode
+haylen.particles2d module key tints
+haylen.particles2d module key trail
+haylen.particles2d module key trail default {length = 0}
+haylen.particles2d module key trail type table
+haylen.particles2d module key trigger
+haylen.particles2d module key trigger default 'death'
+haylen.particles2d module key trigger type string
+haylen.particles2d module key turbulence
+haylen.particles2d module key unshaded
+haylen.particles2d module key unshaded default 0
+haylen.particles2d module key unshaded default 1
+haylen.particles2d module key unshaded default false
+haylen.particles2d module key visibility
+haylen.particles2d module key visibility default 'alpha'
+haylen.particles2d module key visibility default 0
+haylen.particles2d module key visibility default 1
+haylen.particles2d module key wrap

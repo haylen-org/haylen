@@ -1,0 +1,16 @@
+haylen.stages function stages.add
+haylen.stages function stages.add argument 1 stage
+haylen.stages function stages.add argument 1 stage required
+haylen.stages function stages.add argument 2 fn
+haylen.stages function stages.add argument 2 fn required
+haylen.stages function stages.add argument 3 options
+haylen.stages function stages.add option after
+haylen.stages function stages.add option after default {}
+haylen.stages function stages.add option after type list of strings
+haylen.stages function stages.add option before
+haylen.stages function stages.add option before default {}
+haylen.stages function stages.add option before type list of strings
+haylen.stages function stages.add option owner
+haylen.stages function stages.add option owner type table
+haylen.stages function stages.add option owner type userdata
+haylen.stages module

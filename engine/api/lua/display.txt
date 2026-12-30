@@ -1,0 +1,121 @@
+haylen.display Output
+haylen.display Output property appearance
+haylen.display Output property appearance type nil
+haylen.display Output property appearance type string
+haylen.display Output property clearColor
+haylen.display Output property clearColor type Color
+haylen.display Output property display
+haylen.display Output property display type string
+haylen.display Output property ending
+haylen.display Output property ending type nil
+haylen.display Output property ending type string
+haylen.display Output property height
+haylen.display Output property height type integer
+haylen.display Output property id
+haylen.display Output property id type integer
+haylen.display Output property pixelDensity
+haylen.display Output property pixelDensity type number
+haylen.display Output property shown
+haylen.display Output property shown type boolean
+haylen.display Output property state
+haylen.display Output property state type string
+haylen.display Output property target
+haylen.display Output property target type RenderTarget
+haylen.display Output property target type nil
+haylen.display Output property width
+haylen.display Output property width type integer
+haylen.display Output property workArea
+haylen.display Output property workArea type Rect2D
+haylen.display function display.current
+haylen.display function display.list
+haylen.display function display.list field appearance
+haylen.display function display.list field appearance type nil
+haylen.display function display.list field appearance type string
+haylen.display function display.list field bounds
+haylen.display function display.list field bounds type Rect2D
+haylen.display function display.list field headroom
+haylen.display function display.list field headroom type number
+haylen.display function display.list field id
+haylen.display function display.list field id type string
+haylen.display function display.list field modes
+haylen.display function display.list field modes type list
+haylen.display function display.list field name
+haylen.display function display.list field name type string
+haylen.display function display.list field origin
+haylen.display function display.list field origin type string
+haylen.display function display.list field pixelDensity
+haylen.display function display.list field pixelDensity type number
+haylen.display function display.list field plugin
+haylen.display function display.list field plugin type nil
+haylen.display function display.list field plugin type string
+haylen.display function display.list field primary
+haylen.display function display.list field primary type boolean
+haylen.display function display.list field refreshRate
+haylen.display function display.list field refreshRate type number
+haylen.display function display.list field workArea
+haylen.display function display.list field workArea type Rect2D
+haylen.display function display.open
+haylen.display function display.open argument 1 id
+haylen.display function display.open argument 1 id required
+haylen.display function display.open argument 2 options
+haylen.display function display.open option clearColor
+haylen.display function display.open option clearColor default '#FF000000'
+haylen.display function display.open option fullscreen
+haylen.display function display.open option fullscreen default true
+haylen.display function display.open option height
+haylen.display function display.open option height default 1280
+haylen.display function display.open option height default 720
+haylen.display function display.open option owner
+haylen.display function display.open option title
+haylen.display function display.open option title default ''
+haylen.display function display.open option width
+haylen.display function display.open option width default 1280
+haylen.display function display.open option width default 720
+haylen.display function display.requestEveryScreenAsync
+haylen.display function display.requestEveryScreenAsync argument 1 options
+haylen.display function display.requestEveryScreenAsync option cancel
+haylen.display function display.requestEveryScreenAsync option cancel type Cancellation
+haylen.display function display.requestEveryScreenAsync option owner
+haylen.display function display.requestEveryScreenAsync option owner type table
+haylen.display function display.requestEveryScreenAsync option owner type userdata
+haylen.display function display.unlisted
+haylen.display function output:close
+haylen.display module
+haylen.display module event displayChanged
+haylen.display module event displayChanged gives {display, name}
+haylen.display module event displayConnected
+haylen.display module event displayConnected gives {display, name}
+haylen.display module event displayDisconnected
+haylen.display module event displayDisconnected gives {display, name}
+haylen.display module event outputClosed
+haylen.display module event outputClosed gives 'unsupported'
+haylen.display module event outputClosed gives Output
+haylen.display module event outputClosed gives ending
+haylen.display module event outputClosed gives reason
+haylen.display module event outputClosed gives {output, display, ending, reason}
+haylen.display module event outputHidden
+haylen.display module event outputHidden gives {output}
+haylen.display module event outputInput
+haylen.display module event outputInput gives 'mouseDown'
+haylen.display module event outputInput gives 'mouseMove'
+haylen.display module event outputInput gives 'mouseScroll'
+haylen.display module event outputInput gives 'mouseUp'
+haylen.display module event outputInput gives 'touchBegan'
+haylen.display module event outputInput gives 'touchCancelled'
+haylen.display module event outputInput gives 'touchEnded'
+haylen.display module event outputInput gives 'touchMoved'
+haylen.display module event outputInput gives button
+haylen.display module event outputInput gives scrollX
+haylen.display module event outputInput gives scrollY
+haylen.display module event outputInput gives touches
+haylen.display module event outputInput gives type
+haylen.display module event outputInput gives {id, x, y, changed}
+haylen.display module event outputInput gives {output, type, x, y}
+haylen.display module event outputResized
+haylen.display module event outputResized gives {output, display, width, height, pixelDensity}
+haylen.display module event outputShown
+haylen.display module event outputShown gives Output
+haylen.display module event outputShown gives output
+haylen.display module event outputShown gives {output, display, width, height, pixelDensity}
+haylen.display module event windowDisplayChanged
+haylen.display module event windowDisplayChanged gives {display}

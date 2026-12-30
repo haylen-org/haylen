@@ -1,0 +1,143 @@
+haylen.scene Options
+haylen.scene Options option blockInput
+haylen.scene Options option blockInput default true
+haylen.scene Options option blockInput type boolean
+haylen.scene Options option color
+haylen.scene Options option color default '#FF000000'
+haylen.scene Options option color type Color
+haylen.scene Options option direction
+haylen.scene Options option direction default 'left'
+haylen.scene Options option direction type string
+haylen.scene Options option duration
+haylen.scene Options option duration default 0
+haylen.scene Options option duration type number
+haylen.scene Options option ease
+haylen.scene Options option ease default 'linear'
+haylen.scene Options option ease type curve
+haylen.scene Options option effect
+haylen.scene Options option effect default 'fade'
+haylen.scene Options option effect type string
+haylen.scene Options option effect type table
+haylen.scene Options option loading
+haylen.scene Options option loading type table
+haylen.scene Options option loadingDelay
+haylen.scene Options option loadingDelay default 0
+haylen.scene Options option loadingDelay type number
+haylen.scene Options option loadingFadeOut
+haylen.scene Options option loadingFadeOut default 0.25
+haylen.scene Options option loadingFadeOut type number
+haylen.scene Options option minLoadingTime
+haylen.scene Options option minLoadingTime default 0
+haylen.scene Options option minLoadingTime type number
+haylen.scene Options option parameters
+haylen.scene Options option parameters type value
+haylen.scene Options option reducedMotion
+haylen.scene Options option reducedMotion default 'keep'
+haylen.scene Options option reducedMotion type string
+haylen.scene Options option unloadBeforeLoad
+haylen.scene Options option unloadBeforeLoad default true
+haylen.scene Options option unloadBeforeLoad type boolean
+haylen.scene function context:preloadAsync
+haylen.scene function context:preloadAsync argument 1 groups
+haylen.scene function context:preloadAsync argument 1 groups required
+haylen.scene function context:preloadAsync argument 2 options
+haylen.scene function context:preloadAsync option cancel
+haylen.scene function context:preloadAsync option cancel type Cancellation
+haylen.scene function context:preloadAsync option owner
+haylen.scene function context:preloadAsync option owner type table
+haylen.scene function context:preloadAsync option owner type userdata
+haylen.scene function context:progress
+haylen.scene function context:progress argument 1 value
+haylen.scene function context:progress argument 1 value required
+haylen.scene function context:progress argument 2 message
+haylen.scene function context:progress argument 2 message required
+haylen.scene function scene.addEffect
+haylen.scene function scene.addEffect argument 1 name
+haylen.scene function scene.addEffect argument 1 name required
+haylen.scene function scene.addEffect argument 2 factory
+haylen.scene function scene.addEffect argument 2 factory required
+haylen.scene function scene.addEffect argument 3 options
+haylen.scene function scene.at
+haylen.scene function scene.at argument 1 index
+haylen.scene function scene.at argument 1 index required
+haylen.scene function scene.clear
+haylen.scene function scene.list
+haylen.scene function scene.loadProgress
+haylen.scene function scene.loadProgress argument 1 scene
+haylen.scene function scene.loadProgress argument 1 scene required
+haylen.scene function scene.loadingViewOpacity
+haylen.scene function scene.pop
+haylen.scene function scene.pop argument 1 options
+haylen.scene function scene.popTo
+haylen.scene function scene.popTo argument 1 level
+haylen.scene function scene.popTo argument 1 level required
+haylen.scene function scene.popTo argument 2 options
+haylen.scene function scene.popToRoot
+haylen.scene function scene.popToRoot argument 1 options
+haylen.scene function scene.preloadAsync
+haylen.scene function scene.preloadAsync argument 1 scene
+haylen.scene function scene.preloadAsync argument 1 scene required
+haylen.scene function scene.preloadAsync argument 2 options
+haylen.scene function scene.preloadAsync option cancel
+haylen.scene function scene.preloadAsync option cancel type Cancellation
+haylen.scene function scene.preloadAsync option owner
+haylen.scene function scene.preloadAsync option owner type table
+haylen.scene function scene.preloadAsync option owner type userdata
+haylen.scene function scene.preloadAsync option parameters
+haylen.scene function scene.preloadAsync option parameters default nil
+haylen.scene function scene.preloadAsync option parameters type any value
+haylen.scene function scene.push
+haylen.scene function scene.push argument 1 scene
+haylen.scene function scene.push argument 1 scene required
+haylen.scene function scene.push argument 2 options
+haylen.scene function scene.replace
+haylen.scene function scene.replace argument 1 scene
+haylen.scene function scene.replace argument 1 scene required
+haylen.scene function scene.replace argument 2 options
+haylen.scene function scene.size
+haylen.scene function scene.state
+haylen.scene function scene.state argument 1 scene
+haylen.scene function scene.state argument 1 scene required
+haylen.scene function scene.top
+haylen.scene function scene.transitioning
+haylen.scene function scene.world
+haylen.scene function scene.world argument 1 scene
+haylen.scene function scene.world argument 1 scene required
+haylen.scene module
+haylen.scene module event sceneCovered
+haylen.scene module event sceneEnterTransitionFinished
+haylen.scene module event sceneEntered
+haylen.scene module event sceneExitTransitionStarted
+haylen.scene module event sceneExited
+haylen.scene module event sceneLoadFailed
+haylen.scene module event sceneLoaded
+haylen.scene module event sceneLoading
+haylen.scene module event sceneUncovered
+haylen.scene module event sceneUnloaded
+haylen.scene module event transitionInFinished
+haylen.scene module event transitionInStarted
+haylen.scene module event transitionOutFinished
+haylen.scene module event transitionOutStarted
+haylen.scene module field covered
+haylen.scene module field enter
+haylen.scene module field enterTransitionFinished
+haylen.scene module field exit
+haylen.scene module field exitProgress
+haylen.scene module field exitProgress default 1
+haylen.scene module field exitTransitionStarted
+haylen.scene module field fixedUpdate
+haylen.scene module field lateUpdate
+haylen.scene module field load
+haylen.scene module field name
+haylen.scene module field paused
+haylen.scene module field processMode
+haylen.scene module field reloaded
+haylen.scene module field render
+haylen.scene module field switchProgress
+haylen.scene module field switchProgress default 0.5
+haylen.scene module field transparent
+haylen.scene module field ui
+haylen.scene module field uncovered
+haylen.scene module field unload
+haylen.scene module field unpaused
+haylen.scene module field update

@@ -1,0 +1,97 @@
+haylen::localization::Calendar class
+haylen::localization::Calendar::Fields class
+haylen::localization::Calendar::Fields::day field int
+haylen::localization::Calendar::Fields::day field int default 1
+haylen::localization::Calendar::Fields::hour field int
+haylen::localization::Calendar::Fields::hour field int default 0
+haylen::localization::Calendar::Fields::minute field int
+haylen::localization::Calendar::Fields::minute field int default 0
+haylen::localization::Calendar::Fields::month field int
+haylen::localization::Calendar::Fields::month field int default 1
+haylen::localization::Calendar::Fields::weekday field FormatterClient::Weekday
+haylen::localization::Calendar::Fields::weekday field FormatterClient::Weekday default FormatterClient :: Weekday :: Thursday
+haylen::localization::Calendar::Fields::year field std::int64_t
+haylen::localization::Calendar::Fields::year field std::int64_t default 1970
+haylen::localization::Calendar::getDaysInMonth(std::int64_t, int) -> int static
+haylen::localization::Calendar::getWeekday(std::int64_t, int, int) -> FormatterClient::Weekday static
+haylen::localization::Calendar::isLeapYear(std::int64_t) -> bool static
+haylen::localization::Calendar::toFields(std::int64_t, int) -> Fields static
+haylen::localization::Calendar::toLocalFields(std::int64_t) -> Fields static
+haylen::localization::Catalog class
+haylen::localization::Catalog::Catalog() -> void
+haylen::localization::Catalog::Catalog(const Catalog &) -> void
+haylen::localization::Catalog::PluralRule class
+haylen::localization::Catalog::PluralRule::select field std::function<PluralRuleClient::Category (double)>
+haylen::localization::Catalog::PluralRule::selectOrdinal field std::function<PluralRuleClient::Category (double)>
+haylen::localization::Catalog::addPluralRules(std::string_view, PluralRule, core::Lifetime) -> core::Connection
+haylen::localization::Catalog::addTexts(const std::string &, const core::JsonReader &, core::Lifetime) -> core::Connection
+haylen::localization::Catalog::addTexts(const std::string &, const core::JsonReader &, core::Lifetime) -> core::Connection default 3 { }
+haylen::localization::Catalog::appendText(std::string &, std::string_view, const core::Variant &) -> void const
+haylen::localization::Catalog::findBestMatch(std::string_view) -> std::optional<std::string> const
+haylen::localization::Catalog::followSystem() -> void
+haylen::localization::Catalog::format(std::string_view, const core::Variant &) -> std::string static
+haylen::localization::Catalog::getDirection(std::string_view) -> text::Direction const
+haylen::localization::Catalog::getFallback() -> const std::string & const
+haylen::localization::Catalog::getLanguage() -> const std::string & const
+haylen::localization::Catalog::getLanguages() -> const std::vector<std::string> & const
+haylen::localization::Catalog::getRevision() -> std::uint64_t const
+haylen::localization::Catalog::getSystemLanguages() -> const std::vector<std::string> & const
+haylen::localization::Catalog::getText(std::string_view, const core::Variant &) -> std::string const
+haylen::localization::Catalog::getText(std::string_view, const core::Variant &) -> std::string const default 2 { }
+haylen::localization::Catalog::has(std::string_view) -> bool const
+haylen::localization::Catalog::isFollowingSystem() -> bool const
+haylen::localization::Catalog::isPseudo() -> bool const
+haylen::localization::Catalog::kDirectionKey field const std::string_view
+haylen::localization::Catalog::kDirectionKey field const std::string_view default "@direction"
+haylen::localization::Catalog::kService field const std::string_view
+haylen::localization::Catalog::kService field const std::string_view default "haylen.localization.Catalog"
+haylen::localization::Catalog::normalizeTag(std::string_view) -> std::string static
+haylen::localization::Catalog::operator=(const Catalog &) -> Catalog &
+haylen::localization::Catalog::removeLayer(std::uint64_t) -> void
+haylen::localization::Catalog::selectOrdinal(std::string_view, double) -> PluralRuleClient::Category const
+haylen::localization::Catalog::selectPlural(std::string_view, double) -> PluralRuleClient::Category const
+haylen::localization::Catalog::setFallback(std::string_view) -> void
+haylen::localization::Catalog::setLanguage(std::string_view) -> void
+haylen::localization::Catalog::setLayer(std::uint64_t, const std::string &, const core::JsonReader &) -> void
+haylen::localization::Catalog::setPseudo(bool) -> void
+haylen::localization::Catalog::setSystemLanguages(std::span<const std::string>) -> void
+haylen::localization::FormatterRules class
+haylen::localization::FormatterRules::checkDate(const FormatterClient::DateOptions &) -> void static
+haylen::localization::FormatterRules::checkMonth(std::int32_t) -> void static
+haylen::localization::FormatterRules::checkNumber(double, const FormatterClient::NumberOptions &) -> void static
+haylen::localization::FormatterRules::kDefaultLanguage field const std::string_view
+haylen::localization::FormatterRules::kDefaultLanguage field const std::string_view default "en"
+haylen::localization::FormatterRules::kMaxFractionDigits field const std::uint32_t
+haylen::localization::FormatterRules::kMaxFractionDigits field const std::uint32_t default 20
+haylen::localization::FormatterRules::kMaxOffsetSeconds field const int
+haylen::localization::FormatterRules::kMaxOffsetSeconds field const int default 18 * 3600
+haylen::localization::FormatterRules::resolveLanguage(std::string_view) -> std::string_view static
+haylen::localization::LanguageFile class
+haylen::localization::LanguageFile::getLanguage(std::string_view) -> std::string static
+haylen::localization::LanguageFile::language field std::string
+haylen::localization::LanguageFile::read(std::string_view, std::string_view) -> LanguageFile static
+haylen::localization::LanguageFile::texts field core::Json
+haylen::localization::LanguageTag class
+haylen::localization::LanguageTag::findBestMatch(std::string_view, std::span<const std::string>) -> std::optional<std::size_t> static
+haylen::localization::LanguageTag::getParent(std::string_view) -> std::string_view static
+haylen::localization::LanguageTag::normalize(std::string_view) -> std::string static
+haylen::localization::LanguageTag::parse(std::string_view) -> std::optional<std::string> static
+haylen::localization::LocalizationPlugin class
+haylen::localization::LocalizationPlugin class extends core::Plugin
+haylen::localization::LocalizationPlugin::FolderCallback alias std::function<void (core::Result<std::vector<std::string>, assets::LoadError>)>
+haylen::localization::LocalizationPlugin::LocalizationPlugin() -> void
+haylen::localization::LocalizationPlugin::LocalizationPlugin(const LocalizationPlugin &) -> void
+haylen::localization::LocalizationPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::localization::LocalizationPlugin::define(core::PluginDefinition &) -> void
+haylen::localization::LocalizationPlugin::getAssetPath(std::string_view) -> std::string const
+haylen::localization::LocalizationPlugin::kService field const std::string_view
+haylen::localization::LocalizationPlugin::kService field const std::string_view default "haylen.localization.Localization"
+haylen::localization::LocalizationPlugin::loadFolder(std::string_view) -> std::vector<std::string>
+haylen::localization::LocalizationPlugin::loadFolderAsync(std::string_view, FolderCallback, core::Lifetime) -> void
+haylen::localization::LocalizationPlugin::loadFolderAsync(std::string_view, FolderCallback, core::Lifetime) -> void default 3 { }
+haylen::localization::LocalizationPlugin::operator=(const LocalizationPlugin &) -> LocalizationPlugin &
+haylen::localization::LocalizationPlugin::start(core::Engine &) -> void
+haylen::localization::LocalizationPlugin::stop(core::Engine &) -> void
+haylen::localization::PluralRules class
+haylen::localization::PluralRules::select(std::string_view, double) -> PluralRuleClient::Category static
+haylen::localization::PluralRules::selectOrdinal(std::string_view, double) -> PluralRuleClient::Category static

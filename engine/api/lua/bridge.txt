@@ -1,0 +1,120 @@
+haylen.bridge Bytes
+haylen.bridge Bytes property size
+haylen.bridge Bytes property size type integer
+haylen.bridge Failures
+haylen.bridge Failures code cancelled
+haylen.bridge Failures code denied
+haylen.bridge Failures code exception
+haylen.bridge Failures code invalidBytes
+haylen.bridge Failures code invalidJson
+haylen.bridge Failures code invalidView
+haylen.bridge Failures code noHandler
+haylen.bridge Failures code timeout
+haylen.bridge Failures code unsupported
+haylen.bridge Failures field code
+haylen.bridge Failures field code type string
+haylen.bridge Failures field data
+haylen.bridge Failures field data type any JSON value
+haylen.bridge Failures field data type nil
+haylen.bridge Failures field message
+haylen.bridge Failures field message type string
+haylen.bridge NativePlugin
+haylen.bridge NativePlugin property id
+haylen.bridge NativePlugin property id type string
+haylen.bridge NativePlugin property native
+haylen.bridge NativePlugin property native type boolean
+haylen.bridge NativePlugin property parameters
+haylen.bridge NativePlugin property parameters type table
+haylen.bridge NativePlugin property settings
+haylen.bridge NativePlugin property settings type table
+haylen.bridge NativePlugin property version
+haylen.bridge NativePlugin property version type string
+haylen.bridge Screens
+haylen.bridge Screens code busy
+haylen.bridge Screens code cancelled
+haylen.bridge Screens code noHandler
+haylen.bridge Screens code notActive
+haylen.bridge Screens code popupBlocked
+haylen.bridge Screens code unsupported
+haylen.bridge Screens field error
+haylen.bridge Screens field result
+haylen.bridge Screens field screen
+haylen.bridge Screens field state
+haylen.bridge Screens option cancel
+haylen.bridge Screens option cancel type Cancellation
+haylen.bridge Screens option opaque
+haylen.bridge Screens option opaque default true
+haylen.bridge Screens option opaque type boolean
+haylen.bridge Screens option owner
+haylen.bridge Screens option owner type owner
+haylen.bridge Screens option state
+haylen.bridge Screens option state type any JSON value without bytes
+haylen.bridge Screens option timeout
+haylen.bridge Screens option timeout type number
+haylen.bridge function bridge.bytes
+haylen.bridge function bridge.bytes argument 1 data
+haylen.bridge function bridge.bytes argument 1 data required
+haylen.bridge function bridge.callAsync
+haylen.bridge function bridge.callAsync argument 1 method
+haylen.bridge function bridge.callAsync argument 1 method required
+haylen.bridge function bridge.callAsync argument 2 payload
+haylen.bridge function bridge.callAsync argument 2 payload required
+haylen.bridge function bridge.callAsync argument 3 options
+haylen.bridge function bridge.callAsync option cancel
+haylen.bridge function bridge.callAsync option cancel type Cancellation
+haylen.bridge function bridge.callAsync option owner
+haylen.bridge function bridge.callAsync option owner type owner
+haylen.bridge function bridge.callAsync option timeout
+haylen.bridge function bridge.callAsync option timeout type number
+haylen.bridge function bridge.on
+haylen.bridge function bridge.on argument 1 event
+haylen.bridge function bridge.on argument 1 event required
+haylen.bridge function bridge.on argument 2 listener
+haylen.bridge function bridge.on argument 2 listener required
+haylen.bridge function bridge.on argument 3 options
+haylen.bridge function bridge.plugin
+haylen.bridge function bridge.plugin argument 1 id
+haylen.bridge function bridge.plugin argument 1 id required
+haylen.bridge function bridge.plugins
+haylen.bridge function bridge.plugins field id
+haylen.bridge function bridge.plugins field id type string
+haylen.bridge function bridge.plugins field native
+haylen.bridge function bridge.plugins field native type boolean
+haylen.bridge function bridge.plugins field version
+haylen.bridge function bridge.plugins field version type string
+haylen.bridge function bridge.screenShowing
+haylen.bridge function bridge.send
+haylen.bridge function bridge.send argument 1 method
+haylen.bridge function bridge.send argument 1 method required
+haylen.bridge function bridge.send argument 2 payload
+haylen.bridge function bridge.send argument 2 payload required
+haylen.bridge function handle:audioStream
+haylen.bridge function handle:audioStream argument 1 name
+haylen.bridge function handle:audioStream argument 1 name required
+haylen.bridge function handle:callAsync
+haylen.bridge function handle:callAsync argument 1 method
+haylen.bridge function handle:callAsync argument 1 method required
+haylen.bridge function handle:callAsync argument 2 payload
+haylen.bridge function handle:callAsync argument 2 payload required
+haylen.bridge function handle:callAsync argument 3 options
+haylen.bridge function handle:on
+haylen.bridge function handle:on argument 1 event
+haylen.bridge function handle:on argument 1 event required
+haylen.bridge function handle:on argument 2 listener
+haylen.bridge function handle:on argument 2 listener required
+haylen.bridge function handle:on argument 3 options
+haylen.bridge function handle:openScreenAsync
+haylen.bridge function handle:openScreenAsync argument 1 name
+haylen.bridge function handle:openScreenAsync argument 1 name required
+haylen.bridge function handle:openScreenAsync argument 2 input
+haylen.bridge function handle:openScreenAsync argument 2 input required
+haylen.bridge function handle:openScreenAsync argument 3 options
+haylen.bridge function handle:send
+haylen.bridge function handle:send argument 1 method
+haylen.bridge function handle:send argument 1 method required
+haylen.bridge function handle:send argument 2 payload
+haylen.bridge function handle:send argument 2 payload required
+haylen.bridge function handle:videoStream
+haylen.bridge function handle:videoStream argument 1 name
+haylen.bridge function handle:videoStream argument 1 name required
+haylen.bridge module

@@ -1,0 +1,107 @@
+haylen::lighting2d::Light2D class
+haylen::lighting2d::Light2D::ApplyOptions class
+haylen::lighting2d::Light2D::ApplyOptions::shadowed field bool
+haylen::lighting2d::Light2D::ApplyOptions::shadowed field bool default false
+haylen::lighting2d::Light2D::Blend enum
+haylen::lighting2d::Light2D::Blend::Add value
+haylen::lighting2d::Light2D::Blend::Max value
+haylen::lighting2d::Light2D::Blend::Mix value
+haylen::lighting2d::Light2D::Blend::Subtract value
+haylen::lighting2d::Light2D::Query class
+haylen::lighting2d::Light2D::Query::layer field int
+haylen::lighting2d::Light2D::Query::layer field int default 0
+haylen::lighting2d::Light2D::Query::lightMask field std::uint8_t
+haylen::lighting2d::Light2D::Query::lightMask field std::uint8_t default 1
+haylen::lighting2d::Light2D::Query::occluders field std::span<const Occluder2D>
+haylen::lighting2d::Light2D::Query::occluders field std::span<const Occluder2D> default { }
+haylen::lighting2d::Light2D::ShadowFilter enum
+haylen::lighting2d::Light2D::ShadowFilter::None value
+haylen::lighting2d::Light2D::ShadowFilter::Pcf13 value
+haylen::lighting2d::Light2D::ShadowFilter::Pcf5 value
+haylen::lighting2d::Light2D::Type enum
+haylen::lighting2d::Light2D::Type::Directional value
+haylen::lighting2d::Light2D::Type::Point value
+haylen::lighting2d::Light2D::Type::Spot value
+haylen::lighting2d::Light2D::affects(std::uint8_t, int) -> bool const
+haylen::lighting2d::Light2D::apply(math::Color, math::Vec2) -> math::Color const
+haylen::lighting2d::Light2D::apply(math::Color, math::Vec2, const ApplyOptions &) -> math::Color const
+haylen::lighting2d::Light2D::blend field Blend
+haylen::lighting2d::Light2D::blend field Blend default Blend :: Add
+haylen::lighting2d::Light2D::castsShadows field bool
+haylen::lighting2d::Light2D::castsShadows field bool default false
+haylen::lighting2d::Light2D::color field math::Color
+haylen::lighting2d::Light2D::color field math::Color default math :: Color :: white ( )
+haylen::lighting2d::Light2D::falloff(float) -> float static
+haylen::lighting2d::Light2D::getStrengthAt(math::Vec2) -> float const
+haylen::lighting2d::Light2D::height field float
+haylen::lighting2d::Light2D::height field float default 0.0F
+haylen::lighting2d::Light2D::illuminate(math::Color, std::span<const Light2D>, math::Vec2, const Query &) -> math::Color static
+haylen::lighting2d::Light2D::illuminate(math::Color, std::span<const Light2D>, math::Vec2, const Query &) -> math::Color static default 4 kDefaultQuery
+haylen::lighting2d::Light2D::innerConeAngle field float
+haylen::lighting2d::Light2D::innerConeAngle field float default 0.25F
+haylen::lighting2d::Light2D::intensity field float
+haylen::lighting2d::Light2D::intensity field float default 1.0F
+haylen::lighting2d::Light2D::isShadowedAt(math::Vec2, std::span<const Occluder2D>) -> bool const
+haylen::lighting2d::Light2D::itemMask field std::uint8_t
+haylen::lighting2d::Light2D::itemMask field std::uint8_t default 1
+haylen::lighting2d::Light2D::kConeEdge field const float
+haylen::lighting2d::Light2D::kConeEdge field const float default 0.0001F
+haylen::lighting2d::Light2D::kHighestLayer field const int
+haylen::lighting2d::Light2D::kHighestLayer field const int default 127
+haylen::lighting2d::Light2D::kLowestLayer field const int
+haylen::lighting2d::Light2D::kLowestLayer field const int default - 128
+haylen::lighting2d::Light2D::layerMax field int
+haylen::lighting2d::Light2D::layerMax field int default std :: numeric_limits < int > :: max ( )
+haylen::lighting2d::Light2D::layerMin field int
+haylen::lighting2d::Light2D::layerMin field int default std :: numeric_limits < int > :: min ( )
+haylen::lighting2d::Light2D::outerConeAngle field float
+haylen::lighting2d::Light2D::outerConeAngle field float default 0.5F
+haylen::lighting2d::Light2D::position field math::Vec2
+haylen::lighting2d::Light2D::position field math::Vec2 default { }
+haylen::lighting2d::Light2D::radius field float
+haylen::lighting2d::Light2D::radius field float default 160.0F
+haylen::lighting2d::Light2D::rotation field float
+haylen::lighting2d::Light2D::rotation field float default 0.0F
+haylen::lighting2d::Light2D::scale field math::Vec2
+haylen::lighting2d::Light2D::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::lighting2d::Light2D::shadowColor field math::Color
+haylen::lighting2d::Light2D::shadowColor field math::Color default math :: Color :: black ( )
+haylen::lighting2d::Light2D::shadowFilter field ShadowFilter
+haylen::lighting2d::Light2D::shadowFilter field ShadowFilter default ShadowFilter :: None
+haylen::lighting2d::Light2D::shadowMask field std::uint32_t
+haylen::lighting2d::Light2D::shadowMask field std::uint32_t default 1
+haylen::lighting2d::Light2D::shadowSmoothness field float
+haylen::lighting2d::Light2D::shadowSmoothness field float default 0.0F
+haylen::lighting2d::Light2D::texture field graphics::Texture
+haylen::lighting2d::Light2D::texture field graphics::Texture default { }
+haylen::lighting2d::Light2D::type field Type
+haylen::lighting2d::Light2D::type field Type default Type :: Point
+haylen::lighting2d::Light2D::validate() -> void const
+haylen::lighting2d::Light2D::visible field bool
+haylen::lighting2d::Light2D::visible field bool default true
+haylen::lighting2d::LightFlicker2D class
+haylen::lighting2d::LightFlicker2D::intensity(double, float, float, std::uint64_t) -> float static
+haylen::lighting2d::Occluder2D class
+haylen::lighting2d::Occluder2D::Cull enum
+haylen::lighting2d::Occluder2D::Cull::Clockwise value
+haylen::lighting2d::Occluder2D::Cull::CounterClockwise value
+haylen::lighting2d::Occluder2D::Cull::Disabled value
+haylen::lighting2d::Occluder2D::closed field bool
+haylen::lighting2d::Occluder2D::closed field bool default true
+haylen::lighting2d::Occluder2D::cull field Cull
+haylen::lighting2d::Occluder2D::cull field Cull default Cull :: Disabled
+haylen::lighting2d::Occluder2D::fromMap(const tiled::Map2D &, std::string_view) -> std::vector<Occluder2D> static
+haylen::lighting2d::Occluder2D::fromMap(const tiled::Map2D &, std::string_view) -> std::vector<Occluder2D> static default 2 { }
+haylen::lighting2d::Occluder2D::getWorldPoints() -> std::vector<math::Vec2> const
+haylen::lighting2d::Occluder2D::mask field std::uint32_t
+haylen::lighting2d::Occluder2D::mask field std::uint32_t default 1
+haylen::lighting2d::Occluder2D::points field std::vector<math::Vec2>
+haylen::lighting2d::Occluder2D::points field std::vector<math::Vec2> default { }
+haylen::lighting2d::Occluder2D::position field math::Vec2
+haylen::lighting2d::Occluder2D::position field math::Vec2 default { }
+haylen::lighting2d::Occluder2D::rotation field float
+haylen::lighting2d::Occluder2D::rotation field float default 0.0F
+haylen::lighting2d::Occluder2D::scale field math::Vec2
+haylen::lighting2d::Occluder2D::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::lighting2d::Occluder2D::toWorld(math::Vec2) -> math::Vec2 const
+haylen::lighting2d::Occluder2D::validate() -> void const

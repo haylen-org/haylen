@@ -1,0 +1,134 @@
+haylen.localization function localization.addPluralRules
+haylen.localization function localization.addPluralRules argument 1 language
+haylen.localization function localization.addPluralRules argument 1 language required
+haylen.localization function localization.addPluralRules argument 2 rules
+haylen.localization function localization.addPluralRules argument 2 rules required
+haylen.localization function localization.addPluralRules argument 3 options
+haylen.localization function localization.addPluralRules option owner
+haylen.localization function localization.addPluralRules option owner type table
+haylen.localization function localization.addPluralRules option owner type userdata
+haylen.localization function localization.addTexts
+haylen.localization function localization.addTexts argument 1 language
+haylen.localization function localization.addTexts argument 1 language required
+haylen.localization function localization.addTexts argument 2 texts
+haylen.localization function localization.addTexts argument 2 texts required
+haylen.localization function localization.addTexts argument 3 options
+haylen.localization function localization.addTexts option owner
+haylen.localization function localization.addTexts option owner type table
+haylen.localization function localization.addTexts option owner type userdata
+haylen.localization function localization.assetPath
+haylen.localization function localization.assetPath argument 1 path
+haylen.localization function localization.assetPath argument 1 path required
+haylen.localization function localization.dayNames
+haylen.localization function localization.dayNames argument 1 options
+haylen.localization function localization.direction
+haylen.localization function localization.direction argument 1 language
+haylen.localization function localization.direction argument 1 language required
+haylen.localization function localization.fallback
+haylen.localization function localization.findBestMatch
+haylen.localization function localization.findBestMatch argument 1 tag
+haylen.localization function localization.findBestMatch argument 1 tag required
+haylen.localization function localization.firstDay
+haylen.localization function localization.firstDay argument 1 options
+haylen.localization function localization.followSystem
+haylen.localization function localization.followingSystem
+haylen.localization function localization.format
+haylen.localization function localization.format argument 1 text
+haylen.localization function localization.format argument 1 text required
+haylen.localization function localization.format argument 2 arguments
+haylen.localization function localization.format argument 2 arguments required
+haylen.localization function localization.formatDate
+haylen.localization function localization.formatDate argument 1 seconds
+haylen.localization function localization.formatDate argument 1 seconds required
+haylen.localization function localization.formatDate argument 2 options
+haylen.localization function localization.formatDate option date
+haylen.localization function localization.formatDate option date default 'medium'
+haylen.localization function localization.formatDate option date type false
+haylen.localization function localization.formatDate option date type string
+haylen.localization function localization.formatDate option language
+haylen.localization function localization.formatDate option language type string
+haylen.localization function localization.formatDate option time
+haylen.localization function localization.formatDate option time default false
+haylen.localization function localization.formatDate option time type boolean
+haylen.localization function localization.formatDate option timeZoneOffset
+haylen.localization function localization.formatDate option timeZoneOffset type integer
+haylen.localization function localization.formatList
+haylen.localization function localization.formatList argument 1 items
+haylen.localization function localization.formatList argument 1 items required
+haylen.localization function localization.formatList argument 2 options
+haylen.localization function localization.formatList option language
+haylen.localization function localization.formatList option language type string
+haylen.localization function localization.formatList option type
+haylen.localization function localization.formatList option type default 'and'
+haylen.localization function localization.formatList option type type string
+haylen.localization function localization.formatNumber
+haylen.localization function localization.formatNumber argument 1 value
+haylen.localization function localization.formatNumber argument 1 value required
+haylen.localization function localization.formatNumber argument 2 options
+haylen.localization function localization.formatNumber option currency
+haylen.localization function localization.formatNumber option currency default 'USD'
+haylen.localization function localization.formatNumber option currency type string
+haylen.localization function localization.formatNumber option grouping
+haylen.localization function localization.formatNumber option grouping default true
+haylen.localization function localization.formatNumber option grouping type boolean
+haylen.localization function localization.formatNumber option language
+haylen.localization function localization.formatNumber option language type string
+haylen.localization function localization.formatNumber option maximumFractionDigits
+haylen.localization function localization.formatNumber option maximumFractionDigits type integer
+haylen.localization function localization.formatNumber option minimumFractionDigits
+haylen.localization function localization.formatNumber option minimumFractionDigits type integer
+haylen.localization function localization.formatNumber option style
+haylen.localization function localization.formatNumber option style default 'decimal'
+haylen.localization function localization.formatNumber option style type string
+haylen.localization function localization.has
+haylen.localization function localization.has argument 1 key
+haylen.localization function localization.has argument 1 key required
+haylen.localization function localization.hourCycle
+haylen.localization function localization.hourCycle argument 1 options
+haylen.localization function localization.language
+haylen.localization function localization.languages
+haylen.localization function localization.loadFolder
+haylen.localization function localization.loadFolder argument 1 folder
+haylen.localization function localization.loadFolder argument 1 folder required
+haylen.localization function localization.loadFolderAsync
+haylen.localization function localization.loadFolderAsync argument 1 folder
+haylen.localization function localization.loadFolderAsync argument 1 folder required
+haylen.localization function localization.loadFolderAsync argument 2 options
+haylen.localization function localization.loadFolderAsync option cancel
+haylen.localization function localization.loadFolderAsync option cancel type Cancellation
+haylen.localization function localization.loadFolderAsync option owner
+haylen.localization function localization.loadFolderAsync option owner type table
+haylen.localization function localization.loadFolderAsync option owner type userdata
+haylen.localization function localization.monthNames
+haylen.localization function localization.monthNames argument 1 options
+haylen.localization function localization.normalizeTag
+haylen.localization function localization.normalizeTag argument 1 tag
+haylen.localization function localization.normalizeTag argument 1 tag required
+haylen.localization function localization.pluralCategory
+haylen.localization function localization.pluralCategory argument 1 count
+haylen.localization function localization.pluralCategory argument 1 count required
+haylen.localization function localization.pluralCategory argument 2 options
+haylen.localization function localization.pluralCategory option language
+haylen.localization function localization.pluralCategory option language type string
+haylen.localization function localization.pluralCategory option ordinal
+haylen.localization function localization.pluralCategory option ordinal default false
+haylen.localization function localization.pluralCategory option ordinal type boolean
+haylen.localization function localization.pseudo
+haylen.localization function localization.setFallback
+haylen.localization function localization.setFallback argument 1 language
+haylen.localization function localization.setFallback argument 1 language required
+haylen.localization function localization.setLanguage
+haylen.localization function localization.setLanguage argument 1 tag
+haylen.localization function localization.setLanguage argument 1 tag required
+haylen.localization function localization.setPseudo
+haylen.localization function localization.setPseudo argument 1 enabled
+haylen.localization function localization.setPseudo argument 1 enabled required
+haylen.localization function localization.text
+haylen.localization function localization.text argument 1 key
+haylen.localization function localization.text argument 1 key required
+haylen.localization function localization.text argument 2 arguments
+haylen.localization function localization.text argument 2 arguments required
+haylen.localization module
+haylen.localization module event languageChanged
+haylen.localization module event languageChanged gives previous
+haylen.localization module event languageChanged gives {language, previous}

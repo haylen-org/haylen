@@ -1,0 +1,1689 @@
+haylen::graphics2d::AnimatedBatch2D class
+haylen::graphics2d::AnimatedBatch2D class extends std::enable_shared_from_this<AnimatedBatch2D>
+haylen::graphics2d::AnimatedBatch2D::AnimatedBatch2D(const AnimatedBatch2D &) -> void
+haylen::graphics2d::AnimatedBatch2D::AnimatedBatch2D(graphics::Texture) -> void
+haylen::graphics2d::AnimatedBatch2D::add(const SpriteInstance2D &, std::string_view, float) -> std::size_t
+haylen::graphics2d::AnimatedBatch2D::add(const SpriteInstance2D &, std::string_view, float) -> std::size_t default 3 1.0F
+haylen::graphics2d::AnimatedBatch2D::addAnimation(std::string, animation2d::SpriteAnimation2D) -> void
+haylen::graphics2d::AnimatedBatch2D::clear() -> void
+haylen::graphics2d::AnimatedBatch2D::describe(core::TypeBuilder<AnimatedBatch2D> &) -> void static
+haylen::graphics2d::AnimatedBatch2D::draw(Renderer2D &, const DrawOrder2D &) -> void const
+haylen::graphics2d::AnimatedBatch2D::draw(Renderer2D &, const DrawOrder2D &) -> void const default 2 { }
+haylen::graphics2d::AnimatedBatch2D::get(std::size_t) -> const SpriteInstance2D & const
+haylen::graphics2d::AnimatedBatch2D::getAnimator() -> animation2d::BatchAnimator2D &
+haylen::graphics2d::AnimatedBatch2D::getAnimator() -> const animation2d::BatchAnimator2D & const
+haylen::graphics2d::AnimatedBatch2D::getData(std::size_t) -> SpriteData2D const
+haylen::graphics2d::AnimatedBatch2D::getPartColors(std::size_t) -> PartColors2D const
+haylen::graphics2d::AnimatedBatch2D::getScale(std::size_t) -> math::Vec2 const
+haylen::graphics2d::AnimatedBatch2D::getTexture() -> const graphics::Texture & const
+haylen::graphics2d::AnimatedBatch2D::operator=(const AnimatedBatch2D &) -> AnimatedBatch2D &
+haylen::graphics2d::AnimatedBatch2D::readFields(std::span<float>, const SpriteLayout2D &, std::size_t) -> void const
+haylen::graphics2d::AnimatedBatch2D::readFields(std::span<float>, const SpriteLayout2D &, std::size_t) -> void const default 3 0
+haylen::graphics2d::AnimatedBatch2D::remove(std::size_t) -> void
+haylen::graphics2d::AnimatedBatch2D::remove(std::span<const std::uint32_t>) -> void
+haylen::graphics2d::AnimatedBatch2D::reserve(std::size_t) -> void
+haylen::graphics2d::AnimatedBatch2D::set(std::size_t, const SpriteInstance2D &) -> void
+haylen::graphics2d::AnimatedBatch2D::setPartColors(std::size_t, const PartColors2D &) -> void
+haylen::graphics2d::AnimatedBatch2D::setScale(std::size_t, math::Vec2) -> void
+haylen::graphics2d::AnimatedBatch2D::size() -> std::size_t const
+haylen::graphics2d::AnimatedBatch2D::writeFields(std::span<const float>, const SpriteLayout2D &, std::size_t) -> void
+haylen::graphics2d::AnimatedBatch2D::writeFields(std::span<const float>, const SpriteLayout2D &, std::size_t) -> void default 3 0
+haylen::graphics2d::AtlasRegion2D class
+haylen::graphics2d::AtlasRegion2D::AtlasRegion2D(const animation2d::SpriteFrame2D &) -> void
+haylen::graphics2d::AtlasRegion2D::apply(Sprite2D &, const graphics::Texture &, math::Vec2) -> void const
+haylen::graphics2d::AtlasRegion2D::getBox(std::string_view, const Sprite2D &) -> std::optional<math::Rect2D> const
+haylen::graphics2d::AtlasRegion2D::getPivot(math::Vec2, SpriteFlip2D) -> math::Vec2 const
+haylen::graphics2d::AtlasRegion2D::getPoint(std::string_view, const Sprite2D &) -> std::optional<math::Vec2> const
+haylen::graphics2d::BlurMap2D class
+haylen::graphics2d::BlurMap2D::Edge enum
+haylen::graphics2d::BlurMap2D::Edge::Bounded value
+haylen::graphics2d::BlurMap2D::Edge::Unbounded value
+haylen::graphics2d::BlurMap2D::Kind enum
+haylen::graphics2d::BlurMap2D::Kind::Linear value
+haylen::graphics2d::BlurMap2D::Kind::Map value
+haylen::graphics2d::BlurMap2D::Kind::Radial value
+haylen::graphics2d::BlurMap2D::Stop class
+haylen::graphics2d::BlurMap2D::Stop::offset field float
+haylen::graphics2d::BlurMap2D::Stop::offset field float default 0.0F
+haylen::graphics2d::BlurMap2D::Stop::radius field float
+haylen::graphics2d::BlurMap2D::Stop::radius field float default 0.0F
+haylen::graphics2d::BlurMap2D::area field std::optional<math::Rect2D>
+haylen::graphics2d::BlurMap2D::area field std::optional<math::Rect2D> default { }
+haylen::graphics2d::BlurMap2D::blurs() -> bool const
+haylen::graphics2d::BlurMap2D::center field math::Vec2
+haylen::graphics2d::BlurMap2D::center field math::Vec2 default { 0.5F , 0.5F }
+haylen::graphics2d::BlurMap2D::check() -> void const
+haylen::graphics2d::BlurMap2D::edge field Edge
+haylen::graphics2d::BlurMap2D::edge field Edge default Edge :: Unbounded
+haylen::graphics2d::BlurMap2D::from field math::Vec2
+haylen::graphics2d::BlurMap2D::from field math::Vec2 default { 0.0F , 0.0F }
+haylen::graphics2d::BlurMap2D::getLargestRadius() -> float const
+haylen::graphics2d::BlurMap2D::getLine(math::Vec2) -> std::array<float, 3> const
+haylen::graphics2d::BlurMap2D::getPosition(math::Vec2, math::Vec2) -> float const
+haylen::graphics2d::BlurMap2D::getRadius(float) -> float const
+haylen::graphics2d::BlurMap2D::image field graphics::Texture
+haylen::graphics2d::BlurMap2D::image field graphics::Texture default { }
+haylen::graphics2d::BlurMap2D::kLeastSpan field const float
+haylen::graphics2d::BlurMap2D::kLeastSpan field const float default 1.0e-6F
+haylen::graphics2d::BlurMap2D::kMaxStops field const std::size_t
+haylen::graphics2d::BlurMap2D::kMaxStops field const std::size_t default 8
+haylen::graphics2d::BlurMap2D::kind field Kind
+haylen::graphics2d::BlurMap2D::kind field Kind default Kind :: Linear
+haylen::graphics2d::BlurMap2D::reach field math::Vec2
+haylen::graphics2d::BlurMap2D::reach field math::Vec2 default { 0.5F , 0.5F }
+haylen::graphics2d::BlurMap2D::scale(float) -> void
+haylen::graphics2d::BlurMap2D::setStops(std::span<const Stop>) -> void
+haylen::graphics2d::BlurMap2D::stopCount field std::size_t
+haylen::graphics2d::BlurMap2D::stopCount field std::size_t default 0
+haylen::graphics2d::BlurMap2D::stops field std::array<Stop, kMaxStops>
+haylen::graphics2d::BlurMap2D::stops field std::array<Stop, kMaxStops> default { }
+haylen::graphics2d::BlurMap2D::to field math::Vec2
+haylen::graphics2d::BlurMap2D::to field math::Vec2 default { 0.0F , 1.0F }
+haylen::graphics2d::Box2D class
+haylen::graphics2d::Box2D::Border class
+haylen::graphics2d::Box2D::Border::align field BorderAlign
+haylen::graphics2d::Box2D::Border::align field BorderAlign default BorderAlign :: Inside
+haylen::graphics2d::Box2D::Border::dash field float
+haylen::graphics2d::Box2D::Border::dash field float default 0.0F
+haylen::graphics2d::Box2D::Border::gap field float
+haylen::graphics2d::Box2D::Border::gap field float default 0.0F
+haylen::graphics2d::Box2D::Border::gradient field std::optional<graphics::Gradient>
+haylen::graphics2d::Box2D::Border::sides field std::array<Side, 4>
+haylen::graphics2d::Box2D::Border::sides field std::array<Side, 4> default { }
+haylen::graphics2d::Box2D::Border::style field BorderStyle
+haylen::graphics2d::Box2D::Border::style field BorderStyle default BorderStyle :: Solid
+haylen::graphics2d::Box2D::BorderAlign enum
+haylen::graphics2d::Box2D::BorderAlign::Center value
+haylen::graphics2d::Box2D::BorderAlign::Inside value
+haylen::graphics2d::Box2D::BorderAlign::Outside value
+haylen::graphics2d::Box2D::BorderStyle enum
+haylen::graphics2d::Box2D::BorderStyle::Dashed value
+haylen::graphics2d::Box2D::BorderStyle::Dotted value
+haylen::graphics2d::Box2D::BorderStyle::Solid value
+haylen::graphics2d::Box2D::Corner class
+haylen::graphics2d::Box2D::Corner::exponent field float
+haylen::graphics2d::Box2D::Corner::exponent field float default kDefaultExponent
+haylen::graphics2d::Box2D::Corner::radius field math::Vec2
+haylen::graphics2d::Box2D::Corner::radius field math::Vec2 default { }
+haylen::graphics2d::Box2D::Corner::shape field CornerShape
+haylen::graphics2d::Box2D::Corner::shape field CornerShape default CornerShape :: Round
+haylen::graphics2d::Box2D::CornerShape enum
+haylen::graphics2d::Box2D::CornerShape::Continuous value
+haylen::graphics2d::Box2D::CornerShape::Cut value
+haylen::graphics2d::Box2D::CornerShape::Round value
+haylen::graphics2d::Box2D::CornerShape::Superellipse value
+haylen::graphics2d::Box2D::Outline class
+haylen::graphics2d::Box2D::Outline::color field math::Color
+haylen::graphics2d::Box2D::Outline::color field math::Color default math :: Color :: black ( )
+haylen::graphics2d::Box2D::Outline::dash field float
+haylen::graphics2d::Box2D::Outline::dash field float default 0.0F
+haylen::graphics2d::Box2D::Outline::gap field float
+haylen::graphics2d::Box2D::Outline::gap field float default 0.0F
+haylen::graphics2d::Box2D::Outline::offset field float
+haylen::graphics2d::Box2D::Outline::offset field float default 0.0F
+haylen::graphics2d::Box2D::Outline::style field BorderStyle
+haylen::graphics2d::Box2D::Outline::style field BorderStyle default BorderStyle :: Solid
+haylen::graphics2d::Box2D::Outline::width field float
+haylen::graphics2d::Box2D::Outline::width field float default 0.0F
+haylen::graphics2d::Box2D::Paint class
+haylen::graphics2d::Box2D::Paint::color field math::Color
+haylen::graphics2d::Box2D::Paint::color field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Box2D::Paint::gradient field std::optional<graphics::Gradient>
+haylen::graphics2d::Box2D::Shadow class
+haylen::graphics2d::Box2D::Shadow::blur field float
+haylen::graphics2d::Box2D::Shadow::blur field float default 0.0F
+haylen::graphics2d::Box2D::Shadow::color field math::Color
+haylen::graphics2d::Box2D::Shadow::color field math::Color default math :: Color :: black ( )
+haylen::graphics2d::Box2D::Shadow::inset field bool
+haylen::graphics2d::Box2D::Shadow::inset field bool default false
+haylen::graphics2d::Box2D::Shadow::offset field math::Vec2
+haylen::graphics2d::Box2D::Shadow::offset field math::Vec2 default { }
+haylen::graphics2d::Box2D::Shadow::spread field float
+haylen::graphics2d::Box2D::Shadow::spread field float default 0.0F
+haylen::graphics2d::Box2D::Side class
+haylen::graphics2d::Box2D::Side::color field math::Color
+haylen::graphics2d::Box2D::Side::color field math::Color default math :: Color :: black ( )
+haylen::graphics2d::Box2D::Side::width field float
+haylen::graphics2d::Box2D::Side::width field float default 0.0F
+haylen::graphics2d::Box2D::background field Paint
+haylen::graphics2d::Box2D::border field Border
+haylen::graphics2d::Box2D::corners field std::array<Corner, 4>
+haylen::graphics2d::Box2D::corners field std::array<Corner, 4> default { }
+haylen::graphics2d::Box2D::kDefaultExponent field const float
+haylen::graphics2d::Box2D::kDefaultExponent field const float default 4.0F
+haylen::graphics2d::Box2D::kMaxExponent field const float
+haylen::graphics2d::Box2D::kMaxExponent field const float default 32.0F
+haylen::graphics2d::Box2D::kMinExponent field const float
+haylen::graphics2d::Box2D::kMinExponent field const float default 1.0F
+haylen::graphics2d::Box2D::outline field Outline
+haylen::graphics2d::Box2D::polygon field std::shared_ptr<const PolygonShape2D>
+haylen::graphics2d::Box2D::polygon field std::shared_ptr<const PolygonShape2D> default { }
+haylen::graphics2d::Box2D::setBorder(float, math::Color) -> void
+haylen::graphics2d::Box2D::setRadius(float) -> void
+haylen::graphics2d::Box2D::shadows field std::vector<Shadow>
+haylen::graphics2d::Camera2D class
+haylen::graphics2d::Camera2D::Anchor enum
+haylen::graphics2d::Camera2D::Anchor::Center value
+haylen::graphics2d::Camera2D::Anchor::TopLeft value
+haylen::graphics2d::Camera2D::RotationMode enum
+haylen::graphics2d::Camera2D::RotationMode::Instant value
+haylen::graphics2d::Camera2D::RotationMode::Smooth value
+haylen::graphics2d::Camera2D::RotationMode::Upright value
+haylen::graphics2d::Camera2D::addTrauma(float) -> void
+haylen::graphics2d::Camera2D::anchor field Anchor
+haylen::graphics2d::Camera2D::anchor field Anchor default Anchor :: Center
+haylen::graphics2d::Camera2D::blend(const Camera2D &, const Camera2D &, float) -> Camera2D static
+haylen::graphics2d::Camera2D::clampToLimits(const math::Rect2D &) -> void
+haylen::graphics2d::Camera2D::debugDraw(Renderer2D &, const math::Rect2D &, const DrawOrder2D &) -> void const
+haylen::graphics2d::Camera2D::debugDraw(Renderer2D &, const math::Rect2D &, const DrawOrder2D &) -> void const default 3 { }
+haylen::graphics2d::Camera2D::flash(math::Color, float) -> void
+haylen::graphics2d::Camera2D::getAudioListener() -> audio::Listener const
+haylen::graphics2d::Camera2D::getFlashColor() -> math::Color const
+haylen::graphics2d::Camera2D::getMaxZoom() -> float const
+haylen::graphics2d::Camera2D::getMinZoom() -> float const
+haylen::graphics2d::Camera2D::getRenderPosition() -> math::Vec2 const
+haylen::graphics2d::Camera2D::getRenderRotation() -> float const
+haylen::graphics2d::Camera2D::getShakeOffset() -> math::Vec2 const
+haylen::graphics2d::Camera2D::getTrauma() -> float const
+haylen::graphics2d::Camera2D::getViewRect(const math::Rect2D &) -> math::Rect2D const
+haylen::graphics2d::Camera2D::getWorldViewSize(const math::Rect2D &) -> math::Vec2 const
+haylen::graphics2d::Camera2D::getZoom() -> math::Vec2 const
+haylen::graphics2d::Camera2D::limitPosition(math::Vec2, const math::Rect2D &) -> math::Vec2 const
+haylen::graphics2d::Camera2D::limits field std::optional<math::Rect2D>
+haylen::graphics2d::Camera2D::maxShakeAngle field float
+haylen::graphics2d::Camera2D::maxShakeAngle field float default 0.05F
+haylen::graphics2d::Camera2D::maxShakeOffset field float
+haylen::graphics2d::Camera2D::maxShakeOffset field float default 24.0F
+haylen::graphics2d::Camera2D::offset field math::Vec2
+haylen::graphics2d::Camera2D::offset field math::Vec2 default { }
+haylen::graphics2d::Camera2D::pixelSnap field bool
+haylen::graphics2d::Camera2D::pixelSnap field bool default false
+haylen::graphics2d::Camera2D::position field math::Vec2
+haylen::graphics2d::Camera2D::position field math::Vec2 default { }
+haylen::graphics2d::Camera2D::resetSmoothing() -> void
+haylen::graphics2d::Camera2D::rotation field float
+haylen::graphics2d::Camera2D::rotation field float default 0.0F
+haylen::graphics2d::Camera2D::rotationMode field RotationMode
+haylen::graphics2d::Camera2D::rotationMode field RotationMode default RotationMode :: Instant
+haylen::graphics2d::Camera2D::rotationSmoothingSpeed field float
+haylen::graphics2d::Camera2D::rotationSmoothingSpeed field float default 5.0F
+haylen::graphics2d::Camera2D::screenRay(math::Vec2, const math::Rect2D &) -> math::Ray2D const
+haylen::graphics2d::Camera2D::screenToWorld(math::Vec2, const math::Rect2D &) -> math::Vec2 const
+haylen::graphics2d::Camera2D::setMaxZoom(float) -> void
+haylen::graphics2d::Camera2D::setMinZoom(float) -> void
+haylen::graphics2d::Camera2D::setTrauma(float) -> void
+haylen::graphics2d::Camera2D::setZoom(math::Vec2) -> void
+haylen::graphics2d::Camera2D::shake(float, math::Vec2) -> void
+haylen::graphics2d::Camera2D::shakeFrequency field float
+haylen::graphics2d::Camera2D::shakeFrequency field float default 25.0F
+haylen::graphics2d::Camera2D::snapTo(math::Vec2, const math::Rect2D &) -> void
+haylen::graphics2d::Camera2D::traumaDecay field float
+haylen::graphics2d::Camera2D::traumaDecay field float default 1.5F
+haylen::graphics2d::Camera2D::update(float) -> void
+haylen::graphics2d::Camera2D::viewTransform(math::Vec2) -> math::Transform2D const
+haylen::graphics2d::Camera2D::viewport field std::optional<math::Rect2D>
+haylen::graphics2d::Camera2D::visibleBounds(const math::Rect2D &) -> math::Rect2D const
+haylen::graphics2d::Camera2D::worldToScreen(math::Vec2, const math::Rect2D &) -> math::Vec2 const
+haylen::graphics2d::Camera2D::zoomAt(float, math::Vec2, const math::Rect2D &) -> void
+haylen::graphics2d::CameraRig2D class
+haylen::graphics2d::CameraRig2D::CameraRig2D(Kind, Camera2D &) -> void
+haylen::graphics2d::CameraRig2D::Kind enum
+haylen::graphics2d::CameraRig2D::Kind::Follow value
+haylen::graphics2d::CameraRig2D::Kind::Rail value
+haylen::graphics2d::CameraRig2D::Kind::Zones value
+haylen::graphics2d::CameraRig2D::Smoothing enum
+haylen::graphics2d::CameraRig2D::Smoothing::Off value
+haylen::graphics2d::CameraRig2D::Smoothing::Position value
+haylen::graphics2d::CameraRig2D::Smoothing::PositionAndLimits value
+haylen::graphics2d::CameraRig2D::Zone class
+haylen::graphics2d::CameraRig2D::Zone::area field math::Rect2D
+haylen::graphics2d::CameraRig2D::Zone::area field math::Rect2D default { }
+haylen::graphics2d::CameraRig2D::Zone::limits field std::optional<math::Rect2D>
+haylen::graphics2d::CameraRig2D::Zone::limits field std::optional<math::Rect2D> default { }
+haylen::graphics2d::CameraRig2D::Zone::name field std::string
+haylen::graphics2d::CameraRig2D::Zone::offset field math::Vec2
+haylen::graphics2d::CameraRig2D::Zone::offset field math::Vec2 default { }
+haylen::graphics2d::CameraRig2D::Zone::priority field int
+haylen::graphics2d::CameraRig2D::Zone::priority field int default 0
+haylen::graphics2d::CameraRig2D::Zone::zoom field std::optional<math::Vec2>
+haylen::graphics2d::CameraRig2D::Zone::zoom field std::optional<math::Vec2> default { }
+haylen::graphics2d::CameraRig2D::ZoneDefaults class
+haylen::graphics2d::CameraRig2D::ZoneDefaults::blendTime field float
+haylen::graphics2d::CameraRig2D::ZoneDefaults::blendTime field float default 0.5F
+haylen::graphics2d::CameraRig2D::ZoneDefaults::limits field std::optional<math::Rect2D>
+haylen::graphics2d::CameraRig2D::ZoneDefaults::limits field std::optional<math::Rect2D> default { }
+haylen::graphics2d::CameraRig2D::ZoneDefaults::zoom field math::Vec2
+haylen::graphics2d::CameraRig2D::ZoneDefaults::zoom field math::Vec2 default { 1.0F , 1.0F }
+haylen::graphics2d::CameraRig2D::addZone(Zone) -> void
+haylen::graphics2d::CameraRig2D::align(const math::Rect2D &) -> void
+haylen::graphics2d::CameraRig2D::clearZones() -> void
+haylen::graphics2d::CameraRig2D::deadZone field math::Vec2
+haylen::graphics2d::CameraRig2D::deadZone field math::Vec2 default { }
+haylen::graphics2d::CameraRig2D::debugDraw(Renderer2D &, const math::Rect2D &, const DrawOrder2D &) -> void const
+haylen::graphics2d::CameraRig2D::debugDraw(Renderer2D &, const math::Rect2D &, const DrawOrder2D &) -> void const default 3 { }
+haylen::graphics2d::CameraRig2D::dragHorizontal field bool
+haylen::graphics2d::CameraRig2D::dragHorizontal field bool default false
+haylen::graphics2d::CameraRig2D::dragMargins field math::Insets
+haylen::graphics2d::CameraRig2D::dragMargins field math::Insets default math :: Insets :: uniform ( 0.2F )
+haylen::graphics2d::CameraRig2D::dragOffset field math::Vec2
+haylen::graphics2d::CameraRig2D::dragOffset field math::Vec2 default { }
+haylen::graphics2d::CameraRig2D::dragVertical field bool
+haylen::graphics2d::CameraRig2D::dragVertical field bool default false
+haylen::graphics2d::CameraRig2D::frame(std::span<const math::Vec2>, float, float, const math::Rect2D &) -> void
+haylen::graphics2d::CameraRig2D::getCamera() -> Camera2D & const
+haylen::graphics2d::CameraRig2D::getKind() -> Kind const
+haylen::graphics2d::CameraRig2D::getRail() -> std::span<const math::Vec2> const
+haylen::graphics2d::CameraRig2D::getZone() -> const Zone * const
+haylen::graphics2d::CameraRig2D::getZoneDefaults() -> const ZoneDefaults & const
+haylen::graphics2d::CameraRig2D::getZones() -> std::span<const Zone> const
+haylen::graphics2d::CameraRig2D::lookAheadSmoothingSpeed field float
+haylen::graphics2d::CameraRig2D::lookAheadSmoothingSpeed field float default 4.0F
+haylen::graphics2d::CameraRig2D::lookAheadTime field float
+haylen::graphics2d::CameraRig2D::lookAheadTime field float default 0.0F
+haylen::graphics2d::CameraRig2D::maxLookAhead field float
+haylen::graphics2d::CameraRig2D::maxLookAhead field float default 200.0F
+haylen::graphics2d::CameraRig2D::project(math::Vec2) -> math::Vec2 const
+haylen::graphics2d::CameraRig2D::removeZone(std::string_view) -> void
+haylen::graphics2d::CameraRig2D::resetSmoothing(const math::Rect2D &) -> void
+haylen::graphics2d::CameraRig2D::setRail(std::vector<math::Vec2>) -> void
+haylen::graphics2d::CameraRig2D::setZoneDefaults(const ZoneDefaults &) -> void
+haylen::graphics2d::CameraRig2D::smoothing field Smoothing
+haylen::graphics2d::CameraRig2D::smoothing field Smoothing default Smoothing :: Off
+haylen::graphics2d::CameraRig2D::smoothingSpeed field float
+haylen::graphics2d::CameraRig2D::smoothingSpeed field float default 5.0F
+haylen::graphics2d::CameraRig2D::snapTo(math::Vec2, const math::Rect2D &) -> void
+haylen::graphics2d::CameraRig2D::update(math::Vec2, float, const math::Rect2D &) -> void
+haylen::graphics2d::DebugDraw2D class
+haylen::graphics2d::DebugDraw2D class extends debug::DebugDrawProvider
+haylen::graphics2d::DebugDraw2D::DebugDraw2D(Renderer2D &, text::FontFamily &, const DrawOrder2D &) -> void
+haylen::graphics2d::DebugDraw2D::drawArc(math::Vec3, float, float, float, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::drawCircle(math::Vec3, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::drawLine(math::Vec3, math::Vec3, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::drawOutline(std::span<const HaylenVec3>, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::drawPolyline(std::span<const HaylenVec3>, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::drawRing(math::Vec3, float, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::drawText(math::Vec3, std::string_view, float, math::Color) -> void
+haylen::graphics2d::DebugDraw2D::getDestination() -> debug::DrawingDestination
+haylen::graphics2d::DebugDraw2D::getUnitSize() -> float
+haylen::graphics2d::DebugDraw2D::setDepthTest(bool) -> void
+haylen::graphics2d::DebugView2D enum
+haylen::graphics2d::DebugView2D::None value
+haylen::graphics2d::DebugView2D::Overdraw value
+haylen::graphics2d::DistanceField2D class
+haylen::graphics2d::DistanceField2D::DistanceField2D(const Options &) -> void
+haylen::graphics2d::DistanceField2D::Options class
+haylen::graphics2d::DistanceField2D::Options::area field math::Rect2D
+haylen::graphics2d::DistanceField2D::Options::area field math::Rect2D default { }
+haylen::graphics2d::DistanceField2D::Options::columns field int
+haylen::graphics2d::DistanceField2D::Options::columns field int default 256
+haylen::graphics2d::DistanceField2D::Options::rows field int
+haylen::graphics2d::DistanceField2D::Options::rows field int default 256
+haylen::graphics2d::DistanceField2D::Shapes class
+haylen::graphics2d::DistanceField2D::Shapes::boxes field std::span<const math::Rect2D>
+haylen::graphics2d::DistanceField2D::Shapes::boxes field std::span<const math::Rect2D> default { }
+haylen::graphics2d::DistanceField2D::Shapes::circles field std::span<const math::Circle2D>
+haylen::graphics2d::DistanceField2D::Shapes::circles field std::span<const math::Circle2D> default { }
+haylen::graphics2d::DistanceField2D::Shapes::occluders field std::span<const lighting2d::Occluder2D>
+haylen::graphics2d::DistanceField2D::Shapes::occluders field std::span<const lighting2d::Occluder2D> default { }
+haylen::graphics2d::DistanceField2D::beginBuild() -> std::shared_ptr<DistanceField2D>
+haylen::graphics2d::DistanceField2D::build(const Shapes &) -> void
+haylen::graphics2d::DistanceField2D::getArea() -> const math::Rect2D & const
+haylen::graphics2d::DistanceField2D::getCellSize() -> math::Vec2 const
+haylen::graphics2d::DistanceField2D::getColumns() -> int const
+haylen::graphics2d::DistanceField2D::getDistance(math::Vec2) -> float const
+haylen::graphics2d::DistanceField2D::getNormal(math::Vec2) -> math::Vec2 const
+haylen::graphics2d::DistanceField2D::getRows() -> int const
+haylen::graphics2d::DistanceField2D::getTexture() -> const graphics::Texture & const
+haylen::graphics2d::DistanceField2D::getValues() -> std::span<const float> const
+haylen::graphics2d::DistanceField2D::kFar field const float
+haylen::graphics2d::DistanceField2D::kFar field const float default 1.0e6F
+haylen::graphics2d::DistanceField2D::kMaxSide field const int
+haylen::graphics2d::DistanceField2D::kMaxSide field const int default 2048
+haylen::graphics2d::DistanceField2D::kMinSide field const int
+haylen::graphics2d::DistanceField2D::kMinSide field const int default 2
+haylen::graphics2d::DistanceField2D::take(DistanceField2D &&) -> bool
+haylen::graphics2d::DistanceField2D::upload(graphics::Device &) -> void
+haylen::graphics2d::DrawList2D class
+haylen::graphics2d::DrawList2D::Box class
+haylen::graphics2d::DrawList2D::Box::box field graphics2d::Box2D
+haylen::graphics2d::DrawList2D::Box::rect field math::Rect2D
+haylen::graphics2d::DrawList2D::Command alias std::variant<Shape, Glass, Box, Polygon, Polyline, PathFill, PathStroke, Text, RichText, NineSlice, Image, Mesh, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>
+haylen::graphics2d::DrawList2D::Glass class
+haylen::graphics2d::DrawList2D::Glass::glass field graphics2d::Glass2D
+haylen::graphics2d::DrawList2D::Glass::shape field graphics2d::Shape2D
+haylen::graphics2d::DrawList2D::Image class
+haylen::graphics2d::DrawList2D::Image::area field math::Rect2D
+haylen::graphics2d::DrawList2D::Image::material field Material2D
+haylen::graphics2d::DrawList2D::Image::material field Material2D default { }
+haylen::graphics2d::DrawList2D::Image::source field math::Rect2D
+haylen::graphics2d::DrawList2D::Image::texture field graphics::Texture
+haylen::graphics2d::DrawList2D::Image::tint field math::Color
+haylen::graphics2d::DrawList2D::Image::tint field math::Color default math :: Color :: white ( )
+haylen::graphics2d::DrawList2D::Mark class
+haylen::graphics2d::DrawList2D::Mark::value field std::uint32_t
+haylen::graphics2d::DrawList2D::Mark::value field std::uint32_t default 0
+haylen::graphics2d::DrawList2D::Mesh class
+haylen::graphics2d::DrawList2D::Mesh::blend field graphics::BlendMode::Type
+haylen::graphics2d::DrawList2D::Mesh::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::graphics2d::DrawList2D::Mesh::fadeEdges field bool
+haylen::graphics2d::DrawList2D::Mesh::fadeEdges field bool default true
+haylen::graphics2d::DrawList2D::Mesh::indices field std::vector<std::uint32_t>
+haylen::graphics2d::DrawList2D::Mesh::material field Material2D
+haylen::graphics2d::DrawList2D::Mesh::material field Material2D default { }
+haylen::graphics2d::DrawList2D::Mesh::texture field graphics::Texture
+haylen::graphics2d::DrawList2D::Mesh::vertices field std::vector<MeshVertex2D>
+haylen::graphics2d::DrawList2D::NineSlice class
+haylen::graphics2d::DrawList2D::NineSlice::area field math::Rect2D
+haylen::graphics2d::DrawList2D::NineSlice::borderScale field float
+haylen::graphics2d::DrawList2D::NineSlice::borderScale field float default 1.0F
+haylen::graphics2d::DrawList2D::NineSlice::color field math::Color
+haylen::graphics2d::DrawList2D::NineSlice::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::DrawList2D::NineSlice::slice field graphics2d::NineSlice2D
+haylen::graphics2d::DrawList2D::PathFill class
+haylen::graphics2d::DrawList2D::PathFill::blend field graphics::BlendMode::Type
+haylen::graphics2d::DrawList2D::PathFill::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::graphics2d::DrawList2D::PathFill::fill field Path2D::Fill
+haylen::graphics2d::DrawList2D::PathFill::fill field Path2D::Fill default { }
+haylen::graphics2d::DrawList2D::PathFill::material field Material2D
+haylen::graphics2d::DrawList2D::PathFill::material field Material2D default { }
+haylen::graphics2d::DrawList2D::PathFill::path field std::shared_ptr<const Path2D>
+haylen::graphics2d::DrawList2D::PathFill::path field std::shared_ptr<const Path2D> default { }
+haylen::graphics2d::DrawList2D::PathFill::transform field math::Transform2D
+haylen::graphics2d::DrawList2D::PathFill::transform field math::Transform2D default { }
+haylen::graphics2d::DrawList2D::PathStroke class
+haylen::graphics2d::DrawList2D::PathStroke::blend field graphics::BlendMode::Type
+haylen::graphics2d::DrawList2D::PathStroke::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::graphics2d::DrawList2D::PathStroke::dashes field std::vector<float>
+haylen::graphics2d::DrawList2D::PathStroke::dashes field std::vector<float> default { }
+haylen::graphics2d::DrawList2D::PathStroke::material field Material2D
+haylen::graphics2d::DrawList2D::PathStroke::material field Material2D default { }
+haylen::graphics2d::DrawList2D::PathStroke::path field std::shared_ptr<const Path2D>
+haylen::graphics2d::DrawList2D::PathStroke::path field std::shared_ptr<const Path2D> default { }
+haylen::graphics2d::DrawList2D::PathStroke::stroke field Stroke2D
+haylen::graphics2d::DrawList2D::PathStroke::stroke field Stroke2D default { }
+haylen::graphics2d::DrawList2D::PathStroke::transform field math::Transform2D
+haylen::graphics2d::DrawList2D::PathStroke::transform field math::Transform2D default { }
+haylen::graphics2d::DrawList2D::Polygon class
+haylen::graphics2d::DrawList2D::Polygon::color field math::Color
+haylen::graphics2d::DrawList2D::Polygon::points field std::vector<math::Vec2>
+haylen::graphics2d::DrawList2D::Polyline class
+haylen::graphics2d::DrawList2D::Polyline::cap field Stroke2D::Cap
+haylen::graphics2d::DrawList2D::Polyline::cap field Stroke2D::Cap default Stroke2D :: Cap :: Round
+haylen::graphics2d::DrawList2D::Polyline::closed field bool
+haylen::graphics2d::DrawList2D::Polyline::closed field bool default false
+haylen::graphics2d::DrawList2D::Polyline::color field math::Color
+haylen::graphics2d::DrawList2D::Polyline::join field Stroke2D::Join
+haylen::graphics2d::DrawList2D::Polyline::join field Stroke2D::Join default Stroke2D :: Join :: Round
+haylen::graphics2d::DrawList2D::Polyline::points field std::vector<math::Vec2>
+haylen::graphics2d::DrawList2D::Polyline::width field float
+haylen::graphics2d::DrawList2D::Polyline::width field float default 1.0F
+haylen::graphics2d::DrawList2D::PopClip class
+haylen::graphics2d::DrawList2D::PopFade class
+haylen::graphics2d::DrawList2D::PopFilter class
+haylen::graphics2d::DrawList2D::PushClip class
+haylen::graphics2d::DrawList2D::PushClip::radius field float
+haylen::graphics2d::DrawList2D::PushClip::radius field float default 0.0F
+haylen::graphics2d::DrawList2D::PushClip::rect field math::Rect2D
+haylen::graphics2d::DrawList2D::PushFade class
+haylen::graphics2d::DrawList2D::PushFade::fade field Renderer2D::Fade
+haylen::graphics2d::DrawList2D::PushFade::rect field math::Rect2D
+haylen::graphics2d::DrawList2D::PushFilter class
+haylen::graphics2d::DrawList2D::PushFilter::colors field Filter2D::ColorMatrix
+haylen::graphics2d::DrawList2D::RichText class
+haylen::graphics2d::DrawList2D::RichText::position field math::Vec2
+haylen::graphics2d::DrawList2D::RichText::richText field std::shared_ptr<text::RichText>
+haylen::graphics2d::DrawList2D::RichText::scale field math::Vec2
+haylen::graphics2d::DrawList2D::RichText::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::graphics2d::DrawList2D::RichText::tint field math::Color
+haylen::graphics2d::DrawList2D::RichText::tint field math::Color default math :: Color :: white ( )
+haylen::graphics2d::DrawList2D::Shape class
+haylen::graphics2d::DrawList2D::Shape::blend field graphics::BlendMode::Type
+haylen::graphics2d::DrawList2D::Shape::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::graphics2d::DrawList2D::Shape::material field Material2D
+haylen::graphics2d::DrawList2D::Shape::material field Material2D default { }
+haylen::graphics2d::DrawList2D::Shape::shape field graphics2d::Shape2D
+haylen::graphics2d::DrawList2D::Text class
+haylen::graphics2d::DrawList2D::Text::colors field std::vector<text::ColorRun>
+haylen::graphics2d::DrawList2D::Text::content field std::string
+haylen::graphics2d::DrawList2D::Text::family field std::shared_ptr<text::FontFamily>
+haylen::graphics2d::DrawList2D::Text::layout field std::shared_ptr<const text::Layout>
+haylen::graphics2d::DrawList2D::Text::position field math::Vec2
+haylen::graphics2d::DrawList2D::Text::style field text::Style
+haylen::graphics2d::DrawList2D::add() -> Kind &
+haylen::graphics2d::DrawList2D::clear() -> void
+haylen::graphics2d::DrawList2D::count() -> std::size_t const
+haylen::graphics2d::DrawList2D::empty() -> bool const
+haylen::graphics2d::DrawList2D::getBounds() -> math::Rect2D const
+haylen::graphics2d::DrawList2D::getCommands() -> std::span<const Command> const
+haylen::graphics2d::DrawList2D::releaseTextures() -> bool
+haylen::graphics2d::DrawList2D::reserve(std::size_t) -> void
+haylen::graphics2d::DrawList2D::size() -> std::size_t const
+haylen::graphics2d::DrawOrder2D class
+haylen::graphics2d::DrawOrder2D::blend field graphics::BlendMode::Type
+haylen::graphics2d::DrawOrder2D::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::graphics2d::DrawOrder2D::depth field float
+haylen::graphics2d::DrawOrder2D::depth field float default 0.0F
+haylen::graphics2d::DrawOrder2D::distortion field float
+haylen::graphics2d::DrawOrder2D::distortion field float default 0.0F
+haylen::graphics2d::DrawOrder2D::emission field float
+haylen::graphics2d::DrawOrder2D::emission field float default 0.0F
+haylen::graphics2d::DrawOrder2D::layer field int
+haylen::graphics2d::DrawOrder2D::layer field int default 0
+haylen::graphics2d::DrawOrder2D::lightMask field std::uint8_t
+haylen::graphics2d::DrawOrder2D::lightMask field std::uint8_t default 1
+haylen::graphics2d::DrawOrder2D::material field Material2D
+haylen::graphics2d::DrawOrder2D::material field Material2D default { }
+haylen::graphics2d::DrawOrder2D::normalMap field graphics::Texture
+haylen::graphics2d::DrawOrder2D::normalMap field graphics::Texture default { }
+haylen::graphics2d::DrawOrder2D::operator==(const DrawOrder2D &) -> bool const
+haylen::graphics2d::DrawOrder2D::partMask field graphics::Texture
+haylen::graphics2d::DrawOrder2D::partMask field graphics::Texture default { }
+haylen::graphics2d::DrawOrder2D::shininess field float
+haylen::graphics2d::DrawOrder2D::shininess field float default 32.0F
+haylen::graphics2d::DrawOrder2D::sortId field std::uint32_t
+haylen::graphics2d::DrawOrder2D::sortId field std::uint32_t default 0
+haylen::graphics2d::DrawOrder2D::sortOffset field float
+haylen::graphics2d::DrawOrder2D::sortOffset field float default 0.0F
+haylen::graphics2d::DrawOrder2D::specular field float
+haylen::graphics2d::DrawOrder2D::specular field float default 0.0F
+haylen::graphics2d::DrawOrder2D::unshaded field bool
+haylen::graphics2d::DrawOrder2D::unshaded field bool default false
+haylen::graphics2d::DrawOrder2D::visibility field std::uint32_t
+haylen::graphics2d::DrawOrder2D::visibility field std::uint32_t default 1
+haylen::graphics2d::DrawablePool2D class
+haylen::graphics2d::DrawablePool2D class extends nodes::ComponentPool
+haylen::graphics2d::DrawablePool2D::Bounds class
+haylen::graphics2d::DrawablePool2D::Bounds::content field math::Rect2D
+haylen::graphics2d::DrawablePool2D::Bounds::content field math::Rect2D default { }
+haylen::graphics2d::DrawablePool2D::Bounds::drawn field math::Rect2D
+haylen::graphics2d::DrawablePool2D::Bounds::drawn field math::Rect2D default { }
+haylen::graphics2d::DrawablePool2D::Standing class
+haylen::graphics2d::DrawablePool2D::Standing::depth field float
+haylen::graphics2d::DrawablePool2D::Standing::depth field float default 0.0F
+haylen::graphics2d::DrawablePool2D::Standing::layer field int
+haylen::graphics2d::DrawablePool2D::Standing::layer field int default 0
+haylen::graphics2d::DrawablePool2D::Standing::y field float
+haylen::graphics2d::DrawablePool2D::Standing::y field float default 0.0F
+haylen::graphics2d::DrawablePool2D::draw(Renderer2D &, std::size_t, const nodes2d::WorldState2D &) -> void
+haylen::graphics2d::DrawablePool2D::draw(Renderer2D &, std::size_t, const nodes2d::WorldState2D &) -> void required
+haylen::graphics2d::DrawablePool2D::flush(Renderer2D &) -> void
+haylen::graphics2d::DrawablePool2D::getBounds(std::size_t, const nodes2d::WorldState2D &) -> std::optional<Bounds> const
+haylen::graphics2d::DrawablePool2D::getBounds(std::size_t, const nodes2d::WorldState2D &) -> std::optional<Bounds> const required
+haylen::graphics2d::DrawablePool2D::getStanding(std::size_t, const nodes2d::WorldState2D &) -> Standing const
+haylen::graphics2d::DrawablePool2D::kGroup field const std::string_view
+haylen::graphics2d::DrawablePool2D::kGroup field const std::string_view default "drawable2d"
+haylen::graphics2d::Filter2D class
+haylen::graphics2d::Filter2D::ColorMatrix class
+haylen::graphics2d::Filter2D::ColorMatrix::apply(math::Color) -> math::Color const
+haylen::graphics2d::Filter2D::ColorMatrix::isIdentity() -> bool const
+haylen::graphics2d::Filter2D::ColorMatrix::then(const ColorMatrix &) -> ColorMatrix const
+haylen::graphics2d::Filter2D::ColorMatrix::values field std::array<float, 20>
+haylen::graphics2d::Filter2D::ColorMatrix::values field std::array<float, 20> default { 1.0F , 0.0F , 0.0F , 0.0F , 0.0F , 0.0F , 1.0F , 0.0F , 0.0F , 0.0F , 0.0F , 0.0F , 1.0F , 0.0F , 0.0F , 0.0F , 0.0F , 0.0F , 1.0F , 0.0F }
+haylen::graphics2d::Filter2D::DropShadow class
+haylen::graphics2d::Filter2D::DropShadow::blur field float
+haylen::graphics2d::Filter2D::DropShadow::blur field float default 0.0F
+haylen::graphics2d::Filter2D::DropShadow::color field math::Color
+haylen::graphics2d::Filter2D::DropShadow::color field math::Color default math :: Color :: black ( )
+haylen::graphics2d::Filter2D::DropShadow::offset field math::Vec2
+haylen::graphics2d::Filter2D::DropShadow::offset field math::Vec2 default { }
+haylen::graphics2d::Filter2D::Function class
+haylen::graphics2d::Filter2D::Function::amount field float
+haylen::graphics2d::Filter2D::Function::amount field float default 1.0F
+haylen::graphics2d::Filter2D::Function::kind field Kind
+haylen::graphics2d::Filter2D::Function::kind field Kind default Kind :: Brightness
+haylen::graphics2d::Filter2D::Function::map field std::optional<BlurMap2D>
+haylen::graphics2d::Filter2D::Function::map field std::optional<BlurMap2D> default { }
+haylen::graphics2d::Filter2D::Function::matrix field ColorMatrix
+haylen::graphics2d::Filter2D::Function::matrix field ColorMatrix default { }
+haylen::graphics2d::Filter2D::Function::shadow field DropShadow
+haylen::graphics2d::Filter2D::Function::shadow field DropShadow default { }
+haylen::graphics2d::Filter2D::Kind enum
+haylen::graphics2d::Filter2D::Kind::Blur value
+haylen::graphics2d::Filter2D::Kind::Brightness value
+haylen::graphics2d::Filter2D::Kind::ColorMatrix value
+haylen::graphics2d::Filter2D::Kind::Contrast value
+haylen::graphics2d::Filter2D::Kind::DropShadow value
+haylen::graphics2d::Filter2D::Kind::Grayscale value
+haylen::graphics2d::Filter2D::Kind::HueRotate value
+haylen::graphics2d::Filter2D::Kind::Invert value
+haylen::graphics2d::Filter2D::Kind::Saturate value
+haylen::graphics2d::Filter2D::Kind::Sepia value
+haylen::graphics2d::Filter2D::add(const Function &) -> void
+haylen::graphics2d::Filter2D::blur field float
+haylen::graphics2d::Filter2D::blur field float default 0.0F
+haylen::graphics2d::Filter2D::blurMap field std::optional<BlurMap2D>
+haylen::graphics2d::Filter2D::blurMap field std::optional<BlurMap2D> default { }
+haylen::graphics2d::Filter2D::colors field ColorMatrix
+haylen::graphics2d::Filter2D::colors field ColorMatrix default { }
+haylen::graphics2d::Filter2D::dropBlurs() -> void
+haylen::graphics2d::Filter2D::dropShadow field std::optional<DropShadow>
+haylen::graphics2d::Filter2D::dropShadow field std::optional<DropShadow> default { }
+haylen::graphics2d::Filter2D::fold(std::span<const Function>) -> Filter2D static
+haylen::graphics2d::Filter2D::getMatrix(const Function &) -> ColorMatrix static
+haylen::graphics2d::Filter2D::isEmpty() -> bool const
+haylen::graphics2d::Glass2D class
+haylen::graphics2d::Glass2D::blur field float
+haylen::graphics2d::Glass2D::blur field float default 16.0F
+haylen::graphics2d::Glass2D::blurMap field std::optional<BlurMap2D>
+haylen::graphics2d::Glass2D::blurMap field std::optional<BlurMap2D> default { }
+haylen::graphics2d::Glass2D::brightness field float
+haylen::graphics2d::Glass2D::brightness field float default 1.0F
+haylen::graphics2d::Glass2D::colors field Filter2D::ColorMatrix
+haylen::graphics2d::Glass2D::colors field Filter2D::ColorMatrix default { }
+haylen::graphics2d::Glass2D::refraction field float
+haylen::graphics2d::Glass2D::refraction field float default 0.0F
+haylen::graphics2d::Glass2D::rim field float
+haylen::graphics2d::Glass2D::rim field float default 0.0F
+haylen::graphics2d::Glass2D::rimWidth field float
+haylen::graphics2d::Glass2D::rimWidth field float default 2.0F
+haylen::graphics2d::Glass2D::saturation field float
+haylen::graphics2d::Glass2D::saturation field float default 1.0F
+haylen::graphics2d::Glass2D::tint field math::Color
+haylen::graphics2d::Glass2D::tint field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Graphics2DPlugin class
+haylen::graphics2d::Graphics2DPlugin class extends core::Plugin
+haylen::graphics2d::Graphics2DPlugin::Graphics2DPlugin() -> void
+haylen::graphics2d::Graphics2DPlugin::Graphics2DPlugin(const Graphics2DPlugin &) -> void
+haylen::graphics2d::Graphics2DPlugin::LightQuery class
+haylen::graphics2d::Graphics2DPlugin::LightQuery::layer field int
+haylen::graphics2d::Graphics2DPlugin::LightQuery::layer field int default 0
+haylen::graphics2d::Graphics2DPlugin::LightQuery::lightMask field std::uint8_t
+haylen::graphics2d::Graphics2DPlugin::LightQuery::lightMask field std::uint8_t default 1
+haylen::graphics2d::Graphics2DPlugin::LightQuery::shadows field bool
+haylen::graphics2d::Graphics2DPlugin::LightQuery::shadows field bool default true
+haylen::graphics2d::Graphics2DPlugin::define(core::PluginDefinition &) -> void
+haylen::graphics2d::Graphics2DPlugin::drawTree(nodes2d::NodeTree2D &) -> NodeDrawer2D::Result
+haylen::graphics2d::Graphics2DPlugin::getPointerType() -> std::shared_ptr<const nodes::ComponentType> const
+haylen::graphics2d::Graphics2DPlugin::getSprite(const nodes::Component &) -> const Sprite2D & const
+haylen::graphics2d::Graphics2DPlugin::getSpriteType() -> const std::shared_ptr<const nodes::ComponentType> & const
+haylen::graphics2d::Graphics2DPlugin::illuminate(nodes2d::NodeTree2D &, math::Color, math::Vec2, const LightQuery &) -> math::Color
+haylen::graphics2d::Graphics2DPlugin::kService field const std::string_view
+haylen::graphics2d::Graphics2DPlugin::kService field const std::string_view default "haylen.graphics2d.Graphics2D"
+haylen::graphics2d::Graphics2DPlugin::operator=(const Graphics2DPlugin &) -> Graphics2DPlugin &
+haylen::graphics2d::Graphics2DPlugin::point(nodes2d::NodeTree2D &, const ui::PointerEvent &, math::Vec2) -> bool const
+haylen::graphics2d::Graphics2DPlugin::setFont(const nodes::Component &, std::shared_ptr<text::FontFamily>) -> void const
+haylen::graphics2d::Graphics2DPlugin::setSprite(const nodes::Component &, const Sprite2D &) -> void const
+haylen::graphics2d::Graphics2DPlugin::setTexture(const nodes::Component &, const graphics::Texture &) -> void const
+haylen::graphics2d::Graphics2DPlugin::start(core::Engine &) -> void
+haylen::graphics2d::Graphics2DPlugin::stop(core::Engine &) -> void
+haylen::graphics2d::ImageBlend2D class
+haylen::graphics2d::ImageBlend2D::Pattern enum
+haylen::graphics2d::ImageBlend2D::Pattern::Dissolve value
+haylen::graphics2d::ImageBlend2D::Pattern::Iris value
+haylen::graphics2d::ImageBlend2D::Pattern::Mask value
+haylen::graphics2d::ImageBlend2D::Pattern::PageTurn value
+haylen::graphics2d::ImageBlend2D::Pattern::Pixelate value
+haylen::graphics2d::ImageBlend2D::Pattern::Radial value
+haylen::graphics2d::ImageBlend2D::angle field float
+haylen::graphics2d::ImageBlend2D::angle field float default 0.0F
+haylen::graphics2d::ImageBlend2D::area field math::Rect2D
+haylen::graphics2d::ImageBlend2D::area field math::Rect2D default { }
+haylen::graphics2d::ImageBlend2D::blockSize field float
+haylen::graphics2d::ImageBlend2D::blockSize field float default 48.0F
+haylen::graphics2d::ImageBlend2D::cellSize field float
+haylen::graphics2d::ImageBlend2D::cellSize field float default 1.0F
+haylen::graphics2d::ImageBlend2D::center field math::Vec2
+haylen::graphics2d::ImageBlend2D::center field math::Vec2 default { 0.5F , 0.5F }
+haylen::graphics2d::ImageBlend2D::color field math::Color
+haylen::graphics2d::ImageBlend2D::color field math::Color default math :: Color :: black ( )
+haylen::graphics2d::ImageBlend2D::from field graphics::Texture
+haylen::graphics2d::ImageBlend2D::pattern field Pattern
+haylen::graphics2d::ImageBlend2D::pattern field Pattern default Pattern :: Dissolve
+haylen::graphics2d::ImageBlend2D::progress field float
+haylen::graphics2d::ImageBlend2D::progress field float default 0.0F
+haylen::graphics2d::ImageBlend2D::reversed field bool
+haylen::graphics2d::ImageBlend2D::reversed field bool default false
+haylen::graphics2d::ImageBlend2D::to field graphics::Texture
+haylen::graphics2d::ImageBlend2D::to field graphics::Texture default { }
+haylen::graphics2d::LightBuffer2D class
+haylen::graphics2d::LightBuffer2D::arguments field graphics::Buffer
+haylen::graphics2d::LightBuffer2D::arguments field graphics::Buffer default { }
+haylen::graphics2d::LightBuffer2D::kRecordSize field const std::size_t
+haylen::graphics2d::LightBuffer2D::kRecordSize field const std::size_t default 144
+haylen::graphics2d::LightBuffer2D::light field lighting2d::Light2D
+haylen::graphics2d::LightBuffer2D::light field lighting2d::Light2D default { }
+haylen::graphics2d::LightBuffer2D::lights field graphics::Buffer
+haylen::graphics2d::LightBuffer2D::lights field graphics::Buffer default { }
+haylen::graphics2d::LightBuffer2D::offset field std::size_t
+haylen::graphics2d::LightBuffer2D::offset field std::size_t default 0
+haylen::graphics2d::LightBuffer2D::pack(const lighting2d::Light2D &) -> std::array<std::byte, kRecordSize> static
+haylen::graphics2d::LitPool2D class
+haylen::graphics2d::LitPool2D class extends nodes::ComponentPool
+haylen::graphics2d::LitPool2D::draw(Renderer2D &, std::size_t, const nodes2d::WorldState2D &, const math::Rect2D &) -> bool
+haylen::graphics2d::LitPool2D::draw(Renderer2D &, std::size_t, const nodes2d::WorldState2D &, const math::Rect2D &) -> bool required
+haylen::graphics2d::Material2D class
+haylen::graphics2d::Material2D::Material2D() -> void
+haylen::graphics2d::Material2D::Material2D(graphics::Shader) -> void
+haylen::graphics2d::Material2D::get(std::string_view) -> std::vector<float> const
+haylen::graphics2d::Material2D::getFeatures(std::size_t) -> std::span<const std::string_view> static
+haylen::graphics2d::Material2D::getResource() -> const std::shared_ptr<MaterialResource2D> & const
+haylen::graphics2d::Material2D::getShader() -> const graphics::Shader & const
+haylen::graphics2d::Material2D::getTexture(std::string_view) -> graphics::Texture const
+haylen::graphics2d::Material2D::isValid() -> bool const
+haylen::graphics2d::Material2D::kVariants field const std::array<std::array<std::string_view, 2>, 10>
+haylen::graphics2d::Material2D::operator==(const Material2D &) -> bool const
+haylen::graphics2d::Material2D::set(std::string_view, const math::Transform2D &) -> void
+haylen::graphics2d::Material2D::set(std::string_view, float) -> void
+haylen::graphics2d::Material2D::set(std::string_view, math::Color) -> void
+haylen::graphics2d::Material2D::set(std::string_view, math::Vec2) -> void
+haylen::graphics2d::Material2D::set(std::string_view, std::span<const float>) -> void
+haylen::graphics2d::Material2D::setTexture(std::string_view, graphics::Texture) -> void
+haylen::graphics2d::Mesh2D class
+haylen::graphics2d::Mesh2D::Mesh2D(graphics::Texture, std::vector<MeshVertex2D>, std::vector<std::uint32_t>) -> void
+haylen::graphics2d::Mesh2D::checkIndices(std::size_t, std::span<const std::uint32_t>) -> void static
+haylen::graphics2d::Mesh2D::getBounds() -> math::Rect2D const
+haylen::graphics2d::Mesh2D::getIndices() -> std::span<const std::uint32_t> const
+haylen::graphics2d::Mesh2D::getTexture() -> const graphics::Texture & const
+haylen::graphics2d::Mesh2D::getVertices() -> std::span<MeshVertex2D>
+haylen::graphics2d::Mesh2D::getVertices() -> std::span<const MeshVertex2D> const
+haylen::graphics2d::Mesh2D::grid(graphics::Texture, int, int, const math::Rect2D &, std::optional<math::Rect2D>) -> Mesh2D static
+haylen::graphics2d::Mesh2D::grid(graphics::Texture, int, int, const math::Rect2D &, std::optional<math::Rect2D>) -> Mesh2D static default 5 std :: nullopt
+haylen::graphics2d::Mesh2D::kMaxGridCells field const int
+haylen::graphics2d::Mesh2D::kMaxGridCells field const int default 1 << 20
+haylen::graphics2d::Mesh2D::readPositions(std::span<float>, std::size_t) -> void const
+haylen::graphics2d::Mesh2D::readPositions(std::span<float>, std::size_t) -> void const default 2 0
+haylen::graphics2d::Mesh2D::setIndices(std::vector<std::uint32_t>) -> void
+haylen::graphics2d::Mesh2D::setPositions(std::span<const float>, std::size_t) -> void
+haylen::graphics2d::Mesh2D::setPositions(std::span<const float>, std::size_t) -> void default 2 0
+haylen::graphics2d::Mesh2D::setTexture(graphics::Texture) -> void
+haylen::graphics2d::MeshBuffer2D class
+haylen::graphics2d::MeshBuffer2D::arguments field graphics::Buffer
+haylen::graphics2d::MeshBuffer2D::arguments field graphics::Buffer default { }
+haylen::graphics2d::MeshBuffer2D::indices field graphics::Buffer
+haylen::graphics2d::MeshBuffer2D::indices field graphics::Buffer default { }
+haylen::graphics2d::MeshBuffer2D::kVertexSize field const std::size_t
+haylen::graphics2d::MeshBuffer2D::kVertexSize field const std::size_t default 20
+haylen::graphics2d::MeshBuffer2D::offset field std::size_t
+haylen::graphics2d::MeshBuffer2D::offset field std::size_t default 0
+haylen::graphics2d::MeshBuffer2D::pack(const MeshVertex2D &) -> std::array<std::byte, kVertexSize> static
+haylen::graphics2d::MeshBuffer2D::standingY field float
+haylen::graphics2d::MeshBuffer2D::standingY field float default 0.0F
+haylen::graphics2d::MeshBuffer2D::vertices field graphics::Buffer
+haylen::graphics2d::MeshBuffer2D::vertices field graphics::Buffer default { }
+haylen::graphics2d::MeshVertex2D class
+haylen::graphics2d::MeshVertex2D::color field math::Color
+haylen::graphics2d::MeshVertex2D::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::MeshVertex2D::position field math::Vec2
+haylen::graphics2d::MeshVertex2D::position field math::Vec2 default { }
+haylen::graphics2d::MeshVertex2D::uv field math::Vec2
+haylen::graphics2d::MeshVertex2D::uv field math::Vec2 default { }
+haylen::graphics2d::NineSlice2D class
+haylen::graphics2d::NineSlice2D::Fill enum
+haylen::graphics2d::NineSlice2D::Fill::Stretch value
+haylen::graphics2d::NineSlice2D::Fill::Tile value
+haylen::graphics2d::NineSlice2D::Patch class
+haylen::graphics2d::NineSlice2D::Patch::area field math::Rect2D
+haylen::graphics2d::NineSlice2D::Patch::source field math::Rect2D
+haylen::graphics2d::NineSlice2D::fill field Fill
+haylen::graphics2d::NineSlice2D::fill field Fill default Fill :: Stretch
+haylen::graphics2d::NineSlice2D::fromBorders(graphics::Texture, math::Rect2D, math::Insets) -> NineSlice2D static
+haylen::graphics2d::NineSlice2D::fromPieces(graphics::Texture, const std::array<math::Rect2D, 9> &) -> NineSlice2D static
+haylen::graphics2d::NineSlice2D::getBorders() -> math::Insets const
+haylen::graphics2d::NineSlice2D::isValid() -> bool const
+haylen::graphics2d::NineSlice2D::kMaxCopies field const int
+haylen::graphics2d::NineSlice2D::kMaxCopies field const int default 4096
+haylen::graphics2d::NineSlice2D::layout(const math::Rect2D &, float, std::vector<Patch> &) -> void const
+haylen::graphics2d::NineSlice2D::pieces field std::array<math::Rect2D, 9>
+haylen::graphics2d::NineSlice2D::pieces field std::array<math::Rect2D, 9> default { }
+haylen::graphics2d::NineSlice2D::texture field graphics::Texture
+haylen::graphics2d::NodeDrawer2D class
+haylen::graphics2d::NodeDrawer2D::Result class
+haylen::graphics2d::NodeDrawer2D::Result::culled field std::size_t
+haylen::graphics2d::NodeDrawer2D::Result::culled field std::size_t default 0
+haylen::graphics2d::NodeDrawer2D::Result::drawn field std::size_t
+haylen::graphics2d::NodeDrawer2D::Result::drawn field std::size_t default 0
+haylen::graphics2d::NodeDrawer2D::draw(Renderer2D &, nodes2d::NodeTree2D &) -> Result
+haylen::graphics2d::Parallax2D class
+haylen::graphics2d::Parallax2D::autoscroll field math::Vec2
+haylen::graphics2d::Parallax2D::autoscroll field math::Vec2 default { }
+haylen::graphics2d::Parallax2D::color field math::Color
+haylen::graphics2d::Parallax2D::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Parallax2D::draw(Renderer2D &, const Camera2D &, const DrawOrder2D &) -> void const
+haylen::graphics2d::Parallax2D::draw(Renderer2D &, const Camera2D &, const DrawOrder2D &) -> void const default 3 { }
+haylen::graphics2d::Parallax2D::getOffset(const Camera2D &) -> math::Vec2 const
+haylen::graphics2d::Parallax2D::getScrolled() -> math::Vec2 const
+haylen::graphics2d::Parallax2D::kMaxCopies field const int
+haylen::graphics2d::Parallax2D::kMaxCopies field const int default 65536
+haylen::graphics2d::Parallax2D::limits field std::optional<math::Rect2D>
+haylen::graphics2d::Parallax2D::position field math::Vec2
+haylen::graphics2d::Parallax2D::position field math::Vec2 default { }
+haylen::graphics2d::Parallax2D::repeatSize field math::Vec2
+haylen::graphics2d::Parallax2D::repeatSize field math::Vec2 default { }
+haylen::graphics2d::Parallax2D::repeatX field bool
+haylen::graphics2d::Parallax2D::repeatX field bool default false
+haylen::graphics2d::Parallax2D::repeatY field bool
+haylen::graphics2d::Parallax2D::repeatY field bool default false
+haylen::graphics2d::Parallax2D::scrollScale field math::Vec2
+haylen::graphics2d::Parallax2D::scrollScale field math::Vec2 default { 1.0F , 1.0F }
+haylen::graphics2d::Parallax2D::size field math::Vec2
+haylen::graphics2d::Parallax2D::size field math::Vec2 default { }
+haylen::graphics2d::Parallax2D::source field math::Rect2D
+haylen::graphics2d::Parallax2D::source field math::Rect2D default { }
+haylen::graphics2d::Parallax2D::texture field graphics::Texture
+haylen::graphics2d::Parallax2D::update(float) -> void
+haylen::graphics2d::PartColors2D class
+haylen::graphics2d::PartColors2D::blue field math::Color
+haylen::graphics2d::PartColors2D::blue field math::Color default math :: Color :: white ( )
+haylen::graphics2d::PartColors2D::green field math::Color
+haylen::graphics2d::PartColors2D::green field math::Color default math :: Color :: white ( )
+haylen::graphics2d::PartColors2D::operator==(const PartColors2D &) -> bool const
+haylen::graphics2d::PartColors2D::red field math::Color
+haylen::graphics2d::PartColors2D::red field math::Color default math :: Color :: white ( )
+haylen::graphics2d::PartColors2D::yellow field math::Color
+haylen::graphics2d::PartColors2D::yellow field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Path2D class
+haylen::graphics2d::Path2D::Arc class
+haylen::graphics2d::Path2D::Arc::center field math::Vec2
+haylen::graphics2d::Path2D::Arc::center field math::Vec2 default { }
+haylen::graphics2d::Path2D::Arc::radius field float
+haylen::graphics2d::Path2D::Arc::radius field float default 0.0F
+haylen::graphics2d::Path2D::Arc::startAngle field float
+haylen::graphics2d::Path2D::Arc::startAngle field float default 0.0F
+haylen::graphics2d::Path2D::Arc::sweep field float
+haylen::graphics2d::Path2D::Arc::sweep field float default 0.0F
+haylen::graphics2d::Path2D::Fill class
+haylen::graphics2d::Path2D::Fill::color field math::Color
+haylen::graphics2d::Path2D::Fill::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Path2D::Fill::rule field math::Polygon2D::FillRule
+haylen::graphics2d::Path2D::Fill::rule field math::Polygon2D::FillRule default math :: Polygon2D :: FillRule :: NonZero
+haylen::graphics2d::Path2D::Fill::texture field graphics::Texture
+haylen::graphics2d::Path2D::Fill::texture field graphics::Texture default { }
+haylen::graphics2d::Path2D::Outlines class
+haylen::graphics2d::Path2D::Outlines::closed field std::vector<std::uint8_t>
+haylen::graphics2d::Path2D::Outlines::counts field std::vector<std::uint32_t>
+haylen::graphics2d::Path2D::Outlines::points field std::vector<math::Vec2>
+haylen::graphics2d::Path2D::Path2D() -> void
+haylen::graphics2d::Path2D::Path2D(const Path2D &) -> void
+haylen::graphics2d::Path2D::Verb enum
+haylen::graphics2d::Path2D::Verb::Arc value
+haylen::graphics2d::Path2D::Verb::Close value
+haylen::graphics2d::Path2D::Verb::Cubic value
+haylen::graphics2d::Path2D::Verb::Line value
+haylen::graphics2d::Path2D::Verb::Move value
+haylen::graphics2d::Path2D::Verb::Quadratic value
+haylen::graphics2d::Path2D::arc(math::Vec2, float, float, float) -> void
+haylen::graphics2d::Path2D::clear() -> void
+haylen::graphics2d::Path2D::close() -> void
+haylen::graphics2d::Path2D::cubicTo(math::Vec2, math::Vec2, math::Vec2) -> void
+haylen::graphics2d::Path2D::empty() -> bool const
+haylen::graphics2d::Path2D::flatten(float, Outlines &) -> void const
+haylen::graphics2d::Path2D::getArcs() -> std::span<const Arc> const
+haylen::graphics2d::Path2D::getBounds() -> math::Rect2D const
+haylen::graphics2d::Path2D::getPoints() -> std::span<const math::Vec2> const
+haylen::graphics2d::Path2D::getTessellation() -> PathTessellation2D & const
+haylen::graphics2d::Path2D::getVerbs() -> std::span<const Verb> const
+haylen::graphics2d::Path2D::lineTo(math::Vec2) -> void
+haylen::graphics2d::Path2D::moveTo(math::Vec2) -> void
+haylen::graphics2d::Path2D::operator=(const Path2D &) -> Path2D &
+haylen::graphics2d::Path2D::quadraticTo(math::Vec2, math::Vec2) -> void
+haylen::graphics2d::PixelCanvas2D class
+haylen::graphics2d::PixelCanvas2D::Options class
+haylen::graphics2d::PixelCanvas2D::Options::smooth field bool
+haylen::graphics2d::PixelCanvas2D::Options::smooth field bool default true
+haylen::graphics2d::PixelCanvas2D::PixelCanvas2D(graphics::Device &, int, int, Options) -> void
+haylen::graphics2d::PixelCanvas2D::begin(Renderer2D &, const Camera2D &, const Renderer2D::CanvasOptions &) -> void
+haylen::graphics2d::PixelCanvas2D::draw(Renderer2D &, const math::Rect2D &, const DrawOrder2D &) -> void const
+haylen::graphics2d::PixelCanvas2D::draw(Renderer2D &, const math::Rect2D &, const DrawOrder2D &) -> void const default 3 { }
+haylen::graphics2d::PixelCanvas2D::getFraction() -> math::Vec2 const
+haylen::graphics2d::PixelCanvas2D::getOptions() -> const Options & const
+haylen::graphics2d::PixelCanvas2D::getSize() -> math::Vec2 const
+haylen::graphics2d::PixelCanvas2D::getTarget() -> const graphics::RenderTarget & const
+haylen::graphics2d::Pointer2D class
+haylen::graphics2d::Pointer2D::Drag enum
+haylen::graphics2d::Pointer2D::Drag::Axis value
+haylen::graphics2d::Pointer2D::Drag::None value
+haylen::graphics2d::Pointer2D::Drag::View value
+haylen::graphics2d::Pointer2D::Event class
+haylen::graphics2d::Pointer2D::Event::button field input::MouseButton
+haylen::graphics2d::Pointer2D::Event::button field input::MouseButton default input :: MouseButton :: Left
+haylen::graphics2d::Pointer2D::Event::cancelled field bool
+haylen::graphics2d::Pointer2D::Event::cancelled field bool default false
+haylen::graphics2d::Pointer2D::Event::clicks field int
+haylen::graphics2d::Pointer2D::Event::clicks field int default 0
+haylen::graphics2d::Pointer2D::Event::delta field math::Vec2
+haylen::graphics2d::Pointer2D::Event::delta field math::Vec2 default { }
+haylen::graphics2d::Pointer2D::Event::device field ui::PointerEvent::Device
+haylen::graphics2d::Pointer2D::Event::device field ui::PointerEvent::Device default ui :: PointerEvent :: Device :: Mouse
+haylen::graphics2d::Pointer2D::Event::id field std::uint64_t
+haylen::graphics2d::Pointer2D::Event::id field std::uint64_t default 0
+haylen::graphics2d::Pointer2D::Event::kind field Kind
+haylen::graphics2d::Pointer2D::Event::kind field Kind default Kind :: Move
+haylen::graphics2d::Pointer2D::Event::modifiers field input::KeyModifiers
+haylen::graphics2d::Pointer2D::Event::modifiers field input::KeyModifiers default { }
+haylen::graphics2d::Pointer2D::Event::node field nodes2d::Node2D
+haylen::graphics2d::Pointer2D::Event::node field nodes2d::Node2D default { }
+haylen::graphics2d::Pointer2D::Event::point field math::Vec2
+haylen::graphics2d::Pointer2D::Event::point field math::Vec2 default { }
+haylen::graphics2d::Pointer2D::Event::rotation field float
+haylen::graphics2d::Pointer2D::Event::rotation field float default 0.0F
+haylen::graphics2d::Pointer2D::Event::scale field float
+haylen::graphics2d::Pointer2D::Event::scale field float default 1.0F
+haylen::graphics2d::Pointer2D::Event::travel field math::Vec2
+haylen::graphics2d::Pointer2D::Event::travel field math::Vec2 default { }
+haylen::graphics2d::Pointer2D::Kind alias nodes::PointerKind
+haylen::graphics2d::Pointer2D::Pointer2D(nodes::Component) -> void
+haylen::graphics2d::Pointer2D::Shape enum
+haylen::graphics2d::Pointer2D::Shape::Body value
+haylen::graphics2d::Pointer2D::Shape::Circle value
+haylen::graphics2d::Pointer2D::Shape::Content value
+haylen::graphics2d::Pointer2D::Shape::Rect value
+haylen::graphics2d::Pointer2D::cancel() -> void const
+haylen::graphics2d::Pointer2D::getComponent() -> const nodes::Component & const
+haylen::graphics2d::Pointer2D::isDragging() -> bool const
+haylen::graphics2d::Pointer2D::isHovered() -> bool const
+haylen::graphics2d::Pointer2D::isPressed() -> bool const
+haylen::graphics2d::Pointer2D::kKindCount field const std::size_t
+haylen::graphics2d::Pointer2D::kKindCount field const std::size_t default core :: EnumNames < Kind > :: kNames . size ( )
+haylen::graphics2d::Pointer2D::onEvent(Kind, core::Signal<const Event &>::Slot, core::Signal<const Event &>::Options) -> core::Connection const
+haylen::graphics2d::Pointer2D::onEvent(Kind, core::Signal<const Event &>::Slot, core::Signal<const Event &>::Options) -> core::Connection const default 3 { }
+haylen::graphics2d::PolygonShape2D class
+haylen::graphics2d::PolygonShape2D::PolygonShape2D(const PolygonShape2D &) -> void
+haylen::graphics2d::PolygonShape2D::PolygonShape2D(const PolygonShape2D &, const PolygonShape2D &) -> void
+haylen::graphics2d::PolygonShape2D::PolygonShape2D(math::RoundedPolygon2D) -> void
+haylen::graphics2d::PolygonShape2D::PolygonShape2D(math::RoundedPolygon2D, math::RoundedPolygon2D) -> void
+haylen::graphics2d::PolygonShape2D::contains(const math::Rect2D &, math::Vec2) -> bool const
+haylen::graphics2d::PolygonShape2D::describe(core::TypeBuilder<PolygonShape2D> &) -> void static
+haylen::graphics2d::PolygonShape2D::getProgress() -> float const
+haylen::graphics2d::PolygonShape2D::getTessellation() -> PolygonTessellation2D & const
+haylen::graphics2d::PolygonShape2D::isMorph() -> bool const
+haylen::graphics2d::PolygonShape2D::isSameForm(const PolygonShape2D &) -> bool const
+haylen::graphics2d::PolygonShape2D::operator=(const PolygonShape2D &) -> PolygonShape2D &
+haylen::graphics2d::PolygonShape2D::setProgress(float) -> void
+haylen::graphics2d::PolygonShape2D::trace(const math::Rect2D &, Path2D &) -> void const
+haylen::graphics2d::PolygonShape2D::traceEnds(math::Vec2, math::RoundedPolygon2D::Outline &, math::RoundedPolygon2D::Outline &) -> void const
+haylen::graphics2d::PostProcess2D class
+haylen::graphics2d::PostProcess2D::bloomRadius field float
+haylen::graphics2d::PostProcess2D::bloomRadius field float default 12.0F
+haylen::graphics2d::PostProcess2D::bloomStrength field float
+haylen::graphics2d::PostProcess2D::bloomStrength field float default 0.0F
+haylen::graphics2d::PostProcess2D::bloomThreshold field float
+haylen::graphics2d::PostProcess2D::bloomThreshold field float default 0.8F
+haylen::graphics2d::PostProcess2D::blur field float
+haylen::graphics2d::PostProcess2D::blur field float default 0.0F
+haylen::graphics2d::PostProcess2D::blurMap field std::optional<BlurMap2D>
+haylen::graphics2d::PostProcess2D::blurMap field std::optional<BlurMap2D> default { }
+haylen::graphics2d::PostProcess2D::brightness field float
+haylen::graphics2d::PostProcess2D::brightness field float default 1.0F
+haylen::graphics2d::PostProcess2D::chromaticAberration field float
+haylen::graphics2d::PostProcess2D::chromaticAberration field float default 0.0F
+haylen::graphics2d::PostProcess2D::colorLut field graphics::Texture
+haylen::graphics2d::PostProcess2D::colorLut field graphics::Texture default { }
+haylen::graphics2d::PostProcess2D::colorLutStrength field float
+haylen::graphics2d::PostProcess2D::colorLutStrength field float default 1.0F
+haylen::graphics2d::PostProcess2D::colorVision field graphics::ColorVision::Kind
+haylen::graphics2d::PostProcess2D::colorVision field graphics::ColorVision::Kind default graphics :: ColorVision :: Kind :: Normal
+haylen::graphics2d::PostProcess2D::contrast field float
+haylen::graphics2d::PostProcess2D::contrast field float default 1.0F
+haylen::graphics2d::PostProcess2D::correctColorVision field bool
+haylen::graphics2d::PostProcess2D::correctColorVision field bool default false
+haylen::graphics2d::PostProcess2D::distortion field float
+haylen::graphics2d::PostProcess2D::distortion field float default 24.0F
+haylen::graphics2d::PostProcess2D::dither field bool
+haylen::graphics2d::PostProcess2D::dither field bool default false
+haylen::graphics2d::PostProcess2D::fade field math::Color
+haylen::graphics2d::PostProcess2D::fade field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::PostProcess2D::grain field float
+haylen::graphics2d::PostProcess2D::grain field float default 0.0F
+haylen::graphics2d::PostProcess2D::materials field std::vector<Material2D>
+haylen::graphics2d::PostProcess2D::materials field std::vector<Material2D> default { }
+haylen::graphics2d::PostProcess2D::pixelate field float
+haylen::graphics2d::PostProcess2D::pixelate field float default 0.0F
+haylen::graphics2d::PostProcess2D::saturation field float
+haylen::graphics2d::PostProcess2D::saturation field float default 1.0F
+haylen::graphics2d::PostProcess2D::tint field math::Color
+haylen::graphics2d::PostProcess2D::tint field math::Color default math :: Color :: white ( )
+haylen::graphics2d::PostProcess2D::vignetteRadius field float
+haylen::graphics2d::PostProcess2D::vignetteRadius field float default 0.6F
+haylen::graphics2d::PostProcess2D::vignetteSoftness field float
+haylen::graphics2d::PostProcess2D::vignetteSoftness field float default 0.5F
+haylen::graphics2d::PostProcess2D::vignetteStrength field float
+haylen::graphics2d::PostProcess2D::vignetteStrength field float default 0.0F
+haylen::graphics2d::Renderer2D class
+haylen::graphics2d::Renderer2D class extends graphics::FrameSource
+haylen::graphics2d::Renderer2D::BatchDraw class
+haylen::graphics2d::Renderer2D::BatchDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::BatchDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::BatchDraw::partColors field std::span<const PartColors2D>
+haylen::graphics2d::Renderer2D::BatchDraw::partColors field std::span<const PartColors2D> default { }
+haylen::graphics2d::Renderer2D::CanvasKind enum
+haylen::graphics2d::Renderer2D::CanvasKind::Screen value
+haylen::graphics2d::Renderer2D::CanvasKind::Target value
+haylen::graphics2d::Renderer2D::CanvasKind::World value
+haylen::graphics2d::Renderer2D::CanvasOptions class
+haylen::graphics2d::Renderer2D::CanvasOptions::ambientLight field std::optional<math::Color>
+haylen::graphics2d::Renderer2D::CanvasOptions::ambientLight field std::optional<math::Color> default { }
+haylen::graphics2d::Renderer2D::CanvasOptions::clear field std::optional<math::Color>
+haylen::graphics2d::Renderer2D::CanvasOptions::clear field std::optional<math::Color> default { }
+haylen::graphics2d::Renderer2D::CanvasOptions::debugDrawings field bool
+haylen::graphics2d::Renderer2D::CanvasOptions::debugDrawings field bool default true
+haylen::graphics2d::Renderer2D::CanvasOptions::exposure field float
+haylen::graphics2d::Renderer2D::CanvasOptions::exposure field float default 1.0F
+haylen::graphics2d::Renderer2D::CanvasOptions::highDynamicRange field bool
+haylen::graphics2d::Renderer2D::CanvasOptions::highDynamicRange field bool default false
+haylen::graphics2d::Renderer2D::CanvasOptions::mapsTones() -> bool const
+haylen::graphics2d::Renderer2D::CanvasOptions::order field int
+haylen::graphics2d::Renderer2D::CanvasOptions::order field int default 0
+haylen::graphics2d::Renderer2D::CanvasOptions::postProcess field std::optional<PostProcess2D>
+haylen::graphics2d::Renderer2D::CanvasOptions::postProcess field std::optional<PostProcess2D> default { }
+haylen::graphics2d::Renderer2D::CanvasOptions::sort field SortMode
+haylen::graphics2d::Renderer2D::CanvasOptions::sort field SortMode default SortMode :: Layer
+haylen::graphics2d::Renderer2D::CanvasOptions::toneMapping field ToneMapping
+haylen::graphics2d::Renderer2D::CanvasOptions::toneMapping field ToneMapping default ToneMapping :: None
+haylen::graphics2d::Renderer2D::CanvasOptions::visibilityMask field std::uint32_t
+haylen::graphics2d::Renderer2D::CanvasOptions::visibilityMask field std::uint32_t default 0xFFFFFFFFU
+haylen::graphics2d::Renderer2D::CanvasOptions::whitePoint field float
+haylen::graphics2d::Renderer2D::CanvasOptions::whitePoint field float default 4.0F
+haylen::graphics2d::Renderer2D::CanvasOverlay alias std::function<void (Renderer2D &)>
+haylen::graphics2d::Renderer2D::DistanceFieldStyle class
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::fill field math::Color
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::fill field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::glowColor field math::Color
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::glowColor field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::glowRadius field float
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::glowRadius field float default 0.0F
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::light field std::optional<math::Vec2>
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::light field std::optional<math::Vec2> default { }
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::outlineColor field math::Color
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::outlineColor field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::outlineWidth field float
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::outlineWidth field float default 1.0F
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::shadowColor field math::Color
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::shadowColor field math::Color default { 0.0F , 0.0F , 0.0F , 0.6F }
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::softness field float
+haylen::graphics2d::Renderer2D::DistanceFieldStyle::softness field float default 0.125F
+haylen::graphics2d::Renderer2D::Drawn class
+haylen::graphics2d::Renderer2D::Drawn::corners field std::array<math::Vec2, 4>
+haylen::graphics2d::Renderer2D::Drawn::corners field std::array<math::Vec2, 4> default { }
+haylen::graphics2d::Renderer2D::Drawn::label field std::string_view
+haylen::graphics2d::Renderer2D::Drawn::label field std::string_view default { }
+haylen::graphics2d::Renderer2D::Drawn::text field bool
+haylen::graphics2d::Renderer2D::Drawn::text field bool default false
+haylen::graphics2d::Renderer2D::DrawnVisitor alias std::function<void (const Drawn &)>
+haylen::graphics2d::Renderer2D::Fade class
+haylen::graphics2d::Renderer2D::Fade::bottom field float
+haylen::graphics2d::Renderer2D::Fade::bottom field float default 0.0F
+haylen::graphics2d::Renderer2D::Fade::left field float
+haylen::graphics2d::Renderer2D::Fade::left field float default 0.0F
+haylen::graphics2d::Renderer2D::Fade::length field float
+haylen::graphics2d::Renderer2D::Fade::length field float default 0.0F
+haylen::graphics2d::Renderer2D::Fade::right field float
+haylen::graphics2d::Renderer2D::Fade::right field float default 0.0F
+haylen::graphics2d::Renderer2D::Fade::top field float
+haylen::graphics2d::Renderer2D::Fade::top field float default 0.0F
+haylen::graphics2d::Renderer2D::GroupMask class
+haylen::graphics2d::Renderer2D::GroupMask::area field math::Rect2D
+haylen::graphics2d::Renderer2D::GroupMask::area field math::Rect2D default { }
+haylen::graphics2d::Renderer2D::GroupMask::gradient field std::optional<graphics::Gradient>
+haylen::graphics2d::Renderer2D::GroupMask::gradient field std::optional<graphics::Gradient> default { }
+haylen::graphics2d::Renderer2D::GroupMask::image field graphics::Texture
+haylen::graphics2d::Renderer2D::GroupMask::image field graphics::Texture default { }
+haylen::graphics2d::Renderer2D::GroupMask::mode field MaskMode
+haylen::graphics2d::Renderer2D::GroupMask::mode field MaskMode default MaskMode :: Inside
+haylen::graphics2d::Renderer2D::GroupOptions class
+haylen::graphics2d::Renderer2D::GroupOptions::dither field float
+haylen::graphics2d::Renderer2D::GroupOptions::dither field float default 0.0F
+haylen::graphics2d::Renderer2D::GroupOptions::filter field Filter2D
+haylen::graphics2d::Renderer2D::GroupOptions::filter field Filter2D default { }
+haylen::graphics2d::Renderer2D::GroupOptions::mask field std::optional<GroupMask>
+haylen::graphics2d::Renderer2D::GroupOptions::mask field std::optional<GroupMask> default { }
+haylen::graphics2d::Renderer2D::GroupOptions::opacity field float
+haylen::graphics2d::Renderer2D::GroupOptions::opacity field float default 1.0F
+haylen::graphics2d::Renderer2D::GroupOptions::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::GroupOptions::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::MaskMode enum
+haylen::graphics2d::Renderer2D::MaskMode::Inside value
+haylen::graphics2d::Renderer2D::MaskMode::Outside value
+haylen::graphics2d::Renderer2D::MaskOptions class
+haylen::graphics2d::Renderer2D::MaskOptions::dither field float
+haylen::graphics2d::Renderer2D::MaskOptions::dither field float default 0.0F
+haylen::graphics2d::Renderer2D::MaskOptions::mode field MaskMode
+haylen::graphics2d::Renderer2D::MaskOptions::mode field MaskMode default MaskMode :: Inside
+haylen::graphics2d::Renderer2D::MaskOptions::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::MaskOptions::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::MeshDraw class
+haylen::graphics2d::Renderer2D::MeshDraw::fadeEdges field bool
+haylen::graphics2d::Renderer2D::MeshDraw::fadeEdges field bool default true
+haylen::graphics2d::Renderer2D::MeshDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::MeshDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::MeshDraw::transform field math::Transform2D
+haylen::graphics2d::Renderer2D::MeshDraw::transform field math::Transform2D default { }
+haylen::graphics2d::Renderer2D::MetaballStyle class
+haylen::graphics2d::Renderer2D::MetaballStyle::color field math::Color
+haylen::graphics2d::Renderer2D::MetaballStyle::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Renderer2D::MetaballStyle::outlineColor field math::Color
+haylen::graphics2d::Renderer2D::MetaballStyle::outlineColor field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Renderer2D::MetaballStyle::outlineWidth field float
+haylen::graphics2d::Renderer2D::MetaballStyle::outlineWidth field float default 0.0F
+haylen::graphics2d::Renderer2D::MetaballStyle::threshold field float
+haylen::graphics2d::Renderer2D::MetaballStyle::threshold field float default 0.5F
+haylen::graphics2d::Renderer2D::NineSliceDraw class
+haylen::graphics2d::Renderer2D::NineSliceDraw::borderScale field float
+haylen::graphics2d::Renderer2D::NineSliceDraw::borderScale field float default 1.0F
+haylen::graphics2d::Renderer2D::NineSliceDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::NineSliceDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::PathDraw class
+haylen::graphics2d::Renderer2D::PathDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::PathDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::PathDraw::transform field math::Transform2D
+haylen::graphics2d::Renderer2D::PathDraw::transform field math::Transform2D default { }
+haylen::graphics2d::Renderer2D::Renderer2D() -> void
+haylen::graphics2d::Renderer2D::Renderer2D(const Renderer2D &) -> void
+haylen::graphics2d::Renderer2D::RichTextDraw class
+haylen::graphics2d::Renderer2D::RichTextDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::RichTextDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::RichTextDraw::scale field math::Vec2
+haylen::graphics2d::Renderer2D::RichTextDraw::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::graphics2d::Renderer2D::RichTextDraw::tint field math::Color
+haylen::graphics2d::Renderer2D::RichTextDraw::tint field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Renderer2D::ScreenPlacement class
+haylen::graphics2d::Renderer2D::ScreenPlacement::area field math::Rect2D
+haylen::graphics2d::Renderer2D::ScreenPlacement::area field math::Rect2D default { }
+haylen::graphics2d::Renderer2D::ScreenPlacement::canvas field math::Transform2D
+haylen::graphics2d::Renderer2D::ScreenPlacement::canvas field math::Transform2D default { }
+haylen::graphics2d::Renderer2D::ScreenPlacement::clip field std::optional<math::Rect2D>
+haylen::graphics2d::Renderer2D::ScreenPlacement::clip field std::optional<math::Rect2D> default { }
+haylen::graphics2d::Renderer2D::ScreenPlacement::covers(math::Vec2) -> bool const
+haylen::graphics2d::Renderer2D::ScreenPlacement::draws field math::Transform2D
+haylen::graphics2d::Renderer2D::ScreenPlacement::draws field math::Transform2D default { }
+haylen::graphics2d::Renderer2D::ScreenPlacement::index field std::size_t
+haylen::graphics2d::Renderer2D::ScreenPlacement::index field std::size_t default 0
+haylen::graphics2d::Renderer2D::ScreenPlacement::layerOffset field int
+haylen::graphics2d::Renderer2D::ScreenPlacement::layerOffset field int default 0
+haylen::graphics2d::Renderer2D::ScreenPlacement::order field int
+haylen::graphics2d::Renderer2D::ScreenPlacement::order field int default 0
+haylen::graphics2d::Renderer2D::ScreenPlacement::pixelsPerUnit field float
+haylen::graphics2d::Renderer2D::ScreenPlacement::pixelsPerUnit field float default 1.0F
+haylen::graphics2d::Renderer2D::ScreenPlacement::sort field SortMode
+haylen::graphics2d::Renderer2D::ScreenPlacement::sort field SortMode default SortMode :: Layer
+haylen::graphics2d::Renderer2D::SortMode enum
+haylen::graphics2d::Renderer2D::SortMode::Depth value
+haylen::graphics2d::Renderer2D::SortMode::Layer value
+haylen::graphics2d::Renderer2D::SortMode::Y value
+haylen::graphics2d::Renderer2D::StaticDraw class
+haylen::graphics2d::Renderer2D::StaticDraw::offset field math::Vec2
+haylen::graphics2d::Renderer2D::StaticDraw::offset field math::Vec2 default { }
+haylen::graphics2d::Renderer2D::StaticDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::StaticDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::Stats class
+haylen::graphics2d::Renderer2D::Stats::canvases field std::size_t
+haylen::graphics2d::Renderer2D::Stats::canvases field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::drawCalls field std::size_t
+haylen::graphics2d::Renderer2D::Stats::drawCalls field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::indices field std::size_t
+haylen::graphics2d::Renderer2D::Stats::indices field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::instances field std::size_t
+haylen::graphics2d::Renderer2D::Stats::instances field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::lights field std::size_t
+haylen::graphics2d::Renderer2D::Stats::lights field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::occluders field std::size_t
+haylen::graphics2d::Renderer2D::Stats::occluders field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::passes field std::size_t
+haylen::graphics2d::Renderer2D::Stats::passes field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::pathBuilds field std::size_t
+haylen::graphics2d::Renderer2D::Stats::pathBuilds field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::shadows field std::size_t
+haylen::graphics2d::Renderer2D::Stats::shadows field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::sprites field std::size_t
+haylen::graphics2d::Renderer2D::Stats::sprites field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::textureSwitches field std::size_t
+haylen::graphics2d::Renderer2D::Stats::textureSwitches field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::uploadedBytes field std::size_t
+haylen::graphics2d::Renderer2D::Stats::uploadedBytes field std::size_t default 0
+haylen::graphics2d::Renderer2D::Stats::vertices field std::size_t
+haylen::graphics2d::Renderer2D::Stats::vertices field std::size_t default 0
+haylen::graphics2d::Renderer2D::ToneMapping enum
+haylen::graphics2d::Renderer2D::ToneMapping::Aces value
+haylen::graphics2d::Renderer2D::ToneMapping::Agx value
+haylen::graphics2d::Renderer2D::ToneMapping::Cineon value
+haylen::graphics2d::Renderer2D::ToneMapping::Neutral value
+haylen::graphics2d::Renderer2D::ToneMapping::None value
+haylen::graphics2d::Renderer2D::ToneMapping::Reinhard value
+haylen::graphics2d::Renderer2D::TrianglesDraw class
+haylen::graphics2d::Renderer2D::TrianglesDraw::fadeEdges field bool
+haylen::graphics2d::Renderer2D::TrianglesDraw::fadeEdges field bool default true
+haylen::graphics2d::Renderer2D::TrianglesDraw::order field DrawOrder2D
+haylen::graphics2d::Renderer2D::TrianglesDraw::order field DrawOrder2D default { }
+haylen::graphics2d::Renderer2D::addCanvasOverlay(CanvasOverlay, core::Lifetime) -> core::Connection
+haylen::graphics2d::Renderer2D::addCanvasOverlay(CanvasOverlay, core::Lifetime) -> core::Connection default 2 { }
+haylen::graphics2d::Renderer2D::addCompositePasses(graphics::FrameComposer &, std::size_t, graphics::FrameTarget &) -> void
+haylen::graphics2d::Renderer2D::addOffscreenPasses(graphics::FrameComposer &, std::size_t) -> void
+haylen::graphics2d::Renderer2D::beginFrame(graphics::FrameComposer &) -> void
+haylen::graphics2d::Renderer2D::beginGroup(const GroupOptions &) -> void
+haylen::graphics2d::Renderer2D::beginScreen(const CanvasOptions &) -> void
+haylen::graphics2d::Renderer2D::beginScreen(const CanvasOptions &) -> void default 1 kDefaultCanvas
+haylen::graphics2d::Renderer2D::beginTarget(const graphics::RenderTarget &, const Camera2D &, const CanvasOptions &) -> void
+haylen::graphics2d::Renderer2D::beginTarget(const graphics::RenderTarget &, const Camera2D &, const CanvasOptions &) -> void default 3 kDefaultCanvas
+haylen::graphics2d::Renderer2D::beginWorld(const Camera2D &, const CanvasOptions &) -> void
+haylen::graphics2d::Renderer2D::beginWorld(const Camera2D &, const CanvasOptions &) -> void default 2 kDefaultCanvas
+haylen::graphics2d::Renderer2D::canvasKindName(CanvasKind) -> std::string_view static
+haylen::graphics2d::Renderer2D::closeEntry() -> void
+haylen::graphics2d::Renderer2D::closeGroups(std::size_t) -> void
+haylen::graphics2d::Renderer2D::createStaticBatch(const graphics::Texture &, std::span<const SpriteInstance2D>) -> StaticSpriteBatch2D
+haylen::graphics2d::Renderer2D::draw(const Sprite2D &) -> void
+haylen::graphics2d::Renderer2D::drawArc(math::Vec2, float, float, float, float, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawArc(math::Vec2, float, float, float, float, math::Color, const DrawOrder2D &) -> void default 7 { }
+haylen::graphics2d::Renderer2D::drawBatch(const graphics::Texture &, std::span<const SpriteInstance2D>, const BatchDraw &) -> void
+haylen::graphics2d::Renderer2D::drawBatch(const graphics::Texture &, std::span<const SpriteInstance2D>, const BatchDraw &) -> void default 3 kDefaultBatch
+haylen::graphics2d::Renderer2D::drawBatch(const graphics::Texture &, std::span<const float>, const SpriteLayout2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawBatch(const graphics::Texture &, std::span<const float>, const SpriteLayout2D &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawBatch(std::span<const graphics::Texture>, std::span<const SpriteInstance2D>, std::span<const SpriteData2D>, const BatchDraw &) -> void
+haylen::graphics2d::Renderer2D::drawBatch(std::span<const graphics::Texture>, std::span<const SpriteInstance2D>, std::span<const SpriteData2D>, const BatchDraw &) -> void default 4 kDefaultBatch
+haylen::graphics2d::Renderer2D::drawBatch(std::span<const graphics::Texture>, std::span<const float>, const SpriteLayout2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawBatch(std::span<const graphics::Texture>, std::span<const float>, const SpriteLayout2D &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawBounds(text::FontFamily &, math::Color, float) -> void
+haylen::graphics2d::Renderer2D::drawBox(const math::Rect2D &, const Box2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawBox(const math::Rect2D &, const Box2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawCircle(math::Vec2, float, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawCircle(math::Vec2, float, math::Color, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawDistanceField(const DistanceField2D &, const DistanceFieldStyle &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawDistanceField(const DistanceField2D &, const DistanceFieldStyle &, const DrawOrder2D &) -> void default 2 kDefaultDistanceField
+haylen::graphics2d::Renderer2D::drawDistanceField(const DistanceField2D &, const DistanceFieldStyle &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawEllipse(math::Vec2, math::Vec2, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawEllipse(math::Vec2, math::Vec2, math::Color, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawGlass(const Shape2D &, const Glass2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawGlass(const Shape2D &, const Glass2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawImageBlend(const ImageBlend2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawImageBlend(const ImageBlend2D &, const DrawOrder2D &) -> void default 2 { }
+haylen::graphics2d::Renderer2D::drawLight(const lighting2d::Light2D &) -> void
+haylen::graphics2d::Renderer2D::drawLightBuffer(const LightBuffer2D &) -> void
+haylen::graphics2d::Renderer2D::drawLine(math::Vec2, math::Vec2, float, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawLine(math::Vec2, math::Vec2, float, math::Color, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawList(const DrawList2D &) -> void
+haylen::graphics2d::Renderer2D::drawList(const DrawList2D &, std::size_t, std::size_t) -> void
+haylen::graphics2d::Renderer2D::drawMesh(const Mesh2D &, const MeshDraw &) -> void
+haylen::graphics2d::Renderer2D::drawMesh(const Mesh2D &, const MeshDraw &) -> void default 2 kDefaultMesh
+haylen::graphics2d::Renderer2D::drawMesh(const graphics::Texture &, std::span<const MeshVertex2D>, std::span<const std::uint32_t>, const TrianglesDraw &) -> void
+haylen::graphics2d::Renderer2D::drawMesh(const graphics::Texture &, std::span<const MeshVertex2D>, std::span<const std::uint32_t>, const TrianglesDraw &) -> void default 4 kDefaultTriangles
+haylen::graphics2d::Renderer2D::drawMeshBuffer(const graphics::Texture &, const MeshBuffer2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawMeshBuffer(const graphics::Texture &, const MeshBuffer2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawMetaballs(std::span<const math::Vec2>, float, const MetaballStyle &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawMetaballs(std::span<const math::Vec2>, float, const MetaballStyle &, const DrawOrder2D &) -> void default 3 kDefaultMetaballs
+haylen::graphics2d::Renderer2D::drawMetaballs(std::span<const math::Vec2>, float, const MetaballStyle &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawNineSlice(const NineSlice2D &, const math::Rect2D &, math::Color, const NineSliceDraw &) -> void
+haylen::graphics2d::Renderer2D::drawNineSlice(const NineSlice2D &, const math::Rect2D &, math::Color, const NineSliceDraw &) -> void default 3 math :: Color :: white ( )
+haylen::graphics2d::Renderer2D::drawNineSlice(const NineSlice2D &, const math::Rect2D &, math::Color, const NineSliceDraw &) -> void default 4 kDefaultNineSlice
+haylen::graphics2d::Renderer2D::drawOccluder(const lighting2d::Occluder2D &) -> void
+haylen::graphics2d::Renderer2D::drawPoints(std::span<const math::Vec2>, float, std::span<const math::Color>, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawPoints(std::span<const math::Vec2>, float, std::span<const math::Color>, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawPolygon(std::span<const math::Vec2>, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawPolygon(std::span<const math::Vec2>, math::Color, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawPolygon(std::span<const math::Vec2>, std::span<const std::uint32_t>, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawPolygon(std::span<const math::Vec2>, std::span<const std::uint32_t>, math::Color, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawPolygon(std::span<const std::vector<math::Vec2>>, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawPolygon(std::span<const std::vector<math::Vec2>>, math::Color, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawPolyline(std::span<const math::Vec2>, float, math::Color, bool, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawPolyline(std::span<const math::Vec2>, float, math::Color, bool, const DrawOrder2D &) -> void default 4 false
+haylen::graphics2d::Renderer2D::drawPolyline(std::span<const math::Vec2>, float, math::Color, bool, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawRect(const math::Rect2D &, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawRect(const math::Rect2D &, math::Color, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawRectOutline(const math::Rect2D &, float, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawRectOutline(const math::Rect2D &, float, math::Color, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawRichText(text::RichText &, math::Vec2, const RichTextDraw &) -> void
+haylen::graphics2d::Renderer2D::drawRichText(text::RichText &, math::Vec2, const RichTextDraw &) -> void default 3 kDefaultRichText
+haylen::graphics2d::Renderer2D::drawRichTextOnPath(text::RichText &, const TextPath2D &, const RichTextDraw &) -> void
+haylen::graphics2d::Renderer2D::drawRichTextOnPath(text::RichText &, const TextPath2D &, const RichTextDraw &) -> void default 3 kDefaultRichText
+haylen::graphics2d::Renderer2D::drawRing(math::Vec2, float, float, math::Color, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawRing(math::Vec2, float, float, math::Color, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawShape(const Shape2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawShape(const Shape2D &, const DrawOrder2D &) -> void default 2 { }
+haylen::graphics2d::Renderer2D::drawSpriteBuffer(const graphics::Texture &, const SpriteBuffer2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawSpriteBuffer(const graphics::Texture &, const SpriteBuffer2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawStatic(const StaticSpriteBatch2D &, const StaticDraw &) -> void
+haylen::graphics2d::Renderer2D::drawStatic(const StaticSpriteBatch2D &, const StaticDraw &) -> void default 2 kDefaultStatic
+haylen::graphics2d::Renderer2D::drawStroke(const math::Spline2D &, const Stroke2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawStroke(const math::Spline2D &, const Stroke2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawStroke(std::span<const math::Vec2>, const Stroke2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawStroke(std::span<const math::Vec2>, const Stroke2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawText(const text::Layout &, math::Vec2, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawText(const text::Layout &, math::Vec2, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawText(const text::Layout &, math::Vec2, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawText(const text::Layout &, math::Vec2, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawText(text::Font &, std::string_view, math::Vec2, const text::Style &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawText(text::Font &, std::string_view, math::Vec2, const text::Style &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawText(text::Font &, std::string_view, math::Vec2, const text::Style &, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawText(text::FontFamily &, std::string_view, math::Vec2, const text::Style &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawText(text::FontFamily &, std::string_view, math::Vec2, const text::Style &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawText(text::FontFamily &, std::string_view, math::Vec2, const text::Style &, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(const text::Layout &, const TextPath2D &, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawTextOnPath(const text::Layout &, const TextPath2D &, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(const text::Layout &, const TextPath2D &, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(const text::Layout &, const TextPath2D &, const text::Style &, std::span<const text::ColorRun>, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(text::Font &, std::string_view, const TextPath2D &, const text::Style &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawTextOnPath(text::Font &, std::string_view, const TextPath2D &, const text::Style &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(text::Font &, std::string_view, const TextPath2D &, const text::Style &, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(text::FontFamily &, std::string_view, const TextPath2D &, const text::Style &, const DrawOrder2D &) -> void
+haylen::graphics2d::Renderer2D::drawTextOnPath(text::FontFamily &, std::string_view, const TextPath2D &, const text::Style &, const DrawOrder2D &) -> void default 4 { }
+haylen::graphics2d::Renderer2D::drawTextOnPath(text::FontFamily &, std::string_view, const TextPath2D &, const text::Style &, const DrawOrder2D &) -> void default 5 { }
+haylen::graphics2d::Renderer2D::drawVector(const graphics::VectorImage &, const Sprite2D &) -> void
+haylen::graphics2d::Renderer2D::endFrame() -> void
+haylen::graphics2d::Renderer2D::endGroup() -> void
+haylen::graphics2d::Renderer2D::endMaskShape() -> void
+haylen::graphics2d::Renderer2D::fillPath(const Path2D &, const Path2D::Fill &, const PathDraw &) -> void
+haylen::graphics2d::Renderer2D::fillPath(const Path2D &, const Path2D::Fill &, const PathDraw &) -> void default 2 { }
+haylen::graphics2d::Renderer2D::fillPath(const Path2D &, const Path2D::Fill &, const PathDraw &) -> void default 3 kDefaultPath
+haylen::graphics2d::Renderer2D::getCanvasBounds() -> math::Rect2D const
+haylen::graphics2d::Renderer2D::getCanvasKind() -> CanvasKind const
+haylen::graphics2d::Renderer2D::getCanvasOptions() -> const CanvasOptions & const
+haylen::graphics2d::Renderer2D::getCanvasUnitSize() -> float const
+haylen::graphics2d::Renderer2D::getDebugView() -> DebugView2D const
+haylen::graphics2d::Renderer2D::getDrawBounds() -> math::Rect2D const
+haylen::graphics2d::Renderer2D::getLightTexture() -> const graphics::Texture & const
+haylen::graphics2d::Renderer2D::getOpenGroupCount() -> std::size_t const
+haylen::graphics2d::Renderer2D::getPixelSize() -> float const
+haylen::graphics2d::Renderer2D::getScreenPlacement() -> std::optional<ScreenPlacement> const
+haylen::graphics2d::Renderer2D::getStats() -> const Stats & const
+haylen::graphics2d::Renderer2D::isCanvasLit() -> bool const
+haylen::graphics2d::Renderer2D::isHdrLighting() -> bool const
+haylen::graphics2d::Renderer2D::isPickSearching() -> bool const
+haylen::graphics2d::Renderer2D::isPicking() -> bool const
+haylen::graphics2d::Renderer2D::isRunning() -> bool const
+haylen::graphics2d::Renderer2D::kMaxFadeEdges field const std::size_t
+haylen::graphics2d::Renderer2D::kMaxFadeEdges field const std::size_t default 8
+haylen::graphics2d::Renderer2D::kService field const std::string_view
+haylen::graphics2d::Renderer2D::kService field const std::string_view default "haylen.graphics2d.Renderer2D"
+haylen::graphics2d::Renderer2D::offerPick(const debug::Picking::Tag &, const debug::Picking::Placement &, int) -> void
+haylen::graphics2d::Renderer2D::operator=(const Renderer2D &) -> Renderer2D &
+haylen::graphics2d::Renderer2D::popClip() -> void
+haylen::graphics2d::Renderer2D::popFade() -> void
+haylen::graphics2d::Renderer2D::popLayerOffset() -> void
+haylen::graphics2d::Renderer2D::popMask() -> void
+haylen::graphics2d::Renderer2D::popTint() -> void
+haylen::graphics2d::Renderer2D::popTransform() -> void
+haylen::graphics2d::Renderer2D::prepare(graphics::FrameComposer &) -> void
+haylen::graphics2d::Renderer2D::pushClip(const math::Rect2D &, float) -> void
+haylen::graphics2d::Renderer2D::pushClip(const math::Rect2D &, float) -> void default 2 0.0F
+haylen::graphics2d::Renderer2D::pushFade(const math::Rect2D &, const Fade &) -> void
+haylen::graphics2d::Renderer2D::pushLayerOffset(int) -> void
+haylen::graphics2d::Renderer2D::pushMask(const MaskOptions &) -> void
+haylen::graphics2d::Renderer2D::pushTint(math::Color) -> void
+haylen::graphics2d::Renderer2D::pushTransform(const math::Transform2D &) -> void
+haylen::graphics2d::Renderer2D::readsScreen() -> bool const
+haylen::graphics2d::Renderer2D::reportStats(debug::Counters &) -> void const
+haylen::graphics2d::Renderer2D::setDebugView(DebugView2D) -> void
+haylen::graphics2d::Renderer2D::setPicking(debug::Picking *) -> void
+haylen::graphics2d::Renderer2D::start(graphics::Device &, core::JobSystem &, graphics::FrameComposer &) -> void
+haylen::graphics2d::Renderer2D::stop() -> void
+haylen::graphics2d::Renderer2D::strokePath(const Path2D &, const Stroke2D &, const PathDraw &) -> void
+haylen::graphics2d::Renderer2D::strokePath(const Path2D &, const Stroke2D &, const PathDraw &) -> void default 3 kDefaultPath
+haylen::graphics2d::Renderer2D::upload(graphics::FrameComposer &) -> void
+haylen::graphics2d::Renderer2D::visitDrawn(const DrawnVisitor &) -> void const
+haylen::graphics2d::SceneTransition2D class
+haylen::graphics2d::SceneTransition2D class extends core::TransitionEffect
+haylen::graphics2d::SceneTransition2D::Kind enum
+haylen::graphics2d::SceneTransition2D::Kind::CrossFade value
+haylen::graphics2d::SceneTransition2D::Kind::Dissolve value
+haylen::graphics2d::SceneTransition2D::Kind::Fade value
+haylen::graphics2d::SceneTransition2D::Kind::FadeTiles value
+haylen::graphics2d::SceneTransition2D::Kind::FlipX value
+haylen::graphics2d::SceneTransition2D::Kind::FlipY value
+haylen::graphics2d::SceneTransition2D::Kind::InOut value
+haylen::graphics2d::SceneTransition2D::Kind::Iris value
+haylen::graphics2d::SceneTransition2D::Kind::JumpZoom value
+haylen::graphics2d::SceneTransition2D::Kind::MoveIn value
+haylen::graphics2d::SceneTransition2D::Kind::OutIn value
+haylen::graphics2d::SceneTransition2D::Kind::PageTurn value
+haylen::graphics2d::SceneTransition2D::Kind::Pixelate value
+haylen::graphics2d::SceneTransition2D::Kind::Push value
+haylen::graphics2d::SceneTransition2D::Kind::RadialClockwise value
+haylen::graphics2d::SceneTransition2D::Kind::RadialCounterclockwise value
+haylen::graphics2d::SceneTransition2D::Kind::RotoZoom value
+haylen::graphics2d::SceneTransition2D::Kind::ShrinkGrow value
+haylen::graphics2d::SceneTransition2D::Kind::SlideIn value
+haylen::graphics2d::SceneTransition2D::Kind::SplitColumns value
+haylen::graphics2d::SceneTransition2D::Kind::SplitRows value
+haylen::graphics2d::SceneTransition2D::Kind::TurnOffTiles value
+haylen::graphics2d::SceneTransition2D::Kind::Wipe value
+haylen::graphics2d::SceneTransition2D::Kind::ZoomFlip value
+haylen::graphics2d::SceneTransition2D::SceneTransition2D(Kind, const Options &) -> void
+haylen::graphics2d::SceneTransition2D::fade(float, math::Color) -> core::SceneManager::Transition static
+haylen::graphics2d::SceneTransition2D::fade(float, math::Color) -> core::SceneManager::Transition static default 2 math :: Color :: black ( )
+haylen::graphics2d::SceneTransition2D::getExitProgress() -> float const
+haylen::graphics2d::SceneTransition2D::getSwitchProgress() -> float const
+haylen::graphics2d::SceneTransition2D::render(core::Engine &, const Frames &, float) -> void
+haylen::graphics2d::ScreenCanvas2D class
+haylen::graphics2d::ScreenCanvas2D class extends graphics::ScreenCanvas
+haylen::graphics2d::ScreenCanvas2D::ScreenCanvas2D(Renderer2D &) -> void
+haylen::graphics2d::ScreenCanvas2D::begin(const Options &) -> void
+haylen::graphics2d::ScreenCanvas2D::drawImage(const graphics::Texture &, const math::Rect2D &, graphics::BlendMode::Type, math::Color) -> void
+haylen::graphics2d::ScreenCanvas2D::drawLine(math::Vec2, math::Vec2, float, math::Color) -> void
+haylen::graphics2d::ScreenCanvas2D::drawPanel(const Panel &) -> void
+haylen::graphics2d::ScreenCanvas2D::drawRect(const math::Rect2D &, math::Color) -> void
+haylen::graphics2d::ScreenCanvas2D::drawRectOutline(const math::Rect2D &, float, math::Color) -> void
+haylen::graphics2d::ScreenCanvas2D::drawText(text::FontFamily &, std::string_view, math::Vec2, const text::Style &) -> void
+haylen::graphics2d::ScreenCanvas2D::getBounds() -> math::Rect2D const
+haylen::graphics2d::ScreenCanvas2D::popClip() -> void
+haylen::graphics2d::ScreenCanvas2D::pushClip(const math::Rect2D &) -> void
+haylen::graphics2d::Shape2D class
+haylen::graphics2d::Shape2D::Kind enum
+haylen::graphics2d::Shape2D::Kind::Ellipse value
+haylen::graphics2d::Shape2D::Kind::Rectangle value
+haylen::graphics2d::Shape2D::borderColor field math::Color
+haylen::graphics2d::Shape2D::borderColor field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Shape2D::borderWidth field float
+haylen::graphics2d::Shape2D::borderWidth field float default 0.0F
+haylen::graphics2d::Shape2D::bounds field math::Rect2D
+haylen::graphics2d::Shape2D::bounds field math::Rect2D default { }
+haylen::graphics2d::Shape2D::color field math::Color
+haylen::graphics2d::Shape2D::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Shape2D::kind field Kind
+haylen::graphics2d::Shape2D::kind field Kind default Kind :: Rectangle
+haylen::graphics2d::Shape2D::polygon field std::shared_ptr<const PolygonShape2D>
+haylen::graphics2d::Shape2D::polygon field std::shared_ptr<const PolygonShape2D> default { }
+haylen::graphics2d::Shape2D::radii field std::array<float, 4>
+haylen::graphics2d::Shape2D::radii field std::array<float, 4> default { }
+haylen::graphics2d::Shape2D::rotation field float
+haylen::graphics2d::Shape2D::rotation field float default 0.0F
+haylen::graphics2d::Shape2D::softness field float
+haylen::graphics2d::Shape2D::softness field float default 0.0F
+haylen::graphics2d::Shape2D::source field math::Rect2D
+haylen::graphics2d::Shape2D::source field math::Rect2D default { }
+haylen::graphics2d::Shape2D::startAngle field float
+haylen::graphics2d::Shape2D::startAngle field float default 0.0F
+haylen::graphics2d::Shape2D::sweep field float
+haylen::graphics2d::Shape2D::sweep field float default math :: Math :: kTau
+haylen::graphics2d::Shape2D::texture field graphics::Texture
+haylen::graphics2d::Shape2D::texture field graphics::Texture default { }
+haylen::graphics2d::SkeletonRenderer2D class
+haylen::graphics2d::SkeletonRenderer2D::draw(Renderer2D &, const animation2d::Pose2D &, const DrawOrder2D &) -> void
+haylen::graphics2d::SkeletonRenderer2D::draw(Renderer2D &, const animation2d::Pose2D &, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::SkeletonRenderer2D::getBounds(const animation2d::Pose2D &) -> math::Rect2D
+haylen::graphics2d::Sprite2D class
+haylen::graphics2d::Sprite2D::color field math::Color
+haylen::graphics2d::Sprite2D::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Sprite2D::effect field SpriteEffect2D
+haylen::graphics2d::Sprite2D::effect field SpriteEffect2D default { }
+haylen::graphics2d::Sprite2D::flash field math::Color
+haylen::graphics2d::Sprite2D::flash field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::Sprite2D::flip field SpriteFlip2D
+haylen::graphics2d::Sprite2D::flip field SpriteFlip2D default { }
+haylen::graphics2d::Sprite2D::order field DrawOrder2D
+haylen::graphics2d::Sprite2D::order field DrawOrder2D default { }
+haylen::graphics2d::Sprite2D::outline field std::shared_ptr<const graphics::ImageOutline>
+haylen::graphics2d::Sprite2D::outline field std::shared_ptr<const graphics::ImageOutline> default { }
+haylen::graphics2d::Sprite2D::partColors field PartColors2D
+haylen::graphics2d::Sprite2D::partColors field PartColors2D default { }
+haylen::graphics2d::Sprite2D::pivot field math::Vec2
+haylen::graphics2d::Sprite2D::pivot field math::Vec2 default { 0.5F , 0.5F }
+haylen::graphics2d::Sprite2D::position field math::Vec2
+haylen::graphics2d::Sprite2D::position field math::Vec2 default { }
+haylen::graphics2d::Sprite2D::rotation field float
+haylen::graphics2d::Sprite2D::rotation field float default 0.0F
+haylen::graphics2d::Sprite2D::scale field math::Vec2
+haylen::graphics2d::Sprite2D::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::graphics2d::Sprite2D::size field math::Vec2
+haylen::graphics2d::Sprite2D::size field math::Vec2 default { }
+haylen::graphics2d::Sprite2D::source field math::Rect2D
+haylen::graphics2d::Sprite2D::source field math::Rect2D default { }
+haylen::graphics2d::Sprite2D::texture field graphics::Texture
+haylen::graphics2d::Sprite2D::texture field graphics::Texture default { }
+haylen::graphics2d::Sprite2D::tilt field float
+haylen::graphics2d::Sprite2D::tilt field float default 0.0F
+haylen::graphics2d::SpriteBatch2D class
+haylen::graphics2d::SpriteBatch2D::SpriteBatch2D(graphics::Texture) -> void
+haylen::graphics2d::SpriteBatch2D::SpriteBatch2D(std::vector<graphics::Texture>) -> void
+haylen::graphics2d::SpriteBatch2D::add(const SpriteInstance2D &) -> std::size_t
+haylen::graphics2d::SpriteBatch2D::bake(Renderer2D &) -> StaticSpriteBatch2D const
+haylen::graphics2d::SpriteBatch2D::checkTextureCount(std::size_t) -> void static
+haylen::graphics2d::SpriteBatch2D::checkTextures(std::span<const graphics::Texture>) -> void static
+haylen::graphics2d::SpriteBatch2D::clear() -> void
+haylen::graphics2d::SpriteBatch2D::draw(Renderer2D &, const DrawOrder2D &) -> void const
+haylen::graphics2d::SpriteBatch2D::draw(Renderer2D &, const DrawOrder2D &) -> void const default 2 { }
+haylen::graphics2d::SpriteBatch2D::get(std::size_t) -> const SpriteInstance2D & const
+haylen::graphics2d::SpriteBatch2D::getData(std::size_t) -> SpriteData2D const
+haylen::graphics2d::SpriteBatch2D::getPartColors(std::size_t) -> PartColors2D const
+haylen::graphics2d::SpriteBatch2D::getSprites() -> std::span<const SpriteInstance2D> const
+haylen::graphics2d::SpriteBatch2D::getTexture() -> const graphics::Texture & const
+haylen::graphics2d::SpriteBatch2D::getTextures() -> std::span<const graphics::Texture> const
+haylen::graphics2d::SpriteBatch2D::kMaxSprites field const std::size_t
+haylen::graphics2d::SpriteBatch2D::kMaxSprites field const std::size_t default std :: size_t { 1 } << 24U
+haylen::graphics2d::SpriteBatch2D::readFields(std::span<float>, const SpriteLayout2D &, std::size_t) -> void const
+haylen::graphics2d::SpriteBatch2D::readFields(std::span<float>, const SpriteLayout2D &, std::size_t) -> void const default 3 0
+haylen::graphics2d::SpriteBatch2D::remove(std::size_t) -> void
+haylen::graphics2d::SpriteBatch2D::remove(std::span<const std::uint32_t>) -> void
+haylen::graphics2d::SpriteBatch2D::reserve(std::size_t) -> void
+haylen::graphics2d::SpriteBatch2D::resize(std::size_t, const SpriteInstance2D &) -> void
+haylen::graphics2d::SpriteBatch2D::resize(std::size_t, const SpriteInstance2D &) -> void default 2 { }
+haylen::graphics2d::SpriteBatch2D::set(std::size_t, const SpriteInstance2D &) -> void
+haylen::graphics2d::SpriteBatch2D::setData(std::size_t, const SpriteData2D &) -> void
+haylen::graphics2d::SpriteBatch2D::setPartColors(std::size_t, const PartColors2D &) -> void
+haylen::graphics2d::SpriteBatch2D::size() -> std::size_t const
+haylen::graphics2d::SpriteBatch2D::writeFields(std::span<const float>, const SpriteLayout2D &, std::size_t) -> void
+haylen::graphics2d::SpriteBatch2D::writeFields(std::span<const float>, const SpriteLayout2D &, std::size_t) -> void default 3 0
+haylen::graphics2d::SpriteBuffer2D class
+haylen::graphics2d::SpriteBuffer2D::arguments field graphics::Buffer
+haylen::graphics2d::SpriteBuffer2D::arguments field graphics::Buffer default { }
+haylen::graphics2d::SpriteBuffer2D::instances field graphics::Buffer
+haylen::graphics2d::SpriteBuffer2D::instances field graphics::Buffer default { }
+haylen::graphics2d::SpriteBuffer2D::kRecordSize field const std::size_t
+haylen::graphics2d::SpriteBuffer2D::kRecordSize field const std::size_t default 48
+haylen::graphics2d::SpriteBuffer2D::offset field std::size_t
+haylen::graphics2d::SpriteBuffer2D::offset field std::size_t default 0
+haylen::graphics2d::SpriteBuffer2D::pack(const graphics::Texture &, const SpriteInstance2D &) -> std::array<std::byte, kRecordSize> static
+haylen::graphics2d::SpriteBuffer2D::standingY field float
+haylen::graphics2d::SpriteBuffer2D::standingY field float default 0.0F
+haylen::graphics2d::SpriteData2D class
+haylen::graphics2d::SpriteData2D::kMaxTextures field const std::size_t
+haylen::graphics2d::SpriteData2D::kMaxTextures field const std::size_t default 8
+haylen::graphics2d::SpriteData2D::operator==(const SpriteData2D &) -> bool const
+haylen::graphics2d::SpriteData2D::texture field std::uint8_t
+haylen::graphics2d::SpriteData2D::texture field std::uint8_t default 0
+haylen::graphics2d::SpriteData2D::values field std::array<float, 4>
+haylen::graphics2d::SpriteData2D::values field std::array<float, 4> default { }
+haylen::graphics2d::SpriteEffect2D class
+haylen::graphics2d::SpriteEffect2D::dissolve field float
+haylen::graphics2d::SpriteEffect2D::dissolve field float default 0.0F
+haylen::graphics2d::SpriteEffect2D::dissolveColor field math::Color
+haylen::graphics2d::SpriteEffect2D::dissolveColor field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::SpriteEffect2D::dissolveEdge field float
+haylen::graphics2d::SpriteEffect2D::dissolveEdge field float default 0.08F
+haylen::graphics2d::SpriteEffect2D::dissolveSize field float
+haylen::graphics2d::SpriteEffect2D::dissolveSize field float default 6.0F
+haylen::graphics2d::SpriteEffect2D::glowColor field math::Color
+haylen::graphics2d::SpriteEffect2D::glowColor field math::Color default math :: Color :: white ( )
+haylen::graphics2d::SpriteEffect2D::glowSize field float
+haylen::graphics2d::SpriteEffect2D::glowSize field float default 0.0F
+haylen::graphics2d::SpriteEffect2D::isActive() -> bool const
+haylen::graphics2d::SpriteEffect2D::kMaxReach field const float
+haylen::graphics2d::SpriteEffect2D::kMaxReach field const float default 64.0F
+haylen::graphics2d::SpriteEffect2D::outlineColor field math::Color
+haylen::graphics2d::SpriteEffect2D::outlineColor field math::Color default math :: Color :: white ( )
+haylen::graphics2d::SpriteEffect2D::outlineWidth field float
+haylen::graphics2d::SpriteEffect2D::outlineWidth field float default 0.0F
+haylen::graphics2d::SpriteEffect2D::validate() -> void const
+haylen::graphics2d::SpriteFlip2D class
+haylen::graphics2d::SpriteFlip2D::diagonal field bool
+haylen::graphics2d::SpriteFlip2D::diagonal field bool default false
+haylen::graphics2d::SpriteFlip2D::horizontal field bool
+haylen::graphics2d::SpriteFlip2D::horizontal field bool default false
+haylen::graphics2d::SpriteFlip2D::operator==(const SpriteFlip2D &) -> bool const
+haylen::graphics2d::SpriteFlip2D::vertical field bool
+haylen::graphics2d::SpriteFlip2D::vertical field bool default false
+haylen::graphics2d::SpriteInstance2D class
+haylen::graphics2d::SpriteInstance2D::color field math::Color
+haylen::graphics2d::SpriteInstance2D::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::SpriteInstance2D::flash field math::Color
+haylen::graphics2d::SpriteInstance2D::flash field math::Color default math :: Color :: transparent ( )
+haylen::graphics2d::SpriteInstance2D::flip field SpriteFlip2D
+haylen::graphics2d::SpriteInstance2D::flip field SpriteFlip2D default { }
+haylen::graphics2d::SpriteInstance2D::pivot field math::Vec2
+haylen::graphics2d::SpriteInstance2D::pivot field math::Vec2 default { 0.5F , 0.5F }
+haylen::graphics2d::SpriteInstance2D::position field math::Vec2
+haylen::graphics2d::SpriteInstance2D::position field math::Vec2 default { }
+haylen::graphics2d::SpriteInstance2D::rotation field float
+haylen::graphics2d::SpriteInstance2D::rotation field float default 0.0F
+haylen::graphics2d::SpriteInstance2D::size field math::Vec2
+haylen::graphics2d::SpriteInstance2D::size field math::Vec2 default { }
+haylen::graphics2d::SpriteInstance2D::source field math::Rect2D
+haylen::graphics2d::SpriteInstance2D::source field math::Rect2D default { }
+haylen::graphics2d::SpriteInstance2D::tilt field float
+haylen::graphics2d::SpriteInstance2D::tilt field float default 0.0F
+haylen::graphics2d::SpriteLayout2D class
+haylen::graphics2d::SpriteLayout2D::Field enum
+haylen::graphics2d::SpriteLayout2D::Field::Alpha value
+haylen::graphics2d::SpriteLayout2D::Field::Blue value
+haylen::graphics2d::SpriteLayout2D::Field::Data1 value
+haylen::graphics2d::SpriteLayout2D::Field::Data2 value
+haylen::graphics2d::SpriteLayout2D::Field::Data3 value
+haylen::graphics2d::SpriteLayout2D::Field::Data4 value
+haylen::graphics2d::SpriteLayout2D::Field::Green value
+haylen::graphics2d::SpriteLayout2D::Field::Height value
+haylen::graphics2d::SpriteLayout2D::Field::PivotX value
+haylen::graphics2d::SpriteLayout2D::Field::PivotY value
+haylen::graphics2d::SpriteLayout2D::Field::Red value
+haylen::graphics2d::SpriteLayout2D::Field::Rotation value
+haylen::graphics2d::SpriteLayout2D::Field::SourceHeight value
+haylen::graphics2d::SpriteLayout2D::Field::SourceWidth value
+haylen::graphics2d::SpriteLayout2D::Field::SourceX value
+haylen::graphics2d::SpriteLayout2D::Field::SourceY value
+haylen::graphics2d::SpriteLayout2D::Field::Texture value
+haylen::graphics2d::SpriteLayout2D::Field::Tilt value
+haylen::graphics2d::SpriteLayout2D::Field::Width value
+haylen::graphics2d::SpriteLayout2D::Field::X value
+haylen::graphics2d::SpriteLayout2D::Field::Y value
+haylen::graphics2d::SpriteLayout2D::SpriteLayout2D(std::span<const Field>, const SpriteInstance2D &, const SpriteData2D &) -> void
+haylen::graphics2d::SpriteLayout2D::SpriteLayout2D(std::span<const Field>, const SpriteInstance2D &, const SpriteData2D &) -> void default 2 { }
+haylen::graphics2d::SpriteLayout2D::SpriteLayout2D(std::span<const Field>, const SpriteInstance2D &, const SpriteData2D &) -> void default 3 { }
+haylen::graphics2d::SpriteLayout2D::apply(std::span<const float>, std::size_t, SpriteInstance2D &, SpriteData2D &) -> void const
+haylen::graphics2d::SpriteLayout2D::getCount(std::span<const float>) -> std::size_t const
+haylen::graphics2d::SpriteLayout2D::getStride() -> std::size_t const
+haylen::graphics2d::SpriteLayout2D::hasData() -> bool const
+haylen::graphics2d::SpriteLayout2D::hasDataFields() -> bool const
+haylen::graphics2d::SpriteLayout2D::makeData(std::span<const float>, std::size_t) -> SpriteData2D const
+haylen::graphics2d::SpriteLayout2D::makeSprite(std::span<const float>, std::size_t) -> SpriteInstance2D const
+haylen::graphics2d::SpriteLayout2D::store(const SpriteInstance2D &, const SpriteData2D &, std::span<float>, std::size_t) -> void const
+haylen::graphics2d::StaticSpriteBatch2D class
+haylen::graphics2d::StaticSpriteBatch2D::StaticSpriteBatch2D() -> void
+haylen::graphics2d::StaticSpriteBatch2D::StaticSpriteBatch2D(std::shared_ptr<StaticBatchResource2D>) -> void
+haylen::graphics2d::StaticSpriteBatch2D::getBounds() -> math::Rect2D const
+haylen::graphics2d::StaticSpriteBatch2D::getResource() -> const std::shared_ptr<StaticBatchResource2D> & const
+haylen::graphics2d::StaticSpriteBatch2D::getTexture() -> const graphics::Texture & const
+haylen::graphics2d::StaticSpriteBatch2D::isValid() -> bool const
+haylen::graphics2d::StaticSpriteBatch2D::size() -> std::size_t const
+haylen::graphics2d::Stroke2D class
+haylen::graphics2d::Stroke2D::Cap enum
+haylen::graphics2d::Stroke2D::Cap::Butt value
+haylen::graphics2d::Stroke2D::Cap::Round value
+haylen::graphics2d::Stroke2D::Cap::Square value
+haylen::graphics2d::Stroke2D::Join enum
+haylen::graphics2d::Stroke2D::Join::Bevel value
+haylen::graphics2d::Stroke2D::Join::Miter value
+haylen::graphics2d::Stroke2D::Join::Round value
+haylen::graphics2d::Stroke2D::TextureMode enum
+haylen::graphics2d::Stroke2D::TextureMode::Stretch value
+haylen::graphics2d::Stroke2D::TextureMode::Tile value
+haylen::graphics2d::Stroke2D::cap field Cap
+haylen::graphics2d::Stroke2D::cap field Cap default Cap :: Butt
+haylen::graphics2d::Stroke2D::closed field bool
+haylen::graphics2d::Stroke2D::closed field bool default false
+haylen::graphics2d::Stroke2D::color field math::Color
+haylen::graphics2d::Stroke2D::color field math::Color default math :: Color :: white ( )
+haylen::graphics2d::Stroke2D::colors field std::span<const math::Color>
+haylen::graphics2d::Stroke2D::colors field std::span<const math::Color> default { }
+haylen::graphics2d::Stroke2D::dashOffset field float
+haylen::graphics2d::Stroke2D::dashOffset field float default 0.0F
+haylen::graphics2d::Stroke2D::dashes field std::span<const float>
+haylen::graphics2d::Stroke2D::dashes field std::span<const float> default { }
+haylen::graphics2d::Stroke2D::join field Join
+haylen::graphics2d::Stroke2D::join field Join default Join :: Miter
+haylen::graphics2d::Stroke2D::miterLimit field float
+haylen::graphics2d::Stroke2D::miterLimit field float default 4.0F
+haylen::graphics2d::Stroke2D::texture field graphics::Texture
+haylen::graphics2d::Stroke2D::texture field graphics::Texture default { }
+haylen::graphics2d::Stroke2D::textureLength field float
+haylen::graphics2d::Stroke2D::textureLength field float default 0.0F
+haylen::graphics2d::Stroke2D::textureMode field TextureMode
+haylen::graphics2d::Stroke2D::textureMode field TextureMode default TextureMode :: Stretch
+haylen::graphics2d::Stroke2D::width field float
+haylen::graphics2d::Stroke2D::width field float default 1.0F
+haylen::graphics2d::Stroke2D::widths field std::span<const float>
+haylen::graphics2d::Stroke2D::widths field std::span<const float> default { }
+haylen::graphics2d::TextPath2D class
+haylen::graphics2d::TextPath2D::Alignment enum
+haylen::graphics2d::TextPath2D::Alignment::Center value
+haylen::graphics2d::TextPath2D::Alignment::End value
+haylen::graphics2d::TextPath2D::Alignment::Start value
+haylen::graphics2d::TextPath2D::Frame class
+haylen::graphics2d::TextPath2D::Frame::point field math::Vec2
+haylen::graphics2d::TextPath2D::Frame::point field math::Vec2 default { }
+haylen::graphics2d::TextPath2D::Frame::tangent field math::Vec2
+haylen::graphics2d::TextPath2D::Frame::tangent field math::Vec2 default { 1.0F , 0.0F }
+haylen::graphics2d::TextPath2D::TextPath2D(std::span<const math::Vec2>, bool) -> void
+haylen::graphics2d::TextPath2D::TextPath2D(std::span<const math::Vec2>, bool) -> void default 2 false
+haylen::graphics2d::TextPath2D::fromPath(const Path2D &, float) -> TextPath2D static
+haylen::graphics2d::TextPath2D::fromPath(const Path2D &, float) -> TextPath2D static default 2 kTolerance
+haylen::graphics2d::TextPath2D::fromSpline(const math::Spline2D &, float) -> TextPath2D static
+haylen::graphics2d::TextPath2D::fromSpline(const math::Spline2D &, float) -> TextPath2D static default 2 kTolerance
+haylen::graphics2d::TextPath2D::getAlignment() -> Alignment const
+haylen::graphics2d::TextPath2D::getDistance() -> float const
+haylen::graphics2d::TextPath2D::getFrame(float) -> Frame const
+haylen::graphics2d::TextPath2D::getLength() -> float const
+haylen::graphics2d::TextPath2D::getLineEnd(float) -> float const
+haylen::graphics2d::TextPath2D::getOffset() -> float const
+haylen::graphics2d::TextPath2D::getPoints() -> std::span<const math::Vec2> const
+haylen::graphics2d::TextPath2D::getTextStart(float) -> float const
+haylen::graphics2d::TextPath2D::isClosed() -> bool const
+haylen::graphics2d::TextPath2D::kTolerance field const float
+haylen::graphics2d::TextPath2D::kTolerance field const float default 0.1F
+haylen::graphics2d::TextPath2D::setAlignment(Alignment) -> void
+haylen::graphics2d::TextPath2D::setDistance(float) -> void
+haylen::graphics2d::TextPath2D::setOffset(float) -> void
+haylen::graphics2d::TextPath2D::wrap(float) -> float const
+haylen::graphics2d::TileLayer2D class
+haylen::graphics2d::TileLayer2D::Frame class
+haylen::graphics2d::TileLayer2D::Frame::offset field math::Vec2
+haylen::graphics2d::TileLayer2D::Frame::offset field math::Vec2 default { }
+haylen::graphics2d::TileLayer2D::Frame::size field math::Vec2
+haylen::graphics2d::TileLayer2D::Frame::size field math::Vec2 default { }
+haylen::graphics2d::TileLayer2D::Frame::source field math::Rect2D
+haylen::graphics2d::TileLayer2D::Frame::source field math::Rect2D default { }
+haylen::graphics2d::TileLayer2D::Frame::texture field std::size_t
+haylen::graphics2d::TileLayer2D::Frame::texture field std::size_t default 0
+haylen::graphics2d::TileLayer2D::Options class
+haylen::graphics2d::TileLayer2D::Options::cellSize field math::Vec2
+haylen::graphics2d::TileLayer2D::Options::cellSize field math::Vec2 default { 32.0F , 32.0F }
+haylen::graphics2d::TileLayer2D::Options::chunkSize field int
+haylen::graphics2d::TileLayer2D::Options::chunkSize field int default 32
+haylen::graphics2d::TileLayer2D::TileLayer2D(std::vector<graphics::Texture>, Options) -> void
+haylen::graphics2d::TileLayer2D::clear() -> void
+haylen::graphics2d::TileLayer2D::defineFrame(int, const Frame &) -> void
+haylen::graphics2d::TileLayer2D::draw(Renderer2D &, math::Vec2, const DrawOrder2D &) -> void
+haylen::graphics2d::TileLayer2D::draw(Renderer2D &, math::Vec2, const DrawOrder2D &) -> void default 2 { }
+haylen::graphics2d::TileLayer2D::draw(Renderer2D &, math::Vec2, const DrawOrder2D &) -> void default 3 { }
+haylen::graphics2d::TileLayer2D::getBatchCount() -> std::size_t const
+haylen::graphics2d::TileLayer2D::getCell(int, int) -> int const
+haylen::graphics2d::TileLayer2D::getChunkCount() -> std::size_t const
+haylen::graphics2d::TileLayer2D::getOptions() -> const Options & const
+haylen::graphics2d::TileLayer2D::kMaxChunkSize field const int
+haylen::graphics2d::TileLayer2D::kMaxChunkSize field const int default 256
+haylen::graphics2d::TileLayer2D::kMaxFrame field const int
+haylen::graphics2d::TileLayer2D::kMaxFrame field const int default 1 << 20
+haylen::graphics2d::TileLayer2D::setCell(int, int, int) -> void
+haylen::graphics2d::TileLayer2D::setCells(int, int, int, std::span<const float>) -> void
+haylen::graphics2d::TileMapRenderer2D class
+haylen::graphics2d::TileMapRenderer2D::DrawOptions class
+haylen::graphics2d::TileMapRenderer2D::DrawOptions::offset field math::Vec2
+haylen::graphics2d::TileMapRenderer2D::DrawOptions::offset field math::Vec2 default { }
+haylen::graphics2d::TileMapRenderer2D::DrawOptions::order field DrawOrder2D
+haylen::graphics2d::TileMapRenderer2D::DrawOptions::order field DrawOrder2D default { }
+haylen::graphics2d::TileMapRenderer2D::DrawOptions::ySort field bool
+haylen::graphics2d::TileMapRenderer2D::DrawOptions::ySort field bool default false
+haylen::graphics2d::TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D>, std::shared_ptr<text::FontFamily>) -> void
+haylen::graphics2d::TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D>, std::shared_ptr<text::FontFamily>) -> void default 2 nullptr
+haylen::graphics2d::TileMapRenderer2D::View class
+haylen::graphics2d::TileMapRenderer2D::View::center field math::Vec2
+haylen::graphics2d::TileMapRenderer2D::View::center field math::Vec2 default { }
+haylen::graphics2d::TileMapRenderer2D::View::visible field std::optional<math::Rect2D>
+haylen::graphics2d::TileMapRenderer2D::View::visible field std::optional<math::Rect2D> default { }
+haylen::graphics2d::TileMapRenderer2D::draw(Renderer2D &, const View &, const DrawOptions &) -> void
+haylen::graphics2d::TileMapRenderer2D::draw(Renderer2D &, const View &, const DrawOptions &) -> void default 3 kDefaultOptions
+haylen::graphics2d::TileMapRenderer2D::drawLayer(Renderer2D &, std::string_view, const View &, const DrawOptions &) -> void
+haylen::graphics2d::TileMapRenderer2D::drawLayer(Renderer2D &, std::string_view, const View &, const DrawOptions &) -> void default 4 kDefaultOptions
+haylen::graphics2d::TileMapRenderer2D::getMap() -> const tiled::Map2D & const
+haylen::graphics2d::TileMapRenderer2D::kMaxCopies field const int
+haylen::graphics2d::TileMapRenderer2D::kMaxCopies field const int default 65536
+haylen::graphics2d::TileMapRenderer2D::setFont(std::shared_ptr<text::FontFamily>) -> void
+haylen::graphics2d::TileMapRenderer2D::update(float) -> void
+haylen::graphics2d::ViewedPool2D class
+haylen::graphics2d::ViewedPool2D class extends nodes::ComponentPool
+haylen::graphics2d::ViewedPool2D::see(const Renderer2D::ScreenPlacement &) -> void
+haylen::graphics2d::ViewedPool2D::see(const Renderer2D::ScreenPlacement &) -> void required

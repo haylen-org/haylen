@@ -1,0 +1,40 @@
+haylen::procedural::ScatterTypes class
+haylen::procedural::ScatterTypes::Layer class
+haylen::procedural::ScatterTypes::Layer::max field float
+haylen::procedural::ScatterTypes::Layer::max field float default 1.0F
+haylen::procedural::ScatterTypes::Layer::min field float
+haylen::procedural::ScatterTypes::Layer::min field float default - 1.0F
+haylen::procedural::ScatterTypes::Layer::weights field std::vector<float>
+haylen::procedural::ScatterTypes::Layer::weights field std::vector<float> default { }
+haylen::procedural::ScatterTypes::ScatterTypes(std::span<const float>, std::span<const Layer>) -> void
+haylen::procedural::ScatterTypes::pick(float, math::Random &) -> std::optional<std::uint32_t> const
+haylen::procedural::TileRules class
+haylen::procedural::TileRules::TileRules(std::size_t, std::size_t) -> void
+haylen::procedural::TileRules::allow(std::size_t, std::size_t, std::size_t) -> void
+haylen::procedural::TileRules::getAxisCount() -> std::size_t const
+haylen::procedural::TileRules::getOpposite(std::size_t) -> std::size_t const
+haylen::procedural::TileRules::getSideCount() -> std::size_t const
+haylen::procedural::TileRules::getTileCount() -> std::size_t const
+haylen::procedural::TileRules::getWeight(std::size_t) -> float const
+haylen::procedural::TileRules::isAllowed(std::size_t, std::size_t, std::size_t) -> bool const
+haylen::procedural::TileRules::kMaxAxes field const std::size_t
+haylen::procedural::TileRules::kMaxAxes field const std::size_t default 3
+haylen::procedural::TileRules::kMaxTiles field const std::size_t
+haylen::procedural::TileRules::kMaxTiles field const std::size_t default 4096
+haylen::procedural::TileRules::setWeight(std::size_t, float) -> void
+haylen::procedural::TileSolver class
+haylen::procedural::TileSolver::Options class
+haylen::procedural::TileSolver::Options::allows field std::function<bool (std::size_t, std::size_t)>
+haylen::procedural::TileSolver::Options::allows field std::function<bool (std::size_t, std::size_t)> default { }
+haylen::procedural::TileSolver::Options::attempts field int
+haylen::procedural::TileSolver::Options::attempts field int default 10
+haylen::procedural::TileSolver::Options::periodic field std::array<bool, TileRules::kMaxAxes>
+haylen::procedural::TileSolver::Options::periodic field std::array<bool, TileRules::kMaxAxes> default { }
+haylen::procedural::TileSolver::Options::size field std::array<int, TileRules::kMaxAxes>
+haylen::procedural::TileSolver::Options::size field std::array<int, TileRules::kMaxAxes> default { 1 , 1 , 1 }
+haylen::procedural::TileSolver::isValid(std::span<const std::int32_t>, const TileRules &, const std::array<int, TileRules::kMaxAxes> &, const std::array<bool, TileRules::kMaxAxes> &) -> bool static
+haylen::procedural::TileSolver::kMaxAttempts field const int
+haylen::procedural::TileSolver::kMaxAttempts field const int default 1000
+haylen::procedural::TileSolver::kMaxStates field const std::size_t
+haylen::procedural::TileSolver::kMaxStates field const std::size_t default std :: size_t { 1 } << 22
+haylen::procedural::TileSolver::solve(const TileRules &, const Options &, math::Random &) -> std::optional<std::vector<std::int32_t>> static

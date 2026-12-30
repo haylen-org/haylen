@@ -1,0 +1,158 @@
+haylen::spatial2d::AabbTree2D class
+haylen::spatial2d::AabbTree2D class extends spatial::AabbTree<math::Rect2D, SpatialRayHit2D>
+haylen::spatial2d::AabbTree2D::AabbTree2D(float) -> void
+haylen::spatial2d::AabbTree2D::AabbTree2D(float) -> void default 1 4.0F
+haylen::spatial2d::AabbTree2D::queryCircle(const math::Circle2D &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial2d::Bresenham2D class
+haylen::spatial2d::Bresenham2D::circle(Cell2D, int, std::vector<Cell2D> &) -> void static
+haylen::spatial2d::Bresenham2D::kMaxLineCells field const std::int64_t
+haylen::spatial2d::Bresenham2D::kMaxLineCells field const std::int64_t default std :: int64_t { 1 } << 20
+haylen::spatial2d::Bresenham2D::kMaxRadius field const int
+haylen::spatial2d::Bresenham2D::kMaxRadius field const int default 1 << 16
+haylen::spatial2d::Bresenham2D::line(Cell2D, Cell2D, std::vector<Cell2D> &) -> void static
+haylen::spatial2d::Cell2D class
+haylen::spatial2d::Cell2D::operator==(const Cell2D &) -> bool const
+haylen::spatial2d::Cell2D::x field int
+haylen::spatial2d::Cell2D::x field int default 0
+haylen::spatial2d::Cell2D::y field int
+haylen::spatial2d::Cell2D::y field int default 0
+haylen::spatial2d::CellGrid2D class
+haylen::spatial2d::CellGrid2D::CellGrid2D(int, int, std::int32_t) -> void
+haylen::spatial2d::CellGrid2D::CellGrid2D(int, int, std::int32_t) -> void default 3 0
+haylen::spatial2d::CellGrid2D::contains(Cell2D) -> bool const
+haylen::spatial2d::CellGrid2D::fill(std::int32_t) -> void
+haylen::spatial2d::CellGrid2D::get(Cell2D) -> std::int32_t const
+haylen::spatial2d::CellGrid2D::getHeight() -> int const
+haylen::spatial2d::CellGrid2D::getValues() -> std::span<const std::int32_t> const
+haylen::spatial2d::CellGrid2D::getWidth() -> int const
+haylen::spatial2d::CellGrid2D::indexOf(Cell2D) -> std::size_t const
+haylen::spatial2d::CellGrid2D::isSolid(Cell2D) -> bool const
+haylen::spatial2d::CellGrid2D::kMaxCells field const std::int64_t
+haylen::spatial2d::CellGrid2D::kMaxCells field const std::int64_t default std :: int64_t { 1 } << 24
+haylen::spatial2d::CellGrid2D::operator[](Cell2D) -> std::int32_t const
+haylen::spatial2d::CellGrid2D::set(Cell2D, std::int32_t) -> void
+haylen::spatial2d::ConnectedComponents2D class
+haylen::spatial2d::ConnectedComponents2D::Options class
+haylen::spatial2d::ConnectedComponents2D::Options::background field std::optional<std::int32_t>
+haylen::spatial2d::ConnectedComponents2D::Options::diagonal field bool
+haylen::spatial2d::ConnectedComponents2D::Options::diagonal field bool default false
+haylen::spatial2d::ConnectedComponents2D::label(const CellGrid2D &, const Options &, CellGrid2D &) -> std::size_t static
+haylen::spatial2d::FieldOfView2D class
+haylen::spatial2d::FieldOfView2D::compute(Cell2D, int, Opaque &&, Reveal &&) -> void static
+haylen::spatial2d::FloodFill2D class
+haylen::spatial2d::FloodFill2D::fill(Cell2D, int, int, bool, Inside &&, std::vector<Cell2D> &) -> void
+haylen::spatial2d::FloodFill2D::fill(const CellGrid2D &, Cell2D, bool, std::vector<Cell2D> &) -> void
+haylen::spatial2d::GridRay2D class
+haylen::spatial2d::GridRay2D::Hit class
+haylen::spatial2d::GridRay2D::Hit::cell field Cell2D
+haylen::spatial2d::GridRay2D::Hit::distance field float
+haylen::spatial2d::GridRay2D::Hit::distance field float default 0.0F
+haylen::spatial2d::GridRay2D::Hit::normal field math::Vec2
+haylen::spatial2d::GridRay2D::Hit::normal field math::Vec2 default { }
+haylen::spatial2d::GridRay2D::Hit::point field math::Vec2
+haylen::spatial2d::GridRay2D::Hit::point field math::Vec2 default { }
+haylen::spatial2d::GridRay2D::cast(const math::Ray2D &, math::Vec2, Blocked &&) -> std::optional<Hit> static
+haylen::spatial2d::GridRay2D::cast(const math::Ray2D &, math::Vec2, const CellGrid2D &) -> std::optional<Hit> static
+haylen::spatial2d::GridRay2D::traverse(const math::Ray2D &, math::Vec2, Visit &&) -> void static
+haylen::spatial2d::HashGrid2D class
+haylen::spatial2d::HashGrid2D class extends spatial::HashGrid<math::Rect2D, SpatialRayHit2D>
+haylen::spatial2d::HashGrid2D::HashGrid2D(float) -> void
+haylen::spatial2d::HashGrid2D::queryCircle(const math::Circle2D &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial2d::KdTree2D class
+haylen::spatial2d::KdTree2D class extends spatial::KdTree<math::Rect2D, SpatialRayHit2D>
+haylen::spatial2d::KdTree2D::getCircle(std::uint64_t) -> std::optional<math::Circle2D> const
+haylen::spatial2d::KdTree2D::queryCircle(const math::Circle2D &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial2d::OverlapWorld2D class
+haylen::spatial2d::OverlapWorld2D::Box class
+haylen::spatial2d::OverlapWorld2D::Box::depth field float
+haylen::spatial2d::OverlapWorld2D::Box::depth field float default 0.0F
+haylen::spatial2d::OverlapWorld2D::Box::kind field std::uint8_t
+haylen::spatial2d::OverlapWorld2D::Box::kind field std::uint8_t default 0
+haylen::spatial2d::OverlapWorld2D::Box::layers field std::uint32_t
+haylen::spatial2d::OverlapWorld2D::Box::layers field std::uint32_t default 1
+haylen::spatial2d::OverlapWorld2D::Box::mask field std::uint32_t
+haylen::spatial2d::OverlapWorld2D::Box::mask field std::uint32_t default 0
+haylen::spatial2d::OverlapWorld2D::Box::rect field math::Rect2D
+haylen::spatial2d::OverlapWorld2D::Box::rect field math::Rect2D default { }
+haylen::spatial2d::OverlapWorld2D::Contact class
+haylen::spatial2d::OverlapWorld2D::Contact::overlap field math::Rect2D
+haylen::spatial2d::OverlapWorld2D::Contact::overlap field math::Rect2D default { }
+haylen::spatial2d::OverlapWorld2D::Contact::source field std::uint32_t
+haylen::spatial2d::OverlapWorld2D::Contact::source field std::uint32_t default 0
+haylen::spatial2d::OverlapWorld2D::Contact::sourceBox field std::uint32_t
+haylen::spatial2d::OverlapWorld2D::Contact::sourceBox field std::uint32_t default 0
+haylen::spatial2d::OverlapWorld2D::Contact::target field std::uint32_t
+haylen::spatial2d::OverlapWorld2D::Contact::target field std::uint32_t default 0
+haylen::spatial2d::OverlapWorld2D::Contact::targetBox field std::uint32_t
+haylen::spatial2d::OverlapWorld2D::Contact::targetBox field std::uint32_t default 0
+haylen::spatial2d::OverlapWorld2D::Options class
+haylen::spatial2d::OverlapWorld2D::Options::cellSize field float
+haylen::spatial2d::OverlapWorld2D::Options::cellSize field float default 0.0F
+haylen::spatial2d::OverlapWorld2D::Options::kinds field std::vector<std::string>
+haylen::spatial2d::OverlapWorld2D::Options::kinds field std::vector<std::string> default { }
+haylen::spatial2d::OverlapWorld2D::Options::touching field bool
+haylen::spatial2d::OverlapWorld2D::Options::touching field bool default true
+haylen::spatial2d::OverlapWorld2D::OverlapWorld2D(Options) -> void
+haylen::spatial2d::OverlapWorld2D::add() -> std::uint32_t
+haylen::spatial2d::OverlapWorld2D::clear() -> void
+haylen::spatial2d::OverlapWorld2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::spatial2d::OverlapWorld2D::defineSet(std::span<const Box>) -> std::uint32_t
+haylen::spatial2d::OverlapWorld2D::getEntityCount() -> std::size_t const
+haylen::spatial2d::OverlapWorld2D::getOptions() -> const Options & const
+haylen::spatial2d::OverlapWorld2D::getSetCount() -> std::size_t const
+haylen::spatial2d::OverlapWorld2D::isResting(std::uint32_t, std::uint32_t) -> bool const
+haylen::spatial2d::OverlapWorld2D::place(std::uint32_t, math::Vec2, float, bool, std::uint32_t) -> void
+haylen::spatial2d::OverlapWorld2D::readContacts(std::vector<Contact> &) -> void const
+haylen::spatial2d::OverlapWorld2D::remove(std::uint32_t) -> void
+haylen::spatial2d::OverlapWorld2D::rest(std::uint32_t, std::uint32_t, std::uint32_t) -> void
+haylen::spatial2d::OverlapWorld2D::step() -> void
+haylen::spatial2d::QuadTree2D class
+haylen::spatial2d::QuadTree2D::QuadTree2D(const math::Rect2D &, const Settings &) -> void
+haylen::spatial2d::QuadTree2D::QuadTree2D(const math::Rect2D &, const Settings &) -> void default 2 kDefaultSettings
+haylen::spatial2d::QuadTree2D::Settings class
+haylen::spatial2d::QuadTree2D::Settings::maxDepth field int
+haylen::spatial2d::QuadTree2D::Settings::maxDepth field int default 8
+haylen::spatial2d::QuadTree2D::Settings::maxEntries field std::size_t
+haylen::spatial2d::QuadTree2D::Settings::maxEntries field std::size_t default 8
+haylen::spatial2d::QuadTree2D::clear() -> void
+haylen::spatial2d::QuadTree2D::getBounds() -> const math::Rect2D & const
+haylen::spatial2d::QuadTree2D::getBounds(std::uint64_t) -> std::optional<math::Rect2D> const
+haylen::spatial2d::QuadTree2D::getNodeCount() -> std::size_t const
+haylen::spatial2d::QuadTree2D::has(std::uint64_t) -> bool const
+haylen::spatial2d::QuadTree2D::kMaxDepth field const int
+haylen::spatial2d::QuadTree2D::kMaxDepth field const int default 16
+haylen::spatial2d::QuadTree2D::nearest(math::Vec2, std::size_t, float, std::vector<spatial::Neighbor> &) -> void const
+haylen::spatial2d::QuadTree2D::query(const math::Rect2D &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial2d::QuadTree2D::queryCircle(const math::Circle2D &, std::vector<std::uint64_t> &) -> void const
+haylen::spatial2d::QuadTree2D::queryPoint(math::Vec2, std::vector<std::uint64_t> &) -> void const
+haylen::spatial2d::QuadTree2D::raycast(const math::Ray2D &, std::size_t, std::vector<SpatialRayHit2D> &) -> void const
+haylen::spatial2d::QuadTree2D::remove(std::uint64_t) -> bool
+haylen::spatial2d::QuadTree2D::set(std::uint64_t, const math::Rect2D &) -> void
+haylen::spatial2d::QuadTree2D::setAll(std::span<const std::uint64_t>, std::span<const math::Rect2D>) -> void
+haylen::spatial2d::QuadTree2D::size() -> std::size_t const
+haylen::spatial2d::SpatialRayHit2D class
+haylen::spatial2d::SpatialRayHit2D::hit field math::RayHit2D
+haylen::spatial2d::SpatialRayHit2D::id field std::uint64_t
+haylen::spatial2d::SpatialRayHit2D::id field std::uint64_t default 0
+haylen::spatial2d::Stagger2D class
+haylen::spatial2d::Stagger2D::Axis enum
+haylen::spatial2d::Stagger2D::Axis::X value
+haylen::spatial2d::Stagger2D::Axis::Y value
+haylen::spatial2d::Stagger2D::Index enum
+haylen::spatial2d::Stagger2D::Index::Even value
+haylen::spatial2d::Stagger2D::Index::Odd value
+haylen::spatial2d::UnionFind2D class
+haylen::spatial2d::UnionFind2D::UnionFind2D(std::size_t) -> void
+haylen::spatial2d::UnionFind2D::UnionFind2D(std::size_t) -> void default 1 0
+haylen::spatial2d::UnionFind2D::add() -> std::size_t
+haylen::spatial2d::UnionFind2D::find(std::size_t) -> std::size_t
+haylen::spatial2d::UnionFind2D::getSetCount() -> std::size_t const
+haylen::spatial2d::UnionFind2D::getSetSize(std::size_t) -> std::size_t
+haylen::spatial2d::UnionFind2D::isConnected(std::size_t, std::size_t) -> bool
+haylen::spatial2d::UnionFind2D::kMaxCount field const std::size_t
+haylen::spatial2d::UnionFind2D::kMaxCount field const std::size_t default std :: size_t { 1 } << 24
+haylen::spatial2d::UnionFind2D::reset(std::size_t) -> void
+haylen::spatial2d::UnionFind2D::size() -> std::size_t const
+haylen::spatial2d::UnionFind2D::unite(std::size_t, std::size_t) -> bool
+haylen::spatial2d::VisibilityPolygon2D class
+haylen::spatial2d::VisibilityPolygon2D::compute(math::Vec2, std::span<const math::Segment2D>, const math::Rect2D &) -> const std::vector<math::Vec2> &

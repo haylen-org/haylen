@@ -1,0 +1,533 @@
+haylen.nodes2d Node2D
+haylen.nodes2d Node2D property childCount
+haylen.nodes2d Node2D property childCount access read
+haylen.nodes2d Node2D property childCount type integer
+haylen.nodes2d Node2D property color
+haylen.nodes2d Node2D property color access read and write
+haylen.nodes2d Node2D property color type Color
+haylen.nodes2d Node2D property data
+haylen.nodes2d Node2D property data access read
+haylen.nodes2d Node2D property data type table
+haylen.nodes2d Node2D property depth
+haylen.nodes2d Node2D property depth access read and write
+haylen.nodes2d Node2D property depth type number
+haylen.nodes2d Node2D property enabled
+haylen.nodes2d Node2D property enabled access read and write
+haylen.nodes2d Node2D property enabled type boolean
+haylen.nodes2d Node2D property interpolate
+haylen.nodes2d Node2D property interpolate access read and write
+haylen.nodes2d Node2D property interpolate type boolean
+haylen.nodes2d Node2D property key
+haylen.nodes2d Node2D property key access read
+haylen.nodes2d Node2D property key type integer
+haylen.nodes2d Node2D property layer
+haylen.nodes2d Node2D property layer access read and write
+haylen.nodes2d Node2D property layer type integer
+haylen.nodes2d Node2D property name
+haylen.nodes2d Node2D property name access read and write
+haylen.nodes2d Node2D property name type string
+haylen.nodes2d Node2D property parent
+haylen.nodes2d Node2D property parent access read
+haylen.nodes2d Node2D property parent type Node2D
+haylen.nodes2d Node2D property parent type nil
+haylen.nodes2d Node2D property path
+haylen.nodes2d Node2D property path access read
+haylen.nodes2d Node2D property path type string
+haylen.nodes2d Node2D property position
+haylen.nodes2d Node2D property position access read and write
+haylen.nodes2d Node2D property position type Vec2
+haylen.nodes2d Node2D property rotation
+haylen.nodes2d Node2D property rotation access read and write
+haylen.nodes2d Node2D property rotation type number
+haylen.nodes2d Node2D property scale
+haylen.nodes2d Node2D property scale access read and write
+haylen.nodes2d Node2D property scale type Vec2
+haylen.nodes2d Node2D property scaleX
+haylen.nodes2d Node2D property scaleX access read and write
+haylen.nodes2d Node2D property scaleX type number
+haylen.nodes2d Node2D property scaleY
+haylen.nodes2d Node2D property scaleY access read and write
+haylen.nodes2d Node2D property scaleY type number
+haylen.nodes2d Node2D property sortOffset
+haylen.nodes2d Node2D property sortOffset access read and write
+haylen.nodes2d Node2D property sortOffset type number
+haylen.nodes2d Node2D property tags
+haylen.nodes2d Node2D property tags access read
+haylen.nodes2d Node2D property tags type list of strings
+haylen.nodes2d Node2D property valid
+haylen.nodes2d Node2D property valid access read
+haylen.nodes2d Node2D property valid type boolean
+haylen.nodes2d Node2D property visible
+haylen.nodes2d Node2D property visible access read and write
+haylen.nodes2d Node2D property visible type boolean
+haylen.nodes2d Node2D property worldColor
+haylen.nodes2d Node2D property worldColor access read
+haylen.nodes2d Node2D property worldColor type Color
+haylen.nodes2d Node2D property worldColor type boolean
+haylen.nodes2d Node2D property worldColor type integer
+haylen.nodes2d Node2D property worldEnabled
+haylen.nodes2d Node2D property worldEnabled access read
+haylen.nodes2d Node2D property worldEnabled type Color
+haylen.nodes2d Node2D property worldEnabled type boolean
+haylen.nodes2d Node2D property worldEnabled type integer
+haylen.nodes2d Node2D property worldLayer
+haylen.nodes2d Node2D property worldLayer access read
+haylen.nodes2d Node2D property worldLayer type Color
+haylen.nodes2d Node2D property worldLayer type boolean
+haylen.nodes2d Node2D property worldLayer type integer
+haylen.nodes2d Node2D property worldPosition
+haylen.nodes2d Node2D property worldPosition access read and write
+haylen.nodes2d Node2D property worldPosition type Vec2
+haylen.nodes2d Node2D property worldRotation
+haylen.nodes2d Node2D property worldRotation access read and write
+haylen.nodes2d Node2D property worldRotation type number
+haylen.nodes2d Node2D property worldScale
+haylen.nodes2d Node2D property worldScale access read
+haylen.nodes2d Node2D property worldScale type Vec2
+haylen.nodes2d Node2D property worldTransform
+haylen.nodes2d Node2D property worldTransform access read
+haylen.nodes2d Node2D property worldTransform type Transform2D
+haylen.nodes2d Node2D property worldVisible
+haylen.nodes2d Node2D property worldVisible access read
+haylen.nodes2d Node2D property worldVisible type Color
+haylen.nodes2d Node2D property worldVisible type boolean
+haylen.nodes2d Node2D property worldVisible type integer
+haylen.nodes2d Node2D property x
+haylen.nodes2d Node2D property x access read and write
+haylen.nodes2d Node2D property x type number
+haylen.nodes2d Node2D property y
+haylen.nodes2d Node2D property y access read and write
+haylen.nodes2d Node2D property y type number
+haylen.nodes2d NodeList2D
+haylen.nodes2d NodeList2D member #list
+haylen.nodes2d NodeList2D member list:add(node)
+haylen.nodes2d NodeList2D member list:clear()
+haylen.nodes2d NodeList2D member list:remove(index)
+haylen.nodes2d NodeList2D member list[index]
+haylen.nodes2d NodeList2D member list[index] = node
+haylen.nodes2d NodeTree2D
+haylen.nodes2d NodeTree2D property componentCount
+haylen.nodes2d NodeTree2D property componentCount access read
+haylen.nodes2d NodeTree2D property componentCount type integer
+haylen.nodes2d NodeTree2D property key
+haylen.nodes2d NodeTree2D property key access read
+haylen.nodes2d NodeTree2D property key type integer
+haylen.nodes2d NodeTree2D property processMode
+haylen.nodes2d NodeTree2D property processMode access read and write
+haylen.nodes2d NodeTree2D property processMode type string
+haylen.nodes2d NodeTree2D property size
+haylen.nodes2d NodeTree2D property size access read
+haylen.nodes2d NodeTree2D property size type integer
+haylen.nodes2d NodeTree2D property updatedCount
+haylen.nodes2d NodeTree2D property updatedCount access read
+haylen.nodes2d NodeTree2D property updatedCount type integer
+haylen.nodes2d frame2d
+haylen.nodes2d frame2d property borderScale
+haylen.nodes2d frame2d property borderScale default 1
+haylen.nodes2d frame2d property borderScale type number
+haylen.nodes2d frame2d property borders
+haylen.nodes2d frame2d property borders default (0, 0, 0, 0)
+haylen.nodes2d frame2d property borders type Vec4
+haylen.nodes2d frame2d property color
+haylen.nodes2d frame2d property color type color
+haylen.nodes2d frame2d property fill
+haylen.nodes2d frame2d property fill default 'stretch'
+haylen.nodes2d frame2d property fill type string
+haylen.nodes2d frame2d property filter
+haylen.nodes2d frame2d property filter default 'clamp'
+haylen.nodes2d frame2d property filter default nil
+haylen.nodes2d frame2d property filter type nil
+haylen.nodes2d frame2d property filter type string
+haylen.nodes2d frame2d property layer
+haylen.nodes2d frame2d property layer default 0
+haylen.nodes2d frame2d property layer type integer
+haylen.nodes2d frame2d property pieces
+haylen.nodes2d frame2d property pieces default {}
+haylen.nodes2d frame2d property pieces type list of Vec4
+haylen.nodes2d frame2d property pivot
+haylen.nodes2d frame2d property pivot default (0.5, 0.5)
+haylen.nodes2d frame2d property pivot type Vec2
+haylen.nodes2d frame2d property size
+haylen.nodes2d frame2d property size default (0, 0)
+haylen.nodes2d frame2d property size type Vec2
+haylen.nodes2d frame2d property source
+haylen.nodes2d frame2d property source type Vec4
+haylen.nodes2d frame2d property texture
+haylen.nodes2d frame2d property texture default ''
+haylen.nodes2d frame2d property texture type string
+haylen.nodes2d frame2d property wrap
+haylen.nodes2d frame2d property wrap default 'clamp'
+haylen.nodes2d frame2d property wrap default nil
+haylen.nodes2d frame2d property wrap type nil
+haylen.nodes2d frame2d property wrap type string
+haylen.nodes2d function node:add
+haylen.nodes2d function node:add argument 1 properties
+haylen.nodes2d function node:add argument 1 properties required
+haylen.nodes2d function node:addTag
+haylen.nodes2d function node:addTag argument 1 tag
+haylen.nodes2d function node:addTag argument 1 tag required
+haylen.nodes2d function node:children
+haylen.nodes2d function node:clone
+haylen.nodes2d function node:clone argument 1 options
+haylen.nodes2d function node:destroy
+haylen.nodes2d function node:find
+haylen.nodes2d function node:find argument 1 path
+haylen.nodes2d function node:find argument 1 path required
+haylen.nodes2d function node:hasTag
+haylen.nodes2d function node:hasTag argument 1 tag
+haylen.nodes2d function node:hasTag argument 1 tag required
+haylen.nodes2d function node:on
+haylen.nodes2d function node:on argument 1 event
+haylen.nodes2d function node:on argument 1 event required
+haylen.nodes2d function node:on argument 2 listener
+haylen.nodes2d function node:on argument 2 listener required
+haylen.nodes2d function node:on argument 3 options
+haylen.nodes2d function node:removeTag
+haylen.nodes2d function node:removeTag argument 1 tag
+haylen.nodes2d function node:removeTag argument 1 tag required
+haylen.nodes2d function node:reparent
+haylen.nodes2d function node:reparent argument 1 parent
+haylen.nodes2d function node:reparent argument 1 parent required
+haylen.nodes2d function node:reparent argument 2 options
+haylen.nodes2d function node:resetInterpolation
+haylen.nodes2d function node:save
+haylen.nodes2d function node:toLocal
+haylen.nodes2d function node:toLocal argument 1 point
+haylen.nodes2d function node:toLocal argument 1 point required
+haylen.nodes2d function node:toWorld
+haylen.nodes2d function node:toWorld argument 1 point
+haylen.nodes2d function node:toWorld argument 1 point required
+haylen.nodes2d function nodes2d.tree
+haylen.nodes2d function nodes2d.tree argument 1 world
+haylen.nodes2d function nodes2d.tree argument 1 world required
+haylen.nodes2d function tree:add
+haylen.nodes2d function tree:add argument 1 properties
+haylen.nodes2d function tree:add argument 1 properties required
+haylen.nodes2d function tree:add key children
+haylen.nodes2d function tree:add key children type list
+haylen.nodes2d function tree:add key color
+haylen.nodes2d function tree:add key components
+haylen.nodes2d function tree:add key components type table
+haylen.nodes2d function tree:add key data
+haylen.nodes2d function tree:add key data type table
+haylen.nodes2d function tree:add key depth
+haylen.nodes2d function tree:add key enabled
+haylen.nodes2d function tree:add key enabled type boolean
+haylen.nodes2d function tree:add key interpolate
+haylen.nodes2d function tree:add key layer
+haylen.nodes2d function tree:add key name
+haylen.nodes2d function tree:add key rotation
+haylen.nodes2d function tree:add key scaleX
+haylen.nodes2d function tree:add key scaleY
+haylen.nodes2d function tree:add key sortOffset
+haylen.nodes2d function tree:add key tags
+haylen.nodes2d function tree:add key tags type list of strings
+haylen.nodes2d function tree:add key visible
+haylen.nodes2d function tree:add key x
+haylen.nodes2d function tree:add key y
+haylen.nodes2d function tree:clear
+haylen.nodes2d function tree:draw
+haylen.nodes2d function tree:find
+haylen.nodes2d function tree:find argument 1 path
+haylen.nodes2d function tree:find argument 1 path required
+haylen.nodes2d function tree:findByKey
+haylen.nodes2d function tree:findByKey argument 1 key
+haylen.nodes2d function tree:findByKey argument 1 key required
+haylen.nodes2d function tree:findTagged
+haylen.nodes2d function tree:findTagged argument 1 tag
+haylen.nodes2d function tree:findTagged argument 1 tag required
+haylen.nodes2d function tree:instantiate
+haylen.nodes2d function tree:instantiate argument 1 prefab
+haylen.nodes2d function tree:instantiate argument 1 prefab required
+haylen.nodes2d function tree:instantiate argument 2 options
+haylen.nodes2d function tree:instantiateAsync
+haylen.nodes2d function tree:instantiateAsync argument 1 prefab
+haylen.nodes2d function tree:instantiateAsync argument 1 prefab required
+haylen.nodes2d function tree:instantiateAsync argument 2 options
+haylen.nodes2d function tree:load
+haylen.nodes2d function tree:load argument 1 description
+haylen.nodes2d function tree:load argument 1 description required
+haylen.nodes2d function tree:load argument 2 options
+haylen.nodes2d function tree:newNodeList
+haylen.nodes2d function tree:newNodeList argument 1 nodes
+haylen.nodes2d function tree:newNodeList argument 1 nodes required
+haylen.nodes2d function tree:on
+haylen.nodes2d function tree:on argument 1 event
+haylen.nodes2d function tree:on argument 1 event required
+haylen.nodes2d function tree:on argument 2 listener
+haylen.nodes2d function tree:on argument 2 listener required
+haylen.nodes2d function tree:on argument 3 options
+haylen.nodes2d function tree:readWorldTransforms
+haylen.nodes2d function tree:readWorldTransforms argument 1 nodes
+haylen.nodes2d function tree:readWorldTransforms argument 1 nodes required
+haylen.nodes2d function tree:readWorldTransforms argument 2 buffer
+haylen.nodes2d function tree:readWorldTransforms argument 2 buffer required
+haylen.nodes2d function tree:readWorldTransforms argument 3 first
+haylen.nodes2d function tree:readWorldTransforms argument 3 first required
+haylen.nodes2d function tree:roots
+haylen.nodes2d function tree:update
+haylen.nodes2d function tree:writeTransforms
+haylen.nodes2d function tree:writeTransforms argument 1 nodes
+haylen.nodes2d function tree:writeTransforms argument 1 nodes required
+haylen.nodes2d function tree:writeTransforms argument 2 buffer
+haylen.nodes2d function tree:writeTransforms argument 2 buffer required
+haylen.nodes2d function tree:writeTransforms argument 3 first
+haylen.nodes2d function tree:writeTransforms argument 3 first required
+haylen.nodes2d light2d
+haylen.nodes2d light2d property blend
+haylen.nodes2d light2d property blend default 'add'
+haylen.nodes2d light2d property blend type string
+haylen.nodes2d light2d property castsShadows
+haylen.nodes2d light2d property castsShadows default false
+haylen.nodes2d light2d property castsShadows type boolean
+haylen.nodes2d light2d property color
+haylen.nodes2d light2d property color type color
+haylen.nodes2d light2d property filter
+haylen.nodes2d light2d property filter default 'clamp'
+haylen.nodes2d light2d property filter default 'linear'
+haylen.nodes2d light2d property filter type string
+haylen.nodes2d light2d property height
+haylen.nodes2d light2d property height default 0
+haylen.nodes2d light2d property height type number
+haylen.nodes2d light2d property innerConeAngle
+haylen.nodes2d light2d property innerConeAngle default 0.25
+haylen.nodes2d light2d property innerConeAngle default 0.5
+haylen.nodes2d light2d property innerConeAngle type number
+haylen.nodes2d light2d property intensity
+haylen.nodes2d light2d property intensity default 1
+haylen.nodes2d light2d property intensity type number
+haylen.nodes2d light2d property itemMask
+haylen.nodes2d light2d property itemMask default 1
+haylen.nodes2d light2d property itemMask type integer
+haylen.nodes2d light2d property layerMax
+haylen.nodes2d light2d property layerMax type integer
+haylen.nodes2d light2d property layerMin
+haylen.nodes2d light2d property layerMin type integer
+haylen.nodes2d light2d property outerConeAngle
+haylen.nodes2d light2d property outerConeAngle default 0.25
+haylen.nodes2d light2d property outerConeAngle default 0.5
+haylen.nodes2d light2d property outerConeAngle type number
+haylen.nodes2d light2d property radius
+haylen.nodes2d light2d property radius default 160
+haylen.nodes2d light2d property radius type number
+haylen.nodes2d light2d property shadowColor
+haylen.nodes2d light2d property shadowColor type color
+haylen.nodes2d light2d property shadowFilter
+haylen.nodes2d light2d property shadowFilter default 'none'
+haylen.nodes2d light2d property shadowFilter default 0
+haylen.nodes2d light2d property shadowFilter type number
+haylen.nodes2d light2d property shadowFilter type string
+haylen.nodes2d light2d property shadowMask
+haylen.nodes2d light2d property shadowMask default 1
+haylen.nodes2d light2d property shadowMask type integer
+haylen.nodes2d light2d property shadowSmoothness
+haylen.nodes2d light2d property shadowSmoothness default 'none'
+haylen.nodes2d light2d property shadowSmoothness default 0
+haylen.nodes2d light2d property shadowSmoothness type number
+haylen.nodes2d light2d property shadowSmoothness type string
+haylen.nodes2d light2d property texture
+haylen.nodes2d light2d property texture default ''
+haylen.nodes2d light2d property texture type string
+haylen.nodes2d light2d property type
+haylen.nodes2d light2d property type default 'point'
+haylen.nodes2d light2d property type type string
+haylen.nodes2d light2d property visible
+haylen.nodes2d light2d property visible default true
+haylen.nodes2d light2d property visible type boolean
+haylen.nodes2d light2d property wrap
+haylen.nodes2d light2d property wrap default 'clamp'
+haylen.nodes2d light2d property wrap default 'linear'
+haylen.nodes2d light2d property wrap type string
+haylen.nodes2d listener2d
+haylen.nodes2d listener2d property doppler
+haylen.nodes2d listener2d property doppler default true
+haylen.nodes2d listener2d property doppler type boolean
+haylen.nodes2d module
+haylen.nodes2d module key color
+haylen.nodes2d module key color default '#FFFFFFFF'
+haylen.nodes2d module key color type color
+haylen.nodes2d module key depth
+haylen.nodes2d module key depth default 0
+haylen.nodes2d module key depth type number
+haylen.nodes2d module key interpolate
+haylen.nodes2d module key interpolate default false
+haylen.nodes2d module key interpolate type boolean
+haylen.nodes2d module key layer
+haylen.nodes2d module key layer default 0
+haylen.nodes2d module key layer type integer
+haylen.nodes2d module key rotation
+haylen.nodes2d module key rotation default 0
+haylen.nodes2d module key rotation type number
+haylen.nodes2d module key scaleX
+haylen.nodes2d module key scaleX default 1
+haylen.nodes2d module key scaleX type number
+haylen.nodes2d module key scaleY
+haylen.nodes2d module key scaleY default 1
+haylen.nodes2d module key scaleY type number
+haylen.nodes2d module key sortOffset
+haylen.nodes2d module key sortOffset default 0
+haylen.nodes2d module key sortOffset type number
+haylen.nodes2d module key visible
+haylen.nodes2d module key visible default true
+haylen.nodes2d module key visible type boolean
+haylen.nodes2d module key x
+haylen.nodes2d module key x default 0
+haylen.nodes2d module key x type number
+haylen.nodes2d module key y
+haylen.nodes2d module key y default 0
+haylen.nodes2d module key y type number
+haylen.nodes2d occluder2d
+haylen.nodes2d occluder2d property closed
+haylen.nodes2d occluder2d property closed default true
+haylen.nodes2d occluder2d property closed type boolean
+haylen.nodes2d occluder2d property cull
+haylen.nodes2d occluder2d property cull default 'disabled'
+haylen.nodes2d occluder2d property cull type string
+haylen.nodes2d occluder2d property mask
+haylen.nodes2d occluder2d property mask default 1
+haylen.nodes2d occluder2d property mask type integer
+haylen.nodes2d occluder2d property points
+haylen.nodes2d occluder2d property points default {}
+haylen.nodes2d occluder2d property points type list of Vec2
+haylen.nodes2d particles2d
+haylen.nodes2d particles2d property effect
+haylen.nodes2d particles2d property effect default ''
+haylen.nodes2d particles2d property effect type string
+haylen.nodes2d particles2d property pauseOffscreen
+haylen.nodes2d particles2d property pauseOffscreen default true
+haylen.nodes2d particles2d property pauseOffscreen type boolean
+haylen.nodes2d pointer2d
+haylen.nodes2d pointer2d property capture
+haylen.nodes2d pointer2d property capture default false
+haylen.nodes2d pointer2d property capture type boolean
+haylen.nodes2d pointer2d property direction
+haylen.nodes2d pointer2d property direction default (1, 0)
+haylen.nodes2d pointer2d property direction type Vec2
+haylen.nodes2d pointer2d property drag
+haylen.nodes2d pointer2d property drag default 'none'
+haylen.nodes2d pointer2d property drag type string
+haylen.nodes2d pointer2d property interactive
+haylen.nodes2d pointer2d property interactive default true
+haylen.nodes2d pointer2d property interactive type boolean
+haylen.nodes2d pointer2d property moves
+haylen.nodes2d pointer2d property moves default true
+haylen.nodes2d pointer2d property moves type boolean
+haylen.nodes2d pointer2d property offset
+haylen.nodes2d pointer2d property offset default (0, 0)
+haylen.nodes2d pointer2d property offset type Vec2
+haylen.nodes2d pointer2d property pinch
+haylen.nodes2d pointer2d property pinch default false
+haylen.nodes2d pointer2d property pinch type boolean
+haylen.nodes2d pointer2d property shape
+haylen.nodes2d pointer2d property shape default 'content'
+haylen.nodes2d pointer2d property shape type string
+haylen.nodes2d pointer2d property size
+haylen.nodes2d pointer2d property size default (32, 32)
+haylen.nodes2d pointer2d property size type Vec2
+haylen.nodes2d pointer2d property snap
+haylen.nodes2d pointer2d property snap default 0
+haylen.nodes2d pointer2d property snap type number
+haylen.nodes2d pointer2d property space
+haylen.nodes2d pointer2d property space default 'world'
+haylen.nodes2d pointer2d property space type string
+haylen.nodes2d skeleton2d
+haylen.nodes2d skeleton2d property color
+haylen.nodes2d skeleton2d property color type color
+haylen.nodes2d skeleton2d property layer
+haylen.nodes2d skeleton2d property layer default 0
+haylen.nodes2d skeleton2d property layer type integer
+haylen.nodes2d sprite2d
+haylen.nodes2d sprite2d property color
+haylen.nodes2d sprite2d property color type color
+haylen.nodes2d sprite2d property filter
+haylen.nodes2d sprite2d property filter default 'clamp'
+haylen.nodes2d sprite2d property filter default nil
+haylen.nodes2d sprite2d property filter type nil
+haylen.nodes2d sprite2d property filter type string
+haylen.nodes2d sprite2d property flash
+haylen.nodes2d sprite2d property flash type color
+haylen.nodes2d sprite2d property flipHorizontal
+haylen.nodes2d sprite2d property flipHorizontal default false
+haylen.nodes2d sprite2d property flipHorizontal type boolean
+haylen.nodes2d sprite2d property flipVertical
+haylen.nodes2d sprite2d property flipVertical default false
+haylen.nodes2d sprite2d property flipVertical type boolean
+haylen.nodes2d sprite2d property layer
+haylen.nodes2d sprite2d property layer default 0
+haylen.nodes2d sprite2d property layer type integer
+haylen.nodes2d sprite2d property pivot
+haylen.nodes2d sprite2d property pivot default (0.5, 0.5)
+haylen.nodes2d sprite2d property pivot type Vec2
+haylen.nodes2d sprite2d property position
+haylen.nodes2d sprite2d property position default (0, 0)
+haylen.nodes2d sprite2d property position type Vec2
+haylen.nodes2d sprite2d property rotation
+haylen.nodes2d sprite2d property rotation default 0
+haylen.nodes2d sprite2d property rotation type number
+haylen.nodes2d sprite2d property scale
+haylen.nodes2d sprite2d property scale default (1, 1)
+haylen.nodes2d sprite2d property scale type Vec2
+haylen.nodes2d sprite2d property size
+haylen.nodes2d sprite2d property size type Vec2
+haylen.nodes2d sprite2d property source
+haylen.nodes2d sprite2d property source type Vec4
+haylen.nodes2d sprite2d property texture
+haylen.nodes2d sprite2d property texture default ''
+haylen.nodes2d sprite2d property texture type string
+haylen.nodes2d sprite2d property wrap
+haylen.nodes2d sprite2d property wrap default 'clamp'
+haylen.nodes2d sprite2d property wrap default nil
+haylen.nodes2d sprite2d property wrap type nil
+haylen.nodes2d sprite2d property wrap type string
+haylen.nodes2d text2d
+haylen.nodes2d text2d property align
+haylen.nodes2d text2d property align default 'start'
+haylen.nodes2d text2d property align type string
+haylen.nodes2d text2d property anchor
+haylen.nodes2d text2d property anchor default (0, 0)
+haylen.nodes2d text2d property anchor type Vec2
+haylen.nodes2d text2d property color
+haylen.nodes2d text2d property color type color
+haylen.nodes2d text2d property font
+haylen.nodes2d text2d property font default ''
+haylen.nodes2d text2d property font type string
+haylen.nodes2d text2d property layer
+haylen.nodes2d text2d property layer default 0
+haylen.nodes2d text2d property layer type integer
+haylen.nodes2d text2d property lineHeight
+haylen.nodes2d text2d property lineHeight default 'natural'
+haylen.nodes2d text2d property lineHeight type string
+haylen.nodes2d text2d property lineSpacing
+haylen.nodes2d text2d property lineSpacing default 1.2
+haylen.nodes2d text2d property lineSpacing type number
+haylen.nodes2d text2d property maxHeight
+haylen.nodes2d text2d property maxHeight default 0
+haylen.nodes2d text2d property maxHeight type number
+haylen.nodes2d text2d property maxWidth
+haylen.nodes2d text2d property maxWidth default 0
+haylen.nodes2d text2d property maxWidth type number
+haylen.nodes2d text2d property minScale
+haylen.nodes2d text2d property minScale default 1
+haylen.nodes2d text2d property minScale type number
+haylen.nodes2d text2d property outlineColor
+haylen.nodes2d text2d property outlineColor type color
+haylen.nodes2d text2d property outlineWidth
+haylen.nodes2d text2d property outlineWidth default 0
+haylen.nodes2d text2d property outlineWidth type number
+haylen.nodes2d text2d property shadowBlur
+haylen.nodes2d text2d property shadowBlur default 0
+haylen.nodes2d text2d property shadowBlur type number
+haylen.nodes2d text2d property shadowColor
+haylen.nodes2d text2d property shadowColor type color
+haylen.nodes2d text2d property shadowOffset
+haylen.nodes2d text2d property shadowOffset default (0, 0)
+haylen.nodes2d text2d property shadowOffset type Vec2
+haylen.nodes2d text2d property size
+haylen.nodes2d text2d property size default 32
+haylen.nodes2d text2d property size type number
+haylen.nodes2d text2d property text
+haylen.nodes2d text2d property text default ''
+haylen.nodes2d text2d property text type string
+haylen.nodes2d text2d property wrap
+haylen.nodes2d text2d property wrap default true
+haylen.nodes2d text2d property wrap type boolean

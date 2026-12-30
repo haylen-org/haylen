@@ -1,0 +1,42 @@
+haylen::navigation::ApproachSpeed class
+haylen::navigation::ApproachSpeed::at(float, float) -> float const
+haylen::navigation::ApproachSpeed::easing field float
+haylen::navigation::ApproachSpeed::easing field float default 0.0F
+haylen::navigation::ApproachSpeed::maxAcceleration field float
+haylen::navigation::ApproachSpeed::maxAcceleration field float default 0.0F
+haylen::navigation::ApproachSpeed::maxSpeed field float
+haylen::navigation::ApproachSpeed::maxSpeed field float default 0.0F
+haylen::navigation::Graph class template
+haylen::navigation::Graph::ConnectOptions class
+haylen::navigation::Graph::ConnectOptions::bidirectional field bool
+haylen::navigation::Graph::ConnectOptions::bidirectional field bool default true
+haylen::navigation::Graph::PointQuery class
+haylen::navigation::Graph::PointQuery::includeDisabled field bool
+haylen::navigation::Graph::PointQuery::includeDisabled field bool default false
+haylen::navigation::Graph::Position alias Vector
+haylen::navigation::Graph::addPoint(std::int64_t, Vector, float) -> void
+haylen::navigation::Graph::addPoint(std::int64_t, Vector, float) -> void default 3 1.0F
+haylen::navigation::Graph::clear() -> void
+haylen::navigation::Graph::connect(std::int64_t, std::int64_t) -> void
+haylen::navigation::Graph::connect(std::int64_t, std::int64_t, const ConnectOptions &) -> void
+haylen::navigation::Graph::disconnect(std::int64_t, std::int64_t) -> void
+haylen::navigation::Graph::disconnect(std::int64_t, std::int64_t, const ConnectOptions &) -> void
+haylen::navigation::Graph::getClosestPoint(Vector) -> std::optional<std::int64_t> const
+haylen::navigation::Graph::getClosestPoint(Vector, const PointQuery &) -> std::optional<std::int64_t> const
+haylen::navigation::Graph::getNeighbors(std::int64_t, std::vector<std::int64_t> &) -> void const
+haylen::navigation::Graph::getPoints(std::vector<std::int64_t> &) -> void const
+haylen::navigation::Graph::getPosition(std::int64_t) -> Vector const
+haylen::navigation::Graph::getWeight(std::int64_t) -> float const
+haylen::navigation::Graph::hasPoint(std::int64_t) -> bool const
+haylen::navigation::Graph::isConnected(std::int64_t, std::int64_t) -> bool const
+haylen::navigation::Graph::isEnabled(std::int64_t) -> bool const
+haylen::navigation::Graph::removePoint(std::int64_t) -> bool
+haylen::navigation::Graph::setEnabled(std::int64_t, bool) -> void
+haylen::navigation::Graph::setPosition(std::int64_t, Vector) -> void
+haylen::navigation::Graph::setWeight(std::int64_t, float) -> void
+haylen::navigation::Graph::size() -> std::size_t const
+haylen::navigation::GraphSearch class template
+haylen::navigation::GraphSearch::computeDistances(const Graph<Vector> &, std::int64_t) -> void
+haylen::navigation::GraphSearch::findPath(const Graph<Vector> &, std::int64_t, std::int64_t) -> std::span<const std::int64_t>
+haylen::navigation::GraphSearch::getCost() -> float const
+haylen::navigation::GraphSearch::getDistance(const Graph<Vector> &, std::int64_t) -> float const

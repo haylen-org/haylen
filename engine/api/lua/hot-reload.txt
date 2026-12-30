@@ -1,0 +1,15 @@
+haylen.hotReload function hotReload.active
+haylen.hotReload function hotReload.addHandler
+haylen.hotReload function hotReload.addHandler argument 1 rule
+haylen.hotReload function hotReload.addHandler argument 1 rule required
+haylen.hotReload function hotReload.addHandler argument 2 fn
+haylen.hotReload function hotReload.addHandler argument 2 fn required
+haylen.hotReload function hotReload.addHandler argument 3 options
+haylen.hotReload function hotReload.keep
+haylen.hotReload function hotReload.keep argument 1 key
+haylen.hotReload function hotReload.keep argument 1 key required
+haylen.hotReload function hotReload.keep argument 2 create
+haylen.hotReload function hotReload.keep argument 2 create required
+haylen.hotReload function hotReload.mode
+haylen.hotReload function hotReload.restartOnChange
+haylen.hotReload module

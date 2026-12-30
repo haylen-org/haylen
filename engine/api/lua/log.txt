@@ -1,0 +1,28 @@
+haylen.log function log.addSink
+haylen.log function log.addSink argument 1 fn
+haylen.log function log.addSink argument 1 fn required
+haylen.log function log.addSink argument 2 options
+haylen.log function log.addSink option level
+haylen.log function log.addSink option level default 'debug'
+haylen.log function log.addSink option owner
+haylen.log function log.debug
+haylen.log function log.debug argument 1 ...
+haylen.log function log.debug argument 1 ... required
+haylen.log function log.error
+haylen.log function log.error argument 1 ...
+haylen.log function log.error argument 1 ... required
+haylen.log function log.format
+haylen.log function log.info
+haylen.log function log.info argument 1 ...
+haylen.log function log.info argument 1 ... required
+haylen.log function log.level
+haylen.log function log.setFormat
+haylen.log function log.setFormat argument 1 format
+haylen.log function log.setFormat argument 1 format required
+haylen.log function log.setLevel
+haylen.log function log.setLevel argument 1 level
+haylen.log function log.setLevel argument 1 level required
+haylen.log function log.warning
+haylen.log function log.warning argument 1 ...
+haylen.log function log.warning argument 1 ... required
+haylen.log module

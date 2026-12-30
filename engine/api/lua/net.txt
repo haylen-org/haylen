@@ -1,0 +1,985 @@
+haylen.net DirectSession
+haylen.net DirectSession code badData
+haylen.net DirectSession code failed
+haylen.net DirectSession code timeout
+haylen.net LobbyConnection
+haylen.net LobbyConnection code badData
+haylen.net LobbyConnection code timeout
+haylen.net LobbyConnection code versionMismatch
+haylen.net States
+haylen.net States state 'closed'
+haylen.net States state 'closing'
+haylen.net States state 'connecting'
+haylen.net States state 'open'
+haylen.net States state 'reconnecting'
+haylen.net WebSocket
+haylen.net WebSocket code 1000
+haylen.net WebSocket code 1001
+haylen.net WebSocket code 1005
+haylen.net WebSocket code 1006
+haylen.net WebSocket code 1009
+haylen.net WebSocket code 3000
+haylen.net WebSocket code 4999
+haylen.net function clock:addArrival
+haylen.net function clock:addArrival argument 1 margin
+haylen.net function clock:addArrival argument 1 margin required
+haylen.net function clock:addSample
+haylen.net function clock:addSample argument 1 sentTime
+haylen.net function clock:addSample argument 1 sentTime required
+haylen.net function clock:addSample argument 2 authorityStep
+haylen.net function clock:addSample argument 2 authorityStep required
+haylen.net function clock:advance
+haylen.net function clock:advance argument 1 seconds
+haylen.net function clock:advance argument 1 seconds required
+haylen.net function codec:decode
+haylen.net function codec:decode argument 1 bytes
+haylen.net function codec:decode argument 1 bytes required
+haylen.net function codec:decode argument 2 options
+haylen.net function codec:decodeAsync
+haylen.net function codec:decodeAsync argument 1 bytes
+haylen.net function codec:decodeAsync argument 1 bytes required
+haylen.net function codec:decodeAsync argument 2 options
+haylen.net function codec:encode
+haylen.net function codec:encode argument 1 value
+haylen.net function codec:encode argument 1 value required
+haylen.net function commands:add
+haylen.net function commands:add argument 1 player
+haylen.net function commands:add argument 1 player required
+haylen.net function commands:add argument 2 step
+haylen.net function commands:add argument 2 step required
+haylen.net function commands:add argument 3 command
+haylen.net function commands:add argument 3 command required
+haylen.net function commands:get
+haylen.net function commands:get argument 1 player
+haylen.net function commands:get argument 1 player required
+haylen.net function commands:get argument 2 step
+haylen.net function commands:get argument 2 step required
+haylen.net function commands:takeMismatch
+haylen.net function connection:close
+haylen.net function lobby:close
+haylen.net function lobby:lock
+haylen.net function lobby:receive
+haylen.net function lobby:receive code busy
+haylen.net function lobby:receive code failed
+haylen.net function lobby:receive code lobbyFull
+haylen.net function lobby:receive code lobbyLocked
+haylen.net function lobby:receive code notFound
+haylen.net function lobby:receive code notOpen
+haylen.net function lobby:receive code removed
+haylen.net function lobby:receive code serverFull
+haylen.net function lobby:receive code sessionExpired
+haylen.net function lobby:receive code versionMismatch
+haylen.net function lobby:receive kind 'closed'
+haylen.net function lobby:receive kind 'connectionChanged'
+haylen.net function lobby:receive kind 'dataChanged'
+haylen.net function lobby:receive kind 'entered'
+haylen.net function lobby:receive kind 'failed'
+haylen.net function lobby:receive kind 'joined'
+haylen.net function lobby:receive kind 'left'
+haylen.net function lobby:receive kind 'lockChanged'
+haylen.net function lobby:receive kind 'memberDataChanged'
+haylen.net function lobby:receive kind 'ownerChanged'
+haylen.net function lobby:removeMember
+haylen.net function lobby:removeMember argument 1 member
+haylen.net function lobby:removeMember argument 1 member required
+haylen.net function lobby:replaceData
+haylen.net function lobby:replaceData argument 1 data
+haylen.net function lobby:replaceData argument 1 data required
+haylen.net function lobby:replaceMemberData
+haylen.net function lobby:replaceMemberData argument 1 data
+haylen.net function lobby:replaceMemberData argument 1 data required
+haylen.net function lobby:transferOwnership
+haylen.net function lobby:transferOwnership argument 1 member
+haylen.net function lobby:transferOwnership argument 1 member required
+haylen.net function lobby:unlock
+haylen.net function net.addSharedPeer
+haylen.net function net.addSharedPeer argument 1 name
+haylen.net function net.addSharedPeer argument 1 name required
+haylen.net function net.addSharedPeer argument 2 peer
+haylen.net function net.addSharedPeer argument 2 peer required
+haylen.net function net.addSharedPeer argument 3 options
+haylen.net function net.addSharedPeer option owner
+haylen.net function net.addSharedPeer option owner type table
+haylen.net function net.addSharedPeer option owner type userdata
+haylen.net function net.conditions
+haylen.net function net.connectLobbies
+haylen.net function net.connectLobbies argument 1 name
+haylen.net function net.connectLobbies argument 1 name required
+haylen.net function net.connectLobbies argument 2 options
+haylen.net function net.connectLobbies option connectTimeout
+haylen.net function net.connectLobbies option connectTimeout default 10
+haylen.net function net.connectLobbies option connectTimeout type number
+haylen.net function net.connectLobbies option direct
+haylen.net function net.connectLobbies option direct default true
+haylen.net function net.connectLobbies option direct type boolean
+haylen.net function net.connectLobbies option iceServers
+haylen.net function net.connectLobbies option iceServers type table
+haylen.net function net.connectLobbies option localAddresses
+haylen.net function net.connectLobbies option localAddresses default false
+haylen.net function net.connectLobbies option localAddresses type boolean
+haylen.net function net.connectLobbies option owner
+haylen.net function net.connectLobbies option owner type table
+haylen.net function net.connectLobbies option owner type userdata
+haylen.net function net.connectLobbies option peer
+haylen.net function net.connectLobbies option peer type haylen.Peer
+haylen.net function net.connectLobbies option playerName
+haylen.net function net.connectLobbies option playerName default ''
+haylen.net function net.connectLobbies option playerName type string
+haylen.net function net.connectToken
+haylen.net function net.connectToken argument 1 secretKey
+haylen.net function net.connectToken argument 1 secretKey required
+haylen.net function net.connectToken argument 2 options
+haylen.net function net.connectToken option data
+haylen.net function net.connectToken option data default ''
+haylen.net function net.connectToken option data type string
+haylen.net function net.connectToken option expiresIn
+haylen.net function net.connectToken option expiresIn type number
+haylen.net function net.connectToken option server
+haylen.net function net.connectToken option server type string
+haylen.net function net.connectWebSocket
+haylen.net function net.connectWebSocket argument 1 url
+haylen.net function net.connectWebSocket argument 1 url required
+haylen.net function net.connectWebSocket argument 2 options
+haylen.net function net.connectWebSocket option connectTimeout
+haylen.net function net.connectWebSocket option connectTimeout default 10
+haylen.net function net.connectWebSocket option connectTimeout type number
+haylen.net function net.connectWebSocket option keepAlive
+haylen.net function net.connectWebSocket option keepAlive default 20
+haylen.net function net.connectWebSocket option keepAlive type number
+haylen.net function net.connectWebSocket option maxMessageSize
+haylen.net function net.connectWebSocket option maxMessageSize default 16777216
+haylen.net function net.connectWebSocket option maxMessageSize type integer
+haylen.net function net.connectWebSocket option owner
+haylen.net function net.connectWebSocket option owner type table
+haylen.net function net.connectWebSocket option owner type userdata
+haylen.net function net.connectWebSocket option protocols
+haylen.net function net.connectWebSocket option protocols type list of strings
+haylen.net function net.connectWebSocket option reconnect
+haylen.net function net.connectWebSocket option reconnect default false
+haylen.net function net.connectWebSocket option reconnect type boolean
+haylen.net function net.connectWebSocket option reconnect type table
+haylen.net function net.connectWebTransport
+haylen.net function net.connectWebTransport argument 1 url
+haylen.net function net.connectWebTransport argument 1 url required
+haylen.net function net.connectWebTransport argument 2 options
+haylen.net function net.connectWebTransport option headers
+haylen.net function net.connectWebTransport option headers type table
+haylen.net function net.connectWebTransport option keepAlive
+haylen.net function net.connectWebTransport option keepAlive default 10
+haylen.net function net.connectWebTransport option keepAlive type number
+haylen.net function net.connectWebTransport option owner
+haylen.net function net.connectWebTransport option owner type table
+haylen.net function net.connectWebTransport option owner type userdata
+haylen.net function net.connectWebTransport option serverCertificateHashes
+haylen.net function net.connectWebTransport option serverCertificateHashes type list of strings
+haylen.net function net.connections
+haylen.net function net.connections field jitter
+haylen.net function net.connections field jitter type number
+haylen.net function net.connections field localPlayer
+haylen.net function net.connections field localPlayer type integer
+haylen.net function net.connections field loss
+haylen.net function net.connections field loss type number
+haylen.net function net.connections field player
+haylen.net function net.connections field player type integer
+haylen.net function net.connections field receivedRate
+haylen.net function net.connections field receivedRate type number
+haylen.net function net.connections field relayed
+haylen.net function net.connections field relayed type boolean
+haylen.net function net.connections field role
+haylen.net function net.connections field role type string
+haylen.net function net.connections field roundTrip
+haylen.net function net.connections field roundTrip type number
+haylen.net function net.connections field sentRate
+haylen.net function net.connections field sentRate type number
+haylen.net function net.decodeMessagePack
+haylen.net function net.decodeMessagePack argument 1 bytes
+haylen.net function net.decodeMessagePack argument 1 bytes required
+haylen.net function net.decodeMessagePack argument 2 options
+haylen.net function net.decodeMessagePack option largeIntegers
+haylen.net function net.decodeMessagePack option largeIntegers default 'refuse'
+haylen.net function net.decodeMessagePack option largeIntegers type string
+haylen.net function net.decodeMessagePackAsync
+haylen.net function net.decodeMessagePackAsync argument 1 bytes
+haylen.net function net.decodeMessagePackAsync argument 1 bytes required
+haylen.net function net.decodeMessagePackAsync argument 2 options
+haylen.net function net.decodeMessagePackAsync option cancel
+haylen.net function net.decodeMessagePackAsync option cancel type Cancellation
+haylen.net function net.decodeMessagePackAsync option largeIntegers
+haylen.net function net.decodeMessagePackAsync option largeIntegers default 'refuse'
+haylen.net function net.decodeMessagePackAsync option largeIntegers type string
+haylen.net function net.decodeMessagePackAsync option owner
+haylen.net function net.decodeMessagePackAsync option owner type table
+haylen.net function net.decodeMessagePackAsync option owner type userdata
+haylen.net function net.encodeMessagePack
+haylen.net function net.encodeMessagePack argument 1 value
+haylen.net function net.encodeMessagePack argument 1 value required
+haylen.net function net.findLobbiesAsync
+haylen.net function net.findLobbiesAsync argument 1 matchmaker
+haylen.net function net.findLobbiesAsync argument 1 matchmaker required
+haylen.net function net.findLobbiesAsync argument 2 options
+haylen.net function net.findLobbiesAsync option appVersion
+haylen.net function net.findLobbiesAsync option appVersion default haylen.json
+haylen.net function net.findLobbiesAsync option appVersion default version
+haylen.net function net.findLobbiesAsync option appVersion type string
+haylen.net function net.findLobbiesAsync option cancel
+haylen.net function net.findLobbiesAsync option cancel type haylen.Cancellation
+haylen.net function net.findLobbiesAsync option filter
+haylen.net function net.findLobbiesAsync option filter type table
+haylen.net function net.findLobbiesAsync option owner
+haylen.net function net.findLobbiesAsync option owner type table
+haylen.net function net.findLobbiesAsync option owner type userdata
+haylen.net function net.findSharedPeer
+haylen.net function net.findSharedPeer argument 1 name
+haylen.net function net.findSharedPeer argument 1 name required
+haylen.net function net.hostLobby
+haylen.net function net.hostLobby argument 1 matchmaker
+haylen.net function net.hostLobby argument 1 matchmaker required
+haylen.net function net.hostLobby argument 2 options
+haylen.net function net.hostLobby option appVersion
+haylen.net function net.hostLobby option appVersion default haylen.json
+haylen.net function net.hostLobby option appVersion default version
+haylen.net function net.hostLobby option appVersion type string
+haylen.net function net.hostLobby option data
+haylen.net function net.hostLobby option data type table
+haylen.net function net.hostLobby option maxMembers
+haylen.net function net.hostLobby option maxMembers default 4
+haylen.net function net.hostLobby option maxMembers type integer
+haylen.net function net.hostLobby option memberData
+haylen.net function net.hostLobby option memberData type table
+haylen.net function net.hostLobby option owner
+haylen.net function net.hostLobby option owner type table
+haylen.net function net.hostLobby option owner type userdata
+haylen.net function net.hostLobby option visibility
+haylen.net function net.hostLobby option visibility default 'public'
+haylen.net function net.hostLobby option visibility type string
+haylen.net function net.joinLobby
+haylen.net function net.joinLobby argument 1 matchmaker
+haylen.net function net.joinLobby argument 1 matchmaker required
+haylen.net function net.joinLobby argument 2 lobby
+haylen.net function net.joinLobby argument 2 lobby required
+haylen.net function net.joinLobby argument 3 options
+haylen.net function net.joinLobby option appVersion
+haylen.net function net.joinLobby option appVersion default haylen.json
+haylen.net function net.joinLobby option appVersion default version
+haylen.net function net.joinLobby option appVersion type string
+haylen.net function net.joinLobby option memberData
+haylen.net function net.joinLobby option memberData type table
+haylen.net function net.joinLobby option owner
+haylen.net function net.joinLobby option owner type table
+haylen.net function net.joinLobby option owner type userdata
+haylen.net function net.joinOrHostLobby
+haylen.net function net.joinOrHostLobby argument 1 matchmaker
+haylen.net function net.joinOrHostLobby argument 1 matchmaker required
+haylen.net function net.joinOrHostLobby argument 2 options
+haylen.net function net.joinOrHostLobby option filter
+haylen.net function net.joinOrHostLobby option filter type table
+haylen.net function net.messagePackTimestamp
+haylen.net function net.messagePackTimestamp argument 1 seconds
+haylen.net function net.messagePackTimestamp argument 1 seconds required
+haylen.net function net.messagePackTimestamp argument 2 nanoseconds
+haylen.net function net.messagePackTimestamp argument 2 nanoseconds required
+haylen.net function net.newCommandHistory
+haylen.net function net.newCommandHistory argument 1 options
+haylen.net function net.newCommandHistory option commandSize
+haylen.net function net.newCommandHistory option commandSize default 64
+haylen.net function net.newCommandHistory option commandSize type integer
+haylen.net function net.newCommandHistory option players
+haylen.net function net.newCommandHistory option players default 2
+haylen.net function net.newCommandHistory option players type integer
+haylen.net function net.newCommandHistory option steps
+haylen.net function net.newCommandHistory option steps default 128
+haylen.net function net.newCommandHistory option steps type integer
+haylen.net function net.newDirectSession
+haylen.net function net.newDirectSession argument 1 options
+haylen.net function net.newDirectSession option localAddresses
+haylen.net function net.newDirectSession option localAddresses default false
+haylen.net function net.newDirectSession option localAddresses type boolean
+haylen.net function net.newDirectSession option maxMessageSize
+haylen.net function net.newDirectSession option maxMessageSize default 262144
+haylen.net function net.newDirectSession option maxMessageSize type integer
+haylen.net function net.newDirectSession option maxPacketsPerSecond
+haylen.net function net.newDirectSession option maxPacketsPerSecond default 2000
+haylen.net function net.newDirectSession option maxPacketsPerSecond type number
+haylen.net function net.newDirectSession option owner
+haylen.net function net.newDirectSession option owner type table
+haylen.net function net.newDirectSession option owner type userdata
+haylen.net function net.newDirectSession option signalTimeout
+haylen.net function net.newDirectSession option signalTimeout default 15
+haylen.net function net.newDirectSession option signalTimeout type number
+haylen.net function net.newDirectSession option stunServers
+haylen.net function net.newDirectSession option stunServers default {}
+haylen.net function net.newDirectSession option stunServers type table
+haylen.net function net.newDirectSession option timeout
+haylen.net function net.newDirectSession option timeout default 5
+haylen.net function net.newDirectSession option timeout type number
+haylen.net function net.newLobbyServer
+haylen.net function net.newLobbyServer argument 1 options
+haylen.net function net.newLobbyServer option greetingTimeout
+haylen.net function net.newLobbyServer option greetingTimeout default 5
+haylen.net function net.newLobbyServer option greetingTimeout type number
+haylen.net function net.newLobbyServer option maxAddressFailedJoinsPerMinute
+haylen.net function net.newLobbyServer option maxAddressFailedJoinsPerMinute default 60
+haylen.net function net.newLobbyServer option maxAddressFailedJoinsPerMinute type number
+haylen.net function net.newLobbyServer option maxBytesPerSecond
+haylen.net function net.newLobbyServer option maxBytesPerSecond default 1048576
+haylen.net function net.newLobbyServer option maxBytesPerSecond type number
+haylen.net function net.newLobbyServer option maxFailedJoinsPerMinute
+haylen.net function net.newLobbyServer option maxFailedJoinsPerMinute default 10
+haylen.net function net.newLobbyServer option maxFailedJoinsPerMinute type number
+haylen.net function net.newLobbyServer option maxLobbies
+haylen.net function net.newLobbyServer option maxLobbies default 1000
+haylen.net function net.newLobbyServer option maxLobbies type integer
+haylen.net function net.newLobbyServer option maxLobbiesPerPlayer
+haylen.net function net.newLobbyServer option maxLobbiesPerPlayer default 4
+haylen.net function net.newLobbyServer option maxLobbiesPerPlayer type integer
+haylen.net function net.newLobbyServer option maxMembers
+haylen.net function net.newLobbyServer option maxMembers default 64
+haylen.net function net.newLobbyServer option maxMembers type integer
+haylen.net function net.newLobbyServer option maxRequestsPerSecond
+haylen.net function net.newLobbyServer option maxRequestsPerSecond default 100
+haylen.net function net.newLobbyServer option maxRequestsPerSecond type number
+haylen.net function net.newLobbyServer option owner
+haylen.net function net.newLobbyServer option owner type table
+haylen.net function net.newLobbyServer option owner type userdata
+haylen.net function net.newLobbyServer option resumeWindow
+haylen.net function net.newLobbyServer option resumeWindow default 60
+haylen.net function net.newLobbyServer option resumeWindow type number
+haylen.net function net.newLocalNetwork
+haylen.net function net.newLocalNetwork argument 1 options
+haylen.net function net.newLocalNetwork option bandwidth
+haylen.net function net.newLocalNetwork option bandwidth default 0
+haylen.net function net.newLocalNetwork option bandwidth type integer
+haylen.net function net.newLocalNetwork option jitter
+haylen.net function net.newLocalNetwork option jitter default 0
+haylen.net function net.newLocalNetwork option jitter type number
+haylen.net function net.newLocalNetwork option latency
+haylen.net function net.newLocalNetwork option latency default 0
+haylen.net function net.newLocalNetwork option latency type number
+haylen.net function net.newLocalNetwork option loss
+haylen.net function net.newLocalNetwork option loss default 0
+haylen.net function net.newLocalNetwork option loss type number
+haylen.net function net.newLocalNetwork option maxReliableSize
+haylen.net function net.newLocalNetwork option maxReliableSize default 262144
+haylen.net function net.newLocalNetwork option maxReliableSize type integer
+haylen.net function net.newLocalNetwork option maxUnreliableSize
+haylen.net function net.newLocalNetwork option maxUnreliableSize default 1200
+haylen.net function net.newLocalNetwork option maxUnreliableSize type integer
+haylen.net function net.newLocalNetwork option owner
+haylen.net function net.newLocalNetwork option owner type table
+haylen.net function net.newLocalNetwork option owner type userdata
+haylen.net function net.newLocalNetwork option seed
+haylen.net function net.newLocalNetwork option seed default 1
+haylen.net function net.newLocalNetwork option seed type integer
+haylen.net function net.newMatchClock
+haylen.net function net.newMatchClock argument 1 options
+haylen.net function net.newMatchClock option calmTime
+haylen.net function net.newMatchClock option calmTime default 5
+haylen.net function net.newMatchClock option calmTime type number
+haylen.net function net.newMatchClock option lead
+haylen.net function net.newMatchClock option lead default 0
+haylen.net function net.newMatchClock option lead type number
+haylen.net function net.newMatchClock option maxDrift
+haylen.net function net.newMatchClock option maxDrift default 1
+haylen.net function net.newMatchClock option maxDrift type number
+haylen.net function net.newMatchClock option maxInputDelay
+haylen.net function net.newMatchClock option maxInputDelay default 8
+haylen.net function net.newMatchClock option maxInputDelay type integer
+haylen.net function net.newMatchClock option maxInputRise
+haylen.net function net.newMatchClock option maxInputRise default 4
+haylen.net function net.newMatchClock option maxInputRise type integer
+haylen.net function net.newMatchClock option maxSpeedChange
+haylen.net function net.newMatchClock option maxSpeedChange default 0.05
+haylen.net function net.newMatchClock option maxSpeedChange type number
+haylen.net function net.newMatchClock option maxSteps
+haylen.net function net.newMatchClock option maxSteps default 8
+haylen.net function net.newMatchClock option maxSteps type integer
+haylen.net function net.newMatchClock option maxViewDelay
+haylen.net function net.newMatchClock option maxViewDelay default 30
+haylen.net function net.newMatchClock option maxViewDelay type number
+haylen.net function net.newMatchClock option minInputDelay
+haylen.net function net.newMatchClock option minInputDelay default 0
+haylen.net function net.newMatchClock option minInputDelay type integer
+haylen.net function net.newMatchClock option minViewDelay
+haylen.net function net.newMatchClock option minViewDelay default 0
+haylen.net function net.newMatchClock option minViewDelay type number
+haylen.net function net.newMatchClock option samples
+haylen.net function net.newMatchClock option samples default 16
+haylen.net function net.newMatchClock option samples type integer
+haylen.net function net.newMatchClock option settleTime
+haylen.net function net.newMatchClock option settleTime default 1
+haylen.net function net.newMatchClock option settleTime type number
+haylen.net function net.newMatchClock option stepRate
+haylen.net function net.newMatchClock option stepRate default 60
+haylen.net function net.newMatchClock option stepRate type number
+haylen.net function net.newMatchClock option viewMargin
+haylen.net function net.newMatchClock option viewMargin default 3
+haylen.net function net.newMatchClock option viewMargin type number
+haylen.net function net.newMessagePack
+haylen.net function net.newMessagePack argument 1 options
+haylen.net function net.newMessagePack key decode
+haylen.net function net.newMessagePack key decode type function
+haylen.net function net.newMessagePack key encode
+haylen.net function net.newMessagePack key encode type function
+haylen.net function net.newMessagePack key metatable
+haylen.net function net.newMessagePack key metatable type table
+haylen.net function net.newMessagePack key type
+haylen.net function net.newMessagePack key type type integer
+haylen.net function net.newMessagePack option extensions
+haylen.net function net.newMessagePack option extensions type list of tables
+haylen.net function net.newPeer
+haylen.net function net.newPeer argument 1 transport
+haylen.net function net.newPeer argument 1 transport required
+haylen.net function net.newPeer argument 2 role
+haylen.net function net.newPeer argument 2 role required
+haylen.net function net.newPeer argument 3 options
+haylen.net function net.newReplay
+haylen.net function net.newReplay argument 1 recording
+haylen.net function net.newReplay argument 1 recording required
+haylen.net function net.newStateReplicator
+haylen.net function net.newStateReplicator argument 1 options
+haylen.net function net.newStateReplicator key audience
+haylen.net function net.newStateReplicator key audience default 'everyone'
+haylen.net function net.newStateReplicator key audience type string
+haylen.net function net.newStateReplicator key fields
+haylen.net function net.newStateReplicator key fields type list
+haylen.net function net.newStateReplicator key initial
+haylen.net function net.newStateReplicator key initial type any
+haylen.net function net.newStateReplicator key interpolate
+haylen.net function net.newStateReplicator key interpolate default false
+haylen.net function net.newStateReplicator key interpolate type boolean
+haylen.net function net.newStateReplicator key kind
+haylen.net function net.newStateReplicator key kind default 'number'
+haylen.net function net.newStateReplicator key kind type string
+haylen.net function net.newStateReplicator key max
+haylen.net function net.newStateReplicator key max type number
+haylen.net function net.newStateReplicator key maxSize
+haylen.net function net.newStateReplicator key maxSize default 64
+haylen.net function net.newStateReplicator key maxSize type integer
+haylen.net function net.newStateReplicator key min
+haylen.net function net.newStateReplicator key min type number
+haylen.net function net.newStateReplicator key name
+haylen.net function net.newStateReplicator key name type string
+haylen.net function net.newStateReplicator key notify
+haylen.net function net.newStateReplicator key notify default false
+haylen.net function net.newStateReplicator key notify type boolean
+haylen.net function net.newStateReplicator key position
+haylen.net function net.newStateReplicator key position type string
+haylen.net function net.newStateReplicator key precision
+haylen.net function net.newStateReplicator key precision type number
+haylen.net function net.newStateReplicator key priority
+haylen.net function net.newStateReplicator key priority default 1
+haylen.net function net.newStateReplicator key priority type number
+haylen.net function net.newStateReplicator key radius
+haylen.net function net.newStateReplicator key radius default 0
+haylen.net function net.newStateReplicator key radius type number
+haylen.net function net.newStateReplicator key snapDistance
+haylen.net function net.newStateReplicator key snapDistance default 0
+haylen.net function net.newStateReplicator key snapDistance type number
+haylen.net function net.newStateReplicator key writer
+haylen.net function net.newStateReplicator key writer default 'authority'
+haylen.net function net.newStateReplicator key writer type string
+haylen.net function net.newStateReplicator option authority
+haylen.net function net.newStateReplicator option authority default false
+haylen.net function net.newStateReplicator option authority type boolean
+haylen.net function net.newStateReplicator option extrapolation
+haylen.net function net.newStateReplicator option extrapolation default 6
+haylen.net function net.newStateReplicator option extrapolation type number
+haylen.net function net.newStateReplicator option history
+haylen.net function net.newStateReplicator option history default 64
+haylen.net function net.newStateReplicator option history type integer
+haylen.net function net.newStateReplicator option localPlayer
+haylen.net function net.newStateReplicator option localPlayer type integer
+haylen.net function net.newStateReplicator option maxObjects
+haylen.net function net.newStateReplicator option maxObjects default 16384
+haylen.net function net.newStateReplicator option maxObjects type integer
+haylen.net function net.newStateReplicator option packetSize
+haylen.net function net.newStateReplicator option packetSize default 1000
+haylen.net function net.newStateReplicator option packetSize type integer
+haylen.net function net.newStateReplicator option types
+haylen.net function net.newStateReplicator option types type list
+haylen.net function net.newUdpSession
+haylen.net function net.newUdpSession argument 1 options
+haylen.net function net.newUdpSession option host
+haylen.net function net.newUdpSession option host type string
+haylen.net function net.newUdpSession option maxConnections
+haylen.net function net.newUdpSession option maxConnections default 64
+haylen.net function net.newUdpSession option maxConnections type integer
+haylen.net function net.newUdpSession option maxHandshakesPerSecond
+haylen.net function net.newUdpSession option maxHandshakesPerSecond default 10
+haylen.net function net.newUdpSession option maxHandshakesPerSecond type number
+haylen.net function net.newUdpSession option maxMessageSize
+haylen.net function net.newUdpSession option maxMessageSize default 262144
+haylen.net function net.newUdpSession option maxMessageSize type integer
+haylen.net function net.newUdpSession option maxPacketsPerSecond
+haylen.net function net.newUdpSession option maxPacketsPerSecond default 2000
+haylen.net function net.newUdpSession option maxPacketsPerSecond type number
+haylen.net function net.newUdpSession option owner
+haylen.net function net.newUdpSession option owner type table
+haylen.net function net.newUdpSession option owner type userdata
+haylen.net function net.newUdpSession option port
+haylen.net function net.newUdpSession option port default 0
+haylen.net function net.newUdpSession option port type integer
+haylen.net function net.newUdpSession option resumeWindow
+haylen.net function net.newUdpSession option resumeWindow default 60
+haylen.net function net.newUdpSession option resumeWindow type number
+haylen.net function net.newUdpSession option role
+haylen.net function net.newUdpSession option role default 'client'
+haylen.net function net.newUdpSession option role type string
+haylen.net function net.newUdpSession option secretKey
+haylen.net function net.newUdpSession option secretKey type string
+haylen.net function net.newUdpSession option serverKey
+haylen.net function net.newUdpSession option serverKey type string
+haylen.net function net.newUdpSession option serverName
+haylen.net function net.newUdpSession option serverName type string
+haylen.net function net.newUdpSession option stun
+haylen.net function net.newUdpSession option stun default true
+haylen.net function net.newUdpSession option stun type boolean
+haylen.net function net.newUdpSession option timeout
+haylen.net function net.newUdpSession option timeout default 10
+haylen.net function net.newUdpSession option timeout type number
+haylen.net function net.newUdpSession option token
+haylen.net function net.newUdpSession option token type string
+haylen.net function net.newUdpSession option tokenKey
+haylen.net function net.newUdpSession option tokenKey type string
+haylen.net function net.newWebRtcSession
+haylen.net function net.newWebRtcSession argument 1 options
+haylen.net function net.newWebRtcSession option iceServers
+haylen.net function net.newWebRtcSession option iceServers default {}
+haylen.net function net.newWebRtcSession option iceServers type table
+haylen.net function net.newWebRtcSession option localAddresses
+haylen.net function net.newWebRtcSession option localAddresses default false
+haylen.net function net.newWebRtcSession option localAddresses type boolean
+haylen.net function net.newWebRtcSession option owner
+haylen.net function net.newWebRtcSession option owner type table
+haylen.net function net.newWebRtcSession option owner type userdata
+haylen.net function net.newWebRtcSession option signalTimeout
+haylen.net function net.newWebRtcSession option signalTimeout default 15
+haylen.net function net.newWebRtcSession option signalTimeout type number
+haylen.net function net.newWebSocketServer
+haylen.net function net.newWebSocketServer argument 1 options
+haylen.net function net.newWebSocketServer option certificateFile
+haylen.net function net.newWebSocketServer option certificateFile type string
+haylen.net function net.newWebSocketServer option host
+haylen.net function net.newWebSocketServer option host default '0.0.0.0'
+haylen.net function net.newWebSocketServer option host type string
+haylen.net function net.newWebSocketServer option keepAlive
+haylen.net function net.newWebSocketServer option keepAlive default 10
+haylen.net function net.newWebSocketServer option keepAlive type number
+haylen.net function net.newWebSocketServer option keyFile
+haylen.net function net.newWebSocketServer option keyFile type string
+haylen.net function net.newWebSocketServer option maxConnections
+haylen.net function net.newWebSocketServer option maxConnections default 1024
+haylen.net function net.newWebSocketServer option maxConnections type integer
+haylen.net function net.newWebSocketServer option maxMessageSize
+haylen.net function net.newWebSocketServer option maxMessageSize default 262144
+haylen.net function net.newWebSocketServer option maxMessageSize type integer
+haylen.net function net.newWebSocketServer option owner
+haylen.net function net.newWebSocketServer option owner type table
+haylen.net function net.newWebSocketServer option owner type userdata
+haylen.net function net.newWebSocketServer option port
+haylen.net function net.newWebSocketServer option port default 0
+haylen.net function net.newWebSocketServer option port type integer
+haylen.net function net.newWebSocketServer option resumeWindow
+haylen.net function net.newWebSocketServer option resumeWindow default 60
+haylen.net function net.newWebSocketServer option resumeWindow type number
+haylen.net function net.newWebTransportServer
+haylen.net function net.newWebTransportServer argument 1 options
+haylen.net function net.newWebTransportServer option certificate
+haylen.net function net.newWebTransportServer option certificate default 'files'
+haylen.net function net.newWebTransportServer option certificate type string
+haylen.net function net.newWebTransportServer option certificateFile
+haylen.net function net.newWebTransportServer option certificateFile type string
+haylen.net function net.newWebTransportServer option host
+haylen.net function net.newWebTransportServer option host default '0.0.0.0'
+haylen.net function net.newWebTransportServer option host type string
+haylen.net function net.newWebTransportServer option keepAlive
+haylen.net function net.newWebTransportServer option keepAlive default 10
+haylen.net function net.newWebTransportServer option keepAlive type number
+haylen.net function net.newWebTransportServer option keyFile
+haylen.net function net.newWebTransportServer option keyFile type string
+haylen.net function net.newWebTransportServer option maxConnections
+haylen.net function net.newWebTransportServer option maxConnections default 1024
+haylen.net function net.newWebTransportServer option maxConnections type integer
+haylen.net function net.newWebTransportServer option maxMessageSize
+haylen.net function net.newWebTransportServer option maxMessageSize default 262144
+haylen.net function net.newWebTransportServer option maxMessageSize type integer
+haylen.net function net.newWebTransportServer option owner
+haylen.net function net.newWebTransportServer option owner type table
+haylen.net function net.newWebTransportServer option owner type userdata
+haylen.net function net.newWebTransportServer option port
+haylen.net function net.newWebTransportServer option port default 0
+haylen.net function net.newWebTransportServer option port type integer
+haylen.net function net.newWebTransportServer option resumeWindow
+haylen.net function net.newWebTransportServer option resumeWindow default 60
+haylen.net function net.newWebTransportServer option resumeWindow type number
+haylen.net function net.newWebTransportSession
+haylen.net function net.newWebTransportSession argument 1 options
+haylen.net function net.newWebTransportSession option fallbackUrl
+haylen.net function net.newWebTransportSession option fallbackUrl type string
+haylen.net function net.newWebTransportSession option keepAlive
+haylen.net function net.newWebTransportSession option keepAlive default 10
+haylen.net function net.newWebTransportSession option keepAlive type number
+haylen.net function net.newWebTransportSession option owner
+haylen.net function net.newWebTransportSession option owner type table
+haylen.net function net.newWebTransportSession option owner type userdata
+haylen.net function net.newWebTransportSession option reconnect
+haylen.net function net.newWebTransportSession option reconnect default false
+haylen.net function net.newWebTransportSession option reconnect type boolean
+haylen.net function net.newWebTransportSession option reconnect type table
+haylen.net function net.newWebTransportSession option serverCertificateHashes
+haylen.net function net.newWebTransportSession option serverCertificateHashes default {}
+haylen.net function net.newWebTransportSession option serverCertificateHashes type table
+haylen.net function net.newWebTransportSession option url
+haylen.net function net.newWebTransportSession option url type string
+haylen.net function net.sessionKeys
+haylen.net function net.setConditions
+haylen.net function net.setConditions argument 1 conditions
+haylen.net function net.setConditions argument 1 conditions required
+haylen.net function net.setConditions field bandwidth
+haylen.net function net.setConditions field bandwidth type integer
+haylen.net function net.setConditions field jitter
+haylen.net function net.setConditions field jitter type number
+haylen.net function net.setConditions field latency
+haylen.net function net.setConditions field latency type number
+haylen.net function net.setConditions field loss
+haylen.net function net.setConditions field loss type number
+haylen.net function net.signInAsync
+haylen.net function net.signInAsync argument 1 authenticator
+haylen.net function net.signInAsync argument 1 authenticator required
+haylen.net function net.signInAsync argument 2 options
+haylen.net function net.signInAsync option cancel
+haylen.net function net.signInAsync option cancel type haylen.Cancellation
+haylen.net function net.signInAsync option owner
+haylen.net function net.signInAsync option owner type table
+haylen.net function net.signInAsync option owner type userdata
+haylen.net function net.signInAsync option parameters
+haylen.net function net.signInAsync option parameters type table
+haylen.net function net.signOut
+haylen.net function net.signOut argument 1 authenticator
+haylen.net function net.signOut argument 1 authenticator required
+haylen.net function net.tokenKeys
+haylen.net function net.verifyConnectToken
+haylen.net function net.verifyConnectToken argument 1 token
+haylen.net function net.verifyConnectToken argument 1 token required
+haylen.net function net.verifyConnectToken argument 2 publicKey
+haylen.net function net.verifyConnectToken argument 2 publicKey required
+haylen.net function network:addPeer
+haylen.net function network:addPeer argument 1 role
+haylen.net function network:addPeer argument 1 role required
+haylen.net function network:advance
+haylen.net function network:advance argument 1 seconds
+haylen.net function network:advance argument 1 seconds required
+haylen.net function peer:close
+haylen.net function peer:disconnect
+haylen.net function peer:disconnect argument 1 player
+haylen.net function peer:disconnect argument 1 player required
+haylen.net function peer:maxMessageSize
+haylen.net function peer:maxMessageSize argument 1 channel
+haylen.net function peer:maxMessageSize argument 1 channel required
+haylen.net function peer:receive
+haylen.net function peer:receive kind 'joined'
+haylen.net function peer:receive kind 'left'
+haylen.net function peer:receive kind 'received'
+haylen.net function peer:send
+haylen.net function peer:send argument 1 player
+haylen.net function peer:send argument 1 player required
+haylen.net function peer:send argument 2 data
+haylen.net function peer:send argument 2 data required
+haylen.net function peer:send argument 3 options
+haylen.net function peer:startRecording
+haylen.net function peer:startRecording argument 1 options
+haylen.net function peer:stats
+haylen.net function peer:stats argument 1 player
+haylen.net function peer:stats argument 1 player required
+haylen.net function peer:stopRecording
+haylen.net function replay:addPeer
+haylen.net function replay:advance
+haylen.net function replay:advance argument 1 seconds
+haylen.net function replay:advance argument 1 seconds required
+haylen.net function replay:receiveSent
+haylen.net function server:addPeer
+haylen.net function server:addPeer argument 1 peer
+haylen.net function server:addPeer argument 1 peer required
+haylen.net function server:close
+haylen.net function server:receive
+haylen.net function server:receive kind 'failed'
+haylen.net function server:stats
+haylen.net function session:addPeer
+haylen.net function session:addPeer argument 1 role
+haylen.net function session:addPeer argument 1 role required
+haylen.net function session:addPeer argument 2 player
+haylen.net function session:addPeer argument 2 player required
+haylen.net function session:connect
+haylen.net function session:connect argument 1 player
+haylen.net function session:connect argument 1 player required
+haylen.net function session:receive
+haylen.net function session:receive code badData
+haylen.net function session:receive code failed
+haylen.net function session:receive code timeout
+haylen.net function session:receive kind 'closed'
+haylen.net function session:receive kind 'failed'
+haylen.net function session:receive kind 'fallback'
+haylen.net function session:receive kind 'reconnecting'
+haylen.net function session:receive kind 'signal'
+haylen.net function session:signal
+haylen.net function session:signal argument 1 player
+haylen.net function session:signal argument 1 player required
+haylen.net function session:signal argument 2 text
+haylen.net function session:signal argument 2 text required
+haylen.net function session:tokenData
+haylen.net function session:tokenData argument 1 player
+haylen.net function session:tokenData argument 1 player required
+haylen.net function socket:addPeer
+haylen.net function socket:close
+haylen.net function socket:close argument 1 code
+haylen.net function socket:close argument 1 code required
+haylen.net function socket:close argument 2 reason
+haylen.net function socket:close argument 2 reason required
+haylen.net function socket:on
+haylen.net function socket:on argument 1 event
+haylen.net function socket:on argument 1 event required
+haylen.net function socket:on argument 2 listener
+haylen.net function socket:on argument 2 listener required
+haylen.net function socket:on argument 3 options
+haylen.net function socket:ping
+haylen.net function socket:ping argument 1 payload
+haylen.net function socket:ping argument 1 payload required
+haylen.net function socket:send
+haylen.net function socket:send argument 1 text
+haylen.net function socket:send argument 1 text required
+haylen.net function socket:sendBinary
+haylen.net function socket:sendBinary argument 1 bytes
+haylen.net function socket:sendBinary argument 1 bytes required
+haylen.net function state:addObject
+haylen.net function state:addObject argument 1 type
+haylen.net function state:addObject argument 1 type required
+haylen.net function state:addObject argument 2 options
+haylen.net function state:addObject option groups
+haylen.net function state:addObject option groups default 0
+haylen.net function state:addObject option groups type integer
+haylen.net function state:addObject option owner
+haylen.net function state:addObject option owner type integer
+haylen.net function state:addObject option priority
+haylen.net function state:addObject option priority type number
+haylen.net function state:addObject option radius
+haylen.net function state:addObject option radius type number
+haylen.net function state:addPlayer
+haylen.net function state:addPlayer argument 1 player
+haylen.net function state:addPlayer argument 1 player required
+haylen.net function state:addPlayer argument 2 options
+haylen.net function state:addPlayer option bytesPerStep
+haylen.net function state:addPlayer option bytesPerStep default 0
+haylen.net function state:addPlayer option bytesPerStep type number
+haylen.net function state:addPlayer option groups
+haylen.net function state:addPlayer option groups default 0
+haylen.net function state:addPlayer option groups type integer
+haylen.net function state:addPlayer option objects
+haylen.net function state:addPlayer option objects type list of integers
+haylen.net function state:bind
+haylen.net function state:bind argument 1 object
+haylen.net function state:bind argument 1 object required
+haylen.net function state:bind argument 2 target
+haylen.net function state:bind argument 2 target required
+haylen.net function state:bind argument 3 fields
+haylen.net function state:bind argument 3 fields required
+haylen.net function state:capture
+haylen.net function state:capture argument 1 step
+haylen.net function state:capture argument 1 step required
+haylen.net function state:changeAuthority
+haylen.net function state:changeAuthority argument 1 player
+haylen.net function state:changeAuthority argument 1 player required
+haylen.net function state:hasObject
+haylen.net function state:hasObject argument 1 object
+haylen.net function state:hasObject argument 1 object required
+haylen.net function state:hasPlayer
+haylen.net function state:hasPlayer argument 1 player
+haylen.net function state:hasPlayer argument 1 player required
+haylen.net function state:isConfirmed
+haylen.net function state:isConfirmed argument 1 object
+haylen.net function state:isConfirmed argument 1 object required
+haylen.net function state:isConfirmed argument 2 player
+haylen.net function state:isConfirmed argument 2 player required
+haylen.net function state:isRelevant
+haylen.net function state:isRelevant argument 1 object
+haylen.net function state:isRelevant argument 1 object required
+haylen.net function state:isRelevant argument 2 player
+haylen.net function state:isRelevant argument 2 player required
+haylen.net function state:isWritable
+haylen.net function state:isWritable argument 1 object
+haylen.net function state:isWritable argument 1 object required
+haylen.net function state:isWritable argument 2 field
+haylen.net function state:isWritable argument 2 field required
+haylen.net function state:newestStep
+haylen.net function state:newestStep argument 1 object
+haylen.net function state:newestStep argument 1 object required
+haylen.net function state:newestValue
+haylen.net function state:newestValue argument 1 object
+haylen.net function state:newestValue argument 1 object required
+haylen.net function state:newestValue argument 2 field
+haylen.net function state:newestValue argument 2 field required
+haylen.net function state:objects
+haylen.net function state:owner
+haylen.net function state:owner argument 1 object
+haylen.net function state:owner argument 1 object required
+haylen.net function state:read
+haylen.net function state:read argument 1 player
+haylen.net function state:read argument 1 player required
+haylen.net function state:read argument 2 packet
+haylen.net function state:read argument 2 packet required
+haylen.net function state:removeObject
+haylen.net function state:removeObject argument 1 object
+haylen.net function state:removeObject argument 1 object required
+haylen.net function state:removePlayer
+haylen.net function state:removePlayer argument 1 player
+haylen.net function state:removePlayer argument 1 player required
+haylen.net function state:setBytesPerStep
+haylen.net function state:setBytesPerStep argument 1 player
+haylen.net function state:setBytesPerStep argument 1 player required
+haylen.net function state:setBytesPerStep argument 2 bytes
+haylen.net function state:setBytesPerStep argument 2 bytes required
+haylen.net function state:setGroups
+haylen.net function state:setGroups argument 1 object
+haylen.net function state:setGroups argument 1 object required
+haylen.net function state:setGroups argument 2 groups
+haylen.net function state:setGroups argument 2 groups required
+haylen.net function state:setOwner
+haylen.net function state:setOwner argument 1 object
+haylen.net function state:setOwner argument 1 object required
+haylen.net function state:setOwner argument 2 player
+haylen.net function state:setOwner argument 2 player required
+haylen.net function state:setPlayerGroups
+haylen.net function state:setPlayerGroups argument 1 player
+haylen.net function state:setPlayerGroups argument 1 player required
+haylen.net function state:setPlayerGroups argument 2 groups
+haylen.net function state:setPlayerGroups argument 2 groups required
+haylen.net function state:setValue
+haylen.net function state:setValue argument 1 object
+haylen.net function state:setValue argument 1 object required
+haylen.net function state:setValue argument 2 field
+haylen.net function state:setValue argument 2 field required
+haylen.net function state:setValue argument 3 value
+haylen.net function state:setValue argument 3 value required
+haylen.net function state:setViewpoint
+haylen.net function state:setViewpoint argument 1 player
+haylen.net function state:setViewpoint argument 1 player required
+haylen.net function state:setViewpoint argument 2 place
+haylen.net function state:setViewpoint argument 2 place required
+haylen.net function state:stats
+haylen.net function state:stats argument 1 player
+haylen.net function state:stats argument 1 player required
+haylen.net function state:type
+haylen.net function state:type argument 1 object
+haylen.net function state:type argument 1 object required
+haylen.net function state:unbind
+haylen.net function state:unbind argument 1 object
+haylen.net function state:unbind argument 1 object required
+haylen.net function state:update
+haylen.net function state:update argument 1 step
+haylen.net function state:update argument 1 step required
+haylen.net function state:update key destroyed
+haylen.net function state:update key destroyed type boolean
+haylen.net function state:update key field
+haylen.net function state:update key field type string
+haylen.net function state:update key kind
+haylen.net function state:update key kind type string
+haylen.net function state:update key object
+haylen.net function state:update key object type integer
+haylen.net function state:update key type
+haylen.net function state:update key type type string
+haylen.net function state:value
+haylen.net function state:value argument 1 object
+haylen.net function state:value argument 1 object required
+haylen.net function state:value argument 2 field
+haylen.net function state:value argument 2 field required
+haylen.net function state:valueAt
+haylen.net function state:valueAt argument 1 object
+haylen.net function state:valueAt argument 1 object required
+haylen.net function state:valueAt argument 2 field
+haylen.net function state:valueAt argument 2 field required
+haylen.net function state:valueAt argument 3 step
+haylen.net function state:valueAt argument 3 step required
+haylen.net function state:write
+haylen.net function state:write argument 1 player
+haylen.net function state:write argument 1 player required
+haylen.net function stream:finish
+haylen.net function stream:on
+haylen.net function stream:on argument 1 event
+haylen.net function stream:on argument 1 event required
+haylen.net function stream:on argument 2 listener
+haylen.net function stream:on argument 2 listener required
+haylen.net function stream:on argument 3 options
+haylen.net function stream:reset
+haylen.net function stream:reset argument 1 code
+haylen.net function stream:reset argument 1 code required
+haylen.net function stream:write
+haylen.net function stream:write argument 1 bytes
+haylen.net function stream:write argument 1 bytes required
+haylen.net function transport:close
+haylen.net function transport:close argument 1 code
+haylen.net function transport:close argument 1 code required
+haylen.net function transport:close argument 2 reason
+haylen.net function transport:close argument 2 reason required
+haylen.net function transport:on
+haylen.net function transport:on argument 1 event
+haylen.net function transport:on argument 1 event required
+haylen.net function transport:on argument 2 listener
+haylen.net function transport:on argument 2 listener required
+haylen.net function transport:on argument 3 options
+haylen.net function transport:openStream
+haylen.net function transport:openStream argument 1 options
+haylen.net function transport:sendDatagram
+haylen.net function transport:sendDatagram argument 1 bytes
+haylen.net function transport:sendDatagram argument 1 bytes required
+haylen.net module
+haylen.net module code badData
+haylen.net module code busy
+haylen.net module code cancelled
+haylen.net module code failed
+haylen.net module code invalid
+haylen.net module code lobbyFull
+haylen.net module code lobbyLocked
+haylen.net module code notFound
+haylen.net module code notOpen
+haylen.net module code offline
+haylen.net module code refused
+haylen.net module code removed
+haylen.net module code serverFull
+haylen.net module code serverMismatch
+haylen.net module code sessionExpired
+haylen.net module code timeout
+haylen.net module code tokenExpired
+haylen.net module code tokenInvalid
+haylen.net module code tokenRequired
+haylen.net module code tokenUsed
+haylen.net module code tooLarge
+haylen.net module code unsupported
+haylen.net module code versionMismatch
+haylen.net module event 'closed'
+haylen.net module event 'closed' gives code
+haylen.net module event 'closed' gives reason
+haylen.net module event 'connected'
+haylen.net module event 'data'
+haylen.net module event 'data' gives bytes
+haylen.net module event 'datagram'
+haylen.net module event 'datagram' gives bytes
+haylen.net module event 'disconnected'
+haylen.net module event 'disconnected' gives code
+haylen.net module event 'disconnected' gives reason
+haylen.net module event 'error'
+haylen.net module event 'error' gives failure
+haylen.net module event 'finished'
+haylen.net module event 'message'
+haylen.net module event 'message' gives binary
+haylen.net module event 'message' gives data
+haylen.net module event 'pong'
+haylen.net module event 'pong' gives payload
+haylen.net module event 'reconnecting'
+haylen.net module event 'reconnecting' gives attempt
+haylen.net module event 'reconnecting' gives delay
+haylen.net module event 'reset'
+haylen.net module event 'reset' gives code
+haylen.net module event 'stopped'
+haylen.net module event 'stopped' gives code
+haylen.net module event 'stream'
+haylen.net module event 'stream' gives WebTransportStream
+haylen.net module event 'stream' gives stream

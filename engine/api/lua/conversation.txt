@@ -1,0 +1,83 @@
+haylen.conversation Choices
+haylen.conversation Choices key if
+haylen.conversation Choices key if type string
+haylen.conversation Choices key next
+haylen.conversation Choices key next type string
+haylen.conversation Choices key once
+haylen.conversation Choices key once type boolean
+haylen.conversation Choices key text
+haylen.conversation Choices key text type string
+haylen.conversation ConversationState
+haylen.conversation ConversationState field key
+haylen.conversation ConversationState field key type string
+haylen.conversation ConversationState field speaker
+haylen.conversation ConversationState field speaker type string
+haylen.conversation ConversationState field tags
+haylen.conversation ConversationState field tags type list
+haylen.conversation ConversationState field text
+haylen.conversation ConversationState field text type string
+haylen.conversation Nodes
+haylen.conversation Nodes key choices
+haylen.conversation Nodes key choices type list
+haylen.conversation Nodes key next
+haylen.conversation Nodes key next type string
+haylen.conversation Nodes key steps
+haylen.conversation Nodes key steps type list
+haylen.conversation Steps
+haylen.conversation function conversation.addFunction
+haylen.conversation function conversation.addFunction argument 1 name
+haylen.conversation function conversation.addFunction argument 1 name required
+haylen.conversation function conversation.addFunction argument 2 function
+haylen.conversation function conversation.addFunction argument 2 function required
+haylen.conversation function conversation.addFunction argument 3 options
+haylen.conversation function conversation.addFunction option owner
+haylen.conversation function conversation.addFunction option owner type table
+haylen.conversation function conversation.addFunction option owner type userdata
+haylen.conversation function conversation.addStepType
+haylen.conversation function conversation.addStepType argument 1 key
+haylen.conversation function conversation.addStepType argument 1 key required
+haylen.conversation function conversation.addStepType argument 2 run
+haylen.conversation function conversation.addStepType argument 2 run required
+haylen.conversation function conversation.addStepType argument 3 options
+haylen.conversation function conversation.addStepType option owner
+haylen.conversation function conversation.addStepType option owner type table
+haylen.conversation function conversation.addStepType option owner type userdata
+haylen.conversation function conversation.newConversation
+haylen.conversation function conversation.newConversation argument 1 document
+haylen.conversation function conversation.newConversation argument 1 document required
+haylen.conversation function state:advance
+haylen.conversation function state:choose
+haylen.conversation function state:choose argument 1 index
+haylen.conversation function state:choose argument 1 index required
+haylen.conversation function state:on
+haylen.conversation function state:on argument 1 event
+haylen.conversation function state:on argument 1 event required
+haylen.conversation function state:on argument 2 listener
+haylen.conversation function state:on argument 2 listener required
+haylen.conversation function state:on argument 3 options
+haylen.conversation function state:refreshChoices
+haylen.conversation function state:save
+haylen.conversation function state:setVariable
+haylen.conversation function state:setVariable argument 1 name
+haylen.conversation function state:setVariable argument 1 name required
+haylen.conversation function state:setVariable argument 2 value
+haylen.conversation function state:setVariable argument 2 value required
+haylen.conversation function state:visits
+haylen.conversation function state:visits argument 1 node
+haylen.conversation function state:visits argument 1 node required
+haylen.conversation function talk:restore
+haylen.conversation function talk:restore argument 1 saved
+haylen.conversation function talk:restore argument 1 saved required
+haylen.conversation function talk:start
+haylen.conversation function talk:start argument 1 node
+haylen.conversation function talk:start argument 1 node required
+haylen.conversation function talk:start argument 2 options
+haylen.conversation function talk:start option seed
+haylen.conversation function talk:start option seed type integer
+haylen.conversation function talk:start option variables
+haylen.conversation function talk:start option variables default {}
+haylen.conversation function talk:start option variables type table
+haylen.conversation module
+haylen.conversation module event 'command'
+haylen.conversation module event 'command' gives arguments
+haylen.conversation module event 'command' gives name

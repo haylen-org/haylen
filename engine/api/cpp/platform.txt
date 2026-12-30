@@ -1,0 +1,1552 @@
+haylen::platform::Accessibility class
+haylen::platform::Accessibility::Accessibility(const Accessibility &) -> void
+haylen::platform::Accessibility::Accessibility(core::EventBus &, AccessibilityClient, SystemStateClient, bool) -> void
+haylen::platform::Accessibility::AccessibilitySettingsChanged class
+haylen::platform::Accessibility::AccessibilitySettingsChanged::describe(core::TypeBuilder<AccessibilitySettingsChanged> &) -> void static
+haylen::platform::Accessibility::AccessibilitySettingsChanged::settings field AccessibilitySettings
+haylen::platform::Accessibility::Request class
+haylen::platform::Accessibility::Request::action field AccessibilityElement::Action
+haylen::platform::Accessibility::Request::action field AccessibilityElement::Action default AccessibilityElement :: Activate
+haylen::platform::Accessibility::Request::element field std::uint64_t
+haylen::platform::Accessibility::Request::element field std::uint64_t default 0
+haylen::platform::Accessibility::Request::selectionEnd field std::uint32_t
+haylen::platform::Accessibility::Request::selectionEnd field std::uint32_t default 0
+haylen::platform::Accessibility::Request::selectionStart field std::uint32_t
+haylen::platform::Accessibility::Request::selectionStart field std::uint32_t default 0
+haylen::platform::Accessibility::Request::text field std::string
+haylen::platform::Accessibility::Request::text field std::string default { }
+haylen::platform::Accessibility::addEvents(core::TypeRegistry &) -> void static
+haylen::platform::Accessibility::announce(std::string_view, bool) -> void
+haylen::platform::Accessibility::endOutput(std::uint32_t) -> void
+haylen::platform::Accessibility::getElements() -> std::span<const AccessibilityElement> const
+haylen::platform::Accessibility::getFocused() -> std::uint64_t const
+haylen::platform::Accessibility::getOutputElements(std::uint32_t) -> std::span<const AccessibilityElement> const
+haylen::platform::Accessibility::getOutputMirrorLabel() -> const std::string & const
+haylen::platform::Accessibility::getSettings() -> const AccessibilitySettings & const
+haylen::platform::Accessibility::isOutputMirrorEnabled() -> bool const
+haylen::platform::Accessibility::isOutputTreeWanted(std::uint32_t) -> bool
+haylen::platform::Accessibility::isTreeEnabled() -> bool const
+haylen::platform::Accessibility::isTreeWanted() -> bool const
+haylen::platform::Accessibility::kOutputMirrorLabel field const std::string_view
+haylen::platform::Accessibility::kOutputMirrorLabel field const std::string_view default "On the external display"
+haylen::platform::Accessibility::operator=(const Accessibility &) -> Accessibility &
+haylen::platform::Accessibility::perform(const Request &) -> void
+haylen::platform::Accessibility::publish(std::span<const AccessibilityElement>, std::uint64_t) -> void
+haylen::platform::Accessibility::publishOutput(std::uint32_t, std::span<const AccessibilityElement>, std::uint64_t) -> void
+haylen::platform::Accessibility::pump() -> bool
+haylen::platform::Accessibility::setOutputMirrorEnabled(bool) -> void
+haylen::platform::Accessibility::setOutputMirrorLabel(std::string_view) -> void
+haylen::platform::Accessibility::setTreeEnabled(bool) -> void
+haylen::platform::Accessibility::takeRequests(std::vector<Request> &) -> void
+haylen::platform::AccessibilityElement class
+haylen::platform::AccessibilityElement::Action enum
+haylen::platform::AccessibilityElement::Action::Activate value
+haylen::platform::AccessibilityElement::Action::Decrement value
+haylen::platform::AccessibilityElement::Action::Focus value
+haylen::platform::AccessibilityElement::Action::Increment value
+haylen::platform::AccessibilityElement::Action::LongPress value
+haylen::platform::AccessibilityElement::Action::ReplaceText value
+haylen::platform::AccessibilityElement::Action::ScrollBackward value
+haylen::platform::AccessibilityElement::Action::ScrollForward value
+haylen::platform::AccessibilityElement::Action::ScrollIntoView value
+haylen::platform::AccessibilityElement::Action::SetSelection value
+haylen::platform::AccessibilityElement::Live enum
+haylen::platform::AccessibilityElement::Live::Assertive value
+haylen::platform::AccessibilityElement::Live::Off value
+haylen::platform::AccessibilityElement::Live::Polite value
+haylen::platform::AccessibilityElement::Role enum
+haylen::platform::AccessibilityElement::Role::Alert value
+haylen::platform::AccessibilityElement::Role::Button value
+haylen::platform::AccessibilityElement::Role::CheckBox value
+haylen::platform::AccessibilityElement::Role::ComboBox value
+haylen::platform::AccessibilityElement::Role::Dialog value
+haylen::platform::AccessibilityElement::Role::Group value
+haylen::platform::AccessibilityElement::Role::Heading value
+haylen::platform::AccessibilityElement::Role::Image value
+haylen::platform::AccessibilityElement::Role::Link value
+haylen::platform::AccessibilityElement::Role::List value
+haylen::platform::AccessibilityElement::Role::Menu value
+haylen::platform::AccessibilityElement::Role::MenuItem value
+haylen::platform::AccessibilityElement::Role::PlayArea value
+haylen::platform::AccessibilityElement::Role::ProgressBar value
+haylen::platform::AccessibilityElement::Role::RadioButton value
+haylen::platform::AccessibilityElement::Role::RadioGroup value
+haylen::platform::AccessibilityElement::Role::ScrollArea value
+haylen::platform::AccessibilityElement::Role::Slider value
+haylen::platform::AccessibilityElement::Role::Switch value
+haylen::platform::AccessibilityElement::Role::Tab value
+haylen::platform::AccessibilityElement::Role::TabList value
+haylen::platform::AccessibilityElement::Role::Text value
+haylen::platform::AccessibilityElement::Role::TextField value
+haylen::platform::AccessibilityElement::State enum
+haylen::platform::AccessibilityElement::State::Busy value
+haylen::platform::AccessibilityElement::State::Checked value
+haylen::platform::AccessibilityElement::State::ClipsChildren value
+haylen::platform::AccessibilityElement::State::Disabled value
+haylen::platform::AccessibilityElement::State::Expanded value
+haylen::platform::AccessibilityElement::State::Focused value
+haylen::platform::AccessibilityElement::State::Mirrored value
+haylen::platform::AccessibilityElement::State::Selected value
+haylen::platform::AccessibilityElement::State::Sideways value
+haylen::platform::AccessibilityElement::TextRuns class
+haylen::platform::AccessibilityElement::TextRuns::graphemes field std::vector<std::uint32_t>
+haylen::platform::AccessibilityElement::TextRuns::lineStarts field std::vector<std::uint32_t>
+haylen::platform::AccessibilityElement::TextRuns::operator==(const TextRuns &) -> bool const
+haylen::platform::AccessibilityElement::TextRuns::selectionEnd field std::uint32_t
+haylen::platform::AccessibilityElement::TextRuns::selectionEnd field std::uint32_t default 0
+haylen::platform::AccessibilityElement::TextRuns::selectionStart field std::uint32_t
+haylen::platform::AccessibilityElement::TextRuns::selectionStart field std::uint32_t default 0
+haylen::platform::AccessibilityElement::TextRuns::wordStarts field std::vector<std::uint32_t>
+haylen::platform::AccessibilityElement::actions field std::uint16_t
+haylen::platform::AccessibilityElement::actions field std::uint16_t default 0
+haylen::platform::AccessibilityElement::bounds field math::Rect2D
+haylen::platform::AccessibilityElement::bounds field math::Rect2D default { }
+haylen::platform::AccessibilityElement::box field math::Rect2D
+haylen::platform::AccessibilityElement::box field math::Rect2D default { }
+haylen::platform::AccessibilityElement::can(Action) -> bool const
+haylen::platform::AccessibilityElement::has(State) -> bool const
+haylen::platform::AccessibilityElement::hint field std::string
+haylen::platform::AccessibilityElement::hint field std::string default { }
+haylen::platform::AccessibilityElement::id field std::uint64_t
+haylen::platform::AccessibilityElement::id field std::uint64_t default 0
+haylen::platform::AccessibilityElement::itemCount field std::uint32_t
+haylen::platform::AccessibilityElement::itemCount field std::uint32_t default 0
+haylen::platform::AccessibilityElement::itemPlace field std::uint32_t
+haylen::platform::AccessibilityElement::itemPlace field std::uint32_t default 0
+haylen::platform::AccessibilityElement::itemsShown field std::string
+haylen::platform::AccessibilityElement::itemsShown field std::string default { }
+haylen::platform::AccessibilityElement::label field std::string
+haylen::platform::AccessibilityElement::live field Live
+haylen::platform::AccessibilityElement::live field Live default Live :: Off
+haylen::platform::AccessibilityElement::longPressName field std::string
+haylen::platform::AccessibilityElement::longPressName field std::string default { }
+haylen::platform::AccessibilityElement::nativeView field std::uint64_t
+haylen::platform::AccessibilityElement::nativeView field std::uint64_t default 0
+haylen::platform::AccessibilityElement::offset field math::Vec2
+haylen::platform::AccessibilityElement::offset field math::Vec2 default { }
+haylen::platform::AccessibilityElement::operator==(const AccessibilityElement &) -> bool const
+haylen::platform::AccessibilityElement::parent field std::uint64_t
+haylen::platform::AccessibilityElement::parent field std::uint64_t default 0
+haylen::platform::AccessibilityElement::role field Role
+haylen::platform::AccessibilityElement::role field Role default Role :: Group
+haylen::platform::AccessibilityElement::roleDescription field std::string
+haylen::platform::AccessibilityElement::roleDescription field std::string default { }
+haylen::platform::AccessibilityElement::scrollPosition field float
+haylen::platform::AccessibilityElement::scrollPosition field float default 0.0F
+haylen::platform::AccessibilityElement::scrollShown field float
+haylen::platform::AccessibilityElement::scrollShown field float default 0.0F
+haylen::platform::AccessibilityElement::states field std::uint16_t
+haylen::platform::AccessibilityElement::states field std::uint16_t default 0
+haylen::platform::AccessibilityElement::text field TextRuns
+haylen::platform::AccessibilityElement::text field TextRuns default { }
+haylen::platform::AccessibilityElement::value field std::string
+haylen::platform::AccessibilityElement::value field std::string default { }
+haylen::platform::AccessibilitySettings class
+haylen::platform::AccessibilitySettings::doubleClickInterval field float
+haylen::platform::AccessibilitySettings::doubleClickInterval field float default input :: PressSeries :: kMouse . interval
+haylen::platform::AccessibilitySettings::doubleTapInterval field float
+haylen::platform::AccessibilitySettings::doubleTapInterval field float default input :: PressSeries :: kFinger . interval
+haylen::platform::AccessibilitySettings::forcedColors field std::optional<SystemColors>
+haylen::platform::AccessibilitySettings::forcedColors field std::optional<SystemColors> default { }
+haylen::platform::AccessibilitySettings::getPressTimes() -> input::PressTimes const
+haylen::platform::AccessibilitySettings::highContrast field bool
+haylen::platform::AccessibilitySettings::highContrast field bool default false
+haylen::platform::AccessibilitySettings::longPressDuration field float
+haylen::platform::AccessibilitySettings::longPressDuration field float default input :: PressTimes :: kLongPress
+haylen::platform::AccessibilitySettings::operator==(const AccessibilitySettings &) -> bool const
+haylen::platform::AccessibilitySettings::reducedMotion field bool
+haylen::platform::AccessibilitySettings::reducedMotion field bool default false
+haylen::platform::AccessibilitySettings::reducedTransparency field bool
+haylen::platform::AccessibilitySettings::reducedTransparency field bool default false
+haylen::platform::AccessibilitySettings::screenReader field bool
+haylen::platform::AccessibilitySettings::screenReader field bool default false
+haylen::platform::AccessibilitySettings::textCurve field TextCurve
+haylen::platform::AccessibilitySettings::textCurve field TextCurve default { }
+haylen::platform::AccessibilitySettings::textScale field float
+haylen::platform::AccessibilitySettings::textScale field float default 1.0F
+haylen::platform::Ambient class
+haylen::platform::Ambient::active field bool
+haylen::platform::Ambient::active field bool default false
+haylen::platform::Ambient::burnInProtection field bool
+haylen::platform::Ambient::burnInProtection field bool default false
+haylen::platform::Ambient::lowBit field bool
+haylen::platform::Ambient::lowBit field bool default false
+haylen::platform::Ambient::operator==(const Ambient &) -> bool const
+haylen::platform::AudioStream class
+haylen::platform::AudioStream::AudioStream(const AudioStream &) -> void
+haylen::platform::AudioStream::AudioStream(std::uint32_t, std::uint32_t, Format, std::size_t) -> void
+haylen::platform::AudioStream::Format enum
+haylen::platform::AudioStream::Format::Float32 value
+haylen::platform::AudioStream::Format::Int16 value
+haylen::platform::AudioStream::claim() -> std::uint64_t
+haylen::platform::AudioStream::copyLatest(std::span<float>) -> std::size_t const
+haylen::platform::AudioStream::getBufferedFrames() -> std::size_t const
+haylen::platform::AudioStream::getCapacity() -> std::size_t const
+haylen::platform::AudioStream::getChannels() -> std::uint32_t const
+haylen::platform::AudioStream::getFormat() -> Format const
+haylen::platform::AudioStream::getSampleRate() -> std::uint32_t const
+haylen::platform::AudioStream::getUnderrunCount() -> std::uint64_t const
+haylen::platform::AudioStream::operator=(const AudioStream &) -> AudioStream &
+haylen::platform::AudioStream::push(std::span<const float>) -> std::size_t
+haylen::platform::AudioStream::push(std::span<const std::int16_t>) -> std::size_t
+haylen::platform::AudioStream::read(std::uint64_t, std::span<float>) -> void
+haylen::platform::Battery class
+haylen::platform::Battery::State enum
+haylen::platform::Battery::State::Charging value
+haylen::platform::Battery::State::Discharging value
+haylen::platform::Battery::State::Full value
+haylen::platform::Battery::State::None value
+haylen::platform::Battery::State::Unknown value
+haylen::platform::Battery::charging field bool
+haylen::platform::Battery::charging field bool default false
+haylen::platform::Battery::level field std::optional<float>
+haylen::platform::Battery::level field std::optional<float> default { }
+haylen::platform::Battery::operator==(const Battery &) -> bool const
+haylen::platform::Battery::state field State
+haylen::platform::Battery::state field State default State :: Unknown
+haylen::platform::Battery::toJson() -> core::Json const
+haylen::platform::BoundaryGuard class
+haylen::platform::BoundaryGuard::BoundaryGuard() -> void
+haylen::platform::BoundaryGuard::kRealtimeEntrySize field const std::size_t
+haylen::platform::BoundaryGuard::kRealtimeEntrySize field const std::size_t default 96
+haylen::platform::BoundaryGuard::kRealtimeReasonSize field const std::size_t
+haylen::platform::BoundaryGuard::kRealtimeReasonSize field const std::size_t default 416
+haylen::platform::BoundaryGuard::reportRealtime() -> void static
+haylen::platform::BoundaryGuard::run(std::string_view, Body &&) -> void static
+haylen::platform::BoundaryGuard::run(std::string_view, std::type_identity_t<Result>, Body &&) -> Result static
+haylen::platform::BoundaryGuard::runRealtime(std::string_view, Body &&) -> void static
+haylen::platform::BoundaryGuard::runRealtime(std::string_view, std::type_identity_t<Result>, Body &&) -> Result static
+haylen::platform::Bridge class
+haylen::platform::Bridge::Bridge(BridgeRelay &, Dispatcher, Canceller) -> void
+haylen::platform::Bridge::Bridge(const Bridge &) -> void
+haylen::platform::Bridge::Callback alias std::function<void (Result)>
+haylen::platform::Bridge::Canceller alias std::function<void (std::uint64_t, std::string_view)>
+haylen::platform::Bridge::Dispatcher alias std::function<void (std::uint64_t, std::string_view, std::string_view, std::span<const std::vector<std::byte>>, std::span<const varn::dataview::DataView>)>
+haylen::platform::Bridge::EmitOptions class
+haylen::platform::Bridge::EmitOptions::batched field bool
+haylen::platform::Bridge::EmitOptions::batched field bool default false
+haylen::platform::Bridge::EmitOptions::retain field bool
+haylen::platform::Bridge::EmitOptions::retain field bool default false
+haylen::platform::Bridge::Handler alias std::function<void (const Payload &, Reply)>
+haylen::platform::Bridge::Mailbox class
+haylen::platform::Bridge::Mailbox::post(std::function<void ()>) -> bool const
+haylen::platform::Bridge::NativeEvent class
+haylen::platform::Bridge::NativeEvent::name field std::string
+haylen::platform::Bridge::NativeEvent::options field EmitOptions
+haylen::platform::Bridge::NativeEvent::payload field Payload
+haylen::platform::Bridge::Payload class
+haylen::platform::Bridge::Payload::buffers field std::vector<std::vector<std::byte>>
+haylen::platform::Bridge::Payload::buffers field std::vector<std::vector<std::byte>> default { }
+haylen::platform::Bridge::Payload::json field core::Json
+haylen::platform::Bridge::Payload::views field std::vector<varn::dataview::DataView>
+haylen::platform::Bridge::Payload::views field std::vector<varn::dataview::DataView> default { }
+haylen::platform::Bridge::Reply alias std::function<void (Result)>
+haylen::platform::Bridge::Result alias core::Result<Payload>
+haylen::platform::Bridge::addHandler(std::string, Handler, core::Lifetime) -> core::Connection
+haylen::platform::Bridge::addHandler(std::string, Handler, core::Lifetime) -> core::Connection default 3 { }
+haylen::platform::Bridge::call(std::string_view, const Payload &, Callback, std::optional<std::chrono::steady_clock::duration>, core::Lifetime) -> std::uint64_t
+haylen::platform::Bridge::call(std::string_view, const Payload &, Callback, std::optional<std::chrono::steady_clock::duration>, core::Lifetime) -> std::uint64_t default 4 std :: nullopt
+haylen::platform::Bridge::call(std::string_view, const Payload &, Callback, std::optional<std::chrono::steady_clock::duration>, core::Lifetime) -> std::uint64_t default 5 { }
+haylen::platform::Bridge::cancel(std::uint64_t) -> bool
+haylen::platform::Bridge::emit(std::string_view, std::string_view, std::vector<std::vector<std::byte>>, const EmitOptions &) -> void
+haylen::platform::Bridge::emit(std::string_view, std::string_view, std::vector<std::vector<std::byte>>, const EmitOptions &) -> void default 3 { }
+haylen::platform::Bridge::emit(std::string_view, std::string_view, std::vector<std::vector<std::byte>>, const EmitOptions &) -> void default 4 kDefaultEmitOptions
+haylen::platform::Bridge::getMailbox() -> Mailbox const
+haylen::platform::Bridge::getPendingCallCount() -> std::size_t const
+haylen::platform::Bridge::hasHandler(std::string_view) -> bool const
+haylen::platform::Bridge::kMaxTimeout field const std::chrono::hours
+haylen::platform::Bridge::kRetainedLimit field const std::size_t
+haylen::platform::Bridge::kRetainedLimit field const std::size_t default 32
+haylen::platform::Bridge::makeTimeout(double, std::string_view) -> std::chrono::steady_clock::duration static
+haylen::platform::Bridge::on(const std::string &, std::function<void (const Payload &)>, core::Lifetime) -> core::Connection
+haylen::platform::Bridge::on(const std::string &, std::function<void (const Payload &)>, core::Lifetime) -> core::Connection default 3 { }
+haylen::platform::Bridge::operator=(const Bridge &) -> Bridge &
+haylen::platform::Bridge::parseResult(bool, std::string_view, std::vector<std::vector<std::byte>>) -> Result static
+haylen::platform::Bridge::pump() -> bool
+haylen::platform::Bridge::resolve(std::uint64_t, bool, std::string_view, std::vector<std::vector<std::byte>>) -> void
+haylen::platform::Bridge::resolve(std::uint64_t, bool, std::string_view, std::vector<std::vector<std::byte>>) -> void default 4 { }
+haylen::platform::Bridge::send(std::string_view, const Payload &) -> void
+haylen::platform::Bridge::takeUnheard() -> std::vector<NativeEvent>
+haylen::platform::ContractAnswers class
+haylen::platform::ContractAnswers::hold(HaylenCallback) -> std::function<void (SystemAnswer)> static
+haylen::platform::ContractAnswers::make(std::function<void (SystemAnswer)>) -> HaylenCallback static
+haylen::platform::ContractAnswers::read(const Answer &) -> SystemAnswer static
+haylen::platform::ContractAnswers::send(const core::ContractCallback &, const SystemAnswer &) -> void static
+haylen::platform::ContractAnswers::write(const SystemAnswer &, std::vector<HaylenPlatformAnswerRequirement> &) -> Answer static
+haylen::platform::DevelopmentSession class
+haylen::platform::DevelopmentSession::Changes class
+haylen::platform::DevelopmentSession::Changes::paths field std::vector<std::string>
+haylen::platform::DevelopmentSession::Changes::revision field std::int64_t
+haylen::platform::DevelopmentSession::Changes::revision field std::int64_t default 0
+haylen::platform::DevelopmentSession::DebugClient alias std::function<void (const core::Json &)>
+haylen::platform::DevelopmentSession::DevelopmentSession(const DevelopmentSession &) -> void
+haylen::platform::DevelopmentSession::DevelopmentSession(core::Kernel &, ConsoleRelay &, bool, std::optional<std::filesystem::path>, std::string) -> void
+haylen::platform::DevelopmentSession::DevelopmentSession(core::Kernel &, ConsoleRelay &, bool, std::optional<std::filesystem::path>, std::string) -> void default 4 std :: nullopt
+haylen::platform::DevelopmentSession::DevelopmentSession(core::Kernel &, ConsoleRelay &, bool, std::optional<std::filesystem::path>, std::string) -> void default 5 { }
+haylen::platform::DevelopmentSession::Extension class
+haylen::platform::DevelopmentSession::Extension::disconnect() -> void
+haylen::platform::DevelopmentSession::Extension::disconnect() -> void required
+haylen::platform::DevelopmentSession::Extension::getSources() -> std::optional<io::PackageWatcher::Rule> const
+haylen::platform::DevelopmentSession::Extension::isHalted() -> bool const
+haylen::platform::DevelopmentSession::Extension::isHalted() -> bool const required
+haylen::platform::DevelopmentSession::Extension::receive(core::Json) -> void
+haylen::platform::DevelopmentSession::Extension::receive(core::Json) -> void required
+haylen::platform::DevelopmentSession::Reporter alias std::function<void (const core::Json &)>
+haylen::platform::DevelopmentSession::SaveHandler alias std::function<void (core::Result<void>)>
+haylen::platform::DevelopmentSession::Scan class
+haylen::platform::DevelopmentSession::Scan::Scan(DevelopmentSession &) -> void
+haylen::platform::DevelopmentSession::Scan::Scan(const Scan &) -> void
+haylen::platform::DevelopmentSession::Scan::operator=(const Scan &) -> Scan &
+haylen::platform::DevelopmentSession::Scan::run() -> void
+haylen::platform::DevelopmentSession::addBuildResult(std::optional<core::AppError>) -> void
+haylen::platform::DevelopmentSession::addChanges(std::span<const std::string>, std::int64_t) -> void
+haylen::platform::DevelopmentSession::addReporter(Reporter) -> void
+haylen::platform::DevelopmentSession::beginScan() -> std::shared_ptr<Scan>
+haylen::platform::DevelopmentSession::canHaltFrames() -> bool const
+haylen::platform::DevelopmentSession::checkServer(std::string_view) -> void static
+haylen::platform::DevelopmentSession::getDebugger() -> Extension * const
+haylen::platform::DevelopmentSession::getExtension() -> Extension * const
+haylen::platform::DevelopmentSession::getOverlay() -> io::OverlayPackage * const
+haylen::platform::DevelopmentSession::getRevision() -> std::int64_t const
+haylen::platform::DevelopmentSession::hasChanges() -> bool const
+haylen::platform::DevelopmentSession::hasServer() -> bool const
+haylen::platform::DevelopmentSession::isConnected() -> bool const
+haylen::platform::DevelopmentSession::isHalted() -> bool const
+haylen::platform::DevelopmentSession::isWatched(std::string_view) -> bool const
+haylen::platform::DevelopmentSession::operator=(const DevelopmentSession &) -> DevelopmentSession &
+haylen::platform::DevelopmentSession::prepare(core::Application &) -> void
+haylen::platform::DevelopmentSession::pump() -> void
+haylen::platform::DevelopmentSession::pumpHaltedEvents() -> bool
+haylen::platform::DevelopmentSession::report(const core::Json &) -> void const
+haylen::platform::DevelopmentSession::requestRestart() -> void
+haylen::platform::DevelopmentSession::saveSource(std::string, std::string, SaveHandler, core::Lifetime) -> void
+haylen::platform::DevelopmentSession::saveSource(std::string, std::string, SaveHandler, core::Lifetime) -> void default 4 { }
+haylen::platform::DevelopmentSession::sendDebug(const core::Json &) -> void const
+haylen::platform::DevelopmentSession::setAdapter(Extension *) -> void
+haylen::platform::DevelopmentSession::setDebugClient(DebugClient) -> void
+haylen::platform::DevelopmentSession::setExtension(std::unique_ptr<Extension>) -> void
+haylen::platform::DevelopmentSession::setOverlay(std::shared_ptr<io::OverlayPackage>) -> void
+haylen::platform::DevelopmentSession::setReloadRules(std::vector<io::PackageWatcher::Rule>) -> void
+haylen::platform::DevelopmentSession::takeBuildResults() -> std::vector<std::optional<core::AppError>>
+haylen::platform::DevelopmentSession::takeChanges() -> Changes
+haylen::platform::DevelopmentSession::takeRestartRequest() -> bool
+haylen::platform::Display class
+haylen::platform::Display::Mode class
+haylen::platform::Display::Mode::height field int
+haylen::platform::Display::Mode::height field int default 0
+haylen::platform::Display::Mode::operator==(const Mode &) -> bool const
+haylen::platform::Display::Mode::pixelDensity field float
+haylen::platform::Display::Mode::pixelDensity field float default 1.0F
+haylen::platform::Display::Mode::refreshRate field float
+haylen::platform::Display::Mode::refreshRate field float default 0.0F
+haylen::platform::Display::Mode::width field int
+haylen::platform::Display::Mode::width field int default 0
+haylen::platform::Display::Origin enum
+haylen::platform::Display::Origin::Plugin value
+haylen::platform::Display::Origin::System value
+haylen::platform::Display::appearance field std::optional<Theme>
+haylen::platform::Display::appearance field std::optional<Theme> default { }
+haylen::platform::Display::bounds field math::Rect2D
+haylen::platform::Display::findHolding(std::span<const Display>, const math::Rect2D &) -> const Display & static
+haylen::platform::Display::findMode(int, int, float) -> const Mode * const
+haylen::platform::Display::headroom field float
+haylen::platform::Display::headroom field float default 1.0F
+haylen::platform::Display::id field std::string
+haylen::platform::Display::modes field std::vector<Mode>
+haylen::platform::Display::modes field std::vector<Mode> default { }
+haylen::platform::Display::name field std::string
+haylen::platform::Display::name field std::string default { }
+haylen::platform::Display::operator==(const Display &) -> bool const
+haylen::platform::Display::origin field Origin
+haylen::platform::Display::origin field Origin default Origin :: System
+haylen::platform::Display::pixelDensity field float
+haylen::platform::Display::pixelDensity field float default 1.0F
+haylen::platform::Display::plugin field std::string
+haylen::platform::Display::plugin field std::string default { }
+haylen::platform::Display::primary field bool
+haylen::platform::Display::primary field bool default false
+haylen::platform::Display::refreshRate field float
+haylen::platform::Display::refreshRate field float default 0.0F
+haylen::platform::Display::workArea field math::Rect2D
+haylen::platform::Displays class
+haylen::platform::Displays::DisplayChanged class
+haylen::platform::Displays::DisplayChanged::describe(core::TypeBuilder<DisplayChanged> &) -> void static
+haylen::platform::Displays::DisplayChanged::display field std::string_view
+haylen::platform::Displays::DisplayChanged::name field std::string_view
+haylen::platform::Displays::DisplayConnected class
+haylen::platform::Displays::DisplayConnected::describe(core::TypeBuilder<DisplayConnected> &) -> void static
+haylen::platform::Displays::DisplayConnected::display field std::string_view
+haylen::platform::Displays::DisplayConnected::name field std::string_view
+haylen::platform::Displays::DisplayDisconnected class
+haylen::platform::Displays::DisplayDisconnected::describe(core::TypeBuilder<DisplayDisconnected> &) -> void static
+haylen::platform::Displays::DisplayDisconnected::display field std::string_view
+haylen::platform::Displays::DisplayDisconnected::name field std::string_view
+haylen::platform::Displays::Displays(SystemDisplaysClient, ProvidedDisplays &, core::EventBus &) -> void
+haylen::platform::Displays::Displays(const Displays &) -> void
+haylen::platform::Displays::Provided class
+haylen::platform::Displays::Provided::display field Display
+haylen::platform::Displays::Provided::foreground field bool
+haylen::platform::Displays::Provided::foreground field bool default true
+haylen::platform::Displays::Provided::surface field gpu::Surface
+haylen::platform::Displays::Provided::waiting field bool
+haylen::platform::Displays::Provided::waiting field bool default false
+haylen::platform::Displays::WindowDisplayChanged class
+haylen::platform::Displays::WindowDisplayChanged::describe(core::TypeBuilder<WindowDisplayChanged> &) -> void static
+haylen::platform::Displays::WindowDisplayChanged::display field std::string_view
+haylen::platform::Displays::addEvents(core::TypeRegistry &) -> void static
+haylen::platform::Displays::find(std::string_view) -> const Display * const
+haylen::platform::Displays::getAll() -> std::span<const Display> const
+haylen::platform::Displays::getWindowDisplay() -> const Display & const
+haylen::platform::Displays::hasUnlisted() -> bool const
+haylen::platform::Displays::operator=(const Displays &) -> Displays &
+haylen::platform::Displays::refresh() -> void
+haylen::platform::Displays::refreshWindowDisplay() -> void
+haylen::platform::Displays::requestEveryScreen(std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::Displays::requestEveryScreen(std::function<void (SystemAnswer)>, core::Lifetime) -> void default 2 { }
+haylen::platform::EmbeddedHostPlugin class
+haylen::platform::EmbeddedHostPlugin class extends core::Plugin
+haylen::platform::EmbeddedHostPlugin::EmbeddedHostPlugin(EmbeddedChannel &) -> void
+haylen::platform::EmbeddedHostPlugin::EmbeddedHostPlugin(const EmbeddedHostPlugin &) -> void
+haylen::platform::EmbeddedHostPlugin::define(core::PluginDefinition &) -> void
+haylen::platform::EmbeddedHostPlugin::kService field const std::string_view
+haylen::platform::EmbeddedHostPlugin::kService field const std::string_view default "haylen.platform.EmbeddedHost"
+haylen::platform::EmbeddedHostPlugin::messageReceived field core::Signal<std::string_view, const core::Json &>
+haylen::platform::EmbeddedHostPlugin::operator=(const EmbeddedHostPlugin &) -> EmbeddedHostPlugin &
+haylen::platform::EmbeddedHostPlugin::send(std::string_view, const core::Json &) -> void
+haylen::platform::EmbeddedHostPlugin::start(core::Engine &) -> void
+haylen::platform::EmbeddedHostPlugin::stop(core::Engine &) -> void
+haylen::platform::EmbeddedRecording class
+haylen::platform::EmbeddedRecording::EmbeddedRecording(int, int) -> void
+haylen::platform::EmbeddedRecording::Frame class
+haylen::platform::EmbeddedRecording::Frame::events field std::vector<Event>
+haylen::platform::EmbeddedRecording::Frame::events field std::vector<Event> default { }
+haylen::platform::EmbeddedRecording::Frame::gamepads field std::vector<Gamepad>
+haylen::platform::EmbeddedRecording::Frame::gamepads field std::vector<Gamepad> default { }
+haylen::platform::EmbeddedRecording::Frame::seconds field double
+haylen::platform::EmbeddedRecording::Frame::seconds field double default 0.0
+haylen::platform::EmbeddedRecording::Gamepad class
+haylen::platform::EmbeddedRecording::Gamepad::axes field std::array<float, input::Controls::kGamepadAxisCount>
+haylen::platform::EmbeddedRecording::Gamepad::axes field std::array<float, input::Controls::kGamepadAxisCount> default { }
+haylen::platform::EmbeddedRecording::Gamepad::buttons field std::array<bool, input::Controls::kGamepadButtonCount>
+haylen::platform::EmbeddedRecording::Gamepad::buttons field std::array<bool, input::Controls::kGamepadButtonCount> default { }
+haylen::platform::EmbeddedRecording::Gamepad::connected field bool
+haylen::platform::EmbeddedRecording::Gamepad::connected field bool default false
+haylen::platform::EmbeddedRecording::Gamepad::labels field platform::GamepadLabels
+haylen::platform::EmbeddedRecording::Gamepad::labels field platform::GamepadLabels default platform :: GamepadLabels :: Unknown
+haylen::platform::EmbeddedRecording::Gamepad::name field std::string
+haylen::platform::EmbeddedRecording::Gamepad::name field std::string default { }
+haylen::platform::EmbeddedRecording::Gamepad::operator==(const Gamepad &) -> bool const
+haylen::platform::EmbeddedRecording::Gamepad::pressed field std::array<bool, input::Controls::kGamepadButtonCount>
+haylen::platform::EmbeddedRecording::Gamepad::pressed field std::array<bool, input::Controls::kGamepadButtonCount> default { }
+haylen::platform::EmbeddedRecording::Gamepad::slot field std::size_t
+haylen::platform::EmbeddedRecording::Gamepad::slot field std::size_t default 0
+haylen::platform::EmbeddedRecording::add(Frame) -> void
+haylen::platform::EmbeddedRecording::decode(std::string_view) -> EmbeddedRecording static
+haylen::platform::EmbeddedRecording::encode() -> std::string const
+haylen::platform::EmbeddedRecording::getDuration() -> double const
+haylen::platform::EmbeddedRecording::getFrames() -> std::span<const Frame> const
+haylen::platform::EmbeddedRecording::getHeight() -> int const
+haylen::platform::EmbeddedRecording::getWidth() -> int const
+haylen::platform::EmbeddedRecording::kMaxFrames field const std::size_t
+haylen::platform::EmbeddedRecording::kMaxFrames field const std::size_t default std :: size_t { 1 } << 21U
+haylen::platform::EmbeddedRecording::kStart field const std::uint64_t
+haylen::platform::EmbeddedRecording::kStart field const std::uint64_t default 3'600'000'000'000U
+haylen::platform::EmbeddedRecording::keeps(const Event &) -> bool static
+haylen::platform::EmbeddedRuntime class
+haylen::platform::EmbeddedRuntime::EmbeddedRuntime(const EmbeddedRuntime &) -> void
+haylen::platform::EmbeddedRuntime::EmbeddedRuntime(core::Engine &, std::uint64_t, Options) -> void
+haylen::platform::EmbeddedRuntime::LogLine class
+haylen::platform::EmbeddedRuntime::LogLine::level field core::Log::Level
+haylen::platform::EmbeddedRuntime::LogLine::level field core::Log::Level default core :: Log :: Level :: Info
+haylen::platform::EmbeddedRuntime::LogLine::text field std::string
+haylen::platform::EmbeddedRuntime::Options class
+haylen::platform::EmbeddedRuntime::Options::arguments field std::vector<std::string>
+haylen::platform::EmbeddedRuntime::Options::arguments field std::vector<std::string> default { }
+haylen::platform::EmbeddedRuntime::Options::budget field core::Engine::Budget
+haylen::platform::EmbeddedRuntime::Options::budget field core::Engine::Budget default { }
+haylen::platform::EmbeddedRuntime::Options::bus field std::string
+haylen::platform::EmbeddedRuntime::Options::bus field std::string default { "master" }
+haylen::platform::EmbeddedRuntime::Options::console field std::optional<bool>
+haylen::platform::EmbeddedRuntime::Options::console field std::optional<bool> default { }
+haylen::platform::EmbeddedRuntime::Options::createApplication field std::function<std::unique_ptr<core::Application> ()>
+haylen::platform::EmbeddedRuntime::Options::createApplication field std::function<std::unique_ptr<core::Application> ()> default { }
+haylen::platform::EmbeddedRuntime::Options::developmentServer field std::string
+haylen::platform::EmbeddedRuntime::Options::developmentServer field std::string default { }
+haylen::platform::EmbeddedRuntime::Options::nativeAccess field bool
+haylen::platform::EmbeddedRuntime::Options::nativeAccess field bool default false
+haylen::platform::EmbeddedRuntime::Options::package field std::shared_ptr<io::Package>
+haylen::platform::EmbeddedRuntime::Options::package field std::shared_ptr<io::Package> default { }
+haylen::platform::EmbeddedRuntime::Options::pixelDensity field float
+haylen::platform::EmbeddedRuntime::Options::pixelDensity field float default 1.0F
+haylen::platform::EmbeddedRuntime::Options::safeArea field math::Insets
+haylen::platform::EmbeddedRuntime::Options::safeArea field math::Insets default { }
+haylen::platform::EmbeddedRuntime::Options::size field math::Vec2
+haylen::platform::EmbeddedRuntime::Options::size field math::Vec2 default { 640.0F , 360.0F }
+haylen::platform::EmbeddedRuntime::State enum
+haylen::platform::EmbeddedRuntime::State::Paused value
+haylen::platform::EmbeddedRuntime::State::Running value
+haylen::platform::EmbeddedRuntime::State::Stopped value
+haylen::platform::EmbeddedRuntime::WindowRequests class
+haylen::platform::EmbeddedRuntime::WindowRequests::cursor field Window::Cursor
+haylen::platform::EmbeddedRuntime::WindowRequests::cursor field Window::Cursor default Window :: Cursor :: Default
+haylen::platform::EmbeddedRuntime::WindowRequests::fullscreen field bool
+haylen::platform::EmbeddedRuntime::WindowRequests::fullscreen field bool default false
+haylen::platform::EmbeddedRuntime::WindowRequests::mouseMode field Window::MouseMode
+haylen::platform::EmbeddedRuntime::WindowRequests::mouseMode field Window::MouseMode default Window :: MouseMode :: Normal
+haylen::platform::EmbeddedRuntime::WindowRequests::operator==(const WindowRequests &) -> bool const
+haylen::platform::EmbeddedRuntime::WindowRequests::orientation field Orientation
+haylen::platform::EmbeddedRuntime::WindowRequests::orientation field Orientation default Orientation :: Any
+haylen::platform::EmbeddedRuntime::WindowRequests::title field std::string
+haylen::platform::EmbeddedRuntime::capture(graphics::Device::ReadCallback, core::Lifetime) -> void
+haylen::platform::EmbeddedRuntime::capture(graphics::Device::ReadCallback, core::Lifetime) -> void default 2 { }
+haylen::platform::EmbeddedRuntime::completeFrame() -> void
+haylen::platform::EmbeddedRuntime::destroy() -> void
+haylen::platform::EmbeddedRuntime::failed field core::Signal<const core::AppError &, std::string_view>
+haylen::platform::EmbeddedRuntime::frame(double) -> void
+haylen::platform::EmbeddedRuntime::getEngine() -> core::Engine *
+haylen::platform::EmbeddedRuntime::getExitStatus() -> std::uint8_t const
+haylen::platform::EmbeddedRuntime::getId() -> std::uint64_t const
+haylen::platform::EmbeddedRuntime::getLeaks() -> const std::vector<debug::ObjectAccount::Entry> & const
+haylen::platform::EmbeddedRuntime::getPixelDensity() -> float const
+haylen::platform::EmbeddedRuntime::getSafeArea() -> const math::Insets & const
+haylen::platform::EmbeddedRuntime::getSize() -> math::Vec2 const
+haylen::platform::EmbeddedRuntime::getState() -> State const
+haylen::platform::EmbeddedRuntime::getTexture() -> const graphics::Texture & const
+haylen::platform::EmbeddedRuntime::getWindowRequests() -> const WindowRequests & const
+haylen::platform::EmbeddedRuntime::handleEvent(const Event &) -> void
+haylen::platform::EmbeddedRuntime::isDestroyed() -> bool const
+haylen::platform::EmbeddedRuntime::isFocused() -> bool const
+haylen::platform::EmbeddedRuntime::isPlaying() -> bool const
+haylen::platform::EmbeddedRuntime::isRecording() -> bool const
+haylen::platform::EmbeddedRuntime::kMaxBudgetMemory field const std::uint64_t
+haylen::platform::EmbeddedRuntime::kMaxBudgetMemory field const std::uint64_t default std :: uint64_t { 4096 } * 1024 * 1024
+haylen::platform::EmbeddedRuntime::kMaxBudgetTime field const std::chrono::milliseconds
+haylen::platform::EmbeddedRuntime::kMaxSide field const int
+haylen::platform::EmbeddedRuntime::kMaxSide field const int default 8192
+haylen::platform::EmbeddedRuntime::kMinBudgetMemory field const std::uint64_t
+haylen::platform::EmbeddedRuntime::kMinBudgetMemory field const std::uint64_t default std :: uint64_t { 16 } * 1024 * 1024
+haylen::platform::EmbeddedRuntime::kMinBudgetTime field const std::chrono::milliseconds
+haylen::platform::EmbeddedRuntime::logged field core::Signal<const LogLine &>
+haylen::platform::EmbeddedRuntime::messageReceived field core::Signal<std::string_view, const core::Json &>
+haylen::platform::EmbeddedRuntime::operator=(const EmbeddedRuntime &) -> EmbeddedRuntime &
+haylen::platform::EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording>, std::function<void (bool)>, const core::Lifetime &) -> void
+haylen::platform::EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording>, std::function<void (bool)>, const core::Lifetime &) -> void default 2 { }
+haylen::platform::EmbeddedRuntime::play(std::shared_ptr<const EmbeddedRecording>, std::function<void (bool)>, const core::Lifetime &) -> void default 3 { }
+haylen::platform::EmbeddedRuntime::quit field core::Signal<std::uint8_t>
+haylen::platform::EmbeddedRuntime::resize(math::Vec2, float, const math::Insets &) -> void
+haylen::platform::EmbeddedRuntime::restart() -> void
+haylen::platform::EmbeddedRuntime::runCommand(std::string, std::function<void (const debug::Console::Result &)>, const core::Lifetime &) -> void
+haylen::platform::EmbeddedRuntime::runCommand(std::string, std::function<void (const debug::Console::Result &)>, const core::Lifetime &) -> void default 3 { }
+haylen::platform::EmbeddedRuntime::send(std::string_view, const core::Json &) -> void
+haylen::platform::EmbeddedRuntime::setBackground(bool) -> void
+haylen::platform::EmbeddedRuntime::setFocused(bool) -> void
+haylen::platform::EmbeddedRuntime::setPaused(bool) -> void
+haylen::platform::EmbeddedRuntime::setPlacement(const math::Rect2D &) -> void
+haylen::platform::EmbeddedRuntime::start() -> void
+haylen::platform::EmbeddedRuntime::startRecording() -> void
+haylen::platform::EmbeddedRuntime::stateChanged field core::Signal<State>
+haylen::platform::EmbeddedRuntime::stop() -> void
+haylen::platform::EmbeddedRuntime::stopPlaying() -> void
+haylen::platform::EmbeddedRuntime::stopRecording() -> std::shared_ptr<EmbeddedRecording>
+haylen::platform::EmbeddedRuntime::windowChanged field core::Signal<const WindowRequests &>
+haylen::platform::EmbeddedRuntimesPlugin class
+haylen::platform::EmbeddedRuntimesPlugin class extends core::Plugin
+haylen::platform::EmbeddedRuntimesPlugin::EmbeddedRuntimesPlugin() -> void
+haylen::platform::EmbeddedRuntimesPlugin::EmbeddedRuntimesPlugin(const EmbeddedRuntimesPlugin &) -> void
+haylen::platform::EmbeddedRuntimesPlugin::create(EmbeddedRuntime::Options) -> std::shared_ptr<EmbeddedRuntime>
+haylen::platform::EmbeddedRuntimesPlugin::define(core::PluginDefinition &) -> void
+haylen::platform::EmbeddedRuntimesPlugin::find(std::uint64_t) -> std::shared_ptr<EmbeddedRuntime> const
+haylen::platform::EmbeddedRuntimesPlugin::getRuntimes() -> std::vector<std::shared_ptr<EmbeddedRuntime>> const
+haylen::platform::EmbeddedRuntimesPlugin::kService field const std::string_view
+haylen::platform::EmbeddedRuntimesPlugin::kService field const std::string_view default "haylen.platform.EmbeddedRuntimes"
+haylen::platform::EmbeddedRuntimesPlugin::operator=(const EmbeddedRuntimesPlugin &) -> EmbeddedRuntimesPlugin &
+haylen::platform::EmbeddedRuntimesPlugin::start(core::Engine &) -> void
+haylen::platform::EmbeddedRuntimesPlugin::stop(core::Engine &) -> void
+haylen::platform::Event class
+haylen::platform::Event::MemoryLevel enum
+haylen::platform::Event::MemoryLevel::Critical value
+haylen::platform::Event::MemoryLevel::Warning value
+haylen::platform::Event::ScrollPhase enum
+haylen::platform::Event::ScrollPhase::Began value
+haylen::platform::Event::ScrollPhase::Changed value
+haylen::platform::Event::ScrollPhase::Ended value
+haylen::platform::Event::ScrollPhase::Momentum value
+haylen::platform::Event::ScrollPhase::None value
+haylen::platform::Event::Type enum
+haylen::platform::Event::Type::AudioServicesReset value
+haylen::platform::Event::Type::Character value
+haylen::platform::Event::Type::DisplaysChanged value
+haylen::platform::Event::Type::FocusGained value
+haylen::platform::Event::Type::FocusLost value
+haylen::platform::Event::Type::InterruptionBegan value
+haylen::platform::Event::Type::InterruptionEnded value
+haylen::platform::Event::Type::KeyDown value
+haylen::platform::Event::Type::KeyUp value
+haylen::platform::Event::Type::KeyboardChanged value
+haylen::platform::Event::Type::LowMemory value
+haylen::platform::Event::Type::MouseDown value
+haylen::platform::Event::Type::MouseEnter value
+haylen::platform::Event::Type::MouseLeave value
+haylen::platform::Event::Type::MouseMove value
+haylen::platform::Event::Type::MouseScroll value
+haylen::platform::Event::Type::MouseUp value
+haylen::platform::Event::Type::NetworkChanged value
+haylen::platform::Event::Type::OutputChanged value
+haylen::platform::Event::Type::QuitRequested value
+haylen::platform::Event::Type::Resized value
+haylen::platform::Event::Type::Resumed value
+haylen::platform::Event::Type::Rotary value
+haylen::platform::Event::Type::Suspended value
+haylen::platform::Event::Type::TextAction value
+haylen::platform::Event::Type::TextAutofilled value
+haylen::platform::Event::Type::TextCommand value
+haylen::platform::Event::Type::TextEdited value
+haylen::platform::Event::Type::TouchBegan value
+haylen::platform::Event::Type::TouchCancelled value
+haylen::platform::Event::Type::TouchEnded value
+haylen::platform::Event::Type::TouchMoved value
+haylen::platform::Event::Type::WindowAttached value
+haylen::platform::Event::Type::WindowDetached value
+haylen::platform::Event::Type::WindowMoved value
+haylen::platform::Event::character field char32_t
+haylen::platform::Event::character field char32_t default 0
+haylen::platform::Event::delta field math::Vec2
+haylen::platform::Event::delta field math::Vec2 default { }
+haylen::platform::Event::display field std::string
+haylen::platform::Event::display field std::string default { }
+haylen::platform::Event::fromBackButton field bool
+haylen::platform::Event::fromBackButton field bool default false
+haylen::platform::Event::fromPen field bool
+haylen::platform::Event::fromPen field bool default false
+haylen::platform::Event::fromTouch field bool
+haylen::platform::Event::fromTouch field bool default false
+haylen::platform::Event::isInput() -> bool const
+haylen::platform::Event::isPointer() -> bool const
+haylen::platform::Event::isPointerOfProvidedDisplay() -> bool const
+haylen::platform::Event::kMaxTouchPoints field const std::size_t
+haylen::platform::Event::kMaxTouchPoints field const std::size_t default 10
+haylen::platform::Event::key field input::Key
+haylen::platform::Event::key field input::Key default input :: Key :: Unknown
+haylen::platform::Event::keyboardFrame field math::Rect2D
+haylen::platform::Event::keyboardFrame field math::Rect2D default { }
+haylen::platform::Event::memoryLevel field MemoryLevel
+haylen::platform::Event::memoryLevel field MemoryLevel default MemoryLevel :: Warning
+haylen::platform::Event::modifiers field input::KeyModifiers
+haylen::platform::Event::modifiers field input::KeyModifiers default { }
+haylen::platform::Event::mouseButton field input::MouseButton
+haylen::platform::Event::mouseButton field input::MouseButton default input :: MouseButton :: Left
+haylen::platform::Event::online field bool
+haylen::platform::Event::online field bool default false
+haylen::platform::Event::output field std::uint32_t
+haylen::platform::Event::output field std::uint32_t default 0
+haylen::platform::Event::pen field Pen
+haylen::platform::Event::pen field Pen default { }
+haylen::platform::Event::position field math::Vec2
+haylen::platform::Event::position field math::Vec2 default { }
+haylen::platform::Event::posted field bool
+haylen::platform::Event::posted field bool default false
+haylen::platform::Event::preciseScroll field bool
+haylen::platform::Event::preciseScroll field bool default false
+haylen::platform::Event::rawDelta field math::Vec2
+haylen::platform::Event::rawDelta field math::Vec2 default { }
+haylen::platform::Event::repeat field bool
+haylen::platform::Event::repeat field bool default false
+haylen::platform::Event::rotation field float
+haylen::platform::Event::rotation field float default 0.0F
+haylen::platform::Event::scroll field math::Vec2
+haylen::platform::Event::scroll field math::Vec2 default { }
+haylen::platform::Event::scrollPhase field ScrollPhase
+haylen::platform::Event::scrollPhase field ScrollPhase default ScrollPhase :: None
+haylen::platform::Event::textAction field TextInput::Action
+haylen::platform::Event::textAction field TextInput::Action default TextInput :: Action :: Submit
+haylen::platform::Event::textCommand field TextInput::EditCommand
+haylen::platform::Event::textCommand field TextInput::EditCommand default TextInput :: EditCommand :: Cut
+haylen::platform::Event::textEdit field TextInput::Edit
+haylen::platform::Event::textEdit field TextInput::Edit default { }
+haylen::platform::Event::time field std::uint64_t
+haylen::platform::Event::time field std::uint64_t default 0
+haylen::platform::Event::touchCount field std::size_t
+haylen::platform::Event::touchCount field std::size_t default 0
+haylen::platform::Event::touches field std::array<TouchPoint, kMaxTouchPoints>
+haylen::platform::Event::touches field std::array<TouchPoint, kMaxTouchPoints> default { }
+haylen::platform::Event::type field Type
+haylen::platform::Event::type field Type default Type :: KeyDown
+haylen::platform::Event::typedOnScreen field bool
+haylen::platform::Event::typedOnScreen field bool default false
+haylen::platform::Fold class
+haylen::platform::Fold::Axis enum
+haylen::platform::Fold::Axis::Horizontal value
+haylen::platform::Fold::Axis::Vertical value
+haylen::platform::Fold::Posture enum
+haylen::platform::Fold::Posture::Book value
+haylen::platform::Fold::Posture::Flat value
+haylen::platform::Fold::Posture::Tabletop value
+haylen::platform::Fold::State enum
+haylen::platform::Fold::State::Flat value
+haylen::platform::Fold::State::HalfOpened value
+haylen::platform::Fold::axis field Axis
+haylen::platform::Fold::axis field Axis default Axis :: Vertical
+haylen::platform::Fold::bounds field math::Rect2D
+haylen::platform::Fold::bounds field math::Rect2D default { }
+haylen::platform::Fold::getPosture() -> Posture const
+haylen::platform::Fold::getSegments(math::Vec2) -> std::vector<math::Rect2D> const
+haylen::platform::Fold::occluding field bool
+haylen::platform::Fold::occluding field bool default false
+haylen::platform::Fold::operator==(const Fold &) -> bool const
+haylen::platform::Fold::separating field bool
+haylen::platform::Fold::separating field bool default false
+haylen::platform::Fold::state field State
+haylen::platform::Fold::state field State default State :: Flat
+haylen::platform::FoldSimulation class
+haylen::platform::FoldSimulation::Preset class
+haylen::platform::FoldSimulation::Preset::axis field Fold::Axis
+haylen::platform::FoldSimulation::Preset::hinge field float
+haylen::platform::FoldSimulation::Preset::name field std::string_view
+haylen::platform::FoldSimulation::Preset::state field Fold::State
+haylen::platform::FoldSimulation::fromJson(const core::Json &) -> FoldSimulation static
+haylen::platform::FoldSimulation::getFold(math::Vec2, float) -> Fold const
+haylen::platform::FoldSimulation::kPresets field const std::array<Preset, 4>
+haylen::platform::FoldSimulation::operator==(const FoldSimulation &) -> bool const
+haylen::platform::FoldSimulation::toJson() -> core::Json const
+haylen::platform::FullscreenTarget class
+haylen::platform::FullscreenTarget::display field Display
+haylen::platform::FullscreenTarget::mode field std::optional<Display::Mode>
+haylen::platform::FullscreenTarget::mode field std::optional<Display::Mode> default { }
+haylen::platform::FullscreenTarget::resolve(std::span<const Display>, std::string_view, const Window::Fullscreen &) -> FullscreenTarget static
+haylen::platform::HotReloadPlugin class
+haylen::platform::HotReloadPlugin class extends core::Plugin
+haylen::platform::HotReloadPlugin::Change enum
+haylen::platform::HotReloadPlugin::Change::Ignored value
+haylen::platform::HotReloadPlugin::Change::InPlace value
+haylen::platform::HotReloadPlugin::Change::NextLoad value
+haylen::platform::HotReloadPlugin::Change::Rejected value
+haylen::platform::HotReloadPlugin::Change::Restart value
+haylen::platform::HotReloadPlugin::File class
+haylen::platform::HotReloadPlugin::File::change field Change
+haylen::platform::HotReloadPlugin::File::change field Change default Change :: InPlace
+haylen::platform::HotReloadPlugin::File::path field std::string
+haylen::platform::HotReloadPlugin::File::reason field std::string
+haylen::platform::HotReloadPlugin::Handler class
+haylen::platform::HotReloadPlugin::Handler::Result class
+haylen::platform::HotReloadPlugin::Handler::Result::change field Change
+haylen::platform::HotReloadPlugin::Handler::Result::change field Change default Change :: InPlace
+haylen::platform::HotReloadPlugin::Handler::Result::reason field std::string
+haylen::platform::HotReloadPlugin::Handler::Result::reason field std::string default { }
+haylen::platform::HotReloadPlugin::Handler::reload(core::Engine &, const std::string &) -> Result
+haylen::platform::HotReloadPlugin::Handler::reload(core::Engine &, const std::string &) -> Result required
+haylen::platform::HotReloadPlugin::HotReloadPlugin(DevelopmentSession *) -> void
+haylen::platform::HotReloadPlugin::Outcome enum
+haylen::platform::HotReloadPlugin::Outcome::Applied value
+haylen::platform::HotReloadPlugin::Outcome::Partial value
+haylen::platform::HotReloadPlugin::Outcome::Rejected value
+haylen::platform::HotReloadPlugin::Outcome::Restart value
+haylen::platform::HotReloadPlugin::Outcome::Unchanged value
+haylen::platform::HotReloadPlugin::Rejection class
+haylen::platform::HotReloadPlugin::Rejection::error field core::AppError
+haylen::platform::HotReloadPlugin::Rejection::path field std::string
+haylen::platform::HotReloadPlugin::Report class
+haylen::platform::HotReloadPlugin::Report::assets field std::vector<std::string>
+haylen::platform::HotReloadPlugin::Report::assets field std::vector<std::string> default { }
+haylen::platform::HotReloadPlugin::Report::files field std::vector<File>
+haylen::platform::HotReloadPlugin::Report::files field std::vector<File> default { }
+haylen::platform::HotReloadPlugin::Report::milliseconds field double
+haylen::platform::HotReloadPlugin::Report::milliseconds field double default 0.0
+haylen::platform::HotReloadPlugin::Report::modules field std::vector<std::string>
+haylen::platform::HotReloadPlugin::Report::modules field std::vector<std::string> default { }
+haylen::platform::HotReloadPlugin::Report::outcome field Outcome
+haylen::platform::HotReloadPlugin::Report::outcome field Outcome default Outcome :: Unchanged
+haylen::platform::HotReloadPlugin::Report::reason field std::string
+haylen::platform::HotReloadPlugin::Report::reason field std::string default { }
+haylen::platform::HotReloadPlugin::Report::rejected field std::vector<Rejection>
+haylen::platform::HotReloadPlugin::Report::rejected field std::vector<Rejection> default { }
+haylen::platform::HotReloadPlugin::Report::restarted field bool
+haylen::platform::HotReloadPlugin::Report::restarted field bool default false
+haylen::platform::HotReloadPlugin::Report::restored field std::vector<std::string>
+haylen::platform::HotReloadPlugin::Report::restored field std::vector<std::string> default { }
+haylen::platform::HotReloadPlugin::Report::resumed field bool
+haylen::platform::HotReloadPlugin::Report::resumed field bool default false
+haylen::platform::HotReloadPlugin::Report::revision field std::int64_t
+haylen::platform::HotReloadPlugin::Report::revision field std::int64_t default 0
+haylen::platform::HotReloadPlugin::Report::toJson() -> core::Json const
+haylen::platform::HotReloadPlugin::Scripts class
+haylen::platform::HotReloadPlugin::Scripts::findRestartReason(core::Engine &, const std::string &) -> std::string const
+haylen::platform::HotReloadPlugin::Scripts::findRestartReason(core::Engine &, const std::string &) -> std::string const required
+haylen::platform::HotReloadPlugin::Scripts::isLoaded(std::string_view) -> bool const
+haylen::platform::HotReloadPlugin::Scripts::isLoaded(std::string_view) -> bool const required
+haylen::platform::HotReloadPlugin::Scripts::reload(core::Engine &, const std::vector<std::string> &, Report &, std::string &) -> bool
+haylen::platform::HotReloadPlugin::Scripts::reload(core::Engine &, const std::vector<std::string> &, Report &, std::string &) -> bool required
+haylen::platform::HotReloadPlugin::Scripts::remove(core::Engine &, const std::string &) -> void
+haylen::platform::HotReloadPlugin::Scripts::remove(core::Engine &, const std::string &) -> void required
+haylen::platform::HotReloadPlugin::addHandler(io::PackageWatcher::Rule, std::shared_ptr<Handler>, core::Lifetime) -> core::Connection
+haylen::platform::HotReloadPlugin::addHandler(io::PackageWatcher::Rule, std::shared_ptr<Handler>, core::Lifetime) -> core::Connection default 3 { }
+haylen::platform::HotReloadPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::platform::HotReloadPlugin::define(core::PluginDefinition &) -> void
+haylen::platform::HotReloadPlugin::isActive() -> bool const
+haylen::platform::HotReloadPlugin::kRestartModules field const std::size_t
+haylen::platform::HotReloadPlugin::kRestartModules field const std::size_t default 32
+haylen::platform::HotReloadPlugin::kScanInterval field const std::chrono::milliseconds
+haylen::platform::HotReloadPlugin::kService field const std::string_view
+haylen::platform::HotReloadPlugin::kService field const std::string_view default "haylen.development.HotReload"
+haylen::platform::HotReloadPlugin::reloaded field core::Signal<const Report &>
+haylen::platform::HotReloadPlugin::setScripts(Scripts *) -> void
+haylen::platform::HotReloadPlugin::start(core::Engine &) -> void
+haylen::platform::HotReloadPlugin::stop(core::Engine &) -> void
+haylen::platform::InputClock class
+haylen::platform::InputClock::ago(std::int64_t) -> std::uint64_t static
+haylen::platform::InputClock::now() -> std::uint64_t static
+haylen::platform::InputClock::toSeconds(std::uint64_t) -> double static
+haylen::platform::License class
+haylen::platform::License::license field std::string
+haylen::platform::License::name field std::string
+haylen::platform::License::text field std::string
+haylen::platform::Orientation enum
+haylen::platform::Orientation::Any value
+haylen::platform::Orientation::Landscape value
+haylen::platform::Orientation::Portrait value
+haylen::platform::Output class
+haylen::platform::Output::Ending enum
+haylen::platform::Output::Ending::App value
+haylen::platform::Output::Ending::Disconnected value
+haylen::platform::Output::Ending::Person value
+haylen::platform::Output::Ending::Unsupported value
+haylen::platform::Output::Options class
+haylen::platform::Output::Options::clearColor field math::Color
+haylen::platform::Output::Options::clearColor field math::Color default math :: Color :: black ( )
+haylen::platform::Output::Options::fullscreen field bool
+haylen::platform::Output::Options::fullscreen field bool default true
+haylen::platform::Output::Options::owner field core::Lifetime
+haylen::platform::Output::Options::owner field core::Lifetime default { }
+haylen::platform::Output::Options::size field math::Vec2
+haylen::platform::Output::Options::size field math::Vec2 default { 1280.0F , 720.0F }
+haylen::platform::Output::Options::title field std::string
+haylen::platform::Output::Options::title field std::string default { }
+haylen::platform::Output::Output(std::uint32_t, std::string, math::Color) -> void
+haylen::platform::Output::State enum
+haylen::platform::Output::State::Closed value
+haylen::platform::Output::State::Hidden value
+haylen::platform::Output::State::Opening value
+haylen::platform::Output::State::Shown value
+haylen::platform::Output::getAppearance() -> std::optional<Theme> const
+haylen::platform::Output::getClearColor() -> math::Color const
+haylen::platform::Output::getDisplayId() -> const std::string & const
+haylen::platform::Output::getEnding() -> Ending const
+haylen::platform::Output::getId() -> std::uint32_t const
+haylen::platform::Output::getPixelDensity() -> float const
+haylen::platform::Output::getState() -> State const
+haylen::platform::Output::getSurface() -> int const
+haylen::platform::Output::getSurfaceSize() -> math::Vec2 const
+haylen::platform::Output::getTarget() -> const graphics::RenderTarget & const
+haylen::platform::Output::getWorkArea() -> const math::Rect2D & const
+haylen::platform::Output::setClearColor(math::Color) -> void
+haylen::platform::Outputs class
+haylen::platform::Outputs::OutputClosed class
+haylen::platform::Outputs::OutputClosed::describe(core::TypeBuilder<OutputClosed> &) -> void static
+haylen::platform::Outputs::OutputClosed::display field std::string_view
+haylen::platform::Outputs::OutputClosed::ending field Output::Ending
+haylen::platform::Outputs::OutputClosed::ending field Output::Ending default Output :: Ending :: App
+haylen::platform::Outputs::OutputClosed::getNumber() -> std::uint32_t const
+haylen::platform::Outputs::OutputClosed::output field std::shared_ptr<Output>
+haylen::platform::Outputs::OutputClosed::reason field std::optional<std::string_view>
+haylen::platform::Outputs::OutputHidden class
+haylen::platform::Outputs::OutputHidden::describe(core::TypeBuilder<OutputHidden> &) -> void static
+haylen::platform::Outputs::OutputHidden::getNumber() -> std::uint32_t const
+haylen::platform::Outputs::OutputHidden::output field std::shared_ptr<Output>
+haylen::platform::Outputs::OutputInput class
+haylen::platform::Outputs::OutputInput::describe(core::TypeBuilder<OutputInput> &) -> void static
+haylen::platform::Outputs::OutputInput::getNumber() -> std::uint32_t const
+haylen::platform::Outputs::OutputInput::input field const Event *
+haylen::platform::Outputs::OutputInput::input field const Event * default nullptr
+haylen::platform::Outputs::OutputInput::output field std::shared_ptr<Output>
+haylen::platform::Outputs::OutputResized class
+haylen::platform::Outputs::OutputResized::describe(core::TypeBuilder<OutputResized> &) -> void static
+haylen::platform::Outputs::OutputResized::display field std::string_view
+haylen::platform::Outputs::OutputResized::getNumber() -> std::uint32_t const
+haylen::platform::Outputs::OutputResized::height field int
+haylen::platform::Outputs::OutputResized::height field int default 0
+haylen::platform::Outputs::OutputResized::output field std::shared_ptr<Output>
+haylen::platform::Outputs::OutputResized::pixelDensity field float
+haylen::platform::Outputs::OutputResized::pixelDensity field float default 1.0F
+haylen::platform::Outputs::OutputResized::width field int
+haylen::platform::Outputs::OutputResized::width field int default 0
+haylen::platform::Outputs::OutputShown class
+haylen::platform::Outputs::OutputShown::describe(core::TypeBuilder<OutputShown> &) -> void static
+haylen::platform::Outputs::OutputShown::display field std::string_view
+haylen::platform::Outputs::OutputShown::getNumber() -> std::uint32_t const
+haylen::platform::Outputs::OutputShown::height field int
+haylen::platform::Outputs::OutputShown::height field int default 0
+haylen::platform::Outputs::OutputShown::output field std::shared_ptr<Output>
+haylen::platform::Outputs::OutputShown::pixelDensity field float
+haylen::platform::Outputs::OutputShown::pixelDensity field float default 1.0F
+haylen::platform::Outputs::OutputShown::width field int
+haylen::platform::Outputs::OutputShown::width field int default 0
+haylen::platform::Outputs::Outputs(OutputsClient, Displays &, ProvidedDisplays &, graphics::Device &, core::EventBus &) -> void
+haylen::platform::Outputs::Outputs(const Outputs &) -> void
+haylen::platform::Outputs::addEvents(core::TypeRegistry &) -> void static
+haylen::platform::Outputs::close(Output &) -> void
+haylen::platform::Outputs::endRefused() -> bool
+haylen::platform::Outputs::followDisplays() -> void
+haylen::platform::Outputs::getAll() -> std::span<const std::shared_ptr<Output>> const
+haylen::platform::Outputs::open(std::string_view, const Output::Options &) -> std::shared_ptr<Output>
+haylen::platform::Outputs::operator=(const Outputs &) -> Outputs &
+haylen::platform::Outputs::receiveInput(const Event &) -> void
+haylen::platform::Outputs::refresh(std::uint32_t) -> void
+haylen::platform::Pen class
+haylen::platform::Pen::pressure field float
+haylen::platform::Pen::pressure field float default 0.0F
+haylen::platform::Pen::rotation field float
+haylen::platform::Pen::rotation field float default 0.0F
+haylen::platform::Pen::tilt field math::Vec2
+haylen::platform::Pen::tilt field math::Vec2 default { }
+haylen::platform::PixelDensityCap class
+haylen::platform::PixelDensityCap::apply(int, int, float, float) -> gpu::Surface::Size static
+haylen::platform::PixelDensityCap::getShare(const gpu::Surface::Size &) -> float static
+haylen::platform::PlatformPlugin class
+haylen::platform::PlatformPlugin class extends core::Plugin
+haylen::platform::PlatformPlugin::PlatformPlugin(AccessibilityRelay &, BridgeRelay &, NativeLibraries &, PluginStreams &) -> void
+haylen::platform::PlatformPlugin::PlatformPlugin(const PlatformPlugin &) -> void
+haylen::platform::PlatformPlugin::define(core::PluginDefinition &) -> void
+haylen::platform::PlatformPlugin::getNativeLibraries() -> NativeLibraries &
+haylen::platform::PlatformPlugin::getStreams() -> PluginStreams &
+haylen::platform::PlatformPlugin::kService field const std::string_view
+haylen::platform::PlatformPlugin::kService field const std::string_view default "haylen.platform.Platform"
+haylen::platform::PlatformPlugin::operator=(const PlatformPlugin &) -> PlatformPlugin &
+haylen::platform::PlatformPlugin::start(core::Engine &) -> void
+haylen::platform::PlatformPlugin::stop(core::Engine &) -> void
+haylen::platform::PlatformPlugin::watch(core::Engine &, const std::shared_ptr<platform::VideoStream> &) -> void
+haylen::platform::PluginStreams class
+haylen::platform::PluginStreams::findAudio(std::string_view, std::string_view) -> std::shared_ptr<AudioStream>
+haylen::platform::PluginStreams::findVideo(std::string_view, std::string_view) -> std::shared_ptr<VideoStream>
+haylen::platform::PluginStreams::holdsAudio(const AudioStream &) -> bool
+haylen::platform::PluginStreams::openAudio(std::string_view, std::string_view, std::uint32_t, std::uint32_t, AudioStream::Format, std::size_t) -> std::shared_ptr<AudioStream>
+haylen::platform::PluginStreams::openVideo(std::string_view, std::string_view, VideoStream::Format, int, int) -> std::shared_ptr<VideoStream>
+haylen::platform::ReturnHoldGestures class
+haylen::platform::ReturnHoldGestures::back field bool
+haylen::platform::ReturnHoldGestures::back field bool default false
+haylen::platform::ReturnHoldGestures::escape field bool
+haylen::platform::ReturnHoldGestures::escape field bool default true
+haylen::platform::ReturnHoldGestures::fingers field bool
+haylen::platform::ReturnHoldGestures::fingers field bool default true
+haylen::platform::ReturnHoldGestures::gamepad field bool
+haylen::platform::ReturnHoldGestures::gamepad field bool default true
+haylen::platform::ReturnHoldGestures::playPause field bool
+haylen::platform::ReturnHoldGestures::playPause field bool default true
+haylen::platform::ReturnOverlayStyle class
+haylen::platform::ReturnOverlayStyle::border field math::Color
+haylen::platform::ReturnOverlayStyle::border field math::Color default math :: Color :: fromHex ( 0xFF33394AU )
+haylen::platform::ReturnOverlayStyle::panel field math::Color
+haylen::platform::ReturnOverlayStyle::panel field math::Color default math :: Color :: fromHex ( 0xFF161925U )
+haylen::platform::ReturnOverlayStyle::progress field math::Color
+haylen::platform::ReturnOverlayStyle::progress field math::Color default math :: Color :: fromHex ( 0xFFF5C26BU )
+haylen::platform::ReturnOverlayStyle::text field math::Color
+haylen::platform::ReturnOverlayStyle::text field math::Color default math :: Color :: fromHex ( 0xFFECEEF4U )
+haylen::platform::ReturnOverlayStyle::track field math::Color
+haylen::platform::ReturnOverlayStyle::track field math::Color default math :: Color :: fromHex ( 0xFF363A48U )
+haylen::platform::SafeAreaSimulation class
+haylen::platform::SafeAreaSimulation::Device class
+haylen::platform::SafeAreaSimulation::Device::cutout field math::Rect2D
+haylen::platform::SafeAreaSimulation::Device::landscape field math::Insets
+haylen::platform::SafeAreaSimulation::Device::name field std::string_view
+haylen::platform::SafeAreaSimulation::Device::portrait field math::Insets
+haylen::platform::SafeAreaSimulation::Device::round field bool
+haylen::platform::SafeAreaSimulation::Device::screen field math::Vec2
+haylen::platform::SafeAreaSimulation::fromJson(const core::Json &) -> SafeAreaSimulation static
+haylen::platform::SafeAreaSimulation::getCutouts(math::Vec2, std::vector<math::Rect2D> &) -> void const
+haylen::platform::SafeAreaSimulation::getInsets(math::Vec2, float) -> math::Insets const
+haylen::platform::SafeAreaSimulation::isRound() -> bool const
+haylen::platform::SafeAreaSimulation::kDevices field const std::array<Device, 6>
+haylen::platform::SafeAreaSimulation::kDevices field const std::array<Device, 6> default 0.0F , . top = 47.0F , . right = 0.0F , . bottom = 34.0F } , { . left = 47.0F , . top = 0.0F , . right = 47.0F , . bottom = 21.0F } , { 90.5F , 0.0F , 209.0F , 30.0F } , false } , { "iphoneDynamicIsland" , { 393.0F , 852.0F } , { . left = 0.0F , . top = 59.0F , . right = 0.0F , . bottom = 34.0F } , { . left = 59.0F , . top = 0.0F , . right = 59.0F , . bottom = 21.0F } , { 133.5F , 11.0F , 126.0F , 37.0F } , false } , { "ipad" , { 820.0F , 1180.0F } , { . left = 0.0F , . top = 24.0F , . right = 0.0F , . bottom = 20.0F } , { . left = 0.0F , . top = 24.0F , . right = 0.0F , . bottom = 20.0F } , { } , false } , { "androidGestureBar" , { 412.0F , 915.0F } , { . left = 0.0F , . top = 32.0F , . right = 0.0F , . bottom = 24.0F } , { . left = 32.0F , . top = 0.0F , . right = 0.0F , . bottom = 24.0F } , { 194.0F , 8.0F , 24.0F , 24.0F } , false } , { "television" , { 1080.0F , 1920.0F } , { . left = 60.0F , . top = 80.0F , . right = 60.0F , . bottom = 80.0F } , { . left = 80.0F , . top = 60.0F , . right = 80.0F , . bottom = 60.0F } , { } , false } , { "watchRound" , { 192.0F , 192.0F } , { } , { } , { } , true } , } }
+haylen::platform::SafeAreaSimulation::operator==(const SafeAreaSimulation &) -> bool const
+haylen::platform::SafeAreaSimulation::toJson() -> core::Json const
+haylen::platform::ScreenRequest class
+haylen::platform::ScreenRequest::id field std::uint64_t
+haylen::platform::ScreenRequest::id field std::uint64_t default 0
+haylen::platform::ScreenRequest::opaque field bool
+haylen::platform::ScreenRequest::opaque field bool default true
+haylen::platform::ScreenRequest::params field Bridge::Payload
+haylen::platform::ScreenRequest::plugin field std::string
+haylen::platform::ScreenRequest::screen field std::string
+haylen::platform::ScreenRequest::state field core::Json
+haylen::platform::Screens class
+haylen::platform::Screens::Callback alias std::function<void (Bridge::Result)>
+haylen::platform::Screens::Options class
+haylen::platform::Screens::Options::opaque field bool
+haylen::platform::Screens::Options::opaque field bool default true
+haylen::platform::Screens::Options::state field core::Json
+haylen::platform::Screens::Options::state field core::Json default { }
+haylen::platform::Screens::Options::timeout field std::optional<std::chrono::steady_clock::duration>
+haylen::platform::Screens::Options::timeout field std::optional<std::chrono::steady_clock::duration> default { }
+haylen::platform::Screens::Screens(ScreensClient, const core::Engine &, ScreenRelay &, Bridge &, std::function<core::Engine::AppState ()>) -> void
+haylen::platform::Screens::Screens(const Screens &) -> void
+haylen::platform::Screens::cancel(std::uint64_t) -> bool
+haylen::platform::Screens::getPendingCount() -> std::size_t const
+haylen::platform::Screens::isShowing() -> bool const
+haylen::platform::Screens::open(std::string, std::string, Bridge::Payload, Options, Callback, core::Lifetime) -> std::uint64_t
+haylen::platform::Screens::open(std::string, std::string, Bridge::Payload, Options, Callback, core::Lifetime) -> std::uint64_t default 6 { }
+haylen::platform::Screens::operator=(const Screens &) -> Screens &
+haylen::platform::Screens::present() -> void
+haylen::platform::Screens::pump() -> bool
+haylen::platform::System class
+haylen::platform::System::BatteryChanged class
+haylen::platform::System::BatteryChanged::battery field Battery
+haylen::platform::System::BatteryChanged::describe(core::TypeBuilder<BatteryChanged> &) -> void static
+haylen::platform::System::PowerSavingChanged class
+haylen::platform::System::PowerSavingChanged::describe(core::TypeBuilder<PowerSavingChanged> &) -> void static
+haylen::platform::System::PowerSavingChanged::enabled field std::optional<bool>
+haylen::platform::System::System(const System &) -> void
+haylen::platform::System::System(core::Kernel &, core::JobSystem &, core::EventBus &, std::string) -> void
+haylen::platform::System::SystemLanguagesChanged class
+haylen::platform::System::SystemLanguagesChanged::describe(core::TypeBuilder<SystemLanguagesChanged> &) -> void static
+haylen::platform::System::SystemLanguagesChanged::languages field std::span<const std::string>
+haylen::platform::System::SystemThemeChanged class
+haylen::platform::System::SystemThemeChanged::describe(core::TypeBuilder<SystemThemeChanged> &) -> void static
+haylen::platform::System::SystemThemeChanged::theme field Theme
+haylen::platform::System::SystemThemeChanged::theme field Theme default Theme :: Light
+haylen::platform::System::ThermalStateChanged class
+haylen::platform::System::ThermalStateChanged::describe(core::TypeBuilder<ThermalStateChanged> &) -> void static
+haylen::platform::System::ThermalStateChanged::state field ThermalState
+haylen::platform::System::ThermalStateChanged::state field ThermalState default ThermalState :: Unknown
+haylen::platform::System::TimeZoneChanged class
+haylen::platform::System::TimeZoneChanged::describe(core::TypeBuilder<TimeZoneChanged> &) -> void static
+haylen::platform::System::TimeZoneChanged::timeZone field std::string_view
+haylen::platform::System::addEvents(core::TypeRegistry &) -> void static
+haylen::platform::System::awaitAnswer(std::function<void (SystemAnswer)>, core::Lifetime) -> std::function<void (SystemAnswer)>
+haylen::platform::System::awaitAnswer(std::function<void (SystemAnswer)>, core::Lifetime) -> std::function<void (SystemAnswer)> default 3 { }
+haylen::platform::System::getBattery() -> const Battery & const
+haylen::platform::System::getClipboard() -> std::string const
+haylen::platform::System::getInfo() -> const SystemInfo & const
+haylen::platform::System::getLanguages() -> const std::vector<std::string> & const
+haylen::platform::System::getPowerSaving() -> std::optional<bool> const
+haylen::platform::System::getTheme() -> Theme const
+haylen::platform::System::getThermalState() -> ThermalState const
+haylen::platform::System::getTimeZone() -> const std::string & const
+haylen::platform::System::operator=(const System &) -> System &
+haylen::platform::System::pump() -> bool
+haylen::platform::System::readClipboard(std::function<void (SystemAnswer, std::string)>, core::Lifetime) -> void
+haylen::platform::System::readClipboard(std::function<void (SystemAnswer, std::string)>, core::Lifetime) -> void default 2 { }
+haylen::platform::System::readLicenses(std::function<void (core::Result<std::vector<License>>)>, core::Lifetime) -> void
+haylen::platform::System::readLicenses(std::function<void (core::Result<std::vector<License>>)>, core::Lifetime) -> void default 2 { }
+haylen::platform::System::writeClipboard(std::string_view, std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::System::writeClipboard(std::string_view, std::function<void (SystemAnswer)>, core::Lifetime) -> void default 3 { }
+haylen::platform::SystemAnswer class
+haylen::platform::SystemAnswer::Requirement class
+haylen::platform::SystemAnswer::Requirement::file field std::string
+haylen::platform::SystemAnswer::Requirement::kind field std::string
+haylen::platform::SystemAnswer::Requirement::name field std::string
+haylen::platform::SystemAnswer::Requirement::operator==(const Requirement &) -> bool const
+haylen::platform::SystemAnswer::Requirement::snippet field std::string
+haylen::platform::SystemAnswer::State enum
+haylen::platform::SystemAnswer::State::Denied value
+haylen::platform::SystemAnswer::State::Granted value
+haylen::platform::SystemAnswer::State::Prompt value
+haylen::platform::SystemAnswer::State::Unsupported value
+haylen::platform::SystemAnswer::fromJson(const core::Json &) -> SystemAnswer static
+haylen::platform::SystemAnswer::message field std::string
+haylen::platform::SystemAnswer::message field std::string default { }
+haylen::platform::SystemAnswer::missing field std::vector<Requirement>
+haylen::platform::SystemAnswer::missing field std::vector<Requirement> default { }
+haylen::platform::SystemAnswer::missingToJson() -> core::Json const
+haylen::platform::SystemAnswer::state field State
+haylen::platform::SystemAnswer::state field State default State :: Unsupported
+haylen::platform::SystemColors class
+haylen::platform::SystemColors::Role enum
+haylen::platform::SystemColors::Role::ButtonFace value
+haylen::platform::SystemColors::Role::ButtonText value
+haylen::platform::SystemColors::Role::Canvas value
+haylen::platform::SystemColors::Role::CanvasText value
+haylen::platform::SystemColors::Role::GrayText value
+haylen::platform::SystemColors::Role::Highlight value
+haylen::platform::SystemColors::Role::HighlightText value
+haylen::platform::SystemColors::Role::LinkText value
+haylen::platform::SystemColors::get(Role) -> math::Color const
+haylen::platform::SystemColors::kRoleCount field const std::size_t
+haylen::platform::SystemColors::kRoleCount field const std::size_t default 8
+haylen::platform::SystemColors::set(Role, math::Color) -> void
+haylen::platform::SystemFont class
+haylen::platform::SystemFont::face field int
+haylen::platform::SystemFont::face field int default 0
+haylen::platform::SystemFont::file field std::filesystem::path
+haylen::platform::SystemFont::file field std::filesystem::path default { }
+haylen::platform::SystemFont::name field std::string
+haylen::platform::SystemInfo class
+haylen::platform::SystemInfo::Architecture enum
+haylen::platform::SystemInfo::Architecture::Arm value
+haylen::platform::SystemInfo::Architecture::Arm64 value
+haylen::platform::SystemInfo::Architecture::Wasm32 value
+haylen::platform::SystemInfo::Architecture::Wasm64 value
+haylen::platform::SystemInfo::Architecture::X64 value
+haylen::platform::SystemInfo::Architecture::X86 value
+haylen::platform::SystemInfo::DeviceKind enum
+haylen::platform::SystemInfo::DeviceKind::Browser value
+haylen::platform::SystemInfo::DeviceKind::Car value
+haylen::platform::SystemInfo::DeviceKind::Desktop value
+haylen::platform::SystemInfo::DeviceKind::Headset value
+haylen::platform::SystemInfo::DeviceKind::Phone value
+haylen::platform::SystemInfo::DeviceKind::Tablet value
+haylen::platform::SystemInfo::DeviceKind::Tv value
+haylen::platform::SystemInfo::DeviceKind::Watch value
+haylen::platform::SystemInfo::Os enum
+haylen::platform::SystemInfo::Os::Android value
+haylen::platform::SystemInfo::Os::Ios value
+haylen::platform::SystemInfo::Os::IpadOs value
+haylen::platform::SystemInfo::Os::Linux value
+haylen::platform::SystemInfo::Os::MacOs value
+haylen::platform::SystemInfo::Os::Port value
+haylen::platform::SystemInfo::Os::TvOs value
+haylen::platform::SystemInfo::Os::VisionOs value
+haylen::platform::SystemInfo::Os::Web value
+haylen::platform::SystemInfo::Os::Windows value
+haylen::platform::SystemInfo::architecture field Architecture
+haylen::platform::SystemInfo::architecture field Architecture default processArchitecture ( )
+haylen::platform::SystemInfo::architectureName(Architecture) -> std::string_view static
+haylen::platform::SystemInfo::bits field int
+haylen::platform::SystemInfo::bits field int default static_cast < int > ( sizeof ( void * ) * 8 )
+haylen::platform::SystemInfo::cpuCores field int
+haylen::platform::SystemInfo::cpuCores field int default 0
+haylen::platform::SystemInfo::cpuName field std::string
+haylen::platform::SystemInfo::cpuName field std::string default { }
+haylen::platform::SystemInfo::deviceKind field DeviceKind
+haylen::platform::SystemInfo::deviceKind field DeviceKind default DeviceKind :: Desktop
+haylen::platform::SystemInfo::deviceKindName(DeviceKind) -> std::string_view static
+haylen::platform::SystemInfo::deviceModel field std::string
+haylen::platform::SystemInfo::deviceModel field std::string default { }
+haylen::platform::SystemInfo::gpuName field std::string
+haylen::platform::SystemInfo::gpuName field std::string default { }
+haylen::platform::SystemInfo::manufacturer field std::string
+haylen::platform::SystemInfo::manufacturer field std::string default { }
+haylen::platform::SystemInfo::maximumFlingSpeed field float
+haylen::platform::SystemInfo::maximumFlingSpeed field float default 0.0F
+haylen::platform::SystemInfo::memoryBytes field std::uint64_t
+haylen::platform::SystemInfo::memoryBytes field std::uint64_t default 0
+haylen::platform::SystemInfo::minimumFlingSpeed field float
+haylen::platform::SystemInfo::minimumFlingSpeed field float default 0.0F
+haylen::platform::SystemInfo::os field Os
+haylen::platform::SystemInfo::os field Os default Os :: MacOs
+haylen::platform::SystemInfo::osName(Os) -> std::string_view static
+haylen::platform::SystemInfo::osVersion field std::string
+haylen::platform::SystemInfo::osVersion field std::string default { }
+haylen::platform::SystemInfo::processArchitecture() -> Architecture static
+haylen::platform::SystemInfo::scrollFriction field float
+haylen::platform::SystemInfo::scrollFriction field float default 0.0F
+haylen::platform::SystemInfo::toJson() -> core::Json const
+haylen::platform::SystemInfo::touchSlop field float
+haylen::platform::SystemInfo::touchSlop field float default 0.0F
+haylen::platform::TextCurve class
+haylen::platform::TextCurve::Family enum
+haylen::platform::TextCurve::Family::Body value
+haylen::platform::TextCurve::Family::Caption value
+haylen::platform::TextCurve::Family::Display value
+haylen::platform::TextCurve::Family::Headline value
+haylen::platform::TextCurve::Family::Label value
+haylen::platform::TextCurve::Family::Title value
+haylen::platform::TextCurve::TextCurve() -> void
+haylen::platform::TextCurve::apply(Family, float) -> float const
+haylen::platform::TextCurve::getFactor() -> float const
+haylen::platform::TextCurve::getSize(Family, std::size_t) -> float const
+haylen::platform::TextCurve::kFamilyCount field const std::size_t
+haylen::platform::TextCurve::kFamilyCount field const std::size_t default 6
+haylen::platform::TextCurve::kSampleSizes field const std::array<float, 12>
+haylen::platform::TextCurve::setSize(Family, std::size_t, float) -> void
+haylen::platform::TextCurve::uniform(float) -> TextCurve static
+haylen::platform::TextInput class
+haylen::platform::TextInput::Action enum
+haylen::platform::TextInput::Action::Cancel value
+haylen::platform::TextInput::Action::Choose value
+haylen::platform::TextInput::Action::Dismissed value
+haylen::platform::TextInput::Action::ExtendPageDown value
+haylen::platform::TextInput::Action::ExtendPageUp value
+haylen::platform::TextInput::Action::ExtendRowDown value
+haylen::platform::TextInput::Action::ExtendRowEnd value
+haylen::platform::TextInput::Action::ExtendRowLeft value
+haylen::platform::TextInput::Action::ExtendRowRight value
+haylen::platform::TextInput::Action::ExtendRowStart value
+haylen::platform::TextInput::Action::ExtendRowUp value
+haylen::platform::TextInput::Action::MovePageDown value
+haylen::platform::TextInput::Action::MovePageUp value
+haylen::platform::TextInput::Action::MoveRowDown value
+haylen::platform::TextInput::Action::MoveRowEnd value
+haylen::platform::TextInput::Action::MoveRowLeft value
+haylen::platform::TextInput::Action::MoveRowRight value
+haylen::platform::TextInput::Action::MoveRowStart value
+haylen::platform::TextInput::Action::MoveRowUp value
+haylen::platform::TextInput::Action::Next value
+haylen::platform::TextInput::Action::NextChoice value
+haylen::platform::TextInput::Action::Previous value
+haylen::platform::TextInput::Action::PreviousChoice value
+haylen::platform::TextInput::Action::Redo value
+haylen::platform::TextInput::Action::Submit value
+haylen::platform::TextInput::Action::Undo value
+haylen::platform::TextInput::Capitalization enum
+haylen::platform::TextInput::Capitalization::Characters value
+haylen::platform::TextInput::Capitalization::None value
+haylen::platform::TextInput::Capitalization::Sentences value
+haylen::platform::TextInput::Capitalization::Words value
+haylen::platform::TextInput::ContentType enum
+haylen::platform::TextInput::ContentType::City value
+haylen::platform::TextInput::ContentType::Country value
+haylen::platform::TextInput::ContentType::CreditCardExpiration value
+haylen::platform::TextInput::ContentType::CreditCardNumber value
+haylen::platform::TextInput::ContentType::CreditCardSecurityCode value
+haylen::platform::TextInput::ContentType::Email value
+haylen::platform::TextInput::ContentType::FamilyName value
+haylen::platform::TextInput::ContentType::GivenName value
+haylen::platform::TextInput::ContentType::Name value
+haylen::platform::TextInput::ContentType::NewPassword value
+haylen::platform::TextInput::ContentType::None value
+haylen::platform::TextInput::ContentType::OneTimeCode value
+haylen::platform::TextInput::ContentType::Password value
+haylen::platform::TextInput::ContentType::Phone value
+haylen::platform::TextInput::ContentType::PostalCode value
+haylen::platform::TextInput::ContentType::StreetAddress value
+haylen::platform::TextInput::ContentType::Url value
+haylen::platform::TextInput::ContentType::Username value
+haylen::platform::TextInput::Edit class
+haylen::platform::TextInput::Edit::compositionEnd field int
+haylen::platform::TextInput::Edit::compositionEnd field int default - 1
+haylen::platform::TextInput::Edit::compositionStart field int
+haylen::platform::TextInput::Edit::compositionStart field int default - 1
+haylen::platform::TextInput::Edit::field field std::uint64_t
+haylen::platform::TextInput::Edit::field field std::uint64_t default 0
+haylen::platform::TextInput::Edit::isComposing() -> bool const
+haylen::platform::TextInput::Edit::revision field std::uint64_t
+haylen::platform::TextInput::Edit::revision field std::uint64_t default 0
+haylen::platform::TextInput::Edit::selectionEnd field int
+haylen::platform::TextInput::Edit::selectionEnd field int default 0
+haylen::platform::TextInput::Edit::selectionStart field int
+haylen::platform::TextInput::Edit::selectionStart field int default 0
+haylen::platform::TextInput::Edit::text field std::string
+haylen::platform::TextInput::Edit::text field std::string default { }
+haylen::platform::TextInput::EditCommand enum
+haylen::platform::TextInput::EditCommand::Copy value
+haylen::platform::TextInput::EditCommand::Cut value
+haylen::platform::TextInput::EditCommand::Paste value
+haylen::platform::TextInput::EditCommand::SelectAll value
+haylen::platform::TextInput::Field class
+haylen::platform::TextInput::Field::bounds field math::Rect2D
+haylen::platform::TextInput::Field::bounds field math::Rect2D default { }
+haylen::platform::TextInput::Field::caret field math::Rect2D
+haylen::platform::TextInput::Field::caret field math::Rect2D default { }
+haylen::platform::TextInput::Field::form field std::uint64_t
+haylen::platform::TextInput::Field::form field std::uint64_t default 0
+haylen::platform::TextInput::Field::id field std::uint64_t
+haylen::platform::TextInput::Field::id field std::uint64_t default 0
+haylen::platform::TextInput::Field::operator==(const Field &) -> bool const
+haylen::platform::TextInput::Field::options field Options
+haylen::platform::TextInput::Field::options field Options default { }
+haylen::platform::TextInput::Field::revision field std::uint64_t
+haylen::platform::TextInput::Field::revision field std::uint64_t default 0
+haylen::platform::TextInput::Field::selectionBackward field bool
+haylen::platform::TextInput::Field::selectionBackward field bool default false
+haylen::platform::TextInput::Field::selectionEnd field int
+haylen::platform::TextInput::Field::selectionEnd field int default 0
+haylen::platform::TextInput::Field::selectionStart field int
+haylen::platform::TextInput::Field::selectionStart field int default 0
+haylen::platform::TextInput::Field::text field std::string
+haylen::platform::TextInput::Field::text field std::string default { }
+haylen::platform::TextInput::Field::windowStart field int
+haylen::platform::TextInput::Field::windowStart field int default 0
+haylen::platform::TextInput::Keyboard enum
+haylen::platform::TextInput::Keyboard::Decimal value
+haylen::platform::TextInput::Keyboard::Email value
+haylen::platform::TextInput::Keyboard::Multiline value
+haylen::platform::TextInput::Keyboard::Number value
+haylen::platform::TextInput::Keyboard::Password value
+haylen::platform::TextInput::Keyboard::Phone value
+haylen::platform::TextInput::Keyboard::Search value
+haylen::platform::TextInput::Keyboard::Text value
+haylen::platform::TextInput::Keyboard::Url value
+haylen::platform::TextInput::Options class
+haylen::platform::TextInput::Options::autocorrect field bool
+haylen::platform::TextInput::Options::autocorrect field bool default false
+haylen::platform::TextInput::Options::canRedo field bool
+haylen::platform::TextInput::Options::canRedo field bool default false
+haylen::platform::TextInput::Options::canUndo field bool
+haylen::platform::TextInput::Options::canUndo field bool default false
+haylen::platform::TextInput::Options::capitalization field Capitalization
+haylen::platform::TextInput::Options::capitalization field Capitalization default Capitalization :: Sentences
+haylen::platform::TextInput::Options::choosing field bool
+haylen::platform::TextInput::Options::choosing field bool default false
+haylen::platform::TextInput::Options::contentType field ContentType
+haylen::platform::TextInput::Options::contentType field ContentType default ContentType :: None
+haylen::platform::TextInput::Options::keyboard field Keyboard
+haylen::platform::TextInput::Options::keyboard field Keyboard default Keyboard :: Text
+haylen::platform::TextInput::Options::maxLength field int
+haylen::platform::TextInput::Options::maxLength field int default 0
+haylen::platform::TextInput::Options::operator==(const Options &) -> bool const
+haylen::platform::TextInput::Options::returnKey field ReturnKey
+haylen::platform::TextInput::Options::returnKey field ReturnKey default ReturnKey :: Default
+haylen::platform::TextInput::Options::rowMoves field bool
+haylen::platform::TextInput::Options::rowMoves field bool default false
+haylen::platform::TextInput::ReturnKey enum
+haylen::platform::TextInput::ReturnKey::Default value
+haylen::platform::TextInput::ReturnKey::Done value
+haylen::platform::TextInput::ReturnKey::Go value
+haylen::platform::TextInput::ReturnKey::Next value
+haylen::platform::TextInput::ReturnKey::Search value
+haylen::platform::TextInput::ReturnKey::Send value
+haylen::platform::TextInput::edit(const Field &) -> void
+haylen::platform::TextInput::finish() -> void
+haylen::platform::TextInput::getEditedField() -> std::uint64_t const
+haylen::platform::TextInput::getKeyboardField() -> Field static
+haylen::platform::TextInput::hideEditMenu() -> void
+haylen::platform::TextInput::isNative() -> bool const
+haylen::platform::TextInput::kKeyboardField field const std::uint64_t
+haylen::platform::TextInput::kKeyboardField field const std::uint64_t default 0
+haylen::platform::TextInput::setVisibleFields(std::span<const Field>, float) -> void
+haylen::platform::TextInput::showEditMenu(std::uint64_t, const math::Rect2D &, std::span<const EditCommand>) -> void
+haylen::platform::TextInput::submitForm(std::uint64_t) -> void
+haylen::platform::Theme enum
+haylen::platform::Theme::Dark value
+haylen::platform::Theme::Light value
+haylen::platform::ThermalState enum
+haylen::platform::ThermalState::Critical value
+haylen::platform::ThermalState::Fair value
+haylen::platform::ThermalState::Nominal value
+haylen::platform::ThermalState::Serious value
+haylen::platform::ThermalState::Unknown value
+haylen::platform::TouchPoint class
+haylen::platform::TouchPoint::changed field bool
+haylen::platform::TouchPoint::changed field bool default false
+haylen::platform::TouchPoint::fromPen field bool
+haylen::platform::TouchPoint::fromPen field bool default false
+haylen::platform::TouchPoint::id field std::uint64_t
+haylen::platform::TouchPoint::id field std::uint64_t default 0
+haylen::platform::TouchPoint::pen field Pen
+haylen::platform::TouchPoint::pen field Pen default { }
+haylen::platform::TouchPoint::position field math::Vec2
+haylen::platform::TouchPoint::position field math::Vec2 default { }
+haylen::platform::VideoStream class
+haylen::platform::VideoStream::Format enum
+haylen::platform::VideoStream::Format::Bgra8 value
+haylen::platform::VideoStream::Format::Rgba8 value
+haylen::platform::VideoStream::VideoStream(Format, int, int) -> void
+haylen::platform::VideoStream::getExternalTexture() -> const std::shared_ptr<graphics::ExternalTexture> & const
+haylen::platform::VideoStream::getFormat() -> Format const
+haylen::platform::VideoStream::push(const std::byte *, int, int, std::size_t, double) -> void
+haylen::platform::VideoStream::push(gpu::Device::ExternalFrame &&, double) -> void
+haylen::platform::Window class
+haylen::platform::Window::ColorSpace enum
+haylen::platform::Window::ColorSpace::DisplayP3 value
+haylen::platform::Window::ColorSpace::Srgb value
+haylen::platform::Window::Cursor enum
+haylen::platform::Window::Cursor::Arrow value
+haylen::platform::Window::Cursor::Crosshair value
+haylen::platform::Window::Cursor::Default value
+haylen::platform::Window::Cursor::IBeam value
+haylen::platform::Window::Cursor::NotAllowed value
+haylen::platform::Window::Cursor::PointingHand value
+haylen::platform::Window::Cursor::ResizeAll value
+haylen::platform::Window::Cursor::ResizeDiagonalDown value
+haylen::platform::Window::Cursor::ResizeDiagonalUp value
+haylen::platform::Window::Cursor::ResizeHorizontal value
+haylen::platform::Window::Cursor::ResizeVertical value
+haylen::platform::Window::DynamicRange enum
+haylen::platform::Window::DynamicRange::Extended value
+haylen::platform::Window::DynamicRange::Standard value
+haylen::platform::Window::Fullscreen class
+haylen::platform::Window::Fullscreen::display field std::string
+haylen::platform::Window::Fullscreen::mode field std::optional<Display::Mode>
+haylen::platform::Window::MouseMode enum
+haylen::platform::Window::MouseMode::Confined value
+haylen::platform::Window::MouseMode::ConfinedHidden value
+haylen::platform::Window::MouseMode::Hidden value
+haylen::platform::Window::MouseMode::Locked value
+haylen::platform::Window::MouseMode::Normal value
+haylen::platform::Window::MouseModeOptions class
+haylen::platform::Window::MouseModeOptions::raw field bool
+haylen::platform::Window::MouseModeOptions::raw field bool default false
+haylen::platform::Window::Passthrough enum
+haylen::platform::Window::Passthrough::Off value
+haylen::platform::Window::Passthrough::Regions value
+haylen::platform::Window::Passthrough::Whole value
+haylen::platform::Window::Redraw enum
+haylen::platform::Window::Redraw::Always value
+haylen::platform::Window::Redraw::OnChange value
+haylen::platform::Window::StatusBar enum
+haylen::platform::Window::StatusBar::Auto value
+haylen::platform::Window::StatusBar::Dark value
+haylen::platform::Window::StatusBar::Hidden value
+haylen::platform::Window::StatusBar::Light value
+haylen::platform::Window::SystemGestures enum
+haylen::platform::Window::SystemGestures::AutoHideIndicator value
+haylen::platform::Window::SystemGestures::Deferred value
+haylen::platform::Window::SystemGestures::System value
+haylen::platform::Window::Window() -> void
+haylen::platform::Window::Window(const Window &) -> void
+haylen::platform::Window::addCursor(Cursor, const core::Lifetime &) -> core::Connection
+haylen::platform::Window::addFrameRate(std::optional<int>, const core::Lifetime &) -> core::Connection
+haylen::platform::Window::addFullscreen(bool, const core::Lifetime &, std::function<void (SystemAnswer)>) -> core::Connection
+haylen::platform::Window::addKeepScreenOn(const core::Lifetime &, std::function<void (SystemAnswer)>) -> core::Connection
+haylen::platform::Window::addMouseMode(MouseMode, MouseModeOptions, const core::Lifetime &, std::function<void (SystemAnswer)>) -> core::Connection
+haylen::platform::Window::addNavigationBar(bool, const core::Lifetime &) -> core::Connection
+haylen::platform::Window::addOrientationLock(Orientation, const core::Lifetime &, std::function<void (SystemAnswer)>) -> core::Connection
+haylen::platform::Window::addStatusBar(StatusBar, const core::Lifetime &) -> core::Connection
+haylen::platform::Window::applyCursor(Cursor) -> void
+haylen::platform::Window::applyCursor(Cursor) -> void required
+haylen::platform::Window::applyFrameRate(std::optional<int>) -> void
+haylen::platform::Window::applyFrameRate(std::optional<int>) -> void required
+haylen::platform::Window::applyFullscreen(bool, std::function<void (SystemAnswer)>) -> void
+haylen::platform::Window::applyFullscreen(bool, std::function<void (SystemAnswer)>) -> void required
+haylen::platform::Window::applyFullscreenTarget(const Fullscreen &, std::function<void (SystemAnswer)>) -> void
+haylen::platform::Window::applyFullscreenTarget(const Fullscreen &, std::function<void (SystemAnswer)>) -> void required
+haylen::platform::Window::applyKeepScreenOn(bool, std::function<void (SystemAnswer)>) -> void
+haylen::platform::Window::applyKeepScreenOn(bool, std::function<void (SystemAnswer)>) -> void required
+haylen::platform::Window::applyMouseMode(MouseMode, MouseModeOptions, std::function<void (SystemAnswer)>) -> void
+haylen::platform::Window::applyMouseMode(MouseMode, MouseModeOptions, std::function<void (SystemAnswer)>) -> void required
+haylen::platform::Window::applyNavigationBar(bool) -> void
+haylen::platform::Window::applyNavigationBar(bool) -> void required
+haylen::platform::Window::applyOrientationLock(Orientation, std::function<void (SystemAnswer)>) -> void
+haylen::platform::Window::applyOrientationLock(Orientation, std::function<void (SystemAnswer)>) -> void required
+haylen::platform::Window::applyStatusBar(StatusBar) -> void
+haylen::platform::Window::applyStatusBar(StatusBar) -> void required
+haylen::platform::Window::canBeTransparent() -> bool const
+haylen::platform::Window::canBeTransparent() -> bool const required
+haylen::platform::Window::canQuit() -> bool const
+haylen::platform::Window::canQuit() -> bool const required
+haylen::platform::Window::enterFullscreen(const Fullscreen &, std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::Window::enterFullscreen(const Fullscreen &, std::function<void (SystemAnswer)>, core::Lifetime) -> void default 3 { }
+haylen::platform::Window::getAmbient() -> Ambient const
+haylen::platform::Window::getAmbient() -> Ambient const required
+haylen::platform::Window::getCursor() -> Cursor const
+haylen::platform::Window::getCutouts(std::vector<math::Rect2D> &) -> void const
+haylen::platform::Window::getCutouts(std::vector<math::Rect2D> &) -> void const required
+haylen::platform::Window::getFold() -> std::optional<Fold> const
+haylen::platform::Window::getFold() -> std::optional<Fold> const required
+haylen::platform::Window::getFrame() -> math::Rect2D const
+haylen::platform::Window::getFrame() -> math::Rect2D const required
+haylen::platform::Window::getFrameRate() -> std::optional<int> const
+haylen::platform::Window::getFramebufferSize() -> math::Vec2 const
+haylen::platform::Window::getFramebufferSize() -> math::Vec2 const required
+haylen::platform::Window::getMaxPixelDensity() -> std::optional<float> const
+haylen::platform::Window::getMaxPixelDensity() -> std::optional<float> const required
+haylen::platform::Window::getMouseMode() -> MouseMode const
+haylen::platform::Window::getMousePassthrough() -> Passthrough const
+haylen::platform::Window::getMousePassthrough() -> Passthrough const required
+haylen::platform::Window::getOrientation() -> Orientation const
+haylen::platform::Window::getOrientation() -> Orientation const required
+haylen::platform::Window::getPixelDensity() -> float const
+haylen::platform::Window::getPixelDensity() -> float const required
+haylen::platform::Window::getSafeAreaInsets() -> math::Insets const
+haylen::platform::Window::getSafeAreaInsets() -> math::Insets const required
+haylen::platform::Window::getStatusBar() -> StatusBar const
+haylen::platform::Window::getStatusBarHeight() -> float const
+haylen::platform::Window::getStatusBarHeight() -> float const required
+haylen::platform::Window::getSystemGestures() -> SystemGestures const
+haylen::platform::Window::getSystemGestures() -> SystemGestures const required
+haylen::platform::Window::getTextInput() -> TextInput &
+haylen::platform::Window::getTextInput() -> TextInput & required
+haylen::platform::Window::hasEdgeBack() -> bool const
+haylen::platform::Window::hasEdgeBack() -> bool const required
+haylen::platform::Window::hasKeyRepeats() -> bool const
+haylen::platform::Window::hasKeyRepeats() -> bool const required
+haylen::platform::Window::hasPointerDevice() -> bool const
+haylen::platform::Window::hasPointerDevice() -> bool const required
+haylen::platform::Window::isAlwaysOnTop() -> bool const
+haylen::platform::Window::isAlwaysOnTop() -> bool const required
+haylen::platform::Window::isDecorated() -> bool const
+haylen::platform::Window::isDecorated() -> bool const required
+haylen::platform::Window::isFocusable() -> bool const
+haylen::platform::Window::isFocusable() -> bool const required
+haylen::platform::Window::isFullscreen() -> bool const
+haylen::platform::Window::isFullscreen() -> bool const required
+haylen::platform::Window::isMouseRaw() -> bool const
+haylen::platform::Window::isNavigationBarVisible() -> bool const
+haylen::platform::Window::isResizable() -> bool const
+haylen::platform::Window::isResizable() -> bool const required
+haylen::platform::Window::isRound() -> bool const
+haylen::platform::Window::isRound() -> bool const required
+haylen::platform::Window::isScreenKeptOn() -> bool const
+haylen::platform::Window::isScreenKeptOn() -> bool const required
+haylen::platform::Window::isShownInTaskbar() -> bool const
+haylen::platform::Window::isShownInTaskbar() -> bool const required
+haylen::platform::Window::isTakingFrames() -> bool const
+haylen::platform::Window::isTakingFrames() -> bool const required
+haylen::platform::Window::isTransparent() -> bool const
+haylen::platform::Window::isTransparent() -> bool const required
+haylen::platform::Window::isVsync() -> bool const
+haylen::platform::Window::isVsync() -> bool const required
+haylen::platform::Window::kMaxFrameRate field const int
+haylen::platform::Window::kMaxFrameRate field const int default 1000
+haylen::platform::Window::lockOrientation(Orientation, std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::Window::lockOrientation(Orientation, std::function<void (SystemAnswer)>, core::Lifetime) -> void default 3 { }
+haylen::platform::Window::mouseModeName(MouseMode) -> std::string_view static
+haylen::platform::Window::operator=(const Window &) -> Window &
+haylen::platform::Window::pickFrameRate(std::optional<int>) -> std::optional<int> const
+haylen::platform::Window::requestQuit() -> void
+haylen::platform::Window::requestQuit() -> void required
+haylen::platform::Window::requireFrameRate(std::optional<int>) -> void static
+haylen::platform::Window::requireFullscreenTarget(const Fullscreen &) -> void const
+haylen::platform::Window::requireFullscreenTarget(const Fullscreen &) -> void const required
+haylen::platform::Window::requireMaxPixelDensity(std::optional<float>) -> void static
+haylen::platform::Window::requireMouseModeOptions(MouseMode, MouseModeOptions) -> void static
+haylen::platform::Window::setAlwaysOnTop(bool) -> void
+haylen::platform::Window::setAlwaysOnTop(bool) -> void required
+haylen::platform::Window::setCursor(Cursor) -> void
+haylen::platform::Window::setDecorated(bool) -> void
+haylen::platform::Window::setDecorated(bool) -> void required
+haylen::platform::Window::setFocusable(bool) -> void
+haylen::platform::Window::setFocusable(bool) -> void required
+haylen::platform::Window::setFrame(const math::Rect2D &) -> void
+haylen::platform::Window::setFrame(const math::Rect2D &) -> void required
+haylen::platform::Window::setFrameRate(std::optional<int>) -> void
+haylen::platform::Window::setFullscreen(bool, std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::Window::setFullscreen(bool, std::function<void (SystemAnswer)>, core::Lifetime) -> void default 3 { }
+haylen::platform::Window::setKeepScreenOn(bool, std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::Window::setKeepScreenOn(bool, std::function<void (SystemAnswer)>, core::Lifetime) -> void default 3 { }
+haylen::platform::Window::setKeyboardVisible(bool) -> void
+haylen::platform::Window::setKeyboardVisible(bool) -> void required
+haylen::platform::Window::setMaxPixelDensity(std::optional<float>) -> void
+haylen::platform::Window::setMaxPixelDensity(std::optional<float>) -> void required
+haylen::platform::Window::setMouseMode(MouseMode, MouseModeOptions, std::function<void (SystemAnswer)>, core::Lifetime) -> void
+haylen::platform::Window::setMouseMode(MouseMode, MouseModeOptions, std::function<void (SystemAnswer)>, core::Lifetime) -> void default 4 { }
+haylen::platform::Window::setMousePassthrough(Passthrough, std::span<const math::Polygon2D::Outline>) -> void
+haylen::platform::Window::setMousePassthrough(Passthrough, std::span<const math::Polygon2D::Outline>) -> void required
+haylen::platform::Window::setNavigationBarVisible(bool) -> void
+haylen::platform::Window::setResizable(bool) -> void
+haylen::platform::Window::setResizable(bool) -> void required
+haylen::platform::Window::setShowInTaskbar(bool) -> void
+haylen::platform::Window::setShowInTaskbar(bool) -> void required
+haylen::platform::Window::setStatusBar(StatusBar) -> void
+haylen::platform::Window::setSystemGestures(SystemGestures) -> void
+haylen::platform::Window::setSystemGestures(SystemGestures) -> void required
+haylen::platform::Window::setTitle(std::string_view) -> void
+haylen::platform::Window::setTitle(std::string_view) -> void required
+haylen::platform::Window::setTransparent(bool) -> void
+haylen::platform::Window::setTransparent(bool) -> void required
+haylen::platform::Window::setVsync(bool) -> void
+haylen::platform::Window::setVsync(bool) -> void required
+haylen::platform::Window::startDrag() -> void
+haylen::platform::Window::startDrag() -> void required
+haylen::platform::WindowPlacement class
+haylen::platform::WindowPlacement::Anchor enum
+haylen::platform::WindowPlacement::Anchor::Bottom value
+haylen::platform::WindowPlacement::Anchor::BottomLeft value
+haylen::platform::WindowPlacement::Anchor::BottomRight value
+haylen::platform::WindowPlacement::Anchor::Center value
+haylen::platform::WindowPlacement::Anchor::Left value
+haylen::platform::WindowPlacement::Anchor::Right value
+haylen::platform::WindowPlacement::Anchor::Top value
+haylen::platform::WindowPlacement::Anchor::TopLeft value
+haylen::platform::WindowPlacement::Anchor::TopRight value
+haylen::platform::WindowPlacement::Area enum
+haylen::platform::WindowPlacement::Area::Full value
+haylen::platform::WindowPlacement::Area::Work value
+haylen::platform::WindowPlacement::Fill enum
+haylen::platform::WindowPlacement::Fill::Both value
+haylen::platform::WindowPlacement::Fill::Height value
+haylen::platform::WindowPlacement::Fill::None value
+haylen::platform::WindowPlacement::Fill::Width value
+haylen::platform::WindowPlacement::fromJson(const core::JsonReader &) -> WindowPlacement static
+haylen::platform::WindowPlacement::operator==(const WindowPlacement &) -> bool const
+haylen::platform::WindowPlacement::resolve(std::span<const Display>, math::Vec2) -> math::Rect2D const
+haylen::platform::WindowPlacement::toJson() -> core::Json const
+haylen::platform::WindowStyle class
+haylen::platform::WindowStyle::alwaysOnTop field bool
+haylen::platform::WindowStyle::alwaysOnTop field bool default false
+haylen::platform::WindowStyle::decorated field bool
+haylen::platform::WindowStyle::decorated field bool default true
+haylen::platform::WindowStyle::resizable field bool
+haylen::platform::WindowStyle::resizable field bool default true
+haylen::platform::WindowStyle::shownInTaskbar field bool
+haylen::platform::WindowStyle::shownInTaskbar field bool default true
+haylen::platform::WindowStyle::transparent field bool
+haylen::platform::WindowStyle::transparent field bool default false

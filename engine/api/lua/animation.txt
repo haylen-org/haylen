@@ -1,0 +1,71 @@
+haylen.animation StateGraph
+haylen.animation StateGraph property parameters
+haylen.animation StateGraph property parameters access read
+haylen.animation StateGraph property parameters type table
+haylen.animation StateGraph property states
+haylen.animation StateGraph property states access read
+haylen.animation StateGraph property states type table
+haylen.animation StateGraphPlayer
+haylen.animation StateGraphPlayer property clip
+haylen.animation StateGraphPlayer property clip access read
+haylen.animation StateGraphPlayer property clip type string
+haylen.animation StateGraphPlayer property state
+haylen.animation StateGraphPlayer property state access read
+haylen.animation StateGraphPlayer property state type string
+haylen.animation StateGraphPlayer property stateTime
+haylen.animation StateGraphPlayer property stateTime access read
+haylen.animation StateGraphPlayer property stateTime type number
+haylen.animation StateGraphPlayer property traveling
+haylen.animation StateGraphPlayer property traveling access read
+haylen.animation StateGraphPlayer property traveling type boolean
+haylen.animation function animation.newStateGraph
+haylen.animation function animation.newStateGraph argument 1 description
+haylen.animation function animation.newStateGraph argument 1 description required
+haylen.animation function graph:newPlayer
+haylen.animation function graph:newPlayer argument 1 target
+haylen.animation function graph:newPlayer argument 1 target required
+haylen.animation function graph:newPlayer argument 2 options
+haylen.animation function player:enter
+haylen.animation function player:enter argument 1 state
+haylen.animation function player:enter argument 1 state required
+haylen.animation function player:get
+haylen.animation function player:get argument 1 name
+haylen.animation function player:get argument 1 name required
+haylen.animation function player:on
+haylen.animation function player:on argument 1 event
+haylen.animation function player:on argument 1 event required
+haylen.animation function player:on argument 2 listener
+haylen.animation function player:on argument 2 listener required
+haylen.animation function player:on argument 3 options
+haylen.animation function player:on event stateChanged
+haylen.animation function player:on event update
+haylen.animation function player:set
+haylen.animation function player:set argument 1 name
+haylen.animation function player:set argument 1 name required
+haylen.animation function player:set argument 2 value
+haylen.animation function player:set argument 2 value required
+haylen.animation function player:travel
+haylen.animation function player:travel argument 1 state
+haylen.animation function player:travel argument 1 state required
+haylen.animation function player:trigger
+haylen.animation function player:trigger argument 1 name
+haylen.animation function player:trigger argument 1 name required
+haylen.animation function player:update
+haylen.animation function player:update argument 1 dt
+haylen.animation function player:update argument 1 dt required
+haylen.animation module
+haylen.animation module field camera
+haylen.animation module field camera type Node3D
+haylen.animation module field data
+haylen.animation module field data type any
+haylen.animation module field frame
+haylen.animation module field frame type integer
+haylen.animation module field name
+haylen.animation module field name type string
+haylen.animation module field time
+haylen.animation module field time type number
+haylen.animation module key initial
+haylen.animation module key parameters
+haylen.animation module key states
+haylen.animation module key transitions
+haylen.animation module key trees

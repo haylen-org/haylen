@@ -1,0 +1,332 @@
+haylen::content::Bootstrap class
+haylen::content::Bootstrap::PublicKey alias std::array<std::uint8_t, 32>
+haylen::content::Bootstrap::appBuild field std::uint64_t
+haylen::content::Bootstrap::appBuild field std::uint64_t default 0
+haylen::content::Bootstrap::find() -> const Bootstrap * static
+haylen::content::Bootstrap::identifier field std::string
+haylen::content::Bootstrap::install(Bootstrap) -> bool static
+haylen::content::Bootstrap::keys field std::shared_ptr<const KeyProvider>
+haylen::content::Bootstrap::keys field std::shared_ptr<const KeyProvider> default { }
+haylen::content::Bootstrap::moduleAbi field std::string
+haylen::content::Bootstrap::profile field std::string
+haylen::content::Bootstrap::trustedKeys field std::vector<PublicKey>
+haylen::content::Bootstrap::trustedKeys field std::vector<PublicKey> default { }
+haylen::content::BundledPackage class
+haylen::content::BundledPackage::OpenStore alias std::function<std::unique_ptr<StoreFiles> (std::string_view)>
+haylen::content::BundledPackage::open(std::shared_ptr<io::Package>, const Bootstrap *, OpenStore, std::string) -> std::shared_ptr<io::Package> static
+haylen::content::BundledPackage::open(std::shared_ptr<io::Package>, const Bootstrap *, OpenStore, std::string) -> std::shared_ptr<io::Package> static default 3 { }
+haylen::content::BundledPackage::open(std::shared_ptr<io::Package>, const Bootstrap *, OpenStore, std::string) -> std::shared_ptr<io::Package> static default 4 { }
+haylen::content::CompositeKeyProvider class
+haylen::content::CompositeKeyProvider class extends KeyProvider
+haylen::content::CompositeKeyProvider::CompositeKeyProvider(std::vector<std::shared_ptr<const KeyProvider>>) -> void
+haylen::content::CompositeKeyProvider::getKey(const KeyId &, Key &) -> bool const
+haylen::content::CompositeKeyProvider::getKeyIds() -> std::vector<KeyId> const
+haylen::content::CompositeKeyProvider::requestKey(const KeyId &, std::function<void (bool)>) -> void const
+haylen::content::ContentManager class
+haylen::content::ContentManager::Completion alias std::function<void (core::Result<void, Error>)>
+haylen::content::ContentManager::ContentManager(const ContentManager &) -> void
+haylen::content::ContentManager::ContentManager(core::Engine &, const io::MountedPackage &, const core::AppConfig &) -> void
+haylen::content::ContentManager::ContentRecovered class
+haylen::content::ContentManager::ContentRecovered::describe(core::TypeBuilder<ContentRecovered> &) -> void static
+haylen::content::ContentManager::ContentRecovered::manifest field std::string_view
+haylen::content::ContentManager::ContentRecovered::reason field std::string_view
+haylen::content::ContentManager::ContentUpdateAvailable class
+haylen::content::ContentManager::ContentUpdateAvailable::describe(core::TypeBuilder<ContentUpdateAvailable> &) -> void static
+haylen::content::ContentManager::ContentUpdateAvailable::downloadBytes field std::uint64_t
+haylen::content::ContentManager::ContentUpdateAvailable::downloadBytes field std::uint64_t default 0
+haylen::content::ContentManager::ContentUpdateAvailable::generation field std::uint64_t
+haylen::content::ContentManager::ContentUpdateAvailable::generation field std::uint64_t default 0
+haylen::content::ContentManager::ContentUpdateFailed class
+haylen::content::ContentManager::ContentUpdateFailed::code field Error::Code
+haylen::content::ContentManager::ContentUpdateFailed::code field Error::Code default Error :: Code :: UnsupportedFormat
+haylen::content::ContentManager::ContentUpdateFailed::describe(core::TypeBuilder<ContentUpdateFailed> &) -> void static
+haylen::content::ContentManager::ContentUpdateFailed::message field std::string_view
+haylen::content::ContentManager::ContentUpdateReady class
+haylen::content::ContentManager::ContentUpdateReady::describe(core::TypeBuilder<ContentUpdateReady> &) -> void static
+haylen::content::ContentManager::ContentUpdateReady::generation field std::uint64_t
+haylen::content::ContentManager::ContentUpdateReady::generation field std::uint64_t default 0
+haylen::content::ContentManager::Progress class
+haylen::content::ContentManager::Progress::receivedBytes field std::uint64_t
+haylen::content::ContentManager::Progress::receivedBytes field std::uint64_t default 0
+haylen::content::ContentManager::Progress::totalBytes field std::uint64_t
+haylen::content::ContentManager::Progress::totalBytes field std::uint64_t default 0
+haylen::content::ContentManager::ProgressCallback alias std::function<void (const Progress &)>
+haylen::content::ContentManager::Statistics class
+haylen::content::ContentManager::Statistics::activeReads field std::uint64_t
+haylen::content::ContentManager::Statistics::activeReads field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::activeTransfers field std::uint64_t
+haylen::content::ContentManager::Statistics::activeTransfers field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::catalogFiles field std::uint64_t
+haylen::content::ContentManager::Statistics::catalogFiles field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::decodeTime field double
+haylen::content::ContentManager::Statistics::decodeTime field double default 0.0
+haylen::content::ContentManager::Statistics::decodedBytes field std::uint64_t
+haylen::content::ContentManager::Statistics::decodedBytes field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::decodedChunks field std::uint64_t
+haylen::content::ContentManager::Statistics::decodedChunks field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::downloadRate field double
+haylen::content::ContentManager::Statistics::downloadRate field double default 0.0
+haylen::content::ContentManager::Statistics::downloadedBytes field std::uint64_t
+haylen::content::ContentManager::Statistics::downloadedBytes field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::generation field std::uint64_t
+haylen::content::ContentManager::Statistics::generation field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::installedShards field std::uint64_t
+haylen::content::ContentManager::Statistics::installedShards field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::missingChunks field std::uint64_t
+haylen::content::ContentManager::Statistics::missingChunks field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::openShards field std::uint64_t
+haylen::content::ContentManager::Statistics::openShards field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::pendingDownloads field std::uint64_t
+haylen::content::ContentManager::Statistics::pendingDownloads field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::pendingPrefetch field std::uint64_t
+haylen::content::ContentManager::Statistics::pendingPrefetch field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::remoteShards field std::uint64_t
+haylen::content::ContentManager::Statistics::remoteShards field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::requests field std::uint64_t
+haylen::content::ContentManager::Statistics::requests field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::resumedRecords field std::uint64_t
+haylen::content::ContentManager::Statistics::resumedRecords field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::reusedBytes field std::uint64_t
+haylen::content::ContentManager::Statistics::reusedBytes field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::storedBytes field std::uint64_t
+haylen::content::ContentManager::Statistics::storedBytes field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::storedRecords field std::uint64_t
+haylen::content::ContentManager::Statistics::storedRecords field std::uint64_t default 0
+haylen::content::ContentManager::Statistics::wantedRecords field std::uint64_t
+haylen::content::ContentManager::Statistics::wantedRecords field std::uint64_t default 0
+haylen::content::ContentManager::Status enum
+haylen::content::ContentManager::Status::Checking value
+haylen::content::ContentManager::Status::Downloading value
+haylen::content::ContentManager::Status::Failed value
+haylen::content::ContentManager::Status::Idle value
+haylen::content::ContentManager::Status::Ready value
+haylen::content::ContentManager::Update class
+haylen::content::ContentManager::Update::downloadBytes field std::uint64_t
+haylen::content::ContentManager::Update::downloadBytes field std::uint64_t default 0
+haylen::content::ContentManager::Update::generation field std::uint64_t
+haylen::content::ContentManager::Update::generation field std::uint64_t default 0
+haylen::content::ContentManager::Update::reusedBytes field std::uint64_t
+haylen::content::ContentManager::Update::reusedBytes field std::uint64_t default 0
+haylen::content::ContentManager::acquire(const std::vector<std::string> &, ProgressCallback, Completion, core::Lifetime) -> void
+haylen::content::ContentManager::acquire(const std::vector<std::string> &, ProgressCallback, Completion, core::Lifetime) -> void default 4 { }
+haylen::content::ContentManager::addEvents(core::TypeRegistry &) -> void static
+haylen::content::ContentManager::addPackFolder(const std::filesystem::path &) -> void
+haylen::content::ContentManager::addPackSource(std::shared_ptr<PackSource>, core::Lifetime) -> core::Connection
+haylen::content::ContentManager::addPackSource(std::shared_ptr<PackSource>, core::Lifetime) -> core::Connection default 2 { }
+haylen::content::ContentManager::apply() -> void
+haylen::content::ContentManager::bringBeforeStart(std::vector<std::string>, std::function<void ()>, core::Lifetime) -> void
+haylen::content::ContentManager::bringBeforeStart(std::vector<std::string>, std::function<void ()>, core::Lifetime) -> void default 3 { }
+haylen::content::ContentManager::cancel() -> void
+haylen::content::ContentManager::check(std::function<void (core::Result<std::optional<Update>, Error>)>, core::Lifetime) -> void
+haylen::content::ContentManager::check(std::function<void (core::Result<std::optional<Update>, Error>)>, core::Lifetime) -> void default 2 { }
+haylen::content::ContentManager::download(ProgressCallback, Completion, core::Lifetime) -> void
+haylen::content::ContentManager::download(ProgressCallback, Completion, core::Lifetime) -> void default 3 { }
+haylen::content::ContentManager::getChannel() -> std::string const
+haylen::content::ContentManager::getError() -> const std::optional<Error> & const
+haylen::content::ContentManager::getGeneration() -> std::uint64_t const
+haylen::content::ContentManager::getProgress() -> const Progress & const
+haylen::content::ContentManager::getStatistics() -> Statistics const
+haylen::content::ContentManager::getStatus() -> Status const
+haylen::content::ContentManager::getStatusName(Status) -> std::string_view static
+haylen::content::ContentManager::getUpdate() -> std::optional<Update> const
+haylen::content::ContentManager::isGroupLocal(std::string_view) -> bool const
+haylen::content::ContentManager::isHoldingStart() -> bool const
+haylen::content::ContentManager::isLocal(std::string_view) -> bool const
+haylen::content::ContentManager::isProtected() -> bool const
+haylen::content::ContentManager::operator=(const ContentManager &) -> ContentManager &
+haylen::content::ContentManager::prefetch(const std::vector<std::string> &, ProgressCallback, Completion, core::Lifetime) -> void
+haylen::content::ContentManager::prefetch(const std::vector<std::string> &, ProgressCallback, Completion, core::Lifetime) -> void default 4 { }
+haylen::content::ContentManager::retry() -> void
+haylen::content::ContentManager::start(Transport &) -> void
+haylen::content::ContentManager::stop() -> void
+haylen::content::ContentManager::update() -> void
+haylen::content::Delivery enum
+haylen::content::Delivery::OnDemand value
+haylen::content::Delivery::Prefetch value
+haylen::content::Delivery::Required value
+haylen::content::EmbeddedKeyProvider class
+haylen::content::EmbeddedKeyProvider class extends KeyProvider
+haylen::content::EmbeddedKeyProvider::EmbeddedKeyProvider(std::vector<SealedKey>) -> void
+haylen::content::EmbeddedKeyProvider::Mask alias std::array<std::uint8_t, kSize>
+haylen::content::EmbeddedKeyProvider::SealedKey class
+haylen::content::EmbeddedKeyProvider::SealedKey::id field KeyId
+haylen::content::EmbeddedKeyProvider::SealedKey::id field KeyId default { }
+haylen::content::EmbeddedKeyProvider::SealedKey::mask field Mask
+haylen::content::EmbeddedKeyProvider::SealedKey::mask field Mask default { }
+haylen::content::EmbeddedKeyProvider::SealedKey::sealed field Key
+haylen::content::EmbeddedKeyProvider::SealedKey::sealed field Key default { }
+haylen::content::EmbeddedKeyProvider::getKey(const KeyId &, Key &) -> bool const
+haylen::content::EmbeddedKeyProvider::getKeyIds() -> std::vector<KeyId> const
+haylen::content::EmbeddedKeyProvider::seal(const KeyId &, const Key &) -> SealedKey static
+haylen::content::Error class
+haylen::content::Error class extends core::FailureSource
+haylen::content::Error class extends std::runtime_error
+haylen::content::Error::Code enum
+haylen::content::Error::Code::CacheCorrupt value
+haylen::content::Error::Code::Cancelled value
+haylen::content::Error::Code::CatalogAuthenticationFailed value
+haylen::content::Error::Code::ChunkAuthenticationFailed value
+haylen::content::Error::Code::ChunkHashMismatch value
+haylen::content::Error::Code::CorruptCatalog value
+haylen::content::Error::Code::CorruptChunk value
+haylen::content::Error::Code::CorruptHeader value
+haylen::content::Error::Code::CorruptIndex value
+haylen::content::Error::Code::CorruptManifest value
+haylen::content::Error::Code::DiskFull value
+haylen::content::Error::Code::InvalidOffset value
+haylen::content::Error::Code::KeyUnavailable value
+haylen::content::Error::Code::ManifestIncompatible value
+haylen::content::Error::Code::ManifestRollbackRejected value
+haylen::content::Error::Code::ManifestSignatureInvalid value
+haylen::content::Error::Code::MissingChunk value
+haylen::content::Error::Code::MissingManifest value
+haylen::content::Error::Code::MissingShard value
+haylen::content::Error::Code::ModuleBytecodeIncompatible value
+haylen::content::Error::Code::NetworkFailed value
+haylen::content::Error::Code::Offline value
+haylen::content::Error::Code::PermissionDenied value
+haylen::content::Error::Code::RangeUnsupported value
+haylen::content::Error::Code::StoreAssetUnavailable value
+haylen::content::Error::Code::Timeout value
+haylen::content::Error::Code::TlsFailed value
+haylen::content::Error::Code::UnexpectedHttpStatus value
+haylen::content::Error::Code::UnknownKeyId value
+haylen::content::Error::Code::UnsupportedFormat value
+haylen::content::Error::Code::UnsupportedVersion value
+haylen::content::Error::Code::UpdateInterrupted value
+haylen::content::Error::Details class
+haylen::content::Error::Details::availableBytes field std::optional<std::uint64_t>
+haylen::content::Error::Details::availableBytes field std::optional<std::uint64_t> default { }
+haylen::content::Error::Details::contentId field std::string
+haylen::content::Error::Details::contentId field std::string default { }
+haylen::content::Error::Details::httpStatus field std::optional<int>
+haylen::content::Error::Details::httpStatus field std::optional<int> default { }
+haylen::content::Error::Details::keyId field std::string
+haylen::content::Error::Details::keyId field std::string default { }
+haylen::content::Error::Details::manifestId field std::string
+haylen::content::Error::Details::manifestId field std::string default { }
+haylen::content::Error::Details::overQuota field bool
+haylen::content::Error::Details::overQuota field bool default false
+haylen::content::Error::Details::packId field std::string
+haylen::content::Error::Details::packId field std::string default { }
+haylen::content::Error::Details::path field std::string
+haylen::content::Error::Details::path field std::string default { }
+haylen::content::Error::Details::platform field std::string
+haylen::content::Error::Details::platform field std::string default { }
+haylen::content::Error::Details::platformMessage field std::string
+haylen::content::Error::Details::platformMessage field std::string default { }
+haylen::content::Error::Details::requiredBytes field std::optional<std::uint64_t>
+haylen::content::Error::Details::requiredBytes field std::optional<std::uint64_t> default { }
+haylen::content::Error::Details::sourceCode field std::string
+haylen::content::Error::Details::sourceCode field std::string default { }
+haylen::content::Error::Details::storedId field std::string
+haylen::content::Error::Details::storedId field std::string default { }
+haylen::content::Error::Error(Code, const std::string &) -> void
+haylen::content::Error::Error(Code, const std::string &, Details) -> void
+haylen::content::Error::getCode() -> Code const
+haylen::content::Error::getCodeName(Code) -> std::string_view static
+haylen::content::Error::getDetails() -> Details &
+haylen::content::Error::getDetails() -> const Details & const
+haylen::content::Error::getFailure() -> core::Failure const
+haylen::content::Error::isRetryable() -> bool const
+haylen::content::KeyProvider class
+haylen::content::KeyProvider::Key alias std::array<std::uint8_t, kSize>
+haylen::content::KeyProvider::KeyId alias std::array<std::uint8_t, kSize>
+haylen::content::KeyProvider::getKey(const KeyId &, Key &) -> bool const
+haylen::content::KeyProvider::getKey(const KeyId &, Key &) -> bool const required
+haylen::content::KeyProvider::getKeyIds() -> std::vector<KeyId> const
+haylen::content::KeyProvider::getKeyIds() -> std::vector<KeyId> const required
+haylen::content::KeyProvider::kSize field const std::size_t
+haylen::content::KeyProvider::kSize field const std::size_t default 32
+haylen::content::KeyProvider::requestKey(const KeyId &, std::function<void (bool)>) -> void const
+haylen::content::ModuleCompiler class
+haylen::content::ModuleCompiler::compile(std::string_view, std::string_view) -> std::vector<std::uint8_t> const
+haylen::content::ModuleCompiler::compile(std::string_view, std::string_view) -> std::vector<std::uint8_t> const required
+haylen::content::ModuleCompiler::getAbi() -> std::string const
+haylen::content::ModuleCompiler::getAbi() -> std::string const required
+haylen::content::ModuleCompiler::getExtension() -> std::string_view const
+haylen::content::ModuleCompiler::getExtension() -> std::string_view const required
+haylen::content::PackSource class
+haylen::content::PackSource::Delivery alias std::function<void (core::Result<std::optional<std::filesystem::path>, Error>)>
+haylen::content::PackSource::Progress class
+haylen::content::PackSource::Progress::receivedBytes field std::uint64_t
+haylen::content::PackSource::Progress::receivedBytes field std::uint64_t default 0
+haylen::content::PackSource::Progress::totalBytes field std::uint64_t
+haylen::content::PackSource::Progress::totalBytes field std::uint64_t default 0
+haylen::content::PackSource::acquire(const std::string &, std::function<void (const Progress &)>, Delivery) -> void
+haylen::content::PackSource::acquire(const std::string &, std::function<void (const Progress &)>, Delivery) -> void required
+haylen::content::SecureMemory class
+haylen::content::SecureMemory::SecureMemory() -> void
+haylen::content::SecureMemory::isEqual(std::span<const std::uint8_t, 16>, std::span<const std::uint8_t, 16>) -> bool static
+haylen::content::SecureMemory::isEqual(std::span<const std::uint8_t, 32>, std::span<const std::uint8_t, 32>) -> bool static
+haylen::content::SecureMemory::wipe(std::span<std::uint8_t>) -> void static
+haylen::content::StoreFiles class
+haylen::content::StoreFiles::Range class
+haylen::content::StoreFiles::Range::name field std::string
+haylen::content::StoreFiles::Range::offset field std::uint64_t
+haylen::content::StoreFiles::Range::offset field std::uint64_t default 0
+haylen::content::StoreFiles::Range::size field std::uint64_t
+haylen::content::StoreFiles::Range::size field std::uint64_t default 0
+haylen::content::StoreFiles::append(const std::string &, std::span<const std::uint8_t>) -> std::uint64_t
+haylen::content::StoreFiles::append(const std::string &, std::span<const std::uint8_t>) -> std::uint64_t required
+haylen::content::StoreFiles::getAvailableSpace() -> std::uint64_t const
+haylen::content::StoreFiles::getAvailableSpace() -> std::uint64_t const required
+haylen::content::StoreFiles::getSize(const std::string &) -> std::uint64_t const
+haylen::content::StoreFiles::getSize(const std::string &) -> std::uint64_t const required
+haylen::content::StoreFiles::getUnwrittenBytes() -> std::uint64_t const
+haylen::content::StoreFiles::isPersistent() -> bool const
+haylen::content::StoreFiles::isResident(const std::string &, std::uint64_t, std::uint64_t) -> bool const
+haylen::content::StoreFiles::list(const std::string &) -> std::vector<std::string> const
+haylen::content::StoreFiles::list(const std::string &) -> std::vector<std::string> const required
+haylen::content::StoreFiles::load(std::vector<Range>, std::function<void (bool)>) -> void
+haylen::content::StoreFiles::pin(const std::vector<Range> &) -> void
+haylen::content::StoreFiles::read(const std::string &) -> std::optional<std::vector<std::uint8_t>> const
+haylen::content::StoreFiles::read(const std::string &) -> std::optional<std::vector<std::uint8_t>> const required
+haylen::content::StoreFiles::readRange(const std::string &, std::uint64_t, std::span<std::uint8_t>) -> void const
+haylen::content::StoreFiles::readRange(const std::string &, std::uint64_t, std::span<std::uint8_t>) -> void const required
+haylen::content::StoreFiles::remove(const std::string &) -> void
+haylen::content::StoreFiles::remove(const std::string &) -> void required
+haylen::content::StoreFiles::sync(const std::string &) -> void
+haylen::content::StoreFiles::sync(const std::string &) -> void required
+haylen::content::StoreFiles::truncate(const std::string &, std::uint64_t) -> void
+haylen::content::StoreFiles::truncate(const std::string &, std::uint64_t) -> void required
+haylen::content::StoreFiles::write(const std::string &, std::span<const std::uint8_t>) -> void
+haylen::content::StoreFiles::write(const std::string &, std::span<const std::uint8_t>) -> void required
+haylen::content::Transport class
+haylen::content::Transport::Callbacks class
+haylen::content::Transport::Callbacks::onBytes field std::function<void (std::span<const std::uint8_t>)>
+haylen::content::Transport::Callbacks::onBytes field std::function<void (std::span<const std::uint8_t>)> default { }
+haylen::content::Transport::Callbacks::onComplete field std::function<void (core::Result<void, Error>)>
+haylen::content::Transport::Callbacks::onStart field std::function<void (const Start &)>
+haylen::content::Transport::Callbacks::onStart field std::function<void (const Start &)> default { }
+haylen::content::Transport::Request class
+haylen::content::Transport::Request::fileSize field std::optional<std::uint64_t>
+haylen::content::Transport::Request::fileSize field std::optional<std::uint64_t> default { }
+haylen::content::Transport::Request::held field std::uint64_t
+haylen::content::Transport::Request::held field std::uint64_t default 0
+haylen::content::Transport::Request::maxSize field std::uint64_t
+haylen::content::Transport::Request::maxSize field std::uint64_t default std :: uint64_t { 64 } << 20
+haylen::content::Transport::Request::offset field std::uint64_t
+haylen::content::Transport::Request::offset field std::uint64_t default 0
+haylen::content::Transport::Request::size field std::optional<std::uint64_t>
+haylen::content::Transport::Request::size field std::optional<std::uint64_t> default { }
+haylen::content::Transport::Request::timeout field std::optional<std::chrono::milliseconds>
+haylen::content::Transport::Request::timeout field std::optional<std::chrono::milliseconds> default { }
+haylen::content::Transport::Request::url field std::string
+haylen::content::Transport::Request::validator field std::string
+haylen::content::Transport::Request::validator field std::string default { }
+haylen::content::Transport::Start class
+haylen::content::Transport::Start::fileSize field std::optional<std::uint64_t>
+haylen::content::Transport::Start::resumed field bool
+haylen::content::Transport::Start::resumed field bool default false
+haylen::content::Transport::Start::validator field std::string
+haylen::content::Transport::Start::whole field bool
+haylen::content::Transport::Start::whole field bool default false
+haylen::content::Transport::Transfer class
+haylen::content::Transport::Transfer::cancel() -> void
+haylen::content::Transport::Transfer::cancel() -> void required
+haylen::content::Transport::Transfer::isActive() -> bool const
+haylen::content::Transport::Transfer::isActive() -> bool const required
+haylen::content::Transport::fetch(Request, Callbacks, core::Lifetime) -> std::shared_ptr<Transfer>
+haylen::content::Transport::fetch(Request, Callbacks, core::Lifetime) -> std::shared_ptr<Transfer> required
+haylen::content::Transport::getTimeout(std::uint64_t) -> std::chrono::milliseconds static

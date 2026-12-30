@@ -1,0 +1,268 @@
+haylen.debug DebugWindow
+haylen.debug DebugWindow member window.shown
+haylen.debug DebugWindow member window.title
+haylen.debug DebugWindow member window:refresh()
+haylen.debug DebugWindow member window:remove()
+haylen.debug Shortcuts
+haylen.debug function debug.addBreadcrumb
+haylen.debug function debug.addBreadcrumb argument 1 message
+haylen.debug function debug.addBreadcrumb argument 1 message required
+haylen.debug function debug.addBreadcrumb argument 2 data
+haylen.debug function debug.addBreadcrumb argument 2 data required
+haylen.debug function debug.addCommand
+haylen.debug function debug.addCommand argument 1 name
+haylen.debug function debug.addCommand argument 1 name required
+haylen.debug function debug.addCommand argument 2 fn
+haylen.debug function debug.addCommand argument 2 fn required
+haylen.debug function debug.addCommand argument 3 options
+haylen.debug function debug.addCommand option help
+haylen.debug function debug.addCommand option help default ''
+haylen.debug function debug.addCommand option help type string
+haylen.debug function debug.addCommand option owner
+haylen.debug function debug.addCommand option owner type table
+haylen.debug function debug.addCommand option owner type userdata
+haylen.debug function debug.addCommand option parameters
+haylen.debug function debug.addCommand option parameters default {}
+haylen.debug function debug.addCommand option parameters type list of strings
+haylen.debug function debug.addMonitor
+haylen.debug function debug.addMonitor argument 1 name
+haylen.debug function debug.addMonitor argument 1 name required
+haylen.debug function debug.addMonitor argument 2 fn
+haylen.debug function debug.addMonitor argument 2 fn required
+haylen.debug function debug.addMonitor argument 3 options
+haylen.debug function debug.addWindow
+haylen.debug function debug.addWindow argument 1 description
+haylen.debug function debug.addWindow argument 1 description required
+haylen.debug function debug.addWindow argument 2 options
+haylen.debug function debug.addWindow field body
+haylen.debug function debug.addWindow field body type Function
+haylen.debug function debug.addWindow field height
+haylen.debug function debug.addWindow field height default 720
+haylen.debug function debug.addWindow field height default 860
+haylen.debug function debug.addWindow field height type Number
+haylen.debug function debug.addWindow field on
+haylen.debug function debug.addWindow field on type Function
+haylen.debug function debug.addWindow field onClose
+haylen.debug function debug.addWindow field onClose type Function
+haylen.debug function debug.addWindow field side
+haylen.debug function debug.addWindow field side default 'start'
+haylen.debug function debug.addWindow field side type 'end'
+haylen.debug function debug.addWindow field side type 'start'
+haylen.debug function debug.addWindow field title
+haylen.debug function debug.addWindow field title type String
+haylen.debug function debug.addWindow field width
+haylen.debug function debug.addWindow field width default 720
+haylen.debug function debug.addWindow field width default 860
+haylen.debug function debug.addWindow field width type Number
+haylen.debug function debug.beginScope
+haylen.debug function debug.beginScope argument 1 name
+haylen.debug function debug.beginScope argument 1 name required
+haylen.debug function debug.breadcrumbs
+haylen.debug function debug.breakpoint
+haylen.debug function debug.captureGpuAsync
+haylen.debug function debug.captureGpuAsync argument 1 options
+haylen.debug function debug.captureGpuAsync code busy
+haylen.debug function debug.captureGpuAsync code cancelled
+haylen.debug function debug.captureGpuAsync code failed
+haylen.debug function debug.captureGpuAsync code unsupported
+haylen.debug function debug.captureGpuAsync option cancel
+haylen.debug function debug.captureGpuAsync option cancel type Cancellation
+haylen.debug function debug.captureGpuAsync option frames
+haylen.debug function debug.captureGpuAsync option frames default 1
+haylen.debug function debug.captureGpuAsync option frames type integer
+haylen.debug function debug.captureGpuAsync option owner
+haylen.debug function debug.captureGpuAsync option owner type table
+haylen.debug function debug.captureGpuAsync option owner type userdata
+haylen.debug function debug.commands
+haylen.debug function debug.consoleEnabled
+haylen.debug function debug.drawKey
+haylen.debug function debug.drawing
+haylen.debug function debug.drawing argument 1 name
+haylen.debug function debug.drawing argument 1 name required
+haylen.debug function debug.drawingNames
+haylen.debug function debug.drawings
+haylen.debug function debug.endScope
+haylen.debug function debug.frame
+haylen.debug function debug.frame field average
+haylen.debug function debug.frame field average type number
+haylen.debug function debug.frame field calls
+haylen.debug function debug.frame field calls type integer
+haylen.debug function debug.frame field compute
+haylen.debug function debug.frame field compute type boolean
+haylen.debug function debug.frame field depth
+haylen.debug function debug.frame field depth type integer
+haylen.debug function debug.frame field fps
+haylen.debug function debug.frame field fps type number
+haylen.debug function debug.frame field gpuPasses
+haylen.debug function debug.frame field gpuPasses type list
+haylen.debug function debug.frame field gpuPasses type nil
+haylen.debug function debug.frame field gpuTime
+haylen.debug function debug.frame field gpuTime type nil
+haylen.debug function debug.frame field gpuTime type number
+haylen.debug function debug.frame field name
+haylen.debug function debug.frame field name type string
+haylen.debug function debug.frame field scopes
+haylen.debug function debug.frame field scopes type list
+haylen.debug function debug.frame field time
+haylen.debug function debug.frame field time type number
+haylen.debug function debug.frameHistory
+haylen.debug function debug.gpuCaptureTool
+haylen.debug function debug.inspect
+haylen.debug function debug.inspect argument 1 path
+haylen.debug function debug.inspect argument 1 path required
+haylen.debug function debug.inspect field editable
+haylen.debug function debug.inspect field expandable
+haylen.debug function debug.inspect field group
+haylen.debug function debug.inspect field hint
+haylen.debug function debug.inspect field key
+haylen.debug function debug.inspect field max
+haylen.debug function debug.inspect field min
+haylen.debug function debug.inspect field options
+haylen.debug function debug.inspect field step
+haylen.debug function debug.inspect field type
+haylen.debug function debug.inspect field unit
+haylen.debug function debug.inspect field value
+haylen.debug function debug.inspectorKey
+haylen.debug function debug.inspectorVisible
+haylen.debug function debug.lastCrash
+haylen.debug function debug.monitors
+haylen.debug function debug.objectEvents
+haylen.debug function debug.passTiming
+haylen.debug function debug.picking
+haylen.debug function debug.profile
+haylen.debug function debug.profile argument 1 name
+haylen.debug function debug.profile argument 1 name required
+haylen.debug function debug.profile argument 2 fn
+haylen.debug function debug.profile argument 2 fn required
+haylen.debug function debug.profile argument 3 ...
+haylen.debug function debug.profile argument 3 ... required
+haylen.debug function debug.recentLog
+haylen.debug function debug.recentLog argument 1 count
+haylen.debug function debug.recentLog argument 1 count required
+haylen.debug function debug.recentLog field level
+haylen.debug function debug.recentLog field level type string
+haylen.debug function debug.recentLog field message
+haylen.debug function debug.recentLog field message type string
+haylen.debug function debug.removeCommand
+haylen.debug function debug.removeCommand argument 1 name
+haylen.debug function debug.removeCommand argument 1 name required
+haylen.debug function debug.removeMonitor
+haylen.debug function debug.removeMonitor argument 1 name
+haylen.debug function debug.removeMonitor argument 1 name required
+haylen.debug function debug.runCommand
+haylen.debug function debug.runCommand argument 1 line
+haylen.debug function debug.runCommand argument 1 line required
+haylen.debug function debug.selected
+haylen.debug function debug.setDrawKey
+haylen.debug function debug.setDrawKey argument 1 key
+haylen.debug function debug.setDrawKey argument 1 key required
+haylen.debug function debug.setDrawing
+haylen.debug function debug.setDrawing argument 1 name
+haylen.debug function debug.setDrawing argument 1 name required
+haylen.debug function debug.setDrawing argument 2 enabled
+haylen.debug function debug.setDrawing argument 2 enabled required
+haylen.debug function debug.setInspectorKey
+haylen.debug function debug.setInspectorKey argument 1 key
+haylen.debug function debug.setInspectorKey argument 1 key required
+haylen.debug function debug.setInspectorVisible
+haylen.debug function debug.setInspectorVisible argument 1 visible
+haylen.debug function debug.setInspectorVisible argument 1 visible required
+haylen.debug function debug.setObjectEvents
+haylen.debug function debug.setObjectEvents argument 1 enabled
+haylen.debug function debug.setObjectEvents argument 1 enabled required
+haylen.debug function debug.setPassTiming
+haylen.debug function debug.setPassTiming argument 1 enabled
+haylen.debug function debug.setPassTiming argument 1 enabled required
+haylen.debug function debug.setPicking
+haylen.debug function debug.setPicking argument 1 enabled
+haylen.debug function debug.setPicking argument 1 enabled required
+haylen.debug function debug.setStatsItem
+haylen.debug function debug.setStatsItem argument 1 item
+haylen.debug function debug.setStatsItem argument 1 item required
+haylen.debug function debug.setStatsItem argument 2 enabled
+haylen.debug function debug.setStatsItem argument 2 enabled required
+haylen.debug function debug.setStatsMode
+haylen.debug function debug.setStatsMode argument 1 mode
+haylen.debug function debug.setStatsMode argument 1 mode required
+haylen.debug function debug.setTexturesVisible
+haylen.debug function debug.setTexturesVisible argument 1 visible
+haylen.debug function debug.setTexturesVisible argument 1 visible required
+haylen.debug function debug.setToggleKey
+haylen.debug function debug.setToggleKey argument 1 key
+haylen.debug function debug.setToggleKey argument 1 key required
+haylen.debug function debug.showTexture
+haylen.debug function debug.showTexture argument 1 texture
+haylen.debug function debug.showTexture argument 1 texture required
+haylen.debug function debug.showTexture argument 2 options
+haylen.debug function debug.showTexture option channels
+haylen.debug function debug.showTexture option channels type string
+haylen.debug function debug.showTexture option high
+haylen.debug function debug.showTexture option high default 0
+haylen.debug function debug.showTexture option high default 1
+haylen.debug function debug.showTexture option high type number
+haylen.debug function debug.showTexture option layer
+haylen.debug function debug.showTexture option layer default 0
+haylen.debug function debug.showTexture option layer type integer
+haylen.debug function debug.showTexture option low
+haylen.debug function debug.showTexture option low default 0
+haylen.debug function debug.showTexture option low default 1
+haylen.debug function debug.showTexture option low type number
+haylen.debug function debug.showTexture option mipLevel
+haylen.debug function debug.showTexture option mipLevel default 0
+haylen.debug function debug.showTexture option mipLevel type integer
+haylen.debug function debug.startTrace
+haylen.debug function debug.startTrace argument 1 options
+haylen.debug function debug.startTrace option capacity
+haylen.debug function debug.startTrace option capacity default 262144
+haylen.debug function debug.startTrace option capacity type integer
+haylen.debug function debug.startTrace option frames
+haylen.debug function debug.startTrace option frames type integer
+haylen.debug function debug.stats
+haylen.debug function debug.stats field buses
+haylen.debug function debug.stats field counts
+haylen.debug function debug.stats field eventLoop
+haylen.debug function debug.stats field frame
+haylen.debug function debug.stats field layout
+haylen.debug function debug.stats field memory
+haylen.debug function debug.stats field objects
+haylen.debug function debug.stats field pools
+haylen.debug function debug.stats field rendering
+haylen.debug function debug.statsItem
+haylen.debug function debug.statsItem argument 1 item
+haylen.debug function debug.statsItem argument 1 item required
+haylen.debug function debug.statsItems
+haylen.debug function debug.statsMode
+haylen.debug function debug.stopTraceAsync
+haylen.debug function debug.stopTraceAsync argument 1 path
+haylen.debug function debug.stopTraceAsync argument 1 path required
+haylen.debug function debug.stopTraceAsync argument 2 options
+haylen.debug function debug.stopTraceAsync option cancel
+haylen.debug function debug.stopTraceAsync option cancel type Cancellation
+haylen.debug function debug.stopTraceAsync option owner
+haylen.debug function debug.stopTraceAsync option owner type table
+haylen.debug function debug.stopTraceAsync option owner type userdata
+haylen.debug function debug.textures
+haylen.debug function debug.textures field memory
+haylen.debug function debug.textures field memory type integer
+haylen.debug function debug.textures field name
+haylen.debug function debug.textures field name type nil
+haylen.debug function debug.textures field name type string
+haylen.debug function debug.textures field texture
+haylen.debug function debug.textures field texture type Texture
+haylen.debug function debug.texturesVisible
+haylen.debug function debug.toggleKey
+haylen.debug function debug.tracing
+haylen.debug function debug.unwatch
+haylen.debug function debug.unwatch argument 1 name
+haylen.debug function debug.unwatch argument 1 name required
+haylen.debug function debug.watch
+haylen.debug function debug.watch argument 1 name
+haylen.debug function debug.watch argument 1 name required
+haylen.debug function debug.watch argument 2 value
+haylen.debug function debug.watch argument 2 value required
+haylen.debug module
+haylen.debug module event breadcrumbAdded
+haylen.debug module event objectCreated
+haylen.debug module event objectDestroyed
+haylen.debug module key materials
+haylen.debug module key mesh

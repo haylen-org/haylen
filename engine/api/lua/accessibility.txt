@@ -1,0 +1,134 @@
+haylen.accessibility function accessibility.announce
+haylen.accessibility function accessibility.announce argument 1 text
+haylen.accessibility function accessibility.announce argument 1 text required
+haylen.accessibility function accessibility.announce argument 2 options
+haylen.accessibility function accessibility.announce option interrupt
+haylen.accessibility function accessibility.announce option interrupt default false
+haylen.accessibility function accessibility.announce option interrupt type boolean
+haylen.accessibility function accessibility.elements
+haylen.accessibility function accessibility.elements field actions
+haylen.accessibility function accessibility.elements field actions type list of strings
+haylen.accessibility function accessibility.elements field bounds
+haylen.accessibility function accessibility.elements field bounds type Rect2D
+haylen.accessibility function accessibility.elements field busy
+haylen.accessibility function accessibility.elements field busy type boolean
+haylen.accessibility function accessibility.elements field characters
+haylen.accessibility function accessibility.elements field characters type integer
+haylen.accessibility function accessibility.elements field checked
+haylen.accessibility function accessibility.elements field checked type boolean
+haylen.accessibility function accessibility.elements field clipsChildren
+haylen.accessibility function accessibility.elements field clipsChildren type boolean
+haylen.accessibility function accessibility.elements field disabled
+haylen.accessibility function accessibility.elements field disabled type boolean
+haylen.accessibility function accessibility.elements field expanded
+haylen.accessibility function accessibility.elements field expanded type boolean
+haylen.accessibility function accessibility.elements field focused
+haylen.accessibility function accessibility.elements field focused type boolean
+haylen.accessibility function accessibility.elements field hint
+haylen.accessibility function accessibility.elements field hint type string
+haylen.accessibility function accessibility.elements field id
+haylen.accessibility function accessibility.elements field id type integer
+haylen.accessibility function accessibility.elements field itemCount
+haylen.accessibility function accessibility.elements field itemCount type integer
+haylen.accessibility function accessibility.elements field itemCount type nil
+haylen.accessibility function accessibility.elements field itemPlace
+haylen.accessibility function accessibility.elements field itemPlace type integer
+haylen.accessibility function accessibility.elements field itemPlace type nil
+haylen.accessibility function accessibility.elements field itemsShown
+haylen.accessibility function accessibility.elements field itemsShown type nil
+haylen.accessibility function accessibility.elements field itemsShown type string
+haylen.accessibility function accessibility.elements field label
+haylen.accessibility function accessibility.elements field label type string
+haylen.accessibility function accessibility.elements field lineStarts
+haylen.accessibility function accessibility.elements field lineStarts type list of integers
+haylen.accessibility function accessibility.elements field live
+haylen.accessibility function accessibility.elements field live type string
+haylen.accessibility function accessibility.elements field mirrored
+haylen.accessibility function accessibility.elements field mirrored type boolean
+haylen.accessibility function accessibility.elements field nativeView
+haylen.accessibility function accessibility.elements field nativeView type integer
+haylen.accessibility function accessibility.elements field nativeView type nil
+haylen.accessibility function accessibility.elements field parent
+haylen.accessibility function accessibility.elements field parent type integer
+haylen.accessibility function accessibility.elements field role
+haylen.accessibility function accessibility.elements field role type string
+haylen.accessibility function accessibility.elements field roleDescription
+haylen.accessibility function accessibility.elements field roleDescription type string
+haylen.accessibility function accessibility.elements field scrollPosition
+haylen.accessibility function accessibility.elements field scrollPosition type nil
+haylen.accessibility function accessibility.elements field scrollPosition type number
+haylen.accessibility function accessibility.elements field scrollShown
+haylen.accessibility function accessibility.elements field scrollShown type nil
+haylen.accessibility function accessibility.elements field scrollShown type number
+haylen.accessibility function accessibility.elements field selected
+haylen.accessibility function accessibility.elements field selected type boolean
+haylen.accessibility function accessibility.elements field selectionEnd
+haylen.accessibility function accessibility.elements field selectionEnd type integer
+haylen.accessibility function accessibility.elements field selectionStart
+haylen.accessibility function accessibility.elements field selectionStart type integer
+haylen.accessibility function accessibility.elements field sideways
+haylen.accessibility function accessibility.elements field sideways type boolean
+haylen.accessibility function accessibility.elements field text
+haylen.accessibility function accessibility.elements field text type nil
+haylen.accessibility function accessibility.elements field text type table
+haylen.accessibility function accessibility.elements field value
+haylen.accessibility function accessibility.elements field value type string
+haylen.accessibility function accessibility.elements field wordStarts
+haylen.accessibility function accessibility.elements field wordStarts type list of integers
+haylen.accessibility function accessibility.focused
+haylen.accessibility function accessibility.outputMirrorEnabled
+haylen.accessibility function accessibility.perform
+haylen.accessibility function accessibility.perform argument 1 id
+haylen.accessibility function accessibility.perform argument 1 id required
+haylen.accessibility function accessibility.perform argument 2 action
+haylen.accessibility function accessibility.perform argument 2 action required
+haylen.accessibility function accessibility.perform argument 3 options
+haylen.accessibility function accessibility.perform option selectionEnd
+haylen.accessibility function accessibility.perform option selectionEnd default selectionStart
+haylen.accessibility function accessibility.perform option selectionEnd type integer
+haylen.accessibility function accessibility.perform option selectionStart
+haylen.accessibility function accessibility.perform option selectionStart default 0
+haylen.accessibility function accessibility.perform option selectionStart type integer
+haylen.accessibility function accessibility.perform option text
+haylen.accessibility function accessibility.perform option text default ''
+haylen.accessibility function accessibility.perform option text type string
+haylen.accessibility function accessibility.scaleText
+haylen.accessibility function accessibility.scaleText argument 1 points
+haylen.accessibility function accessibility.scaleText argument 1 points required
+haylen.accessibility function accessibility.scaleText argument 2 family
+haylen.accessibility function accessibility.scaleText argument 2 family required
+haylen.accessibility function accessibility.scaleText parameter family
+haylen.accessibility function accessibility.scaleText parameter family default 'body'
+haylen.accessibility function accessibility.scaleText parameter family type string
+haylen.accessibility function accessibility.scaleText parameter points
+haylen.accessibility function accessibility.scaleText parameter points type number
+haylen.accessibility function accessibility.setOutputMirrorEnabled
+haylen.accessibility function accessibility.setOutputMirrorEnabled argument 1 enabled
+haylen.accessibility function accessibility.setOutputMirrorEnabled argument 1 enabled required
+haylen.accessibility function accessibility.setTreeEnabled
+haylen.accessibility function accessibility.setTreeEnabled argument 1 enabled
+haylen.accessibility function accessibility.setTreeEnabled argument 1 enabled required
+haylen.accessibility function accessibility.settings
+haylen.accessibility function accessibility.settings field doubleClickInterval
+haylen.accessibility function accessibility.settings field doubleClickInterval type number
+haylen.accessibility function accessibility.settings field doubleTapInterval
+haylen.accessibility function accessibility.settings field doubleTapInterval type number
+haylen.accessibility function accessibility.settings field forcedColors
+haylen.accessibility function accessibility.settings field forcedColors type false
+haylen.accessibility function accessibility.settings field forcedColors type table
+haylen.accessibility function accessibility.settings field highContrast
+haylen.accessibility function accessibility.settings field highContrast type boolean
+haylen.accessibility function accessibility.settings field longPressDuration
+haylen.accessibility function accessibility.settings field longPressDuration type number
+haylen.accessibility function accessibility.settings field reducedMotion
+haylen.accessibility function accessibility.settings field reducedMotion type boolean
+haylen.accessibility function accessibility.settings field reducedTransparency
+haylen.accessibility function accessibility.settings field reducedTransparency type boolean
+haylen.accessibility function accessibility.settings field screenReader
+haylen.accessibility function accessibility.settings field screenReader type boolean
+haylen.accessibility function accessibility.settings field textScale
+haylen.accessibility function accessibility.settings field textScale type number
+haylen.accessibility function accessibility.treeEnabled
+haylen.accessibility module
+haylen.accessibility module event accessibilitySettingsChanged
+haylen.accessibility module event accessibilitySettingsChanged gives accessibility.settings()

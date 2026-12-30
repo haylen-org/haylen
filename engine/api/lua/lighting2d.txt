@@ -1,0 +1,201 @@
+haylen.lighting2d Light2D
+haylen.lighting2d Light2D property blend
+haylen.lighting2d Light2D property blend default 'add'
+haylen.lighting2d Light2D property blend type string
+haylen.lighting2d Light2D property castsShadows
+haylen.lighting2d Light2D property castsShadows default false
+haylen.lighting2d Light2D property castsShadows type boolean
+haylen.lighting2d Light2D property color
+haylen.lighting2d Light2D property color default '#FFFFFFFF'
+haylen.lighting2d Light2D property color type Color
+haylen.lighting2d Light2D property height
+haylen.lighting2d Light2D property height default 0
+haylen.lighting2d Light2D property height type number
+haylen.lighting2d Light2D property innerConeAngle
+haylen.lighting2d Light2D property innerConeAngle default 0.25
+haylen.lighting2d Light2D property innerConeAngle default 0.5
+haylen.lighting2d Light2D property innerConeAngle type number
+haylen.lighting2d Light2D property intensity
+haylen.lighting2d Light2D property intensity default 1
+haylen.lighting2d Light2D property intensity type number
+haylen.lighting2d Light2D property itemMask
+haylen.lighting2d Light2D property itemMask default 1
+haylen.lighting2d Light2D property itemMask type integer
+haylen.lighting2d Light2D property layerMax
+haylen.lighting2d Light2D property layerMax type integer
+haylen.lighting2d Light2D property layerMin
+haylen.lighting2d Light2D property layerMin type integer
+haylen.lighting2d Light2D property outerConeAngle
+haylen.lighting2d Light2D property outerConeAngle default 0.25
+haylen.lighting2d Light2D property outerConeAngle default 0.5
+haylen.lighting2d Light2D property outerConeAngle type number
+haylen.lighting2d Light2D property position
+haylen.lighting2d Light2D property position default 0
+haylen.lighting2d Light2D property position type Vec2
+haylen.lighting2d Light2D property position type number
+haylen.lighting2d Light2D property radius
+haylen.lighting2d Light2D property radius default 160
+haylen.lighting2d Light2D property radius type number
+haylen.lighting2d Light2D property rotation
+haylen.lighting2d Light2D property rotation default 0
+haylen.lighting2d Light2D property rotation type number
+haylen.lighting2d Light2D property scaleX
+haylen.lighting2d Light2D property scaleX default 1
+haylen.lighting2d Light2D property scaleX type number
+haylen.lighting2d Light2D property scaleY
+haylen.lighting2d Light2D property scaleY default 1
+haylen.lighting2d Light2D property scaleY type number
+haylen.lighting2d Light2D property shadowColor
+haylen.lighting2d Light2D property shadowColor default '#FF000000'
+haylen.lighting2d Light2D property shadowColor type Color
+haylen.lighting2d Light2D property shadowFilter
+haylen.lighting2d Light2D property shadowFilter default 'none'
+haylen.lighting2d Light2D property shadowFilter type string
+haylen.lighting2d Light2D property shadowMask
+haylen.lighting2d Light2D property shadowMask default 1
+haylen.lighting2d Light2D property shadowMask type integer
+haylen.lighting2d Light2D property shadowSmoothness
+haylen.lighting2d Light2D property shadowSmoothness default 0
+haylen.lighting2d Light2D property shadowSmoothness type number
+haylen.lighting2d Light2D property texture
+haylen.lighting2d Light2D property texture default nil
+haylen.lighting2d Light2D property texture type Texture
+haylen.lighting2d Light2D property texture type nil
+haylen.lighting2d Light2D property type
+haylen.lighting2d Light2D property type default 'point'
+haylen.lighting2d Light2D property type type string
+haylen.lighting2d Light2D property visible
+haylen.lighting2d Light2D property visible default true
+haylen.lighting2d Light2D property visible type boolean
+haylen.lighting2d Light2D property x
+haylen.lighting2d Light2D property x default 0
+haylen.lighting2d Light2D property x type Vec2
+haylen.lighting2d Light2D property x type number
+haylen.lighting2d Light2D property y
+haylen.lighting2d Light2D property y default 0
+haylen.lighting2d Light2D property y type Vec2
+haylen.lighting2d Light2D property y type number
+haylen.lighting2d Occluder2D
+haylen.lighting2d Occluder2D property closed
+haylen.lighting2d Occluder2D property closed default true
+haylen.lighting2d Occluder2D property closed type boolean
+haylen.lighting2d Occluder2D property cull
+haylen.lighting2d Occluder2D property cull default 'disabled'
+haylen.lighting2d Occluder2D property cull type string
+haylen.lighting2d Occluder2D property mask
+haylen.lighting2d Occluder2D property mask default 1
+haylen.lighting2d Occluder2D property mask type integer
+haylen.lighting2d Occluder2D property points
+haylen.lighting2d Occluder2D property points type list of Vec2
+haylen.lighting2d Occluder2D property position
+haylen.lighting2d Occluder2D property position default 0
+haylen.lighting2d Occluder2D property position type Vec2
+haylen.lighting2d Occluder2D property position type number
+haylen.lighting2d Occluder2D property rotation
+haylen.lighting2d Occluder2D property rotation default 0
+haylen.lighting2d Occluder2D property rotation type number
+haylen.lighting2d Occluder2D property scaleX
+haylen.lighting2d Occluder2D property scaleX default 1
+haylen.lighting2d Occluder2D property scaleX type number
+haylen.lighting2d Occluder2D property scaleY
+haylen.lighting2d Occluder2D property scaleY default 1
+haylen.lighting2d Occluder2D property scaleY type number
+haylen.lighting2d Occluder2D property x
+haylen.lighting2d Occluder2D property x default 0
+haylen.lighting2d Occluder2D property x type Vec2
+haylen.lighting2d Occluder2D property x type number
+haylen.lighting2d Occluder2D property y
+haylen.lighting2d Occluder2D property y default 0
+haylen.lighting2d Occluder2D property y type Vec2
+haylen.lighting2d Occluder2D property y type number
+haylen.lighting2d function light:affects
+haylen.lighting2d function light:affects argument 1 lightMask
+haylen.lighting2d function light:affects argument 1 lightMask required
+haylen.lighting2d function light:affects argument 2 layer
+haylen.lighting2d function light:affects argument 2 layer required
+haylen.lighting2d function light:apply
+haylen.lighting2d function light:apply argument 1 color
+haylen.lighting2d function light:apply argument 1 color required
+haylen.lighting2d function light:apply argument 2 x
+haylen.lighting2d function light:apply argument 2 x required
+haylen.lighting2d function light:apply argument 3 y
+haylen.lighting2d function light:apply argument 3 y required
+haylen.lighting2d function light:apply argument 4 options
+haylen.lighting2d function light:shadowedAt
+haylen.lighting2d function light:shadowedAt argument 1 x
+haylen.lighting2d function light:shadowedAt argument 1 x required
+haylen.lighting2d function light:shadowedAt argument 2 y
+haylen.lighting2d function light:shadowedAt argument 2 y required
+haylen.lighting2d function light:shadowedAt argument 3 occluders
+haylen.lighting2d function light:shadowedAt argument 3 occluders required
+haylen.lighting2d function light:strengthAt
+haylen.lighting2d function light:strengthAt argument 1 x
+haylen.lighting2d function light:strengthAt argument 1 x required
+haylen.lighting2d function light:strengthAt argument 2 y
+haylen.lighting2d function light:strengthAt argument 2 y required
+haylen.lighting2d function lighting2d.falloff
+haylen.lighting2d function lighting2d.falloff argument 1 distance
+haylen.lighting2d function lighting2d.falloff argument 1 distance required
+haylen.lighting2d function lighting2d.flicker
+haylen.lighting2d function lighting2d.flicker argument 1 time
+haylen.lighting2d function lighting2d.flicker argument 1 time required
+haylen.lighting2d function lighting2d.flicker argument 2 options
+haylen.lighting2d function lighting2d.flicker key amount
+haylen.lighting2d function lighting2d.flicker key amount default 0.15
+haylen.lighting2d function lighting2d.flicker key amount type number
+haylen.lighting2d function lighting2d.flicker key seed
+haylen.lighting2d function lighting2d.flicker key seed default 0
+haylen.lighting2d function lighting2d.flicker key seed type integer
+haylen.lighting2d function lighting2d.flicker key speed
+haylen.lighting2d function lighting2d.flicker key speed default 8
+haylen.lighting2d function lighting2d.flicker key speed type number
+haylen.lighting2d function lighting2d.illuminate
+haylen.lighting2d function lighting2d.illuminate argument 1 ambient
+haylen.lighting2d function lighting2d.illuminate argument 1 ambient required
+haylen.lighting2d function lighting2d.illuminate argument 2 lights
+haylen.lighting2d function lighting2d.illuminate argument 2 lights required
+haylen.lighting2d function lighting2d.illuminate argument 3 x
+haylen.lighting2d function lighting2d.illuminate argument 3 x required
+haylen.lighting2d function lighting2d.illuminate argument 4 y
+haylen.lighting2d function lighting2d.illuminate argument 4 y required
+haylen.lighting2d function lighting2d.illuminate argument 5 options
+haylen.lighting2d function lighting2d.illuminate key layer
+haylen.lighting2d function lighting2d.illuminate key layer default 0
+haylen.lighting2d function lighting2d.illuminate key layer type integer
+haylen.lighting2d function lighting2d.illuminate key lightMask
+haylen.lighting2d function lighting2d.illuminate key lightMask default 1
+haylen.lighting2d function lighting2d.illuminate key lightMask type integer
+haylen.lighting2d function lighting2d.illuminate key occluders
+haylen.lighting2d function lighting2d.illuminate key occluders type list
+haylen.lighting2d function lighting2d.illuminateNodes
+haylen.lighting2d function lighting2d.illuminateNodes argument 1 ambient
+haylen.lighting2d function lighting2d.illuminateNodes argument 1 ambient required
+haylen.lighting2d function lighting2d.illuminateNodes argument 2 tree
+haylen.lighting2d function lighting2d.illuminateNodes argument 2 tree required
+haylen.lighting2d function lighting2d.illuminateNodes argument 3 x
+haylen.lighting2d function lighting2d.illuminateNodes argument 3 x required
+haylen.lighting2d function lighting2d.illuminateNodes argument 4 y
+haylen.lighting2d function lighting2d.illuminateNodes argument 4 y required
+haylen.lighting2d function lighting2d.illuminateNodes argument 5 options
+haylen.lighting2d function lighting2d.illuminateNodes key layer
+haylen.lighting2d function lighting2d.illuminateNodes key layer default 0
+haylen.lighting2d function lighting2d.illuminateNodes key layer type integer
+haylen.lighting2d function lighting2d.illuminateNodes key lightMask
+haylen.lighting2d function lighting2d.illuminateNodes key lightMask default 1
+haylen.lighting2d function lighting2d.illuminateNodes key lightMask type integer
+haylen.lighting2d function lighting2d.illuminateNodes key shadows
+haylen.lighting2d function lighting2d.illuminateNodes key shadows default true
+haylen.lighting2d function lighting2d.illuminateNodes key shadows type boolean
+haylen.lighting2d function lighting2d.newLight
+haylen.lighting2d function lighting2d.newLight argument 1 properties
+haylen.lighting2d function lighting2d.newLight argument 1 properties required
+haylen.lighting2d function lighting2d.newOccluder
+haylen.lighting2d function lighting2d.newOccluder argument 1 properties
+haylen.lighting2d function lighting2d.newOccluder argument 1 properties required
+haylen.lighting2d function lighting2d.occludersFromMap
+haylen.lighting2d function lighting2d.occludersFromMap argument 1 map
+haylen.lighting2d function lighting2d.occludersFromMap argument 1 map required
+haylen.lighting2d function lighting2d.occludersFromMap argument 2 layer
+haylen.lighting2d function lighting2d.occludersFromMap argument 2 layer required
+haylen.lighting2d function occluder:worldPoints
+haylen.lighting2d module

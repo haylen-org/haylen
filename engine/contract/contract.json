@@ -2734,7 +2734,7 @@
       "find"
     ],
     "haylen.net.ConnectTokens": [
-      "makeKeys",
+      "makeKeyPair",
       "sign",
       "verify"
     ],
@@ -2761,8 +2761,8 @@
       "openServer"
     ],
     "haylen.net.Lobby": [
-      "setData",
-      "setMemberData",
+      "replaceData",
+      "replaceMemberData",
       "removeMember",
       "transferOwnership",
       "setLocked",
@@ -2815,7 +2815,7 @@
       "release"
     ],
     "haylen.net.Sessions": [
-      "makeKeys",
+      "makeKeyPair",
       "openUdp",
       "openWebSocket",
       "openWebRtc",

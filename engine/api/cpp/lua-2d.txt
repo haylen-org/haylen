@@ -1,0 +1,13 @@
+haylen::lua::TypeConverter2D class
+haylen::lua::TypeConverter2D::kDrawOrderFields field const std::array<std::string_view, 15>
+haylen::lua::TypeConverter2D::kPartColorFields field const std::array<std::string_view, 4>
+haylen::lua::TypeConverter2D::kShapeFields field const std::array<std::string_view, 12>
+haylen::lua::TypeConverter2D::kSpriteEffectFields field const std::array<std::string_view, 8>
+haylen::lua::TypeConverter2D::kSpriteInstanceFields field const std::array<std::string_view, 14>
+haylen::lua::TypeConverter2D::readDrawOrder(lua_State *, int, std::initializer_list<Table::FieldNames>) -> haylen::graphics2d::DrawOrder2D static
+haylen::lua::TypeConverter2D::readDrawOrder(lua_State *, int, std::initializer_list<Table::FieldNames>) -> haylen::graphics2d::DrawOrder2D static default 3 { }
+haylen::lua::TypeConverter2D::readPolygon(lua_State *) -> std::shared_ptr<const haylen::graphics2d::PolygonShape2D> static
+haylen::lua::TypeConverter2D::readShapeField(lua_State *, std::string_view, haylen::graphics2d::Shape2D &) -> void static
+haylen::lua::TypeConverter2D::readSpriteInstance(lua_State *, int, const haylen::graphics::Texture &, haylen::graphics2d::SpriteInstance2D, std::initializer_list<Table::FieldNames>) -> haylen::graphics2d::SpriteInstance2D static
+haylen::lua::TypeConverter2D::readSpriteInstance(lua_State *, int, const haylen::graphics::Texture &, haylen::graphics2d::SpriteInstance2D, std::initializer_list<Table::FieldNames>) -> haylen::graphics2d::SpriteInstance2D static default 4 { }
+haylen::lua::TypeConverter2D::readSpriteInstance(lua_State *, int, const haylen::graphics::Texture &, haylen::graphics2d::SpriteInstance2D, std::initializer_list<Table::FieldNames>) -> haylen::graphics2d::SpriteInstance2D static default 5 { }

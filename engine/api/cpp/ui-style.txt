@@ -1,0 +1,407 @@
+haylen::ui::BorderSide class
+haylen::ui::BorderSide::color field Paint
+haylen::ui::BorderSide::color field Paint default { }
+haylen::ui::BorderSide::describe(core::TypeBuilder<BorderSide> &) -> void static
+haylen::ui::BorderSide::width field float
+haylen::ui::BorderSide::width field float default 0.0F
+haylen::ui::BoxStyle class
+haylen::ui::BoxStyle::Border class
+haylen::ui::BoxStyle::Border::bottom field std::optional<BorderSide>
+haylen::ui::BoxStyle::Border::dash field std::optional<float>
+haylen::ui::BoxStyle::Border::end field std::optional<BorderSide>
+haylen::ui::BoxStyle::Border::gap field std::optional<float>
+haylen::ui::BoxStyle::Border::setAll(const BorderSide &) -> void
+haylen::ui::BoxStyle::Border::start field std::optional<BorderSide>
+haylen::ui::BoxStyle::Border::style field std::optional<graphics2d::Box2D::BorderStyle>
+haylen::ui::BoxStyle::Border::top field std::optional<BorderSide>
+haylen::ui::BoxStyle::Outline class
+haylen::ui::BoxStyle::Outline::color field Style::Color
+haylen::ui::BoxStyle::Outline::color field Style::Color default Theme :: Color :: Focus
+haylen::ui::BoxStyle::Outline::offset field float
+haylen::ui::BoxStyle::Outline::offset field float default 0.0F
+haylen::ui::BoxStyle::Outline::style field graphics2d::Box2D::BorderStyle
+haylen::ui::BoxStyle::Outline::style field graphics2d::Box2D::BorderStyle default graphics2d :: Box2D :: BorderStyle :: Solid
+haylen::ui::BoxStyle::Outline::width field float
+haylen::ui::BoxStyle::Outline::width field float default 0.0F
+haylen::ui::BoxStyle::Slot enum
+haylen::ui::BoxStyle::Slot::Height value
+haylen::ui::BoxStyle::Slot::MarginBottom value
+haylen::ui::BoxStyle::Slot::MarginEnd value
+haylen::ui::BoxStyle::Slot::MarginStart value
+haylen::ui::BoxStyle::Slot::MarginTop value
+haylen::ui::BoxStyle::Slot::MaxHeight value
+haylen::ui::BoxStyle::Slot::MaxWidth value
+haylen::ui::BoxStyle::Slot::MinHeight value
+haylen::ui::BoxStyle::Slot::MinWidth value
+haylen::ui::BoxStyle::Slot::PaddingBottom value
+haylen::ui::BoxStyle::Slot::PaddingEnd value
+haylen::ui::BoxStyle::Slot::PaddingStart value
+haylen::ui::BoxStyle::Slot::PaddingTop value
+haylen::ui::BoxStyle::Slot::RadiusBottomEnd value
+haylen::ui::BoxStyle::Slot::RadiusBottomStart value
+haylen::ui::BoxStyle::Slot::RadiusTopEnd value
+haylen::ui::BoxStyle::Slot::RadiusTopStart value
+haylen::ui::BoxStyle::Slot::Width value
+haylen::ui::BoxStyle::apply(const BoxStyle &) -> void
+haylen::ui::BoxStyle::background field std::optional<std::vector<Paint>>
+haylen::ui::BoxStyle::border field Border
+haylen::ui::BoxStyle::borderAlign field std::optional<graphics2d::Box2D::BorderAlign>
+haylen::ui::BoxStyle::cornerExponent field std::optional<float>
+haylen::ui::BoxStyle::cornerShape field std::optional<graphics2d::Box2D::CornerShape>
+haylen::ui::BoxStyle::describe(core::TypeBuilder<BoxStyle> &) -> void static
+haylen::ui::BoxStyle::elevation field std::optional<float>
+haylen::ui::BoxStyle::hasLayoutValues() -> bool const
+haylen::ui::BoxStyle::hasTokens() -> bool const
+haylen::ui::BoxStyle::height field std::optional<float>
+haylen::ui::BoxStyle::isEmpty() -> bool const
+haylen::ui::BoxStyle::kMaxElevation field const float
+haylen::ui::BoxStyle::kMaxElevation field const float default 5.0F
+haylen::ui::BoxStyle::kSlotCount field const std::size_t
+haylen::ui::BoxStyle::kSlotCount field const std::size_t default static_cast < std :: size_t > ( Slot :: RadiusBottomStart ) + 1
+haylen::ui::BoxStyle::margin field std::optional<Edges>
+haylen::ui::BoxStyle::maxHeight field std::optional<float>
+haylen::ui::BoxStyle::maxWidth field std::optional<float>
+haylen::ui::BoxStyle::minHeight field std::optional<float>
+haylen::ui::BoxStyle::minWidth field std::optional<float>
+haylen::ui::BoxStyle::outline field std::optional<Outline>
+haylen::ui::BoxStyle::padding field std::optional<Edges>
+haylen::ui::BoxStyle::polygon field std::optional<Polygon>
+haylen::ui::BoxStyle::radius field std::optional<Corners>
+haylen::ui::BoxStyle::resolveTokens(const Context &) -> void
+haylen::ui::BoxStyle::setToken(Slot, Theme::Length) -> void
+haylen::ui::BoxStyle::shadows field std::optional<std::vector<Shadow>>
+haylen::ui::BoxStyle::tokens field std::array<std::optional<Theme::Length>, kSlotCount>
+haylen::ui::BoxStyle::tokens field std::array<std::optional<Theme::Length>, kSlotCount> default { }
+haylen::ui::BoxStyle::width field std::optional<float>
+haylen::ui::ComponentStyle class
+haylen::ui::ComponentStyle::Part alias std::pair<std::string, PartStyle>
+haylen::ui::ComponentStyle::compare(const ComponentStyle *, const ComponentStyle *) -> Invalidation static
+haylen::ui::ComponentStyle::findPart(std::string_view) -> const PartStyle * const
+haylen::ui::ComponentStyle::fromJson(const core::Json &, std::string_view) -> ComponentStyle static
+haylen::ui::ComponentStyle::getDefinition() -> const core::Json & const
+haylen::ui::ComponentStyle::getKeys() -> StyleKey const
+haylen::ui::ComponentStyle::getNode() -> PartStyle &
+haylen::ui::ComponentStyle::getNode() -> const PartStyle & const
+haylen::ui::ComponentStyle::getPart(std::string_view) -> PartStyle &
+haylen::ui::ComponentStyle::getParts() -> const std::vector<Part> & const
+haylen::ui::ComponentStyle::getReach(StyleKey, StyleKey) -> std::uint8_t const
+haylen::ui::ComponentStyle::getRoles() -> const std::shared_ptr<const Style> & const
+haylen::ui::ComponentStyle::isEmpty() -> bool const
+haylen::ui::ComponentStyle::requireKind(const KindDescriptor &, std::string_view) -> void const
+haylen::ui::ComponentStyle::setRoles(std::shared_ptr<const Style>) -> void
+haylen::ui::Corners class
+haylen::ui::Corners::Corner class
+haylen::ui::Corners::Corner::of(float) -> Corner static
+haylen::ui::Corners::Corner::percent field bool
+haylen::ui::Corners::Corner::percent field bool default false
+haylen::ui::Corners::Corner::x field float
+haylen::ui::Corners::Corner::x field float default 0.0F
+haylen::ui::Corners::Corner::y field float
+haylen::ui::Corners::Corner::y field float default 0.0F
+haylen::ui::Corners::all(float) -> Corners static
+haylen::ui::Corners::bottomEnd field Corner
+haylen::ui::Corners::bottomStart field Corner
+haylen::ui::Corners::describe(core::TypeBuilder<Corners> &) -> void static
+haylen::ui::Corners::kPill field const float
+haylen::ui::Corners::kPill field const float default 9999.0F
+haylen::ui::Corners::resolve(math::Vec2, bool) -> std::array<math::Vec2, 4> const
+haylen::ui::Corners::topEnd field Corner
+haylen::ui::Corners::topStart field Corner
+haylen::ui::Edges class
+haylen::ui::Edges::all(float) -> Edges static
+haylen::ui::Edges::bottom field float
+haylen::ui::Edges::bottom field float default 0.0F
+haylen::ui::Edges::describe(core::TypeBuilder<Edges> &) -> void static
+haylen::ui::Edges::end field float
+haylen::ui::Edges::end field float default 0.0F
+haylen::ui::Edges::physical field bool
+haylen::ui::Edges::physical field bool default false
+haylen::ui::Edges::resolve(bool) -> math::Insets const
+haylen::ui::Edges::start field float
+haylen::ui::Edges::start field float default 0.0F
+haylen::ui::Edges::symmetric(float, float) -> Edges static
+haylen::ui::Edges::top field float
+haylen::ui::Edges::top field float default 0.0F
+haylen::ui::Effects class
+haylen::ui::Effects::Backdrop class
+haylen::ui::Effects::Backdrop::blurImage field std::string
+haylen::ui::Effects::Backdrop::blurImage field std::string default { }
+haylen::ui::Effects::Backdrop::filter field std::vector<FilterFunction>
+haylen::ui::Effects::Backdrop::filter field std::vector<FilterFunction> default { }
+haylen::ui::Effects::Backdrop::glass field std::optional<graphics2d::Glass2D>
+haylen::ui::Effects::Backdrop::glass field std::optional<graphics2d::Glass2D> default { }
+haylen::ui::Effects::Backdrop::tint field std::optional<Style::Color>
+haylen::ui::Effects::Backdrop::tint field std::optional<Style::Color> default { }
+haylen::ui::Effects::Clip enum
+haylen::ui::Effects::Clip::Bounds value
+haylen::ui::Effects::Clip::None value
+haylen::ui::Effects::Clip::Shape value
+haylen::ui::Effects::FilterFunction class
+haylen::ui::Effects::FilterFunction::blurImage field std::string
+haylen::ui::Effects::FilterFunction::blurImage field std::string default { }
+haylen::ui::Effects::FilterFunction::function field graphics2d::Filter2D::Function
+haylen::ui::Effects::FilterFunction::shadowColor field std::optional<Style::Color>
+haylen::ui::Effects::FilterFunction::shadowColor field std::optional<Style::Color> default { }
+haylen::ui::Effects::Mask class
+haylen::ui::Effects::Mask::gradient field std::optional<Paint::Gradient>
+haylen::ui::Effects::Mask::image field std::string
+haylen::ui::Effects::Mask::mode field graphics2d::Renderer2D::MaskMode
+haylen::ui::Effects::Mask::mode field graphics2d::Renderer2D::MaskMode default graphics2d :: Renderer2D :: MaskMode :: Inside
+haylen::ui::Effects::apply(const Effects &) -> void
+haylen::ui::Effects::backdrop field std::optional<Backdrop>
+haylen::ui::Effects::blendMode field std::optional<graphics::BlendMode::Type>
+haylen::ui::Effects::clip field std::optional<Clip>
+haylen::ui::Effects::describe(core::TypeBuilder<Effects> &) -> void static
+haylen::ui::Effects::filter field std::optional<std::vector<FilterFunction>>
+haylen::ui::Effects::isEmpty() -> bool const
+haylen::ui::Effects::mask field std::optional<Mask>
+haylen::ui::Effects::opacity field std::optional<float>
+haylen::ui::Effects::scale field std::optional<math::Vec2>
+haylen::ui::Effects::tint field std::optional<Style::Color>
+haylen::ui::Effects::translate field std::optional<math::Vec2>
+haylen::ui::Paint class
+haylen::ui::Paint::Gradient class
+haylen::ui::Paint::Gradient::Stop class
+haylen::ui::Paint::Gradient::Stop::color field Style::Color
+haylen::ui::Paint::Gradient::Stop::color field Style::Color default math :: Color :: black ( )
+haylen::ui::Paint::Gradient::Stop::offset field float
+haylen::ui::Paint::Gradient::Stop::offset field float default 0.0F
+haylen::ui::Paint::Gradient::angle field float
+haylen::ui::Paint::Gradient::angle field float default 0.0F
+haylen::ui::Paint::Gradient::center field math::Vec2
+haylen::ui::Paint::Gradient::center field math::Vec2 default { 0.5F , 0.5F }
+haylen::ui::Paint::Gradient::kind field graphics::Gradient::Kind
+haylen::ui::Paint::Gradient::kind field graphics::Gradient::Kind default graphics :: Gradient :: Kind :: Linear
+haylen::ui::Paint::Gradient::radius field math::Vec2
+haylen::ui::Paint::Gradient::radius field math::Vec2 default { 0.5F , 0.5F }
+haylen::ui::Paint::Gradient::stops field std::vector<Stop>
+haylen::ui::Paint::Paint() -> void
+haylen::ui::Paint::Paint(Gradient) -> void
+haylen::ui::Paint::Paint(Theme::Color) -> void
+haylen::ui::Paint::Paint(Theme::PaletteColor) -> void
+haylen::ui::Paint::Paint(Theme::Surface) -> void
+haylen::ui::Paint::Paint(math::Color) -> void
+haylen::ui::Paint::findColor() -> const math::Color * const
+haylen::ui::Paint::findGradient() -> const Gradient * const
+haylen::ui::Paint::findPaletteColor() -> const Theme::PaletteColor * const
+haylen::ui::Paint::findRole() -> const Theme::Color * const
+haylen::ui::Paint::findSurface() -> const Theme::Surface * const
+haylen::ui::Paint::isNone() -> bool const
+haylen::ui::PartStyle class
+haylen::ui::PartStyle::Block alias std::pair<StyleKey, StyleBlock>
+haylen::ui::PartStyle::Edge enum
+haylen::ui::PartStyle::Edge::Appear value
+haylen::ui::PartStyle::Edge::Disappear value
+haylen::ui::PartStyle::applyTo(StyleBlock &, StyleKey) -> void const
+haylen::ui::PartStyle::findEdge(Edge) -> const StyleBlock * const
+haylen::ui::PartStyle::getBase() -> StyleBlock &
+haylen::ui::PartStyle::getBase() -> const StyleBlock & const
+haylen::ui::PartStyle::getBlock(StyleKey) -> StyleBlock &
+haylen::ui::PartStyle::getBlocks() -> const std::vector<Block> & const
+haylen::ui::PartStyle::getKeys() -> StyleKey const
+haylen::ui::PartStyle::getReach(StyleKey, StyleKey) -> std::uint8_t const
+haylen::ui::PartStyle::isEmpty() -> bool const
+haylen::ui::PartStyle::setEdge(Edge, StyleBlock) -> void
+haylen::ui::Polygon class
+haylen::ui::Polygon::Description alias math::RoundedPolygon2D::Description
+haylen::ui::Polygon::Polygon() -> void
+haylen::ui::Polygon::Polygon(Description) -> void
+haylen::ui::Polygon::Polygon(Description, Description, float) -> void
+haylen::ui::Polygon::getFinish() -> const std::optional<Description> & const
+haylen::ui::Polygon::getProgress() -> float const
+haylen::ui::Polygon::getShape() -> const std::shared_ptr<const graphics2d::PolygonShape2D> & const
+haylen::ui::Polygon::getStart() -> const Description & const
+haylen::ui::ResolvedStyle class
+haylen::ui::ResolvedStyle::Mask class
+haylen::ui::ResolvedStyle::Mask::gradient field std::optional<graphics::Gradient>
+haylen::ui::ResolvedStyle::Mask::image field std::string
+haylen::ui::ResolvedStyle::Mask::mode field graphics2d::Renderer2D::MaskMode
+haylen::ui::ResolvedStyle::Mask::mode field graphics2d::Renderer2D::MaskMode default graphics2d :: Renderer2D :: MaskMode :: Inside
+haylen::ui::ResolvedStyle::Part class
+haylen::ui::ResolvedStyle::Part::backdrop field std::optional<graphics2d::Glass2D>
+haylen::ui::ResolvedStyle::Part::backdropBlurImage field std::string
+haylen::ui::ResolvedStyle::Part::blendMode field graphics::BlendMode::Type
+haylen::ui::ResolvedStyle::Part::blendMode field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::ui::ResolvedStyle::Part::box field graphics2d::Box2D
+haylen::ui::ResolvedStyle::Part::clip field Effects::Clip
+haylen::ui::ResolvedStyle::Part::clip field Effects::Clip default Effects :: Clip :: None
+haylen::ui::ResolvedStyle::Part::filter field graphics2d::Filter2D
+haylen::ui::ResolvedStyle::Part::filterBlurImage field std::string
+haylen::ui::ResolvedStyle::Part::hasBackground() -> bool const
+haylen::ui::ResolvedStyle::Part::height field std::optional<float>
+haylen::ui::ResolvedStyle::Part::image field const Theme::Image *
+haylen::ui::ResolvedStyle::Part::image field const Theme::Image * default nullptr
+haylen::ui::ResolvedStyle::Part::imageCover field math::Color
+haylen::ui::ResolvedStyle::Part::imageCover field math::Color default math :: Color :: transparent ( )
+haylen::ui::ResolvedStyle::Part::isBoxPainted() -> bool const
+haylen::ui::ResolvedStyle::Part::isGrouped() -> bool const
+haylen::ui::ResolvedStyle::Part::isPainted() -> bool const
+haylen::ui::ResolvedStyle::Part::margin field std::optional<math::Insets>
+haylen::ui::ResolvedStyle::Part::mask field std::optional<Mask>
+haylen::ui::ResolvedStyle::Part::maxHeight field std::optional<float>
+haylen::ui::ResolvedStyle::Part::maxWidth field std::optional<float>
+haylen::ui::ResolvedStyle::Part::minHeight field std::optional<float>
+haylen::ui::ResolvedStyle::Part::minWidth field std::optional<float>
+haylen::ui::ResolvedStyle::Part::morph field std::shared_ptr<graphics2d::PolygonShape2D>
+haylen::ui::ResolvedStyle::Part::morphProgress field float
+haylen::ui::ResolvedStyle::Part::morphProgress field float default 0.0F
+haylen::ui::ResolvedStyle::Part::opacity field float
+haylen::ui::ResolvedStyle::Part::opacity field float default 1.0F
+haylen::ui::ResolvedStyle::Part::padding field std::optional<math::Insets>
+haylen::ui::ResolvedStyle::Part::properties field std::vector<StyleProperty::Resolved>
+haylen::ui::ResolvedStyle::Part::propertyTransitions field std::vector<std::uint8_t>
+haylen::ui::ResolvedStyle::Part::radius field Corners
+haylen::ui::ResolvedStyle::Part::scale field math::Vec2
+haylen::ui::ResolvedStyle::Part::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::ui::ResolvedStyle::Part::textColor field std::optional<math::Color>
+haylen::ui::ResolvedStyle::Part::tint field math::Color
+haylen::ui::ResolvedStyle::Part::tint field math::Color default math :: Color :: white ( )
+haylen::ui::ResolvedStyle::Part::transitions field std::array<std::uint8_t, Transition::kPropertyCount>
+haylen::ui::ResolvedStyle::Part::transitions field std::array<std::uint8_t, Transition::kPropertyCount> default { }
+haylen::ui::ResolvedStyle::Part::translate field math::Vec2
+haylen::ui::ResolvedStyle::Part::translate field math::Vec2 default { }
+haylen::ui::ResolvedStyle::Part::width field std::optional<float>
+haylen::ui::ResolvedStyle::ResolvedStyle() -> void
+haylen::ui::ResolvedStyle::clearTransitions() -> void
+haylen::ui::ResolvedStyle::findPropertyTransition(const Part &, std::size_t) -> const Transition * const
+haylen::ui::ResolvedStyle::findTransition(const Part &, Transition::Property) -> const Transition * const
+haylen::ui::ResolvedStyle::getNode() -> const Part & const
+haylen::ui::ResolvedStyle::getPart(std::size_t) -> const Part & const
+haylen::ui::ResolvedStyle::getParts() -> const std::vector<Part> & const
+haylen::ui::ResolvedStyle::getParts() -> std::vector<Part> &
+haylen::ui::ResolvedStyle::getTextRoles() -> const std::shared_ptr<const Style> & const
+haylen::ui::ResolvedStyle::hasTransitions() -> bool const
+haylen::ui::ResolvedStyle::setPropertyTransition(Part &, std::size_t, const Transition &) -> void
+haylen::ui::ResolvedStyle::setTextRoles(std::shared_ptr<const Style>) -> void
+haylen::ui::ResolvedStyle::setTransition(Part &, Transition::Property, const Transition &) -> void
+haylen::ui::Shadow class
+haylen::ui::Shadow::blur field float
+haylen::ui::Shadow::blur field float default 0.0F
+haylen::ui::Shadow::color field Style::Color
+haylen::ui::Shadow::color field Style::Color default Theme :: Color :: Shadow
+haylen::ui::Shadow::describe(core::TypeBuilder<Shadow> &) -> void static
+haylen::ui::Shadow::inset field bool
+haylen::ui::Shadow::inset field bool default false
+haylen::ui::Shadow::spread field float
+haylen::ui::Shadow::spread field float default 0.0F
+haylen::ui::Shadow::x field float
+haylen::ui::Shadow::x field float default 0.0F
+haylen::ui::Shadow::y field float
+haylen::ui::Shadow::y field float default 0.0F
+haylen::ui::StyleBlock class
+haylen::ui::StyleBlock::PropertyValue alias std::pair<std::string, StyleProperty::Value>
+haylen::ui::StyleBlock::apply(const StyleBlock &) -> void
+haylen::ui::StyleBlock::box field BoxStyle
+haylen::ui::StyleBlock::effects field Effects
+haylen::ui::StyleBlock::getReach() -> std::uint8_t const
+haylen::ui::StyleBlock::isEmpty() -> bool const
+haylen::ui::StyleBlock::kReachBox field const std::uint8_t
+haylen::ui::StyleBlock::kReachBox field const std::uint8_t default 1U << 0U
+haylen::ui::StyleBlock::kReachEffects field const std::uint8_t
+haylen::ui::StyleBlock::kReachEffects field const std::uint8_t default 1U << 3U
+haylen::ui::StyleBlock::kReachLayout field const std::uint8_t
+haylen::ui::StyleBlock::kReachLayout field const std::uint8_t default 1U << 2U
+haylen::ui::StyleBlock::kReachPaint field const std::uint8_t
+haylen::ui::StyleBlock::kReachPaint field const std::uint8_t default 1U << 4U
+haylen::ui::StyleBlock::kReachText field const std::uint8_t
+haylen::ui::StyleBlock::kReachText field const std::uint8_t default 1U << 1U
+haylen::ui::StyleBlock::motion field MotionStyle
+haylen::ui::StyleBlock::properties field std::vector<PropertyValue>
+haylen::ui::StyleBlock::text field TextStyle
+haylen::ui::StyleCache class
+haylen::ui::StyleCache::clear() -> void
+haylen::ui::StyleCache::clearStyles() -> void
+haylen::ui::StyleCache::find(StyleKey, std::uint64_t) -> const ResolvedStyle *
+haylen::ui::StyleCache::getDefaults() -> ComponentStyle &
+haylen::ui::StyleCache::getKeys() -> StyleKey const
+haylen::ui::StyleCache::getRoles() -> std::vector<std::shared_ptr<const Style>> &
+haylen::ui::StyleCache::hasCurrentRoles(std::uint64_t) -> bool const
+haylen::ui::StyleCache::isCurrent(std::uint64_t) -> bool const
+haylen::ui::StyleCache::kCapacity field const std::size_t
+haylen::ui::StyleCache::kCapacity field const std::size_t default 8
+haylen::ui::StyleCache::setCurrent(std::uint64_t, StyleKey) -> void
+haylen::ui::StyleCache::setCurrentRoles(std::uint64_t) -> void
+haylen::ui::StyleCache::store(StyleKey, std::uint64_t) -> ResolvedStyle &
+haylen::ui::StyleKey class
+haylen::ui::StyleKey::Condition enum
+haylen::ui::StyleKey::Condition::Android value
+haylen::ui::StyleKey::Condition::AndroidTv value
+haylen::ui::StyleKey::Condition::Car value
+haylen::ui::StyleKey::Condition::CoarsePointer value
+haylen::ui::StyleKey::Condition::Compact value
+haylen::ui::StyleKey::Condition::Dark value
+haylen::ui::StyleKey::Condition::FinePointer value
+haylen::ui::StyleKey::Condition::ForcedColors value
+haylen::ui::StyleKey::Condition::Headset value
+haylen::ui::StyleKey::Condition::HighContrast value
+haylen::ui::StyleKey::Condition::HoverCapable value
+haylen::ui::StyleKey::Condition::Ios value
+haylen::ui::StyleKey::Condition::Ipados value
+haylen::ui::StyleKey::Condition::Landscape value
+haylen::ui::StyleKey::Condition::Light value
+haylen::ui::StyleKey::Condition::Linux value
+haylen::ui::StyleKey::Condition::Macos value
+haylen::ui::StyleKey::Condition::Portrait value
+haylen::ui::StyleKey::Condition::ReducedMotion value
+haylen::ui::StyleKey::Condition::ReducedTransparency value
+haylen::ui::StyleKey::Condition::Regular value
+haylen::ui::StyleKey::Condition::Rtl value
+haylen::ui::StyleKey::Condition::ScreenReader value
+haylen::ui::StyleKey::Condition::Tvos value
+haylen::ui::StyleKey::Condition::Visionos value
+haylen::ui::StyleKey::Condition::Watch value
+haylen::ui::StyleKey::Condition::Web value
+haylen::ui::StyleKey::Condition::Windows value
+haylen::ui::StyleKey::StyleKey() -> void
+haylen::ui::StyleKey::appliesBefore(StyleKey, StyleKey) -> bool static
+haylen::ui::StyleKey::contains(StyleKey) -> bool const
+haylen::ui::StyleKey::forArea(float, float) -> StyleKey static
+haylen::ui::StyleKey::getName() -> std::string const
+haylen::ui::StyleKey::has(Condition) -> bool const
+haylen::ui::StyleKey::has(InteractionState::State) -> bool const
+haylen::ui::StyleKey::intersect(StyleKey) -> StyleKey const
+haylen::ui::StyleKey::isEmpty() -> bool const
+haylen::ui::StyleKey::kCompactWidth field const float
+haylen::ui::StyleKey::kCompactWidth field const float default 600.0F
+haylen::ui::StyleKey::kConditionCount field const std::size_t
+haylen::ui::StyleKey::kConditionCount field const std::size_t default 28
+haylen::ui::StyleKey::kStateOrder field const std::array<InteractionState::State, InteractionState::kStateCount>
+haylen::ui::StyleKey::of(Condition) -> StyleKey static
+haylen::ui::StyleKey::of(InteractionState::State) -> StyleKey static
+haylen::ui::StyleKey::of(const InteractionState &) -> StyleKey static
+haylen::ui::StyleKey::parse(std::string_view) -> std::optional<StyleKey> static
+haylen::ui::StyleLayer enum
+haylen::ui::StyleLayer::Class value
+haylen::ui::StyleLayer::Kind value
+haylen::ui::StyleLayer::Node value
+haylen::ui::StyleLayer::Theme value
+haylen::ui::StyleLayer::Variant value
+haylen::ui::StyleProperty class
+haylen::ui::StyleProperty::Resolved class
+haylen::ui::StyleProperty::Resolved::color field math::Color
+haylen::ui::StyleProperty::Resolved::color field math::Color default math :: Color :: transparent ( )
+haylen::ui::StyleProperty::Resolved::number field float
+haylen::ui::StyleProperty::Resolved::number field float default 0.0F
+haylen::ui::StyleProperty::Value alias std::variant<Style::Color, float>
+haylen::ui::StyleProperty::initial field Value
+haylen::ui::StyleProperty::isColor() -> bool const
+haylen::ui::StyleProperty::name field std::string
+haylen::ui::StyleProperty::readAll(const core::Json &, std::string_view) -> std::vector<StyleProperty> static
+haylen::ui::StyleStats class
+haylen::ui::StyleStats::cacheHits field std::uint32_t
+haylen::ui::StyleStats::cacheHits field std::uint32_t default 0
+haylen::ui::StyleStats::changes field std::uint32_t
+haylen::ui::StyleStats::changes field std::uint32_t default 0
+haylen::ui::StyleStats::operator+=(const StyleStats &) -> StyleStats &
+haylen::ui::StyleStats::resolves field std::uint32_t
+haylen::ui::StyleStats::resolves field std::uint32_t default 0
+haylen::ui::TextStyle class
+haylen::ui::TextStyle::apply(const TextStyle &) -> void
+haylen::ui::TextStyle::bold field std::optional<bool>
+haylen::ui::TextStyle::color field std::optional<Style::Color>
+haylen::ui::TextStyle::describe(core::TypeBuilder<TextStyle> &) -> void static
+haylen::ui::TextStyle::font field std::optional<std::string>
+haylen::ui::TextStyle::hasLayoutValues() -> bool const
+haylen::ui::TextStyle::isEmpty() -> bool const
+haylen::ui::TextStyle::italic field std::optional<bool>
+haylen::ui::TextStyle::size field std::optional<float>

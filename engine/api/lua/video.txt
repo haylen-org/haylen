@@ -1,0 +1,104 @@
+haylen.video Video
+haylen.video Video property completed
+haylen.video Video property completed access read
+haylen.video Video property completed type boolean
+haylen.video Video property duration
+haylen.video Video property duration access read
+haylen.video Video property duration type number
+haylen.video Video property failure
+haylen.video Video property failure access read
+haylen.video Video property failure type nil
+haylen.video Video property failure type table
+haylen.video Video property file
+haylen.video Video property file access read
+haylen.video Video property file type VideoFile
+haylen.video Video property file type nil
+haylen.video Video property frameCount
+haylen.video Video property frameCount access read
+haylen.video Video property frameCount type integer
+haylen.video Video property height
+haylen.video Video property height access read
+haylen.video Video property height type integer
+haylen.video Video property loop
+haylen.video Video property loop access read and write
+haylen.video Video property muted
+haylen.video Video property muted access read and write
+haylen.video Video property playing
+haylen.video Video property playing access read
+haylen.video Video property playing type boolean
+haylen.video Video property seeking
+haylen.video Video property seeking access read
+haylen.video Video property seeking type boolean
+haylen.video Video property speed
+haylen.video Video property speed access read and write
+haylen.video Video property state
+haylen.video Video property state access read
+haylen.video Video property state type string
+haylen.video Video property texture
+haylen.video Video property texture access read
+haylen.video Video property texture type Texture
+haylen.video Video property time
+haylen.video Video property time access read and write
+haylen.video Video property time type number
+haylen.video Video property volume
+haylen.video Video property volume access read and write
+haylen.video Video property width
+haylen.video Video property width access read
+haylen.video Video property width type integer
+haylen.video function clip:follow
+haylen.video function clip:follow argument 1 seconds
+haylen.video function clip:follow argument 1 seconds required
+haylen.video function clip:on
+haylen.video function clip:on argument 1 event
+haylen.video function clip:on argument 1 event required
+haylen.video function clip:on argument 2 fn
+haylen.video function clip:on argument 2 fn required
+haylen.video function clip:on argument 3 options
+haylen.video function clip:pause
+haylen.video function clip:play
+haylen.video function clip:release
+haylen.video function video.load
+haylen.video function video.load argument 1 file
+haylen.video function video.load argument 1 file required
+haylen.video function video.load argument 2 options
+haylen.video function video.load option autoplay
+haylen.video function video.load option autoplay default false
+haylen.video function video.load option autoplay type boolean
+haylen.video function video.load option bus
+haylen.video function video.load option bus default 'music'
+haylen.video function video.load option bus type string
+haylen.video function video.load option loop
+haylen.video function video.load option loop default false
+haylen.video function video.load option loop type boolean
+haylen.video function video.load option muted
+haylen.video function video.load option muted default false
+haylen.video function video.load option muted type boolean
+haylen.video function video.load option owner
+haylen.video function video.load option owner type table
+haylen.video function video.load option owner type userdata
+haylen.video function video.load option processMode
+haylen.video function video.load option processMode default 'inherit'
+haylen.video function video.load option processMode type string
+haylen.video function video.load option speed
+haylen.video function video.load option speed default 1
+haylen.video function video.load option speed type number
+haylen.video function video.load option target
+haylen.video function video.load option target type Texture
+haylen.video function video.load option volume
+haylen.video function video.load option volume default 1
+haylen.video function video.load option volume type number
+haylen.video function video.loadAsync
+haylen.video function video.loadAsync argument 1 file
+haylen.video function video.loadAsync argument 1 file required
+haylen.video function video.loadAsync argument 2 options
+haylen.video function video.loadAsync option cancel
+haylen.video function video.loadAsync option cancel type Cancellation
+haylen.video module
+haylen.video module event complete
+haylen.video module event error
+haylen.video module event error gives 'failed'
+haylen.video module event error gives 'unsupported'
+haylen.video module event error gives The video is <width> by <height> pixels, larger than the <size> pixels that a texture of this GPU holds on each side.
+haylen.video module event error gives code
+haylen.video module event error gives {code, message, data}
+haylen.video module event ready

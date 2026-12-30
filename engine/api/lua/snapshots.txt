@@ -1,0 +1,50 @@
+haylen.snapshots function snapshots.add
+haylen.snapshots function snapshots.add argument 1 name
+haylen.snapshots function snapshots.add argument 1 name required
+haylen.snapshots function snapshots.add argument 2 part
+haylen.snapshots function snapshots.add argument 2 part required
+haylen.snapshots function snapshots.add argument 3 options
+haylen.snapshots function snapshots.addTable
+haylen.snapshots function snapshots.addTable argument 1 name
+haylen.snapshots function snapshots.addTable argument 1 name required
+haylen.snapshots function snapshots.addTable argument 2 state
+haylen.snapshots function snapshots.addTable argument 2 state required
+haylen.snapshots function snapshots.addTable argument 3 options
+haylen.snapshots function snapshots.compare
+haylen.snapshots function snapshots.compare argument 1 step
+haylen.snapshots function snapshots.compare argument 1 step required
+haylen.snapshots function snapshots.compare argument 2 hashes
+haylen.snapshots function snapshots.compare argument 2 hashes required
+haylen.snapshots function snapshots.compare field parts
+haylen.snapshots function snapshots.compare field parts type table
+haylen.snapshots function snapshots.compare field step
+haylen.snapshots function snapshots.compare field step type integer
+haylen.snapshots function snapshots.discard
+haylen.snapshots function snapshots.discard argument 1 before
+haylen.snapshots function snapshots.discard argument 1 before required
+haylen.snapshots function snapshots.hasStep
+haylen.snapshots function snapshots.hasStep argument 1 step
+haylen.snapshots function snapshots.hasStep argument 1 step required
+haylen.snapshots function snapshots.hash
+haylen.snapshots function snapshots.hash argument 1 step
+haylen.snapshots function snapshots.hash argument 1 step required
+haylen.snapshots function snapshots.hashes
+haylen.snapshots function snapshots.hashes argument 1 step
+haylen.snapshots function snapshots.hashes argument 1 step required
+haylen.snapshots function snapshots.newSnapshots
+haylen.snapshots function snapshots.newSnapshots argument 1 options
+haylen.snapshots function snapshots.resimulating
+haylen.snapshots function snapshots.restore
+haylen.snapshots function snapshots.restore argument 1 step
+haylen.snapshots function snapshots.restore argument 1 step required
+haylen.snapshots function snapshots.save
+haylen.snapshots function snapshots.save argument 1 step
+haylen.snapshots function snapshots.save argument 1 step required
+haylen.snapshots function snapshots.setResimulating
+haylen.snapshots function snapshots.setResimulating argument 1 value
+haylen.snapshots function snapshots.setResimulating argument 1 value required
+haylen.snapshots function snapshots.setSimulating
+haylen.snapshots function snapshots.setSimulating argument 1 value
+haylen.snapshots function snapshots.setSimulating argument 1 value required
+haylen.snapshots function snapshots.simulating
+haylen.snapshots module

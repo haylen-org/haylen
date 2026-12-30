@@ -1,0 +1,711 @@
+haylen::animation2d::Animation2DPlugin class
+haylen::animation2d::Animation2DPlugin class extends core::Plugin
+haylen::animation2d::Animation2DPlugin::Animation2DPlugin() -> void
+haylen::animation2d::Animation2DPlugin::define(core::PluginDefinition &) -> void
+haylen::animation2d::Animation2DPlugin::getAnimatorType() -> std::shared_ptr<const nodes::ComponentType> const
+haylen::animation2d::Animation2DPlugin::getSkeletonModifiers() -> SkeletonModifiers2D &
+haylen::animation2d::Animation2DPlugin::kService field const std::string_view
+haylen::animation2d::Animation2DPlugin::kService field const std::string_view default "haylen.animation2d.Animation2D"
+haylen::animation2d::Animation2DPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::animation2d::Animation2DPlugin::start(core::Engine &) -> void
+haylen::animation2d::Animation2DPlugin::stop(core::Engine &) -> void
+haylen::animation2d::Animation2DPlugin::track(const std::shared_ptr<BatchAnimator2D> &) -> void
+haylen::animation2d::Animation2DPlugin::track(const std::shared_ptr<ClipPlayer2D> &) -> void
+haylen::animation2d::Animation2DPlugin::track(const std::shared_ptr<SpriteAnimator2D> &) -> void
+haylen::animation2d::Animation2DPlugin::update(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::animation2d::Animator2D class
+haylen::animation2d::Animator2D::Animator2D(nodes::Component) -> void
+haylen::animation2d::Animator2D::Blend class
+haylen::animation2d::Animator2D::Blend::layers field std::vector<std::string>
+haylen::animation2d::Animator2D::Blend::layers field std::vector<std::string> default { }
+haylen::animation2d::Animator2D::Blend::node field std::string
+haylen::animation2d::Animator2D::Blend::node field std::string default { }
+haylen::animation2d::Animator2D::Layer class
+haylen::animation2d::Animator2D::Layer::clip field std::string
+haylen::animation2d::Animator2D::Layer::clip field std::string default { }
+haylen::animation2d::Animator2D::Layer::holding field bool
+haylen::animation2d::Animator2D::Layer::holding field bool default true
+haylen::animation2d::Animator2D::Layer::loop field animation::Loop
+haylen::animation2d::Animator2D::Layer::loop field animation::Loop default animation :: Loop :: Loop
+haylen::animation2d::Animator2D::Layer::mask field std::map<std::string, float, std::less<>>
+haylen::animation2d::Animator2D::Layer::mask field std::map<std::string, float, std::less<>> default { }
+haylen::animation2d::Animator2D::Layer::mode field animation::LayerMode
+haylen::animation2d::Animator2D::Layer::mode field animation::LayerMode default animation :: LayerMode :: Override
+haylen::animation2d::Animator2D::Layer::speed field float
+haylen::animation2d::Animator2D::Layer::speed field float default 1.0F
+haylen::animation2d::Animator2D::Layer::sync field bool
+haylen::animation2d::Animator2D::Layer::sync field bool default false
+haylen::animation2d::Animator2D::Layer::weight field float
+haylen::animation2d::Animator2D::Layer::weight field float default 1.0F
+haylen::animation2d::Animator2D::State class
+haylen::animation2d::Animator2D::State::Layer class
+haylen::animation2d::Animator2D::State::Layer::clip field std::string
+haylen::animation2d::Animator2D::State::Layer::clip field std::string default { }
+haylen::animation2d::Animator2D::State::Layer::name field std::string
+haylen::animation2d::Animator2D::State::Layer::name field std::string default { }
+haylen::animation2d::Animator2D::State::Layer::playback field Playback
+haylen::animation2d::Animator2D::State::Layer::playback field Playback default { }
+haylen::animation2d::Animator2D::State::Layer::rate field float
+haylen::animation2d::Animator2D::State::Layer::rate field float default 0.0F
+haylen::animation2d::Animator2D::State::Layer::target field float
+haylen::animation2d::Animator2D::State::Layer::target field float default 0.0F
+haylen::animation2d::Animator2D::State::Layer::weight field float
+haylen::animation2d::Animator2D::State::Layer::weight field float default 0.0F
+haylen::animation2d::Animator2D::State::Leaf class
+haylen::animation2d::Animator2D::State::Leaf::additive field bool
+haylen::animation2d::Animator2D::State::Leaf::additive field bool default false
+haylen::animation2d::Animator2D::State::Leaf::clip field std::string
+haylen::animation2d::Animator2D::State::Leaf::clip field std::string default { }
+haylen::animation2d::Animator2D::State::Leaf::group field std::optional<std::size_t>
+haylen::animation2d::Animator2D::State::Leaf::group field std::optional<std::size_t> default { }
+haylen::animation2d::Animator2D::State::Leaf::key field std::uint64_t
+haylen::animation2d::Animator2D::State::Leaf::key field std::uint64_t default 0
+haylen::animation2d::Animator2D::State::Leaf::mask field animation::BlendTree::Mask
+haylen::animation2d::Animator2D::State::Leaf::mask field animation::BlendTree::Mask default { }
+haylen::animation2d::Animator2D::State::Leaf::player field ClipPlayer2D::State
+haylen::animation2d::Animator2D::State::Leaf::player field ClipPlayer2D::State default { }
+haylen::animation2d::Animator2D::State::Leaf::shows field bool
+haylen::animation2d::Animator2D::State::Leaf::shows field bool default false
+haylen::animation2d::Animator2D::State::Leaf::weight field float
+haylen::animation2d::Animator2D::State::Leaf::weight field float default 0.0F
+haylen::animation2d::Animator2D::State::Modifier class
+haylen::animation2d::Animator2D::State::Modifier::name field std::string
+haylen::animation2d::Animator2D::State::Modifier::name field std::string default { }
+haylen::animation2d::Animator2D::State::Modifier::rate field float
+haylen::animation2d::Animator2D::State::Modifier::rate field float default 0.0F
+haylen::animation2d::Animator2D::State::Modifier::target field float
+haylen::animation2d::Animator2D::State::Modifier::target field float default 0.0F
+haylen::animation2d::Animator2D::State::Modifier::values field std::vector<float>
+haylen::animation2d::Animator2D::State::Modifier::values field std::vector<float> default { }
+haylen::animation2d::Animator2D::State::Modifier::weight field float
+haylen::animation2d::Animator2D::State::Modifier::weight field float default 0.0F
+haylen::animation2d::Animator2D::State::Playback class
+haylen::animation2d::Animator2D::State::Playback::Leaving class
+haylen::animation2d::Animator2D::State::Playback::Leaving::clip field std::string
+haylen::animation2d::Animator2D::State::Playback::Leaving::clip field std::string default { }
+haylen::animation2d::Animator2D::State::Playback::Leaving::player field ClipPlayer2D::State
+haylen::animation2d::Animator2D::State::Playback::Leaving::player field ClipPlayer2D::State default { }
+haylen::animation2d::Animator2D::State::Playback::Leaving::progress field animation::FadeProgress
+haylen::animation2d::Animator2D::State::Playback::Leaving::progress field animation::FadeProgress default { }
+haylen::animation2d::Animator2D::State::Playback::leaving field std::vector<Leaving>
+haylen::animation2d::Animator2D::State::Playback::leaving field std::vector<Leaving> default { }
+haylen::animation2d::Animator2D::State::Playback::player field std::optional<ClipPlayer2D::State>
+haylen::animation2d::Animator2D::State::Playback::player field std::optional<ClipPlayer2D::State> default { }
+haylen::animation2d::Animator2D::State::blendParameter field math::Vec2
+haylen::animation2d::Animator2D::State::blendParameter field math::Vec2 default { }
+haylen::animation2d::Animator2D::State::clip field std::string
+haylen::animation2d::Animator2D::State::clip field std::string default { }
+haylen::animation2d::Animator2D::State::holding field bool
+haylen::animation2d::Animator2D::State::holding field bool default true
+haylen::animation2d::Animator2D::State::layers field std::vector<Layer>
+haylen::animation2d::Animator2D::State::layers field std::vector<Layer> default { }
+haylen::animation2d::Animator2D::State::leaves field std::vector<Leaf>
+haylen::animation2d::Animator2D::State::leaves field std::vector<Leaf> default { }
+haylen::animation2d::Animator2D::State::modifiers field std::vector<Modifier>
+haylen::animation2d::Animator2D::State::modifiers field std::vector<Modifier> default { }
+haylen::animation2d::Animator2D::State::options field ClipPlayer2D::Options
+haylen::animation2d::Animator2D::State::options field ClipPlayer2D::Options default { }
+haylen::animation2d::Animator2D::State::playback field Playback
+haylen::animation2d::Animator2D::State::playback field Playback default { }
+haylen::animation2d::Animator2D::State::rested field bool
+haylen::animation2d::Animator2D::State::rested field bool default false
+haylen::animation2d::Animator2D::State::speedRate field float
+haylen::animation2d::Animator2D::State::speedRate field float default 0.0F
+haylen::animation2d::Animator2D::State::speedTarget field float
+haylen::animation2d::Animator2D::State::speedTarget field float default 1.0F
+haylen::animation2d::Animator2D::State::treeWeight field float
+haylen::animation2d::Animator2D::State::treeWeight field float default 0.0F
+haylen::animation2d::Animator2D::addLayer(std::string_view, const Layer &) -> void
+haylen::animation2d::Animator2D::addModifier(std::string_view, std::shared_ptr<SkeletonModifier2D>, float) -> void
+haylen::animation2d::Animator2D::addModifier(std::string_view, std::shared_ptr<SkeletonModifier2D>, float) -> void default 3 1.0F
+haylen::animation2d::Animator2D::computeStateHash() -> std::uint64_t const
+haylen::animation2d::Animator2D::fadeLayer(std::string_view, float, float) -> void
+haylen::animation2d::Animator2D::fadeLayer(std::string_view, float, float) -> void default 3 0.0F
+haylen::animation2d::Animator2D::fadeModifier(std::string_view, float, float) -> void
+haylen::animation2d::Animator2D::fadeModifier(std::string_view, float, float) -> void default 3 0.0F
+haylen::animation2d::Animator2D::fadeSpeed(float, float) -> void
+haylen::animation2d::Animator2D::fadeSpeed(float, float) -> void default 2 0.0F
+haylen::animation2d::Animator2D::findModifier(std::string_view) -> std::shared_ptr<SkeletonModifier2D> const
+haylen::animation2d::Animator2D::findPose(const nodes::Node &) -> const Pose2D * static
+haylen::animation2d::Animator2D::getBlend() -> const std::optional<Blend> & const
+haylen::animation2d::Animator2D::getBlendParameter() -> math::Vec2 const
+haylen::animation2d::Animator2D::getClip() -> const std::string & const
+haylen::animation2d::Animator2D::getComponent() -> const nodes::Component & const
+haylen::animation2d::Animator2D::getElapsed() -> double const
+haylen::animation2d::Animator2D::getLayerWeight(std::string_view) -> float const
+haylen::animation2d::Animator2D::getLayers() -> std::vector<std::string> const
+haylen::animation2d::Animator2D::getLoop() -> animation::Loop const
+haylen::animation2d::Animator2D::getModifierWeight(std::string_view) -> float const
+haylen::animation2d::Animator2D::getModifiers() -> std::vector<std::string> const
+haylen::animation2d::Animator2D::getPlayingClip() -> const Clip2D * const
+haylen::animation2d::Animator2D::getPose() -> const std::shared_ptr<Pose2D> & const
+haylen::animation2d::Animator2D::getSkeleton() -> const std::shared_ptr<const Skeleton2D> & const
+haylen::animation2d::Animator2D::getSpeed() -> float const
+haylen::animation2d::Animator2D::getTime() -> float const
+haylen::animation2d::Animator2D::isFinished() -> bool const
+haylen::animation2d::Animator2D::isHolding() -> bool const
+haylen::animation2d::Animator2D::isPaused() -> bool const
+haylen::animation2d::Animator2D::isPlaying() -> bool const
+haylen::animation2d::Animator2D::isValid() -> bool const
+haylen::animation2d::Animator2D::onComplete(core::Signal<const animation::Event &>::Slot, core::Signal<const animation::Event &>::Options) -> core::Connection
+haylen::animation2d::Animator2D::onComplete(core::Signal<const animation::Event &>::Slot, core::Signal<const animation::Event &>::Options) -> core::Connection default 2 { }
+haylen::animation2d::Animator2D::onEvent(core::Signal<const animation::Event &>::Slot, core::Signal<const animation::Event &>::Options) -> core::Connection
+haylen::animation2d::Animator2D::onEvent(core::Signal<const animation::Event &>::Slot, core::Signal<const animation::Event &>::Options) -> core::Connection default 2 { }
+haylen::animation2d::Animator2D::removeLayer(std::string_view) -> void
+haylen::animation2d::Animator2D::removeModifier(std::string_view) -> void
+haylen::animation2d::Animator2D::restore(const State &) -> void
+haylen::animation2d::Animator2D::save(State &) -> void const
+haylen::animation2d::Animator2D::setBlend(std::optional<Blend>) -> void
+haylen::animation2d::Animator2D::setBlendParameter(math::Vec2) -> void
+haylen::animation2d::Animator2D::setClip(std::string_view) -> void
+haylen::animation2d::Animator2D::setHolding(bool) -> void
+haylen::animation2d::Animator2D::setLoop(animation::Loop) -> void
+haylen::animation2d::Animator2D::setPaused(bool) -> void
+haylen::animation2d::Animator2D::setSkeleton(std::shared_ptr<const Skeleton2D>) -> void
+haylen::animation2d::Animator2D::setSpeed(float) -> void
+haylen::animation2d::Animator2D::setTime(float) -> void
+haylen::animation2d::AtlasBuilder2D class
+haylen::animation2d::AtlasBuilder2D::Options class
+haylen::animation2d::AtlasBuilder2D::Options::extrude field int
+haylen::animation2d::AtlasBuilder2D::Options::extrude field int default 1
+haylen::animation2d::AtlasBuilder2D::Options::maxSize field int
+haylen::animation2d::AtlasBuilder2D::Options::maxSize field int default 4096
+haylen::animation2d::AtlasBuilder2D::Options::outlineCorners field std::size_t
+haylen::animation2d::AtlasBuilder2D::Options::outlineCorners field std::size_t default 0
+haylen::animation2d::AtlasBuilder2D::Options::padding field int
+haylen::animation2d::AtlasBuilder2D::Options::padding field int default 2
+haylen::animation2d::AtlasBuilder2D::Options::texture field graphics::Texture::Options
+haylen::animation2d::AtlasBuilder2D::Options::texture field graphics::Texture::Options default { }
+haylen::animation2d::AtlasBuilder2D::Options::trim field bool
+haylen::animation2d::AtlasBuilder2D::Options::trim field bool default true
+haylen::animation2d::AtlasBuilder2D::Packed class
+haylen::animation2d::AtlasBuilder2D::Packed::animations field std::vector<std::pair<std::string, SpriteAnimation2D>>
+haylen::animation2d::AtlasBuilder2D::Packed::animations field std::vector<std::pair<std::string, SpriteAnimation2D>> default { }
+haylen::animation2d::AtlasBuilder2D::Packed::frames field std::vector<std::pair<std::string, SpriteFrame2D>>
+haylen::animation2d::AtlasBuilder2D::Packed::frames field std::vector<std::pair<std::string, SpriteFrame2D>> default { }
+haylen::animation2d::AtlasBuilder2D::Packed::image field graphics::Image
+haylen::animation2d::AtlasBuilder2D::add(std::string, std::shared_ptr<const graphics::Image>, std::optional<graphics::Image::Area>) -> void
+haylen::animation2d::AtlasBuilder2D::add(std::string, std::shared_ptr<const graphics::Image>, std::optional<graphics::Image::Area>) -> void default 3 std :: nullopt
+haylen::animation2d::AtlasBuilder2D::addAtlas(std::string_view, const SpriteAtlas2D &, std::shared_ptr<const graphics::Image>) -> void
+haylen::animation2d::AtlasBuilder2D::finish(Packed, graphics::Texture) -> SpriteAtlas2D static
+haylen::animation2d::AtlasBuilder2D::pack(const Options &) -> Packed const
+haylen::animation2d::AtlasBuilder2D::size() -> std::size_t const
+haylen::animation2d::BatchAnimator2D class
+haylen::animation2d::BatchAnimator2D::FrameCallback alias std::function<void (std::size_t)>
+haylen::animation2d::BatchAnimator2D::add(std::string_view, float) -> std::size_t
+haylen::animation2d::BatchAnimator2D::add(std::string_view, float) -> std::size_t default 2 1.0F
+haylen::animation2d::BatchAnimator2D::addAnimation(std::string, SpriteAnimation2D) -> void
+haylen::animation2d::BatchAnimator2D::canStep() -> bool const
+haylen::animation2d::BatchAnimator2D::canUpdate() -> bool const
+haylen::animation2d::BatchAnimator2D::clear() -> void
+haylen::animation2d::BatchAnimator2D::completed field core::Signal<std::span<const std::size_t>>
+haylen::animation2d::BatchAnimator2D::getAnimation(std::size_t) -> const std::string & const
+haylen::animation2d::BatchAnimator2D::getAnimationNames() -> std::vector<std::string> const
+haylen::animation2d::BatchAnimator2D::getCycleDuration(std::size_t) -> double const
+haylen::animation2d::BatchAnimator2D::getFinished() -> std::span<const std::size_t> const
+haylen::animation2d::BatchAnimator2D::getFrame(std::size_t) -> std::size_t const
+haylen::animation2d::BatchAnimator2D::getShownFrame(std::size_t) -> const SpriteFrame2D & const
+haylen::animation2d::BatchAnimator2D::getSpeed(std::size_t) -> float const
+haylen::animation2d::BatchAnimator2D::getTime(std::size_t) -> double const
+haylen::animation2d::BatchAnimator2D::hasAnimation(std::string_view) -> bool const
+haylen::animation2d::BatchAnimator2D::isPlaying() -> bool const
+haylen::animation2d::BatchAnimator2D::kParallelGrain field const std::size_t
+haylen::animation2d::BatchAnimator2D::kParallelGrain field const std::size_t default 2048
+haylen::animation2d::BatchAnimator2D::kParallelMembers field const std::size_t
+haylen::animation2d::BatchAnimator2D::kParallelMembers field const std::size_t default 4096
+haylen::animation2d::BatchAnimator2D::onFrame field FrameCallback
+haylen::animation2d::BatchAnimator2D::play(std::size_t, std::string_view, bool) -> void
+haylen::animation2d::BatchAnimator2D::play(std::size_t, std::string_view, bool) -> void default 3 false
+haylen::animation2d::BatchAnimator2D::remove(std::size_t) -> void
+haylen::animation2d::BatchAnimator2D::remove(std::span<const std::uint32_t>) -> void
+haylen::animation2d::BatchAnimator2D::reserve(std::size_t) -> void
+haylen::animation2d::BatchAnimator2D::seek(std::size_t, double) -> void
+haylen::animation2d::BatchAnimator2D::setSpeed(std::size_t, float) -> void
+haylen::animation2d::BatchAnimator2D::size() -> std::size_t const
+haylen::animation2d::BatchAnimator2D::step(std::uint32_t, core::JobSystem *) -> void
+haylen::animation2d::BatchAnimator2D::step(std::uint32_t, core::JobSystem *) -> void default 2 nullptr
+haylen::animation2d::BatchAnimator2D::update(float, core::JobSystem *) -> void
+haylen::animation2d::BatchAnimator2D::update(float, core::JobSystem *) -> void default 2 nullptr
+haylen::animation2d::BoneMask2D class
+haylen::animation2d::BoneMask2D::BoneMask2D() -> void
+haylen::animation2d::BoneMask2D::BoneMask2D(std::shared_ptr<const Skeleton2D>, const std::map<std::string, float, std::less<>> &) -> void
+haylen::animation2d::BoneMask2D::getBoneShare(std::size_t) -> float const
+haylen::animation2d::BoneMask2D::getChannelShare() -> float const
+haylen::animation2d::BoneMask2D::getIkShare(std::size_t) -> float const
+haylen::animation2d::BoneMask2D::getSkeleton() -> const std::shared_ptr<const Skeleton2D> & const
+haylen::animation2d::BoneMask2D::getSlotShare(std::size_t) -> float const
+haylen::animation2d::BoneMask2D::getWeight(std::string_view) -> float const
+haylen::animation2d::BoneMask2D::isEmpty() -> bool const
+haylen::animation2d::BoneMask2D::setShares(std::shared_ptr<const Skeleton2D>, std::span<const float>, float) -> void
+haylen::animation2d::Chain2D class
+haylen::animation2d::Chain2D::Chain2D(const Options &) -> void
+haylen::animation2d::Chain2D::Options class
+haylen::animation2d::Chain2D::Options::angle field float
+haylen::animation2d::Chain2D::Options::angle field float default 0.0F
+haylen::animation2d::Chain2D::Options::lengths field std::vector<float>
+haylen::animation2d::Chain2D::Options::maxBend field float
+haylen::animation2d::Chain2D::Options::maxBend field float default math :: Math :: kPi
+haylen::animation2d::Chain2D::Options::root field math::Vec2
+haylen::animation2d::Chain2D::Options::root field math::Vec2 default { }
+haylen::animation2d::Chain2D::Reach class
+haylen::animation2d::Chain2D::Reach::iterations field int
+haylen::animation2d::Chain2D::Reach::iterations field int default 10
+haylen::animation2d::Chain2D::Reach::pole field std::optional<math::Vec2>
+haylen::animation2d::Chain2D::Reach::pole field std::optional<math::Vec2> default { }
+haylen::animation2d::Chain2D::Reach::tolerance field float
+haylen::animation2d::Chain2D::Reach::tolerance field float default 0.01F
+haylen::animation2d::Chain2D::follow(math::Vec2) -> void
+haylen::animation2d::Chain2D::getEnd() -> math::Vec2 const
+haylen::animation2d::Chain2D::getLengths() -> std::span<const float> const
+haylen::animation2d::Chain2D::getMaxBend() -> float const
+haylen::animation2d::Chain2D::getPoints() -> std::span<const math::Vec2> const
+haylen::animation2d::Chain2D::getRoot() -> math::Vec2 const
+haylen::animation2d::Chain2D::getTotalLength() -> float const
+haylen::animation2d::Chain2D::kMaxIterations field const int
+haylen::animation2d::Chain2D::kMaxIterations field const int default 1000
+haylen::animation2d::Chain2D::kMaxSegments field const std::size_t
+haylen::animation2d::Chain2D::kMaxSegments field const std::size_t default 4096
+haylen::animation2d::Chain2D::reach(math::Vec2, const Reach &) -> bool
+haylen::animation2d::Chain2D::setMaxBend(float) -> void
+haylen::animation2d::Chain2D::setPoint(std::size_t, math::Vec2) -> void
+haylen::animation2d::Chain2D::setRoot(math::Vec2) -> void
+haylen::animation2d::Chain2D::size() -> std::size_t const
+haylen::animation2d::Chain2D::straighten(float) -> void
+haylen::animation2d::Clip2D class
+haylen::animation2d::Clip2D::Curve class
+haylen::animation2d::Clip2D::Curve::apply(float) -> float const
+haylen::animation2d::Clip2D::Curve::bezier field std::array<float, 4>
+haylen::animation2d::Clip2D::Curve::bezier field std::array<float, 4> default { }
+haylen::animation2d::Clip2D::Curve::easing field math::Easing::Type
+haylen::animation2d::Clip2D::Curve::easing field math::Easing::Type default math :: Easing :: Type :: Linear
+haylen::animation2d::Clip2D::Curve::interpolation field animation::Interpolation
+haylen::animation2d::Clip2D::Curve::interpolation field animation::Interpolation default animation :: Interpolation :: Linear
+haylen::animation2d::Clip2D::DrawOrderKey class
+haylen::animation2d::Clip2D::DrawOrderKey::order field std::vector<std::size_t>
+haylen::animation2d::Clip2D::DrawOrderKey::order field std::vector<std::size_t> default { }
+haylen::animation2d::Clip2D::DrawOrderKey::time field float
+haylen::animation2d::Clip2D::DrawOrderKey::time field float default 0.0F
+haylen::animation2d::Clip2D::Key class
+haylen::animation2d::Clip2D::Key::curve field Curve
+haylen::animation2d::Clip2D::Key::time field float
+haylen::animation2d::Clip2D::Key::time field float default 0.0F
+haylen::animation2d::Clip2D::Key::values field std::array<float, 4>
+haylen::animation2d::Clip2D::Key::values field std::array<float, 4> default { }
+haylen::animation2d::Clip2D::Property enum
+haylen::animation2d::Clip2D::Property::Attachment value
+haylen::animation2d::Clip2D::Property::Channel value
+haylen::animation2d::Clip2D::Property::Color value
+haylen::animation2d::Clip2D::Property::Deform value
+haylen::animation2d::Clip2D::Property::IkMix value
+haylen::animation2d::Clip2D::Property::Rotate value
+haylen::animation2d::Clip2D::Property::Scale value
+haylen::animation2d::Clip2D::Property::Translate value
+haylen::animation2d::Clip2D::Track class
+haylen::animation2d::Clip2D::Track::attachment field std::string
+haylen::animation2d::Clip2D::Track::attachment field std::string default { }
+haylen::animation2d::Clip2D::Track::keys field std::vector<Key>
+haylen::animation2d::Clip2D::Track::names field std::vector<std::string>
+haylen::animation2d::Clip2D::Track::names field std::vector<std::string> default { }
+haylen::animation2d::Clip2D::Track::offsets field std::vector<std::vector<float>>
+haylen::animation2d::Clip2D::Track::offsets field std::vector<std::vector<float>> default { }
+haylen::animation2d::Clip2D::Track::property field Property
+haylen::animation2d::Clip2D::Track::property field Property default Property :: Rotate
+haylen::animation2d::Clip2D::Track::target field std::size_t
+haylen::animation2d::Clip2D::Track::target field std::size_t default 0
+haylen::animation2d::Clip2D::drawOrder field std::vector<DrawOrderKey>
+haylen::animation2d::Clip2D::drawOrder field std::vector<DrawOrderKey> default { }
+haylen::animation2d::Clip2D::duration field float
+haylen::animation2d::Clip2D::duration field float default 0.0F
+haylen::animation2d::Clip2D::events field std::vector<animation::Event>
+haylen::animation2d::Clip2D::events field std::vector<animation::Event> default { }
+haylen::animation2d::Clip2D::name field std::string
+haylen::animation2d::Clip2D::sample(Pose2D &, float, float, const BoneMask2D &) -> void const
+haylen::animation2d::Clip2D::sample(Pose2D &, float, float, const BoneMask2D &) -> void const default 4 { }
+haylen::animation2d::Clip2D::sampleAdditive(Pose2D &, float, float, const BoneMask2D &) -> void const
+haylen::animation2d::Clip2D::sampleAdditive(Pose2D &, float, float, const BoneMask2D &) -> void const default 4 { }
+haylen::animation2d::Clip2D::tracks field std::vector<Track>
+haylen::animation2d::Clip2D::tracks field std::vector<Track> default { }
+haylen::animation2d::ClipPlayer2D class
+haylen::animation2d::ClipPlayer2D::ClipPlayer2D(std::shared_ptr<const Skeleton2D>, std::string_view, const Options &) -> void
+haylen::animation2d::ClipPlayer2D::Options class
+haylen::animation2d::ClipPlayer2D::Options::loop field animation::Loop
+haylen::animation2d::ClipPlayer2D::Options::loop field animation::Loop default animation :: Loop :: Loop
+haylen::animation2d::ClipPlayer2D::Options::paused field bool
+haylen::animation2d::ClipPlayer2D::Options::paused field bool default false
+haylen::animation2d::ClipPlayer2D::Options::speed field float
+haylen::animation2d::ClipPlayer2D::Options::speed field float default 1.0F
+haylen::animation2d::ClipPlayer2D::Options::time field std::optional<float>
+haylen::animation2d::ClipPlayer2D::Options::time field std::optional<float> default { }
+haylen::animation2d::ClipPlayer2D::State class
+haylen::animation2d::ClipPlayer2D::State::mix(core::Fnv1a<std::uint64_t> &) -> void const
+haylen::animation2d::ClipPlayer2D::State::paused field bool
+haylen::animation2d::ClipPlayer2D::State::paused field bool default false
+haylen::animation2d::ClipPlayer2D::State::playhead field animation::Playhead::State
+haylen::animation2d::ClipPlayer2D::State::playhead field animation::Playhead::State default { }
+haylen::animation2d::ClipPlayer2D::advance(float) -> bool
+haylen::animation2d::ClipPlayer2D::advanceToShare(float) -> bool
+haylen::animation2d::ClipPlayer2D::completed field core::Signal<const animation::Event &>
+haylen::animation2d::ClipPlayer2D::eventFired field core::Signal<const animation::Event &>
+haylen::animation2d::ClipPlayer2D::follow(float) -> void
+haylen::animation2d::ClipPlayer2D::getClip() -> const Clip2D & const
+haylen::animation2d::ClipPlayer2D::getElapsed() -> double const
+haylen::animation2d::ClipPlayer2D::getLoop() -> animation::Loop const
+haylen::animation2d::ClipPlayer2D::getPassed() -> std::span<const std::size_t> const
+haylen::animation2d::ClipPlayer2D::getShare() -> float const
+haylen::animation2d::ClipPlayer2D::getSkeleton() -> const std::shared_ptr<const Skeleton2D> & const
+haylen::animation2d::ClipPlayer2D::getSpeed() -> float const
+haylen::animation2d::ClipPlayer2D::getTime() -> float const
+haylen::animation2d::ClipPlayer2D::isFinished() -> bool const
+haylen::animation2d::ClipPlayer2D::isMoving() -> bool const
+haylen::animation2d::ClipPlayer2D::isPaused() -> bool const
+haylen::animation2d::ClipPlayer2D::restore(const State &) -> void
+haylen::animation2d::ClipPlayer2D::sample(Pose2D &, float, const BoneMask2D &) -> void const
+haylen::animation2d::ClipPlayer2D::sample(Pose2D &, float, const BoneMask2D &) -> void const default 3 { }
+haylen::animation2d::ClipPlayer2D::sampleAdditive(Pose2D &, float, const BoneMask2D &) -> void const
+haylen::animation2d::ClipPlayer2D::sampleAdditive(Pose2D &, float, const BoneMask2D &) -> void const default 3 { }
+haylen::animation2d::ClipPlayer2D::save() -> State const
+haylen::animation2d::ClipPlayer2D::setClip(std::string_view) -> void
+haylen::animation2d::ClipPlayer2D::setLoop(animation::Loop) -> void
+haylen::animation2d::ClipPlayer2D::setPaused(bool) -> void
+haylen::animation2d::ClipPlayer2D::setSpeed(float) -> void
+haylen::animation2d::ClipPlayer2D::setTime(float) -> void
+haylen::animation2d::ClipPlayer2D::update(float) -> void
+haylen::animation2d::ModifierPose2D class
+haylen::animation2d::ModifierPose2D::ModifierPose2D(Pose2D &, const math::Transform2D &, float) -> void
+haylen::animation2d::ModifierPose2D::findBone(std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::ModifierPose2D::getDeltaSeconds() -> float const
+haylen::animation2d::ModifierPose2D::getModelTransform(std::size_t) -> nodes2d::NodePlacement2D
+haylen::animation2d::ModifierPose2D::getSkeleton() -> const Skeleton2D & const
+haylen::animation2d::ModifierPose2D::getTransform(std::size_t) -> nodes2d::NodePlacement2D const
+haylen::animation2d::ModifierPose2D::getWorld() -> const math::Transform2D & const
+haylen::animation2d::ModifierPose2D::resolve(const SkeletonModifier2D::Target &) -> nodes2d::NodePlacement2D const
+haylen::animation2d::ModifierPose2D::rotateModel(std::size_t, float) -> void
+haylen::animation2d::ModifierPose2D::setModelTransform(std::size_t, const nodes2d::NodePlacement2D &) -> void
+haylen::animation2d::ModifierPose2D::setTransform(std::size_t, const nodes2d::NodePlacement2D &) -> void
+haylen::animation2d::Pose2D class
+haylen::animation2d::Pose2D::BonePose class
+haylen::animation2d::Pose2D::BonePose::position field math::Vec2
+haylen::animation2d::Pose2D::BonePose::position field math::Vec2 default { }
+haylen::animation2d::Pose2D::BonePose::rotation field float
+haylen::animation2d::Pose2D::BonePose::rotation field float default 0.0F
+haylen::animation2d::Pose2D::BonePose::scale field math::Vec2
+haylen::animation2d::Pose2D::BonePose::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::animation2d::Pose2D::Pose2D(std::shared_ptr<const Skeleton2D>) -> void
+haylen::animation2d::Pose2D::SlotPose class
+haylen::animation2d::Pose2D::SlotPose::attachment field const Skeleton2D::Attachment *
+haylen::animation2d::Pose2D::SlotPose::attachment field const Skeleton2D::Attachment * default nullptr
+haylen::animation2d::Pose2D::SlotPose::color field math::Color
+haylen::animation2d::Pose2D::SlotPose::color field math::Color default math :: Color :: white ( )
+haylen::animation2d::Pose2D::SlotPose::deform field std::vector<float>
+haylen::animation2d::Pose2D::Snapshot class
+haylen::animation2d::Pose2D::Snapshot::bones field std::vector<BonePose>
+haylen::animation2d::Pose2D::Snapshot::channels field std::vector<math::Vec4>
+haylen::animation2d::Pose2D::Snapshot::drawOrder field std::vector<std::size_t>
+haylen::animation2d::Pose2D::Snapshot::ikBends field std::vector<bool>
+haylen::animation2d::Pose2D::Snapshot::ikMixes field std::vector<float>
+haylen::animation2d::Pose2D::Snapshot::slots field std::vector<SlotPose>
+haylen::animation2d::Pose2D::blend(const Snapshot &, const Snapshot &, float, float, const BoneMask2D &) -> void
+haylen::animation2d::Pose2D::blend(const Snapshot &, const Snapshot &, float, float, const BoneMask2D &) -> void default 5 { }
+haylen::animation2d::Pose2D::clearIkTarget(std::string_view) -> void
+haylen::animation2d::Pose2D::color field math::Color
+haylen::animation2d::Pose2D::color field math::Color default math :: Color :: white ( )
+haylen::animation2d::Pose2D::composeWorldTransforms() -> void
+haylen::animation2d::Pose2D::composeWorldTransforms(std::size_t, std::size_t) -> void
+haylen::animation2d::Pose2D::computeWorldTransforms() -> void
+haylen::animation2d::Pose2D::findBone(std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::Pose2D::getBonePose(std::size_t) -> BonePose &
+haylen::animation2d::Pose2D::getBonePose(std::size_t) -> const BonePose & const
+haylen::animation2d::Pose2D::getBonePoses() -> std::span<BonePose>
+haylen::animation2d::Pose2D::getBonePoses() -> std::span<const BonePose> const
+haylen::animation2d::Pose2D::getBoneWorld(std::size_t) -> const math::Transform2D & const
+haylen::animation2d::Pose2D::getChannel(std::string_view, std::string_view) -> math::Vec4 const
+haylen::animation2d::Pose2D::getChannels() -> std::span<const math::Vec4> const
+haylen::animation2d::Pose2D::getDrawOrder() -> std::span<const std::size_t> const
+haylen::animation2d::Pose2D::getPoint(std::string_view) -> std::optional<math::Vec2> const
+haylen::animation2d::Pose2D::getRevision() -> std::uint64_t const
+haylen::animation2d::Pose2D::getSkeleton() -> const Skeleton2D & const
+haylen::animation2d::Pose2D::getSkeletonPointer() -> const std::shared_ptr<const Skeleton2D> & const
+haylen::animation2d::Pose2D::getSkin() -> const std::string & const
+haylen::animation2d::Pose2D::getSlotPose(std::size_t) -> const SlotPose & const
+haylen::animation2d::Pose2D::position field math::Vec2
+haylen::animation2d::Pose2D::position field math::Vec2 default { }
+haylen::animation2d::Pose2D::restore(const Snapshot &) -> void
+haylen::animation2d::Pose2D::rotation field float
+haylen::animation2d::Pose2D::rotation field float default 0.0F
+haylen::animation2d::Pose2D::save(Snapshot &) -> void const
+haylen::animation2d::Pose2D::scale field math::Vec2
+haylen::animation2d::Pose2D::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::animation2d::Pose2D::setAttachment(std::string_view, std::string_view) -> void
+haylen::animation2d::Pose2D::setChannelRest(std::string_view, std::string_view, math::Vec4) -> void
+haylen::animation2d::Pose2D::setIkMix(std::string_view, float) -> void
+haylen::animation2d::Pose2D::setIkTarget(std::string_view, math::Vec2) -> void
+haylen::animation2d::Pose2D::setRest() -> void
+haylen::animation2d::Pose2D::setSkin(std::string_view) -> void
+haylen::animation2d::Skeleton2D class
+haylen::animation2d::Skeleton2D class extends assets::SharedAsset<Skeleton2D>
+haylen::animation2d::Skeleton2D::Attachment class
+haylen::animation2d::Skeleton2D::Attachment::Influence class
+haylen::animation2d::Skeleton2D::Attachment::Influence::bone field std::size_t
+haylen::animation2d::Skeleton2D::Attachment::Influence::bone field std::size_t default 0
+haylen::animation2d::Skeleton2D::Attachment::Influence::position field math::Vec2
+haylen::animation2d::Skeleton2D::Attachment::Influence::position field math::Vec2 default { }
+haylen::animation2d::Skeleton2D::Attachment::Influence::weight field float
+haylen::animation2d::Skeleton2D::Attachment::Influence::weight field float default 1.0F
+haylen::animation2d::Skeleton2D::Attachment::Kind enum
+haylen::animation2d::Skeleton2D::Attachment::Kind::BoundingBox value
+haylen::animation2d::Skeleton2D::Attachment::Kind::Mesh value
+haylen::animation2d::Skeleton2D::Attachment::Kind::Point value
+haylen::animation2d::Skeleton2D::Attachment::Kind::Region value
+haylen::animation2d::Skeleton2D::Attachment::color field math::Color
+haylen::animation2d::Skeleton2D::Attachment::color field math::Color default math :: Color :: white ( )
+haylen::animation2d::Skeleton2D::Attachment::frame field std::string
+haylen::animation2d::Skeleton2D::Attachment::getVertexCount() -> std::size_t const
+haylen::animation2d::Skeleton2D::Attachment::influenceStarts field std::vector<std::size_t>
+haylen::animation2d::Skeleton2D::Attachment::influenceStarts field std::vector<std::size_t> default { }
+haylen::animation2d::Skeleton2D::Attachment::influences field std::vector<Influence>
+haylen::animation2d::Skeleton2D::Attachment::influences field std::vector<Influence> default { }
+haylen::animation2d::Skeleton2D::Attachment::isWeighted() -> bool const
+haylen::animation2d::Skeleton2D::Attachment::kind field Kind
+haylen::animation2d::Skeleton2D::Attachment::kind field Kind default Kind :: Region
+haylen::animation2d::Skeleton2D::Attachment::name field std::string
+haylen::animation2d::Skeleton2D::Attachment::position field math::Vec2
+haylen::animation2d::Skeleton2D::Attachment::position field math::Vec2 default { }
+haylen::animation2d::Skeleton2D::Attachment::rotation field float
+haylen::animation2d::Skeleton2D::Attachment::rotation field float default 0.0F
+haylen::animation2d::Skeleton2D::Attachment::scale field math::Vec2
+haylen::animation2d::Skeleton2D::Attachment::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::animation2d::Skeleton2D::Attachment::size field math::Vec2
+haylen::animation2d::Skeleton2D::Attachment::size field math::Vec2 default { }
+haylen::animation2d::Skeleton2D::Attachment::triangles field std::vector<std::uint32_t>
+haylen::animation2d::Skeleton2D::Attachment::triangles field std::vector<std::uint32_t> default { }
+haylen::animation2d::Skeleton2D::Attachment::uvs field std::vector<math::Vec2>
+haylen::animation2d::Skeleton2D::Attachment::uvs field std::vector<math::Vec2> default { }
+haylen::animation2d::Skeleton2D::Attachment::vertices field std::vector<math::Vec2>
+haylen::animation2d::Skeleton2D::Attachment::vertices field std::vector<math::Vec2> default { }
+haylen::animation2d::Skeleton2D::Bone class
+haylen::animation2d::Skeleton2D::Bone::length field float
+haylen::animation2d::Skeleton2D::Bone::length field float default 0.0F
+haylen::animation2d::Skeleton2D::Bone::name field std::string
+haylen::animation2d::Skeleton2D::Bone::name field std::string default { }
+haylen::animation2d::Skeleton2D::Bone::parent field std::optional<std::size_t>
+haylen::animation2d::Skeleton2D::Bone::parent field std::optional<std::size_t> default { }
+haylen::animation2d::Skeleton2D::Bone::position field math::Vec2
+haylen::animation2d::Skeleton2D::Bone::position field math::Vec2 default { }
+haylen::animation2d::Skeleton2D::Bone::rotation field float
+haylen::animation2d::Skeleton2D::Bone::rotation field float default 0.0F
+haylen::animation2d::Skeleton2D::Bone::scale field math::Vec2
+haylen::animation2d::Skeleton2D::Bone::scale field math::Vec2 default { 1.0F , 1.0F }
+haylen::animation2d::Skeleton2D::Channel class
+haylen::animation2d::Skeleton2D::Channel::target field std::string
+haylen::animation2d::Skeleton2D::Channel::track field std::string
+haylen::animation2d::Skeleton2D::IkConstraint class
+haylen::animation2d::Skeleton2D::IkConstraint::bendPositive field bool
+haylen::animation2d::Skeleton2D::IkConstraint::bendPositive field bool default true
+haylen::animation2d::Skeleton2D::IkConstraint::bones field std::vector<std::size_t>
+haylen::animation2d::Skeleton2D::IkConstraint::bones field std::vector<std::size_t> default { }
+haylen::animation2d::Skeleton2D::IkConstraint::mix field float
+haylen::animation2d::Skeleton2D::IkConstraint::mix field float default 1.0F
+haylen::animation2d::Skeleton2D::IkConstraint::name field std::string
+haylen::animation2d::Skeleton2D::IkConstraint::target field std::size_t
+haylen::animation2d::Skeleton2D::IkConstraint::target field std::size_t default 0
+haylen::animation2d::Skeleton2D::Skin class
+haylen::animation2d::Skeleton2D::Skin::name field std::string
+haylen::animation2d::Skeleton2D::Skin::slots field std::vector<std::map<std::string, Attachment, std::less<>>>
+haylen::animation2d::Skeleton2D::Slot class
+haylen::animation2d::Skeleton2D::Slot::attachment field std::string
+haylen::animation2d::Skeleton2D::Slot::blend field graphics::BlendMode::Type
+haylen::animation2d::Skeleton2D::Slot::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
+haylen::animation2d::Skeleton2D::Slot::bone field std::size_t
+haylen::animation2d::Skeleton2D::Slot::bone field std::size_t default 0
+haylen::animation2d::Skeleton2D::Slot::color field math::Color
+haylen::animation2d::Skeleton2D::Slot::color field math::Color default math :: Color :: white ( )
+haylen::animation2d::Skeleton2D::Slot::name field std::string
+haylen::animation2d::Skeleton2D::TransformConstraint class
+haylen::animation2d::Skeleton2D::TransformConstraint::bones field std::vector<std::size_t>
+haylen::animation2d::Skeleton2D::TransformConstraint::bones field std::vector<std::size_t> default { }
+haylen::animation2d::Skeleton2D::TransformConstraint::name field std::string
+haylen::animation2d::Skeleton2D::TransformConstraint::offset field math::Vec2
+haylen::animation2d::Skeleton2D::TransformConstraint::offset field math::Vec2 default { }
+haylen::animation2d::Skeleton2D::TransformConstraint::rotateMix field float
+haylen::animation2d::Skeleton2D::TransformConstraint::rotateMix field float default 1.0F
+haylen::animation2d::Skeleton2D::TransformConstraint::rotation field float
+haylen::animation2d::Skeleton2D::TransformConstraint::rotation field float default 0.0F
+haylen::animation2d::Skeleton2D::TransformConstraint::target field std::size_t
+haylen::animation2d::Skeleton2D::TransformConstraint::target field std::size_t default 0
+haylen::animation2d::Skeleton2D::TransformConstraint::translateMix field float
+haylen::animation2d::Skeleton2D::TransformConstraint::translateMix field float default 1.0F
+haylen::animation2d::Skeleton2D::atlasPath(const core::Json &, std::string_view) -> std::string static
+haylen::animation2d::Skeleton2D::describe(core::TypeBuilder<Skeleton2D> &) -> void static
+haylen::animation2d::Skeleton2D::findAttachment(std::size_t, std::size_t, std::string_view) -> const Attachment * const
+haylen::animation2d::Skeleton2D::findBone(std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::Skeleton2D::findChannel(std::string_view, std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::Skeleton2D::findClip(std::string_view) -> const Clip2D * const
+haylen::animation2d::Skeleton2D::findIkConstraint(std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::Skeleton2D::findSkin(std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::Skeleton2D::findSlot(std::string_view) -> std::optional<std::size_t> const
+haylen::animation2d::Skeleton2D::getAtlas() -> const SpriteAtlas2D & const
+haylen::animation2d::Skeleton2D::getBones() -> const std::vector<Bone> & const
+haylen::animation2d::Skeleton2D::getChannels() -> const std::vector<Channel> & const
+haylen::animation2d::Skeleton2D::getClips() -> const std::vector<Clip2D> & const
+haylen::animation2d::Skeleton2D::getEvents() -> const std::vector<std::string> & const
+haylen::animation2d::Skeleton2D::getIkConstraints() -> const std::vector<IkConstraint> & const
+haylen::animation2d::Skeleton2D::getSkins() -> const std::vector<Skin> & const
+haylen::animation2d::Skeleton2D::getSlots() -> const std::vector<Slot> & const
+haylen::animation2d::Skeleton2D::getTransformConstraints() -> const std::vector<TransformConstraint> & const
+haylen::animation2d::Skeleton2D::parse(const core::Json &, std::string_view, std::shared_ptr<const SpriteAtlas2D>) -> Skeleton2D static
+haylen::animation2d::SkeletonModifier2D class
+haylen::animation2d::SkeletonModifier2D::SkeletonModifier2D() -> void
+haylen::animation2d::SkeletonModifier2D::SkeletonModifier2D(const SkeletonModifier2D &) -> void
+haylen::animation2d::SkeletonModifier2D::Target class
+haylen::animation2d::SkeletonModifier2D::Target::node field nodes2d::Node2D
+haylen::animation2d::SkeletonModifier2D::Target::node field nodes2d::Node2D default { }
+haylen::animation2d::SkeletonModifier2D::Target::transform field nodes2d::NodePlacement2D
+haylen::animation2d::SkeletonModifier2D::Target::transform field nodes2d::NodePlacement2D default { }
+haylen::animation2d::SkeletonModifier2D::apply(ModifierPose2D &) -> void
+haylen::animation2d::SkeletonModifier2D::apply(ModifierPose2D &) -> void required
+haylen::animation2d::SkeletonModifier2D::bind(const Skeleton2D &) -> void
+haylen::animation2d::SkeletonModifier2D::bind(const Skeleton2D &) -> void required
+haylen::animation2d::SkeletonModifier2D::getTarget() -> const Target & const
+haylen::animation2d::SkeletonModifier2D::isMoving() -> bool const
+haylen::animation2d::SkeletonModifier2D::operator=(const SkeletonModifier2D &) -> SkeletonModifier2D &
+haylen::animation2d::SkeletonModifier2D::reset() -> void
+haylen::animation2d::SkeletonModifier2D::restore(std::span<const float>) -> void
+haylen::animation2d::SkeletonModifier2D::save(std::vector<float> &) -> void const
+haylen::animation2d::SkeletonModifier2D::setTarget(Target) -> void
+haylen::animation2d::SkeletonModifiers2D class
+haylen::animation2d::SkeletonModifiers2D::Factory alias std::function<std::shared_ptr<SkeletonModifier2D> (const core::JsonReader &)>
+haylen::animation2d::SkeletonModifiers2D::add(std::string, Factory, core::Lifetime) -> core::Connection
+haylen::animation2d::SkeletonModifiers2D::add(std::string, Factory, core::Lifetime) -> core::Connection default 3 { }
+haylen::animation2d::SkeletonModifiers2D::getKinds() -> std::vector<std::string> const
+haylen::animation2d::SkeletonModifiers2D::has(std::string_view) -> bool const
+haylen::animation2d::SkeletonModifiers2D::make(const core::JsonReader &) -> std::shared_ptr<SkeletonModifier2D> const
+haylen::animation2d::SpriteAnimation2D class
+haylen::animation2d::SpriteAnimation2D::Change class
+haylen::animation2d::SpriteAnimation2D::Change::frame field std::size_t
+haylen::animation2d::SpriteAnimation2D::Change::frame field std::size_t default 0
+haylen::animation2d::SpriteAnimation2D::Change::time field double
+haylen::animation2d::SpriteAnimation2D::Change::time field double default 0.0
+haylen::animation2d::SpriteAnimation2D::GridOptions class
+haylen::animation2d::SpriteAnimation2D::GridOptions::cells field std::vector<int>
+haylen::animation2d::SpriteAnimation2D::GridOptions::cells field std::vector<int> default { }
+haylen::animation2d::SpriteAnimation2D::GridOptions::frameSize field math::Vec2
+haylen::animation2d::SpriteAnimation2D::GridOptions::frameSize field math::Vec2 default { }
+haylen::animation2d::SpriteAnimation2D::GridOptions::framesPerSecond field float
+haylen::animation2d::SpriteAnimation2D::GridOptions::framesPerSecond field float default 10.0F
+haylen::animation2d::SpriteAnimation2D::GridOptions::loop field animation::Loop
+haylen::animation2d::SpriteAnimation2D::GridOptions::loop field animation::Loop default animation :: Loop :: Loop
+haylen::animation2d::SpriteAnimation2D::GridOptions::margin field math::Vec2
+haylen::animation2d::SpriteAnimation2D::GridOptions::margin field math::Vec2 default { }
+haylen::animation2d::SpriteAnimation2D::GridOptions::spacing field math::Vec2
+haylen::animation2d::SpriteAnimation2D::GridOptions::spacing field math::Vec2 default { }
+haylen::animation2d::SpriteAnimation2D::GridOptions::ticksPerFrame field std::uint32_t
+haylen::animation2d::SpriteAnimation2D::GridOptions::ticksPerFrame field std::uint32_t default 0
+haylen::animation2d::SpriteAnimation2D::addEvent(std::size_t, std::string) -> void
+haylen::animation2d::SpriteAnimation2D::countsTicks() -> bool const
+haylen::animation2d::SpriteAnimation2D::frameAt(double) -> std::size_t const
+haylen::animation2d::SpriteAnimation2D::frames field std::vector<SpriteFrame2D>
+haylen::animation2d::SpriteAnimation2D::frames field std::vector<SpriteFrame2D> default { }
+haylen::animation2d::SpriteAnimation2D::fromGrid(graphics::Texture, const GridOptions &) -> SpriteAnimation2D static
+haylen::animation2d::SpriteAnimation2D::getCycleDuration() -> double const
+haylen::animation2d::SpriteAnimation2D::getDuration() -> double const
+haylen::animation2d::SpriteAnimation2D::getLength(std::size_t) -> float const
+haylen::animation2d::SpriteAnimation2D::getNextChange(double) -> Change const
+haylen::animation2d::SpriteAnimation2D::kMaxGridFrames field const std::int64_t
+haylen::animation2d::SpriteAnimation2D::kMaxGridFrames field const std::int64_t default 65536
+haylen::animation2d::SpriteAnimation2D::loop field animation::Loop
+haylen::animation2d::SpriteAnimation2D::loop field animation::Loop default animation :: Loop :: Loop
+haylen::animation2d::SpriteAnimation2D::texture field graphics::Texture
+haylen::animation2d::SpriteAnimation2D::texture field graphics::Texture default { }
+haylen::animation2d::SpriteAnimation2D::validate() -> void const
+haylen::animation2d::SpriteAnimator2D class
+haylen::animation2d::SpriteAnimator2D class extends std::enable_shared_from_this<SpriteAnimator2D>
+haylen::animation2d::SpriteAnimator2D::Moment class
+haylen::animation2d::SpriteAnimator2D::Moment::animation field std::string_view
+haylen::animation2d::SpriteAnimator2D::Moment::event field std::string_view
+haylen::animation2d::SpriteAnimator2D::Moment::event field std::string_view default { }
+haylen::animation2d::SpriteAnimator2D::Moment::frame field std::size_t
+haylen::animation2d::SpriteAnimator2D::Moment::frame field std::size_t default 0
+haylen::animation2d::SpriteAnimator2D::Moment::time field double
+haylen::animation2d::SpriteAnimator2D::Moment::time field double default 0.0
+haylen::animation2d::SpriteAnimator2D::add(std::string, SpriteAnimation2D) -> void
+haylen::animation2d::SpriteAnimator2D::clearQueue() -> void
+haylen::animation2d::SpriteAnimator2D::completed field core::Signal<const Moment &>
+haylen::animation2d::SpriteAnimator2D::describe(core::TypeBuilder<SpriteAnimator2D> &) -> void static
+haylen::animation2d::SpriteAnimator2D::eventFired field core::Signal<const Moment &>
+haylen::animation2d::SpriteAnimator2D::frameEntered field core::Signal<const Moment &>
+haylen::animation2d::SpriteAnimator2D::getAnimation(std::string_view) -> const SpriteAnimation2D & const
+haylen::animation2d::SpriteAnimator2D::getCurrent() -> const std::string & const
+haylen::animation2d::SpriteAnimator2D::getFrame() -> std::size_t const
+haylen::animation2d::SpriteAnimator2D::getQueuedCount() -> std::size_t const
+haylen::animation2d::SpriteAnimator2D::getShownFrame() -> const SpriteFrame2D * const
+haylen::animation2d::SpriteAnimator2D::getTime() -> double const
+haylen::animation2d::SpriteAnimator2D::has(std::string_view) -> bool const
+haylen::animation2d::SpriteAnimator2D::isFinished() -> bool const
+haylen::animation2d::SpriteAnimator2D::isPaused() -> bool const
+haylen::animation2d::SpriteAnimator2D::isPlaying() -> bool const
+haylen::animation2d::SpriteAnimator2D::pivot field math::Vec2
+haylen::animation2d::SpriteAnimator2D::pivot field math::Vec2 default { 0.5F , 0.5F }
+haylen::animation2d::SpriteAnimator2D::play(std::string_view, bool) -> void
+haylen::animation2d::SpriteAnimator2D::play(std::string_view, bool) -> void default 2 false
+haylen::animation2d::SpriteAnimator2D::queue(std::string_view) -> void
+haylen::animation2d::SpriteAnimator2D::setPaused(bool) -> void
+haylen::animation2d::SpriteAnimator2D::setTime(double) -> void
+haylen::animation2d::SpriteAnimator2D::speed field float
+haylen::animation2d::SpriteAnimator2D::speed field float default 1.0F
+haylen::animation2d::SpriteAnimator2D::step(std::uint32_t) -> void
+haylen::animation2d::SpriteAnimator2D::update(float) -> void
+haylen::animation2d::SpriteAtlas2D class
+haylen::animation2d::SpriteAtlas2D class extends assets::SharedAsset<SpriteAtlas2D>
+haylen::animation2d::SpriteAtlas2D::Slice class
+haylen::animation2d::SpriteAtlas2D::Slice::borders field math::Insets
+haylen::animation2d::SpriteAtlas2D::Slice::borders field math::Insets default { }
+haylen::animation2d::SpriteAtlas2D::Slice::source field math::Rect2D
+haylen::animation2d::SpriteAtlas2D::Slice::source field math::Rect2D default { }
+haylen::animation2d::SpriteAtlas2D::animationFromFrames(const std::vector<std::string> &, float, animation::Loop) -> SpriteAnimation2D const
+haylen::animation2d::SpriteAtlas2D::animationFromFrames(const std::vector<std::string> &, float, animation::Loop) -> SpriteAnimation2D const default 3 animation :: Loop :: Loop
+haylen::animation2d::SpriteAtlas2D::assemble(graphics::Texture, std::vector<std::pair<std::string, SpriteFrame2D>>, std::vector<std::pair<std::string, SpriteAnimation2D>>) -> SpriteAtlas2D static
+haylen::animation2d::SpriteAtlas2D::describe(core::TypeBuilder<SpriteAtlas2D> &) -> void static
+haylen::animation2d::SpriteAtlas2D::getAnimation(std::string_view) -> const SpriteAnimation2D & const
+haylen::animation2d::SpriteAtlas2D::getAnimationNames() -> std::vector<std::string> const
+haylen::animation2d::SpriteAtlas2D::getFrame(std::string_view) -> const SpriteFrame2D & const
+haylen::animation2d::SpriteAtlas2D::getFrameNames() -> const std::vector<std::string> & const
+haylen::animation2d::SpriteAtlas2D::getSlice(std::string_view) -> const Slice & const
+haylen::animation2d::SpriteAtlas2D::getSliceNames() -> std::vector<std::string> const
+haylen::animation2d::SpriteAtlas2D::getTexture() -> const graphics::Texture & const
+haylen::animation2d::SpriteAtlas2D::hasAnimation(std::string_view) -> bool const
+haylen::animation2d::SpriteAtlas2D::hasFrame(std::string_view) -> bool const
+haylen::animation2d::SpriteAtlas2D::hasSlice(std::string_view) -> bool const
+haylen::animation2d::SpriteAtlas2D::imagePath(const nlohmann::ordered_json &) -> std::string static
+haylen::animation2d::SpriteAtlas2D::parse(const nlohmann::ordered_json &, graphics::Texture) -> SpriteAtlas2D static
+haylen::animation2d::SpriteAtlas2D::subset(std::string_view) -> SpriteAtlas2D const
+haylen::animation2d::SpriteFrame2D class
+haylen::animation2d::SpriteFrame2D::Box class
+haylen::animation2d::SpriteFrame2D::Box::area field math::Rect2D
+haylen::animation2d::SpriteFrame2D::Box::area field math::Rect2D default { }
+haylen::animation2d::SpriteFrame2D::Box::name field std::string
+haylen::animation2d::SpriteFrame2D::Point class
+haylen::animation2d::SpriteFrame2D::Point::name field std::string
+haylen::animation2d::SpriteFrame2D::Point::position field math::Vec2
+haylen::animation2d::SpriteFrame2D::Point::position field math::Vec2 default { }
+haylen::animation2d::SpriteFrame2D::boxes field std::vector<Box>
+haylen::animation2d::SpriteFrame2D::boxes field std::vector<Box> default { }
+haylen::animation2d::SpriteFrame2D::duration field float
+haylen::animation2d::SpriteFrame2D::duration field float default 0.1F
+haylen::animation2d::SpriteFrame2D::events field std::vector<std::string>
+haylen::animation2d::SpriteFrame2D::events field std::vector<std::string> default { }
+haylen::animation2d::SpriteFrame2D::findBox(std::string_view) -> const Box * const
+haylen::animation2d::SpriteFrame2D::findPoint(std::string_view) -> const Point * const
+haylen::animation2d::SpriteFrame2D::offset field math::Vec2
+haylen::animation2d::SpriteFrame2D::offset field math::Vec2 default { }
+haylen::animation2d::SpriteFrame2D::originalSize field math::Vec2
+haylen::animation2d::SpriteFrame2D::originalSize field math::Vec2 default { }
+haylen::animation2d::SpriteFrame2D::outline field std::shared_ptr<const graphics::ImageOutline>
+haylen::animation2d::SpriteFrame2D::outline field std::shared_ptr<const graphics::ImageOutline> default { }
+haylen::animation2d::SpriteFrame2D::pivot field std::optional<math::Vec2>
+haylen::animation2d::SpriteFrame2D::pivot field std::optional<math::Vec2> default { }
+haylen::animation2d::SpriteFrame2D::points field std::vector<Point>
+haylen::animation2d::SpriteFrame2D::points field std::vector<Point> default { }
+haylen::animation2d::SpriteFrame2D::source field math::Rect2D
+haylen::animation2d::SpriteFrame2D::source field math::Rect2D default { }
+haylen::animation2d::SpriteFrame2D::ticks field std::uint32_t
+haylen::animation2d::SpriteFrame2D::ticks field std::uint32_t default 0

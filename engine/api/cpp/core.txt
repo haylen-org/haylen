@@ -1,0 +1,2835 @@
+haylen::core::AppConfig class
+haylen::core::AppConfig::Accessibility class
+haylen::core::AppConfig::Accessibility::outputMirror field bool
+haylen::core::AppConfig::Accessibility::outputMirror field bool default true
+haylen::core::AppConfig::Category enum
+haylen::core::AppConfig::Category::Developer value
+haylen::core::AppConfig::Category::Education value
+haylen::core::AppConfig::Category::Entertainment value
+haylen::core::AppConfig::Category::Game value
+haylen::core::AppConfig::Category::Graphics value
+haylen::core::AppConfig::Category::Music value
+haylen::core::AppConfig::Category::Productivity value
+haylen::core::AppConfig::Category::Social value
+haylen::core::AppConfig::Category::Utility value
+haylen::core::AppConfig::Category::Video value
+haylen::core::AppConfig::Content class
+haylen::core::AppConfig::Content::Rule class
+haylen::core::AppConfig::Content::Rule::group field std::string
+haylen::core::AppConfig::Content::Rule::match field std::string
+haylen::core::AppConfig::Content::Rule::mode field content::Delivery
+haylen::core::AppConfig::Content::Rule::mode field content::Delivery default content :: Delivery :: Required
+haylen::core::AppConfig::Content::Rule::pack field std::string
+haylen::core::AppConfig::Content::Updates class
+haylen::core::AppConfig::Content::Updates::baseUrl field std::string
+haylen::core::AppConfig::Content::Updates::channel field std::string
+haylen::core::AppConfig::Content::Updates::channel field std::string default "stable"
+haylen::core::AppConfig::Content::Updates::enabled field bool
+haylen::core::AppConfig::Content::Updates::enabled field bool default true
+haylen::core::AppConfig::Content::delivery field std::vector<Rule>
+haylen::core::AppConfig::Content::expandGroups(const io::Package &) -> void
+haylen::core::AppConfig::Content::getDelivery(std::string_view) -> content::Delivery const
+haylen::core::AppConfig::Content::getPack(std::string_view) -> std::string_view const
+haylen::core::AppConfig::Content::groups field std::string
+haylen::core::AppConfig::Content::hasGroupRules() -> bool const
+haylen::core::AppConfig::Content::updates field std::optional<Updates>
+haylen::core::AppConfig::Debug class
+haylen::core::AppConfig::Debug::console field bool
+haylen::core::AppConfig::Debug::console field bool default false
+haylen::core::AppConfig::Debug::drawings field std::vector<std::string>
+haylen::core::AppConfig::Debug::fold field std::optional<platform::FoldSimulation>
+haylen::core::AppConfig::Debug::objectEvents field bool
+haylen::core::AppConfig::Debug::objectEvents field bool default false
+haylen::core::AppConfig::Debug::safeArea field std::optional<platform::SafeAreaSimulation>
+haylen::core::AppConfig::Debug::showSafeArea field bool
+haylen::core::AppConfig::Debug::showSafeArea field bool default false
+haylen::core::AppConfig::Debug::stats field debug::StatsDisplay::Mode
+haylen::core::AppConfig::Debug::stats field debug::StatsDisplay::Mode default debug :: StatsDisplay :: Mode :: Off
+haylen::core::AppConfig::Debug::statsItems field std::vector<std::string>
+haylen::core::AppConfig::Debug::statsItems field std::vector<std::string> default debug :: StatsDisplay :: getDefaultItems ( )
+haylen::core::AppConfig::Debug::xrSimulator field bool
+haylen::core::AppConfig::Debug::xrSimulator field bool default true
+haylen::core::AppConfig::EnginePlugins class
+haylen::core::AppConfig::EnginePlugins::add field std::vector<std::string>
+haylen::core::AppConfig::EnginePlugins::add field std::vector<std::string> default { }
+haylen::core::AppConfig::EnginePlugins::choose field std::map<std::string, std::string, std::less<>>
+haylen::core::AppConfig::EnginePlugins::choose field std::map<std::string, std::string, std::less<>> default { }
+haylen::core::AppConfig::EnginePlugins::remove field std::vector<std::string>
+haylen::core::AppConfig::EnginePlugins::remove field std::vector<std::string> default { }
+haylen::core::AppConfig::Input class
+haylen::core::AppConfig::Input::ReturnHold class
+haylen::core::AppConfig::Input::ReturnHold::back field std::optional<bool>
+haylen::core::AppConfig::Input::ReturnHold::escape field std::optional<bool>
+haylen::core::AppConfig::Input::ReturnHold::fingers field std::optional<bool>
+haylen::core::AppConfig::Input::ReturnHold::gamepad field std::optional<bool>
+haylen::core::AppConfig::Input::ReturnHold::playPause field std::optional<bool>
+haylen::core::AppConfig::Input::mouseAsTouch field bool
+haylen::core::AppConfig::Input::mouseAsTouch field bool default false
+haylen::core::AppConfig::Input::returnHold field ReturnHold
+haylen::core::AppConfig::Input::returnHold field ReturnHold default { }
+haylen::core::AppConfig::Input::scrollSpeed field float
+haylen::core::AppConfig::Input::scrollSpeed field float default 1.0F
+haylen::core::AppConfig::Input::touchAsMouse field bool
+haylen::core::AppConfig::Input::touchAsMouse field bool default false
+haylen::core::AppConfig::Lifecycle class
+haylen::core::AppConfig::Lifecycle::Halt enum
+haylen::core::AppConfig::Lifecycle::Halt::Background value
+haylen::core::AppConfig::Lifecycle::Halt::Inactive value
+haylen::core::AppConfig::Lifecycle::Halt::Never value
+haylen::core::AppConfig::Lifecycle::halt field Halt
+haylen::core::AppConfig::Lifecycle::halt field Halt default Halt :: Background
+haylen::core::AppConfig::Lifecycle::muteOnFocusLoss field bool
+haylen::core::AppConfig::Lifecycle::muteOnFocusLoss field bool default false
+haylen::core::AppConfig::Localization class
+haylen::core::AppConfig::Localization::fallback field std::string
+haylen::core::AppConfig::Localization::folder field std::string
+haylen::core::AppConfig::Localization::language field std::string
+haylen::core::AppConfig::Plugin class
+haylen::core::AppConfig::Plugin::archive field std::string
+haylen::core::AppConfig::Plugin::git field std::string
+haylen::core::AppConfig::Plugin::parameters field Json
+haylen::core::AppConfig::Plugin::parameters field Json default Json :: object ( )
+haylen::core::AppConfig::Plugin::path field std::string
+haylen::core::AppConfig::Plugin::ref field std::string
+haylen::core::AppConfig::Plugin::settings field Json
+haylen::core::AppConfig::Plugin::settings field Json default nullptr
+haylen::core::AppConfig::Splash class
+haylen::core::AppConfig::Splash::background field math::Color
+haylen::core::AppConfig::Splash::background field math::Color default math :: Color :: black ( )
+haylen::core::AppConfig::Splash::darkBackground field std::optional<math::Color>
+haylen::core::AppConfig::Splash::duration field float
+haylen::core::AppConfig::Splash::duration field float default 0.0F
+haylen::core::AppConfig::Splash::fadeOut field float
+haylen::core::AppConfig::Splash::fadeOut field float default 0.25F
+haylen::core::AppConfig::Splash::logo field std::string
+haylen::core::AppConfig::Window class
+haylen::core::AppConfig::Window::adapter field gpu::DeviceOptions::Adapter
+haylen::core::AppConfig::Window::adapter field gpu::DeviceOptions::Adapter default gpu :: DeviceOptions :: Adapter :: HighPerformance
+haylen::core::AppConfig::Window::alwaysOnTop field bool
+haylen::core::AppConfig::Window::alwaysOnTop field bool default false
+haylen::core::AppConfig::Window::colorSpace field platform::Window::ColorSpace
+haylen::core::AppConfig::Window::colorSpace field platform::Window::ColorSpace default platform :: Window :: ColorSpace :: Srgb
+haylen::core::AppConfig::Window::decorated field bool
+haylen::core::AppConfig::Window::decorated field bool default true
+haylen::core::AppConfig::Window::dynamicRange field platform::Window::DynamicRange
+haylen::core::AppConfig::Window::dynamicRange field platform::Window::DynamicRange default platform :: Window :: DynamicRange :: Standard
+haylen::core::AppConfig::Window::externalDisplays field bool
+haylen::core::AppConfig::Window::externalDisplays field bool default false
+haylen::core::AppConfig::Window::focusable field bool
+haylen::core::AppConfig::Window::focusable field bool default true
+haylen::core::AppConfig::Window::framePacing field bool
+haylen::core::AppConfig::Window::framePacing field bool default true
+haylen::core::AppConfig::Window::frameRate field std::optional<int>
+haylen::core::AppConfig::Window::frameRate field std::optional<int> default { }
+haylen::core::AppConfig::Window::fullscreen field bool
+haylen::core::AppConfig::Window::fullscreen field bool default false
+haylen::core::AppConfig::Window::graphicsApis field std::vector<gpu::Api>
+haylen::core::AppConfig::Window::graphicsApis field std::vector<gpu::Api> default { }
+haylen::core::AppConfig::Window::height field int
+haylen::core::AppConfig::Window::height field int default 720
+haylen::core::AppConfig::Window::keepScreenOn field bool
+haylen::core::AppConfig::Window::keepScreenOn field bool default false
+haylen::core::AppConfig::Window::maxPixelDensity field std::optional<float>
+haylen::core::AppConfig::Window::maxPixelDensity field std::optional<float> default { }
+haylen::core::AppConfig::Window::mousePassthrough field platform::Window::Passthrough
+haylen::core::AppConfig::Window::mousePassthrough field platform::Window::Passthrough default platform :: Window :: Passthrough :: Off
+haylen::core::AppConfig::Window::navigationBar field bool
+haylen::core::AppConfig::Window::navigationBar field bool default false
+haylen::core::AppConfig::Window::position field std::optional<platform::WindowPlacement>
+haylen::core::AppConfig::Window::position field std::optional<platform::WindowPlacement> default { }
+haylen::core::AppConfig::Window::raiseOnLink field bool
+haylen::core::AppConfig::Window::raiseOnLink field bool default true
+haylen::core::AppConfig::Window::redraw field platform::Window::Redraw
+haylen::core::AppConfig::Window::redraw field platform::Window::Redraw default platform :: Window :: Redraw :: Always
+haylen::core::AppConfig::Window::resizable field bool
+haylen::core::AppConfig::Window::resizable field bool default true
+haylen::core::AppConfig::Window::sampleCount field int
+haylen::core::AppConfig::Window::sampleCount field int default 1
+haylen::core::AppConfig::Window::showInTaskbar field bool
+haylen::core::AppConfig::Window::showInTaskbar field bool default true
+haylen::core::AppConfig::Window::statusBar field platform::Window::StatusBar
+haylen::core::AppConfig::Window::statusBar field platform::Window::StatusBar default platform :: Window :: StatusBar :: Hidden
+haylen::core::AppConfig::Window::statusBarColor field std::optional<math::Color>
+haylen::core::AppConfig::Window::statusBarColor field std::optional<math::Color> default { }
+haylen::core::AppConfig::Window::systemGestures field platform::Window::SystemGestures
+haylen::core::AppConfig::Window::systemGestures field platform::Window::SystemGestures default platform :: Window :: SystemGestures :: System
+haylen::core::AppConfig::Window::title field std::string
+haylen::core::AppConfig::Window::title field std::string default "Haylen"
+haylen::core::AppConfig::Window::transparent field bool
+haylen::core::AppConfig::Window::transparent field bool default false
+haylen::core::AppConfig::Window::vsync field bool
+haylen::core::AppConfig::Window::vsync field bool default true
+haylen::core::AppConfig::Window::width field int
+haylen::core::AppConfig::Window::width field int default 1280
+haylen::core::AppConfig::Xr class
+haylen::core::AppConfig::Xr::openXr field bool
+haylen::core::AppConfig::Xr::openXr field bool default false
+haylen::core::AppConfig::Xr::openXrExtensions field std::vector<std::string>
+haylen::core::AppConfig::accessibility field Accessibility
+haylen::core::AppConfig::accessibility field Accessibility default { }
+haylen::core::AppConfig::audioOutput field audio::OutputSettings
+haylen::core::AppConfig::audioOutput field audio::OutputSettings default { }
+haylen::core::AppConfig::audioSession field audio::Session::Request
+haylen::core::AppConfig::audioSession field audio::Session::Request default audio :: Session :: Category :: Ambient , . mixWithOthers = false , . record = false , . voice = false , . yield = audio :: Session :: Yield :: None }
+haylen::core::AppConfig::build field std::uint32_t
+haylen::core::AppConfig::build field std::uint32_t default 1
+haylen::core::AppConfig::clearColor field math::Color
+haylen::core::AppConfig::clearColor field math::Color default math :: Color :: black ( )
+haylen::core::AppConfig::company field std::string
+haylen::core::AppConfig::company field std::string default { kDefaultName }
+haylen::core::AppConfig::content field Content
+haylen::core::AppConfig::content field Content default { }
+haylen::core::AppConfig::copyright field std::string
+haylen::core::AppConfig::copyright field std::string default std :: string ( "Copyright \xC2\xA9 " ) . append ( kDefaultName )
+haylen::core::AppConfig::debug field Debug
+haylen::core::AppConfig::debug field Debug default { }
+haylen::core::AppConfig::description field std::string
+haylen::core::AppConfig::description field std::string default { kDefaultName }
+haylen::core::AppConfig::designSize field math::Vec2
+haylen::core::AppConfig::designSize field math::Vec2 default { 1920.0F , 1080.0F }
+haylen::core::AppConfig::engine field EnginePlugins
+haylen::core::AppConfig::fixedRate field double
+haylen::core::AppConfig::fixedRate field double default 60.0
+haylen::core::AppConfig::fromJson(const Json &, std::span<const std::string_view>) -> AppConfig static
+haylen::core::AppConfig::fromJson(const Json &, std::span<const std::string_view>) -> AppConfig static default 2 { }
+haylen::core::AppConfig::fromJsonKeepingSections(const Json &) -> AppConfig static
+haylen::core::AppConfig::fromPackage(const io::Package &, std::span<const std::string_view>) -> AppConfig static
+haylen::core::AppConfig::fromPackage(const io::Package &, std::span<const std::string_view>) -> AppConfig static default 2 { }
+haylen::core::AppConfig::fromPackageKeepingSections(const io::Package &) -> AppConfig static
+haylen::core::AppConfig::identifier field std::string
+haylen::core::AppConfig::input field Input
+haylen::core::AppConfig::input field Input default { }
+haylen::core::AppConfig::kAutoChannels field const std::string_view
+haylen::core::AppConfig::kAutoChannels field const std::string_view default "auto"
+haylen::core::AppConfig::kDefaultName field const std::string_view
+haylen::core::AppConfig::kDefaultName field const std::string_view default "Haylen App"
+haylen::core::AppConfig::kMaxBuild field const std::uint32_t
+haylen::core::AppConfig::kMaxBuild field const std::uint32_t default 2'100'000'000
+haylen::core::AppConfig::lifecycle field Lifecycle
+haylen::core::AppConfig::lifecycle field Lifecycle default { }
+haylen::core::AppConfig::localization field Localization
+haylen::core::AppConfig::localization field Localization default { }
+haylen::core::AppConfig::maxFixedSteps field std::uint32_t
+haylen::core::AppConfig::maxFixedSteps field std::uint32_t default FrameClock :: kDefaultMaxFixedSteps
+haylen::core::AppConfig::maxFrameTime field double
+haylen::core::AppConfig::maxFrameTime field double default 0.25
+haylen::core::AppConfig::name field std::string
+haylen::core::AppConfig::name field std::string default { kDefaultName }
+haylen::core::AppConfig::native field Json
+haylen::core::AppConfig::native field Json default Json :: object ( )
+haylen::core::AppConfig::orientation field platform::Orientation
+haylen::core::AppConfig::orientation field platform::Orientation default platform :: Orientation :: Landscape
+haylen::core::AppConfig::plugins field std::map<std::string, Plugin>
+haylen::core::AppConfig::readEnginePlugins(const io::Package &) -> EnginePlugins static
+haylen::core::AppConfig::readKind(const io::Package &) -> std::string static
+haylen::core::AppConfig::readPlugins(const io::Package &) -> std::map<std::string, Plugin> static
+haylen::core::AppConfig::scaling field viewport::ScalingPolicy
+haylen::core::AppConfig::scaling field viewport::ScalingPolicy default viewport :: ScalingPolicy :: Expand
+haylen::core::AppConfig::sections field std::map<std::string, Json, std::less<>>
+haylen::core::AppConfig::splash field Splash
+haylen::core::AppConfig::splash field Splash default { }
+haylen::core::AppConfig::toJson() -> Json const
+haylen::core::AppConfig::uiScaling field ui::Scaling
+haylen::core::AppConfig::uiScaling field ui::Scaling default { }
+haylen::core::AppConfig::version field std::string
+haylen::core::AppConfig::version field std::string default "1.0.0"
+haylen::core::AppConfig::website field std::string
+haylen::core::AppConfig::window field Window
+haylen::core::AppConfig::window field Window default { }
+haylen::core::AppConfig::xr field Xr
+haylen::core::AppConfig::xr field Xr default { }
+haylen::core::AppError class
+haylen::core::AppError class extends std::runtime_error
+haylen::core::AppError::AppError(const std::string &) -> void
+haylen::core::AppError::AppError(const std::string &, Details) -> void
+haylen::core::AppError::Code enum
+haylen::core::AppError::Code::Asset value
+haylen::core::AppError::Code::ExecutionBudget value
+haylen::core::AppError::Code::Memory value
+haylen::core::AppError::Code::Package value
+haylen::core::AppError::Code::Runtime value
+haylen::core::AppError::Code::Syntax value
+haylen::core::AppError::Details class
+haylen::core::AppError::Details::file field std::string
+haylen::core::AppError::Details::file field std::string default { }
+haylen::core::AppError::Details::frames field std::vector<Frame>
+haylen::core::AppError::Details::frames field std::vector<Frame> default { }
+haylen::core::AppError::Details::line field int
+haylen::core::AppError::Details::line field int default 0
+haylen::core::AppError::Details::message field std::string
+haylen::core::AppError::Frame class
+haylen::core::AppError::Frame::Kind enum
+haylen::core::AppError::Frame::Kind::Main value
+haylen::core::AppError::Frame::Kind::Native value
+haylen::core::AppError::Frame::Kind::Script value
+haylen::core::AppError::Frame::describe(TypeBuilder<Frame> &) -> void static
+haylen::core::AppError::Frame::function field std::string
+haylen::core::AppError::Frame::getLocation() -> std::string const
+haylen::core::AppError::Frame::kind field Kind
+haylen::core::AppError::Frame::kind field Kind default Kind :: Script
+haylen::core::AppError::Frame::line field int
+haylen::core::AppError::Frame::line field int default 0
+haylen::core::AppError::Frame::source field std::string
+haylen::core::AppError::getCallback() -> const std::string & const
+haylen::core::AppError::getCode() -> Code const
+haylen::core::AppError::getFile() -> const std::string & const
+haylen::core::AppError::getFrames() -> const std::vector<Frame> & const
+haylen::core::AppError::getLine() -> int const
+haylen::core::AppError::getMessage() -> const std::string & const
+haylen::core::AppError::getTraceback() -> std::string const
+haylen::core::AppError::setCallback(std::string) -> void
+haylen::core::AppError::setCode(Code) -> void
+haylen::core::AppError::toJson() -> Json const
+haylen::core::AppPlugins class
+haylen::core::AppPlugins::BuiltIn class
+haylen::core::AppPlugins::BuiltIn::create field std::unique_ptr<Plugin> (*)()
+haylen::core::AppPlugins::BuiltIn::create field std::unique_ptr<Plugin> (*)() default nullptr
+haylen::core::AppPlugins::BuiltIn::id field std::string_view
+haylen::core::AppPlugins::Entry class
+haylen::core::AppPlugins::Entry::chooses field std::span<const std::string_view>
+haylen::core::AppPlugins::Entry::chooses field std::span<const std::string_view> default { }
+haylen::core::AppPlugins::Entry::entry field HaylenPluginEntry
+haylen::core::AppPlugins::Entry::entry field HaylenPluginEntry default nullptr
+haylen::core::AppPlugins::Entry::id field std::string_view
+haylen::core::AppPlugins::Entry::parameters field std::string_view
+haylen::core::AppPlugins::Entry::parameters field std::string_view default "{}"
+haylen::core::AppPlugins::Entry::scope field PluginDefinition::Scope
+haylen::core::AppPlugins::Entry::scope field PluginDefinition::Scope default PluginDefinition :: Scope :: Engine
+haylen::core::AppPlugins::createBuiltIn() -> std::unique_ptr<Plugin> static
+haylen::core::AppPlugins::getBuiltIns() -> std::span<const BuiltIn> static
+haylen::core::AppPlugins::getEntries() -> std::span<const Entry> static
+haylen::core::Application class
+haylen::core::Application::configure(AppConfig &) -> void
+haylen::core::Application::configurePlugins(PluginSet &) -> void
+haylen::core::Application::configureProcess(PluginSet &) -> void static
+haylen::core::Application::create() -> std::unique_ptr<Application> static
+haylen::core::Application::prepareDevelopment(platform::DevelopmentSession &) -> void
+haylen::core::Application::start(Engine &) -> void
+haylen::core::Application::start(Engine &) -> void required
+haylen::core::Application::stop(Engine &) -> void
+haylen::core::Applications class
+haylen::core::Applications::Factory alias std::function<std::unique_ptr<Application> ()>
+haylen::core::Applications::add(std::string, Factory, Lifetime) -> Connection
+haylen::core::Applications::create(std::string_view) -> std::unique_ptr<Application>
+haylen::core::Applications::has(std::string_view) -> bool
+haylen::core::Applications::isName(std::string_view) -> bool static
+haylen::core::Applications::kCpp field const std::string_view
+haylen::core::Applications::kCpp field const std::string_view default "cpp"
+haylen::core::Applications::kLua field const std::string_view
+haylen::core::Applications::kLua field const std::string_view default "lua"
+haylen::core::BackendRegistry class template
+haylen::core::BackendRegistry::BackendRegistry<Backend>(const BackendRegistry<Backend> &) -> void
+haylen::core::BackendRegistry::BackendRegistry<Backend>(const Words &) -> void
+haylen::core::BackendRegistry::Words class
+haylen::core::BackendRegistry::Words::kind field std::string_view
+haylen::core::BackendRegistry::Words::missing field std::string_view
+haylen::core::BackendRegistry::Words::takers field std::string_view
+haylen::core::BackendRegistry::add(std::shared_ptr<Backend>, Lifetime) -> Connection
+haylen::core::BackendRegistry::choose(std::string) -> void
+haylen::core::BackendRegistry::contains(std::string_view) -> bool const
+haylen::core::BackendRegistry::get(std::string_view) -> std::shared_ptr<Backend> const
+haylen::core::BackendRegistry::getNames() -> std::vector<std::string> const
+haylen::core::BackendRegistry::getSelected() -> std::shared_ptr<Backend> const
+haylen::core::BackendRegistry::operator=(const BackendRegistry<Backend> &) -> BackendRegistry<Backend> &
+haylen::core::BackendRegistry::select(std::string_view) -> void
+haylen::core::BackgroundTasks class
+haylen::core::BackgroundTasks::BackgroundTasks(EngineHolds &) -> void
+haylen::core::BackgroundTasks::BackgroundTasks(const BackgroundTasks &) -> void
+haylen::core::BackgroundTasks::End enum
+haylen::core::BackgroundTasks::End::Expired value
+haylen::core::BackgroundTasks::End::Failed value
+haylen::core::BackgroundTasks::End::Finished value
+haylen::core::BackgroundTasks::Running class
+haylen::core::BackgroundTasks::Running::id field std::uint64_t
+haylen::core::BackgroundTasks::Running::id field std::uint64_t default 0
+haylen::core::BackgroundTasks::Running::name field std::string
+haylen::core::BackgroundTasks::Running::seconds field float
+haylen::core::BackgroundTasks::Running::seconds field float default 0.0F
+haylen::core::BackgroundTasks::Task class
+haylen::core::BackgroundTasks::Task::finish field std::function<void (bool)>
+haylen::core::BackgroundTasks::Task::name field std::string
+haylen::core::BackgroundTasks::Task::seconds field float
+haylen::core::BackgroundTasks::Task::seconds field float default 0.0F
+haylen::core::BackgroundTasks::endOverdue() -> void
+haylen::core::BackgroundTasks::expire(std::uint64_t) -> bool
+haylen::core::BackgroundTasks::findEnd(std::uint64_t) -> std::optional<End>
+haylen::core::BackgroundTasks::finish(std::uint64_t, bool) -> bool
+haylen::core::BackgroundTasks::getRevision() -> std::uint64_t const
+haylen::core::BackgroundTasks::isRunning() -> bool
+haylen::core::BackgroundTasks::kKeptEnds field const std::size_t
+haylen::core::BackgroundTasks::kKeptEnds field const std::size_t default 64
+haylen::core::BackgroundTasks::kLaunchReason field const std::string_view
+haylen::core::BackgroundTasks::kLaunchReason field const std::string_view default "backgroundTask"
+haylen::core::BackgroundTasks::operator=(const BackgroundTasks &) -> BackgroundTasks &
+haylen::core::BackgroundTasks::read(std::vector<Running> &) -> void
+haylen::core::BackgroundTasks::setChange(std::function<void ()>) -> void
+haylen::core::BackgroundTasks::start(Task, const Lifetime &) -> std::uint64_t
+haylen::core::Base64 class
+haylen::core::Base64::Alphabet enum
+haylen::core::Base64::Alphabet::Standard value
+haylen::core::Base64::Alphabet::Url value
+haylen::core::Base64::decode(std::string_view, Alphabet) -> std::optional<std::vector<std::uint8_t>> static
+haylen::core::Base64::decode(std::string_view, Alphabet) -> std::optional<std::vector<std::uint8_t>> static default 2 Alphabet :: Standard
+haylen::core::Base64::encode(std::span<const std::uint8_t>, Alphabet) -> std::string static
+haylen::core::Base64::encode(std::span<const std::uint8_t>, Alphabet) -> std::string static default 2 Alphabet :: Standard
+haylen::core::BuiltInName class
+haylen::core::BuiltInName::kPrefix field const std::string_view
+haylen::core::BuiltInName::kPrefix field const std::string_view default "haylen."
+haylen::core::BuiltInName::read(std::string_view) -> std::optional<std::string_view> static
+haylen::core::BuiltInName::refuse(std::string_view) -> void static
+haylen::core::BuiltInName::write(std::string_view) -> std::string static
+haylen::core::ByteOrder enum
+haylen::core::ByteOrder::Big value
+haylen::core::ByteOrder::Little value
+haylen::core::ByteReader class
+haylen::core::ByteReader::ByteReader(std::span<const std::byte>, ByteOrder) -> void
+haylen::core::ByteReader::ByteReader(std::span<const std::byte>, ByteOrder) -> void default 2 ByteOrder :: Little
+haylen::core::ByteReader::getOrder() -> ByteOrder const
+haylen::core::ByteReader::getPosition() -> std::size_t const
+haylen::core::ByteReader::getRemaining() -> std::size_t const
+haylen::core::ByteReader::readBytes(std::size_t) -> std::span<const std::byte>
+haylen::core::ByteReader::readDouble() -> double
+haylen::core::ByteReader::readFloat() -> float
+haylen::core::ByteReader::readInteger() -> T
+haylen::core::ByteReader::readSignedVarint() -> std::int64_t
+haylen::core::ByteReader::readVarint() -> std::uint64_t
+haylen::core::ByteReader::setPosition(std::size_t) -> void
+haylen::core::ByteReader::size() -> std::size_t const
+haylen::core::ByteReader::skip(std::size_t) -> void
+haylen::core::ByteWriter class
+haylen::core::ByteWriter::ByteWriter(ByteOrder) -> void
+haylen::core::ByteWriter::ByteWriter(ByteOrder) -> void default 1 ByteOrder :: Little
+haylen::core::ByteWriter::clear() -> void
+haylen::core::ByteWriter::getBytes() -> std::span<const std::byte> const
+haylen::core::ByteWriter::getOrder() -> ByteOrder const
+haylen::core::ByteWriter::size() -> std::size_t const
+haylen::core::ByteWriter::writeBytes(std::span<const std::byte>) -> void
+haylen::core::ByteWriter::writeDouble(double) -> void
+haylen::core::ByteWriter::writeFloat(float) -> void
+haylen::core::ByteWriter::writeInteger(T) -> void
+haylen::core::ByteWriter::writeSignedVarint(std::int64_t) -> void
+haylen::core::ByteWriter::writeVarint(std::uint64_t) -> void
+haylen::core::Connection class
+haylen::core::Connection::Connection() -> void
+haylen::core::Connection::Connection(std::weak_ptr<Link>) -> void
+haylen::core::Connection::Link class
+haylen::core::Connection::Link::disconnect() -> void
+haylen::core::Connection::Link::disconnect() -> void required
+haylen::core::Connection::Link::isBlocked() -> bool const
+haylen::core::Connection::Link::isBlocked() -> bool const required
+haylen::core::Connection::Link::isConnected() -> bool const
+haylen::core::Connection::Link::isConnected() -> bool const required
+haylen::core::Connection::Link::setBlocked(bool) -> void
+haylen::core::Connection::Link::setBlocked(bool) -> void required
+haylen::core::Connection::disconnect() -> void
+haylen::core::Connection::isBlocked() -> bool const
+haylen::core::Connection::isConnected() -> bool const
+haylen::core::Connection::setBlocked(bool) -> void
+haylen::core::ConnectionScope class
+haylen::core::ConnectionScope::ConnectionScope() -> void
+haylen::core::ConnectionScope::ConnectionScope(ConnectionScope &&) -> void
+haylen::core::ConnectionScope::ConnectionScope(const ConnectionScope &) -> void
+haylen::core::ConnectionScope::add(Connection) -> void
+haylen::core::ConnectionScope::clear() -> void
+haylen::core::ConnectionScope::empty() -> bool const
+haylen::core::ConnectionScope::operator=(ConnectionScope &&) -> ConnectionScope &
+haylen::core::ConnectionScope::operator=(const ConnectionScope &) -> ConnectionScope &
+haylen::core::ConnectionScope::size() -> std::size_t const
+haylen::core::ContractArguments class
+haylen::core::ContractArguments::Handover class template
+haylen::core::ContractArguments::Handover::Handover<Release>(Release) -> void
+haylen::core::ContractArguments::Handover::Handover<Release>(const Handover<Release> &) -> void
+haylen::core::ContractArguments::Handover::operator=(const Handover<Release> &) -> Handover<Release> &
+haylen::core::ContractArguments::Handover::pass() -> void
+haylen::core::ContractArguments::admit(HaylenObject, std::string_view, std::string_view, std::string_view) -> bool static
+haylen::core::ContractArguments::release(HaylenCallback) -> void static
+haylen::core::ContractArguments::release(HaylenObject) -> void static
+haylen::core::ContractArguments::require(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractArguments::requireOwner(HaylenOwner, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractArguments::requireWhole(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractArguments::requireWholeOrNone(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractCallback class
+haylen::core::ContractCallback::ContractCallback() -> void
+haylen::core::ContractCallback::ContractCallback(ContractCallback &&) -> void
+haylen::core::ContractCallback::ContractCallback(HaylenCallback) -> void
+haylen::core::ContractCallback::ContractCallback(const ContractCallback &) -> void
+haylen::core::ContractCallback::invoke(const HaylenStruct &) -> void const
+haylen::core::ContractCallback::isPresent() -> bool const
+haylen::core::ContractCallback::make(std::function<void (const Arguments &)>) -> HaylenCallback static
+haylen::core::ContractCallback::operator=(ContractCallback &&) -> ContractCallback &
+haylen::core::ContractCallback::operator=(const ContractCallback &) -> ContractCallback &
+haylen::core::ContractCallback::release() -> void
+haylen::core::ContractCallback::run(HaylenError *, Body &&) -> HaylenResult static
+haylen::core::ContractCapabilities class
+haylen::core::ContractCapabilities::ContractCapabilities() -> void
+haylen::core::ContractCapabilities::Function class
+haylen::core::ContractCapabilities::Function::given field bool
+haylen::core::ContractCapabilities::Function::given field bool default false
+haylen::core::ContractCapabilities::Function::name field std::string_view
+haylen::core::ContractCapabilities::Mismatch class
+haylen::core::ContractCapabilities::Mismatch::capability field std::string_view
+haylen::core::ContractCapabilities::Mismatch::function field std::string_view
+haylen::core::ContractCapabilities::Mismatch::named field bool
+haylen::core::ContractCapabilities::Mismatch::named field bool default false
+haylen::core::ContractCapabilities::describe(std::string_view, std::string_view, const Mismatch &) -> std::string static
+haylen::core::ContractCapabilities::find(std::string_view, bool, std::initializer_list<Function>) -> std::optional<Mismatch> static
+haylen::core::ContractCapabilities::require(bool, std::string_view, std::string_view) -> void static
+haylen::core::ContractChain class
+haylen::core::ContractChain::find(const HaylenStruct *, std::uint64_t) -> const CForm * static
+haylen::core::ContractChain::requireKnown(const HaylenStruct *, std::span<const std::uint64_t>, std::string_view, std::string_view) -> void static
+haylen::core::ContractChecks class
+haylen::core::ContractChecks::Call class
+haylen::core::ContractChecks::Call::function field std::string_view
+haylen::core::ContractChecks::Call::passed field std::initializer_list<Passed>
+haylen::core::ContractChecks::Call::service field std::string_view
+haylen::core::ContractChecks::Call::thread field Thread
+haylen::core::ContractChecks::Passed class
+haylen::core::ContractChecks::Passed::name field std::string_view
+haylen::core::ContractChecks::Passed::type field std::uint64_t
+haylen::core::ContractChecks::Passed::value field const HaylenStruct *
+haylen::core::ContractChecks::Reporter alias void (*)(std::string_view)
+haylen::core::ContractChecks::Thread enum
+haylen::core::ContractChecks::Thread::Any value
+haylen::core::ContractChecks::Thread::Frame value
+haylen::core::ContractChecks::Thread::Realtime value
+haylen::core::ContractChecks::Thread::Worker value
+haylen::core::ContractChecks::admit(const Call &) -> bool static
+haylen::core::ContractChecks::refuse(HaylenError *, const Call &) -> HaylenResult static
+haylen::core::ContractChecks::report(Describe &&) -> void static
+haylen::core::ContractChecks::setReporter(Reporter) -> Reporter static
+haylen::core::ContractChecks::setThreadCheck(bool) -> bool static
+haylen::core::ContractEnums class
+haylen::core::ContractEnums::check(Value, std::string_view) -> Value static
+haylen::core::ContractEnums::convert(Value, std::string_view) -> Target static
+haylen::core::ContractError class
+haylen::core::ContractError class extends std::runtime_error
+haylen::core::ContractError::ContractError(HaylenResult, const std::string &, std::string) -> void
+haylen::core::ContractError::ContractError(HaylenResult, const std::string &, std::string) -> void default 3 { }
+haylen::core::ContractError::asInvalidArgument(Call &&) -> auto static
+haylen::core::ContractError::asInvalidResult(Call &&) -> auto static
+haylen::core::ContractError::getCode() -> const std::string & const
+haylen::core::ContractError::getResult() -> HaylenResult const
+haylen::core::ContractError::getResultName(HaylenResult) -> std::string_view static
+haylen::core::ContractError::kResultNames field const std::array<std::pair<HaylenResult, std::string_view>, 12>
+haylen::core::ContractError::write(HaylenError *, std::string_view, std::string_view) -> void static
+haylen::core::ContractFailure class
+haylen::core::ContractFailure::code field std::string_view
+haylen::core::ContractFailure::code field std::string_view default { }
+haylen::core::ContractFailure::isGiven(std::string_view, std::string_view) -> bool static
+haylen::core::ContractFailure::message field std::string_view
+haylen::core::ContractFailure::message field std::string_view default { }
+haylen::core::ContractFailure::of(const Result<T> &) -> ContractFailure static
+haylen::core::ContractFailure::read(std::string_view, std::string) -> Failure static
+haylen::core::ContractFailure::read(std::string_view, std::string, std::string_view) -> Failure static
+haylen::core::ContractGuard class
+haylen::core::ContractGuard::Collector class
+haylen::core::ContractGuard::Collector::Collector() -> void
+haylen::core::ContractGuard::Collector::Collector(const Collector &) -> void
+haylen::core::ContractGuard::Collector::check(HaylenResult, std::string_view, std::string_view) -> void const
+haylen::core::ContractGuard::Collector::getCode() -> const std::string & const
+haylen::core::ContractGuard::Collector::getError() -> HaylenError *
+haylen::core::ContractGuard::Collector::getMessage() -> const std::string & const
+haylen::core::ContractGuard::Collector::operator=(const Collector &) -> Collector &
+haylen::core::ContractGuard::Collector::raise(HaylenResult, const std::string &) -> void const
+haylen::core::ContractGuard::Collector::require(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractGuard::Collector::require(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static default 4 { }
+haylen::core::ContractGuard::Collector::requireWhole(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractGuard::Collector::requireWhole(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static default 4 { }
+haylen::core::ContractGuard::Collector::requireWholeBorrowed(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static
+haylen::core::ContractGuard::Collector::requireWholeBorrowed(HaylenObject, std::string_view, std::string_view, std::string_view) -> void static default 4 { }
+haylen::core::ContractGuard::call(Body &&) -> std::invoke_result_t<Body> static
+haylen::core::ContractGuard::call(Release, Body &&) -> std::invoke_result_t<Body, ContractArguments::Handover<Release> &> static
+haylen::core::ContractGuard::call(const ContractChecks::Call &, Body &&) -> std::invoke_result_t<Body> static
+haylen::core::ContractGuard::call(const ContractChecks::Call &, Release, Body &&) -> std::invoke_result_t<Body, ContractArguments::Handover<Release> &> static
+haylen::core::ContractGuard::run(HaylenError *, Body &&) -> HaylenResult static
+haylen::core::ContractGuard::run(HaylenError *, Release, Body &&) -> HaylenResult static
+haylen::core::ContractGuard::run(HaylenError *, const ContractChecks::Call &, Body &&) -> HaylenResult static
+haylen::core::ContractGuard::run(HaylenError *, const ContractChecks::Call &, Release, Body &&) -> HaylenResult static
+haylen::core::ContractRegistry class template
+haylen::core::ContractRegistry::ContractRegistry<Client>(const ContractRegistry<Client> &) -> void
+haylen::core::ContractRegistry::ContractRegistry<Client>(std::string_view, LifetimesClient) -> void
+haylen::core::ContractRegistry::add(Client, HaylenOwner) -> HaylenHandle
+haylen::core::ContractRegistry::find(HaylenHandle) -> std::optional<Client> const
+haylen::core::ContractRegistry::forEach(const std::function<void (HaylenHandle, const Client &)> &) -> void const
+haylen::core::ContractRegistry::get(HaylenHandle) -> Client const
+haylen::core::ContractRegistry::operator=(const ContractRegistry<Client> &) -> ContractRegistry<Client> &
+haylen::core::ContractRegistry::remove(HaylenHandle) -> void
+haylen::core::ContractRegistry::setLeaving(std::function<void (HaylenHandle)>) -> void
+haylen::core::ContractRegistry::size() -> std::size_t const
+haylen::core::ContractStruct class
+haylen::core::ContractStruct::read(const void *) -> Value static
+haylen::core::ContractValues class
+haylen::core::ContractValues::fromC(HaylenBytes) -> std::span<const std::byte> static
+haylen::core::ContractValues::fromC(HaylenColor) -> math::Color static
+haylen::core::ContractValues::fromC(HaylenDVec3) -> math::DVec3 static
+haylen::core::ContractValues::fromC(HaylenQuat) -> math::Quat static
+haylen::core::ContractValues::fromC(HaylenRect) -> math::Rect2D static
+haylen::core::ContractValues::fromC(HaylenString) -> std::string_view static
+haylen::core::ContractValues::fromC(HaylenTransform2D) -> math::Transform2D static
+haylen::core::ContractValues::fromC(HaylenVec2) -> math::Vec2 static
+haylen::core::ContractValues::fromC(HaylenVec3) -> math::Vec3 static
+haylen::core::ContractValues::fromC(HaylenVec4) -> math::Vec4 static
+haylen::core::ContractValues::fromC(const HaylenBox3D &) -> math::Box3D static
+haylen::core::ContractValues::fromC(const HaylenMat3 &) -> math::Mat3 static
+haylen::core::ContractValues::fromC(const HaylenMat4 &) -> math::Mat4 static
+haylen::core::ContractValues::fromC(const HaylenVariant &) -> Variant static
+haylen::core::ContractValues::fromCallVariant(const HaylenVariant &) -> Variant static
+haylen::core::ContractValues::toC(const Variant &) -> HaylenVariant static
+haylen::core::ContractValues::toC(const math::Box3D &) -> HaylenBox3D static
+haylen::core::ContractValues::toC(const math::Mat3 &) -> HaylenMat3 static
+haylen::core::ContractValues::toC(const math::Mat4 &) -> HaylenMat4 static
+haylen::core::ContractValues::toC(math::Color) -> HaylenColor static
+haylen::core::ContractValues::toC(math::DVec3) -> HaylenDVec3 static
+haylen::core::ContractValues::toC(math::Quat) -> HaylenQuat static
+haylen::core::ContractValues::toC(math::Rect2D) -> HaylenRect static
+haylen::core::ContractValues::toC(math::Transform2D) -> HaylenTransform2D static
+haylen::core::ContractValues::toC(math::Vec2) -> HaylenVec2 static
+haylen::core::ContractValues::toC(math::Vec3) -> HaylenVec3 static
+haylen::core::ContractValues::toC(math::Vec4) -> HaylenVec4 static
+haylen::core::ContractValues::toC(std::span<const std::byte>) -> HaylenBytes static
+haylen::core::ContractValues::toC(std::string_view) -> HaylenString static
+haylen::core::ContractValues::toCallVariant(const Variant &) -> HaylenVariant static
+haylen::core::ContractViews class
+haylen::core::ContractViews::getBytes(varn_dataview *, std::string_view) -> std::span<std::uint8_t> static
+haylen::core::ContractViews::getFloats(varn_dataview *, std::string_view) -> std::span<float> static
+haylen::core::ContractViews::getIntegers(varn_dataview *, std::string_view) -> std::span<std::int32_t> static
+haylen::core::Crypto class
+haylen::core::Crypto::Algorithm enum
+haylen::core::Crypto::Algorithm::Sha1 value
+haylen::core::Crypto::Algorithm::Sha224 value
+haylen::core::Crypto::Algorithm::Sha256 value
+haylen::core::Crypto::Algorithm::Sha384 value
+haylen::core::Crypto::Algorithm::Sha512 value
+haylen::core::Crypto::decrypt(std::span<const std::uint8_t>, std::span<const std::uint8_t>) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::digest(Algorithm, std::span<const std::uint8_t>) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::encrypt(std::span<const std::uint8_t>, std::span<const std::uint8_t>) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::equals(std::span<const std::uint8_t>, std::span<const std::uint8_t>) -> bool static
+haylen::core::Crypto::hashPassword(std::string_view) -> std::string static
+haylen::core::Crypto::hkdf(Algorithm, std::span<const std::uint8_t>, std::span<const std::uint8_t>, std::span<const std::uint8_t>, std::size_t) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::hmac(Algorithm, std::span<const std::uint8_t>, std::span<const std::uint8_t>) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::kKeySize field const std::size_t
+haylen::core::Crypto::kKeySize field const std::size_t default 32
+haylen::core::Crypto::pbkdf2(Algorithm, std::string_view, std::span<const std::uint8_t>, std::size_t, std::size_t) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::randomBytes(std::size_t) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::rsaEncryptPublic(std::string_view, std::span<const std::uint8_t>) -> std::vector<std::uint8_t> static
+haylen::core::Crypto::toBytes(std::string_view) -> std::span<const std::uint8_t> static
+haylen::core::Crypto::verifyPassword(std::string_view, std::string_view) -> bool static
+haylen::core::DateTime class
+haylen::core::DateTime::DateTime() -> void
+haylen::core::DateTime::Delta class
+haylen::core::DateTime::Delta::days field std::int64_t
+haylen::core::DateTime::Delta::days field std::int64_t default 0
+haylen::core::DateTime::Delta::hours field std::int64_t
+haylen::core::DateTime::Delta::hours field std::int64_t default 0
+haylen::core::DateTime::Delta::millis field std::int64_t
+haylen::core::DateTime::Delta::millis field std::int64_t default 0
+haylen::core::DateTime::Delta::minutes field std::int64_t
+haylen::core::DateTime::Delta::minutes field std::int64_t default 0
+haylen::core::DateTime::Delta::months field std::int64_t
+haylen::core::DateTime::Delta::months field std::int64_t default 0
+haylen::core::DateTime::Delta::seconds field std::int64_t
+haylen::core::DateTime::Delta::seconds field std::int64_t default 0
+haylen::core::DateTime::Delta::weeks field std::int64_t
+haylen::core::DateTime::Delta::weeks field std::int64_t default 0
+haylen::core::DateTime::Delta::years field std::int64_t
+haylen::core::DateTime::Delta::years field std::int64_t default 0
+haylen::core::DateTime::Fields class
+haylen::core::DateTime::Fields::day field int
+haylen::core::DateTime::Fields::day field int default 1
+haylen::core::DateTime::Fields::hour field int
+haylen::core::DateTime::Fields::hour field int default 0
+haylen::core::DateTime::Fields::millis field int
+haylen::core::DateTime::Fields::millis field int default 0
+haylen::core::DateTime::Fields::minute field int
+haylen::core::DateTime::Fields::minute field int default 0
+haylen::core::DateTime::Fields::month field int
+haylen::core::DateTime::Fields::month field int default 1
+haylen::core::DateTime::Fields::offset field int
+haylen::core::DateTime::Fields::offset field int default 0
+haylen::core::DateTime::Fields::second field int
+haylen::core::DateTime::Fields::second field int default 0
+haylen::core::DateTime::Fields::weekday field int
+haylen::core::DateTime::Fields::weekday field int default 0
+haylen::core::DateTime::Fields::year field int
+haylen::core::DateTime::Fields::year field int default 1970
+haylen::core::DateTime::Fields::yearDay field int
+haylen::core::DateTime::Fields::yearDay field int default 0
+haylen::core::DateTime::Unit enum
+haylen::core::DateTime::Unit::Day value
+haylen::core::DateTime::Unit::Hour value
+haylen::core::DateTime::Unit::Millis value
+haylen::core::DateTime::Unit::Minute value
+haylen::core::DateTime::Unit::Month value
+haylen::core::DateTime::Unit::Second value
+haylen::core::DateTime::Unit::Week value
+haylen::core::DateTime::Unit::Year value
+haylen::core::DateTime::add(const Delta &) -> DateTime const
+haylen::core::DateTime::endOf(Unit) -> DateTime const
+haylen::core::DateTime::format(const std::string &, int) -> std::string const
+haylen::core::DateTime::format(const std::string &, int) -> std::string const default 2 0
+haylen::core::DateTime::fromFields(const Fields &) -> DateTime static
+haylen::core::DateTime::fromMillis(std::int64_t) -> DateTime static
+haylen::core::DateTime::fromSeconds(std::int64_t) -> DateTime static
+haylen::core::DateTime::fromTime(std::chrono::system_clock::time_point) -> DateTime static
+haylen::core::DateTime::getDaysInMonth() -> int const
+haylen::core::DateTime::getFields(int) -> Fields const
+haylen::core::DateTime::getFields(int) -> Fields const default 1 0
+haylen::core::DateTime::getMillis() -> std::int64_t const
+haylen::core::DateTime::getSeconds() -> std::int64_t const
+haylen::core::DateTime::getTime() -> std::chrono::system_clock::time_point const
+haylen::core::DateTime::isLeapYear() -> bool const
+haylen::core::DateTime::now() -> DateTime static
+haylen::core::DateTime::parse(std::string_view) -> DateTime static
+haylen::core::DateTime::since(const DateTime &, Unit) -> std::int64_t const
+haylen::core::DateTime::startOf(Unit) -> DateTime const
+haylen::core::DateTime::subtract(const Delta &) -> DateTime const
+haylen::core::DateTime::toIso(int) -> std::string const
+haylen::core::DateTime::toIso(int) -> std::string const default 1 0
+haylen::core::EasingRegistry class
+haylen::core::EasingRegistry::add(std::string, math::EasingCurve, Lifetime) -> Connection
+haylen::core::EasingRegistry::clear() -> void
+haylen::core::EasingRegistry::find(std::string_view) -> std::optional<math::EasingCurve> const
+haylen::core::EasingRegistry::kService field const std::string_view
+haylen::core::EasingRegistry::kService field const std::string_view default "haylen.core.EasingRegistry"
+haylen::core::EasingRegistry::resolve(std::string_view) -> math::EasingCurve const
+haylen::core::Engine class
+haylen::core::Engine::AmbientChanged class
+haylen::core::Engine::AmbientChanged::active field bool
+haylen::core::Engine::AmbientChanged::active field bool default false
+haylen::core::Engine::AmbientChanged::burnInProtection field bool
+haylen::core::Engine::AmbientChanged::burnInProtection field bool default false
+haylen::core::Engine::AmbientChanged::describe(TypeBuilder<AmbientChanged> &) -> void static
+haylen::core::Engine::AmbientChanged::lowBit field bool
+haylen::core::Engine::AmbientChanged::lowBit field bool default false
+haylen::core::Engine::AppActive class
+haylen::core::Engine::AppActive::describe(TypeBuilder<AppActive> &) -> void static
+haylen::core::Engine::AppBackground class
+haylen::core::Engine::AppBackground::describe(TypeBuilder<AppBackground> &) -> void static
+haylen::core::Engine::AppErrorRaised class
+haylen::core::Engine::AppErrorRaised::describe(TypeBuilder<AppErrorRaised> &) -> void static
+haylen::core::Engine::AppErrorRaised::error field core::AppError
+haylen::core::Engine::AppErrorRaised::getFile() -> const std::string & const
+haylen::core::Engine::AppErrorRaised::getFrames() -> std::vector<const AppError::Frame *> const
+haylen::core::Engine::AppErrorRaised::getLine() -> int const
+haylen::core::Engine::AppErrorRaised::getMessage() -> const std::string & const
+haylen::core::Engine::AppErrorRaised::getTraceback() -> std::string const
+haylen::core::Engine::AppErrorRaised::phase field std::string_view
+haylen::core::Engine::AppInactive class
+haylen::core::Engine::AppInactive::describe(TypeBuilder<AppInactive> &) -> void static
+haylen::core::Engine::AppLowMemory class
+haylen::core::Engine::AppLowMemory::describe(TypeBuilder<AppLowMemory> &) -> void static
+haylen::core::Engine::AppLowMemory::level field platform::Event::MemoryLevel
+haylen::core::Engine::AppLowMemory::level field platform::Event::MemoryLevel default platform :: Event :: MemoryLevel :: Warning
+haylen::core::Engine::AppQuitRequested class
+haylen::core::Engine::AppQuitRequested::describe(TypeBuilder<AppQuitRequested> &) -> void static
+haylen::core::Engine::AppRecovered class
+haylen::core::Engine::AppRecovered::describe(TypeBuilder<AppRecovered> &) -> void static
+haylen::core::Engine::AppRecovered::error field core::AppError
+haylen::core::Engine::AppRecovered::phase field std::string_view
+haylen::core::Engine::AppStarted class
+haylen::core::Engine::AppStarted::describe(TypeBuilder<AppStarted> &) -> void static
+haylen::core::Engine::AppState enum
+haylen::core::Engine::AppState::Active value
+haylen::core::Engine::AppState::Background value
+haylen::core::Engine::AppState::Inactive value
+haylen::core::Engine::AppStopping class
+haylen::core::Engine::AppStopping::describe(TypeBuilder<AppStopping> &) -> void static
+haylen::core::Engine::AppVariant enum
+haylen::core::Engine::AppVariant::App value
+haylen::core::Engine::AppVariant::AppClip value
+haylen::core::Engine::AudioFocusChanged class
+haylen::core::Engine::AudioFocusChanged::describe(TypeBuilder<AudioFocusChanged> &) -> void static
+haylen::core::Engine::AudioFocusChanged::focused field bool
+haylen::core::Engine::AudioFocusChanged::focused field bool default false
+haylen::core::Engine::AudioServicesReset class
+haylen::core::Engine::AudioServicesReset::describe(TypeBuilder<AudioServicesReset> &) -> void static
+haylen::core::Engine::BackRequested class
+haylen::core::Engine::BackRequested::describe(TypeBuilder<BackRequested> &) -> void static
+haylen::core::Engine::BackgroundTaskEnded class
+haylen::core::Engine::BackgroundTaskEnded::describe(TypeBuilder<BackgroundTaskEnded> &) -> void static
+haylen::core::Engine::BackgroundTaskEnded::name field std::string_view
+haylen::core::Engine::BackgroundTaskEnded::reason field BackgroundTasks::End
+haylen::core::Engine::BackgroundTaskEnded::reason field BackgroundTasks::End default BackgroundTasks :: End :: Finished
+haylen::core::Engine::BackgroundTaskEnded::task field std::uint64_t
+haylen::core::Engine::BackgroundTaskEnded::task field std::uint64_t default 0
+haylen::core::Engine::BackgroundTaskStarted class
+haylen::core::Engine::BackgroundTaskStarted::describe(TypeBuilder<BackgroundTaskStarted> &) -> void static
+haylen::core::Engine::BackgroundTaskStarted::name field std::string_view
+haylen::core::Engine::BackgroundTaskStarted::seconds field float
+haylen::core::Engine::BackgroundTaskStarted::seconds field float default 0.0F
+haylen::core::Engine::BackgroundTaskStarted::task field std::uint64_t
+haylen::core::Engine::BackgroundTaskStarted::task field std::uint64_t default 0
+haylen::core::Engine::Budget class
+haylen::core::Engine::Budget::memory field std::uint64_t
+haylen::core::Engine::Budget::memory field std::uint64_t default std :: uint64_t { 256 } * 1024 * 1024
+haylen::core::Engine::Budget::time field std::chrono::milliseconds
+haylen::core::Engine::Budget::time field std::chrono::milliseconds default { 5000 }
+haylen::core::Engine::Engine(const Engine &) -> void
+haylen::core::Engine::Engine(const Setup &, std::unique_ptr<gpu::Device>, std::shared_ptr<io::Package>, AppConfig, std::unique_ptr<Application>, PluginSet) -> void
+haylen::core::Engine::EntryObserver class
+haylen::core::Engine::EntryObserver::enter(std::string_view) -> void
+haylen::core::Engine::EntryObserver::enter(std::string_view) -> void required
+haylen::core::Engine::EntryObserver::leave() -> void
+haylen::core::Engine::EntryObserver::leave() -> void required
+haylen::core::Engine::EventLoopPoll class
+haylen::core::Engine::EventLoopPoll::budget field std::chrono::nanoseconds
+haylen::core::Engine::EventLoopPoll::budget field std::chrono::nanoseconds default { }
+haylen::core::Engine::EventLoopPoll::idleMilliseconds field long long
+haylen::core::Engine::EventLoopPoll::idleMilliseconds field long long default - 1
+haylen::core::Engine::EventLoopPoll::pending field bool
+haylen::core::Engine::EventLoopPoll::pending field bool default false
+haylen::core::Engine::EventLoopPoll::ran field bool
+haylen::core::Engine::EventLoopPoll::ran field bool default false
+haylen::core::Engine::FileOpened class
+haylen::core::Engine::FileOpened::describe(TypeBuilder<FileOpened> &) -> void static
+haylen::core::Engine::FileOpened::name field std::string_view
+haylen::core::Engine::FileOpened::path field std::string_view
+haylen::core::Engine::FilesDragged class
+haylen::core::Engine::FilesDragged::describe(TypeBuilder<FilesDragged> &) -> void static
+haylen::core::Engine::FilesDragged::over field bool
+haylen::core::Engine::FilesDragged::over field bool default true
+haylen::core::Engine::FilesDragged::x field float
+haylen::core::Engine::FilesDragged::x field float default 0.0F
+haylen::core::Engine::FilesDragged::y field float
+haylen::core::Engine::FilesDragged::y field float default 0.0F
+haylen::core::Engine::FilesDropped class
+haylen::core::Engine::FilesDropped::File class
+haylen::core::Engine::FilesDropped::File::name field std::string_view
+haylen::core::Engine::FilesDropped::File::path field std::string_view
+haylen::core::Engine::FilesDropped::describe(TypeBuilder<FilesDropped> &) -> void static
+haylen::core::Engine::FilesDropped::files field std::span<const File>
+haylen::core::Engine::FilesDropped::x field float
+haylen::core::Engine::FilesDropped::x field float default 0.0F
+haylen::core::Engine::FilesDropped::y field float
+haylen::core::Engine::FilesDropped::y field float default 0.0F
+haylen::core::Engine::GamepadConnected class
+haylen::core::Engine::GamepadConnected::describe(TypeBuilder<GamepadConnected> &) -> void static
+haylen::core::Engine::GamepadConnected::gamepad field int
+haylen::core::Engine::GamepadConnected::gamepad field int default 0
+haylen::core::Engine::GamepadConnected::name field std::string_view
+haylen::core::Engine::GamepadDisconnected class
+haylen::core::Engine::GamepadDisconnected::describe(TypeBuilder<GamepadDisconnected> &) -> void static
+haylen::core::Engine::GamepadDisconnected::gamepad field int
+haylen::core::Engine::GamepadDisconnected::gamepad field int default 0
+haylen::core::Engine::GamepadDisconnected::name field std::string_view
+haylen::core::Engine::KeyboardHidden class
+haylen::core::Engine::KeyboardHidden::describe(TypeBuilder<KeyboardHidden> &) -> void static
+haylen::core::Engine::KeyboardShown class
+haylen::core::Engine::KeyboardShown::describe(TypeBuilder<KeyboardShown> &) -> void static
+haylen::core::Engine::KeyboardShown::height field float
+haylen::core::Engine::KeyboardShown::height field float default 0.0F
+haylen::core::Engine::KeyboardShown::width field float
+haylen::core::Engine::KeyboardShown::width field float default 0.0F
+haylen::core::Engine::KeyboardShown::x field float
+haylen::core::Engine::KeyboardShown::x field float default 0.0F
+haylen::core::Engine::KeyboardShown::y field float
+haylen::core::Engine::KeyboardShown::y field float default 0.0F
+haylen::core::Engine::Launch class
+haylen::core::Engine::Launch::address field std::optional<std::string>
+haylen::core::Engine::Launch::address field std::optional<std::string> default { }
+haylen::core::Engine::Launch::developmentServer field std::string
+haylen::core::Engine::Launch::developmentServer field std::string default { }
+haylen::core::Engine::Launch::nativeAccess field bool
+haylen::core::Engine::Launch::nativeAccess field bool default true
+haylen::core::Engine::Launch::package field std::filesystem::path
+haylen::core::Engine::Launch::returnHold field platform::ReturnHoldGestures
+haylen::core::Engine::Launch::returnHold field platform::ReturnHoldGestures default { }
+haylen::core::Engine::Launch::returnOverlay field platform::ReturnOverlayStyle
+haylen::core::Engine::Launch::returnOverlay field platform::ReturnOverlayStyle default { }
+haylen::core::Engine::LinkOpened class
+haylen::core::Engine::LinkOpened::describe(TypeBuilder<LinkOpened> &) -> void static
+haylen::core::Engine::LinkOpened::url field std::string_view
+haylen::core::Engine::MemoryReclaim class
+haylen::core::Engine::MemoryReclaim::describe(TypeBuilder<MemoryReclaim> &) -> void static
+haylen::core::Engine::NetworkOffline class
+haylen::core::Engine::NetworkOffline::describe(TypeBuilder<NetworkOffline> &) -> void static
+haylen::core::Engine::NetworkOnline class
+haylen::core::Engine::NetworkOnline::describe(TypeBuilder<NetworkOnline> &) -> void static
+haylen::core::Engine::NetworkState enum
+haylen::core::Engine::NetworkState::Offline value
+haylen::core::Engine::NetworkState::Online value
+haylen::core::Engine::NetworkState::Unknown value
+haylen::core::Engine::Outer class
+haylen::core::Engine::Outer::composer field graphics::FrameComposer &
+haylen::core::Engine::Outer::run field std::function<void (const std::function<void ()> &)>
+haylen::core::Engine::PackageChanged class
+haylen::core::Engine::PackageChanged::describe(TypeBuilder<PackageChanged> &) -> void static
+haylen::core::Engine::PackageChanged::paths field std::span<const std::string>
+haylen::core::Engine::Paused class
+haylen::core::Engine::Paused::describe(TypeBuilder<Paused> &) -> void static
+haylen::core::Engine::Phase enum
+haylen::core::Engine::Phase::Frame value
+haylen::core::Engine::Phase::Lifecycle value
+haylen::core::Engine::Phase::Reload value
+haylen::core::Engine::PhaseScope class
+haylen::core::Engine::PhaseScope::PhaseScope(Engine &, Phase) -> void
+haylen::core::Engine::PhaseScope::PhaseScope(const PhaseScope &) -> void
+haylen::core::Engine::PhaseScope::operator=(const PhaseScope &) -> PhaseScope &
+haylen::core::Engine::PluginStarted class
+haylen::core::Engine::PluginStarted::describe(TypeBuilder<PluginStarted> &) -> void static
+haylen::core::Engine::PluginStarted::id field std::string_view
+haylen::core::Engine::PluginStopped class
+haylen::core::Engine::PluginStopped::describe(TypeBuilder<PluginStopped> &) -> void static
+haylen::core::Engine::PluginStopped::id field std::string_view
+haylen::core::Engine::Setup class
+haylen::core::Engine::Setup::appVariant field AppVariant
+haylen::core::Engine::Setup::appVariant field AppVariant default AppVariant :: App
+haylen::core::Engine::Setup::audioDevice field bool
+haylen::core::Engine::Setup::audioDevice field bool default false
+haylen::core::Engine::Setup::bridgeHandlers field platform::BridgeHandlersService &
+haylen::core::Engine::Setup::budget field std::optional<Budget>
+haylen::core::Engine::Setup::budget field std::optional<Budget> default { }
+haylen::core::Engine::Setup::console field platform::ConsoleRelay &
+haylen::core::Engine::Setup::embedded field bool
+haylen::core::Engine::Setup::embedded field bool default false
+haylen::core::Engine::Setup::kernel field Kernel &
+haylen::core::Engine::Setup::launchReason field std::string_view
+haylen::core::Engine::Setup::launchReason field std::string_view default kWindowLaunchReason
+haylen::core::Engine::Setup::launches field const platform::LaunchStack &
+haylen::core::Engine::Setup::nativeLibraries field platform::NativeLibraries &
+haylen::core::Engine::Setup::nativeOverlays field const platform::NativeOverlays &
+haylen::core::Engine::Setup::nativeReplies field platform::NativeRepliesService &
+haylen::core::Engine::Setup::outer field std::optional<Outer>
+haylen::core::Engine::Setup::outer field std::optional<Outer> default { }
+haylen::core::Engine::Setup::pluginStreams field platform::PluginStreams &
+haylen::core::Engine::Setup::providedDisplays field platform::ProvidedDisplays &
+haylen::core::Engine::Setup::screenOpeners field platform::ScreenOpenersService &
+haylen::core::Engine::Setup::systemState field platform::SystemStateService &
+haylen::core::Engine::Setup::unseen field bool
+haylen::core::Engine::Setup::unseen field bool default false
+haylen::core::Engine::Setup::window field platform::Window &
+haylen::core::Engine::ShaderHost class
+haylen::core::Engine::ShaderHost::app field std::string
+haylen::core::Engine::ShaderHost::packages field std::shared_ptr<const io::Package>
+haylen::core::Engine::ShaderHost::settings field Json
+haylen::core::Engine::Unpaused class
+haylen::core::Engine::Unpaused::describe(TypeBuilder<Unpaused> &) -> void static
+haylen::core::Engine::WindowAttached class
+haylen::core::Engine::WindowAttached::describe(TypeBuilder<WindowAttached> &) -> void static
+haylen::core::Engine::WindowCutoutsChanged class
+haylen::core::Engine::WindowCutoutsChanged::cutouts field std::span<const math::Rect2D>
+haylen::core::Engine::WindowCutoutsChanged::describe(TypeBuilder<WindowCutoutsChanged> &) -> void static
+haylen::core::Engine::WindowDetached class
+haylen::core::Engine::WindowDetached::describe(TypeBuilder<WindowDetached> &) -> void static
+haylen::core::Engine::WindowFocusGained class
+haylen::core::Engine::WindowFocusGained::describe(TypeBuilder<WindowFocusGained> &) -> void static
+haylen::core::Engine::WindowFocusLost class
+haylen::core::Engine::WindowFocusLost::describe(TypeBuilder<WindowFocusLost> &) -> void static
+haylen::core::Engine::WindowFoldChanged class
+haylen::core::Engine::WindowFoldChanged::describe(TypeBuilder<WindowFoldChanged> &) -> void static
+haylen::core::Engine::WindowFoldChanged::fold field std::optional<platform::Fold>
+haylen::core::Engine::WindowFullscreenChanged class
+haylen::core::Engine::WindowFullscreenChanged::describe(TypeBuilder<WindowFullscreenChanged> &) -> void static
+haylen::core::Engine::WindowFullscreenChanged::fullscreen field bool
+haylen::core::Engine::WindowFullscreenChanged::fullscreen field bool default false
+haylen::core::Engine::WindowMoved class
+haylen::core::Engine::WindowMoved::describe(TypeBuilder<WindowMoved> &) -> void static
+haylen::core::Engine::WindowMoved::x field float
+haylen::core::Engine::WindowMoved::x field float default 0.0F
+haylen::core::Engine::WindowMoved::y field float
+haylen::core::Engine::WindowMoved::y field float default 0.0F
+haylen::core::Engine::WindowOrientationChanged class
+haylen::core::Engine::WindowOrientationChanged::describe(TypeBuilder<WindowOrientationChanged> &) -> void static
+haylen::core::Engine::WindowOrientationChanged::orientation field platform::Orientation
+haylen::core::Engine::WindowOrientationChanged::orientation field platform::Orientation default platform :: Orientation :: Any
+haylen::core::Engine::WindowResized class
+haylen::core::Engine::WindowResized::describe(TypeBuilder<WindowResized> &) -> void static
+haylen::core::Engine::WindowResized::height field float
+haylen::core::Engine::WindowResized::height field float default 0.0F
+haylen::core::Engine::WindowResized::width field float
+haylen::core::Engine::WindowResized::width field float default 0.0F
+haylen::core::Engine::WindowSafeAreaChanged class
+haylen::core::Engine::WindowSafeAreaChanged::describe(TypeBuilder<WindowSafeAreaChanged> &) -> void static
+haylen::core::Engine::WindowSafeAreaChanged::height field float
+haylen::core::Engine::WindowSafeAreaChanged::height field float default 0.0F
+haylen::core::Engine::WindowSafeAreaChanged::width field float
+haylen::core::Engine::WindowSafeAreaChanged::width field float default 0.0F
+haylen::core::Engine::WindowSafeAreaChanged::x field float
+haylen::core::Engine::WindowSafeAreaChanged::x field float default 0.0F
+haylen::core::Engine::WindowSafeAreaChanged::y field float
+haylen::core::Engine::WindowSafeAreaChanged::y field float default 0.0F
+haylen::core::Engine::addEntryObserver(std::shared_ptr<EntryObserver>) -> void
+haylen::core::Engine::canBackLeaveApp() -> bool const
+haylen::core::Engine::cancel(const core::AppError &) -> void
+haylen::core::Engine::captureScreen(graphics::Device::ReadCallback, core::Lifetime) -> void
+haylen::core::Engine::captureScreen(graphics::Device::ReadCallback, core::Lifetime) -> void default 2 { }
+haylen::core::Engine::clearError() -> bool
+haylen::core::Engine::completeFrame() -> void
+haylen::core::Engine::createPlugins(const Setup &, Application &, std::span<const AppPlugins::BuiltIn>, const AppConfig::EnginePlugins &, std::span<const AppPlugins::Entry>, std::shared_ptr<const io::Package>) -> PluginSet static
+haylen::core::Engine::createPlugins(const Setup &, Application &, std::span<const AppPlugins::BuiltIn>, const AppConfig::EnginePlugins &, std::span<const AppPlugins::Entry>, std::shared_ptr<const io::Package>) -> PluginSet static default 4 { }
+haylen::core::Engine::createPlugins(const Setup &, Application &, std::span<const AppPlugins::BuiltIn>, const AppConfig::EnginePlugins &, std::span<const AppPlugins::Entry>, std::shared_ptr<const io::Package>) -> PluginSet static default 5 { }
+haylen::core::Engine::createPlugins(const Setup &, Application &, std::span<const AppPlugins::BuiltIn>, const AppConfig::EnginePlugins &, std::span<const AppPlugins::Entry>, std::shared_ptr<const io::Package>) -> PluginSet static default 6 nullptr
+haylen::core::Engine::findClient() -> Client const
+haylen::core::Engine::findObject(HaylenName) -> HaylenObject const
+haylen::core::Engine::findPluginRemoval(std::span<const std::string>, std::string_view) -> std::string static
+haylen::core::Engine::findService() -> T * const
+haylen::core::Engine::frame(double) -> void
+haylen::core::Engine::getAccessibility() -> platform::Accessibility &
+haylen::core::Engine::getAmbient() -> platform::Ambient const
+haylen::core::Engine::getAppState() -> AppState const
+haylen::core::Engine::getAppVariant() -> AppVariant const
+haylen::core::Engine::getAssets() -> assets::Manager &
+haylen::core::Engine::getBudget() -> const std::optional<Budget> & const
+haylen::core::Engine::getClient() -> Client const
+haylen::core::Engine::getClock() -> FrameClock &
+haylen::core::Engine::getConfig() -> const AppConfig & const
+haylen::core::Engine::getContent() -> content::ContentManager &
+haylen::core::Engine::getCutouts() -> std::span<const math::Rect2D> const
+haylen::core::Engine::getDevelopmentSession() -> platform::DevelopmentSession * const
+haylen::core::Engine::getDisplays() -> platform::Displays &
+haylen::core::Engine::getError() -> const core::AppError * const
+haylen::core::Engine::getErrorRecord() -> Json const
+haylen::core::Engine::getEventLoopPoll() -> const EventLoopPoll & const
+haylen::core::Engine::getEvents() -> EventBus &
+haylen::core::Engine::getExitStatus() -> std::uint8_t const
+haylen::core::Engine::getFold() -> std::optional<platform::Fold> const
+haylen::core::Engine::getFoldSimulation() -> const std::optional<platform::FoldSimulation> & const
+haylen::core::Engine::getFrameComposer() -> graphics::FrameComposer &
+haylen::core::Engine::getFrameQueue() -> FrameQueue &
+haylen::core::Engine::getFrames() -> Frames &
+haylen::core::Engine::getGraphics() -> graphics::Device &
+haylen::core::Engine::getInterface() -> const HaylenKernel & const
+haylen::core::Engine::getJobs() -> JobSystem &
+haylen::core::Engine::getKernel() -> Kernel &
+haylen::core::Engine::getLaunchArguments() -> std::span<const std::string> const
+haylen::core::Engine::getLaunchReason() -> std::string_view const
+haylen::core::Engine::getLaunchRequest() -> const std::optional<Launch> & const
+haylen::core::Engine::getLifecycle() -> const AppConfig::Lifecycle & const
+haylen::core::Engine::getNativeParts() -> std::vector<std::string> const
+haylen::core::Engine::getNativePlugins() -> std::vector<platform::NativePlugin> const
+haylen::core::Engine::getNetworkState() -> NetworkState const
+haylen::core::Engine::getOfferedShaders() -> std::shared_ptr<const ShaderHost> const
+haylen::core::Engine::getOutputs() -> platform::Outputs &
+haylen::core::Engine::getPackage() -> io::Package &
+haylen::core::Engine::getPhase() -> Phase const
+haylen::core::Engine::getPlatform() -> platform::Bridge &
+haylen::core::Engine::getPlatformName() -> std::string_view const
+haylen::core::Engine::getProfiler() -> debug::Profiler &
+haylen::core::Engine::getRedraw() -> platform::Window::Redraw const
+haylen::core::Engine::getReservedInsets() -> const math::Insets & const
+haylen::core::Engine::getSafeAreaSimulation() -> const std::optional<platform::SafeAreaSimulation> & const
+haylen::core::Engine::getScreenCanvas() -> graphics::ScreenCanvas &
+haylen::core::Engine::getScreens() -> platform::Screens &
+haylen::core::Engine::getService() -> T & const
+haylen::core::Engine::getShaderHost() -> const ShaderHost * const
+haylen::core::Engine::getSnapshots() -> Snapshots &
+haylen::core::Engine::getStartHolds() -> StartHolds &
+haylen::core::Engine::getStatusBarColor() -> std::optional<math::Color> const
+haylen::core::Engine::getStorage() -> storage::UserStorage &
+haylen::core::Engine::getSystem() -> platform::System &
+haylen::core::Engine::getTypes() -> TypeRegistry &
+haylen::core::Engine::getWindow() -> platform::Window &
+haylen::core::Engine::handleEvent(const platform::Event &) -> void
+haylen::core::Engine::hasNativeAccess() -> bool const
+haylen::core::Engine::isAppCovered() -> bool const
+haylen::core::Engine::isBackCaptured() -> bool
+haylen::core::Engine::isBackgroundAudio() -> bool const
+haylen::core::Engine::isCancelled() -> bool const
+haylen::core::Engine::isDrawing() -> bool const
+haylen::core::Engine::isEmbedded() -> bool const
+haylen::core::Engine::isErrorResumable() -> bool const
+haylen::core::Engine::isFrameComplete() -> bool const
+haylen::core::Engine::isFrameWaiting() -> bool const
+haylen::core::Engine::isHalted() -> bool const
+haylen::core::Engine::isLaunched() -> bool const
+haylen::core::Engine::isPaused() -> bool const
+haylen::core::Engine::isRecoverable() -> bool const
+haylen::core::Engine::isRestartRequested() -> bool const
+haylen::core::Engine::isRunning() -> bool const
+haylen::core::Engine::isScreenRound() -> bool const
+haylen::core::Engine::isUnseen() -> bool const
+haylen::core::Engine::isWindowAttached() -> bool const
+haylen::core::Engine::kNoIdentityRefusal field const std::string_view
+haylen::core::Engine::kNoIdentityRefusal field const std::string_view default "This screen belongs to no app, so it keeps no files."
+haylen::core::Engine::kRestoringReport field const std::chrono::seconds
+haylen::core::Engine::kService field const std::string_view
+haylen::core::Engine::kService field const std::string_view default "haylen.core.Engine"
+haylen::core::Engine::kSettleFrames field const int
+haylen::core::Engine::kSettleFrames field const int default 2
+haylen::core::Engine::kWindowLaunchReason field const std::string_view
+haylen::core::Engine::kWindowLaunchReason field const std::string_view default "window"
+haylen::core::Engine::loseGraphics(std::unique_ptr<gpu::Device>) -> void
+haylen::core::Engine::loseGraphicsObjects(gpu::Device &) -> void
+haylen::core::Engine::operator=(const Engine &) -> Engine &
+haylen::core::Engine::postInput(const platform::Event &) -> void
+haylen::core::Engine::provides(std::string_view) -> bool static
+haylen::core::Engine::quit(std::uint8_t) -> void
+haylen::core::Engine::quit(std::uint8_t) -> void default 1 0
+haylen::core::Engine::recover() -> void
+haylen::core::Engine::refillGraphics() -> void
+haylen::core::Engine::reportError(const std::exception &) -> void
+haylen::core::Engine::reportError(const std::string &) -> void
+haylen::core::Engine::requestLaunch(Launch) -> void
+haylen::core::Engine::requestRedraw() -> void
+haylen::core::Engine::requestRestart() -> void
+haylen::core::Engine::restoreGraphics(std::unique_ptr<gpu::Device>) -> void
+haylen::core::Engine::runReporting(Body &&) -> void
+haylen::core::Engine::setBackLeavesApp(bool) -> void
+haylen::core::Engine::setBackgroundAudio(bool) -> void
+haylen::core::Engine::setFoldSimulation(std::optional<platform::FoldSimulation>) -> void
+haylen::core::Engine::setLifecycle(const AppConfig::Lifecycle &) -> void
+haylen::core::Engine::setPaused(bool) -> void
+haylen::core::Engine::setRecoverable(bool) -> void
+haylen::core::Engine::setRedraw(platform::Window::Redraw) -> void
+haylen::core::Engine::setSafeAreaSimulation(std::optional<platform::SafeAreaSimulation>) -> void
+haylen::core::Engine::setStatusBarColor(std::optional<math::Color>) -> void
+haylen::core::Engine::start() -> void
+haylen::core::Engine::stop() -> void
+haylen::core::EngineHolds class
+haylen::core::EngineHolds::EngineHolds() -> void
+haylen::core::EngineHolds::EngineHolds(const EngineHolds &) -> void
+haylen::core::EngineHolds::getReason() -> std::string
+haylen::core::EngineHolds::hold(std::string, Lifetime) -> void
+haylen::core::EngineHolds::isHeld() -> bool
+haylen::core::EngineHolds::operator=(const EngineHolds &) -> EngineHolds &
+haylen::core::EngineHolds::setWake(std::function<void ()>) -> void
+haylen::core::EnumTable class template
+haylen::core::EnumTable::Entry alias std::pair<std::string_view, T>
+haylen::core::EnumTable::Value alias T
+haylen::core::EnumTable::fromName(std::string_view) -> std::optional<T> static
+haylen::core::EnumTable::indexOf(T) -> std::optional<std::size_t> static
+haylen::core::EnumTable::name(T) -> std::string_view static
+haylen::core::EnumTable::values() -> auto static
+haylen::core::EventBus class
+haylen::core::EventBus::Event class
+haylen::core::EventBus::Event::consume() -> void
+haylen::core::EventBus::Event::get() -> const T * const
+haylen::core::EventBus::Event::getChannel() -> std::string_view const
+haylen::core::EventBus::Event::getType() -> const TypeDescriptor & const
+haylen::core::EventBus::Event::getValue() -> const void * const
+haylen::core::EventBus::Event::isConsumed() -> bool const
+haylen::core::EventBus::EventBus(const EventBus &) -> void
+haylen::core::EventBus::EventBus(const TypeRegistry &, FrameQueue &) -> void
+haylen::core::EventBus::Handler alias std::function<void (Event &)>
+haylen::core::EventBus::Options class
+haylen::core::EventBus::Options::channel field std::string
+haylen::core::EventBus::Options::channel field std::string default { }
+haylen::core::EventBus::Options::filter field std::function<bool (const Event &)>
+haylen::core::EventBus::Options::filter field std::function<bool (const Event &)> default { }
+haylen::core::EventBus::Options::once field bool
+haylen::core::EventBus::Options::once field bool default false
+haylen::core::EventBus::Options::owner field Lifetime
+haylen::core::EventBus::Options::owner field Lifetime default { }
+haylen::core::EventBus::Options::priority field int
+haylen::core::EventBus::Options::priority field int default 0
+haylen::core::EventBus::Topic class
+haylen::core::EventBus::Topic::emissions field std::uint64_t
+haylen::core::EventBus::Topic::emissions field std::uint64_t default 0
+haylen::core::EventBus::Topic::listeners field std::size_t
+haylen::core::EventBus::Topic::listeners field std::size_t default 0
+haylen::core::EventBus::Topic::name field std::string
+haylen::core::EventBus::Topic::stale field std::size_t
+haylen::core::EventBus::Topic::stale field std::size_t default 0
+haylen::core::EventBus::ask(const T &) -> bool
+haylen::core::EventBus::ask(const TypeDescriptor &, const void *) -> bool
+haylen::core::EventBus::clear() -> void
+haylen::core::EventBus::emit(const T &, std::string_view) -> bool
+haylen::core::EventBus::emit(const T &, std::string_view) -> bool default 2 { }
+haylen::core::EventBus::emit(const TypeDescriptor &, const void *, std::string_view) -> bool
+haylen::core::EventBus::emit(const TypeDescriptor &, const void *, std::string_view) -> bool default 3 { }
+haylen::core::EventBus::getHeardCount() -> std::uint64_t const
+haylen::core::EventBus::kAfterApp field const int
+haylen::core::EventBus::kAfterApp field const int default - ( 1 << 24 )
+haylen::core::EventBus::kBeforeApp field const int
+haylen::core::EventBus::kBeforeApp field const int default 1 << 24
+haylen::core::EventBus::on(Listener<T>) -> Connection
+haylen::core::EventBus::on(Listener<T>, Options) -> Connection
+haylen::core::EventBus::on(const TypeDescriptor &, Handler) -> Connection
+haylen::core::EventBus::on(const TypeDescriptor &, Handler, Options) -> Connection
+haylen::core::EventBus::operator=(const EventBus &) -> EventBus &
+haylen::core::EventBus::post(T, std::string) -> void
+haylen::core::EventBus::post(T, std::string) -> void default 2 { }
+haylen::core::EventBus::post(const TypeDescriptor &, T, std::string) -> void
+haylen::core::EventBus::post(const TypeDescriptor &, T, std::string) -> void default 3 { }
+haylen::core::EventBus::readTopics(std::vector<Topic> &) -> void const
+haylen::core::ExceptionText class
+haylen::core::ExceptionText::ExceptionText() -> void
+haylen::core::ExceptionText::describe(const std::exception &, std::string_view) -> std::string static
+haylen::core::ExceptionText::describe(const std::exception &, std::string_view) -> std::string static default 2 { }
+haylen::core::ExceptionText::kNoMemory field const std::string_view
+haylen::core::ExceptionText::kNoMemory field const std::string_view default "The device has no memory left for this work. Load less at once, use smaller files or let go of what the app no longer needs."
+haylen::core::Failure class
+haylen::core::Failure::code field std::string
+haylen::core::Failure::code field std::string default { kFailed }
+haylen::core::Failure::data field Json
+haylen::core::Failure::data field Json default { }
+haylen::core::Failure::from(const std::exception &) -> Failure static
+haylen::core::Failure::from(const std::exception_ptr &) -> Failure static
+haylen::core::Failure::kCancelled field const std::string_view
+haylen::core::Failure::kCancelled field const std::string_view default "cancelled"
+haylen::core::Failure::kFailed field const std::string_view
+haylen::core::Failure::kFailed field const std::string_view default "failed"
+haylen::core::Failure::message field std::string
+haylen::core::Failure::message field std::string default { }
+haylen::core::FailureList class
+haylen::core::FailureList::add(const std::vector<std::exception_ptr> &) -> void
+haylen::core::FailureList::add(std::exception_ptr) -> void
+haylen::core::FailureList::attempt(Step &&) -> void
+haylen::core::FailureList::raise() -> void
+haylen::core::FailureList::take() -> std::vector<std::exception_ptr>
+haylen::core::FailureSource class
+haylen::core::FailureSource::FailureSource() -> void
+haylen::core::FailureSource::FailureSource(const FailureSource &) -> void
+haylen::core::FailureSource::getFailure() -> Failure const
+haylen::core::FailureSource::getFailure() -> Failure const required
+haylen::core::FailureSource::operator=(const FailureSource &) -> FailureSource &
+haylen::core::FloatBuffer class
+haylen::core::FloatBuffer::FloatBuffer(std::size_t, float) -> void
+haylen::core::FloatBuffer::FloatBuffer(std::size_t, float) -> void default 2 0.0F
+haylen::core::FloatBuffer::FloatBuffer(varn::dataview::DataView) -> void
+haylen::core::FloatBuffer::fill(float) -> void
+haylen::core::FloatBuffer::get(std::size_t) -> float const
+haylen::core::FloatBuffer::getValues() -> std::span<const float> const
+haylen::core::FloatBuffer::getValues() -> std::span<float>
+haylen::core::FloatBuffer::getView() -> const varn::dataview::DataView & const
+haylen::core::FloatBuffer::kMaxSize field const std::size_t
+haylen::core::FloatBuffer::kMaxSize field const std::size_t default std :: size_t { 1 } << 26
+haylen::core::FloatBuffer::set(std::size_t, float) -> void
+haylen::core::FloatBuffer::set(std::size_t, std::span<const float>) -> void
+haylen::core::FloatBuffer::size() -> std::size_t const
+haylen::core::Fnv1a class template
+haylen::core::Fnv1a::Fnv1a<Value>() -> void
+haylen::core::Fnv1a::Fnv1a<Value>(Value) -> void
+haylen::core::Fnv1a::getValue() -> Value const
+haylen::core::Fnv1a::kNarrow field const bool
+haylen::core::Fnv1a::kNarrow field const bool default std :: same_as < Value , std :: uint32_t >
+haylen::core::Fnv1a::kOffsetBasis field const Value
+haylen::core::Fnv1a::kOffsetBasis field const Value default static_cast < Value > ( kNarrow ? 2166136261ULL : 14695981039346656037ULL )
+haylen::core::Fnv1a::kPrime field const Value
+haylen::core::Fnv1a::kPrime field const Value default static_cast < Value > ( kNarrow ? 16777619ULL : 1099511628211ULL )
+haylen::core::Fnv1a::mix(Value) -> void
+haylen::core::Fnv1a::mix(std::string_view) -> void
+haylen::core::FrameClock class
+haylen::core::FrameClock::FrameClock(double, double, std::uint32_t) -> void
+haylen::core::FrameClock::FrameClock(double, double, std::uint32_t) -> void default 1 1.0 / 60.0
+haylen::core::FrameClock::FrameClock(double, double, std::uint32_t) -> void default 2 0.25
+haylen::core::FrameClock::FrameClock(double, double, std::uint32_t) -> void default 3 kDefaultMaxFixedSteps
+haylen::core::FrameClock::advance(double, std::optional<int>) -> void
+haylen::core::FrameClock::advance(double, std::optional<int>) -> void default 2 std :: nullopt
+haylen::core::FrameClock::canProcess(ProcessMode) -> bool const
+haylen::core::FrameClock::canProcess(ProcessMode, bool) -> bool static
+haylen::core::FrameClock::consumeFixedStep() -> bool
+haylen::core::FrameClock::getDelta() -> double const
+haylen::core::FrameClock::getDroppedTime() -> double const
+haylen::core::FrameClock::getElapsed() -> double const
+haylen::core::FrameClock::getFixedStep() -> double const
+haylen::core::FrameClock::getFixedStepCount() -> std::uint32_t const
+haylen::core::FrameClock::getFrameIndex() -> std::uint64_t const
+haylen::core::FrameClock::getInterpolation() -> double const
+haylen::core::FrameClock::getMaxFixedSteps() -> std::uint32_t const
+haylen::core::FrameClock::getOwedFixedSteps() -> std::uint32_t const
+haylen::core::FrameClock::getTimeScale() -> double const
+haylen::core::FrameClock::getUnscaledDelta() -> double const
+haylen::core::FrameClock::isPaused() -> bool const
+haylen::core::FrameClock::kDefaultMaxFixedSteps field const std::uint32_t
+haylen::core::FrameClock::kDefaultMaxFixedSteps field const std::uint32_t default 8
+haylen::core::FrameClock::kMaxFixedSteps field const std::uint32_t
+haylen::core::FrameClock::kMaxFixedSteps field const std::uint32_t default 240
+haylen::core::FrameClock::setPaused(bool) -> void
+haylen::core::FrameClock::setTimeScale(double) -> void
+haylen::core::FrameClock::skipFixedSteps() -> void
+haylen::core::FrameClock::skipNextDelta() -> void
+haylen::core::FrameQueue class
+haylen::core::FrameQueue::clear() -> void
+haylen::core::FrameQueue::flush() -> void
+haylen::core::FrameQueue::post(std::function<void ()>) -> void
+haylen::core::FrameQueue::size() -> std::size_t const
+haylen::core::FrameThread class
+haylen::core::FrameThread::check(std::string_view) -> void static
+haylen::core::FrameThread::describeRefusal(std::string_view) -> std::string static
+haylen::core::FrameThread::isCurrent() -> bool static
+haylen::core::FrameThread::set(std::thread::id) -> void static
+haylen::core::Frames class
+haylen::core::Frames::Marker class
+haylen::core::Frames::Marker::drawn field std::uint64_t
+haylen::core::Frames::Marker::drawn field std::uint64_t default 0
+haylen::core::Frames::Marker::frame field std::uint64_t
+haylen::core::Frames::Marker::frame field std::uint64_t default 0
+haylen::core::Frames::Marker::stage field HaylenName
+haylen::core::Frames::Marker::stage field HaylenName default 0
+haylen::core::Frames::beginDrawing() -> void
+haylen::core::Frames::beginFrame(double, bool) -> void
+haylen::core::Frames::endFrame(bool) -> void
+haylen::core::Frames::enterStage(HaylenName) -> void
+haylen::core::Frames::getMarker() -> Marker const
+haylen::core::Frames::getTime() -> double const
+haylen::core::Frames::isIncomplete() -> bool const
+haylen::core::Frames::markIncomplete() -> void
+haylen::core::Frames::requestFrame(const Lifetime &) -> void
+haylen::core::Frames::requestFrameAfter(const Lifetime &, double) -> void
+haylen::core::Frames::takeRequests() -> bool
+haylen::core::HeldCallback class
+haylen::core::HeldCallback::HeldCallback(const HeldCallback &) -> void
+haylen::core::HeldCallback::HeldCallback(const Lifetime &, ContractCallback) -> void
+haylen::core::HeldCallback::invoke(const HaylenStruct &) -> void
+haylen::core::HeldCallback::isPresent() -> bool const
+haylen::core::HeldCallback::operator=(const HeldCallback &) -> HeldCallback &
+haylen::core::Hex class
+haylen::core::Hex::decode(std::string_view) -> std::optional<std::vector<std::uint8_t>> static
+haylen::core::Hex::encode(std::span<const std::uint8_t>) -> std::string static
+haylen::core::InterpolatorRegistry class
+haylen::core::InterpolatorRegistry::add(std::string, TweenProperty::Interpolator, Lifetime) -> Connection
+haylen::core::InterpolatorRegistry::clear() -> void
+haylen::core::InterpolatorRegistry::kService field const std::string_view
+haylen::core::InterpolatorRegistry::kService field const std::string_view default "haylen.core.InterpolatorRegistry"
+haylen::core::InterpolatorRegistry::resolve(std::string_view) -> TweenProperty::Interpolator const
+haylen::core::JobSystem class
+haylen::core::JobSystem::ErrorHandler alias std::function<void (const std::string &)>
+haylen::core::JobSystem::JobSystem(ErrorHandler, Workers, ExecutorClient) -> void
+haylen::core::JobSystem::JobSystem(ErrorHandler, Workers, ExecutorClient) -> void default 2 Workers :: Processors
+haylen::core::JobSystem::JobSystem(ErrorHandler, Workers, ExecutorClient) -> void default 3 { }
+haylen::core::JobSystem::JobSystem(const JobSystem &) -> void
+haylen::core::JobSystem::Options class
+haylen::core::JobSystem::Options::after field std::span<const TaskHandle>
+haylen::core::JobSystem::Options::after field std::span<const TaskHandle> default { }
+haylen::core::JobSystem::Options::owner field Lifetime
+haylen::core::JobSystem::Options::owner field Lifetime default { }
+haylen::core::JobSystem::Options::pool field Pool
+haylen::core::JobSystem::Options::pool field Pool default Pool :: Task
+haylen::core::JobSystem::Poll class
+haylen::core::JobSystem::Poll::idleMilliseconds field long long
+haylen::core::JobSystem::Poll::idleMilliseconds field long long default - 1
+haylen::core::JobSystem::Poll::pending field bool
+haylen::core::JobSystem::Poll::pending field bool default false
+haylen::core::JobSystem::Poll::ran field bool
+haylen::core::JobSystem::Poll::ran field bool default false
+haylen::core::JobSystem::Pool enum
+haylen::core::JobSystem::Pool::Io value
+haylen::core::JobSystem::Pool::Task value
+haylen::core::JobSystem::Workers enum
+haylen::core::JobSystem::Workers::One value
+haylen::core::JobSystem::Workers::Processors value
+haylen::core::JobSystem::getScheduler() -> varn::runtime::Scheduler &
+haylen::core::JobSystem::getWorkerCount() -> std::size_t const
+haylen::core::JobSystem::isFrameThread() -> bool const
+haylen::core::JobSystem::operator=(const JobSystem &) -> JobSystem &
+haylen::core::JobSystem::parallelFor(std::size_t, std::size_t, std::size_t, FunctionRef<void (std::size_t, std::size_t)>) -> void
+haylen::core::JobSystem::poll(std::chrono::nanoseconds) -> Poll
+haylen::core::JobSystem::postToFrame(std::function<void ()>, Lifetime) -> void
+haylen::core::JobSystem::postToFrame(std::function<void ()>, Lifetime) -> void default 2 { }
+haylen::core::JobSystem::run(Work &&, Completion &&) -> TaskHandle
+haylen::core::JobSystem::run(Work &&, Completion &&, const Options &) -> TaskHandle
+haylen::core::JobSystem::schedule(Work &&) -> TaskHandle
+haylen::core::JobSystem::schedule(Work &&, const Options &) -> TaskHandle
+haylen::core::JobSystem::setTraceRecorder(std::shared_ptr<debug::TraceRecorder>) -> void
+haylen::core::JobSystem::stop() -> void
+haylen::core::Json alias nlohmann::json
+haylen::core::JsonBytes class
+haylen::core::JsonBytes::findReference(const Json &) -> std::optional<std::size_t> static
+haylen::core::JsonBytes::kKey field const char *const
+haylen::core::JsonBytes::kKey field const char *const default "$bytes"
+haylen::core::JsonBytes::makeReference(std::size_t) -> Json static
+haylen::core::JsonBytes::shift(Json &, std::size_t) -> void static
+haylen::core::JsonBytes::validate(const Json &, std::size_t) -> void static
+haylen::core::JsonNumber class
+haylen::core::JsonNumber::fitsFloat(double) -> bool static
+haylen::core::JsonNumber::fromFloat(float) -> double static
+haylen::core::JsonNumber::toFloat(const Json &) -> float static
+haylen::core::JsonNumber::toFloat(const Json &, std::string_view, float) -> float static
+haylen::core::JsonNumber::toWhole(const Json &) -> std::optional<std::int64_t> static
+haylen::core::JsonReader class
+haylen::core::JsonReader::JsonReader(const Json &, std::string_view) -> void
+haylen::core::JsonReader::at(std::string_view) -> JsonReader const
+haylen::core::JsonReader::fail(std::string_view) -> void const
+haylen::core::JsonReader::failBecause(std::string_view) -> void const
+haylen::core::JsonReader::failUnknownKey(std::string_view, const SimilarName &) -> void const
+haylen::core::JsonReader::find(std::string_view) -> std::optional<JsonReader> const
+haylen::core::JsonReader::fromSection(const Json &, std::string_view, std::string_view) -> JsonReader static
+haylen::core::JsonReader::fromSubject(const Json &, std::string) -> JsonReader static
+haylen::core::JsonReader::fromTable(const Json &, std::string_view) -> JsonReader static
+haylen::core::JsonReader::getPath() -> const std::string & const
+haylen::core::JsonReader::getValue() -> const Json & const
+haylen::core::JsonReader::isList() -> bool const
+haylen::core::JsonReader::isObject() -> bool const
+haylen::core::JsonReader::item(std::size_t) -> JsonReader const
+haylen::core::JsonReader::over(const Json &) -> JsonReader const
+haylen::core::JsonReader::parse(std::string_view, std::string_view) -> Json static
+haylen::core::JsonReader::parseSubject(std::string_view, std::string_view) -> Json static
+haylen::core::JsonReader::read() -> Value const
+haylen::core::JsonReader::readBool() -> bool const
+haylen::core::JsonReader::readBool(std::string_view, bool) -> bool const
+haylen::core::JsonReader::readColor() -> math::Color const
+haylen::core::JsonReader::readCount() -> std::size_t const
+haylen::core::JsonReader::readCountRange() -> std::pair<std::size_t, std::size_t> const
+haylen::core::JsonReader::readCurve() -> math::EasingCurve const
+haylen::core::JsonReader::readFloat() -> float const
+haylen::core::JsonReader::readFloat(float, float) -> float const
+haylen::core::JsonReader::readFloat(std::string_view, float) -> float const
+haylen::core::JsonReader::readInteger() -> std::int64_t const
+haylen::core::JsonReader::readInteger(std::string_view, std::int64_t) -> std::int64_t const
+haylen::core::JsonReader::readInto(std::string_view, Value &) -> void const
+haylen::core::JsonReader::readKeyName(std::string_view) -> Enum const
+haylen::core::JsonReader::readList(Read) -> std::vector<Item> const
+haylen::core::JsonReader::readName(std::optional<Enum>) -> Enum const
+haylen::core::JsonReader::readName(std::optional<Enum>) -> Enum const default 1 std :: nullopt
+haylen::core::JsonReader::readNumber() -> double const
+haylen::core::JsonReader::readNumber(std::string_view, double) -> double const
+haylen::core::JsonReader::readQuat() -> math::Quat const
+haylen::core::JsonReader::readRange() -> math::FloatRange const
+haylen::core::JsonReader::readText() -> std::string const
+haylen::core::JsonReader::readText(std::string_view, std::string_view) -> std::string const
+haylen::core::JsonReader::readVec2() -> math::Vec2 const
+haylen::core::JsonReader::readVec3() -> math::Vec3 const
+haylen::core::JsonReader::readWhole() -> Whole const
+haylen::core::JsonReader::readWhole(std::string_view, Whole) -> Whole const
+haylen::core::JsonReader::requireList() -> const JsonReader & const
+haylen::core::JsonReader::requireObject() -> const JsonReader & const
+haylen::core::JsonReader::requireObject(std::initializer_list<std::string_view>) -> const JsonReader & const
+haylen::core::JsonReader::requireObject(std::span<const std::string_view>) -> const JsonReader & const
+haylen::core::JsonReader::section(std::string_view) -> JsonReader const
+haylen::core::JsonReader::size() -> std::size_t const
+haylen::core::JsonValidator class
+haylen::core::JsonValidator::describe(const Json::exception &, std::string_view, std::string_view) -> std::string static
+haylen::core::JsonValidator::findTooDeep(std::string_view, std::size_t) -> std::optional<std::size_t> static
+haylen::core::JsonValidator::parse(std::string_view, std::string_view) -> Json static
+haylen::core::JsonValidator::parse(std::string_view, std::string_view, std::size_t) -> Json static
+haylen::core::JsonValidator::quote(const Json &) -> std::string static
+haylen::core::JsonValidator::requireKnownKeys(const Json &, std::initializer_list<std::string_view>, std::string_view) -> void static
+haylen::core::JsonValidator::requireKnownOptions(const Json &, std::initializer_list<std::string_view>, std::string_view) -> void static
+haylen::core::JsonValidator::requireWritable(const Json &) -> void static
+haylen::core::JsonValidator::requireWritableKey(std::string_view) -> void static
+haylen::core::Kernel class
+haylen::core::Kernel::Exit class
+haylen::core::Kernel::Exit::reason field std::string
+haylen::core::Kernel::Exit::status field int
+haylen::core::Kernel::Exit::status field int default 0
+haylen::core::Kernel::Kernel() -> void
+haylen::core::Kernel::Kernel(const Kernel &) -> void
+haylen::core::Kernel::Phase enum
+haylen::core::Kernel::Phase::Early value
+haylen::core::Kernel::Phase::Platform value
+haylen::core::Kernel::Phase::Ready value
+haylen::core::Kernel::Program class
+haylen::core::Kernel::Program::appPlugins field std::vector<AppPlugins::Entry>
+haylen::core::Kernel::Program::appPlugins field std::vector<AppPlugins::Entry> default { }
+haylen::core::Kernel::Program::builtIns field std::vector<AppPlugins::BuiltIn>
+haylen::core::Kernel::Program::builtIns field std::vector<AppPlugins::BuiltIn> default { }
+haylen::core::Kernel::Program::createApplication field std::function<std::unique_ptr<Application> ()>
+haylen::core::Kernel::Program::createApplication field std::function<std::unique_ptr<Application> ()> default { }
+haylen::core::Kernel::Program::framesHalt field bool
+haylen::core::Kernel::Program::framesHalt field bool default false
+haylen::core::Kernel::Program::processPlugins field std::vector<AppPlugins::Entry>
+haylen::core::Kernel::configure(PluginSet) -> void
+haylen::core::Kernel::deliver(EventBus &, FunctionRef<void (const std::exception &)>) -> bool
+haylen::core::Kernel::exit(int, std::string_view) -> void
+haylen::core::Kernel::getApplications() -> Applications &
+haylen::core::Kernel::getBackgroundTasks() -> BackgroundTasks &
+haylen::core::Kernel::getConfigSections() -> std::vector<std::string_view> const
+haylen::core::Kernel::getEngineHolds() -> EngineHolds &
+haylen::core::Kernel::getExit() -> const std::optional<Exit> & const
+haylen::core::Kernel::getInterface() -> const HaylenKernel & const
+haylen::core::Kernel::getLifetime() -> Lifetime const
+haylen::core::Kernel::getLifetimes() -> LifetimesService &
+haylen::core::Kernel::getOwner() -> HaylenOwner
+haylen::core::Kernel::getProgram() -> Program &
+haylen::core::Kernel::getScope() -> PluginScope *
+haylen::core::Kernel::getServices() -> ServiceRegistry &
+haylen::core::Kernel::isLaunched(Phase) -> bool const
+haylen::core::Kernel::kService field const std::string_view
+haylen::core::Kernel::kService field const std::string_view default "haylen.core.Kernel"
+haylen::core::Kernel::launch(Phase) -> void
+haylen::core::Kernel::operator=(const Kernel &) -> Kernel &
+haylen::core::Kernel::provides(std::string_view) -> bool const
+haylen::core::Kernel::publish(T) -> void
+haylen::core::Kernel::refuseExit(std::string) -> void
+haylen::core::Kernel::shutdown() -> void
+haylen::core::Lifetime class
+haylen::core::Lifetime::Lifetime() -> void
+haylen::core::Lifetime::guard(std::function<void (Args...)>) -> std::function<void (Args...)> const
+haylen::core::Lifetime::hasOwner() -> bool const
+haylen::core::Lifetime::isEnded() -> bool const
+haylen::core::Lifetime::isRetiring() -> bool const
+haylen::core::Lifetime::onEnd(std::function<void ()>) -> Connection const
+haylen::core::LifetimeSource class
+haylen::core::LifetimeSource::LifetimeSource() -> void
+haylen::core::LifetimeSource::LifetimeSource(const LifetimeSource &) -> void
+haylen::core::LifetimeSource::end() -> void
+haylen::core::LifetimeSource::getLifetime() -> Lifetime const
+haylen::core::LifetimeSource::isEnded() -> bool const
+haylen::core::LifetimeSource::operator=(const LifetimeSource &) -> LifetimeSource &
+haylen::core::LifetimeSource::restart() -> void
+haylen::core::LifetimeSource::setRetiring(bool) -> void
+haylen::core::LiveObjects class template
+haylen::core::LiveObjects::add(const std::shared_ptr<T> &) -> void
+haylen::core::LiveObjects::any(Predicate) -> bool const
+haylen::core::LiveObjects::clear() -> void
+haylen::core::LiveObjects::forEach(Visit) -> void
+haylen::core::LiveObjects::getObjects() -> std::vector<std::shared_ptr<T>> const
+haylen::core::LoadingView class
+haylen::core::LoadingView::enter(Engine &) -> void
+haylen::core::LoadingView::exit(Engine &) -> void
+haylen::core::LoadingView::render(Engine &, const SceneLoad::Progress &) -> void
+haylen::core::LoadingView::ui(Engine &, const SceneLoad::Progress &) -> void
+haylen::core::LoadingView::update(Engine &, float, const SceneLoad::Progress &) -> void
+haylen::core::Log class
+haylen::core::Log::Format enum
+haylen::core::Log::Format::JsonLines value
+haylen::core::Log::Format::Text value
+haylen::core::Log::Level enum
+haylen::core::Log::Level::Debug value
+haylen::core::Log::Level::Error value
+haylen::core::Log::Level::Info value
+haylen::core::Log::Level::Warning value
+haylen::core::Log::Listener alias std::function<void (Level, std::string_view)>
+haylen::core::Log::Log() -> void
+haylen::core::Log::Source class
+haylen::core::Log::Source::Source(const Source &) -> void
+haylen::core::Log::Source::Source(const void *) -> void
+haylen::core::Log::Source::operator=(const Source &) -> Source &
+haylen::core::Log::addListener(Listener) -> std::uint64_t static
+haylen::core::Log::debug(std::format_string<Args...>, Args &&...) -> void static
+haylen::core::Log::error(std::format_string<Args...>, Args &&...) -> void static
+haylen::core::Log::getFormat() -> Format static
+haylen::core::Log::getLevel() -> Level static
+haylen::core::Log::getSource() -> const void * static
+haylen::core::Log::info(std::format_string<Args...>, Args &&...) -> void static
+haylen::core::Log::removeListener(std::uint64_t) -> void static
+haylen::core::Log::setFormat(Format) -> void static
+haylen::core::Log::setLevel(Level) -> void static
+haylen::core::Log::warning(std::format_string<Args...>, Args &&...) -> void static
+haylen::core::Log::write(Level, std::string_view) -> void static
+haylen::core::MessagePack class
+haylen::core::MessagePack::decode(std::span<const std::byte>) -> Json static
+haylen::core::MessagePack::encode(const Json &) -> std::vector<std::byte> static
+haylen::core::MessagePack::kMaxDepth field const std::size_t
+haylen::core::MessagePack::kMaxDepth field const std::size_t default 128
+haylen::core::MessagePack::validate(std::span<const std::byte>) -> void static
+haylen::core::MessagePackReader class
+haylen::core::MessagePackReader::Kind enum
+haylen::core::MessagePackReader::Kind::Array value
+haylen::core::MessagePackReader::Kind::Binary value
+haylen::core::MessagePackReader::Kind::Boolean value
+haylen::core::MessagePackReader::Kind::Extension value
+haylen::core::MessagePackReader::Kind::Float value
+haylen::core::MessagePackReader::Kind::Integer value
+haylen::core::MessagePackReader::Kind::Map value
+haylen::core::MessagePackReader::Kind::Nil value
+haylen::core::MessagePackReader::Kind::Text value
+haylen::core::MessagePackReader::Kind::Timestamp value
+haylen::core::MessagePackReader::Kind::UnsignedInteger value
+haylen::core::MessagePackReader::MessagePackReader(std::span<const std::byte>) -> void
+haylen::core::MessagePackReader::Value class
+haylen::core::MessagePackReader::Value::boolean field bool
+haylen::core::MessagePackReader::Value::boolean field bool default false
+haylen::core::MessagePackReader::Value::bytes field std::span<const std::byte>
+haylen::core::MessagePackReader::Value::bytes field std::span<const std::byte> default { }
+haylen::core::MessagePackReader::Value::count field std::uint32_t
+haylen::core::MessagePackReader::Value::count field std::uint32_t default 0
+haylen::core::MessagePackReader::Value::extension field std::int8_t
+haylen::core::MessagePackReader::Value::extension field std::int8_t default 0
+haylen::core::MessagePackReader::Value::integer field std::int64_t
+haylen::core::MessagePackReader::Value::integer field std::int64_t default 0
+haylen::core::MessagePackReader::Value::kind field Kind
+haylen::core::MessagePackReader::Value::kind field Kind default Kind :: Nil
+haylen::core::MessagePackReader::Value::number field double
+haylen::core::MessagePackReader::Value::number field double default 0.0
+haylen::core::MessagePackReader::Value::timestamp field MessagePackTimestamp
+haylen::core::MessagePackReader::Value::timestamp field MessagePackTimestamp default { }
+haylen::core::MessagePackReader::Value::unsignedInteger field std::uint64_t
+haylen::core::MessagePackReader::Value::unsignedInteger field std::uint64_t default 0
+haylen::core::MessagePackReader::getPosition() -> std::size_t const
+haylen::core::MessagePackReader::isAtEnd() -> bool const
+haylen::core::MessagePackReader::read() -> Value
+haylen::core::MessagePackTimestamp class
+haylen::core::MessagePackTimestamp::MessagePackTimestamp(std::int64_t, std::uint32_t) -> void
+haylen::core::MessagePackTimestamp::MessagePackTimestamp(std::int64_t, std::uint32_t) -> void default 1 0
+haylen::core::MessagePackTimestamp::MessagePackTimestamp(std::int64_t, std::uint32_t) -> void default 2 0
+haylen::core::MessagePackTimestamp::checkNanoseconds(std::int64_t) -> void static
+haylen::core::MessagePackTimestamp::fromJson(const Json &) -> std::optional<MessagePackTimestamp> static
+haylen::core::MessagePackTimestamp::getNanoseconds() -> std::uint32_t const
+haylen::core::MessagePackTimestamp::getSeconds() -> std::int64_t const
+haylen::core::MessagePackTimestamp::kJsonSubtype field const std::uint8_t
+haylen::core::MessagePackTimestamp::kJsonSubtype field const std::uint8_t default 0xFF
+haylen::core::MessagePackTimestamp::kMaxNanoseconds field const std::uint32_t
+haylen::core::MessagePackTimestamp::kMaxNanoseconds field const std::uint32_t default 999999999
+haylen::core::MessagePackTimestamp::kType field const std::int8_t
+haylen::core::MessagePackTimestamp::kType field const std::int8_t default - 1
+haylen::core::MessagePackTimestamp::read(std::span<const std::byte>) -> MessagePackTimestamp static
+haylen::core::MessagePackTimestamp::toJson() -> Json const
+haylen::core::MessagePackTimestamp::write(std::array<std::byte, 12> &) -> std::span<const std::byte> const
+haylen::core::MessagePackWriter class
+haylen::core::MessagePackWriter::clear() -> void
+haylen::core::MessagePackWriter::getBytes() -> std::span<const std::byte> const
+haylen::core::MessagePackWriter::size() -> std::size_t const
+haylen::core::MessagePackWriter::writeArray(std::uint32_t) -> void
+haylen::core::MessagePackWriter::writeBinary(std::span<const std::byte>) -> void
+haylen::core::MessagePackWriter::writeBool(bool) -> void
+haylen::core::MessagePackWriter::writeDouble(double) -> void
+haylen::core::MessagePackWriter::writeExtension(std::int8_t, std::span<const std::byte>) -> void
+haylen::core::MessagePackWriter::writeInteger(std::int64_t) -> void
+haylen::core::MessagePackWriter::writeMap(std::uint32_t) -> void
+haylen::core::MessagePackWriter::writeNil() -> void
+haylen::core::MessagePackWriter::writeText(std::string_view) -> void
+haylen::core::MessagePackWriter::writeTimestamp(const MessagePackTimestamp &) -> void
+haylen::core::MessagePackWriter::writeUnsignedInteger(std::uint64_t) -> void
+haylen::core::MotionRegistry class
+haylen::core::MotionRegistry::Factory alias std::function<std::shared_ptr<TweenMotion::Shape> (const Variant &)>
+haylen::core::MotionRegistry::add(std::string, Factory, Lifetime) -> Connection
+haylen::core::MotionRegistry::clear() -> void
+haylen::core::MotionRegistry::kService field const std::string_view
+haylen::core::MotionRegistry::kService field const std::string_view default "haylen.core.MotionRegistry"
+haylen::core::MotionRegistry::make(std::string_view, const Variant &) -> std::shared_ptr<TweenMotion> const
+haylen::core::NamedEntries class template
+haylen::core::NamedEntries::Holder class
+haylen::core::NamedEntries::Holder::addEntry(const std::shared_ptr<Entry> &) -> void
+haylen::core::NamedEntries::Holder::addEntry(const std::shared_ptr<Entry> &) -> void required
+haylen::core::NamedEntries::Holder::removeEntry(const Entry &) -> void
+haylen::core::NamedEntries::Holder::removeEntry(const Entry &) -> void required
+haylen::core::NamedEntries::Holder::takeOver(Entry &, Entry &) -> bool
+haylen::core::NamedEntries::Holder::takeOver(Entry &, Entry &) -> bool required
+haylen::core::NamedEntries::NamedEntries<Entry>(Holder &) -> void
+haylen::core::NamedEntries::NamedEntries<Entry>(const NamedEntries<Entry> &) -> void
+haylen::core::NamedEntries::add(std::shared_ptr<Entry>, const Lifetime &) -> Connection
+haylen::core::NamedEntries::canWait(std::string_view) -> bool const
+haylen::core::NamedEntries::clear() -> void
+haylen::core::NamedEntries::operator=(const NamedEntries<Entry> &) -> NamedEntries<Entry> &
+haylen::core::NamedRegistry class template
+haylen::core::NamedRegistry class template extends Provider
+haylen::core::NamedRegistry::Entry class
+haylen::core::NamedRegistry::Entry::client field Client
+haylen::core::NamedRegistry::Entry::client field Client default { }
+haylen::core::NamedRegistry::Entry::lifetime field Lifetime
+haylen::core::NamedRegistry::Entry::lifetime field Lifetime default { }
+haylen::core::NamedRegistry::NamedRegistry<Provider, Client>(std::string_view, std::string_view, std::string_view, std::string_view) -> void
+haylen::core::NamedRegistry::NamedRegistry<Provider, Client>(std::string_view, std::string_view, std::string_view, std::string_view) -> void default 4 "Add the plugin that provides it to the app."
+haylen::core::NamedRegistry::add(std::string_view, Client, HaylenOwner) -> HaylenHandle
+haylen::core::NamedRegistry::contains(std::string_view) -> bool const
+haylen::core::NamedRegistry::find(std::string_view) -> Client
+haylen::core::NamedRegistry::remove(HaylenHandle) -> void
+haylen::core::NamedRegistry::resolve(std::string_view) -> Entry const
+haylen::core::NamedRegistry::setAdding(std::function<void (std::string_view, const Entry &)>) -> void
+haylen::core::NamedRegistry::start(LifetimesClient) -> void
+haylen::core::NamedRegistry::stop() -> void
+haylen::core::NamedStack class template
+haylen::core::NamedStack::NamedStack<Value>() -> void
+haylen::core::NamedStack::NamedStack<Value>(const NamedStack<Value> &) -> void
+haylen::core::NamedStack::add(std::string, Value, Lifetime) -> Connection
+haylen::core::NamedStack::clear() -> void
+haylen::core::NamedStack::find(std::string_view) -> const Value * const
+haylen::core::NamedStack::findUnder(const Value &) -> const Value * const
+haylen::core::NamedStack::getNames() -> std::vector<std::string> const
+haylen::core::NamedStack::getRevision() -> std::uint64_t
+haylen::core::NamedStack::isHeld(std::string_view) -> bool const
+haylen::core::NamedStack::operator=(const NamedStack<Value> &) -> NamedStack<Value> &
+haylen::core::NamedStack::put(std::string, Value, Lifetime) -> Connection
+haylen::core::NamedStack::replace(const Value &, Value) -> void
+haylen::core::Names class
+haylen::core::Names::getText(HaylenName) -> std::string_view static
+haylen::core::Names::intern(std::string_view) -> HaylenName static
+haylen::core::ObjectPool class template
+haylen::core::ObjectPool::Handle class
+haylen::core::ObjectPool::Handle::generation field std::uint32_t
+haylen::core::ObjectPool::Handle::generation field std::uint32_t default 0
+haylen::core::ObjectPool::Handle::index field std::uint32_t
+haylen::core::ObjectPool::Handle::index field std::uint32_t default kInvalidIndex
+haylen::core::ObjectPool::Handle::operator==(const Handle &) -> bool const
+haylen::core::ObjectPool::ObjectPool<T>() -> void
+haylen::core::ObjectPool::ObjectPool<T>(const ObjectPool<T> &) -> void
+haylen::core::ObjectPool::acquire(Args &&...) -> Handle
+haylen::core::ObjectPool::capacity() -> std::size_t const
+haylen::core::ObjectPool::clear() -> void
+haylen::core::ObjectPool::empty() -> bool const
+haylen::core::ObjectPool::forEach(Visitor &&) -> void
+haylen::core::ObjectPool::get(Handle) -> T *
+haylen::core::ObjectPool::get(Handle) -> const T * const
+haylen::core::ObjectPool::isAlive(Handle) -> bool const
+haylen::core::ObjectPool::operator=(const ObjectPool<T> &) -> ObjectPool<T> &
+haylen::core::ObjectPool::release(Handle) -> bool
+haylen::core::ObjectPool::reserve(std::size_t) -> void
+haylen::core::ObjectPool::size() -> std::size_t const
+haylen::core::OwnedEntries class template
+haylen::core::OwnedEntries::OwnedEntries<Value>(const OwnedEntries<Value> &) -> void
+haylen::core::OwnedEntries::OwnedEntries<Value>(std::function<void (const Value &)>) -> void
+haylen::core::OwnedEntries::add(Value, const Lifetime &) -> HaylenHandle
+haylen::core::OwnedEntries::clear() -> void
+haylen::core::OwnedEntries::find(HaylenHandle) -> const Value * const
+haylen::core::OwnedEntries::forEach(Visit) -> void const
+haylen::core::OwnedEntries::operator=(const OwnedEntries<Value> &) -> OwnedEntries<Value> &
+haylen::core::OwnedEntries::remove(HaylenHandle, std::string_view) -> void
+haylen::core::OwnedList class template
+haylen::core::OwnedList::OwnedList<Item>() -> void
+haylen::core::OwnedList::OwnedList<Item>(const OwnedList<Item> &) -> void
+haylen::core::OwnedList::add(std::shared_ptr<Item>, Lifetime) -> Connection
+haylen::core::OwnedList::findLast(Predicate &&) -> std::shared_ptr<Item> const
+haylen::core::OwnedList::forEach(Function &&) -> void const
+haylen::core::OwnedList::forEachFromLast(Function &&) -> void const
+haylen::core::OwnedList::getRevision() -> std::uint64_t const
+haylen::core::OwnedList::operator=(const OwnedList<Item> &) -> OwnedList<Item> &
+haylen::core::Owners class
+haylen::core::Owners::Owners(Kernel &) -> void
+haylen::core::Owners::follow(const Lifetime &) -> HaylenOwner const
+haylen::core::Owners::toLifetime(HaylenOwner) -> Lifetime const
+haylen::core::Plugin class
+haylen::core::Plugin::StageContext class
+haylen::core::Plugin::StageContext::delta field float
+haylen::core::Plugin::StageContext::delta field float default 0.0F
+haylen::core::Plugin::StageContext::drawing field bool
+haylen::core::Plugin::StageContext::drawing field bool default false
+haylen::core::Plugin::StageContext::frame field std::uint64_t
+haylen::core::Plugin::StageContext::frame field std::uint64_t default 0
+haylen::core::Plugin::StageContext::step field float
+haylen::core::Plugin::StageContext::step field float default 0.0F
+haylen::core::Plugin::StageContext::view field std::optional<scenes::ViewsClient::View>
+haylen::core::Plugin::StageContext::view field std::optional<scenes::ViewsClient::View> default { }
+haylen::core::Plugin::define(PluginDefinition &) -> void
+haylen::core::Plugin::define(PluginDefinition &) -> void required
+haylen::core::Plugin::describe(PluginDefinition &) -> void
+haylen::core::Plugin::getLifetime() -> Lifetime const
+haylen::core::Plugin::getOwner() -> HaylenOwner
+haylen::core::Plugin::releaseObjects() -> void
+haylen::core::Plugin::rethrowFailure() -> void
+haylen::core::Plugin::runLaunch(void *, const HaylenKernel *, HaylenError *) -> HaylenResult static
+haylen::core::Plugin::runStage(void *, const HaylenStageContext *, HaylenError *) -> HaylenResult static
+haylen::core::Plugin::start(Engine &) -> void
+haylen::core::Plugin::startProcess(Kernel &) -> void
+haylen::core::Plugin::stop(Engine &) -> void
+haylen::core::Plugin::stopProcess(Kernel &) -> void
+haylen::core::PluginCalls class
+haylen::core::PluginCalls::PluginCalls(const PluginCalls &) -> void
+haylen::core::PluginCalls::PluginCalls(std::string) -> void
+haylen::core::PluginCalls::Wait class
+haylen::core::PluginCalls::Wait::Wait(const Wait &) -> void
+haylen::core::PluginCalls::Wait::Wait(std::mutex &, std::condition_variable &) -> void
+haylen::core::PluginCalls::Wait::isOver() -> bool const
+haylen::core::PluginCalls::Wait::operator=(const Wait &) -> Wait &
+haylen::core::PluginCalls::ask(Question &&) -> bool
+haylen::core::PluginCalls::close() -> void
+haylen::core::PluginCalls::isClosed() -> bool const
+haylen::core::PluginCalls::operator=(const PluginCalls &) -> PluginCalls &
+haylen::core::PluginCalls::run(Work &&) -> auto
+haylen::core::PluginDefinition class
+haylen::core::PluginDefinition::Entries class
+haylen::core::PluginDefinition::Entries::self field void *
+haylen::core::PluginDefinition::Entries::self field void * default nullptr
+haylen::core::PluginDefinition::Entries::start field HaylenResult (*)(void *, const HaylenKernel *, HaylenError *)
+haylen::core::PluginDefinition::Entries::start field HaylenResult (*)(void *, const HaylenKernel *, HaylenError *) default nullptr
+haylen::core::PluginDefinition::Entries::startProcess field HaylenResult (*)(void *, const HaylenKernel *, HaylenError *)
+haylen::core::PluginDefinition::Entries::startProcess field HaylenResult (*)(void *, const HaylenKernel *, HaylenError *) default nullptr
+haylen::core::PluginDefinition::Entries::stop field void (*)(void *)
+haylen::core::PluginDefinition::Entries::stop field void (*)(void *) default nullptr
+haylen::core::PluginDefinition::Entries::stopProcess field void (*)(void *)
+haylen::core::PluginDefinition::Entries::stopProcess field void (*)(void *) default nullptr
+haylen::core::PluginDefinition::LaunchRun alias HaylenResult (*)(void *, const HaylenKernel *, HaylenError *)
+haylen::core::PluginDefinition::Need enum
+haylen::core::PluginDefinition::Need::Optional value
+haylen::core::PluginDefinition::Need::Required value
+haylen::core::PluginDefinition::Order class
+haylen::core::PluginDefinition::Order::after field std::vector<std::string>
+haylen::core::PluginDefinition::Order::before field std::vector<std::string>
+haylen::core::PluginDefinition::PluginDefinition() -> void
+haylen::core::PluginDefinition::PluginDefinition(const PluginDefinition &) -> void
+haylen::core::PluginDefinition::Scope enum
+haylen::core::PluginDefinition::Scope::Engine value
+haylen::core::PluginDefinition::Scope::Process value
+haylen::core::PluginDefinition::StageRun alias HaylenResult (*)(void *, const HaylenStageContext *, HaylenError *)
+haylen::core::PluginDefinition::addStage(std::string_view, std::string_view, Order) -> void
+haylen::core::PluginDefinition::addStage(std::string_view, std::string_view, Order) -> void default 3 { }
+haylen::core::PluginDefinition::build() -> const HaylenPluginDefinition &
+haylen::core::PluginDefinition::getId() -> std::string_view const
+haylen::core::PluginDefinition::hook(std::string_view, Order) -> void
+haylen::core::PluginDefinition::hook(std::string_view, Order) -> void default 2 { }
+haylen::core::PluginDefinition::hook(std::string_view, StageRun, Order) -> void
+haylen::core::PluginDefinition::hook(std::string_view, StageRun, Order) -> void default 3 { }
+haylen::core::PluginDefinition::hookLaunch(std::string_view, LaunchRun, Order) -> void
+haylen::core::PluginDefinition::hookLaunch(std::string_view, LaunchRun, Order) -> void default 3 { }
+haylen::core::PluginDefinition::hookLaunch(std::string_view, Order) -> void
+haylen::core::PluginDefinition::hookLaunch(std::string_view, Order) -> void default 2 { }
+haylen::core::PluginDefinition::kEarly field const std::string_view
+haylen::core::PluginDefinition::kEarly field const std::string_view default "haylen.launch.early"
+haylen::core::PluginDefinition::kPlatform field const std::string_view
+haylen::core::PluginDefinition::kPlatform field const std::string_view default "haylen.launch.platform"
+haylen::core::PluginDefinition::kReady field const std::string_view
+haylen::core::PluginDefinition::kReady field const std::string_view default "haylen.launch.ready"
+haylen::core::PluginDefinition::operator=(const PluginDefinition &) -> PluginDefinition &
+haylen::core::PluginDefinition::provide(T &) -> void
+haylen::core::PluginDefinition::provide(std::string_view, HaylenObject) -> void
+haylen::core::PluginDefinition::readSection(std::string_view) -> void
+haylen::core::PluginDefinition::require(std::string_view, HaylenObject &, Need) -> void
+haylen::core::PluginDefinition::require(std::string_view, HaylenObject &, Need) -> void default 3 Need :: Required
+haylen::core::PluginDefinition::setEntries(const Entries &) -> void
+haylen::core::PluginDefinition::setId(std::string_view) -> void
+haylen::core::PluginDefinition::setName(std::string_view) -> void
+haylen::core::PluginDefinition::setScope(Scope) -> void
+haylen::core::PluginDefinition::setVersion(std::string_view) -> void
+haylen::core::PluginDefinition::wrap(Provider &, Order) -> void
+haylen::core::PluginDefinition::wrap(Provider &, Order) -> void default 2 { }
+haylen::core::PluginDefinition::wrap(std::string_view, HaylenObject, HaylenObject &, Order) -> void
+haylen::core::PluginDefinition::wrap(std::string_view, HaylenObject, HaylenObject &, Order) -> void default 4 { }
+haylen::core::PluginSet class
+haylen::core::PluginSet::Error class
+haylen::core::PluginSet::Error class extends std::runtime_error
+haylen::core::PluginSet::Error::Error(Problem, const std::string &) -> void
+haylen::core::PluginSet::Error::Problem enum
+haylen::core::PluginSet::Error::Problem::Choice value
+haylen::core::PluginSet::Error::Problem::Cycle value
+haylen::core::PluginSet::Error::Problem::Duplicate value
+haylen::core::PluginSet::Error::Problem::EngineService value
+haylen::core::PluginSet::Error::Problem::Entry value
+haylen::core::PluginSet::Error::Problem::Id value
+haylen::core::PluginSet::Error::Problem::Missing value
+haylen::core::PluginSet::Error::Problem::Reserved value
+haylen::core::PluginSet::Error::Problem::Scope value
+haylen::core::PluginSet::Error::Problem::Stage value
+haylen::core::PluginSet::Error::Problem::TwoProviders value
+haylen::core::PluginSet::Error::Problem::Unknown value
+haylen::core::PluginSet::Error::Problem::Version value
+haylen::core::PluginSet::Error::getProblem() -> Problem const
+haylen::core::PluginSet::PluginSet(Kernel &) -> void
+haylen::core::PluginSet::PluginSet(PluginSet &&) -> void
+haylen::core::PluginSet::PluginSet(const PluginSet &) -> void
+haylen::core::PluginSet::add(std::string_view, HaylenPluginEntry) -> void
+haylen::core::PluginSet::add(std::unique_ptr<Plugin>) -> void
+haylen::core::PluginSet::addBuiltIn(std::unique_ptr<Plugin>) -> void
+haylen::core::PluginSet::check(PluginDefinition::Scope) -> void const
+haylen::core::PluginSet::choose(std::string_view, std::string_view) -> void
+haylen::core::PluginSet::contains(std::string_view) -> bool const
+haylen::core::PluginSet::findPackage() -> const io::Package * const
+haylen::core::PluginSet::getConfigSections() -> std::vector<std::string_view> const
+haylen::core::PluginSet::getKernel() -> Kernel & const
+haylen::core::PluginSet::getWithheld() -> const std::vector<std::string> & const
+haylen::core::PluginSet::kReservedPrefix field const std::string_view
+haylen::core::PluginSet::kReservedPrefix field const std::string_view default "haylen."
+haylen::core::PluginSet::operator=(PluginSet &&) -> PluginSet &
+haylen::core::PluginSet::operator=(const PluginSet &) -> PluginSet &
+haylen::core::PluginSet::reaches(std::string_view) -> bool const
+haylen::core::PluginSet::remove(std::string_view) -> void
+haylen::core::PluginSet::setPackage(std::shared_ptr<const io::Package>) -> void
+haylen::core::PluginSet::withhold(std::string_view) -> void
+haylen::core::PropertyTrack class
+haylen::core::PropertyTrack class extends TweenTrack
+haylen::core::PropertyTrack::Access class
+haylen::core::PropertyTrack::Access::read field Getter
+haylen::core::PropertyTrack::Access::write field Setter
+haylen::core::PropertyTrack::Getter alias std::function<Variant ()>
+haylen::core::PropertyTrack::PropertyTrack(Lifetime, std::vector<std::string>, Getter, Setter, TweenProperty) -> void
+haylen::core::PropertyTrack::Setter alias std::function<bool (const Variant &)>
+haylen::core::PropertyTrack::accessProperty(const TypeDescriptor &, void *, std::string_view) -> Access static
+haylen::core::PropertyTrack::begin() -> void
+haylen::core::PropertyTrack::forProperty(const TypeDescriptor &, void *, std::string_view, Lifetime, TweenProperty) -> std::unique_ptr<PropertyTrack> static
+haylen::core::PropertyTrack::getDistance() -> float const
+haylen::core::PropertyTrack::getFields() -> std::vector<std::string> const
+haylen::core::PropertyTrack::getTarget() -> const Lifetime & const
+haylen::core::PropertyTrack::isAlive() -> bool const
+haylen::core::PropertyTrack::release(std::string_view) -> bool
+haylen::core::PropertyTrack::render(float, int) -> void
+haylen::core::PropertyTween class
+haylen::core::PropertyTween class extends Tween
+haylen::core::PropertyTween::Options class
+haylen::core::PropertyTween::Options::speedBased field bool
+haylen::core::PropertyTween::Options::speedBased field bool default false
+haylen::core::PropertyTween::PropertyTween(float) -> void
+haylen::core::PropertyTween::PropertyTween(float, const Options &) -> void
+haylen::core::PropertyTween::addTrack(std::unique_ptr<TweenTrack>) -> void
+haylen::core::PropertyTween::cancelTarget(const Lifetime &) -> bool
+haylen::core::PropertyTween::discard() -> void
+haylen::core::PropertyTween::getDuration() -> float const
+haylen::core::PropertyTween::getEase() -> const math::EasingCurve & const
+haylen::core::PropertyTween::getRenderedProgress() -> float const
+haylen::core::PropertyTween::isSpeedBased() -> bool const
+haylen::core::PropertyTween::prepare() -> void
+haylen::core::PropertyTween::releasePlayback() -> void
+haylen::core::PropertyTween::renderLoop(float, float, int, bool) -> void
+haylen::core::PropertyTween::renderStart() -> void
+haylen::core::PropertyTween::setEase(math::EasingCurve) -> void
+haylen::core::PropertyTween::yieldTo(const PropertyTween &) -> void
+haylen::core::Result class template
+haylen::core::Result::Result<T, Error>(Error) -> void
+haylen::core::Result::Result<T, Error>(T) -> void
+haylen::core::Result::attempt(Work &&) -> Result<T, Error> static
+haylen::core::Result::getFailure() -> Error &&
+haylen::core::Result::getFailure() -> const Error & const
+haylen::core::Result::getValue() -> T &&
+haylen::core::Result::getValue() -> const T & const
+haylen::core::Result::isOk() -> bool const
+haylen::core::RingBuffer class template
+haylen::core::RingBuffer::Iterator class
+haylen::core::RingBuffer::Iterator::Iterator(const RingBuffer<T> *, std::size_t) -> void
+haylen::core::RingBuffer::Iterator::difference_type alias std::ptrdiff_t
+haylen::core::RingBuffer::Iterator::iterator_category alias std::forward_iterator_tag
+haylen::core::RingBuffer::Iterator::operator*() -> reference const
+haylen::core::RingBuffer::Iterator::operator++() -> Iterator &
+haylen::core::RingBuffer::Iterator::operator++(int) -> Iterator
+haylen::core::RingBuffer::Iterator::operator->() -> pointer const
+haylen::core::RingBuffer::Iterator::operator==(const Iterator &) -> bool const
+haylen::core::RingBuffer::Iterator::pointer alias const T *
+haylen::core::RingBuffer::Iterator::reference alias const T &
+haylen::core::RingBuffer::Iterator::value_type alias T
+haylen::core::RingBuffer::RingBuffer<T>(std::size_t) -> void
+haylen::core::RingBuffer::at(std::size_t) -> const T & const
+haylen::core::RingBuffer::back() -> const T & const
+haylen::core::RingBuffer::begin() -> Iterator const
+haylen::core::RingBuffer::capacity() -> std::size_t const
+haylen::core::RingBuffer::clear() -> void
+haylen::core::RingBuffer::empty() -> bool const
+haylen::core::RingBuffer::end() -> Iterator const
+haylen::core::RingBuffer::front() -> const T & const
+haylen::core::RingBuffer::full() -> bool const
+haylen::core::RingBuffer::operator[](std::size_t) -> T &
+haylen::core::RingBuffer::operator[](std::size_t) -> const T & const
+haylen::core::RingBuffer::pop() -> T
+haylen::core::RingBuffer::push(T) -> bool
+haylen::core::RingBuffer::size() -> std::size_t const
+haylen::core::Scene class
+haylen::core::Scene::State alias scenes::State
+haylen::core::Scene::covered(Engine &) -> void
+haylen::core::Scene::describe(TypeBuilder<Scene> &) -> void static
+haylen::core::Scene::enter(Engine &, const Variant &) -> void
+haylen::core::Scene::enterTransitionFinished(Engine &) -> void
+haylen::core::Scene::exit(Engine &) -> void
+haylen::core::Scene::exitTransitionStarted(Engine &) -> void
+haylen::core::Scene::fixedUpdate(Engine &, float) -> void
+haylen::core::Scene::getConnections() -> ConnectionScope &
+haylen::core::Scene::getLifetime() -> Lifetime const
+haylen::core::Scene::getLoadProgress() -> SceneLoad::Progress const
+haylen::core::Scene::getName() -> std::string const
+haylen::core::Scene::getProcessMode() -> ProcessMode const
+haylen::core::Scene::getState() -> State const
+haylen::core::Scene::getWorld() -> const std::shared_ptr<nodes::World> & const
+haylen::core::Scene::hasWorld() -> bool const
+haylen::core::Scene::isTransparent() -> bool const
+haylen::core::Scene::lateUpdate(Engine &, float) -> void
+haylen::core::Scene::listen(Signal<Args...> &, typename Signal<Args...>::Slot) -> Connection
+haylen::core::Scene::load(Engine &, SceneLoad &) -> void
+haylen::core::Scene::paused(Engine &) -> void
+haylen::core::Scene::render(Engine &) -> void
+haylen::core::Scene::ui(Engine &) -> void
+haylen::core::Scene::uncovered(Engine &) -> void
+haylen::core::Scene::unload(Engine &) -> void
+haylen::core::Scene::unpaused(Engine &) -> void
+haylen::core::Scene::update(Engine &, float) -> void
+haylen::core::SceneLoad class
+haylen::core::SceneLoad class extends std::enable_shared_from_this<SceneLoad>
+haylen::core::SceneLoad::Deferral class
+haylen::core::SceneLoad::Deferral::Deferral() -> void
+haylen::core::SceneLoad::Deferral::Deferral(Deferral &&) -> void
+haylen::core::SceneLoad::Deferral::Deferral(const Deferral &) -> void
+haylen::core::SceneLoad::Deferral::complete() -> void
+haylen::core::SceneLoad::Deferral::fail(const core::AppError &) -> void
+haylen::core::SceneLoad::Deferral::operator=(Deferral &&) -> Deferral &
+haylen::core::SceneLoad::Deferral::operator=(const Deferral &) -> Deferral &
+haylen::core::SceneLoad::PreloadCompletion alias std::function<void (const std::optional<core::AppError> &)>
+haylen::core::SceneLoad::Progress class
+haylen::core::SceneLoad::Progress::message field std::string
+haylen::core::SceneLoad::Progress::message field std::string default { }
+haylen::core::SceneLoad::Progress::value field float
+haylen::core::SceneLoad::Progress::value field float default 0.0F
+haylen::core::SceneLoad::SceneLoad(Engine &, Variant) -> void
+haylen::core::SceneLoad::SceneLoad(const SceneLoad &) -> void
+haylen::core::SceneLoad::defer() -> Deferral
+haylen::core::SceneLoad::getError() -> const std::optional<core::AppError> & const
+haylen::core::SceneLoad::getParameters() -> const Variant & const
+haylen::core::SceneLoad::getProgress() -> Progress const
+haylen::core::SceneLoad::isFinished() -> bool const
+haylen::core::SceneLoad::isOver() -> bool const
+haylen::core::SceneLoad::operator=(const SceneLoad &) -> SceneLoad &
+haylen::core::SceneLoad::preload(std::string_view, PreloadCompletion, core::Lifetime) -> void
+haylen::core::SceneLoad::preload(std::string_view, PreloadCompletion, core::Lifetime) -> void default 2 { }
+haylen::core::SceneLoad::preload(std::string_view, PreloadCompletion, core::Lifetime) -> void default 3 { }
+haylen::core::SceneLoad::setProgress(float, std::string) -> void
+haylen::core::SceneLoad::setProgress(float, std::string) -> void default 2 { }
+haylen::core::SceneManager class
+haylen::core::SceneManager::Completion alias std::function<void (const Result &)>
+haylen::core::SceneManager::EffectFactory alias std::function<std::shared_ptr<TransitionEffect> (const TransitionEffect::Options &)>
+haylen::core::SceneManager::FrameScope class
+haylen::core::SceneManager::FrameScope::FrameScope(SceneManager &) -> void
+haylen::core::SceneManager::FrameScope::FrameScope(const FrameScope &) -> void
+haylen::core::SceneManager::FrameScope::operator=(const FrameScope &) -> FrameScope &
+haylen::core::SceneManager::Options class
+haylen::core::SceneManager::Options::completion field Completion
+haylen::core::SceneManager::Options::completion field Completion default { }
+haylen::core::SceneManager::Options::loading field std::shared_ptr<LoadingView>
+haylen::core::SceneManager::Options::loading field std::shared_ptr<LoadingView> default { }
+haylen::core::SceneManager::Options::loadingDelay field float
+haylen::core::SceneManager::Options::loadingDelay field float default 0.0F
+haylen::core::SceneManager::Options::loadingFadeOut field float
+haylen::core::SceneManager::Options::loadingFadeOut field float default 0.25F
+haylen::core::SceneManager::Options::minLoadingTime field float
+haylen::core::SceneManager::Options::minLoadingTime field float default 0.0F
+haylen::core::SceneManager::Options::owner field Lifetime
+haylen::core::SceneManager::Options::owner field Lifetime default { }
+haylen::core::SceneManager::Options::parameters field Variant
+haylen::core::SceneManager::Options::parameters field Variant default { }
+haylen::core::SceneManager::Options::transition field Transition
+haylen::core::SceneManager::Options::transition field Transition default { }
+haylen::core::SceneManager::Options::unloadBeforeLoad field bool
+haylen::core::SceneManager::Options::unloadBeforeLoad field bool default true
+haylen::core::SceneManager::Result class
+haylen::core::SceneManager::Result::error field std::optional<core::AppError>
+haylen::core::SceneManager::Result::error field std::optional<core::AppError> default { }
+haylen::core::SceneManager::Result::outcome field scenes::Outcome
+haylen::core::SceneManager::Result::outcome field scenes::Outcome default scenes :: Outcome :: Completed
+haylen::core::SceneManager::SceneCovered class
+haylen::core::SceneManager::SceneCovered::describe(TypeBuilder<SceneCovered> &) -> void static
+haylen::core::SceneManager::SceneCovered::scene field const Scene *
+haylen::core::SceneManager::SceneCovered::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneEnterTransitionFinished class
+haylen::core::SceneManager::SceneEnterTransitionFinished::describe(TypeBuilder<SceneEnterTransitionFinished> &) -> void static
+haylen::core::SceneManager::SceneEnterTransitionFinished::scene field const Scene *
+haylen::core::SceneManager::SceneEnterTransitionFinished::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneEntered class
+haylen::core::SceneManager::SceneEntered::describe(TypeBuilder<SceneEntered> &) -> void static
+haylen::core::SceneManager::SceneEntered::scene field const Scene *
+haylen::core::SceneManager::SceneEntered::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneExitTransitionStarted class
+haylen::core::SceneManager::SceneExitTransitionStarted::describe(TypeBuilder<SceneExitTransitionStarted> &) -> void static
+haylen::core::SceneManager::SceneExitTransitionStarted::scene field const Scene *
+haylen::core::SceneManager::SceneExitTransitionStarted::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneExited class
+haylen::core::SceneManager::SceneExited::describe(TypeBuilder<SceneExited> &) -> void static
+haylen::core::SceneManager::SceneExited::scene field const Scene *
+haylen::core::SceneManager::SceneExited::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneLoadFailed class
+haylen::core::SceneManager::SceneLoadFailed::describe(TypeBuilder<SceneLoadFailed> &) -> void static
+haylen::core::SceneManager::SceneLoadFailed::error field const core::AppError *
+haylen::core::SceneManager::SceneLoadFailed::error field const core::AppError * default nullptr
+haylen::core::SceneManager::SceneLoadFailed::scene field const Scene *
+haylen::core::SceneManager::SceneLoadFailed::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneLoaded class
+haylen::core::SceneManager::SceneLoaded::describe(TypeBuilder<SceneLoaded> &) -> void static
+haylen::core::SceneManager::SceneLoaded::scene field const Scene *
+haylen::core::SceneManager::SceneLoaded::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneLoading class
+haylen::core::SceneManager::SceneLoading::describe(TypeBuilder<SceneLoading> &) -> void static
+haylen::core::SceneManager::SceneLoading::scene field const Scene *
+haylen::core::SceneManager::SceneLoading::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneManager() -> void
+haylen::core::SceneManager::SceneManager(const SceneManager &) -> void
+haylen::core::SceneManager::SceneUncovered class
+haylen::core::SceneManager::SceneUncovered::describe(TypeBuilder<SceneUncovered> &) -> void static
+haylen::core::SceneManager::SceneUncovered::scene field const Scene *
+haylen::core::SceneManager::SceneUncovered::scene field const Scene * default nullptr
+haylen::core::SceneManager::SceneUnloaded class
+haylen::core::SceneManager::SceneUnloaded::describe(TypeBuilder<SceneUnloaded> &) -> void static
+haylen::core::SceneManager::SceneUnloaded::scene field const Scene *
+haylen::core::SceneManager::SceneUnloaded::scene field const Scene * default nullptr
+haylen::core::SceneManager::Transition class
+haylen::core::SceneManager::Transition::blockInput field bool
+haylen::core::SceneManager::Transition::blockInput field bool default true
+haylen::core::SceneManager::Transition::duration field float
+haylen::core::SceneManager::Transition::duration field float default 0.0F
+haylen::core::SceneManager::Transition::ease field math::EasingCurve
+haylen::core::SceneManager::Transition::ease field math::EasingCurve default { }
+haylen::core::SceneManager::Transition::effect field std::shared_ptr<TransitionEffect>
+haylen::core::SceneManager::Transition::effect field std::shared_ptr<TransitionEffect> default { }
+haylen::core::SceneManager::Transition::motionReduction field MotionReduction
+haylen::core::SceneManager::Transition::motionReduction field MotionReduction default MotionReduction :: Keep
+haylen::core::SceneManager::TransitionInFinished class
+haylen::core::SceneManager::TransitionInFinished::describe(TypeBuilder<TransitionInFinished> &) -> void static
+haylen::core::SceneManager::TransitionInFinished::from field const Scene *
+haylen::core::SceneManager::TransitionInFinished::from field const Scene * default nullptr
+haylen::core::SceneManager::TransitionInFinished::to field const Scene *
+haylen::core::SceneManager::TransitionInFinished::to field const Scene * default nullptr
+haylen::core::SceneManager::TransitionInStarted class
+haylen::core::SceneManager::TransitionInStarted::describe(TypeBuilder<TransitionInStarted> &) -> void static
+haylen::core::SceneManager::TransitionInStarted::from field const Scene *
+haylen::core::SceneManager::TransitionInStarted::from field const Scene * default nullptr
+haylen::core::SceneManager::TransitionInStarted::to field const Scene *
+haylen::core::SceneManager::TransitionInStarted::to field const Scene * default nullptr
+haylen::core::SceneManager::TransitionOutFinished class
+haylen::core::SceneManager::TransitionOutFinished::describe(TypeBuilder<TransitionOutFinished> &) -> void static
+haylen::core::SceneManager::TransitionOutFinished::from field const Scene *
+haylen::core::SceneManager::TransitionOutFinished::from field const Scene * default nullptr
+haylen::core::SceneManager::TransitionOutFinished::to field const Scene *
+haylen::core::SceneManager::TransitionOutFinished::to field const Scene * default nullptr
+haylen::core::SceneManager::TransitionOutStarted class
+haylen::core::SceneManager::TransitionOutStarted::describe(TypeBuilder<TransitionOutStarted> &) -> void static
+haylen::core::SceneManager::TransitionOutStarted::from field const Scene *
+haylen::core::SceneManager::TransitionOutStarted::from field const Scene * default nullptr
+haylen::core::SceneManager::TransitionOutStarted::to field const Scene *
+haylen::core::SceneManager::TransitionOutStarted::to field const Scene * default nullptr
+haylen::core::SceneManager::addEffect(std::string, EffectFactory, Lifetime) -> Connection
+haylen::core::SceneManager::addEffect(std::string, EffectFactory, Lifetime) -> Connection default 3 { }
+haylen::core::SceneManager::addEvents(TypeRegistry &) -> void static
+haylen::core::SceneManager::at(std::size_t) -> Scene & const
+haylen::core::SceneManager::begin() -> auto const
+haylen::core::SceneManager::cancelPreload(const Scene &) -> void
+haylen::core::SceneManager::clear() -> void
+haylen::core::SceneManager::close() -> void
+haylen::core::SceneManager::closeView() -> void
+haylen::core::SceneManager::empty() -> bool const
+haylen::core::SceneManager::end() -> auto const
+haylen::core::SceneManager::find(const Scene &) -> std::optional<std::size_t> const
+haylen::core::SceneManager::findView(bool) -> const SceneView *
+haylen::core::SceneManager::fixedUpdate(const FrameClock &) -> void
+haylen::core::SceneManager::getLoadingViewOpacity() -> float const
+haylen::core::SceneManager::getProcessMode(std::size_t) -> ProcessMode const
+haylen::core::SceneManager::getTop() -> Scene * const
+haylen::core::SceneManager::getViews() -> const std::vector<SceneView> & const
+haylen::core::SceneManager::isInputBlocked() -> bool const
+haylen::core::SceneManager::isLoadingViewShown() -> bool const
+haylen::core::SceneManager::isPreloaded(const Scene &) -> bool const
+haylen::core::SceneManager::isShowingBothScenes() -> bool const
+haylen::core::SceneManager::isTakingInput(const Scene &) -> bool const
+haylen::core::SceneManager::isTransitioning() -> bool const
+haylen::core::SceneManager::kService field const std::string_view
+haylen::core::SceneManager::kService field const std::string_view default "haylen.core.SceneManager"
+haylen::core::SceneManager::lateUpdate(const FrameClock &) -> void
+haylen::core::SceneManager::makeEffect(std::string_view, const TransitionEffect::Options &) -> std::shared_ptr<TransitionEffect> const
+haylen::core::SceneManager::notifyPauseChange(bool) -> void
+haylen::core::SceneManager::openView(std::size_t) -> void
+haylen::core::SceneManager::operator=(const SceneManager &) -> SceneManager &
+haylen::core::SceneManager::pop() -> void
+haylen::core::SceneManager::pop(Transition, Completion, Lifetime) -> void
+haylen::core::SceneManager::pop(Transition, Completion, Lifetime) -> void default 2 { }
+haylen::core::SceneManager::pop(Transition, Completion, Lifetime) -> void default 3 { }
+haylen::core::SceneManager::popTo(std::size_t) -> void
+haylen::core::SceneManager::popTo(std::size_t, Transition, Completion, Lifetime) -> void
+haylen::core::SceneManager::popTo(std::size_t, Transition, Completion, Lifetime) -> void default 3 { }
+haylen::core::SceneManager::popTo(std::size_t, Transition, Completion, Lifetime) -> void default 4 { }
+haylen::core::SceneManager::popToRoot() -> void
+haylen::core::SceneManager::popToRoot(Transition, Completion, Lifetime) -> void
+haylen::core::SceneManager::popToRoot(Transition, Completion, Lifetime) -> void default 2 { }
+haylen::core::SceneManager::popToRoot(Transition, Completion, Lifetime) -> void default 3 { }
+haylen::core::SceneManager::preload(std::shared_ptr<Scene>, Variant, Completion, Lifetime) -> void
+haylen::core::SceneManager::preload(std::shared_ptr<Scene>, Variant, Completion, Lifetime) -> void default 2 { }
+haylen::core::SceneManager::preload(std::shared_ptr<Scene>, Variant, Completion, Lifetime) -> void default 3 { }
+haylen::core::SceneManager::preload(std::shared_ptr<Scene>, Variant, Completion, Lifetime) -> void default 4 { }
+haylen::core::SceneManager::prepareViews() -> void
+haylen::core::SceneManager::push(std::shared_ptr<Scene>) -> void
+haylen::core::SceneManager::push(std::shared_ptr<Scene>, Options) -> void
+haylen::core::SceneManager::render(const SceneView &) -> void
+haylen::core::SceneManager::renderTransition(const SceneView &) -> void
+haylen::core::SceneManager::replace(std::shared_ptr<Scene>) -> void
+haylen::core::SceneManager::replace(std::shared_ptr<Scene>, Options) -> void
+haylen::core::SceneManager::size() -> std::size_t const
+haylen::core::SceneManager::start(Engine &) -> void
+haylen::core::SceneManager::ui(const SceneView &) -> void
+haylen::core::SceneManager::update(const FrameClock &) -> void
+haylen::core::SceneView class
+haylen::core::SceneView::covered field bool
+haylen::core::SceneView::covered field bool default false
+haylen::core::SceneView::current field bool
+haylen::core::SceneView::current field bool default false
+haylen::core::SceneView::effect field bool
+haylen::core::SceneView::effect field bool default false
+haylen::core::SceneView::scenes field std::vector<std::shared_ptr<Scene>>
+haylen::core::SceneView::target field graphics::RenderTarget
+haylen::core::ScopedConnection class
+haylen::core::ScopedConnection::ScopedConnection() -> void
+haylen::core::ScopedConnection::ScopedConnection(Connection) -> void
+haylen::core::ScopedConnection::ScopedConnection(ScopedConnection &&) -> void
+haylen::core::ScopedConnection::ScopedConnection(const ScopedConnection &) -> void
+haylen::core::ScopedConnection::disconnect() -> void
+haylen::core::ScopedConnection::isConnected() -> bool const
+haylen::core::ScopedConnection::operator=(ScopedConnection &&) -> ScopedConnection &
+haylen::core::ScopedConnection::operator=(const ScopedConnection &) -> ScopedConnection &
+haylen::core::SerialQueue class
+haylen::core::SerialQueue::SerialQueue(JobSystem &, JobSystem::Pool) -> void
+haylen::core::SerialQueue::SerialQueue(const SerialQueue &) -> void
+haylen::core::SerialQueue::drain() -> std::exception_ptr
+haylen::core::SerialQueue::operator=(const SerialQueue &) -> SerialQueue &
+haylen::core::SerialQueue::post(Work &&, Lifetime) -> TaskHandle
+haylen::core::SerialQueue::post(Work &&, Lifetime) -> TaskHandle default 2 { }
+haylen::core::Signal class template
+haylen::core::Signal::Options class
+haylen::core::Signal::Options::once field bool
+haylen::core::Signal::Options::once field bool default false
+haylen::core::Signal::Options::owner field Lifetime
+haylen::core::Signal::Options::owner field Lifetime default { }
+haylen::core::Signal::Options::priority field int
+haylen::core::Signal::Options::priority field int default 0
+haylen::core::Signal::Options::queue field FrameQueue *
+haylen::core::Signal::Options::queue field FrameQueue * default nullptr
+haylen::core::Signal::Signal<Args...>() -> void
+haylen::core::Signal::Signal<Args...>(const Signal<Args...> &) -> void
+haylen::core::Signal::Slot alias std::function<void (Args...)>
+haylen::core::Signal::clear() -> void
+haylen::core::Signal::connect(Slot) -> Connection
+haylen::core::Signal::connect(Slot, Options) -> Connection
+haylen::core::Signal::emit(Args...) -> void
+haylen::core::Signal::emitCollecting(Args...) -> std::vector<std::exception_ptr>
+haylen::core::Signal::emitToAll(Args...) -> void
+haylen::core::Signal::empty() -> bool const
+haylen::core::Signal::getEmissionCount() -> std::uint64_t const
+haylen::core::Signal::getStaleCount() -> std::size_t const
+haylen::core::Signal::isBlocked() -> bool const
+haylen::core::Signal::operator=(const Signal<Args...> &) -> Signal<Args...> &
+haylen::core::Signal::setBlocked(bool) -> void
+haylen::core::Signal::size() -> std::size_t const
+haylen::core::SimilarName class
+haylen::core::SimilarName::SimilarName(std::string_view) -> void
+haylen::core::SimilarName::SimilarName(std::string_view, const Names &, Read) -> void
+haylen::core::SimilarName::SimilarName(std::string_view, const Names &, Read) -> void default 3 { }
+haylen::core::SimilarName::ask(std::string_view, const Names &, Read) -> std::string static
+haylen::core::SimilarName::ask(std::string_view, const Names &, Read) -> std::string static default 3 { }
+haylen::core::SimilarName::getQuestion() -> std::string const
+haylen::core::SimilarName::offer(std::string_view) -> void
+haylen::core::SinkList class
+haylen::core::SinkList::write(std::vector<Value> &, Write &&) -> void static
+haylen::core::SlotMap class template
+haylen::core::SlotMap::add(T) -> HaylenHandle
+haylen::core::SlotMap::clear() -> void
+haylen::core::SlotMap::find(HaylenHandle) -> T *
+haylen::core::SlotMap::find(HaylenHandle) -> const T * const
+haylen::core::SlotMap::forEach(Visit) -> void const
+haylen::core::SlotMap::hasAnswered(HaylenHandle) -> bool const
+haylen::core::SlotMap::remove(HaylenHandle) -> std::optional<T>
+haylen::core::SlotMap::removeAll(Action) -> void
+haylen::core::SlotMap::removeIf(Predicate) -> void
+haylen::core::SlotMap::size() -> std::size_t const
+haylen::core::Snapshots class
+haylen::core::Snapshots::Desync class
+haylen::core::Snapshots::Desync::parts field std::vector<Difference>
+haylen::core::Snapshots::Desync::step field std::uint64_t
+haylen::core::Snapshots::Desync::step field std::uint64_t default 0
+haylen::core::Snapshots::Difference class
+haylen::core::Snapshots::Difference::local field std::optional<std::uint64_t>
+haylen::core::Snapshots::Difference::name field std::string
+haylen::core::Snapshots::Difference::remote field std::optional<std::uint64_t>
+haylen::core::Snapshots::PartHash class
+haylen::core::Snapshots::PartHash::hash field std::uint64_t
+haylen::core::Snapshots::PartHash::hash field std::uint64_t default 0
+haylen::core::Snapshots::PartHash::name field std::string
+haylen::core::Snapshots::ResimulationChanged class
+haylen::core::Snapshots::ResimulationChanged::describe(TypeBuilder<ResimulationChanged> &) -> void static
+haylen::core::Snapshots::ResimulationChanged::resimulating field bool
+haylen::core::Snapshots::ResimulationChanged::resimulating field bool default false
+haylen::core::Snapshots::Snapshots(EventBus &) -> void
+haylen::core::Snapshots::Snapshots(const Snapshots &) -> void
+haylen::core::Snapshots::add(std::string_view, SnapshotPartClient, Lifetime) -> Connection
+haylen::core::Snapshots::add(std::string_view, SnapshotPartClient, Lifetime) -> Connection default 3 { }
+haylen::core::Snapshots::clear() -> void
+haylen::core::Snapshots::compare(std::uint64_t, std::span<const PartHash>) -> std::optional<Desync> const
+haylen::core::Snapshots::discard(std::uint64_t) -> void
+haylen::core::Snapshots::getHash(std::uint64_t) -> std::uint64_t const
+haylen::core::Snapshots::getHashes(std::uint64_t) -> std::span<const PartHash> const
+haylen::core::Snapshots::hasStep(std::uint64_t) -> bool const
+haylen::core::Snapshots::isResimulating() -> bool const
+haylen::core::Snapshots::isSimulating() -> bool const
+haylen::core::Snapshots::kMaxSteps field const std::size_t
+haylen::core::Snapshots::kMaxSteps field const std::size_t default 1024
+haylen::core::Snapshots::operator=(const Snapshots &) -> Snapshots &
+haylen::core::Snapshots::reserve(std::size_t) -> void
+haylen::core::Snapshots::restore(std::uint64_t) -> void
+haylen::core::Snapshots::save(std::uint64_t) -> std::uint64_t
+haylen::core::Snapshots::setResimulating(bool) -> void
+haylen::core::Snapshots::setSimulating(bool) -> void
+haylen::core::Snapshots::size() -> std::size_t
+haylen::core::StartHolds class
+haylen::core::StartHolds::Options class
+haylen::core::StartHolds::Options::owner field Lifetime
+haylen::core::StartHolds::Options::owner field Lifetime default { }
+haylen::core::StartHolds::Options::reason field std::string
+haylen::core::StartHolds::Options::reason field std::string default { }
+haylen::core::StartHolds::Options::seconds field double
+haylen::core::StartHolds::Options::seconds field double default 0.0
+haylen::core::StartHolds::StartHolds(const FrameClock &) -> void
+haylen::core::StartHolds::StartHolds(const StartHolds &) -> void
+haylen::core::StartHolds::hold(Options) -> void
+haylen::core::StartHolds::isHeld() -> bool
+haylen::core::StartHolds::operator=(const StartHolds &) -> StartHolds &
+haylen::core::StatePart class template
+haylen::core::StatePart class template extends SnapshotPartProvider
+haylen::core::StatePart::StatePart<Subject, State>(Subject &) -> void
+haylen::core::StatePart::discard(std::uint64_t) -> void
+haylen::core::StatePart::restore(std::uint64_t) -> void
+haylen::core::StatePart::save(std::uint64_t) -> std::uint64_t
+haylen::core::StateParts class template
+haylen::core::StateParts::StateParts<Subject>(std::string_view) -> void
+haylen::core::StateParts::clear() -> void
+haylen::core::StateParts::keep(Subject, const Lifetime &) -> SnapshotPartClient
+haylen::core::StateParts::watch(const std::shared_ptr<Subject> &, const Lifetime &) -> SnapshotPartClient
+haylen::core::TaskHandle class
+haylen::core::TaskHandle::State enum
+haylen::core::TaskHandle::State::Cancelled value
+haylen::core::TaskHandle::State::Done value
+haylen::core::TaskHandle::State::Failed value
+haylen::core::TaskHandle::State::Ready value
+haylen::core::TaskHandle::State::Running value
+haylen::core::TaskHandle::State::Waiting value
+haylen::core::TaskHandle::TaskHandle() -> void
+haylen::core::TaskHandle::TaskHandle(TaskHandle &&) -> void
+haylen::core::TaskHandle::TaskHandle(const TaskHandle &) -> void
+haylen::core::TaskHandle::getState() -> State const
+haylen::core::TaskHandle::isDone() -> bool const
+haylen::core::TaskHandle::isEmpty() -> bool const
+haylen::core::TaskHandle::operator=(TaskHandle &&) -> TaskHandle &
+haylen::core::TaskHandle::operator=(const TaskHandle &) -> TaskHandle &
+haylen::core::TaskHandle::wait() -> void const
+haylen::core::Timeline class
+haylen::core::Timeline class extends Tween
+haylen::core::Timeline::StaggerOrigin enum
+haylen::core::Timeline::StaggerOrigin::Center value
+haylen::core::Timeline::StaggerOrigin::End value
+haylen::core::Timeline::StaggerOrigin::Start value
+haylen::core::Timeline::Timeline() -> void
+haylen::core::Timeline::addLabel(std::string) -> Timeline &
+haylen::core::Timeline::addLabel(std::string, float) -> Timeline &
+haylen::core::Timeline::append(std::shared_ptr<Tween>) -> Timeline &
+haylen::core::Timeline::appendCall(std::function<void ()>) -> Timeline &
+haylen::core::Timeline::appendInterval(float) -> Timeline &
+haylen::core::Timeline::cancelTarget(const Lifetime &) -> bool
+haylen::core::Timeline::discard() -> void
+haylen::core::Timeline::endChildren(bool) -> void
+haylen::core::Timeline::getDuration() -> float const
+haylen::core::Timeline::getLabelTime(std::string_view) -> float const
+haylen::core::Timeline::insert(float, std::shared_ptr<Tween>) -> Timeline &
+haylen::core::Timeline::insert(std::string_view, std::shared_ptr<Tween>) -> Timeline &
+haylen::core::Timeline::insertCall(float, std::function<void ()>) -> Timeline &
+haylen::core::Timeline::join(std::shared_ptr<Tween>) -> Timeline &
+haylen::core::Timeline::joinCall(std::function<void ()>) -> Timeline &
+haylen::core::Timeline::renderLoop(float, float, int, bool) -> void
+haylen::core::Timeline::seekLabel(std::string_view) -> void
+haylen::core::Timeline::size() -> std::size_t const
+haylen::core::Timeline::stagger(std::vector<std::shared_ptr<Tween>>, float, StaggerOrigin) -> Timeline &
+haylen::core::Timeline::stagger(std::vector<std::shared_ptr<Tween>>, float, StaggerOrigin) -> Timeline & default 3 StaggerOrigin :: Start
+haylen::core::Timeline::yieldTo(const PropertyTween &) -> void
+haylen::core::TimerScheduler class
+haylen::core::TimerScheduler::Options class
+haylen::core::TimerScheduler::Options::count field int
+haylen::core::TimerScheduler::Options::count field int default - 1
+haylen::core::TimerScheduler::Options::owner field Lifetime
+haylen::core::TimerScheduler::Options::owner field Lifetime default { }
+haylen::core::TimerScheduler::Options::parentMode field std::function<ProcessMode ()>
+haylen::core::TimerScheduler::Options::parentMode field std::function<ProcessMode ()> default { }
+haylen::core::TimerScheduler::Options::processMode field ProcessMode
+haylen::core::TimerScheduler::Options::processMode field ProcessMode default ProcessMode :: Inherit
+haylen::core::TimerScheduler::Options::unscaled field bool
+haylen::core::TimerScheduler::Options::unscaled field bool default false
+haylen::core::TimerScheduler::State class
+haylen::core::TimerScheduler::State::Entry class
+haylen::core::TimerScheduler::State::Entry::interval field double
+haylen::core::TimerScheduler::State::Entry::interval field double default 0.0
+haylen::core::TimerScheduler::State::Entry::paused field bool
+haylen::core::TimerScheduler::State::Entry::paused field bool default false
+haylen::core::TimerScheduler::State::Entry::remaining field double
+haylen::core::TimerScheduler::State::Entry::remaining field double default 0.0
+haylen::core::TimerScheduler::State::Entry::repeatsLeft field int
+haylen::core::TimerScheduler::State::Entry::repeatsLeft field int default 0
+haylen::core::TimerScheduler::State::Entry::timer field std::shared_ptr<Timer>
+haylen::core::TimerScheduler::State::timers field std::vector<Entry>
+haylen::core::TimerScheduler::advance(double) -> void
+haylen::core::TimerScheduler::after(double, std::function<void ()>) -> Connection
+haylen::core::TimerScheduler::after(double, std::function<void ()>, Options) -> Connection
+haylen::core::TimerScheduler::clear() -> void
+haylen::core::TimerScheduler::close() -> void
+haylen::core::TimerScheduler::computeStateHash() -> std::uint64_t const
+haylen::core::TimerScheduler::count(const FrameClock &) -> bool
+haylen::core::TimerScheduler::every(double, std::function<void ()>) -> Connection
+haylen::core::TimerScheduler::every(double, std::function<void ()>, Options) -> Connection
+haylen::core::TimerScheduler::fire(const FrameClock &) -> void
+haylen::core::TimerScheduler::kMaxCallsPerUpdate field const std::uint32_t
+haylen::core::TimerScheduler::kMaxCallsPerUpdate field const std::uint32_t default 256
+haylen::core::TimerScheduler::kService field const std::string_view
+haylen::core::TimerScheduler::kService field const std::string_view default "haylen.core.TimerScheduler"
+haylen::core::TimerScheduler::restore(const State &) -> void
+haylen::core::TimerScheduler::save(State &) -> void const
+haylen::core::TimerScheduler::size() -> std::size_t const
+haylen::core::TransitionEffect class
+haylen::core::TransitionEffect::Frames class
+haylen::core::TransitionEffect::Frames::incoming field graphics::RenderTarget
+haylen::core::TransitionEffect::Frames::outgoing field graphics::RenderTarget
+haylen::core::TransitionEffect::Options class
+haylen::core::TransitionEffect::Options::color field math::Color
+haylen::core::TransitionEffect::Options::color field math::Color default math :: Color :: black ( )
+haylen::core::TransitionEffect::Options::direction field scenes::Direction
+haylen::core::TransitionEffect::Options::direction field scenes::Direction default scenes :: Direction :: Left
+haylen::core::TransitionEffect::getDepthFormat() -> std::optional<gpu::Device::PixelFormat> const
+haylen::core::TransitionEffect::getExitProgress() -> float const
+haylen::core::TransitionEffect::getExitProgress() -> float const required
+haylen::core::TransitionEffect::getSwitchProgress() -> float const
+haylen::core::TransitionEffect::getSwitchProgress() -> float const required
+haylen::core::TransitionEffect::render(Engine &, const Frames &, float) -> void
+haylen::core::TransitionEffect::render(Engine &, const Frames &, float) -> void required
+haylen::core::Tween class
+haylen::core::Tween class extends Connection::Link
+haylen::core::Tween class extends std::enable_shared_from_this<Tween>
+haylen::core::Tween::Callbacks class
+haylen::core::Tween::Callbacks::cancel field std::function<void ()>
+haylen::core::Tween::Callbacks::cancel field std::function<void ()> default { }
+haylen::core::Tween::Callbacks::complete field std::function<void ()>
+haylen::core::Tween::Callbacks::loop field std::function<void (int)>
+haylen::core::Tween::Callbacks::loop field std::function<void (int)> default { }
+haylen::core::Tween::Callbacks::start field std::function<void ()>
+haylen::core::Tween::Callbacks::start field std::function<void ()> default { }
+haylen::core::Tween::Callbacks::step field std::function<void (int)>
+haylen::core::Tween::Callbacks::step field std::function<void (int)> default { }
+haylen::core::Tween::Callbacks::update field std::function<void (float)>
+haylen::core::Tween::Callbacks::update field std::function<void (float)> default { }
+haylen::core::Tween::Completion class
+haylen::core::Tween::Completion::callbacks field bool
+haylen::core::Tween::Completion::callbacks field bool default true
+haylen::core::Tween::TimeSource alias tweens::TweenClient::TimeSource
+haylen::core::Tween::Tween() -> void
+haylen::core::Tween::Tween(const Tween &) -> void
+haylen::core::Tween::cancel() -> void
+haylen::core::Tween::cancelTarget(const Lifetime &) -> bool
+haylen::core::Tween::complete() -> void
+haylen::core::Tween::complete(const Completion &) -> void
+haylen::core::Tween::discard() -> void
+haylen::core::Tween::disconnect() -> void
+haylen::core::Tween::endChildren(bool) -> void
+haylen::core::Tween::finished field Signal<bool>
+haylen::core::Tween::getCallbacks() -> Callbacks &
+haylen::core::Tween::getConnection() -> Connection
+haylen::core::Tween::getDelay() -> double const
+haylen::core::Tween::getDuration() -> float const
+haylen::core::Tween::getDuration() -> float const required
+haylen::core::Tween::getLoopMode() -> tweens::LoopMode const
+haylen::core::Tween::getMotionReduction() -> MotionReduction const
+haylen::core::Tween::getOwner() -> const Lifetime & const
+haylen::core::Tween::getProcessMode() -> ProcessMode const
+haylen::core::Tween::getProgress() -> float const
+haylen::core::Tween::getRenderedProgress() -> float const
+haylen::core::Tween::getRepeatCount() -> int const
+haylen::core::Tween::getRepeatDelay() -> float const
+haylen::core::Tween::getTag() -> const std::string & const
+haylen::core::Tween::getTime() -> double const
+haylen::core::Tween::getTimeScale() -> float const
+haylen::core::Tween::getTimeSource() -> TimeSource const
+haylen::core::Tween::getTotalDuration() -> double const
+haylen::core::Tween::hasRendered() -> bool const
+haylen::core::Tween::isActive() -> bool const
+haylen::core::Tween::isAutoRemove() -> bool const
+haylen::core::Tween::isBlocked() -> bool const
+haylen::core::Tween::isCompleted() -> bool const
+haylen::core::Tween::isConnected() -> bool const
+haylen::core::Tween::isInTimeline() -> bool const
+haylen::core::Tween::isPaused() -> bool const
+haylen::core::Tween::isPlaying() -> bool const
+haylen::core::Tween::isReversed() -> bool const
+haylen::core::Tween::operator=(const Tween &) -> Tween &
+haylen::core::Tween::pause() -> void
+haylen::core::Tween::play() -> void
+haylen::core::Tween::prepare() -> void
+haylen::core::Tween::releasePlayback() -> void
+haylen::core::Tween::renderLoop(float, float, int, bool) -> void
+haylen::core::Tween::renderLoop(float, float, int, bool) -> void required
+haylen::core::Tween::resolveProcessMode() -> ProcessMode const
+haylen::core::Tween::restart() -> void
+haylen::core::Tween::resume() -> void
+haylen::core::Tween::reverse() -> void
+haylen::core::Tween::seek(double) -> void
+haylen::core::Tween::setAutoRemove(bool) -> void
+haylen::core::Tween::setBlocked(bool) -> void
+haylen::core::Tween::setCallbacks(Callbacks) -> void
+haylen::core::Tween::setDelay(double) -> void
+haylen::core::Tween::setLoopMode(tweens::LoopMode) -> void
+haylen::core::Tween::setMotionReduction(MotionReduction) -> void
+haylen::core::Tween::setOwner(Lifetime) -> void
+haylen::core::Tween::setParentMode(std::function<ProcessMode ()>) -> void
+haylen::core::Tween::setProcessMode(ProcessMode) -> void
+haylen::core::Tween::setProgress(float) -> void
+haylen::core::Tween::setRepeatCount(int) -> void
+haylen::core::Tween::setRepeatDelay(float) -> void
+haylen::core::Tween::setTag(std::string) -> void
+haylen::core::Tween::setTimeScale(float) -> void
+haylen::core::Tween::setTimeSource(TimeSource) -> void
+haylen::core::Tween::yieldTo(const PropertyTween &) -> void
+haylen::core::TweenManager class
+haylen::core::TweenManager::TweenManager() -> void
+haylen::core::TweenManager::TweenManager(const TweenManager &) -> void
+haylen::core::TweenManager::add(std::shared_ptr<Tween>) -> void
+haylen::core::TweenManager::cancelAll() -> void
+haylen::core::TweenManager::cancelTag(std::string_view) -> void
+haylen::core::TweenManager::cancelTarget(const Lifetime &) -> void
+haylen::core::TweenManager::clear() -> void
+haylen::core::TweenManager::close() -> void
+haylen::core::TweenManager::completeTag(std::string_view, const Tween::Completion &) -> void
+haylen::core::TweenManager::completeTag(std::string_view, const Tween::Completion &) -> void default 2 { }
+haylen::core::TweenManager::fixedUpdate(const FrameClock &) -> void
+haylen::core::TweenManager::getTagTimeScale(std::string_view) -> float const
+haylen::core::TweenManager::holdNew() -> void
+haylen::core::TweenManager::isAnimating(const FrameClock &) -> bool const
+haylen::core::TweenManager::isReducedMotion() -> bool const
+haylen::core::TweenManager::kService field const std::string_view
+haylen::core::TweenManager::kService field const std::string_view default "haylen.core.TweenManager"
+haylen::core::TweenManager::operator=(const TweenManager &) -> TweenManager &
+haylen::core::TweenManager::overwrite(const PropertyTween &) -> void
+haylen::core::TweenManager::pauseTag(std::string_view, bool) -> void
+haylen::core::TweenManager::setReducedMotion(bool) -> void
+haylen::core::TweenManager::setTagTimeScale(std::string_view, float) -> void
+haylen::core::TweenManager::size() -> std::size_t const
+haylen::core::TweenManager::update(const FrameClock &) -> void
+haylen::core::TweenMotion class
+haylen::core::TweenMotion::Path class
+haylen::core::TweenMotion::Path::closed field bool
+haylen::core::TweenMotion::Path::closed field bool default false
+haylen::core::TweenMotion::Path::curved field bool
+haylen::core::TweenMotion::Path::curved field bool default true
+haylen::core::TweenMotion::Punch class
+haylen::core::TweenMotion::Punch::elasticity field float
+haylen::core::TweenMotion::Punch::elasticity field float default 1.0F
+haylen::core::TweenMotion::Punch::vibrato field int
+haylen::core::TweenMotion::Punch::vibrato field int default 10
+haylen::core::TweenMotion::Shake class
+haylen::core::TweenMotion::Shake::randomness field float
+haylen::core::TweenMotion::Shake::randomness field float default math :: Math :: kHalfPi
+haylen::core::TweenMotion::Shake::seed field std::uint32_t
+haylen::core::TweenMotion::Shake::seed field std::uint32_t default 1
+haylen::core::TweenMotion::Shake::vibrato field int
+haylen::core::TweenMotion::Shake::vibrato field int default 10
+haylen::core::TweenMotion::Shape class
+haylen::core::TweenMotion::Shape::evaluate(const Variant &, const Variant &, float) -> Variant const
+haylen::core::TweenMotion::Shape::evaluate(const Variant &, const Variant &, float) -> Variant const required
+haylen::core::TweenMotion::Shape::getDistance(const Variant &, const Variant &) -> float const
+haylen::core::TweenMotion::Shape::getDistance(const Variant &, const Variant &) -> float const required
+haylen::core::TweenMotion::bezier(std::vector<math::Vec3>) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::blink(int) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::custom(std::shared_ptr<Shape>) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::evaluate(const Variant &, const Variant &, float) -> Variant const
+haylen::core::TweenMotion::getDistance(const Variant &, const Variant &) -> float const
+haylen::core::TweenMotion::jump(float, int) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::orientation(std::shared_ptr<TweenMotion>) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::path(std::vector<math::Vec3>, const Path &) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::prepare(const Variant &, const Variant &) -> void
+haylen::core::TweenMotion::punch(const Punch &) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenMotion::shake(const Shake &) -> std::shared_ptr<TweenMotion> static
+haylen::core::TweenProperty class
+haylen::core::TweenProperty::Interpolator alias std::function<Variant (const Variant &, const Variant &, float)>
+haylen::core::TweenProperty::Mode enum
+haylen::core::TweenProperty::Mode::By value
+haylen::core::TweenProperty::Mode::From value
+haylen::core::TweenProperty::Mode::FromTo value
+haylen::core::TweenProperty::Mode::To value
+haylen::core::TweenProperty::begin(const Variant &) -> void
+haylen::core::TweenProperty::by(Variant) -> TweenProperty static
+haylen::core::TweenProperty::evaluate(float, int) -> Variant const
+haylen::core::TweenProperty::from(Variant) -> TweenProperty static
+haylen::core::TweenProperty::fromTo(Variant, Variant) -> TweenProperty static
+haylen::core::TweenProperty::getDistance() -> float const
+haylen::core::TweenProperty::getEnd() -> const Variant & const
+haylen::core::TweenProperty::getInterpolation() -> VariantMath::Interpolation const
+haylen::core::TweenProperty::getMode() -> Mode const
+haylen::core::TweenProperty::getStart() -> const Variant & const
+haylen::core::TweenProperty::isBegun() -> bool const
+haylen::core::TweenProperty::restore(const TweenProperty &) -> void
+haylen::core::TweenProperty::setInterpolation(VariantMath::Interpolation) -> void
+haylen::core::TweenProperty::setInterpolator(Interpolator) -> void
+haylen::core::TweenProperty::setMotion(std::shared_ptr<TweenMotion>) -> void
+haylen::core::TweenProperty::to(Variant) -> TweenProperty static
+haylen::core::TweenScheduler class
+haylen::core::TweenScheduler::Options class
+haylen::core::TweenScheduler::Options::complete field std::function<void ()>
+haylen::core::TweenScheduler::Options::complete field std::function<void ()> default { }
+haylen::core::TweenScheduler::Options::delay field float
+haylen::core::TweenScheduler::Options::delay field float default 0.0F
+haylen::core::TweenScheduler::Options::ease field math::EasingCurve
+haylen::core::TweenScheduler::Options::ease field math::EasingCurve default { }
+haylen::core::TweenScheduler::Options::loopMode field tweens::LoopMode
+haylen::core::TweenScheduler::Options::loopMode field tweens::LoopMode default tweens :: LoopMode :: Restart
+haylen::core::TweenScheduler::Options::owner field Lifetime
+haylen::core::TweenScheduler::Options::owner field Lifetime default { }
+haylen::core::TweenScheduler::Options::repeatCount field int
+haylen::core::TweenScheduler::Options::repeatCount field int default 0
+haylen::core::TweenScheduler::State class
+haylen::core::TweenScheduler::State::Entry class
+haylen::core::TweenScheduler::State::Entry::elapsed field double
+haylen::core::TweenScheduler::State::Entry::elapsed field double default 0.0
+haylen::core::TweenScheduler::State::Entry::paused field bool
+haylen::core::TweenScheduler::State::Entry::paused field bool default false
+haylen::core::TweenScheduler::State::Entry::properties field std::vector<TweenProperty>
+haylen::core::TweenScheduler::State::Entry::tween field std::shared_ptr<Tween>
+haylen::core::TweenScheduler::State::tweens field std::vector<Entry>
+haylen::core::TweenScheduler::Value class
+haylen::core::TweenScheduler::Value::access field PropertyTrack::Access
+haylen::core::TweenScheduler::Value::property field TweenProperty
+haylen::core::TweenScheduler::add(Lifetime, std::vector<Value>, float, Options) -> Connection
+haylen::core::TweenScheduler::advance(float) -> void
+haylen::core::TweenScheduler::clear() -> void
+haylen::core::TweenScheduler::computeStateHash() -> std::uint64_t const
+haylen::core::TweenScheduler::restore(const State &) -> void
+haylen::core::TweenScheduler::save(State &) -> void const
+haylen::core::TweenScheduler::size() -> std::size_t const
+haylen::core::TweenTrack class
+haylen::core::TweenTrack::begin() -> void
+haylen::core::TweenTrack::begin() -> void required
+haylen::core::TweenTrack::getDistance() -> float const
+haylen::core::TweenTrack::getDistance() -> float const required
+haylen::core::TweenTrack::getFields() -> std::vector<std::string> const
+haylen::core::TweenTrack::getFields() -> std::vector<std::string> const required
+haylen::core::TweenTrack::getTarget() -> const Lifetime & const
+haylen::core::TweenTrack::getTarget() -> const Lifetime & const required
+haylen::core::TweenTrack::isAlive() -> bool const
+haylen::core::TweenTrack::isAlive() -> bool const required
+haylen::core::TweenTrack::release(std::string_view) -> bool
+haylen::core::TweenTrack::release(std::string_view) -> bool required
+haylen::core::TweenTrack::render(float, int) -> void
+haylen::core::TweenTrack::render(float, int) -> void required
+haylen::core::TypeBuilder class template
+haylen::core::TypeBuilder::base() -> TypeBuilder<T> &
+haylen::core::TypeBuilder::category(TypeDescriptor::Category) -> TypeBuilder<T> &
+haylen::core::TypeBuilder::defaults() -> TypeBuilder<T> &
+haylen::core::TypeBuilder::field(std::string, TypeDescriptor::PropertyOptions) -> TypeBuilder<T> &
+haylen::core::TypeBuilder::field(std::string, TypeDescriptor::PropertyOptions) -> TypeBuilder<T> & default 2 { }
+haylen::core::TypeBuilder::method(std::string) -> TypeBuilder<T> &
+haylen::core::TypeBuilder::name(std::string) -> TypeBuilder<T> &
+haylen::core::TypeBuilder::nested(std::string, TypeDescriptor::PropertyOptions) -> TypeBuilder<T> &
+haylen::core::TypeBuilder::nested(std::string, TypeDescriptor::PropertyOptions) -> TypeBuilder<T> & default 2 { }
+haylen::core::TypeBuilder::property(std::string, TypeDescriptor::PropertyOptions) -> TypeBuilder<T> &
+haylen::core::TypeBuilder::property(std::string, TypeDescriptor::PropertyOptions) -> TypeBuilder<T> & default 2 { }
+haylen::core::TypeBuilder::take() -> TypeDescriptor::Definition
+haylen::core::TypeBuilder::validity() -> TypeBuilder<T> &
+haylen::core::TypeDescriptor class
+haylen::core::TypeDescriptor::Category enum
+haylen::core::TypeDescriptor::Category::Event value
+haylen::core::TypeDescriptor::Category::Object value
+haylen::core::TypeDescriptor::ConstUpcast alias const void *(*)(const void *)
+haylen::core::TypeDescriptor::Definition class
+haylen::core::TypeDescriptor::Definition::base field const std::type_info *
+haylen::core::TypeDescriptor::Definition::base field const std::type_info * default nullptr
+haylen::core::TypeDescriptor::Definition::category field Category
+haylen::core::TypeDescriptor::Definition::category field Category default Category :: Object
+haylen::core::TypeDescriptor::Definition::constUpcast field ConstUpcast
+haylen::core::TypeDescriptor::Definition::constUpcast field ConstUpcast default nullptr
+haylen::core::TypeDescriptor::Definition::context field const void *
+haylen::core::TypeDescriptor::Definition::context field const void * default nullptr
+haylen::core::TypeDescriptor::Definition::methods field std::vector<Method>
+haylen::core::TypeDescriptor::Definition::methods field std::vector<Method> default { }
+haylen::core::TypeDescriptor::Definition::name field std::string
+haylen::core::TypeDescriptor::Definition::name field std::string default { }
+haylen::core::TypeDescriptor::Definition::origin field Origin
+haylen::core::TypeDescriptor::Definition::origin field Origin default Origin :: Native
+haylen::core::TypeDescriptor::Definition::properties field std::vector<Property>
+haylen::core::TypeDescriptor::Definition::properties field std::vector<Property> default { }
+haylen::core::TypeDescriptor::Definition::type field const std::type_info *
+haylen::core::TypeDescriptor::Definition::type field const std::type_info * default nullptr
+haylen::core::TypeDescriptor::Definition::upcast field Upcast
+haylen::core::TypeDescriptor::Definition::upcast field Upcast default nullptr
+haylen::core::TypeDescriptor::Definition::validity field Validity
+haylen::core::TypeDescriptor::Definition::validity field Validity default nullptr
+haylen::core::TypeDescriptor::Flags class
+haylen::core::TypeDescriptor::Flags::animate field bool
+haylen::core::TypeDescriptor::Flags::animate field bool default false
+haylen::core::TypeDescriptor::Flags::asset field bool
+haylen::core::TypeDescriptor::Flags::asset field bool default false
+haylen::core::TypeDescriptor::Flags::inspect field bool
+haylen::core::TypeDescriptor::Flags::inspect field bool default false
+haylen::core::TypeDescriptor::Flags::operator==(const Flags &) -> bool const
+haylen::core::TypeDescriptor::Flags::serialize field bool
+haylen::core::TypeDescriptor::Flags::serialize field bool default false
+haylen::core::TypeDescriptor::Id alias std::uint32_t
+haylen::core::TypeDescriptor::Method class
+haylen::core::TypeDescriptor::Method::Invoker alias Variant (*)(const void *, void *, std::span<const Variant>)
+haylen::core::TypeDescriptor::Method::Method(std::string, std::size_t, Invoker, const void *) -> void
+haylen::core::TypeDescriptor::Method::getArity() -> std::size_t const
+haylen::core::TypeDescriptor::Method::getName() -> const std::string & const
+haylen::core::TypeDescriptor::Method::getOwner() -> const TypeDescriptor & const
+haylen::core::TypeDescriptor::Method::invoke(void *, std::span<const Variant>) -> Variant const
+haylen::core::TypeDescriptor::Origin enum
+haylen::core::TypeDescriptor::Origin::Native value
+haylen::core::TypeDescriptor::Origin::Script value
+haylen::core::TypeDescriptor::Property class
+haylen::core::TypeDescriptor::Property::Access class
+haylen::core::TypeDescriptor::Property::Access::context field const void *
+haylen::core::TypeDescriptor::Property::Access::context field const void * default nullptr
+haylen::core::TypeDescriptor::Property::Access::enumName field EnumName
+haylen::core::TypeDescriptor::Property::Access::enumName field EnumName default nullptr
+haylen::core::TypeDescriptor::Property::Access::enumNameAt field EnumNameAt
+haylen::core::TypeDescriptor::Property::Access::enumNameAt field EnumNameAt default nullptr
+haylen::core::TypeDescriptor::Property::Access::enumValue field EnumValue
+haylen::core::TypeDescriptor::Property::Access::enumValue field EnumValue default nullptr
+haylen::core::TypeDescriptor::Property::Access::itemKind field std::optional<Variant::Kind>
+haylen::core::TypeDescriptor::Property::Access::itemKind field std::optional<Variant::Kind> default { }
+haylen::core::TypeDescriptor::Property::Access::kind field Variant::Kind
+haylen::core::TypeDescriptor::Property::Access::kind field Variant::Kind default Variant :: Kind :: Null
+haylen::core::TypeDescriptor::Property::Access::nullable field bool
+haylen::core::TypeDescriptor::Property::Access::nullable field bool default false
+haylen::core::TypeDescriptor::Property::Access::objectType field const std::type_info *
+haylen::core::TypeDescriptor::Property::Access::objectType field const std::type_info * default nullptr
+haylen::core::TypeDescriptor::Property::Access::reader field Reader
+haylen::core::TypeDescriptor::Property::Access::reader field Reader default nullptr
+haylen::core::TypeDescriptor::Property::Access::writer field Writer
+haylen::core::TypeDescriptor::Property::Access::writer field Writer default nullptr
+haylen::core::TypeDescriptor::Property::EnumName alias std::string_view (*)(std::int64_t)
+haylen::core::TypeDescriptor::Property::EnumNameAt alias std::string_view (*)(std::size_t)
+haylen::core::TypeDescriptor::Property::EnumValue alias std::optional<std::int64_t> (*)(std::string_view)
+haylen::core::TypeDescriptor::Property::Property(std::string, Access, PropertyOptions) -> void
+haylen::core::TypeDescriptor::Property::Reader alias Variant (*)(const void *, const void *)
+haylen::core::TypeDescriptor::Property::Writer alias void (*)(const void *, void *, const Variant &)
+haylen::core::TypeDescriptor::Property::findEnumValue(std::string_view) -> std::optional<std::int64_t> const
+haylen::core::TypeDescriptor::Property::getChoices() -> const std::vector<std::string> & const
+haylen::core::TypeDescriptor::Property::getDefaultValue() -> const std::optional<Variant> & const
+haylen::core::TypeDescriptor::Property::getEnumName(std::int64_t) -> std::string_view const
+haylen::core::TypeDescriptor::Property::getEnumNameAt(std::size_t) -> std::string_view const
+haylen::core::TypeDescriptor::Property::getEnumNames() -> std::vector<std::string_view> const
+haylen::core::TypeDescriptor::Property::getFlags() -> const Flags & const
+haylen::core::TypeDescriptor::Property::getGroup() -> const std::string & const
+haylen::core::TypeDescriptor::Property::getHint() -> const std::string & const
+haylen::core::TypeDescriptor::Property::getItemKind() -> std::optional<Variant::Kind> const
+haylen::core::TypeDescriptor::Property::getKind() -> Variant::Kind const
+haylen::core::TypeDescriptor::Property::getName() -> const std::string & const
+haylen::core::TypeDescriptor::Property::getObjectType() -> const std::type_info * const
+haylen::core::TypeDescriptor::Property::getOwner() -> const TypeDescriptor & const
+haylen::core::TypeDescriptor::Property::getRange() -> const std::optional<Range> & const
+haylen::core::TypeDescriptor::Property::getUnit() -> const std::string & const
+haylen::core::TypeDescriptor::Property::isChoice(std::string_view) -> bool const
+haylen::core::TypeDescriptor::Property::isEnum() -> bool const
+haylen::core::TypeDescriptor::Property::isNullable() -> bool const
+haylen::core::TypeDescriptor::Property::isReadOnly() -> bool const
+haylen::core::TypeDescriptor::Property::read(const void *) -> Variant const
+haylen::core::TypeDescriptor::Property::setDefaultValue(const Variant &) -> void
+haylen::core::TypeDescriptor::Property::write(void *, const Variant &) -> void const
+haylen::core::TypeDescriptor::PropertyOptions class
+haylen::core::TypeDescriptor::PropertyOptions::choices field std::vector<std::string>
+haylen::core::TypeDescriptor::PropertyOptions::choices field std::vector<std::string> default { }
+haylen::core::TypeDescriptor::PropertyOptions::defaultValue field std::optional<Variant>
+haylen::core::TypeDescriptor::PropertyOptions::defaultValue field std::optional<Variant> default { }
+haylen::core::TypeDescriptor::PropertyOptions::flags field Flags
+haylen::core::TypeDescriptor::PropertyOptions::flags field Flags default { }
+haylen::core::TypeDescriptor::PropertyOptions::group field std::string
+haylen::core::TypeDescriptor::PropertyOptions::group field std::string default { }
+haylen::core::TypeDescriptor::PropertyOptions::hint field std::string
+haylen::core::TypeDescriptor::PropertyOptions::hint field std::string default { }
+haylen::core::TypeDescriptor::PropertyOptions::range field std::optional<Range>
+haylen::core::TypeDescriptor::PropertyOptions::range field std::optional<Range> default { }
+haylen::core::TypeDescriptor::PropertyOptions::unit field std::string
+haylen::core::TypeDescriptor::PropertyOptions::unit field std::string default { }
+haylen::core::TypeDescriptor::Range class
+haylen::core::TypeDescriptor::Range::max field double
+haylen::core::TypeDescriptor::Range::max field double default 0.0
+haylen::core::TypeDescriptor::Range::min field double
+haylen::core::TypeDescriptor::Range::min field double default 0.0
+haylen::core::TypeDescriptor::Range::operator==(const Range &) -> bool const
+haylen::core::TypeDescriptor::Range::step field double
+haylen::core::TypeDescriptor::Range::step field double default 0.0
+haylen::core::TypeDescriptor::TypeDescriptor(Id, Definition, const TypeDescriptor *) -> void
+haylen::core::TypeDescriptor::TypeDescriptor(const TypeDescriptor &) -> void
+haylen::core::TypeDescriptor::Upcast alias void *(*)(void *)
+haylen::core::TypeDescriptor::Validity alias bool (*)(const void *, const void *)
+haylen::core::TypeDescriptor::checksValidity() -> bool const
+haylen::core::TypeDescriptor::findMethod(std::string_view) -> const Method * const
+haylen::core::TypeDescriptor::findProperty(std::string_view) -> const Property * const
+haylen::core::TypeDescriptor::getBase() -> const TypeDescriptor * const
+haylen::core::TypeDescriptor::getCategory() -> Category const
+haylen::core::TypeDescriptor::getEventName() -> const std::string & const
+haylen::core::TypeDescriptor::getId() -> Id const
+haylen::core::TypeDescriptor::getMethods() -> std::span<const Method> const
+haylen::core::TypeDescriptor::getName() -> const std::string & const
+haylen::core::TypeDescriptor::getOrigin() -> Origin const
+haylen::core::TypeDescriptor::getProperties() -> std::span<const Property> const
+haylen::core::TypeDescriptor::getType() -> const std::type_info * const
+haylen::core::TypeDescriptor::invoke(void *, const Method &, std::span<const Variant>) -> Variant const
+haylen::core::TypeDescriptor::isA(const TypeDescriptor &) -> bool const
+haylen::core::TypeDescriptor::isValid(const void *) -> bool const
+haylen::core::TypeDescriptor::operator=(const TypeDescriptor &) -> TypeDescriptor &
+haylen::core::TypeDescriptor::read(const void *, const Property &) -> Variant const
+haylen::core::TypeDescriptor::write(void *, const Property &, const Variant &) -> void const
+haylen::core::TypeRegistry class
+haylen::core::TypeRegistry::TypeRegistry() -> void
+haylen::core::TypeRegistry::TypeRegistry(const TypeRegistry &) -> void
+haylen::core::TypeRegistry::add() -> const TypeDescriptor &
+haylen::core::TypeRegistry::add(TypeDescriptor::Definition) -> const TypeDescriptor &
+haylen::core::TypeRegistry::at(TypeDescriptor::Id) -> const TypeDescriptor & const
+haylen::core::TypeRegistry::find() -> const TypeDescriptor * const
+haylen::core::TypeRegistry::find(const std::type_info &) -> const TypeDescriptor * const
+haylen::core::TypeRegistry::find(std::string_view) -> const TypeDescriptor * const
+haylen::core::TypeRegistry::findEvent(std::string_view) -> const TypeDescriptor * const
+haylen::core::TypeRegistry::findScripted(std::string_view) -> const TypeDescriptor * const
+haylen::core::TypeRegistry::get() -> const TypeDescriptor & const
+haylen::core::TypeRegistry::get(const std::type_info &) -> const TypeDescriptor & const
+haylen::core::TypeRegistry::operator=(const TypeRegistry &) -> TypeRegistry &
+haylen::core::TypeRegistry::resolve(const Variant::Object &) -> Variant::Object const
+haylen::core::TypeRegistry::size() -> std::size_t const
+haylen::core::Utf8 class
+haylen::core::Utf8::append(std::string &, char32_t) -> void static
+haylen::core::Utf8::countCodePoints(std::string_view) -> std::size_t static
+haylen::core::Utf8::decode(std::string_view) -> std::u32string static
+haylen::core::Utf8::decode(std::string_view, std::size_t &) -> char32_t static
+haylen::core::Utf8::decode(std::string_view, std::u32string &) -> void static
+haylen::core::Utf8::getOffset(std::string_view, std::size_t) -> std::size_t static
+haylen::core::Utf8::isValid(std::string_view) -> bool static
+haylen::core::Utf8::kReplacementCharacter field const char32_t
+haylen::core::Utf8::kReplacementCharacter field const char32_t default U'\U0000FFFD'
+haylen::core::Utf8::toValid(std::string_view) -> std::string static
+haylen::core::Uuid class
+haylen::core::Uuid::makeV4() -> std::string static
+haylen::core::Uuid::makeV7() -> std::string static
+haylen::core::Variant class
+haylen::core::Variant::Kind enum
+haylen::core::Variant::Kind::Boolean value
+haylen::core::Variant::Kind::Color value
+haylen::core::Variant::Kind::Dvec3 value
+haylen::core::Variant::Kind::Integer value
+haylen::core::Variant::Kind::List value
+haylen::core::Variant::Kind::Map value
+haylen::core::Variant::Kind::Null value
+haylen::core::Variant::Kind::Number value
+haylen::core::Variant::Kind::Object value
+haylen::core::Variant::Kind::Quat value
+haylen::core::Variant::Kind::String value
+haylen::core::Variant::Kind::Vec2 value
+haylen::core::Variant::Kind::Vec3 value
+haylen::core::Variant::Kind::Vec4 value
+haylen::core::Variant::Object class
+haylen::core::Variant::Object::operator==(const Object &) -> bool const
+haylen::core::Variant::Object::pointer field const void *
+haylen::core::Variant::Object::pointer field const void * default nullptr
+haylen::core::Variant::Object::type field const std::type_info *
+haylen::core::Variant::Object::type field const std::type_info * default nullptr
+haylen::core::Variant::Object::typeId field std::optional<std::uint32_t>
+haylen::core::Variant::Object::typeId field std::optional<std::uint32_t> default { }
+haylen::core::Variant::Variant() -> void
+haylen::core::Variant::canCross() -> bool const
+haylen::core::Variant::find(std::string_view) -> const Variant * const
+haylen::core::Variant::fromBool(bool) -> Variant static
+haylen::core::Variant::fromColor(math::Color) -> Variant static
+haylen::core::Variant::fromDVec3(math::DVec3) -> Variant static
+haylen::core::Variant::fromInteger(std::int64_t) -> Variant static
+haylen::core::Variant::fromList(std::vector<Variant>) -> Variant static
+haylen::core::Variant::fromMap(std::vector<std::pair<std::string, Variant>>) -> Variant static
+haylen::core::Variant::fromNumber(double) -> Variant static
+haylen::core::Variant::fromObject(Object) -> Variant static
+haylen::core::Variant::fromQuat(math::Quat) -> Variant static
+haylen::core::Variant::fromString(std::string) -> Variant static
+haylen::core::Variant::fromVec2(math::Vec2) -> Variant static
+haylen::core::Variant::fromVec3(math::Vec3) -> Variant static
+haylen::core::Variant::fromVec4(math::Vec4) -> Variant static
+haylen::core::Variant::getBool() -> bool const
+haylen::core::Variant::getColor() -> math::Color const
+haylen::core::Variant::getContractValue() -> HaylenVariant const
+haylen::core::Variant::getDVec3() -> math::DVec3 const
+haylen::core::Variant::getInteger() -> std::int64_t const
+haylen::core::Variant::getKeys() -> std::span<const std::string> const
+haylen::core::Variant::getKind() -> Kind const
+haylen::core::Variant::getList() -> std::span<const Variant> const
+haylen::core::Variant::getNumber() -> double const
+haylen::core::Variant::getObject() -> Object const
+haylen::core::Variant::getQuat() -> math::Quat const
+haylen::core::Variant::getString() -> const std::string & const
+haylen::core::Variant::getValues() -> std::span<const Variant> const
+haylen::core::Variant::getVec2() -> math::Vec2 const
+haylen::core::Variant::getVec3() -> math::Vec3 const
+haylen::core::Variant::getVec4() -> math::Vec4 const
+haylen::core::Variant::isMap() -> bool static
+haylen::core::Variant::isNil() -> bool const
+haylen::core::Variant::isOptional() -> bool static
+haylen::core::Variant::isVector() -> bool static
+haylen::core::Variant::kindOf() -> std::optional<Kind> static
+haylen::core::Variant::of(const Value &) -> Variant static
+haylen::core::Variant::operator==(const Variant &) -> bool const
+haylen::core::Variant::to() -> Value const
+haylen::core::VariantHash class
+haylen::core::VariantHash::mix(Fnv1a<std::uint64_t> &, const Variant &) -> void static
+haylen::core::VariantMath class
+haylen::core::VariantMath::Interpolation enum
+haylen::core::VariantMath::Interpolation::Angle value
+haylen::core::VariantMath::Interpolation::Hsv value
+haylen::core::VariantMath::Interpolation::Integer value
+haylen::core::VariantMath::Interpolation::Linear value
+haylen::core::VariantMath::VariantMath() -> void
+haylen::core::VariantMath::add(const Variant &, const Variant &, float) -> Variant static
+haylen::core::VariantMath::add(const Variant &, const Variant &, float) -> Variant static default 3 1.0F
+haylen::core::VariantMath::difference(const Variant &, const Variant &) -> Variant static
+haylen::core::VariantMath::distance(const Variant &, const Variant &, Interpolation) -> float static
+haylen::core::VariantMath::isAnimatable(Variant::Kind) -> bool static
+haylen::core::VariantMath::mix(const Variant &, const Variant &, float, Interpolation) -> Variant static
+haylen::core::Xml class
+haylen::core::Xml::Attribute class
+haylen::core::Xml::Attribute::name field std::string
+haylen::core::Xml::Attribute::value field std::string
+haylen::core::Xml::Node class
+haylen::core::Xml::Node::attributes field std::vector<Attribute>
+haylen::core::Xml::Node::attributes field std::vector<Attribute> default { }
+haylen::core::Xml::Node::children field std::vector<Node>
+haylen::core::Xml::Node::children field std::vector<Node> default { }
+haylen::core::Xml::Node::findAttribute(std::string_view) -> const std::string * const
+haylen::core::Xml::Node::findChild(std::string_view) -> const Node * const
+haylen::core::Xml::Node::name field std::string
+haylen::core::Xml::Node::text field std::optional<std::string>
+haylen::core::Xml::Node::text field std::optional<std::string> default { }
+haylen::core::Xml::kMaxDepth field const int
+haylen::core::Xml::kMaxDepth field const int default 256
+haylen::core::Xml::parse(std::string_view) -> Node static
+haylen::core::Xml::write(const Node &, int) -> std::string static
+haylen::core::Xml::write(const Node &, int) -> std::string static default 2 0

@@ -1,0 +1,47 @@
+haylen.signal Signal
+haylen.signal Signal property blocked
+haylen.signal Signal property blocked access read and write
+haylen.signal Signal property blocked type boolean
+haylen.signal Signal property emissionCount
+haylen.signal Signal property emissionCount access read
+haylen.signal Signal property emissionCount type integer
+haylen.signal Signal property name
+haylen.signal Signal property name access read
+haylen.signal Signal property name type string
+haylen.signal Signal property size
+haylen.signal Signal property size access read
+haylen.signal Signal property size type integer
+haylen.signal function connection:disconnect
+haylen.signal function sig:clear
+haylen.signal function sig:connect
+haylen.signal function sig:connect argument 1 fn
+haylen.signal function sig:connect argument 1 fn required
+haylen.signal function sig:connect argument 2 options
+haylen.signal function sig:connect option deferred
+haylen.signal function sig:connect option deferred default false
+haylen.signal function sig:connect option deferred type boolean
+haylen.signal function sig:connect option once
+haylen.signal function sig:connect option once default false
+haylen.signal function sig:connect option once type boolean
+haylen.signal function sig:connect option owner
+haylen.signal function sig:connect option owner type table
+haylen.signal function sig:connect option owner type userdata
+haylen.signal function sig:connect option priority
+haylen.signal function sig:connect option priority default 0
+haylen.signal function sig:connect option priority type integer
+haylen.signal function sig:emit
+haylen.signal function sig:emit argument 1 ...
+haylen.signal function sig:emit argument 1 ... required
+haylen.signal function signal.list
+haylen.signal function signal.list field emissions
+haylen.signal function signal.list field emissions type integer
+haylen.signal function signal.list field listeners
+haylen.signal function signal.list field listeners type integer
+haylen.signal function signal.list field name
+haylen.signal function signal.list field name type string
+haylen.signal function signal.list field stale
+haylen.signal function signal.list field stale type integer
+haylen.signal function signal.newSignal
+haylen.signal function signal.newSignal argument 1 name
+haylen.signal function signal.newSignal argument 1 name required
+haylen.signal module

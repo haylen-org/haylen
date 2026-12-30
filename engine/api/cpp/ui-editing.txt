@@ -1,0 +1,15 @@
+haylen::ui::TextValue class
+haylen::ui::TextValue::Translation class
+haylen::ui::TextValue::Translation::revision field std::uint64_t
+haylen::ui::TextValue::Translation::revision field std::uint64_t default 0
+haylen::ui::TextValue::Translation::text field std::string
+haylen::ui::TextValue::arguments field core::Variant
+haylen::ui::TextValue::arguments field core::Variant default { }
+haylen::ui::TextValue::fromJson(const core::Json &, std::string_view) -> TextValue static
+haylen::ui::TextValue::isEmpty() -> bool const
+haylen::ui::TextValue::key field std::string
+haylen::ui::TextValue::key field std::string default { }
+haylen::ui::TextValue::literal field std::string
+haylen::ui::TextValue::read(const core::Json &, std::string_view, TextValue &) -> void static
+haylen::ui::TextValue::translation field Translation
+haylen::ui::TextValue::translation field Translation default { }

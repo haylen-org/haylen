@@ -1,0 +1,20 @@
+haylen::tweens::TweenObject class
+haylen::tweens::TweenObject class extends TweenProvider
+haylen::tweens::TweenObject::advance(float) -> void
+haylen::tweens::TweenObject::cancel() -> void
+haylen::tweens::TweenObject::complete(bool) -> void
+haylen::tweens::TweenObject::find(const TweenClient &) -> TweenObject * static
+haylen::tweens::TweenObject::getMotionReduction() -> core::MotionReduction
+haylen::tweens::TweenObject::getProcessMode() -> core::ProcessMode
+haylen::tweens::TweenObject::getPropertyTween() -> const std::shared_ptr<core::PropertyTween> & const
+haylen::tweens::TweenObject::getTag() -> std::string_view
+haylen::tweens::TweenObject::getTimeSource() -> TweenClient::TimeSource
+haylen::tweens::TweenObject::getTween() -> const std::shared_ptr<core::Tween> & const
+haylen::tweens::TweenObject::isActive() -> bool
+haylen::tweens::TweenObject::isOwnerEnded() -> bool
+haylen::tweens::TweenObject::isPlaying() -> bool
+haylen::tweens::TweenObject::lend(std::shared_ptr<core::PropertyTween>) -> TweenClient static
+haylen::tweens::TweenObject::lend(std::shared_ptr<core::Tween>) -> TweenClient static
+haylen::tweens::TweenObject::pause() -> void
+haylen::tweens::TweenObject::release() -> void
+haylen::tweens::TweenObject::resume() -> void

@@ -1,0 +1,1524 @@
+haylen::math::AngleLimit class
+haylen::math::AngleLimit::fullTurn() -> AngleLimit static
+haylen::math::AngleLimit::getWritten() -> float const
+haylen::math::AngleLimit::halfTurn() -> AngleLimit static
+haylen::math::AngleLimit::holds(float, float) -> bool const
+haylen::math::AngleLimit::holds(float, float) -> bool const default 2 0.0F
+haylen::math::AngleLimit::holdsEitherWay(float) -> bool const
+haylen::math::AngleLimit::quarterTurn() -> AngleLimit static
+haylen::math::AngleLimit::toExact(float) -> float const
+haylen::math::Box3D class
+haylen::math::Box3D::bounds(std::span<const Vec3>) -> Box3D static
+haylen::math::Box3D::clamp(Vec3) -> Vec3 const
+haylen::math::Box3D::contains(Vec3) -> bool const
+haylen::math::Box3D::contains(const Box3D &) -> bool const
+haylen::math::Box3D::expanded(float) -> Box3D const
+haylen::math::Box3D::fromCenter(Vec3, Vec3) -> Box3D static
+haylen::math::Box3D::getCenter() -> Vec3 const
+haylen::math::Box3D::getHalfExtents() -> Vec3 const
+haylen::math::Box3D::getSize() -> Vec3 const
+haylen::math::Box3D::intersects(const Box3D &) -> bool const
+haylen::math::Box3D::isEmpty() -> bool const
+haylen::math::Box3D::max field Vec3
+haylen::math::Box3D::merged(Vec3) -> Box3D const
+haylen::math::Box3D::merged(const Box3D &) -> Box3D const
+haylen::math::Box3D::min field Vec3
+haylen::math::Box3D::operator==(const Box3D &) -> bool const
+haylen::math::Box3D::transformed(const Mat4 &) -> Box3D const
+haylen::math::Capsule3D class
+haylen::math::Capsule3D::contains(Vec3) -> bool const
+haylen::math::Capsule3D::end field Vec3
+haylen::math::Capsule3D::getAxis() -> Segment3D const
+haylen::math::Capsule3D::getBounds() -> Box3D const
+haylen::math::Capsule3D::operator==(const Capsule3D &) -> bool const
+haylen::math::Capsule3D::radius field float
+haylen::math::Capsule3D::radius field float default 0.0F
+haylen::math::Capsule3D::start field Vec3
+haylen::math::Circle2D class
+haylen::math::Circle2D::center field Vec2
+haylen::math::Circle2D::center field Vec2 default { }
+haylen::math::Circle2D::contains(Vec2) -> bool const
+haylen::math::Circle2D::getBounds() -> Rect2D const
+haylen::math::Circle2D::radius field float
+haylen::math::Circle2D::radius field float default 0.0F
+haylen::math::Color class
+haylen::math::Color::Hsv class
+haylen::math::Color::Hsv::alpha field float
+haylen::math::Color::Hsv::alpha field float default 1.0F
+haylen::math::Color::Hsv::hue field float
+haylen::math::Color::Hsv::hue field float default 0.0F
+haylen::math::Color::Hsv::saturation field float
+haylen::math::Color::Hsv::saturation field float default 0.0F
+haylen::math::Color::Hsv::value field float
+haylen::math::Color::Hsv::value field float default 0.0F
+haylen::math::Color::a field float
+haylen::math::Color::a field float default 1.0F
+haylen::math::Color::b field float
+haylen::math::Color::b field float default 1.0F
+haylen::math::Color::black() -> Color static
+haylen::math::Color::contrast(const Color &, const Color &) -> float static
+haylen::math::Color::fromHex(std::uint32_t) -> Color static
+haylen::math::Color::fromHsv(float, float, float, float) -> Color static
+haylen::math::Color::fromHsv(float, float, float, float) -> Color static default 4 1.0F
+haylen::math::Color::fromLinear(const Color &) -> Color static
+haylen::math::Color::fromRgba8(std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t) -> Color static
+haylen::math::Color::fromRgba8(std::uint8_t, std::uint8_t, std::uint8_t, std::uint8_t) -> Color static default 4 255
+haylen::math::Color::fromTemperature(float) -> Color static
+haylen::math::Color::g field float
+haylen::math::Color::g field float default 1.0F
+haylen::math::Color::getContrastingColor() -> Color const
+haylen::math::Color::getLinear() -> Color const
+haylen::math::Color::getLuminance() -> float const
+haylen::math::Color::getPremultiplied() -> Color const
+haylen::math::Color::isDark() -> bool const
+haylen::math::Color::isFinite() -> bool const
+haylen::math::Color::lerp(const Color &, const Color &, float) -> Color static
+haylen::math::Color::lerpHsv(const Color &, const Color &, float) -> Color static
+haylen::math::Color::operator*(const Color &) -> Color const
+haylen::math::Color::operator*(float) -> Color const
+haylen::math::Color::operator==(const Color &) -> bool const
+haylen::math::Color::parse(std::string_view) -> std::optional<Color> static
+haylen::math::Color::r field float
+haylen::math::Color::r field float default 1.0F
+haylen::math::Color::toHex() -> std::string const
+haylen::math::Color::toHsv() -> Hsv const
+haylen::math::Color::toRgba8() -> std::uint32_t const
+haylen::math::Color::transparent() -> Color static
+haylen::math::Color::white() -> Color static
+haylen::math::Color::withAlpha(float) -> Color const
+haylen::math::ColorSpace class
+haylen::math::ColorSpace::Kind enum
+haylen::math::ColorSpace::Kind::DisplayP3 value
+haylen::math::ColorSpace::Kind::Hdr10 value
+haylen::math::ColorSpace::Kind::Srgb value
+haylen::math::ColorSpace::convert(const Color &, Kind, Kind) -> Color static
+haylen::math::ColorSpace::decode(const Color &, Kind, float) -> Color static
+haylen::math::ColorSpace::decode(const Color &, Kind, float) -> Color static default 3 kReferenceWhite
+haylen::math::ColorSpace::decodePq(float) -> float static
+haylen::math::ColorSpace::decodeSrgb(float) -> float static
+haylen::math::ColorSpace::encode(const Color &, Kind, float) -> Color static
+haylen::math::ColorSpace::encode(const Color &, Kind, float) -> Color static default 3 kReferenceWhite
+haylen::math::ColorSpace::encodePq(float) -> float static
+haylen::math::ColorSpace::encodeSrgb(float) -> float static
+haylen::math::ColorSpace::fromXyz(Vec3, Kind) -> Color static
+haylen::math::ColorSpace::kPeakNits field const float
+haylen::math::ColorSpace::kPeakNits field const float default 10000.0F
+haylen::math::ColorSpace::kReferenceWhite field const float
+haylen::math::ColorSpace::kReferenceWhite field const float default 203.0F
+haylen::math::ColorSpace::luminance(const Color &, Kind) -> float static
+haylen::math::ColorSpace::toXyz(const Color &, Kind) -> Vec3 static
+haylen::math::CurveFrame3D class
+haylen::math::CurveFrame3D::binormal field Vec3
+haylen::math::CurveFrame3D::normal field Vec3
+haylen::math::CurveFrame3D::position field Vec3
+haylen::math::CurveFrame3D::tangent field Vec3
+haylen::math::CurvePath3D class
+haylen::math::CurvePath3D::ClosestPoint alias Spline3D::ClosestPoint
+haylen::math::CurvePath3D::Continuity enum
+haylen::math::CurvePath3D::Continuity::Position value
+haylen::math::CurvePath3D::Continuity::Tangent value
+haylen::math::CurvePath3D::Continuity::Velocity value
+haylen::math::CurvePath3D::CurvePath3D(std::vector<Spline3D>, bool) -> void
+haylen::math::CurvePath3D::CurvePath3D(std::vector<Spline3D>, bool) -> void default 2 false
+haylen::math::CurvePath3D::getClosestPoint(Vec3) -> ClosestPoint const
+haylen::math::CurvePath3D::getCurves() -> const std::vector<Spline3D> & const
+haylen::math::CurvePath3D::getFrames(std::size_t, Vec3) -> std::vector<CurveFrame3D> const
+haylen::math::CurvePath3D::getFrames(std::size_t, Vec3) -> std::vector<CurveFrame3D> const default 2 Vec3 :: up ( )
+haylen::math::CurvePath3D::getJoins() -> const std::vector<Continuity> & const
+haylen::math::CurvePath3D::getLength() -> float const
+haylen::math::CurvePath3D::getPoint(float) -> Vec3 const
+haylen::math::CurvePath3D::getPointAtDistance(float) -> Vec3 const
+haylen::math::CurvePath3D::getTangent(float) -> Vec3 const
+haylen::math::CurvePath3D::getTangentAtDistance(float) -> Vec3 const
+haylen::math::CurvePath3D::isClosed() -> bool const
+haylen::math::CurvePath3D::kJoinTolerance field const float
+haylen::math::CurvePath3D::kJoinTolerance field const float default 1e-4F
+haylen::math::CurvePath3D::sampleByDistance(float) -> std::vector<Vec3> const
+haylen::math::CurvePath3D::sampleEvenly(std::size_t) -> std::vector<Vec3> const
+haylen::math::Cylindrical class
+haylen::math::Cylindrical::azimuth field float
+haylen::math::Cylindrical::azimuth field float default 0.0F
+haylen::math::Cylindrical::fromVector(Vec3) -> Cylindrical static
+haylen::math::Cylindrical::height field float
+haylen::math::Cylindrical::height field float default 0.0F
+haylen::math::Cylindrical::radius field float
+haylen::math::Cylindrical::radius field float default 0.0F
+haylen::math::Cylindrical::toVector() -> Vec3 const
+haylen::math::DVec3 class
+haylen::math::DVec3::cross(DVec3, DVec3) -> DVec3 static
+haylen::math::DVec3::distance(DVec3, DVec3) -> double static
+haylen::math::DVec3::dot(DVec3, DVec3) -> double static
+haylen::math::DVec3::fromVec3(Vec3) -> DVec3 static
+haylen::math::DVec3::getLength() -> double const
+haylen::math::DVec3::isFinite() -> bool const
+haylen::math::DVec3::isZero() -> bool const
+haylen::math::DVec3::lerp(DVec3, DVec3, double) -> DVec3 static
+haylen::math::DVec3::operator*(double) -> DVec3 const
+haylen::math::DVec3::operator+(DVec3) -> DVec3 const
+haylen::math::DVec3::operator+=(DVec3) -> DVec3 &
+haylen::math::DVec3::operator-() -> DVec3 const
+haylen::math::DVec3::operator-(DVec3) -> DVec3 const
+haylen::math::DVec3::operator-=(DVec3) -> DVec3 &
+haylen::math::DVec3::operator==(const DVec3 &) -> bool const
+haylen::math::DVec3::rebase(Vec3) -> Vec3 const
+haylen::math::DVec3::rebase(const Mat4 &) -> Mat4 const
+haylen::math::DVec3::rebase(const Plane3D &) -> Plane3D const
+haylen::math::DVec3::toVec3() -> Vec3 const
+haylen::math::DVec3::x field double
+haylen::math::DVec3::x field double default 0.0
+haylen::math::DVec3::y field double
+haylen::math::DVec3::y field double default 0.0
+haylen::math::DVec3::z field double
+haylen::math::DVec3::z field double default 0.0
+haylen::math::Delaunay2D class
+haylen::math::Delaunay2D::Delaunay2D(std::vector<Vec2>) -> void
+haylen::math::Delaunay2D::findNearest(Vec2) -> std::uint32_t const
+haylen::math::Delaunay2D::findNearest(Vec2, std::uint32_t) -> std::uint32_t const
+haylen::math::Delaunay2D::getCircumcenter(std::size_t) -> Vec2 const
+haylen::math::Delaunay2D::getHalfedges() -> const std::vector<std::int32_t> & const
+haylen::math::Delaunay2D::getHull() -> const std::vector<std::uint32_t> & const
+haylen::math::Delaunay2D::getNeighbors() -> const std::vector<std::vector<std::uint32_t>> & const
+haylen::math::Delaunay2D::getPoints() -> const std::vector<Vec2> & const
+haylen::math::Delaunay2D::getTriangleCount() -> std::size_t const
+haylen::math::Delaunay2D::getTriangles() -> const std::vector<std::uint32_t> & const
+haylen::math::DualQuat class
+haylen::math::DualQuat::apply(Vec3) -> Vec3 const
+haylen::math::DualQuat::approximately(const DualQuat &, const DualQuat &, float) -> bool static
+haylen::math::DualQuat::approximately(const DualQuat &, const DualQuat &, float) -> bool static default 3 1e-5F
+haylen::math::DualQuat::blend(std::span<const DualQuat>, std::span<const float>) -> DualQuat static
+haylen::math::DualQuat::dual field Quat
+haylen::math::DualQuat::dual field Quat default { 0.0F , 0.0F , 0.0F , 0.0F }
+haylen::math::DualQuat::fromRotationTranslation(const Quat &, Vec3) -> DualQuat static
+haylen::math::DualQuat::getNormalized() -> DualQuat const
+haylen::math::DualQuat::getRotation() -> Quat const
+haylen::math::DualQuat::getTranslation() -> Vec3 const
+haylen::math::DualQuat::identity() -> DualQuat static
+haylen::math::DualQuat::operator*(const DualQuat &) -> DualQuat const
+haylen::math::DualQuat::operator==(const DualQuat &) -> bool const
+haylen::math::DualQuat::real field Quat
+haylen::math::DualQuat::toMatrix() -> Mat4 const
+haylen::math::Easing class
+haylen::math::Easing::StepPosition enum
+haylen::math::Easing::StepPosition::Both value
+haylen::math::Easing::StepPosition::End value
+haylen::math::Easing::StepPosition::None value
+haylen::math::Easing::StepPosition::Start value
+haylen::math::Easing::Type enum
+haylen::math::Easing::Type::BackIn value
+haylen::math::Easing::Type::BackInOut value
+haylen::math::Easing::Type::BackOut value
+haylen::math::Easing::Type::BounceIn value
+haylen::math::Easing::Type::BounceInOut value
+haylen::math::Easing::Type::BounceOut value
+haylen::math::Easing::Type::CircIn value
+haylen::math::Easing::Type::CircInOut value
+haylen::math::Easing::Type::CircOut value
+haylen::math::Easing::Type::CubicIn value
+haylen::math::Easing::Type::CubicInOut value
+haylen::math::Easing::Type::CubicOut value
+haylen::math::Easing::Type::ElasticIn value
+haylen::math::Easing::Type::ElasticInOut value
+haylen::math::Easing::Type::ElasticOut value
+haylen::math::Easing::Type::ExpoIn value
+haylen::math::Easing::Type::ExpoInOut value
+haylen::math::Easing::Type::ExpoOut value
+haylen::math::Easing::Type::Linear value
+haylen::math::Easing::Type::QuadIn value
+haylen::math::Easing::Type::QuadInOut value
+haylen::math::Easing::Type::QuadOut value
+haylen::math::Easing::Type::QuartIn value
+haylen::math::Easing::Type::QuartInOut value
+haylen::math::Easing::Type::QuartOut value
+haylen::math::Easing::Type::QuintIn value
+haylen::math::Easing::Type::QuintInOut value
+haylen::math::Easing::Type::QuintOut value
+haylen::math::Easing::Type::SineIn value
+haylen::math::Easing::Type::SineInOut value
+haylen::math::Easing::Type::SineOut value
+haylen::math::Easing::apply(Type, float) -> float static
+haylen::math::Easing::apply(Type, float, float, float) -> float static
+haylen::math::Easing::cubicBezier(float, float, float, float, float) -> float static
+haylen::math::Easing::kBackOvershoot field const float
+haylen::math::Easing::kBackOvershoot field const float default 1.70158F
+haylen::math::Easing::kElasticAmplitude field const float
+haylen::math::Easing::kElasticAmplitude field const float default 1.0F
+haylen::math::Easing::kElasticPeriod field const float
+haylen::math::Easing::kElasticPeriod field const float default 0.3F
+haylen::math::Easing::name(Type) -> std::string_view static
+haylen::math::Easing::parse(std::string_view) -> std::optional<Type> static
+haylen::math::Easing::parseStepPosition(std::string_view) -> std::optional<StepPosition> static
+haylen::math::Easing::solveCubicBezierTime(float, float, float) -> float static
+haylen::math::Easing::stepPositionName(StepPosition) -> std::string_view static
+haylen::math::Easing::steps(float, int, StepPosition) -> float static
+haylen::math::EasingCurve class
+haylen::math::EasingCurve::EasingCurve() -> void
+haylen::math::EasingCurve::EasingCurve(Easing::Type) -> void
+haylen::math::EasingCurve::Kind enum
+haylen::math::EasingCurve::Kind::CubicBezier value
+haylen::math::EasingCurve::Kind::Custom value
+haylen::math::EasingCurve::Kind::Parametric value
+haylen::math::EasingCurve::Kind::Points value
+haylen::math::EasingCurve::Kind::Preset value
+haylen::math::EasingCurve::Kind::Steps value
+haylen::math::EasingCurve::apply(float) -> float const
+haylen::math::EasingCurve::back(Easing::Type, float) -> EasingCurve static
+haylen::math::EasingCurve::cubicBezier(float, float, float, float) -> EasingCurve static
+haylen::math::EasingCurve::custom(std::function<float (float)>) -> EasingCurve static
+haylen::math::EasingCurve::elastic(Easing::Type, float, float) -> EasingCurve static
+haylen::math::EasingCurve::getKind() -> Kind const
+haylen::math::EasingCurve::getParameters() -> const std::array<float, 4> & const
+haylen::math::EasingCurve::getPoints() -> std::span<const Vec2> const
+haylen::math::EasingCurve::getStepPosition() -> Easing::StepPosition const
+haylen::math::EasingCurve::getType() -> Easing::Type const
+haylen::math::EasingCurve::isLinear() -> bool const
+haylen::math::EasingCurve::points(std::vector<Vec2>) -> EasingCurve static
+haylen::math::EasingCurve::steps(int, Easing::StepPosition) -> EasingCurve static
+haylen::math::EasingCurve::steps(int, Easing::StepPosition) -> EasingCurve static default 2 Easing :: StepPosition :: End
+haylen::math::FloatRange class
+haylen::math::FloatRange::max field float
+haylen::math::FloatRange::max field float default 0.0F
+haylen::math::FloatRange::min field float
+haylen::math::FloatRange::min field float default 0.0F
+haylen::math::Frustum3D class
+haylen::math::Frustum3D::Containment enum
+haylen::math::Frustum3D::Containment::Inside value
+haylen::math::Frustum3D::Containment::Intersecting value
+haylen::math::Frustum3D::Containment::Outside value
+haylen::math::Frustum3D::classify(const Box3D &, float) -> Containment const
+haylen::math::Frustum3D::classify(const Box3D &, float) -> Containment const default 2 kTolerance
+haylen::math::Frustum3D::classify(const Sphere3D &, float) -> Containment const
+haylen::math::Frustum3D::classify(const Sphere3D &, float) -> Containment const default 2 kTolerance
+haylen::math::Frustum3D::contains(Vec3, float) -> bool const
+haylen::math::Frustum3D::contains(Vec3, float) -> bool const default 2 kTolerance
+haylen::math::Frustum3D::cull(std::span<const Box3D>, std::span<std::uint32_t>, float) -> std::size_t const
+haylen::math::Frustum3D::cull(std::span<const Box3D>, std::span<std::uint32_t>, float) -> std::size_t const default 3 kTolerance
+haylen::math::Frustum3D::fromMatrix(const Mat4 &, Mat4::DepthRange) -> Frustum3D static
+haylen::math::Frustum3D::getPlanes() -> std::span<const Plane3D> const
+haylen::math::Frustum3D::kTolerance field const float
+haylen::math::Frustum3D::kTolerance field const float default 1e-4F
+haylen::math::Geometry2D class
+haylen::math::Geometry2D::bounds(std::span<const Vec2>) -> Rect2D static
+haylen::math::Geometry2D::centroid(std::span<const Vec2>) -> Vec2 static
+haylen::math::Geometry2D::closestPoint(const Segment2D &, Vec2) -> Vec2 static
+haylen::math::Geometry2D::contains(std::span<const Vec2>, Vec2) -> bool static
+haylen::math::Geometry2D::convexHull(std::span<const Vec2>) -> std::vector<Vec2> static
+haylen::math::Geometry2D::distanceToSegment(const Segment2D &, Vec2) -> float static
+haylen::math::Geometry2D::intersection(const Segment2D &, const Segment2D &) -> std::optional<Vec2> static
+haylen::math::Geometry2D::intersects(const Circle2D &, const Circle2D &) -> bool static
+haylen::math::Geometry2D::intersects(const Circle2D &, const Rect2D &) -> bool static
+haylen::math::Geometry2D::isConvex(std::span<const Vec2>) -> bool static
+haylen::math::Geometry2D::signedArea(std::span<const Vec2>) -> float static
+haylen::math::Geometry2D::triangulate(std::span<const Vec2>) -> std::vector<std::uint32_t> static
+haylen::math::Geometry2D::triangulate(std::span<const std::vector<Vec2>>) -> std::vector<std::uint32_t> static
+haylen::math::Geometry3D class
+haylen::math::Geometry3D::closestPoints(const Segment3D &, const Segment3D &) -> std::pair<Vec3, Vec3> static
+haylen::math::Geometry3D::intersects(const Obb3D &, const Obb3D &) -> bool static
+haylen::math::Geometry3D::intersects(const Triangle3D &, const Box3D &) -> bool static
+haylen::math::Geometry3D::raycast(const Ray3D &, const Box3D &) -> std::optional<RayHit3D> static
+haylen::math::Geometry3D::raycast(const Ray3D &, const Capsule3D &) -> std::optional<RayHit3D> static
+haylen::math::Geometry3D::raycast(const Ray3D &, const Obb3D &) -> std::optional<RayHit3D> static
+haylen::math::Geometry3D::raycast(const Ray3D &, const Plane3D &) -> std::optional<RayHit3D> static
+haylen::math::Geometry3D::raycast(const Ray3D &, const Sphere3D &) -> std::optional<RayHit3D> static
+haylen::math::Geometry3D::raycast(const Ray3D &, const Triangle3D &) -> std::optional<RayHit3D> static
+haylen::math::GerstnerWaves3D class
+haylen::math::GerstnerWaves3D::GerstnerWaves3D() -> void
+haylen::math::GerstnerWaves3D::GerstnerWaves3D(std::vector<Wave>) -> void
+haylen::math::GerstnerWaves3D::Grid class
+haylen::math::GerstnerWaves3D::Grid::columns field std::size_t
+haylen::math::GerstnerWaves3D::Grid::columns field std::size_t default 2
+haylen::math::GerstnerWaves3D::Grid::origin field Vec2
+haylen::math::GerstnerWaves3D::Grid::origin field Vec2 default { }
+haylen::math::GerstnerWaves3D::Grid::rows field std::size_t
+haylen::math::GerstnerWaves3D::Grid::rows field std::size_t default 2
+haylen::math::GerstnerWaves3D::Grid::step field Vec2
+haylen::math::GerstnerWaves3D::Grid::step field Vec2 default { 1.0F , 1.0F }
+haylen::math::GerstnerWaves3D::Sample class
+haylen::math::GerstnerWaves3D::Sample::height field float
+haylen::math::GerstnerWaves3D::Sample::height field float default 0.0F
+haylen::math::GerstnerWaves3D::Sample::normal field Vec3
+haylen::math::GerstnerWaves3D::Sample::normal field Vec3 default { 0.0F , 1.0F , 0.0F }
+haylen::math::GerstnerWaves3D::Sample::velocity field Vec3
+haylen::math::GerstnerWaves3D::Sample::velocity field Vec3 default { }
+haylen::math::GerstnerWaves3D::Wave class
+haylen::math::GerstnerWaves3D::Wave::amplitude field float
+haylen::math::GerstnerWaves3D::Wave::amplitude field float default 0.25F
+haylen::math::GerstnerWaves3D::Wave::direction field Vec2
+haylen::math::GerstnerWaves3D::Wave::direction field Vec2 default { 1.0F , 0.0F }
+haylen::math::GerstnerWaves3D::Wave::phase field float
+haylen::math::GerstnerWaves3D::Wave::phase field float default 0.0F
+haylen::math::GerstnerWaves3D::Wave::steepness field float
+haylen::math::GerstnerWaves3D::Wave::steepness field float default 0.5F
+haylen::math::GerstnerWaves3D::Wave::wavelength field float
+haylen::math::GerstnerWaves3D::Wave::wavelength field float default 10.0F
+haylen::math::GerstnerWaves3D::getDisplacement(Vec2, double) -> Vec3 const
+haylen::math::GerstnerWaves3D::getMaxHeight() -> float const
+haylen::math::GerstnerWaves3D::getWaves() -> std::span<const Wave> const
+haylen::math::GerstnerWaves3D::isEmpty() -> bool const
+haylen::math::GerstnerWaves3D::kMaxWaves field const std::size_t
+haylen::math::GerstnerWaves3D::kMaxWaves field const std::size_t default 64
+haylen::math::GerstnerWaves3D::sample(Vec2, double) -> Sample const
+haylen::math::GerstnerWaves3D::sampleGrid(const Grid &, double, std::span<float>, std::span<float>) -> void const
+haylen::math::HampelFilter class
+haylen::math::HampelFilter::HampelFilter(int, float, int) -> void
+haylen::math::HampelFilter::getDimensions() -> int const
+haylen::math::HampelFilter::getThreshold() -> float const
+haylen::math::HampelFilter::getWindow() -> int const
+haylen::math::HampelFilter::isOutlier() -> bool const
+haylen::math::HampelFilter::kMaxWindow field const int
+haylen::math::HampelFilter::kMaxWindow field const int default 255
+haylen::math::HampelFilter::reset() -> void
+haylen::math::HampelFilter::update(float) -> float
+haylen::math::HampelFilter::update(std::span<float>) -> void
+haylen::math::Insets class
+haylen::math::Insets::bottom field float
+haylen::math::Insets::bottom field float default 0.0F
+haylen::math::Insets::getHorizontal() -> float const
+haylen::math::Insets::getVertical() -> float const
+haylen::math::Insets::left field float
+haylen::math::Insets::left field float default 0.0F
+haylen::math::Insets::operator==(const Insets &) -> bool const
+haylen::math::Insets::right field float
+haylen::math::Insets::right field float default 0.0F
+haylen::math::Insets::top field float
+haylen::math::Insets::top field float default 0.0F
+haylen::math::Insets::uniform(float) -> Insets static
+haylen::math::KalmanFilter class
+haylen::math::KalmanFilter::KalmanFilter(float, float, int) -> void
+haylen::math::KalmanFilter::getDimensions() -> int const
+haylen::math::KalmanFilter::getUncertainty() -> float const
+haylen::math::KalmanFilter::reset() -> void
+haylen::math::KalmanFilter::update(float) -> float
+haylen::math::KalmanFilter::update(std::span<float>) -> void
+haylen::math::LowPassFilter class
+haylen::math::LowPassFilter::LowPassFilter(float, int) -> void
+haylen::math::LowPassFilter::getCutoff() -> float const
+haylen::math::LowPassFilter::getDimensions() -> int const
+haylen::math::LowPassFilter::reset() -> void
+haylen::math::LowPassFilter::setCutoff(float) -> void
+haylen::math::LowPassFilter::update(float, float) -> float
+haylen::math::LowPassFilter::update(float, std::span<float>) -> void
+haylen::math::MarchingSquares class
+haylen::math::MarchingSquares::BitmapOptions class
+haylen::math::MarchingSquares::BitmapOptions::origin field Vec2
+haylen::math::MarchingSquares::BitmapOptions::origin field Vec2 default { }
+haylen::math::MarchingSquares::BitmapOptions::spacing field float
+haylen::math::MarchingSquares::BitmapOptions::spacing field float default 1.0F
+haylen::math::MarchingSquares::Options class
+haylen::math::MarchingSquares::Options::origin field Vec2
+haylen::math::MarchingSquares::Options::origin field Vec2 default { }
+haylen::math::MarchingSquares::Options::spacing field float
+haylen::math::MarchingSquares::Options::spacing field float default 1.0F
+haylen::math::MarchingSquares::Options::threshold field float
+haylen::math::MarchingSquares::Options::threshold field float default 0.5F
+haylen::math::MarchingSquares::trace(std::span<const float>, int, int, const Options &) -> std::vector<std::vector<Vec2>> static
+haylen::math::MarchingSquares::trace(std::span<const float>, int, int, const Options &) -> std::vector<std::vector<Vec2>> static default 4 kDefaultOptions
+haylen::math::MarchingSquares::traceBitmap(std::span<const std::uint8_t>, int, int) -> std::vector<std::vector<Vec2>> static
+haylen::math::MarchingSquares::traceBitmap(std::span<const std::uint8_t>, int, int, const BitmapOptions &) -> std::vector<std::vector<Vec2>> static
+haylen::math::Mat3 class
+haylen::math::Mat3::approximately(const Mat3 &, const Mat3 &, float) -> bool static
+haylen::math::Mat3::approximately(const Mat3 &, const Mat3 &, float) -> bool static default 3 1e-5F
+haylen::math::Mat3::fromColumns(Vec3, Vec3, Vec3) -> Mat3 static
+haylen::math::Mat3::get(std::size_t, std::size_t) -> float const
+haylen::math::Mat3::getColumn(std::size_t) -> Vec3 const
+haylen::math::Mat3::getDeterminant() -> float const
+haylen::math::Mat3::getInverse() -> Mat3 const
+haylen::math::Mat3::getRow(std::size_t) -> Vec3 const
+haylen::math::Mat3::getTransposed() -> Mat3 const
+haylen::math::Mat3::identity() -> Mat3 static
+haylen::math::Mat3::isInvertible() -> bool const
+haylen::math::Mat3::operator*(Vec3) -> Vec3 const
+haylen::math::Mat3::operator*(const Mat3 &) -> Mat3 const
+haylen::math::Mat3::operator==(const Mat3 &) -> bool const
+haylen::math::Mat3::scaling(Vec3) -> Mat3 static
+haylen::math::Mat3::values field std::array<float, 9>
+haylen::math::Mat3::values field std::array<float, 9> default { 1.0F , 0.0F , 0.0F , 0.0F , 1.0F , 0.0F , 0.0F , 0.0F , 1.0F }
+haylen::math::Mat4 class
+haylen::math::Mat4::AsymmetricPerspective class
+haylen::math::Mat4::AsymmetricPerspective::bottom field float
+haylen::math::Mat4::AsymmetricPerspective::bottom field float default - Math :: kPi / 4.0F
+haylen::math::Mat4::AsymmetricPerspective::depthRange field DepthRange
+haylen::math::Mat4::AsymmetricPerspective::depthRange field DepthRange default DepthRange :: ZeroToOne
+haylen::math::Mat4::AsymmetricPerspective::farPlane field float
+haylen::math::Mat4::AsymmetricPerspective::farPlane field float default std :: numeric_limits < float > :: infinity ( )
+haylen::math::Mat4::AsymmetricPerspective::left field float
+haylen::math::Mat4::AsymmetricPerspective::left field float default - Math :: kPi / 4.0F
+haylen::math::Mat4::AsymmetricPerspective::nearPlane field float
+haylen::math::Mat4::AsymmetricPerspective::nearPlane field float default 0.1F
+haylen::math::Mat4::AsymmetricPerspective::reversedDepth field bool
+haylen::math::Mat4::AsymmetricPerspective::reversedDepth field bool default true
+haylen::math::Mat4::AsymmetricPerspective::right field float
+haylen::math::Mat4::AsymmetricPerspective::right field float default Math :: kPi / 4.0F
+haylen::math::Mat4::AsymmetricPerspective::top field float
+haylen::math::Mat4::AsymmetricPerspective::top field float default Math :: kPi / 4.0F
+haylen::math::Mat4::Decomposition class
+haylen::math::Mat4::Decomposition::rotation field Quat
+haylen::math::Mat4::Decomposition::scale field Vec3
+haylen::math::Mat4::Decomposition::scale field Vec3 default { 1.0F , 1.0F , 1.0F }
+haylen::math::Mat4::Decomposition::translation field Vec3
+haylen::math::Mat4::DepthRange enum
+haylen::math::Mat4::DepthRange::NegativeOneToOne value
+haylen::math::Mat4::DepthRange::ZeroToOne value
+haylen::math::Mat4::Orthographic class
+haylen::math::Mat4::Orthographic::bottom field float
+haylen::math::Mat4::Orthographic::bottom field float default - 1.0F
+haylen::math::Mat4::Orthographic::depthRange field DepthRange
+haylen::math::Mat4::Orthographic::depthRange field DepthRange default DepthRange :: ZeroToOne
+haylen::math::Mat4::Orthographic::farPlane field float
+haylen::math::Mat4::Orthographic::farPlane field float default 100.0F
+haylen::math::Mat4::Orthographic::left field float
+haylen::math::Mat4::Orthographic::left field float default - 1.0F
+haylen::math::Mat4::Orthographic::nearPlane field float
+haylen::math::Mat4::Orthographic::nearPlane field float default 0.0F
+haylen::math::Mat4::Orthographic::reversedDepth field bool
+haylen::math::Mat4::Orthographic::reversedDepth field bool default true
+haylen::math::Mat4::Orthographic::right field float
+haylen::math::Mat4::Orthographic::right field float default 1.0F
+haylen::math::Mat4::Orthographic::top field float
+haylen::math::Mat4::Orthographic::top field float default 1.0F
+haylen::math::Mat4::Perspective class
+haylen::math::Mat4::Perspective::aspect field float
+haylen::math::Mat4::Perspective::aspect field float default 1.0F
+haylen::math::Mat4::Perspective::depthRange field DepthRange
+haylen::math::Mat4::Perspective::depthRange field DepthRange default DepthRange :: ZeroToOne
+haylen::math::Mat4::Perspective::farPlane field float
+haylen::math::Mat4::Perspective::farPlane field float default std :: numeric_limits < float > :: infinity ( )
+haylen::math::Mat4::Perspective::fieldOfView field float
+haylen::math::Mat4::Perspective::fieldOfView field float default Math :: kPi / 3.0F
+haylen::math::Mat4::Perspective::nearPlane field float
+haylen::math::Mat4::Perspective::nearPlane field float default 0.1F
+haylen::math::Mat4::Perspective::reversedDepth field bool
+haylen::math::Mat4::Perspective::reversedDepth field bool default true
+haylen::math::Mat4::apply(Vec3) -> Vec3 const
+haylen::math::Mat4::applyVector(Vec3) -> Vec3 const
+haylen::math::Mat4::approximately(const Mat4 &, const Mat4 &, float) -> bool static
+haylen::math::Mat4::approximately(const Mat4 &, const Mat4 &, float) -> bool static default 3 1e-5F
+haylen::math::Mat4::asymmetricPerspective(const AsymmetricPerspective &) -> Mat4 static
+haylen::math::Mat4::compose(Vec3, const Quat &, Vec3) -> Mat4 static
+haylen::math::Mat4::decompose() -> Decomposition const
+haylen::math::Mat4::depthRangeConversion(DepthRange, DepthRange) -> Mat4 static
+haylen::math::Mat4::fromColumns(Vec4, Vec4, Vec4, Vec4) -> Mat4 static
+haylen::math::Mat4::fromLinear(const Mat3 &, Vec3) -> Mat4 static
+haylen::math::Mat4::get(std::size_t, std::size_t) -> float const
+haylen::math::Mat4::getAffineInverse() -> Mat4 const
+haylen::math::Mat4::getColumn(std::size_t) -> Vec4 const
+haylen::math::Mat4::getDepthEnds(DepthRange, bool) -> std::pair<float, float> static
+haylen::math::Mat4::getDeterminant() -> float const
+haylen::math::Mat4::getInverse() -> Mat4 const
+haylen::math::Mat4::getLinear() -> Mat3 const
+haylen::math::Mat4::getNormalMatrix() -> Mat3 const
+haylen::math::Mat4::getObliqueNearPlane(const Plane3D &, DepthRange, bool) -> Mat4 const
+haylen::math::Mat4::getRow(std::size_t) -> Vec4 const
+haylen::math::Mat4::getTranslation() -> Vec3 const
+haylen::math::Mat4::getTransposed() -> Mat4 const
+haylen::math::Mat4::identity() -> Mat4 static
+haylen::math::Mat4::isAffine() -> bool const
+haylen::math::Mat4::isInvertible() -> bool const
+haylen::math::Mat4::lookAt(Vec3, Vec3, Vec3) -> Mat4 static
+haylen::math::Mat4::lookAt(Vec3, Vec3, Vec3) -> Mat4 static default 3 Vec3 :: up ( )
+haylen::math::Mat4::operator*(Vec4) -> Vec4 const
+haylen::math::Mat4::operator*(const Mat4 &) -> Mat4 const
+haylen::math::Mat4::operator==(const Mat4 &) -> bool const
+haylen::math::Mat4::orthographic(const Orthographic &) -> Mat4 static
+haylen::math::Mat4::perspective(const Perspective &) -> Mat4 static
+haylen::math::Mat4::values field std::array<float, 16>
+haylen::math::Mat4::values field std::array<float, 16> default { 1.0F , 0.0F , 0.0F , 0.0F , 0.0F , 1.0F , 0.0F , 0.0F , 0.0F , 0.0F , 1.0F , 0.0F , 0.0F , 0.0F , 0.0F , 1.0F }
+haylen::math::Math class
+haylen::math::Math::acos(double) -> double static
+haylen::math::Math::acos(float) -> float static
+haylen::math::Math::acosh(double) -> double static
+haylen::math::Math::approximately(float, float, float) -> bool static
+haylen::math::Math::approximately(float, float, float) -> bool static default 3 1e-5F
+haylen::math::Math::asin(double) -> double static
+haylen::math::Math::asin(float) -> float static
+haylen::math::Math::asinh(double) -> double static
+haylen::math::Math::atan2(double, double) -> double static
+haylen::math::Math::atan2(float, float) -> float static
+haylen::math::Math::atanh(double) -> double static
+haylen::math::Math::cbrt(double) -> double static
+haylen::math::Math::cos(double) -> double static
+haylen::math::Math::cos(float) -> float static
+haylen::math::Math::cosh(double) -> double static
+haylen::math::Math::dampFactor(float, float) -> float static
+haylen::math::Math::degrees(float) -> float static
+haylen::math::Math::exp(double) -> double static
+haylen::math::Math::exp(float) -> float static
+haylen::math::Math::inverseLerp(float, float, float) -> float static
+haylen::math::Math::kHalfPi field const float
+haylen::math::Math::kHalfPi field const float default kPi * 0.5F
+haylen::math::Math::kPi field const float
+haylen::math::Math::kPi field const float default 3.14159265358979323846F
+haylen::math::Math::kStandardGravity field const float
+haylen::math::Math::kStandardGravity field const float default 9.80665F
+haylen::math::Math::kTau field const float
+haylen::math::Math::kTau field const float default kPi * 2.0F
+haylen::math::Math::lerp(float, float, float) -> float static
+haylen::math::Math::log(double) -> double static
+haylen::math::Math::log10(double) -> double static
+haylen::math::Math::log2(double) -> double static
+haylen::math::Math::moveToward(float, float, float) -> float static
+haylen::math::Math::pow(double, double) -> double static
+haylen::math::Math::pow(float, float) -> float static
+haylen::math::Math::radians(float) -> float static
+haylen::math::Math::remap(float, float, float, float, float) -> float static
+haylen::math::Math::saturate(float) -> float static
+haylen::math::Math::sign(float) -> float static
+haylen::math::Math::sin(double) -> double static
+haylen::math::Math::sin(float) -> float static
+haylen::math::Math::sinh(double) -> double static
+haylen::math::Math::smoothstep(float, float, float) -> float static
+haylen::math::Math::tan(double) -> double static
+haylen::math::Math::tanh(double) -> double static
+haylen::math::Math::wrapAngle(float) -> float static
+haylen::math::MatrixBatch class
+haylen::math::MatrixBatch::getInstructions() -> std::string_view static
+haylen::math::MatrixBatch::multiply(const Mat4 &, std::span<const Mat4>, std::span<Mat4>) -> void static
+haylen::math::MatrixBatch::multiplyPairs(std::span<const Mat4>, std::span<const Mat4>, std::span<Mat4>) -> void static
+haylen::math::MatrixBatch::transformPoints(const Mat4 &, std::span<const Vec3>, std::span<Vec3>) -> void static
+haylen::math::MedianFilter class
+haylen::math::MedianFilter::MedianFilter(int, int) -> void
+haylen::math::MedianFilter::getDimensions() -> int const
+haylen::math::MedianFilter::getWindow() -> int const
+haylen::math::MedianFilter::kMaxWindow field const int
+haylen::math::MedianFilter::kMaxWindow field const int default 255
+haylen::math::MedianFilter::median(std::span<float>) -> float static
+haylen::math::MedianFilter::reset() -> void
+haylen::math::MedianFilter::update(float) -> float
+haylen::math::MedianFilter::update(std::span<float>) -> void
+haylen::math::Morph2D class
+haylen::math::Morph2D::Pair class
+haylen::math::Morph2D::Pair::at(float) -> RoundedPolygon2D::Curve const
+haylen::math::Morph2D::Pair::finish field RoundedPolygon2D::Curve
+haylen::math::Morph2D::Pair::finish field RoundedPolygon2D::Curve default { }
+haylen::math::Morph2D::Pair::start field RoundedPolygon2D::Curve
+haylen::math::Morph2D::Pair::start field RoundedPolygon2D::Curve default { }
+haylen::math::Morph2D::getPairs() -> const std::vector<Pair> & const
+haylen::math::Morph2D::hold(const RoundedPolygon2D::Outline &) -> void
+haylen::math::Morph2D::match(const RoundedPolygon2D::Outline &, const RoundedPolygon2D::Outline &) -> void
+haylen::math::Morph2D::trace(float, RoundedPolygon2D::Outline &) -> void const
+haylen::math::MovingAverage class
+haylen::math::MovingAverage::MovingAverage(int, int) -> void
+haylen::math::MovingAverage::getDimensions() -> int const
+haylen::math::MovingAverage::getWindow() -> int const
+haylen::math::MovingAverage::kMaxWindow field const int
+haylen::math::MovingAverage::kMaxWindow field const int default 1024
+haylen::math::MovingAverage::reset() -> void
+haylen::math::MovingAverage::update(float) -> float
+haylen::math::MovingAverage::update(std::span<float>) -> void
+haylen::math::Noise2D class
+haylen::math::Noise2D::Cellular class
+haylen::math::Noise2D::Cellular::cell field float
+haylen::math::Noise2D::Cellular::cell field float default 0.0F
+haylen::math::Noise2D::Cellular::nearest field float
+haylen::math::Noise2D::Cellular::nearest field float default 0.0F
+haylen::math::Noise2D::Cellular::second field float
+haylen::math::Noise2D::Cellular::second field float default 0.0F
+haylen::math::Noise2D::FractalOptions class
+haylen::math::Noise2D::FractalOptions::gain field float
+haylen::math::Noise2D::FractalOptions::gain field float default 0.5F
+haylen::math::Noise2D::FractalOptions::lacunarity field float
+haylen::math::Noise2D::FractalOptions::lacunarity field float default 2.0F
+haylen::math::Noise2D::FractalOptions::octaves field int
+haylen::math::Noise2D::FractalOptions::octaves field int default 4
+haylen::math::Noise2D::Grid class
+haylen::math::Noise2D::Grid::columns field std::size_t
+haylen::math::Noise2D::Grid::columns field std::size_t default 0
+haylen::math::Noise2D::Grid::fractal field FractalOptions
+haylen::math::Noise2D::Grid::fractal field FractalOptions default { }
+haylen::math::Noise2D::Grid::kind field Kind
+haylen::math::Noise2D::Grid::kind field Kind default Kind :: Fractal
+haylen::math::Noise2D::Grid::origin field Vec2
+haylen::math::Noise2D::Grid::rows field std::size_t
+haylen::math::Noise2D::Grid::rows field std::size_t default 0
+haylen::math::Noise2D::Grid::step field Vec2
+haylen::math::Noise2D::Grid::step field Vec2 default { 1.0F , 1.0F }
+haylen::math::Noise2D::Kind enum
+haylen::math::Noise2D::Kind::Cellular value
+haylen::math::Noise2D::Kind::Fractal value
+haylen::math::Noise2D::Kind::Perlin value
+haylen::math::Noise2D::Kind::Simplex value
+haylen::math::Noise2D::Noise2D(std::uint64_t) -> void
+haylen::math::Noise2D::Noise2D(std::uint64_t) -> void default 1 0
+haylen::math::Noise2D::Slide class
+haylen::math::Noise2D::Slide::column field int
+haylen::math::Noise2D::Slide::column field int default 0
+haylen::math::Noise2D::Slide::rest field Vec2
+haylen::math::Noise2D::Slide::row field int
+haylen::math::Noise2D::Slide::row field int default 0
+haylen::math::Noise2D::cellular(float, float) -> Cellular const
+haylen::math::Noise2D::fractal(float, float, const FractalOptions &) -> float const
+haylen::math::Noise2D::perlin(float, float) -> float const
+haylen::math::Noise2D::sample(Kind, float, float, const FractalOptions &) -> float const
+haylen::math::Noise2D::sampleRows(const Grid &, std::size_t, std::size_t, std::span<float>) -> void const
+haylen::math::Noise2D::simplex(float, float) -> float const
+haylen::math::Noise2D::simplex(float, float, const Slide &) -> float const
+haylen::math::Noise2D::slide(double, double) -> Slide static
+haylen::math::Noise2D::slidingFractal(float, float, double, double, const FractalOptions &) -> float const
+haylen::math::Noise2D::warp(float, float, float, float, int) -> Vec2 const
+haylen::math::Noise2D::warp(float, float, float, float, int) -> Vec2 const default 4 1.0F
+haylen::math::Noise2D::warp(float, float, float, float, int) -> Vec2 const default 5 3
+haylen::math::Noise3D class
+haylen::math::Noise3D::Basis enum
+haylen::math::Noise3D::Basis::Perlin value
+haylen::math::Noise3D::Basis::Simplex value
+haylen::math::Noise3D::Basis::Value value
+haylen::math::Noise3D::Cellular class
+haylen::math::Noise3D::Cellular::cell field float
+haylen::math::Noise3D::Cellular::cell field float default 0.0F
+haylen::math::Noise3D::Cellular::nearest field float
+haylen::math::Noise3D::Cellular::nearest field float default 0.0F
+haylen::math::Noise3D::Cellular::second field float
+haylen::math::Noise3D::Cellular::second field float default 0.0F
+haylen::math::Noise3D::Fractal enum
+haylen::math::Noise3D::Fractal::Billow value
+haylen::math::Noise3D::Fractal::Fbm value
+haylen::math::Noise3D::Fractal::PingPong value
+haylen::math::Noise3D::Fractal::Ridged value
+haylen::math::Noise3D::FractalOptions class
+haylen::math::Noise3D::FractalOptions::basis field Basis
+haylen::math::Noise3D::FractalOptions::basis field Basis default Basis :: Simplex
+haylen::math::Noise3D::FractalOptions::fractal field Fractal
+haylen::math::Noise3D::FractalOptions::fractal field Fractal default Fractal :: Fbm
+haylen::math::Noise3D::FractalOptions::gain field float
+haylen::math::Noise3D::FractalOptions::gain field float default 0.5F
+haylen::math::Noise3D::FractalOptions::isBoundedWithin(float) -> bool const
+haylen::math::Noise3D::FractalOptions::lacunarity field float
+haylen::math::Noise3D::FractalOptions::lacunarity field float default 2.0F
+haylen::math::Noise3D::FractalOptions::octaves field int
+haylen::math::Noise3D::FractalOptions::octaves field int default 4
+haylen::math::Noise3D::FractalOptions::pingPongStrength field float
+haylen::math::Noise3D::FractalOptions::pingPongStrength field float default 2.0F
+haylen::math::Noise3D::Noise3D(std::uint64_t) -> void
+haylen::math::Noise3D::Noise3D(std::uint64_t) -> void default 1 0
+haylen::math::Noise3D::cellular(Vec3) -> Cellular const
+haylen::math::Noise3D::cellular(Vec4) -> Cellular const
+haylen::math::Noise3D::fractal(Vec3, const FractalOptions &) -> float const
+haylen::math::Noise3D::fractal(Vec4, const FractalOptions &) -> float const
+haylen::math::Noise3D::kMaxOctaves field const int
+haylen::math::Noise3D::kMaxOctaves field const int default 16
+haylen::math::Noise3D::perlin(Vec3) -> float const
+haylen::math::Noise3D::perlin(Vec4) -> float const
+haylen::math::Noise3D::simplex(Vec3) -> float const
+haylen::math::Noise3D::simplex(Vec4) -> float const
+haylen::math::Noise3D::value(Vec3) -> float const
+haylen::math::Noise3D::value(Vec4) -> float const
+haylen::math::Noise3D::warp(Vec3, float, float, int) -> Vec3 const
+haylen::math::Noise3D::warp(Vec3, float, float, int) -> Vec3 const default 3 1.0F
+haylen::math::Noise3D::warp(Vec3, float, float, int) -> Vec3 const default 4 3
+haylen::math::NurbsSurface class
+haylen::math::NurbsSurface::Derivatives class
+haylen::math::NurbsSurface::Derivatives::alongU field Vec3
+haylen::math::NurbsSurface::Derivatives::alongV field Vec3
+haylen::math::NurbsSurface::Derivatives::point field Vec3
+haylen::math::NurbsSurface::NurbsSurface(std::vector<Vec3>, Options) -> void
+haylen::math::NurbsSurface::Options class
+haylen::math::NurbsSurface::Options::columns field std::size_t
+haylen::math::NurbsSurface::Options::columns field std::size_t default 0
+haylen::math::NurbsSurface::Options::degreeU field int
+haylen::math::NurbsSurface::Options::degreeU field int default 3
+haylen::math::NurbsSurface::Options::degreeV field int
+haylen::math::NurbsSurface::Options::degreeV field int default 3
+haylen::math::NurbsSurface::Options::knotsU field std::vector<float>
+haylen::math::NurbsSurface::Options::knotsU field std::vector<float> default { }
+haylen::math::NurbsSurface::Options::knotsV field std::vector<float>
+haylen::math::NurbsSurface::Options::knotsV field std::vector<float> default { }
+haylen::math::NurbsSurface::Options::weights field std::vector<float>
+haylen::math::NurbsSurface::Options::weights field std::vector<float> default { }
+haylen::math::NurbsSurface::getColumns() -> std::size_t const
+haylen::math::NurbsSurface::getDegreeU() -> int const
+haylen::math::NurbsSurface::getDegreeV() -> int const
+haylen::math::NurbsSurface::getDerivatives(float, float) -> Derivatives const
+haylen::math::NurbsSurface::getKnotsU() -> const std::vector<float> & const
+haylen::math::NurbsSurface::getKnotsV() -> const std::vector<float> & const
+haylen::math::NurbsSurface::getNormal(float, float) -> Vec3 const
+haylen::math::NurbsSurface::getPoint(float, float) -> Vec3 const
+haylen::math::NurbsSurface::getPoints() -> const std::vector<Vec3> & const
+haylen::math::NurbsSurface::getRows() -> std::size_t const
+haylen::math::NurbsSurface::getWeights() -> const std::vector<float> & const
+haylen::math::NurbsVolume class
+haylen::math::NurbsVolume::NurbsVolume(std::vector<Vec3>, Options) -> void
+haylen::math::NurbsVolume::Options class
+haylen::math::NurbsVolume::Options::columns field std::size_t
+haylen::math::NurbsVolume::Options::columns field std::size_t default 0
+haylen::math::NurbsVolume::Options::degreeU field int
+haylen::math::NurbsVolume::Options::degreeU field int default 3
+haylen::math::NurbsVolume::Options::degreeV field int
+haylen::math::NurbsVolume::Options::degreeV field int default 3
+haylen::math::NurbsVolume::Options::degreeW field int
+haylen::math::NurbsVolume::Options::degreeW field int default 3
+haylen::math::NurbsVolume::Options::knotsU field std::vector<float>
+haylen::math::NurbsVolume::Options::knotsU field std::vector<float> default { }
+haylen::math::NurbsVolume::Options::knotsV field std::vector<float>
+haylen::math::NurbsVolume::Options::knotsV field std::vector<float> default { }
+haylen::math::NurbsVolume::Options::knotsW field std::vector<float>
+haylen::math::NurbsVolume::Options::knotsW field std::vector<float> default { }
+haylen::math::NurbsVolume::Options::rows field std::size_t
+haylen::math::NurbsVolume::Options::rows field std::size_t default 0
+haylen::math::NurbsVolume::Options::weights field std::vector<float>
+haylen::math::NurbsVolume::Options::weights field std::vector<float> default { }
+haylen::math::NurbsVolume::getColumns() -> std::size_t const
+haylen::math::NurbsVolume::getLayers() -> std::size_t const
+haylen::math::NurbsVolume::getPoint(float, float, float) -> Vec3 const
+haylen::math::NurbsVolume::getPoints() -> const std::vector<Vec3> & const
+haylen::math::NurbsVolume::getRows() -> std::size_t const
+haylen::math::Obb3D class
+haylen::math::Obb3D::center field Vec3
+haylen::math::Obb3D::contains(Vec3) -> bool const
+haylen::math::Obb3D::fromTransform(const Box3D &, const Transform3D &) -> Obb3D static
+haylen::math::Obb3D::getAxes() -> Mat3 const
+haylen::math::Obb3D::getBounds() -> Box3D const
+haylen::math::Obb3D::getClosestPoint(Vec3) -> Vec3 const
+haylen::math::Obb3D::halfExtents field Vec3
+haylen::math::Obb3D::operator==(const Obb3D &) -> bool const
+haylen::math::Obb3D::rotation field Quat
+haylen::math::ParametricCurve3D class
+haylen::math::ParametricCurve3D::ClosestPoint alias Spline3D::ClosestPoint
+haylen::math::ParametricCurve3D::Derivatives alias Spline3D::Derivatives
+haylen::math::ParametricCurve3D::Function alias std::function<Derivatives (float)>
+haylen::math::ParametricCurve3D::Helix class
+haylen::math::ParametricCurve3D::Helix::endRadius field std::optional<float>
+haylen::math::ParametricCurve3D::Helix::endRadius field std::optional<float> default { }
+haylen::math::ParametricCurve3D::Helix::pitch field float
+haylen::math::ParametricCurve3D::Helix::pitch field float default 1.0F
+haylen::math::ParametricCurve3D::Helix::radius field float
+haylen::math::ParametricCurve3D::Helix::radius field float default 1.0F
+haylen::math::ParametricCurve3D::Helix::turns field float
+haylen::math::ParametricCurve3D::Helix::turns field float default 1.0F
+haylen::math::ParametricCurve3D::Lissajous class
+haylen::math::ParametricCurve3D::Lissajous::amplitude field Vec3
+haylen::math::ParametricCurve3D::Lissajous::amplitude field Vec3 default { 1.0F , 1.0F , 1.0F }
+haylen::math::ParametricCurve3D::Lissajous::frequency field Vec3
+haylen::math::ParametricCurve3D::Lissajous::frequency field Vec3 default { 1.0F , 2.0F , 3.0F }
+haylen::math::ParametricCurve3D::Lissajous::phase field Vec3
+haylen::math::ParametricCurve3D::Lissajous::phase field Vec3 default { }
+haylen::math::ParametricCurve3D::Options class
+haylen::math::ParametricCurve3D::Options::closed field bool
+haylen::math::ParametricCurve3D::Options::closed field bool default false
+haylen::math::ParametricCurve3D::Options::steps field std::size_t
+haylen::math::ParametricCurve3D::Options::steps field std::size_t default kDefaultSteps
+haylen::math::ParametricCurve3D::ParametricCurve3D(Function, const Options &) -> void
+haylen::math::ParametricCurve3D::TorusKnot class
+haylen::math::ParametricCurve3D::TorusKnot::p field int
+haylen::math::ParametricCurve3D::TorusKnot::p field int default 2
+haylen::math::ParametricCurve3D::TorusKnot::q field int
+haylen::math::ParametricCurve3D::TorusKnot::q field int default 3
+haylen::math::ParametricCurve3D::TorusKnot::radius field float
+haylen::math::ParametricCurve3D::TorusKnot::radius field float default 1.0F
+haylen::math::ParametricCurve3D::TorusKnot::tubeRadius field float
+haylen::math::ParametricCurve3D::TorusKnot::tubeRadius field float default 0.4F
+haylen::math::ParametricCurve3D::getClosestPoint(Vec3) -> ClosestPoint const
+haylen::math::ParametricCurve3D::getDerivatives(float) -> Derivatives const
+haylen::math::ParametricCurve3D::getDistanceAtParameter(float) -> float const
+haylen::math::ParametricCurve3D::getFrames(std::size_t, Vec3) -> std::vector<CurveFrame3D> const
+haylen::math::ParametricCurve3D::getFrames(std::size_t, Vec3) -> std::vector<CurveFrame3D> const default 2 Vec3 :: up ( )
+haylen::math::ParametricCurve3D::getLength() -> float const
+haylen::math::ParametricCurve3D::getParameterAtDistance(float) -> float const
+haylen::math::ParametricCurve3D::getPoint(float) -> Vec3 const
+haylen::math::ParametricCurve3D::getPointAtDistance(float) -> Vec3 const
+haylen::math::ParametricCurve3D::getTangent(float) -> Vec3 const
+haylen::math::ParametricCurve3D::getTangentAtDistance(float) -> Vec3 const
+haylen::math::ParametricCurve3D::helix(const Helix &) -> ParametricCurve3D static
+haylen::math::ParametricCurve3D::isClosed() -> bool const
+haylen::math::ParametricCurve3D::kDefaultSteps field const std::size_t
+haylen::math::ParametricCurve3D::kDefaultSteps field const std::size_t default 256
+haylen::math::ParametricCurve3D::kMaxSteps field const std::size_t
+haylen::math::ParametricCurve3D::kMaxSteps field const std::size_t default std :: size_t { 1 } << 20
+haylen::math::ParametricCurve3D::lissajous(const Lissajous &) -> ParametricCurve3D static
+haylen::math::ParametricCurve3D::sample(std::size_t) -> std::vector<Vec3> const
+haylen::math::ParametricCurve3D::sample(std::span<Vec3>) -> void const
+haylen::math::ParametricCurve3D::sampleByDistance(float) -> std::vector<Vec3> const
+haylen::math::ParametricCurve3D::sampleEvenly(std::size_t) -> std::vector<Vec3> const
+haylen::math::ParametricCurve3D::torusKnot(const TorusKnot &) -> ParametricCurve3D static
+haylen::math::Photometry class
+haylen::math::Photometry::ev100FromCamera(float, float, float) -> float static
+haylen::math::Photometry::ev100FromLuminance(float) -> float static
+haylen::math::Photometry::exposure(float) -> float static
+haylen::math::Photometry::illuminance(float, float) -> float static
+haylen::math::Photometry::pointIntensity(float) -> float static
+haylen::math::Photometry::spotIntensity(float, float) -> float static
+haylen::math::Plane3D class
+haylen::math::Plane3D::distance field float
+haylen::math::Plane3D::distance field float default 0.0F
+haylen::math::Plane3D::fromNormal(Vec3, float) -> Plane3D static
+haylen::math::Plane3D::fromPoint(Vec3, Vec3) -> Plane3D static
+haylen::math::Plane3D::fromPoints(Vec3, Vec3, Vec3) -> Plane3D static
+haylen::math::Plane3D::getClosestPoint(Vec3) -> Vec3 const
+haylen::math::Plane3D::getCoefficients() -> Vec4 const
+haylen::math::Plane3D::getSignedDistance(Vec3) -> float const
+haylen::math::Plane3D::normal field Vec3
+haylen::math::Plane3D::normal field Vec3 default Vec3 :: up ( )
+haylen::math::Plane3D::operator==(const Plane3D &) -> bool const
+haylen::math::PoissonDisk2D class
+haylen::math::PoissonDisk2D::Options class
+haylen::math::PoissonDisk2D::Options::accept field std::function<bool (Vec2)>
+haylen::math::PoissonDisk2D::Options::accept field std::function<bool (Vec2)> default { }
+haylen::math::PoissonDisk2D::Options::area field Rect2D
+haylen::math::PoissonDisk2D::Options::area field Rect2D default { }
+haylen::math::PoissonDisk2D::Options::attempts field int
+haylen::math::PoissonDisk2D::Options::attempts field int default 30
+haylen::math::PoissonDisk2D::Options::distance field std::function<float (Vec2)>
+haylen::math::PoissonDisk2D::Options::distance field std::function<float (Vec2)> default { }
+haylen::math::PoissonDisk2D::Options::maxDistance field float
+haylen::math::PoissonDisk2D::Options::maxDistance field float default 0.0F
+haylen::math::PoissonDisk2D::Options::minDistance field float
+haylen::math::PoissonDisk2D::Options::minDistance field float default 64.0F
+haylen::math::PoissonDisk2D::sample(const Options &, Random &) -> std::vector<Vec2> static
+haylen::math::PoissonDisk3D class
+haylen::math::PoissonDisk3D::Options class
+haylen::math::PoissonDisk3D::Options::accept field std::function<bool (Vec3)>
+haylen::math::PoissonDisk3D::Options::accept field std::function<bool (Vec3)> default { }
+haylen::math::PoissonDisk3D::Options::attempts field int
+haylen::math::PoissonDisk3D::Options::attempts field int default 30
+haylen::math::PoissonDisk3D::Options::minDistance field float
+haylen::math::PoissonDisk3D::Options::minDistance field float default 1.0F
+haylen::math::PoissonDisk3D::Options::volume field Box3D
+haylen::math::PoissonDisk3D::Options::volume field Box3D default { }
+haylen::math::PoissonDisk3D::sample(const Options &, Random &) -> std::vector<Vec3> static
+haylen::math::Polygon2D class
+haylen::math::Polygon2D::Cap enum
+haylen::math::Polygon2D::Cap::Butt value
+haylen::math::Polygon2D::Cap::Round value
+haylen::math::Polygon2D::Cap::Square value
+haylen::math::Polygon2D::FillRule enum
+haylen::math::Polygon2D::FillRule::EvenOdd value
+haylen::math::Polygon2D::FillRule::NonZero value
+haylen::math::Polygon2D::Join enum
+haylen::math::Polygon2D::Join::Bevel value
+haylen::math::Polygon2D::Join::Miter value
+haylen::math::Polygon2D::Join::Round value
+haylen::math::Polygon2D::Join::Square value
+haylen::math::Polygon2D::Offset class
+haylen::math::Polygon2D::Offset::join field Join
+haylen::math::Polygon2D::Offset::join field Join default Join :: Round
+haylen::math::Polygon2D::Offset::miterLimit field float
+haylen::math::Polygon2D::Offset::miterLimit field float default 2.0F
+haylen::math::Polygon2D::Outline alias std::vector<Vec2>
+haylen::math::Polygon2D::Stroke class
+haylen::math::Polygon2D::Stroke::cap field Cap
+haylen::math::Polygon2D::Stroke::cap field Cap default Cap :: Butt
+haylen::math::Polygon2D::Stroke::closed field bool
+haylen::math::Polygon2D::Stroke::closed field bool default false
+haylen::math::Polygon2D::Stroke::join field Join
+haylen::math::Polygon2D::Stroke::join field Join default Join :: Miter
+haylen::math::Polygon2D::Stroke::miterLimit field float
+haylen::math::Polygon2D::Stroke::miterLimit field float default 4.0F
+haylen::math::Polygon2D::Stroke::width field float
+haylen::math::Polygon2D::Stroke::width field float default 1.0F
+haylen::math::Polygon2D::decompose(std::span<const Outline>, std::size_t) -> std::vector<Outline> static
+haylen::math::Polygon2D::decompose(std::span<const Outline>, std::size_t) -> std::vector<Outline> static default 2 8
+haylen::math::Polygon2D::exclude(std::span<const Outline>, std::span<const Outline>) -> std::vector<Outline> static
+haylen::math::Polygon2D::getArea(std::span<const Outline>) -> float static
+haylen::math::Polygon2D::intersect(std::span<const Outline>, std::span<const Outline>) -> std::vector<Outline> static
+haylen::math::Polygon2D::offset(std::span<const Outline>, float) -> std::vector<Outline> static
+haylen::math::Polygon2D::offset(std::span<const Outline>, float, const Offset &) -> std::vector<Outline> static
+haylen::math::Polygon2D::resolve(std::span<const Outline>, FillRule) -> std::vector<Outline> static
+haylen::math::Polygon2D::simplify(std::span<const Vec2>, float, bool) -> Outline static
+haylen::math::Polygon2D::simplify(std::span<const Vec2>, float, bool) -> Outline static default 3 true
+haylen::math::Polygon2D::stroke(std::span<const Outline>, const Stroke &) -> std::vector<Outline> static
+haylen::math::Polygon2D::subtract(std::span<const Outline>, std::span<const Outline>) -> std::vector<Outline> static
+haylen::math::Polygon2D::unite(std::span<const Outline>, std::span<const Outline>) -> std::vector<Outline> static
+haylen::math::Polygon2D::unite(std::span<const Outline>, std::span<const Outline>) -> std::vector<Outline> static default 2 { }
+haylen::math::PolygonSampler2D class
+haylen::math::PolygonSampler2D::PolygonSampler2D(std::span<const std::vector<Vec2>>) -> void
+haylen::math::PolygonSampler2D::contains(Vec2) -> bool const
+haylen::math::PolygonSampler2D::getArea() -> float const
+haylen::math::PolygonSampler2D::getBounds() -> Rect2D const
+haylen::math::PolygonSampler2D::getRandomPoint(Random &) -> Vec2 const
+haylen::math::Quat class
+haylen::math::Quat::EulerOrder enum
+haylen::math::Quat::EulerOrder::Xyz value
+haylen::math::Quat::EulerOrder::Xzy value
+haylen::math::Quat::EulerOrder::Yxz value
+haylen::math::Quat::EulerOrder::Yzx value
+haylen::math::Quat::EulerOrder::Zxy value
+haylen::math::Quat::EulerOrder::Zyx value
+haylen::math::Quat::angleBetween(const Quat &, const Quat &) -> float static
+haylen::math::Quat::approximately(const Quat &, const Quat &, float) -> bool static
+haylen::math::Quat::approximately(const Quat &, const Quat &, float) -> bool static default 3 1e-5F
+haylen::math::Quat::between(Vec3, Vec3) -> Quat static
+haylen::math::Quat::dot(const Quat &, const Quat &) -> float static
+haylen::math::Quat::fromAxisAngle(Vec3, float) -> Quat static
+haylen::math::Quat::fromEuler(Vec3, EulerOrder) -> Quat static
+haylen::math::Quat::fromMatrix(const Mat3 &) -> Quat static
+haylen::math::Quat::getAngle() -> float const
+haylen::math::Quat::getAxis() -> Vec3 const
+haylen::math::Quat::getInverse() -> Quat const
+haylen::math::Quat::getLength() -> float const
+haylen::math::Quat::getLengthSquared() -> float const
+haylen::math::Quat::getNormalized() -> Quat const
+haylen::math::Quat::getSwingTwist(Vec3) -> SwingTwist const
+haylen::math::Quat::getTwistAngle(Vec3) -> float const
+haylen::math::Quat::identity() -> Quat static
+haylen::math::Quat::lookRotation(Vec3, Vec3) -> Quat static
+haylen::math::Quat::lookRotation(Vec3, Vec3) -> Quat static default 2 Vec3 :: up ( )
+haylen::math::Quat::nlerp(const Quat &, const Quat &, float) -> Quat static
+haylen::math::Quat::operator*(const Quat &) -> Quat const
+haylen::math::Quat::operator==(const Quat &) -> bool const
+haylen::math::Quat::rotate(Vec3) -> Vec3 const
+haylen::math::Quat::slerp(const Quat &, const Quat &, float) -> Quat static
+haylen::math::Quat::toEuler(EulerOrder) -> Vec3 const
+haylen::math::Quat::toMatrix() -> Mat3 const
+haylen::math::Quat::w field float
+haylen::math::Quat::w field float default 1.0F
+haylen::math::Quat::x field float
+haylen::math::Quat::x field float default 0.0F
+haylen::math::Quat::y field float
+haylen::math::Quat::y field float default 0.0F
+haylen::math::Quat::z field float
+haylen::math::Quat::z field float default 0.0F
+haylen::math::Random class
+haylen::math::Random::Random(std::uint64_t) -> void
+haylen::math::Random::Random(std::uint64_t) -> void default 1 0x9E3779B97F4A7C15ULL
+haylen::math::Random::State alias std::array<std::uint64_t, 4>
+haylen::math::Random::chance(float) -> bool
+haylen::math::Random::computeStateHash() -> std::uint64_t const
+haylen::math::Random::fromEntropy() -> Random static
+haylen::math::Random::inBox(const Box3D &) -> Vec3
+haylen::math::Random::inCone(Vec3, float) -> Vec3
+haylen::math::Random::inSphere(float) -> Vec3
+haylen::math::Random::inSphere(float) -> Vec3 default 1 1.0F
+haylen::math::Random::nextFloat() -> float
+haylen::math::Random::nextU32() -> std::uint32_t
+haylen::math::Random::nextU64() -> std::uint64_t
+haylen::math::Random::onSphere(float) -> Vec3
+haylen::math::Random::onSphere(float) -> Vec3 default 1 1.0F
+haylen::math::Random::range(float, float) -> float
+haylen::math::Random::range(int, int) -> int
+haylen::math::Random::reseed(std::uint64_t) -> void
+haylen::math::Random::restore(const State &) -> void
+haylen::math::Random::save(State &) -> void const
+haylen::math::Random::shuffle(std::span<T>) -> void
+haylen::math::Random::weightedIndex(std::span<const float>) -> std::size_t
+haylen::math::Ray2D class
+haylen::math::Ray2D::at(float) -> Vec2 const
+haylen::math::Ray2D::between(Vec2, Vec2) -> Ray2D static
+haylen::math::Ray2D::direction field Vec2
+haylen::math::Ray2D::direction field Vec2 default { 1.0F , 0.0F }
+haylen::math::Ray2D::fractionAt(float) -> float const
+haylen::math::Ray2D::fromAngle(Vec2, float, float) -> Ray2D static
+haylen::math::Ray2D::getEndPoint() -> Vec2 const
+haylen::math::Ray2D::length field float
+haylen::math::Ray2D::length field float default std :: numeric_limits < float > :: infinity ( )
+haylen::math::Ray2D::origin field Vec2
+haylen::math::Ray2D::origin field Vec2 default { }
+haylen::math::Ray3D class
+haylen::math::Ray3D::at(float) -> Vec3 const
+haylen::math::Ray3D::between(Vec3, Vec3) -> Ray3D static
+haylen::math::Ray3D::direction field Vec3
+haylen::math::Ray3D::direction field Vec3 default Vec3 :: forward ( )
+haylen::math::Ray3D::fractionAt(float) -> float const
+haylen::math::Ray3D::fromView(const Mat4 &, Vec2, Mat4::DepthRange, bool) -> Ray3D static
+haylen::math::Ray3D::getEndPoint() -> Vec3 const
+haylen::math::Ray3D::length field float
+haylen::math::Ray3D::length field float default std :: numeric_limits < float > :: infinity ( )
+haylen::math::Ray3D::origin field Vec3
+haylen::math::RayHit2D class
+haylen::math::RayHit2D::distance field float
+haylen::math::RayHit2D::distance field float default 0.0F
+haylen::math::RayHit2D::fraction field float
+haylen::math::RayHit2D::fraction field float default 0.0F
+haylen::math::RayHit2D::index field std::size_t
+haylen::math::RayHit2D::index field std::size_t default 0
+haylen::math::RayHit2D::normal field Vec2
+haylen::math::RayHit2D::normal field Vec2 default { }
+haylen::math::RayHit2D::point field Vec2
+haylen::math::RayHit2D::point field Vec2 default { }
+haylen::math::RayHit3D class
+haylen::math::RayHit3D::distance field float
+haylen::math::RayHit3D::distance field float default 0.0F
+haylen::math::RayHit3D::fraction field float
+haylen::math::RayHit3D::fraction field float default 0.0F
+haylen::math::RayHit3D::normal field Vec3
+haylen::math::RayHit3D::normal field Vec3 default { }
+haylen::math::RayHit3D::point field Vec3
+haylen::math::Raycast2D class
+haylen::math::Raycast2D::bounce(Ray2D, int, Cast &&, std::vector<Hit> &) -> Ray2D static
+haylen::math::Raycast2D::chain(const Ray2D &, std::span<const Vec2>, bool) -> std::optional<RayHit2D> static
+haylen::math::Raycast2D::circle(const Ray2D &, const Circle2D &) -> std::optional<RayHit2D> static
+haylen::math::Raycast2D::clip(const Ray2D &, const Rect2D &) -> std::optional<std::array<float, 2>> static
+haylen::math::Raycast2D::fan(Vec2, float, float, std::size_t, float, Cast &&, std::vector<std::optional<Hit>> &) -> void static
+haylen::math::Raycast2D::kMaxBounces field const int
+haylen::math::Raycast2D::kMaxBounces field const int default 1024
+haylen::math::Raycast2D::kMaxFanRays field const std::size_t
+haylen::math::Raycast2D::kMaxFanRays field const std::size_t default 65536
+haylen::math::Raycast2D::kSurfaceOffset field const float
+haylen::math::Raycast2D::kSurfaceOffset field const float default 1e-3F
+haylen::math::Raycast2D::polygon(const Ray2D &, std::span<const Vec2>) -> std::optional<RayHit2D> static
+haylen::math::Raycast2D::rect(const Ray2D &, const Rect2D &) -> std::optional<RayHit2D> static
+haylen::math::Raycast2D::reflect(Vec2, Vec2) -> Vec2 static
+haylen::math::Raycast2D::segment(const Ray2D &, const Segment2D &) -> std::optional<RayHit2D> static
+haylen::math::Raycast2D::segments(const Ray2D &, std::span<const Segment2D>) -> std::optional<RayHit2D> static
+haylen::math::Raycast2D::segmentsAll(const Ray2D &, std::span<const Segment2D>, std::size_t, std::vector<RayHit2D> &) -> void static
+haylen::math::Rect2D class
+haylen::math::Rect2D::clamp(Vec2) -> Vec2 const
+haylen::math::Rect2D::contains(Vec2) -> bool const
+haylen::math::Rect2D::contains(const Rect2D &) -> bool const
+haylen::math::Rect2D::expanded(float) -> Rect2D const
+haylen::math::Rect2D::fromCenter(Vec2, Vec2) -> Rect2D static
+haylen::math::Rect2D::fromMinMax(Vec2, Vec2) -> Rect2D static
+haylen::math::Rect2D::getArea() -> float const
+haylen::math::Rect2D::getBottom() -> float const
+haylen::math::Rect2D::getCenter() -> Vec2 const
+haylen::math::Rect2D::getLeft() -> float const
+haylen::math::Rect2D::getMax() -> Vec2 const
+haylen::math::Rect2D::getMin() -> Vec2 const
+haylen::math::Rect2D::getPosition() -> Vec2 const
+haylen::math::Rect2D::getRight() -> float const
+haylen::math::Rect2D::getSize() -> Vec2 const
+haylen::math::Rect2D::getTop() -> float const
+haylen::math::Rect2D::height field float
+haylen::math::Rect2D::height field float default 0.0F
+haylen::math::Rect2D::inset(const Insets &) -> Rect2D const
+haylen::math::Rect2D::intersection(const Rect2D &) -> Rect2D const
+haylen::math::Rect2D::intersects(const Rect2D &) -> bool const
+haylen::math::Rect2D::isEmpty() -> bool const
+haylen::math::Rect2D::merged(const Rect2D &) -> Rect2D const
+haylen::math::Rect2D::operator==(const Rect2D &) -> bool const
+haylen::math::Rect2D::translated(Vec2) -> Rect2D const
+haylen::math::Rect2D::width field float
+haylen::math::Rect2D::width field float default 0.0F
+haylen::math::Rect2D::x field float
+haylen::math::Rect2D::x field float default 0.0F
+haylen::math::Rect2D::y field float
+haylen::math::Rect2D::y field float default 0.0F
+haylen::math::RoundedPolygon2D class
+haylen::math::RoundedPolygon2D::Corner class
+haylen::math::RoundedPolygon2D::Corner::convex field bool
+haylen::math::RoundedPolygon2D::Corner::convex field bool default true
+haylen::math::RoundedPolygon2D::Corner::count field std::uint32_t
+haylen::math::RoundedPolygon2D::Corner::count field std::uint32_t default 0
+haylen::math::RoundedPolygon2D::Corner::first field std::uint32_t
+haylen::math::RoundedPolygon2D::Corner::first field std::uint32_t default 0
+haylen::math::RoundedPolygon2D::Corner::vertex field Vec2
+haylen::math::RoundedPolygon2D::Corner::vertex field Vec2 default { }
+haylen::math::RoundedPolygon2D::Curve class
+haylen::math::RoundedPolygon2D::Curve::cut(float, float) -> Curve const
+haylen::math::RoundedPolygon2D::Curve::end field Vec2
+haylen::math::RoundedPolygon2D::Curve::end field Vec2 default { }
+haylen::math::RoundedPolygon2D::Curve::evaluate(float) -> Vec2 const
+haylen::math::RoundedPolygon2D::Curve::first field Vec2
+haylen::math::RoundedPolygon2D::Curve::first field Vec2 default { }
+haylen::math::RoundedPolygon2D::Curve::lerp(const Curve &, const Curve &, float) -> Curve static
+haylen::math::RoundedPolygon2D::Curve::makeLine(Vec2, Vec2) -> Curve static
+haylen::math::RoundedPolygon2D::Curve::second field Vec2
+haylen::math::RoundedPolygon2D::Curve::second field Vec2 default { }
+haylen::math::RoundedPolygon2D::Curve::start field Vec2
+haylen::math::RoundedPolygon2D::Curve::start field Vec2 default { }
+haylen::math::RoundedPolygon2D::Description class
+haylen::math::RoundedPolygon2D::Description::innerRadius field float
+haylen::math::RoundedPolygon2D::Description::innerRadius field float default 0.5F
+haylen::math::RoundedPolygon2D::Description::innerRounding field std::optional<float>
+haylen::math::RoundedPolygon2D::Description::innerRounding field std::optional<float> default { }
+haylen::math::RoundedPolygon2D::Description::kind field Kind
+haylen::math::RoundedPolygon2D::Description::kind field Kind default Kind :: Regular
+haylen::math::RoundedPolygon2D::Description::points field int
+haylen::math::RoundedPolygon2D::Description::points field int default 6
+haylen::math::RoundedPolygon2D::Description::rotation field float
+haylen::math::RoundedPolygon2D::Description::rotation field float default 0.0F
+haylen::math::RoundedPolygon2D::Description::rounding field float
+haylen::math::RoundedPolygon2D::Description::rounding field float default 0.0F
+haylen::math::RoundedPolygon2D::Description::smoothing field float
+haylen::math::RoundedPolygon2D::Description::smoothing field float default 0.0F
+haylen::math::RoundedPolygon2D::Description::vertices field std::vector<Vertex>
+haylen::math::RoundedPolygon2D::Description::vertices field std::vector<Vertex> default { }
+haylen::math::RoundedPolygon2D::Kind enum
+haylen::math::RoundedPolygon2D::Kind::Circle value
+haylen::math::RoundedPolygon2D::Kind::Custom value
+haylen::math::RoundedPolygon2D::Kind::Pill value
+haylen::math::RoundedPolygon2D::Kind::Rectangle value
+haylen::math::RoundedPolygon2D::Kind::Regular value
+haylen::math::RoundedPolygon2D::Kind::Star value
+haylen::math::RoundedPolygon2D::Outline class
+haylen::math::RoundedPolygon2D::Outline::corners field std::vector<Corner>
+haylen::math::RoundedPolygon2D::Outline::curves field std::vector<Curve>
+haylen::math::RoundedPolygon2D::RoundedPolygon2D(Description) -> void
+haylen::math::RoundedPolygon2D::Vertex class
+haylen::math::RoundedPolygon2D::Vertex::position field Vec2
+haylen::math::RoundedPolygon2D::Vertex::position field Vec2 default { }
+haylen::math::RoundedPolygon2D::Vertex::rounding field std::optional<float>
+haylen::math::RoundedPolygon2D::Vertex::rounding field std::optional<float> default { }
+haylen::math::RoundedPolygon2D::Vertex::smoothing field std::optional<float>
+haylen::math::RoundedPolygon2D::Vertex::smoothing field std::optional<float> default { }
+haylen::math::RoundedPolygon2D::getDescription() -> const Description & const
+haylen::math::RoundedPolygon2D::kMaxPoints field const int
+haylen::math::RoundedPolygon2D::kMaxPoints field const int default 128
+haylen::math::RoundedPolygon2D::kMinPoints field const int
+haylen::math::RoundedPolygon2D::kMinPoints field const int default 3
+haylen::math::RoundedPolygon2D::trace(Vec2, Outline &) -> void const
+haylen::math::Segment2D class
+haylen::math::Segment2D::end field Vec2
+haylen::math::Segment2D::end field Vec2 default { }
+haylen::math::Segment2D::start field Vec2
+haylen::math::Segment2D::start field Vec2 default { }
+haylen::math::Segment3D class
+haylen::math::Segment3D::end field Vec3
+haylen::math::Segment3D::getClosestPoint(Vec3) -> Vec3 const
+haylen::math::Segment3D::getDistance(Vec3) -> float const
+haylen::math::Segment3D::getLength() -> float const
+haylen::math::Segment3D::operator==(const Segment3D &) -> bool const
+haylen::math::Segment3D::start field Vec3
+haylen::math::ShuffleBag class
+haylen::math::ShuffleBag::ShuffleBag(std::span<const std::uint32_t>) -> void
+haylen::math::ShuffleBag::getRemaining() -> std::size_t const
+haylen::math::ShuffleBag::kMaxItems field const std::size_t
+haylen::math::ShuffleBag::kMaxItems field const std::size_t default std :: size_t { 1 } << 24
+haylen::math::ShuffleBag::next(Random &) -> std::size_t
+haylen::math::ShuffleBag::refill() -> void
+haylen::math::ShuffleBag::size() -> std::size_t const
+haylen::math::SignalFilterHelper class
+haylen::math::SignalFilterHelper::checkDimensions(int) -> void static
+haylen::math::SignalFilterHelper::checkValues(std::span<const float>) -> void static
+haylen::math::SignalFilterHelper::checkWindow(int, int) -> void static
+haylen::math::SignalFilterHelper::kMaxDimensions field const int
+haylen::math::SignalFilterHelper::kMaxDimensions field const int default 4
+haylen::math::Sphere3D class
+haylen::math::Sphere3D::center field Vec3
+haylen::math::Sphere3D::contains(Vec3) -> bool const
+haylen::math::Sphere3D::getBounds() -> Box3D const
+haylen::math::Sphere3D::intersects(const Box3D &) -> bool const
+haylen::math::Sphere3D::intersects(const Sphere3D &) -> bool const
+haylen::math::Sphere3D::operator==(const Sphere3D &) -> bool const
+haylen::math::Sphere3D::radius field float
+haylen::math::Sphere3D::radius field float default 0.0F
+haylen::math::Spherical class
+haylen::math::Spherical::azimuth field float
+haylen::math::Spherical::azimuth field float default 0.0F
+haylen::math::Spherical::fromVector(Vec3) -> Spherical static
+haylen::math::Spherical::polar field float
+haylen::math::Spherical::polar field float default 0.0F
+haylen::math::Spherical::radius field float
+haylen::math::Spherical::radius field float default 0.0F
+haylen::math::Spherical::toVector() -> Vec3 const
+haylen::math::SphericalHarmonics class
+haylen::math::SphericalHarmonics::SphericalHarmonics() -> void
+haylen::math::SphericalHarmonics::SphericalHarmonics(const std::array<Vec3, kCount> &) -> void
+haylen::math::SphericalHarmonics::convolveLambert() -> SphericalHarmonics const
+haylen::math::SphericalHarmonics::evaluate(Vec3) -> Color const
+haylen::math::SphericalHarmonics::fromCubemap(std::span<const float>, std::size_t) -> SphericalHarmonics static
+haylen::math::SphericalHarmonics::fromPanorama(std::span<const float>, std::size_t, std::size_t) -> SphericalHarmonics static
+haylen::math::SphericalHarmonics::getBasis(Vec3) -> std::array<float, kCount> static
+haylen::math::SphericalHarmonics::getCoefficients() -> const std::array<Vec3, kCount> & const
+haylen::math::SphericalHarmonics::kCount field const std::size_t
+haylen::math::SphericalHarmonics::kCount field const std::size_t default 9
+haylen::math::SphericalHarmonics::kMaxSide field const std::size_t
+haylen::math::SphericalHarmonics::kMaxSide field const std::size_t default 16384
+haylen::math::SphericalHarmonics::lerp(const SphericalHarmonics &, const SphericalHarmonics &, float) -> SphericalHarmonics static
+haylen::math::SphericalHarmonics::projectDirection(Vec3, const Color &, float) -> void
+haylen::math::SphericalHarmonics::projectDirection(Vec3, const Color &, float) -> void default 3 1.0F
+haylen::math::Spline2D class
+haylen::math::Spline2D::Kind enum
+haylen::math::Spline2D::Kind::BSpline value
+haylen::math::Spline2D::Kind::Bezier value
+haylen::math::Spline2D::Kind::CatmullRom value
+haylen::math::Spline2D::Options class
+haylen::math::Spline2D::Options::closed field bool
+haylen::math::Spline2D::Options::closed field bool default false
+haylen::math::Spline2D::Options::kind field Kind
+haylen::math::Spline2D::Options::kind field Kind default Kind :: CatmullRom
+haylen::math::Spline2D::Spline2D(std::vector<Vec2>) -> void
+haylen::math::Spline2D::Spline2D(std::vector<Vec2>, const Options &) -> void
+haylen::math::Spline2D::flatten(float, std::vector<Vec2> &) -> void const
+haylen::math::Spline2D::getDistanceAtParameter(float) -> float const
+haylen::math::Spline2D::getKind() -> Kind const
+haylen::math::Spline2D::getLength() -> float const
+haylen::math::Spline2D::getParameterAtDistance(float) -> float const
+haylen::math::Spline2D::getPoint(float) -> Vec2 const
+haylen::math::Spline2D::getPointAtDistance(float) -> Vec2 const
+haylen::math::Spline2D::getPoints() -> const std::vector<Vec2> & const
+haylen::math::Spline2D::getSegmentCount() -> std::size_t const
+haylen::math::Spline2D::getTangent(float) -> Vec2 const
+haylen::math::Spline2D::getTangentAtDistance(float) -> Vec2 const
+haylen::math::Spline2D::isClosed() -> bool const
+haylen::math::Spline2D::sample(std::size_t) -> std::vector<Vec2> const
+haylen::math::Spline2D::sampleByDistance(float) -> std::vector<Vec2> const
+haylen::math::Spline3D class
+haylen::math::Spline3D::ClosestPoint class
+haylen::math::Spline3D::ClosestPoint::distance field float
+haylen::math::Spline3D::ClosestPoint::distance field float default 0.0F
+haylen::math::Spline3D::ClosestPoint::point field Vec3
+haylen::math::Spline3D::ClosestPoint::point field Vec3 default { }
+haylen::math::Spline3D::ClosestPoint::t field float
+haylen::math::Spline3D::ClosestPoint::t field float default 0.0F
+haylen::math::Spline3D::Derivatives class
+haylen::math::Spline3D::Derivatives::first field Vec3
+haylen::math::Spline3D::Derivatives::first field Vec3 default { }
+haylen::math::Spline3D::Derivatives::point field Vec3
+haylen::math::Spline3D::Derivatives::second field Vec3
+haylen::math::Spline3D::Derivatives::second field Vec3 default { }
+haylen::math::Spline3D::Kind enum
+haylen::math::Spline3D::Kind::BSpline value
+haylen::math::Spline3D::Kind::Bezier value
+haylen::math::Spline3D::Kind::CatmullRom value
+haylen::math::Spline3D::Kind::Linear value
+haylen::math::Spline3D::Kind::Nurbs value
+haylen::math::Spline3D::Kind::QuadraticBezier value
+haylen::math::Spline3D::Options class
+haylen::math::Spline3D::Options::alpha field float
+haylen::math::Spline3D::Options::alpha field float default 0.5F
+haylen::math::Spline3D::Options::closed field bool
+haylen::math::Spline3D::Options::closed field bool default false
+haylen::math::Spline3D::Options::degree field int
+haylen::math::Spline3D::Options::degree field int default 3
+haylen::math::Spline3D::Options::kind field Kind
+haylen::math::Spline3D::Options::kind field Kind default Kind :: CatmullRom
+haylen::math::Spline3D::Options::knots field std::vector<float>
+haylen::math::Spline3D::Options::knots field std::vector<float> default { }
+haylen::math::Spline3D::Options::tension field float
+haylen::math::Spline3D::Options::tension field float default 0.0F
+haylen::math::Spline3D::Options::weights field std::vector<float>
+haylen::math::Spline3D::Options::weights field std::vector<float> default { }
+haylen::math::Spline3D::Spline3D(std::vector<Vec3>) -> void
+haylen::math::Spline3D::Spline3D(std::vector<Vec3>, const Options &) -> void
+haylen::math::Spline3D::arc(Vec3, Vec3, Vec3, float) -> Spline3D static
+haylen::math::Spline3D::arcThrough(Vec3, Vec3, Vec3) -> Spline3D static
+haylen::math::Spline3D::ellipse(Vec3, Vec3, Vec3, float, float) -> Spline3D static
+haylen::math::Spline3D::ellipse(Vec3, Vec3, Vec3, float, float) -> Spline3D static default 4 0.0F
+haylen::math::Spline3D::ellipse(Vec3, Vec3, Vec3, float, float) -> Spline3D static default 5 Math :: kTau
+haylen::math::Spline3D::getAlpha() -> float const
+haylen::math::Spline3D::getClosestPoint(Vec3) -> ClosestPoint const
+haylen::math::Spline3D::getDegree() -> int const
+haylen::math::Spline3D::getDerivatives(float) -> Derivatives const
+haylen::math::Spline3D::getDistanceAtParameter(float) -> float const
+haylen::math::Spline3D::getFrames(std::size_t, Vec3) -> std::vector<CurveFrame3D> const
+haylen::math::Spline3D::getFrames(std::size_t, Vec3) -> std::vector<CurveFrame3D> const default 2 Vec3 :: up ( )
+haylen::math::Spline3D::getKind() -> Kind const
+haylen::math::Spline3D::getKnots() -> const std::vector<float> & const
+haylen::math::Spline3D::getLength() -> float const
+haylen::math::Spline3D::getParameterAtDistance(float) -> float const
+haylen::math::Spline3D::getPoint(float) -> Vec3 const
+haylen::math::Spline3D::getPointAtDistance(float) -> Vec3 const
+haylen::math::Spline3D::getPoints() -> const std::vector<Vec3> & const
+haylen::math::Spline3D::getSegmentCount() -> std::size_t const
+haylen::math::Spline3D::getTangent(float) -> Vec3 const
+haylen::math::Spline3D::getTangentAtDistance(float) -> Vec3 const
+haylen::math::Spline3D::getTension() -> float const
+haylen::math::Spline3D::getWeights() -> const std::vector<float> & const
+haylen::math::Spline3D::isClosed() -> bool const
+haylen::math::Spline3D::sample(std::size_t) -> std::vector<Vec3> const
+haylen::math::Spline3D::sampleByDistance(float) -> std::vector<Vec3> const
+haylen::math::Spline3D::sampleEvenly(std::size_t) -> std::vector<Vec3> const
+haylen::math::Spline3D::shiftOrigin(const DVec3 &) -> void
+haylen::math::Spring class
+haylen::math::Spring::Spring(float, float) -> void
+haylen::math::Spring::Spring(float, float) -> void default 1 0.0F
+haylen::math::Spring::Spring(float, float) -> void default 2 0.2F
+haylen::math::Spring::getSmoothTime() -> float const
+haylen::math::Spring::getValue() -> float const
+haylen::math::Spring::getVelocity() -> float const
+haylen::math::Spring::setSmoothTime(float) -> void
+haylen::math::Spring::setValue(float) -> void
+haylen::math::Spring::setVelocity(float) -> void
+haylen::math::Spring::smoothDamp(Vec2, Vec2, Vec2 &, float, float) -> Vec2 static
+haylen::math::Spring::smoothDamp(float, float, float &, float, float) -> float static
+haylen::math::Spring::update(float, float) -> float
+haylen::math::Transform2D class
+haylen::math::Transform2D::a field float
+haylen::math::Transform2D::a field float default 1.0F
+haylen::math::Transform2D::apply(Vec2) -> Vec2 const
+haylen::math::Transform2D::applyVector(Vec2) -> Vec2 const
+haylen::math::Transform2D::b field float
+haylen::math::Transform2D::b field float default 0.0F
+haylen::math::Transform2D::c field float
+haylen::math::Transform2D::c field float default 0.0F
+haylen::math::Transform2D::compose(Vec2, float, Vec2, Vec2) -> Transform2D static
+haylen::math::Transform2D::compose(Vec2, float, Vec2, Vec2) -> Transform2D static default 4 { }
+haylen::math::Transform2D::d field float
+haylen::math::Transform2D::d field float default 1.0F
+haylen::math::Transform2D::getDeterminant() -> float const
+haylen::math::Transform2D::getInverse() -> Transform2D const
+haylen::math::Transform2D::getTranslation() -> Vec2 const
+haylen::math::Transform2D::identity() -> Transform2D static
+haylen::math::Transform2D::isInvertible() -> bool const
+haylen::math::Transform2D::operator*(const Transform2D &) -> Transform2D const
+haylen::math::Transform2D::rotation(float) -> Transform2D static
+haylen::math::Transform2D::scaling(Vec2) -> Transform2D static
+haylen::math::Transform2D::translation(Vec2) -> Transform2D static
+haylen::math::Transform2D::tx field float
+haylen::math::Transform2D::tx field float default 0.0F
+haylen::math::Transform2D::ty field float
+haylen::math::Transform2D::ty field float default 0.0F
+haylen::math::Transform3D class
+haylen::math::Transform3D::apply(Vec3) -> Vec3 const
+haylen::math::Transform3D::applyInverse(Vec3) -> Vec3 const
+haylen::math::Transform3D::applyInverseRotation(Quat) -> Quat const
+haylen::math::Transform3D::applyInverseVector(Vec3) -> Vec3 const
+haylen::math::Transform3D::applyNormal(Vec3) -> Vec3 const
+haylen::math::Transform3D::applyVector(Vec3) -> Vec3 const
+haylen::math::Transform3D::approximately(const Transform3D &, const Transform3D &, float) -> bool static
+haylen::math::Transform3D::approximately(const Transform3D &, const Transform3D &, float) -> bool static default 3 1e-5F
+haylen::math::Transform3D::foldMirrors() -> Transform3D const
+haylen::math::Transform3D::fromMatrix(const Mat4 &) -> Transform3D static
+haylen::math::Transform3D::getInverse() -> Transform3D const
+haylen::math::Transform3D::identity() -> Transform3D static
+haylen::math::Transform3D::lerp(const Transform3D &, const Transform3D &, float) -> Transform3D static
+haylen::math::Transform3D::operator*(const Transform3D &) -> Transform3D const
+haylen::math::Transform3D::operator==(const Transform3D &) -> bool const
+haylen::math::Transform3D::position field Vec3
+haylen::math::Transform3D::position field Vec3 default { }
+haylen::math::Transform3D::rotation field Quat
+haylen::math::Transform3D::rotation field Quat default { }
+haylen::math::Transform3D::scale field Vec3
+haylen::math::Transform3D::scale field Vec3 default { 1.0F , 1.0F , 1.0F }
+haylen::math::Transform3D::toMatrix() -> Mat4 const
+haylen::math::Triangle3D class
+haylen::math::Triangle3D::a field Vec3
+haylen::math::Triangle3D::b field Vec3
+haylen::math::Triangle3D::c field Vec3
+haylen::math::Triangle3D::getArea() -> float const
+haylen::math::Triangle3D::getBarycentric(Vec3) -> Vec3 const
+haylen::math::Triangle3D::getClosestPoint(Vec3) -> Vec3 const
+haylen::math::Triangle3D::getNormal() -> Vec3 const
+haylen::math::Triangle3D::operator==(const Triangle3D &) -> bool const
+haylen::math::Vec2 class
+haylen::math::Vec2::clampedLength(float) -> Vec2 const
+haylen::math::Vec2::cross(Vec2, Vec2) -> float static
+haylen::math::Vec2::distance(Vec2, Vec2) -> float static
+haylen::math::Vec2::distanceSquared(Vec2, Vec2) -> float static
+haylen::math::Vec2::dot(Vec2, Vec2) -> float static
+haylen::math::Vec2::floor(Vec2) -> Vec2 static
+haylen::math::Vec2::fromAngle(float, float) -> Vec2 static
+haylen::math::Vec2::fromAngle(float, float) -> Vec2 static default 2 1.0F
+haylen::math::Vec2::getAngle() -> float const
+haylen::math::Vec2::getLength() -> float const
+haylen::math::Vec2::getLengthSquared() -> float const
+haylen::math::Vec2::getNormalized() -> Vec2 const
+haylen::math::Vec2::getPerpendicular() -> Vec2 const
+haylen::math::Vec2::isFinite() -> bool const
+haylen::math::Vec2::isZero() -> bool const
+haylen::math::Vec2::lerp(Vec2, Vec2, float) -> Vec2 static
+haylen::math::Vec2::max(Vec2, Vec2) -> Vec2 static
+haylen::math::Vec2::min(Vec2, Vec2) -> Vec2 static
+haylen::math::Vec2::operator*(Vec2) -> Vec2 const
+haylen::math::Vec2::operator*(float) -> Vec2 const
+haylen::math::Vec2::operator*=(Vec2) -> Vec2 &
+haylen::math::Vec2::operator*=(float) -> Vec2 &
+haylen::math::Vec2::operator+(Vec2) -> Vec2 const
+haylen::math::Vec2::operator+=(Vec2) -> Vec2 &
+haylen::math::Vec2::operator-() -> Vec2 const
+haylen::math::Vec2::operator-(Vec2) -> Vec2 const
+haylen::math::Vec2::operator-=(Vec2) -> Vec2 &
+haylen::math::Vec2::operator/(Vec2) -> Vec2 const
+haylen::math::Vec2::operator/(float) -> Vec2 const
+haylen::math::Vec2::operator/=(float) -> Vec2 &
+haylen::math::Vec2::operator==(const Vec2 &) -> bool const
+haylen::math::Vec2::rotated(float) -> Vec2 const
+haylen::math::Vec2::round(Vec2) -> Vec2 static
+haylen::math::Vec2::x field float
+haylen::math::Vec2::x field float default 0.0F
+haylen::math::Vec2::y field float
+haylen::math::Vec2::y field float default 0.0F
+haylen::math::Vec3 class
+haylen::math::Vec3::approximately(Vec3, Vec3, float) -> bool static
+haylen::math::Vec3::approximately(Vec3, Vec3, float) -> bool static default 3 1e-5F
+haylen::math::Vec3::cross(Vec3, Vec3) -> Vec3 static
+haylen::math::Vec3::distance(Vec3, Vec3) -> float static
+haylen::math::Vec3::distanceSquared(Vec3, Vec3) -> float static
+haylen::math::Vec3::dot(Vec3, Vec3) -> float static
+haylen::math::Vec3::forward() -> Vec3 static
+haylen::math::Vec3::getLength() -> float const
+haylen::math::Vec3::getLengthSquared() -> float const
+haylen::math::Vec3::getNormalized() -> Vec3 const
+haylen::math::Vec3::isFinite() -> bool const
+haylen::math::Vec3::isZero() -> bool const
+haylen::math::Vec3::lerp(Vec3, Vec3, float) -> Vec3 static
+haylen::math::Vec3::max(Vec3, Vec3) -> Vec3 static
+haylen::math::Vec3::min(Vec3, Vec3) -> Vec3 static
+haylen::math::Vec3::operator*(Vec3) -> Vec3 const
+haylen::math::Vec3::operator*(float) -> Vec3 const
+haylen::math::Vec3::operator*=(Vec3) -> Vec3 &
+haylen::math::Vec3::operator*=(float) -> Vec3 &
+haylen::math::Vec3::operator+(Vec3) -> Vec3 const
+haylen::math::Vec3::operator+=(Vec3) -> Vec3 &
+haylen::math::Vec3::operator-() -> Vec3 const
+haylen::math::Vec3::operator-(Vec3) -> Vec3 const
+haylen::math::Vec3::operator-=(Vec3) -> Vec3 &
+haylen::math::Vec3::operator/(Vec3) -> Vec3 const
+haylen::math::Vec3::operator/(float) -> Vec3 const
+haylen::math::Vec3::operator/=(float) -> Vec3 &
+haylen::math::Vec3::operator==(const Vec3 &) -> bool const
+haylen::math::Vec3::project(Vec3, Vec3) -> Vec3 static
+haylen::math::Vec3::projectOnPlane(Vec3, Vec3) -> Vec3 static
+haylen::math::Vec3::reflect(Vec3, Vec3) -> Vec3 static
+haylen::math::Vec3::refract(Vec3, Vec3, float) -> std::optional<Vec3> static
+haylen::math::Vec3::right() -> Vec3 static
+haylen::math::Vec3::up() -> Vec3 static
+haylen::math::Vec3::x field float
+haylen::math::Vec3::x field float default 0.0F
+haylen::math::Vec3::y field float
+haylen::math::Vec3::y field float default 0.0F
+haylen::math::Vec3::z field float
+haylen::math::Vec3::z field float default 0.0F
+haylen::math::Vec4 class
+haylen::math::Vec4::approximately(Vec4, Vec4, float) -> bool static
+haylen::math::Vec4::approximately(Vec4, Vec4, float) -> bool static default 3 1e-5F
+haylen::math::Vec4::distance(Vec4, Vec4) -> float static
+haylen::math::Vec4::distanceSquared(Vec4, Vec4) -> float static
+haylen::math::Vec4::dot(Vec4, Vec4) -> float static
+haylen::math::Vec4::fromVec3(Vec3, float) -> Vec4 static
+haylen::math::Vec4::getLength() -> float const
+haylen::math::Vec4::getLengthSquared() -> float const
+haylen::math::Vec4::getNormalized() -> Vec4 const
+haylen::math::Vec4::getXyz() -> Vec3 const
+haylen::math::Vec4::isFinite() -> bool const
+haylen::math::Vec4::isZero() -> bool const
+haylen::math::Vec4::lerp(Vec4, Vec4, float) -> Vec4 static
+haylen::math::Vec4::max(Vec4, Vec4) -> Vec4 static
+haylen::math::Vec4::min(Vec4, Vec4) -> Vec4 static
+haylen::math::Vec4::operator*(Vec4) -> Vec4 const
+haylen::math::Vec4::operator*(float) -> Vec4 const
+haylen::math::Vec4::operator*=(Vec4) -> Vec4 &
+haylen::math::Vec4::operator*=(float) -> Vec4 &
+haylen::math::Vec4::operator+(Vec4) -> Vec4 const
+haylen::math::Vec4::operator+=(Vec4) -> Vec4 &
+haylen::math::Vec4::operator-() -> Vec4 const
+haylen::math::Vec4::operator-(Vec4) -> Vec4 const
+haylen::math::Vec4::operator-=(Vec4) -> Vec4 &
+haylen::math::Vec4::operator/(Vec4) -> Vec4 const
+haylen::math::Vec4::operator/(float) -> Vec4 const
+haylen::math::Vec4::operator/=(float) -> Vec4 &
+haylen::math::Vec4::operator==(const Vec4 &) -> bool const
+haylen::math::Vec4::w field float
+haylen::math::Vec4::w field float default 0.0F
+haylen::math::Vec4::x field float
+haylen::math::Vec4::x field float default 0.0F
+haylen::math::Vec4::y field float
+haylen::math::Vec4::y field float default 0.0F
+haylen::math::Vec4::z field float
+haylen::math::Vec4::z field float default 0.0F
+haylen::math::Voronoi2D class
+haylen::math::Voronoi2D::Voronoi2D(std::vector<Vec2>, const Rect2D &) -> void
+haylen::math::Voronoi2D::getCells() -> const std::vector<std::vector<Vec2>> & const
+haylen::math::Voronoi2D::kMaxRelaxIterations field const int
+haylen::math::Voronoi2D::kMaxRelaxIterations field const int default 1000
+haylen::math::Voronoi2D::relax(std::vector<Vec2>, const Rect2D &, int) -> std::vector<Vec2> static
+haylen::math::Voronoi2D::requireIterations(int) -> void static
+haylen::math::WaveSpectrum3D class
+haylen::math::WaveSpectrum3D::Options class
+haylen::math::WaveSpectrum3D::Options::choppiness field float
+haylen::math::WaveSpectrum3D::Options::choppiness field float default 1.0F
+haylen::math::WaveSpectrum3D::Options::direction field Vec2
+haylen::math::WaveSpectrum3D::Options::direction field Vec2 default { 1.0F , 0.0F }
+haylen::math::WaveSpectrum3D::Options::fetch field float
+haylen::math::WaveSpectrum3D::Options::fetch field float default 100000.0F
+haylen::math::WaveSpectrum3D::Options::height field std::optional<float>
+haylen::math::WaveSpectrum3D::Options::height field std::optional<float> default { }
+haylen::math::WaveSpectrum3D::Options::seed field std::uint64_t
+haylen::math::WaveSpectrum3D::Options::seed field std::uint64_t default 1
+haylen::math::WaveSpectrum3D::Options::spread field float
+haylen::math::WaveSpectrum3D::Options::spread field float default 0.2F
+haylen::math::WaveSpectrum3D::Options::windSpeed field float
+haylen::math::WaveSpectrum3D::Options::windSpeed field float default 8.0F
+haylen::math::WaveSpectrum3D::WaveSpectrum3D(const Options &) -> void
+haylen::math::WaveSpectrum3D::getDetailHeight() -> float const
+haylen::math::WaveSpectrum3D::getDetailWavelength() -> float const
+haylen::math::WaveSpectrum3D::getHeight() -> float const
+haylen::math::WaveSpectrum3D::getOptions() -> const Options & const
+haylen::math::WaveSpectrum3D::getPeakFrequency() -> float const
+haylen::math::WaveSpectrum3D::getScale() -> float const
+haylen::math::WaveSpectrum3D::getWaves() -> const GerstnerWaves3D & const
+haylen::math::WaveSpectrum3D::kWaves field const std::size_t
+haylen::math::WaveSpectrum3D::kWaves field const std::size_t default 16
+haylen::math::WeightedChoice class
+haylen::math::WeightedChoice::WeightedChoice(std::span<const float>) -> void
+haylen::math::WeightedChoice::getProbability(std::size_t) -> float const
+haylen::math::WeightedChoice::pick(Random &) -> std::size_t const
+haylen::math::WeightedChoice::size() -> std::size_t const

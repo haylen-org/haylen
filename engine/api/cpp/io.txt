@@ -1,0 +1,140 @@
+haylen::io::MemoryPackage class
+haylen::io::MemoryPackage class extends Package
+haylen::io::MemoryPackage::MemoryPackage(std::string, std::map<std::string, std::vector<std::uint8_t>>, std::optional<std::string>) -> void
+haylen::io::MemoryPackage::MemoryPackage(std::string, std::map<std::string, std::vector<std::uint8_t>>, std::optional<std::string>) -> void default 2 { }
+haylen::io::MemoryPackage::MemoryPackage(std::string, std::map<std::string, std::vector<std::uint8_t>>, std::optional<std::string>) -> void default 3 std :: nullopt
+haylen::io::MemoryPackage::exists(std::string_view) -> bool const
+haylen::io::MemoryPackage::getFileSize(std::string_view) -> std::uint64_t const
+haylen::io::MemoryPackage::getLocation() -> std::optional<std::string> const
+haylen::io::MemoryPackage::getName() -> std::string_view const
+haylen::io::MemoryPackage::list(std::string_view) -> std::vector<std::string> const
+haylen::io::MemoryPackage::openReader(std::string_view) -> std::unique_ptr<PackageReader> const
+haylen::io::MemoryPackage::removeFile(std::string_view) -> bool
+haylen::io::MemoryPackage::setFile(std::string_view, std::vector<std::uint8_t>) -> void
+haylen::io::MemoryReader class
+haylen::io::MemoryReader class extends PackageReader
+haylen::io::MemoryReader::MemoryReader(std::shared_ptr<const std::vector<std::uint8_t>>) -> void
+haylen::io::MemoryReader::getSize() -> std::uint64_t const
+haylen::io::MemoryReader::read(std::uint64_t, std::span<std::uint8_t>) -> std::size_t
+haylen::io::Package class
+haylen::io::Package::assetExists(std::string_view) -> bool const
+haylen::io::Package::exists(std::string_view) -> bool const
+haylen::io::Package::exists(std::string_view) -> bool const required
+haylen::io::Package::getAssetSize(std::string_view) -> std::uint64_t const
+haylen::io::Package::getFileSize(std::string_view) -> std::uint64_t const
+haylen::io::Package::getFileSize(std::string_view) -> std::uint64_t const required
+haylen::io::Package::getLocation() -> std::optional<std::string> const
+haylen::io::Package::getName() -> std::string_view const
+haylen::io::Package::getName() -> std::string_view const required
+haylen::io::Package::isModuleBytecode(std::string_view) -> bool const
+haylen::io::Package::kMaxReadSize field const std::uint64_t
+haylen::io::Package::kMaxReadSize field const std::uint64_t default std :: uint64_t { 1 } << 30
+haylen::io::Package::list(std::string_view) -> std::vector<std::string> const
+haylen::io::Package::list(std::string_view) -> std::vector<std::string> const required
+haylen::io::Package::listAssets(std::string_view) -> std::vector<std::string> const
+haylen::io::Package::open(const std::filesystem::path &, std::optional<std::string>) -> std::unique_ptr<Package> static
+haylen::io::Package::open(const std::filesystem::path &, std::optional<std::string>) -> std::unique_ptr<Package> static default 2 std :: nullopt
+haylen::io::Package::openAssetReader(std::string_view) -> std::unique_ptr<PackageReader> const
+haylen::io::Package::openFolder(const std::filesystem::path &, std::optional<std::string>) -> std::unique_ptr<Package> static
+haylen::io::Package::openFolder(const std::filesystem::path &, std::optional<std::string>) -> std::unique_ptr<Package> static default 2 std :: nullopt
+haylen::io::Package::openForeign(const std::filesystem::path &) -> std::unique_ptr<Package> static
+haylen::io::Package::openReader(std::string_view) -> std::unique_ptr<PackageReader> const
+haylen::io::Package::openReader(std::string_view) -> std::unique_ptr<PackageReader> const required
+haylen::io::Package::openZip(const std::filesystem::path &, std::optional<std::string>) -> std::unique_ptr<Package> static
+haylen::io::Package::openZip(const std::filesystem::path &, std::optional<std::string>) -> std::unique_ptr<Package> static default 2 std :: nullopt
+haylen::io::Package::openZip(std::vector<std::uint8_t>, std::string, std::optional<std::string>) -> std::unique_ptr<Package> static
+haylen::io::Package::openZip(std::vector<std::uint8_t>, std::string, std::optional<std::string>) -> std::unique_ptr<Package> static default 3 std :: nullopt
+haylen::io::Package::read(std::string_view) -> std::vector<std::uint8_t> const
+haylen::io::Package::readAsset(std::string_view) -> std::vector<std::uint8_t> const
+haylen::io::Package::readAssetRange(std::string_view, std::uint64_t, std::size_t) -> std::vector<std::uint8_t> const
+haylen::io::Package::readAssetText(std::string_view) -> std::string const
+haylen::io::Package::readRange(std::string_view, std::uint64_t, std::size_t) -> std::vector<std::uint8_t> const
+haylen::io::Package::readText(std::string_view) -> std::string const
+haylen::io::PackageReader class
+haylen::io::PackageReader::Waiting class
+haylen::io::PackageReader::Waiting class extends std::runtime_error
+haylen::io::PackageReader::Waiting::Waiting(const std::string &, std::uint64_t) -> void
+haylen::io::PackageReader::Waiting::getOffset() -> std::uint64_t const
+haylen::io::PackageReader::getSize() -> std::uint64_t const
+haylen::io::PackageReader::getSize() -> std::uint64_t const required
+haylen::io::PackageReader::isWaiting(std::uint64_t) -> bool
+haylen::io::PackageReader::kReadyBytes field const std::uint64_t
+haylen::io::PackageReader::kReadyBytes field const std::uint64_t default std :: uint64_t { 64 } * 1024
+haylen::io::PackageReader::read(std::uint64_t, std::span<std::uint8_t>) -> std::size_t
+haylen::io::PackageReader::read(std::uint64_t, std::span<std::uint8_t>) -> std::size_t required
+haylen::io::PackageReader::readExactly(std::uint64_t, std::span<std::uint8_t>) -> void
+haylen::io::PackageReader::readOrWait(std::uint64_t, std::span<std::uint8_t>) -> void
+haylen::io::PackageReader::readRange(std::uint64_t, std::uint64_t) -> std::vector<std::uint8_t>
+haylen::io::PackageReader::readWhole() -> std::vector<std::uint8_t>
+haylen::io::PackageWatcher class
+haylen::io::PackageWatcher::PackageWatcher(std::filesystem::path, Wait) -> void
+haylen::io::PackageWatcher::PackageWatcher(std::filesystem::path, Wait) -> void default 2 & PackageWatcher :: waitSettleTime
+haylen::io::PackageWatcher::Rule class
+haylen::io::PackageWatcher::Rule::extension field std::string
+haylen::io::PackageWatcher::Rule::folder field std::string
+haylen::io::PackageWatcher::Wait alias std::function<void ()>
+haylen::io::PackageWatcher::isIgnored(std::string_view) -> bool static
+haylen::io::PackageWatcher::isPackageFolder(std::string_view) -> bool static
+haylen::io::PackageWatcher::isWatched(std::string_view) -> bool static
+haylen::io::PackageWatcher::kSettleTime field const std::chrono::milliseconds
+haylen::io::PackageWatcher::matches(const Rule &, std::string_view) -> bool static
+haylen::io::PackageWatcher::scan() -> std::vector<std::string>
+haylen::io::PackageWatcher::setRules(std::vector<Rule>) -> void
+haylen::io::PackageWatcher::watches(std::span<const Rule>, std::string_view) -> bool static
+haylen::io::Path class
+haylen::io::Path::asset(std::string_view) -> std::string static
+haylen::io::Path::assetFolder(std::string_view) -> std::string static
+haylen::io::Path::extension(std::string_view) -> std::string_view static
+haylen::io::Path::findAsset(std::string_view) -> std::string static
+haylen::io::Path::folder(std::string_view) -> std::string_view static
+haylen::io::Path::getAssetPlugin(std::string_view) -> std::string_view static
+haylen::io::Path::isContent(std::string_view) -> bool static
+haylen::io::Path::isInside(std::string_view, std::string_view) -> bool static
+haylen::io::Path::isPluginId(std::string_view) -> bool static
+haylen::io::Path::isScheme(std::string_view) -> bool static
+haylen::io::Path::isSuffix(std::string_view) -> bool static
+haylen::io::Path::join(std::string_view, std::string_view) -> std::string static
+haylen::io::Path::kAppConfigFile field const std::string_view
+haylen::io::Path::kAppConfigFile field const std::string_view default "haylen.json"
+haylen::io::Path::kAssetIdsFile field const std::string_view
+haylen::io::Path::kAssetIdsFile field const std::string_view default "haylen-asset-ids.json"
+haylen::io::Path::kContentFolder field const std::string_view
+haylen::io::Path::kContentFolder field const std::string_view default "content"
+haylen::io::Path::kPluginAssetPrefix field const char
+haylen::io::Path::kPluginAssetPrefix field const char default '@'
+haylen::io::Path::kPluginManifestFile field const std::string_view
+haylen::io::Path::kPluginManifestFile field const std::string_view default "plugin.json"
+haylen::io::Path::kPluginsFolder field const std::string_view
+haylen::io::Path::kPluginsFolder field const std::string_view default "plugins"
+haylen::io::Path::kShadersFolder field const std::string_view
+haylen::io::Path::kShadersFolder field const std::string_view default "haylen-shaders"
+haylen::io::Path::kSourceFolder field const std::string_view
+haylen::io::Path::kSourceFolder field const std::string_view default "source"
+haylen::io::Path::lowercaseExtension(std::string_view) -> std::string static
+haylen::io::Path::matches(std::string_view, std::string_view) -> bool static
+haylen::io::Path::normalize(std::string_view) -> std::string static
+haylen::io::Path::normalizeAsset(std::string_view) -> std::string static
+haylen::io::Path::plugin(std::string_view, std::string_view) -> std::string static
+haylen::io::Path::scheme(std::string_view) -> std::string_view static
+haylen::io::ZipFile class
+haylen::io::ZipFile::Entry class
+haylen::io::ZipFile::Entry::compressedSize field std::uint64_t
+haylen::io::ZipFile::Entry::compressedSize field std::uint64_t default 0
+haylen::io::ZipFile::Entry::name field std::string
+haylen::io::ZipFile::Entry::safe field bool
+haylen::io::ZipFile::Entry::safe field bool default true
+haylen::io::ZipFile::Entry::size field std::uint64_t
+haylen::io::ZipFile::Entry::size field std::uint64_t default 0
+haylen::io::ZipFile::Source class
+haylen::io::ZipFile::Source::file field std::filesystem::path
+haylen::io::ZipFile::Source::name field std::string
+haylen::io::ZipFile::ZipFile() -> void
+haylen::io::ZipFile::create(const std::filesystem::path &, const std::vector<Source> &) -> void static
+haylen::io::ZipFile::createAsync(core::JobSystem &, std::filesystem::path, std::vector<Source>, Done<void>, core::Lifetime) -> core::TaskHandle static
+haylen::io::ZipFile::createAsync(core::JobSystem &, std::filesystem::path, std::vector<Source>, Done<void>, core::Lifetime) -> core::TaskHandle static default 5 { }
+haylen::io::ZipFile::extract(const std::filesystem::path &, const std::filesystem::path &) -> void static
+haylen::io::ZipFile::extractAsync(core::JobSystem &, std::filesystem::path, std::filesystem::path, Done<void>, core::Lifetime) -> core::TaskHandle static
+haylen::io::ZipFile::extractAsync(core::JobSystem &, std::filesystem::path, std::filesystem::path, Done<void>, core::Lifetime) -> core::TaskHandle static default 5 { }
+haylen::io::ZipFile::list(const std::filesystem::path &) -> std::vector<Entry> static
+haylen::io::ZipFile::listAsync(core::JobSystem &, std::filesystem::path, Done<std::vector<Entry>>, core::Lifetime) -> core::TaskHandle static
+haylen::io::ZipFile::listAsync(core::JobSystem &, std::filesystem::path, Done<std::vector<Entry>>, core::Lifetime) -> core::TaskHandle static default 4 { }

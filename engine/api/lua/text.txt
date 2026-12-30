@@ -1,0 +1,644 @@
+haylen.text Font
+haylen.text Font property distanceField
+haylen.text Font property distanceField access read
+haylen.text Font property distanceField type boolean
+haylen.text Font property nativeSize
+haylen.text Font property nativeSize access read
+haylen.text Font property nativeSize type number
+haylen.text Font property pageCount
+haylen.text Font property pageCount access read
+haylen.text Font property pageCount type integer
+haylen.text FontFamily
+haylen.text FontFamily property bold
+haylen.text FontFamily property bold access read
+haylen.text FontFamily property bold type Font
+haylen.text FontFamily property bold type nil
+haylen.text FontFamily property boldItalic
+haylen.text FontFamily property boldItalic access read
+haylen.text FontFamily property boldItalic type Font
+haylen.text FontFamily property boldItalic type nil
+haylen.text FontFamily property fallbacks
+haylen.text FontFamily property fallbacks access read
+haylen.text FontFamily property fallbacks type list of Font
+haylen.text FontFamily property italic
+haylen.text FontFamily property italic access read
+haylen.text FontFamily property italic type Font
+haylen.text FontFamily property italic type nil
+haylen.text FontFamily property mono
+haylen.text FontFamily property mono access read
+haylen.text FontFamily property mono type Font
+haylen.text FontFamily property mono type nil
+haylen.text FontFamily property regular
+haylen.text FontFamily property regular access read
+haylen.text FontFamily property regular type Font
+haylen.text FontFamily property systemFonts
+haylen.text FontFamily property systemFonts access read
+haylen.text FontFamily property systemFonts type boolean
+haylen.text LineHeights
+haylen.text LineHeights property count
+haylen.text LineHeights property count type integer
+haylen.text LineHeights property estimate
+haylen.text LineHeights property estimate type number
+haylen.text LineHeights property total
+haylen.text LineHeights property total type number
+haylen.text RangeSet
+haylen.text RangeSet property size
+haylen.text RangeSet property size type integer
+haylen.text RichText
+haylen.text RichText property align
+haylen.text RichText property align access read and write
+haylen.text RichText property align type string
+haylen.text RichText property balance
+haylen.text RichText property balance access read and write
+haylen.text RichText property balance type string
+haylen.text RichText property bold
+haylen.text RichText property bold access read and write
+haylen.text RichText property bold type boolean
+haylen.text RichText property characterCount
+haylen.text RichText property characterCount access read
+haylen.text RichText property characterCount type integer
+haylen.text RichText property code
+haylen.text RichText property code access read and write
+haylen.text RichText property code type boolean
+haylen.text RichText property color
+haylen.text RichText property color access read and write
+haylen.text RichText property color type Color
+haylen.text RichText property direction
+haylen.text RichText property direction access read and write
+haylen.text RichText property direction type string
+haylen.text RichText property family
+haylen.text RichText property family access read and write
+haylen.text RichText property family type FontFamily
+haylen.text RichText property italic
+haylen.text RichText property italic access read and write
+haylen.text RichText property italic type boolean
+haylen.text RichText property language
+haylen.text RichText property language access read and write
+haylen.text RichText property language type string
+haylen.text RichText property ligatures
+haylen.text RichText property ligatures access read and write
+haylen.text RichText property ligatures type boolean
+haylen.text RichText property lineHeight
+haylen.text RichText property lineHeight access read and write
+haylen.text RichText property lineHeight type string
+haylen.text RichText property lineSpacing
+haylen.text RichText property lineSpacing access read and write
+haylen.text RichText property lineSpacing type number
+haylen.text RichText property markup
+haylen.text RichText property markup access read and write
+haylen.text RichText property markup type string
+haylen.text RichText property maxWidth
+haylen.text RichText property maxWidth access read and write
+haylen.text RichText property maxWidth type number
+haylen.text RichText property pixelSnap
+haylen.text RichText property pixelSnap access read and write
+haylen.text RichText property pixelSnap type boolean
+haylen.text RichText property revealSpeed
+haylen.text RichText property revealSpeed access read and write
+haylen.text RichText property revealSpeed type number
+haylen.text RichText property revealing
+haylen.text RichText property revealing access read
+haylen.text RichText property revealing type boolean
+haylen.text RichText property scale
+haylen.text RichText property scale access read and write
+haylen.text RichText property scale type number
+haylen.text RichText property tableDirection
+haylen.text RichText property tableDirection access read and write
+haylen.text RichText property tableDirection type string
+haylen.text RichText property time
+haylen.text RichText property time access read
+haylen.text RichText property time type number
+haylen.text RichText property underlineLinks
+haylen.text RichText property underlineLinks access read and write
+haylen.text RichText property underlineLinks type boolean
+haylen.text RichText property visibleCharacters
+haylen.text RichText property visibleCharacters access read and write
+haylen.text RichText property visibleCharacters type integer
+haylen.text RichText property visibleRatio
+haylen.text RichText property visibleRatio access read and write
+haylen.text RichText property visibleRatio type number
+haylen.text RuleHighlighter
+haylen.text RuleHighlighter property done
+haylen.text RuleHighlighter property done type boolean
+haylen.text RuleHighlighter property name
+haylen.text RuleHighlighter property name type string
+haylen.text RuleHighlighter property tokenNames
+haylen.text RuleHighlighter property tokenNames type table
+haylen.text TextBuffer
+haylen.text TextBuffer property canRedo
+haylen.text TextBuffer property canRedo type boolean
+haylen.text TextBuffer property canUndo
+haylen.text TextBuffer property canUndo type boolean
+haylen.text TextBuffer property document
+haylen.text TextBuffer property document type TextDocument
+haylen.text TextBuffer property lineCount
+haylen.text TextBuffer property lineCount type integer
+haylen.text TextBuffer property minWidth
+haylen.text TextBuffer property minWidth type number
+haylen.text TextBuffer property revision
+haylen.text TextBuffer property revision type integer
+haylen.text TextBuffer property saved
+haylen.text TextBuffer property saved type boolean
+haylen.text TextBuffer property selection
+haylen.text TextBuffer property selection type table
+haylen.text TextBuffer property size
+haylen.text TextBuffer property size type integer
+haylen.text TextBuffer property text
+haylen.text TextBuffer property text type string
+haylen.text TextDocument
+haylen.text TextDocument property lineCount
+haylen.text TextDocument property lineCount type integer
+haylen.text TextDocument property size
+haylen.text TextDocument property size type integer
+haylen.text TextLayout
+haylen.text TextLayout property characterCount
+haylen.text TextLayout property characterCount type integer
+haylen.text TextLayout property height
+haylen.text TextLayout property height type number
+haylen.text TextLayout property lineCount
+haylen.text TextLayout property lineCount type integer
+haylen.text TextLayout property minWidth
+haylen.text TextLayout property minWidth type number
+haylen.text TextLayout property size
+haylen.text TextLayout property size type Vec2
+haylen.text TextLayout property waitingForFonts
+haylen.text TextLayout property waitingForFonts type boolean
+haylen.text TextLayout property width
+haylen.text TextLayout property width type number
+haylen.text function buffer:apply
+haylen.text function buffer:apply argument 1 edit
+haylen.text function buffer:apply argument 1 edit required
+haylen.text function buffer:beginComposition
+haylen.text function buffer:beginGroup
+haylen.text function buffer:breakGroup
+haylen.text function buffer:completeSelection
+haylen.text function buffer:completeSelection argument 1 selection
+haylen.text function buffer:completeSelection argument 1 selection required
+haylen.text function buffer:endComposition
+haylen.text function buffer:endGroup
+haylen.text function buffer:hasRevision
+haylen.text function buffer:hasRevision argument 1 revision
+haylen.text function buffer:hasRevision argument 1 revision required
+haylen.text function buffer:markSaved
+haylen.text function buffer:noteMemory
+haylen.text function buffer:noteMemory argument 1 bytes
+haylen.text function buffer:noteMemory argument 1 bytes required
+haylen.text function buffer:on
+haylen.text function buffer:on argument 1 event
+haylen.text function buffer:on argument 1 event required
+haylen.text function buffer:on argument 2 listener
+haylen.text function buffer:on argument 2 listener required
+haylen.text function buffer:on argument 3 options
+haylen.text function buffer:redo
+haylen.text function buffer:replace
+haylen.text function buffer:replace argument 1 from
+haylen.text function buffer:replace argument 1 from required
+haylen.text function buffer:replace argument 2 to
+haylen.text function buffer:replace argument 2 to required
+haylen.text function buffer:replace argument 3 text
+haylen.text function buffer:replace argument 3 text required
+haylen.text function buffer:replace argument 4 options
+haylen.text function buffer:reset
+haylen.text function buffer:reset argument 1 text
+haylen.text function buffer:reset argument 1 text required
+haylen.text function buffer:undo
+haylen.text function document:column
+haylen.text function document:column argument 1 offset
+haylen.text function document:column argument 1 offset required
+haylen.text function document:column argument 2 options
+haylen.text function document:compareLines
+haylen.text function document:compareLines argument 1 other
+haylen.text function document:compareLines argument 1 other required
+haylen.text function document:convert
+haylen.text function document:convert argument 1 position
+haylen.text function document:convert argument 1 position required
+haylen.text function document:convert argument 2 from
+haylen.text function document:convert argument 2 from required
+haylen.text function document:convert argument 3 to
+haylen.text function document:convert argument 3 to required
+haylen.text function document:count
+haylen.text function document:count argument 1 unit
+haylen.text function document:count argument 1 unit required
+haylen.text function document:expand
+haylen.text function document:expand argument 1 query
+haylen.text function document:expand argument 1 query required
+haylen.text function document:expand argument 2 from
+haylen.text function document:expand argument 2 from required
+haylen.text function document:expand argument 3 to
+haylen.text function document:expand argument 3 to required
+haylen.text function document:expand argument 4 replacement
+haylen.text function document:expand argument 4 replacement required
+haylen.text function document:expand argument 5 options
+haylen.text function document:find
+haylen.text function document:find argument 1 query
+haylen.text function document:find argument 1 query required
+haylen.text function document:find argument 2 options
+haylen.text function document:findAll
+haylen.text function document:findAll argument 1 query
+haylen.text function document:findAll argument 1 query required
+haylen.text function document:findAll argument 2 options
+haylen.text function document:line
+haylen.text function document:line argument 1 line
+haylen.text function document:line argument 1 line required
+haylen.text function document:lineEnd
+haylen.text function document:lineEnd argument 1 line
+haylen.text function document:lineEnd argument 1 line required
+haylen.text function document:lineOf
+haylen.text function document:lineOf argument 1 offset
+haylen.text function document:lineOf argument 1 offset required
+haylen.text function document:lineStart
+haylen.text function document:lineStart argument 1 line
+haylen.text function document:lineStart argument 1 line required
+haylen.text function document:rectangle
+haylen.text function document:rectangle argument 1 anchorLine
+haylen.text function document:rectangle argument 1 anchorLine required
+haylen.text function document:rectangle argument 2 anchorColumn
+haylen.text function document:rectangle argument 2 anchorColumn required
+haylen.text function document:rectangle argument 3 headLine
+haylen.text function document:rectangle argument 3 headLine required
+haylen.text function document:rectangle argument 4 headColumn
+haylen.text function document:rectangle argument 4 headColumn required
+haylen.text function document:rectangle argument 5 options
+haylen.text function document:replace
+haylen.text function document:replace argument 1 from
+haylen.text function document:replace argument 1 from required
+haylen.text function document:replace argument 2 to
+haylen.text function document:replace argument 2 to required
+haylen.text function document:replace argument 3 text
+haylen.text function document:replace argument 3 text required
+haylen.text function document:text
+haylen.text function document:text argument 1 from
+haylen.text function document:text argument 1 from required
+haylen.text function document:text argument 2 to
+haylen.text function document:text argument 2 to required
+haylen.text function family:layout
+haylen.text function family:layout argument 1 text
+haylen.text function family:layout argument 1 text required
+haylen.text function family:layout argument 2 style
+haylen.text function family:layout argument 2 style required
+haylen.text function family:measure
+haylen.text function family:measure argument 1 text
+haylen.text function family:measure argument 1 text required
+haylen.text function family:measure argument 2 style
+haylen.text function family:measure argument 2 style required
+haylen.text function family:outlines
+haylen.text function family:outlines argument 1 text
+haylen.text function family:outlines argument 1 text required
+haylen.text function family:outlines argument 2 style
+haylen.text function family:outlines argument 2 style required
+haylen.text function family:outlines argument 3 options
+haylen.text function family:resolve
+haylen.text function family:resolve argument 1 character
+haylen.text function family:resolve argument 1 character required
+haylen.text function family:resolve argument 2 style
+haylen.text function family:resolve argument 2 style required
+haylen.text function family:select
+haylen.text function family:select argument 1 style
+haylen.text function family:select argument 1 style required
+haylen.text function font:ascent
+haylen.text function font:ascent argument 1 size
+haylen.text function font:ascent argument 1 size required
+haylen.text function font:capHeight
+haylen.text function font:capHeight argument 1 size
+haylen.text function font:capHeight argument 1 size required
+haylen.text function font:glyph
+haylen.text function font:glyph argument 1 character
+haylen.text function font:glyph argument 1 character required
+haylen.text function font:glyph field advance
+haylen.text function font:glyph field image
+haylen.text function font:glyph field index
+haylen.text function font:glyph field ink
+haylen.text function font:glyph field offset
+haylen.text function font:glyph field page
+haylen.text function font:glyph field source
+haylen.text function font:glyph field visible
+haylen.text function font:glyphByIndex
+haylen.text function font:glyphByIndex argument 1 index
+haylen.text function font:glyphByIndex argument 1 index required
+haylen.text function font:hasColorGlyph
+haylen.text function font:hasColorGlyph argument 1 character
+haylen.text function font:hasColorGlyph argument 1 character required
+haylen.text function font:hasGlyph
+haylen.text function font:hasGlyph argument 1 character
+haylen.text function font:hasGlyph argument 1 character required
+haylen.text function font:layout
+haylen.text function font:layout argument 1 text
+haylen.text function font:layout argument 1 text required
+haylen.text function font:layout argument 2 style
+haylen.text function font:layout argument 2 style required
+haylen.text function font:layout field lineCount
+haylen.text function font:layout field lineCount type integer
+haylen.text function font:layout field quads
+haylen.text function font:layout field quads type table
+haylen.text function font:layout field size
+haylen.text function font:layout field size type Vec2
+haylen.text function font:lineHeight
+haylen.text function font:lineHeight argument 1 size
+haylen.text function font:lineHeight argument 1 size required
+haylen.text function font:measure
+haylen.text function font:measure argument 1 text
+haylen.text function font:measure argument 1 text required
+haylen.text function font:measure argument 2 style
+haylen.text function font:measure argument 2 style required
+haylen.text function font:outlines
+haylen.text function font:outlines argument 1 text
+haylen.text function font:outlines argument 1 text required
+haylen.text function font:outlines argument 2 style
+haylen.text function font:outlines argument 2 style required
+haylen.text function font:outlines argument 3 options
+haylen.text function font:page
+haylen.text function font:page argument 1 index
+haylen.text function font:page argument 1 index required
+haylen.text function font:shape
+haylen.text function font:shape argument 1 text
+haylen.text function font:shape argument 1 text required
+haylen.text function font:shape argument 2 options
+haylen.text function font:shape field advance
+haylen.text function font:shape field cluster
+haylen.text function font:shape field index
+haylen.text function font:shape field offset
+haylen.text function font:shape option direction
+haylen.text function font:shape option direction default 'auto'
+haylen.text function font:shape option language
+haylen.text function font:shape option language default ''
+haylen.text function font:shape option size
+haylen.text function font:toDistance
+haylen.text function font:toDistance argument 1 pixels
+haylen.text function font:toDistance argument 1 pixels required
+haylen.text function font:toDistance argument 2 size
+haylen.text function font:toDistance argument 2 size required
+haylen.text function heights:get
+haylen.text function heights:get argument 1 line
+haylen.text function heights:get argument 1 line required
+haylen.text function heights:lineAt
+haylen.text function heights:lineAt argument 1 top
+haylen.text function heights:lineAt argument 1 top required
+haylen.text function heights:measured
+haylen.text function heights:measured argument 1 line
+haylen.text function heights:measured argument 1 line required
+haylen.text function heights:set
+haylen.text function heights:set argument 1 line
+haylen.text function heights:set argument 1 line required
+haylen.text function heights:set argument 2 height
+haylen.text function heights:set argument 2 height required
+haylen.text function heights:splice
+haylen.text function heights:splice argument 1 line
+haylen.text function heights:splice argument 1 line required
+haylen.text function heights:splice argument 2 removed
+haylen.text function heights:splice argument 2 removed required
+haylen.text function heights:splice argument 3 added
+haylen.text function heights:splice argument 3 added required
+haylen.text function heights:top
+haylen.text function heights:top argument 1 line
+haylen.text function heights:top argument 1 line required
+haylen.text function highlighter:regionOpen
+haylen.text function highlighter:regionOpen argument 1 line
+haylen.text function highlighter:regionOpen argument 1 line required
+haylen.text function highlighter:tokens
+haylen.text function highlighter:tokens argument 1 line
+haylen.text function highlighter:tokens argument 1 line required
+haylen.text function highlighter:update
+haylen.text function highlighter:update argument 1 budget
+haylen.text function highlighter:update argument 1 budget required
+haylen.text function richText:frame
+haylen.text function richText:frame field boxes
+haylen.text function richText:frame field characters
+haylen.text function richText:frame field glyphs
+haylen.text function richText:frame field hints
+haylen.text function richText:frame field images
+haylen.text function richText:frame field lines
+haylen.text function richText:frame field links
+haylen.text function richText:hintAt
+haylen.text function richText:hintAt argument 1 x
+haylen.text function richText:hintAt argument 1 x required
+haylen.text function richText:hintAt argument 2 y
+haylen.text function richText:hintAt argument 2 y required
+haylen.text function richText:linkAt
+haylen.text function richText:linkAt argument 1 x
+haylen.text function richText:linkAt argument 1 x required
+haylen.text function richText:linkAt argument 2 y
+haylen.text function richText:linkAt argument 2 y required
+haylen.text function richText:size
+haylen.text function richText:size argument 1 maxWidth
+haylen.text function richText:size argument 1 maxWidth required
+haylen.text function richText:update
+haylen.text function richText:update argument 1 dt
+haylen.text function richText:update argument 1 dt required
+haylen.text function set:add
+haylen.text function set:add argument 1 from
+haylen.text function set:add argument 1 from required
+haylen.text function set:add argument 2 to
+haylen.text function set:add argument 2 to required
+haylen.text function set:add argument 3 value
+haylen.text function set:add argument 3 value required
+haylen.text function set:clear
+haylen.text function set:find
+haylen.text function set:find argument 1 from
+haylen.text function set:find argument 1 from required
+haylen.text function set:find argument 2 to
+haylen.text function set:find argument 2 to required
+haylen.text function set:map
+haylen.text function set:map argument 1 event
+haylen.text function set:map argument 1 event required
+haylen.text function set:replace
+haylen.text function set:replace argument 1 begin
+haylen.text function set:replace argument 1 begin required
+haylen.text function set:replace argument 2 finish
+haylen.text function set:replace argument 2 finish required
+haylen.text function set:replace argument 3 ranges
+haylen.text function set:replace argument 3 ranges required
+haylen.text function set:starting
+haylen.text function set:starting argument 1 from
+haylen.text function set:starting argument 1 from required
+haylen.text function set:starting argument 2 to
+haylen.text function set:starting argument 2 to required
+haylen.text function text.addEffect
+haylen.text function text.addEffect argument 1 name
+haylen.text function text.addEffect argument 1 name required
+haylen.text function text.addEffect argument 2 effect
+haylen.text function text.addEffect argument 2 effect required
+haylen.text function text.addEffect argument 3 options
+haylen.text function text.addFontFamily
+haylen.text function text.addFontFamily argument 1 name
+haylen.text function text.addFontFamily argument 1 name required
+haylen.text function text.addFontFamily argument 2 family
+haylen.text function text.addFontFamily argument 2 family required
+haylen.text function text.addFontFamily argument 3 options
+haylen.text function text.addIcon
+haylen.text function text.addIcon argument 1 name
+haylen.text function text.addIcon argument 1 name required
+haylen.text function text.addIcon argument 2 texture
+haylen.text function text.addIcon argument 2 texture required
+haylen.text function text.addIcon argument 3 options
+haylen.text function text.addLanguageSegmenter
+haylen.text function text.addLanguageSegmenter argument 1 segmenter
+haylen.text function text.addLanguageSegmenter argument 1 segmenter required
+haylen.text function text.addLanguageSegmenter argument 2 options
+haylen.text function text.defaultFont
+haylen.text function text.effectNames
+haylen.text function text.escapeRichText
+haylen.text function text.escapeRichText argument 1 text
+haylen.text function text.escapeRichText argument 1 text required
+haylen.text function text.fontFamily
+haylen.text function text.fontFamily argument 1 name
+haylen.text function text.fontFamily argument 1 name required
+haylen.text function text.fontFamilyNames
+haylen.text function text.graphemes
+haylen.text function text.graphemes argument 1 text
+haylen.text function text.graphemes argument 1 text required
+haylen.text function text.layout
+haylen.text function text.layout argument 1 font
+haylen.text function text.layout argument 1 font required
+haylen.text function text.layout argument 2 text
+haylen.text function text.layout argument 2 text required
+haylen.text function text.layout argument 3 style
+haylen.text function text.layout argument 3 style required
+haylen.text function text.lineBreaks
+haylen.text function text.lineBreaks argument 1 text
+haylen.text function text.lineBreaks argument 1 text required
+haylen.text function text.lineBreaks argument 2 options
+haylen.text function text.measure
+haylen.text function text.measure argument 1 font
+haylen.text function text.measure argument 1 font required
+haylen.text function text.measure argument 2 text
+haylen.text function text.measure argument 2 text required
+haylen.text function text.measure argument 3 style
+haylen.text function text.measure argument 3 style required
+haylen.text function text.measureRichText
+haylen.text function text.measureRichText argument 1 markup
+haylen.text function text.measureRichText argument 1 markup required
+haylen.text function text.measureRichText argument 2 options
+haylen.text function text.newBitmapFont
+haylen.text function text.newBitmapFont argument 1 data
+haylen.text function text.newBitmapFont argument 1 data required
+haylen.text function text.newBitmapFont argument 2 pages
+haylen.text function text.newBitmapFont argument 2 pages required
+haylen.text function text.newBuffer
+haylen.text function text.newBuffer argument 1 text
+haylen.text function text.newBuffer argument 1 text required
+haylen.text function text.newBuffer argument 2 options
+haylen.text function text.newDocument
+haylen.text function text.newDocument argument 1 text
+haylen.text function text.newDocument argument 1 text required
+haylen.text function text.newFontFamily
+haylen.text function text.newFontFamily argument 1 faces
+haylen.text function text.newFontFamily argument 1 faces required
+haylen.text function text.newFontFamily key bold
+haylen.text function text.newFontFamily key bold type Font
+haylen.text function text.newFontFamily key boldItalic
+haylen.text function text.newFontFamily key boldItalic type Font
+haylen.text function text.newFontFamily key fallbacks
+haylen.text function text.newFontFamily key fallbacks type list of Font
+haylen.text function text.newFontFamily key italic
+haylen.text function text.newFontFamily key italic type Font
+haylen.text function text.newFontFamily key mono
+haylen.text function text.newFontFamily key mono type Font
+haylen.text function text.newFontFamily key regular
+haylen.text function text.newFontFamily key regular type Font
+haylen.text function text.newFontFamily key systemFonts
+haylen.text function text.newFontFamily key systemFonts type boolean
+haylen.text function text.newGridFont
+haylen.text function text.newGridFont argument 1 texture
+haylen.text function text.newGridFont argument 1 texture required
+haylen.text function text.newGridFont argument 2 options
+haylen.text function text.newGridFont option advance
+haylen.text function text.newGridFont option advance default 0
+haylen.text function text.newGridFont option advance type number
+haylen.text function text.newGridFont option baseline
+haylen.text function text.newGridFont option baseline default 0
+haylen.text function text.newGridFont option baseline type number
+haylen.text function text.newGridFont option cellHeight
+haylen.text function text.newGridFont option cellHeight type integer
+haylen.text function text.newGridFont option cellWidth
+haylen.text function text.newGridFont option cellWidth type integer
+haylen.text function text.newGridFont option characters
+haylen.text function text.newGridFont option characters type string
+haylen.text function text.newGridFont option lineHeight
+haylen.text function text.newGridFont option lineHeight default 0
+haylen.text function text.newGridFont option lineHeight type number
+haylen.text function text.newGridFont option margin
+haylen.text function text.newGridFont option margin default {0, 0}
+haylen.text function text.newGridFont option margin type Vec2
+haylen.text function text.newGridFont option spacing
+haylen.text function text.newGridFont option spacing default {0, 0}
+haylen.text function text.newGridFont option spacing type Vec2
+haylen.text function text.newHighlighter
+haylen.text function text.newHighlighter argument 1 rules
+haylen.text function text.newHighlighter argument 1 rules required
+haylen.text function text.newHighlighter argument 2 buffer
+haylen.text function text.newHighlighter argument 2 buffer required
+haylen.text function text.newLineHeights
+haylen.text function text.newLineHeights argument 1 estimate
+haylen.text function text.newLineHeights argument 1 estimate required
+haylen.text function text.newLineHeights argument 2 count
+haylen.text function text.newLineHeights argument 2 count required
+haylen.text function text.newRangeSet
+haylen.text function text.newRichText
+haylen.text function text.newRichText argument 1 markup
+haylen.text function text.newRichText argument 1 markup required
+haylen.text function text.newRichText argument 2 options
+haylen.text function text.scripts
+haylen.text function text.scripts argument 1 text
+haylen.text function text.scripts argument 1 text required
+haylen.text function text.systemFonts
+haylen.text module
+haylen.text module key align
+haylen.text module key align default 'start'
+haylen.text module key align type string
+haylen.text module key balance
+haylen.text module key balance default 'lastLine'
+haylen.text module key balance type string
+haylen.text module key bold
+haylen.text module key bold default false
+haylen.text module key bold type boolean
+haylen.text module key code
+haylen.text module key code default false
+haylen.text module key code type boolean
+haylen.text module key color
+haylen.text module key color default '#FFFFFFFF'
+haylen.text module key color type Color
+haylen.text module key direction
+haylen.text module key direction default 'auto'
+haylen.text module key direction type string
+haylen.text module key family
+haylen.text module key family default default
+haylen.text module key family type Font
+haylen.text module key family type FontFamily
+haylen.text module key fonts
+haylen.text module key fonts type table
+haylen.text module key italic
+haylen.text module key italic default false
+haylen.text module key italic type boolean
+haylen.text module key language
+haylen.text module key language default ''
+haylen.text module key language type string
+haylen.text module key ligatures
+haylen.text module key ligatures default true
+haylen.text module key ligatures type boolean
+haylen.text module key lineHeight
+haylen.text module key lineHeight default 'natural'
+haylen.text module key lineHeight type string
+haylen.text module key lineSpacing
+haylen.text module key lineSpacing default 1.2
+haylen.text module key lineSpacing type number
+haylen.text module key maxWidth
+haylen.text module key maxWidth default 0
+haylen.text module key maxWidth type number
+haylen.text module key pixelSnap
+haylen.text module key pixelSnap default false
+haylen.text module key pixelSnap type boolean
+haylen.text module key revealSpeed
+haylen.text module key revealSpeed default 0
+haylen.text module key revealSpeed type number
+haylen.text module key scale
+haylen.text module key scale default 1
+haylen.text module key scale type number
+haylen.text module key size
+haylen.text module key size default 32
+haylen.text module key size type number
+haylen.text module key tableDirection
+haylen.text module key tableDirection default 'auto'
+haylen.text module key tableDirection type string
+haylen.text module key underlineLinks
+haylen.text module key underlineLinks default true
+haylen.text module key underlineLinks type boolean

@@ -1,0 +1,10 @@
+haylen.plugins function plugins.list
+haylen.plugins function plugins.list field id
+haylen.plugins function plugins.list field name
+haylen.plugins function plugins.list field scope
+haylen.plugins function plugins.list field started
+haylen.plugins function plugins.list field version
+haylen.plugins function plugins.service
+haylen.plugins function plugins.service argument 1 name
+haylen.plugins function plugins.service argument 1 name required
+haylen.plugins module

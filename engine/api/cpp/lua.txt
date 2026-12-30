@@ -1,0 +1,463 @@
+haylen::lua::AppModules class
+haylen::lua::AppModules::Entry class
+haylen::lua::AppModules::Entry::create field std::unique_ptr<Module> (*)()
+haylen::lua::AppModules::Entry::create field std::unique_ptr<Module> (*)() default nullptr
+haylen::lua::AppModules::Entry::name field std::string_view
+haylen::lua::AppModules::Optional class
+haylen::lua::AppModules::Optional::name field std::string_view
+haylen::lua::AppModules::Optional::plugin field std::string_view
+haylen::lua::AppModules::create() -> std::unique_ptr<Module> static
+haylen::lua::AppModules::findPlugin(std::string_view) -> std::string_view static
+haylen::lua::AppModules::getEntries() -> std::span<const Entry> static
+haylen::lua::AppModules::kOptional field const std::array<Optional, 11>
+haylen::lua::AppModules::kOptional field const std::array<Optional, 11> default "haylen.physics2d" , . plugin = "haylen.physics2d" } , { . name = "haylen.particles2d" , . plugin = "haylen.particles2d" } , { . name = "haylen.navigation2d" , . plugin = "haylen.navigation2d" } , { . name = "haylen.gltf" , . plugin = "haylen.gltf" } , { . name = "haylen.animation3d" , . plugin = "haylen.animation3d" } , { . name = "haylen.graphics3d" , . plugin = "haylen.graphics3d" } , { . name = "haylen.procedural3d" , . plugin = "haylen.procedural3d" } , { . name = "haylen.physics3d" , . plugin = "haylen.physics3d" } , { . name = "haylen.particles3d" , . plugin = "haylen.particles3d" } , { . name = "haylen.navigation3d" , . plugin = "haylen.navigation3d" } , { . name = "haylen.terrain3d" , . plugin = "haylen.terrain3d" } , } }
+haylen::lua::Application class
+haylen::lua::Application class extends haylen::core::Application
+haylen::lua::Application::configure(haylen::core::AppConfig &) -> void
+haylen::lua::Application::configurePlugins(haylen::core::PluginSet &) -> void
+haylen::lua::Application::prepareDevelopment(haylen::platform::DevelopmentSession &) -> void
+haylen::lua::Application::start(haylen::core::Engine &) -> void
+haylen::lua::Application::stop(haylen::core::Engine &) -> void
+haylen::lua::AsyncJob class
+haylen::lua::AsyncJob::AsyncJob() -> void
+haylen::lua::AsyncJob::run(lua_State *, int, std::string_view, Work &&, Push) -> int static
+haylen::lua::AsyncJob::share(lua_State *, int, std::string_view, Work &&) -> int static
+haylen::lua::Binding class
+haylen::lua::Binding::function(lua_State *) -> int static
+haylen::lua::Binding::getField(lua_State *) -> int static
+haylen::lua::Binding::getNestedField(lua_State *) -> int static
+haylen::lua::Binding::guarded(lua_State *, Body &&) -> int static
+haylen::lua::Binding::method(lua_State *) -> int static
+haylen::lua::Binding::native(lua_State *) -> int static
+haylen::lua::Binding::newModule(lua_State *, const luaL_Reg *) -> void static
+haylen::lua::Binding::preload(lua_State *, const char *, lua_CFunction) -> void static
+haylen::lua::Binding::replace(lua_State *, const char *, lua_CFunction) -> void static
+haylen::lua::Binding::setField(lua_State *) -> int static
+haylen::lua::Binding::setNestedField(lua_State *) -> int static
+haylen::lua::Bytes class
+haylen::lua::Bytes::data field std::vector<std::byte>
+haylen::lua::Cancellation class
+haylen::lua::Cancellation::Call class
+haylen::lua::Cancellation::Call class extends haylen::core::Connection::Link
+haylen::lua::Cancellation::Call::Call() -> void
+haylen::lua::Cancellation::Call::Call(std::function<void ()>) -> void
+haylen::lua::Cancellation::Call::disconnect() -> void
+haylen::lua::Cancellation::Call::finish() -> bool
+haylen::lua::Cancellation::Call::isBlocked() -> bool const
+haylen::lua::Cancellation::Call::isConnected() -> bool const
+haylen::lua::Cancellation::Call::setBlocked(bool) -> void
+haylen::lua::Cancellation::Call::setGiveUp(std::function<void ()>) -> void
+haylen::lua::Cancellation::Call::setOwner(haylen::core::Lifetime) -> void
+haylen::lua::Cancellation::add(std::shared_ptr<haylen::core::Connection::Link>) -> void
+haylen::lua::Cancellation::cancel() -> void
+haylen::lua::Cancellation::check(lua_State *, int) -> void static
+haylen::lua::Cancellation::isCancelled() -> bool const
+haylen::lua::Cancellation::isFailure(lua_State *, int) -> bool static
+haylen::lua::Cancellation::pushFailure(lua_State *, std::string_view) -> void static
+haylen::lua::Cancellation::tie(lua_State *, int, const std::shared_ptr<Call> &) -> void static
+haylen::lua::ClassBuilder class template
+haylen::lua::ClassBuilder::ClassBuilder<T>(const ClassBuilder<T> &) -> void
+haylen::lua::ClassBuilder::ClassBuilder<T>(lua_State *) -> void
+haylen::lua::ClassBuilder::accessor(const char *) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::checkedField(const char *) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::field(const char *) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::function(const char *, lua_CFunction) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::indexer(lua_CFunction, lua_CFunction) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::install() -> void
+haylen::lua::ClassBuilder::liveAccessor(const char *) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::meta(const char *, lua_CFunction) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::method(const char *) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::named(lua_CFunction, lua_CFunction) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::nestedField(const char *) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::operator=(const ClassBuilder<T> &) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::property(const char *, lua_CFunction, lua_CFunction) -> ClassBuilder<T> &
+haylen::lua::ClassBuilder::property(const char *, lua_CFunction, lua_CFunction) -> ClassBuilder<T> & default 3 nullptr
+haylen::lua::ClassExtension class template
+haylen::lua::ClassExtension::ClassExtension<T>(const ClassExtension<T> &) -> void
+haylen::lua::ClassExtension::ClassExtension<T>(lua_State *) -> void
+haylen::lua::ClassExtension::function(const char *, lua_CFunction) -> ClassExtension<T> &
+haylen::lua::ClassExtension::operator=(const ClassExtension<T> &) -> ClassExtension<T> &
+haylen::lua::CodedError class
+haylen::lua::CodedError class extends haylen::core::FailureSource
+haylen::lua::CodedError class extends std::runtime_error
+haylen::lua::CodedError::CodedError(std::string, const std::string &, haylen::core::Json) -> void
+haylen::lua::CodedError::CodedError(std::string, const std::string &, haylen::core::Json) -> void default 3 { }
+haylen::lua::CodedError::getCode() -> const std::string & const
+haylen::lua::CodedError::getData() -> const haylen::core::Json & const
+haylen::lua::CodedError::getFailure() -> haylen::core::Failure const
+haylen::lua::CodedError::push(lua_State *, std::string_view, std::string_view, const haylen::core::Json &) -> void static
+haylen::lua::ContractValues class
+haylen::lua::ContractValues::CallbackWriter alias void (*)(lua_State *, int, const haylen::core::ContractCallback &)
+haylen::lua::ContractValues::Lent class
+haylen::lua::ContractValues::Lent::Lent() -> void
+haylen::lua::ContractValues::Lent::Lent(const Lent &) -> void
+haylen::lua::ContractValues::Lent::add(lua_State *) -> void
+haylen::lua::ContractValues::Lent::operator=(const Lent &) -> Lent &
+haylen::lua::ContractValues::SinkWriter alias void (*)(lua_State *, int, const HaylenSink &)
+haylen::lua::ContractValues::Storage class
+haylen::lua::ContractValues::Storage::Storage() -> void
+haylen::lua::ContractValues::Storage::Storage(const Storage &) -> void
+haylen::lua::ContractValues::Storage::clear() -> void
+haylen::lua::ContractValues::Storage::findProvider(lua_State *, int, std::string_view) -> ScriptedProvider * const
+haylen::lua::ContractValues::Storage::handCallbacks() -> void
+haylen::lua::ContractValues::Storage::keepBytes(std::span<const std::byte>) -> std::span<const std::byte>
+haylen::lua::ContractValues::Storage::keepProvider(std::shared_ptr<ScriptedProvider>) -> void
+haylen::lua::ContractValues::Storage::keepText(std::string_view) -> std::string_view
+haylen::lua::ContractValues::Storage::keepUntilEnd(lua_State *, HaylenOwner) -> void
+haylen::lua::ContractValues::Storage::keepUntilRelease(std::shared_ptr<ScriptedProvider>) -> void
+haylen::lua::ContractValues::Storage::keepValue(lua_State *, int) -> void
+haylen::lua::ContractValues::Storage::keepView(lua_State *, int) -> varn_dataview *
+haylen::lua::ContractValues::Storage::makeItems(std::size_t) -> std::span<T>
+haylen::lua::ContractValues::Storage::operator=(const Storage &) -> Storage &
+haylen::lua::ContractValues::Storage::unbindProviders() -> void
+haylen::lua::ContractValues::StructPusher alias void (*)(lua_State *, const void *)
+haylen::lua::ContractValues::checkObject(lua_State *, int, const char *) -> HaylenObject static
+haylen::lua::ContractValues::endObject(lua_State *, int) -> void static
+haylen::lua::ContractValues::handOver(lua_State *, int, std::initializer_list<const char *>, const char *) -> void static
+haylen::lua::ContractValues::installObject(lua_State *, const char *, const luaL_Reg *) -> void static
+haylen::lua::ContractValues::makeOwner(lua_State *, int, HaylenOwner &) -> haylen::core::Connection static
+haylen::lua::ContractValues::pushBytes(lua_State *, std::span<const std::byte>) -> void static
+haylen::lua::ContractValues::pushCallback(lua_State *, HaylenCallback, CallbackWriter) -> void static
+haylen::lua::ContractValues::pushCharacter(lua_State *, char32_t) -> void static
+haylen::lua::ContractValues::pushInstance(lua_State *, HaylenInstance) -> void static
+haylen::lua::ContractValues::pushName(lua_State *, HaylenName) -> void static
+haylen::lua::ContractValues::pushObject(lua_State *, HaylenObject, const char *, Lent *) -> void static
+haylen::lua::ContractValues::pushObject(lua_State *, HaylenObject, const char *, Lent *) -> void static default 4 nullptr
+haylen::lua::ContractValues::pushOwner(lua_State *, HaylenOwner) -> void static
+haylen::lua::ContractValues::pushSink(lua_State *, HaylenSink, SinkWriter, Lent &) -> void static
+haylen::lua::ContractValues::pushView(lua_State *, varn_dataview *) -> void static
+haylen::lua::ContractValues::readBytes(lua_State *, int, Storage &) -> std::span<const std::byte> static
+haylen::lua::ContractValues::readCallVariant(lua_State *, int, Storage &) -> haylen::core::Variant static
+haylen::lua::ContractValues::readCallback(lua_State *, int, StructPusher, Storage &) -> HaylenCallback static
+haylen::lua::ContractValues::readCharacter(lua_State *, int) -> char32_t static
+haylen::lua::ContractValues::readField(lua_State *, int, const char *, Read &&) -> void static
+haylen::lua::ContractValues::readInstance(lua_State *, int) -> HaylenInstance static
+haylen::lua::ContractValues::readItem(lua_State *, int, std::size_t, Read &&) -> void static
+haylen::lua::ContractValues::readName(lua_State *, int) -> HaylenName static
+haylen::lua::ContractValues::readOwner(lua_State *, int) -> HaylenOwner static
+haylen::lua::ContractValues::readSink(lua_State *, int, StructPusher, Storage &) -> HaylenSink static
+haylen::lua::ContractValues::readView(lua_State *, int, Storage &) -> varn_dataview * static
+haylen::lua::ContractValues::refuseIncomplete(lua_State *, int, std::string_view, std::string_view) -> int static
+haylen::lua::ContractValues::refuseObject(lua_State *, int, std::string_view, std::string_view) -> int static
+haylen::lua::ContractValues::refuseObject(lua_State *, int, std::string_view, std::string_view) -> int static default 4 { }
+haylen::lua::ContractValues::requireField(lua_State *, int, const char *, Read &&) -> void static
+haylen::lua::ContractValues::testObject(lua_State *, int, const char *, HaylenObject &) -> bool static
+haylen::lua::Converter class
+haylen::lua::Converter::is(lua_State *, int) -> bool static
+haylen::lua::Converter::push(lua_State *, bool) -> void static
+haylen::lua::Converter::push(lua_State *, const char *) -> void static
+haylen::lua::Converter::push(lua_State *, const std::string &) -> void static
+haylen::lua::Converter::push(lua_State *, std::string_view) -> void static
+haylen::lua::Converter::read(lua_State *, int) -> bool static
+haylen::lua::Converter::read(lua_State *, int) -> std::string static
+haylen::lua::Converter::read(lua_State *, int) -> std::string_view static
+haylen::lua::GuiAnchorConverter class
+haylen::lua::GuiAnchorConverter::check(lua_State *, int) -> std::shared_ptr<haylen::ui::GuiAnchor> static
+haylen::lua::GuiAnchorConverter::record(lua_State *, int) -> void static
+haylen::lua::HandleList class template
+haylen::lua::HandleList::install(lua_State *) -> void static
+haylen::lua::HandleList::push(lua_State *, int, int) -> void static
+haylen::lua::HandleList::read(lua_State *, int, int, const char *) -> std::span<const Handle> static
+haylen::lua::JsonConverter class
+haylen::lua::JsonConverter::Marker enum
+haylen::lua::JsonConverter::Marker::Array value
+haylen::lua::JsonConverter::Marker::None value
+haylen::lua::JsonConverter::Marker::Object value
+haylen::lua::JsonConverter::isSequence(lua_State *, int) -> bool static
+haylen::lua::JsonConverter::markArray(lua_State *, int) -> void static
+haylen::lua::JsonConverter::marker(lua_State *, int) -> Marker static
+haylen::lua::JsonConverter::push(lua_State *, const haylen::core::Json &) -> void static
+haylen::lua::JsonConverter::push(lua_State *, const haylen::core::Json &, const std::vector<std::vector<std::byte>> &) -> void static
+haylen::lua::JsonConverter::pushBridged(lua_State *, const haylen::core::Json &, const std::vector<std::vector<std::byte>> &) -> void static
+haylen::lua::JsonConverter::read(lua_State *, int) -> haylen::core::Json static
+haylen::lua::JsonConverter::read(lua_State *, int, std::vector<std::vector<std::byte>> &) -> haylen::core::Json static
+haylen::lua::JsonConverter::readBridged(lua_State *, int, std::vector<std::vector<std::byte>> &) -> haylen::core::Json static
+haylen::lua::JsonConverter::validate(const haylen::core::Json &) -> void static
+haylen::lua::MissingMember class
+haylen::lua::MissingMember::MissingMember() -> void
+haylen::lua::MissingMember::guard(lua_State *, const char *) -> void static
+haylen::lua::MissingMember::guardPlugin(lua_State *, const std::string &) -> void static
+haylen::lua::MissingMember::raise(lua_State *, const std::string &, int, std::initializer_list<int>) -> void static
+haylen::lua::MissingMember::raise(lua_State *, const std::string &, int, std::initializer_list<int>, haylen::core::SimilarName) -> void static
+haylen::lua::MissingMember::unguardPlugin(lua_State *) -> void static
+haylen::lua::Module class
+haylen::lua::Module::getName() -> std::string_view const
+haylen::lua::Module::getName() -> std::string_view const required
+haylen::lua::Module::getPlugin() -> std::string_view const
+haylen::lua::Module::getPlugin() -> std::string_view const required
+haylen::lua::Module::install(haylen::core::Engine &, lua_State *) -> void
+haylen::lua::Module::install(haylen::core::Engine &, lua_State *) -> void required
+haylen::lua::Module::isReplacement() -> bool const
+haylen::lua::Module::stop(haylen::core::Engine &) -> void
+haylen::lua::Modules class
+haylen::lua::Modules::add(std::unique_ptr<T>) -> T &
+haylen::lua::Modules::clear() -> void
+haylen::lua::Modules::find() -> T * const
+haylen::lua::Modules::get() -> T & const
+haylen::lua::Modules::operator[](std::size_t) -> Module & const
+haylen::lua::Modules::size() -> std::size_t const
+haylen::lua::NativeProperty class
+haylen::lua::NativeProperty::Kind enum
+haylen::lua::NativeProperty::Kind::Color value
+haylen::lua::NativeProperty::Kind::Number value
+haylen::lua::NativeProperty::Kind::Rotation value
+haylen::lua::NativeProperty::Kind::Vector value
+haylen::lua::NativeProperty::Kind::Vector3 value
+haylen::lua::NativeProperty::Reader alias bool (*)(void *, Values &)
+haylen::lua::NativeProperty::Values alias std::array<float, 4>
+haylen::lua::NativeProperty::Writer alias bool (*)(void *, const Values &)
+haylen::lua::NativeProperty::find(lua_State *, int, std::string_view) -> const NativeProperty * static
+haylen::lua::NativeProperty::kind field Kind
+haylen::lua::NativeProperty::kind field Kind default Kind :: Number
+haylen::lua::NativeProperty::kindOf() -> std::optional<Kind> static
+haylen::lua::NativeProperty::pack(const Field &, Values &) -> void static
+haylen::lua::NativeProperty::read field Reader
+haylen::lua::NativeProperty::read field Reader default nullptr
+haylen::lua::NativeProperty::record(lua_State *, int, const char *, NativeProperty &) -> void static
+haylen::lua::NativeProperty::unpack(const Values &) -> Field static
+haylen::lua::NativeProperty::write field Writer
+haylen::lua::NativeProperty::write field Writer default nullptr
+haylen::lua::ObjectEvents class
+haylen::lua::ObjectEvents::ObjectEvents(const ObjectEvents &) -> void
+haylen::lua::ObjectEvents::ObjectEvents(std::string_view, std::type_identity<Event>) -> void
+haylen::lua::ObjectEvents::connect(lua_State *, int, int) -> void
+haylen::lua::ObjectEvents::connect(lua_State *, int, int) -> void default 3 0
+haylen::lua::ObjectEvents::dispatch(lua_State *, Event, int) -> void
+haylen::lua::ObjectEvents::isHeard(Event) -> bool const
+haylen::lua::ObjectEvents::operator=(const ObjectEvents &) -> ObjectEvents &
+haylen::lua::OpenTable class
+haylen::lua::OpenTable::holds(lua_State *, int) -> bool const
+haylen::lua::OpenTable::outer field const OpenTable *
+haylen::lua::OpenTable::outer field const OpenTable * default nullptr
+haylen::lua::OpenTable::table field const void *
+haylen::lua::OpenTable::table field const void * default nullptr
+haylen::lua::Options class
+haylen::lua::Options::Options(lua_State *, int, std::initializer_list<Table::FieldNames>) -> void
+haylen::lua::Options::Options(lua_State *, int, std::span<const Table::FieldNames>) -> void
+haylen::lua::Options::find(lua_State *, int, std::initializer_list<Table::FieldNames>) -> std::optional<Options> static
+haylen::lua::Options::find(lua_State *, int, std::span<const Table::FieldNames>) -> std::optional<Options> static
+haylen::lua::Options::push(const char *) -> bool const
+haylen::lua::Options::read(const char *, T &) -> void const
+haylen::lua::Options::unchecked(lua_State *, int) -> Options static
+haylen::lua::PlacementArguments class
+haylen::lua::PlacementArguments::PlacementArguments() -> void
+haylen::lua::PlacementArguments::check(lua_State *, int, std::span<const std::string_view>, std::string_view) -> void static
+haylen::lua::Promise class
+haylen::lua::Promise::Promise(haylen::core::Engine &) -> void
+haylen::lua::Promise::begin(lua_State *, int, std::string_view) -> bool const
+haylen::lua::Promise::checkOptions(lua_State *, int, Table::FieldNames) -> void static
+haylen::lua::Promise::checkOptions(lua_State *, int, Table::FieldNames) -> void static default 3 { }
+haylen::lua::Promise::isPromise(lua_State *, int) -> bool static
+haylen::lua::Promise::isSettled() -> bool const
+haylen::lua::Promise::kTieOptions field const std::array<std::string_view, 2>
+haylen::lua::Promise::push(lua_State *) -> void const
+haylen::lua::Promise::reject(haylen::core::Failure) -> void const
+haylen::lua::Promise::reject(std::string) -> void const
+haylen::lua::Promise::rejectFailure(lua_State *) -> void const
+haylen::lua::Promise::rejectHandled(haylen::core::Failure) -> void const
+haylen::lua::Promise::rejectHandled(std::string) -> void const
+haylen::lua::Promise::rejectHandledFailure(lua_State *) -> void const
+haylen::lua::Promise::resolve(haylen::core::Json) -> void const
+haylen::lua::Promise::resolveWith(std::function<void (lua_State *)>) -> void const
+haylen::lua::Promise::settle(const haylen::core::Result<void, Error> &) -> void const
+haylen::lua::Promise::settle(haylen::core::Result<T, Error>, Push) -> void const
+haylen::lua::Promise::settle(haylen::core::Result<T>, Push) -> void const
+haylen::lua::Promise::settle(haylen::core::Result<void>) -> void const
+haylen::lua::Promise::tie(lua_State *, int, std::string_view, std::function<void ()>) -> void const
+haylen::lua::Promise::tie(lua_State *, int, std::string_view, std::function<void ()>) -> void const default 4 { }
+haylen::lua::Reference class
+haylen::lua::Reference::Reference() -> void
+haylen::lua::Reference::Reference(Reference &&) -> void
+haylen::lua::Reference::Reference(const Reference &) -> void
+haylen::lua::Reference::Reference(lua_State *, int) -> void
+haylen::lua::Reference::getState() -> lua_State * const
+haylen::lua::Reference::isValid() -> bool const
+haylen::lua::Reference::operator=(Reference &&) -> Reference &
+haylen::lua::Reference::operator=(const Reference &) -> Reference &
+haylen::lua::Reference::push(lua_State *) -> void const
+haylen::lua::Reference::reset() -> void
+haylen::lua::RegisteredObjects class
+haylen::lua::RegisteredObjects::Access class
+haylen::lua::RegisteredObjects::Access::find field Finder
+haylen::lua::RegisteredObjects::Access::find field Finder default nullptr
+haylen::lua::RegisteredObjects::Access::push field Pusher
+haylen::lua::RegisteredObjects::Access::push field Pusher default nullptr
+haylen::lua::RegisteredObjects::Access::read field Reader
+haylen::lua::RegisteredObjects::Access::read field Reader default nullptr
+haylen::lua::RegisteredObjects::Finder alias Object (*)(lua_State *, int)
+haylen::lua::RegisteredObjects::Object class
+haylen::lua::RegisteredObjects::Object::pointer field std::shared_ptr<void>
+haylen::lua::RegisteredObjects::Object::type field const haylen::core::TypeDescriptor *
+haylen::lua::RegisteredObjects::Object::type field const haylen::core::TypeDescriptor * default nullptr
+haylen::lua::RegisteredObjects::Pusher alias void (*)(lua_State *, const void *)
+haylen::lua::RegisteredObjects::Reader alias HaylenInstance (*)(lua_State *, int)
+haylen::lua::RegisteredObjects::add(lua_State *) -> void static
+haylen::lua::RegisteredObjects::add(lua_State *, const Access &) -> void static
+haylen::lua::RegisteredObjects::canPush(lua_State *, const haylen::core::TypeDescriptor &) -> bool static
+haylen::lua::RegisteredObjects::find(lua_State *, int) -> std::optional<Object> static
+haylen::lua::RegisteredObjects::push(lua_State *, HaylenInstance) -> void static
+haylen::lua::RegisteredObjects::read(lua_State *, int) -> std::optional<HaylenInstance> static
+haylen::lua::Runtime class
+haylen::lua::Runtime::captureError(lua_State *, const std::string &, int) -> haylen::core::AppError static
+haylen::lua::Runtime::getEngine(lua_State *) -> haylen::core::Engine & static
+haylen::lua::Runtime::getMainThread(lua_State *) -> lua_State * static
+haylen::lua::Runtime::protectedCall(lua_State *, int, int) -> void static
+haylen::lua::Runtime::protectedRun(lua_State *, Body &&) -> void static
+haylen::lua::Runtime::reportError(lua_State *, const std::exception &) -> void static
+haylen::lua::Runtime::runChunk(lua_State *, std::string_view, const std::string &) -> void static
+haylen::lua::Runtime::runReporting(lua_State *, Body &&) -> void static
+haylen::lua::ScriptPlugin class
+haylen::lua::ScriptPlugin class extends haylen::core::Plugin
+haylen::lua::ScriptPlugin::ScriptPlugin() -> void
+haylen::lua::ScriptPlugin::ScriptPlugin(const ScriptPlugin &) -> void
+haylen::lua::ScriptPlugin::addModule(std::unique_ptr<T>) -> T &
+haylen::lua::ScriptPlugin::define(haylen::core::PluginDefinition &) -> void
+haylen::lua::ScriptPlugin::endFrame(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::fixedUpdate(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::getAddedAutoloads() -> AutoloadsService &
+haylen::lua::ScriptPlugin::getAutoloads() -> Autoloads &
+haylen::lua::ScriptPlugin::getBudget() -> std::shared_ptr<development::ExecutionBudget> const
+haylen::lua::ScriptPlugin::getConfig() -> const Config & const
+haylen::lua::ScriptPlugin::getJobs() -> Jobs &
+haylen::lua::ScriptPlugin::getLifetimes() -> haylen::core::LifetimesClient const
+haylen::lua::ScriptPlugin::getModule() -> T & const
+haylen::lua::ScriptPlugin::getPlugins() -> haylen::core::PluginsClient const
+haylen::lua::ScriptPlugin::getPublishedServices() -> PublishedServices &
+haylen::lua::ScriptPlugin::getRuntime() -> varn::runtime::Runtime &
+haylen::lua::ScriptPlugin::getScripts() -> HaylenOwner const
+haylen::lua::ScriptPlugin::getState() -> lua_State * const
+haylen::lua::ScriptPlugin::holdsPlugin(std::string_view) -> bool const
+haylen::lua::ScriptPlugin::kService field const std::string_view
+haylen::lua::ScriptPlugin::kService field const std::string_view default "haylen.lua.Script"
+haylen::lua::ScriptPlugin::lateUpdate(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::operator=(const ScriptPlugin &) -> ScriptPlugin &
+haylen::lua::ScriptPlugin::overlay(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::releaseObjects() -> void
+haylen::lua::ScriptPlugin::render(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::requestFrames(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::start(haylen::core::Engine &) -> void
+haylen::lua::ScriptPlugin::stop(haylen::core::Engine &) -> void
+haylen::lua::ScriptPlugin::ui(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptPlugin::update(haylen::core::Engine &, const haylen::core::Plugin::StageContext &) -> void
+haylen::lua::ScriptedProvider class
+haylen::lua::ScriptedProvider class extends std::enable_shared_from_this<ScriptedProvider>
+haylen::lua::ScriptedProvider::FailedAnswer class
+haylen::lua::ScriptedProvider::FailedAnswer::code field const char *
+haylen::lua::ScriptedProvider::FailedAnswer::data field const char *
+haylen::lua::ScriptedProvider::FailedAnswer::holder field const char *
+haylen::lua::ScriptedProvider::FailedAnswer::message field const char *
+haylen::lua::ScriptedProvider::FailedAnswer::state field const char *
+haylen::lua::ScriptedProvider::FailedAnswer::states field std::span<const std::string_view>
+haylen::lua::ScriptedProvider::ScriptedProvider(const ScriptedProvider &) -> void
+haylen::lua::ScriptedProvider::ScriptedProvider(std::string_view) -> void
+haylen::lua::ScriptedProvider::bindTable(Reference) -> void
+haylen::lua::ScriptedProvider::callCompleting(lua_State *, const char *, int, const FailedAnswer &) -> void
+haylen::lua::ScriptedProvider::callCompleting(lua_State *, const char *, int, const FailedAnswer &) -> void default 4 { }
+haylen::lua::ScriptedProvider::callMethod(lua_State *, int, int) -> void static
+haylen::lua::ScriptedProvider::findMissing(lua_State *, int) -> std::string const
+haylen::lua::ScriptedProvider::findProvidedInner() -> HaylenObject *
+haylen::lua::ScriptedProvider::finish() -> void
+haylen::lua::ScriptedProvider::getProvidedObject() -> HaylenObject
+haylen::lua::ScriptedProvider::getProvidedObject() -> HaylenObject required
+haylen::lua::ScriptedProvider::gives(std::string_view, const void *) -> bool const
+haylen::lua::ScriptedProvider::hasMethod(lua_State *, int, const char *) -> bool static
+haylen::lua::ScriptedProvider::holdUntilRelease(const std::shared_ptr<ScriptedProvider> &) -> void static
+haylen::lua::ScriptedProvider::isBound() -> bool const
+haylen::lua::ScriptedProvider::isFinished() -> bool const
+haylen::lua::ScriptedProvider::nameMissing(lua_State *, int, std::initializer_list<const char *>) -> std::string static
+haylen::lua::ScriptedProvider::operator=(const ScriptedProvider &) -> ScriptedProvider &
+haylen::lua::ScriptedProvider::reportFailure(const std::exception &) -> void const
+haylen::lua::ScriptedProvider::runMethod(const char *, Body &&) -> void const
+haylen::lua::ScriptedProvider::tryMethod(const char *, Body &&) -> bool const
+haylen::lua::ScriptedProvider::unbindObjects() -> void
+haylen::lua::ScriptedProvider::unbindTable() -> void
+haylen::lua::SnapshotSubjects class
+haylen::lua::SnapshotSubjects::Maker alias std::unique_ptr<haylen::core::SnapshotPartProvider> (*)(lua_State *, int, std::string_view)
+haylen::lua::SnapshotSubjects::add(lua_State *) -> void static
+haylen::lua::SnapshotSubjects::add(lua_State *, Maker) -> void static
+haylen::lua::SnapshotSubjects::find(lua_State *, int, std::string_view) -> std::unique_ptr<haylen::core::SnapshotPartProvider> static
+haylen::lua::Stack class
+haylen::lua::Stack::is(lua_State *, int) -> bool static
+haylen::lua::Stack::push(lua_State *, T &&) -> void static
+haylen::lua::Stack::read(lua_State *, int) -> T static
+haylen::lua::Stack::readInto(lua_State *, int, std::vector<T> &) -> void static
+haylen::lua::Table class
+haylen::lua::Table::FieldNames alias std::span<const std::string_view>
+haylen::lua::Table::checkFields(lua_State *, int, std::initializer_list<FieldNames>) -> void static
+haylen::lua::Table::checkFields(lua_State *, int, std::span<const FieldNames>) -> void static
+haylen::lua::Table::raiseFieldError(lua_State *, std::string_view) -> int static
+haylen::lua::Table::readFields(lua_State *, int, FieldNames, std::initializer_list<FieldNames>, Read &&) -> void static
+haylen::lua::Table::readValue(lua_State *, std::string_view, T &) -> void static
+haylen::lua::Table::requireItemType(lua_State *, std::string_view, lua_Integer, int) -> void static
+haylen::lua::Table::requireType(lua_State *, std::string_view, int) -> void static
+haylen::lua::TypeConverter class
+haylen::lua::TypeConverter::kTextGradientFields field const std::array<std::string_view, 3>
+haylen::lua::TypeConverter::kTextStyleFields field const std::array<std::string_view, 28>
+haylen::lua::TypeConverter::kTextureOptionFields field const std::array<std::string_view, 14>
+haylen::lua::TypeConverter::pushComponent(lua_State *, int, const char *, lua_Integer) -> void static
+haylen::lua::TypeConverter::readBytes(lua_State *, int) -> std::string_view static
+haylen::lua::TypeConverter::readTextGradient(lua_State *, int) -> haylen::text::Gradient static
+haylen::lua::TypeConverter::readTextStyle(lua_State *, int, std::initializer_list<Table::FieldNames>) -> haylen::text::Style static
+haylen::lua::TypeConverter::readTextStyle(lua_State *, int, std::initializer_list<Table::FieldNames>) -> haylen::text::Style static default 3 { }
+haylen::lua::TypeConverter::readTextureOptions(lua_State *, int, std::initializer_list<Table::FieldNames>, const haylen::graphics::Texture::Options &) -> haylen::graphics::Texture::Options static
+haylen::lua::TypeConverter::readTextureOptions(lua_State *, int, std::initializer_list<Table::FieldNames>, const haylen::graphics::Texture::Options &) -> haylen::graphics::Texture::Options static default 3 { }
+haylen::lua::TypeConverter::readTextureOptions(lua_State *, int, std::initializer_list<Table::FieldNames>, const haylen::graphics::Texture::Options &) -> haylen::graphics::Texture::Options static default 4 { }
+haylen::lua::TypeObjects class
+haylen::lua::TypeObjects::Object class
+haylen::lua::TypeObjects::Object::pointer field void *
+haylen::lua::TypeObjects::Object::pointer field void * default nullptr
+haylen::lua::TypeObjects::Object::type field const haylen::core::TypeDescriptor *
+haylen::lua::TypeObjects::Object::type field const haylen::core::TypeDescriptor * default nullptr
+haylen::lua::TypeObjects::push(lua_State *, const haylen::core::TypeDescriptor &, void *) -> void static
+haylen::lua::TypeObjects::test(lua_State *, int) -> std::optional<Object> static
+haylen::lua::TypeTable class
+haylen::lua::TypeTable::add(lua_State *, int) -> void static
+haylen::lua::TypeTable::apply(lua_State *) -> void static
+haylen::lua::TypeTable::matches(lua_State *, int) -> bool static
+haylen::lua::TypeTable::open(lua_State *) -> void static
+haylen::lua::Userdata class
+haylen::lua::Userdata::check(lua_State *, int) -> T & static
+haylen::lua::Userdata::checkShared(lua_State *, int) -> const std::shared_ptr<T> & static
+haylen::lua::Userdata::emplace(lua_State *, Args &&...) -> typename Type<T>::Storage & static
+haylen::lua::Userdata::equal(lua_State *) -> int static
+haylen::lua::Userdata::getCounter() -> haylen::debug::ObjectCounter & static
+haylen::lua::Userdata::newMetatable(lua_State *, const char *) -> bool static
+haylen::lua::Userdata::pushField(lua_State *, int, const char *) -> void static
+haylen::lua::Userdata::pushFunction(lua_State *, int, const char *) -> bool static
+haylen::lua::Userdata::setField(lua_State *, int, const char *, int) -> void static
+haylen::lua::Userdata::test(lua_State *, int) -> T * static
+haylen::lua::UserdataFunctions class template
+haylen::lua::UserdataFunctions::UserdataFunctions<Function>(const char *) -> void
+haylen::lua::UserdataFunctions::add(lua_State *, const char *, Function) -> void const
+haylen::lua::UserdataFunctions::find(lua_State *, int) -> Function const
+haylen::lua::UserdataFunctions::listTypes(lua_State *) -> std::vector<std::string> const
+haylen::lua::ValueCheck class
+haylen::lua::ValueCheck::fail(lua_State *, int, std::string_view) -> int static
+haylen::lua::ValueCheck::failName(lua_State *, int, std::string_view, std::span<const std::string_view>) -> int static
+haylen::lua::ValueCheck::failType(lua_State *, int, std::string_view) -> int static
+haylen::lua::ValueCheck::inField(std::string_view, Read &&) -> auto static
+haylen::lua::ValueCheck::inFunction(std::string_view, Read &&) -> auto static
+haylen::lua::ValueCheck::inItem(std::size_t, Read &&) -> auto static
+haylen::lua::ValueCheck::readInteger(lua_State *, int) -> lua_Integer static
+haylen::lua::ValueCheck::readNumber(lua_State *, int) -> lua_Number static
+haylen::lua::ValueCheck::readText(lua_State *, int) -> std::string_view static
+haylen::lua::ValueCheck::require(lua_State *, int, bool, std::string_view) -> void static
+haylen::lua::ValueCheck::requireType(lua_State *, int, int) -> void static
+haylen::lua::ValueError class
+haylen::lua::ValueError class extends std::runtime_error
+haylen::lua::ValueError::ValueError(std::string_view, std::string_view) -> void
+haylen::lua::ValueError::getReason() -> const std::string & const
+haylen::lua::ValueError::inField(std::string_view) -> ValueError const
+haylen::lua::ValueError::inFunction(std::string_view) -> ValueError const
+haylen::lua::ValueError::inItem(std::size_t) -> ValueError const
+haylen::lua::VariantConverter class
+haylen::lua::VariantConverter::addObject(void (*)(lua_State *, const T &)) -> void static
+haylen::lua::VariantConverter::kMaxDepth field const int
+haylen::lua::VariantConverter::kMaxDepth field const int default 64
+haylen::lua::VariantConverter::push(lua_State *, const haylen::core::Variant &) -> void static
+haylen::lua::VariantConverter::pushFields(lua_State *, const haylen::core::TypeDescriptor &, const void *) -> void static
+haylen::lua::VariantConverter::pushProperty(lua_State *, const haylen::core::TypeDescriptor::Property &, const haylen::core::Variant &) -> void static
+haylen::lua::VariantConverter::read(lua_State *, int) -> haylen::core::Variant static
+haylen::lua::VariantConverter::read(lua_State *, int, haylen::core::Variant::Kind) -> haylen::core::Variant static
+haylen::lua::VariantConverter::readCallValue(lua_State *, int) -> haylen::core::Variant static
+haylen::lua::VariantConverter::readProperty(lua_State *, int, const haylen::core::TypeDescriptor::Property &) -> haylen::core::Variant static

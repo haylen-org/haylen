@@ -1,0 +1,692 @@
+haylen::navigation2d::Agent2D class
+haylen::navigation2d::Agent2D::Agent2D(nodes::Component) -> void
+haylen::navigation2d::Agent2D::Arrival class
+haylen::navigation2d::Agent2D::Arrival::partial field bool
+haylen::navigation2d::Agent2D::Arrival::partial field bool default false
+haylen::navigation2d::Agent2D::Arrival::position field math::Vec2
+haylen::navigation2d::Agent2D::Arrival::position field math::Vec2 default { }
+haylen::navigation2d::Agent2D::Event enum
+haylen::navigation2d::Agent2D::Event::Arrive value
+haylen::navigation2d::Agent2D::Event::Link value
+haylen::navigation2d::Agent2D::completeLink() -> bool const
+haylen::navigation2d::Agent2D::getComponent() -> const nodes::Component & const
+haylen::navigation2d::Agent2D::getCrowd() -> std::shared_ptr<Crowd2D> const
+haylen::navigation2d::Agent2D::getFilter() -> NavQueryFilter2D const
+haylen::navigation2d::Agent2D::getId() -> std::optional<Crowd2D::AgentId> const
+haylen::navigation2d::Agent2D::getMesh() -> std::shared_ptr<NavMesh2D> const
+haylen::navigation2d::Agent2D::getState() -> Crowd2D::AgentState const
+haylen::navigation2d::Agent2D::getTarget() -> std::optional<math::Vec2> const
+haylen::navigation2d::Agent2D::getVelocity() -> math::Vec2 const
+haylen::navigation2d::Agent2D::isPartial() -> bool const
+haylen::navigation2d::Agent2D::onArrive(core::Signal<const Arrival &>::Slot, core::Signal<const Arrival &>::Options) -> core::Connection const
+haylen::navigation2d::Agent2D::onArrive(core::Signal<const Arrival &>::Slot, core::Signal<const Arrival &>::Options) -> core::Connection const default 2 { }
+haylen::navigation2d::Agent2D::onLink(core::Signal<const Crowd2D::LinkEntry &>::Slot, core::Signal<const Crowd2D::LinkEntry &>::Options) -> core::Connection const
+haylen::navigation2d::Agent2D::onLink(core::Signal<const Crowd2D::LinkEntry &>::Slot, core::Signal<const Crowd2D::LinkEntry &>::Options) -> core::Connection const default 2 { }
+haylen::navigation2d::Agent2D::setFilter(const NavQueryFilter2D &) -> void const
+haylen::navigation2d::Agent2D::steer(math::Vec2) -> void const
+haylen::navigation2d::Agent2D::stop() -> void const
+haylen::navigation2d::Agent2D::walkTo(math::Vec2) -> bool const
+haylen::navigation2d::Avoidance2D class
+haylen::navigation2d::Avoidance2D::AgentId alias std::uint64_t
+haylen::navigation2d::Avoidance2D::AgentOptions class
+haylen::navigation2d::Avoidance2D::AgentOptions::maxNeighbors field std::size_t
+haylen::navigation2d::Avoidance2D::AgentOptions::maxNeighbors field std::size_t default 10
+haylen::navigation2d::Avoidance2D::AgentOptions::maxSpeed field float
+haylen::navigation2d::Avoidance2D::AgentOptions::maxSpeed field float default 120.0F
+haylen::navigation2d::Avoidance2D::AgentOptions::neighborDistance field float
+haylen::navigation2d::Avoidance2D::AgentOptions::neighborDistance field float default 160.0F
+haylen::navigation2d::Avoidance2D::AgentOptions::obstacleTimeHorizon field float
+haylen::navigation2d::Avoidance2D::AgentOptions::obstacleTimeHorizon field float default 1.0F
+haylen::navigation2d::Avoidance2D::AgentOptions::position field math::Vec2
+haylen::navigation2d::Avoidance2D::AgentOptions::position field math::Vec2 default { }
+haylen::navigation2d::Avoidance2D::AgentOptions::radius field float
+haylen::navigation2d::Avoidance2D::AgentOptions::radius field float default 16.0F
+haylen::navigation2d::Avoidance2D::AgentOptions::timeHorizon field float
+haylen::navigation2d::Avoidance2D::AgentOptions::timeHorizon field float default 2.0F
+haylen::navigation2d::Avoidance2D::AgentOptions::velocity field math::Vec2
+haylen::navigation2d::Avoidance2D::AgentOptions::velocity field math::Vec2 default { }
+haylen::navigation2d::Avoidance2D::Avoidance2D(const Avoidance2D &) -> void
+haylen::navigation2d::Avoidance2D::Avoidance2D(const Flocking &) -> void
+haylen::navigation2d::Avoidance2D::Avoidance2D(const Flocking &) -> void default 1 kDefaultFlocking
+haylen::navigation2d::Avoidance2D::Flocking class
+haylen::navigation2d::Avoidance2D::Flocking::alignment field float
+haylen::navigation2d::Avoidance2D::Flocking::alignment field float default 0.0F
+haylen::navigation2d::Avoidance2D::Flocking::cohesion field float
+haylen::navigation2d::Avoidance2D::Flocking::cohesion field float default 0.0F
+haylen::navigation2d::Avoidance2D::Flocking::separation field float
+haylen::navigation2d::Avoidance2D::Flocking::separation field float default 0.0F
+haylen::navigation2d::Avoidance2D::addAgent(const AgentOptions &) -> AgentId
+haylen::navigation2d::Avoidance2D::addObstacle(std::span<const math::Vec2>) -> void
+haylen::navigation2d::Avoidance2D::clearObstacles() -> void
+haylen::navigation2d::Avoidance2D::clearTarget(AgentId) -> void
+haylen::navigation2d::Avoidance2D::getAgentCount() -> std::size_t const
+haylen::navigation2d::Avoidance2D::getFlocking() -> const Flocking & const
+haylen::navigation2d::Avoidance2D::getMaxSpeed(AgentId) -> float const
+haylen::navigation2d::Avoidance2D::getPosition(AgentId) -> math::Vec2 const
+haylen::navigation2d::Avoidance2D::getPreferredVelocity(AgentId) -> math::Vec2 const
+haylen::navigation2d::Avoidance2D::getRadius(AgentId) -> float const
+haylen::navigation2d::Avoidance2D::getTarget(AgentId) -> std::optional<math::Vec2> const
+haylen::navigation2d::Avoidance2D::getVelocity(AgentId) -> math::Vec2 const
+haylen::navigation2d::Avoidance2D::hasAgent(AgentId) -> bool const
+haylen::navigation2d::Avoidance2D::operator=(const Avoidance2D &) -> Avoidance2D &
+haylen::navigation2d::Avoidance2D::removeAgent(AgentId) -> bool
+haylen::navigation2d::Avoidance2D::setFlocking(const Flocking &) -> void
+haylen::navigation2d::Avoidance2D::setPosition(AgentId, math::Vec2) -> void
+haylen::navigation2d::Avoidance2D::setPreferredVelocity(AgentId, math::Vec2) -> void
+haylen::navigation2d::Avoidance2D::setTarget(AgentId, math::Vec2) -> void
+haylen::navigation2d::Avoidance2D::step(float, core::JobSystem *) -> void
+haylen::navigation2d::Avoidance2D::step(float, core::JobSystem *) -> void default 2 nullptr
+haylen::navigation2d::Backend2D class
+haylen::navigation2d::Backend2D class extends std::enable_shared_from_this<Backend2D>
+haylen::navigation2d::Backend2D::BakeCallback alias std::function<void (core::Result<std::unique_ptr<NavMeshBackend2D>>)>
+haylen::navigation2d::Backend2D::bake(const SourceGeometry2D &, const NavMeshSettings2D &) -> std::unique_ptr<NavMeshBackend2D> const
+haylen::navigation2d::Backend2D::bake(const SourceGeometry2D &, const NavMeshSettings2D &) -> std::unique_ptr<NavMeshBackend2D> const required
+haylen::navigation2d::Backend2D::bakeAsync(core::JobSystem &, std::shared_ptr<const SourceGeometry2D>, const NavMeshSettings2D &, BakeCallback, core::Lifetime) -> void const
+haylen::navigation2d::Backend2D::bakeAsync(core::JobSystem &, std::shared_ptr<const SourceGeometry2D>, const NavMeshSettings2D &, BakeCallback, core::Lifetime) -> void const default 5 { }
+haylen::navigation2d::Backend2D::decode(std::span<const std::uint8_t>, std::string_view) -> std::unique_ptr<NavMeshBackend2D> const
+haylen::navigation2d::Backend2D::decode(std::span<const std::uint8_t>, std::string_view) -> std::unique_ptr<NavMeshBackend2D> const required
+haylen::navigation2d::Backend2D::getCapabilities() -> NavigationCapabilities2D const
+haylen::navigation2d::Backend2D::getName() -> std::string_view const
+haylen::navigation2d::Backend2D::getName() -> std::string_view const required
+haylen::navigation2d::Backend2D::requireCapability(bool, std::string_view) -> void const
+haylen::navigation2d::BackendRegistry2D class
+haylen::navigation2d::BackendRegistry2D class extends core::BackendRegistry<Backend2D>
+haylen::navigation2d::BackendRegistry2D::BackendRegistry2D() -> void
+haylen::navigation2d::Crowd2D class
+haylen::navigation2d::Crowd2D class extends std::enable_shared_from_this<Crowd2D>
+haylen::navigation2d::Crowd2D::AgentId alias std::uint32_t
+haylen::navigation2d::Crowd2D::AgentOptions class
+haylen::navigation2d::Crowd2D::AgentOptions::anticipateTurns field bool
+haylen::navigation2d::Crowd2D::AgentOptions::anticipateTurns field bool default true
+haylen::navigation2d::Crowd2D::AgentOptions::avoidance field Avoidance
+haylen::navigation2d::Crowd2D::AgentOptions::avoidance field Avoidance default Avoidance :: High
+haylen::navigation2d::Crowd2D::AgentOptions::check() -> void const
+haylen::navigation2d::Crowd2D::AgentOptions::climbSpeed field float
+haylen::navigation2d::Crowd2D::AgentOptions::climbSpeed field float default 60.0F
+haylen::navigation2d::Crowd2D::AgentOptions::collisionRange field std::optional<float>
+haylen::navigation2d::Crowd2D::AgentOptions::collisionRange field std::optional<float> default { }
+haylen::navigation2d::Crowd2D::AgentOptions::filter field std::size_t
+haylen::navigation2d::Crowd2D::AgentOptions::filter field std::size_t default 0
+haylen::navigation2d::Crowd2D::AgentOptions::linkTraversal field LinkTraversal
+haylen::navigation2d::Crowd2D::AgentOptions::linkTraversal field LinkTraversal default LinkTraversal :: Auto
+haylen::navigation2d::Crowd2D::AgentOptions::maxAcceleration field float
+haylen::navigation2d::Crowd2D::AgentOptions::maxAcceleration field float default 600.0F
+haylen::navigation2d::Crowd2D::AgentOptions::maxSpeed field float
+haylen::navigation2d::Crowd2D::AgentOptions::maxSpeed field float default 120.0F
+haylen::navigation2d::Crowd2D::AgentOptions::optimizeTopology field bool
+haylen::navigation2d::Crowd2D::AgentOptions::optimizeTopology field bool default true
+haylen::navigation2d::Crowd2D::AgentOptions::optimizeVisibility field bool
+haylen::navigation2d::Crowd2D::AgentOptions::optimizeVisibility field bool default true
+haylen::navigation2d::Crowd2D::AgentOptions::pathOptimizationRange field std::optional<float>
+haylen::navigation2d::Crowd2D::AgentOptions::pathOptimizationRange field std::optional<float> default { }
+haylen::navigation2d::Crowd2D::AgentOptions::position field math::Vec2
+haylen::navigation2d::Crowd2D::AgentOptions::radius field float
+haylen::navigation2d::Crowd2D::AgentOptions::radius field float default 16.0F
+haylen::navigation2d::Crowd2D::AgentOptions::separation field bool
+haylen::navigation2d::Crowd2D::AgentOptions::separation field bool default false
+haylen::navigation2d::Crowd2D::AgentOptions::separationWeight field float
+haylen::navigation2d::Crowd2D::AgentOptions::separationWeight field float default 2.0F
+haylen::navigation2d::Crowd2D::AgentState enum
+haylen::navigation2d::Crowd2D::AgentState::Invalid value
+haylen::navigation2d::Crowd2D::AgentState::OnLink value
+haylen::navigation2d::Crowd2D::AgentState::Walking value
+haylen::navigation2d::Crowd2D::Avoidance enum
+haylen::navigation2d::Crowd2D::Avoidance::High value
+haylen::navigation2d::Crowd2D::Avoidance::Low value
+haylen::navigation2d::Crowd2D::Avoidance::Medium value
+haylen::navigation2d::Crowd2D::Avoidance::None value
+haylen::navigation2d::Crowd2D::Crowd2D(const Crowd2D &) -> void
+haylen::navigation2d::Crowd2D::Crowd2D(const NavMesh2D &, const Options &) -> void
+haylen::navigation2d::Crowd2D::Crowd2D(const NavMesh2D &, const Options &) -> void default 2 kDefaultOptions
+haylen::navigation2d::Crowd2D::LinkEntry class
+haylen::navigation2d::Crowd2D::LinkEntry::agent field AgentId
+haylen::navigation2d::Crowd2D::LinkEntry::agent field AgentId default 0
+haylen::navigation2d::Crowd2D::LinkEntry::from field math::Vec2
+haylen::navigation2d::Crowd2D::LinkEntry::kind field NavLink2D::Kind
+haylen::navigation2d::Crowd2D::LinkEntry::kind field NavLink2D::Kind default NavLink2D :: Kind :: Jump
+haylen::navigation2d::Crowd2D::LinkEntry::link field std::uint32_t
+haylen::navigation2d::Crowd2D::LinkEntry::link field std::uint32_t default 0
+haylen::navigation2d::Crowd2D::LinkEntry::to field math::Vec2
+haylen::navigation2d::Crowd2D::LinkTraversal enum
+haylen::navigation2d::Crowd2D::LinkTraversal::Auto value
+haylen::navigation2d::Crowd2D::LinkTraversal::Manual value
+haylen::navigation2d::Crowd2D::Options class
+haylen::navigation2d::Crowd2D::Options::maxAgentRadius field float
+haylen::navigation2d::Crowd2D::Options::maxAgentRadius field float default 32.0F
+haylen::navigation2d::Crowd2D::Options::maxAgents field std::size_t
+haylen::navigation2d::Crowd2D::Options::maxAgents field std::size_t default 256
+haylen::navigation2d::Crowd2D::Options::pathBudget field std::size_t
+haylen::navigation2d::Crowd2D::Options::pathBudget field std::size_t default 4096
+haylen::navigation2d::Crowd2D::addAgent(const AgentOptions &) -> AgentId
+haylen::navigation2d::Crowd2D::addFilter(const NavQueryFilter2D &) -> std::size_t
+haylen::navigation2d::Crowd2D::clearTarget(AgentId) -> void
+haylen::navigation2d::Crowd2D::completeLink(AgentId) -> bool
+haylen::navigation2d::Crowd2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::navigation2d::Crowd2D::describe(core::TypeBuilder<Crowd2D> &) -> void static
+haylen::navigation2d::Crowd2D::getAgentCount() -> std::size_t const
+haylen::navigation2d::Crowd2D::getAgentOptions(AgentId) -> const AgentOptions & const
+haylen::navigation2d::Crowd2D::getAgents() -> const std::vector<AgentId> & const
+haylen::navigation2d::Crowd2D::getAreas() -> const std::vector<std::string> & const
+haylen::navigation2d::Crowd2D::getFilters() -> const std::vector<NavQueryFilter2D> & const
+haylen::navigation2d::Crowd2D::getLinkEntries() -> const std::vector<LinkEntry> & const
+haylen::navigation2d::Crowd2D::getPosition(AgentId) -> math::Vec2 const
+haylen::navigation2d::Crowd2D::getState(AgentId) -> AgentState const
+haylen::navigation2d::Crowd2D::getTarget(AgentId) -> std::optional<math::Vec2> const
+haylen::navigation2d::Crowd2D::getVelocity(AgentId) -> math::Vec2 const
+haylen::navigation2d::Crowd2D::hasAgent(AgentId) -> bool const
+haylen::navigation2d::Crowd2D::isDrawn() -> bool const
+haylen::navigation2d::Crowd2D::isPartial(AgentId) -> bool const
+haylen::navigation2d::Crowd2D::kDefaultOptions field const Options
+haylen::navigation2d::Crowd2D::kMaxAgents field const std::size_t
+haylen::navigation2d::Crowd2D::kMaxAgents field const std::size_t default 65535
+haylen::navigation2d::Crowd2D::kMaxFilters field const std::size_t
+haylen::navigation2d::Crowd2D::kMaxFilters field const std::size_t default 16
+haylen::navigation2d::Crowd2D::kMaxPathPoints field const std::size_t
+haylen::navigation2d::Crowd2D::kMaxPathPoints field const std::size_t default 256
+haylen::navigation2d::Crowd2D::operator=(const Crowd2D &) -> Crowd2D &
+haylen::navigation2d::Crowd2D::readPositions(std::span<float>) -> void const
+haylen::navigation2d::Crowd2D::readVelocities(std::span<float>) -> void const
+haylen::navigation2d::Crowd2D::removeAgent(AgentId) -> bool
+haylen::navigation2d::Crowd2D::setAgent(AgentId, const AgentOptions &) -> void
+haylen::navigation2d::Crowd2D::setFilter(std::size_t, const NavQueryFilter2D &) -> void
+haylen::navigation2d::Crowd2D::setPosition(AgentId, math::Vec2) -> bool
+haylen::navigation2d::Crowd2D::setTarget(AgentId, math::Vec2) -> bool
+haylen::navigation2d::Crowd2D::setTargets(std::span<const float>) -> void
+haylen::navigation2d::Crowd2D::setVelocity(AgentId, math::Vec2) -> void
+haylen::navigation2d::Crowd2D::shareFilter(const NavQueryFilter2D &) -> std::size_t
+haylen::navigation2d::Crowd2D::step(float, core::JobSystem *) -> void
+haylen::navigation2d::Crowd2D::step(float, core::JobSystem *) -> void default 2 nullptr
+haylen::navigation2d::CrowdBackend2D class
+haylen::navigation2d::CrowdBackend2D::addAgent(const Crowd2D::AgentOptions &) -> Crowd2D::AgentId
+haylen::navigation2d::CrowdBackend2D::addAgent(const Crowd2D::AgentOptions &) -> Crowd2D::AgentId required
+haylen::navigation2d::CrowdBackend2D::addFilter(const NavQueryFilter2D &) -> std::size_t
+haylen::navigation2d::CrowdBackend2D::addFilter(const NavQueryFilter2D &) -> std::size_t required
+haylen::navigation2d::CrowdBackend2D::clearTarget(Crowd2D::AgentId) -> void
+haylen::navigation2d::CrowdBackend2D::clearTarget(Crowd2D::AgentId) -> void required
+haylen::navigation2d::CrowdBackend2D::completeLink(Crowd2D::AgentId) -> bool
+haylen::navigation2d::CrowdBackend2D::completeLink(Crowd2D::AgentId) -> bool required
+haylen::navigation2d::CrowdBackend2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::navigation2d::CrowdBackend2D::debugDraw(const debug::DebugDrawClient &) -> void const required
+haylen::navigation2d::CrowdBackend2D::getAgents() -> const std::vector<Crowd2D::AgentId> & const
+haylen::navigation2d::CrowdBackend2D::getAgents() -> const std::vector<Crowd2D::AgentId> & const required
+haylen::navigation2d::CrowdBackend2D::getLinkEntries() -> const std::vector<Crowd2D::LinkEntry> & const
+haylen::navigation2d::CrowdBackend2D::getLinkEntries() -> const std::vector<Crowd2D::LinkEntry> & const required
+haylen::navigation2d::CrowdBackend2D::getPosition(Crowd2D::AgentId) -> math::Vec2 const
+haylen::navigation2d::CrowdBackend2D::getPosition(Crowd2D::AgentId) -> math::Vec2 const required
+haylen::navigation2d::CrowdBackend2D::getState(Crowd2D::AgentId) -> Crowd2D::AgentState const
+haylen::navigation2d::CrowdBackend2D::getState(Crowd2D::AgentId) -> Crowd2D::AgentState const required
+haylen::navigation2d::CrowdBackend2D::getTarget(Crowd2D::AgentId) -> std::optional<math::Vec2> const
+haylen::navigation2d::CrowdBackend2D::getTarget(Crowd2D::AgentId) -> std::optional<math::Vec2> const required
+haylen::navigation2d::CrowdBackend2D::getVelocity(Crowd2D::AgentId) -> math::Vec2 const
+haylen::navigation2d::CrowdBackend2D::getVelocity(Crowd2D::AgentId) -> math::Vec2 const required
+haylen::navigation2d::CrowdBackend2D::hasAgent(Crowd2D::AgentId) -> bool const
+haylen::navigation2d::CrowdBackend2D::hasAgent(Crowd2D::AgentId) -> bool const required
+haylen::navigation2d::CrowdBackend2D::isPartial(Crowd2D::AgentId) -> bool const
+haylen::navigation2d::CrowdBackend2D::isPartial(Crowd2D::AgentId) -> bool const required
+haylen::navigation2d::CrowdBackend2D::readPositions(std::span<float>) -> void const
+haylen::navigation2d::CrowdBackend2D::readPositions(std::span<float>) -> void const required
+haylen::navigation2d::CrowdBackend2D::readVelocities(std::span<float>) -> void const
+haylen::navigation2d::CrowdBackend2D::readVelocities(std::span<float>) -> void const required
+haylen::navigation2d::CrowdBackend2D::removeAgent(Crowd2D::AgentId) -> bool
+haylen::navigation2d::CrowdBackend2D::removeAgent(Crowd2D::AgentId) -> bool required
+haylen::navigation2d::CrowdBackend2D::setAgent(Crowd2D::AgentId, const Crowd2D::AgentOptions &) -> void
+haylen::navigation2d::CrowdBackend2D::setAgent(Crowd2D::AgentId, const Crowd2D::AgentOptions &) -> void required
+haylen::navigation2d::CrowdBackend2D::setFilter(std::size_t, const NavQueryFilter2D &) -> void
+haylen::navigation2d::CrowdBackend2D::setFilter(std::size_t, const NavQueryFilter2D &) -> void required
+haylen::navigation2d::CrowdBackend2D::setPosition(Crowd2D::AgentId, math::Vec2) -> bool
+haylen::navigation2d::CrowdBackend2D::setPosition(Crowd2D::AgentId, math::Vec2) -> bool required
+haylen::navigation2d::CrowdBackend2D::setTarget(Crowd2D::AgentId, math::Vec2) -> bool
+haylen::navigation2d::CrowdBackend2D::setTarget(Crowd2D::AgentId, math::Vec2) -> bool required
+haylen::navigation2d::CrowdBackend2D::setVelocity(Crowd2D::AgentId, math::Vec2) -> void
+haylen::navigation2d::CrowdBackend2D::setVelocity(Crowd2D::AgentId, math::Vec2) -> void required
+haylen::navigation2d::CrowdBackend2D::step(float, core::JobSystem *) -> void
+haylen::navigation2d::CrowdBackend2D::step(float, core::JobSystem *) -> void required
+haylen::navigation2d::DijkstraMap2D class
+haylen::navigation2d::DijkstraMap2D::MapCallback alias std::function<void (core::Result<DijkstraMap2D>)>
+haylen::navigation2d::DijkstraMap2D::Options class
+haylen::navigation2d::DijkstraMap2D::Options::diagonal field bool
+haylen::navigation2d::DijkstraMap2D::Options::diagonal field bool default true
+haylen::navigation2d::DijkstraMap2D::Source class
+haylen::navigation2d::DijkstraMap2D::Source::cell field spatial2d::Cell2D
+haylen::navigation2d::DijkstraMap2D::Source::value field float
+haylen::navigation2d::DijkstraMap2D::Source::value field float default 0.0F
+haylen::navigation2d::DijkstraMap2D::compute(const NavGrid2D &, std::span<const Source>, const Options &) -> void
+haylen::navigation2d::DijkstraMap2D::compute(const NavGrid2D &, std::span<const Source>, const Options &) -> void default 3 kDefaultOptions
+haylen::navigation2d::DijkstraMap2D::computeAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, std::vector<Source>, const Options &, MapCallback, core::Lifetime) -> core::TaskHandle static
+haylen::navigation2d::DijkstraMap2D::computeAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, std::vector<Source>, const Options &, MapCallback, core::Lifetime) -> core::TaskHandle static default 6 { }
+haylen::navigation2d::DijkstraMap2D::flee(const NavGrid2D &, float) -> void
+haylen::navigation2d::DijkstraMap2D::flee(const NavGrid2D &, float) -> void default 2 - 1.2F
+haylen::navigation2d::DijkstraMap2D::getHeight() -> int const
+haylen::navigation2d::DijkstraMap2D::getNext(const NavGrid2D &, spatial2d::Cell2D) -> std::optional<spatial2d::Cell2D> const
+haylen::navigation2d::DijkstraMap2D::getValue(spatial2d::Cell2D) -> float const
+haylen::navigation2d::DijkstraMap2D::getValues() -> std::span<const float> const
+haylen::navigation2d::DijkstraMap2D::getWidth() -> int const
+haylen::navigation2d::DijkstraMap2D::requireValid(std::span<const Source>) -> void static
+haylen::navigation2d::FlowField2D class
+haylen::navigation2d::FlowField2D::FieldCallback alias std::function<void (core::Result<FlowField2D>)>
+haylen::navigation2d::FlowField2D::Options alias DijkstraMap2D::Options
+haylen::navigation2d::FlowField2D::compute(const NavGrid2D &, std::span<const spatial2d::Cell2D>, const Options &) -> void
+haylen::navigation2d::FlowField2D::compute(const NavGrid2D &, std::span<const spatial2d::Cell2D>, const Options &) -> void default 3 { }
+haylen::navigation2d::FlowField2D::computeAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, std::vector<spatial2d::Cell2D>, const Options &, FieldCallback, core::Lifetime) -> core::TaskHandle static
+haylen::navigation2d::FlowField2D::computeAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, std::vector<spatial2d::Cell2D>, const Options &, FieldCallback, core::Lifetime) -> core::TaskHandle static default 6 { }
+haylen::navigation2d::FlowField2D::getDirection(spatial2d::Cell2D) -> math::Vec2 const
+haylen::navigation2d::FlowField2D::getDistance(spatial2d::Cell2D) -> float const
+haylen::navigation2d::FlowField2D::getHeight() -> int const
+haylen::navigation2d::FlowField2D::getNext(spatial2d::Cell2D) -> std::optional<spatial2d::Cell2D> const
+haylen::navigation2d::FlowField2D::getWidth() -> int const
+haylen::navigation2d::Graph2D class
+haylen::navigation2d::Graph2D class extends navigation::Graph<math::Vec2>
+haylen::navigation2d::GraphSearch2D class
+haylen::navigation2d::GraphSearch2D class extends navigation::GraphSearch<math::Vec2>
+haylen::navigation2d::GridSearch2D class
+haylen::navigation2d::GridSearch2D::Options class
+haylen::navigation2d::GridSearch2D::Options::diagonal field bool
+haylen::navigation2d::GridSearch2D::Options::diagonal field bool default true
+haylen::navigation2d::GridSearch2D::Options::heuristic field std::optional<NavGrid2D::Heuristic>
+haylen::navigation2d::GridSearch2D::Options::heuristic field std::optional<NavGrid2D::Heuristic> default { }
+haylen::navigation2d::GridSearch2D::Options::jumpPoint field bool
+haylen::navigation2d::GridSearch2D::Options::jumpPoint field bool default false
+haylen::navigation2d::GridSearch2D::Options::smooth field bool
+haylen::navigation2d::GridSearch2D::Options::smooth field bool default false
+haylen::navigation2d::GridSearch2D::Options::weight field float
+haylen::navigation2d::GridSearch2D::Options::weight field float default 1.0F
+haylen::navigation2d::GridSearch2D::PathCallback alias std::function<void (core::Result<std::vector<spatial2d::Cell2D>>)>
+haylen::navigation2d::GridSearch2D::findPath(const NavGrid2D &, spatial2d::Cell2D, spatial2d::Cell2D, const Options &) -> std::span<const spatial2d::Cell2D>
+haylen::navigation2d::GridSearch2D::findPath(const NavGrid2D &, spatial2d::Cell2D, spatial2d::Cell2D, const Options &) -> std::span<const spatial2d::Cell2D> default 4 kDefaultOptions
+haylen::navigation2d::GridSearch2D::findPathAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, spatial2d::Cell2D, spatial2d::Cell2D, const Options &, PathCallback, core::Lifetime) -> core::TaskHandle static
+haylen::navigation2d::GridSearch2D::findPathAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, spatial2d::Cell2D, spatial2d::Cell2D, const Options &, PathCallback, core::Lifetime) -> core::TaskHandle static default 7 { }
+haylen::navigation2d::GridSearch2D::getCost() -> float const
+haylen::navigation2d::GridSearch2D::getExpandedCount() -> std::size_t const
+haylen::navigation2d::GridSearch2D::requireValid(const NavGrid2D &, const Options &) -> void static
+haylen::navigation2d::HierarchicalPathfinder2D class
+haylen::navigation2d::HierarchicalPathfinder2D::BuildCallback alias std::function<void (core::Result<HierarchicalPathfinder2D>)>
+haylen::navigation2d::HierarchicalPathfinder2D::HierarchicalPathfinder2D(const NavGrid2D &, const Options &) -> void
+haylen::navigation2d::HierarchicalPathfinder2D::HierarchicalPathfinder2D(const NavGrid2D &, const Options &) -> void default 2 kDefaultOptions
+haylen::navigation2d::HierarchicalPathfinder2D::Options class
+haylen::navigation2d::HierarchicalPathfinder2D::Options::clusterSize field int
+haylen::navigation2d::HierarchicalPathfinder2D::Options::clusterSize field int default 16
+haylen::navigation2d::HierarchicalPathfinder2D::Options::diagonal field bool
+haylen::navigation2d::HierarchicalPathfinder2D::Options::diagonal field bool default true
+haylen::navigation2d::HierarchicalPathfinder2D::buildAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, const Options &, BuildCallback, core::Lifetime) -> core::TaskHandle static
+haylen::navigation2d::HierarchicalPathfinder2D::buildAsync(core::JobSystem &, std::shared_ptr<const NavGrid2D>, const Options &, BuildCallback, core::Lifetime) -> core::TaskHandle static default 5 { }
+haylen::navigation2d::HierarchicalPathfinder2D::findPath(const NavGrid2D &, spatial2d::Cell2D, spatial2d::Cell2D) -> std::span<const spatial2d::Cell2D>
+haylen::navigation2d::HierarchicalPathfinder2D::getCost() -> float const
+haylen::navigation2d::HierarchicalPathfinder2D::getNodeCount() -> std::size_t const
+haylen::navigation2d::HierarchicalPathfinder2D::getOptions() -> const Options & const
+haylen::navigation2d::HierarchicalPathfinder2D::rebuild(const NavGrid2D &) -> void
+haylen::navigation2d::HierarchicalPathfinder2D::requireValid(const NavGrid2D &, const Options &) -> void static
+haylen::navigation2d::HierarchicalPathfinder2D::update(const NavGrid2D &, spatial2d::Cell2D, spatial2d::Cell2D) -> void
+haylen::navigation2d::NavGrid2D class
+haylen::navigation2d::NavGrid2D::Heuristic enum
+haylen::navigation2d::NavGrid2D::Heuristic::Chebyshev value
+haylen::navigation2d::NavGrid2D::Heuristic::Euclidean value
+haylen::navigation2d::NavGrid2D::Heuristic::Manhattan value
+haylen::navigation2d::NavGrid2D::Heuristic::Octile value
+haylen::navigation2d::NavGrid2D::Layout class
+haylen::navigation2d::NavGrid2D::Layout::staggerAxis field spatial2d::Stagger2D::Axis
+haylen::navigation2d::NavGrid2D::Layout::staggerAxis field spatial2d::Stagger2D::Axis default spatial2d :: Stagger2D :: Axis :: Y
+haylen::navigation2d::NavGrid2D::Layout::staggerIndex field spatial2d::Stagger2D::Index
+haylen::navigation2d::NavGrid2D::Layout::staggerIndex field spatial2d::Stagger2D::Index default spatial2d :: Stagger2D :: Index :: Odd
+haylen::navigation2d::NavGrid2D::Layout::topology field Topology
+haylen::navigation2d::NavGrid2D::Layout::topology field Topology default Topology :: Square
+haylen::navigation2d::NavGrid2D::NavGrid2D(int, int, const Layout &) -> void
+haylen::navigation2d::NavGrid2D::NavGrid2D(int, int, const Layout &) -> void default 3 kDefaultLayout
+haylen::navigation2d::NavGrid2D::Topology enum
+haylen::navigation2d::NavGrid2D::Topology::Hexagonal value
+haylen::navigation2d::NavGrid2D::Topology::Square value
+haylen::navigation2d::NavGrid2D::Topology::Staggered value
+haylen::navigation2d::NavGrid2D::cellAt(std::size_t) -> spatial2d::Cell2D const
+haylen::navigation2d::NavGrid2D::contains(spatial2d::Cell2D) -> bool const
+haylen::navigation2d::NavGrid2D::estimate(spatial2d::Cell2D, spatial2d::Cell2D, Heuristic) -> float const
+haylen::navigation2d::NavGrid2D::forEachStep(spatial2d::Cell2D, bool, Visit &&) -> void const
+haylen::navigation2d::NavGrid2D::fromLattice(spatial2d::Cell2D) -> spatial2d::Cell2D const
+haylen::navigation2d::NavGrid2D::getCellCount() -> std::size_t const
+haylen::navigation2d::NavGrid2D::getCost(spatial2d::Cell2D) -> float const
+haylen::navigation2d::NavGrid2D::getCostAt(std::size_t) -> float const
+haylen::navigation2d::NavGrid2D::getHeight() -> int const
+haylen::navigation2d::NavGrid2D::getLayout() -> const Layout & const
+haylen::navigation2d::NavGrid2D::getSnapshot() -> std::shared_ptr<const NavGrid2D>
+haylen::navigation2d::NavGrid2D::getWidth() -> int const
+haylen::navigation2d::NavGrid2D::hasLineOfSight(spatial2d::Cell2D, spatial2d::Cell2D) -> bool const
+haylen::navigation2d::NavGrid2D::hasUniformCost() -> bool const
+haylen::navigation2d::NavGrid2D::indexOf(spatial2d::Cell2D) -> std::size_t const
+haylen::navigation2d::NavGrid2D::isWalkable(spatial2d::Cell2D) -> bool const
+haylen::navigation2d::NavGrid2D::kDiagonalStep field const float
+haylen::navigation2d::NavGrid2D::kDiagonalStep field const float default std :: numbers :: sqrt2_v < float >
+haylen::navigation2d::NavGrid2D::kMaxCells field const std::int64_t
+haylen::navigation2d::NavGrid2D::kMaxCells field const std::int64_t default std :: int64_t { 1 } << 24
+haylen::navigation2d::NavGrid2D::setCost(spatial2d::Cell2D, float) -> void
+haylen::navigation2d::NavGrid2D::setWalkable(spatial2d::Cell2D, bool) -> void
+haylen::navigation2d::NavGrid2D::smoothPath(std::vector<spatial2d::Cell2D> &) -> void const
+haylen::navigation2d::NavGrid2D::toLattice(spatial2d::Cell2D) -> spatial2d::Cell2D const
+haylen::navigation2d::NavLink2D class
+haylen::navigation2d::NavLink2D::Kind enum
+haylen::navigation2d::NavLink2D::Kind::Jump value
+haylen::navigation2d::NavLink2D::Kind::Ladder value
+haylen::navigation2d::NavLink2D::Kind::Teleport value
+haylen::navigation2d::NavLink2D::area field std::string
+haylen::navigation2d::NavLink2D::area field std::string default "ground"
+haylen::navigation2d::NavLink2D::bidirectional field bool
+haylen::navigation2d::NavLink2D::bidirectional field bool default true
+haylen::navigation2d::NavLink2D::from field math::Vec2
+haylen::navigation2d::NavLink2D::kind field Kind
+haylen::navigation2d::NavLink2D::kind field Kind default Kind :: Jump
+haylen::navigation2d::NavLink2D::radius field float
+haylen::navigation2d::NavLink2D::radius field float default 16.0F
+haylen::navigation2d::NavLink2D::to field math::Vec2
+haylen::navigation2d::NavMesh2D class
+haylen::navigation2d::NavMesh2D class extends assets::SharedAsset<NavMesh2D>
+haylen::navigation2d::NavMesh2D::BuildCallback alias std::function<void (core::Result<NavMesh2D>)>
+haylen::navigation2d::NavMesh2D::Location class
+haylen::navigation2d::NavMesh2D::Location::area field std::uint8_t
+haylen::navigation2d::NavMesh2D::Location::area field std::uint8_t default 0
+haylen::navigation2d::NavMesh2D::Location::polygon field PolygonRef
+haylen::navigation2d::NavMesh2D::Location::polygon field PolygonRef default 0
+haylen::navigation2d::NavMesh2D::Location::position field math::Vec2
+haylen::navigation2d::NavMesh2D::NavMesh2D(NavMesh2D &&) -> void
+haylen::navigation2d::NavMesh2D::NavMesh2D(std::unique_ptr<NavMeshBackend2D>) -> void
+haylen::navigation2d::NavMesh2D::Path class
+haylen::navigation2d::NavMesh2D::Path::Status enum
+haylen::navigation2d::NavMesh2D::Path::Status::Complete value
+haylen::navigation2d::NavMesh2D::Path::Status::Outside value
+haylen::navigation2d::NavMesh2D::Path::Status::Partial value
+haylen::navigation2d::NavMesh2D::Path::length field float
+haylen::navigation2d::NavMesh2D::Path::length field float default 0.0F
+haylen::navigation2d::NavMesh2D::Path::links field std::vector<std::uint32_t>
+haylen::navigation2d::NavMesh2D::Path::points field std::vector<math::Vec2>
+haylen::navigation2d::NavMesh2D::Path::status field Status
+haylen::navigation2d::NavMesh2D::Path::status field Status default Status :: Complete
+haylen::navigation2d::NavMesh2D::PolygonRef alias std::uint64_t
+haylen::navigation2d::NavMesh2D::QueryOptions class
+haylen::navigation2d::NavMesh2D::QueryOptions::filter field const NavQueryFilter2D *
+haylen::navigation2d::NavMesh2D::QueryOptions::filter field const NavQueryFilter2D * default nullptr
+haylen::navigation2d::NavMesh2D::QueryOptions::maxNodes field std::size_t
+haylen::navigation2d::NavMesh2D::QueryOptions::maxNodes field std::size_t default 4096
+haylen::navigation2d::NavMesh2D::QueryOptions::maxPoints field std::size_t
+haylen::navigation2d::NavMesh2D::QueryOptions::maxPoints field std::size_t default 256
+haylen::navigation2d::NavMesh2D::QueryOptions::maxPolygons field std::size_t
+haylen::navigation2d::NavMesh2D::QueryOptions::maxPolygons field std::size_t default 1024
+haylen::navigation2d::NavMesh2D::QueryOptions::radius field float
+haylen::navigation2d::NavMesh2D::QueryOptions::radius field float default 0.0F
+haylen::navigation2d::NavMesh2D::QueryOptions::searchExtents field math::Vec2
+haylen::navigation2d::NavMesh2D::QueryOptions::searchExtents field math::Vec2 default { 32.0F , 32.0F }
+haylen::navigation2d::NavMesh2D::Triangles class
+haylen::navigation2d::NavMesh2D::Triangles::areas field std::vector<std::uint8_t>
+haylen::navigation2d::NavMesh2D::Triangles::corners field std::vector<math::Vec2>
+haylen::navigation2d::NavMesh2D::WallHit class
+haylen::navigation2d::NavMesh2D::WallHit::distance field float
+haylen::navigation2d::NavMesh2D::WallHit::distance field float default 0.0F
+haylen::navigation2d::NavMesh2D::WallHit::normal field math::Vec2
+haylen::navigation2d::NavMesh2D::WallHit::position field math::Vec2
+haylen::navigation2d::NavMesh2D::addLink(const NavLink2D &) -> std::uint32_t
+haylen::navigation2d::NavMesh2D::addObstacle(const NavObstacle2D &) -> std::uint32_t
+haylen::navigation2d::NavMesh2D::build(const Backend2D &, const SourceGeometry2D &, const NavMeshSettings2D &) -> NavMesh2D static
+haylen::navigation2d::NavMesh2D::buildAsync(core::JobSystem &, const Backend2D &, std::shared_ptr<const SourceGeometry2D>, const NavMeshSettings2D &, BuildCallback, core::Lifetime) -> void static
+haylen::navigation2d::NavMesh2D::buildAsync(core::JobSystem &, const Backend2D &, std::shared_ptr<const SourceGeometry2D>, const NavMeshSettings2D &, BuildCallback, core::Lifetime) -> void static default 6 { }
+haylen::navigation2d::NavMesh2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::navigation2d::NavMesh2D::decode(const Backend2D &, std::span<const std::uint8_t>, std::string_view) -> NavMesh2D static
+haylen::navigation2d::NavMesh2D::describe(core::TypeBuilder<NavMesh2D> &) -> void static
+haylen::navigation2d::NavMesh2D::encode() -> std::vector<std::uint8_t> const
+haylen::navigation2d::NavMesh2D::findDistanceToWall(math::Vec2, float, const QueryOptions &) -> std::optional<WallHit> const
+haylen::navigation2d::NavMesh2D::findDistanceToWall(math::Vec2, float, const QueryOptions &) -> std::optional<WallHit> const default 3 kDefaultQuery
+haylen::navigation2d::NavMesh2D::findNearest(math::Vec2, const QueryOptions &) -> std::optional<Location> const
+haylen::navigation2d::NavMesh2D::findNearest(math::Vec2, const QueryOptions &) -> std::optional<Location> const default 2 kDefaultQuery
+haylen::navigation2d::NavMesh2D::findPath(math::Vec2, math::Vec2, const QueryOptions &) -> Path const
+haylen::navigation2d::NavMesh2D::findPath(math::Vec2, math::Vec2, const QueryOptions &) -> Path const default 3 kDefaultQuery
+haylen::navigation2d::NavMesh2D::findRandomPoint(math::Random &, const QueryOptions &) -> std::optional<Location> const
+haylen::navigation2d::NavMesh2D::findRandomPoint(math::Random &, const QueryOptions &) -> std::optional<Location> const default 2 kDefaultQuery
+haylen::navigation2d::NavMesh2D::findRandomPointAround(math::Vec2, float, math::Random &, const QueryOptions &) -> std::optional<Location> const
+haylen::navigation2d::NavMesh2D::findRandomPointAround(math::Vec2, float, math::Random &, const QueryOptions &) -> std::optional<Location> const default 4 kDefaultQuery
+haylen::navigation2d::NavMesh2D::getArea(std::string_view) -> std::uint8_t const
+haylen::navigation2d::NavMesh2D::getAreas() -> const std::vector<std::string> & const
+haylen::navigation2d::NavMesh2D::getBackend() -> const NavMeshBackend2D & const
+haylen::navigation2d::NavMesh2D::getBounds() -> const math::Rect2D & const
+haylen::navigation2d::NavMesh2D::getCapabilities() -> const NavigationCapabilities2D & const
+haylen::navigation2d::NavMesh2D::getLink(std::uint32_t) -> std::optional<NavLink2D> const
+haylen::navigation2d::NavMesh2D::getLinkCount() -> std::size_t const
+haylen::navigation2d::NavMesh2D::getObstacle(std::uint32_t) -> std::optional<NavObstacle2D> const
+haylen::navigation2d::NavMesh2D::getObstacleCount() -> std::size_t const
+haylen::navigation2d::NavMesh2D::getPendingTileCount() -> std::size_t const
+haylen::navigation2d::NavMesh2D::getPolygonCount() -> std::size_t const
+haylen::navigation2d::NavMesh2D::getSettings() -> const NavMeshSettings2D & const
+haylen::navigation2d::NavMesh2D::getTileCount() -> std::size_t const
+haylen::navigation2d::NavMesh2D::getTriangles() -> Triangles const
+haylen::navigation2d::NavMesh2D::isUpToDate() -> bool const
+haylen::navigation2d::NavMesh2D::kDefaultQuery field const QueryOptions
+haylen::navigation2d::NavMesh2D::moveAlongSurface(math::Vec2, math::Vec2, const QueryOptions &) -> std::optional<Location> const
+haylen::navigation2d::NavMesh2D::moveAlongSurface(math::Vec2, math::Vec2, const QueryOptions &) -> std::optional<Location> const default 3 kDefaultQuery
+haylen::navigation2d::NavMesh2D::operator=(NavMesh2D &&) -> NavMesh2D &
+haylen::navigation2d::NavMesh2D::raycast(math::Vec2, math::Vec2, const QueryOptions &) -> std::optional<NavRayHit2D> const
+haylen::navigation2d::NavMesh2D::raycast(math::Vec2, math::Vec2, const QueryOptions &) -> std::optional<NavRayHit2D> const default 3 kDefaultQuery
+haylen::navigation2d::NavMesh2D::rebuild(std::shared_ptr<const SourceGeometry2D>, const math::Rect2D &) -> void
+haylen::navigation2d::NavMesh2D::removeLink(std::uint32_t) -> bool
+haylen::navigation2d::NavMesh2D::removeObstacle(std::uint32_t) -> bool
+haylen::navigation2d::NavMesh2D::requireCapability(bool, std::string_view) -> void const
+haylen::navigation2d::NavMesh2D::setObstacle(std::uint32_t, const NavObstacle2D &) -> void
+haylen::navigation2d::NavMesh2D::update(core::JobSystem *) -> void
+haylen::navigation2d::NavMesh2D::whenUpToDate(std::function<void (core::Result<void>)>, core::Lifetime) -> void
+haylen::navigation2d::NavMesh2D::whenUpToDate(std::function<void (core::Result<void>)>, core::Lifetime) -> void default 2 { }
+haylen::navigation2d::NavMeshBackend2D class
+haylen::navigation2d::NavMeshBackend2D::addLink(const NavLink2D &) -> std::uint32_t
+haylen::navigation2d::NavMeshBackend2D::addLink(const NavLink2D &) -> std::uint32_t required
+haylen::navigation2d::NavMeshBackend2D::addObstacle(const NavObstacle2D &) -> std::uint32_t
+haylen::navigation2d::NavMeshBackend2D::addObstacle(const NavObstacle2D &) -> std::uint32_t required
+haylen::navigation2d::NavMeshBackend2D::createCrowd(const Crowd2D::Options &) -> std::unique_ptr<CrowdBackend2D> const
+haylen::navigation2d::NavMeshBackend2D::createCrowd(const Crowd2D::Options &) -> std::unique_ptr<CrowdBackend2D> const required
+haylen::navigation2d::NavMeshBackend2D::debugDraw(const debug::DebugDrawClient &) -> void const
+haylen::navigation2d::NavMeshBackend2D::debugDraw(const debug::DebugDrawClient &) -> void const required
+haylen::navigation2d::NavMeshBackend2D::encode() -> std::vector<std::uint8_t> const
+haylen::navigation2d::NavMeshBackend2D::encode() -> std::vector<std::uint8_t> const required
+haylen::navigation2d::NavMeshBackend2D::findDistanceToWall(math::Vec2, float, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::WallHit> const
+haylen::navigation2d::NavMeshBackend2D::findDistanceToWall(math::Vec2, float, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::WallHit> const required
+haylen::navigation2d::NavMeshBackend2D::findNearest(math::Vec2, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const
+haylen::navigation2d::NavMeshBackend2D::findNearest(math::Vec2, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const required
+haylen::navigation2d::NavMeshBackend2D::findPath(math::Vec2, math::Vec2, const NavMesh2D::QueryOptions &) -> NavMesh2D::Path const
+haylen::navigation2d::NavMeshBackend2D::findPath(math::Vec2, math::Vec2, const NavMesh2D::QueryOptions &) -> NavMesh2D::Path const required
+haylen::navigation2d::NavMeshBackend2D::findRandomPoint(math::Random &, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const
+haylen::navigation2d::NavMeshBackend2D::findRandomPoint(math::Random &, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const required
+haylen::navigation2d::NavMeshBackend2D::findRandomPointAround(math::Vec2, float, math::Random &, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const
+haylen::navigation2d::NavMeshBackend2D::findRandomPointAround(math::Vec2, float, math::Random &, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const required
+haylen::navigation2d::NavMeshBackend2D::getAreas() -> const std::vector<std::string> & const
+haylen::navigation2d::NavMeshBackend2D::getAreas() -> const std::vector<std::string> & const required
+haylen::navigation2d::NavMeshBackend2D::getBounds() -> const math::Rect2D & const
+haylen::navigation2d::NavMeshBackend2D::getBounds() -> const math::Rect2D & const required
+haylen::navigation2d::NavMeshBackend2D::getCapabilities() -> NavigationCapabilities2D const
+haylen::navigation2d::NavMeshBackend2D::getLink(std::uint32_t) -> std::optional<NavLink2D> const
+haylen::navigation2d::NavMeshBackend2D::getLink(std::uint32_t) -> std::optional<NavLink2D> const required
+haylen::navigation2d::NavMeshBackend2D::getLinkCount() -> std::size_t const
+haylen::navigation2d::NavMeshBackend2D::getLinkCount() -> std::size_t const required
+haylen::navigation2d::NavMeshBackend2D::getObstacle(std::uint32_t) -> std::optional<NavObstacle2D> const
+haylen::navigation2d::NavMeshBackend2D::getObstacle(std::uint32_t) -> std::optional<NavObstacle2D> const required
+haylen::navigation2d::NavMeshBackend2D::getObstacleCount() -> std::size_t const
+haylen::navigation2d::NavMeshBackend2D::getObstacleCount() -> std::size_t const required
+haylen::navigation2d::NavMeshBackend2D::getPendingTileCount() -> std::size_t const
+haylen::navigation2d::NavMeshBackend2D::getPendingTileCount() -> std::size_t const required
+haylen::navigation2d::NavMeshBackend2D::getPolygonCount() -> std::size_t const
+haylen::navigation2d::NavMeshBackend2D::getPolygonCount() -> std::size_t const required
+haylen::navigation2d::NavMeshBackend2D::getSettings() -> const NavMeshSettings2D & const
+haylen::navigation2d::NavMeshBackend2D::getSettings() -> const NavMeshSettings2D & const required
+haylen::navigation2d::NavMeshBackend2D::getTileCount() -> std::size_t const
+haylen::navigation2d::NavMeshBackend2D::getTileCount() -> std::size_t const required
+haylen::navigation2d::NavMeshBackend2D::getTriangles() -> NavMesh2D::Triangles const
+haylen::navigation2d::NavMeshBackend2D::getTriangles() -> NavMesh2D::Triangles const required
+haylen::navigation2d::NavMeshBackend2D::isUpToDate() -> bool const
+haylen::navigation2d::NavMeshBackend2D::isUpToDate() -> bool const required
+haylen::navigation2d::NavMeshBackend2D::moveAlongSurface(math::Vec2, math::Vec2, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const
+haylen::navigation2d::NavMeshBackend2D::moveAlongSurface(math::Vec2, math::Vec2, const NavMesh2D::QueryOptions &) -> std::optional<NavMesh2D::Location> const required
+haylen::navigation2d::NavMeshBackend2D::raycast(math::Vec2, math::Vec2, const NavMesh2D::QueryOptions &) -> std::optional<NavRayHit2D> const
+haylen::navigation2d::NavMeshBackend2D::raycast(math::Vec2, math::Vec2, const NavMesh2D::QueryOptions &) -> std::optional<NavRayHit2D> const required
+haylen::navigation2d::NavMeshBackend2D::rebuild(std::shared_ptr<const SourceGeometry2D>, const math::Rect2D &) -> void
+haylen::navigation2d::NavMeshBackend2D::rebuild(std::shared_ptr<const SourceGeometry2D>, const math::Rect2D &) -> void required
+haylen::navigation2d::NavMeshBackend2D::removeLink(std::uint32_t) -> bool
+haylen::navigation2d::NavMeshBackend2D::removeLink(std::uint32_t) -> bool required
+haylen::navigation2d::NavMeshBackend2D::removeObstacle(std::uint32_t) -> bool
+haylen::navigation2d::NavMeshBackend2D::removeObstacle(std::uint32_t) -> bool required
+haylen::navigation2d::NavMeshBackend2D::setObstacle(std::uint32_t, const NavObstacle2D &) -> void
+haylen::navigation2d::NavMeshBackend2D::setObstacle(std::uint32_t, const NavObstacle2D &) -> void required
+haylen::navigation2d::NavMeshBackend2D::update(core::JobSystem *) -> void
+haylen::navigation2d::NavMeshBackend2D::update(core::JobSystem *) -> void required
+haylen::navigation2d::NavMeshBackend2D::whenUpToDate(std::function<void (core::Result<void>)>, core::Lifetime) -> void
+haylen::navigation2d::NavMeshBackend2D::whenUpToDate(std::function<void (core::Result<void>)>, core::Lifetime) -> void required
+haylen::navigation2d::NavMeshSettings2D class
+haylen::navigation2d::NavMeshSettings2D::bounds field std::optional<math::Rect2D>
+haylen::navigation2d::NavMeshSettings2D::bounds field std::optional<math::Rect2D> default { }
+haylen::navigation2d::NavMeshSettings2D::kMaxObstacles field const std::size_t
+haylen::navigation2d::NavMeshSettings2D::kMaxObstacles field const std::size_t default 65536
+haylen::navigation2d::NavMeshSettings2D::kMaxTiles field const std::size_t
+haylen::navigation2d::NavMeshSettings2D::kMaxTiles field const std::size_t default 65536
+haylen::navigation2d::NavMeshSettings2D::maxObstacles field std::size_t
+haylen::navigation2d::NavMeshSettings2D::maxObstacles field std::size_t default 256
+haylen::navigation2d::NavMeshSettings2D::tileSize field float
+haylen::navigation2d::NavMeshSettings2D::tileSize field float default 512.0F
+haylen::navigation2d::NavMeshSettings2D::validate() -> void const
+haylen::navigation2d::NavObstacle2D class
+haylen::navigation2d::NavObstacle2D::Shape enum
+haylen::navigation2d::NavObstacle2D::Shape::Box value
+haylen::navigation2d::NavObstacle2D::Shape::Circle value
+haylen::navigation2d::NavObstacle2D::Shape::Polygon value
+haylen::navigation2d::NavObstacle2D::box(math::Vec2, math::Vec2, float) -> NavObstacle2D static
+haylen::navigation2d::NavObstacle2D::box(math::Vec2, math::Vec2, float) -> NavObstacle2D static default 3 0.0F
+haylen::navigation2d::NavObstacle2D::circle(math::Vec2, float) -> NavObstacle2D static
+haylen::navigation2d::NavObstacle2D::halfExtents field math::Vec2
+haylen::navigation2d::NavObstacle2D::halfExtents field math::Vec2 default { 16.0F , 16.0F }
+haylen::navigation2d::NavObstacle2D::kMaxPoints field const std::size_t
+haylen::navigation2d::NavObstacle2D::kMaxPoints field const std::size_t default 256
+haylen::navigation2d::NavObstacle2D::points field std::vector<math::Vec2>
+haylen::navigation2d::NavObstacle2D::points field std::vector<math::Vec2> default { }
+haylen::navigation2d::NavObstacle2D::polygon(math::Vec2, std::vector<math::Vec2>, float) -> NavObstacle2D static
+haylen::navigation2d::NavObstacle2D::polygon(math::Vec2, std::vector<math::Vec2>, float) -> NavObstacle2D static default 3 0.0F
+haylen::navigation2d::NavObstacle2D::position field math::Vec2
+haylen::navigation2d::NavObstacle2D::radius field float
+haylen::navigation2d::NavObstacle2D::radius field float default 16.0F
+haylen::navigation2d::NavObstacle2D::rotation field float
+haylen::navigation2d::NavObstacle2D::rotation field float default 0.0F
+haylen::navigation2d::NavObstacle2D::shape field Shape
+haylen::navigation2d::NavObstacle2D::shape field Shape default Shape :: Circle
+haylen::navigation2d::NavObstacle2D::validate() -> void const
+haylen::navigation2d::NavQueryFilter2D class
+haylen::navigation2d::NavQueryFilter2D::NavQueryFilter2D() -> void
+haylen::navigation2d::NavQueryFilter2D::NavQueryFilter2D(std::span<const float>, std::uint64_t) -> void
+haylen::navigation2d::NavQueryFilter2D::getCost(std::uint8_t) -> float const
+haylen::navigation2d::NavQueryFilter2D::getCosts() -> const std::array<float, kAreaCount> & const
+haylen::navigation2d::NavQueryFilter2D::getExcludedAreas() -> std::uint64_t const
+haylen::navigation2d::NavQueryFilter2D::isExcluded(std::uint8_t) -> bool const
+haylen::navigation2d::NavQueryFilter2D::kAreaCount field const std::size_t
+haylen::navigation2d::NavQueryFilter2D::kAreaCount field const std::size_t default 64
+haylen::navigation2d::NavQueryFilter2D::setCost(std::uint8_t, float) -> void
+haylen::navigation2d::NavQueryFilter2D::setExcluded(std::uint8_t, bool) -> void
+haylen::navigation2d::NavRayHit2D class
+haylen::navigation2d::NavRayHit2D::hit field math::RayHit2D
+haylen::navigation2d::NavRayHit2D::polygon field std::uint64_t
+haylen::navigation2d::NavRayHit2D::polygon field std::uint64_t default 0
+haylen::navigation2d::Navigation2DPlugin class
+haylen::navigation2d::Navigation2DPlugin class extends core::Plugin
+haylen::navigation2d::Navigation2DPlugin class extends debug::DrawerProvider
+haylen::navigation2d::Navigation2DPlugin::Navigation2DPlugin() -> void
+haylen::navigation2d::Navigation2DPlugin::Navigation2DPlugin(const Navigation2DPlugin &) -> void
+haylen::navigation2d::Navigation2DPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::navigation2d::Navigation2DPlugin::define(core::PluginDefinition &) -> void
+haylen::navigation2d::Navigation2DPlugin::findCrowd(const nodes::World &, std::string_view) -> std::shared_ptr<Crowd2D> const
+haylen::navigation2d::Navigation2DPlugin::findCrowd(const nodes::World &, std::string_view) -> std::shared_ptr<Crowd2D> const default 2 { }
+haylen::navigation2d::Navigation2DPlugin::findMesh(const nodes::World &, std::string_view) -> std::shared_ptr<NavMesh2D> const
+haylen::navigation2d::Navigation2DPlugin::findMesh(const nodes::World &, std::string_view) -> std::shared_ptr<NavMesh2D> const default 2 { }
+haylen::navigation2d::Navigation2DPlugin::getAgentType() -> std::shared_ptr<const nodes::ComponentType> const
+haylen::navigation2d::Navigation2DPlugin::getBackends() -> BackendRegistry2D &
+haylen::navigation2d::Navigation2DPlugin::getObstacleType() -> std::shared_ptr<const nodes::ComponentType> const
+haylen::navigation2d::Navigation2DPlugin::kDrawing field const std::string_view
+haylen::navigation2d::Navigation2DPlugin::kDrawing field const std::string_view default "navigation2d"
+haylen::navigation2d::Navigation2DPlugin::kSection field const std::string_view
+haylen::navigation2d::Navigation2DPlugin::kSection field const std::string_view default "navigation2d"
+haylen::navigation2d::Navigation2DPlugin::kSectionKeys field const std::array<std::string_view, 1>
+haylen::navigation2d::Navigation2DPlugin::kService field const std::string_view
+haylen::navigation2d::Navigation2DPlugin::kService field const std::string_view default "haylen.navigation2d.Navigation2D"
+haylen::navigation2d::Navigation2DPlugin::kWorldPart field const std::string_view
+haylen::navigation2d::Navigation2DPlugin::kWorldPart field const std::string_view default "haylen.navigation2d"
+haylen::navigation2d::Navigation2DPlugin::keepUntilUpToDate(const std::shared_ptr<NavMesh2D> &) -> void
+haylen::navigation2d::Navigation2DPlugin::operator=(const Navigation2DPlugin &) -> Navigation2DPlugin &
+haylen::navigation2d::Navigation2DPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::navigation2d::Navigation2DPlugin::setMesh(nodes::World &, std::shared_ptr<NavMesh2D>, std::string_view, const Crowd2D::Options &) -> std::shared_ptr<Crowd2D>
+haylen::navigation2d::Navigation2DPlugin::setMesh(nodes::World &, std::shared_ptr<NavMesh2D>, std::string_view, const Crowd2D::Options &) -> std::shared_ptr<Crowd2D> default 3 { }
+haylen::navigation2d::Navigation2DPlugin::setMesh(nodes::World &, std::shared_ptr<NavMesh2D>, std::string_view, const Crowd2D::Options &) -> std::shared_ptr<Crowd2D> default 4 Crowd2D :: kDefaultOptions
+haylen::navigation2d::Navigation2DPlugin::start(core::Engine &) -> void
+haylen::navigation2d::Navigation2DPlugin::stepCrowds(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::navigation2d::Navigation2DPlugin::stop(core::Engine &) -> void
+haylen::navigation2d::Navigation2DPlugin::track(const std::shared_ptr<Crowd2D> &) -> void
+haylen::navigation2d::Navigation2DPlugin::track(const std::shared_ptr<NavMesh2D> &) -> void
+haylen::navigation2d::SourceGeometry2D class
+haylen::navigation2d::SourceGeometry2D::BoxOptions class
+haylen::navigation2d::SourceGeometry2D::BoxOptions::area field std::string_view
+haylen::navigation2d::SourceGeometry2D::BoxOptions::area field std::string_view default kGround
+haylen::navigation2d::SourceGeometry2D::BoxOptions::rotation field float
+haylen::navigation2d::SourceGeometry2D::BoxOptions::rotation field float default 0.0F
+haylen::navigation2d::SourceGeometry2D::Lists class
+haylen::navigation2d::SourceGeometry2D::Lists::areas field std::span<const std::string>
+haylen::navigation2d::SourceGeometry2D::Lists::links field std::span<const NavLink2D>
+haylen::navigation2d::SourceGeometry2D::Lists::points field std::span<const float>
+haylen::navigation2d::SourceGeometry2D::Lists::polygonAreas field std::span<const std::uint32_t>
+haylen::navigation2d::SourceGeometry2D::Lists::polygons field std::span<const std::uint32_t>
+haylen::navigation2d::SourceGeometry2D::Polygon class
+haylen::navigation2d::SourceGeometry2D::Polygon::area field std::uint8_t
+haylen::navigation2d::SourceGeometry2D::Polygon::area field std::uint8_t default 1
+haylen::navigation2d::SourceGeometry2D::Polygon::points field std::vector<math::Vec2>
+haylen::navigation2d::SourceGeometry2D::SourceGeometry2D() -> void
+haylen::navigation2d::SourceGeometry2D::addBox(math::Vec2, math::Vec2, const BoxOptions &) -> void
+haylen::navigation2d::SourceGeometry2D::addBox(math::Vec2, math::Vec2, const BoxOptions &) -> void default 3 kDefaultBoxOptions
+haylen::navigation2d::SourceGeometry2D::addCircle(const math::Circle2D &, std::string_view) -> void
+haylen::navigation2d::SourceGeometry2D::addCircle(const math::Circle2D &, std::string_view) -> void default 2 kGround
+haylen::navigation2d::SourceGeometry2D::addLink(const NavLink2D &) -> void
+haylen::navigation2d::SourceGeometry2D::addPolygon(std::span<const math::Vec2>, std::string_view) -> void
+haylen::navigation2d::SourceGeometry2D::addPolygon(std::span<const math::Vec2>, std::string_view) -> void default 2 kGround
+haylen::navigation2d::SourceGeometry2D::fromLists(const Lists &) -> SourceGeometry2D static
+haylen::navigation2d::SourceGeometry2D::getAreas() -> const std::vector<std::string> & const
+haylen::navigation2d::SourceGeometry2D::getBounds() -> const math::Rect2D & const
+haylen::navigation2d::SourceGeometry2D::getLinks() -> const std::vector<NavLink2D> & const
+haylen::navigation2d::SourceGeometry2D::getPolygons() -> const std::vector<Polygon> & const
+haylen::navigation2d::SourceGeometry2D::isEmpty() -> bool const
+haylen::navigation2d::SourceGeometry2D::kGround field const std::string_view
+haylen::navigation2d::SourceGeometry2D::kGround field const std::string_view default "ground"
+haylen::navigation2d::SourceGeometry2D::kGroundArea field const std::uint8_t
+haylen::navigation2d::SourceGeometry2D::kGroundArea field const std::uint8_t default 1
+haylen::navigation2d::SourceGeometry2D::kMaxAreas field const std::size_t
+haylen::navigation2d::SourceGeometry2D::kMaxAreas field const std::size_t default 63
+haylen::navigation2d::SourceGeometry2D::kMaxCoordinate field const float
+haylen::navigation2d::SourceGeometry2D::kMaxCoordinate field const float default 1.0e12F
+haylen::navigation2d::SourceGeometry2D::kMaxPoints field const std::size_t
+haylen::navigation2d::SourceGeometry2D::kMaxPoints field const std::size_t default std :: size_t { 1 } << 24U
+haylen::navigation2d::SourceGeometry2D::kNone field const std::string_view
+haylen::navigation2d::SourceGeometry2D::kNone field const std::string_view default "none"
+haylen::navigation2d::SourceGeometry2D::kNoneArea field const std::uint8_t
+haylen::navigation2d::SourceGeometry2D::kNoneArea field const std::uint8_t default 0
+haylen::navigation2d::SourceGeometry2D::kShapeSegments field const std::size_t
+haylen::navigation2d::SourceGeometry2D::kShapeSegments field const std::size_t default 16
+haylen::navigation2d::SourceGeometry2D::requireArea(std::string_view) -> std::uint8_t
+haylen::navigation2d::SourceGeometry2D::requireLink(const NavLink2D &) -> void static
+haylen::navigation2d::SteeringAgent2D class
+haylen::navigation2d::SteeringAgent2D::alignment(std::span<const math::Vec2>) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::apply(math::Vec2, float) -> void
+haylen::navigation2d::SteeringAgent2D::arrive(math::Vec2, float) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::avoid(std::span<const math::Circle2D>, float) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::cohesion(std::span<const math::Vec2>) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::flee(math::Vec2) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::maxForce field float
+haylen::navigation2d::SteeringAgent2D::maxForce field float default 600.0F
+haylen::navigation2d::SteeringAgent2D::maxSpeed field float
+haylen::navigation2d::SteeringAgent2D::maxSpeed field float default 120.0F
+haylen::navigation2d::SteeringAgent2D::position field math::Vec2
+haylen::navigation2d::SteeringAgent2D::seek(math::Vec2) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::separation(std::span<const math::Vec2>, float) -> math::Vec2 const
+haylen::navigation2d::SteeringAgent2D::velocity field math::Vec2
+haylen::navigation2d::Wanderer2D class
+haylen::navigation2d::Wanderer2D::Settings class
+haylen::navigation2d::Wanderer2D::Settings::distance field float
+haylen::navigation2d::Wanderer2D::Settings::distance field float default 60.0F
+haylen::navigation2d::Wanderer2D::Settings::jitter field float
+haylen::navigation2d::Wanderer2D::Settings::jitter field float default 4.0F
+haylen::navigation2d::Wanderer2D::Settings::radius field float
+haylen::navigation2d::Wanderer2D::Settings::radius field float default 30.0F
+haylen::navigation2d::Wanderer2D::Wanderer2D(std::uint64_t, const Settings &) -> void
+haylen::navigation2d::Wanderer2D::Wanderer2D(std::uint64_t, const Settings &) -> void default 1 1
+haylen::navigation2d::Wanderer2D::Wanderer2D(std::uint64_t, const Settings &) -> void default 2 kDefaultSettings
+haylen::navigation2d::Wanderer2D::getSettings() -> const Settings & const
+haylen::navigation2d::Wanderer2D::setSettings(const Settings &) -> void
+haylen::navigation2d::Wanderer2D::steer(const SteeringAgent2D &, float) -> math::Vec2

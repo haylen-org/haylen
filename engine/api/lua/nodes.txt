@@ -1,0 +1,224 @@
+haylen.nodes Component
+haylen.nodes Component field component
+haylen.nodes Component field component type Component
+haylen.nodes Component field node
+haylen.nodes Component field node type Node2D
+haylen.nodes Component field node type Node3D
+haylen.nodes Component key afterTransforms
+haylen.nodes Component key afterTransforms type function(self
+haylen.nodes Component key afterTransforms type seconds)
+haylen.nodes Component key asset
+haylen.nodes Component key asset type boolean
+haylen.nodes Component key default
+haylen.nodes Component key default type boolean
+haylen.nodes Component key default type color
+haylen.nodes Component key default type number
+haylen.nodes Component key default type quaternion
+haylen.nodes Component key default type string
+haylen.nodes Component key default type vector
+haylen.nodes Component key events
+haylen.nodes Component key events type table of tables
+haylen.nodes Component key fixedUpdate
+haylen.nodes Component key fixedUpdate type function(self
+haylen.nodes Component key fixedUpdate type seconds)
+haylen.nodes Component key group
+haylen.nodes Component key group type string
+haylen.nodes Component key hint
+haylen.nodes Component key hint type string
+haylen.nodes Component key lateUpdate
+haylen.nodes Component key lateUpdate type function(self
+haylen.nodes Component key lateUpdate type seconds)
+haylen.nodes Component key methods
+haylen.nodes Component key methods type table of functions
+haylen.nodes Component key options
+haylen.nodes Component key options type list of strings
+haylen.nodes Component key range
+haylen.nodes Component key range type table
+haylen.nodes Component key start
+haylen.nodes Component key start type function(self)
+haylen.nodes Component key stop
+haylen.nodes Component key stop type function(self)
+haylen.nodes Component key unit
+haylen.nodes Component key unit type string
+haylen.nodes Component key update
+haylen.nodes Component key update type function(self
+haylen.nodes Component key update type seconds)
+haylen.nodes Component property instance
+haylen.nodes Component property instance access read
+haylen.nodes Component property instance type nil
+haylen.nodes Component property instance type table
+haylen.nodes Component property node
+haylen.nodes Component property node access read
+haylen.nodes Component property node type Node2D
+haylen.nodes Component property node type Node3D
+haylen.nodes Component property type
+haylen.nodes Component property type access read
+haylen.nodes Component property type type string
+haylen.nodes Component property valid
+haylen.nodes Component property valid access read
+haylen.nodes Component property valid type boolean
+haylen.nodes Descriptions
+haylen.nodes Descriptions key children
+haylen.nodes Descriptions key children type list
+haylen.nodes Descriptions key components
+haylen.nodes Descriptions key components type object
+haylen.nodes Descriptions key data
+haylen.nodes Descriptions key data type object
+haylen.nodes Descriptions key dimension
+haylen.nodes Descriptions key dimension type integer
+haylen.nodes Descriptions key enabled
+haylen.nodes Descriptions key enabled default true
+haylen.nodes Descriptions key enabled type boolean
+haylen.nodes Descriptions key name
+haylen.nodes Descriptions key name default ''
+haylen.nodes Descriptions key name type string
+haylen.nodes Descriptions key nodes
+haylen.nodes Descriptions key nodes type object
+haylen.nodes Descriptions key prefab
+haylen.nodes Descriptions key prefab type string
+haylen.nodes Descriptions key prefabOptions
+haylen.nodes Descriptions key prefabOptions type object
+haylen.nodes Descriptions key tags
+haylen.nodes Descriptions key tags type list of strings
+haylen.nodes Prefab
+haylen.nodes Prefab property description
+haylen.nodes Prefab property description access read
+haylen.nodes Prefab property description type table
+haylen.nodes Prefab property dimension
+haylen.nodes Prefab property dimension access read
+haylen.nodes Prefab property dimension type integer
+haylen.nodes World
+haylen.nodes World property destroyed
+haylen.nodes World property destroyed access read
+haylen.nodes World property destroyed type boolean
+haylen.nodes World property paused
+haylen.nodes World property paused access read
+haylen.nodes World property paused type boolean
+haylen.nodes function component:emit
+haylen.nodes function component:emit argument 1 event
+haylen.nodes function component:emit argument 1 event required
+haylen.nodes function component:emit argument 2 value
+haylen.nodes function component:emit argument 2 value required
+haylen.nodes function component:get
+haylen.nodes function component:get argument 1 name
+haylen.nodes function component:get argument 1 name required
+haylen.nodes function component:on
+haylen.nodes function component:on argument 1 event
+haylen.nodes function component:on argument 1 event required
+haylen.nodes function component:on argument 2 listener
+haylen.nodes function component:on argument 2 listener required
+haylen.nodes function component:on argument 3 options
+haylen.nodes function component:remove
+haylen.nodes function component:save
+haylen.nodes function component:set
+haylen.nodes function component:set argument 1 name
+haylen.nodes function component:set argument 1 name required
+haylen.nodes function component:set argument 2 value
+haylen.nodes function component:set argument 2 value required
+haylen.nodes function node:addComponent
+haylen.nodes function node:addComponent argument 1 type
+haylen.nodes function node:addComponent argument 1 type required
+haylen.nodes function node:addComponent argument 2 options
+haylen.nodes function node:component
+haylen.nodes function node:component argument 1 type
+haylen.nodes function node:component argument 1 type required
+haylen.nodes function node:components
+haylen.nodes function node:loadComponents
+haylen.nodes function node:loadComponents argument 1 components
+haylen.nodes function node:loadComponents argument 1 components required
+haylen.nodes function node:removeComponent
+haylen.nodes function node:removeComponent argument 1 type
+haylen.nodes function node:removeComponent argument 1 type required
+haylen.nodes function node:save
+haylen.nodes function node:saveComponents
+haylen.nodes function nodes.addComponentType
+haylen.nodes function nodes.addComponentType argument 1 type
+haylen.nodes function nodes.addComponentType argument 1 type required
+haylen.nodes function nodes.addComponentType argument 2 options
+haylen.nodes function nodes.addComponentType key afterTransforms
+haylen.nodes function nodes.addComponentType key afterTransforms type functions and tables
+haylen.nodes function nodes.addComponentType key dimensions
+haylen.nodes function nodes.addComponentType key dimensions default {2, 3}
+haylen.nodes function nodes.addComponentType key dimensions type list of integers
+haylen.nodes function nodes.addComponentType key emits
+haylen.nodes function nodes.addComponentType key emits type list of strings
+haylen.nodes function nodes.addComponentType key events
+haylen.nodes function nodes.addComponentType key events type functions and tables
+haylen.nodes function nodes.addComponentType key fixedUpdate
+haylen.nodes function nodes.addComponentType key fixedUpdate type functions and tables
+haylen.nodes function nodes.addComponentType key lateUpdate
+haylen.nodes function nodes.addComponentType key lateUpdate type functions and tables
+haylen.nodes function nodes.addComponentType key methods
+haylen.nodes function nodes.addComponentType key methods type functions and tables
+haylen.nodes function nodes.addComponentType key name
+haylen.nodes function nodes.addComponentType key name type string
+haylen.nodes function nodes.addComponentType key phases
+haylen.nodes function nodes.addComponentType key phases default {'update'}
+haylen.nodes function nodes.addComponentType key phases type list of strings
+haylen.nodes function nodes.addComponentType key properties
+haylen.nodes function nodes.addComponentType key properties type table
+haylen.nodes function nodes.addComponentType key run
+haylen.nodes function nodes.addComponentType key run type function(nodes
+haylen.nodes function nodes.addComponentType key run type phase)
+haylen.nodes function nodes.addComponentType key run type seconds
+haylen.nodes function nodes.addComponentType key start
+haylen.nodes function nodes.addComponentType key start type functions and tables
+haylen.nodes function nodes.addComponentType key stop
+haylen.nodes function nodes.addComponentType key stop type functions and tables
+haylen.nodes function nodes.addComponentType key update
+haylen.nodes function nodes.addComponentType key update type functions and tables
+haylen.nodes function nodes.buildBudget
+haylen.nodes function nodes.componentTypes
+haylen.nodes function nodes.newPrefab
+haylen.nodes function nodes.newPrefab argument 1 description
+haylen.nodes function nodes.newPrefab argument 1 description required
+haylen.nodes function nodes.newWorld
+haylen.nodes function nodes.newWorld argument 1 options
+haylen.nodes function nodes.newWorld option owner
+haylen.nodes function nodes.newWorld option owner type table
+haylen.nodes function nodes.newWorld option owner type userdata
+haylen.nodes function nodes.setBuildBudget
+haylen.nodes function nodes.setBuildBudget argument 1 seconds
+haylen.nodes function nodes.setBuildBudget argument 1 seconds required
+haylen.nodes function tree:instantiate
+haylen.nodes function tree:instantiate argument 1 prefab
+haylen.nodes function tree:instantiate argument 1 prefab required
+haylen.nodes function tree:instantiate argument 2 options
+haylen.nodes function tree:instantiateAsync
+haylen.nodes function tree:instantiateAsync argument 1 prefab
+haylen.nodes function tree:instantiateAsync argument 1 prefab required
+haylen.nodes function tree:instantiateAsync argument 2 options
+haylen.nodes function tree:instantiateAsync option cancel
+haylen.nodes function tree:instantiateAsync option cancel type Cancellation
+haylen.nodes function tree:instantiateAsync option onMissing
+haylen.nodes function tree:instantiateAsync option onMissing type function
+haylen.nodes function tree:instantiateAsync option overrides
+haylen.nodes function tree:instantiateAsync option overrides type table
+haylen.nodes function tree:instantiateAsync option owner
+haylen.nodes function tree:instantiateAsync option owner type table
+haylen.nodes function tree:instantiateAsync option owner type userdata
+haylen.nodes function tree:instantiateAsync option parent
+haylen.nodes function tree:instantiateAsync option parent type node
+haylen.nodes function tree:load
+haylen.nodes function tree:load argument 1 description
+haylen.nodes function tree:load argument 1 description required
+haylen.nodes function tree:load argument 2 options
+haylen.nodes function world:destroy
+haylen.nodes function world:instantiate
+haylen.nodes function world:instantiate argument 1 prefab
+haylen.nodes function world:instantiate argument 1 prefab required
+haylen.nodes function world:instantiate argument 2 options
+haylen.nodes function world:instantiateAsync
+haylen.nodes function world:instantiateAsync argument 1 prefab
+haylen.nodes function world:instantiateAsync argument 1 prefab required
+haylen.nodes function world:instantiateAsync argument 2 options
+haylen.nodes module
+haylen.nodes module field changes
+haylen.nodes module field changes type false
+haylen.nodes module field changes type table
+haylen.nodes module field instance
+haylen.nodes module field instance type string
+haylen.nodes module field path
+haylen.nodes module field path type string
+haylen.nodes module field prefab
+haylen.nodes module field prefab type string

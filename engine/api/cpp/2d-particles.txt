@@ -1,0 +1,552 @@
+haylen::particles2d::EmitterConfig2D class
+haylen::particles2d::EmitterConfig2D::Attractor class
+haylen::particles2d::EmitterConfig2D::Attractor::Space enum
+haylen::particles2d::EmitterConfig2D::Attractor::Space::Emitter value
+haylen::particles2d::EmitterConfig2D::Attractor::Space::World value
+haylen::particles2d::EmitterConfig2D::Attractor::killRadius field float
+haylen::particles2d::EmitterConfig2D::Attractor::killRadius field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Attractor::position field math::Vec2
+haylen::particles2d::EmitterConfig2D::Attractor::position field math::Vec2 default { }
+haylen::particles2d::EmitterConfig2D::Attractor::radius field float
+haylen::particles2d::EmitterConfig2D::Attractor::radius field float default 100.0F
+haylen::particles2d::EmitterConfig2D::Attractor::space field Space
+haylen::particles2d::EmitterConfig2D::Attractor::space field Space default Space :: Emitter
+haylen::particles2d::EmitterConfig2D::Attractor::strength field float
+haylen::particles2d::EmitterConfig2D::Attractor::strength field float default 0.0F
+haylen::particles2d::EmitterConfig2D::BoundsMode enum
+haylen::particles2d::EmitterConfig2D::BoundsMode::Kill value
+haylen::particles2d::EmitterConfig2D::BoundsMode::Wrap value
+haylen::particles2d::EmitterConfig2D::Burst class
+haylen::particles2d::EmitterConfig2D::Burst::count field CountRange
+haylen::particles2d::EmitterConfig2D::Burst::count field CountRange default { }
+haylen::particles2d::EmitterConfig2D::Burst::cycles field int
+haylen::particles2d::EmitterConfig2D::Burst::cycles field int default 1
+haylen::particles2d::EmitterConfig2D::Burst::interval field float
+haylen::particles2d::EmitterConfig2D::Burst::interval field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Burst::probability field float
+haylen::particles2d::EmitterConfig2D::Burst::probability field float default 1.0F
+haylen::particles2d::EmitterConfig2D::Burst::time field float
+haylen::particles2d::EmitterConfig2D::Burst::time field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Collision class
+haylen::particles2d::EmitterConfig2D::Collision::Result enum
+haylen::particles2d::EmitterConfig2D::Collision::Result::Bounce value
+haylen::particles2d::EmitterConfig2D::Collision::Result::Die value
+haylen::particles2d::EmitterConfig2D::Collision::Result::Stick value
+haylen::particles2d::EmitterConfig2D::Collision::Type enum
+haylen::particles2d::EmitterConfig2D::Collision::Type::Bounds value
+haylen::particles2d::EmitterConfig2D::Collision::Type::Field value
+haylen::particles2d::EmitterConfig2D::Collision::Type::Floor value
+haylen::particles2d::EmitterConfig2D::Collision::Type::None value
+haylen::particles2d::EmitterConfig2D::Collision::Type::World value
+haylen::particles2d::EmitterConfig2D::Collision::area field math::Rect2D
+haylen::particles2d::EmitterConfig2D::Collision::area field math::Rect2D default { }
+haylen::particles2d::EmitterConfig2D::Collision::bounce field float
+haylen::particles2d::EmitterConfig2D::Collision::bounce field float default 0.5F
+haylen::particles2d::EmitterConfig2D::Collision::friction field float
+haylen::particles2d::EmitterConfig2D::Collision::friction field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Collision::lifeLoss field float
+haylen::particles2d::EmitterConfig2D::Collision::lifeLoss field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Collision::result field Result
+haylen::particles2d::EmitterConfig2D::Collision::result field Result default Result :: Bounce
+haylen::particles2d::EmitterConfig2D::Collision::sizeScale field float
+haylen::particles2d::EmitterConfig2D::Collision::sizeScale field float default 1.0F
+haylen::particles2d::EmitterConfig2D::Collision::type field Type
+haylen::particles2d::EmitterConfig2D::Collision::type field Type default Type :: None
+haylen::particles2d::EmitterConfig2D::Collision::y field float
+haylen::particles2d::EmitterConfig2D::Collision::y field float default 0.0F
+haylen::particles2d::EmitterConfig2D::ColorBlend enum
+haylen::particles2d::EmitterConfig2D::ColorBlend::Smooth value
+haylen::particles2d::EmitterConfig2D::ColorBlend::Steps value
+haylen::particles2d::EmitterConfig2D::CountRange class
+haylen::particles2d::EmitterConfig2D::CountRange::max field std::size_t
+haylen::particles2d::EmitterConfig2D::CountRange::max field std::size_t default 0
+haylen::particles2d::EmitterConfig2D::CountRange::min field std::size_t
+haylen::particles2d::EmitterConfig2D::CountRange::min field std::size_t default 0
+haylen::particles2d::EmitterConfig2D::Cycle enum
+haylen::particles2d::EmitterConfig2D::Cycle::Endless value
+haylen::particles2d::EmitterConfig2D::Cycle::Loop value
+haylen::particles2d::EmitterConfig2D::Cycle::Once value
+haylen::particles2d::EmitterConfig2D::DirectionMode enum
+haylen::particles2d::EmitterConfig2D::DirectionMode::Fixed value
+haylen::particles2d::EmitterConfig2D::DirectionMode::Inward value
+haylen::particles2d::EmitterConfig2D::DirectionMode::Outward value
+haylen::particles2d::EmitterConfig2D::DirectionMode::Tangent value
+haylen::particles2d::EmitterConfig2D::FrameGrid class
+haylen::particles2d::EmitterConfig2D::FrameGrid::columns field int
+haylen::particles2d::EmitterConfig2D::FrameGrid::columns field int default 0
+haylen::particles2d::EmitterConfig2D::FrameGrid::count field int
+haylen::particles2d::EmitterConfig2D::FrameGrid::count field int default 0
+haylen::particles2d::EmitterConfig2D::FrameGrid::rows field int
+haylen::particles2d::EmitterConfig2D::FrameGrid::rows field int default 0
+haylen::particles2d::EmitterConfig2D::FrameMode enum
+haylen::particles2d::EmitterConfig2D::FrameMode::Loop value
+haylen::particles2d::EmitterConfig2D::FrameMode::LoopRandomStart value
+haylen::particles2d::EmitterConfig2D::FrameMode::OverLife value
+haylen::particles2d::EmitterConfig2D::FrameMode::Random value
+haylen::particles2d::EmitterConfig2D::Light class
+haylen::particles2d::EmitterConfig2D::Light::Fade enum
+haylen::particles2d::EmitterConfig2D::Light::Fade::Count value
+haylen::particles2d::EmitterConfig2D::Light::Fade::Cycle value
+haylen::particles2d::EmitterConfig2D::Light::Fade::None value
+haylen::particles2d::EmitterConfig2D::Light::Flicker class
+haylen::particles2d::EmitterConfig2D::Light::Flicker::amount field float
+haylen::particles2d::EmitterConfig2D::Light::Flicker::amount field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Light::Flicker::speed field float
+haylen::particles2d::EmitterConfig2D::Light::Flicker::speed field float default 0.0F
+haylen::particles2d::EmitterConfig2D::Light::color field math::Color
+haylen::particles2d::EmitterConfig2D::Light::color field math::Color default math :: Color :: white ( )
+haylen::particles2d::EmitterConfig2D::Light::fade field Fade
+haylen::particles2d::EmitterConfig2D::Light::fade field Fade default Fade :: None
+haylen::particles2d::EmitterConfig2D::Light::flicker field Flicker
+haylen::particles2d::EmitterConfig2D::Light::flicker field Flicker default { }
+haylen::particles2d::EmitterConfig2D::Light::intensity field float
+haylen::particles2d::EmitterConfig2D::Light::intensity field float default 1.0F
+haylen::particles2d::EmitterConfig2D::Light::offset field math::Vec2
+haylen::particles2d::EmitterConfig2D::Light::offset field math::Vec2 default { }
+haylen::particles2d::EmitterConfig2D::Light::radius field float
+haylen::particles2d::EmitterConfig2D::Light::radius field float default 160.0F
+haylen::particles2d::EmitterConfig2D::Light::type field lighting2d::Light2D::Type
+haylen::particles2d::EmitterConfig2D::Light::type field lighting2d::Light2D::Type default lighting2d :: Light2D :: Type :: Point
+haylen::particles2d::EmitterConfig2D::Module class
+haylen::particles2d::EmitterConfig2D::Module::client field Module2DClient
+haylen::particles2d::EmitterConfig2D::Module::client field Module2DClient default { }
+haylen::particles2d::EmitterConfig2D::Module::lifetime field core::Lifetime
+haylen::particles2d::EmitterConfig2D::Module::lifetime field core::Lifetime default { }
+haylen::particles2d::EmitterConfig2D::Module::name field std::string
+haylen::particles2d::EmitterConfig2D::ParticleLights class
+haylen::particles2d::EmitterConfig2D::ParticleLights::intensity field float
+haylen::particles2d::EmitterConfig2D::ParticleLights::intensity field float default 0.5F
+haylen::particles2d::EmitterConfig2D::ParticleLights::max field std::size_t
+haylen::particles2d::EmitterConfig2D::ParticleLights::max field std::size_t default 16
+haylen::particles2d::EmitterConfig2D::ParticleLights::radius field float
+haylen::particles2d::EmitterConfig2D::ParticleLights::radius field float default 24.0F
+haylen::particles2d::EmitterConfig2D::ParticleOrder enum
+haylen::particles2d::EmitterConfig2D::ParticleOrder::NewestFirst value
+haylen::particles2d::EmitterConfig2D::ParticleOrder::OldestFirst value
+haylen::particles2d::EmitterConfig2D::ParticleTrail class
+haylen::particles2d::EmitterConfig2D::ParticleTrail::colors field std::vector<math::Color>
+haylen::particles2d::EmitterConfig2D::ParticleTrail::colors field std::vector<math::Color> default { math :: Color :: white ( ) , math :: Color :: transparent ( ) }
+haylen::particles2d::EmitterConfig2D::ParticleTrail::length field std::size_t
+haylen::particles2d::EmitterConfig2D::ParticleTrail::length field std::size_t default 0
+haylen::particles2d::EmitterConfig2D::ParticleTrail::lifetime field float
+haylen::particles2d::EmitterConfig2D::ParticleTrail::lifetime field float default 0.25F
+haylen::particles2d::EmitterConfig2D::ParticleTrail::texture field graphics::Texture
+haylen::particles2d::EmitterConfig2D::ParticleTrail::texture field graphics::Texture default { }
+haylen::particles2d::EmitterConfig2D::ParticleTrail::widthEnd field float
+haylen::particles2d::EmitterConfig2D::ParticleTrail::widthEnd field float default 0.0F
+haylen::particles2d::EmitterConfig2D::ParticleTrail::widthStart field float
+haylen::particles2d::EmitterConfig2D::ParticleTrail::widthStart field float default 6.0F
+haylen::particles2d::EmitterConfig2D::Shape enum
+haylen::particles2d::EmitterConfig2D::Shape::Arc value
+haylen::particles2d::EmitterConfig2D::Shape::Circle value
+haylen::particles2d::EmitterConfig2D::Shape::Cone value
+haylen::particles2d::EmitterConfig2D::Shape::Ellipse value
+haylen::particles2d::EmitterConfig2D::Shape::Image value
+haylen::particles2d::EmitterConfig2D::Shape::Point value
+haylen::particles2d::EmitterConfig2D::Shape::Polygon value
+haylen::particles2d::EmitterConfig2D::Shape::Polyline value
+haylen::particles2d::EmitterConfig2D::Shape::Rectangle value
+haylen::particles2d::EmitterConfig2D::Shape::RectangleEdge value
+haylen::particles2d::EmitterConfig2D::Shape::Ring value
+haylen::particles2d::EmitterConfig2D::Simulation enum
+haylen::particles2d::EmitterConfig2D::Simulation::Cpu value
+haylen::particles2d::EmitterConfig2D::Simulation::Gpu value
+haylen::particles2d::EmitterConfig2D::SubEmitter class
+haylen::particles2d::EmitterConfig2D::SubEmitter::Trigger enum
+haylen::particles2d::EmitterConfig2D::SubEmitter::Trigger::Alive value
+haylen::particles2d::EmitterConfig2D::SubEmitter::Trigger::Birth value
+haylen::particles2d::EmitterConfig2D::SubEmitter::Trigger::Collision value
+haylen::particles2d::EmitterConfig2D::SubEmitter::Trigger::Death value
+haylen::particles2d::EmitterConfig2D::SubEmitter::config field std::shared_ptr<EmitterConfig2D>
+haylen::particles2d::EmitterConfig2D::SubEmitter::config field std::shared_ptr<EmitterConfig2D> default { }
+haylen::particles2d::EmitterConfig2D::SubEmitter::count field CountRange
+haylen::particles2d::EmitterConfig2D::SubEmitter::count field CountRange default { 1 , 1 }
+haylen::particles2d::EmitterConfig2D::SubEmitter::inheritColor field bool
+haylen::particles2d::EmitterConfig2D::SubEmitter::inheritColor field bool default false
+haylen::particles2d::EmitterConfig2D::SubEmitter::inheritVelocity field float
+haylen::particles2d::EmitterConfig2D::SubEmitter::inheritVelocity field float default 0.0F
+haylen::particles2d::EmitterConfig2D::SubEmitter::probability field float
+haylen::particles2d::EmitterConfig2D::SubEmitter::probability field float default 1.0F
+haylen::particles2d::EmitterConfig2D::SubEmitter::rate field float
+haylen::particles2d::EmitterConfig2D::SubEmitter::rate field float default 10.0F
+haylen::particles2d::EmitterConfig2D::SubEmitter::trigger field Trigger
+haylen::particles2d::EmitterConfig2D::SubEmitter::trigger field Trigger default Trigger :: Death
+haylen::particles2d::EmitterConfig2D::TintMode enum
+haylen::particles2d::EmitterConfig2D::TintMode::Cycle value
+haylen::particles2d::EmitterConfig2D::TintMode::CycleTime value
+haylen::particles2d::EmitterConfig2D::TintMode::Random value
+haylen::particles2d::EmitterConfig2D::Turbulence class
+haylen::particles2d::EmitterConfig2D::Turbulence::frequency field float
+haylen::particles2d::EmitterConfig2D::Turbulence::frequency field float default 0.01F
+haylen::particles2d::EmitterConfig2D::Turbulence::speed field float
+haylen::particles2d::EmitterConfig2D::Turbulence::speed field float default 0.5F
+haylen::particles2d::EmitterConfig2D::Turbulence::strength field float
+haylen::particles2d::EmitterConfig2D::Turbulence::strength field float default 0.0F
+haylen::particles2d::EmitterConfig2D::alignToVelocity field bool
+haylen::particles2d::EmitterConfig2D::alignToVelocity field bool default false
+haylen::particles2d::EmitterConfig2D::aspect field math::FloatRange
+haylen::particles2d::EmitterConfig2D::aspect field math::FloatRange default { 1.0F , 1.0F }
+haylen::particles2d::EmitterConfig2D::attractors field std::vector<Attractor>
+haylen::particles2d::EmitterConfig2D::attractors field std::vector<Attractor> default { }
+haylen::particles2d::EmitterConfig2D::bounds field std::optional<math::Rect2D>
+haylen::particles2d::EmitterConfig2D::bounds field std::optional<math::Rect2D> default { }
+haylen::particles2d::EmitterConfig2D::boundsMode field BoundsMode
+haylen::particles2d::EmitterConfig2D::boundsMode field BoundsMode default BoundsMode :: Kill
+haylen::particles2d::EmitterConfig2D::bursts field std::vector<Burst>
+haylen::particles2d::EmitterConfig2D::bursts field std::vector<Burst> default { }
+haylen::particles2d::EmitterConfig2D::collision field Collision
+haylen::particles2d::EmitterConfig2D::collision field Collision default { }
+haylen::particles2d::EmitterConfig2D::colorBlend field ColorBlend
+haylen::particles2d::EmitterConfig2D::colorBlend field ColorBlend default ColorBlend :: Smooth
+haylen::particles2d::EmitterConfig2D::colorFromImage field bool
+haylen::particles2d::EmitterConfig2D::colorFromImage field bool default false
+haylen::particles2d::EmitterConfig2D::colorTimes field std::vector<float>
+haylen::particles2d::EmitterConfig2D::colorTimes field std::vector<float> default { }
+haylen::particles2d::EmitterConfig2D::colors field std::vector<math::Color>
+haylen::particles2d::EmitterConfig2D::colors field std::vector<math::Color> default { math :: Color :: white ( ) }
+haylen::particles2d::EmitterConfig2D::cycle field Cycle
+haylen::particles2d::EmitterConfig2D::cycle field Cycle default Cycle :: Endless
+haylen::particles2d::EmitterConfig2D::damping field float
+haylen::particles2d::EmitterConfig2D::damping field float default 0.0F
+haylen::particles2d::EmitterConfig2D::delay field float
+haylen::particles2d::EmitterConfig2D::delay field float default 0.0F
+haylen::particles2d::EmitterConfig2D::direction field float
+haylen::particles2d::EmitterConfig2D::direction field float default - 1.5707964F
+haylen::particles2d::EmitterConfig2D::directionMode field DirectionMode
+haylen::particles2d::EmitterConfig2D::directionMode field DirectionMode default DirectionMode :: Fixed
+haylen::particles2d::EmitterConfig2D::duration field float
+haylen::particles2d::EmitterConfig2D::duration field float default 1.0F
+haylen::particles2d::EmitterConfig2D::endSize field math::FloatRange
+haylen::particles2d::EmitterConfig2D::endSize field math::FloatRange default { 16.0F , 16.0F }
+haylen::particles2d::EmitterConfig2D::endSizeScale field std::optional<math::FloatRange>
+haylen::particles2d::EmitterConfig2D::endSizeScale field std::optional<math::FloatRange> default { }
+haylen::particles2d::EmitterConfig2D::frameGrid field FrameGrid
+haylen::particles2d::EmitterConfig2D::frameGrid field FrameGrid default { }
+haylen::particles2d::EmitterConfig2D::frameMode field FrameMode
+haylen::particles2d::EmitterConfig2D::frameMode field FrameMode default FrameMode :: OverLife
+haylen::particles2d::EmitterConfig2D::frameRate field float
+haylen::particles2d::EmitterConfig2D::frameRate field float default 10.0F
+haylen::particles2d::EmitterConfig2D::frames field std::vector<math::Rect2D>
+haylen::particles2d::EmitterConfig2D::frames field std::vector<math::Rect2D> default { }
+haylen::particles2d::EmitterConfig2D::gravity field math::Vec2
+haylen::particles2d::EmitterConfig2D::gravity field math::Vec2 default { }
+haylen::particles2d::EmitterConfig2D::inheritVelocity field float
+haylen::particles2d::EmitterConfig2D::inheritVelocity field float default 0.0F
+haylen::particles2d::EmitterConfig2D::lifetime field math::FloatRange
+haylen::particles2d::EmitterConfig2D::lifetime field math::FloatRange default { 1.0F , 1.0F }
+haylen::particles2d::EmitterConfig2D::light field std::optional<Light>
+haylen::particles2d::EmitterConfig2D::light field std::optional<Light> default { }
+haylen::particles2d::EmitterConfig2D::localSpace field bool
+haylen::particles2d::EmitterConfig2D::localSpace field bool default false
+haylen::particles2d::EmitterConfig2D::maxParticles field std::size_t
+haylen::particles2d::EmitterConfig2D::maxParticles field std::size_t default 256
+haylen::particles2d::EmitterConfig2D::modules field std::vector<Module>
+haylen::particles2d::EmitterConfig2D::modules field std::vector<Module> default { }
+haylen::particles2d::EmitterConfig2D::order field graphics2d::DrawOrder2D
+haylen::particles2d::EmitterConfig2D::order field graphics2d::DrawOrder2D default { }
+haylen::particles2d::EmitterConfig2D::particleLights field std::optional<ParticleLights>
+haylen::particles2d::EmitterConfig2D::particleLights field std::optional<ParticleLights> default { }
+haylen::particles2d::EmitterConfig2D::particleOrder field ParticleOrder
+haylen::particles2d::EmitterConfig2D::particleOrder field ParticleOrder default ParticleOrder :: OldestFirst
+haylen::particles2d::EmitterConfig2D::pixelSnap field float
+haylen::particles2d::EmitterConfig2D::pixelSnap field float default 0.0F
+haylen::particles2d::EmitterConfig2D::prewarm field float
+haylen::particles2d::EmitterConfig2D::prewarm field float default 0.0F
+haylen::particles2d::EmitterConfig2D::radialAcceleration field math::FloatRange
+haylen::particles2d::EmitterConfig2D::radialAcceleration field math::FloatRange default { }
+haylen::particles2d::EmitterConfig2D::rate field float
+haylen::particles2d::EmitterConfig2D::rate field float default 20.0F
+haylen::particles2d::EmitterConfig2D::rateOverDistance field float
+haylen::particles2d::EmitterConfig2D::rateOverDistance field float default 0.0F
+haylen::particles2d::EmitterConfig2D::rotation field math::FloatRange
+haylen::particles2d::EmitterConfig2D::rotation field math::FloatRange default { }
+haylen::particles2d::EmitterConfig2D::rotationStep field float
+haylen::particles2d::EmitterConfig2D::rotationStep field float default 0.0F
+haylen::particles2d::EmitterConfig2D::shape field Shape
+haylen::particles2d::EmitterConfig2D::shape field Shape default Shape :: Point
+haylen::particles2d::EmitterConfig2D::shapeAngle field float
+haylen::particles2d::EmitterConfig2D::shapeAngle field float default 0.0F
+haylen::particles2d::EmitterConfig2D::shapeArc field math::FloatRange
+haylen::particles2d::EmitterConfig2D::shapeArc field math::FloatRange default { 0.0F , 6.2831855F }
+haylen::particles2d::EmitterConfig2D::shapeImage field std::shared_ptr<ImageShape2D>
+haylen::particles2d::EmitterConfig2D::shapeImage field std::shared_ptr<ImageShape2D> default { }
+haylen::particles2d::EmitterConfig2D::shapePoints field std::vector<math::Vec2>
+haylen::particles2d::EmitterConfig2D::shapePoints field std::vector<math::Vec2> default { }
+haylen::particles2d::EmitterConfig2D::shapeSize field math::Vec2
+haylen::particles2d::EmitterConfig2D::shapeSize field math::Vec2 default { }
+haylen::particles2d::EmitterConfig2D::shapeThickness field float
+haylen::particles2d::EmitterConfig2D::shapeThickness field float default 0.0F
+haylen::particles2d::EmitterConfig2D::simulation field Simulation
+haylen::particles2d::EmitterConfig2D::simulation field Simulation default Simulation :: Cpu
+haylen::particles2d::EmitterConfig2D::sizeCurve field math::EasingCurve
+haylen::particles2d::EmitterConfig2D::sizeCurve field math::EasingCurve default { math :: Easing :: Type :: Linear }
+haylen::particles2d::EmitterConfig2D::speed field math::FloatRange
+haylen::particles2d::EmitterConfig2D::speed field math::FloatRange default { 50.0F , 100.0F }
+haylen::particles2d::EmitterConfig2D::speedCurve field std::optional<math::EasingCurve>
+haylen::particles2d::EmitterConfig2D::speedCurve field std::optional<math::EasingCurve> default { }
+haylen::particles2d::EmitterConfig2D::spin field math::FloatRange
+haylen::particles2d::EmitterConfig2D::spin field math::FloatRange default { }
+haylen::particles2d::EmitterConfig2D::spinCurve field std::optional<math::EasingCurve>
+haylen::particles2d::EmitterConfig2D::spinCurve field std::optional<math::EasingCurve> default { }
+haylen::particles2d::EmitterConfig2D::spread field float
+haylen::particles2d::EmitterConfig2D::spread field float default 0.5F
+haylen::particles2d::EmitterConfig2D::startSize field math::FloatRange
+haylen::particles2d::EmitterConfig2D::startSize field math::FloatRange default { 16.0F , 16.0F }
+haylen::particles2d::EmitterConfig2D::stretch field float
+haylen::particles2d::EmitterConfig2D::stretch field float default 0.0F
+haylen::particles2d::EmitterConfig2D::subEmitters field std::vector<SubEmitter>
+haylen::particles2d::EmitterConfig2D::subEmitters field std::vector<SubEmitter> default { }
+haylen::particles2d::EmitterConfig2D::tangentialAcceleration field math::FloatRange
+haylen::particles2d::EmitterConfig2D::tangentialAcceleration field math::FloatRange default { }
+haylen::particles2d::EmitterConfig2D::texture field graphics::Texture
+haylen::particles2d::EmitterConfig2D::texture field graphics::Texture default { }
+haylen::particles2d::EmitterConfig2D::tilt field float
+haylen::particles2d::EmitterConfig2D::tilt field float default 0.0F
+haylen::particles2d::EmitterConfig2D::tintMode field TintMode
+haylen::particles2d::EmitterConfig2D::tintMode field TintMode default TintMode :: Random
+haylen::particles2d::EmitterConfig2D::tints field std::vector<math::Color>
+haylen::particles2d::EmitterConfig2D::tints field std::vector<math::Color> default { }
+haylen::particles2d::EmitterConfig2D::trail field ParticleTrail
+haylen::particles2d::EmitterConfig2D::trail field ParticleTrail default { }
+haylen::particles2d::EmitterConfig2D::turbulence field Turbulence
+haylen::particles2d::EmitterConfig2D::turbulence field Turbulence default { }
+haylen::particles2d::GpuSimulation2D class
+haylen::particles2d::GpuSimulation2D::GpuSimulation2D(const GpuSimulation2D &) -> void
+haylen::particles2d::GpuSimulation2D::GpuSimulation2D(graphics::Device &, graphics::FrameComposer &) -> void
+haylen::particles2d::GpuSimulation2D::Program enum
+haylen::particles2d::GpuSimulation2D::Program::Births value
+haylen::particles2d::GpuSimulation2D::Program::BirthsPlan value
+haylen::particles2d::GpuSimulation2D::Program::BurstPlan value
+haylen::particles2d::GpuSimulation2D::Program::Clear value
+haylen::particles2d::GpuSimulation2D::Program::Compact value
+haylen::particles2d::GpuSimulation2D::Program::CompactTrails value
+haylen::particles2d::GpuSimulation2D::Program::Finish value
+haylen::particles2d::GpuSimulation2D::Program::Instances value
+haylen::particles2d::GpuSimulation2D::Program::Lights value
+haylen::particles2d::GpuSimulation2D::Program::Mark value
+haylen::particles2d::GpuSimulation2D::Program::Plan value
+haylen::particles2d::GpuSimulation2D::Program::Sample value
+haylen::particles2d::GpuSimulation2D::Program::Scan value
+haylen::particles2d::GpuSimulation2D::Program::Simulate value
+haylen::particles2d::GpuSimulation2D::Program::Spawn value
+haylen::particles2d::GpuSimulation2D::Program::Trails value
+haylen::particles2d::GpuSimulation2D::Support class
+haylen::particles2d::GpuSimulation2D::Support::State enum
+haylen::particles2d::GpuSimulation2D::Support::State::Fallback value
+haylen::particles2d::GpuSimulation2D::Support::State::Supported value
+haylen::particles2d::GpuSimulation2D::Support::maxParticles field std::size_t
+haylen::particles2d::GpuSimulation2D::Support::maxParticles field std::size_t default 0
+haylen::particles2d::GpuSimulation2D::Support::reason field std::string
+haylen::particles2d::GpuSimulation2D::Support::reason field std::string default { }
+haylen::particles2d::GpuSimulation2D::Support::state field State
+haylen::particles2d::GpuSimulation2D::Support::state field State default State :: Supported
+haylen::particles2d::GpuSimulation2D::getMaxParticles(std::size_t) -> std::size_t const
+haylen::particles2d::GpuSimulation2D::getModuleKernels() -> graphics::ParticleKernels &
+haylen::particles2d::GpuSimulation2D::getProgram(Program) -> const graphics::ComputeProgram &
+haylen::particles2d::GpuSimulation2D::getPrograms() -> graphics::ComputePrograms &
+haylen::particles2d::GpuSimulation2D::getReason() -> const std::optional<std::string> & const
+haylen::particles2d::GpuSimulation2D::getSupport() -> Support const
+haylen::particles2d::GpuSimulation2D::isAvailable() -> bool const
+haylen::particles2d::GpuSimulation2D::kWorkgroupSize field const int
+haylen::particles2d::GpuSimulation2D::kWorkgroupSize field const int default graphics :: ParticleKernels :: kWorkgroupSize
+haylen::particles2d::GpuSimulation2D::noteCpuSimulation() -> void
+haylen::particles2d::GpuSimulation2D::noteFewerParticles(std::size_t, std::size_t) -> void
+haylen::particles2d::GpuSimulation2D::noteWaiting() -> void
+haylen::particles2d::GpuSimulation2D::operator=(const GpuSimulation2D &) -> GpuSimulation2D &
+haylen::particles2d::GpuSimulation2D::takeWaiting() -> bool
+haylen::particles2d::ImageShape2D class
+haylen::particles2d::ImageShape2D::ImageShape2D(const graphics::Image &, const Options &) -> void
+haylen::particles2d::ImageShape2D::Options class
+haylen::particles2d::ImageShape2D::Options::alphaThreshold field float
+haylen::particles2d::ImageShape2D::Options::alphaThreshold field float default 0.5F
+haylen::particles2d::ImageShape2D::Options::source field math::Rect2D
+haylen::particles2d::ImageShape2D::Options::source field math::Rect2D default { }
+haylen::particles2d::ImageShape2D::getColors() -> std::span<const math::Color> const
+haylen::particles2d::ImageShape2D::getPoints() -> std::span<const math::Vec2> const
+haylen::particles2d::ImageShape2D::getSize() -> math::Vec2 const
+haylen::particles2d::ParticleEffect2D class
+haylen::particles2d::ParticleEffect2D class extends assets::SharedAsset<ParticleEffect2D>
+haylen::particles2d::ParticleEffect2D::Files class
+haylen::particles2d::ParticleEffect2D::Files::subEmitters field std::vector<Files>
+haylen::particles2d::ParticleEffect2D::Files::texture field std::string
+haylen::particles2d::ParticleEffect2D::Files::textureOptions field core::Json
+haylen::particles2d::ParticleEffect2D::Files::textureOptions field core::Json default core :: Json :: object ( )
+haylen::particles2d::ParticleEffect2D::Files::trailTexture field std::string
+haylen::particles2d::ParticleEffect2D::ModuleFinder alias std::function<EmitterConfig2D::Module (std::string_view)>
+haylen::particles2d::ParticleEffect2D::Part class
+haylen::particles2d::ParticleEffect2D::Part::config field EmitterConfig2D
+haylen::particles2d::ParticleEffect2D::Part::files field Files
+haylen::particles2d::ParticleEffect2D::Part::files field Files default { }
+haylen::particles2d::ParticleEffect2D::Part::name field std::string
+haylen::particles2d::ParticleEffect2D::Part::offset field math::Vec2
+haylen::particles2d::ParticleEffect2D::Part::offset field math::Vec2 default { }
+haylen::particles2d::ParticleEffect2D::Part::scale field float
+haylen::particles2d::ParticleEffect2D::Part::scale field float default 1.0F
+haylen::particles2d::ParticleEffect2D::Reader alias std::function<std::vector<std::uint8_t> (const std::string &)>
+haylen::particles2d::ParticleEffect2D::TextureFile class
+haylen::particles2d::ParticleEffect2D::TextureFile::options field core::Json
+haylen::particles2d::ParticleEffect2D::TextureFile::path field std::string
+haylen::particles2d::ParticleEffect2D::TextureMaker alias std::function<graphics::Texture (const std::string &, const core::Json &)>
+haylen::particles2d::ParticleEffect2D::applyTextures(const TextureMaker &) -> void
+haylen::particles2d::ParticleEffect2D::config field EmitterConfig2D
+haylen::particles2d::ParticleEffect2D::describe(core::TypeBuilder<ParticleEffect2D> &) -> void static
+haylen::particles2d::ParticleEffect2D::files field Files
+haylen::particles2d::ParticleEffect2D::getTextureFiles() -> std::vector<TextureFile> const
+haylen::particles2d::ParticleEffect2D::isComposite() -> bool const
+haylen::particles2d::ParticleEffect2D::parse(std::string_view, std::string_view, const Reader &, const graphics::ImageDecoders &) -> ParticleEffect2D static
+haylen::particles2d::ParticleEffect2D::parts field std::vector<Part>
+haylen::particles2d::ParticleEffect2D::resolveModules(const ModuleFinder &) -> void
+haylen::particles2d::ParticleEmitter2D class
+haylen::particles2d::ParticleEmitter2D::CollisionWorldOptions class
+haylen::particles2d::ParticleEmitter2D::CollisionWorldOptions::mask field std::uint32_t
+haylen::particles2d::ParticleEmitter2D::CollisionWorldOptions::mask field std::uint32_t default ~ std :: uint32_t { 0 }
+haylen::particles2d::ParticleEmitter2D::Particle class
+haylen::particles2d::ParticleEmitter2D::Particle::age field float
+haylen::particles2d::ParticleEmitter2D::Particle::age field float default 0.0F
+haylen::particles2d::ParticleEmitter2D::Particle::lifetime field float
+haylen::particles2d::ParticleEmitter2D::Particle::lifetime field float default 0.0F
+haylen::particles2d::ParticleEmitter2D::Particle::position field math::Vec2
+haylen::particles2d::ParticleEmitter2D::Particle::position field math::Vec2 default { }
+haylen::particles2d::ParticleEmitter2D::Particle::sprite field graphics2d::SpriteInstance2D
+haylen::particles2d::ParticleEmitter2D::Particle::velocity field math::Vec2
+haylen::particles2d::ParticleEmitter2D::Particle::velocity field math::Vec2 default { }
+haylen::particles2d::ParticleEmitter2D::ParticleEmitter2D(EmitterConfig2D, std::uint64_t, std::shared_ptr<GpuSimulation2D>) -> void
+haylen::particles2d::ParticleEmitter2D::ParticleEmitter2D(EmitterConfig2D, std::uint64_t, std::shared_ptr<GpuSimulation2D>) -> void default 2 0
+haylen::particles2d::ParticleEmitter2D::ParticleEmitter2D(EmitterConfig2D, std::uint64_t, std::shared_ptr<GpuSimulation2D>) -> void default 3 { }
+haylen::particles2d::ParticleEmitter2D::ParticleEmitter2D(ParticleEmitter2D &&) -> void
+haylen::particles2d::ParticleEmitter2D::ParticleEmitter2D(const ParticleEmitter2D &) -> void
+haylen::particles2d::ParticleEmitter2D::burst(std::size_t) -> void
+haylen::particles2d::ParticleEmitter2D::clear() -> void
+haylen::particles2d::ParticleEmitter2D::draw(graphics2d::Renderer2D &) -> void const
+haylen::particles2d::ParticleEmitter2D::emitting field bool
+haylen::particles2d::ParticleEmitter2D::emitting field bool default true
+haylen::particles2d::ParticleEmitter2D::getConfig() -> const EmitterConfig2D & const
+haylen::particles2d::ParticleEmitter2D::getCount() -> std::size_t const
+haylen::particles2d::ParticleEmitter2D::getCycleTime() -> double const
+haylen::particles2d::ParticleEmitter2D::getDrawnArea() -> std::optional<math::Rect2D> const
+haylen::particles2d::ParticleEmitter2D::getParticle(std::size_t) -> Particle const
+haylen::particles2d::ParticleEmitter2D::getPositions() -> std::span<const math::Vec2> const
+haylen::particles2d::ParticleEmitter2D::getSimulation() -> EmitterConfig2D::Simulation const
+haylen::particles2d::ParticleEmitter2D::isAlive() -> bool const
+haylen::particles2d::ParticleEmitter2D::kMaxParticles field const std::size_t
+haylen::particles2d::ParticleEmitter2D::kMaxParticles field const std::size_t default 1000000
+haylen::particles2d::ParticleEmitter2D::mirrored field bool
+haylen::particles2d::ParticleEmitter2D::mirrored field bool default false
+haylen::particles2d::ParticleEmitter2D::operator=(ParticleEmitter2D &&) -> ParticleEmitter2D &
+haylen::particles2d::ParticleEmitter2D::operator=(const ParticleEmitter2D &) -> ParticleEmitter2D &
+haylen::particles2d::ParticleEmitter2D::position field math::Vec2
+haylen::particles2d::ParticleEmitter2D::position field math::Vec2 default { }
+haylen::particles2d::ParticleEmitter2D::restart() -> void
+haylen::particles2d::ParticleEmitter2D::rotation field float
+haylen::particles2d::ParticleEmitter2D::rotation field float default 0.0F
+haylen::particles2d::ParticleEmitter2D::scale field float
+haylen::particles2d::ParticleEmitter2D::scale field float default 1.0F
+haylen::particles2d::ParticleEmitter2D::setAttractor(std::size_t, math::Vec2) -> void
+haylen::particles2d::ParticleEmitter2D::setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D>) -> void
+haylen::particles2d::ParticleEmitter2D::setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D>, const CollisionWorldOptions &) -> void
+haylen::particles2d::ParticleEmitter2D::setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D>, const CollisionWorldOptions &) -> void default 2 kDefaultCollisionWorld
+haylen::particles2d::ParticleEmitter2D::setConfig(EmitterConfig2D) -> void
+haylen::particles2d::ParticleEmitter2D::setShapePoints(std::vector<math::Vec2>) -> void
+haylen::particles2d::ParticleEmitter2D::update(float) -> void
+haylen::particles2d::ParticleEmitter2D::update(float, core::JobSystem &) -> void
+haylen::particles2d::ParticleSystem2D class
+haylen::particles2d::ParticleSystem2D::ParticleSystem2D(const ParticleEffect2D &, std::uint64_t, const std::shared_ptr<GpuSimulation2D> &) -> void
+haylen::particles2d::ParticleSystem2D::ParticleSystem2D(const ParticleEffect2D &, std::uint64_t, const std::shared_ptr<GpuSimulation2D> &) -> void default 2 0
+haylen::particles2d::ParticleSystem2D::ParticleSystem2D(const ParticleEffect2D &, std::uint64_t, const std::shared_ptr<GpuSimulation2D> &) -> void default 3 { }
+haylen::particles2d::ParticleSystem2D::clear() -> void
+haylen::particles2d::ParticleSystem2D::draw(graphics2d::Renderer2D &) -> void const
+haylen::particles2d::ParticleSystem2D::findEmitter(std::string_view) -> std::shared_ptr<ParticleEmitter2D> const
+haylen::particles2d::ParticleSystem2D::getCount() -> std::size_t const
+haylen::particles2d::ParticleSystem2D::getDrawnArea() -> std::optional<math::Rect2D> const
+haylen::particles2d::ParticleSystem2D::getEmitter(std::size_t) -> const std::shared_ptr<ParticleEmitter2D> & const
+haylen::particles2d::ParticleSystem2D::getEmitterCount() -> std::size_t const
+haylen::particles2d::ParticleSystem2D::getName(std::size_t) -> const std::string & const
+haylen::particles2d::ParticleSystem2D::getPosition() -> math::Vec2 const
+haylen::particles2d::ParticleSystem2D::getRotation() -> float const
+haylen::particles2d::ParticleSystem2D::getScale() -> float const
+haylen::particles2d::ParticleSystem2D::getX() -> float const
+haylen::particles2d::ParticleSystem2D::getY() -> float const
+haylen::particles2d::ParticleSystem2D::isAlive() -> bool const
+haylen::particles2d::ParticleSystem2D::isEmitting() -> bool const
+haylen::particles2d::ParticleSystem2D::isMirrored() -> bool const
+haylen::particles2d::ParticleSystem2D::restart() -> void
+haylen::particles2d::ParticleSystem2D::setEmitting(bool) -> void
+haylen::particles2d::ParticleSystem2D::setMirrored(bool) -> void
+haylen::particles2d::ParticleSystem2D::setPosition(math::Vec2) -> void
+haylen::particles2d::ParticleSystem2D::setRotation(float) -> void
+haylen::particles2d::ParticleSystem2D::setScale(float) -> void
+haylen::particles2d::ParticleSystem2D::setX(float) -> void
+haylen::particles2d::ParticleSystem2D::setY(float) -> void
+haylen::particles2d::ParticleSystem2D::update(float) -> void
+haylen::particles2d::ParticleSystem2D::update(float, core::JobSystem &) -> void
+haylen::particles2d::Particles2DPlugin class
+haylen::particles2d::Particles2DPlugin class extends core::Plugin
+haylen::particles2d::Particles2DPlugin::Particles2DPlugin() -> void
+haylen::particles2d::Particles2DPlugin::define(core::PluginDefinition &) -> void
+haylen::particles2d::Particles2DPlugin::endFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::particles2d::Particles2DPlugin::findModule(std::string_view) -> EmitterConfig2D::Module const
+haylen::particles2d::Particles2DPlugin::getEmitter(const nodes::Component &) -> std::shared_ptr<ParticleEmitter2D> const
+haylen::particles2d::Particles2DPlugin::getGpuSimulation() -> const std::shared_ptr<GpuSimulation2D> & const
+haylen::particles2d::Particles2DPlugin::getSystem(const nodes::Component &) -> std::shared_ptr<ParticleSystem2D> const
+haylen::particles2d::Particles2DPlugin::kService field const std::string_view
+haylen::particles2d::Particles2DPlugin::kService field const std::string_view default "haylen.particles2d.Particles2D"
+haylen::particles2d::Particles2DPlugin::requestFrames(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::particles2d::Particles2DPlugin::setEffect(const nodes::Component &, std::shared_ptr<const ParticleEffect2D>) -> void const
+haylen::particles2d::Particles2DPlugin::setEmitter(const nodes::Component &, const EmitterConfig2D &) -> void const
+haylen::particles2d::Particles2DPlugin::start(core::Engine &) -> void
+haylen::particles2d::Particles2DPlugin::stop(core::Engine &) -> void
+haylen::particles2d::Particles2DPlugin::track(const std::shared_ptr<ParticleEmitter2D> &) -> void
+haylen::particles2d::Particles2DPlugin::track(const std::shared_ptr<ParticleSystem2D> &) -> void
+haylen::particles2d::Particles2DPlugin::track(const std::shared_ptr<Trail2D> &) -> void
+haylen::particles2d::Ribbon2D class
+haylen::particles2d::Ribbon2D::Style class
+haylen::particles2d::Ribbon2D::Style::colorTimes field std::span<const float>
+haylen::particles2d::Ribbon2D::Style::colorTimes field std::span<const float> default { }
+haylen::particles2d::Ribbon2D::Style::colors field std::span<const math::Color>
+haylen::particles2d::Ribbon2D::Style::tint field math::Color
+haylen::particles2d::Ribbon2D::Style::tint field math::Color default math :: Color :: white ( )
+haylen::particles2d::Ribbon2D::Style::widthCurve field const math::EasingCurve *
+haylen::particles2d::Ribbon2D::Style::widthCurve field const math::EasingCurve * default nullptr
+haylen::particles2d::Ribbon2D::Style::widthEnd field float
+haylen::particles2d::Ribbon2D::Style::widthEnd field float default 0.0F
+haylen::particles2d::Ribbon2D::Style::widthStart field float
+haylen::particles2d::Ribbon2D::Style::widthStart field float default 6.0F
+haylen::particles2d::Ribbon2D::checkTimes(std::span<const float>, std::size_t) -> void static
+haylen::particles2d::Ribbon2D::colorAt(std::span<const math::Color>, std::span<const float>, float) -> math::Color static
+haylen::particles2d::Ribbon2D::draw(graphics2d::Renderer2D &, std::span<const math::Vec2>, std::span<const float>, const Style &, const graphics::Texture &, const graphics2d::DrawOrder2D &) -> void
+haylen::particles2d::Ribbon2D::widthAt(const Style &, float) -> float static
+haylen::particles2d::Trail2D class
+haylen::particles2d::Trail2D::Options class
+haylen::particles2d::Trail2D::Options::colorTimes field std::vector<float>
+haylen::particles2d::Trail2D::Options::colorTimes field std::vector<float> default { }
+haylen::particles2d::Trail2D::Options::colors field std::vector<math::Color>
+haylen::particles2d::Trail2D::Options::colors field std::vector<math::Color> default { math :: Color :: white ( ) , math :: Color :: transparent ( ) }
+haylen::particles2d::Trail2D::Options::lifetime field float
+haylen::particles2d::Trail2D::Options::lifetime field float default 0.4F
+haylen::particles2d::Trail2D::Options::maxPoints field std::size_t
+haylen::particles2d::Trail2D::Options::maxPoints field std::size_t default 64
+haylen::particles2d::Trail2D::Options::minDistance field float
+haylen::particles2d::Trail2D::Options::minDistance field float default 4.0F
+haylen::particles2d::Trail2D::Options::order field graphics2d::DrawOrder2D
+haylen::particles2d::Trail2D::Options::order field graphics2d::DrawOrder2D default { }
+haylen::particles2d::Trail2D::Options::texture field graphics::Texture
+haylen::particles2d::Trail2D::Options::texture field graphics::Texture default { }
+haylen::particles2d::Trail2D::Options::widthCurve field math::EasingCurve
+haylen::particles2d::Trail2D::Options::widthCurve field math::EasingCurve default { }
+haylen::particles2d::Trail2D::Options::widthEnd field float
+haylen::particles2d::Trail2D::Options::widthEnd field float default 0.0F
+haylen::particles2d::Trail2D::Options::widthStart field float
+haylen::particles2d::Trail2D::Options::widthStart field float default 12.0F
+haylen::particles2d::Trail2D::Trail2D(Options) -> void
+haylen::particles2d::Trail2D::clear() -> void
+haylen::particles2d::Trail2D::draw(graphics2d::Renderer2D &) -> void const
+haylen::particles2d::Trail2D::getCount() -> std::size_t const
+haylen::particles2d::Trail2D::getOptions() -> const Options & const
+haylen::particles2d::Trail2D::isAlive() -> bool const
+haylen::particles2d::Trail2D::isEmitting() -> bool const
+haylen::particles2d::Trail2D::position field math::Vec2
+haylen::particles2d::Trail2D::position field math::Vec2 default { }
+haylen::particles2d::Trail2D::setEmitting(bool) -> void
+haylen::particles2d::Trail2D::setOptions(Options) -> void
+haylen::particles2d::Trail2D::teleport(math::Vec2) -> void
+haylen::particles2d::Trail2D::update(float) -> void

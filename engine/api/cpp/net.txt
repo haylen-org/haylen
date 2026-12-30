@@ -1,0 +1,1364 @@
+haylen::net::CommandHistory class
+haylen::net::CommandHistory::Command class
+haylen::net::CommandHistory::Command::bytes field std::span<const std::byte>
+haylen::net::CommandHistory::Command::confirmed field bool
+haylen::net::CommandHistory::Command::confirmed field bool default false
+haylen::net::CommandHistory::CommandHistory() -> void
+haylen::net::CommandHistory::CommandHistory(const Options &) -> void
+haylen::net::CommandHistory::Options class
+haylen::net::CommandHistory::Options::commandSize field std::size_t
+haylen::net::CommandHistory::Options::commandSize field std::size_t default 64
+haylen::net::CommandHistory::Options::players field std::size_t
+haylen::net::CommandHistory::Options::players field std::size_t default 2
+haylen::net::CommandHistory::Options::steps field std::size_t
+haylen::net::CommandHistory::Options::steps field std::size_t default 128
+haylen::net::CommandHistory::add(std::size_t, std::uint64_t, std::span<const std::byte>) -> void
+haylen::net::CommandHistory::get(std::size_t, std::uint64_t) -> Command
+haylen::net::CommandHistory::getFirstStep() -> std::uint64_t const
+haylen::net::CommandHistory::getPlayers() -> std::size_t const
+haylen::net::CommandHistory::getUnconfirmedStep() -> std::uint64_t const
+haylen::net::CommandHistory::kMaxCommandSize field const std::size_t
+haylen::net::CommandHistory::kMaxCommandSize field const std::size_t default 4096
+haylen::net::CommandHistory::kMaxPlayers field const std::size_t
+haylen::net::CommandHistory::kMaxPlayers field const std::size_t default 64
+haylen::net::CommandHistory::kMaxSteps field const std::size_t
+haylen::net::CommandHistory::kMaxSteps field const std::size_t default 1024
+haylen::net::CommandHistory::takeMismatch() -> std::optional<std::uint64_t>
+haylen::net::ConnectToken class
+haylen::net::ConnectToken::Claims class
+haylen::net::ConnectToken::Claims::data field std::vector<std::byte>
+haylen::net::ConnectToken::Claims::expiresAt field std::int64_t
+haylen::net::ConnectToken::Claims::expiresAt field std::int64_t default 0
+haylen::net::ConnectToken::Claims::nonce field std::array<std::uint8_t, kNonceSize>
+haylen::net::ConnectToken::Claims::nonce field std::array<std::uint8_t, kNonceSize> default { }
+haylen::net::ConnectToken::Claims::server field std::string
+haylen::net::ConnectToken::ConnectToken() -> void
+haylen::net::ConnectToken::Key alias std::array<std::uint8_t, kKeySize>
+haylen::net::ConnectToken::KeyPair class
+haylen::net::ConnectToken::KeyPair::publicKey field Key
+haylen::net::ConnectToken::KeyPair::publicKey field Key default { }
+haylen::net::ConnectToken::KeyPair::secretKey field Key
+haylen::net::ConnectToken::KeyPair::secretKey field Key default { }
+haylen::net::ConnectToken::Options class
+haylen::net::ConnectToken::Options::data field std::span<const std::byte>
+haylen::net::ConnectToken::Options::data field std::span<const std::byte> default { }
+haylen::net::ConnectToken::Options::expiresAt field std::int64_t
+haylen::net::ConnectToken::Options::expiresAt field std::int64_t default 0
+haylen::net::ConnectToken::Options::server field std::string_view
+haylen::net::ConnectToken::getExpiry(double) -> std::int64_t static
+haylen::net::ConnectToken::kKeySize field const std::size_t
+haylen::net::ConnectToken::kKeySize field const std::size_t default 32
+haylen::net::ConnectToken::kMaxDataSize field const std::size_t
+haylen::net::ConnectToken::kMaxDataSize field const std::size_t default kMaxSize - 1 - 8 - kNonceSize - 1 - kMaxServerSize - 2 - kSignatureSize
+haylen::net::ConnectToken::kMaxServerSize field const std::size_t
+haylen::net::ConnectToken::kMaxServerSize field const std::size_t default 255
+haylen::net::ConnectToken::kMaxSize field const std::size_t
+haylen::net::ConnectToken::kMaxSize field const std::size_t default 1024
+haylen::net::ConnectToken::kNonceSize field const std::size_t
+haylen::net::ConnectToken::kNonceSize field const std::size_t default 16
+haylen::net::ConnectToken::kSignatureSize field const std::size_t
+haylen::net::ConnectToken::kSignatureSize field const std::size_t default 64
+haylen::net::ConnectToken::kVersion field const std::uint8_t
+haylen::net::ConnectToken::kVersion field const std::uint8_t default 1
+haylen::net::ConnectToken::makeKeyPair() -> KeyPair static
+haylen::net::ConnectToken::sign(const Key &, const Options &) -> std::vector<std::byte> static
+haylen::net::ConnectToken::verify(std::span<const std::byte>, const Key &) -> std::optional<Claims> static
+haylen::net::DirectSession class
+haylen::net::DirectSession class extends SignalledSession
+haylen::net::DirectSession class extends std::enable_shared_from_this<DirectSession>
+haylen::net::DirectSession::Options class
+haylen::net::DirectSession::Options::failureHint field std::string
+haylen::net::DirectSession::Options::failureHint field std::string default { }
+haylen::net::DirectSession::Options::localAddresses field bool
+haylen::net::DirectSession::Options::localAddresses field bool default false
+haylen::net::DirectSession::Options::maxMessageSize field std::uint64_t
+haylen::net::DirectSession::Options::maxMessageSize field std::uint64_t default 262144
+haylen::net::DirectSession::Options::maxPacketsPerSecond field double
+haylen::net::DirectSession::Options::maxPacketsPerSecond field double default 2000.0
+haylen::net::DirectSession::Options::signalTimeout field double
+haylen::net::DirectSession::Options::signalTimeout field double default 15.0
+haylen::net::DirectSession::Options::stunServers field std::vector<std::string>
+haylen::net::DirectSession::Options::stunServers field std::vector<std::string> default { }
+haylen::net::DirectSession::Options::timeout field double
+haylen::net::DirectSession::Options::timeout field double default 5.0
+haylen::net::DirectSession::addPeer(Peer::Role, std::uint32_t) -> Peer
+haylen::net::DirectSession::connect(std::uint32_t) -> void
+haylen::net::DirectSession::create(core::JobSystem &, Options) -> std::shared_ptr<DirectSession> static
+haylen::net::DirectSession::detach() -> void
+haylen::net::DirectSession::flush(double) -> void
+haylen::net::DirectSession::hasEvents() -> bool const
+haylen::net::DirectSession::isStunServer(std::string_view) -> bool static
+haylen::net::DirectSession::isSupported() -> bool static
+haylen::net::DirectSession::reaches(std::uint32_t) -> bool const
+haylen::net::DirectSession::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::DirectSession::signal(std::uint32_t, std::string_view) -> void
+haylen::net::DirectSession::update(double) -> void
+haylen::net::Failure class
+haylen::net::Failure::Code alias FailureCode
+haylen::net::Failure::code field Code
+haylen::net::Failure::code field Code default Code :: Failed
+haylen::net::Failure::hasCode(const core::ContractError &, Code) -> bool static
+haylen::net::Failure::makeError(Code, const std::string &) -> core::ContractError static
+haylen::net::Failure::message field std::string_view
+haylen::net::Failure::message field std::string_view default { }
+haylen::net::Failure::readCode(std::string_view) -> Code static
+haylen::net::Http class
+haylen::net::Http::Callbacks class
+haylen::net::Http::Callbacks::onChunk field std::function<void (std::string_view)>
+haylen::net::Http::Callbacks::onChunk field std::function<void (std::string_view)> default { }
+haylen::net::Http::Callbacks::onComplete field std::function<void (core::Result<void, Failure>)>
+haylen::net::Http::Callbacks::onComplete field std::function<void (core::Result<void, Failure>)> default { }
+haylen::net::Http::Callbacks::onHead field std::function<void (const Head &)>
+haylen::net::Http::Callbacks::onHead field std::function<void (const Head &)> default { }
+haylen::net::Http::Callbacks::onProgress field std::function<void (const Progress &)>
+haylen::net::Http::Callbacks::onProgress field std::function<void (const Progress &)> default { }
+haylen::net::Http::Failure class
+haylen::net::Http::Failure::Code enum
+haylen::net::Http::Failure::Code::Callback value
+haylen::net::Http::Failure::Code::Cancelled value
+haylen::net::Http::Failure::Code::Interrupted value
+haylen::net::Http::Failure::Code::Invalid value
+haylen::net::Http::Failure::Code::Offline value
+haylen::net::Http::Failure::Code::Redirect value
+haylen::net::Http::Failure::Code::Timeout value
+haylen::net::Http::Failure::Code::Tls value
+haylen::net::Http::Failure::Code::TooLarge value
+haylen::net::Http::Failure::Code::Unavailable value
+haylen::net::Http::Failure::code field Code
+haylen::net::Http::Failure::code field Code default Code :: Offline
+haylen::net::Http::Failure::message field std::string
+haylen::net::Http::Head class
+haylen::net::Http::Head::contentLength field std::optional<std::uint64_t>
+haylen::net::Http::Head::contentLength field std::optional<std::uint64_t> default { }
+haylen::net::Http::Head::findHeader(std::string_view) -> std::optional<std::string_view> const
+haylen::net::Http::Head::headers field Headers
+haylen::net::Http::Head::headers field Headers default { }
+haylen::net::Http::Head::isOk() -> bool const
+haylen::net::Http::Head::status field int
+haylen::net::Http::Head::status field int default 0
+haylen::net::Http::Head::url field std::string
+haylen::net::Http::Head::url field std::string default { }
+haylen::net::Http::Headers alias std::vector<std::pair<std::string, std::string>>
+haylen::net::Http::Http(const Http &) -> void
+haylen::net::Http::Http(core::JobSystem &, std::string) -> void
+haylen::net::Http::Http(core::JobSystem &, std::string) -> void default 2 { }
+haylen::net::Http::Http(core::JobSystem &, std::string, HttpInterceptorChain &) -> void
+haylen::net::Http::Interceptor class
+haylen::net::Http::Interceptor::complete(const Request &, const Result &) -> void
+haylen::net::Http::Interceptor::complete(const Request &, const Result &) -> void required
+haylen::net::Http::Interceptor::hearsContent() -> bool const
+haylen::net::Http::Interceptor::prepare(std::uint64_t, Request &) -> std::optional<Response>
+haylen::net::Http::Interceptor::prepare(std::uint64_t, Request &) -> std::optional<Response> required
+haylen::net::Http::Options class
+haylen::net::Http::Options::owner field core::Lifetime
+haylen::net::Http::Options::owner field core::Lifetime default { }
+haylen::net::Http::Progress class
+haylen::net::Http::Progress::received field std::uint64_t
+haylen::net::Http::Progress::received field std::uint64_t default 0
+haylen::net::Http::Progress::total field std::optional<std::uint64_t>
+haylen::net::Http::Redirects enum
+haylen::net::Http::Redirects::Error value
+haylen::net::Http::Redirects::Follow value
+haylen::net::Http::Redirects::Manual value
+haylen::net::Http::Request class
+haylen::net::Http::Request::body field std::string
+haylen::net::Http::Request::body field std::string default { }
+haylen::net::Http::Request::confidential field bool
+haylen::net::Http::Request::confidential field bool default false
+haylen::net::Http::Request::headers field Headers
+haylen::net::Http::Request::headers field Headers default { }
+haylen::net::Http::Request::maxRedirects field int
+haylen::net::Http::Request::maxRedirects field int default 20
+haylen::net::Http::Request::maxResponseBytes field std::uint64_t
+haylen::net::Http::Request::maxResponseBytes field std::uint64_t default std :: uint64_t { 64 } << 20
+haylen::net::Http::Request::method field std::string
+haylen::net::Http::Request::method field std::string default "GET"
+haylen::net::Http::Request::redirects field Redirects
+haylen::net::Http::Request::redirects field Redirects default Redirects :: Follow
+haylen::net::Http::Request::timeout field std::chrono::milliseconds
+haylen::net::Http::Request::timeout field std::chrono::milliseconds default std :: chrono :: seconds ( 60 )
+haylen::net::Http::Request::url field std::string
+haylen::net::Http::Response class
+haylen::net::Http::Response::body field std::string
+haylen::net::Http::Response::head field Head
+haylen::net::Http::Result alias core::Result<Response, Failure>
+haylen::net::Http::Transfer class
+haylen::net::Http::Transfer::Transfer() -> void
+haylen::net::Http::Transfer::cancel() -> void const
+haylen::net::Http::Transfer::getNumber() -> std::uint64_t const
+haylen::net::Http::Transfer::isActive() -> bool const
+haylen::net::Http::addInterceptor(std::shared_ptr<Interceptor>, core::Lifetime) -> void
+haylen::net::Http::operator=(const Http &) -> Http &
+haylen::net::Http::send(Request, std::function<void (Result)>, Options) -> Transfer
+haylen::net::Http::send(Request, std::function<void (Result)>, Options) -> Transfer default 3 kDefaultOptions
+haylen::net::Http::stream(Request, Callbacks, Options) -> Transfer
+haylen::net::Http::stream(Request, Callbacks, Options) -> Transfer default 3 kDefaultOptions
+haylen::net::HttpInterceptorChain class
+haylen::net::HttpInterceptorChain::HttpInterceptorChain() -> void
+haylen::net::HttpInterceptorChain::HttpInterceptorChain(const HttpInterceptorChain &) -> void
+haylen::net::HttpInterceptorChain::Origin enum
+haylen::net::HttpInterceptorChain::Origin::App value
+haylen::net::HttpInterceptorChain::Origin::Content value
+haylen::net::HttpInterceptorChain::add(std::shared_ptr<Http::Interceptor>, core::Lifetime) -> void
+haylen::net::HttpInterceptorChain::getHook(Origin) -> std::shared_ptr<varn::http::client::HttpClientInterceptor> const
+haylen::net::HttpInterceptorChain::kService field const std::string_view
+haylen::net::HttpInterceptorChain::kService field const std::string_view default "haylen.net.HttpInterceptorChain"
+haylen::net::HttpInterceptorChain::operator=(const HttpInterceptorChain &) -> HttpInterceptorChain &
+haylen::net::HttpInterceptorChain::start(core::JobSystem &) -> void
+haylen::net::HttpInterceptorChain::stop() -> void
+haylen::net::Lobby class
+haylen::net::Lobby::Event class
+haylen::net::Lobby::Event::code field Failure::Code
+haylen::net::Lobby::Event::code field Failure::Code default Failure :: Code :: Failed
+haylen::net::Lobby::Event::connected field bool
+haylen::net::Lobby::Event::connected field bool default false
+haylen::net::Lobby::Event::kind field EventKind
+haylen::net::Lobby::Event::kind field EventKind default EventKind :: Entered
+haylen::net::Lobby::Event::member field std::string
+haylen::net::Lobby::Event::message field std::string
+haylen::net::Lobby::Event::name field std::string
+haylen::net::Lobby::EventKind alias LobbyClient::EventKind
+haylen::net::Lobby::JoinOptions class
+haylen::net::Lobby::JoinOptions::appVersion field std::string
+haylen::net::Lobby::JoinOptions::appVersion field std::string default { }
+haylen::net::Lobby::JoinOptions::memberData field core::Variant
+haylen::net::Lobby::JoinOptions::memberData field core::Variant default { }
+haylen::net::Lobby::Lobby(const Lobby &) -> void
+haylen::net::Lobby::Member class
+haylen::net::Lobby::Member::connected field bool
+haylen::net::Lobby::Member::connected field bool default true
+haylen::net::Lobby::Member::data field core::Variant
+haylen::net::Lobby::Member::data field core::Variant default { }
+haylen::net::Lobby::Member::id field std::string
+haylen::net::Lobby::Member::name field std::string
+haylen::net::Lobby::Options class
+haylen::net::Lobby::Options::appVersion field std::string
+haylen::net::Lobby::Options::appVersion field std::string default { }
+haylen::net::Lobby::Options::data field core::Variant
+haylen::net::Lobby::Options::data field core::Variant default { }
+haylen::net::Lobby::Options::maxMembers field std::uint32_t
+haylen::net::Lobby::Options::maxMembers field std::uint32_t default 4
+haylen::net::Lobby::Options::memberData field core::Variant
+haylen::net::Lobby::Options::memberData field core::Variant default { }
+haylen::net::Lobby::Options::visibility field Visibility
+haylen::net::Lobby::Options::visibility field Visibility default Visibility :: Public
+haylen::net::Lobby::State enum
+haylen::net::Lobby::State::Closed value
+haylen::net::Lobby::State::Entered value
+haylen::net::Lobby::State::Entering value
+haylen::net::Lobby::State::Failed value
+haylen::net::Lobby::Visibility alias MatchmakerClient::Visibility
+haylen::net::Lobby::close() -> void
+haylen::net::Lobby::getData() -> const core::Variant & const
+haylen::net::Lobby::getFailure() -> std::optional<Failure> const
+haylen::net::Lobby::getId() -> const std::string & const
+haylen::net::Lobby::getInviteCode() -> const std::string & const
+haylen::net::Lobby::getLocalMember() -> const std::string & const
+haylen::net::Lobby::getMaxMembers() -> std::uint32_t const
+haylen::net::Lobby::getMembers() -> std::span<const Member> const
+haylen::net::Lobby::getOwner() -> const std::string & const
+haylen::net::Lobby::getState() -> State const
+haylen::net::Lobby::hasEvents() -> bool const
+haylen::net::Lobby::host(MatchmakerClient, const Options &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static
+haylen::net::Lobby::host(MatchmakerClient, const Options &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static default 3 { }
+haylen::net::Lobby::host(MatchmakerClient, const Options &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static default 4 { }
+haylen::net::Lobby::isLocked() -> bool const
+haylen::net::Lobby::join(MatchmakerClient, std::string_view, const JoinOptions &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static
+haylen::net::Lobby::join(MatchmakerClient, std::string_view, const JoinOptions &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static default 4 { }
+haylen::net::Lobby::join(MatchmakerClient, std::string_view, const JoinOptions &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static default 5 { }
+haylen::net::Lobby::joinOrHost(MatchmakerClient, const core::Variant &, const Options &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static
+haylen::net::Lobby::joinOrHost(MatchmakerClient, const core::Variant &, const Options &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static default 4 { }
+haylen::net::Lobby::joinOrHost(MatchmakerClient, const core::Variant &, const Options &, const core::Lifetime &, const core::Lifetime &) -> std::shared_ptr<Lobby> static default 5 { }
+haylen::net::Lobby::operator=(const Lobby &) -> Lobby &
+haylen::net::Lobby::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::Lobby::removeMember(std::string_view) -> void const
+haylen::net::Lobby::replaceData(const core::Variant &) -> void const
+haylen::net::Lobby::replaceMemberData(const core::Variant &) -> void const
+haylen::net::Lobby::setLocked(bool) -> void const
+haylen::net::Lobby::transferOwnership(std::string_view) -> void const
+haylen::net::LobbyConnection class
+haylen::net::LobbyConnection class extends std::enable_shared_from_this<LobbyConnection>
+haylen::net::LobbyConnection::LobbyConnection(const LobbyConnection &) -> void
+haylen::net::LobbyConnection::Options class
+haylen::net::LobbyConnection::Options::connectTimeout field double
+haylen::net::LobbyConnection::Options::connectTimeout field double default 10.0
+haylen::net::LobbyConnection::Options::direct field bool
+haylen::net::LobbyConnection::Options::direct field bool default true
+haylen::net::LobbyConnection::Options::iceServers field std::vector<WebRtcSession::IceServer>
+haylen::net::LobbyConnection::Options::iceServers field std::vector<WebRtcSession::IceServer> default { }
+haylen::net::LobbyConnection::Options::localAddresses field bool
+haylen::net::LobbyConnection::Options::localAddresses field bool default false
+haylen::net::LobbyConnection::Options::makeDirectSession field std::function<std::shared_ptr<DirectSession> (DirectSession::Options)>
+haylen::net::LobbyConnection::Options::makeDirectSession field std::function<std::shared_ptr<DirectSession> (DirectSession::Options)> default { }
+haylen::net::LobbyConnection::Options::peerConnections field platform::PeerConnectionsClient
+haylen::net::LobbyConnection::Options::peerConnections field platform::PeerConnectionsClient default { }
+haylen::net::LobbyConnection::Options::playerName field std::string
+haylen::net::LobbyConnection::Options::playerName field std::string default { }
+haylen::net::LobbyConnection::State enum
+haylen::net::LobbyConnection::State::Closed value
+haylen::net::LobbyConnection::State::Connecting value
+haylen::net::LobbyConnection::State::Open value
+haylen::net::LobbyConnection::State::Reconnecting value
+haylen::net::LobbyConnection::close() -> void
+haylen::net::LobbyConnection::create(Peer, const Options &) -> std::shared_ptr<LobbyConnection> static
+haylen::net::LobbyConnection::getFailure() -> const std::optional<Failure> & const
+haylen::net::LobbyConnection::getLifetime() -> core::Lifetime const
+haylen::net::LobbyConnection::getMatchmaker() -> MatchmakerClient
+haylen::net::LobbyConnection::getState() -> State const
+haylen::net::LobbyConnection::getTransport() -> TransportClient
+haylen::net::LobbyConnection::hasEvents() -> bool const
+haylen::net::LobbyConnection::isOver() -> bool const
+haylen::net::LobbyConnection::kMaxReliableSize field const std::uint64_t
+haylen::net::LobbyConnection::kMaxReliableSize field const std::uint64_t default 262123
+haylen::net::LobbyConnection::kMaxUnreliableSize field const std::uint64_t
+haylen::net::LobbyConnection::kMaxUnreliableSize field const std::uint64_t default 1024
+haylen::net::LobbyConnection::operator=(const LobbyConnection &) -> LobbyConnection &
+haylen::net::LobbyConnection::update(double) -> bool
+haylen::net::LobbyServer class
+haylen::net::LobbyServer::LobbyServer(const LobbyServer &) -> void
+haylen::net::LobbyServer::Options class
+haylen::net::LobbyServer::Options::greetingTimeout field double
+haylen::net::LobbyServer::Options::greetingTimeout field double default 5.0
+haylen::net::LobbyServer::Options::maxAddressFailedJoinsPerMinute field double
+haylen::net::LobbyServer::Options::maxAddressFailedJoinsPerMinute field double default 60.0
+haylen::net::LobbyServer::Options::maxBytesPerSecond field double
+haylen::net::LobbyServer::Options::maxBytesPerSecond field double default 1048576.0
+haylen::net::LobbyServer::Options::maxFailedJoinsPerMinute field double
+haylen::net::LobbyServer::Options::maxFailedJoinsPerMinute field double default 10.0
+haylen::net::LobbyServer::Options::maxLobbies field std::uint32_t
+haylen::net::LobbyServer::Options::maxLobbies field std::uint32_t default 1000
+haylen::net::LobbyServer::Options::maxLobbiesPerPlayer field std::uint32_t
+haylen::net::LobbyServer::Options::maxLobbiesPerPlayer field std::uint32_t default 4
+haylen::net::LobbyServer::Options::maxMembers field std::uint32_t
+haylen::net::LobbyServer::Options::maxMembers field std::uint32_t default 64
+haylen::net::LobbyServer::Options::maxRequestsPerSecond field double
+haylen::net::LobbyServer::Options::maxRequestsPerSecond field double default 100.0
+haylen::net::LobbyServer::Options::resumeWindow field double
+haylen::net::LobbyServer::Options::resumeWindow field double default 60.0
+haylen::net::LobbyServer::Stats class
+haylen::net::LobbyServer::Stats::lobbies field std::uint32_t
+haylen::net::LobbyServer::Stats::lobbies field std::uint32_t default 0
+haylen::net::LobbyServer::Stats::members field std::uint32_t
+haylen::net::LobbyServer::Stats::members field std::uint32_t default 0
+haylen::net::LobbyServer::Stats::players field std::uint32_t
+haylen::net::LobbyServer::Stats::players field std::uint32_t default 0
+haylen::net::LobbyServer::Stats::relayedBytes field std::uint64_t
+haylen::net::LobbyServer::Stats::relayedBytes field std::uint64_t default 0
+haylen::net::LobbyServer::addPeer(Peer) -> void
+haylen::net::LobbyServer::close() -> void
+haylen::net::LobbyServer::create(const Options &) -> std::shared_ptr<LobbyServer> static
+haylen::net::LobbyServer::getStats() -> Stats const
+haylen::net::LobbyServer::isClosed() -> bool const
+haylen::net::LobbyServer::kMinBytesPerSecond field const double
+haylen::net::LobbyServer::kMinBytesPerSecond field const double default 262144.0
+haylen::net::LobbyServer::operator=(const LobbyServer &) -> LobbyServer &
+haylen::net::LobbyServer::update(double) -> bool
+haylen::net::LocalNetwork class
+haylen::net::LocalNetwork class extends std::enable_shared_from_this<LocalNetwork>
+haylen::net::LocalNetwork::LocalNetwork(const LocalNetwork &) -> void
+haylen::net::LocalNetwork::Options class
+haylen::net::LocalNetwork::Options::bandwidth field std::uint64_t
+haylen::net::LocalNetwork::Options::bandwidth field std::uint64_t default 0
+haylen::net::LocalNetwork::Options::jitter field double
+haylen::net::LocalNetwork::Options::jitter field double default 0.0
+haylen::net::LocalNetwork::Options::latency field double
+haylen::net::LocalNetwork::Options::latency field double default 0.0
+haylen::net::LocalNetwork::Options::loss field float
+haylen::net::LocalNetwork::Options::loss field float default 0.0F
+haylen::net::LocalNetwork::Options::maxReliableSize field std::uint64_t
+haylen::net::LocalNetwork::Options::maxReliableSize field std::uint64_t default 262144
+haylen::net::LocalNetwork::Options::maxUnreliableSize field std::uint64_t
+haylen::net::LocalNetwork::Options::maxUnreliableSize field std::uint64_t default 1200
+haylen::net::LocalNetwork::Options::seed field std::uint64_t
+haylen::net::LocalNetwork::Options::seed field std::uint64_t default 1
+haylen::net::LocalNetwork::addPeer(Peer::Role) -> Peer
+haylen::net::LocalNetwork::advance(double) -> void
+haylen::net::LocalNetwork::create(const Options &) -> std::shared_ptr<LocalNetwork> static
+haylen::net::LocalNetwork::getOptions() -> const Options & const
+haylen::net::LocalNetwork::getTime() -> double const
+haylen::net::LocalNetwork::operator=(const LocalNetwork &) -> LocalNetwork &
+haylen::net::MatchClock class
+haylen::net::MatchClock::MatchClock() -> void
+haylen::net::MatchClock::MatchClock(const Options &) -> void
+haylen::net::MatchClock::Options class
+haylen::net::MatchClock::Options::calmTime field double
+haylen::net::MatchClock::Options::calmTime field double default 5.0
+haylen::net::MatchClock::Options::lead field double
+haylen::net::MatchClock::Options::lead field double default 0.0
+haylen::net::MatchClock::Options::maxDrift field double
+haylen::net::MatchClock::Options::maxDrift field double default 1.0
+haylen::net::MatchClock::Options::maxInputDelay field std::uint32_t
+haylen::net::MatchClock::Options::maxInputDelay field std::uint32_t default 8
+haylen::net::MatchClock::Options::maxInputRise field std::uint32_t
+haylen::net::MatchClock::Options::maxInputRise field std::uint32_t default 4
+haylen::net::MatchClock::Options::maxSpeedChange field double
+haylen::net::MatchClock::Options::maxSpeedChange field double default 0.05
+haylen::net::MatchClock::Options::maxSteps field std::uint32_t
+haylen::net::MatchClock::Options::maxSteps field std::uint32_t default 8
+haylen::net::MatchClock::Options::maxViewDelay field double
+haylen::net::MatchClock::Options::maxViewDelay field double default 30.0
+haylen::net::MatchClock::Options::minInputDelay field std::uint32_t
+haylen::net::MatchClock::Options::minInputDelay field std::uint32_t default 0
+haylen::net::MatchClock::Options::minViewDelay field double
+haylen::net::MatchClock::Options::minViewDelay field double default 0.0
+haylen::net::MatchClock::Options::samples field std::uint32_t
+haylen::net::MatchClock::Options::samples field std::uint32_t default 16
+haylen::net::MatchClock::Options::settleTime field double
+haylen::net::MatchClock::Options::settleTime field double default 1.0
+haylen::net::MatchClock::Options::stepRate field double
+haylen::net::MatchClock::Options::stepRate field double default 60.0
+haylen::net::MatchClock::Options::viewMargin field double
+haylen::net::MatchClock::Options::viewMargin field double default 3.0
+haylen::net::MatchClock::addArrival(std::int64_t) -> void
+haylen::net::MatchClock::addSample(double, double) -> void
+haylen::net::MatchClock::advance(double) -> std::uint32_t
+haylen::net::MatchClock::getAlpha() -> double const
+haylen::net::MatchClock::getInputDelay() -> std::uint32_t const
+haylen::net::MatchClock::getInputRise() -> std::uint32_t const
+haylen::net::MatchClock::getInputStep() -> std::uint64_t const
+haylen::net::MatchClock::getJitter() -> double const
+haylen::net::MatchClock::getPreciseStep() -> double const
+haylen::net::MatchClock::getResyncCount() -> std::uint32_t const
+haylen::net::MatchClock::getRoundTrip() -> double const
+haylen::net::MatchClock::getSpeed() -> double const
+haylen::net::MatchClock::getStep() -> std::uint64_t const
+haylen::net::MatchClock::getStepRate() -> double const
+haylen::net::MatchClock::getTime() -> double const
+haylen::net::MatchClock::getViewDelay() -> double const
+haylen::net::MatchClock::getViewStep() -> double const
+haylen::net::MatchClock::isSynced() -> bool const
+haylen::net::MatchClock::kMaxSamples field const std::uint32_t
+haylen::net::MatchClock::kMaxSamples field const std::uint32_t default 256
+haylen::net::MatchClock::kMaxStep field const double
+haylen::net::MatchClock::kMaxStep field const double default 9007199254740991.0
+haylen::net::MatchClock::kMaxStepRate field const double
+haylen::net::MatchClock::kMaxStepRate field const double default 1000.0
+haylen::net::MatchClock::kMaxSteps field const std::uint32_t
+haylen::net::MatchClock::kMaxSteps field const std::uint32_t default 240
+haylen::net::MatchReplay class
+haylen::net::MatchReplay class extends std::enable_shared_from_this<MatchReplay>
+haylen::net::MatchReplay::MatchReplay(const MatchReplay &) -> void
+haylen::net::MatchReplay::Sent class
+haylen::net::MatchReplay::Sent::channel field Peer::Channel
+haylen::net::MatchReplay::Sent::channel field Peer::Channel default Peer :: Channel :: ReliableOrdered
+haylen::net::MatchReplay::Sent::data field std::span<const std::byte>
+haylen::net::MatchReplay::Sent::data field std::span<const std::byte> default { }
+haylen::net::MatchReplay::Sent::player field std::uint32_t
+haylen::net::MatchReplay::Sent::player field std::uint32_t default 0
+haylen::net::MatchReplay::addPeer() -> Peer
+haylen::net::MatchReplay::advance(double) -> void
+haylen::net::MatchReplay::create(std::vector<std::byte>) -> std::shared_ptr<MatchReplay> static
+haylen::net::MatchReplay::getDuration() -> double const
+haylen::net::MatchReplay::getTime() -> double const
+haylen::net::MatchReplay::isFinished() -> bool const
+haylen::net::MatchReplay::kMaxLength field const double
+haylen::net::MatchReplay::kMaxLength field const double default 7.0 * 24.0 * 3600.0
+haylen::net::MatchReplay::operator=(const MatchReplay &) -> MatchReplay &
+haylen::net::MatchReplay::receiveSent(core::FunctionRef<void (const Sent &)>) -> void
+haylen::net::MessageFraming class
+haylen::net::MessageFraming::Error class
+haylen::net::MessageFraming::Error class extends std::invalid_argument
+haylen::net::MessageFraming::Error::Error(Problem, std::uint64_t, std::uint64_t) -> void
+haylen::net::MessageFraming::Error::Problem enum
+haylen::net::MessageFraming::Error::Problem::Channel value
+haylen::net::MessageFraming::Error::Problem::Length value
+haylen::net::MessageFraming::Error::Problem::Size value
+haylen::net::MessageFraming::Error::getProblem() -> Problem const
+haylen::net::MessageFraming::Message class
+haylen::net::MessageFraming::Message::channel field Peer::Channel
+haylen::net::MessageFraming::Message::channel field Peer::Channel default Peer :: Channel :: ReliableOrdered
+haylen::net::MessageFraming::Message::data field std::span<const std::byte>
+haylen::net::MessageFraming::StreamReader class
+haylen::net::MessageFraming::StreamReader::StreamReader(std::uint64_t) -> void
+haylen::net::MessageFraming::StreamReader::append(std::span<const std::byte>) -> void
+haylen::net::MessageFraming::StreamReader::next(Message &) -> bool
+haylen::net::MessageFraming::kMaxLengthSize field const std::size_t
+haylen::net::MessageFraming::kMaxLengthSize field const std::size_t default 10
+haylen::net::MessageFraming::kPacketHeaderSize field const std::size_t
+haylen::net::MessageFraming::kPacketHeaderSize field const std::size_t default 1
+haylen::net::MessageFraming::readPacket(std::span<const std::byte>, std::uint64_t) -> Message static
+haylen::net::MessageFraming::writePacket(std::vector<std::byte> &, Peer::Channel, std::span<const std::byte>) -> void static
+haylen::net::MessageFraming::writeStream(std::vector<std::byte> &, Peer::Channel, std::span<const std::byte>) -> void static
+haylen::net::NetPlugin class
+haylen::net::NetPlugin class extends core::Plugin
+haylen::net::NetPlugin::NetPlugin() -> void
+haylen::net::NetPlugin::addSharedPeer(std::string_view, const Peer &, const core::Lifetime &) -> core::Connection
+haylen::net::NetPlugin::addSharedPeer(std::string_view, const Peer &, const core::Lifetime &) -> core::Connection default 3 { }
+haylen::net::NetPlugin::beginFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::net::NetPlugin::connectLobbies(std::string_view, Peer, LobbyConnection::Options, const core::Lifetime &) -> std::shared_ptr<LobbyConnection>
+haylen::net::NetPlugin::connectSocket(std::string, int, Socket::Options) -> std::shared_ptr<Socket>
+haylen::net::NetPlugin::connectSocket(std::string, int, Socket::Options) -> std::shared_ptr<Socket> default 3 { }
+haylen::net::NetPlugin::connectWebSocket(std::string, WebSocket::Options) -> std::shared_ptr<WebSocket>
+haylen::net::NetPlugin::connectWebSocket(std::string, WebSocket::Options) -> std::shared_ptr<WebSocket> default 2 { }
+haylen::net::NetPlugin::connectWebTransport(std::string, WebTransport::Options) -> std::shared_ptr<WebTransport>
+haylen::net::NetPlugin::connectWebTransport(std::string, WebTransport::Options) -> std::shared_ptr<WebTransport> default 2 { }
+haylen::net::NetPlugin::createDirectSession(DirectSession::Options) -> std::shared_ptr<DirectSession>
+haylen::net::NetPlugin::createLobbyServer(const LobbyServer::Options &) -> std::shared_ptr<LobbyServer>
+haylen::net::NetPlugin::createUdpSession(UdpSession::Options) -> std::shared_ptr<UdpSession>
+haylen::net::NetPlugin::createWebRtcSession(const WebRtcSession::Options &) -> std::shared_ptr<WebRtcSession>
+haylen::net::NetPlugin::createWebSocketServer(const WebSocketServer::Options &) -> std::shared_ptr<WebSocketServer>
+haylen::net::NetPlugin::createWebTransportServer(WebTransportServer::Options) -> std::shared_ptr<WebTransportServer>
+haylen::net::NetPlugin::createWebTransportSession(WebTransportSession::Options) -> std::shared_ptr<WebTransportSession>
+haylen::net::NetPlugin::define(core::PluginDefinition &) -> void
+haylen::net::NetPlugin::endFrame(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::net::NetPlugin::findLobbies(std::string_view, const MatchmakerClient::SearchOptions &, core::Lifetime, std::function<void (const MatchmakerClient::Found &)>) -> void
+haylen::net::NetPlugin::findSharedPeer(std::string_view) -> std::optional<Peer>
+haylen::net::NetPlugin::forEachReplicator(core::FunctionRef<void (StateReplicator &)>) -> void
+haylen::net::NetPlugin::getHttp() -> Http & const
+haylen::net::NetPlugin::getOpenSocketCount() -> std::uint64_t const
+haylen::net::NetPlugin::getPeerWatch() -> PeerWatch & const
+haylen::net::NetPlugin::hostLobby(std::string_view, const Lobby::Options &, const core::Lifetime &) -> std::shared_ptr<Lobby>
+haylen::net::NetPlugin::hostLobby(std::string_view, const Lobby::Options &, const core::Lifetime &) -> std::shared_ptr<Lobby> default 3 { }
+haylen::net::NetPlugin::joinLobby(std::string_view, std::string_view, const Lobby::JoinOptions &, const core::Lifetime &) -> std::shared_ptr<Lobby>
+haylen::net::NetPlugin::joinLobby(std::string_view, std::string_view, const Lobby::JoinOptions &, const core::Lifetime &) -> std::shared_ptr<Lobby> default 4 { }
+haylen::net::NetPlugin::joinOrHostLobby(std::string_view, const core::Variant &, const Lobby::Options &, const core::Lifetime &) -> std::shared_ptr<Lobby>
+haylen::net::NetPlugin::joinOrHostLobby(std::string_view, const core::Variant &, const Lobby::Options &, const core::Lifetime &) -> std::shared_ptr<Lobby> default 4 { }
+haylen::net::NetPlugin::kService field const std::string_view
+haylen::net::NetPlugin::kService field const std::string_view default "haylen.net.Net"
+haylen::net::NetPlugin::openPeer(std::string_view, Peer::Role, const core::Variant &, const core::Lifetime &) -> Peer
+haylen::net::NetPlugin::openPeer(std::string_view, Peer::Role, const core::Variant &, const core::Lifetime &) -> Peer default 4 { }
+haylen::net::NetPlugin::openUdpSocket(UdpSocket::Options) -> std::shared_ptr<UdpSocket>
+haylen::net::NetPlugin::openUdpSocket(UdpSocket::Options) -> std::shared_ptr<UdpSocket> default 1 { }
+haylen::net::NetPlugin::pumpPlatform(core::Engine &, const core::Plugin::StageContext &) -> void
+haylen::net::NetPlugin::signIn(std::string_view, const core::Variant &, core::Lifetime, std::function<void (const AuthenticatorClient::SignIn &)>) -> void
+haylen::net::NetPlugin::signOut(std::string_view) -> void
+haylen::net::NetPlugin::start(core::Engine &) -> void
+haylen::net::NetPlugin::stop(core::Engine &) -> void
+haylen::net::NetPlugin::watchReplicator(const std::shared_ptr<StateReplicator> &) -> void
+haylen::net::NetworkConditions class
+haylen::net::NetworkConditions::Profile enum
+haylen::net::NetworkConditions::Profile::Mobile value
+haylen::net::NetworkConditions::Profile::None value
+haylen::net::NetworkConditions::Profile::Poor value
+haylen::net::NetworkConditions::Profile::Wifi value
+haylen::net::NetworkConditions::bandwidth field std::uint64_t
+haylen::net::NetworkConditions::bandwidth field std::uint64_t default 0
+haylen::net::NetworkConditions::describe(core::TypeBuilder<NetworkConditions> &) -> void static
+haylen::net::NetworkConditions::findProfile() -> std::optional<Profile> const
+haylen::net::NetworkConditions::get(Profile) -> NetworkConditions static
+haylen::net::NetworkConditions::jitter field double
+haylen::net::NetworkConditions::jitter field double default 0.0
+haylen::net::NetworkConditions::latency field double
+haylen::net::NetworkConditions::latency field double default 0.0
+haylen::net::NetworkConditions::loss field float
+haylen::net::NetworkConditions::loss field float default 0.0F
+haylen::net::NetworkConditions::operator==(const NetworkConditions &) -> bool const
+haylen::net::NetworkConditions::validate() -> void const
+haylen::net::Peer class
+haylen::net::Peer::Channel alias PeerClient::Channel
+haylen::net::Peer::Event alias PeerClient::Event
+haylen::net::Peer::EventKind alias PeerClient::EventKind
+haylen::net::Peer::Peer(Peer &&) -> void
+haylen::net::Peer::Peer(PeerClient) -> void
+haylen::net::Peer::Peer(const Peer &) -> void
+haylen::net::Peer::Role alias PeerClient::Role
+haylen::net::Peer::Stats alias PeerClient::Stats
+haylen::net::Peer::disconnect(std::uint32_t) -> void const
+haylen::net::Peer::getClient() -> PeerClient const
+haylen::net::Peer::getLocalPlayer() -> std::uint32_t const
+haylen::net::Peer::getMaxMessageSize(Channel) -> std::uint64_t const
+haylen::net::Peer::getRole() -> Role const
+haylen::net::Peer::getStats(std::uint32_t) -> Stats const
+haylen::net::Peer::operator=(Peer &&) -> Peer &
+haylen::net::Peer::operator=(const Peer &) -> Peer &
+haylen::net::Peer::receive(core::FunctionRef<void (const Event &)>) -> void const
+haylen::net::Peer::send(std::uint32_t, Channel, std::span<const std::byte>) -> void const
+haylen::net::Peer::take() -> PeerClient
+haylen::net::PeerWatch class
+haylen::net::PeerWatch class extends std::enable_shared_from_this<PeerWatch>
+haylen::net::PeerWatch::Connection class
+haylen::net::PeerWatch::Connection::jitter field double
+haylen::net::PeerWatch::Connection::jitter field double default 0.0
+haylen::net::PeerWatch::Connection::localPlayer field std::uint32_t
+haylen::net::PeerWatch::Connection::localPlayer field std::uint32_t default 0
+haylen::net::PeerWatch::Connection::player field std::uint32_t
+haylen::net::PeerWatch::Connection::player field std::uint32_t default 0
+haylen::net::PeerWatch::Connection::receivedRate field double
+haylen::net::PeerWatch::Connection::receivedRate field double default 0.0
+haylen::net::PeerWatch::Connection::role field Peer::Role
+haylen::net::PeerWatch::Connection::role field Peer::Role default Peer :: Role :: Member
+haylen::net::PeerWatch::Connection::sentRate field double
+haylen::net::PeerWatch::Connection::sentRate field double default 0.0
+haylen::net::PeerWatch::Connection::stats field Peer::Stats
+haylen::net::PeerWatch::Connection::stats field Peer::Stats default { }
+haylen::net::PeerWatch::PeerWatch(const PeerWatch &) -> void
+haylen::net::PeerWatch::Recorder enum
+haylen::net::PeerWatch::Recorder::App value
+haylen::net::PeerWatch::Recorder::Tools value
+haylen::net::PeerWatch::RecordingEnded alias std::function<void (std::uint32_t, std::vector<std::byte>)>
+haylen::net::PeerWatch::borrow(const PeerClient &, const core::Lifetime &) -> Peer
+haylen::net::PeerWatch::create() -> std::shared_ptr<PeerWatch> static
+haylen::net::PeerWatch::forEachPeer(core::FunctionRef<void (const PeerClient &)>) -> void const
+haylen::net::PeerWatch::getConditions() -> const NetworkConditions & const
+haylen::net::PeerWatch::getPeerLifetime(const PeerClient &) -> core::Lifetime const
+haylen::net::PeerWatch::getTime() -> double const
+haylen::net::PeerWatch::hasWaiting() -> bool const
+haylen::net::PeerWatch::isRecording(const PeerClient &, Recorder) -> bool const
+haylen::net::PeerWatch::isRecording(const PeerClient &, Recorder) -> bool const default 2 Recorder :: App
+haylen::net::PeerWatch::kMaxRecording field const std::size_t
+haylen::net::PeerWatch::kMaxRecording field const std::size_t default std :: size_t { 64 } * 1024 * 1024
+haylen::net::PeerWatch::kMeasureInterval field const double
+haylen::net::PeerWatch::kMeasureInterval field const double default 0.25
+haylen::net::PeerWatch::operator=(const PeerWatch &) -> PeerWatch &
+haylen::net::PeerWatch::readConnections(std::vector<Connection> &) -> void const
+haylen::net::PeerWatch::setCarrier(const Peer &) -> void
+haylen::net::PeerWatch::setConditions(const NetworkConditions &) -> void
+haylen::net::PeerWatch::startRecording(const PeerClient &, std::size_t, RecordingEnded, Recorder, core::Lifetime) -> void
+haylen::net::PeerWatch::startRecording(const PeerClient &, std::size_t, RecordingEnded, Recorder, core::Lifetime) -> void default 2 kMaxRecording
+haylen::net::PeerWatch::startRecording(const PeerClient &, std::size_t, RecordingEnded, Recorder, core::Lifetime) -> void default 3 { }
+haylen::net::PeerWatch::startRecording(const PeerClient &, std::size_t, RecordingEnded, Recorder, core::Lifetime) -> void default 4 Recorder :: App
+haylen::net::PeerWatch::startRecording(const PeerClient &, std::size_t, RecordingEnded, Recorder, core::Lifetime) -> void default 5 { }
+haylen::net::PeerWatch::stopRecording(const PeerClient &) -> std::vector<std::byte>
+haylen::net::PeerWatch::stopRecordings(Recorder) -> void
+haylen::net::PeerWatch::update(double) -> void
+haylen::net::PeerWatch::watch(Peer, const core::Lifetime &, const core::Lifetime &) -> Peer
+haylen::net::PeerWatch::watch(Peer, const core::Lifetime &, const core::Lifetime &) -> Peer default 2 { }
+haylen::net::PeerWatch::watch(Peer, const core::Lifetime &, const core::Lifetime &) -> Peer default 3 { }
+haylen::net::RemoteFile class
+haylen::net::RemoteFile class extends io::PackageReader
+haylen::net::RemoteFile::Error class
+haylen::net::RemoteFile::Error class extends core::FailureSource
+haylen::net::RemoteFile::Error class extends std::runtime_error
+haylen::net::RemoteFile::Error::Error(core::Failure) -> void
+haylen::net::RemoteFile::Error::getFailure() -> core::Failure const
+haylen::net::RemoteFile::Kind enum
+haylen::net::RemoteFile::Kind::Live value
+haylen::net::RemoteFile::Kind::Ranges value
+haylen::net::RemoteFile::Kind::Whole value
+haylen::net::RemoteFile::Options class
+haylen::net::RemoteFile::Options::cacheBytes field std::uint64_t
+haylen::net::RemoteFile::Options::cacheBytes field std::uint64_t default std :: uint64_t { 32 } << 20
+haylen::net::RemoteFile::Options::readAheadBytes field std::uint64_t
+haylen::net::RemoteFile::Options::readAheadBytes field std::uint64_t default std :: uint64_t { 1 } << 20
+haylen::net::RemoteFile::Options::timeout field std::chrono::milliseconds
+haylen::net::RemoteFile::Options::timeout field std::chrono::milliseconds default std :: chrono :: seconds ( 30 )
+haylen::net::RemoteFile::RemoteFile(const RemoteFile &) -> void
+haylen::net::RemoteFile::awaitAnswer() -> void
+haylen::net::RemoteFile::close(const std::string &) -> void
+haylen::net::RemoteFile::getAddress() -> const std::string & const
+haylen::net::RemoteFile::getKind() -> Kind const
+haylen::net::RemoteFile::getSize() -> std::uint64_t const
+haylen::net::RemoteFile::isWaiting(std::uint64_t) -> bool
+haylen::net::RemoteFile::kBlockBytes field const std::uint64_t
+haylen::net::RemoteFile::kBlockBytes field const std::uint64_t default std :: uint64_t { 64 } * 1024
+haylen::net::RemoteFile::kTimeout field const std::string_view
+haylen::net::RemoteFile::kTimeout field const std::string_view default "timeout"
+haylen::net::RemoteFile::operator=(const RemoteFile &) -> RemoteFile &
+haylen::net::RemoteFile::read(std::uint64_t, std::span<std::uint8_t>) -> std::size_t
+haylen::net::RemoteFile::run(std::shared_ptr<RemoteFile>, std::function<T ()>, std::function<void (core::Result<T>)>, core::Lifetime) -> void static
+haylen::net::RemoteFile::setReadAhead(std::uint64_t) -> void
+haylen::net::RemoteFile::whenReady(std::uint64_t, std::function<void (core::Result<void>)>, core::Lifetime) -> void
+haylen::net::RemoteFiles class
+haylen::net::RemoteFiles::RemoteFiles(Setup) -> void
+haylen::net::RemoteFiles::RemoteFiles(const RemoteFiles &) -> void
+haylen::net::RemoteFiles::Setup class
+haylen::net::RemoteFiles::Setup::client field Http &
+haylen::net::RemoteFiles::Setup::folder field std::filesystem::path
+haylen::net::RemoteFiles::Setup::jobs field core::JobSystem &
+haylen::net::RemoteFiles::Setup::owner field core::Lifetime
+haylen::net::RemoteFiles::Setup::refusal field std::string
+haylen::net::RemoteFiles::Setup::waits field bool
+haylen::net::RemoteFiles::Setup::waits field bool default true
+haylen::net::RemoteFiles::close(const std::string &) -> void
+haylen::net::RemoteFiles::getRefusal() -> const std::string & const
+haylen::net::RemoteFiles::isRemote(std::string_view) -> bool static
+haylen::net::RemoteFiles::open(const std::string &, const RemoteFile::Options &) -> std::shared_ptr<RemoteFile>
+haylen::net::RemoteFiles::operator=(const RemoteFiles &) -> RemoteFiles &
+haylen::net::RemoteFiles::requireOptions(const RemoteFile::Options &) -> void static
+haylen::net::RemoteFiles::start(const std::string &, const RemoteFile::Options &) -> std::shared_ptr<RemoteFile>
+haylen::net::RemoteFiles::update() -> void
+haylen::net::RemoteFilesPlugin class
+haylen::net::RemoteFilesPlugin class extends core::Plugin
+haylen::net::RemoteFilesPlugin::RemoteFilesPlugin() -> void
+haylen::net::RemoteFilesPlugin::define(core::PluginDefinition &) -> void
+haylen::net::RemoteFilesPlugin::getFiles() -> const std::shared_ptr<RemoteFiles> & const
+haylen::net::RemoteFilesPlugin::kService field const std::string_view
+haylen::net::RemoteFilesPlugin::kService field const std::string_view default "haylen.net.RemoteFiles"
+haylen::net::RemoteFilesPlugin::start(core::Engine &) -> void
+haylen::net::RemoteFilesPlugin::stop(core::Engine &) -> void
+haylen::net::SignalledSession class
+haylen::net::SignalledSession::Event class
+haylen::net::SignalledSession::Event::code field Failure::Code
+haylen::net::SignalledSession::Event::code field Failure::Code default Failure :: Code :: Failed
+haylen::net::SignalledSession::Event::kind field EventKind
+haylen::net::SignalledSession::Event::kind field EventKind default EventKind :: Signal
+haylen::net::SignalledSession::Event::message field std::string_view
+haylen::net::SignalledSession::Event::player field std::uint32_t
+haylen::net::SignalledSession::Event::player field std::uint32_t default 0
+haylen::net::SignalledSession::Event::text field std::string_view
+haylen::net::SignalledSession::EventKind enum
+haylen::net::SignalledSession::EventKind::Failed value
+haylen::net::SignalledSession::EventKind::Signal value
+haylen::net::SignalledSession::SignalledSession() -> void
+haylen::net::SignalledSession::SignalledSession(const SignalledSession &) -> void
+haylen::net::SignalledSession::addPeer(Peer::Role, std::uint32_t) -> Peer
+haylen::net::SignalledSession::addPeer(Peer::Role, std::uint32_t) -> Peer required
+haylen::net::SignalledSession::checkConnection(Peer::Role, std::uint32_t, std::uint32_t, bool, std::size_t) -> void static
+haylen::net::SignalledSession::connect(std::uint32_t) -> void
+haylen::net::SignalledSession::connect(std::uint32_t) -> void required
+haylen::net::SignalledSession::hasEvents() -> bool const
+haylen::net::SignalledSession::hasEvents() -> bool const required
+haylen::net::SignalledSession::operator=(const SignalledSession &) -> SignalledSession &
+haylen::net::SignalledSession::reaches(std::uint32_t) -> bool const
+haylen::net::SignalledSession::reaches(std::uint32_t) -> bool const required
+haylen::net::SignalledSession::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::SignalledSession::receive(core::FunctionRef<void (const Event &)>) -> void required
+haylen::net::SignalledSession::signal(std::uint32_t, std::string_view) -> void
+haylen::net::SignalledSession::signal(std::uint32_t, std::string_view) -> void required
+haylen::net::Socket class
+haylen::net::Socket::Options class
+haylen::net::Socket::Options::connectTimeout field float
+haylen::net::Socket::Options::connectTimeout field float default 10.0F
+haylen::net::Socket::Options::failureHint field std::string
+haylen::net::Socket::Options::failureHint field std::string default { }
+haylen::net::Socket::Options::noDelay field bool
+haylen::net::Socket::Options::noDelay field bool default false
+haylen::net::Socket::Options::platformSockets field platform::SocketsClient
+haylen::net::Socket::Options::platformSockets field platform::SocketsClient default { }
+haylen::net::Socket::Options::security field Security
+haylen::net::Socket::Options::security field Security default Security :: Plain
+haylen::net::Socket::Security enum
+haylen::net::Socket::Security::Plain value
+haylen::net::Socket::Security::Tls value
+haylen::net::Socket::Security::TlsUnverified value
+haylen::net::Socket::Socket(const Socket &) -> void
+haylen::net::Socket::Socket(core::JobSystem &, std::string, int, Options) -> void
+haylen::net::Socket::Socket(core::JobSystem &, std::string, int, Options) -> void default 4 kDefaultOptions
+haylen::net::Socket::State enum
+haylen::net::Socket::State::Closed value
+haylen::net::Socket::State::Connecting value
+haylen::net::Socket::State::Open value
+haylen::net::Socket::close() -> void
+haylen::net::Socket::closed field core::Signal<>
+haylen::net::Socket::detach() -> void
+haylen::net::Socket::dropListeners() -> void
+haylen::net::Socket::ended field core::Signal<>
+haylen::net::Socket::failed field core::Signal<const Failure &>
+haylen::net::Socket::flush() -> void
+haylen::net::Socket::getBufferedAmount() -> std::size_t const
+haylen::net::Socket::getHost() -> const std::string & const
+haylen::net::Socket::getPort() -> int const
+haylen::net::Socket::getState() -> State const
+haylen::net::Socket::opened field core::Signal<>
+haylen::net::Socket::operator=(const Socket &) -> Socket &
+haylen::net::Socket::pump() -> bool
+haylen::net::Socket::received field core::Signal<std::span<const std::uint8_t>>
+haylen::net::Socket::send(std::span<const std::uint8_t>) -> void
+haylen::net::Socket::shutdownSend() -> void
+haylen::net::SocketLink class
+haylen::net::SocketLink class extends core::Connection::Link
+haylen::net::SocketLink::SocketLink(std::weak_ptr<WebSocket>) -> void
+haylen::net::SocketLink::disconnect() -> void
+haylen::net::SocketLink::isBlocked() -> bool const
+haylen::net::SocketLink::isConnected() -> bool const
+haylen::net::SocketLink::setBlocked(bool) -> void
+haylen::net::StateReplicator class
+haylen::net::StateReplicator::Event class
+haylen::net::StateReplicator::Event::destroyed field bool
+haylen::net::StateReplicator::Event::destroyed field bool default false
+haylen::net::StateReplicator::Event::field field std::size_t
+haylen::net::StateReplicator::Event::field field std::size_t default 0
+haylen::net::StateReplicator::Event::kind field EventKind
+haylen::net::StateReplicator::Event::kind field EventKind default EventKind :: Created
+haylen::net::StateReplicator::Event::object field std::uint32_t
+haylen::net::StateReplicator::Event::object field std::uint32_t default 0
+haylen::net::StateReplicator::EventKind enum
+haylen::net::StateReplicator::EventKind::Changed value
+haylen::net::StateReplicator::EventKind::Created value
+haylen::net::StateReplicator::EventKind::OwnerChanged value
+haylen::net::StateReplicator::EventKind::Removed value
+haylen::net::StateReplicator::ObjectOptions class
+haylen::net::StateReplicator::ObjectOptions::groups field std::uint32_t
+haylen::net::StateReplicator::ObjectOptions::groups field std::uint32_t default 0
+haylen::net::StateReplicator::ObjectOptions::owner field std::optional<std::uint32_t>
+haylen::net::StateReplicator::ObjectOptions::owner field std::optional<std::uint32_t> default { }
+haylen::net::StateReplicator::ObjectOptions::priority field std::optional<double>
+haylen::net::StateReplicator::ObjectOptions::priority field std::optional<double> default { }
+haylen::net::StateReplicator::ObjectOptions::radius field std::optional<double>
+haylen::net::StateReplicator::ObjectOptions::radius field std::optional<double> default { }
+haylen::net::StateReplicator::Options class
+haylen::net::StateReplicator::Options::authority field bool
+haylen::net::StateReplicator::Options::authority field bool default false
+haylen::net::StateReplicator::Options::extrapolation field double
+haylen::net::StateReplicator::Options::extrapolation field double default 6.0
+haylen::net::StateReplicator::Options::history field std::size_t
+haylen::net::StateReplicator::Options::history field std::size_t default 64
+haylen::net::StateReplicator::Options::localPlayer field std::optional<std::uint32_t>
+haylen::net::StateReplicator::Options::localPlayer field std::optional<std::uint32_t> default { }
+haylen::net::StateReplicator::Options::maxObjects field std::size_t
+haylen::net::StateReplicator::Options::maxObjects field std::size_t default 16384
+haylen::net::StateReplicator::Options::packetSize field std::size_t
+haylen::net::StateReplicator::Options::packetSize field std::size_t default 1000
+haylen::net::StateReplicator::Options::schema field StateSchema
+haylen::net::StateReplicator::Options::schema field StateSchema default { }
+haylen::net::StateReplicator::PlayerOptions class
+haylen::net::StateReplicator::PlayerOptions::bytesPerStep field double
+haylen::net::StateReplicator::PlayerOptions::bytesPerStep field double default 0.0
+haylen::net::StateReplicator::PlayerOptions::groups field std::uint32_t
+haylen::net::StateReplicator::PlayerOptions::groups field std::uint32_t default 0
+haylen::net::StateReplicator::PlayerOptions::objects field std::vector<std::uint32_t>
+haylen::net::StateReplicator::PlayerOptions::objects field std::vector<std::uint32_t> default { }
+haylen::net::StateReplicator::StateReplicator(Options) -> void
+haylen::net::StateReplicator::StateReplicator(StateReplicator &&) -> void
+haylen::net::StateReplicator::StateReplicator(const StateReplicator &) -> void
+haylen::net::StateReplicator::Stats class
+haylen::net::StateReplicator::Stats::receivedBytes field std::uint64_t
+haylen::net::StateReplicator::Stats::receivedBytes field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::receivedObjects field std::uint64_t
+haylen::net::StateReplicator::Stats::receivedObjects field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::receivedPackets field std::uint64_t
+haylen::net::StateReplicator::Stats::receivedPackets field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::rejectedPackets field std::uint64_t
+haylen::net::StateReplicator::Stats::rejectedPackets field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::roundTripSteps field double
+haylen::net::StateReplicator::Stats::roundTripSteps field double default 0.0
+haylen::net::StateReplicator::Stats::sentBytes field std::uint64_t
+haylen::net::StateReplicator::Stats::sentBytes field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::sentObjects field std::uint64_t
+haylen::net::StateReplicator::Stats::sentObjects field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::sentPackets field std::uint64_t
+haylen::net::StateReplicator::Stats::sentPackets field std::uint64_t default 0
+haylen::net::StateReplicator::Stats::waitingObjects field std::size_t
+haylen::net::StateReplicator::Stats::waitingObjects field std::size_t default 0
+haylen::net::StateReplicator::Subject class
+haylen::net::StateReplicator::Subject::Subject() -> void
+haylen::net::StateReplicator::Subject::Subject(Subject &&) -> void
+haylen::net::StateReplicator::Subject::Subject(const Subject &) -> void
+haylen::net::StateReplicator::Subject::operator=(Subject &&) -> Subject &
+haylen::net::StateReplicator::Subject::operator=(const Subject &) -> Subject &
+haylen::net::StateReplicator::Subject::read(std::size_t) -> core::Variant
+haylen::net::StateReplicator::Subject::read(std::size_t) -> core::Variant required
+haylen::net::StateReplicator::Subject::write(std::size_t, const core::Variant &) -> void
+haylen::net::StateReplicator::Subject::write(std::size_t, const core::Variant &) -> void required
+haylen::net::StateReplicator::addObject(std::size_t) -> std::uint32_t
+haylen::net::StateReplicator::addObject(std::size_t, const ObjectOptions &) -> std::uint32_t
+haylen::net::StateReplicator::addPlayer(std::uint32_t) -> void
+haylen::net::StateReplicator::addPlayer(std::uint32_t, const PlayerOptions &) -> void
+haylen::net::StateReplicator::bind(std::uint32_t, const core::TypeDescriptor &, std::shared_ptr<void>, std::span<const std::size_t>) -> void
+haylen::net::StateReplicator::bind(std::uint32_t, std::unique_ptr<Subject>, std::span<const std::size_t>) -> void
+haylen::net::StateReplicator::canHold(const core::TypeDescriptor &, const StateSchema::Field &) -> bool static
+haylen::net::StateReplicator::capture(std::uint64_t) -> void
+haylen::net::StateReplicator::changeAuthority(std::uint32_t) -> void
+haylen::net::StateReplicator::getEvents() -> std::span<const Event> const
+haylen::net::StateReplicator::getNewestStep(std::uint32_t) -> std::optional<std::uint64_t> const
+haylen::net::StateReplicator::getNewestValue(std::uint32_t, std::size_t) -> core::Variant const
+haylen::net::StateReplicator::getObjects() -> std::vector<std::uint32_t> const
+haylen::net::StateReplicator::getOwner(std::uint32_t) -> std::optional<std::uint32_t> const
+haylen::net::StateReplicator::getSchema() -> const StateSchema & const
+haylen::net::StateReplicator::getStats(std::uint32_t) -> Stats const
+haylen::net::StateReplicator::getType(std::uint32_t) -> std::size_t const
+haylen::net::StateReplicator::getValue(std::uint32_t, std::size_t) -> core::Variant const
+haylen::net::StateReplicator::getValueAt(std::uint32_t, std::size_t, double) -> core::Variant const
+haylen::net::StateReplicator::hasObject(std::uint32_t) -> bool const
+haylen::net::StateReplicator::hasPlayer(std::uint32_t) -> bool const
+haylen::net::StateReplicator::isAuthority() -> bool const
+haylen::net::StateReplicator::isConfirmed(std::uint32_t, std::uint32_t) -> bool const
+haylen::net::StateReplicator::isRelevant(std::uint32_t, std::uint32_t) -> bool const
+haylen::net::StateReplicator::isWritable(std::uint32_t, std::size_t) -> bool const
+haylen::net::StateReplicator::kMaxHistory field const std::size_t
+haylen::net::StateReplicator::kMaxHistory field const std::size_t default 1024
+haylen::net::StateReplicator::kMaxObjects field const std::size_t
+haylen::net::StateReplicator::kMaxObjects field const std::size_t default 65536
+haylen::net::StateReplicator::kMaxPacketSize field const std::size_t
+haylen::net::StateReplicator::kMaxPacketSize field const std::size_t default 65535
+haylen::net::StateReplicator::kMinHistory field const std::size_t
+haylen::net::StateReplicator::kMinHistory field const std::size_t default 64
+haylen::net::StateReplicator::operator=(StateReplicator &&) -> StateReplicator &
+haylen::net::StateReplicator::operator=(const StateReplicator &) -> StateReplicator &
+haylen::net::StateReplicator::read(std::uint32_t, std::span<const std::byte>) -> void
+haylen::net::StateReplicator::removeObject(std::uint32_t) -> void
+haylen::net::StateReplicator::removePlayer(std::uint32_t) -> void
+haylen::net::StateReplicator::setBytesPerStep(std::uint32_t, double) -> void
+haylen::net::StateReplicator::setGroups(std::uint32_t, std::uint32_t) -> void
+haylen::net::StateReplicator::setOwner(std::uint32_t, std::optional<std::uint32_t>) -> void
+haylen::net::StateReplicator::setPlayerGroups(std::uint32_t, std::uint32_t) -> void
+haylen::net::StateReplicator::setValue(std::uint32_t, std::size_t, const core::Variant &) -> void
+haylen::net::StateReplicator::setViewpoint(std::uint32_t, std::optional<math::Vec3>) -> void
+haylen::net::StateReplicator::unbind(std::uint32_t) -> void
+haylen::net::StateReplicator::update(double) -> void
+haylen::net::StateReplicator::write(std::uint32_t) -> std::span<const std::byte>
+haylen::net::StateSchema class
+haylen::net::StateSchema::Audience enum
+haylen::net::StateSchema::Audience::Everyone value
+haylen::net::StateSchema::Audience::Others value
+haylen::net::StateSchema::Audience::Owner value
+haylen::net::StateSchema::Field class
+haylen::net::StateSchema::Field::audience field Audience
+haylen::net::StateSchema::Field::audience field Audience default Audience :: Everyone
+haylen::net::StateSchema::Field::initial field std::optional<core::Variant>
+haylen::net::StateSchema::Field::initial field std::optional<core::Variant> default { }
+haylen::net::StateSchema::Field::interpolate field bool
+haylen::net::StateSchema::Field::interpolate field bool default false
+haylen::net::StateSchema::Field::kind field FieldKind
+haylen::net::StateSchema::Field::kind field FieldKind default FieldKind :: Number
+haylen::net::StateSchema::Field::max field std::optional<double>
+haylen::net::StateSchema::Field::max field std::optional<double> default { }
+haylen::net::StateSchema::Field::maxSize field std::size_t
+haylen::net::StateSchema::Field::maxSize field std::size_t default 64
+haylen::net::StateSchema::Field::min field std::optional<double>
+haylen::net::StateSchema::Field::min field std::optional<double> default { }
+haylen::net::StateSchema::Field::name field std::string
+haylen::net::StateSchema::Field::name field std::string default { }
+haylen::net::StateSchema::Field::notify field bool
+haylen::net::StateSchema::Field::notify field bool default false
+haylen::net::StateSchema::Field::precision field std::optional<double>
+haylen::net::StateSchema::Field::precision field std::optional<double> default { }
+haylen::net::StateSchema::Field::snapDistance field double
+haylen::net::StateSchema::Field::snapDistance field double default 0.0
+haylen::net::StateSchema::Field::writer field Writer
+haylen::net::StateSchema::Field::writer field Writer default Writer :: Authority
+haylen::net::StateSchema::FieldKind enum
+haylen::net::StateSchema::FieldKind::Boolean value
+haylen::net::StateSchema::FieldKind::Color value
+haylen::net::StateSchema::FieldKind::Integer value
+haylen::net::StateSchema::FieldKind::Number value
+haylen::net::StateSchema::FieldKind::Quat value
+haylen::net::StateSchema::FieldKind::String value
+haylen::net::StateSchema::FieldKind::Vec2 value
+haylen::net::StateSchema::FieldKind::Vec3 value
+haylen::net::StateSchema::Type class
+haylen::net::StateSchema::Type::fields field std::vector<Field>
+haylen::net::StateSchema::Type::fields field std::vector<Field> default { }
+haylen::net::StateSchema::Type::name field std::string
+haylen::net::StateSchema::Type::name field std::string default { }
+haylen::net::StateSchema::Type::position field std::string
+haylen::net::StateSchema::Type::position field std::string default { }
+haylen::net::StateSchema::Type::priority field double
+haylen::net::StateSchema::Type::priority field double default 1.0
+haylen::net::StateSchema::Type::radius field double
+haylen::net::StateSchema::Type::radius field double default 0.0
+haylen::net::StateSchema::Writer enum
+haylen::net::StateSchema::Writer::Authority value
+haylen::net::StateSchema::Writer::Owner value
+haylen::net::StateSchema::add(Type) -> std::size_t
+haylen::net::StateSchema::findField(const Type &, std::string_view) -> std::optional<std::size_t> static
+haylen::net::StateSchema::findType(std::string_view) -> std::optional<std::size_t> const
+haylen::net::StateSchema::getHash() -> std::uint32_t const
+haylen::net::StateSchema::getTypes() -> std::span<const Type> const
+haylen::net::StateSchema::kMaxFields field const std::size_t
+haylen::net::StateSchema::kMaxFields field const std::size_t default 64
+haylen::net::StateSchema::kMaxTextSize field const std::size_t
+haylen::net::StateSchema::kMaxTextSize field const std::size_t default 255
+haylen::net::StateSchema::kMaxTypes field const std::size_t
+haylen::net::StateSchema::kMaxTypes field const std::size_t default 4096
+haylen::net::UdpSession class
+haylen::net::UdpSession class extends std::enable_shared_from_this<UdpSession>
+haylen::net::UdpSession::Event class
+haylen::net::UdpSession::Event::code field Failure::Code
+haylen::net::UdpSession::Event::code field Failure::Code default Failure :: Code :: Failed
+haylen::net::UdpSession::Event::kind field EventKind
+haylen::net::UdpSession::Event::kind field EventKind default EventKind :: Failed
+haylen::net::UdpSession::Event::message field std::string_view
+haylen::net::UdpSession::EventKind enum
+haylen::net::UdpSession::EventKind::Closed value
+haylen::net::UdpSession::EventKind::Failed value
+haylen::net::UdpSession::Key alias std::array<std::uint8_t, 32>
+haylen::net::UdpSession::KeyPair class
+haylen::net::UdpSession::KeyPair::publicKey field Key
+haylen::net::UdpSession::KeyPair::publicKey field Key default { }
+haylen::net::UdpSession::KeyPair::secretKey field Key
+haylen::net::UdpSession::KeyPair::secretKey field Key default { }
+haylen::net::UdpSession::Options class
+haylen::net::UdpSession::Options::failureHint field std::string
+haylen::net::UdpSession::Options::failureHint field std::string default { }
+haylen::net::UdpSession::Options::host field std::string
+haylen::net::UdpSession::Options::host field std::string default { }
+haylen::net::UdpSession::Options::maxConnections field std::uint32_t
+haylen::net::UdpSession::Options::maxConnections field std::uint32_t default 64
+haylen::net::UdpSession::Options::maxHandshakesPerSecond field double
+haylen::net::UdpSession::Options::maxHandshakesPerSecond field double default 10.0
+haylen::net::UdpSession::Options::maxMessageSize field std::uint64_t
+haylen::net::UdpSession::Options::maxMessageSize field std::uint64_t default 262144
+haylen::net::UdpSession::Options::maxPacketsPerSecond field double
+haylen::net::UdpSession::Options::maxPacketsPerSecond field double default 2000.0
+haylen::net::UdpSession::Options::port field int
+haylen::net::UdpSession::Options::port field int default 0
+haylen::net::UdpSession::Options::resumeWindow field double
+haylen::net::UdpSession::Options::resumeWindow field double default 60.0
+haylen::net::UdpSession::Options::role field Peer::Role
+haylen::net::UdpSession::Options::role field Peer::Role default Peer :: Role :: Client
+haylen::net::UdpSession::Options::secretKey field std::optional<Key>
+haylen::net::UdpSession::Options::secretKey field std::optional<Key> default { }
+haylen::net::UdpSession::Options::serverKey field std::optional<Key>
+haylen::net::UdpSession::Options::serverKey field std::optional<Key> default { }
+haylen::net::UdpSession::Options::serverName field std::string
+haylen::net::UdpSession::Options::serverName field std::string default { }
+haylen::net::UdpSession::Options::stun field bool
+haylen::net::UdpSession::Options::stun field bool default true
+haylen::net::UdpSession::Options::timeout field double
+haylen::net::UdpSession::Options::timeout field double default 10.0
+haylen::net::UdpSession::Options::token field std::vector<std::byte>
+haylen::net::UdpSession::Options::token field std::vector<std::byte> default { }
+haylen::net::UdpSession::Options::tokenKey field std::optional<ConnectToken::Key>
+haylen::net::UdpSession::Options::tokenKey field std::optional<ConnectToken::Key> default { }
+haylen::net::UdpSession::UdpSession(const UdpSession &) -> void
+haylen::net::UdpSession::addPeer() -> Peer
+haylen::net::UdpSession::create(core::JobSystem &, Options) -> std::shared_ptr<UdpSession> static
+haylen::net::UdpSession::detach() -> void
+haylen::net::UdpSession::flush(double) -> void
+haylen::net::UdpSession::getPort() -> int const
+haylen::net::UdpSession::getTokenData(std::uint32_t) -> std::span<const std::byte>
+haylen::net::UdpSession::hasEvents() -> bool const
+haylen::net::UdpSession::kMaxMessageSize field const std::uint64_t
+haylen::net::UdpSession::kMaxMessageSize field const std::uint64_t default 563200
+haylen::net::UdpSession::kMaxUnreliableSize field const std::uint64_t
+haylen::net::UdpSession::kMaxUnreliableSize field const std::uint64_t default 4400
+haylen::net::UdpSession::kServerPlayer field const std::uint32_t
+haylen::net::UdpSession::kServerPlayer field const std::uint32_t default 1
+haylen::net::UdpSession::makeKeyPair() -> KeyPair static
+haylen::net::UdpSession::operator=(const UdpSession &) -> UdpSession &
+haylen::net::UdpSession::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::UdpSession::update(double) -> void
+haylen::net::UdpSocket class
+haylen::net::UdpSocket::Options class
+haylen::net::UdpSocket::Options::broadcast field bool
+haylen::net::UdpSocket::Options::broadcast field bool default false
+haylen::net::UdpSocket::Options::failureHint field std::string
+haylen::net::UdpSocket::Options::failureHint field std::string default { }
+haylen::net::UdpSocket::Options::host field std::string
+haylen::net::UdpSocket::Options::host field std::string default "0.0.0.0"
+haylen::net::UdpSocket::Options::port field int
+haylen::net::UdpSocket::Options::port field int default 0
+haylen::net::UdpSocket::Options::receiveBuffer field std::optional<std::uint32_t>
+haylen::net::UdpSocket::Options::receiveBuffer field std::optional<std::uint32_t> default { }
+haylen::net::UdpSocket::State enum
+haylen::net::UdpSocket::State::Binding value
+haylen::net::UdpSocket::State::Closed value
+haylen::net::UdpSocket::State::Open value
+haylen::net::UdpSocket::UdpSocket(const UdpSocket &) -> void
+haylen::net::UdpSocket::UdpSocket(core::JobSystem &, Options) -> void
+haylen::net::UdpSocket::UdpSocket(core::JobSystem &, Options) -> void default 2 kDefaultOptions
+haylen::net::UdpSocket::close() -> void
+haylen::net::UdpSocket::closed field core::Signal<>
+haylen::net::UdpSocket::detach() -> void
+haylen::net::UdpSocket::dropListeners() -> void
+haylen::net::UdpSocket::failed field core::Signal<const Failure &>
+haylen::net::UdpSocket::flush() -> void
+haylen::net::UdpSocket::getBufferedAmount() -> std::size_t const
+haylen::net::UdpSocket::getHost() -> const std::string & const
+haylen::net::UdpSocket::getPort() -> int const
+haylen::net::UdpSocket::getState() -> State const
+haylen::net::UdpSocket::kMaxDatagramSize field const std::size_t
+haylen::net::UdpSocket::kMaxDatagramSize field const std::size_t default 65507
+haylen::net::UdpSocket::kServerReceiveBuffer field const std::uint32_t
+haylen::net::UdpSocket::kServerReceiveBuffer field const std::uint32_t default 1024U * 1024U
+haylen::net::UdpSocket::opened field core::Signal<>
+haylen::net::UdpSocket::operator=(const UdpSocket &) -> UdpSocket &
+haylen::net::UdpSocket::pump() -> bool
+haylen::net::UdpSocket::received field core::Signal<std::span<const std::uint8_t>, std::string_view, int>
+haylen::net::UdpSocket::send(std::string_view, int, std::span<const std::uint8_t>) -> void
+haylen::net::WebRtcPlugin class
+haylen::net::WebRtcPlugin class extends core::Plugin
+haylen::net::WebRtcPlugin::WebRtcPlugin() -> void
+haylen::net::WebRtcPlugin::define(core::PluginDefinition &) -> void
+haylen::net::WebRtcPlugin::start(core::Engine &) -> void
+haylen::net::WebRtcPlugin::stop(core::Engine &) -> void
+haylen::net::WebRtcSession class
+haylen::net::WebRtcSession class extends SignalledSession
+haylen::net::WebRtcSession class extends std::enable_shared_from_this<WebRtcSession>
+haylen::net::WebRtcSession::IceServer class
+haylen::net::WebRtcSession::IceServer::credential field std::string
+haylen::net::WebRtcSession::IceServer::credential field std::string default { }
+haylen::net::WebRtcSession::IceServer::urls field std::vector<std::string>
+haylen::net::WebRtcSession::IceServer::urls field std::vector<std::string> default { }
+haylen::net::WebRtcSession::IceServer::username field std::string
+haylen::net::WebRtcSession::IceServer::username field std::string default { }
+haylen::net::WebRtcSession::Options class
+haylen::net::WebRtcSession::Options::iceServers field std::vector<IceServer>
+haylen::net::WebRtcSession::Options::iceServers field std::vector<IceServer> default { }
+haylen::net::WebRtcSession::Options::localAddresses field bool
+haylen::net::WebRtcSession::Options::localAddresses field bool default false
+haylen::net::WebRtcSession::Options::signalTimeout field double
+haylen::net::WebRtcSession::Options::signalTimeout field double default 15.0
+haylen::net::WebRtcSession::addPeer(Peer::Role, std::uint32_t) -> Peer
+haylen::net::WebRtcSession::connect(std::uint32_t) -> void
+haylen::net::WebRtcSession::create(platform::PeerConnectionsClient, const Options &) -> std::shared_ptr<WebRtcSession> static
+haylen::net::WebRtcSession::detach() -> void
+haylen::net::WebRtcSession::hasEvents() -> bool const
+haylen::net::WebRtcSession::kMaxReliableSize field const std::uint64_t
+haylen::net::WebRtcSession::kMaxReliableSize field const std::uint64_t default 262144
+haylen::net::WebRtcSession::kMaxUnreliableSize field const std::uint64_t
+haylen::net::WebRtcSession::kMaxUnreliableSize field const std::uint64_t default 1200
+haylen::net::WebRtcSession::reaches(std::uint32_t) -> bool const
+haylen::net::WebRtcSession::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::WebRtcSession::signal(std::uint32_t, std::string_view) -> void
+haylen::net::WebRtcSession::update(double) -> void
+haylen::net::WebSocket class
+haylen::net::WebSocket class extends std::enable_shared_from_this<WebSocket>
+haylen::net::WebSocket::Clock alias std::function<double ()>
+haylen::net::WebSocket::Options class
+haylen::net::WebSocket::Options::clock field Clock
+haylen::net::WebSocket::Options::clock field Clock default { }
+haylen::net::WebSocket::Options::connectTimeout field float
+haylen::net::WebSocket::Options::connectTimeout field float default 10.0F
+haylen::net::WebSocket::Options::failureHint field std::string
+haylen::net::WebSocket::Options::failureHint field std::string default { }
+haylen::net::WebSocket::Options::keepAlive field float
+haylen::net::WebSocket::Options::keepAlive field float default 20.0F
+haylen::net::WebSocket::Options::maxMessageSize field std::size_t
+haylen::net::WebSocket::Options::maxMessageSize field std::size_t default 16U * 1024U * 1024U
+haylen::net::WebSocket::Options::platformWebSockets field platform::WebSocketsClient
+haylen::net::WebSocket::Options::platformWebSockets field platform::WebSocketsClient default { }
+haylen::net::WebSocket::Options::protocols field std::vector<std::string>
+haylen::net::WebSocket::Options::protocols field std::vector<std::string> default { }
+haylen::net::WebSocket::Options::reconnect field Reconnect
+haylen::net::WebSocket::Options::reconnect field Reconnect default { }
+haylen::net::WebSocket::Options::seed field std::uint64_t
+haylen::net::WebSocket::Options::seed field std::uint64_t default 0
+haylen::net::WebSocket::Reconnect class
+haylen::net::WebSocket::Reconnect::enabled field bool
+haylen::net::WebSocket::Reconnect::enabled field bool default false
+haylen::net::WebSocket::Reconnect::initialDelay field float
+haylen::net::WebSocket::Reconnect::initialDelay field float default 0.5F
+haylen::net::WebSocket::Reconnect::jitter field float
+haylen::net::WebSocket::Reconnect::jitter field float default 0.5F
+haylen::net::WebSocket::Reconnect::maxAttempts field int
+haylen::net::WebSocket::Reconnect::maxAttempts field int default 0
+haylen::net::WebSocket::Reconnect::maxDelay field float
+haylen::net::WebSocket::Reconnect::maxDelay field float default 30.0F
+haylen::net::WebSocket::Reconnect::multiplier field float
+haylen::net::WebSocket::Reconnect::multiplier field float default 2.0F
+haylen::net::WebSocket::State enum
+haylen::net::WebSocket::State::Closed value
+haylen::net::WebSocket::State::Closing value
+haylen::net::WebSocket::State::Connecting value
+haylen::net::WebSocket::State::Open value
+haylen::net::WebSocket::State::Reconnecting value
+haylen::net::WebSocket::WebSocket(const WebSocket &) -> void
+haylen::net::WebSocket::WebSocket(core::JobSystem &, std::string, Options) -> void
+haylen::net::WebSocket::WebSocket(core::JobSystem &, std::string, Options) -> void default 3 kDefaultOptions
+haylen::net::WebSocket::addPeer() -> Peer
+haylen::net::WebSocket::checkReconnect(const Reconnect &) -> void static
+haylen::net::WebSocket::close(int, std::string_view) -> void
+haylen::net::WebSocket::close(int, std::string_view) -> void default 1 1000
+haylen::net::WebSocket::close(int, std::string_view) -> void default 2 { }
+haylen::net::WebSocket::closed field core::Signal<int, std::string_view>
+haylen::net::WebSocket::detach() -> void
+haylen::net::WebSocket::disconnected field core::Signal<int, std::string_view>
+haylen::net::WebSocket::dropListeners() -> void
+haylen::net::WebSocket::failed field core::Signal<const Failure &>
+haylen::net::WebSocket::flush() -> void
+haylen::net::WebSocket::getAttempt() -> int const
+haylen::net::WebSocket::getBackoff(const Reconnect &, int) -> float static
+haylen::net::WebSocket::getBufferedAmount() -> std::size_t const
+haylen::net::WebSocket::getProtocol() -> const std::string & const
+haylen::net::WebSocket::getRoundTrip() -> std::optional<double> const
+haylen::net::WebSocket::getState() -> State const
+haylen::net::WebSocket::getUrl() -> const std::string & const
+haylen::net::WebSocket::getWait(const Reconnect &, int, float) -> float static
+haylen::net::WebSocket::opened field core::Signal<>
+haylen::net::WebSocket::operator=(const WebSocket &) -> WebSocket &
+haylen::net::WebSocket::ping(std::string_view) -> void
+haylen::net::WebSocket::ping(std::string_view) -> void default 1 { }
+haylen::net::WebSocket::ponged field core::Signal<std::string_view>
+haylen::net::WebSocket::pump() -> bool
+haylen::net::WebSocket::received field core::Signal<std::string_view, bool>
+haylen::net::WebSocket::reconnecting field core::Signal<int, float>
+haylen::net::WebSocket::send(std::string_view) -> void
+haylen::net::WebSocket::sendBinary(std::span<const std::uint8_t>) -> void
+haylen::net::WebSocket::stateName(State) -> std::string_view static
+haylen::net::WebSocketServer class
+haylen::net::WebSocketServer class extends std::enable_shared_from_this<WebSocketServer>
+haylen::net::WebSocketServer::Clock alias std::function<double ()>
+haylen::net::WebSocketServer::Options class
+haylen::net::WebSocketServer::Options::certificateFile field std::string
+haylen::net::WebSocketServer::Options::certificateFile field std::string default { }
+haylen::net::WebSocketServer::Options::clock field Clock
+haylen::net::WebSocketServer::Options::clock field Clock default { }
+haylen::net::WebSocketServer::Options::host field std::string
+haylen::net::WebSocketServer::Options::host field std::string default "0.0.0.0"
+haylen::net::WebSocketServer::Options::keepAlive field float
+haylen::net::WebSocketServer::Options::keepAlive field float default 10.0F
+haylen::net::WebSocketServer::Options::keyFile field std::string
+haylen::net::WebSocketServer::Options::keyFile field std::string default { }
+haylen::net::WebSocketServer::Options::maxConnections field std::uint32_t
+haylen::net::WebSocketServer::Options::maxConnections field std::uint32_t default 1024
+haylen::net::WebSocketServer::Options::maxMessageSize field std::uint64_t
+haylen::net::WebSocketServer::Options::maxMessageSize field std::uint64_t default 262144
+haylen::net::WebSocketServer::Options::port field int
+haylen::net::WebSocketServer::Options::port field int default 0
+haylen::net::WebSocketServer::Options::resumeWindow field double
+haylen::net::WebSocketServer::Options::resumeWindow field double default 60.0
+haylen::net::WebSocketServer::WebSocketServer(const WebSocketServer &) -> void
+haylen::net::WebSocketServer::addPeer() -> Peer
+haylen::net::WebSocketServer::create(core::JobSystem &, const Options &) -> std::shared_ptr<WebSocketServer> static
+haylen::net::WebSocketServer::detach() -> void
+haylen::net::WebSocketServer::flush() -> void
+haylen::net::WebSocketServer::getPort() -> int const
+haylen::net::WebSocketServer::hasEvents() -> bool const
+haylen::net::WebSocketServer::kAbnormalClosure field const int
+haylen::net::WebSocketServer::kAbnormalClosure field const int default 1006
+haylen::net::WebSocketServer::kJoinTime field const double
+haylen::net::WebSocketServer::kJoinTime field const double default 10.0
+haylen::net::WebSocketServer::kMaxKeepAlive field const float
+haylen::net::WebSocketServer::kMaxKeepAlive field const float default 30.0F
+haylen::net::WebSocketServer::kMaxMessageSize field const std::uint64_t
+haylen::net::WebSocketServer::kMaxMessageSize field const std::uint64_t default 2147483646
+haylen::net::WebSocketServer::kServerPlayer field const std::uint32_t
+haylen::net::WebSocketServer::kServerPlayer field const std::uint32_t default 1
+haylen::net::WebSocketServer::operator=(const WebSocketServer &) -> WebSocketServer &
+haylen::net::WebSocketServer::pump() -> void
+haylen::net::WebTransport class
+haylen::net::WebTransport class extends std::enable_shared_from_this<WebTransport>
+haylen::net::WebTransport::Header class
+haylen::net::WebTransport::Header::name field std::string
+haylen::net::WebTransport::Header::value field std::string
+haylen::net::WebTransport::Options class
+haylen::net::WebTransport::Options::headers field std::vector<Header>
+haylen::net::WebTransport::Options::headers field std::vector<Header> default { }
+haylen::net::WebTransport::Options::keepAlive field float
+haylen::net::WebTransport::Options::keepAlive field float default kDefaultKeepAlive
+haylen::net::WebTransport::Options::serverCertificateHashes field std::vector<std::string>
+haylen::net::WebTransport::Options::serverCertificateHashes field std::vector<std::string> default { }
+haylen::net::WebTransport::State enum
+haylen::net::WebTransport::State::Closed value
+haylen::net::WebTransport::State::Closing value
+haylen::net::WebTransport::State::Connecting value
+haylen::net::WebTransport::State::Open value
+haylen::net::WebTransport::StreamOptions class
+haylen::net::WebTransport::StreamOptions::bidirectional field bool
+haylen::net::WebTransport::StreamOptions::bidirectional field bool default true
+haylen::net::WebTransport::WebTransport(const WebTransport &) -> void
+haylen::net::WebTransport::checkAddress(std::string_view, std::span<const std::string>) -> void static
+haylen::net::WebTransport::checkKeepAlive(float) -> void static
+haylen::net::WebTransport::close(std::uint32_t, std::string_view) -> void
+haylen::net::WebTransport::close(std::uint32_t, std::string_view) -> void default 1 0
+haylen::net::WebTransport::close(std::uint32_t, std::string_view) -> void default 2 { }
+haylen::net::WebTransport::closed field core::Signal<std::uint32_t, std::string_view>
+haylen::net::WebTransport::connect(platform::WebTransportsClient, std::string, Options) -> std::shared_ptr<WebTransport> static
+haylen::net::WebTransport::datagramReceived field core::Signal<std::span<const std::byte>>
+haylen::net::WebTransport::detach() -> void
+haylen::net::WebTransport::failed field core::Signal<const Failure &>
+haylen::net::WebTransport::getBufferedAmount() -> std::uint64_t const
+haylen::net::WebTransport::getMaxDatagramSize() -> std::uint32_t const
+haylen::net::WebTransport::getRoundTrip() -> std::optional<double> const
+haylen::net::WebTransport::getState() -> State const
+haylen::net::WebTransport::getUrl() -> const std::string & const
+haylen::net::WebTransport::kDefaultKeepAlive field const float
+haylen::net::WebTransport::kDefaultKeepAlive field const float default 10.0F
+haylen::net::WebTransport::kIdleTimeout field const float
+haylen::net::WebTransport::kIdleTimeout field const float default 30.0F
+haylen::net::WebTransport::kMaxReasonSize field const std::size_t
+haylen::net::WebTransport::kMaxReasonSize field const std::size_t default 1024
+haylen::net::WebTransport::openStream(const StreamOptions &) -> std::shared_ptr<WebTransportStream>
+haylen::net::WebTransport::opened field core::Signal<>
+haylen::net::WebTransport::operator=(const WebTransport &) -> WebTransport &
+haylen::net::WebTransport::pump() -> bool
+haylen::net::WebTransport::sendDatagram(std::span<const std::byte>) -> void
+haylen::net::WebTransport::streamOpened field core::Signal<const std::shared_ptr<WebTransportStream> &>
+haylen::net::WebTransportLink class
+haylen::net::WebTransportLink class extends core::Connection::Link
+haylen::net::WebTransportLink::WebTransportLink(std::weak_ptr<WebTransport>) -> void
+haylen::net::WebTransportLink::disconnect() -> void
+haylen::net::WebTransportLink::isBlocked() -> bool const
+haylen::net::WebTransportLink::isConnected() -> bool const
+haylen::net::WebTransportLink::setBlocked(bool) -> void
+haylen::net::WebTransportServer class
+haylen::net::WebTransportServer class extends std::enable_shared_from_this<WebTransportServer>
+haylen::net::WebTransportServer::Certificate enum
+haylen::net::WebTransportServer::Certificate::Development value
+haylen::net::WebTransportServer::Certificate::Files value
+haylen::net::WebTransportServer::Clock alias std::function<double ()>
+haylen::net::WebTransportServer::Event class
+haylen::net::WebTransportServer::Event::code field Failure::Code
+haylen::net::WebTransportServer::Event::code field Failure::Code default Failure :: Code :: Failed
+haylen::net::WebTransportServer::Event::kind field EventKind
+haylen::net::WebTransportServer::Event::kind field EventKind default EventKind :: Failed
+haylen::net::WebTransportServer::Event::message field std::string_view
+haylen::net::WebTransportServer::EventKind enum
+haylen::net::WebTransportServer::EventKind::Failed value
+haylen::net::WebTransportServer::Options class
+haylen::net::WebTransportServer::Options::certificate field Certificate
+haylen::net::WebTransportServer::Options::certificate field Certificate default Certificate :: Files
+haylen::net::WebTransportServer::Options::certificateFile field std::string
+haylen::net::WebTransportServer::Options::certificateFile field std::string default { }
+haylen::net::WebTransportServer::Options::clock field Clock
+haylen::net::WebTransportServer::Options::clock field Clock default { }
+haylen::net::WebTransportServer::Options::failureHint field std::string
+haylen::net::WebTransportServer::Options::failureHint field std::string default { }
+haylen::net::WebTransportServer::Options::host field std::string
+haylen::net::WebTransportServer::Options::host field std::string default "0.0.0.0"
+haylen::net::WebTransportServer::Options::keepAlive field float
+haylen::net::WebTransportServer::Options::keepAlive field float default WebTransport :: kDefaultKeepAlive
+haylen::net::WebTransportServer::Options::keyFile field std::string
+haylen::net::WebTransportServer::Options::keyFile field std::string default { }
+haylen::net::WebTransportServer::Options::maxConnections field std::uint32_t
+haylen::net::WebTransportServer::Options::maxConnections field std::uint32_t default 1024
+haylen::net::WebTransportServer::Options::maxMessageSize field std::uint64_t
+haylen::net::WebTransportServer::Options::maxMessageSize field std::uint64_t default 262144
+haylen::net::WebTransportServer::Options::port field int
+haylen::net::WebTransportServer::Options::port field int default 0
+haylen::net::WebTransportServer::Options::resumeWindow field double
+haylen::net::WebTransportServer::Options::resumeWindow field double default 60.0
+haylen::net::WebTransportServer::WebTransportServer(const WebTransportServer &) -> void
+haylen::net::WebTransportServer::addPeer() -> Peer
+haylen::net::WebTransportServer::create(core::JobSystem &, const Options &) -> std::shared_ptr<WebTransportServer> static
+haylen::net::WebTransportServer::detach() -> void
+haylen::net::WebTransportServer::flush() -> void
+haylen::net::WebTransportServer::getCertificateHash() -> std::string const
+haylen::net::WebTransportServer::getPort() -> int const
+haylen::net::WebTransportServer::hasEvents() -> bool const
+haylen::net::WebTransportServer::kJoinTime field const double
+haylen::net::WebTransportServer::kJoinTime field const double default 10.0
+haylen::net::WebTransportServer::kMaxMessageSize field const std::uint64_t
+haylen::net::WebTransportServer::kMaxMessageSize field const std::uint64_t default 262144
+haylen::net::WebTransportServer::kServerPlayer field const std::uint32_t
+haylen::net::WebTransportServer::kServerPlayer field const std::uint32_t default 1
+haylen::net::WebTransportServer::operator=(const WebTransportServer &) -> WebTransportServer &
+haylen::net::WebTransportServer::pump() -> bool
+haylen::net::WebTransportServer::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::WebTransportSession class
+haylen::net::WebTransportSession class extends std::enable_shared_from_this<WebTransportSession>
+haylen::net::WebTransportSession::ConnectFallback alias std::function<std::shared_ptr<WebSocket> (const std::string &, const WebSocket::Reconnect &)>
+haylen::net::WebTransportSession::Event class
+haylen::net::WebTransportSession::Event::code field Failure::Code
+haylen::net::WebTransportSession::Event::code field Failure::Code default Failure :: Code :: Failed
+haylen::net::WebTransportSession::Event::kind field EventKind
+haylen::net::WebTransportSession::Event::kind field EventKind default EventKind :: Failed
+haylen::net::WebTransportSession::Event::message field std::string_view
+haylen::net::WebTransportSession::EventKind enum
+haylen::net::WebTransportSession::EventKind::Closed value
+haylen::net::WebTransportSession::EventKind::Failed value
+haylen::net::WebTransportSession::EventKind::Fallback value
+haylen::net::WebTransportSession::EventKind::Reconnecting value
+haylen::net::WebTransportSession::Options class
+haylen::net::WebTransportSession::Options::fallbackUrl field std::string
+haylen::net::WebTransportSession::Options::fallbackUrl field std::string default { }
+haylen::net::WebTransportSession::Options::keepAlive field float
+haylen::net::WebTransportSession::Options::keepAlive field float default WebTransport :: kDefaultKeepAlive
+haylen::net::WebTransportSession::Options::reconnect field WebSocket::Reconnect
+haylen::net::WebTransportSession::Options::reconnect field WebSocket::Reconnect default { }
+haylen::net::WebTransportSession::Options::serverCertificateHashes field std::vector<std::string>
+haylen::net::WebTransportSession::Options::serverCertificateHashes field std::vector<std::string> default { }
+haylen::net::WebTransportSession::Options::url field std::string
+haylen::net::WebTransportSession::WebTransportSession(const WebTransportSession &) -> void
+haylen::net::WebTransportSession::addPeer() -> Peer
+haylen::net::WebTransportSession::create(platform::WebTransportsClient, Options, const ConnectFallback &) -> std::shared_ptr<WebTransportSession> static
+haylen::net::WebTransportSession::create(platform::WebTransportsClient, Options, const ConnectFallback &) -> std::shared_ptr<WebTransportSession> static default 3 { }
+haylen::net::WebTransportSession::detach() -> void
+haylen::net::WebTransportSession::hasEvents() -> bool const
+haylen::net::WebTransportSession::kDefaultDatagramSize field const std::uint64_t
+haylen::net::WebTransportSession::kDefaultDatagramSize field const std::uint64_t default 1200
+haylen::net::WebTransportSession::kMaxDatagramSize field const std::uint64_t
+haylen::net::WebTransportSession::kMaxDatagramSize field const std::uint64_t default 65535
+haylen::net::WebTransportSession::kMaxReliableSize field const std::uint64_t
+haylen::net::WebTransportSession::kMaxReliableSize field const std::uint64_t default 262144
+haylen::net::WebTransportSession::operator=(const WebTransportSession &) -> WebTransportSession &
+haylen::net::WebTransportSession::pump(double) -> void
+haylen::net::WebTransportSession::receive(core::FunctionRef<void (const Event &)>) -> void
+haylen::net::WebTransportStream class
+haylen::net::WebTransportStream::WebTransportStream(const WebTransportStream &) -> void
+haylen::net::WebTransportStream::WebTransportStream(std::weak_ptr<WebTransport>, std::int64_t, bool, bool) -> void
+haylen::net::WebTransportStream::aborted field core::Signal<std::uint32_t>
+haylen::net::WebTransportStream::finish() -> void
+haylen::net::WebTransportStream::finished field core::Signal<>
+haylen::net::WebTransportStream::getId() -> std::int64_t const
+haylen::net::WebTransportStream::isBidirectional() -> bool const
+haylen::net::WebTransportStream::isReadable() -> bool const
+haylen::net::WebTransportStream::isWritable() -> bool const
+haylen::net::WebTransportStream::operator=(const WebTransportStream &) -> WebTransportStream &
+haylen::net::WebTransportStream::received field core::Signal<std::span<const std::byte>>
+haylen::net::WebTransportStream::reset(std::uint32_t) -> void
+haylen::net::WebTransportStream::reset(std::uint32_t) -> void default 1 0
+haylen::net::WebTransportStream::stopped field core::Signal<std::uint32_t>
+haylen::net::WebTransportStream::write(std::span<const std::byte>) -> void

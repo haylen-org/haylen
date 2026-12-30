@@ -1,0 +1,25 @@
+haylen.native NativeCallback
+haylen.native NativeCallback property pointer
+haylen.native NativeCallback property pointer type light userdata
+haylen.native NativeCallback property released
+haylen.native NativeCallback property released type boolean
+haylen.native function callback:release
+haylen.native function native.callback
+haylen.native function native.callback argument 1 declaration
+haylen.native function native.callback argument 1 declaration required
+haylen.native function native.callback argument 2 fn
+haylen.native function native.callback argument 2 fn required
+haylen.native function native.callback argument 3 options
+haylen.native function native.callback option thread
+haylen.native function native.findSymbol
+haylen.native function native.findSymbol argument 1 name
+haylen.native function native.findSymbol argument 1 name required
+haylen.native function native.load
+haylen.native function native.load argument 1 name
+haylen.native function native.load argument 1 name required
+haylen.native function native.load argument 2 options
+haylen.native function native.load option global
+haylen.native function native.load option global default false
+haylen.native function native.load option global type boolean
+haylen.native function native.supported
+haylen.native module

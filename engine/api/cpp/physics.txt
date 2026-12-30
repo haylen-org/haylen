@@ -1,0 +1,7 @@
+haylen::physics::StateBytes class
+haylen::physics::StateBytes::StateBytes() -> void
+haylen::physics::StateBytes::mix(core::Fnv1a<std::uint64_t> &, std::initializer_list<float>) -> void static
+haylen::physics::StateBytes::read(std::span<const std::byte> &, Value &) -> bool static
+haylen::physics::StateBytes::readList(std::span<const std::byte> &, std::vector<Value> &) -> bool static
+haylen::physics::StateBytes::write(std::vector<std::byte> &, const Value &) -> void static
+haylen::physics::StateBytes::writeList(std::vector<std::byte> &, std::span<const Value>) -> void static

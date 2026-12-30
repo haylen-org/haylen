@@ -1,0 +1,282 @@
+haylen.spatial2d CellGrid2D
+haylen.spatial2d CellGrid2D property height
+haylen.spatial2d CellGrid2D property height access read
+haylen.spatial2d CellGrid2D property height type integer
+haylen.spatial2d CellGrid2D property width
+haylen.spatial2d CellGrid2D property width access read
+haylen.spatial2d CellGrid2D property width type integer
+haylen.spatial2d OverlapWorld2D
+haylen.spatial2d OverlapWorld2D property entityCount
+haylen.spatial2d OverlapWorld2D property entityCount access read
+haylen.spatial2d OverlapWorld2D property entityCount type integer
+haylen.spatial2d UnionFind2D
+haylen.spatial2d UnionFind2D property setCount
+haylen.spatial2d UnionFind2D property setCount access read
+haylen.spatial2d UnionFind2D property setCount type integer
+haylen.spatial2d UnionFind2D property size
+haylen.spatial2d UnionFind2D property size access read
+haylen.spatial2d UnionFind2D property size type integer
+haylen.spatial2d function grid:contains
+haylen.spatial2d function grid:contains argument 1 x
+haylen.spatial2d function grid:contains argument 1 x required
+haylen.spatial2d function grid:contains argument 2 y
+haylen.spatial2d function grid:contains argument 2 y required
+haylen.spatial2d function grid:fill
+haylen.spatial2d function grid:fill argument 1 value
+haylen.spatial2d function grid:fill argument 1 value required
+haylen.spatial2d function grid:get
+haylen.spatial2d function grid:get argument 1 x
+haylen.spatial2d function grid:get argument 1 x required
+haylen.spatial2d function grid:get argument 2 y
+haylen.spatial2d function grid:get argument 2 y required
+haylen.spatial2d function grid:set
+haylen.spatial2d function grid:set argument 1 x
+haylen.spatial2d function grid:set argument 1 x required
+haylen.spatial2d function grid:set argument 2 y
+haylen.spatial2d function grid:set argument 2 y required
+haylen.spatial2d function grid:set argument 3 value
+haylen.spatial2d function grid:set argument 3 value required
+haylen.spatial2d function kdTree:build
+haylen.spatial2d function kdTree:circleOf
+haylen.spatial2d function kdTree:circleOf argument 1 value
+haylen.spatial2d function kdTree:circleOf argument 1 value required
+haylen.spatial2d function kdTree:set
+haylen.spatial2d function kdTree:set argument 1 value
+haylen.spatial2d function kdTree:set argument 1 value required
+haylen.spatial2d function kdTree:set argument 2 point
+haylen.spatial2d function kdTree:set argument 2 point required
+haylen.spatial2d function kdTree:set argument 3 radius
+haylen.spatial2d function kdTree:set argument 3 radius required
+haylen.spatial2d function sets:add
+haylen.spatial2d function sets:connected
+haylen.spatial2d function sets:connected argument 1 first
+haylen.spatial2d function sets:connected argument 1 first required
+haylen.spatial2d function sets:connected argument 2 second
+haylen.spatial2d function sets:connected argument 2 second required
+haylen.spatial2d function sets:find
+haylen.spatial2d function sets:find argument 1 element
+haylen.spatial2d function sets:find argument 1 element required
+haylen.spatial2d function sets:reset
+haylen.spatial2d function sets:reset argument 1 count
+haylen.spatial2d function sets:reset argument 1 count required
+haylen.spatial2d function sets:sizeOf
+haylen.spatial2d function sets:sizeOf argument 1 element
+haylen.spatial2d function sets:sizeOf argument 1 element required
+haylen.spatial2d function sets:unite
+haylen.spatial2d function sets:unite argument 1 first
+haylen.spatial2d function sets:unite argument 1 first required
+haylen.spatial2d function sets:unite argument 2 second
+haylen.spatial2d function sets:unite argument 2 second required
+haylen.spatial2d function spatial2d.circle
+haylen.spatial2d function spatial2d.circle argument 1 x
+haylen.spatial2d function spatial2d.circle argument 1 x required
+haylen.spatial2d function spatial2d.circle argument 2 y
+haylen.spatial2d function spatial2d.circle argument 2 y required
+haylen.spatial2d function spatial2d.circle argument 3 radius
+haylen.spatial2d function spatial2d.circle argument 3 radius required
+haylen.spatial2d function spatial2d.components
+haylen.spatial2d function spatial2d.components argument 1 grid
+haylen.spatial2d function spatial2d.components argument 1 grid required
+haylen.spatial2d function spatial2d.components argument 2 options
+haylen.spatial2d function spatial2d.components key background
+haylen.spatial2d function spatial2d.components key background type integer
+haylen.spatial2d function spatial2d.components key diagonal
+haylen.spatial2d function spatial2d.components key diagonal default false
+haylen.spatial2d function spatial2d.components key diagonal type boolean
+haylen.spatial2d function spatial2d.fieldOfView
+haylen.spatial2d function spatial2d.fieldOfView argument 1 grid
+haylen.spatial2d function spatial2d.fieldOfView argument 1 grid required
+haylen.spatial2d function spatial2d.fieldOfView argument 2 x
+haylen.spatial2d function spatial2d.fieldOfView argument 2 x required
+haylen.spatial2d function spatial2d.fieldOfView argument 3 y
+haylen.spatial2d function spatial2d.fieldOfView argument 3 y required
+haylen.spatial2d function spatial2d.fieldOfView argument 4 radius
+haylen.spatial2d function spatial2d.fieldOfView argument 4 radius required
+haylen.spatial2d function spatial2d.floodFill
+haylen.spatial2d function spatial2d.floodFill argument 1 grid
+haylen.spatial2d function spatial2d.floodFill argument 1 grid required
+haylen.spatial2d function spatial2d.floodFill argument 2 x
+haylen.spatial2d function spatial2d.floodFill argument 2 x required
+haylen.spatial2d function spatial2d.floodFill argument 3 y
+haylen.spatial2d function spatial2d.floodFill argument 3 y required
+haylen.spatial2d function spatial2d.floodFill argument 4 options
+haylen.spatial2d function spatial2d.floodFill key diagonal
+haylen.spatial2d function spatial2d.floodFill key diagonal default false
+haylen.spatial2d function spatial2d.floodFill key diagonal type boolean
+haylen.spatial2d function spatial2d.floodFill key value
+haylen.spatial2d function spatial2d.floodFill key value type integer
+haylen.spatial2d function spatial2d.line
+haylen.spatial2d function spatial2d.line argument 1 x1
+haylen.spatial2d function spatial2d.line argument 1 x1 required
+haylen.spatial2d function spatial2d.line argument 2 y1
+haylen.spatial2d function spatial2d.line argument 2 y1 required
+haylen.spatial2d function spatial2d.line argument 3 x2
+haylen.spatial2d function spatial2d.line argument 3 x2 required
+haylen.spatial2d function spatial2d.line argument 4 y2
+haylen.spatial2d function spatial2d.line argument 4 y2 required
+haylen.spatial2d function spatial2d.newAabbTree
+haylen.spatial2d function spatial2d.newAabbTree argument 1 margin
+haylen.spatial2d function spatial2d.newAabbTree argument 1 margin required
+haylen.spatial2d function spatial2d.newCellGrid
+haylen.spatial2d function spatial2d.newCellGrid argument 1 width
+haylen.spatial2d function spatial2d.newCellGrid argument 1 width required
+haylen.spatial2d function spatial2d.newCellGrid argument 2 height
+haylen.spatial2d function spatial2d.newCellGrid argument 2 height required
+haylen.spatial2d function spatial2d.newCellGrid argument 3 value
+haylen.spatial2d function spatial2d.newCellGrid argument 3 value required
+haylen.spatial2d function spatial2d.newHashGrid
+haylen.spatial2d function spatial2d.newHashGrid argument 1 cellSize
+haylen.spatial2d function spatial2d.newHashGrid argument 1 cellSize required
+haylen.spatial2d function spatial2d.newKdTree
+haylen.spatial2d function spatial2d.newOverlapWorld
+haylen.spatial2d function spatial2d.newOverlapWorld argument 1 options
+haylen.spatial2d function spatial2d.newOverlapWorld key cellSize
+haylen.spatial2d function spatial2d.newOverlapWorld key cellSize default 0
+haylen.spatial2d function spatial2d.newOverlapWorld key cellSize type number
+haylen.spatial2d function spatial2d.newOverlapWorld key kinds
+haylen.spatial2d function spatial2d.newOverlapWorld key kinds default {}
+haylen.spatial2d function spatial2d.newOverlapWorld key kinds type list of strings
+haylen.spatial2d function spatial2d.newOverlapWorld key touching
+haylen.spatial2d function spatial2d.newOverlapWorld key touching default true
+haylen.spatial2d function spatial2d.newOverlapWorld key touching type boolean
+haylen.spatial2d function spatial2d.newQuadTree
+haylen.spatial2d function spatial2d.newQuadTree argument 1 bounds
+haylen.spatial2d function spatial2d.newQuadTree argument 1 bounds required
+haylen.spatial2d function spatial2d.newQuadTree argument 2 options
+haylen.spatial2d function spatial2d.newQuadTree key maxDepth
+haylen.spatial2d function spatial2d.newQuadTree key maxDepth default 8
+haylen.spatial2d function spatial2d.newQuadTree key maxDepth type integer
+haylen.spatial2d function spatial2d.newQuadTree key maxEntries
+haylen.spatial2d function spatial2d.newQuadTree key maxEntries default 8
+haylen.spatial2d function spatial2d.newQuadTree key maxEntries type integer
+haylen.spatial2d function spatial2d.newUnionFind
+haylen.spatial2d function spatial2d.newUnionFind argument 1 count
+haylen.spatial2d function spatial2d.newUnionFind argument 1 count required
+haylen.spatial2d function spatial2d.raycastGrid
+haylen.spatial2d function spatial2d.raycastGrid argument 1 grid
+haylen.spatial2d function spatial2d.raycastGrid argument 1 grid required
+haylen.spatial2d function spatial2d.raycastGrid argument 2 from
+haylen.spatial2d function spatial2d.raycastGrid argument 2 from required
+haylen.spatial2d function spatial2d.raycastGrid argument 3 to
+haylen.spatial2d function spatial2d.raycastGrid argument 3 to required
+haylen.spatial2d function spatial2d.raycastGrid argument 4 cellSize
+haylen.spatial2d function spatial2d.raycastGrid argument 4 cellSize required
+haylen.spatial2d function spatial2d.traverseGrid
+haylen.spatial2d function spatial2d.traverseGrid argument 1 from
+haylen.spatial2d function spatial2d.traverseGrid argument 1 from required
+haylen.spatial2d function spatial2d.traverseGrid argument 2 to
+haylen.spatial2d function spatial2d.traverseGrid argument 2 to required
+haylen.spatial2d function spatial2d.traverseGrid argument 3 cellSize
+haylen.spatial2d function spatial2d.traverseGrid argument 3 cellSize required
+haylen.spatial2d function spatial2d.visibilityPolygon
+haylen.spatial2d function spatial2d.visibilityPolygon argument 1 origin
+haylen.spatial2d function spatial2d.visibilityPolygon argument 1 origin required
+haylen.spatial2d function spatial2d.visibilityPolygon argument 2 walls
+haylen.spatial2d function spatial2d.visibilityPolygon argument 2 walls required
+haylen.spatial2d function spatial2d.visibilityPolygon argument 3 bounds
+haylen.spatial2d function spatial2d.visibilityPolygon argument 3 bounds required
+haylen.spatial2d function structure:boundsOf
+haylen.spatial2d function structure:boundsOf argument 1 value
+haylen.spatial2d function structure:boundsOf argument 1 value required
+haylen.spatial2d function structure:clear
+haylen.spatial2d function structure:has
+haylen.spatial2d function structure:has argument 1 value
+haylen.spatial2d function structure:has argument 1 value required
+haylen.spatial2d function structure:kNearest
+haylen.spatial2d function structure:kNearest argument 1 point
+haylen.spatial2d function structure:kNearest argument 1 point required
+haylen.spatial2d function structure:kNearest argument 2 count
+haylen.spatial2d function structure:kNearest argument 2 count required
+haylen.spatial2d function structure:kNearest argument 3 options
+haylen.spatial2d function structure:nearest
+haylen.spatial2d function structure:nearest argument 1 point
+haylen.spatial2d function structure:nearest argument 1 point required
+haylen.spatial2d function structure:nearest argument 2 options
+haylen.spatial2d function structure:nearest option accept
+haylen.spatial2d function structure:nearest option accept default nil
+haylen.spatial2d function structure:nearest option accept type function
+haylen.spatial2d function structure:nearest option maxDistance
+haylen.spatial2d function structure:nearest option maxDistance default math.huge
+haylen.spatial2d function structure:nearest option maxDistance type number
+haylen.spatial2d function structure:query
+haylen.spatial2d function structure:query argument 1 rect
+haylen.spatial2d function structure:query argument 1 rect required
+haylen.spatial2d function structure:query argument 2 results
+haylen.spatial2d function structure:query argument 2 results required
+haylen.spatial2d function structure:queryCircle
+haylen.spatial2d function structure:queryCircle argument 1 circle
+haylen.spatial2d function structure:queryCircle argument 1 circle required
+haylen.spatial2d function structure:queryCircle argument 2 results
+haylen.spatial2d function structure:queryCircle argument 2 results required
+haylen.spatial2d function structure:queryPoint
+haylen.spatial2d function structure:queryPoint argument 1 point
+haylen.spatial2d function structure:queryPoint argument 1 point required
+haylen.spatial2d function structure:queryPoint argument 2 results
+haylen.spatial2d function structure:queryPoint argument 2 results required
+haylen.spatial2d function structure:raycast
+haylen.spatial2d function structure:raycast argument 1 ray
+haylen.spatial2d function structure:raycast argument 1 ray required
+haylen.spatial2d function structure:raycast argument 2 options
+haylen.spatial2d function structure:raycast option limit
+haylen.spatial2d function structure:raycast option limit default 0
+haylen.spatial2d function structure:raycast option limit type integer
+haylen.spatial2d function structure:remove
+haylen.spatial2d function structure:remove argument 1 value
+haylen.spatial2d function structure:remove argument 1 value required
+haylen.spatial2d function structure:set
+haylen.spatial2d function structure:set argument 1 value
+haylen.spatial2d function structure:set argument 1 value required
+haylen.spatial2d function structure:set argument 2 rect
+haylen.spatial2d function structure:set argument 2 rect required
+haylen.spatial2d function structure:setAll
+haylen.spatial2d function structure:setAll argument 1 values
+haylen.spatial2d function structure:setAll argument 1 values required
+haylen.spatial2d function structure:setAll argument 2 buffer
+haylen.spatial2d function structure:setAll argument 2 buffer required
+haylen.spatial2d function world:add
+haylen.spatial2d function world:clear
+haylen.spatial2d function world:contacts
+haylen.spatial2d function world:debugDraw
+haylen.spatial2d function world:debugDraw argument 1 order
+haylen.spatial2d function world:debugDraw argument 1 order required
+haylen.spatial2d function world:defineSet
+haylen.spatial2d function world:defineSet argument 1 boxes
+haylen.spatial2d function world:defineSet argument 1 boxes required
+haylen.spatial2d function world:place
+haylen.spatial2d function world:place argument 1 entity
+haylen.spatial2d function world:place argument 1 entity required
+haylen.spatial2d function world:place argument 2 x
+haylen.spatial2d function world:place argument 2 x required
+haylen.spatial2d function world:place argument 3 y
+haylen.spatial2d function world:place argument 3 y required
+haylen.spatial2d function world:place argument 4 depth
+haylen.spatial2d function world:place argument 4 depth required
+haylen.spatial2d function world:place argument 5 facing
+haylen.spatial2d function world:place argument 5 facing required
+haylen.spatial2d function world:place argument 6 set
+haylen.spatial2d function world:place argument 6 set required
+haylen.spatial2d function world:placeAll
+haylen.spatial2d function world:placeAll argument 1 buffer
+haylen.spatial2d function world:placeAll argument 1 buffer required
+haylen.spatial2d function world:placeAll argument 2 first
+haylen.spatial2d function world:placeAll argument 2 first required
+haylen.spatial2d function world:readContacts
+haylen.spatial2d function world:readContacts argument 1 buffer
+haylen.spatial2d function world:readContacts argument 1 buffer required
+haylen.spatial2d function world:remove
+haylen.spatial2d function world:remove argument 1 entity
+haylen.spatial2d function world:remove argument 1 entity required
+haylen.spatial2d function world:rest
+haylen.spatial2d function world:rest argument 1 source
+haylen.spatial2d function world:rest argument 1 source required
+haylen.spatial2d function world:rest argument 2 target
+haylen.spatial2d function world:rest argument 2 target required
+haylen.spatial2d function world:rest argument 3 ticks
+haylen.spatial2d function world:rest argument 3 ticks required
+haylen.spatial2d function world:resting
+haylen.spatial2d function world:resting argument 1 source
+haylen.spatial2d function world:resting argument 1 source required
+haylen.spatial2d function world:resting argument 2 target
+haylen.spatial2d function world:resting argument 2 target required
+haylen.spatial2d function world:step
+haylen.spatial2d module

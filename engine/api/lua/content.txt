@@ -1,0 +1,82 @@
+haylen.content function content.addPackFolder
+haylen.content function content.addPackFolder argument 1 path
+haylen.content function content.addPackFolder argument 1 path required
+haylen.content function content.addPackSource
+haylen.content function content.addPackSource argument 1 fn
+haylen.content function content.addPackSource argument 1 fn required
+haylen.content function content.addPackSource argument 2 options
+haylen.content function content.apply
+haylen.content function content.cancel
+haylen.content function content.channel
+haylen.content function content.checkAsync
+haylen.content function content.checkAsync argument 1 options
+haylen.content function content.checkAsync option cancel
+haylen.content function content.checkAsync option cancel type Cancellation
+haylen.content function content.checkAsync option owner
+haylen.content function content.checkAsync option owner type table
+haylen.content function content.checkAsync option owner type userdata
+haylen.content function content.downloadAsync
+haylen.content function content.downloadAsync argument 1 options
+haylen.content function content.error
+haylen.content function content.error field code
+haylen.content function content.error field data
+haylen.content function content.error field message
+haylen.content function content.generation
+haylen.content function content.isGroupLocal
+haylen.content function content.isGroupLocal argument 1 name
+haylen.content function content.isGroupLocal argument 1 name required
+haylen.content function content.isLocal
+haylen.content function content.isLocal argument 1 path
+haylen.content function content.isLocal argument 1 path required
+haylen.content function content.isProtected
+haylen.content function content.prefetchAsync
+haylen.content function content.prefetchAsync argument 1 groupOrPaths
+haylen.content function content.prefetchAsync argument 1 groupOrPaths required
+haylen.content function content.prefetchAsync argument 2 options
+haylen.content function content.prefetchAsync option cancel
+haylen.content function content.prefetchAsync option cancel type Cancellation
+haylen.content function content.prefetchAsync option onProgress
+haylen.content function content.prefetchAsync option onProgress type function(progress)
+haylen.content function content.prefetchAsync option owner
+haylen.content function content.prefetchAsync option owner type table
+haylen.content function content.prefetchAsync option owner type userdata
+haylen.content function content.progress
+haylen.content function content.stats
+haylen.content function content.stats field activeReads
+haylen.content function content.stats field activeTransfers
+haylen.content function content.stats field catalogFiles
+haylen.content function content.stats field decodeTime
+haylen.content function content.stats field decodedBytes
+haylen.content function content.stats field decodedChunks
+haylen.content function content.stats field downloadRate
+haylen.content function content.stats field downloadedBytes
+haylen.content function content.stats field generation
+haylen.content function content.stats field installedShards
+haylen.content function content.stats field missingChunks
+haylen.content function content.stats field openShards
+haylen.content function content.stats field pendingDownloads
+haylen.content function content.stats field pendingPrefetch
+haylen.content function content.stats field remoteShards
+haylen.content function content.stats field requests
+haylen.content function content.stats field resumedRecords
+haylen.content function content.stats field reusedBytes
+haylen.content function content.stats field storedBytes
+haylen.content function content.stats field storedRecords
+haylen.content function content.stats field wantedRecords
+haylen.content function content.status
+haylen.content function content.update
+haylen.content function content.update field downloadBytes
+haylen.content function content.update field generation
+haylen.content function content.update field reusedBytes
+haylen.content module
+haylen.content module event contentRecovered
+haylen.content module event contentRecovered gives manifest
+haylen.content module event contentRecovered gives reason
+haylen.content module event contentUpdateAvailable
+haylen.content module event contentUpdateAvailable gives downloadBytes
+haylen.content module event contentUpdateAvailable gives generation
+haylen.content module event contentUpdateFailed
+haylen.content module event contentUpdateFailed gives code
+haylen.content module event contentUpdateFailed gives message
+haylen.content module event contentUpdateReady
+haylen.content module event contentUpdateReady gives generation

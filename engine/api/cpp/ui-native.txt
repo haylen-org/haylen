@@ -1,0 +1,54 @@
+haylen::ui::NativeView class
+haylen::ui::NativeView class extends Component
+haylen::ui::NativeView::Event class
+haylen::ui::NativeView::Event::data field core::Variant
+haylen::ui::NativeView::Event::describe(core::TypeBuilder<Event> &) -> void static
+haylen::ui::NativeView::Event::kName field const std::string_view
+haylen::ui::NativeView::Event::kName field const std::string_view default "nativeEvent"
+haylen::ui::NativeView::Event::kind field std::string
+haylen::ui::NativeView::Failed class
+haylen::ui::NativeView::Failed::code field std::string
+haylen::ui::NativeView::Failed::describe(core::TypeBuilder<Failed> &) -> void static
+haylen::ui::NativeView::Failed::kName field const std::string_view
+haylen::ui::NativeView::Failed::kName field const std::string_view default "fail"
+haylen::ui::NativeView::Failed::message field std::string
+haylen::ui::NativeView::Fit enum
+haylen::ui::NativeView::Fit::Content value
+haylen::ui::NativeView::Fit::Fixed value
+haylen::ui::NativeView::NativeView() -> void
+haylen::ui::NativeView::Ready class
+haylen::ui::NativeView::Ready::describe(core::TypeBuilder<Ready> &) -> void static
+haylen::ui::NativeView::Ready::kName field const std::string_view
+haylen::ui::NativeView::Ready::kName field const std::string_view default "ready"
+haylen::ui::NativeView::Request class
+haylen::ui::NativeView::Request::focusable field bool
+haylen::ui::NativeView::Request::focusable field bool default false
+haylen::ui::NativeView::Request::interaction field platform::NativeViewsClient::Interaction
+haylen::ui::NativeView::Request::interaction field platform::NativeViewsClient::Interaction default platform :: NativeViewsClient :: Interaction :: Cooperative
+haylen::ui::NativeView::Request::mode field platform::NativeViewsClient::Mode
+haylen::ui::NativeView::Request::mode field platform::NativeViewsClient::Mode default platform :: NativeViewsClient :: Mode :: Layered
+haylen::ui::NativeView::Request::operator==(const Request &) -> bool const
+haylen::ui::NativeView::Request::plugin field std::string
+haylen::ui::NativeView::Request::view field std::string
+haylen::ui::NativeView::arrangeContent(LayoutContext &, const math::Rect2D &) -> void
+haylen::ui::NativeView::describe(KindBuilder<NativeView> &) -> void static
+haylen::ui::NativeView::describeAccessibility(Context &, platform::AccessibilityElement &) -> bool const
+haylen::ui::NativeView::describeInspection(core::Json &) -> void const
+haylen::ui::NativeView::drawingStopped(Context &) -> void
+haylen::ui::NativeView::getChildLimit() -> std::size_t const
+haylen::ui::NativeView::getGestureInterest(const PointerEvent &) -> GestureInterest const
+haylen::ui::NativeView::getPlugin() -> const std::string & const
+haylen::ui::NativeView::getPointerCoverage() -> PointerCoverage const
+haylen::ui::NativeView::getViewId() -> std::optional<std::uint64_t> const
+haylen::ui::NativeView::handleKey(InputContext &, const KeyEvent &) -> bool
+haylen::ui::NativeView::handlePointer(InputContext &, const PointerEvent &) -> void
+haylen::ui::NativeView::handleText(InputContext &, const TextEvent &) -> bool
+haylen::ui::NativeView::isFocusable() -> bool const
+haylen::ui::NativeView::measureContent(LayoutContext &, const Constraints &) -> math::Vec2
+haylen::ui::NativeView::mountEnded(Context &) -> void
+haylen::ui::NativeView::paint(PaintContext &, Painter &) -> void
+haylen::ui::NativeView::render(Context &, const math::Rect2D &) -> void
+haylen::ui::NativeView::restoreKeptState(const NodeStateStore::State &) -> void
+haylen::ui::NativeView::saveKeptState(NodeStateStore::State &) -> void const
+haylen::ui::NativeView::takesHoverAndWheel() -> bool const
+haylen::ui::NativeView::usesFocusDirection(FocusDirection) -> bool const
