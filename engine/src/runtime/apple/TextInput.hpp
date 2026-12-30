@@ -42,6 +42,9 @@ class TextInput final : public platform::TextInput {
     // Whether the keyboard of the Apple TV stands over the app for the field that edits, or is about to come, and takes the presses of the controllers and of the remote.
     [[nodiscard]] bool isKeyboardUp() const noexcept;
 
+    // Whether that keyboard is on its way out, while UIKit still gives it every press.
+    [[nodiscard]] bool isKeyboardLeaving() const noexcept;
+
     // Ends an edit whose keyboard left or never came, which the runtime checks after every frame.
     void followKeyboard();
 #endif
