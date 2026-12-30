@@ -11,6 +11,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Filters.hpp"
+#include "platform/ContractPen.hpp"
 
 namespace haylen::input {
 
@@ -63,6 +64,8 @@ input::FilterClient::Input FiltersService::describe(const platform::Event& event
         .rotation = event.rotation,
         .touch = finger ? event.touches[0].id : 0,
         .display = event.display,
+        .fromPen = finger ? event.touches[0].fromPen : event.fromPen,
+        .pen = platform::ContractPen::write(finger ? event.touches[0].pen : event.pen),
         .next = nullptr,
     };
 

@@ -574,6 +574,20 @@ Each platform reports what its pens tell it:
 
 The nodes of the UI hear the same reading in their pointer events, with `device = 'pen'`, as [the events of every kind](../lua-api/ui.md#the-events-of-every-kind) list, and a pen that hovers above a node reports `move` with `hovering = true`. In the UI a pen that touches the screen scrolls the areas as a finger does, and an area whose `penScrolls` is `false` makes it a precise pointer for drawing, as [pens in the UI](../lua-api/ui.md#pens-in-the-ui) describe.
 
+A plugin of any language reads a pen through the [contract](../reference/contract.md) too. The input of a filter of `haylen.input.Filters` has `fromPen` and `pen`, and the pointer that a layer of `haylen.ui.Layers` or the control of a kind of nodes hears has the device `pen` with `hovering` and `pen`. The struct `pen` holds the `pressure`, the `tilt` as a vector and the `rotation`, with the values of the table above, and it is at rest for the mouse and a finger:
+
+```c
+static HaylenResult signatureFilter(void* self, const HaylenInputFilterInput* input, bool* result, HaylenError* error) {
+    Signature* signature = (Signature*)self;
+    if (input->fromPen && input->type == HAYLEN_INPUT_EVENT_TYPE_TOUCH_MOVED) {
+        signatureAddPoint(signature, input->position, input->pen.pressure);
+    }
+
+    *result = false;
+    return HAYLEN_RESULT_OK;
+}
+```
+
 ### Gestures
 
 The function `input.gestures()` returns the gestures recognized in this frame: `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` and `'pinch'`. Each gesture has a position. A swipe has its movement. A pinch has its scale, its rotation and the movement of its center, which zoom, turn and pan with two fingers. While no finger is down, the left mouse button acts as a finger, so gestures also work with a mouse. The function `input.setGestureSettings` changes the limits, such as `longPressDuration` or `swipeMinDistance`, and `mouse = false` stops the mouse from acting as a finger. Two clicks of the mouse pair within the time that the person set for a double click in the system, and two taps of a finger within `doubleTapInterval`. Recognizers of the app and of plugins add gestures of their own, such as a shake or a stroke, to the same list: `input.addRecognizer(types, fn)` runs `fn` in every frame, which emits gestures with `input.emitGesture`, and plugins add theirs through `haylen.input.Recognizers` of the contract with the fingers of each frame. A plugin hears every gesture, those of the engine included, through `listen` of the same service. The taps, swipes and pinches of the engine come from the built-in plugin `haylen.input.gestures`, which joins the same list. An app whose plugin recognizes those types in its own way removes it in the `engine` section of `haylen.json`, and the gestures of that plugin take their place.

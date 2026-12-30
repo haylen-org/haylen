@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a180715e31271497c1dddccf7b8f27bad97cdd2c9c1af27d52db1e744ce047de`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `049c6be752be166bedbcd01f3c94e00feb1c2c4f127e3f7a1df553c0e322c6b9`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/PointerDevice.hpp"
 #include "haylen/platform/PointerPhase.hpp"
 #include "haylen/ui/PainterClient.hpp"
@@ -54,6 +55,8 @@ class LayerClient final {
         haylen::platform::PointerDevice device{};
         haylen::math::Vec2 position{};
         haylen::math::Vec2 scroll{};
+        bool hovering{};
+        haylen::platform::EventQueueClient::Pen pen{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiLayerPointer toC(const Pointer& value) noexcept {
@@ -65,6 +68,8 @@ class LayerClient final {
             result.device = static_cast<std::uint32_t>(value.device);
             result.position = haylen::core::ContractValues::toC(value.position);
             result.scroll = haylen::core::ContractValues::toC(value.scroll);
+            result.hovering = value.hovering;
+            result.pen = haylen::platform::EventQueueClient::Pen::toC(value.pen);
             return result;
         }
         [[nodiscard]] static Pointer fromC(const HaylenUiLayerPointer& value) noexcept {
@@ -74,6 +79,8 @@ class LayerClient final {
             result.device = static_cast<haylen::platform::PointerDevice>(value.device);
             result.position = haylen::core::ContractValues::fromC(value.position);
             result.scroll = haylen::core::ContractValues::fromC(value.scroll);
+            result.hovering = value.hovering;
+            result.pen = haylen::platform::EventQueueClient::Pen::fromC(value.pen);
             result.next = value.header.next;
             return result;
         }

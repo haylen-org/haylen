@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `743c8224938869a7c1a77d64a327d9a7974e2ec1b8b2b4f1cc20ae99d14f3ae0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6c978cd5e27254d13e8e8cd134a0325923c6ba902e8fdd6c183c42d023523df5`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/ui/ScriptedPainterProvider.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/PointerDevice.hpp"
 #include "haylen/platform/PointerPhase.hpp"
 #include "haylen/ui/LayerClient.hpp"
@@ -111,6 +112,16 @@ class LayerClientBinding final {
         // clang-format on
     }
 
+    [[nodiscard]] static haylen::platform::EventQueueClient::Pen readPlatformEventQueuePen(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::EventQueueClient::Pen result;
+        haylen::lua::ContractValues::readField(L, table, "pressure", [&] { result.pressure = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "tilt", [&] { result.tilt = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "rotation", [&] { result.rotation = haylen::lua::Stack::read<float>(L, -1); });
+        return result;
+    }
+
     [[nodiscard]] static haylen::ui::LayerClient::Action readUiLayerAction(lua_State* L, int index) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
@@ -142,6 +153,8 @@ class LayerClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::PointerDevice>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hovering", [&] { result.hovering = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pen", [&] { result.pen = readPlatformEventQueuePen(L, -1); });
         return result;
     }
 

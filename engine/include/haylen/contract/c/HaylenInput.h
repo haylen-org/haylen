@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7e26de0e9a8069bbe56257c182f749ae140b4a15595acb3776a50f432c16f318`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `3e01d41f91ee96264f6bae2a2a488332e252ee3a3d3d5137400965ce1fffcf87`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -44,6 +44,8 @@ typedef struct HaylenInputFilterInput {
     float rotation;
     uint64_t touch;
     HaylenString display;
+    bool fromPen;
+    HaylenPlatformEventQueuePen pen;
 } HaylenInputFilterInput;
 
 // The id of the type of `HaylenInputFilterInput`, the hash of `haylen.input.Filter.Input`.

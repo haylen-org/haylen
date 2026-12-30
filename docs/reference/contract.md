@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 628 of the contract.
+The engine follows version 629 of the contract.
 
 ## The context ai
 
@@ -8924,6 +8924,8 @@ One input of the player, with the positions in the units of the design of the ap
 | `rotation` | `f32` | How far a rotary input turned, in steps of the device, positive clockwise. |
 | `touch` | `u64` | The id of the finger of a touch event, which stays the same while the finger is on the screen. |
 | `display` | `string` | The display that a plugin provides and that received the input, or an empty text for the window of the app. |
+| `fromPen` | `bool` | Whether a pen gave the input, one that touches the screen for a touch event and one that hovers above it for a mouse event. With `false`, the mouse or a finger gave the input, or the input has no pointer. |
+| `pen` | `struct<platform.EventQueue.Pen>` | What the pen reports: its pressure, its tilt and the turn of its barrel. At rest, the pen reports nothing, or no pen gave the input. |
 
 ### `haylen.input.Trigger`
 
@@ -22454,6 +22456,8 @@ An event of a pointer over the UI.
 | `device` | `enum<platform.PointerDevice>` | The device of the pointer. |
 | `position` | `vec2` | Where the pointer is, in units of the UI. |
 | `scroll` | `vec2` | How far a wheel or a trackpad scrolls, in points of the screen, for the phase `wheel`. |
+| `hovering` | `bool` | Whether a pen hovers above the screen without touching it. With `false`, a pen touches the screen, and every other device has no such state. |
+| `pen` | `struct<platform.EventQueue.Pen>` | What a pen reports: its pressure, its tilt and the turn of its barrel, for the device `pen`. At rest, the pen reports nothing, or the pointer is no pen. |
 
 #### The struct `Layer.Key` of ui
 

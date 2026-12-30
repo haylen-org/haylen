@@ -260,6 +260,18 @@
               "name": "display",
               "type": "string",
               "documentation": "The display that a plugin provides and that received the input, or an empty text for the window of the app."
+            },
+            {
+              "name": "fromPen",
+              "type": "bool",
+              "zero": "With `false`, the mouse or a finger gave the input, or the input has no pointer.",
+              "documentation": "Whether a pen gave the input, one that touches the screen for a touch event and one that hovers above it for a mouse event."
+            },
+            {
+              "name": "pen",
+              "type": "struct<platform.EventQueue.Pen>",
+              "zero": "At rest, the pen reports nothing, or no pen gave the input.",
+              "documentation": "What the pen reports: its pressure, its tilt and the turn of its barrel."
             }
           ]
         }

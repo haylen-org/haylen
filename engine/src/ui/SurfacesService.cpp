@@ -23,6 +23,7 @@
 #include "haylen/platform/Output.hpp"
 #include "haylen/platform/Outputs.hpp"
 #include "haylen/ui/Ui.hpp"
+#include "platform/ContractPen.hpp"
 
 namespace haylen::ui {
 
@@ -180,7 +181,7 @@ PointerEvent SurfacesService::toPointer(const LayerClient::Pointer& pointer) {
 
     const PointerEvent::Kind kind = core::EnumNames<PointerEvent::Kind>::fromName(Phases::name(pointer.phase)).value();
     const PointerEvent::Device device = core::EnumNames<PointerEvent::Device>::fromName(Devices::name(pointer.device)).value();
-    return {.id = pointer.id, .kind = kind, .device = device, .position = pointer.position, .scroll = pointer.scroll};
+    return {.id = pointer.id, .kind = kind, .device = device, .position = pointer.position, .scroll = pointer.scroll, .pen = platform::ContractPen::read(pointer.pen), .hovering = pointer.hovering};
 }
 
 void SurfacesService::leave(const Entry& entry) noexcept {

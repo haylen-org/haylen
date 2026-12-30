@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a47a512ae0853edb8a625addc25830ac352df05b90b38ccc0d17f715c9b74d83`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5474a931f3b12d05e1679c1c6ef09407b8925b1e71b56e97a33bf4f0ccf7a8de`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -192,6 +192,8 @@ typedef struct HaylenUiLayerPointer {
     uint32_t device;
     HaylenVec2 position;
     HaylenVec2 scroll;
+    bool hovering;
+    HaylenPlatformEventQueuePen pen;
 } HaylenUiLayerPointer;
 
 // The id of the type of `HaylenUiLayerPointer`, the hash of `haylen.ui.Layer.Pointer`.

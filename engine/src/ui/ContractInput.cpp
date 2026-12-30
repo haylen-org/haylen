@@ -2,6 +2,7 @@
 
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/input/Key.hpp"
+#include "platform/ContractPen.hpp"
 
 namespace haylen::ui {
 
@@ -13,6 +14,8 @@ LayerClient::Pointer ContractInput::toPointer(const PointerEvent& event) noexcep
         .device = static_cast<platform::PointerDevice>(event.device),
         .position = event.position,
         .scroll = event.scroll,
+        .hovering = event.hovering,
+        .pen = platform::ContractPen::write(event.pen),
     };
 }
 

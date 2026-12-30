@@ -9092,7 +9092,9 @@ haylen.input.Filter struct Input field character u32
 haylen.input.Filter struct Input field control bool
 haylen.input.Filter struct Input field delta vec2
 haylen.input.Filter struct Input field display string
+haylen.input.Filter struct Input field fromPen bool
 haylen.input.Filter struct Input field key string
+haylen.input.Filter struct Input field pen struct<platform.EventQueue.Pen>
 haylen.input.Filter struct Input field position vec2
 haylen.input.Filter struct Input field precise bool
 haylen.input.Filter struct Input field repeat bool
@@ -20573,7 +20575,9 @@ haylen.ui.Layer struct Key field modifiers u32
 haylen.ui.Layer struct Key field repeat bool
 haylen.ui.Layer struct Pointer
 haylen.ui.Layer struct Pointer field device enum<platform.PointerDevice>
+haylen.ui.Layer struct Pointer field hovering bool
 haylen.ui.Layer struct Pointer field id u64
+haylen.ui.Layer struct Pointer field pen struct<platform.EventQueue.Pen>
 haylen.ui.Layer struct Pointer field phase enum<platform.PointerPhase>
 haylen.ui.Layer struct Pointer field position vec2
 haylen.ui.Layer struct Pointer field scroll vec2

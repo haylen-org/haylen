@@ -1521,6 +1521,18 @@
               "name": "scroll",
               "type": "vec2",
               "documentation": "How far a wheel or a trackpad scrolls, in points of the screen, for the phase `wheel`."
+            },
+            {
+              "name": "hovering",
+              "type": "bool",
+              "zero": "With `false`, a pen touches the screen, and every other device has no such state.",
+              "documentation": "Whether a pen hovers above the screen without touching it."
+            },
+            {
+              "name": "pen",
+              "type": "struct<platform.EventQueue.Pen>",
+              "zero": "At rest, the pen reports nothing, or the pointer is no pen.",
+              "documentation": "What a pen reports: its pressure, its tilt and the turn of its barrel, for the device `pen`."
             }
           ]
         },

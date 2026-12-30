@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8065e377331b3e9bc16e3071c0602555e31469fe4814e5e5f73a75d18e8e4402`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4b12f5dc9347cfaad11b74861f4fd886840cf383fb3a03ac6f565e2b3c56d5eb`.
 #pragma once
 
 #include <cstddef>
@@ -12,6 +12,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/SurfacesClient.hpp"
 #include "haylen/ui/SurfacesProvider.hpp"
@@ -194,8 +195,18 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
     }
 
   private:
+    static void pushPlatformEventQueuePen(lua_State* L, const haylen::platform::EventQueueClient::Pen& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.pressure);
+        lua_setfield(L, -2, "pressure");
+        haylen::lua::Stack::push(L, value.tilt);
+        lua_setfield(L, -2, "tilt");
+        haylen::lua::Stack::push(L, value.rotation);
+        lua_setfield(L, -2, "rotation");
+    }
+
     static void pushUiLayerPointer(lua_State* L, const haylen::ui::LayerClient::Pointer& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.phase);
         lua_setfield(L, -2, "phase");
         haylen::lua::Stack::push(L, value.id);
@@ -206,6 +217,10 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
         lua_setfield(L, -2, "position");
         haylen::lua::Stack::push(L, value.scroll);
         lua_setfield(L, -2, "scroll");
+        haylen::lua::Stack::push(L, value.hovering);
+        lua_setfield(L, -2, "hovering");
+        pushPlatformEventQueuePen(L, value.pen);
+        lua_setfield(L, -2, "pen");
     }
 
     static void pushUiSurfacesInsets(lua_State* L, const haylen::ui::SurfacesClient::Insets& value) {

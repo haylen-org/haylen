@@ -10,6 +10,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/TextInputClient.hpp"
+#include "platform/ContractPen.hpp"
 
 namespace haylen::platform {
 
@@ -42,7 +43,7 @@ Event ContractEvents::toEvent(const EventQueueClient::Event& value) {
         .mouseButton = static_cast<input::MouseButton>(value.mouseButton),
         .fromTouch = value.fromTouch,
         .fromPen = value.fromPen,
-        .pen = {.pressure = value.pen.pressure, .tilt = value.pen.tilt, .rotation = value.pen.rotation},
+        .pen = ContractPen::read(value.pen),
         .position = value.position,
         .delta = value.delta,
         .rawDelta = value.rawDelta,
@@ -63,8 +64,7 @@ Event ContractEvents::toEvent(const EventQueueClient::Event& value) {
 
     for (std::size_t index = 0; index < value.touches.size(); ++index) {
         const HaylenPlatformEventQueueTouchPoint& touch = value.touches[index];
-        const Pen pen{.pressure = touch.pen.pressure, .tilt = core::ContractValues::fromC(touch.pen.tilt), .rotation = touch.pen.rotation};
-        event.touches[index] = {.id = touch.id, .position = core::ContractValues::fromC(touch.position), .changed = touch.changed, .fromPen = touch.fromPen, .pen = pen};
+        event.touches[index] = {.id = touch.id, .position = core::ContractValues::fromC(touch.position), .changed = touch.changed, .fromPen = touch.fromPen, .pen = ContractPen::read(EventQueueClient::Pen::fromC(touch.pen))};
     }
 
     if (!value.key.empty()) {

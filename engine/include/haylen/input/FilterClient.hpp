@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `130f0aa3bd5921d11eb3fbebbe74bff74e97a4a82c2334bcf622a78ff2004fbc`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `00f919308bd0504e5a30a2ffafb1de697d401a24476af5bd07f784ac9c2e4755`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/input/EventType.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 
 namespace haylen::input {
 
@@ -37,6 +38,8 @@ class FilterClient final {
         float rotation{};
         std::uint64_t touch{};
         std::string_view display{};
+        bool fromPen{};
+        haylen::platform::EventQueueClient::Pen pen{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputFilterInput toC(const Input& value) noexcept {
@@ -59,6 +62,8 @@ class FilterClient final {
             result.rotation = value.rotation;
             result.touch = value.touch;
             result.display = haylen::core::ContractValues::toC(value.display);
+            result.fromPen = value.fromPen;
+            result.pen = haylen::platform::EventQueueClient::Pen::toC(value.pen);
             return result;
         }
         [[nodiscard]] static Input fromC(const HaylenInputFilterInput& value) noexcept {
@@ -79,6 +84,8 @@ class FilterClient final {
             result.rotation = value.rotation;
             result.touch = value.touch;
             result.display = haylen::core::ContractValues::fromC(value.display);
+            result.fromPen = value.fromPen;
+            result.pen = haylen::platform::EventQueueClient::Pen::fromC(value.pen);
             result.next = value.header.next;
             return result;
         }

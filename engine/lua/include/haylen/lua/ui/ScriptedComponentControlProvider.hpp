@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ee1afaec7b3a13e674cfcc4e1b0021db85b814c2f5a8f4ed1d1e6d089b93e8c3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `92003cfdda5f48841ea7e672f9b0ffafaf955e19606e4a3e6c525a8cdbb654cf`.
 #pragma once
 
 #include <lua.hpp>
@@ -9,6 +9,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/ui/AccessibilityElementsClient.hpp"
 #include "haylen/ui/ComponentControlProvider.hpp"
 #include "haylen/ui/LayerClient.hpp"
@@ -104,6 +105,16 @@ class ScriptedComponentControlProvider final : public haylen::ui::ComponentContr
     }
 
   private:
+    static void pushPlatformEventQueuePen(lua_State* L, const haylen::platform::EventQueueClient::Pen& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.pressure);
+        lua_setfield(L, -2, "pressure");
+        haylen::lua::Stack::push(L, value.tilt);
+        lua_setfield(L, -2, "tilt");
+        haylen::lua::Stack::push(L, value.rotation);
+        lua_setfield(L, -2, "rotation");
+    }
+
     static void pushUiLayerAction(lua_State* L, const haylen::ui::LayerClient::Action& value) {
         lua_createtable(L, 0, 3);
         haylen::lua::Stack::push(L, value.action);
@@ -129,7 +140,7 @@ class ScriptedComponentControlProvider final : public haylen::ui::ComponentContr
     }
 
     static void pushUiLayerPointer(lua_State* L, const haylen::ui::LayerClient::Pointer& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 7);
         haylen::lua::Stack::push(L, value.phase);
         lua_setfield(L, -2, "phase");
         haylen::lua::Stack::push(L, value.id);
@@ -140,6 +151,10 @@ class ScriptedComponentControlProvider final : public haylen::ui::ComponentContr
         lua_setfield(L, -2, "position");
         haylen::lua::Stack::push(L, value.scroll);
         lua_setfield(L, -2, "scroll");
+        haylen::lua::Stack::push(L, value.hovering);
+        lua_setfield(L, -2, "hovering");
+        pushPlatformEventQueuePen(L, value.pen);
+        lua_setfield(L, -2, "pen");
     }
 };
 

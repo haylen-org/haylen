@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `99bb163804d892aab1f9af09a23dff131c66de309a31ae71fe91ca8c48510f39`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e379e086c7baeb4e29d447d7a24cb5ef19ea481286c2e5483b764b799786aa24`.
 #pragma once
 
 #include <lua.hpp>
@@ -11,6 +11,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/EventQueueClient.hpp"
 
 namespace haylen::lua::input {
 
@@ -43,7 +44,7 @@ class ScriptedFilterProvider final : public haylen::input::FilterProvider, publi
 
   private:
     static void pushInputFilterInput(lua_State* L, const haylen::input::FilterClient::Input& value) {
-        lua_createtable(L, 0, 16);
+        lua_createtable(L, 0, 18);
         haylen::lua::Stack::push(L, value.type);
         lua_setfield(L, -2, "type");
         haylen::lua::Stack::push(L, value.key);
@@ -76,6 +77,20 @@ class ScriptedFilterProvider final : public haylen::input::FilterProvider, publi
         lua_setfield(L, -2, "touch");
         haylen::lua::Stack::push(L, value.display);
         lua_setfield(L, -2, "display");
+        haylen::lua::Stack::push(L, value.fromPen);
+        lua_setfield(L, -2, "fromPen");
+        pushPlatformEventQueuePen(L, value.pen);
+        lua_setfield(L, -2, "pen");
+    }
+
+    static void pushPlatformEventQueuePen(lua_State* L, const haylen::platform::EventQueueClient::Pen& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.pressure);
+        lua_setfield(L, -2, "pressure");
+        haylen::lua::Stack::push(L, value.tilt);
+        lua_setfield(L, -2, "tilt");
+        haylen::lua::Stack::push(L, value.rotation);
+        lua_setfield(L, -2, "rotation");
     }
 };
 

@@ -651,7 +651,7 @@ The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWor
 | `haylen.audio.Decoders` | Sound formats. | - | [Sound formats of plugins](../audio/audio.md#sound-formats-of-plugins) |
 | `haylen.input.ActionSources` | Systems that bind the actions themselves. | `input.addActionSource` | [`haylen.input`](../lua-api/input.md#inputaddactionsourceaction-layouts-options) |
 | `haylen.input.Devices` | Devices of input. | `contributes` | [Devices of plugins](../input/input.md#devices-of-plugins) |
-| `haylen.input.Filters` | Filters that change or stop the input. | `input.addFilter`, `contributes` | [`haylen.input`](../lua-api/input.md#inputaddfilterfn-options) |
+| `haylen.input.Filters` | Filters that hear the input before the app and take what they handle. | `input.addFilter`, `contributes` | [`haylen.input`](../lua-api/input.md#inputaddfilterfn-options) |
 | `haylen.input.GamepadMappings` | The labels of the buttons of a gamepad. | `input.addGamepadMapping` | [`haylen.input`](../lua-api/input.md#inputaddgamepadmappingmapping) |
 | `haylen.input.GlyphSets` | Pictures of keys and buttons. | `input.addGlyphSet`, `contributes` | [`haylen.input`](../lua-api/input.md#inputaddglyphsetfn-options) |
 | `haylen.input.Recognizers` | Gestures. | `input.addRecognizer`, `contributes` | [`haylen.input`](../lua-api/input.md#inputaddrecognizertypes-fn-options) |
