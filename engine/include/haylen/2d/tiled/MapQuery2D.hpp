@@ -35,7 +35,7 @@ class MapQuery2D final {
         float distance = 0.0F;
     };
 
-    using SolidTile = std::function<bool(std::uint32_t gid)>;
+    using AcceptTile = std::function<bool(std::uint32_t gid)>;
 
     explicit MapQuery2D(const Map2D& target) noexcept : map(target) {}
 
@@ -45,8 +45,8 @@ class MapQuery2D final {
     // Fills `outlines` with the closed outlines of the objects of the named object layer, or of every object layer when the name is empty, in map order. Polylines stay out because they enclose no area.
     void getOutlines(std::string_view layer, std::vector<std::vector<math::Vec2>>& outlines) const;
 
-    // Casts a ray over the cells of a tile layer and returns the first cell whose tile is solid, which is every tile unless `solid` decides. The ray only travels over the cells the layer holds, so it may be infinite, and `solid` runs once the walk has gathered the tiles the ray crosses, so it may change the map. Orthogonal, isometric and oblique maps take tile casts.
-    [[nodiscard]] std::optional<TileHit> raycastTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid = {}) const;
+    // Casts a ray over the cells of a tile layer and returns the first cell whose tile `accept` takes, or the first cell with a tile without it. The ray only travels over the cells the layer holds, so it may be infinite, and `accept` runs once the walk has gathered the tiles the ray crosses, so it may change the map. Orthogonal, isometric and oblique maps take tile casts.
+    [[nodiscard]] std::optional<TileHit> raycastTiles(std::string_view layer, const math::Ray2D& ray, const AcceptTile& accept = {}) const;
 
     // Casts a ray against the objects of the named object layer, or of every object layer when the name is empty, and returns the closest hit. Closed shapes are solid and polylines are hit from both sides.
     [[nodiscard]] std::optional<ObjectHit> raycastObjects(std::string_view layer, const math::Ray2D& ray) const;

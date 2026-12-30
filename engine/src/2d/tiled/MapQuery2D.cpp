@@ -246,7 +246,7 @@ math::Vec2 MapQuery2D::cellToWorldVector(math::Vec2 vector) const noexcept {
     return map.objectToWorld(vector * scale) - map.objectToWorld({});
 }
 
-std::optional<MapQuery2D::TileHit> MapQuery2D::raycastTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid) const {
+std::optional<MapQuery2D::TileHit> MapQuery2D::raycastTiles(std::string_view layer, const math::Ray2D& ray, const AcceptTile& accept) const {
     if (map.orientation == Map2D::Orientation::Staggered || map.orientation == Map2D::Orientation::Hexagonal) {
         throw std::invalid_argument("Tile ray casts need an orthogonal, isometric or oblique map.");
     }
@@ -269,7 +269,7 @@ std::optional<MapQuery2D::TileHit> MapQuery2D::raycastTiles(std::string_view lay
         return std::nullopt;
     }
 
-    // The walk gathers the tiles first, so the `solid` callback runs after it and may even change the map.
+    // The walk gathers the tiles first, so the `accept` callback runs after it and may even change the map.
     std::vector<CrossedTile> crossed;
     const math::Ray2D inside{entry->point, cellRay.direction, (*travel)[1] - (*travel)[0]};
     // clang-format off
@@ -283,7 +283,7 @@ std::optional<MapQuery2D::TileHit> MapQuery2D::raycastTiles(std::string_view lay
     // clang-format on
 
     for (const CrossedTile& tile : crossed) {
-        if (solid && !solid(tile.gid)) {
+        if (accept && !accept(tile.gid)) {
             continue;
         }
 

@@ -8,7 +8,9 @@
 #include "2d/tiled/Tiled2DBinding.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/MapQuery2D.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Ray2D.hpp"
@@ -21,27 +23,29 @@ const haylen::tiled::Map2D& MapQuery2DBinding::checkMap(lua_State* L) {
     return lua::Userdata::check<haylen::tiled::Map2D>(L, 1);
 }
 
-// Casts a ray over a tile layer with `raycastTiles(layer, from, to[, solid])`, where `solid(gid)` can tell which tiles block it.
+// Casts a ray over a tile layer with `raycastTiles(layer, from, to[, {accept = fn}])`, where `accept(gid)` tells which tiles the ray hits.
 int MapQuery2DBinding::raycastTiles(lua_State* L) {
     const haylen::tiled::Map2D& map = checkMap(L);
     const std::string layer = lua::Stack::read<std::string>(L, 2);
     const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 3), lua::Stack::read<haylen::math::Vec2>(L, 4));
-    haylen::tiled::MapQuery2D::SolidTile solid;
-    if (!lua_isnoneornil(L, 5)) {
-        luaL_checktype(L, 5, LUA_TFUNCTION);
+    haylen::tiled::MapQuery2D::AcceptTile accept;
+    const std::optional<lua::Options> options = lua::Options::find(L, 5, {kCastFields});
+    if (options && options->push("accept")) {
+        lua::Table::requireType(L, "accept", LUA_TFUNCTION);
+        const int function = lua_gettop(L);
         // clang-format off
-        solid = [L](std::uint32_t gid) {
-            lua_pushvalue(L, 5);
+        accept = [L, function](std::uint32_t gid) {
+            lua_pushvalue(L, function);
             lua_pushinteger(L, static_cast<lua_Integer>(gid));
             lua_call(L, 1, 1);
-            const bool blocks = lua_toboolean(L, -1) != 0;
+            const bool accepted = lua_toboolean(L, -1) != 0;
             lua_pop(L, 1);
-            return blocks;
+            return accepted;
         };
         // clang-format on
     }
 
-    const std::optional<haylen::tiled::MapQuery2D::TileHit> hit = haylen::tiled::MapQuery2D(map).raycastTiles(layer, ray, solid);
+    const std::optional<haylen::tiled::MapQuery2D::TileHit> hit = haylen::tiled::MapQuery2D(map).raycastTiles(layer, ray, accept);
     if (!hit) {
         lua_pushnil(L);
         return 1;

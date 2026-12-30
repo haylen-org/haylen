@@ -13,9 +13,9 @@ local outlines = require('categories.tiled.outlines')
 local Raycasts = haylen.class('Raycasts', MapTest)
 
 Raycasts.code = [[
-local tileHit = map:raycastTiles('walls', eye, target, function(gid)
+local tileHit = map:raycastTiles('walls', eye, target, {accept = function(gid)
     return map:tileInfo(gid).type ~= 'water'  -- Rays pass over water.
-end)
+end})
 local objectHit = map:raycastObjects('obstacles', eye, target)
 if tileHit then print(tileHit.column, tileHit.row, tileHit.gid, tileHit.distance) end]]
 
@@ -47,10 +47,10 @@ end
 -- Casts one ray over the tiles and the objects and returns the nearer hit with where it came from.
 function Raycasts:cast(x2, y2)
     local map, eye, target = self.map, self.eye, {x2, y2}
-    local tileHit = map:raycastTiles('walls', eye, target, function(gid)
+    local tileHit = map:raycastTiles('walls', eye, target, {accept = function(gid)
         local kind = map:tileInfo(gid).type
         return (kind ~= 'water' or self.waterBlocks) and (kind ~= 'fence' or self.fencesBlock)
-    end)
+    end})
     local objectHit = map:raycastObjects('obstacles', eye, target)
     if tileHit and (objectHit == nil or tileHit.distance <= objectHit.distance) then
         return tileHit, 'tile'

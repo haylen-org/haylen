@@ -258,7 +258,7 @@ Haylen Island itself reads its gameplay layer with `map:objects('gameplay')` and
 
 A game does not need a physics world to ask what a line hits on a map:
 
-- [`map:raycastTiles`](../lua-api/tiled.md#mapraycasttileslayer-from-to-solid) casts a ray over the cells of a tile layer, such as a bullet that stops at walls. A function can tell which tiles are solid.
+- [`map:raycastTiles`](../lua-api/tiled.md#mapraycasttileslayer-from-to-options) casts a ray over the cells of a tile layer, such as a bullet that stops at walls. The option `accept` is a function that tells which tiles the ray hits.
 - [`map:raycastObjects`](../lua-api/tiled.md#mapraycastobjectslayer-from-to) casts a ray against the shapes of object layers.
 - [`map:objectOutlines`](../lua-api/tiled.md#mapobjectoutlineslayer) lists the closed outlines of objects, ready to become the holes of the geometry of a navigation mesh of [`haylen.navigation2d`](../lua-api/navigation2d.md#sourcegeometry2d).
 

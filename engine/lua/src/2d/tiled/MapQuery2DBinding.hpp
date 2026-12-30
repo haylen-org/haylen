@@ -1,5 +1,8 @@
 #pragma once
 
+#include <array>
+#include <string_view>
+
 #include <lua.hpp>
 
 namespace haylen::tiled {
@@ -15,6 +18,8 @@ class MapQuery2DBinding final {
     static int objectOutlines(lua_State* L);
 
   private:
+    static constexpr std::array<std::string_view, 1> kCastFields{"accept"};
+
     [[nodiscard]] static const haylen::tiled::Map2D& checkMap(lua_State* L);
 };
 
