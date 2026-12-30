@@ -10,7 +10,7 @@ namespace haylen::audio {
 
 class TapSet;
 
-// A tap on the master bus of a mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The thread that mixes writes into a lock-free ring that the tap allocates once, and one thread at a time reads it, the frame thread or a thread of a plugin. When the reader falls behind, the frames that do not fit are dropped and counted, so the mix never waits for a tap. The mixer feeds the tap until `close`, until nothing but the mixer holds it or until the mix takes another channel layout, and a closed tap keeps the frames that wait in it.
+// A tap on a bus of a mixer, which hears each block of the bus after its volume and its effects, and on the master bus each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app, to draw its music or to send it to a plugin. The thread that mixes writes into a lock-free ring that the tap allocates once, and one thread at a time reads it, the frame thread or a thread of a plugin. When the reader falls behind, the frames that do not fit are dropped and counted, so the mix never waits for a tap. The mixer feeds the tap until `close`, until nothing but the mixer holds it, until its bus is removed or until the mix takes another channel layout, and a closed tap keeps the frames that wait in it.
 class Tap final {
     struct Passkey {
         explicit Passkey() = default;
@@ -67,6 +67,9 @@ class Tap final {
     std::atomic<std::size_t> consumed{0};
     std::atomic<std::uint64_t> dropped{0};
     std::atomic<bool> open{true};
+
+    // The number of the bus that the tap hears, the master bus unless the set opens it on another one, which it does before the thread that mixes knows the tap.
+    std::uint32_t bus = 0;
 
     // The taps of the mixer that feed this one, on the frame thread, and null once the tap closed.
     TapSet* set;

@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "audio/AudioBus.hpp"
 #include "core/FloatBufferBinding.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/core/Engine.hpp"
@@ -59,9 +60,11 @@ bool TapBinding::OwnerLink::isConnected() const noexcept {
 // The tap goes through the service of the contract, so a plugin that provides the mixer of the app feeds it.
 int TapBinding::openTap(lua_State* L) {
     float seconds = kDefaultSeconds;
+    AudioBus bus;
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTapFields});
     if (fields) {
         fields->read("seconds", seconds);
+        fields->read("bus", bus);
     }
 
     if (!(seconds > 0.0F && seconds <= kMaxSeconds)) {
@@ -72,7 +75,7 @@ int TapBinding::openTap(lua_State* L) {
 
     const auto mixer = lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
     const auto frames = static_cast<std::uint32_t>(std::ceil(static_cast<double>(seconds) * static_cast<double>(mixer.getFormat().sampleRate)));
-    const haylen::audio::TapClient client = mixer.openTap({.capacityFrames = frames});
+    const haylen::audio::TapClient client = mixer.openTap({.capacityFrames = frames, .bus = bus.handle});
     auto tap = std::make_shared<AudioTap>(client, client.getFormat());
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<OwnerLink>(tap));

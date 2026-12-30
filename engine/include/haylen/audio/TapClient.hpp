@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `06d0061f0fa7f1639d45b55b4602f2c7bbbf98f5563ee47866e2238b30988b31`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `1cd05f43f112842841c572d51c93da32cae6025754f696ddbde700dcb4c9c84e`.
 #pragma once
 
 #include <cstdint>
@@ -10,7 +10,7 @@
 
 namespace haylen::audio {
 
-// The client of the interface `haylen.audio.Tap`, which calls the table of its provider. A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
+// The client of the interface `haylen.audio.Tap`, which calls the table of its provider. A tap on the mix as it leaves for the output, or on one bus of the mixer after its effects, which hears each block at the sample rate and in the channels of the mixer, such as to record the sound of the app, to draw its music or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
 class TapClient final {
   public:
     // The format of the frames of a tap.

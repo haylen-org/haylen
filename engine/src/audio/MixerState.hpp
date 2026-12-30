@@ -15,6 +15,7 @@
 
 #include "audio/BinauralPanner.hpp"
 #include "audio/BufferSource.hpp"
+#include "audio/BusTap.hpp"
 #include "audio/Device.hpp"
 #include "audio/EffectChain.hpp"
 #include "audio/Fader.hpp"
@@ -59,6 +60,9 @@ struct MixerState {
         Bus* parent = nullptr;
         ma_sound_group group{};
         std::unique_ptr<EffectChain> effects;
+
+        // The node that hands the sound of the bus to its taps, between its effects and the bus above it, which exists while a tap hears the bus.
+        std::unique_ptr<BusTap> tap;
 
         // The volume and the mute as the mix hears them, which the effects of the bus own.
         Fader* fader = nullptr;
@@ -232,6 +236,12 @@ struct MixerState {
 
     // Makes the group of the bus under its parent in the engine and chains its effects.
     void connect(Bus& bus);
+
+    // Feeds what the bus plays into the bus above it, through the node of its taps while it has one.
+    void feedParent(Bus& bus);
+
+    // Places the node of the taps of the bus once one hears it, and takes it out once none does. The master bus needs none, since its taps hear the mix as it leaves for the output.
+    void followTaps(Bus& bus);
 
     // Makes the sound of the voice in the engine from its source, on its bus, whose level opens from silence over the seconds.
     void connect(Voice& voice, float fadeInSeconds);

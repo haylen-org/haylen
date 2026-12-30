@@ -41,6 +41,7 @@ MixerState::~MixerState() {
     for (auto bus = buses.rbegin(); bus != buses.rend(); ++bus) {
         (*bus)->ending.disconnect();
         (*bus)->effects.reset();
+        (*bus)->tap.reset();
         ma_sound_group_uninit(&(*bus)->group);
     }
 
@@ -135,6 +136,7 @@ void MixerState::relayout(const ChannelLayout& value) {
         busEffects[index - 1] = bus.effects->release();
         bus.fader = nullptr;
         bus.effects.reset();
+        bus.tap.reset();
         ma_sound_group_uninit(&bus.group);
     }
 
@@ -198,7 +200,7 @@ void MixerState::removeBus(const Bus& bus) {
     for (const std::unique_ptr<Bus>& other : buses) {
         if (other->parent == leaving.get()) {
             other->parent = &target;
-            other->effects->setDestination(&target.group);
+            feedParent(*other);
         }
     }
 
@@ -223,7 +225,9 @@ void MixerState::removeBus(const Bus& bus) {
         }
     }
 
+    taps.closeBus(leaving->id);
     leaving->effects.reset();
+    leaving->tap.reset();
     ma_sound_group_uninit(&leaving->group);
 }
 
@@ -266,6 +270,34 @@ void MixerState::connect(Bus& bus) {
     auto fader = std::make_shared<Fader>(getFaderVolume(bus), bus.muted);
     bus.fader = fader.get();
     bus.effects->addLeading(std::move(fader));
+}
+
+void MixerState::feedParent(Bus& bus) {
+    ma_node* const above = bus.parent != nullptr ? static_cast<ma_node*>(&bus.parent->group) : ma_engine_get_endpoint(&engine);
+    if (bus.tap) {
+        bus.tap->setDestination(above);
+        bus.effects->setDestination(bus.tap->getNode());
+        return;
+    }
+
+    bus.effects->setDestination(above);
+}
+
+void MixerState::followTaps(Bus& bus) {
+    const bool heard = bus.parent != nullptr && taps.hears(bus.id);
+    if (heard == (bus.tap != nullptr)) {
+        return;
+    }
+
+    if (heard) {
+        bus.tap = std::make_unique<BusTap>(*ma_engine_get_node_graph(&engine), taps, bus.id, ma_engine_get_channels(&engine));
+        feedParent(bus);
+        return;
+    }
+
+    // The bus feeds the one above it again before its node goes.
+    const std::unique_ptr<BusTap> leaving = std::move(bus.tap);
+    feedParent(bus);
 }
 
 float MixerState::getFaderVolume(const Bus& bus) const noexcept {
@@ -693,7 +725,7 @@ void MixerState::advance(float deltaSeconds) {
     while (frames > 0) {
         const ma_uint64 block = std::min(frames, kSilentBlockFrames);
         ma_engine_read_pcm_frames(&engine, silentBlock.data(), block, nullptr);
-        taps.deliver(silentBlock.data(), block);
+        taps.deliver(Mixer::kMaster, silentBlock.data(), block);
         frames -= block;
     }
 }

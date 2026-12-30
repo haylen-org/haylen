@@ -687,6 +687,7 @@ haylen.audio function audio.openSoundAsync option timeout default 30
 haylen.audio function audio.openSoundAsync option timeout type number
 haylen.audio function audio.openTap
 haylen.audio function audio.openTap argument 1 options
+haylen.audio function audio.openTap option bus
 haylen.audio function audio.openTap option owner
 haylen.audio function audio.openTap option seconds
 haylen.audio function audio.openTap option seconds default 1

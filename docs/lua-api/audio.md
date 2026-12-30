@@ -1232,11 +1232,12 @@ A tap hears the mix of the master bus as the output plays it, at the sample rate
 
 #### audio.openTap(options)
 
-Opens a tap and returns its [`AudioTap`](#audiotap). It hears every frame that the mix makes from then on, until it closes. The options are:
+Opens a tap and returns its [`AudioTap`](#audiotap). It hears every frame that the mix, or one bus of it, makes from then on, until it closes. The options are:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `seconds` | `1` | The seconds of mix that the tap holds between two reads, more than `0` and at most `60`. A tap that holds no more room drops the newest frames and counts them in `dropped`. |
+| `bus` | the whole mix | The name of the bus that the tap hears alone, such as `'music'`, after its volume, its mute and its effects. The tap closes once the bus is removed. The bus `'master'` is the mix that the output plays. |
 | `owner` | the default owner | The owner that the tap ends with, such as a scene. |
 
 At most 8 taps are open at once. Another one raises `The audio has as many taps open as it holds. Close a tap before opening another one.`.
@@ -1586,7 +1587,7 @@ An `AudioTap`, named `haylen.AudioTap` in messages, is a tap that [`audio.openTa
 | `channels` | integer | The channels of the mix. |
 | `available` | integer | The frames that wait for the next read. |
 | `dropped` | integer | The frames that the tap dropped because it held no more room. |
-| `closed` | boolean | `true` once the tap closed, by `close`, its owner, the end of the app or a new channel layout of the mix. |
+| `closed` | boolean | `true` once the tap closed, by `close`, its owner, the end of its bus, the end of the app or a new channel layout of the mix. |
 
 ### tap:read(buffer)
 

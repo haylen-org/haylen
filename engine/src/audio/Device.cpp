@@ -241,7 +241,7 @@ void Device::onData(ma_device* playback, void* output, const void*, ma_uint32 fr
         ma_engine* source = target.engine;
         if (source != nullptr) {
             ma_engine_read_pcm_frames(source, output, frames, nullptr);
-            target.taps->deliver(static_cast<const float*>(output), frames);
+            target.taps->deliver(Mixer::kMaster, static_cast<const float*>(output), frames);
         } else {
             std::fill_n(static_cast<float*>(output), static_cast<std::size_t>(frames) * playback->playback.channels, 0.0F);
         }

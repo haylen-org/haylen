@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 614 of the contract.
+The engine follows version 615 of the contract.
 
 ## The context ai
 
@@ -1866,7 +1866,7 @@ What the mix applies to a positional voice on top of its own volume, pan and pit
 
 ### `haylen.audio.Tap`
 
-An interface. A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit. The C++ layer calls it through `audio::TapClient` and implements it through `audio::TapProvider`.
+An interface. A tap on the mix as it leaves for the output, or on one bus of the mixer after its effects, which hears each block at the sample rate and in the channels of the mixer, such as to record the sound of the app, to draw its music or to send it to a plugin. The mix never waits for a tap and drops what does not fit. The C++ layer calls it through `audio::TapClient` and implements it through `audio::TapProvider`.
 
 In Lua: the module `haylen.audio` reaches it.
 
@@ -1876,7 +1876,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `getDroppedFrames()` | `u64` | `any` | None | Returns the frames that the mix dropped because the tap was full. |
 | `getFormat()` | `struct<Format>` | `any` | None | Returns the sample rate and the channels of the frames that the tap moves, which are those of the mix when the tap opened. |
 | `getAvailableFrames()` | `u64` | `any` | None | Returns how many frames wait for the next read. |
-| `isOpen()` | `bool` | `any` | None | Returns whether the mixer still feeds the tap, which it stops doing once the tap is released or the mix changes its layout. |
+| `isOpen()` | `bool` | `any` | None | Returns whether the mixer still feeds the tap, which it stops doing once the tap is released, its bus is removed or the mix changes its layout. |
 | `release()` | Nothing | `frame` | None | Closes the tap, which the mixer feeds no more. |
 
 #### The struct `Tap.Format` of audio
@@ -2064,7 +2064,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `isOutputMuted()` | `bool` | `frame` | None | Returns whether the engine silences the output after every bus, while the app state or a cover asks for it. |
 | `isInterrupted()` | `bool` | `frame` | None | Returns whether an interruption of the system holds the output. |
 | `restartOutput()` | Nothing | `frame` | `failed` | Opens the output again, such as after the system reset its audio services, while the voices go on. |
-| `openTap(options: struct<TapOptions>)` | `object<Tap>` | `frame` | `invalid`, `outOfMemory`, `unsupported` | Opens a tap on the master bus that hears every frame that the mix makes from then on, which is what the output plays, its mute included. |
+| `openTap(options: struct<TapOptions>)` | `object<Tap>` | `frame` | `invalid`, `stale`, `outOfMemory`, `unsupported` | Opens a tap that hears every frame that the mix makes from then on, which is what the output plays, its mute included, or what the bus of the options plays, until that bus is removed. |
 
 #### The enum `Mixer.PanningModel` of audio
 
@@ -2141,6 +2141,7 @@ What a tap hears and holds.
 | Field | Type | Description |
 | --- | --- | --- |
 | `capacityFrames` | `u32` | The frames that the tap holds between two reads, above 0, which a caller always fills. |
+| `bus` | `handle<Bus>` | The bus that the tap hears, after its volume, its mute and its effects, or 0 for the mix that the output plays. With 0, the tap hears the mix that the output plays. |
 
 #### The struct `Mixer.PlayOptions` of audio
 

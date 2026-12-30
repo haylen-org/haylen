@@ -13,7 +13,7 @@ TapSet::~TapSet() {
     }
 }
 
-std::shared_ptr<Tap> TapSet::open(std::uint32_t sampleRate, std::uint32_t channels, std::size_t capacityFrames) {
+std::shared_ptr<Tap> TapSet::open(Mixer::BusId bus, std::uint32_t sampleRate, std::uint32_t channels, std::size_t capacityFrames) {
     if (capacityFrames == 0) {
         throw std::invalid_argument("A tap of the audio needs room for at least one frame.");
     }
@@ -23,6 +23,7 @@ std::shared_ptr<Tap> TapSet::open(std::uint32_t sampleRate, std::uint32_t channe
     }
 
     auto tap = std::make_shared<Tap>(Tap::Passkey{}, *this, sampleRate, channels, capacityFrames);
+    tap->bus = bus.value;
     const auto free = std::ranges::find(slots, static_cast<Tap*>(nullptr), [](const std::atomic<Tap*>& slot) { return slot.load(std::memory_order_relaxed); });
     free->store(tap.get(), std::memory_order_seq_cst);
     active.fetch_add(1, std::memory_order_seq_cst);
@@ -57,6 +58,18 @@ void TapSet::closeAll() {
     }
 }
 
+void TapSet::closeBus(Mixer::BusId bus) {
+    for (std::size_t index = taps.size(); index > 0; --index) {
+        if (taps[index - 1]->bus == bus.value) {
+            close(*taps[index - 1]);
+        }
+    }
+}
+
+bool TapSet::hears(Mixer::BusId bus) const noexcept {
+    return std::ranges::any_of(taps, [bus](const std::shared_ptr<Tap>& tap) { return tap->bus == bus.value; });
+}
+
 void TapSet::collect() {
     const std::uint64_t now = blocks.load(std::memory_order_seq_cst);
     std::erase_if(retired, [now](const Retired& entry) { return entry.blocks != now; });
@@ -68,14 +81,14 @@ void TapSet::collect() {
     }
 }
 
-void TapSet::deliver(const float* samples, std::uint64_t frames) noexcept {
+void TapSet::deliver(Mixer::BusId bus, const float* samples, std::uint64_t frames) noexcept {
     if (active.load(std::memory_order_relaxed) == 0) {
         return;
     }
 
     blocks.fetch_add(1, std::memory_order_seq_cst);
     for (const std::atomic<Tap*>& slot : slots) {
-        if (Tap* tap = slot.load(std::memory_order_seq_cst)) {
+        if (Tap* tap = slot.load(std::memory_order_seq_cst); tap != nullptr && tap->bus == bus.value) {
             tap->write(samples, static_cast<std::size_t>(frames));
         }
     }

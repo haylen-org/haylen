@@ -757,6 +757,7 @@ haylen::audio::Mixer::kMusic field const BusId
 haylen::audio::Mixer::kSfx field const BusId
 haylen::audio::Mixer::kUi field const BusId
 haylen::audio::Mixer::openTap(std::size_t) -> std::shared_ptr<Tap>
+haylen::audio::Mixer::openTap(std::size_t, BusId) -> std::shared_ptr<Tap>
 haylen::audio::Mixer::operator=(const Mixer &) -> Mixer &
 haylen::audio::Mixer::outputStateName(OutputState) -> std::string_view static
 haylen::audio::Mixer::pauseAll(PauseReason) -> void

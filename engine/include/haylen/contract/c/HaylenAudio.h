@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `152cddb50d04a31b327c511ee9825a7d3b1ddc7d74b117c4a6205b5ae0ca840a`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `eabe2598e7e8e1a5fb6ab59d0d67a175a6385d0de191a7fa27f1af46b769cb55`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -209,6 +209,7 @@ enum HaylenAudioMixerSpeaker { HAYLEN_AUDIO_MIXER_SPEAKER_MONO = 0, HAYLEN_AUDIO
 typedef struct HaylenAudioMixerTapOptions {
     HaylenStruct header;
     uint32_t capacityFrames;
+    HaylenHandle bus;
 } HaylenAudioMixerTapOptions;
 
 // The id of the type of `HaylenAudioMixerTapOptions`, the hash of `haylen.audio.Mixer.TapOptions`.
@@ -471,7 +472,7 @@ typedef struct HaylenAudioSpatializerTable {
     HaylenResult (*spatialize)(void* self, const HaylenAudioSpatializerListener* listener, const HaylenAudioSpatializerEmitter* emitter, HaylenVec3 velocity, const HaylenAudioSpatializerSpatialization* settings, HaylenAudioSpatializerSpatialMix* result, HaylenError* error);
 } HaylenAudioSpatializerTable;
 
-// A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
+// A tap on the mix as it leaves for the output, or on one bus of the mixer after its effects, which hears each block at the sample rate and in the channels of the mixer, such as to record the sound of the app, to draw its music or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
 typedef struct HaylenAudioTapTable {
     // Moves the oldest frames that wait into the view, interleaved 32-bit floats in whole frames, and returns how many frames it moved.
     uint64_t (*read)(void* self, varn_dataview* target);
@@ -481,7 +482,7 @@ typedef struct HaylenAudioTapTable {
     void (*getFormat)(void* self, HaylenAudioTapFormat* result);
     // Returns how many frames wait for the next read.
     uint64_t (*getAvailableFrames)(void* self);
-    // Returns whether the mixer still feeds the tap, which it stops doing once the tap is released or the mix changes its layout.
+    // Returns whether the mixer still feeds the tap, which it stops doing once the tap is released, its bus is removed or the mix changes its layout.
     bool (*isOpen)(void* self);
     // Closes the tap, which the mixer feeds no more.
     void (*release)(void* self);
@@ -717,7 +718,7 @@ typedef struct HaylenAudioMixerTable {
     bool (*isInterrupted)(void* self);
     // Opens the output again, such as after the system reset its audio services, while the voices go on.
     HaylenResult (*restartOutput)(void* self, HaylenError* error);
-    // Opens a tap on the master bus that hears every frame that the mix makes from then on, which is what the output plays, its mute included.
+    // Opens a tap that hears every frame that the mix makes from then on, which is what the output plays, its mute included, or what the bus of the options plays, until that bus is removed.
     HaylenResult (*openTap)(void* self, const HaylenAudioMixerTapOptions* options, HaylenObject* result, HaylenError* error);
 } HaylenAudioMixerTable;
 

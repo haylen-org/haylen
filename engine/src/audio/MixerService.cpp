@@ -616,9 +616,10 @@ void MixerService::restartOutput() {
 }
 
 TapClient MixerService::openTap(const MixerClient::TapOptions& options) {
+    const Mixer::BusId bus = options.bus == 0 ? Mixer::kMaster : requireBus(options.bus);
     std::shared_ptr<Tap> tap;
     try {
-        tap = getMixer().openTap(options.capacityFrames);
+        tap = getMixer().openTap(options.capacityFrames, bus);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     } catch (const std::length_error& failure) {

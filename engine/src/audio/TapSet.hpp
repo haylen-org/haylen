@@ -12,7 +12,7 @@
 
 namespace haylen::audio {
 
-// The taps of the master bus of a mixer. The frame thread opens and closes them, and the thread that mixes hands every tap the frames it mixed through a fixed set of slots, so it never allocates, locks or waits. A tap that closes leaves its slot at once, and the set lets it go only once the mix left the block it may still be writing.
+// The taps of a mixer, each on one of its buses, where a tap of the master bus hears what leaves for the output. The frame thread opens and closes them, and the thread that mixes hands every tap the frames of its bus through a fixed set of slots, so it never allocates, locks or waits. A tap that closes leaves its slot at once, and the set lets it go only once the mix left the block it may still be writing.
 class TapSet final {
   public:
     TapSet() = default;
@@ -24,8 +24,14 @@ class TapSet final {
     TapSet& operator=(const TapSet&) = delete;
 
     // Throws `std::invalid_argument` for a capacity of 0 and `std::length_error` while `Mixer::kMaxTaps` taps are open.
-    [[nodiscard]] std::shared_ptr<Tap> open(std::uint32_t sampleRate, std::uint32_t channels, std::size_t capacityFrames);
+    [[nodiscard]] std::shared_ptr<Tap> open(Mixer::BusId bus, std::uint32_t sampleRate, std::uint32_t channels, std::size_t capacityFrames);
     void close(Tap& tap);
+
+    // Closes the taps of a bus that leaves the mixer.
+    void closeBus(Mixer::BusId bus);
+
+    // Tells whether an open tap hears the bus.
+    [[nodiscard]] bool hears(Mixer::BusId bus) const noexcept;
 
     // Closes every open tap, while the output mixes nothing.
     void closeAll();
@@ -33,8 +39,8 @@ class TapSet final {
     // Closes the taps that nothing but the set holds and lets go of the closed taps that the mix no longer writes. The mixer calls it once per frame.
     void collect();
 
-    // Hands the frames that the mix just made to every open tap, on the thread that mixes.
-    void deliver(const float* samples, std::uint64_t frames) noexcept;
+    // Hands the frames that the bus just made to every open tap of it, on the thread that mixes.
+    void deliver(Mixer::BusId bus, const float* samples, std::uint64_t frames) noexcept;
 
     [[nodiscard]] std::size_t size() const noexcept {
         return taps.size();

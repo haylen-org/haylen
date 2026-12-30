@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfac53ed9352ffc75d4a5e1ea23d44770645e9712dcb892b63d51a6551432947`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6536d6c8f2ae64b21b7db11d8b1ebbd25ff9b53928ad25635fbbb1d5305fb917`.
 #pragma once
 
 #include <array>
@@ -1368,6 +1368,7 @@ class MixerClientBinding final {
         const int table = lua_absindex(L, index);
         haylen::audio::MixerClient::TapOptions result;
         haylen::lua::ContractValues::readField(L, table, "capacityFrames", [&] { result.capacityFrames = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "bus", [&] { result.bus = haylen::lua::Stack::read<HaylenHandle>(L, -1); });
         return result;
     }
 

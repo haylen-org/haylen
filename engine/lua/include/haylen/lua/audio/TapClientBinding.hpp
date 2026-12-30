@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `84831061505dafa80f8df37795b7ba0fcc7180189858be45d6722e6355a5a117`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2fb50672c72df070bab461a36f50daa32760651e7302ee34373f803d8213296e`.
 #pragma once
 
 #include <array>
@@ -11,7 +11,7 @@
 
 namespace haylen::lua::audio {
 
-// The client of the interface `haylen.audio.Tap` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
+// The client of the interface `haylen.audio.Tap` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. A tap on the mix as it leaves for the output, or on one bus of the mixer after its effects, which hears each block at the sample rate and in the channels of the mixer, such as to record the sound of the app, to draw its music or to send it to a plugin. The mix never waits for a tap and drops what does not fit.
 class TapClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.audio.Tap";

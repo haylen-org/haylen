@@ -1029,6 +1029,10 @@ void Mixer::update(float deltaSeconds) {
 
     state->advance(deltaSeconds);
     state->taps.collect();
+    for (const std::unique_ptr<MixerState::Bus>& bus : state->buses) {
+        state->followTaps(*bus);
+    }
+
     state->bufferingChanges.clear();
     state->releaseFinished();
     state->followBuffering();
@@ -1112,7 +1116,7 @@ void Mixer::render(std::span<float> samples) {
     if (state->output.isAdvancing()) {
         const ma_uint64 frames = samples.size() / getChannels();
         ma_engine_read_pcm_frames(&state->engine, samples.data(), frames, nullptr);
-        state->taps.deliver(samples.data(), frames);
+        state->taps.deliver(kMaster, samples.data(), frames);
     }
 
     if (!state->output.isRunning()) {
@@ -1121,7 +1125,14 @@ void Mixer::render(std::span<float> samples) {
 }
 
 std::shared_ptr<Tap> Mixer::openTap(std::size_t capacityFrames) {
-    return state->taps.open(getSampleRate(), getChannels(), capacityFrames);
+    return openTap(capacityFrames, kMaster);
+}
+
+std::shared_ptr<Tap> Mixer::openTap(std::size_t capacityFrames, BusId bus) {
+    MixerState::Bus& heard = state->getBus(bus);
+    std::shared_ptr<Tap> tap = state->taps.open(bus, getSampleRate(), getChannels(), capacityFrames);
+    state->followTaps(heard);
+    return tap;
 }
 
 } // namespace haylen::audio

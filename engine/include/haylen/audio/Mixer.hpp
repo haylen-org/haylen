@@ -116,7 +116,7 @@ class Mixer final {
     static constexpr float kMaxFadeSeconds = 86400.0F;
     static constexpr std::uint8_t kDefaultPriority = 128;
 
-    // The taps of the master bus that may be open at once.
+    // The taps that may be open at once, on every bus together.
     static constexpr std::size_t kMaxTaps = 8;
 
     // Every stop, pause and steal fades over this long at least, so a waveform cut far from zero never clicks.
@@ -471,6 +471,9 @@ class Mixer final {
 
     // Opens a tap on the master bus that holds `capacityFrames` frames between two reads and hears every frame the mix makes from then on, which is what the output plays, its mute included, or the mix that plays unheard without an output or during an interruption, and nothing while the output is suspended. Several taps hear the same frames. Throws `std::invalid_argument` for a capacity of 0 and `std::length_error` while `kMaxTaps` taps are open.
     [[nodiscard]] std::shared_ptr<Tap> openTap(std::size_t capacityFrames);
+
+    // Opens a tap on the bus, which hears the sound of the bus alone, after its volume, its mute and its effects and before the bus above it changes it, and closes once the bus is removed. On `kMaster` it hears what the output plays.
+    [[nodiscard]] std::shared_ptr<Tap> openTap(std::size_t capacityFrames, BusId bus);
 
     // Reports a bus that `addBus` added, besides one that takes the place of the bus of reloaded code and keeps its volume.
     core::Signal<BusId> busAdded;

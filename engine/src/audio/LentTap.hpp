@@ -9,7 +9,7 @@
 
 namespace haylen::audio {
 
-// A tap of the master bus lent through `haylen.audio.Tap`, which the mixer feeds until the receiver releases it.
+// A tap of the mixer lent through `haylen.audio.Tap`, which the mixer feeds until the receiver releases it.
 class LentTap final : public TapProvider {
   public:
     // Lends the tap and returns the client of the lent object, which the receiver releases once.

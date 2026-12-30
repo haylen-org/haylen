@@ -46,6 +46,29 @@ TEST_F(AudioTapTest, ReadsTheMixInBatches) {
     EXPECT_EQ(fixture->lua("return #tap:read()"), "2400");
 }
 
+// A tap of a bus, which the mixer of the plugin contract opens for Lua as for every plugin, hears that bus alone, and a tap without one the whole mix.
+TEST_F(AudioTapTest, HearsOneBusAlone) {
+    const auto fixture = makeEngine();
+    fixture->runLua("music = audio.openTap({bus = 'music'}) sfx = audio.openTap({bus = 'sfx'}) mix = audio.openTap() audio.play(hit, {volume = 0.5}) audio.playMusic(hit, {volume = 0.2, fade = 0})");
+    fixture->frames(3);
+    // clang-format off
+    EXPECT_EQ(fixture->lua(R"(
+        local function loudest(tap)
+            local buffer = collections.newFloatBuffer(4800)
+            local found = 0
+            for index = 1, tap:read(buffer) do
+                found = math.max(found, buffer[index])
+            end
+            return string.format('%.2f', found)
+        end
+        return table.concat({loudest(music), loudest(sfx), loudest(mix)}, ' ')
+    )"), "0.10 0.25 0.35");
+    // clang-format on
+    EXPECT_NE(fixture->lua("audio.openTap({bus = 'choir'})").find("The audio bus \"choir\" does not exist."), std::string::npos);
+    fixture->runLua("audio.addBus('radio') radio = audio.openTap({bus = 'radio'}) audio.removeBus('radio')");
+    EXPECT_EQ(fixture->lua("return tostring(radio.closed)"), "true");
+}
+
 TEST_F(AudioTapTest, CountsTheFramesThatAReaderLeftBehind) {
     const auto fixture = makeEngine();
     fixture->runLua("tap = audio.openTap({seconds = 0.01})");

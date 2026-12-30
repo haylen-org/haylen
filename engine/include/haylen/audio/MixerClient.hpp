@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d89c73561c006c165f7e6210e733d14ee1626c32669540ec20c718214c481d89`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `94d14cfcd4e6626e83099d28b33a79809ac1f23ebfa68e814cd3d51a45b3e756`.
 #pragma once
 
 #include <array>
@@ -84,6 +84,7 @@ class MixerClient final {
         static constexpr std::string_view kTypeName = "haylen.audio.Mixer.TapOptions";
 
         std::uint32_t capacityFrames{};
+        HaylenHandle bus{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenAudioMixerTapOptions toC(const TapOptions& value) noexcept {
@@ -91,11 +92,13 @@ class MixerClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.capacityFrames = value.capacityFrames;
+            result.bus = value.bus;
             return result;
         }
         [[nodiscard]] static TapOptions fromC(const HaylenAudioMixerTapOptions& value) noexcept {
             TapOptions result;
             result.capacityFrames = value.capacityFrames;
+            result.bus = value.bus;
             result.next = value.header.next;
             return result;
         }

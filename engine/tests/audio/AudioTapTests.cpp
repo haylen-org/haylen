@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Gain.hpp"
 #include "haylen/audio/MixClient.hpp"
 #include "haylen/audio/OutputProvider.hpp"
 #include "haylen/audio/PlaybackProvider.hpp"
@@ -182,6 +183,47 @@ TEST_F(AudioTapTest, HearsExactlyWhatTheMixRendersOnEveryTap) {
     EXPECT_EQ(first->read(part), 150U);
     EXPECT_TRUE(std::equal(part.begin(), part.begin() + 300, rendered.begin()));
     EXPECT_EQ(first->getAvailableFrames(), 1024U - 150U);
+}
+
+// A tap of a bus hears the voices of that bus and of the buses under it alone, at the volume of the bus and through its effects, while the mix stays as it is without the tap.
+TEST_F(AudioTapTest, HearsOneBusAlone) {
+    const Mixer::BusId drums = mixer.addBus("drums", {.parent = Mixer::kMusic});
+    mixer.play(makeTone(toFrames(1.0F), 0.4F), {.bus = drums});
+    mixer.play(makeTone(toFrames(1.0F), 0.2F), {.bus = Mixer::kSfx});
+    mixer.setBusVolume(Mixer::kMusic, 0.5F);
+    mixer.addBusEffect(Mixer::kMusic, std::make_shared<Gain>(Gain::Settings{.volume = 0.5F}));
+    mixer.setBusVolume(Mixer::kMaster, 0.5F);
+    const float before = settledPeak(256);
+
+    const std::shared_ptr<Tap> drum = mixer.openTap(4096, drums);
+    const std::shared_ptr<Tap> music = mixer.openTap(4096, Mixer::kMusic);
+    const std::shared_ptr<Tap> voices = mixer.openTap(4096, Mixer::kUi);
+    const std::shared_ptr<Tap> output = mixer.openTap(4096, Mixer::kMaster);
+    std::vector<float> rendered(1024 * 2);
+    mixer.render(rendered);
+    EXPECT_FLOAT_EQ(*std::ranges::max_element(rendered), before);
+    EXPECT_EQ(drain(*output), rendered);
+    // clang-format off
+    const auto expectLevel = [](Tap& tap, float level) {
+        const std::vector<float> heard = drain(tap);
+        ASSERT_EQ(heard.size(), 1024U * 2U);
+        EXPECT_TRUE(std::ranges::all_of(heard, [level](float sample) { return std::abs(sample - level) < 1e-4F; })) << "The tap heard " << heard.front() << " in place of " << level << ".";
+    };
+    // clang-format on
+    expectLevel(*drum, 0.4F);
+    expectLevel(*music, 0.1F);
+    expectLevel(*voices, 0.0F);
+
+    // A bus that goes closes its tap and leaves its voices to the bus above it, and the end of a tap leaves the mix alone.
+    mixer.removeBus(drums);
+    EXPECT_FALSE(drum->isOpen());
+    EXPECT_TRUE(music->isOpen());
+    music->close();
+    mixer.update(0.0F);
+    mixer.render(rendered);
+    EXPECT_EQ(drain(*output), rendered);
+    EXPECT_FLOAT_EQ(*std::ranges::max_element(rendered), before);
+    EXPECT_THROW(static_cast<void>(mixer.openTap(64, drums)), std::invalid_argument);
 }
 
 // The output mute silences the tap too, since the tap hears what the output plays.

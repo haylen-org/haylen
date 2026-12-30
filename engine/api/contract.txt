@@ -2393,6 +2393,7 @@ haylen.audio.Mixer function muteBus on frame required
 haylen.audio.Mixer function openTap on frame
 haylen.audio.Mixer function openTap on frame error invalid
 haylen.audio.Mixer function openTap on frame error outOfMemory
+haylen.audio.Mixer function openTap on frame error stale
 haylen.audio.Mixer function openTap on frame error unsupported
 haylen.audio.Mixer function openTap on frame parameter 1 options struct<TapOptions>
 haylen.audio.Mixer function openTap on frame parameter 1 options struct<TapOptions> required
@@ -2723,6 +2724,7 @@ haylen.audio.Mixer struct PlayOptions field processMode enum<core.ProcessMode>
 haylen.audio.Mixer struct PlayOptions field startAt f32
 haylen.audio.Mixer struct PlayOptions field volume f32
 haylen.audio.Mixer struct TapOptions
+haylen.audio.Mixer struct TapOptions field bus handle<Bus>
 haylen.audio.Mixer struct TapOptions field capacityFrames u32
 haylen.audio.Mixer struct Zone
 haylen.audio.Mixer struct Zone field blend f32

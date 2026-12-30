@@ -192,7 +192,7 @@
     },
     {
       "name": "Tap",
-      "documentation": "A tap on the master bus of the mixer, which hears each block of the mix as it leaves for the output, at the sample rate and in the channels of the mixer, such as to record the sound of the app or to send it to a plugin. The mix never waits for a tap and drops what does not fit.",
+      "documentation": "A tap on the mix as it leaves for the output, or on one bus of the mixer after its effects, which hears each block at the sample rate and in the channels of the mixer, such as to record the sound of the app, to draw its music or to send it to a plugin. The mix never waits for a tap and drops what does not fit.",
       "lua": {"module": "haylen.audio"},
       "structs": [
         {
@@ -209,7 +209,7 @@
         {"name": "getDroppedFrames", "documentation": "Returns the frames that the mix dropped because the tap was full.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The frames dropped."}},
         {"name": "getFormat", "documentation": "Returns the sample rate and the channels of the frames that the tap moves, which are those of the mix when the tap opened.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "struct<Format>", "documentation": "The format of the frames."}},
         {"name": "getAvailableFrames", "documentation": "Returns how many frames wait for the next read.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "u64", "documentation": "The frames that wait."}},
-        {"name": "isOpen", "documentation": "Returns whether the mixer still feeds the tap, which it stops doing once the tap is released or the mix changes its layout.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the tap is open."}},
+        {"name": "isOpen", "documentation": "Returns whether the mixer still feeds the tap, which it stops doing once the tap is released, its bus is removed or the mix changes its layout.", "thread": "any", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the tap is open."}},
         {"name": "release", "documentation": "Closes the tap, which the mixer feeds no more.", "thread": "frame", "errors": [], "parameters": []}
       ]
     },
@@ -428,7 +428,8 @@
           "name": "TapOptions",
           "documentation": "What a tap hears and holds.",
           "fields": [
-            {"name": "capacityFrames", "type": "u32", "documentation": "The frames that the tap holds between two reads, above 0, which a caller always fills."}
+            {"name": "capacityFrames", "type": "u32", "documentation": "The frames that the tap holds between two reads, above 0, which a caller always fills."},
+            {"name": "bus", "type": "handle<Bus>", "documentation": "The bus that the tap hears, after its volume, its mute and its effects, or 0 for the mix that the output plays.", "zero": "With 0, the tap hears the mix that the output plays."}
           ]
         },
         {
@@ -627,7 +628,7 @@
         {"name": "isOutputMuted", "documentation": "Returns whether the engine silences the output after every bus, while the app state or a cover asks for it.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the output is muted."}},
         {"name": "isInterrupted", "documentation": "Returns whether an interruption of the system holds the output.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the output is interrupted."}},
         {"name": "restartOutput", "documentation": "Opens the output again, such as after the system reset its audio services, while the voices go on.", "thread": "frame", "errors": ["failed"], "parameters": []},
-        {"name": "openTap", "documentation": "Opens a tap on the master bus that hears every frame that the mix makes from then on, which is what the output plays, its mute included.", "thread": "frame", "errors": ["invalid", "outOfMemory", "unsupported"], "parameters": [{"name": "options", "type": "struct<TapOptions>", "documentation": "What the tap holds."}], "returns": {"type": "object<Tap>", "documentation": "The tap, which the caller releases."}}
+        {"name": "openTap", "documentation": "Opens a tap that hears every frame that the mix makes from then on, which is what the output plays, its mute included, or what the bus of the options plays, until that bus is removed.", "thread": "frame", "errors": ["invalid", "stale", "outOfMemory", "unsupported"], "parameters": [{"name": "options", "type": "struct<TapOptions>", "documentation": "What the tap hears and holds."}], "returns": {"type": "object<Tap>", "documentation": "The tap, which the caller releases."}}
       ]
     },
     {

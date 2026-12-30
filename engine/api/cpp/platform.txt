@@ -422,6 +422,8 @@ haylen::platform::EmbeddedRecording::Frame::events field std::vector<Event>
 haylen::platform::EmbeddedRecording::Frame::events field std::vector<Event> default { }
 haylen::platform::EmbeddedRecording::Frame::gamepads field std::vector<Gamepad>
 haylen::platform::EmbeddedRecording::Frame::gamepads field std::vector<Gamepad> default { }
+haylen::platform::EmbeddedRecording::Frame::hostFrameRate field std::optional<int>
+haylen::platform::EmbeddedRecording::Frame::hostFrameRate field std::optional<int> default { }
 haylen::platform::EmbeddedRecording::Frame::seconds field double
 haylen::platform::EmbeddedRecording::Frame::seconds field double default 0.0
 haylen::platform::EmbeddedRecording::Gamepad class
