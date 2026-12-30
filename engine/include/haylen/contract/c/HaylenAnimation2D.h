@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `50ece4b30610495b5946046e6f7fe0f30df36c26bc0d6797fb665c06b7bd5faf`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `b7042a282ed5d6d4187e20b031c23eac08d54313852678dfbc3294479d08b4af`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -345,7 +345,7 @@ static const char HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_SERVICE[] = "haylen.animat
 typedef struct HaylenAnimation2DSpriteAtlases2DTable {
     // Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation2DSpriteAtlases2DOptions* options, HaylenHandle* result, HaylenError* error);
-    // Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is.
+    // Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas2D` hands it out too. The object is valid while the handle is.
     HaylenResult (*getInstance)(void* self, HaylenHandle atlas, HaylenInstance* result, HaylenError* error);
     // Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type.
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

@@ -81,6 +81,12 @@ class ForceField2D final : public WorldHelper2D {
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
+    [[nodiscard]] PhysicsWorld2D& getWorld() const noexcept {
+        return world;
+    }
+
+    // Changes every option, checked as the constructor checks them, and wakes the bodies inside the field before and after the change. An exclusion that the field already held leaves once its body was removed.
+    void setOptions(const Options& value);
     void setEnabled(bool value);
     void setStrength(float value);
     void setPosition(math::Vec2 value);
@@ -120,7 +126,10 @@ class ForceField2D final : public WorldHelper2D {
     // Circles and capsules become polygons with this many points on each half turn when they are clipped against water.
     static constexpr int kRoundSteps = 8;
 
-    void check() const;
+    // The outline of the area of the options around their position, which is empty for a circle.
+    [[nodiscard]] static std::vector<math::Vec2> outlineArea(const Options& value);
+    void check(const Options& value, const std::vector<math::Vec2>& outlined) const;
+    void dropGone(std::vector<Exclusion>& exclusions) const;
     void checkExclusions(const std::vector<Exclusion>& exclusions) const;
 
     // Sets a setting and wakes the bodies in the field when the value is another one.

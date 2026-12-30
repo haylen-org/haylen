@@ -54,6 +54,9 @@ class SoundOcclusion2D final {
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
+    [[nodiscard]] PhysicsWorld2D& getWorld() const noexcept {
+        return world;
+    }
 
     // Changes the options, checked as the constructor checks them.
     void setOptions(Options value);

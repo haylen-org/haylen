@@ -12,10 +12,12 @@
 #include "3d/physics/Bodies3DService.hpp"
 #include "3d/physics/BodyComponent3D.hpp"
 #include "3d/physics/Characters3DService.hpp"
+#include "3d/physics/ForceFields3DService.hpp"
 #include "3d/physics/Joints3DService.hpp"
 #include "3d/physics/PhysicsGround3D.hpp"
 #include "3d/physics/Ragdolls3DService.hpp"
 #include "3d/physics/Shapes3DService.hpp"
+#include "3d/physics/SoundOcclusions3DService.hpp"
 #include "3d/physics/TreeWorlds3D.hpp"
 #include "3d/physics/VehicleComponent3D.hpp"
 #include "3d/physics/VehicleWheelComponent3D.hpp"
@@ -28,6 +30,7 @@
 #include "haylen/3d/physics/Body3D.hpp"
 #include "haylen/3d/physics/Character3D.hpp"
 #include "haylen/3d/physics/Characters3DClient.hpp"
+#include "haylen/3d/physics/ForceFields3DClient.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
 #include "haylen/3d/physics/Ragdoll3D.hpp"
@@ -36,6 +39,7 @@
 #include "haylen/3d/physics/Shapes3DClient.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/SoftBody3D.hpp"
+#include "haylen/3d/physics/SoundOcclusions3DClient.hpp"
 #include "haylen/3d/physics/TrackedVehicle3D.hpp"
 #include "haylen/3d/physics/Vehicles3DClient.hpp"
 #include "haylen/3d/physics/WheeledVehicle3D.hpp"
@@ -57,7 +61,7 @@
 
 namespace haylen::physics3d {
 
-Physics3DPlugin::Physics3DPlugin() : shapesService(std::make_unique<Shapes3DService>(*this)), worldsService(std::make_unique<Worlds3DService>(*this, *shapesService)), bodiesService(std::make_unique<Bodies3DService>(*this, *worldsService)), jointsService(std::make_unique<Joints3DService>(*worldsService, *bodiesService)), vehiclesService(std::make_unique<Vehicles3DService>(*this, *worldsService, *shapesService)), ragdollsService(std::make_unique<Ragdolls3DService>(*worldsService, *bodiesService, *shapesService)), charactersService(std::make_unique<Characters3DService>(*worldsService, *bodiesService, *shapesService)), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
+Physics3DPlugin::Physics3DPlugin() : shapesService(std::make_unique<Shapes3DService>(*this)), worldsService(std::make_unique<Worlds3DService>(*this, *shapesService)), bodiesService(std::make_unique<Bodies3DService>(*this, *worldsService)), jointsService(std::make_unique<Joints3DService>(*worldsService, *bodiesService)), vehiclesService(std::make_unique<Vehicles3DService>(*this, *worldsService, *shapesService)), ragdollsService(std::make_unique<Ragdolls3DService>(*worldsService, *bodiesService, *shapesService)), forceFieldsService(std::make_unique<ForceFields3DService>(*worldsService)), soundOcclusionsService(std::make_unique<SoundOcclusions3DService>(*worldsService)), charactersService(std::make_unique<Characters3DService>(*worldsService, *bodiesService, *shapesService)), backendsService(std::make_unique<Backends3DService>(backends, *worldsService)), treeWorlds(std::make_shared<TreeWorlds3D>()), ground(std::make_unique<PhysicsGround3D>(treeWorlds, categories)) {}
 
 Physics3DPlugin::~Physics3DPlugin() = default;
 
@@ -69,9 +73,11 @@ void Physics3DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(Backends3DClient::kName, backendsService->getObject());
     definition.provide(Bodies3DClient::kName, bodiesService->getObject());
     definition.provide(Characters3DClient::kName, charactersService->getObject());
+    definition.provide(ForceFields3DClient::kName, forceFieldsService->getObject());
     definition.provide(Joints3DClient::kName, jointsService->getObject());
     definition.provide(Ragdolls3DClient::kName, ragdollsService->getObject());
     definition.provide(Shapes3DClient::kName, shapesService->getObject());
+    definition.provide(SoundOcclusions3DClient::kName, soundOcclusionsService->getObject());
     definition.provide(Vehicles3DClient::kName, vehiclesService->getObject());
     definition.provide(Worlds3DClient::kName, worldsService->getObject());
     definition.require(nodes::NodesPlugin::kService, nodesObject);
@@ -89,6 +95,8 @@ void Physics3DPlugin::start(core::Engine& engine) {
     vehiclesService->start(engine);
     ragdollsService->start(engine);
     charactersService->start(engine);
+    forceFieldsService->start(engine);
+    soundOcclusionsService->start(engine);
     backendsService->start(core::Owners(engine.getKernel()), engine.getJobs());
     const int workers = static_cast<int>(engine.getJobs().getWorkerCount());
     defaults.threads = std::clamp(workers, 1, kDefaultThreads);
@@ -129,6 +137,8 @@ void Physics3DPlugin::start(core::Engine& engine) {
 
 void Physics3DPlugin::stop(core::Engine&) {
     backendsService->stop();
+    soundOcclusionsService->stop();
+    forceFieldsService->stop();
     charactersService->stop();
     ragdollsService->stop();
     vehiclesService->stop();

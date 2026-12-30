@@ -13,15 +13,8 @@
 
 namespace haylen::physics2d {
 
-ForceField2D::ForceField2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
-    if (options.radius <= 0.0F && options.size.x > 0.0F && options.size.y > 0.0F) {
-        const math::Vec2 half = options.size * 0.5F;
-        area = {{-half.x, -half.y}, {half.x, -half.y}, {half.x, half.y}, {-half.x, half.y}};
-    } else if (options.radius <= 0.0F) {
-        area = options.points;
-    }
-
-    check();
+ForceField2D::ForceField2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings), area(outlineArea(settings)) {
+    check(options, area);
     world.requireCapability(world.getCapabilities().shapeParts, Simulation2DClient::kWithoutShapeParts);
     hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
     world.addHelper(*this);
@@ -48,24 +41,48 @@ void ForceField2D::remove() {
     bodyCount = 0;
 }
 
-void ForceField2D::check() const {
-    ValueValidator2D::checkFinite({options.radius, options.strength, options.density, options.linearDrag, options.angularDrag, options.airDrag, options.lift, options.minDistance}, kFiniteMessage);
-    for (const math::Vec2 value : {options.position, options.direction, options.flow}) {
-        ValueValidator2D::checkFinite(value, kFiniteMessage);
+std::vector<math::Vec2> ForceField2D::outlineArea(const Options& value) {
+    if (value.radius > 0.0F) {
+        return {};
     }
 
-    for (const math::Vec2 point : area) {
+    if (value.size.x <= 0.0F || value.size.y <= 0.0F) {
+        return value.points;
+    }
+
+    const math::Vec2 half = value.size * 0.5F;
+    return {{-half.x, -half.y}, {half.x, -half.y}, {half.x, half.y}, {-half.x, half.y}};
+}
+
+void ForceField2D::setOptions(const Options& value) {
+    Options changed = value;
+    dropGone(changed.exclusions);
+    std::vector<math::Vec2> outlined = outlineArea(changed);
+    check(changed, outlined);
+    wake();
+    options = std::move(changed);
+    area = std::move(outlined);
+    wake();
+}
+
+void ForceField2D::check(const Options& value, const std::vector<math::Vec2>& outlined) const {
+    ValueValidator2D::checkFinite({value.radius, value.strength, value.density, value.linearDrag, value.angularDrag, value.airDrag, value.lift, value.minDistance}, kFiniteMessage);
+    for (const math::Vec2 vector : {value.position, value.direction, value.flow}) {
+        ValueValidator2D::checkFinite(vector, kFiniteMessage);
+    }
+
+    for (const math::Vec2 point : outlined) {
         ValueValidator2D::checkFinite(point, kFiniteMessage);
     }
 
-    const bool shaped = options.radius > 0.0F || area.size() >= 3;
-    const bool convex = options.kind != Kind::Buoyancy || (options.radius <= 0.0F && math::Geometry2D::isConvex(area));
-    const bool drags = options.linearDrag >= 0.0F && options.angularDrag >= 0.0F && options.airDrag >= 0.0F && options.density >= 0.0F && options.minDistance >= 0.0F;
-    if (!shaped || !convex || !drags || options.direction.isZero() || (options.falloff == Falloff::InverseSquare && options.minDistance <= 0.0F)) {
+    const bool shaped = value.radius > 0.0F || outlined.size() >= 3;
+    const bool convex = value.kind != Kind::Buoyancy || (value.radius <= 0.0F && math::Geometry2D::isConvex(outlined));
+    const bool drags = value.linearDrag >= 0.0F && value.angularDrag >= 0.0F && value.airDrag >= 0.0F && value.density >= 0.0F && value.minDistance >= 0.0F;
+    if (!shaped || !convex || !drags || value.direction.isZero() || (value.falloff == Falloff::InverseSquare && value.minDistance <= 0.0F)) {
         throw std::invalid_argument("A force field needs a circle, a rectangle or a polygon of at least three points, convex for buoyancy, a direction that is not zero, drags, a density and a minimum distance of zero or more, and a minimum distance for an inverse square falloff.");
     }
 
-    checkExclusions(options.exclusions);
+    checkExclusions(value.exclusions);
 }
 
 void ForceField2D::checkExclusions(const std::vector<Exclusion>& exclusions) const {
@@ -143,12 +160,16 @@ void ForceField2D::setLift(float value) {
     change(options.lift, ValueValidator2D::checkFinite(value, kFiniteMessage));
 }
 
-void ForceField2D::setExclusions(std::vector<Exclusion> value) {
+void ForceField2D::dropGone(std::vector<Exclusion>& exclusions) const {
     // clang-format off
-    std::erase_if(value, [this](const Exclusion& exclusion) {
+    std::erase_if(exclusions, [this](const Exclusion& exclusion) {
         return exclusion.body && !exclusion.body->isValid() && std::ranges::any_of(options.exclusions, [&exclusion](const Exclusion& held) { return held.body == exclusion.body; });
     });
     // clang-format on
+}
+
+void ForceField2D::setExclusions(std::vector<Exclusion> value) {
+    dropGone(value);
     checkExclusions(value);
     options.exclusions = std::move(value);
     wake();

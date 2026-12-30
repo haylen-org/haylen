@@ -1446,7 +1446,7 @@ static HaylenResult windBlow(WindState* state, uint64_t tree, uint64_t node, Hay
 }
 ```
 
-A step hook and a listener run inside a step on the frame thread, and both may call every function of these services, of [`Joints2D` and `Characters2D`](#joints-and-characters-from-plugins) and of [`Vehicles2D` and `Ragdolls2D`](#vehicles-and-ragdolls-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
+A step hook and a listener run inside a step on the frame thread, and both may call every function of these services, of [`Joints2D` and `Characters2D`](#joints-and-characters-from-plugins) and of [`Vehicles2D` and `Ragdolls2D`](#vehicles-and-ragdolls-from-plugins) and of [`ForceFields2D` and `SoundOcclusions2D`](#force-fields-and-occlusions-of-sounds-from-plugins): they cast rays, push and move bodies and change the gravity. Hooks and listeners run in the order in which they were added, and the events of a step come in the order that the same steps repeat, so a plugin that decides by them alone keeps a game with rollback in step on every device. While the backend itself moves the bodies, such as in a contact filter, the world is half way between two states, so every call on it fails with `invalid` and a sentence that says to use a step hook.
 
 The 2D physics plugin registers `Body2D`, `Joint2D`, `Character2D`, `RigidCharacter2D`, `Vehicle2D`, `TopDownVehicle2D` and `Ragdoll2D` in the [type registry](../core/types.md) of the engine, by the property names that Lua gives them. So the object of a body, a joint or a car travels between plugins and scripts, a tool reads and writes a body by the names of its properties, and the inspector lists a body that C++ watches.
 
@@ -1556,6 +1556,42 @@ static HaylenResult puppetLoseHead(const HaylenObject* figures, const HaylenObje
 ```
 
 A script receives a vehicle, a character or a ragdoll once it holds the world object of it, from `physics2d.world`, and `nil` before that. It also receives `nil` for a ragdoll that lost a part, which a plugin still reaches. The C++ code of an app hands its vehicles and characters to scripts too when it made them with `std::make_shared`.
+
+### Force fields and occlusions of sounds from plugins
+
+The service `haylen.physics2d.ForceFields2D` adds the force fields of `world:addForceField` for plugins, such as wind, water or a magnet, with the regions that they leave out. A field is known by the handle that `add` returns, and it goes with `remove`, with its owner or with its world.
+
+| What a plugin wants | Functions of `ForceFields2D` |
+| --- | --- |
+| Add a field | `getDefaultOptions` and `add`, over a circle of `radius`, a rectangle of `size` or a polygon of `points` |
+| Leave regions out | The `exclusions` of the options, the rectangles that a field never reaches, each in the space of a `body` that it moves with or in the world for the body 0 |
+| Change a field | `configure`, which takes every option again and wakes the bodies in the field |
+| Read a field | `getState`, with its bounds and the count of the bodies that it acts on |
+
+This function of a plugin in C keeps the wind that the plugin added out of a cave:
+
+```c
+static HaylenResult caveShelter(const HaylenObject* service, HaylenHandle wind, HaylenVec2 cave, HaylenError* error) {
+    const HaylenPhysics2DForceFields2DTable* fields = (const HaylenPhysics2DForceFields2DTable*)service->table;
+    const HaylenVec2 everywhere = {8000.0F, 4000.0F};
+    const HaylenVec2 inside = {600.0F, 300.0F};
+    HaylenPhysics2DForceFields2DExclusion shelter;
+    HaylenPhysics2DForceFields2DOptions options;
+    memset(&shelter, 0, sizeof shelter);
+    shelter.header.type = HAYLEN_PHYSICS2D_FORCE_FIELDS2D_EXCLUSION_TYPE;
+    shelter.position = cave;
+    shelter.size = inside;
+    fields->getDefaultOptions(service->self, &options);
+    options.kind = HAYLEN_PHYSICS2D_FORCE_FIELDS2D_KIND_WIND;
+    options.size = everywhere;
+    options.strength = 500.0F;
+    options.exclusions = &shelter;
+    options.exclusionsCount = 1;
+    return fields->configure(service->self, wind, &options, error);
+}
+```
+
+The service `haylen.physics2d.SoundOcclusions2D` muffles the voices that the bodies of a world hide from the listener, as `world:addSoundOcclusion` does. A plugin adds an occlusion with `add`, hands it the voices of `haylen.audio.Mixer` with `addVoice`, and reads with `getBlocked` how much of a voice is hidden, from 0 to 1. The bodies of `ignore` in its options block nothing, such as the player. A voice that ends leaves by itself, and the voices sound again as they were once the occlusion goes. In an app without the plugin `haylen.audio`, `add` fails with `unsupported`.
 
 ### One-way rules
 

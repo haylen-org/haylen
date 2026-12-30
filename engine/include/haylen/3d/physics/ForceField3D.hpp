@@ -123,7 +123,7 @@ class ForceField3D final : public WorldHelper3D {
     }
     void setTime(double value);
 
-    [[nodiscard]] const PhysicsWorld3D& getWorld() const noexcept {
+    [[nodiscard]] PhysicsWorld3D& getWorld() const noexcept {
         return world;
     }
 

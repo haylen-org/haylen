@@ -353,7 +353,7 @@
       "functions": [
         {
           "name": "getDefaults",
-          "documentation": "Returns the options of the camera that every camera of the app starts from, with the values of `graphics3d.camera` of `haylen.json`.",
+          "documentation": "Returns the options of the camera that every camera of the app starts from, with the values of the section `graphics3d` of `haylen.json`.",
           "thread": "frame",
           "errors": [
             "failed"

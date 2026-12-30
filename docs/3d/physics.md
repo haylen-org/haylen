@@ -1614,6 +1614,42 @@ static HaylenResult knock(const HaylenObject* service, HaylenHandle world, Hayle
 
 A script receives a vehicle, a character or a ragdoll once it holds the world object of it, from `physics3d.world`, and `nil` before that. The C++ code of an app hands its own to scripts too when it made them with `std::make_shared`.
 
+### Force fields and occlusions of sounds from plugins
+
+The service `haylen.physics3d.ForceFields3D` adds the force fields of `world:addForceField` for plugins, such as water, a magnet or wind, with the regions that water leaves out. A field is known by the handle that `add` returns, and it goes with `remove`, with its owner or with its world.
+
+| What a plugin wants | Functions of `ForceFields3D` |
+| --- | --- |
+| Add a field | `getDefaultOptions` and `add`, over a sphere of `radius` or a box of `size` |
+| Keep water out of a region | The `exclusions` of the options, boxes that lie in the space of a `body` that they move with, or in the world for the body 0 |
+| Change a field | `configure`, which takes every option again and wakes the bodies in the field |
+| Read a field | `getState`, with its bounds and the count of the bodies that it acts on |
+
+This function of a plugin in C keeps the water that the plugin added out of the hold of a ship, which moves with its hull:
+
+```c
+static HaylenResult shipKeepDry(const HaylenObject* service, HaylenHandle sea, HaylenHandle hull, HaylenError* error) {
+    const HaylenPhysics3DForceFields3DTable* fields = (const HaylenPhysics3DForceFields3DTable*)service->table;
+    const HaylenVec3 size = {200.0F, 40.0F, 200.0F};
+    const HaylenVec3 inside = {8.0F, 4.0F, 24.0F};
+    HaylenPhysics3DForceFields3DExclusion hold;
+    HaylenPhysics3DForceFields3DOptions options;
+    memset(&hold, 0, sizeof hold);
+    hold.header.type = HAYLEN_PHYSICS3D_FORCE_FIELDS3D_EXCLUSION_TYPE;
+    hold.body = hull;
+    hold.rotation.w = 1.0F;
+    hold.size = inside;
+    fields->getDefaultOptions(service->self, &options);
+    options.kind = HAYLEN_PHYSICS3D_FORCE_FIELDS3D_KIND_BUOYANCY;
+    options.size = size;
+    options.exclusions = &hold;
+    options.exclusionsCount = 1;
+    return fields->configure(service->self, sea, &options, error);
+}
+```
+
+The service `haylen.physics3d.SoundOcclusions3D` muffles the voices that the bodies of a world hide from the listener, as `world:addSoundOcclusion` does. A plugin adds an occlusion with `add`, hands it the voices of `haylen.audio.Mixer` with `addVoice`, and reads with `getBlocked` how much of a voice is hidden, from 0 to 1. The bodies of `ignore` in its options block nothing, such as the player. A voice that ends leaves by itself, and the voices sound again as they were once the occlusion goes. In an app without the plugin `haylen.audio`, `add` fails with `unsupported`.
+
 ## x64 processors
 
 Jolt picks its SIMD instructions when it compiles, so every x64 build of the engine compiles with SSE4.2 and POPCNT, and the entry points of Windows and Linux stop with a clear sentence on a processor without them, as the [support table](../tools/distribution.md#platform-support) describes. ARM processors use Neon, 32-bit ARM uses plain math, and the web uses the SIMD of WebAssembly.

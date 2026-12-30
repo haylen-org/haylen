@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 636 of the contract.
+The engine follows version 638 of the contract.
 
 ## The context ai
 
@@ -818,7 +818,7 @@ In Lua: Scripts pack atlases with `animation2d.newAtlasBuilder` of `haylen.anima
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `create(owner: owner, options: struct<Options>)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes an atlas of a texture, its frames and its animations. Fails with `invalid` for a frame outside the texture, a name given twice, an animation without frames or with one that the atlas lacks, and a frame that lasts no time. |
-| `getInstance(atlas: handle<SpriteAtlas2D>)` | `instance` | `frame` | `stale` | Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas` hands it out too. The object is valid while the handle is. |
+| `getInstance(atlas: handle<SpriteAtlas2D>)` | `instance` | `frame` | `stale` | Returns an atlas as an object of the registered type `SpriteAtlas2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `SpriteAtlas2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `SpriteAtlas2D` hands it out too. The object is valid while the handle is. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<SpriteAtlas2D>` | `frame` | `invalid`, `stale` | Returns a handle of an atlas that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `SpriteAtlas2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
 | `release(atlas: handle<SpriteAtlas2D>)` | Nothing | `frame` | `stale` | Lets an atlas go, whose texture returns once no skeleton, animation or script holds it. |
 
@@ -7911,7 +7911,7 @@ In Lua: Scripts make cameras with `graphics3d.newCamera`, whose properties they 
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getDefaults()` | `struct<Options>` | `frame` | `failed` | Returns the options of the camera that every camera of the app starts from, with the values of `graphics3d.camera` of `haylen.json`. |
+| `getDefaults()` | `struct<Options>` | `frame` | `failed` | Returns the options of the camera that every camera of the app starts from, with the values of the section `graphics3d` of `haylen.json`. |
 | `create(owner: owner, options: struct<Options>)` | `handle<Camera3D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a camera. |
 | `setOptions(camera: handle<Camera3D>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the options of a camera, which keeps every option that `Options` leaves out. |
 | `setPose(camera: handle<Camera3D>, position: vec3, rotation: quat)` | Nothing | `frame` | `invalid`, `stale` | Moves a camera, which allocates nothing. |
@@ -13741,6 +13741,88 @@ A character of a world.
 | --- | --- | --- |
 | `character` | `handle<Character>` | The character. |
 
+### `haylen.physics2d.ForceFields2D`
+
+A singleton service. The force fields that plugins add to the 2D worlds: areas that push the bodies inside them in every step, such as a magnet, wind or water, without a call for each body, with the regions that they leave out. A field that was removed, or whose owner or world ended, fails with `stale`. The C++ layer calls it through `physics2d::ForceFields2DClient` and implements it through `physics2d::ForceFields2DProvider`.
+
+In Lua: Scripts add fields with `world:addForceField` and reach them through the `ForceField2D` objects of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that a field has by default in a script, which a plugin changes before `add`. They hold no area. |
+| `add(world: handle<Worlds2D.World>, owner: owner, options: struct<Options>)` | `handle<ForceField>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a field to a world. The errors of its values are those of the fields of scripts, such as an area without a size or an exclusion without one. |
+| `configure(field: handle<ForceField>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of a field, such as the regions that it leaves out while a door opens, and wakes the bodies that it reached and the ones that it reaches. An exclusion that the field held already leaves once its body was removed. |
+| `getState(field: handle<ForceField>)` | `struct<State>` | `frame` | `stale` | Returns where a field lies and how many bodies it acts on. |
+| `remove(field: handle<ForceField>)` | Nothing | `frame` | `stale` | Removes a field and wakes the bodies that rested in it. |
+
+#### The enum `ForceFields2D.Kind` of physics2d
+
+What a field does to the bodies inside it.
+
+| Value | Description |
+| --- | --- |
+| `radial` | It pulls toward its center, or pushes away with a strength below 0, like a magnet or the gravity of a planet. |
+| `directional` | It pushes along `direction`. |
+| `vortex` | It swirls, clockwise on the screen with a strength above 0. |
+| `buoyancy` | It is water that floats the bodies by the area that they have under its surface. |
+| `wind` | It is air that pushes each shape by the size that the shape shows it. |
+
+#### The enum `ForceFields2D.Falloff` of physics2d
+
+How the strength of a field fades with the distance from its center.
+
+| Value | Description |
+| --- | --- |
+| `none` | It stays the same. |
+| `linear` | It falls to 0 at the radius. |
+| `inverseSquare` | It falls with the square of the distance beyond `minDistance`, like gravity. |
+
+#### The struct `ForceFields2D.Exclusion` of physics2d
+
+A rectangle that the field never reaches, such as the hold of a boat or a shelter from the wind, so it leaves alone the bodies whose center of mass lies inside.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Simulation2D.Body>` | The body that the rectangle moves with, in whose space it lies and which it never shields, or 0 for a rectangle of the world. |
+| `position` | `vec2` | The center of the rectangle. |
+| `rotation` | `f32` | The turn of the rectangle in radians. |
+| `size` | `vec2` | The size of the rectangle, above 0 on both axes. |
+
+#### The struct `ForceFields2D.Options` of physics2d
+
+A field over a circle, a rectangle or a polygon, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<Kind>` | What the field does. |
+| `position` | `vec2` | The center of the area. |
+| `radius` | `f32` | The radius of a circle, or 0 for the rectangle or the polygon. |
+| `size` | `vec2` | The size of a rectangle, or zero for the polygon of `points`. |
+| `points` | `list<vec2>` | The points of a polygon around the position, at least three, or none. |
+| `strength` | `f32` | The acceleration in world units per second squared, the force when `acceleration` is `false`, or the speed of the air of wind. |
+| `direction` | `vec2` | The way that a field pushes or blows, which is not zero. |
+| `falloff` | `enum<Falloff>` | How the strength fades with the distance from the center. |
+| `minDistance` | `f32` | The distance below which an inverse square falloff grows no further, above 0 for that falloff. |
+| `acceleration` | `bool` | Whether every body feels the same acceleration, or the same force. |
+| `density` | `f32` | The density of water in kilograms per square meter. |
+| `linearDrag` | `f32` | The share of their speed that the bodies inside lose each second. |
+| `angularDrag` | `f32` | The share of their turn that the bodies inside lose each second. |
+| `airDrag` | `f32` | The share of the speed of a body that the air of wind resists. |
+| `lift` | `f32` | The share of the push of wind that turns across it. |
+| `flow` | `vec2` | The velocity of water. |
+| `exclusions` | `list<struct<Exclusion>>` | The rectangles that the field never reaches. |
+| `filter` | `struct<Simulation2D.Filter>` | The bodies that the field acts on. |
+| `enabled` | `bool` | Whether the field acts. |
+
+#### The struct `ForceFields2D.State` of physics2d
+
+What a field does now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bounds` | `rect` | The rectangle that holds the area of the field. |
+| `bodyCount` | `u32` | How many bodies the last step acted on. |
+
 ### `haylen.physics2d.Joints2D`
 
 A singleton service. The joints of the 2D worlds, which plugins add between bodies, such as those that the `body2d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a vector or a motor that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it. The C++ layer calls it through `physics2d::Joints2DClient` and implements it through `physics2d::Joints2DProvider`.
@@ -13992,6 +14074,36 @@ A new shape, of which its kind reads the fields that it has.
 | `before` | `vec2` | The point of the outline before the first point of an open chain. |
 | `after` | `vec2` | The point of the outline after the last point of an open chain. |
 | `children` | `list<struct<Child>>` | The children of a compound, each a shape that `create` made with its own place. |
+
+### `haylen.physics2d.SoundOcclusions2D`
+
+A singleton service. The occlusions of sounds that plugins add to the 2D worlds, which muffle the voices of the mixer that bodies hide from the listener, such as a sound behind a wall. After every step an occlusion casts five rays from the listener to each voice that it follows, and the share of them that hit a body sets the occlusion of the voice. An occlusion that was removed, or whose owner or world ended, fails with `stale`. The C++ layer calls it through `physics2d::SoundOcclusions2DClient` and implements it through `physics2d::SoundOcclusions2DProvider`.
+
+In Lua: Scripts add occlusions with `world:addSoundOcclusion` and reach them through the `SoundOcclusion2D` objects of `haylen.physics2d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that an occlusion has by default in a script, which a plugin changes before `add`. |
+| `add(world: handle<Worlds2D.World>, owner: owner, options: struct<Options>)` | `handle<SoundOcclusion>` | `frame` | `invalid`, `stale`, `unsupported` | Adds an occlusion to a world, which follows no voice yet. It fails with `unsupported` in an app without the plugin of audio. |
+| `configure(occlusion: handle<SoundOcclusion>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of an occlusion. |
+| `addVoice(occlusion: handle<SoundOcclusion>, voice: handle<audio.Mixer.Voice>)` | Nothing | `frame` | `invalid`, `stale` | Follows a voice that plays in the plane of a 2D scene, until it ends. Following a voice twice does nothing. |
+| `removeVoice(occlusion: handle<SoundOcclusion>, voice: handle<audio.Mixer.Voice>)` | Nothing | `frame` | `stale` | Stops following a voice, which hears no obstacle again. A voice that the occlusion does not follow changes nothing. |
+| `getBlocked(occlusion: handle<SoundOcclusion>, voice: handle<audio.Mixer.Voice>)` | `f32` | `frame` | `stale` | Returns the share of the rays to a voice that hit a body, smoothed, which is 0 for a voice that the occlusion does not follow. |
+| `remove(occlusion: handle<SoundOcclusion>)` | Nothing | `frame` | `stale` | Removes an occlusion, whose voices hear no obstacle again. |
+
+#### The struct `SoundOcclusions2D.Options` of physics2d
+
+How an occlusion muffles the voices, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `direct` | `f32` | The share of its direct sound that a voice loses while it is hidden whole, from 0 to 1. |
+| `reverb` | `f32` | The share of what it sends to reverb buses that a voice loses while it is hidden whole, from 0 to 1. |
+| `spread` | `f32` | How far around the voice four of the rays end, in world units, so an obstacle that hides part of it blocks part of its sound. |
+| `smoothing` | `f32` | About how many seconds a change takes. |
+| `mask` | `u32` | The categories of the bodies that block sound. |
+| `sensors` | `bool` | Whether sensors block sound too. |
+| `ignore` | `list<handle<Simulation2D.Body>>` | The bodies that block nothing, such as the player and the bodies that make the sounds. |
 
 ### `haylen.physics2d.Vehicles2D`
 
@@ -15918,6 +16030,103 @@ A character of a world.
 | --- | --- | --- |
 | `character` | `handle<Character>` | The character. |
 
+### `haylen.physics3d.ForceFields3D`
+
+A singleton service. The force fields that plugins add to the 3D worlds: areas that push the bodies inside them in every step, such as a magnet, wind or water, without a call for each body, with the regions that they leave out. A field that was removed, or whose owner or world ended, fails with `stale`. The C++ layer calls it through `physics3d::ForceFields3DClient` and implements it through `physics3d::ForceFields3DProvider`.
+
+In Lua: Scripts add fields with `world:addForceField` and reach them through the `ForceField3D` objects of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that a field has by default in a script, which a plugin changes before `add`. They hold no area. |
+| `add(world: handle<Worlds3D.World>, owner: owner, options: struct<Options>)` | `handle<ForceField>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a field to a world. The errors of its values are those of the fields of scripts, such as an area without a size or an exclusion without one. |
+| `configure(field: handle<ForceField>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of a field, such as the regions that it leaves out while a door opens, and wakes the bodies that it reached and the ones that it reaches. An exclusion that the field held already leaves once its body was removed. |
+| `getState(field: handle<ForceField>)` | `struct<State>` | `frame` | `stale` | Returns where a field lies and how many bodies it acts on. |
+| `remove(field: handle<ForceField>)` | Nothing | `frame` | `stale` | Removes a field and wakes the bodies that rested in it. |
+
+#### The enum `ForceFields3D.Kind` of physics3d
+
+What a field does to the bodies inside it.
+
+| Value | Description |
+| --- | --- |
+| `radial` | It pulls toward its center, or pushes away with a strength below 0, like a magnet or the gravity of a small planet. |
+| `directional` | It pushes along `direction`. |
+| `vortex` | It swirls around `direction`. |
+| `wind` | It is air that moves along `direction` at the speed of `strength`. |
+| `buoyancy` | It is water that floats the bodies by the volume that they have under its surface. |
+
+#### The enum `ForceFields3D.Falloff` of physics3d
+
+How the strength of a field fades with the distance from its center.
+
+| Value | Description |
+| --- | --- |
+| `none` | It stays the same. |
+| `linear` | It falls to 0 at the radius. |
+| `inverseSquare` | It falls with the square of the distance beyond `minDistance`, like gravity. |
+
+#### The struct `ForceFields3D.Exclusion` of physics3d
+
+A box that water never reaches, such as the hold of a boat below the water line, so the bodies whose center of mass lies inside float on nothing.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `body` | `handle<Simulation3D.Body>` | The body that the box moves with, in whose space it lies and which it never shields, or 0 for a box of the world. |
+| `position` | `vec3` | The center of the box. |
+| `rotation` | `quat` | The turn of the box, of length one. |
+| `size` | `vec3` | The size of the box, above 0 on every axis. |
+
+#### The struct `ForceFields3D.Wave` of physics3d
+
+A wave of the surface of water.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `direction` | `vec2` | The way that the wave runs along `x` and `z`. |
+| `wavelength` | `f32` | The meters from crest to crest. |
+| `amplitude` | `f32` | The height of a crest over the still surface, in meters. |
+| `steepness` | `f32` | How sharp the crests are, from 0 to 1. |
+| `phase` | `f32` | Where the wave starts, in radians. |
+
+#### The struct `ForceFields3D.Options` of physics3d
+
+A field over a sphere or a box, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `kind` | `enum<Kind>` | What the field does. |
+| `position` | `vec3` | The center of the area. |
+| `rotation` | `quat` | The turn of the box, of length one. |
+| `radius` | `f32` | The radius of a sphere, or 0 for a box of `size`. |
+| `size` | `vec3` | The size of the box. |
+| `strength` | `f32` | The acceleration in meters per second squared, the force in newtons when `acceleration` is `false`, or the speed of the air of wind. |
+| `direction` | `vec3` | The way that a field pushes, blows or turns around, which is not zero. |
+| `falloff` | `enum<Falloff>` | How the strength fades with the distance from the center. |
+| `minDistance` | `f32` | The distance below which an inverse square falloff grows no further, above 0 for that falloff. |
+| `acceleration` | `bool` | Whether every body feels the same acceleration, or the same force. |
+| `replaceGravity` | `bool` | Whether the field cancels the gravity of the world for the bodies inside it. |
+| `linearDrag` | `f32` | The share of their speed that the bodies inside lose each second. |
+| `angularDrag` | `f32` | The share of their turn that the bodies inside lose each second. |
+| `airDrag` | `f32` | The share of the difference to the speed of the wind that a body takes each second. |
+| `density` | `f32` | The density of water in kilograms per cubic meter. |
+| `flow` | `vec3` | The velocity of water. |
+| `waves` | `list<struct<Wave>>` | The waves of the surface of water, or none. |
+| `flowMap` | `list<vec2>` | The current of water at the points of a grid over its box, along its `x` and `z`, in rows, or none. |
+| `flowMapColumns` | `u32` | How many velocities each row of `flowMap` holds. |
+| `exclusions` | `list<struct<Exclusion>>` | The boxes that water never reaches. |
+| `mask` | `u32` | The categories of the bodies that the field acts on. |
+| `enabled` | `bool` | Whether the field acts. |
+
+#### The struct `ForceFields3D.State` of physics3d
+
+What a field does now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bounds` | `box3d` | The box that holds the area of the field. |
+| `bodyCount` | `u32` | How many bodies the last step acted on. |
+
 ### `haylen.physics3d.Joints3D`
 
 A singleton service. The joints of the 3D worlds, which plugins add between bodies, such as those that the `body3d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a motor or an axis that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it. The C++ layer calls it through `physics3d::Joints3DClient` and implements it through `physics3d::Joints3DProvider`.
@@ -16117,6 +16326,36 @@ In Lua: Scripts make shapes with the makers of `haylen.physics3d`, such as `phys
 | `create(owner: owner, options: struct<Backend3D.ShapeSettings>)` | `handle<Shape>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a shape. The errors of its values are those of the shapes of scripts, such as a hull of points on one plane. |
 | `lend(shape: handle<Shape>)` | `object<Shape3D>` | `frame` | `stale` | Lends a shape as the object that tells its bounds, its mass and its triangles and that the child of a compound takes. |
 | `release(shape: handle<Shape>)` | Nothing | `frame` | `stale` | Lets go of a shape, which the compounds that hold it keep. |
+
+### `haylen.physics3d.SoundOcclusions3D`
+
+A singleton service. The occlusions of sounds that plugins add to the 3D worlds, which muffle the voices of the mixer that bodies hide from the listener, such as a sound behind a wall. After every step an occlusion casts five rays from the listener to each voice that it follows, and the share of them that hit a body sets the occlusion of the voice. An occlusion that was removed, or whose owner or world ended, fails with `stale`. The C++ layer calls it through `physics3d::SoundOcclusions3DClient` and implements it through `physics3d::SoundOcclusions3DProvider`.
+
+In Lua: Scripts add occlusions with `world:addSoundOcclusion` and reach them through the `SoundOcclusion3D` objects of `haylen.physics3d`.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultOptions()` | `struct<Options>` | `frame` | None | Returns the options that an occlusion has by default in a script, which a plugin changes before `add`. |
+| `add(world: handle<Worlds3D.World>, owner: owner, options: struct<Options>)` | `handle<SoundOcclusion>` | `frame` | `invalid`, `stale`, `unsupported` | Adds an occlusion to a world, which follows no voice yet. It fails with `unsupported` in an app without the plugin of audio. |
+| `configure(occlusion: handle<SoundOcclusion>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of an occlusion. |
+| `addVoice(occlusion: handle<SoundOcclusion>, voice: handle<audio.Mixer.Voice>)` | Nothing | `frame` | `invalid`, `stale` | Follows a voice that plays in the world of a 3D scene, until it ends. Following a voice twice does nothing. |
+| `removeVoice(occlusion: handle<SoundOcclusion>, voice: handle<audio.Mixer.Voice>)` | Nothing | `frame` | `stale` | Stops following a voice, which hears no obstacle again. A voice that the occlusion does not follow changes nothing. |
+| `getBlocked(occlusion: handle<SoundOcclusion>, voice: handle<audio.Mixer.Voice>)` | `f32` | `frame` | `stale` | Returns the share of the rays to a voice that hit a body, smoothed, which is 0 for a voice that the occlusion does not follow. |
+| `remove(occlusion: handle<SoundOcclusion>)` | Nothing | `frame` | `stale` | Removes an occlusion, whose voices hear no obstacle again. |
+
+#### The struct `SoundOcclusions3D.Options` of physics3d
+
+How an occlusion muffles the voices, whose every option counts as it is.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `direct` | `f32` | The share of its direct sound that a voice loses while it is hidden whole, from 0 to 1. |
+| `reverb` | `f32` | The share of what it sends to reverb buses that a voice loses while it is hidden whole, from 0 to 1. |
+| `spread` | `f32` | How far around the voice four of the rays end, in meters, so an obstacle that hides part of it blocks part of its sound. |
+| `smoothing` | `f32` | About how many seconds a change takes. |
+| `mask` | `u32` | The categories of the bodies that block sound. |
+| `sensors` | `bool` | Whether sensors block sound too. |
+| `ignore` | `list<handle<Simulation3D.Body>>` | The bodies that block nothing, such as the player and the bodies that make the sounds. |
 
 ### `haylen.physics3d.Vehicles3D`
 

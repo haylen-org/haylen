@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `9372ae090e3cb243cff91a52c4be41bd4b0d136cf93d0de2bf837405f8546da9`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a2507e2ed009f7fbdb05627af3da81f8bf96ccd523b5f8b51c4a447d25102605`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1078,7 +1078,7 @@ static const char HAYLEN_GRAPHICS3D_CAMERAS3D_SERVICE[] = "haylen.graphics3d.Cam
 
 // The cameras of plugins, each one a view of a render world, which `Views3D.render` draws through and which lives until it is released or its owner ends. An option that `Options` leaves out, such as the grading, the depth of field of a physical camera or the resolution scale, is a property of the registered type `Camera3D`, which `haylen.core.Types` reads and writes on the object of `getInstance`.
 typedef struct HaylenGraphics3DCameras3DTable {
-    // Returns the options of the camera that every camera of the app starts from, with the values of `graphics3d.camera` of `haylen.json`.
+    // Returns the options of the camera that every camera of the app starts from, with the values of the section `graphics3d` of `haylen.json`.
     HaylenResult (*getDefaults)(void* self, HaylenGraphics3DCameras3DOptions* result, HaylenError* error);
     // Makes a camera.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenGraphics3DCameras3DOptions* options, HaylenHandle* result, HaylenError* error);

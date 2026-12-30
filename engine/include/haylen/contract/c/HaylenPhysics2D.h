@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ea114ea64d97eb4e99b2821b85d3d45630efe9ced2e4516292489db462bf5f64`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `5f2e300d0efadb8831dfe4c0d18b11bbe9fb28c355ebb9c70e9fee418bd32c26`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -683,6 +683,63 @@ typedef struct HaylenPhysics2DCharacters2DCharacterEntry {
 // The id of the type of `HaylenPhysics2DCharacters2DCharacterEntry`, the hash of `haylen.physics2d.Characters2D.CharacterEntry`.
 static const uint64_t HAYLEN_PHYSICS2D_CHARACTERS2D_CHARACTER_ENTRY_TYPE = 0xDCC9C395B5877FA6ULL;
 
+// What a field does to the bodies inside it.
+enum HaylenPhysics2DForceFields2DKind { HAYLEN_PHYSICS2D_FORCE_FIELDS2D_KIND_RADIAL = 0, HAYLEN_PHYSICS2D_FORCE_FIELDS2D_KIND_DIRECTIONAL = 1, HAYLEN_PHYSICS2D_FORCE_FIELDS2D_KIND_VORTEX = 2, HAYLEN_PHYSICS2D_FORCE_FIELDS2D_KIND_BUOYANCY = 3, HAYLEN_PHYSICS2D_FORCE_FIELDS2D_KIND_WIND = 4 };
+
+// How the strength of a field fades with the distance from its center.
+enum HaylenPhysics2DForceFields2DFalloff { HAYLEN_PHYSICS2D_FORCE_FIELDS2D_FALLOFF_NONE = 0, HAYLEN_PHYSICS2D_FORCE_FIELDS2D_FALLOFF_LINEAR = 1, HAYLEN_PHYSICS2D_FORCE_FIELDS2D_FALLOFF_INVERSE_SQUARE = 2 };
+
+// A rectangle that the field never reaches, such as the hold of a boat or a shelter from the wind, so it leaves alone the bodies whose center of mass lies inside.
+typedef struct HaylenPhysics2DForceFields2DExclusion {
+    HaylenStruct header;
+    HaylenHandle body;
+    HaylenVec2 position;
+    float rotation;
+    HaylenVec2 size;
+} HaylenPhysics2DForceFields2DExclusion;
+
+// The id of the type of `HaylenPhysics2DForceFields2DExclusion`, the hash of `haylen.physics2d.ForceFields2D.Exclusion`.
+static const uint64_t HAYLEN_PHYSICS2D_FORCE_FIELDS2D_EXCLUSION_TYPE = 0x8FA775B73ECC10C1ULL;
+
+// A field over a circle, a rectangle or a polygon, whose every option counts as it is.
+typedef struct HaylenPhysics2DForceFields2DOptions {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenVec2 position;
+    float radius;
+    HaylenVec2 size;
+    const HaylenVec2* points;
+    size_t pointsCount;
+    float strength;
+    HaylenVec2 direction;
+    uint32_t falloff;
+    float minDistance;
+    bool acceleration;
+    float density;
+    float linearDrag;
+    float angularDrag;
+    float airDrag;
+    float lift;
+    HaylenVec2 flow;
+    const HaylenPhysics2DForceFields2DExclusion* exclusions;
+    size_t exclusionsCount;
+    HaylenPhysics2DSimulation2DFilter filter;
+    bool enabled;
+} HaylenPhysics2DForceFields2DOptions;
+
+// The id of the type of `HaylenPhysics2DForceFields2DOptions`, the hash of `haylen.physics2d.ForceFields2D.Options`.
+static const uint64_t HAYLEN_PHYSICS2D_FORCE_FIELDS2D_OPTIONS_TYPE = 0x8AADB7B3D257101BULL;
+
+// What a field does now.
+typedef struct HaylenPhysics2DForceFields2DState {
+    HaylenStruct header;
+    HaylenRect bounds;
+    uint32_t bodyCount;
+} HaylenPhysics2DForceFields2DState;
+
+// The id of the type of `HaylenPhysics2DForceFields2DState`, the hash of `haylen.physics2d.ForceFields2D.State`.
+static const uint64_t HAYLEN_PHYSICS2D_FORCE_FIELDS2D_STATE_TYPE = 0xE7D52F0234E73E10ULL;
+
 // A new joint, in which every field but the type and the first body may stay zero. The points and the axis are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
 typedef struct HaylenPhysics2DJoints2DOptions {
     HaylenStruct header;
@@ -848,6 +905,22 @@ typedef struct HaylenPhysics2DShapes2DOptions {
 
 // The id of the type of `HaylenPhysics2DShapes2DOptions`, the hash of `haylen.physics2d.Shapes2D.Options`.
 static const uint64_t HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE = 0xCA0E1BF571B90FF9ULL;
+
+// How an occlusion muffles the voices, whose every option counts as it is.
+typedef struct HaylenPhysics2DSoundOcclusions2DOptions {
+    HaylenStruct header;
+    float direct;
+    float reverb;
+    float spread;
+    float smoothing;
+    uint32_t mask;
+    bool sensors;
+    const HaylenHandle* ignore;
+    size_t ignoreCount;
+} HaylenPhysics2DSoundOcclusions2DOptions;
+
+// The id of the type of `HaylenPhysics2DSoundOcclusions2DOptions`, the hash of `haylen.physics2d.SoundOcclusions2D.Options`.
+static const uint64_t HAYLEN_PHYSICS2D_SOUND_OCCLUSIONS2D_OPTIONS_TYPE = 0xA45E424DBE4D350CULL;
 
 // Where a vehicle is seen from.
 enum HaylenPhysics2DVehicles2DKind { HAYLEN_PHYSICS2D_VEHICLES2D_KIND_SIDE = 0, HAYLEN_PHYSICS2D_VEHICLES2D_KIND_TOP_DOWN = 1 };
@@ -1461,6 +1534,23 @@ typedef struct HaylenPhysics2DCharacters2DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error);
 } HaylenPhysics2DCharacters2DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DForceFields2DTable`.
+static const char HAYLEN_PHYSICS2D_FORCE_FIELDS2D_SERVICE[] = "haylen.physics2d.ForceFields2D";
+
+// The force fields that plugins add to the 2D worlds: areas that push the bodies inside them in every step, such as a magnet, wind or water, without a call for each body, with the regions that they leave out. A field that was removed, or whose owner or world ended, fails with `stale`.
+typedef struct HaylenPhysics2DForceFields2DTable {
+    // Returns the options that a field has by default in a script, which a plugin changes before `add`. They hold no area.
+    void (*getDefaultOptions)(void* self, HaylenPhysics2DForceFields2DOptions* result);
+    // Adds a field to a world. The errors of its values are those of the fields of scripts, such as an area without a size or an exclusion without one.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DForceFields2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Changes every option of a field, such as the regions that it leaves out while a door opens, and wakes the bodies that it reached and the ones that it reaches. An exclusion that the field held already leaves once its body was removed.
+    HaylenResult (*configure)(void* self, HaylenHandle field, const HaylenPhysics2DForceFields2DOptions* options, HaylenError* error);
+    // Returns where a field lies and how many bodies it acts on.
+    HaylenResult (*getState)(void* self, HaylenHandle field, HaylenPhysics2DForceFields2DState* result, HaylenError* error);
+    // Removes a field and wakes the bodies that rested in it.
+    HaylenResult (*remove)(void* self, HaylenHandle field, HaylenError* error);
+} HaylenPhysics2DForceFields2DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DJoints2DTable`.
 static const char HAYLEN_PHYSICS2D_JOINTS2D_SERVICE[] = "haylen.physics2d.Joints2D";
 
@@ -1559,6 +1649,27 @@ typedef struct HaylenPhysics2DShapes2DTable {
     // Returns a child of a compound.
     HaylenResult (*getChild)(void* self, HaylenHandle shape, uint32_t index, HaylenPhysics2DShapes2DChild* result, HaylenError* error);
 } HaylenPhysics2DShapes2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DSoundOcclusions2DTable`.
+static const char HAYLEN_PHYSICS2D_SOUND_OCCLUSIONS2D_SERVICE[] = "haylen.physics2d.SoundOcclusions2D";
+
+// The occlusions of sounds that plugins add to the 2D worlds, which muffle the voices of the mixer that bodies hide from the listener, such as a sound behind a wall. After every step an occlusion casts five rays from the listener to each voice that it follows, and the share of them that hit a body sets the occlusion of the voice. An occlusion that was removed, or whose owner or world ended, fails with `stale`.
+typedef struct HaylenPhysics2DSoundOcclusions2DTable {
+    // Returns the options that an occlusion has by default in a script, which a plugin changes before `add`.
+    void (*getDefaultOptions)(void* self, HaylenPhysics2DSoundOcclusions2DOptions* result);
+    // Adds an occlusion to a world, which follows no voice yet. It fails with `unsupported` in an app without the plugin of audio.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics2DSoundOcclusions2DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Changes every option of an occlusion.
+    HaylenResult (*configure)(void* self, HaylenHandle occlusion, const HaylenPhysics2DSoundOcclusions2DOptions* options, HaylenError* error);
+    // Follows a voice that plays in the plane of a 2D scene, until it ends. Following a voice twice does nothing.
+    HaylenResult (*addVoice)(void* self, HaylenHandle occlusion, HaylenHandle voice, HaylenError* error);
+    // Stops following a voice, which hears no obstacle again. A voice that the occlusion does not follow changes nothing.
+    HaylenResult (*removeVoice)(void* self, HaylenHandle occlusion, HaylenHandle voice, HaylenError* error);
+    // Returns the share of the rays to a voice that hit a body, smoothed, which is 0 for a voice that the occlusion does not follow.
+    HaylenResult (*getBlocked)(void* self, HaylenHandle occlusion, HaylenHandle voice, float* result, HaylenError* error);
+    // Removes an occlusion, whose voices hear no obstacle again.
+    HaylenResult (*remove)(void* self, HaylenHandle occlusion, HaylenError* error);
+} HaylenPhysics2DSoundOcclusions2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics2DVehicles2DTable`.
 static const char HAYLEN_PHYSICS2D_VEHICLES2D_SERVICE[] = "haylen.physics2d.Vehicles2D";

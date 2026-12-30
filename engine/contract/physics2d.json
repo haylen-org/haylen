@@ -5176,6 +5176,306 @@
       ]
     },
     {
+      "name": "ForceFields2D",
+      "kind": "singleton",
+      "documentation": "The force fields that plugins add to the 2D worlds: areas that push the bodies inside them in every step, such as a magnet, wind or water, without a call for each body, with the regions that they leave out. A field that was removed, or whose owner or world ended, fails with `stale`.",
+      "lua": {
+        "reason": "Scripts add fields with `world:addForceField` and reach them through the `ForceField2D` objects of `haylen.physics2d`."
+      },
+      "enums": [
+        {
+          "name": "Kind",
+          "documentation": "What a field does to the bodies inside it.",
+          "values": [
+            {
+              "name": "radial",
+              "documentation": "It pulls toward its center, or pushes away with a strength below 0, like a magnet or the gravity of a planet."
+            },
+            {
+              "name": "directional",
+              "documentation": "It pushes along `direction`."
+            },
+            {
+              "name": "vortex",
+              "documentation": "It swirls, clockwise on the screen with a strength above 0."
+            },
+            {
+              "name": "buoyancy",
+              "documentation": "It is water that floats the bodies by the area that they have under its surface."
+            },
+            {
+              "name": "wind",
+              "documentation": "It is air that pushes each shape by the size that the shape shows it."
+            }
+          ]
+        },
+        {
+          "name": "Falloff",
+          "documentation": "How the strength of a field fades with the distance from its center.",
+          "values": [
+            {
+              "name": "none",
+              "documentation": "It stays the same."
+            },
+            {
+              "name": "linear",
+              "documentation": "It falls to 0 at the radius."
+            },
+            {
+              "name": "inverseSquare",
+              "documentation": "It falls with the square of the distance beyond `minDistance`, like gravity."
+            }
+          ]
+        }
+      ],
+      "structs": [
+        {
+          "name": "Exclusion",
+          "documentation": "A rectangle that the field never reaches, such as the hold of a boat or a shelter from the wind, so it leaves alone the bodies whose center of mass lies inside.",
+          "fields": [
+            {
+              "name": "body",
+              "type": "handle<Simulation2D.Body>",
+              "documentation": "The body that the rectangle moves with, in whose space it lies and which it never shields, or 0 for a rectangle of the world."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The center of the rectangle."
+            },
+            {
+              "name": "rotation",
+              "type": "f32",
+              "documentation": "The turn of the rectangle in radians."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of the rectangle, above 0 on both axes."
+            }
+          ]
+        },
+        {
+          "name": "Options",
+          "documentation": "A field over a circle, a rectangle or a polygon, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "kind",
+              "type": "enum<Kind>",
+              "documentation": "What the field does."
+            },
+            {
+              "name": "position",
+              "type": "vec2",
+              "documentation": "The center of the area."
+            },
+            {
+              "name": "radius",
+              "type": "f32",
+              "documentation": "The radius of a circle, or 0 for the rectangle or the polygon."
+            },
+            {
+              "name": "size",
+              "type": "vec2",
+              "documentation": "The size of a rectangle, or zero for the polygon of `points`."
+            },
+            {
+              "name": "points",
+              "type": "list<vec2>",
+              "documentation": "The points of a polygon around the position, at least three, or none."
+            },
+            {
+              "name": "strength",
+              "type": "f32",
+              "documentation": "The acceleration in world units per second squared, the force when `acceleration` is `false`, or the speed of the air of wind."
+            },
+            {
+              "name": "direction",
+              "type": "vec2",
+              "documentation": "The way that a field pushes or blows, which is not zero."
+            },
+            {
+              "name": "falloff",
+              "type": "enum<Falloff>",
+              "documentation": "How the strength fades with the distance from the center."
+            },
+            {
+              "name": "minDistance",
+              "type": "f32",
+              "documentation": "The distance below which an inverse square falloff grows no further, above 0 for that falloff."
+            },
+            {
+              "name": "acceleration",
+              "type": "bool",
+              "documentation": "Whether every body feels the same acceleration, or the same force."
+            },
+            {
+              "name": "density",
+              "type": "f32",
+              "documentation": "The density of water in kilograms per square meter."
+            },
+            {
+              "name": "linearDrag",
+              "type": "f32",
+              "documentation": "The share of their speed that the bodies inside lose each second."
+            },
+            {
+              "name": "angularDrag",
+              "type": "f32",
+              "documentation": "The share of their turn that the bodies inside lose each second."
+            },
+            {
+              "name": "airDrag",
+              "type": "f32",
+              "documentation": "The share of the speed of a body that the air of wind resists."
+            },
+            {
+              "name": "lift",
+              "type": "f32",
+              "documentation": "The share of the push of wind that turns across it."
+            },
+            {
+              "name": "flow",
+              "type": "vec2",
+              "documentation": "The velocity of water."
+            },
+            {
+              "name": "exclusions",
+              "type": "list<struct<Exclusion>>",
+              "documentation": "The rectangles that the field never reaches."
+            },
+            {
+              "name": "filter",
+              "type": "struct<Simulation2D.Filter>",
+              "documentation": "The bodies that the field acts on."
+            },
+            {
+              "name": "enabled",
+              "type": "bool",
+              "documentation": "Whether the field acts."
+            }
+          ]
+        },
+        {
+          "name": "State",
+          "documentation": "What a field does now.",
+          "fields": [
+            {
+              "name": "bounds",
+              "type": "rect",
+              "documentation": "The rectangle that holds the area of the field."
+            },
+            {
+              "name": "bodyCount",
+              "type": "u32",
+              "documentation": "How many bodies the last step acted on."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaultOptions",
+          "documentation": "Returns the options that a field has by default in a script, which a plugin changes before `add`. They hold no area.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "add",
+          "documentation": "Adds a field to a world. The errors of its values are those of the fields of scripts, such as an area without a size or an exclusion without one.",
+          "registration": "object",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the field, or 0 for one that stays until `remove` or until its world ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The field."
+            }
+          ],
+          "returns": {
+            "type": "handle<ForceField>",
+            "documentation": "The field."
+          }
+        },
+        {
+          "name": "configure",
+          "documentation": "Changes every option of a field, such as the regions that it leaves out while a door opens, and wakes the bodies that it reached and the ones that it reaches. An exclusion that the field held already leaves once its body was removed.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "handle<ForceField>",
+              "documentation": "The field."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The options."
+            }
+          ]
+        },
+        {
+          "name": "getState",
+          "documentation": "Returns where a field lies and how many bodies it acts on.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "handle<ForceField>",
+              "documentation": "The field."
+            }
+          ],
+          "returns": {
+            "type": "struct<State>",
+            "documentation": "The state."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes a field and wakes the bodies that rested in it.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "field",
+              "type": "handle<ForceField>",
+              "documentation": "The field."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Joints2D",
       "kind": "singleton",
       "documentation": "The joints of the 2D worlds, which plugins add between bodies, such as those that the `body2d` components of nodes built, read and drive. A joint is known by its world and its handle, and one that was removed, that broke or whose body is gone fails with `stale`. A number, a vector or a motor that the type of the joint lacks fails with `invalid` and a sentence that names the types that have it.",
@@ -6688,6 +6988,204 @@
             "type": "struct<Child>",
             "documentation": "The child."
           }
+        }
+      ]
+    },
+    {
+      "name": "SoundOcclusions2D",
+      "kind": "singleton",
+      "documentation": "The occlusions of sounds that plugins add to the 2D worlds, which muffle the voices of the mixer that bodies hide from the listener, such as a sound behind a wall. After every step an occlusion casts five rays from the listener to each voice that it follows, and the share of them that hit a body sets the occlusion of the voice. An occlusion that was removed, or whose owner or world ended, fails with `stale`.",
+      "lua": {
+        "reason": "Scripts add occlusions with `world:addSoundOcclusion` and reach them through the `SoundOcclusion2D` objects of `haylen.physics2d`."
+      },
+      "structs": [
+        {
+          "name": "Options",
+          "documentation": "How an occlusion muffles the voices, whose every option counts as it is.",
+          "fields": [
+            {
+              "name": "direct",
+              "type": "f32",
+              "documentation": "The share of its direct sound that a voice loses while it is hidden whole, from 0 to 1."
+            },
+            {
+              "name": "reverb",
+              "type": "f32",
+              "documentation": "The share of what it sends to reverb buses that a voice loses while it is hidden whole, from 0 to 1."
+            },
+            {
+              "name": "spread",
+              "type": "f32",
+              "documentation": "How far around the voice four of the rays end, in world units, so an obstacle that hides part of it blocks part of its sound."
+            },
+            {
+              "name": "smoothing",
+              "type": "f32",
+              "documentation": "About how many seconds a change takes."
+            },
+            {
+              "name": "mask",
+              "type": "u32",
+              "documentation": "The categories of the bodies that block sound."
+            },
+            {
+              "name": "sensors",
+              "type": "bool",
+              "documentation": "Whether sensors block sound too."
+            },
+            {
+              "name": "ignore",
+              "type": "list<handle<Simulation2D.Body>>",
+              "documentation": "The bodies that block nothing, such as the player and the bodies that make the sounds."
+            }
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaultOptions",
+          "documentation": "Returns the options that an occlusion has by default in a script, which a plugin changes before `add`.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {
+            "type": "struct<Options>",
+            "documentation": "The options."
+          }
+        },
+        {
+          "name": "add",
+          "documentation": "Adds an occlusion to a world, which follows no voice yet. It fails with `unsupported` in an app without the plugin of audio.",
+          "registration": "object",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "world",
+              "type": "handle<Worlds2D.World>",
+              "documentation": "The world."
+            },
+            {
+              "name": "owner",
+              "type": "owner",
+              "documentation": "The owner whose end removes the occlusion, or 0 for one that stays until `remove` or until its world ends."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The occlusion."
+            }
+          ],
+          "returns": {
+            "type": "handle<SoundOcclusion>",
+            "documentation": "The occlusion."
+          }
+        },
+        {
+          "name": "configure",
+          "documentation": "Changes every option of an occlusion.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale",
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "occlusion",
+              "type": "handle<SoundOcclusion>",
+              "documentation": "The occlusion."
+            },
+            {
+              "name": "options",
+              "type": "struct<Options>",
+              "documentation": "The options."
+            }
+          ]
+        },
+        {
+          "name": "addVoice",
+          "documentation": "Follows a voice that plays in the plane of a 2D scene, until it ends. Following a voice twice does nothing.",
+          "thread": "frame",
+          "errors": [
+            "invalid",
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "occlusion",
+              "type": "handle<SoundOcclusion>",
+              "documentation": "The occlusion."
+            },
+            {
+              "name": "voice",
+              "type": "handle<audio.Mixer.Voice>",
+              "documentation": "The voice."
+            }
+          ]
+        },
+        {
+          "name": "removeVoice",
+          "documentation": "Stops following a voice, which hears no obstacle again. A voice that the occlusion does not follow changes nothing.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "occlusion",
+              "type": "handle<SoundOcclusion>",
+              "documentation": "The occlusion."
+            },
+            {
+              "name": "voice",
+              "type": "handle<audio.Mixer.Voice>",
+              "documentation": "The voice."
+            }
+          ]
+        },
+        {
+          "name": "getBlocked",
+          "documentation": "Returns the share of the rays to a voice that hit a body, smoothed, which is 0 for a voice that the occlusion does not follow.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "occlusion",
+              "type": "handle<SoundOcclusion>",
+              "documentation": "The occlusion."
+            },
+            {
+              "name": "voice",
+              "type": "handle<audio.Mixer.Voice>",
+              "documentation": "The voice."
+            }
+          ],
+          "returns": {
+            "type": "f32",
+            "documentation": "The share, from 0 to 1."
+          }
+        },
+        {
+          "name": "remove",
+          "documentation": "Removes an occlusion, whose voices hear no obstacle again.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "occlusion",
+              "type": "handle<SoundOcclusion>",
+              "documentation": "The occlusion."
+            }
+          ]
         }
       ]
     },

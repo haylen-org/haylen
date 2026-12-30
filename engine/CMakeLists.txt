@@ -1756,6 +1756,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/Explosion2D.cpp
     src/2d/physics/Fluid2D.cpp
     src/2d/physics/ForceField2D.cpp
+    src/2d/physics/ForceFields2DService.cpp
     src/2d/physics/Fracture2D.cpp
     src/2d/physics/Grabber2D.cpp
     src/2d/physics/Hearing2D.cpp
@@ -1780,6 +1781,7 @@ haylen_add_plugin(haylen.physics2d CLASS haylen::physics2d::Physics2DPlugin HEAD
     src/2d/physics/Shapes2DService.cpp
     src/2d/physics/Sight2D.cpp
     src/2d/physics/SoundOcclusion2D.cpp
+    src/2d/physics/SoundOcclusions2DService.cpp
     src/2d/physics/Terrain2D.cpp
     src/2d/physics/TileCollision2D.cpp
     src/2d/physics/TileLattice2D.cpp
@@ -2449,6 +2451,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
     src/3d/physics/ContractWheeledVehicleMotion3D.cpp
     src/3d/physics/Explosion3D.cpp
     src/3d/physics/ForceField3D.cpp
+    src/3d/physics/ForceFields3DService.cpp
     src/3d/physics/Fracture3D.cpp
     src/3d/physics/GltfGeometry3D.cpp
     src/3d/physics/GltfPhysics3D.cpp
@@ -2486,6 +2489,7 @@ haylen_add_plugin(haylen.physics3d CLASS haylen::physics3d::Physics3DPlugin HEAD
   src/3d/physics/SoftBody3D.cpp
     src/3d/physics/SoftBodyShape3D.cpp
     src/3d/physics/SoundOcclusion3D.cpp
+    src/3d/physics/SoundOcclusions3DService.cpp
     src/3d/physics/TrackedVehicle3D.cpp
     src/3d/physics/TreeWorlds3D.cpp
     src/3d/physics/Vehicle3D.cpp

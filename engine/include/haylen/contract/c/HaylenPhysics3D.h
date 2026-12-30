@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `fca3fba28963fa4212b338fc0d0d7968b9f40ae0c6150bc4a1ac9d83567907e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `53d8c3f74d3e5e23cfacab21948b17b0efcdaf94c8adb4a8401510d2c17a5ec0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1188,6 +1188,80 @@ typedef struct HaylenPhysics3DCharacters3DCharacterEntry {
 // The id of the type of `HaylenPhysics3DCharacters3DCharacterEntry`, the hash of `haylen.physics3d.Characters3D.CharacterEntry`.
 static const uint64_t HAYLEN_PHYSICS3D_CHARACTERS3D_CHARACTER_ENTRY_TYPE = 0x08058D20869075DCULL;
 
+// What a field does to the bodies inside it.
+enum HaylenPhysics3DForceFields3DKind { HAYLEN_PHYSICS3D_FORCE_FIELDS3D_KIND_RADIAL = 0, HAYLEN_PHYSICS3D_FORCE_FIELDS3D_KIND_DIRECTIONAL = 1, HAYLEN_PHYSICS3D_FORCE_FIELDS3D_KIND_VORTEX = 2, HAYLEN_PHYSICS3D_FORCE_FIELDS3D_KIND_WIND = 3, HAYLEN_PHYSICS3D_FORCE_FIELDS3D_KIND_BUOYANCY = 4 };
+
+// How the strength of a field fades with the distance from its center.
+enum HaylenPhysics3DForceFields3DFalloff { HAYLEN_PHYSICS3D_FORCE_FIELDS3D_FALLOFF_NONE = 0, HAYLEN_PHYSICS3D_FORCE_FIELDS3D_FALLOFF_LINEAR = 1, HAYLEN_PHYSICS3D_FORCE_FIELDS3D_FALLOFF_INVERSE_SQUARE = 2 };
+
+// A box that water never reaches, such as the hold of a boat below the water line, so the bodies whose center of mass lies inside float on nothing.
+typedef struct HaylenPhysics3DForceFields3DExclusion {
+    HaylenStruct header;
+    HaylenHandle body;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    HaylenVec3 size;
+} HaylenPhysics3DForceFields3DExclusion;
+
+// The id of the type of `HaylenPhysics3DForceFields3DExclusion`, the hash of `haylen.physics3d.ForceFields3D.Exclusion`.
+static const uint64_t HAYLEN_PHYSICS3D_FORCE_FIELDS3D_EXCLUSION_TYPE = 0xCB279575967651B9ULL;
+
+// A wave of the surface of water.
+typedef struct HaylenPhysics3DForceFields3DWave {
+    HaylenStruct header;
+    HaylenVec2 direction;
+    float wavelength;
+    float amplitude;
+    float steepness;
+    float phase;
+} HaylenPhysics3DForceFields3DWave;
+
+// The id of the type of `HaylenPhysics3DForceFields3DWave`, the hash of `haylen.physics3d.ForceFields3D.Wave`.
+static const uint64_t HAYLEN_PHYSICS3D_FORCE_FIELDS3D_WAVE_TYPE = 0x454B1B561E2D8D6EULL;
+
+// A field over a sphere or a box, whose every option counts as it is.
+typedef struct HaylenPhysics3DForceFields3DOptions {
+    HaylenStruct header;
+    uint32_t kind;
+    HaylenVec3 position;
+    HaylenQuat rotation;
+    float radius;
+    HaylenVec3 size;
+    float strength;
+    HaylenVec3 direction;
+    uint32_t falloff;
+    float minDistance;
+    bool acceleration;
+    bool replaceGravity;
+    float linearDrag;
+    float angularDrag;
+    float airDrag;
+    float density;
+    HaylenVec3 flow;
+    const HaylenPhysics3DForceFields3DWave* waves;
+    size_t wavesCount;
+    const HaylenVec2* flowMap;
+    size_t flowMapCount;
+    uint32_t flowMapColumns;
+    const HaylenPhysics3DForceFields3DExclusion* exclusions;
+    size_t exclusionsCount;
+    uint32_t mask;
+    bool enabled;
+} HaylenPhysics3DForceFields3DOptions;
+
+// The id of the type of `HaylenPhysics3DForceFields3DOptions`, the hash of `haylen.physics3d.ForceFields3D.Options`.
+static const uint64_t HAYLEN_PHYSICS3D_FORCE_FIELDS3D_OPTIONS_TYPE = 0x1D0E29ECD2819223ULL;
+
+// What a field does now.
+typedef struct HaylenPhysics3DForceFields3DState {
+    HaylenStruct header;
+    HaylenBox3D bounds;
+    uint32_t bodyCount;
+} HaylenPhysics3DForceFields3DState;
+
+// The id of the type of `HaylenPhysics3DForceFields3DState`, the hash of `haylen.physics3d.ForceFields3D.State`.
+static const uint64_t HAYLEN_PHYSICS3D_FORCE_FIELDS3D_STATE_TYPE = 0xA6F2DC878E40BD58ULL;
+
 // A new joint, whose type reads the fields that it has, while the others may stay zero. The points and the axes are in world space as the bodies stand when the joint is made, and its angles and positions count from there.
 typedef struct HaylenPhysics3DJoints3DOptions {
     HaylenStruct header;
@@ -1319,6 +1393,22 @@ typedef struct HaylenPhysics3DRagdolls3DRagdollOfWorld {
 
 // The id of the type of `HaylenPhysics3DRagdolls3DRagdollOfWorld`, the hash of `haylen.physics3d.Ragdolls3D.RagdollOfWorld`.
 static const uint64_t HAYLEN_PHYSICS3D_RAGDOLLS3D_RAGDOLL_OF_WORLD_TYPE = 0x0390F9777CD2EEBFULL;
+
+// How an occlusion muffles the voices, whose every option counts as it is.
+typedef struct HaylenPhysics3DSoundOcclusions3DOptions {
+    HaylenStruct header;
+    float direct;
+    float reverb;
+    float spread;
+    float smoothing;
+    uint32_t mask;
+    bool sensors;
+    const HaylenHandle* ignore;
+    size_t ignoreCount;
+} HaylenPhysics3DSoundOcclusions3DOptions;
+
+// The id of the type of `HaylenPhysics3DSoundOcclusions3DOptions`, the hash of `haylen.physics3d.SoundOcclusions3D.Options`.
+static const uint64_t HAYLEN_PHYSICS3D_SOUND_OCCLUSIONS3D_OPTIONS_TYPE = 0x0C64EE8F68EDD148ULL;
 
 // What a vehicle rides on.
 enum HaylenPhysics3DVehicles3DKind { HAYLEN_PHYSICS3D_VEHICLES3D_KIND_WHEELED = 0, HAYLEN_PHYSICS3D_VEHICLES3D_KIND_TRACKED = 1 };
@@ -2055,6 +2145,23 @@ typedef struct HaylenPhysics3DCharacters3DTable {
     HaylenResult (*fromInstance)(void* self, HaylenInstance instance, HaylenHandle* result, HaylenError* error);
 } HaylenPhysics3DCharacters3DTable;
 
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DForceFields3DTable`.
+static const char HAYLEN_PHYSICS3D_FORCE_FIELDS3D_SERVICE[] = "haylen.physics3d.ForceFields3D";
+
+// The force fields that plugins add to the 3D worlds: areas that push the bodies inside them in every step, such as a magnet, wind or water, without a call for each body, with the regions that they leave out. A field that was removed, or whose owner or world ended, fails with `stale`.
+typedef struct HaylenPhysics3DForceFields3DTable {
+    // Returns the options that a field has by default in a script, which a plugin changes before `add`. They hold no area.
+    void (*getDefaultOptions)(void* self, HaylenPhysics3DForceFields3DOptions* result);
+    // Adds a field to a world. The errors of its values are those of the fields of scripts, such as an area without a size or an exclusion without one.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DForceFields3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Changes every option of a field, such as the regions that it leaves out while a door opens, and wakes the bodies that it reached and the ones that it reaches. An exclusion that the field held already leaves once its body was removed.
+    HaylenResult (*configure)(void* self, HaylenHandle field, const HaylenPhysics3DForceFields3DOptions* options, HaylenError* error);
+    // Returns where a field lies and how many bodies it acts on.
+    HaylenResult (*getState)(void* self, HaylenHandle field, HaylenPhysics3DForceFields3DState* result, HaylenError* error);
+    // Removes a field and wakes the bodies that rested in it.
+    HaylenResult (*remove)(void* self, HaylenHandle field, HaylenError* error);
+} HaylenPhysics3DForceFields3DTable;
+
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DJoints3DTable`.
 static const char HAYLEN_PHYSICS3D_JOINTS3D_SERVICE[] = "haylen.physics3d.Joints3D";
 
@@ -2177,6 +2284,27 @@ typedef struct HaylenPhysics3DShapes3DTable {
     // Lets go of a shape, which the compounds that hold it keep.
     HaylenResult (*release)(void* self, HaylenHandle shape, HaylenError* error);
 } HaylenPhysics3DShapes3DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DSoundOcclusions3DTable`.
+static const char HAYLEN_PHYSICS3D_SOUND_OCCLUSIONS3D_SERVICE[] = "haylen.physics3d.SoundOcclusions3D";
+
+// The occlusions of sounds that plugins add to the 3D worlds, which muffle the voices of the mixer that bodies hide from the listener, such as a sound behind a wall. After every step an occlusion casts five rays from the listener to each voice that it follows, and the share of them that hit a body sets the occlusion of the voice. An occlusion that was removed, or whose owner or world ended, fails with `stale`.
+typedef struct HaylenPhysics3DSoundOcclusions3DTable {
+    // Returns the options that an occlusion has by default in a script, which a plugin changes before `add`.
+    void (*getDefaultOptions)(void* self, HaylenPhysics3DSoundOcclusions3DOptions* result);
+    // Adds an occlusion to a world, which follows no voice yet. It fails with `unsupported` in an app without the plugin of audio.
+    HaylenResult (*add)(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DSoundOcclusions3DOptions* options, HaylenHandle* result, HaylenError* error);
+    // Changes every option of an occlusion.
+    HaylenResult (*configure)(void* self, HaylenHandle occlusion, const HaylenPhysics3DSoundOcclusions3DOptions* options, HaylenError* error);
+    // Follows a voice that plays in the world of a 3D scene, until it ends. Following a voice twice does nothing.
+    HaylenResult (*addVoice)(void* self, HaylenHandle occlusion, HaylenHandle voice, HaylenError* error);
+    // Stops following a voice, which hears no obstacle again. A voice that the occlusion does not follow changes nothing.
+    HaylenResult (*removeVoice)(void* self, HaylenHandle occlusion, HaylenHandle voice, HaylenError* error);
+    // Returns the share of the rays to a voice that hit a body, smoothed, which is 0 for a voice that the occlusion does not follow.
+    HaylenResult (*getBlocked)(void* self, HaylenHandle occlusion, HaylenHandle voice, float* result, HaylenError* error);
+    // Removes an occlusion, whose voices hear no obstacle again.
+    HaylenResult (*remove)(void* self, HaylenHandle occlusion, HaylenError* error);
+} HaylenPhysics3DSoundOcclusions3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenPhysics3DVehicles3DTable`.
 static const char HAYLEN_PHYSICS3D_VEHICLES3D_SERVICE[] = "haylen.physics3d.Vehicles3D";

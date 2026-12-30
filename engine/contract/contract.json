@@ -1,6 +1,6 @@
 {
-  "version": 636,
-  "digest": "488d05c510819fc8dcb3b6f9489549e2ce715a957cfdff5b4c12176ed085efda",
+  "version": 638,
+  "digest": "4d249ac28c420f536e70862300700e386c5cfc6bc0d6e78e8dba97c648d36f05",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -524,6 +524,9 @@
     "haylen.physics2d.ContactFilter2D.Contact": 9,
     "haylen.physics2d.ContactFilter2D.ContactMaterial": 2,
     "haylen.physics2d.ContactFilter2D.ContactPoint": 4,
+    "haylen.physics2d.ForceFields2D.Exclusion": 4,
+    "haylen.physics2d.ForceFields2D.Options": 19,
+    "haylen.physics2d.ForceFields2D.State": 2,
     "haylen.physics2d.Joints2D.BreakLimits": 2,
     "haylen.physics2d.Joints2D.JointOfWorld": 2,
     "haylen.physics2d.Joints2D.Options": 19,
@@ -570,6 +573,7 @@
     "haylen.physics2d.Simulation2D.Stats": 12,
     "haylen.physics2d.Simulation2D.Turn": 3,
     "haylen.physics2d.Simulation2D.Wind": 4,
+    "haylen.physics2d.SoundOcclusions2D.Options": 7,
     "haylen.physics2d.StatePiece2D": 1,
     "haylen.physics2d.Vehicles2D.Input": 4,
     "haylen.physics2d.Vehicles2D.Options": 21,
@@ -602,6 +606,10 @@
     "haylen.physics3d.ContactFilter3D.Contact": 7,
     "haylen.physics3d.ContactFilter3D.ContactMaterial": 2,
     "haylen.physics3d.ContactFilter3D.ContactPoint": 3,
+    "haylen.physics3d.ForceFields3D.Exclusion": 4,
+    "haylen.physics3d.ForceFields3D.Options": 22,
+    "haylen.physics3d.ForceFields3D.State": 2,
+    "haylen.physics3d.ForceFields3D.Wave": 5,
     "haylen.physics3d.Joints3D.BreakLimits": 2,
     "haylen.physics3d.Joints3D.JointOfWorld": 2,
     "haylen.physics3d.Joints3D.Options": 37,
@@ -646,6 +654,7 @@
     "haylen.physics3d.Simulation3D.Stats": 7,
     "haylen.physics3d.Simulation3D.StepReport": 2,
     "haylen.physics3d.Simulation3D.Water": 9,
+    "haylen.physics3d.SoundOcclusions3D.Options": 7,
     "haylen.physics3d.StatePiece3D": 1,
     "haylen.physics3d.TrackedVehicleMotion3D.Input": 4,
     "haylen.physics3d.TrackedVehicleMotion3D.Options": 16,
@@ -3092,6 +3101,13 @@
       "validate",
       "adjust"
     ],
+    "haylen.physics2d.ForceFields2D": [
+      "getDefaultOptions",
+      "add",
+      "configure",
+      "getState",
+      "remove"
+    ],
     "haylen.physics2d.Joints2D": [
       "add",
       "remove",
@@ -3167,6 +3183,15 @@
       "getBodyBounds",
       "getBodyCategory",
       "release"
+    ],
+    "haylen.physics2d.SoundOcclusions2D": [
+      "getDefaultOptions",
+      "add",
+      "configure",
+      "addVoice",
+      "removeVoice",
+      "getBlocked",
+      "remove"
     ],
     "haylen.physics2d.StepHook2D": [
       "run"
@@ -3286,6 +3311,13 @@
       "validate",
       "adjust"
     ],
+    "haylen.physics3d.ForceFields3D": [
+      "getDefaultOptions",
+      "add",
+      "configure",
+      "getState",
+      "remove"
+    ],
     "haylen.physics3d.Joints3D": [
       "add",
       "remove",
@@ -3401,6 +3433,15 @@
     ],
     "haylen.physics3d.SoftBodyShape3D": [
       "release"
+    ],
+    "haylen.physics3d.SoundOcclusions3D": [
+      "getDefaultOptions",
+      "add",
+      "configure",
+      "addVoice",
+      "removeVoice",
+      "getBlocked",
+      "remove"
     ],
     "haylen.physics3d.StepHook3D": [
       "run"

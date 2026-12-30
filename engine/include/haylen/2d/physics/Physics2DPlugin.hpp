@@ -35,9 +35,11 @@ class BodyComponent2D;
 class Backends2DService;
 class Bodies2DService;
 class Characters2DService;
+class ForceFields2DService;
 class Joints2DService;
 class Ragdolls2DService;
 class Shapes2DService;
+class SoundOcclusions2DService;
 class Vehicles2DService;
 class Worlds2DService;
 } // namespace haylen::physics2d
@@ -120,6 +122,8 @@ class Physics2DPlugin final : public core::Plugin, public debug::DrawerProvider 
     std::unique_ptr<Joints2DService> jointsService;
     std::unique_ptr<Vehicles2DService> vehiclesService;
     std::unique_ptr<Ragdolls2DService> ragdollsService;
+    std::unique_ptr<ForceFields2DService> forceFieldsService;
+    std::unique_ptr<SoundOcclusions2DService> soundOcclusionsService;
     std::unique_ptr<Characters2DService> charactersService;
     std::unique_ptr<Backends2DService> backendsService;
     WorldSettings2D defaults;

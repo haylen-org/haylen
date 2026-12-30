@@ -593,6 +593,7 @@ haylen::physics2d::ForceField2D::Options::strength field float default 0.0F
 haylen::physics2d::ForceField2D::getBodyCount() -> std::size_t const
 haylen::physics2d::ForceField2D::getBounds() -> math::Rect2D const
 haylen::physics2d::ForceField2D::getOptions() -> const Options & const
+haylen::physics2d::ForceField2D::getWorld() -> PhysicsWorld2D & const
 haylen::physics2d::ForceField2D::hashLayout(core::Fnv1a<std::uint64_t> &) -> void const
 haylen::physics2d::ForceField2D::hashState(core::Fnv1a<std::uint64_t> &) -> void const
 haylen::physics2d::ForceField2D::isValid() -> bool const
@@ -609,6 +610,7 @@ haylen::physics2d::ForceField2D::setExclusions(std::vector<Exclusion>) -> void
 haylen::physics2d::ForceField2D::setFlow(math::Vec2) -> void
 haylen::physics2d::ForceField2D::setLift(float) -> void
 haylen::physics2d::ForceField2D::setLinearDrag(float) -> void
+haylen::physics2d::ForceField2D::setOptions(const Options &) -> void
 haylen::physics2d::ForceField2D::setPosition(math::Vec2) -> void
 haylen::physics2d::ForceField2D::setStrength(float) -> void
 haylen::physics2d::Fracture2D class
@@ -1561,6 +1563,7 @@ haylen::physics2d::SoundOcclusion2D::SoundOcclusion2D(const SoundOcclusion2D &) 
 haylen::physics2d::SoundOcclusion2D::addVoice(HaylenHandle) -> void
 haylen::physics2d::SoundOcclusion2D::getBlocked(HaylenHandle) -> float const
 haylen::physics2d::SoundOcclusion2D::getOptions() -> const Options & const
+haylen::physics2d::SoundOcclusion2D::getWorld() -> PhysicsWorld2D & const
 haylen::physics2d::SoundOcclusion2D::hasVoice(HaylenHandle) -> bool const
 haylen::physics2d::SoundOcclusion2D::isValid() -> bool const
 haylen::physics2d::SoundOcclusion2D::kRaysPerVoice field const std::size_t

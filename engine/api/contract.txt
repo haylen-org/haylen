@@ -13246,6 +13246,83 @@ haylen.physics2d.ContactFilter2D struct ContactPoint field normalImpulse f32
 haylen.physics2d.ContactFilter2D struct ContactPoint field point vec2
 haylen.physics2d.ContactFilter2D struct ContactPoint field separation f32
 haylen.physics2d.ContactFilter2D struct ContactPoint field tangentImpulse f32
+haylen.physics2d.ForceFields2D enum Falloff
+haylen.physics2d.ForceFields2D enum Falloff value inverseSquare
+haylen.physics2d.ForceFields2D enum Falloff value linear
+haylen.physics2d.ForceFields2D enum Falloff value none
+haylen.physics2d.ForceFields2D enum Kind
+haylen.physics2d.ForceFields2D enum Kind value buoyancy
+haylen.physics2d.ForceFields2D enum Kind value directional
+haylen.physics2d.ForceFields2D enum Kind value radial
+haylen.physics2d.ForceFields2D enum Kind value vortex
+haylen.physics2d.ForceFields2D enum Kind value wind
+haylen.physics2d.ForceFields2D function add on frame
+haylen.physics2d.ForceFields2D function add on frame error invalid
+haylen.physics2d.ForceFields2D function add on frame error stale
+haylen.physics2d.ForceFields2D function add on frame error unsupported
+haylen.physics2d.ForceFields2D function add on frame parameter 1 world handle<Worlds2D.World>
+haylen.physics2d.ForceFields2D function add on frame parameter 1 world handle<Worlds2D.World> required
+haylen.physics2d.ForceFields2D function add on frame parameter 2 owner owner
+haylen.physics2d.ForceFields2D function add on frame parameter 2 owner owner required
+haylen.physics2d.ForceFields2D function add on frame parameter 3 options struct<Options>
+haylen.physics2d.ForceFields2D function add on frame parameter 3 options struct<Options> required
+haylen.physics2d.ForceFields2D function add on frame required
+haylen.physics2d.ForceFields2D function add on frame returns handle<ForceField>
+haylen.physics2d.ForceFields2D function add on frame returns handle<ForceField> required
+haylen.physics2d.ForceFields2D function configure on frame
+haylen.physics2d.ForceFields2D function configure on frame error invalid
+haylen.physics2d.ForceFields2D function configure on frame error stale
+haylen.physics2d.ForceFields2D function configure on frame error unsupported
+haylen.physics2d.ForceFields2D function configure on frame parameter 1 field handle<ForceField>
+haylen.physics2d.ForceFields2D function configure on frame parameter 1 field handle<ForceField> required
+haylen.physics2d.ForceFields2D function configure on frame parameter 2 options struct<Options>
+haylen.physics2d.ForceFields2D function configure on frame parameter 2 options struct<Options> required
+haylen.physics2d.ForceFields2D function configure on frame required
+haylen.physics2d.ForceFields2D function getDefaultOptions on frame
+haylen.physics2d.ForceFields2D function getDefaultOptions on frame required
+haylen.physics2d.ForceFields2D function getDefaultOptions on frame returns struct<Options>
+haylen.physics2d.ForceFields2D function getDefaultOptions on frame returns struct<Options> required
+haylen.physics2d.ForceFields2D function getState on frame
+haylen.physics2d.ForceFields2D function getState on frame error stale
+haylen.physics2d.ForceFields2D function getState on frame parameter 1 field handle<ForceField>
+haylen.physics2d.ForceFields2D function getState on frame parameter 1 field handle<ForceField> required
+haylen.physics2d.ForceFields2D function getState on frame required
+haylen.physics2d.ForceFields2D function getState on frame returns struct<State>
+haylen.physics2d.ForceFields2D function getState on frame returns struct<State> required
+haylen.physics2d.ForceFields2D function remove on frame
+haylen.physics2d.ForceFields2D function remove on frame error stale
+haylen.physics2d.ForceFields2D function remove on frame parameter 1 field handle<ForceField>
+haylen.physics2d.ForceFields2D function remove on frame parameter 1 field handle<ForceField> required
+haylen.physics2d.ForceFields2D function remove on frame required
+haylen.physics2d.ForceFields2D service singleton
+haylen.physics2d.ForceFields2D struct Exclusion
+haylen.physics2d.ForceFields2D struct Exclusion field body handle<Simulation2D.Body>
+haylen.physics2d.ForceFields2D struct Exclusion field position vec2
+haylen.physics2d.ForceFields2D struct Exclusion field rotation f32
+haylen.physics2d.ForceFields2D struct Exclusion field size vec2
+haylen.physics2d.ForceFields2D struct Options
+haylen.physics2d.ForceFields2D struct Options field acceleration bool
+haylen.physics2d.ForceFields2D struct Options field airDrag f32
+haylen.physics2d.ForceFields2D struct Options field angularDrag f32
+haylen.physics2d.ForceFields2D struct Options field density f32
+haylen.physics2d.ForceFields2D struct Options field direction vec2
+haylen.physics2d.ForceFields2D struct Options field enabled bool
+haylen.physics2d.ForceFields2D struct Options field exclusions list<struct<Exclusion>>
+haylen.physics2d.ForceFields2D struct Options field falloff enum<Falloff>
+haylen.physics2d.ForceFields2D struct Options field filter struct<Simulation2D.Filter>
+haylen.physics2d.ForceFields2D struct Options field flow vec2
+haylen.physics2d.ForceFields2D struct Options field kind enum<Kind>
+haylen.physics2d.ForceFields2D struct Options field lift f32
+haylen.physics2d.ForceFields2D struct Options field linearDrag f32
+haylen.physics2d.ForceFields2D struct Options field minDistance f32
+haylen.physics2d.ForceFields2D struct Options field points list<vec2>
+haylen.physics2d.ForceFields2D struct Options field position vec2
+haylen.physics2d.ForceFields2D struct Options field radius f32
+haylen.physics2d.ForceFields2D struct Options field size vec2
+haylen.physics2d.ForceFields2D struct Options field strength f32
+haylen.physics2d.ForceFields2D struct State
+haylen.physics2d.ForceFields2D struct State field bodyCount u32
+haylen.physics2d.ForceFields2D struct State field bounds rect
 haylen.physics2d.Joints2D function add on frame
 haylen.physics2d.Joints2D function add on frame error invalid
 haylen.physics2d.Joints2D function add on frame error stale
@@ -14589,6 +14666,70 @@ haylen.physics2d.Simulation2D struct Wind field drag f32
 haylen.physics2d.Simulation2D struct Wind field lift f32
 haylen.physics2d.Simulation2D struct Wind field wake bool
 haylen.physics2d.Simulation2D struct Wind field wind vec2
+haylen.physics2d.SoundOcclusions2D function add on frame
+haylen.physics2d.SoundOcclusions2D function add on frame error invalid
+haylen.physics2d.SoundOcclusions2D function add on frame error stale
+haylen.physics2d.SoundOcclusions2D function add on frame error unsupported
+haylen.physics2d.SoundOcclusions2D function add on frame parameter 1 world handle<Worlds2D.World>
+haylen.physics2d.SoundOcclusions2D function add on frame parameter 1 world handle<Worlds2D.World> required
+haylen.physics2d.SoundOcclusions2D function add on frame parameter 2 owner owner
+haylen.physics2d.SoundOcclusions2D function add on frame parameter 2 owner owner required
+haylen.physics2d.SoundOcclusions2D function add on frame parameter 3 options struct<Options>
+haylen.physics2d.SoundOcclusions2D function add on frame parameter 3 options struct<Options> required
+haylen.physics2d.SoundOcclusions2D function add on frame required
+haylen.physics2d.SoundOcclusions2D function add on frame returns handle<SoundOcclusion>
+haylen.physics2d.SoundOcclusions2D function add on frame returns handle<SoundOcclusion> required
+haylen.physics2d.SoundOcclusions2D function addVoice on frame
+haylen.physics2d.SoundOcclusions2D function addVoice on frame error invalid
+haylen.physics2d.SoundOcclusions2D function addVoice on frame error stale
+haylen.physics2d.SoundOcclusions2D function addVoice on frame parameter 1 occlusion handle<SoundOcclusion>
+haylen.physics2d.SoundOcclusions2D function addVoice on frame parameter 1 occlusion handle<SoundOcclusion> required
+haylen.physics2d.SoundOcclusions2D function addVoice on frame parameter 2 voice handle<audio.Mixer.Voice>
+haylen.physics2d.SoundOcclusions2D function addVoice on frame parameter 2 voice handle<audio.Mixer.Voice> required
+haylen.physics2d.SoundOcclusions2D function addVoice on frame required
+haylen.physics2d.SoundOcclusions2D function configure on frame
+haylen.physics2d.SoundOcclusions2D function configure on frame error invalid
+haylen.physics2d.SoundOcclusions2D function configure on frame error stale
+haylen.physics2d.SoundOcclusions2D function configure on frame error unsupported
+haylen.physics2d.SoundOcclusions2D function configure on frame parameter 1 occlusion handle<SoundOcclusion>
+haylen.physics2d.SoundOcclusions2D function configure on frame parameter 1 occlusion handle<SoundOcclusion> required
+haylen.physics2d.SoundOcclusions2D function configure on frame parameter 2 options struct<Options>
+haylen.physics2d.SoundOcclusions2D function configure on frame parameter 2 options struct<Options> required
+haylen.physics2d.SoundOcclusions2D function configure on frame required
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame error stale
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame parameter 1 occlusion handle<SoundOcclusion>
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame parameter 1 occlusion handle<SoundOcclusion> required
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame parameter 2 voice handle<audio.Mixer.Voice>
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame parameter 2 voice handle<audio.Mixer.Voice> required
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame required
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame returns f32
+haylen.physics2d.SoundOcclusions2D function getBlocked on frame returns f32 required
+haylen.physics2d.SoundOcclusions2D function getDefaultOptions on frame
+haylen.physics2d.SoundOcclusions2D function getDefaultOptions on frame required
+haylen.physics2d.SoundOcclusions2D function getDefaultOptions on frame returns struct<Options>
+haylen.physics2d.SoundOcclusions2D function getDefaultOptions on frame returns struct<Options> required
+haylen.physics2d.SoundOcclusions2D function remove on frame
+haylen.physics2d.SoundOcclusions2D function remove on frame error stale
+haylen.physics2d.SoundOcclusions2D function remove on frame parameter 1 occlusion handle<SoundOcclusion>
+haylen.physics2d.SoundOcclusions2D function remove on frame parameter 1 occlusion handle<SoundOcclusion> required
+haylen.physics2d.SoundOcclusions2D function remove on frame required
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame error stale
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame parameter 1 occlusion handle<SoundOcclusion>
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame parameter 1 occlusion handle<SoundOcclusion> required
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame parameter 2 voice handle<audio.Mixer.Voice>
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame parameter 2 voice handle<audio.Mixer.Voice> required
+haylen.physics2d.SoundOcclusions2D function removeVoice on frame required
+haylen.physics2d.SoundOcclusions2D service singleton
+haylen.physics2d.SoundOcclusions2D struct Options
+haylen.physics2d.SoundOcclusions2D struct Options field direct f32
+haylen.physics2d.SoundOcclusions2D struct Options field ignore list<handle<Simulation2D.Body>>
+haylen.physics2d.SoundOcclusions2D struct Options field mask u32
+haylen.physics2d.SoundOcclusions2D struct Options field reverb f32
+haylen.physics2d.SoundOcclusions2D struct Options field sensors bool
+haylen.physics2d.SoundOcclusions2D struct Options field smoothing f32
+haylen.physics2d.SoundOcclusions2D struct Options field spread f32
 haylen.physics2d.StepHook2D function run on frame
 haylen.physics2d.StepHook2D function run on frame error failed
 haylen.physics2d.StepHook2D function run on frame parameter 1 world handle<World>
