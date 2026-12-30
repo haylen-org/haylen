@@ -19,6 +19,8 @@ class ContextLossCheck {
     static kLostWebGpu = "The WebGPU device was lost: ";
     static kChanged = "The app starts again on webGl2.";
     static kCameBack = "The app found its place on webGl2.";
+    // The engine ends the app with its reason once no graphics API starts, and the splash tells the person.
+    static kNoGraphics = "No graphics API could start on this device";
     static kGivesUp = "The graphics of this page stopped and did not start again.";
     // The device of the app makes a command encoder in its next frame, which hands the check the device to destroy, once the browser gives no adapter any more.
     static kDestroy = `new Promise((resolve) => {
@@ -34,7 +36,15 @@ class ContextLossCheck {
         };
     })`;
     static kRefuseCanvas = "HTMLCanvasElement.prototype.getContext = () => null";
-    static kFailed = 'document.getElementById("splash").checkVisibility({ opacityProperty: true }) && document.getElementById("splash-retry").checkVisibility()';
+    // Answers whether the splash with its button faded in again over the app within its bound.
+    static kFailed = `new Promise((resolve) => {
+        const end = performance.now() + 10000;
+        const look = () => {
+            const shown = document.getElementById("splash").checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.getElementById("splash-retry").checkVisibility();
+            return shown || performance.now() > end ? resolve(shown) : setTimeout(look, 20);
+        };
+        look();
+    })`;
     // The extension stays with the canvas for the restore, since a lost context answers no extension.
     static kLose = `(async () => {
         const canvas = Module.canvas;
@@ -156,7 +166,7 @@ class ContextLossCheck {
         await session.evaluate(ContextLossCheck.kRefuseCanvas);
         if (session.step("lost WebGPU for good", (await this.run(ContextLossCheck.kDestroy)) === true)) {
             const told = await session.waitForLine(ContextLossCheck.kGivesUp, { since });
-            session.step("told why and offered to try again", told && (await session.evaluate(ContextLossCheck.kFailed)));
+            session.step("told why and offered to try again", told && (await session.evaluate(ContextLossCheck.kFailed, { awaitPromise: true, seconds: 15 })));
         }
     }
 
@@ -209,7 +219,7 @@ class ContextLossCheck {
 
     static async run([port, url, mode]) {
         const session = await DevtoolsSession.attach(port);
-        const expected = [ContextLossCheck.kLost, ContextLossCheck.kLostWebGpu, ...(mode === "nothing" ? [ContextLossCheck.kGivesUp] : [])];
+        const expected = [ContextLossCheck.kLost, ContextLossCheck.kLostWebGpu, ...(mode === "nothing" ? [ContextLossCheck.kNoGraphics, ContextLossCheck.kGivesUp] : [])];
         session.failsOn = (entry) => (entry.type === "error" && !expected.some((text) => entry.text.includes(text)) ? entry.text : null);
         await ContextLossCheck.followRefusedCalls(session);
         await session.send("Emulation.setDeviceMetricsOverride", { width: ContextLossCheck.kWidth, height: ContextLossCheck.kHeight, deviceScaleFactor: 1, mobile: false });

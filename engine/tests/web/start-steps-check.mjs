@@ -35,6 +35,13 @@ class StartStepsCheck {
         if (!Number.isNaN(width) && width !== globalThis.barSteps.at(-1)) globalThis.barSteps.push(width);
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] }), globalThis.barSteps = [];`;
 
+    // Answers the widths of the bar once it is full, or those that it showed within a minute.
+    static kFullBar = `new Promise((resolve) => {
+        const end = performance.now() + 60000;
+        const wait = () => (globalThis.barSteps.at(-1) === 100 || performance.now() > end ? resolve(globalThis.barSteps) : setTimeout(wait, 20));
+        wait();
+    })`;
+
     constructor(session, mode) {
         this.session = session;
         this.mode = mode;
@@ -108,11 +115,11 @@ class StartStepsCheck {
         return address.href;
     }
 
-    // Waits until the app started and tells whether the bar only grew to its end.
+    // Waits until the app started and tells whether the bar only grew to its end, which it reaches once the content that the app needs arrived too, after the engine started.
     async stepOnBar(name, since) {
         const session = this.session;
         if (await session.stepOnLine("started " + name, StartStepsCheck.kEngine, { since, seconds: 60 })) {
-            const widths = await session.evaluate("globalThis.barSteps");
+            const widths = await session.evaluate(StartStepsCheck.kFullBar, { awaitPromise: true, seconds: 65 });
             session.log.push("The bar showed " + widths.join(", ") + ".");
             session.step("only grew " + name, widths.at(-1) === 100 && widths.every((width, index) => index === 0 || width > widths[index - 1]));
         }
