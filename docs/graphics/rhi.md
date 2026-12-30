@@ -189,7 +189,7 @@ The bits of `constants` of a `ProgramDesc` are the ids of the boolean specializa
 
 | Device | Specialization |
 | --- | --- |
-| Vulkan | The specialization info of every pipeline of the program, one 32-bit boolean for each constant that the program sets, at its id, while the shader modules hold the code once. |
+| Vulkan | The specialization info of every pipeline of the program, one 32-bit boolean at its id for each constant up to the last one that the program sets, while the shader modules hold the code once. The false ones go along because the driver 512.415 of the Adreno 610 finds the pipelines it already made by the values alone: with only the true ones, two variants that set one constant each are the same to it, and the second one draws as the first. |
 | Metal | The function constant values of the functions of the program, from the library of each stage that the library cache keeps once for all the programs that share it. A function without constants is used as the library holds it. |
 | WebGPU | The constants of each stage of every pipeline of the program, named by the decimal text of their ids, from the shader module of each stage that the programs that share its code share. WebGPU refuses a constant that a module does not declare, and the module of a stage keeps only the overrides that the stage reads, so a stage takes only the constants of its program that its module declares. |
 | Direct3D, OpenGL, OpenGL ES and WebGL2 | None, since the code of each variant holds its values. |
