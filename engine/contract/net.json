@@ -138,7 +138,7 @@
             {
               "name": "mayReturn",
               "type": "bool",
-              "documentation": "Whether a player that left lost its connection alone, so it may join again as the same player while its place is held."
+              "documentation": "Whether a player that left lost its connection alone, so it may join again as the same player while its place is held. A player that did not come back leaves once more without it as soon as its place is gone."
             },
             {
               "name": "returned",

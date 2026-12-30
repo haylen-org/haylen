@@ -87,7 +87,11 @@ bool WebTransportServer::pump() {
     }
 
     heard = false;
-    players->expire(getSeconds());
+    for (const std::uint32_t player : players->expire(getSeconds())) {
+        events->addLeave(player, false);
+        heard = true;
+    }
+
     listener->pump();
     return heard;
 }
@@ -238,14 +242,18 @@ void WebTransportServer::end(std::uint32_t connection, bool lost) {
         return;
     }
 
+    std::optional<std::uint32_t> gone;
     if (lost) {
-        players->lose(player, getSeconds());
+        gone = players->lose(player, getSeconds());
     } else {
         players->remove(player);
     }
 
     clients.erase(player);
     events->addLeave(player, lost && options.resumeWindow > 0.0);
+    if (gone) {
+        events->addLeave(*gone, false);
+    }
 }
 
 void WebTransportServer::fail(std::string_view reason) {

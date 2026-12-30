@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace haylen::net {
 
@@ -27,12 +28,12 @@ class SessionPlayers final {
     // The client has its new key, so the one before it ends.
     void confirm(std::uint32_t player);
 
-    // The connection of the player was lost, so its place waits for the window. Beyond the most places the one that ends first goes.
-    void lose(std::uint32_t player, double now);
+    // The connection of the player was lost, so its place waits for the window. Beyond the most places the one that ends first goes, whose player the call answers.
+    [[nodiscard]] std::optional<std::uint32_t> lose(std::uint32_t player, double now);
     void remove(std::uint32_t player);
 
-    // Lets the places go whose window ended.
-    void expire(double now);
+    // Lets the places go whose window ended and answers their players.
+    [[nodiscard]] std::vector<std::uint32_t> expire(double now);
     void clear() noexcept;
 
   private:

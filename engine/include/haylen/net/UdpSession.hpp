@@ -198,6 +198,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void sendPacket(std::string_view host, int port, std::span<const std::byte> packet);
     void sendDisconnect(std::uint64_t id, Remote& remote);
     void park(std::uint64_t id);
+    void dropPlace(std::map<std::uint64_t, Parked>::iterator place);
     void leave(std::uint64_t id, bool mayReturn);
     void fail(Failure::Code code, std::string text);
     void end(Notice notice);

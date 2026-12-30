@@ -84,6 +84,21 @@ class PeerHarness {
         // clang-format on
     }
 
+    // What the joins and leaves of a peer tell about the place of their player.
+    [[nodiscard]] static std::vector<std::string> fatesAt(const Peer& peer) {
+        std::vector<std::string> fates;
+        // clang-format off
+        peer.receive([&fates](const Peer::Event& event) {
+            if (event.kind == Peer::EventKind::Joined) {
+                fates.push_back(event.returned ? "returned" : "joined");
+            } else if (event.kind == Peer::EventKind::Left) {
+                fates.push_back(event.mayReturn ? "mayReturn" : "left");
+            }
+        });
+        // clang-format on
+        return fates;
+    }
+
     [[nodiscard]] static std::vector<std::byte> bytesOf(std::string_view text) {
         const auto* first = reinterpret_cast<const std::byte*>(text.data());
         return {first, first + text.size()};

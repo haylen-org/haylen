@@ -212,6 +212,7 @@ class LobbyPeer final : public PeerProvider {
 
     // Leaves the players that a direct connection reaches, which the server carries nothing of meanwhile, and ends the others.
     void keepDirect(std::uint32_t other);
+    void endAwaited(core::FunctionRef<bool(std::uint32_t station, std::uint32_t other)> isGone);
     [[nodiscard]] std::vector<std::uint32_t> getPlayers() const;
 
     void addLink(std::uint32_t other, std::uint32_t otherStation, std::uint32_t otherWays, std::uint32_t epoch);

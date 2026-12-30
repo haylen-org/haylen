@@ -59,6 +59,8 @@ class WebSocketPeer final : public PeerProvider {
 
     // Whether the peer heard its server leave, after which nothing that still arrives reaches it until the next connection opens.
     bool left = false;
+    // Whether the peer was told that the client may return after its connection was lost.
+    bool mayReturn = false;
 };
 
 } // namespace haylen::net

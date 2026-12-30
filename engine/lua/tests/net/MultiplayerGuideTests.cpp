@@ -47,10 +47,10 @@ class MultiplayerGuideTest : public ::testing::Test {
                     end
                     return events
                 end
-                function line:tell(kind)
+                function line:tell(kind, forGood)
                     for player in pairs(self.others) do
                         self.others[player] = kind == 'joined'
-                        self.news[#self.news + 1] = {kind = kind, player = player, mayReturn = kind == 'left', returned = kind == 'joined'}
+                        self.news[#self.news + 1] = {kind = kind, player = player, mayReturn = kind == 'left' and not forGood, returned = kind == 'joined'}
                     end
                 end
                 function line:close() peer:close() end
@@ -144,6 +144,21 @@ class MultiplayerGuideTest : public ::testing::Test {
                 return string.format('moved %s, stood %s, waited %s, kept %s, went on %s, agree %s %s %s, ended %s', tostring(before[1] > begin), tostring(math.abs(during - before[1]) <= 60), tostring(waited), tostring(math.abs(after[1] - during) <= 60), tostring(last[1] < after[1]), tostring(before[1] == before[2]), tostring(after[1] == after[2]), tostring(last[1] == last[2]), tostring(Line.guest.ended or Line.host.ended or false))
             end
 
+            -- Cuts the connection of the guest, which nobody takes back a second later, and tells what each side did then.
+            function refuseGuide(model)
+                local host, guest = start(model)
+                Line.cut = true
+                host:tell('left')
+                guest:tell('left')
+                play(1, 0)
+                local waited = Line.guest.waiting and not Line.guest.ended
+                host:tell('left', true)
+                guest:tell('left', true)
+                Line.host:update(1 / 60, 0)
+                Line.guest:update(1 / 60, 0)
+                return string.format('waited %s, ended %s, gone %s', tostring(waited), tostring(Line.guest.ended), tostring(Line.host.ended or placeOf(Line.host) == nil))
+            end
+
             -- Cuts the connection of the guest for longer than the match waits, and tells what is left of it.
             function leaveGuide(model)
                 local host, guest = start(model)
@@ -186,6 +201,13 @@ class MultiplayerGuideTest : public ::testing::Test {
 TEST_F(MultiplayerGuideTest, GoesOnWithAPlayerThatComesBack) {
     for (const std::string_view model : kModels) {
         EXPECT_EQ(fixture.lua("return playGuide('" + std::string(model) + "')"), "moved true, stood true, waited true, kept true, went on true, agree true true true, ended false") << model;
+    }
+}
+
+// A server that started again does not know the player, so the match ends for both as soon as they hear it, instead of standing still.
+TEST_F(MultiplayerGuideTest, EndsAtOnceWhenNobodyTakesThePlayerBack) {
+    for (const std::string_view model : kModels) {
+        EXPECT_EQ(fixture.lua("return refuseGuide('" + std::string(model) + "')"), "waited true, ended true, gone true") << model;
     }
 }
 

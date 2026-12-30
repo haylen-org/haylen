@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 623 of the contract.
+The engine follows version 624 of the contract.
 
 ## The context ai
 
@@ -11078,7 +11078,7 @@ What happened in the session, with what it carries.
 | `channel` | `enum<Channel>` | The channel of a message that arrived. |
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the sink runs. |
 | `address` | `string` | The numeric address of a player that joined, which a server hears where its transport knows it and which stays valid while the sink runs, or an empty text. |
-| `mayReturn` | `bool` | Whether a player that left lost its connection alone, so it may join again as the same player while its place is held. |
+| `mayReturn` | `bool` | Whether a player that left lost its connection alone, so it may join again as the same player while its place is held. A player that did not come back leaves once more without it as soon as its place is gone. |
 | `returned` | `bool` | Whether a player that joined is one that lost its connection before and came back to its place, and not a new one. |
 
 #### The struct `Peer.Stats` of net

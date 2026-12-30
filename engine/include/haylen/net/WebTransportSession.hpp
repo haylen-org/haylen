@@ -167,6 +167,7 @@ class WebTransportSession final : public std::enable_shared_from_this<WebTranspo
     bool connected = false;
     bool joined = false;
     bool left = false;
+    bool mayReturn = false;
 
     // Whether the connection ended, which the session lets go of outside of the call that told it, and whether the session ended with it for good.
     bool closed = false;

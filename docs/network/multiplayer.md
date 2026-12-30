@@ -1296,41 +1296,33 @@ Your server decides what happens to a player whose phone lost the network. The t
 | --- | --- | --- |
 | `left` with `mayReturn` | The connection was lost, and the player may come back. | It keeps the place, and a bot or the last command moves the character meanwhile. |
 | `joined` with `returned` | The same player is back, with the same ID. | It sends the whole state again, since what was on its way is lost. |
-| `left` without `mayReturn` | The player closed the game or the server let it go. | It gives the place away. |
+| `left` without `mayReturn` | The player closed the game, the server let it go, or it did not come back in time after a `left` with `mayReturn`. | It gives the place away. |
 | `joined` without `returned` | A new player, also one that came back too late. | It gives the player a place. |
 
-These functions of a server hold the place for the same time. The methods `addPlayer`, `removePlayer` and `sendState` are those of your match:
+These functions of a server need no clock of their own, since the engine tells when the time of a player ran out. The methods `addPlayer`, `removePlayer` and `sendState` are those of your match:
 
 ```lua
-local timer = require('haylen.timer')
-
-local Places = {window = 60}
+local Places = {}
 
 function Places:hear(event)
     if event.kind == 'joined' then
         self:welcome(event)
-    elseif event.kind == 'left' and event.mayReturn then
-        self.away[event.player] = timer.after(Places.window, function()
-            self.away[event.player] = nil
-            self.match:removePlayer(event.player)
-        end, {owner = self})
-    elseif event.kind == 'left' then
+    elseif event.kind == 'left' and not event.mayReturn then
         self.match:removePlayer(event.player)
     end
 end
 
 function Places:welcome(event)
-    if self.away[event.player] then
-        self.away[event.player]:cancel()
-        self.away[event.player] = nil
-    elseif not event.returned then
+    if not event.returned then
         self.match:addPlayer(event.player)
     end
     self.match:sendState(event.player)
 end
 ```
 
-The app of the player hears the same two events of its server. After `left` with `mayReturn` it shows a sign and keeps the match on the screen. After `joined` with `returned` it goes on, and after `joined` without it the match is over for this player, so it starts again. The [architecture guide](architecture.md#a-player-that-comes-back) tells what proves that a player is the same one.
+The app of the player hears the same two events of its server. After `left` with `mayReturn` it shows a sign and keeps the match on the screen. After `joined` with `returned` it goes on, and after `joined` without it the match is over for this player, so it starts again.
+
+A server that starts again, such as after an update, knows none of its players. Over a WebSocket and WebTransport the player joins it as a new one, and the match begins anew. Over UDP the player hears `left` without `mayReturn` within one round trip, since its connection cannot turn into another one, so the game opens a new session for a new match. In a lobby the `state` of the lobby is `'closed'` and the match hears that everybody left, so the game goes back to the menu. The [architecture guide](architecture.md#a-player-that-comes-back) tells what proves that a player is the same one.
 
 Run the server next to the game while you work, with one command. A saved file reloads in both, and the server ends with the game. The [guide of the dedicated server](dedicated-server.md#running-the-server-in-development) tells how the game reads the address of the server.
 

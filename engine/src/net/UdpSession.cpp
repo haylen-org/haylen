@@ -697,9 +697,14 @@ void UdpSession::sendHello() {
     lastRequest = now;
 }
 
-// A server keeps the player of a connection that fell silent for the window to resume, and a client that fell silent asks its server for its player back in a new handshake.
+// A server keeps the player of a connection that fell silent for the window to resume, beyond as many places as connections lets the one that ends first go, and a client that fell silent asks its server for its player back in a new handshake.
 void UdpSession::expire() {
-    std::erase_if(parked, [this](const auto& entry) { return entry.second.until <= now; });
+    for (auto entry = parked.begin(); entry != parked.end();) {
+        const auto place = entry++;
+        if (place->second.until <= now) {
+            dropPlace(place);
+        }
+    }
 
     for (auto entry = remotes.begin(); entry != remotes.end();) {
         const auto current = entry++;
@@ -714,6 +719,10 @@ void UdpSession::expire() {
             }
 
             leave(current->first, resumable);
+            if (parked.size() > options.maxConnections) {
+                dropPlace(std::ranges::min_element(parked, {}, [](const auto& held) { return held.second.until; }));
+            }
+
             continue;
         }
 
@@ -762,13 +771,17 @@ void UdpSession::sendDisconnect(std::uint64_t id, Remote& remote) {
     }
 }
 
-// The server holds the place of a player whose connection fell silent, which may join again with its key. Beyond as many places as connections, the one that ends first goes.
+// The server holds the place of a player whose connection fell silent, which may join again with its key.
 void UdpSession::park(std::uint64_t id) {
     Remote& remote = remotes.at(id);
     parked[id] = Parked{.player = remote.player, .until = now + options.resumeWindow, .resumeKey = remote.resumeKey, .tokenData = std::move(remote.tokenData)};
-    if (parked.size() > options.maxConnections) {
-        parked.erase(std::ranges::min_element(parked, {}, [](const auto& entry) { return entry.second.until; }));
-    }
+}
+
+// A player whose place goes is gone for good, which the peer hears after it heard that the player may return.
+void UdpSession::dropPlace(std::map<std::uint64_t, Parked>::iterator place) {
+    const std::uint32_t player = place->second.player;
+    parked.erase(place);
+    events->addLeave(player, false);
 }
 
 void UdpSession::leave(std::uint64_t id, bool mayReturn) {
@@ -789,9 +802,10 @@ void UdpSession::end(Notice notice) {
     socket->close();
 }
 
-// A client that never joined hears its server leave too, while one that fell silent and asked for its player back heard it before.
+// A client that never joined hears its server leave too, and one that asked for its player back in vain hears that its server is gone for good.
 void UdpSession::leaveAll() {
-    if (localPlayer == 0) {
+    const bool refused = std::exchange(resume, 0) != 0;
+    if (localPlayer == 0 || refused) {
         events->add(Peer::EventKind::Left, kServerPlayer, Peer::Channel::ReliableOrdered, {});
     }
 

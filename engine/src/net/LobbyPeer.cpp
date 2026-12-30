@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <exception>
 #include <format>
+#include <set>
 #include <stdexcept>
 #include <utility>
 
@@ -253,7 +254,7 @@ void LobbyPeer::readEarly(std::uint32_t otherStation, std::uint32_t epoch) {
 
 void LobbyPeer::leave(std::uint32_t other) {
     openings.erase(other);
-    awaited.erase(other);
+    endAwaited([other](std::uint32_t otherStation, std::uint32_t) { return otherStation == other; });
     if (const auto found = findStation(other); found != links.end()) {
         endLink(found->first, false);
     }
@@ -317,12 +318,33 @@ void LobbyPeer::endUntold(core::FunctionRef<bool(std::uint32_t)> isAway) {
         }
     }
 
-    std::erase_if(awaited, [this, isAway](const auto& entry) { return !openings.contains(entry.first) && !isAway(entry.second); });
+    endAwaited([this, isAway](std::uint32_t otherStation, std::uint32_t other) { return !openings.contains(otherStation) && !isAway(other); });
+}
+
+// A player that was expected back and is gone for good leaves once more, unless it reaches this one again already.
+void LobbyPeer::endAwaited(core::FunctionRef<bool(std::uint32_t station, std::uint32_t other)> isGone) {
+    std::set<std::uint32_t> gone;
+    for (auto entry = awaited.begin(); entry != awaited.end();) {
+        if (!isGone(entry->first, entry->second)) {
+            ++entry;
+            continue;
+        }
+
+        if (!links.contains(entry->second)) {
+            gone.insert(entry->second);
+        }
+
+        entry = awaited.erase(entry);
+    }
+
+    for (const std::uint32_t other : gone) {
+        addLeave(other, false);
+    }
 }
 
 void LobbyPeer::detach() {
     place = nullptr;
-    awaited.clear();
+    endAwaited([](std::uint32_t, std::uint32_t) { return true; });
     loseServer();
     if (role == Peer::Role::Client && !reached) {
         addLeave(kNoPlayer, false);
@@ -661,7 +683,7 @@ void LobbyPeer::relayKept(Link& link) {
 void LobbyPeer::end() {
     place = nullptr;
     openings.clear();
-    awaited.clear();
+    endAwaited([](std::uint32_t, std::uint32_t) { return true; });
     while (!links.empty()) {
         const std::uint32_t left = links.begin()->first;
         links.erase(links.begin());

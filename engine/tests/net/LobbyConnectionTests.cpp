@@ -94,9 +94,15 @@ class LobbyConnectionTest : public ::testing::Test {
       public:
         explicit RoamingPeer(std::shared_ptr<LocalNetwork> value) : network(std::move(value)), peer(network->addPeer(Peer::Role::Client)) {}
 
-        void drop() {
+        // Loses the network, where the peer of a transport that brings a player back tells that it may return.
+        void drop(bool mayReturn = false) {
             peer.reset();
-            left = true;
+            leaves.push_back(mayReturn);
+        }
+
+        // The server no longer takes the player back.
+        void giveUp() {
+            leaves.push_back(false);
         }
 
         void comeBack() {
@@ -120,8 +126,8 @@ class LobbyConnectionTest : public ::testing::Test {
         }
 
         void receive(HaylenSink sink) noexcept override {
-            if (std::exchange(left, false)) {
-                const HaylenNetPeerEvent item = PeerClient::Event::toC({.kind = Peer::EventKind::Left, .player = 1});
+            for (const bool mayReturn : std::exchange(leaves, {})) {
+                const HaylenNetPeerEvent item = PeerClient::Event::toC({.kind = Peer::EventKind::Left, .player = 1, .mayReturn = mayReturn});
                 sink.write(sink.user, &item);
             }
 
@@ -152,7 +158,7 @@ class LobbyConnectionTest : public ::testing::Test {
       private:
         std::shared_ptr<LocalNetwork> network;
         std::optional<Peer> peer;
-        bool left = false;
+        std::vector<bool> leaves;
     };
 
     // A lobby server on two networks inside the process, as a server that pages and native apps reach by different transports, and the players that connect to it. Each step moves the time by 10 milliseconds, and a message takes 30 to the server while the direct connections of the players carry it in one step, so what goes directly overtakes what went through the server.
@@ -360,21 +366,6 @@ class LobbyConnectionTest : public ::testing::Test {
         }
 
         return heard;
-    }
-
-    // What the joins and leaves of a peer tell about the place of their player.
-    [[nodiscard]] static std::vector<std::string> fatesAt(const Peer& peer) {
-        std::vector<std::string> fates;
-        // clang-format off
-        peer.receive([&fates](const Peer::Event& event) {
-            if (event.kind == Peer::EventKind::Joined) {
-                fates.push_back(event.returned ? "returned" : "joined");
-            } else if (event.kind == Peer::EventKind::Left) {
-                fates.push_back(event.mayReturn ? "mayReturn" : "left");
-            }
-        });
-        // clang-format on
-        return fates;
     }
 
     // Two members of one lobby whose peers reach each other directly, or through the server alone.
@@ -1206,21 +1197,38 @@ TEST_F(LobbyConnectionTest, TellsAPlayerThatMayReturnFromOneThatIsGone) {
     venue.run(50);
     venue.getNetworkOf(match.second).comeBack();
     venue.run(50);
-    EXPECT_EQ(fatesAt(match.hostPeer), (std::vector<std::string>{"mayReturn", "returned"}));
-    EXPECT_EQ(fatesAt(match.guestPeer), (std::vector<std::string>{"mayReturn", "returned"}));
+    EXPECT_EQ(PeerHarness::fatesAt(match.hostPeer), (std::vector<std::string>{"mayReturn", "returned"}));
+    EXPECT_EQ(PeerHarness::fatesAt(match.guestPeer), (std::vector<std::string>{"mayReturn", "returned"}));
 
-    // A player that enters the lobby again after the window takes a new place.
+    // A player whose window ran out is gone for both sides, and one that enters the lobby again takes a new place.
     venue.getNetworkOf(match.second).drop();
     venue.run(600);
-    EXPECT_EQ(fatesAt(match.hostPeer), std::vector<std::string>{"mayReturn"});
+    EXPECT_EQ(PeerHarness::fatesAt(match.hostPeer), (std::vector<std::string>{"mayReturn", "left"}));
+    EXPECT_EQ(PeerHarness::fatesAt(match.guestPeer), (std::vector<std::string>{"mayReturn", "left"}));
     LobbyConnection& again = *venue.connect("Caio", false);
     const std::shared_ptr<Lobby> late = venue.join(again, match.host->getId());
     const Peer latePeer = Venue::openPeer(again, *late, Peer::Role::Member);
     venue.run(50);
-    EXPECT_EQ(fatesAt(match.hostPeer), std::vector<std::string>{"joined"});
+    EXPECT_EQ(PeerHarness::fatesAt(match.hostPeer), std::vector<std::string>{"joined"});
     late->close();
     venue.run(50);
-    EXPECT_EQ(fatesAt(match.hostPeer), std::vector<std::string>{"left"});
+    EXPECT_EQ(PeerHarness::fatesAt(match.hostPeer), std::vector<std::string>{"left"});
+}
+
+// A server that started again knows nobody, so a player that waits for it hears at once that its lobby and its match are over.
+TEST_F(LobbyConnectionTest, EndsTheWaitOfAPlayerThatTheServerNoLongerTakesBack) {
+    Venue venue({});
+    const Match match = startMatch(venue, false);
+    venue.getNetworkOf(match.second).drop(true);
+    venue.run(50);
+    EXPECT_EQ(match.second.getState(), LobbyConnection::State::Reconnecting);
+    EXPECT_EQ(PeerHarness::fatesAt(match.guestPeer), std::vector<std::string>{"mayReturn"});
+
+    venue.getNetworkOf(match.second).giveUp();
+    venue.run(2);
+    EXPECT_EQ(match.second.getState(), LobbyConnection::State::Closed);
+    EXPECT_EQ(match.guest->getState(), Lobby::State::Closed);
+    EXPECT_EQ(PeerHarness::fatesAt(match.guestPeer), std::vector<std::string>{"left"});
 }
 
 // The direct connection ends while the server is away, which one side may notice before the other, so the two start again together.

@@ -113,16 +113,17 @@ void WebSocketPeer::hear(std::string_view message, bool binary) {
     events.add(Peer::EventKind::Received, serverPlayer, read.channel, read.data);
 }
 
-// A client that never joined hears its server leave too, by the ID 0 while no welcome named the server, so whoever holds the peer alone knows that the connection failed. An attempt that failed before the last one is no news.
+// A client that never joined hears its server leave too, by the ID 0 while no welcome named the server, so whoever holds the peer alone knows that the connection failed. An attempt that failed before the last one is no news, and the last one tells a client that waited to return that its server is gone for good.
 void WebSocketPeer::hearEnd(bool last) {
-    if (left || (!joined && !last)) {
+    const bool isNews = left ? mayReturn && last : joined || last;
+    if (!isNews) {
         return;
     }
 
     left = true;
-
     joined = false;
-    events.addLeave(serverPlayer, !last && !key.empty());
+    mayReturn = !last && !key.empty();
+    events.addLeave(serverPlayer, mayReturn);
 }
 
 // A server that does not know the player any more, such as one that started again, welcomes it as a new one.

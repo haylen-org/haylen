@@ -598,6 +598,24 @@ TEST_F(WebTransportSessionTest, ComesBackAsTheSamePlayerAfterALostConnection) {
     EXPECT_FALSE(transports.isOpen());
 }
 
+// A session that waited to come back and gave up tells its peer once more that the server left.
+TEST_F(WebTransportSessionTest, TellsThePeerOfASessionThatGivesUpThatItsServerIsGone) {
+    const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match", .reconnect = {.enabled = true, .initialDelay = 1.0F, .jitter = 0.0F, .maxAttempts = 1}});
+    const Peer peer = session->addPeer();
+    transports.accept(2);
+    transports.step();
+    transports.step();
+    session->pump(10.0);
+    transports.closeLast("The network went away.");
+    transports.step();
+    EXPECT_EQ(PeerHarness::fatesAt(peer), (std::vector<std::string>{"joined", "mayReturn"}));
+
+    transports.refuse(true);
+    session->pump(11.0);
+    transports.step();
+    EXPECT_EQ(PeerHarness::fatesAt(peer), std::vector<std::string>{"left"});
+}
+
 // Each stream and each datagram travels alone, so a message may overtake the welcome: the one of the other stream waits for it and the datagram is lost.
 TEST_F(WebTransportSessionTest, KeepsAMessageThatOvertakesTheWelcome) {
     const std::shared_ptr<WebTransportSession> session = WebTransportSession::create(transports.getClient(), {.url = "https://server.example.com/match"});

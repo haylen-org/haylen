@@ -173,6 +173,8 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     std::string secret;
     double resumeWindow = 0.0;
     double lostAt = 0.0;
+    // Whether the peer said that the server may take the player back, until it is back or gone for good.
+    bool serverMayReturn = false;
     std::uint32_t nextNumber = 1;
     std::map<std::uint32_t, std::unique_ptr<LobbyPlace>> places;
     std::map<std::uint32_t, core::ContractCallback> searches;

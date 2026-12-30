@@ -338,12 +338,16 @@ void WebTransportSession::finish(const Entry& notice, std::string_view text) {
     leave();
 }
 
-// The peer hears its server leave once for each time that it joined, and once for a session that ended before it ever did.
+// The peer hears its server leave once for each time that it joined, once for a session that ended before it ever did, and once more when a session that waited to return ended for good.
 void WebTransportSession::leave() {
     joined = false;
-    if (!std::exchange(left, true)) {
-        events->addLeave(serverPlayer, !ended && !key.empty());
+    const bool first = !std::exchange(left, true);
+    if (!first && !(mayReturn && ended)) {
+        return;
     }
+
+    mayReturn = !ended && !key.empty();
+    events->addLeave(serverPlayer, mayReturn);
 }
 
 void WebTransportSession::releaseClosed() {

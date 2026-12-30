@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -460,6 +461,11 @@ TEST_F(WebSocketServerTest, HoldsThePlaceOfAPlayerOnlyWhileItMayComeBack) {
 
         expectEvent(timed, server, Peer::EventKind::Left, 2);
         now = end == End::Window ? 5.1 : 0.0;
+        if (end == End::Window) {
+            timed.step();
+            EXPECT_EQ(PeerHarness::fatesAt(server), std::vector<std::string>{"left"});
+        }
+
         Client second(timed, greetAs(welcome));
         const SessionGreeting::Welcome refused = second.readWelcome();
         EXPECT_EQ(refused.player, 3U);
@@ -478,7 +484,10 @@ TEST_F(WebSocketServerTest, HoldsAsManyPlacesAsConnectionsAndTurnsNobodyAwayForT
         client.confirm();
         expectEvent(small, server, Peer::EventKind::Joined, player);
         client.lose();
-        expectEvent(small, server, Peer::EventKind::Left, player);
+        const std::vector<PeerHarness::Received> events = small.waitFor(server, player - 1);
+        ASSERT_EQ(events.size(), player - 1);
+        EXPECT_EQ(events.front().player, player);
+        EXPECT_EQ(events.back().player, 2U);
     }
 
     Client second(small, greetAs(welcomes[1]));
@@ -646,6 +655,28 @@ TEST_F(WebSocketServerTest, BringsThePeerOfASocketThatReconnectsBack) {
     log.stop();
     EXPECT_NE(printed.find("no longer holds the place of the player 2"), std::string::npos) << printed;
     EXPECT_EQ(printed.find("k2"), std::string::npos) << printed;
+}
+
+// A socket that waited to come back and gave up tells its peer once more that the server left.
+TEST_F(WebSocketServerTest, TellsThePeerOfASocketThatGivesUpThatItsServerIsGone) {
+    std::atomic<int> connections = 0;
+    // clang-format off
+    const test::LoopbackServer leaving([&connections](test::LoopbackPeer& connection) {
+        test::LoopbackWebSocket socket(connection);
+        const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+        if (!request || ++connections > 1 || !socket.accept(*request)) {
+            return;
+        }
+
+        std::ignore = socket.receive();
+        socket.send(test::LoopbackWebSocket::Opcode::Text, R"({"player":2,"server":1,"maxMessageSize":64,"key":"k","returned":false})");
+        std::ignore = socket.receive();
+    });
+    // clang-format on
+    const std::shared_ptr<WebSocket> socket = harness.connect(leaving.getUrl("ws"), {.reconnect = {.enabled = true, .initialDelay = 0.0F, .maxAttempts = 1}});
+    const Peer client = socket->addPeer();
+    harness.stepUntil([&socket] { return socket->getState() == WebSocket::State::Closed; });
+    EXPECT_EQ(PeerHarness::fatesAt(client), (std::vector<std::string>{"joined", "mayReturn", "left"}));
 }
 
 // A player that the server disconnected joins again as another one.

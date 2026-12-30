@@ -276,10 +276,34 @@ TEST_F(UdpSessionTest, HoldsAsManyPlacesAsConnectionsAndTurnsNobodyAwayForThem) 
     clients.push_back(harness.addClient({.timeout = kSilence, .resumeWindow = 5.0}));
     UdpSession& second = harness.getSession(2);
     EXPECT_EQ(hear({&first}), (std::vector<std::string>{"joined 3"}));
-    EXPECT_EQ(hear({&first, &second}), (std::vector<std::string>{"left 3"}));
+    EXPECT_EQ(hear({&first, &second}), (std::vector<std::string>{"left 3", "left 2"}));
 
     EXPECT_EQ(hear({&first}), (std::vector<std::string>{"joined 3"}));
     EXPECT_EQ(waitForNotices(first), (std::vector<std::string>{"failed sessionExpired " + describeServer() + " no longer knows the player 2, whose time to join again ran out."}));
+    EXPECT_EQ(PeerHarness::fatesAt(clients.front()), (std::vector<std::string>{"joined", "mayReturn", "left"}));
+}
+
+// Whoever keeps the place of a player hears once more that it left when the window ran out, on the server while the player stays away and on the player while the server does.
+TEST_F(UdpSessionTest, TellsWhoeverWaitsThatTheWindowRanOut) {
+    for (const bool serverWaits : {true, false}) {
+        SCOPED_TRACE(serverWaits);
+        Harness waiting;
+        const Peer server = waiting.addServer({.timeout = kSilence, .resumeWindow = kSilence});
+        const Peer client = waiting.addClient({.timeout = kSilence, .resumeWindow = kSilence});
+        static_cast<void>(waiting.waitFor(server, 1));
+        static_cast<void>(waiting.waitFor(client, 1));
+
+        const UdpSession& away = waiting.getSession(serverWaits ? 1 : 0);
+        std::vector<std::string> fates;
+        for (int index = 0; index < PeerHarness::kMaxSteps && fates.size() < 2; ++index) {
+            waiting.stepExcept({&away});
+            for (std::string& fate : PeerHarness::fatesAt(serverWaits ? server : client)) {
+                fates.push_back(std::move(fate));
+            }
+        }
+
+        EXPECT_EQ(fates, (std::vector<std::string>{"mayReturn", "left"}));
+    }
 }
 
 // A client keeps its connection when its packets start to come from another address, and the server answers it there.

@@ -45,16 +45,16 @@ void SessionPlayers::confirm(std::uint32_t player) {
     players.at(player).previousKey.clear();
 }
 
-void SessionPlayers::lose(std::uint32_t player, double now) {
+std::optional<std::uint32_t> SessionPlayers::lose(std::uint32_t player, double now) {
     if (window <= 0.0) {
         remove(player);
-        return;
+        return std::nullopt;
     }
 
     players.at(player).until = now + window;
     ++away;
     if (away <= maxAway) {
-        return;
+        return std::nullopt;
     }
 
     // clang-format off
@@ -62,7 +62,9 @@ void SessionPlayers::lose(std::uint32_t player, double now) {
         return entry.second.until.value_or(now + 2.0 * window);
     });
     // clang-format on
-    remove(first->first);
+    const std::uint32_t gone = first->first;
+    remove(gone);
+    return gone;
 }
 
 void SessionPlayers::remove(std::uint32_t player) {
@@ -78,12 +80,23 @@ void SessionPlayers::remove(std::uint32_t player) {
     players.erase(found);
 }
 
-void SessionPlayers::expire(double now) {
+std::vector<std::uint32_t> SessionPlayers::expire(double now) {
+    std::vector<std::uint32_t> gone;
     if (away == 0) {
-        return;
+        return gone;
     }
 
-    away -= std::erase_if(players, [now](const auto& entry) { return entry.second.until && *entry.second.until <= now; });
+    for (const auto& [player, entry] : players) {
+        if (entry.until && *entry.until <= now) {
+            gone.push_back(player);
+        }
+    }
+
+    for (const std::uint32_t player : gone) {
+        remove(player);
+    }
+
+    return gone;
 }
 
 void SessionPlayers::clear() noexcept {

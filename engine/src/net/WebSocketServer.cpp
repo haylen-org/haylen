@@ -103,7 +103,10 @@ void WebSocketServer::pump() {
     }
 
     const double now = getSeconds();
-    players->expire(now);
+    for (const std::uint32_t player : players->expire(now)) {
+        events->addLeave(player, false);
+    }
+
     for (auto entry = connections.begin(); entry != connections.end();) {
         const auto current = entry++;
         if (current->second.player == 0 && current->second.deadline <= now) {
@@ -201,14 +204,18 @@ void WebSocketServer::leave(std::uint32_t connection, bool lost) {
         return;
     }
 
+    std::optional<std::uint32_t> gone;
     if (lost) {
-        players->lose(player, getSeconds());
+        gone = players->lose(player, getSeconds());
     } else {
         players->remove(player);
     }
 
     clients.erase(player);
     events->addLeave(player, lost && options.resumeWindow > 0.0);
+    if (gone) {
+        events->addLeave(*gone, false);
+    }
 }
 
 void WebSocketServer::drop(std::uint32_t connection, int code, std::string_view reason, bool lost) {

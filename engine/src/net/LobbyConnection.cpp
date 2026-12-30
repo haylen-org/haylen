@@ -143,9 +143,10 @@ void LobbyConnection::hear(const Peer::Event& event) {
     case Peer::EventKind::Left:
         if (state == State::Connecting) {
             ending = {.code = Failure::Code::Failed, .message = "The lobby server did not answer."};
-        } else if (resumeWindow <= 0.0) {
+        } else if (resumeWindow <= 0.0 || (serverMayReturn && !event.mayReturn)) {
             ending = kEnded;
         } else {
+            serverMayReturn = event.mayReturn;
             loseServer();
         }
 
@@ -158,6 +159,7 @@ void LobbyConnection::hear(const Peer::Event& event) {
 
 // A connection that comes back is open again only once the server answered the greeting, since it tells of the places first.
 void LobbyConnection::greet(std::uint32_t server) {
+    serverMayReturn = false;
     if (state == State::Connecting) {
         state = State::Open;
     }
