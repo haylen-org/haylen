@@ -9,8 +9,7 @@ include(app.cmake)
 
 # The executable shows the icon and the version of `resources/app.rc`, and the build merges the application manifest of `resources/app.manifest` with the one of the engine.
 target_sources(main PRIVATE resources/app.rc resources/app.manifest)
-# The engine links the C runtime of its configuration, so every configuration of the app does too.
-set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}" MSVC_RUNTIME_LIBRARY "${HAYLEN_MSVC_RUNTIME}")
+set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}")
 
 # The installed app is the executable with its package in `app`, its native libraries next to it and the helper executables, files and licenses of its plugins.
 install(TARGETS main RUNTIME DESTINATION .)
