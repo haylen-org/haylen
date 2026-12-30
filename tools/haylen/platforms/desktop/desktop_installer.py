@@ -13,6 +13,9 @@ from haylen.model.app_category import AppCategory
 from haylen.model.build_product import BuildProduct
 from haylen.model.package_request import PackageRequest
 from haylen.platforms.desktop.appimage_tools import AppImageTools
+from haylen.platforms.desktop.debian_dependencies import DebianDependencies
+from haylen.platforms.desktop.desktop_app import DesktopApp
+from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.inno_setup import InnoSetup
 from haylen.platforms.desktop.linux_entries import LinuxEntries
 from haylen.toolchains.path_tool import PathTool
@@ -25,11 +28,8 @@ class DesktopInstaller:
     PACKAGES = (".exe", ".deb", ".AppImage")
     # The AppImage generator of CPack, which the Linux installer packs with, came with CMake 4.2.
     APPIMAGE_CPACK = (4, 2)
-    # The `.deb` lists the libraries of the system that the app links, which CPack finds with these tools of Debian.
-    DEBIAN_TOOLS = (
-        PathTool("file", 'Install it with the package "file", such as with "apt install file".'),
-        PathTool("dpkg-shlibdeps", 'Install it with the package "dpkg-dev", such as with "apt install dpkg-dev".'),
-    )
+    # The `.deb` lists the libraries of the system that the app links, which this tool of Debian finds.
+    DEBIAN_TOOL = PathTool(DebianDependencies.TOOL, 'Install it with the package "dpkg-dev", such as with "apt install dpkg-dev".')
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -41,10 +41,9 @@ class DesktopInstaller:
         folders = product.prepared.folders
         if resolved.platform == "linux":
             DesktopInstaller.require_categories(product)
-            for tool in DesktopInstaller.DEBIAN_TOOLS:
-                tool.require()
+            DesktopInstaller.DEBIAN_TOOL.require()
             DesktopInstaller.require_appimage_generator(self.context.process.capture(["cpack", "--version"]))
-        tools = [f"-DCPACK_INNOSETUP_EXECUTABLE={InnoSetup.compiler(self.context)}"] if resolved.platform == "windows" else AppImageTools.ensure(self.context).cpack_options()
+        tools = [f"-DCPACK_INNOSETUP_EXECUTABLE={InnoSetup.compiler(self.context)}"] if resolved.platform == "windows" else self.linux_options(product)
         staging = folders.root / "packages"
         Folders.remove(staging)
         self.context.terminal.step(f"Packaging `{Repository.shown(resolved.app.folder)}` for {resolved.platform.capitalize()} with CPack")
@@ -59,6 +58,13 @@ class DesktopInstaller:
         if not packaged:
             raise BuildError(f"CPack made no package in `{Repository.shown(staging)}`. Its output in the log of the command shows why.")
         return tuple(packaged)
+
+    def linux_options(self, product: BuildProduct) -> list[str]:
+        resolved = product.prepared.product
+        layout = DesktopLayout.of(resolved.platform, DesktopApp.of_product(resolved), product.path)
+        minimum = str(resolved.primary.minimum_system_version.value)
+        depends = DebianDependencies.find(self.context, layout.folder, layout.libraries, minimum, product.prepared.folders.root / "dependencies")
+        return [f"-DCPACK_DEBIAN_PACKAGE_DEPENDS={depends}", *AppImageTools.ensure(self.context).cpack_options()]
 
     @staticmethod
     def require_categories(product: BuildProduct) -> None:
