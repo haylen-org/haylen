@@ -66,7 +66,7 @@ TEST_F(WindowsVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
 
 TEST_F(WindowsVideoDecoderTest, ShowsAVideoThatAPhoneRecordedTurnedUpright) {
     std::shared_ptr<io::PackageReader> file = test::TurnedVideo::open();
-    auto turned = std::make_unique<VideoDecoder>(file, "turned.mp4");
+    auto turned = std::make_unique<VideoDecoder>(foundation, file, "turned.mp4");
     test::TurnedVideo::expectUpright(std::move(turned), std::move(file));
 }
 
