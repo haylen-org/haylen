@@ -133,8 +133,8 @@ void WebSocketListener::accept(const std::weak_ptr<WebSocketServer>& owner, std:
     connection->onMessage([owner, number](const std::string& message, bool binary) {
         deliver(owner, number, message, binary);
     });
-    connection->onClose([owner, number](int code, const std::string&) {
-        end(owner, number, code);
+    connection->onClose([owner, number](int code, const std::string& reason) {
+        end(owner, number, code, reason);
     });
     // clang-format on
 }
@@ -153,14 +153,14 @@ void WebSocketListener::deliver(const std::weak_ptr<WebSocketServer>& owner, std
     owner.lock()->hear(number, bytes, binary);
 }
 
-void WebSocketListener::end(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t number, int code) {
+void WebSocketListener::end(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t number, int code, std::string_view reason) {
     WebSocketListener* listener = findOpen(owner, number);
     if (listener == nullptr) {
         return;
     }
 
     listener->connections->open.erase(number);
-    owner.lock()->end(number, code);
+    owner.lock()->end(number, code, reason);
 }
 
 } // namespace haylen::net

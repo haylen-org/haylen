@@ -110,7 +110,7 @@ class WebSocketServer final : public std::enable_shared_from_this<WebSocketServe
     // The listener tells each connection that opens and its end by the number that it gave it, with what the connection carries.
     [[nodiscard]] std::uint32_t open(std::string_view address);
     void hear(std::uint32_t connection, std::span<const std::byte> message, bool binary);
-    void end(std::uint32_t connection, int code);
+    void end(std::uint32_t connection, int code, std::string_view reason);
 
     // Reads the text of a client that has not finished its greeting.
     void hearGreeting(std::uint32_t connection, std::string_view text);

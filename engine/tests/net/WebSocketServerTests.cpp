@@ -524,6 +524,10 @@ TEST_F(WebSocketServerTest, LetsAClientGoThatNeverReads) {
 
 // A player whose laptop closed gives no sign of life, so the match goes on without it, while a player who has nothing to say stays.
 TEST_F(WebSocketServerTest, LetsAClientGoThatGivesNoSignOfLife) {
+    std::string told;
+    // clang-format off
+    const test::LogListener log([&told](core::Log::Level, std::string_view line) { told += std::string(line) + "\n"; });
+    // clang-format on
     Harness asking({.host = "127.0.0.1", .maxMessageSize = 4096, .keepAlive = 0.5F});
     const Peer server = asking.getServer().addPeer();
     const Peer quiet = asking.connect()->addPeer();
@@ -534,6 +538,7 @@ TEST_F(WebSocketServerTest, LetsAClientGoThatGivesNoSignOfLife) {
     ASSERT_EQ(events.size(), 2U);
     EXPECT_EQ(events[1].kind, Peer::EventKind::Left);
     EXPECT_EQ(events[1].player, 3U);
+    EXPECT_NE(told.find("The player 3 lost its connection to the WebSocket server. The peer did not answer a ping in time."), std::string::npos) << told;
     EXPECT_NO_THROW(static_cast<void>(server.getStats(2)));
 }
 

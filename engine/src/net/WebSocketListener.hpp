@@ -54,7 +54,7 @@ class WebSocketListener final {
     [[nodiscard]] static std::string_view getHost(std::string_view address) noexcept;
 
     static void deliver(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t number, const std::string& message, bool binary);
-    static void end(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t number, int code);
+    static void end(const std::weak_ptr<WebSocketServer>& owner, std::uint32_t number, int code, std::string_view reason);
 
     std::unique_ptr<Connections> connections;
 };
