@@ -18,7 +18,7 @@ int VectorBinding::newVec3(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Vec3{lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0)});
+    lua::Stack::push(L, haylen::math::Vec3{lua::Converter<float>::readComponent(L, 1, 0.0), lua::Converter<float>::readComponent(L, 2, 0.0), lua::Converter<float>::readComponent(L, 3, 0.0)});
     return 1;
 }
 
@@ -29,7 +29,7 @@ int VectorBinding::newDVec3(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::DVec3{lua::Converter<double>::readOr(L, 1, 0.0), lua::Converter<double>::readOr(L, 2, 0.0), lua::Converter<double>::readOr(L, 3, 0.0)});
+    lua::Stack::push(L, haylen::math::DVec3{lua::Converter<double>::readComponent(L, 1, 0.0), lua::Converter<double>::readComponent(L, 2, 0.0), lua::Converter<double>::readComponent(L, 3, 0.0)});
     return 1;
 }
 
@@ -45,7 +45,7 @@ int VectorBinding::newVec4(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Vec4{lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)});
+    lua::Stack::push(L, haylen::math::Vec4{lua::Converter<float>::readComponent(L, 1, 0.0), lua::Converter<float>::readComponent(L, 2, 0.0), lua::Converter<float>::readComponent(L, 3, 0.0), lua::Converter<float>::readComponent(L, 4, 0.0)});
     return 1;
 }
 

@@ -105,6 +105,11 @@ template <std::floating_point T> struct Converter<T> {
         return static_cast<T>(value);
     }
 
+    // Reads a component of a value that a call makes from its numbers, such as the `y` of a vector, which is the fallback only when the call ends before it. A nil in its place is an error, since it comes from a wrong name, such as a missing field of a table.
+    static T readComponent(lua_State* L, int index, lua_Number fallback) {
+        return lua_type(L, index) == LUA_TNONE ? static_cast<T>(fallback) : read(L, index);
+    }
+
     // Converts a number that is no argument, such as a field of a table. Only a float holds fewer numbers than Lua, so the error names the range of a float.
     static T fromNumber(lua_Number value) {
         if (!fits(value)) {

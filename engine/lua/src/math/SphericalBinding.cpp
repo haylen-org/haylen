@@ -25,7 +25,7 @@ int SphericalBinding::newSpherical(lua_State* L) {
     }
 
     haylen::math::Spherical coordinates;
-    if (!lua_isnoneornil(L, 1)) {
+    if (lua_type(L, 1) != LUA_TNONE) {
         coordinates = {.radius = lua::Stack::read<float>(L, 1), .polar = lua::Stack::read<float>(L, 2), .azimuth = lua::Stack::read<float>(L, 3)};
     }
 
@@ -41,7 +41,7 @@ int SphericalBinding::newCylindrical(lua_State* L) {
     }
 
     haylen::math::Cylindrical coordinates;
-    if (!lua_isnoneornil(L, 1)) {
+    if (lua_type(L, 1) != LUA_TNONE) {
         coordinates = {.radius = lua::Stack::read<float>(L, 1), .azimuth = lua::Stack::read<float>(L, 2), .height = lua::Stack::read<float>(L, 3)};
     }
 

@@ -60,7 +60,7 @@ int MathBinding::vec2New(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Vec2{lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.0)});
+    lua::Stack::push(L, haylen::math::Vec2{lua::Converter<float>::readComponent(L, 1, 0.0), lua::Converter<float>::readComponent(L, 2, 0.0)});
     return 1;
 }
 
@@ -128,7 +128,7 @@ int MathBinding::rectNew(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Rect2D{lua::Converter<float>::readOr(L, 1, 0.0), lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)});
+    lua::Stack::push(L, haylen::math::Rect2D{lua::Converter<float>::readComponent(L, 1, 0.0), lua::Converter<float>::readComponent(L, 2, 0.0), lua::Converter<float>::readComponent(L, 3, 0.0), lua::Converter<float>::readComponent(L, 4, 0.0)});
     return 1;
 }
 
@@ -175,7 +175,7 @@ int MathBinding::colorNew(lua_State* L) {
         return 1;
     }
 
-    lua::Stack::push(L, haylen::math::Color{lua::Converter<float>::readOr(L, 1, 1.0), lua::Converter<float>::readOr(L, 2, 1.0), lua::Converter<float>::readOr(L, 3, 1.0), lua::Converter<float>::readOr(L, 4, 1.0)});
+    lua::Stack::push(L, haylen::math::Color{lua::Converter<float>::readComponent(L, 1, 1.0), lua::Converter<float>::readComponent(L, 2, 1.0), lua::Converter<float>::readComponent(L, 3, 1.0), lua::Converter<float>::readComponent(L, 4, 1.0)});
     return 1;
 }
 
@@ -425,7 +425,7 @@ int MathBinding::noiseCellular(lua_State* L) {
 int MathBinding::noiseWarp(lua_State* L) {
     const haylen::math::Noise2D& noise = lua::Userdata::check<haylen::math::Noise2D>(L, 1);
     const int octaves = checkOctaves(lua::Stack::read<std::optional<int>>(L, 6).value_or(3));
-    const haylen::math::Vec2 warped = noise.warp(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Converter<float>::readOr(L, 5, 1.0), octaves);
+    const haylen::math::Vec2 warped = noise.warp(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4), lua::Converter<float>::readComponent(L, 5, 1.0), octaves);
     lua::Stack::push(L, warped.x);
     lua::Stack::push(L, warped.y);
     return 2;

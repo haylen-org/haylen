@@ -57,8 +57,11 @@ The functions `m.vec2`, `m.vec3`, `m.dvec3`, `m.vec4`, `m.mat3`, `m.mat4`, `m.qu
 
 A vector reads its components from the table and ignores every other key, so a touch or any object of an app with `x` and `y` stands as a point. The makers of transforms, [`m.transform2d`](#mtransform2dposition-rotation-scale-skew), [`m.transform3d`](#mtransform3dposition-rotation-scale) and [`m.compose`](#mcomposetranslation-rotation-scale), take the rotation and the scale as arguments of their own, so a call that hands them only a table that holds `rotation`, `scale` or `skew` raises an error that shows the right call.
 
+A maker that is called without a number, such as `m.vec2()`, takes the default of that number, while a `nil` written in its place is an error, since it nearly always comes from a wrong name, such as `m.vec2(event.dx, event.dy)` on an event that has no such fields. Write `m.vec2(x or 0, 0)` where a number may be missing.
+
 These errors come from wrong values:
 
+- A `nil` in the place of a number of a maker raises an error such as `bad argument #2 to 'vec2' (number expected, got nil)`, with the place of the number and the name of the maker.
 - A table with a missing component or one that is not a number raises `Expected a number in field "y".`, with the name of the field.
 - A value of another type raises an error such as `bad argument #2 to 'drawRect' (Color, color text or table with r, g and b expected, got number)`.
 - Color text that is not valid raises an error that ends with `invalid color text, expected #RRGGBB or #AARRGGBB`.

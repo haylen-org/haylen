@@ -13,12 +13,12 @@ namespace haylen::lua::math {
 
 // Takes nothing for the identity, the four components as numbers, or one value in any form that a `Quat` argument accepts.
 int QuatBinding::newQuat(lua_State* L) {
-    if (lua_isnoneornil(L, 1)) {
+    if (lua_type(L, 1) == LUA_TNONE) {
         lua::Stack::push(L, haylen::math::Quat::identity());
         return 1;
     }
 
-    if (lua_type(L, 1) != LUA_TNUMBER) {
+    if (!lua_isnil(L, 1) && lua_type(L, 1) != LUA_TNUMBER) {
         lua::Stack::push(L, lua::Stack::read<haylen::math::Quat>(L, 1));
         return 1;
     }

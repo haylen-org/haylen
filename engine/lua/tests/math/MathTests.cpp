@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <stdexcept>
 #include <string>
 
@@ -49,6 +50,34 @@ TEST_F(MathTest, WorksWithVectors) {
     EXPECT_EQ(lua("return tostring(m.vec2(1.7, -1.2):floor()) .. ' ' .. tostring(m.vec2(1.5, -1.4):round())"), "Vec2(1.0, -2.0) Vec2(2.0, -1.0)");
     EXPECT_EQ(lua("return tostring(m.vec2():isZero()) .. ' ' .. tostring(m.vec2(0, 1):isZero())"), "true false");
     EXPECT_EQ(lua("return tostring(m.vec2(1, 2):isFinite()) .. ' ' .. tostring(m.vec2(1 / 0, 0):isFinite())"), "true false");
+}
+
+// A wrong name of a field hands a maker nil, which is an error with the name of the maker and the place of the number, while a call that ends early still takes the defaults.
+TEST_F(MathTest, RefusesANilInPlaceOfAComponent) {
+    // clang-format off
+    const std::array<std::array<std::string, 3>, 12> calls{{
+        {"m.vec2(moved.dx, moved.dy)", "#1", "vec2"},
+        {"m.vec2(1, moved.dy)", "#2", "vec2"},
+        {"m.vec2(nobody)", "#1", "vec2"},
+        {"m.vec3(1, moved.y, 3)", "#2", "vec3"},
+        {"m.dvec3(1, 2, moved.z)", "#3", "dvec3"},
+        {"m.vec4(1, 2, 3, moved.w)", "#4", "vec4"},
+        {"m.quat(moved.x)", "#1", "quat"},
+        {"m.quat(0, 0, 0, moved.w)", "#4", "quat"},
+        {"m.rect2d(1, 2, moved.width, 4)", "#3", "rect2d"},
+        {"m.color(1, moved.g, 1)", "#2", "color"},
+        {"m.spherical(moved.radius)", "#1", "spherical"},
+        {"m.cylindrical(moved.radius)", "#1", "cylindrical"},
+    }};
+    // clang-format on
+    for (const auto& [call, place, maker] : calls) {
+        const std::string answer = lua("local moved, nobody = {} return " + call);
+        EXPECT_NE(answer.find("bad argument " + place + " to '" + maker + "' (number expected, got nil)"), std::string::npos) << call << ": " << answer;
+    }
+
+    EXPECT_NE(lua("return m.vec2({dx = 1, dy = 2})").find("Expected a number in field \"x\"."), std::string::npos);
+    EXPECT_NE(lua("return m.rect2d({x = 1, y = 2, w = 3, h = 4})").find("Expected a number in field \"width\"."), std::string::npos);
+    EXPECT_EQ(lua("return tostring(m.vec2()) .. tostring(m.vec2(1)) .. tostring(m.rect2d(1, 2)) .. tostring(m.color())"), "Vec2(0.0, 0.0)Vec2(1.0, 0.0)Rect2D(1.0, 2.0, 0.0, 0.0)#FFFFFFFF");
 }
 
 TEST_F(MathTest, WorksWithRectangles) {
