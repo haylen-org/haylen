@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (78 tasks) | DOING (34 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (20 tasks) | DONE (876 tasks, 30 days) |
+| TODO (78 tasks) | DOING (34 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (21 tasks) | DONE (876 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | **[KB-1121 · Uma imagem minúscula feita para isso não ocupa um gigabyte ao abrir](#kb-1121)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-1094 · Uma partida por WebSocket seguro não cai sozinha numa conexão boa](#kb-1094)**<br>🔴 critical · `bug` · 4/10 | **[KB-1113 · O jogador sabe na hora quando o servidor recomeçou e não o conhece mais](#kb-1113)**<br>🟠 high · `bug` · 3/10 |
@@ -24,7 +24,7 @@
 | **[KB-964 · Um teste acusa quando um programa da placa de vídeo cresce além do seu limite](#kb-964)**<br>🟠 high · `test` · 2/10 | **[KB-931 · Uma sombra de cartão não calcula o que o cartão cobre, e outros custos do nosso histórico saem](#kb-931)**<br>🟠 high · `performance` · 5/10 | — | — | **[KB-287 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-287)**<br>🟡 medium · `task` · 3/10 | **[KB-1084 · A lista nativa da página GUI-057 não pisca, não fica numa caixa preta ou branca e não segura a tela](#kb-1084)**<br>🔴 critical · `bug` · 2/10 |
 | **[KB-1040 · A imagem de contêiner do servidor dedicado foi montada e roda](#kb-1040)**<br>🟠 high · `test` · 3/10 | **[KB-942 · As páginas G3D-073 e G3D-067 aparecem em menos de um segundo no iPad e na Apple TV](#kb-942)**<br>🟠 high · `performance` · 5/10 | — | — | **[KB-780 · Vidro perto da borda de um objeto mostra o fundo errado](#kb-780)**<br>🟡 medium · `bug` · 4/10 | **[KB-1082 · Uma rodada de testes diz no fim quais testes pulou e por quê](#kb-1082)**<br>🟠 high · `improvement` · 2/10 |
 | **[KB-1073 · Um teste de 3D não derruba o Direct3D 12 simulado nem esconde os testes depois dele](#kb-1073)**<br>🟠 high · `bug` · 3/10 | **[KB-959 · Nos óculos, a sala aparece, as mãos apontam e o monitor não segura os quadros](#kb-959)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-917 · Um golpe repetido não dá um pulo, as rodas seguem o carro, e uma tabela aceita um corpo como chave](#kb-917)**<br>🟡 medium · `bug` · 3/10 | **[KB-1081 · Tudo o que o dedo arrasta no Android anda em passos iguais, e não só as listas](#kb-1081)**<br>🔴 critical · `bug` · 4/10 |
-| **[KB-1074 · No Android, o toque aparece na tela um quadro mais cedo](#kb-1074)**<br>🟠 high · `performance` · 4/10 | **[KB-968 · Toda superfície 3D ganha a versão leve para celular sem ninguém pedir](#kb-968)**<br>🟠 high · `bug` · 5/10 | — | — | — | **[KB-1080 · Desfoques vizinhos em 2D saem iguais aos desenhados sozinhos também no navegador](#kb-1080)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-1074 · No Android, o toque aparece na tela um quadro mais cedo](#kb-1074)**<br>🟠 high · `performance` · 4/10 | **[KB-968 · Toda superfície 3D ganha a versão leve para celular sem ninguém pedir](#kb-968)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-1124 · No Safari, uma conexão que o navegador bloqueia avisa o app que fechou](#kb-1124)**<br>🟡 medium · `bug` · 2/10 | **[KB-1080 · Desfoques vizinhos em 2D saem iguais aos desenhados sozinhos também no navegador](#kb-1080)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-1089 · No Vulkan de um celular modesto, texturas em camadas têm os níveis menores e a junção certos](#kb-1089)**<br>🟠 high · `bug` · 3/10 | **[KB-1027 · Uma tela com vários desfoques e filtros roda lisa num celular modesto](#kb-1027)**<br>🟠 high · `performance` · 5/10/10 | — | — | — | **[KB-1079 · Um plugin fechado roda na web, no macOS e no Windows, e os plugins com pacotes da Apple rodam em um app](#kb-1079)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-1098 · Os plugins de partida em rede trazem de volta sozinhos um jogador que caiu](#kb-1098)**<br>🟠 high · `improvement` · 4/10 | **[KB-1059 · Um app que passou por centenas de telas devolve a memória do que não usa mais](#kb-1059)**<br>🟠 high · `performance` · 5/10 | — | — | — | **[KB-1078 · A lista volta para perto do dedo logo depois de dois quadros atrasados seguidos](#kb-1078)**<br>🔴 critical · `bug` · 2/10 |
 | **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-1104 · As cinco páginas de 2D que ficam a 30 quadros no Moto rodam lisas ou dizem o que custa](#kb-1104)**<br>🟠 high · `performance` · 5/10 | — | — | — | **[KB-1076 · Um pacote `.deb` feito num Ubuntu novo instala num mais antigo](#kb-1076)**<br>🟠 high · `bug` · 2/10 |
@@ -29024,6 +29024,24 @@ Na máquina de Windows do GitHub, que desenha devagar, o Tab e a letra seguinte 
 - [ ] O leitor de tela recebe resposta enquanto uma página pesada abre, ou o teste diz por que espera mais só ali.
 - [ ] Os 12 testes de tela do Windows passam no GitHub.
 
+### KB-1124
+
+- **Title:** No Safari, uma conexão que o navegador bloqueia avisa o app que fechou
+- **Status:** testing
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Para uma porta que o navegador bloqueia, o Chrome e o Firefox mandam o erro e o fechamento da conexão. O motor do Safari manda só o erro, e o app nunca soube que a conexão fechou nem tentou de novo.
+
+#### Acceptance criteria
+
+- [ ] O app ouve o erro e o fechamento, uma vez cada, nos três navegadores.
+- [ ] As páginas NET-005 e NET-006 passam no WebKit, no Firefox e no Chrome com a versão da `main`.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -29048,7 +29066,7 @@ Na máquina de Windows do GitHub, que desenha devagar, o Tab e a letra seguinte 
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1124. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1125. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
