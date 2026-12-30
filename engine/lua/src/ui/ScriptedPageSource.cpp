@@ -10,9 +10,8 @@
 #include <utility>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Frames.hpp"
 #include "haylen/core/Log.hpp"
-#include "haylen/core/ProcessMode.hpp"
-#include "haylen/core/TimerScheduler.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -93,7 +92,7 @@ void ScriptedPageSource::request(std::size_t first, std::size_t count) {
     neededLast = (std::min(first + count, options.count) - 1) / options.pageSize;
     for (std::size_t page = neededFirst; page <= neededLast; ++page) {
         const auto found = pages.find(page);
-        if (found == pages.end() || found->second.due) {
+        if (found == pages.end() || isDue(found->second)) {
             load(page);
         }
     }
@@ -211,14 +210,25 @@ void ScriptedPageSource::fail(std::size_t page, std::uint64_t ticket, const hayl
     failed.emit({.index = first, .count = length, .code = failure.code, .message = failure.message});
 
     const double pause = std::min(kFirstPause * std::exp2(found->second.failures++), kLongestPause);
-    // clang-format off
-    lua::Runtime::getEngine(state).getService<haylen::core::TimerScheduler>().after(pause, [this, page, ticket] {
-        const auto waiting = pages.find(page);
-        if (waiting != pages.end() && waiting->second.ticket == ticket) {
-            waiting->second.due = true;
-        }
-    }, {.processMode = haylen::core::ProcessMode::Always, .unscaled = true, .owner = lifetime.getLifetime()});
-    // clang-format on
+    haylen::core::Frames& frames = lua::Runtime::getEngine(state).getFrames();
+    found->second.retryAt = frames.getTime() + pause;
+    frames.requestFrameAfter(lifetime.getLifetime(), pause);
+}
+
+// The source holds one request of a frame for all of its pages, so each page that still waits asks for its own moment again.
+bool ScriptedPageSource::isDue(const Page& page) const {
+    if (!page.retryAt) {
+        return false;
+    }
+
+    haylen::core::Frames& frames = lua::Runtime::getEngine(state).getFrames();
+    const double left = *page.retryAt - frames.getTime();
+    if (left > 0.0) {
+        frames.requestFrameAfter(lifetime.getLifetime(), left);
+        return false;
+    }
+
+    return true;
 }
 
 // A page whose loader raised an error leaves the pages it keeps, so the next request of its items loads it again.

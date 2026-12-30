@@ -275,6 +275,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   toolkit/ToolkitTests.cpp
   ui/accessibility/AccessibilityTreeTests.cpp
   ui/AnchorTests.cpp
+  ui/CollectionRetryTests.cpp
   ui/CollectionTests.cpp
   ui/components/containers/SplitterTests.cpp
   ui/ComponentKindReloadTests.cpp

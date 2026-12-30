@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -62,9 +63,9 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
         std::uint64_t ticket = 0;
         bool loaded = false;
 
-        // How many loads failed in a row, and whether the pause after the last one is over.
+        // How many loads failed in a row, and the time of the frames from which the page loads again after the last one.
         int failures = 0;
-        bool due = false;
+        std::optional<double> retryAt{};
     };
 
     // The seconds before a page that failed loads again, first and at most.
@@ -90,6 +91,7 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
     // Returns how many pages lie between a page and the range of pages the view needs, zero inside it.
     [[nodiscard]] std::size_t getDistance(std::size_t page) const noexcept;
     [[nodiscard]] const Page* findLoaded(std::size_t index) const;
+    [[nodiscard]] bool isDue(const Page& page) const;
     void load(std::size_t page);
     void dropPending(std::size_t page, std::uint64_t ticket);
     [[nodiscard]] static haylen::core::Failure readFailure(lua_State* L, int index);
