@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `35760cde6334da2a4f9be839daddc83ca6a25164795e20683bf8132a5b96ef57`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2f03123a27f793aecab1d7511c83b3f454ff381ec3026a2f8363cafcf26ca86a`.
 #pragma once
 
 #include <array>
@@ -26,11 +26,12 @@ class ComponentTypesClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 5> methods{{
+        static constexpr std::array<luaL_Reg, 6> methods{{
             {"add", &add},
             {"remove", &remove},
             {"emit", &emit},
             {"getEvents", &getEvents},
+            {"listTypes", &listTypes},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -94,14 +95,50 @@ class ComponentTypesClientBinding final {
         // clang-format on
     }
 
+    static int listTypes(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::nodes::ComponentTypesClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto types = haylen::lua::ContractValues::readSink(L, 2, &pushCNodesComponentTypesTypeEntry, storage);
+            client.listTypes(types);
+            return 0;
+        });
+        // clang-format on
+    }
+
     static void pushCNodesComponentTypesEvent(lua_State* L, const void* value) {
         pushNodesComponentTypesEvent(L, haylen::core::ContractStruct::read<haylen::nodes::ComponentTypesClient::Event>(value));
+    }
+
+    static void pushCNodesComponentTypesTypeEntry(lua_State* L, const void* value) {
+        pushNodesComponentTypesTypeEntry(L, haylen::core::ContractStruct::read<haylen::nodes::ComponentTypesClient::TypeEntry>(value));
     }
 
     static void pushNodesComponentTypesEvent(lua_State* L, const haylen::nodes::ComponentTypesClient::Event& value) {
         lua_createtable(L, 0, 1);
         haylen::lua::Stack::push(L, value.name);
         lua_setfield(L, -2, "name");
+    }
+
+    static void pushNodesComponentTypesTypeEntry(lua_State* L, const haylen::nodes::ComponentTypesClient::TypeEntry& value) {
+        lua_createtable(L, 0, 4);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.type);
+        lua_setfield(L, -2, "type");
+        pushU32List(L, value.dimensions);
+        lua_setfield(L, -2, "dimensions");
+        haylen::lua::Stack::push(L, value.group);
+        lua_setfield(L, -2, "group");
+    }
+
+    static void pushU32List(lua_State* L, std::span<const uint32_t> items) {
+        lua_createtable(L, static_cast<int>(items.size()), 0);
+        for (std::size_t position = 0; position < items.size(); ++position) {
+            haylen::lua::Stack::push(L, items[position]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(position + 1));
+        }
     }
 
     [[nodiscard]] static haylen::nodes::ComponentTypeClient readNodesComponentTypeObject(lua_State* L, int index) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `56cd8fcf060c33229cd19ee9c308b996fc0cb309bd76a85bfa89542f7b2ce7d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `5892abcc10bced637c49c99cd29614e9c6a27a90cec67deed156d9d32dc4bced`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -86,6 +86,19 @@ typedef struct HaylenNodesComponentTypesEvent {
 
 // The id of the type of `HaylenNodesComponentTypesEvent`, the hash of `haylen.nodes.ComponentTypes.Event`.
 static const uint64_t HAYLEN_NODES_COMPONENT_TYPES_EVENT_TYPE = 0xDFF8730921608CF1ULL;
+
+// A component type that nodes take now.
+typedef struct HaylenNodesComponentTypesTypeEntry {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t type;
+    const uint32_t* dimensions;
+    size_t dimensionsCount;
+    HaylenString group;
+} HaylenNodesComponentTypesTypeEntry;
+
+// The id of the type of `HaylenNodesComponentTypesTypeEntry`, the hash of `haylen.nodes.ComponentTypes.TypeEntry`.
+static const uint64_t HAYLEN_NODES_COMPONENT_TYPES_TYPE_ENTRY_TYPE = 0x5FDB0AE2D6BAEF05ULL;
 
 // The origin of a tree of 3D nodes moved. The nodes, the physics world, the render world, the sounds of the nodes and the listener stand at their new positions already, so a listener moves the positions that it keeps itself, such as the camera of a view, an emitter or a target, by taking the offset away from them.
 typedef struct HaylenNodesOrigins3DOriginShifted {
@@ -247,6 +260,9 @@ typedef struct HaylenNodesComponentTypesTable {
     HaylenResult (*emit)(void* self, uint64_t tree, uint64_t node, HaylenString type, HaylenString event, HaylenVariant value, HaylenError* error);
     // Writes the events that the components of a type tell into the sink, of the types of the engine, of plugins and of scripts alike. The type `behavior3d` writes none, since each graph names its own.
     HaylenResult (*getEvents)(void* self, HaylenString type, HaylenSink events, HaylenError* error);
+    // Writes every component type into the sink in the order they were added, those of the engine, of plugins and of scripts alike, such as an editor does to offer them. The registered type of each one names its options, which `haylen.core.Types` describes.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The service lists no component types."
+    HaylenResult (*listTypes)(void* self, HaylenSink types, HaylenError* error);
 } HaylenNodesComponentTypesTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNodesOrigins3DTable`.

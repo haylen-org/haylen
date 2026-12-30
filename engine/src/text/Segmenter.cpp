@@ -94,13 +94,15 @@ void Segmenter::findLineBreaks(std::u32string_view text, std::string_view langua
     languages->segmentLines(text, language, found);
 }
 
-// A slash joins the parts of a path or an address, and a hyphen-minus between two letters or digits the parts of one name, such as an identifier, a file name or a date, so a line breaks there only when the whole name does not fit on it.
+// A slash joins the parts of a path or an address, and a hyphen-minus between two letters or digits the parts of one name, such as an identifier, a file name or a date, so a line breaks there only when the whole name does not fit on it. A soft hyphen shows a hyphen where a line breaks after it.
 void Segmenter::keepNames(std::u32string_view text, std::vector<Break>& found) {
     for (std::size_t index = 0; index + 1 < text.size(); ++index) {
         const bool slash = text[index] == U'/';
         const bool hyphen = index > 0 && text[index] == U'-' && isLetterOrDigit(text[index - 1]) && isLetterOrDigit(text[index + 1]);
         if ((slash || hyphen) && found[index] == Break::Allowed) {
             found[index] = Break::Overflow;
+        } else if (text[index] == kSoftHyphen && found[index] == Break::Allowed) {
+            found[index] = Break::Hyphenated;
         }
     }
 }
@@ -110,7 +112,7 @@ void Segmenter::keepCode(std::u32string_view text, std::size_t begin, std::size_
     bool indenting = begin == 0 || found[begin - 1] == Break::Mandatory;
     for (std::size_t index = begin; index < end; ++index) {
         indenting = indenting && isSpace(text[index]);
-        if (indenting && found[index] == Break::Allowed) {
+        if ((indenting && found[index] == Break::Allowed) || found[index] == Break::Hyphenated) {
             found[index] = Break::Never;
         }
 

@@ -5376,9 +5376,46 @@
               "documentation": "What the event tells, a map of its fields, such as the `value` of a knob, or null for an event without any."
             }
           ]
+        },
+        {
+          "name": "listKinds",
+          "optional": {"fails": "The service lists no kinds."},
+          "documentation": "Writes every kind of node into the sink in the order of their names, those of the engine, of plugins and of scripts alike, such as an editor does to offer them. The registered type of each one names its properties, which `haylen.core.Types` describes.",
+          "thread": "frame",
+          "errors": [
+            "unsupported"
+          ],
+          "parameters": [
+            {
+              "name": "kinds",
+              "type": "sink<KindEntry>",
+              "documentation": "Receives each kind."
+            }
+          ]
         }
       ],
       "structs": [
+        {
+          "name": "KindEntry",
+          "documentation": "A kind of node that trees name now.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "documentation": "The name that trees write, such as `button`, or the full name of a kind of the engine whose name an added kind answers."
+            },
+            {
+              "name": "type",
+              "type": "u32",
+              "documentation": "The id of the registered type whose properties the nodes take."
+            },
+            {
+              "name": "builtIn",
+              "type": "bool",
+              "documentation": "Whether the kind is one of the engine."
+            }
+          ]
+        },
         {
           "name": "Description",
           "documentation": "What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.",

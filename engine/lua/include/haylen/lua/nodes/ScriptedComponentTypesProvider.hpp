@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b76c0527d54856806786f4267aa207a5dd4cd5f77bdcf9f52a4472ce50764e44`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `febbdd78c11d25856c4ad2da319935d81e0a0308037b8b86cc28c6f9d477cd99`.
 #pragma once
 
 #include <cstddef>
@@ -88,6 +88,19 @@ class ScriptedComponentTypesProvider final : public haylen::nodes::ComponentType
         // clang-format on
     }
 
+    void listTypes(HaylenSink types) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        const bool given = tryMethod("listTypes", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushSink(L, types, &writeNodesComponentTypesTypeEntry, lent);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::nodes::ComponentTypesProvider::listTypes(types);
+        }
+    }
+
   private:
     static void pushNodesComponentTypesDescription(lua_State* L, const haylen::nodes::ComponentTypesClient::Description& value) {
         lua_createtable(L, 0, 5);
@@ -135,10 +148,39 @@ class ScriptedComponentTypesProvider final : public haylen::nodes::ComponentType
         return result;
     }
 
+    [[nodiscard]] static haylen::nodes::ComponentTypesClient::TypeEntry readNodesComponentTypesTypeEntry(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::nodes::ComponentTypesClient::TypeEntry result;
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "dimensions", [&] { result.dimensions = readU32List(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "group", [&] { result.group = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static std::span<const uint32_t> readU32List(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        const auto count = static_cast<std::size_t>(luaL_len(L, table));
+        const std::span<uint32_t> items = storage.makeItems<uint32_t>(count);
+        for (std::size_t position = 0; position < count; ++position) {
+            haylen::lua::ContractValues::readItem(L, table, position + 1, [&] { items[position] = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        }
+        return items;
+    }
+
     static void writeNodesComponentTypesEvent(lua_State* L, int index, const HaylenSink& sink) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::nodes::ComponentTypesClient::Event value = readNodesComponentTypesEvent(L, index, storage);
         const HaylenNodesComponentTypesEvent converted = haylen::nodes::ComponentTypesClient::Event::toC(value);
+        sink.write(sink.user, &converted);
+    }
+
+    static void writeNodesComponentTypesTypeEntry(lua_State* L, int index, const HaylenSink& sink) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::nodes::ComponentTypesClient::TypeEntry value = readNodesComponentTypesTypeEntry(L, index, storage);
+        const HaylenNodesComponentTypesTypeEntry converted = haylen::nodes::ComponentTypesClient::TypeEntry::toC(value);
         sink.write(sink.user, &converted);
     }
 };

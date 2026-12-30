@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `ef8e11f1b3dd4c9605656b9b1d08120b1f7001058b02c8f88663f39d9974a517`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `e6dec6711f8db5404a528343587de31cfaac11ebd1dfc72732fc9c9ac590dd4c`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -63,6 +64,13 @@ class ComponentKindsProvider {
             return;
         }
     }
+    virtual void listKinds(HaylenSink kinds) {
+        if (inner.table != nullptr) {
+            getInner().listKinds(kinds);
+            return;
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The service lists no kinds.");
+    }
 
   protected:
     ComponentKindsProvider() = default;
@@ -90,8 +98,12 @@ class ComponentKindsProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "emit", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->emit(node, haylen::core::ContractValues::fromC(event), haylen::core::ContractValues::fromC(value)); });
     }
 
+    static HaylenResult listKindsEntry(void* self, HaylenSink kinds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "listKinds", {}}, [&] { static_cast<ComponentKindsProvider*>(self)->listKinds(kinds); });
+    }
+
     [[nodiscard]] static const HaylenUiComponentKindsTable& getTable() noexcept {
-        static constexpr HaylenUiComponentKindsTable table{.add = &ComponentKindsProvider::addEntry, .remove = &ComponentKindsProvider::removeEntry, .emit = &ComponentKindsProvider::emitEntry};
+        static constexpr HaylenUiComponentKindsTable table{.add = &ComponentKindsProvider::addEntry, .remove = &ComponentKindsProvider::removeEntry, .emit = &ComponentKindsProvider::emitEntry, .listKinds = &ComponentKindsProvider::listKindsEntry};
         return table;
     }
 };

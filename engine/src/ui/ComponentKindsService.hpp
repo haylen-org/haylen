@@ -35,6 +35,7 @@ class ComponentKindsService final : public ComponentKindsProvider {
     HaylenHandle add(std::string_view kind, const ComponentKindsClient::Description& description, ComponentKindClient component, HaylenOwner owner) override;
     void remove(HaylenHandle component) override;
     void emit(HaylenInstance node, std::string_view event, const core::Variant& value) override;
+    void listKinds(HaylenSink kinds) override;
 
   private:
     [[nodiscard]] static std::vector<std::string> toNames(std::span<const HaylenString> texts);

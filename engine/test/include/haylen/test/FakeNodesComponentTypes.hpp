@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2ddfb0793c4951b6aebbe120a3976fade1cfb2be7aec2ee5e84e1dfe99b4ee4d`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `15e216475700b130e7acb6ae53b66eba5dc4ebb3bd7faa7ad46e511d65833b0b`.
 #pragma once
 
 #include <functional>
@@ -17,6 +17,7 @@ class FakeNodesComponentTypes final : public haylen::nodes::ComponentTypesProvid
         std::function<void(HaylenHandle component)> remove;
         std::function<void(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const haylen::core::Variant& value)> emit;
         std::function<void(std::string_view type, HaylenSink events)> getEvents;
+        std::function<void(HaylenSink types)> listTypes;
     };
 
     Answers answers;
@@ -49,6 +50,15 @@ class FakeNodesComponentTypes final : public haylen::nodes::ComponentTypesProvid
         if (answers.getEvents) {
             answers.getEvents(type, events);
         }
+    }
+
+    void listTypes(HaylenSink types) override {
+        calls.emplace_back("listTypes");
+        if (answers.listTypes) {
+            answers.listTypes(types);
+            return;
+        }
+        haylen::nodes::ComponentTypesProvider::listTypes(types);
     }
 };
 

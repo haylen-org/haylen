@@ -37,6 +37,7 @@ class ComponentTypesService final : public ComponentTypesProvider {
     void remove(HaylenHandle component) override;
     void emit(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const core::Variant& value) override;
     void getEvents(std::string_view type, HaylenSink events) override;
+    void listTypes(HaylenSink types) override;
 
   private:
     NodesPlugin& plugin;

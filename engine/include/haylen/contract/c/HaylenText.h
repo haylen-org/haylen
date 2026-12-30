@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `81445187d52bb202cae1396ed6b72b5451eecbd32782eef82559410000fbc733`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `954591c573c7397ce8d64418208a6d65ceb3fa151a42a7b6c361f04e1d03d32f`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -99,7 +99,7 @@ typedef struct HaylenTextFontFormatChunk {
 static const uint64_t HAYLEN_TEXT_FONT_FORMAT_CHUNK_TYPE = 0xC94F9F1F74C84D5CULL;
 
 // What a line may do at a place of the text.
-enum HaylenTextLanguageSegmenterBreakKind { HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_OVERFLOW = 0, HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_ALLOWED = 1, HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_MANDATORY = 2 };
+enum HaylenTextLanguageSegmenterBreakKind { HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_OVERFLOW = 0, HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_ALLOWED = 1, HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_MANDATORY = 2, HAYLEN_TEXT_LANGUAGE_SEGMENTER_BREAK_KIND_HYPHENATED = 3 };
 
 // A part of the text in one script.
 typedef struct HaylenTextLanguageSegmenterScriptRun {

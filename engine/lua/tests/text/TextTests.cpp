@@ -93,6 +93,23 @@ TEST_F(TextTest, SplitsTextByTheRulesOfASegmenterOfAScript) {
     EXPECT_NE(lua("text.addLanguageSegmenter(crosses, {owned = {}})").find("Unknown option \"owned\"."), std::string::npos);
 }
 
+// A segmenter of a script that hyphenates a word splits it with a hyphen where the line breaks, and a soft hyphen gives the same kind of place.
+TEST_F(TextTest, HyphenatesWordsByTheRulesOfAScript) {
+    EXPECT_EQ(lua("local place = text.lineBreaks('pq\\u{AD}rst')[1] return place.offset .. ' ' .. place.kind"), "4 hyphenated");
+    // clang-format off
+    fixture.runLua(R"(
+        owner = {}
+        connection = text.addLanguageSegmenter({segmentLines = function(self, value, language, found, write)
+            local at = value:find('xyz', 1, true)
+            if at then
+                write({offset = at + 2, kind = 'hyphenated'})
+            end
+            return at ~= nil
+        end}, {owner = owner}))");
+    // clang-format on
+    EXPECT_EQ(lua("local room = font:layout('wxy-', {size = 32}).size.x + 1 local layout = font:layout('wxyzw', {size = 32, maxWidth = room}) return layout.lineCount .. ' ' .. #layout.quads .. ' ' .. layout.characterCount .. ' ' .. #font:layout('wxyzw', {size = 32}).quads"), "2 6 5 5");
+}
+
 // Text with the style option `code`, or rich text with the option of the same name, breaks only between the tokens of its code, so a string that fits on a line stays whole.
 TEST_F(TextTest, BreaksCodeBetweenTokens) {
     fixture.runLua("function widest(layout) local width = 0 for _, quad in ipairs(layout.quads) do width = math.max(width, quad.position.x + quad.size.x) end return width end");

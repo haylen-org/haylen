@@ -72,6 +72,20 @@ void ComponentKindsService::emit(HaylenInstance node, std::string_view event, co
     core::ContractError::asInvalidResult([&] { found->second->emit(event, value); });
 }
 
+void ComponentKindsService::listKinds(HaylenSink kinds) {
+    const ComponentRegistry& components = ui.getComponents();
+    for (const std::string& name : components.getKinds()) {
+        // The sink may remove a kind, which the list then passes over.
+        const KindDescriptor* kind = components.findKind(name);
+        if (kind == nullptr) {
+            continue;
+        }
+
+        const HaylenUiComponentKindsKindEntry written = ComponentKindsClient::KindEntry::toC({.name = name, .type = kind->getType().getId(), .builtIn = kind->isBuiltIn(), .next = nullptr});
+        kinds.write(kinds.user, &written);
+    }
+}
+
 std::vector<std::string> ComponentKindsService::toNames(std::span<const HaylenString> texts) {
     std::vector<std::string> names;
     names.reserve(texts.size());

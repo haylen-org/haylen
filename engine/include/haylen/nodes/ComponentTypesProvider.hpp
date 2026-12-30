@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `9e759584d2bdb9033c9ff0db67df22ee9240095c72db3d75ba1075606abdbf4c`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `491213e863aefdedb65c7ea2b1628026eea0ac2b271cec5d5c0ebab010ef5406`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -58,6 +59,13 @@ class ComponentTypesProvider {
     virtual void remove(HaylenHandle component) = 0;
     virtual void emit(std::uint64_t tree, std::uint64_t node, std::string_view type, std::string_view event, const haylen::core::Variant& value) = 0;
     virtual void getEvents(std::string_view type, HaylenSink events) = 0;
+    virtual void listTypes(HaylenSink types) {
+        if (inner.table != nullptr) {
+            getInner().listTypes(types);
+            return;
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The service lists no component types.");
+    }
 
   protected:
     ComponentTypesProvider() = default;
@@ -88,8 +96,12 @@ class ComponentTypesProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentTypesClient::kName, "getEvents", {}}, [&] { static_cast<ComponentTypesProvider*>(self)->getEvents(haylen::core::ContractValues::fromC(type), events); });
     }
 
+    static HaylenResult listTypesEntry(void* self, HaylenSink types, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentTypesClient::kName, "listTypes", {}}, [&] { static_cast<ComponentTypesProvider*>(self)->listTypes(types); });
+    }
+
     [[nodiscard]] static const HaylenNodesComponentTypesTable& getTable() noexcept {
-        static constexpr HaylenNodesComponentTypesTable table{.add = &ComponentTypesProvider::addEntry, .remove = &ComponentTypesProvider::removeEntry, .emit = &ComponentTypesProvider::emitEntry, .getEvents = &ComponentTypesProvider::getEventsEntry};
+        static constexpr HaylenNodesComponentTypesTable table{.add = &ComponentTypesProvider::addEntry, .remove = &ComponentTypesProvider::removeEntry, .emit = &ComponentTypesProvider::emitEntry, .getEvents = &ComponentTypesProvider::getEventsEntry, .listTypes = &ComponentTypesProvider::listTypesEntry};
         return table;
     }
 };

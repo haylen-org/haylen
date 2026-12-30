@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `7a2c6cac8f1c83803ae7e1826fc04f2d810a6468ec2e676c1381673de30232b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0e02b74c8ebbe5708f9ee4ea58f175ea8831ef3694a0994880ffaba0231ffd91`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNodes.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -79,6 +80,39 @@ class ComponentTypesClient final {
         }
     };
 
+    // A component type that nodes take now.
+    struct TypeEntry {
+        static constexpr std::uint64_t kType = HAYLEN_NODES_COMPONENT_TYPES_TYPE_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.nodes.ComponentTypes.TypeEntry";
+
+        std::string_view name{};
+        std::uint32_t type{};
+        std::span<const uint32_t> dimensions{};
+        std::string_view group{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNodesComponentTypesTypeEntry toC(const TypeEntry& value) noexcept {
+            HaylenNodesComponentTypesTypeEntry result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.type = value.type;
+            result.dimensions = value.dimensions.data();
+            result.dimensionsCount = value.dimensions.size();
+            result.group = haylen::core::ContractValues::toC(value.group);
+            return result;
+        }
+        [[nodiscard]] static TypeEntry fromC(const HaylenNodesComponentTypesTypeEntry& value) noexcept {
+            TypeEntry result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.type = value.type;
+            result.dimensions = value.dimensionsCount == 0 ? std::span<const uint32_t>() : std::span<const uint32_t>(value.dimensions, value.dimensionsCount);
+            result.group = haylen::core::ContractValues::fromC(value.group);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.nodes.ComponentTypes";
 
     ComponentTypesClient() = default;
@@ -116,6 +150,15 @@ class ComponentTypesClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->getEvents(self, haylen::core::ContractValues::toC(type), events, failure.getError());
         failure.check(code, kName, "getEvents");
+    }
+
+    void listTypes(HaylenSink types) const {
+        if (table->listTypes == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The service lists no component types.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listTypes(self, types, failure.getError());
+        failure.check(code, kName, "listTypes");
     }
 
   private:

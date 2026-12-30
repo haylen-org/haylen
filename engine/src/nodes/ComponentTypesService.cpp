@@ -80,4 +80,18 @@ void ComponentTypesService::getEvents(std::string_view type, HaylenSink events) 
     }
 }
 
+void ComponentTypesService::listTypes(HaylenSink types) {
+    // The sink may add or remove a type, so the loop walks a copy of the list.
+    const std::vector<std::shared_ptr<const ComponentType>> added = plugin.getComponentTypes().getTypes();
+    std::vector<std::uint32_t> dimensions;
+    for (const std::shared_ptr<const ComponentType>& type : added) {
+        const std::string name = type->getKey();
+        dimensions.clear();
+        std::ranges::transform(type->getDimensions(), std::back_inserter(dimensions), [](Dimension dimension) { return static_cast<std::uint32_t>(dimension); });
+
+        const HaylenNodesComponentTypesTypeEntry written = ComponentTypesClient::TypeEntry::toC({.name = name, .type = type->getValues().getId(), .dimensions = dimensions, .group = type->getGroup(), .next = nullptr});
+        types.write(types.user, &written);
+    }
+}
+
 } // namespace haylen::nodes

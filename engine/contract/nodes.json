@@ -58,6 +58,16 @@
           "fields": [
             {"name": "name", "type": "string", "documentation": "The name."}
           ]
+        },
+        {
+          "name": "TypeEntry",
+          "documentation": "A component type that nodes take now.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name that nodes and saved scenes take, such as `sprite2d`, or the full name of a type of the engine whose name an added type answers."},
+            {"name": "type", "type": "u32", "documentation": "The id of the registered type of the values of one component."},
+            {"name": "dimensions", "type": "list<u32>", "documentation": "The dimensions whose nodes take the type, each 2 or 3."},
+            {"name": "group", "type": "string", "documentation": "The group of the type, or empty for a type of no group."}
+          ]
         }
       ],
       "functions": [
@@ -105,6 +115,16 @@
           "parameters": [
             {"name": "type", "type": "string", "documentation": "The name of the type."},
             {"name": "events", "type": "sink<Event>", "documentation": "Receives each event."}
+          ]
+        },
+        {
+          "name": "listTypes",
+          "optional": {"fails": "The service lists no component types."},
+          "documentation": "Writes every component type into the sink in the order they were added, those of the engine, of plugins and of scripts alike, such as an editor does to offer them. The registered type of each one names its options, which `haylen.core.Types` describes.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [
+            {"name": "types", "type": "sink<TypeEntry>", "documentation": "Receives each type."}
           ]
         }
       ]

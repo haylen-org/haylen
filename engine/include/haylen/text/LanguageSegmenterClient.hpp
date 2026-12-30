@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `643f4356750f6b80360a32ddefa5f36395f031855f243a1083558e8662f92e98`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `66a8b51fead8e08b6db4c5e03e09c1e719b9bb204986de663fe141cfc22abbea`.
 #pragma once
 
 #include <array>
@@ -22,6 +22,7 @@ class LanguageSegmenterClient final {
         Overflow,
         Allowed,
         Mandatory,
+        Hyphenated,
     };
 
     // A part of the text in one script.
@@ -165,7 +166,7 @@ class LanguageSegmenterClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::text::LanguageSegmenterClient::BreakKind> : EnumTable<haylen::text::LanguageSegmenterClient::BreakKind> {
-    static constexpr std::array<Entry, 3> kNames{{{"overflow", Value::Overflow}, {"allowed", Value::Allowed}, {"mandatory", Value::Mandatory}}};
+    static constexpr std::array<Entry, 4> kNames{{{"overflow", Value::Overflow}, {"allowed", Value::Allowed}, {"mandatory", Value::Mandatory}, {"hyphenated", Value::Hyphenated}}};
 };
 
 } // namespace haylen::core

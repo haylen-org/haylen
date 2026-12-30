@@ -527,6 +527,8 @@ const HaylenHandle handle = componentTypes.add("spinner2d", {.type = spinType, .
 
 The engine calls `destroy` once the component is gone, and its node too when the node goes. So `destroy` may change the tree, such as to destroy the parent of the node or to add a component to another one.
 
+An editor lists the types that nodes take now, those of the engine, of plugins and of scripts, with `listTypes` of `haylen.nodes.ComponentTypes`, each with its registered type, its dimensions and its group, while `listKinds` of `haylen.ui.ComponentKinds` does the same for the kinds of the UI.
+
 A type tells events too. It names them in the `events` of its description, and `emit` of `haylen.nodes.ComponentTypes` tells one of them for the component of a node, with a map of its fields. The hooks of scripts, `component:on` and the plugins that listen all hear it, as [events of components](../core/plugins.md#events-of-components) explains. This `run` tells that a spinner made a whole turn, for a type that names the event `turned`:
 
 ```cpp

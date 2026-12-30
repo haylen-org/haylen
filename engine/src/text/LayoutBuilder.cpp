@@ -57,6 +57,7 @@ void LayoutBuilder::Flow::clear() noexcept {
     pieces.clear();
     glyphs.clear();
     lines.clear();
+    hyphens.clear();
     order.clear();
     dropCap.clear();
     dropCapOrder.clear();
@@ -522,7 +523,7 @@ Segmenter::Break LayoutBuilder::breakBefore(const std::vector<Piece>& pieces, st
     return index > 0 && pieces[index - 1].kind != Piece::Kind::Pause ? pieces[index].breakBefore : Segmenter::Break::Never;
 }
 
-// The breaks that end a segment, where an overflow break stays inside its word.
+// The breaks that end a segment, where an overflow break and a hyphenated one stay inside their word.
 bool LayoutBuilder::isBreak(Segmenter::Break kind) noexcept {
     return kind == Segmenter::Break::Allowed || kind == Segmenter::Break::Mandatory;
 }
@@ -695,7 +696,7 @@ bool LayoutBuilder::isVisible(const Piece& piece) noexcept {
     return (piece.kind == Piece::Kind::Cluster && !piece.space) || piece.kind == Piece::Kind::Image;
 }
 
-// Greedy wrapping between segments, the runs of pieces from one break opportunity to the next, which also ends a line before every forced break. A segment wider than a whole line wraps at the last overflow break that fits, such as after a slash of a path, or between its clusters where it has none, and every line keeps at least one piece. A mandatory break, such as the one after a vertical tab or a form feed, ends the line. Lines beside a drop cap and the lines after the first of a hanging indent are shorter. The narrowest the paragraph can get is its widest run of pieces between breaks of any kind, overflow breaks included.
+// Greedy wrapping between segments, the runs of pieces from one break opportunity to the next, which also ends a line before every forced break. A segment wider than a whole line wraps at the last overflow break that fits, such as after a slash of a path, or between its clusters where it has none, and every line keeps at least one piece. A segment that does not fit in the rest of its line splits at the last hyphenated break whose hyphen still fits there. A mandatory break, such as the one after a vertical tab or a form feed, ends the line. Lines beside a drop cap and the lines after the first of a hanging indent are shorter. The narrowest the paragraph can get is its widest run of pieces between breaks of any kind, overflow breaks included, with the hyphen of a hyphenated one.
 void LayoutBuilder::wrapLines(Flow& flow, float available, std::span<const std::size_t> forced) {
     const std::vector<Piece>& pieces = flow.pieces;
     const bool bounded = available > 0.0F;
@@ -756,11 +757,27 @@ void LayoutBuilder::wrapLines(Flow& flow, float available, std::span<const std::
         std::size_t visibleEnd = cursor;
         for (std::size_t index = cursor; index < segmentEnd; ++index) {
             total += pieces[index].advance;
-            part = index > cursor && breakBefore(pieces, index) == Segmenter::Break::Overflow ? pieces[index].advance : part + pieces[index].advance;
+            const Segmenter::Break joint = index > cursor ? breakBefore(pieces, index) : Segmenter::Break::Never;
+            if (joint == Segmenter::Break::Hyphenated) {
+                flow.minWidth = std::max(flow.minWidth, part + flow.hyphens[findHyphen(flow, index - 1)].advance);
+            }
+
+            const bool parted = joint == Segmenter::Break::Overflow || joint == Segmenter::Break::Hyphenated;
+            part = parted ? pieces[index].advance : part + pieces[index].advance;
             if (isVisible(pieces[index])) {
                 visible = total;
                 visibleEnd = index + 1;
                 flow.minWidth = std::max(flow.minWidth, part);
+            }
+        }
+
+        if (bounded && penX + visible > available - line.shift) {
+            const std::size_t split = splitWord(flow, line, cursor, segmentEnd, penX, available - line.shift);
+            if (split > cursor) {
+                closeLine(flow, line, top);
+                start(split);
+                cursor = split;
+                continue;
             }
         }
 
@@ -818,6 +835,58 @@ void LayoutBuilder::wrapLines(Flow& flow, float available, std::span<const std::
     }
 
     closeLine(flow, line, top);
+}
+
+// Ends the line at the last hyphenated break of a segment that fits in the room with its hyphen, and returns the piece that the next line starts at, or the start of the segment where none fits.
+std::size_t LayoutBuilder::splitWord(Flow& flow, Line& line, std::size_t begin, std::size_t end, float pen, float room) {
+    std::size_t split = begin;
+    float width = pen;
+    for (std::size_t index = begin + 1; index < end; ++index) {
+        width += flow.pieces[index - 1].advance;
+        if (width > room) {
+            break;
+        }
+
+        if (breakBefore(flow.pieces, index) != Segmenter::Break::Hyphenated) {
+            continue;
+        }
+
+        const std::size_t hyphen = findHyphen(flow, index - 1);
+        const float ended = width + flow.hyphens[hyphen].advance;
+        if (ended <= room) {
+            split = index;
+            line.end = index;
+            line.visibleEnd = index;
+            line.width = ended;
+            line.wrapped = true;
+            line.hyphen = hyphen;
+        }
+    }
+
+    return split;
+}
+
+// The hyphen that a line shows after a piece, in the look and the direction of the piece, or in the font of its style where the font of the piece holds no hyphen. The paragraph keeps one for each look and direction.
+std::size_t LayoutBuilder::findHyphen(Flow& flow, std::size_t piece) {
+    const Piece& before = flow.pieces[piece];
+    FontFamily::Selection face = getStyleFont(before.style).face;
+    if (before.kind == Piece::Kind::Cluster) {
+        Font* font = layout.looks[before.look].font;
+        face = font == face.font || (!font->hasGlyph(kHyphen) && !font->hasGlyph(U'-')) ? face : FontFamily::Selection{.font = font};
+    }
+
+    const std::size_t look = getLook(before.style, face);
+    const auto kept = std::ranges::find_if(flow.hyphens, [&](const Piece& hyphen) { return hyphen.look == look && hyphen.level == before.level; });
+    if (kept != flow.hyphens.end()) {
+        return static_cast<std::size_t>(kept - flow.hyphens.begin());
+    }
+
+    Source& source = workspace.aside;
+    source.clear();
+    source.text.assign(1, face.font->hasGlyph(kHyphen) ? kHyphen : U'-');
+    source.styles.assign(1, before.style);
+    shapeRun(source, 0, 1, face, before.level, kCommonScript, flow.hyphens, flow.glyphs);
+    return flow.hyphens.size() - 1;
 }
 
 // The top of the drop cap lines up with the capitals of the first line, and the lines whose capitals start above its foot stand beside it.
@@ -1230,10 +1299,22 @@ void LayoutBuilder::emitParagraph(const Block& block, math::Vec2 origin, float w
         for (const std::size_t index : std::span(flow.order).subspan(line.orderBegin, line.orderEnd - line.orderBegin)) {
             const Piece& piece = flow.pieces[index];
             const std::size_t character = characters[index - line.begin];
-            emitPiece(flow, flow.text, piece, {x, baseline}, lineTop, lineHeight, character);
-            const float advance = piece.advance + (piece.space && index < line.visibleEnd ? spacing : 0.0F);
+            float advance = piece.advance + (piece.space && index < line.visibleEnd ? spacing : 0.0F);
+            float pieceX = x;
+
+            // The hyphen of a split word belongs to the last character of the line, whose box, lines and links cover it.
+            if (line.hyphen && index + 1 == line.end) {
+                Piece hyphen = flow.hyphens[*line.hyphen];
+                const bool leading = piece.level % 2 != 0;
+                hyphen.begin = piece.begin;
+                emitPiece(flow, flow.text, hyphen, {leading ? x : x + advance, baseline}, lineTop, lineHeight, character);
+                pieceX = leading ? x + hyphen.advance : x;
+                advance += hyphen.advance;
+            }
+
+            emitPiece(flow, flow.text, piece, {pieceX, baseline}, lineTop, lineHeight, character);
             layout.characters[character].box = {x, lineTop, advance, lineHeight};
-            placed.push_back({.piece = index, .x = x, .character = character});
+            placed.push_back({.piece = index, .x = x, .width = line.hyphen && index + 1 == line.end ? advance : piece.advance, .character = character});
             x += advance;
         }
 
@@ -1318,7 +1399,7 @@ void LayoutBuilder::emitDecorations(const Flow& flow, const Line& line, const st
 
             if (key && placed[begin].piece < line.visibleEnd) {
                 const float x = placed[begin].x;
-                const float right = placed[end - 1].x + flow.pieces[placed[end - 1].piece].advance;
+                const float right = placed[end - 1].x + placed[end - 1].width;
                 emit(*key, math::Rect2D{x, lineTop, right - x, lineHeight}, lowest, highest, first.level % 2 != 0);
             }
 

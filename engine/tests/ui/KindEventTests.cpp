@@ -6,14 +6,18 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
+#include "CatalogPlugin.h"
 #include "KnobPlugin.h"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -21,11 +25,13 @@
 #include "haylen/text/Alignment.hpp"
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionItems.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/GuisClient.hpp"
 #include "haylen/ui/Model.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
 #include "support/AllocationTracker.hpp"
@@ -39,7 +45,7 @@ namespace haylen::ui {
 // The app hears the control of a plugin of C, whose nodes tell their value with events of their own, as it hears a control of the engine.
 class KindEventTest : public ::testing::Test, public test::UiFixture {
   protected:
-    KindEventTest() : UiFixture(std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.appPlugins = {{.id = "c-knobs", .entry = &haylen_plugin_c_knobs}}})) {}
+    KindEventTest() : UiFixture(std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.appPlugins = {{.id = "c-knobs", .entry = &haylen_plugin_c_knobs}, {.id = "c-catalog", .entry = &haylen_plugin_c_catalog}}})) {}
 
     [[nodiscard]] HaylenResult emit(const char* event, const char* field) {
         const HaylenObject object = getEngine().findObject(core::Names::intern(TEST_KNOBS_SERVICE));
@@ -56,6 +62,32 @@ class KindEventTest : public ::testing::Test, public test::UiFixture {
         return static_cast<const TestKnobsTable*>(object.table)->countNodes(object.self);
     }
 };
+
+// A plugin of C lists every kind, as an editor does: those of the engine and the one that another plugin adds, each with the registered type of its properties.
+TEST_F(KindEventTest, APluginOfCListsTheKindsOfTheEngineAndOfPlugins) {
+    const HaylenObject object = getEngine().findObject(core::Names::intern(TEST_CATALOG_SERVICE));
+    const auto* catalog = static_cast<const TestCatalogTable*>(object.table);
+    // clang-format off
+    const auto find = [&](std::string_view name) {
+        TestCatalogFinding finding{};
+        EXPECT_EQ(catalog->findKind(object.self, core::ContractValues::toC(name), &finding, nullptr), HAYLEN_RESULT_OK);
+        return finding;
+    };
+    // clang-format on
+
+    const ComponentRegistry& components = getEngine().getService<Ui>().getComponents();
+    const TestCatalogFinding button = find("button");
+    EXPECT_EQ(button.matches, 1U);
+    EXPECT_EQ(button.entries, components.getKinds().size());
+    EXPECT_EQ(button.type, components.findKind("button")->getType().getId());
+    EXPECT_TRUE(button.builtIn);
+
+    const TestCatalogFinding knob = find("knob");
+    EXPECT_EQ(knob.matches, 1U);
+    EXPECT_EQ(knob.type, getEngine().getTypes().find("c-knobs.Knob")->getId());
+    EXPECT_FALSE(knob.builtIn);
+    EXPECT_EQ(find("lever").matches, 0U);
+}
 
 TEST_F(KindEventTest, TellsTheValueThatThePersonTurns) {
     const auto model = std::make_shared<Model>(core::Json({{"volume", 0.5}}));

@@ -11918,6 +11918,10 @@ haylen.nodes.ComponentTypes function getEvents on frame parameter 1 type string 
 haylen.nodes.ComponentTypes function getEvents on frame parameter 2 events sink<Event>
 haylen.nodes.ComponentTypes function getEvents on frame parameter 2 events sink<Event> required
 haylen.nodes.ComponentTypes function getEvents on frame required
+haylen.nodes.ComponentTypes function listTypes on frame
+haylen.nodes.ComponentTypes function listTypes on frame error unsupported
+haylen.nodes.ComponentTypes function listTypes on frame parameter 1 types sink<TypeEntry>
+haylen.nodes.ComponentTypes function listTypes on frame parameter 1 types sink<TypeEntry> required
 haylen.nodes.ComponentTypes function remove on frame
 haylen.nodes.ComponentTypes function remove on frame error stale
 haylen.nodes.ComponentTypes function remove on frame parameter 1 component handle<ComponentType>
@@ -11932,6 +11936,11 @@ haylen.nodes.ComponentTypes struct Description field phases list<enum<Phase>>
 haylen.nodes.ComponentTypes struct Description field type u32
 haylen.nodes.ComponentTypes struct Event
 haylen.nodes.ComponentTypes struct Event field name string
+haylen.nodes.ComponentTypes struct TypeEntry
+haylen.nodes.ComponentTypes struct TypeEntry field dimensions list<u32>
+haylen.nodes.ComponentTypes struct TypeEntry field group string
+haylen.nodes.ComponentTypes struct TypeEntry field name string
+haylen.nodes.ComponentTypes struct TypeEntry field type u32
 haylen.nodes.Origins3D event OriginShifted
 haylen.nodes.Origins3D event OriginShifted field offset dvec3
 haylen.nodes.Origins3D event OriginShifted field origin dvec3
@@ -19337,6 +19346,7 @@ haylen.text.Icons struct Icon field source rect
 haylen.text.Icons struct Icon field texture handle<graphics.Textures.Texture>
 haylen.text.LanguageSegmenter enum BreakKind
 haylen.text.LanguageSegmenter enum BreakKind value allowed
+haylen.text.LanguageSegmenter enum BreakKind value hyphenated
 haylen.text.LanguageSegmenter enum BreakKind value mandatory
 haylen.text.LanguageSegmenter enum BreakKind value overflow
 haylen.text.LanguageSegmenter function segmentCharacters on frame
@@ -20193,6 +20203,10 @@ haylen.ui.ComponentKinds function emit on frame parameter 2 event string
 haylen.ui.ComponentKinds function emit on frame parameter 2 event string required
 haylen.ui.ComponentKinds function emit on frame parameter 3 value variant
 haylen.ui.ComponentKinds function emit on frame parameter 3 value variant required
+haylen.ui.ComponentKinds function listKinds on frame
+haylen.ui.ComponentKinds function listKinds on frame error unsupported
+haylen.ui.ComponentKinds function listKinds on frame parameter 1 kinds sink<KindEntry>
+haylen.ui.ComponentKinds function listKinds on frame parameter 1 kinds sink<KindEntry> required
 haylen.ui.ComponentKinds function remove on frame
 haylen.ui.ComponentKinds function remove on frame error stale
 haylen.ui.ComponentKinds function remove on frame parameter 1 component handle<ComponentKind>
@@ -20210,6 +20224,10 @@ haylen.ui.ComponentKinds struct Description field replaces bool
 haylen.ui.ComponentKinds struct Description field styleProperties variant
 haylen.ui.ComponentKinds struct Description field styles variant
 haylen.ui.ComponentKinds struct Description field type u32
+haylen.ui.ComponentKinds struct KindEntry
+haylen.ui.ComponentKinds struct KindEntry field builtIn bool
+haylen.ui.ComponentKinds struct KindEntry field name string
+haylen.ui.ComponentKinds struct KindEntry field type u32
 haylen.ui.FilePreviews function add on frame
 haylen.ui.FilePreviews function add on frame error invalid
 haylen.ui.FilePreviews function add on frame error stale

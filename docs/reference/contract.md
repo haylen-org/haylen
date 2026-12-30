@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 633 of the contract.
+The engine follows version 634 of the contract.
 
 ## The context ai
 
@@ -12146,6 +12146,7 @@ In Lua: the module `haylen.nodes` reaches it.
 | `remove(component: handle<ComponentType>)` | Nothing | `frame` | `stale` | Removes a component type, which takes its components out of the trees of every world. |
 | `emit(tree: u64, node: u64, type: string, event: string, value: variant)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `failed` | Tells the listeners of a component of a type that a plugin added an event that the type names, those of `haylen.nodes.Trees` and those of scripts alike. While the type runs its components in a phase, the listeners hear it once every tree ran them, since a listener may change the trees, and at any other time they hear it before the call returns. |
 | `getEvents(type: string, events: sink<Event>)` | Nothing | `frame` | `notFound` | Writes the events that the components of a type tell into the sink, of the types of the engine, of plugins and of scripts alike. The type `behavior3d` writes none, since each graph names its own. |
+| `listTypes(types: sink<TypeEntry>)` | Nothing | `frame` | `unsupported` | Writes every component type into the sink in the order they were added, those of the engine, of plugins and of scripts alike, such as an editor does to offer them. The registered type of each one names its options, which `haylen.core.Types` describes. **Optional.** Without it, a call fails with `unsupported`: "The service lists no component types." |
 
 #### The struct `ComponentTypes.Description` of nodes
 
@@ -12166,6 +12167,17 @@ An event that the components of a type tell.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name. |
+
+#### The struct `ComponentTypes.TypeEntry` of nodes
+
+A component type that nodes take now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that nodes and saved scenes take, such as `sprite2d`, or the full name of a type of the engine whose name an added type answers. |
+| `type` | `u32` | The id of the registered type of the values of one component. |
+| `dimensions` | `list<u32>` | The dimensions whose nodes take the type, each 2 or 3. |
+| `group` | `string` | The group of the type, or empty for a type of no group. |
 
 ### `haylen.nodes.Origins3D`
 
@@ -21625,6 +21637,7 @@ What a line may do at a place of the text.
 | `overflow` | The line breaks there only when the word around the place is wider than a whole line. |
 | `allowed` | The line may break there. |
 | `mandatory` | The line ends there. |
+| `hyphenated` | A word that does not fit in the rest of its line may split there, and the line ends with a hyphen that the text does not hold, so copying the text never takes it. |
 
 #### The struct `LanguageSegmenter.ScriptRun` of text
 
@@ -23345,6 +23358,17 @@ In Lua: the module `haylen.ui` reaches it.
 | `add(kind: string, description: struct<Description>, component: object<ComponentKind>, owner: owner)` | `handle<ComponentKind>` | `frame` | `invalid`, `notFound`, `stale`, `unsupported` | Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again. |
 | `remove(component: handle<ComponentKind>)` | Nothing | `frame` | `stale` | Removes a kind. |
 | `emit(node: instance, event: string, value: variant)` | Nothing | `frame` | `notFound`, `invalid` | Reports an event of a node of a kind that a plugin added, such as the `change` of a knob that the person turned, which the app hears as it hears the events of the built-in kinds: the handlers of scripts, `ui.on` and the listeners of `haylen.ui.Guis`. The events arrive at the next update. The node writes the properties of `playerProperties` into the fields that it binds first, and it lays out and paints again, since its kind changed it. The kind calls it while it hears an input as well as at any other time, and a node inside a collection cell reports the event as one of the collection. Fails with `notFound` for an object of no node and with `invalid` for an event that the kind does not name, for a field that every event has, such as `name`, and for a node that belongs to no GUI or whose cell shows no item now. **Optional.** Without it, a call does nothing. |
+| `listKinds(kinds: sink<KindEntry>)` | Nothing | `frame` | `unsupported` | Writes every kind of node into the sink in the order of their names, those of the engine, of plugins and of scripts alike, such as an editor does to offer them. The registered type of each one names its properties, which `haylen.core.Types` describes. **Optional.** Without it, a call fails with `unsupported`: "The service lists no kinds." |
+
+#### The struct `ComponentKinds.KindEntry` of ui
+
+A kind of node that trees name now.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name that trees write, such as `button`, or the full name of a kind of the engine whose name an added kind answers. |
+| `type` | `u32` | The id of the registered type whose properties the nodes take. |
+| `builtIn` | `bool` | Whether the kind is one of the engine. |
 
 #### The struct `ComponentKinds.Description` of ui
 

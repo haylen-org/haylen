@@ -10,9 +10,11 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "CatalogPlugin.h"
 #include "LeverPlugin.h"
 #include "haylen/2d/nodes/Node2D.hpp"
 #include "haylen/2d/nodes/NodeTree2D.hpp"
@@ -21,6 +23,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -181,7 +184,7 @@ class ComponentTypesServiceTest : public ::testing::Test {
         static_cast<std::vector<std::string>*>(user)->emplace_back(ComponentTypesClient::Event::fromC(*static_cast<const HaylenNodesComponentTypesEvent*>(item)).name);
     }
 
-    test::EngineFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-levers", .entry = &haylen_plugin_c_levers}}}};
+    test::EngineFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-levers", .entry = &haylen_plugin_c_levers}, {.id = "c-catalog", .entry = &haylen_plugin_c_catalog}}}};
     core::TypesClient types;
     core::LifetimesClient lifetimes;
     ComponentTypesClient componentTypes;
@@ -226,6 +229,39 @@ TEST_F(ComponentTypesServiceTest, AddsA2DComponentTypeThatTurnsItsNodes) {
     EXPECT_EQ(spinner.destroyed, 2);
     EXPECT_EQ(plugin.getComponentTypes().find("spinner2d"), nullptr);
     EXPECT_EQ(resultOf([&] { componentTypes.remove(handle); }), HAYLEN_RESULT_STALE);
+}
+
+// A plugin of C lists every component type, as an editor does: those of the engine with their group and dimensions, and one that another plugin adds and removes.
+TEST_F(ComponentTypesServiceTest, APluginOfCListsTheTypesOfTheEngineAndOfPlugins) {
+    const HaylenObject object = fixture.engine().findObject(core::Names::intern(TEST_CATALOG_SERVICE));
+    const auto* catalog = static_cast<const TestCatalogTable*>(object.table);
+    // clang-format off
+    const auto find = [&](std::string_view name) {
+        TestCatalogFinding finding{};
+        EXPECT_EQ(catalog->findType(object.self, core::ContractValues::toC(name), &finding, nullptr), HAYLEN_RESULT_OK);
+        return finding;
+    };
+    // clang-format on
+
+    const ComponentTypes& registered = fixture.engine().getService<NodesPlugin>().getComponentTypes();
+    const TestCatalogFinding sprite = find("sprite2d");
+    EXPECT_EQ(sprite.matches, 1U);
+    EXPECT_EQ(sprite.entries, registered.getTypes().size());
+    EXPECT_EQ(sprite.type, registered.find("sprite2d")->getValues().getId());
+    EXPECT_EQ(sprite.dimensions, 1U);
+    EXPECT_EQ(sprite.lastDimension, 2U);
+    EXPECT_TRUE(sprite.drawable);
+    EXPECT_EQ(find("lever").matches, 1U);
+    EXPECT_FALSE(find("lever").drawable);
+    EXPECT_EQ(find("spinner3d").matches, 0U);
+
+    Spinner spinner(types, addSpinType());
+    const HaylenOwner owner = lifetimes.create({});
+    componentTypes.add("spinner3d", {.type = spinner.type, .dimensions = kThreeD, .phases = kUpdate}, spinner.getClient(), owner);
+    EXPECT_EQ(find("spinner3d").type, spinner.type);
+    EXPECT_EQ(find("spinner3d").lastDimension, 3U);
+    lifetimes.end(owner);
+    EXPECT_EQ(find("spinner3d").matches, 0U);
 }
 
 // A component of a plugin gives another node a component of a type that the tree held none of yet, such as the particles of its sparks, while it is made itself.

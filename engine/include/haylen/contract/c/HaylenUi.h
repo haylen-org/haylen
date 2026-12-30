@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `717b7a172372b41f95e19082e29d5e0c2c9460a62cde0ffe660ab55d3d209f4c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2e72c2a9f9d8ca65268e020bbe5343cb004bd73c2fd77b5bbe25137d40d0d098`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -737,6 +737,17 @@ typedef struct HaylenUiRoutersMatch {
 // The id of the type of `HaylenUiRoutersMatch`, the hash of `haylen.ui.Routers.Match`.
 static const uint64_t HAYLEN_UI_ROUTERS_MATCH_TYPE = 0xFD8C21A6246291F7ULL;
 
+// A kind of node that trees name now.
+typedef struct HaylenUiComponentKindsKindEntry {
+    HaylenStruct header;
+    HaylenString name;
+    uint32_t type;
+    bool builtIn;
+} HaylenUiComponentKindsKindEntry;
+
+// The id of the type of `HaylenUiComponentKindsKindEntry`, the hash of `haylen.ui.ComponentKinds.KindEntry`.
+static const uint64_t HAYLEN_UI_COMPONENT_KINDS_KIND_ENTRY_TYPE = 0x20585586E4262EB8ULL;
+
 // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
 typedef struct HaylenUiComponentKindsDescription {
     HaylenStruct header;
@@ -1231,6 +1242,9 @@ typedef struct HaylenUiComponentKindsTable {
     // Reports an event of a node of a kind that a plugin added, such as the `change` of a knob that the person turned, which the app hears as it hears the events of the built-in kinds: the handlers of scripts, `ui.on` and the listeners of `haylen.ui.Guis`. The events arrive at the next update. The node writes the properties of `playerProperties` into the fields that it binds first, and it lays out and paints again, since its kind changed it. The kind calls it while it hears an input as well as at any other time, and a node inside a collection cell reports the event as one of the collection. Fails with `notFound` for an object of no node and with `invalid` for an event that the kind does not name, for a field that every event has, such as `name`, and for a node that belongs to no GUI or whose cell shows no item now.
     // The pointer may be null. A call then does nothing.
     HaylenResult (*emit)(void* self, HaylenInstance node, HaylenString event, HaylenVariant value, HaylenError* error);
+    // Writes every kind of node into the sink in the order of their names, those of the engine, of plugins and of scripts alike, such as an editor does to offer them. The registered type of each one names its properties, which `haylen.core.Types` describes.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The service lists no kinds."
+    HaylenResult (*listKinds)(void* self, HaylenSink kinds, HaylenError* error);
 } HaylenUiComponentKindsTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiFilePreviewsTable`.

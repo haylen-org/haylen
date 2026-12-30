@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dfa61751e2d5627147327cae1fc25fe48a0bbcb96dbee67fd73654e6d60f2a11`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `4a8bda215c8860895763d9596749e71083f0454d4761dd575f770df63e9e3a86`.
 #pragma once
 
 #include <cstdint>
@@ -7,6 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenUi.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -18,6 +19,35 @@ namespace haylen::ui {
 // The client of the service `haylen.ui.ComponentKinds`, which calls the table of its provider. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it.
 class ComponentKindsClient final {
   public:
+    // A kind of node that trees name now.
+    struct KindEntry {
+        static constexpr std::uint64_t kType = HAYLEN_UI_COMPONENT_KINDS_KIND_ENTRY_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.ui.ComponentKinds.KindEntry";
+
+        std::string_view name{};
+        std::uint32_t type{};
+        bool builtIn{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenUiComponentKindsKindEntry toC(const KindEntry& value) noexcept {
+            HaylenUiComponentKindsKindEntry result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.type = value.type;
+            result.builtIn = value.builtIn;
+            return result;
+        }
+        [[nodiscard]] static KindEntry fromC(const HaylenUiComponentKindsKindEntry& value) noexcept {
+            KindEntry result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.type = value.type;
+            result.builtIn = value.builtIn;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.
     struct Description {
         static constexpr std::uint64_t kType = HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE;
@@ -105,6 +135,15 @@ class ComponentKindsClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->emit(self, node, haylen::core::ContractValues::toC(event), haylen::core::ContractValues::toC(value), failure.getError());
         failure.check(code, kName, "emit");
+    }
+
+    void listKinds(HaylenSink kinds) const {
+        if (table->listKinds == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The service lists no kinds.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->listKinds(self, kinds, failure.getError());
+        failure.check(code, kName, "listKinds");
     }
 
   private:

@@ -81,7 +81,7 @@ class LayoutBuilder final {
         math::Vec2 offset{};
     };
 
-    // The pieces a line holds, the width up to its last visible piece, its ascent and descent, where it starts below the paragraph top, how far a drop cap pushes it, whether it wrapped, which lets filled lines stretch, and where its drawable pieces from left to right stand in the order of its paragraph.
+    // The pieces a line holds, the width up to its last visible piece, its ascent and descent, where it starts below the paragraph top, how far a drop cap pushes it, whether it wrapped, which lets filled lines stretch, the hyphen that it ends with where it splits a word, and where its drawable pieces from left to right stand in the order of its paragraph.
     struct Line {
         std::size_t begin = 0;
         std::size_t end = 0;
@@ -92,6 +92,7 @@ class LayoutBuilder final {
         float top = 0.0F;
         float shift = 0.0F;
         bool wrapped = false;
+        std::optional<std::size_t> hyphen{};
         std::size_t orderBegin = 0;
         std::size_t orderEnd = 0;
     };
@@ -106,7 +107,7 @@ class LayoutBuilder final {
         void clear() noexcept;
     };
 
-    // A paragraph broken into lines, with its drop cap and list marker pieces and their visual orders. The widest segment that cannot wrap is the narrowest the paragraph can get.
+    // A paragraph broken into lines, with the hyphens that its split words show, its drop cap and list marker pieces and their visual orders. The widest segment that cannot wrap is the narrowest the paragraph can get.
     struct Flow {
         std::u32string text;
         std::u32string dropCapText;
@@ -114,6 +115,7 @@ class LayoutBuilder final {
         std::vector<Piece> pieces;
         std::vector<PlacedGlyph> glyphs;
         std::vector<Line> lines;
+        std::vector<Piece> hyphens;
         std::vector<std::size_t> order;
         std::vector<Piece> dropCap;
         std::vector<std::size_t> dropCapOrder;
@@ -189,10 +191,11 @@ class LayoutBuilder final {
         float size = 0.0F;
     };
 
-    // A drawable piece placed on its line, from left to right.
+    // A drawable piece placed on its line, from left to right, with the width that its decorations cover, which holds the hyphen after it.
     struct Placed {
         std::size_t piece = 0;
         float x = 0.0F;
+        float width = 0.0F;
         std::size_t character = 0;
     };
 
@@ -217,6 +220,10 @@ class LayoutBuilder final {
     // An object replacement character stands for an image or an icon, and a line separator for a line break inside a paragraph.
     static constexpr char32_t kObject = U'\U0000FFFC';
     static constexpr char32_t kLineSeparator = U'\U00002028';
+
+    // The hyphen that a split word shows, or the hyphen-minus where the font lacks it, in the common script of Unicode, `Zyyy`.
+    static constexpr char32_t kHyphen = U'\U00002010';
+    static constexpr std::uint32_t kCommonScript = 0x5A797979;
 
     LayoutBuilder(const RichTextDocument& source, const RichTextOptions& layoutOptions, const RichTextRegistry* textRegistry, const FontFamily* baseFamily, Font* baseFont, std::optional<std::u32string_view> plain, Workspace& storage, Layout& laid);
 
@@ -254,6 +261,8 @@ class LayoutBuilder final {
     void takeTallest(const Blocks& blocks);
     void breakLines(Flow& flow, float available);
     void wrapLines(Flow& flow, float available, std::span<const std::size_t> forced);
+    [[nodiscard]] std::size_t splitWord(Flow& flow, Line& line, std::size_t begin, std::size_t end, float pen, float room);
+    [[nodiscard]] std::size_t findHyphen(Flow& flow, std::size_t piece);
     void keepLastWords(Flow& flow, float available);
     void evenLines(Flow& flow, float available);
     void placeDropCap(Flow& flow);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f15e6416419cfddb48f2981a68d072a445bd3bcffd3fe3f5e6b4b669665a6126`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3096e8bd7995b068dc868928c628542f13d79392c718c46fb21a89c7a364e5e4`.
 #pragma once
 
 #include <cstddef>
@@ -77,6 +77,19 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
         }
     }
 
+    void listKinds(HaylenSink kinds) override {
+        haylen::lua::ContractValues::Lent lent;
+        // clang-format off
+        const bool given = tryMethod("listKinds", [&](lua_State* L) {
+            haylen::lua::ContractValues::pushSink(L, kinds, &writeUiComponentKindsKindEntry, lent);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::ui::ComponentKindsProvider::listKinds(kinds);
+        }
+    }
+
   private:
     static void pushStringList(lua_State* L, std::span<const HaylenString> items) {
         lua_createtable(L, static_cast<int>(items.size()), 0);
@@ -108,6 +121,23 @@ class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsPr
         lua_setfield(L, -2, "events");
         pushStringList(L, value.playerProperties);
         lua_setfield(L, -2, "playerProperties");
+    }
+
+    [[nodiscard]] static haylen::ui::ComponentKindsClient::KindEntry readUiComponentKindsKindEntry(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::ui::ComponentKindsClient::KindEntry result;
+        haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "builtIn", [&] { result.builtIn = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
+    }
+
+    static void writeUiComponentKindsKindEntry(lua_State* L, int index, const HaylenSink& sink) {
+        haylen::lua::ContractValues::Storage storage;
+        const haylen::ui::ComponentKindsClient::KindEntry value = readUiComponentKindsKindEntry(L, index, storage);
+        const HaylenUiComponentKindsKindEntry converted = haylen::ui::ComponentKindsClient::KindEntry::toC(value);
+        sink.write(sink.user, &converted);
     }
 };
 

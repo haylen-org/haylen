@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d5137e76c880d1b4f6639b0e0a28d535edc1437c17fd8ce13c91b78302191434`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9cb2015d3f04fc9be8778f90414c6c0824bf2bcc930bac97386a77bc299ad166`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 
+#include "haylen/core/ContractStruct.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -30,10 +31,11 @@ class ComponentKindsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 4> methods{{
+        static constexpr std::array<luaL_Reg, 5> methods{{
             {"add", &add},
             {"remove", &remove},
             {"emit", &emit},
+            {"listKinds", &listKinds},
             {nullptr, nullptr},
         }};
         return methods.data();
@@ -80,6 +82,32 @@ class ComponentKindsClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    static int listKinds(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::ui::ComponentKindsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto kinds = haylen::lua::ContractValues::readSink(L, 2, &pushCUiComponentKindsKindEntry, storage);
+            client.listKinds(kinds);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static void pushCUiComponentKindsKindEntry(lua_State* L, const void* value) {
+        pushUiComponentKindsKindEntry(L, haylen::core::ContractStruct::read<haylen::ui::ComponentKindsClient::KindEntry>(value));
+    }
+
+    static void pushUiComponentKindsKindEntry(lua_State* L, const haylen::ui::ComponentKindsClient::KindEntry& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::Stack::push(L, value.name);
+        lua_setfield(L, -2, "name");
+        haylen::lua::Stack::push(L, value.type);
+        lua_setfield(L, -2, "type");
+        haylen::lua::Stack::push(L, value.builtIn);
+        lua_setfield(L, -2, "builtIn");
     }
 
     [[nodiscard]] static std::span<const HaylenString> readStringList(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

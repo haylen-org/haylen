@@ -1085,6 +1085,7 @@ haylen::text::Search::findPrevious(const Document &, std::string_view, std::size
 haylen::text::Segmenter class
 haylen::text::Segmenter::Break enum
 haylen::text::Segmenter::Break::Allowed value
+haylen::text::Segmenter::Break::Hyphenated value
 haylen::text::Segmenter::Break::Mandatory value
 haylen::text::Segmenter::Break::Never value
 haylen::text::Segmenter::Break::Overflow value

@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -10,12 +11,14 @@
 #include <string_view>
 #include <vector>
 
+#include "HyphensPlugin.h"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/test/FakeTextLanguageSegmenter.hpp"
+#include "haylen/text/Balance.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
@@ -23,6 +26,7 @@
 #include "haylen/text/LanguageSegmenterClient.hpp"
 #include "haylen/text/LanguageSegmenters.hpp"
 #include "haylen/text/LanguageSegmentersClient.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/text/Segmenter.hpp"
 #include "haylen/text/Typesetter.hpp"
 #include "support/EngineFixture.hpp"
@@ -160,6 +164,91 @@ TEST_F(LanguageSegmentersTest, RefusesPlacesThatStartNoCharacterAndRunsThatLeave
     EXPECT_NE(refusal([&] { segmenter.findLineBreaks(U"éa", {}, breaks); }).find("broke a line before the first character"), std::string::npos);
     std::vector<std::uint32_t> scripts;
     EXPECT_NE(refusal([&] { segmenter.findScripts(U"éa", scripts); }).find("end at the byte 2 of a text of 3 bytes"), std::string::npos);
+}
+
+// Lays text out through an engine that runs the plugin of C that hyphenates words.
+class HyphenationTest : public ::testing::Test {
+  protected:
+    [[nodiscard]] std::shared_ptr<const Layout> lay(std::string_view text, float width) {
+        return fixture.engine().getService<FontLibrary>().getDefaultFont()->layout(text, {.size = 20.0F, .maxWidth = width, .balance = Balance::None});
+    }
+    [[nodiscard]] float measure(std::string_view text) {
+        return lay(text, 0.0F)->size.x;
+    }
+
+    test::EngineFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-hyphens", .entry = &haylen_plugin_c_hyphens}}}};
+};
+
+// A word that does not fit in the rest of its line splits at the last syllable that fits there with its hyphen, which no character of the text holds.
+TEST_F(HyphenationTest, SplitsAWordWithAHyphenOnlyWhereTheLineBreaks) {
+    const std::string text = "go tomato";
+    const std::size_t glyphs = lay(text, 0.0F)->glyphs.size();
+    EXPECT_EQ(glyphs, 8U);
+
+    const std::shared_ptr<const Layout> whole = lay(text, measure(text) + 1.0F);
+    EXPECT_EQ(whole->lineCount, 1U);
+    EXPECT_EQ(whole->glyphs.size(), glyphs);
+
+    const float room = measure("go toma-") + 1.0F;
+    const std::shared_ptr<const Layout> split = lay(text, room);
+    ASSERT_EQ(split->lines.size(), 2U);
+    EXPECT_EQ(split->glyphs.size(), glyphs + 1);
+    EXPECT_EQ(split->characters.size(), text.size());
+    EXPECT_EQ(split->lines[0].end, 7U);
+    EXPECT_EQ(split->lines[1].begin, 7U);
+    EXPECT_EQ(split->lines[1].end, text.size());
+    EXPECT_GT(split->lines[0].box.width, measure("go toma"));
+    EXPECT_LE(split->lines[0].box.width, room);
+    EXPECT_FLOAT_EQ(split->characters[6].box.getRight(), split->lines[0].box.getRight());
+
+    // Without room for the hyphen the word splits a syllable earlier, and without room for any syllable it moves whole.
+    EXPECT_EQ(lay(text, measure("go toma") + 1.0F)->lines[0].end, 5U);
+    EXPECT_EQ(lay("tomato banana", std::max(measure("tomato"), measure("banana")) + 1.0F)->lines[0].end, 7U);
+}
+
+// Every width that holds the widest syllable with its hyphen keeps each line inside it, and the narrowest width of the text counts the hyphen.
+TEST_F(HyphenationTest, KeepsEveryLineInsideItsWidth) {
+    const std::string text = "tomato banana go potato melodi";
+    const float narrowest = lay(text, 0.0F)->minWidth;
+    EXPECT_LT(narrowest, measure("tomato"));
+    EXPECT_GE(narrowest, measure("ma-"));
+    for (float width = narrowest; width < measure(text); width += 3.0F) {
+        const std::shared_ptr<const Layout> layout = lay(text, width);
+        std::size_t hyphens = 0;
+        for (std::size_t index = 0; index < layout->lines.size(); ++index) {
+            EXPECT_LE(layout->lines[index].box.width, width + 0.01F) << width;
+            hyphens += index > 0 && text[layout->lines[index].begin - 1] != ' ' ? 1U : 0U;
+        }
+
+        EXPECT_EQ(layout->glyphs.size(), lay(text, 0.0F)->glyphs.size() + hyphens) << width;
+    }
+}
+
+// A soft hyphen of the text shows nothing where the line goes on and a hyphen where it breaks, which stands at the left end of letters that read from the right.
+TEST_F(HyphenationTest, ShowsASoftHyphenOnlyWhereTheLineBreaks) {
+    const std::string text = "pq\u00ADrst";
+    EXPECT_EQ(lay(text, 0.0F)->glyphs.size(), 5U);
+    EXPECT_FLOAT_EQ(measure(text), measure("pqrst"));
+
+    const std::shared_ptr<const Layout> split = lay(text, measure("pq-") + 1.0F);
+    ASSERT_EQ(split->lines.size(), 2U);
+    EXPECT_EQ(split->glyphs.size(), 6U);
+
+    const std::shared_ptr<const Layout> reversed = lay("\u202Epq\u00ADrst", measure("pq-") + 1.0F);
+    ASSERT_EQ(reversed->lines.size(), 2U);
+    ASSERT_EQ(reversed->glyphs.size(), 6U);
+
+    // The letter q stands left of the letter p, and the hyphen left of both.
+    const auto leftmost = std::ranges::min_element(reversed->glyphs.begin(), reversed->glyphs.begin() + 3, {}, [](const Layout::Glyph& glyph) { return glyph.position.x; });
+    EXPECT_LT(leftmost->size.y * 3.0F, reversed->glyphs[2].size.y);
+}
+
+// Code never takes a hyphen, which its reader would type.
+TEST_F(HyphenationTest, LeavesCodeWithoutHyphens) {
+    const std::shared_ptr<Font> font = fixture.engine().getService<FontLibrary>().getDefaultFont();
+    const std::shared_ptr<const Layout> code = font->layout("go tomato", {.size = 20.0F, .maxWidth = measure("go toma-") + 1.0F, .balance = Balance::None, .code = true});
+    EXPECT_EQ(code->glyphs.size(), 8U);
+    EXPECT_EQ(code->lines[0].end, 3U);
 }
 
 } // namespace haylen::text

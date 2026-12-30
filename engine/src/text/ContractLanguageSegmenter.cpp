@@ -104,6 +104,8 @@ LanguageSegmenterClient::BreakKind ContractLanguageSegmenter::toKind(Segmenter::
         return LanguageSegmenterClient::BreakKind::Overflow;
     case Segmenter::Break::Mandatory:
         return LanguageSegmenterClient::BreakKind::Mandatory;
+    case Segmenter::Break::Hyphenated:
+        return LanguageSegmenterClient::BreakKind::Hyphenated;
     case Segmenter::Break::Never:
     case Segmenter::Break::Allowed:
         break;
@@ -118,6 +120,8 @@ Segmenter::Break ContractLanguageSegmenter::toBreak(LanguageSegmenterClient::Bre
         return Segmenter::Break::Overflow;
     case LanguageSegmenterClient::BreakKind::Mandatory:
         return Segmenter::Break::Mandatory;
+    case LanguageSegmenterClient::BreakKind::Hyphenated:
+        return Segmenter::Break::Hyphenated;
     case LanguageSegmenterClient::BreakKind::Allowed:
         break;
     }

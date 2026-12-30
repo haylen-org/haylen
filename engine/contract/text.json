@@ -155,7 +155,8 @@
           "values": [
             {"name": "overflow", "documentation": "The line breaks there only when the word around the place is wider than a whole line."},
             {"name": "allowed", "documentation": "The line may break there."},
-            {"name": "mandatory", "documentation": "The line ends there."}
+            {"name": "mandatory", "documentation": "The line ends there."},
+            {"name": "hyphenated", "documentation": "A word that does not fit in the rest of its line may split there, and the line ends with a hyphen that the text does not hold, so copying the text never takes it."}
           ]
         }
       ],

@@ -1,6 +1,6 @@
 {
-  "version": 633,
-  "digest": "4ad66b2dd764222e310a2dde275ff4281216a443a0f152a8c0264d3195e320cb",
+  "version": 634,
+  "digest": "f634878ed231374174793d0ac222806d9d02834dac937f24c2b941a631425c4b",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -485,6 +485,7 @@
     "haylen.nodes.ComponentType.Component": 1,
     "haylen.nodes.ComponentTypes.Description": 5,
     "haylen.nodes.ComponentTypes.Event": 1,
+    "haylen.nodes.ComponentTypes.TypeEntry": 4,
     "haylen.nodes.PrefabKind.Source": 3,
     "haylen.nodes.PrefabKind.Target": 2,
     "haylen.nodes.Prefabs.Built": 4,
@@ -904,6 +905,7 @@
     "haylen.tweens.Tweens.State": 6,
     "haylen.ui.ComponentKind.Node": 1,
     "haylen.ui.ComponentKinds.Description": 8,
+    "haylen.ui.ComponentKinds.KindEntry": 3,
     "haylen.ui.FilePreviews.View": 2,
     "haylen.ui.GuiAnchor.Frame": 4,
     "haylen.ui.GuiAnchor.Leader": 3,

@@ -483,6 +483,8 @@ The language tailors the rules: the quotation marks of English, German, Spanish,
 
 A slash joins the parts of a path or an address, and a hyphen-minus between two letters or digits joins the parts of one name, such as an identifier, a file name or a date. So a path such as `levels/forest/map.json` moves to the next line whole while it fits on one line, and a line breaks at its joints only when the whole name is wider than the line. Then it breaks after the last slash or hyphen that fits. A hyphen after a space may still end a line. A word without such a joint that is wider than a whole line breaks between its characters, never inside a cluster.
 
+A soft hyphen (U+00AD) marks a place where a word may split. It draws nothing while its word stays whole. When the word does not fit in the rest of its line, the line takes the parts that fit and ends with a hyphen in the look of the word. A [language segmenter](#language-segmenters) that writes places of the kind `hyphenated` splits words the same way without a character in the text, such as by the syllables of a language. That hyphen belongs to the layout alone: the text keeps its characters, so the copied text, the caret and the count of characters never hold it. Code never takes a hyphen.
+
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
@@ -523,7 +525,7 @@ The rules of Unicode leave some languages to a dictionary, such as where the wor
 
 - The scripts of the runs of a text, which pick the rules of its shaping.
 - The places where a character that a person sees starts, which a caret and a cut never split.
-- The places where a line may break, in the language that the text was given.
+- The places where a line may break, in the language that the text was given, among them those inside a word that show a hyphen.
 
 Each function gets what the engine and the segmenters added before found, and changes it. The model for Thai of the engine is the first segmenter. Text that is laid out already lays out again when a segmenter comes or leaves. A script adds one with [`text.addLanguageSegmenter`](../lua-api/text.md#textaddlanguagesegmentersegmenter-options), whose offsets count bytes of the UTF-8 text.
 
