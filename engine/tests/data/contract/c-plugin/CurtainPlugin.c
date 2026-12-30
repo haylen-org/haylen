@@ -197,9 +197,10 @@ static HaylenResult curtainsGetPlacement(void* self, uint32_t image, float progr
     const float hem = falls ? 2.0F * progress : 2.0F - 2.0F * progress;
     const HaylenRect whole = {0.0F, 0.0F, 1.0F, 1.0F};
     const HaylenRect under = {0.0F, hem, 1.0F, 1.0F - hem};
+    const uint32_t shown = (uint32_t)(falls ? HAYLEN_SCENES_TRANSITION_IMAGE_OUTGOING : HAYLEN_SCENES_TRANSITION_IMAGE_INCOMING);
     (void)self;
     (void)error;
-    result->visible = image == (falls ? HAYLEN_SCENES_TRANSITION_IMAGE_OUTGOING : HAYLEN_SCENES_TRANSITION_IMAGE_INCOMING);
+    result->visible = image == shown;
     result->area = whole;
     result->shown = under;
     result->opacity = 1.0F;
