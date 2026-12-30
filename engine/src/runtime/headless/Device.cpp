@@ -16,6 +16,7 @@
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/SystemFontReader.hpp"
+#include "runtime/headless/SystemEvents.hpp"
 
 namespace haylen::platform::headless {
 
@@ -98,6 +99,7 @@ void Device::resize(math::Vec2 size) {
 }
 
 bool Device::refresh() {
+    SystemEvents::deliver();
     refreshTime += kRefresh;
     const double time = std::chrono::duration<double>(refreshTime).count();
     const double seconds = std::chrono::duration<double>(kRefresh).count();

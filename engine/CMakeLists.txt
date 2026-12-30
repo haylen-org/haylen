@@ -3164,6 +3164,12 @@ if(HAYLEN_DESKTOP OR (HAYLEN_GPU_TESTS_ALONE AND HAYLEN_BUILD_TESTS) OR haylen_b
     src/runtime/headless/WindowService.cpp
   )
   add_library(haylen::headless ALIAS haylen-headless-runtime)
+  # A program without a window runs the main queue of a Mac by itself, while the apps that run the GPU tests on the other Apple platforms have an event loop of the system around their frames.
+  if(HAYLEN_PLATFORM STREQUAL "macos")
+    target_sources(haylen-headless-runtime PRIVATE src/runtime/headless/apple/SystemEvents.mm)
+  else()
+    target_sources(haylen-headless-runtime PRIVATE src/runtime/headless/unavailable/SystemEvents.cpp)
+  endif()
   target_include_directories(haylen-headless-runtime PRIVATE "${CMAKE_CURRENT_LIST_DIR}/src")
   target_link_libraries(haylen-headless-runtime PUBLIC haylen-portable-runtime PRIVATE haylen-cldr)
   haylen_enable_warnings(haylen-headless-runtime)

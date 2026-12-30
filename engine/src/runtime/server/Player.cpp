@@ -28,6 +28,7 @@
 #include "runtime/ProcessorCheck.hpp"
 #include "runtime/RuntimePlugin.hpp"
 #include "runtime/headless/Device.hpp"
+#include "runtime/headless/SystemEvents.hpp"
 #include "runtime/server/EnvironmentVariables.hpp"
 #include "runtime/server/HealthServer.hpp"
 #include "runtime/server/Metrics.hpp"
@@ -168,6 +169,7 @@ int Player::play(const Options& options) {
         metrics.setTickRate(rate);
 
         const auto started = std::chrono::steady_clock::now();
+        headless::SystemEvents::deliver();
         embedding.frame(1.0 / rate);
         if (health) {
             health->poll();
