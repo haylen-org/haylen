@@ -110,6 +110,7 @@ class UiBenchmark final {
         BenchmarkTable::printValue("  Native views made", std::to_string(nativeViews.made));
         BenchmarkTable::printValue("  Frames of native views that the platform placed", std::to_string(nativeViews.placed));
         measureRows(engine, gpu);
+        measureCharts(engine, gpu);
         measureEditor(engine, gpu);
         measureFolds(engine, gpu);
         measureChanges(engine, gpu);
@@ -234,6 +235,7 @@ class UiBenchmark final {
     static constexpr int kTypeFrames = 300;
     static constexpr int kSettingsSections = 8;
     static constexpr std::size_t kNodes = 1000;
+    static constexpr std::size_t kCharts = 12;
     static constexpr std::chrono::seconds kCompleteWait{10};
 
     static constexpr const char* kList = R"({"kind": "collection", "id": "items", "grow": 1, "padding": 24, "types": {
@@ -469,6 +471,47 @@ class UiBenchmark final {
                 engine.frame(kFrameSeconds);
             }
         }
+    }
+
+    // Shows a dashboard of charts at rest, with few values and with many, which draws from what the charts painted once.
+    static void measureCharts(core::Engine& engine, BenchmarkGpu& gpu) {
+        auto& plugin = engine.getService<ui::Ui>();
+        BenchmarkTable::printTitles("Charts", std::array{kColumns[0]});
+        for (const std::size_t count : {std::size_t{0}, std::size_t{20}, std::size_t{1000}}) {
+            const std::shared_ptr<ui::Gui> gui = open(engine, gpu, makeCharts(count));
+            for (int frame = 0; frame < kWarmupFrames; ++frame) {
+                engine.frame(kFrameSeconds);
+            }
+
+            gpu.resetFrames();
+            for (int frame = 0; frame < kRestFrames; ++frame) {
+                timeFrame(engine, gpu);
+            }
+
+            BenchmarkTable::addRow(std::format("{} charts of {} values, rest", kCharts, count), gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+            plugin.unmount(*gui);
+            engine.frame(kFrameSeconds);
+        }
+    }
+
+    // Areas whose values cross zero, four in each row.
+    [[nodiscard]] static core::Json makeCharts(std::size_t count) {
+        core::Json rows = core::Json::array();
+        for (std::size_t first = 0; first < kCharts; first += 4) {
+            core::Json charts = core::Json::array();
+            for (std::size_t index = first; index < first + 4; ++index) {
+                core::Json values = core::Json::array();
+                for (std::size_t at = 0; at < count; ++at) {
+                    values.push_back(static_cast<int>((at * 37 + index * 11) % 41) - 12);
+                }
+
+                charts.push_back({{"kind", "chart"}, {"grow", 1}, {"height", 200}, {"series", core::Json::array({core::Json{{"id", "profit"}, {"type", "area"}, {"values", std::move(values)}}})}});
+            }
+
+            rows.push_back({{"kind", "row"}, {"children", std::move(charts)}});
+        }
+
+        return {{"kind", "column"}, {"id", "view"}, {"children", std::move(rows)}};
     }
 
     [[nodiscard]] static core::Json makeRows(std::string_view kind, std::size_t count) {
