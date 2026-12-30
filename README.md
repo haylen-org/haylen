@@ -184,7 +184,7 @@ Create an app and run it. On Windows, write `.\haylen` instead of `./haylen`:
 
 The app opens in the desktop player. Edit `source/main.lua`, save it, and the running app takes the change.
 
-The first run compiles the engine. That takes about ten minutes with a warm compiler cache and up to an hour without one. Later runs reuse the SDK.
+The first run compiles the engine, which takes a while: from 35 minutes to a little over two hours on the build machines of GitHub, which are small. Later runs reuse the SDK.
 
 Name a target to run the same app somewhere else, such as `web`, `android` or `ios-simulator`:
 
