@@ -80,7 +80,7 @@ class GpuComputeTest : public test::GpuFixture {
     std::vector<Device::Sampler> samplers;
 };
 
-// Each dispatch sees what the dispatches before it wrote, an indirect dispatch takes its workgroups from a buffer, and a readback reads what they wrote, while a device without compute programs refuses the compute pass.
+// Each dispatch sees what the dispatches before it wrote, an indirect dispatch takes its workgroups from a buffer where the device reads its arguments, and a readback reads what they wrote, while a device without compute programs refuses the compute pass.
 TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
     if (!capabilities().compute) {
         EXPECT_EQ(test::ContractRule::of([&] { device().beginComputePass("haylen-test-refused"); }), ContractError::Rule::Dispatch);
@@ -91,7 +91,14 @@ TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
     std::array<std::int32_t, 64> params{3};
     const std::array<std::uint32_t, 3> groups{1, 1, 1};
     const Device::Buffer uniforms = makeBuffer({.data = std::as_bytes(std::span(params)), .usage = {.uniform = true}, .label = "haylen-test-fill-params"});
-    const Device::Buffer indirect = makeBuffer({.data = std::as_bytes(std::span(groups)), .usage = {.indirect = true}, .label = "haylen-test-fill-groups"});
+    const Device::BufferDesc arguments{.data = std::as_bytes(std::span(groups)), .usage = {.indirect = true}, .label = "haylen-test-fill-groups"};
+    Device::Buffer indirect;
+    if (capabilities().indirectBuffers) {
+        indirect = makeBuffer(arguments);
+    } else {
+        EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(device().makeBuffer(arguments)); }), ContractError::Rule::Buffer);
+    }
+
     const std::size_t count = 1 + (2 * kGroupSize);
     const std::vector<std::uint32_t> zeros(count);
     const Device::Buffer filled = makeBuffer({.size = count * sizeof(std::uint32_t), .usage = {.storage = true, .copySource = true, .copyDestination = true}, .update = Device::BufferUpdate::Dynamic, .label = "haylen-test-filled"});
@@ -104,7 +111,12 @@ TEST_P(GpuComputeTest, WritesStorageBuffersThatDispatchesAndReadbacksRead) {
     device().applyComputePipeline(makeComputePipeline("fill"));
     device().applyComputeBindings(bindings);
     device().dispatch(2, 1, 1);
-    device().dispatchIndirect(indirect, 0);
+    if (indirect.isValid()) {
+        device().dispatchIndirect(indirect, 0);
+    } else {
+        device().dispatch(groups[0], groups[1], groups[2]);
+    }
+
     device().endComputePass();
     device().commit();
 
