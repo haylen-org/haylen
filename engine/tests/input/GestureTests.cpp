@@ -45,9 +45,9 @@ class GestureTest : public ::testing::Test {
         input.handleEvent(event, viewport);
     }
 
-    // Lets the clock of the system go on, with the input that comes meanwhile in the same frame.
+    // Lets the clock of the system go on, or back by a negative time, with the input that comes meanwhile in the same frame.
     void pass(double seconds) {
-        clock += static_cast<std::uint64_t>(seconds * 1e9);
+        clock += static_cast<std::uint64_t>(static_cast<std::int64_t>(seconds * 1e9));
     }
 
     // Runs one frame and returns the names of what was recognized.
