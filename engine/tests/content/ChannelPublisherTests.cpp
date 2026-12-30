@@ -202,6 +202,21 @@ TEST_F(ChannelPublisherTest, RefusesTreesWhosePointersAndManifestsDisagree) {
     EXPECT_EQ(publish("5").generation, 3U);
 }
 
+// No app reads the files of two versions, so the tree of the installed apps stays as it is and the release that ships next comes from this version.
+TEST_F(ChannelPublisherTest, RefusesWhatAnotherVersionMade) {
+    const std::filesystem::path release = releases.getPath() / "old";
+    static_cast<void>(fixture.makeBuilder().build(io::MemoryPackage("source", makeFiles("3")), fixture.getCompiler(), release, std::nullopt, {.profile = "desktop", .appBuild = 7}));
+    test::ReleaseFiles::setAnotherVersion(release / ReleasePackage::kContentManifestFile);
+    expectError(Error::Code::UnsupportedVersion, "Another version of Haylen made the release in \"" + release.generic_string() + "\", and an app that ships with it cannot read what this version publishes. Build the release again with \"haylen app build\" and \"--config Release\" before you publish its content.", [&] { static_cast<void>(publisher.publish(io::MemoryPackage("source", makeFiles("3")), tree.getPath(), {.profile = "desktop", .appBuild = 7, .channel = "stable", .release = release})); });
+
+    test::ReleaseFiles::setAnotherVersion(tree.getPath() / PublicationLayout::getManifestPath(publish("3").manifest));
+    const auto before = test::ReleaseFiles::read(tree.getPath());
+    const std::string message = "Another version of Haylen published the tree \"" + tree.getPath().generic_string() + "\", and its apps cannot read what this version writes. Publish into a new tree, and keep this one online for those apps.";
+    expectError(Error::Code::UnsupportedVersion, message, [&] { static_cast<void>(publish("4")); });
+    expectError(Error::Code::UnsupportedVersion, message, [&] { static_cast<void>(publisher.compact(tree.getPath(), 1)); });
+    EXPECT_EQ(test::ReleaseFiles::read(tree.getPath()), before);
+}
+
 TEST_F(ChannelPublisherTest, CompactsWhatNoChannelReaches) {
     static_cast<void>(publish("3"));
     static_cast<void>(publish("4"));

@@ -37,7 +37,7 @@ ChannelPublisher::Publication ChannelPublisher::publish(const io::Package& app, 
 
     std::optional<haylen::content::Manifest> shipped;
     if (!options.release.empty()) {
-        shipped = builder.readManifest(options.release / haylen::content::ReleasePackage::kContentManifestFile);
+        shipped = readRelease(options.release);
         if (shipped->getEnvelope().application != application) {
             throw std::invalid_argument("The release \"" + options.release.generic_string() + "\" belongs to another app. Build the release of this app again before you publish its content.");
         }
@@ -103,6 +103,26 @@ ChannelPublisher::Publication ChannelPublisher::publish(const io::Package& app, 
     return publication;
 }
 
+haylen::content::Manifest ChannelPublisher::readRelease(const std::filesystem::path& folder) const {
+    try {
+        return builder.readManifest(folder / haylen::content::ReleasePackage::kContentManifestFile);
+    } catch (const haylen::content::Error& error) {
+        if (error.getCode() != haylen::content::Error::Code::UnsupportedVersion) {
+            throw;
+        }
+
+        throw haylen::content::Error(error.getCode(), "Another version of Haylen made the release in \"" + folder.generic_string() + "\", and an app that ships with it cannot read what this version publishes. Build the release again with \"haylen app build\" and \"--config Release\" before you publish its content.");
+    }
+}
+
+haylen::content::Error ChannelPublisher::explainFailure(const haylen::content::Error& error, const std::filesystem::path& tree) {
+    if (error.getCode() != haylen::content::Error::Code::UnsupportedVersion) {
+        return error;
+    }
+
+    return {error.getCode(), "Another version of Haylen published the tree \"" + tree.generic_string() + "\", and its apps cannot read what this version writes. Publish into a new tree, and keep this one online for those apps."};
+}
+
 std::optional<haylen::content::ChannelDescriptor> ChannelPublisher::readChannel(const std::filesystem::path& tree, std::string_view channel) const {
     std::ifstream stream(tree / haylen::content::PublicationLayout::getChannelPath(channel), std::ios::binary);
     if (!stream) {
@@ -111,9 +131,15 @@ std::optional<haylen::content::ChannelDescriptor> ChannelPublisher::readChannel(
 
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
     const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
-    haylen::content::ChannelDescriptor descriptor = haylen::content::ChannelDescriptor::read(bytes, std::span(&trusted, 1));
-    if (descriptor.channel != channel) {
-        throw haylen::content::Error(haylen::content::Error::Code::CorruptManifest, "The pointer of the channel \"" + std::string(channel) + "\" names the channel \"" + descriptor.channel + "\".");
+    std::optional<haylen::content::ChannelDescriptor> descriptor;
+    try {
+        descriptor = haylen::content::ChannelDescriptor::read(bytes, std::span(&trusted, 1));
+    } catch (const haylen::content::Error& error) {
+        throw explainFailure(error, tree);
+    }
+
+    if (descriptor->channel != channel) {
+        throw haylen::content::Error(haylen::content::Error::Code::CorruptManifest, "The pointer of the channel \"" + std::string(channel) + "\" names the channel \"" + descriptor->channel + "\".");
     }
 
     return descriptor;
@@ -125,22 +151,28 @@ haylen::content::Manifest ChannelPublisher::readManifest(const std::filesystem::
         throw haylen::content::Error(haylen::content::Error::Code::MissingManifest, "The tree has no manifest \"" + manifest.toHex() + "\", which a channel names.");
     }
 
-    return readManifestFile(file, manifest.toHex());
+    return readManifestFile(tree, file, manifest.toHex());
 }
 
-haylen::content::Manifest ChannelPublisher::readManifestFile(const std::filesystem::path& file, std::string_view id) const {
+haylen::content::Manifest ChannelPublisher::readManifestFile(const std::filesystem::path& tree, const std::filesystem::path& file, std::string_view id) const {
     std::ifstream stream(file, std::ios::binary);
     if (!stream) {
         throw std::runtime_error("The file \"" + file.generic_string() + "\" could not be read.");
     }
 
     const haylen::content::VerifyingKey trusted = signingKey->getVerifyingKey();
-    haylen::content::Manifest read = haylen::content::Manifest::read({std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()}, std::span(&trusted, 1));
-    if (read.getId().toHex() != id) {
+    std::optional<haylen::content::Manifest> read;
+    try {
+        read = haylen::content::Manifest::read({std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()}, std::span(&trusted, 1));
+    } catch (const haylen::content::Error& error) {
+        throw explainFailure(error, tree);
+    }
+
+    if (read->getId().toHex() != id) {
         throw haylen::content::Error(haylen::content::Error::Code::CorruptManifest, "The file of the manifest \"" + std::string(id) + "\" holds another manifest.");
     }
 
-    return read;
+    return std::move(*read);
 }
 
 void ChannelPublisher::verifyPack(const std::filesystem::path& file, const haylen::content::ShardReference& pack) {
@@ -244,7 +276,7 @@ ChannelPublisher::Compaction ChannelPublisher::compact(const std::filesystem::pa
             continue;
         }
 
-        const haylen::content::Manifest release = readManifestFile(entry.path(), entry.path().stem().generic_string());
+        const haylen::content::Manifest release = readManifestFile(tree, entry.path(), entry.path().stem().generic_string());
         if (release.getEnvelope().maximumAppBuild >= oldestBuild) {
             keepManifest(release, haylen::content::PublicationLayout::getReleasePath(release.getId()), kept);
             ++compaction.keptReleases;

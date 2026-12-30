@@ -556,6 +556,8 @@ Manifests, releases and packs are immutable. A publish that would write other by
 
 A publish never leaves a channel half done. New packs grow in `staging/` of the tree and move into place, and the new manifest follows. Then the whole new generation is verified against the files in the tree. Only then does the channel pointer move: it is written under another name and renamed over the old one. So a publish that fails at any point leaves every channel at its earlier generation.
 
+The apps of a version of Haylen with another format cannot read what this version writes, so `content publish` and `content compact` stop at a tree that such a version published: keep that tree online for the installed apps, and publish into a new one, whose address `updates.baseUrl` of the next build of the app names.
+
 The command `content compact` keeps the current generation of every channel and the ones before it up to `--keep`, two by default. It also keeps every release in `releases/` with every pack that it names, since an app that someone installed long ago still downloads the assets that its release left behind. It deletes the manifests and packs that none of these names.
 
 A release never leaves by itself. Once nobody plays the old builds, name the oldest app build that still counts with `--oldest-build`, the `build` of `haylen.json`. The releases of earlier builds then leave with the packs that nothing else names, and an app of such a build can no longer download what it lacks. So `content compact ~/apps/my-game ~/cdn/my-game --oldest-build 7` keeps the releases of build 7 and later. The summary says how many releases left and how many stayed.
