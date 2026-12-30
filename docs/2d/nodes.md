@@ -96,7 +96,7 @@ local label = badge:add({name = 'label', y = 40, components = {text2d = {text = 
 label:component('text2d'):set('text', 'Silver')
 ```
 
-Plugins add component types of their own to the group `drawable2d`, which draw in tree order with the built-in ones, as the section [From C++](#from-c) shows.
+Plugins add component types of their own to the group `drawable2d`, which draw in tree order with the built-in ones. A plugin of any language gives each component a draw list, as [drawings of components](#drawings-of-components) shows, and one of C++ may draw through a pool of its own, as the section [From C++](#from-c) shows.
 
 ## Other components
 
@@ -542,6 +542,37 @@ void tellTurn(const haylen::nodes::ComponentTypesClient& componentTypes, const h
 ```
 
 A script adds its own component types with [`nodes.addComponentType`](../lua-api/nodes.md#nodesaddcomponenttypetype-options), whose values the engine keeps. Its hooks, such as `start`, `update` and `stop`, run for each component with a `self` of its own, or its one function `run` runs once for each phase with every node, as [component types of Lua](../3d/nodes.md#component-types-of-lua) explains for both dimensions.
+
+### Drawings of components
+
+A component type of a plugin that names the group `drawable2d` shows what the plugin draws, such as a character of a runtime of skeletons or an effect, between the sprites of the app. The plugin records a [draw list](../2d/graphics.md#draw-lists-of-plugins-of-any-language) in the space of the node and hands it to the component once with `setDrawing` of `haylen.graphics2d.Drawables2D`, by the values that its `create` makes. From then on the tree replays the list in the order of its nodes, under their transforms and colors, and no frame calls the plugin to draw. When what the component shows changes, such as in the setter of a property, the plugin clears the list and records it again, and the next draw shows it.
+
+A drawing starts from `getDefaultDrawing` and holds these values:
+
+- The field `list` is the list, or 0 for a component that shows nothing.
+- The field `content` is the area that a pick of the tools and a [`pointer2d`](pointer.md) take, such as the body of a character without its shadow. An empty one takes neither.
+- The field `drawn` is the area that the list paints, which the tree compares with the view to leave the component out. The engine works it out from the list, so a plugin gives it only for a list whose paths or streams move past what it recorded.
+- The field `order` moves the component to another layer, depth or place of the sort than its node, and says how it takes light.
+
+The engine calls `create` for every component that comes to life: one of a new node, of a copy, of a prefab and of a tree that [rolls back](#rolling-a-tree-back), and then hands the setters the values that the component takes. So a plugin that gives the drawing in `create` never leaves a hole, while `run` waits for the next phase, which a paused world or a node that is off does not have.
+
+```cpp
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/Drawables2DClient.hpp"
+#include "haylen/contract/HaylenContract.h"
+
+using haylen::graphics2d::Drawables2DClient;
+using haylen::graphics2d::DrawLists2DClient;
+
+// Gives the values that "create" just made their list, whose character stands with its feet at the node.
+HaylenHandle showCharacter(const Drawables2DClient& drawables, const DrawLists2DClient& lists, HaylenInstance component, HaylenOwner owner) {
+    Drawables2DClient::Drawing drawing = drawables.getDefaultDrawing();
+    drawing.list = lists.create(owner, {.capacity = 32});
+    drawing.content = {-24.0F, -96.0F, 48.0F, 96.0F};
+    drawables.setDrawing(component, drawing);
+    return drawing.list;
+}
+```
 
 ## Nodes from plugins
 

@@ -50,7 +50,7 @@ HaylenHandle ComponentTypesService::add(std::string_view name, const ComponentTy
         definition.events.emplace_back(core::ContractValues::fromC(written));
     }
 
-    auto type = std::make_shared<ContractComponentType>(types.at(description.type), std::move(definition), component, *objects2D, *objects3D);
+    auto type = std::make_shared<ContractComponentType>(types.at(description.type), std::move(definition), component, plugin.getComponentTypes(), *objects2D, *objects3D);
     try {
         core::Connection connection = plugin.addComponentType(std::move(type), core::Owners(engine->getKernel()).toLifetime(owner));
         return handles.add(std::move(connection));

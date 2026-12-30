@@ -43,18 +43,25 @@ void DrawLists2DService::stop() noexcept {
 }
 
 const DrawList2D& DrawLists2DService::getClosed(HaylenHandle list) {
-    const List& found = find(list);
-    if (found.clips != 0 || found.fades != 0 || found.filters != 0) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The draw list {} left a clip, a fade or a filter open. End each one with \"popClip\", \"popFade\" or \"popFilter\" before the list draws.", list));
+    return getClosed(*require(list));
+}
+
+const DrawList2D& DrawLists2DService::getClosed(const List& list) {
+    if (list.clips != 0 || list.fades != 0 || list.filters != 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A draw list left a clip, a fade or a filter open. End each one with \"popClip\", \"popFade\" or \"popFilter\" before the list draws.");
     }
 
-    return found.draws;
+    return list.draws;
+}
+
+std::shared_ptr<const DrawLists2DService::List> DrawLists2DService::share(HaylenHandle list) {
+    return require(list);
 }
 
 // The lists whose owners ended leave with every new one, so the handles never pile up.
 HaylenHandle DrawLists2DService::create(HaylenOwner owner, const DrawLists2DClient::Options& options) {
     std::erase_if(lists, [](const auto& entry) { return entry.second->owner.isEnded(); });
-    auto made = std::make_unique<List>(List{.owner = core::Owners(engine->getKernel()).toLifetime(owner)});
+    auto made = std::make_shared<List>(List{.owner = core::Owners(engine->getKernel()).toLifetime(owner)});
     made->draws.reserve(options.capacity);
     const HaylenHandle handle = next++;
     lists.emplace(handle, std::move(made));
@@ -62,12 +69,12 @@ HaylenHandle DrawLists2DService::create(HaylenOwner owner, const DrawLists2DClie
 }
 
 void DrawLists2DService::release(HaylenHandle list) {
-    static_cast<void>(find(list));
+    static_cast<void>(require(list));
     lists.erase(list);
 }
 
 void DrawLists2DService::clear(HaylenHandle list) {
-    List& found = find(list);
+    List& found = change(list);
     found.draws.clear();
     found.clips = 0;
     found.fades = 0;
@@ -75,7 +82,7 @@ void DrawLists2DService::clear(HaylenHandle list) {
 }
 
 void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Shape& shape) {
-    List& found = find(list);
+    List& found = change(list);
     const Shape2D converted = toShape(shape);
     const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(shape.blend, "blend");
     const Material2D material = materials->get(shape.material);
@@ -87,7 +94,7 @@ void DrawLists2DService::addShape(HaylenHandle list, const DrawLists2DClient::Sh
 }
 
 void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Shape& shape, const DrawLists2DClient::Glass& glass) {
-    List& found = find(list);
+    List& found = change(list);
     const Shape2D converted = toShape(shape);
     const Filter2D::ColorMatrix colors = toMatrix(glass.colors);
     std::optional<BlurMap2D> blurMap = toBlurMap(glass.blurMap);
@@ -102,7 +109,7 @@ void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Sh
 }
 
 void DrawLists2DService::addBox(HaylenHandle list, math::Rect2D rect, const DrawLists2DClient::Box& box) {
-    List& found = find(list);
+    List& found = change(list);
     Box2D converted = toBox(box);
 
     DrawList2D::Box& recorded = found.draws.add<DrawList2D::Box>();
@@ -111,7 +118,7 @@ void DrawLists2DService::addBox(HaylenHandle list, math::Rect2D rect, const Draw
 }
 
 void DrawLists2DService::addPolygon(HaylenHandle list, std::span<const HaylenVec2> points, math::Color color) {
-    List& found = find(list);
+    List& found = change(list);
     if (points.size() < 3) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A polygon of a draw list needs at least 3 points.");
     }
@@ -122,7 +129,7 @@ void DrawLists2DService::addPolygon(HaylenHandle list, std::span<const HaylenVec
 }
 
 void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVec2> points, const DrawLists2DClient::Line& line) {
-    List& found = find(list);
+    List& found = change(list);
     if (points.size() < 2) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A line of a draw list needs at least 2 points.");
     }
@@ -140,7 +147,7 @@ void DrawLists2DService::addPolyline(HaylenHandle list, std::span<const HaylenVe
 }
 
 void DrawLists2DService::addPathFill(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathFill& fill) {
-    List& found = find(list);
+    List& found = change(list);
     const std::shared_ptr<Path2D>& shown = paths->getPath(path);
     const auto rule = core::ContractEnums::convert<math::Polygon2D::FillRule>(fill.fillRule, "fill rule");
     const graphics::Texture texture = getTexture(fill.texture);
@@ -156,7 +163,7 @@ void DrawLists2DService::addPathFill(HaylenHandle list, HaylenHandle path, const
 }
 
 void DrawLists2DService::addPathStroke(HaylenHandle list, HaylenHandle path, const DrawLists2DClient::PathStroke& stroke) {
-    List& found = find(list);
+    List& found = change(list);
     const std::shared_ptr<Path2D>& shown = paths->getPath(path);
     const graphics::Texture texture = getTexture(stroke.texture);
     const graphics::BlendMode::Type blend = toBlend(stroke.blend, texture);
@@ -191,7 +198,7 @@ void DrawLists2DService::addPathStroke(HaylenHandle list, HaylenHandle path, con
 
 // The text lays out once as the list records it, through the family of its name in the font library of the text plugin, so the list draws it every frame without laying it out again.
 void DrawLists2DService::addText(HaylenHandle list, std::string_view content, const DrawLists2DClient::Text& text) {
-    List& found = find(list);
+    List& found = change(list);
     std::shared_ptr<text::FontFamily> family = findFamily(text.family);
     const text::Style style = toStyle(text);
     std::shared_ptr<const text::Layout> layout = family->layout(content, style);
@@ -210,7 +217,7 @@ math::Vec2 DrawLists2DService::measureText(std::string_view content, const DrawL
 }
 
 void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Image& image) {
-    List& found = find(list);
+    List& found = change(list);
     const graphics::Texture drawn = graphics::ContractTextures::getTexture(*engine, texture);
     const Material2D material = materials->get(image.material);
     const graphics::Texture normalMap = getTexture(image.normalMap);
@@ -225,7 +232,7 @@ void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const
 }
 
 void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) {
-    List& found = find(list);
+    List& found = change(list);
     checkMesh(mesh);
     const graphics::Texture drawn = getTexture(texture);
     const graphics::BlendMode::Type blend = toBlend(mesh.blend, drawn);
@@ -251,7 +258,7 @@ void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const 
 }
 
 void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::Stream& stream) {
-    List& found = find(list);
+    List& found = change(list);
     const graphics::Texture texture = getStream(stream.plugin, stream.name);
 
     DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
@@ -264,7 +271,7 @@ void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::S
 }
 
 void DrawLists2DService::pushClip(HaylenHandle list, math::Rect2D rect, float radius) {
-    List& found = find(list);
+    List& found = change(list);
     DrawList2D::PushClip& recorded = found.draws.add<DrawList2D::PushClip>();
     recorded.rect = rect;
     recorded.radius = radius;
@@ -272,13 +279,13 @@ void DrawLists2DService::pushClip(HaylenHandle list, math::Rect2D rect, float ra
 }
 
 void DrawLists2DService::popClip(HaylenHandle list) {
-    List& found = find(list);
+    List& found = change(list);
     close(found.clips, "pushClip", "popClip");
     static_cast<void>(found.draws.add<DrawList2D::PopClip>());
 }
 
 void DrawLists2DService::pushFade(HaylenHandle list, const DrawLists2DClient::Fade& fade) {
-    List& found = find(list);
+    List& found = change(list);
     DrawList2D::PushFade& recorded = found.draws.add<DrawList2D::PushFade>();
     recorded.rect = fade.rect;
     recorded.fade = {.length = fade.length, .left = fade.left, .top = fade.top, .right = fade.right, .bottom = fade.bottom};
@@ -286,13 +293,13 @@ void DrawLists2DService::pushFade(HaylenHandle list, const DrawLists2DClient::Fa
 }
 
 void DrawLists2DService::popFade(HaylenHandle list) {
-    List& found = find(list);
+    List& found = change(list);
     close(found.fades, "pushFade", "popFade");
     static_cast<void>(found.draws.add<DrawList2D::PopFade>());
 }
 
 void DrawLists2DService::pushFilter(HaylenHandle list, std::span<const float> colors) {
-    List& found = find(list);
+    List& found = change(list);
     if (colors.empty()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A filter of a draw list needs its color matrix of 20 numbers.");
     }
@@ -303,7 +310,7 @@ void DrawLists2DService::pushFilter(HaylenHandle list, std::span<const float> co
 }
 
 void DrawLists2DService::popFilter(HaylenHandle list) {
-    List& found = find(list);
+    List& found = change(list);
     close(found.filters, "pushFilter", "popFilter");
     static_cast<void>(found.draws.add<DrawList2D::PopFilter>());
 }
@@ -323,13 +330,19 @@ math::Color DrawLists2DService::toColor(math::Color color, DrawLists2DClient::Bl
     return turned ? color.getPremultiplied() : color;
 }
 
-DrawLists2DService::List& DrawLists2DService::find(HaylenHandle list) {
+const std::shared_ptr<DrawLists2DService::List>& DrawLists2DService::require(HaylenHandle list) {
     const auto found = lists.find(list);
     if (found == lists.end() || found->second->owner.isEnded()) {
         throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The draw list {} was released or its owner ended.", list));
     }
 
-    return *found->second;
+    return found->second;
+}
+
+DrawLists2DService::List& DrawLists2DService::change(HaylenHandle list) {
+    List& found = *require(list);
+    ++found.revision;
+    return found;
 }
 
 void DrawLists2DService::close(std::uint32_t& open, std::string_view push, std::string_view pop) {

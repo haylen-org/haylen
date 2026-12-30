@@ -48,7 +48,7 @@
             {"name": "type", "type": "u32", "documentation": "The id of the registered type of the values of one component, which `haylen.core.Types` gave. Its properties marked `serialize` are the options of a component, which saving writes."},
             {"name": "dimensions", "type": "list<u32>", "documentation": "The dimensions whose nodes take the type, each 2 or 3."},
             {"name": "phases", "type": "list<enum<Phase>>", "documentation": "The phases of the frame that the type runs its components in."},
-            {"name": "group", "type": "string", "documentation": "The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group."},
+            {"name": "group", "type": "string", "documentation": "The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group. The components of `drawable2d` show the draw lists that `haylen.graphics2d.Drawables2D` gives them."},
             {"name": "events", "type": "list<string>", "documentation": "The names in `camelCase` of the events that the components of the type tell, which `emit` sends, or none."}
           ]
         },

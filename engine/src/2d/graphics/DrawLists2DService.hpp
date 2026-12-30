@@ -40,6 +40,16 @@ class PolygonShapes2DService;
 // The provider of `haylen.graphics2d.DrawLists2D`, which keeps the draw lists of plugins by their handles, each one recorded into a `DrawList2D` that `Canvases2DService` sends to the 2D renderer in one call. A list ends once it is released or its owner ends.
 class DrawLists2DService final : public DrawLists2DProvider {
   public:
+    // A list with the owner that ends it, the clips, fades and filters it left open and a number that grows as the plugin changes it, so what a holder works out of the list lasts until the list changes.
+    struct List {
+        DrawList2D draws{};
+        core::Lifetime owner;
+        std::uint32_t clips = 0;
+        std::uint32_t fades = 0;
+        std::uint32_t filters = 0;
+        std::uint64_t revision = 0;
+    };
+
     // Takes the services whose polygons and morphs the shapes and boxes of the lists name, whose paths the lists fill and stroke and whose materials the draws take, which outlive this one.
     DrawLists2DService(const PolygonShapes2DService& polygonShapes, const Paths2DService& pluginPaths, const Materials2DService& pluginMaterials) noexcept : polygons(&polygonShapes), paths(&pluginPaths), materials(&pluginMaterials) {}
 
@@ -53,6 +63,12 @@ class DrawLists2DService final : public DrawLists2DProvider {
 
     // Returns the commands of a list whose clips, fades and filters are all ended, and throws `core::ContractError` with `HAYLEN_RESULT_STALE` for a list that was released or whose owner ended and with `HAYLEN_RESULT_INVALID` for one that left a clip, a fade or a filter open.
     [[nodiscard]] const DrawList2D& getClosed(HaylenHandle list);
+
+    // Returns a list for what draws it in every frame, such as a component of a node, which keeps it after the plugin released it. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` for a list that was released or whose owner ended.
+    [[nodiscard]] std::shared_ptr<const List> share(HaylenHandle list);
+
+    // Returns the commands of a list, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for one that left a clip, a fade or a filter open.
+    [[nodiscard]] static const DrawList2D& getClosed(const List& list);
 
     [[nodiscard]] HaylenHandle create(HaylenOwner owner, const DrawLists2DClient::Options& options) override;
     void release(HaylenHandle list) override;
@@ -77,16 +93,10 @@ class DrawLists2DService final : public DrawLists2DProvider {
     void popFilter(HaylenHandle list) override;
 
   private:
-    // A list with the owner that ends it and the clips, fades and filters it left open.
-    struct List {
-        DrawList2D draws{};
-        core::Lifetime owner;
-        std::uint32_t clips = 0;
-        std::uint32_t fades = 0;
-        std::uint32_t filters = 0;
-    };
+    [[nodiscard]] const std::shared_ptr<List>& require(HaylenHandle list);
 
-    [[nodiscard]] List& find(HaylenHandle list);
+    // Returns a list that the call changes.
+    [[nodiscard]] List& change(HaylenHandle list);
 
     // Ends one of the scopes that a push opened, and throws `core::ContractError` with `HAYLEN_RESULT_INVALID` when none is open.
     static void close(std::uint32_t& open, std::string_view push, std::string_view pop);
@@ -123,7 +133,7 @@ class DrawLists2DService final : public DrawLists2DProvider {
     const Paths2DService* paths;
     const Materials2DService* materials;
     core::Engine* engine = nullptr;
-    std::map<HaylenHandle, std::unique_ptr<List>> lists;
+    std::map<HaylenHandle, std::shared_ptr<List>> lists;
     HaylenHandle next = 1;
 };
 

@@ -493,6 +493,46 @@
       ]
     },
     {
+      "name": "Drawables2D",
+      "kind": "singleton",
+      "documentation": "What the 2D nodes of a tree show through the components of plugins, such as the character of a runtime of skeletons that stands between the sprites of the app. A component type of `haylen.nodes.ComponentTypes` in the group `drawable2d` shows the draw list that its plugin gives each component. The plugin records the list when what it shows changes, and the tree replays it in the order of its nodes, under their transforms and colors, so no frame calls the plugin to draw.",
+      "lua": {
+        "reason": "Scripts have no draw lists, and a component type of a script shows the sprites, texts and frames of the nodes that it adds."
+      },
+      "structs": [
+        {
+          "name": "Drawing",
+          "documentation": "What a component shows. A plugin starts from the values of `getDefaultDrawing` and changes what it needs.",
+          "fields": [
+            {"name": "list", "type": "handle<DrawLists2D.DrawList2D>", "documentation": "The list, recorded in the space of the node, or 0 for a component that shows nothing. The component keeps it after the plugin released it, and it shows what the plugin records into it later without another call."},
+            {"name": "content", "type": "rect", "documentation": "The area around the node that a pick of the tools and a `pointer2d` of the shape `content` take, such as the body of a character without its shadow, or an empty rectangle for a component that neither finds."},
+            {"name": "drawn", "type": "rect", "documentation": "The area around the node that the list paints, outside of which the tree leaves the component out, or an empty rectangle for the area that the engine works out from the list as the plugin records it. Give it for a list whose paths, polygons or streams move past what it recorded."},
+            {"name": "order", "type": "struct<Canvases2D.Order>", "documentation": "Where the component stands among the draws of the canvas, whose layer, depth and sort offset add to those of the node, and how it takes light."}
+          ]
+        }
+      ],
+      "functions": [
+        {
+          "name": "getDefaultDrawing",
+          "documentation": "Returns a drawing without a list, which stands where its node stands and takes the light that every draw takes.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Drawing>", "documentation": "The drawing."}
+        },
+        {
+          "name": "setDrawing",
+          "documentation": "Shows a drawing in a component from the next draw of its tree on, in the place of the one before. A plugin gives it as it makes the values of the component in `create` of its component type, which the engine calls for every component that comes to life, of a new node, a copy, a prefab or a tree that rolls back, so none of them draws without it. The setters of the type then hear the values that the component takes. Fails with `notFound` for an object that is the values of no component in a tree of 2D nodes of a type in the group `drawable2d`, with `stale` for a list that was released and with `invalid` for a light mask past 255.",
+          "thread": "frame",
+          "errors": ["notFound", "stale", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "component", "type": "instance", "documentation": "The values of the component, which `create` of its type returns."},
+            {"name": "drawing", "type": "struct<Drawing>", "documentation": "What the component shows."}
+          ]
+        }
+      ]
+    },
+    {
       "name": "TileMaps2D",
       "kind": "singleton",
       "documentation": "The drawings of the Tiled maps that plugins hold through `haylen.tiled.Maps2D`, each kept until it is released or its owner ends. A drawing bakes the tiles of its map once, draws them in few calls and catches up with every change of a cell by itself, so a plugin draws a map of any size in every frame with one call.",

@@ -13,6 +13,7 @@
 #include "haylen/nodes/ComponentPool.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypeClient.hpp"
+#include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/Dimension.hpp"
 #include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/Phase.hpp"
@@ -34,8 +35,8 @@ class ContractComponentType final : public ComponentType, public std::enable_sha
         std::vector<std::string> events{};
     };
 
-    // Takes the objects that lend the nodes of 2D and of 3D trees, which outlive the type.
-    ContractComponentType(const core::TypeDescriptor& valueType, Definition definition, ComponentTypeClient component, NodeObjects& objects2D, NodeObjects& objects3D);
+    // Takes the registry that finishes the pools of its group and the objects that lend the nodes of 2D and of 3D trees, which outlive the type.
+    ContractComponentType(const core::TypeDescriptor& valueType, Definition definition, ComponentTypeClient component, const ComponentTypes& registry, NodeObjects& objects2D, NodeObjects& objects3D);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return definition.name;
@@ -97,6 +98,7 @@ class ContractComponentType final : public ComponentType, public std::enable_sha
 
     Definition definition;
     ComponentTypeClient component;
+    const ComponentTypes& types;
     NodeObjects& objects2D;
     NodeObjects& objects3D;
 };

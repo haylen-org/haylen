@@ -8402,6 +8402,26 @@ haylen.graphics2d.DrawLists2D struct Text field shadowOffset vec2
 haylen.graphics2d.DrawLists2D struct Text field size f32
 haylen.graphics2d.DrawLists2D struct Text field strike bool
 haylen.graphics2d.DrawLists2D struct Text field underline bool
+haylen.graphics2d.Drawables2D function getDefaultDrawing on frame
+haylen.graphics2d.Drawables2D function getDefaultDrawing on frame required
+haylen.graphics2d.Drawables2D function getDefaultDrawing on frame returns struct<Drawing>
+haylen.graphics2d.Drawables2D function getDefaultDrawing on frame returns struct<Drawing> required
+haylen.graphics2d.Drawables2D function setDrawing on frame
+haylen.graphics2d.Drawables2D function setDrawing on frame error invalid
+haylen.graphics2d.Drawables2D function setDrawing on frame error notFound
+haylen.graphics2d.Drawables2D function setDrawing on frame error stale
+haylen.graphics2d.Drawables2D function setDrawing on frame error unsupported
+haylen.graphics2d.Drawables2D function setDrawing on frame parameter 1 component instance
+haylen.graphics2d.Drawables2D function setDrawing on frame parameter 1 component instance required
+haylen.graphics2d.Drawables2D function setDrawing on frame parameter 2 drawing struct<Drawing>
+haylen.graphics2d.Drawables2D function setDrawing on frame parameter 2 drawing struct<Drawing> required
+haylen.graphics2d.Drawables2D function setDrawing on frame required
+haylen.graphics2d.Drawables2D service singleton
+haylen.graphics2d.Drawables2D struct Drawing
+haylen.graphics2d.Drawables2D struct Drawing field content rect
+haylen.graphics2d.Drawables2D struct Drawing field drawn rect
+haylen.graphics2d.Drawables2D struct Drawing field list handle<DrawLists2D.DrawList2D>
+haylen.graphics2d.Drawables2D struct Drawing field order struct<Canvases2D.Order>
 haylen.graphics2d.Materials2D function create on frame
 haylen.graphics2d.Materials2D function create on frame error invalid
 haylen.graphics2d.Materials2D function create on frame error stale

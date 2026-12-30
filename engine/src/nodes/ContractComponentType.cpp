@@ -9,11 +9,11 @@
 
 namespace haylen::nodes {
 
-ContractComponentType::ContractComponentType(const core::TypeDescriptor& valueType, Definition value, ComponentTypeClient client, NodeObjects& lender2D, NodeObjects& lender3D) : ComponentType(valueType), definition(std::move(value)), component(client), objects2D(lender2D), objects3D(lender3D) {}
+ContractComponentType::ContractComponentType(const core::TypeDescriptor& valueType, Definition value, ComponentTypeClient client, const ComponentTypes& registry, NodeObjects& lender2D, NodeObjects& lender3D) : ComponentType(valueType), definition(std::move(value)), component(client), types(registry), objects2D(lender2D), objects3D(lender3D) {}
 
 std::unique_ptr<ComponentPool> ContractComponentType::createPool(NodeTree& tree) const {
     NodeObjects& lender = tree.getDimension() == Dimension::TwoD ? objects2D : objects3D;
-    return std::make_unique<Pool>(*this, tree, lender);
+    return types.finishPool(definition.group, tree.getDimension(), std::make_unique<Pool>(*this, tree, lender));
 }
 
 ContractComponentType::Pool::~Pool() {

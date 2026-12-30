@@ -136,11 +136,14 @@ haylen::nodes::ComponentType::startPhase(Phase, float) -> void const
 haylen::nodes::ComponentType::supports(Dimension) -> bool const
 haylen::nodes::ComponentType::takeOver(ComponentType &) -> bool
 haylen::nodes::ComponentTypes class
+haylen::nodes::ComponentTypes::PoolMaker alias std::function<std::unique_ptr<ComponentPool> (std::unique_ptr<ComponentPool>)>
 haylen::nodes::ComponentTypes::add(std::shared_ptr<const ComponentType>) -> void
 haylen::nodes::ComponentTypes::addExtension(std::shared_ptr<const ComponentType>) -> void
 haylen::nodes::ComponentTypes::find(std::string_view) -> std::shared_ptr<const ComponentType> const
+haylen::nodes::ComponentTypes::finishPool(std::string_view, Dimension, std::unique_ptr<ComponentPool>) -> std::unique_ptr<ComponentPool> const
 haylen::nodes::ComponentTypes::getTypes() -> const std::vector<std::shared_ptr<const ComponentType>> & const
 haylen::nodes::ComponentTypes::remove(const ComponentType &) -> void
+haylen::nodes::ComponentTypes::setPoolMaker(std::string, Dimension, PoolMaker) -> void
 haylen::nodes::Dimension enum
 haylen::nodes::Dimension::ThreeD value
 haylen::nodes::Dimension::TwoD value

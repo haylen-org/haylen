@@ -7,6 +7,7 @@
 #include "2d/graphics/ContractLights2D.hpp"
 #include "2d/graphics/ContractOrder2D.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
+#include "2d/graphics/PlacedList2D.hpp"
 #include "haylen/core/ContractEnums.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/graphics/ContractTextures.hpp"
@@ -67,23 +68,11 @@ Canvases2DClient::Placement Canvases2DService::getDefaultPlacement() noexcept {
     return {.scale = {1.0F, 1.0F}, .tint = math::Color::white(), .order = ContractOrder2D::getDefault()};
 }
 
-// A list that fails leaves the transform and the tint of the canvas as they were.
 void Canvases2DService::drawPlaced(HaylenHandle list, const Canvases2DClient::Placement& placement) {
     const DrawList2D& draws = lists.getClosed(list);
     const DrawOrder2D order = ContractOrder2D::toOrder(placement.order);
     try {
-        renderer.pushTransform(math::Transform2D::compose(placement.position, placement.rotation, placement.scale));
-        renderer.pushTint(placement.tint);
-        try {
-            renderer.drawList(draws, order);
-        } catch (...) {
-            renderer.popTint();
-            renderer.popTransform();
-            throw;
-        }
-
-        renderer.popTint();
-        renderer.popTransform();
+        PlacedList2D::draw(renderer, draws, math::Transform2D::compose(placement.position, placement.rotation, placement.scale), placement.tint, order);
     } catch (const std::logic_error& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }

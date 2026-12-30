@@ -1,6 +1,6 @@
 {
-  "version": 627,
-  "digest": "cd01c19d34714fd733ca92ed5f03ad0f9a7908eac4bd97f46de4d1e14e6a4f46",
+  "version": 628,
+  "digest": "956e29c7a6ddd67bcb450c2bb29e37dba9a6f99bdcf95b4fe7c3a9e23a84c71e",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -291,6 +291,7 @@
     "haylen.graphics2d.DrawLists2D.Shape": 13,
     "haylen.graphics2d.DrawLists2D.Stream": 5,
     "haylen.graphics2d.DrawLists2D.Text": 20,
+    "haylen.graphics2d.Drawables2D.Drawing": 4,
     "haylen.graphics2d.Materials2D.Options": 1,
     "haylen.graphics2d.Paths2D.Arc": 4,
     "haylen.graphics2d.Paths2D.Commands": 3,
@@ -2187,6 +2188,10 @@
       "popFade",
       "pushFilter",
       "popFilter"
+    ],
+    "haylen.graphics2d.Drawables2D": [
+      "getDefaultDrawing",
+      "setDrawing"
     ],
     "haylen.graphics2d.Materials2D": [
       "create",

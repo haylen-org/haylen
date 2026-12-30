@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 627 of the contract.
+The engine follows version 628 of the contract.
 
 ## The context ai
 
@@ -6663,6 +6663,28 @@ An outline that blocks lights with shadows, in the units of the canvas that draw
 | `rotation` | `f32` | The turn of the outline, in radians. |
 | `scale` | `vec2` | How the outline stretches, such as (1, 1), where a negative scale mirrors it. |
 
+### `haylen.graphics2d.Drawables2D`
+
+A singleton service. What the 2D nodes of a tree show through the components of plugins, such as the character of a runtime of skeletons that stands between the sprites of the app. A component type of `haylen.nodes.ComponentTypes` in the group `drawable2d` shows the draw list that its plugin gives each component. The plugin records the list when what it shows changes, and the tree replays it in the order of its nodes, under their transforms and colors, so no frame calls the plugin to draw. The C++ layer calls it through `graphics2d::Drawables2DClient` and implements it through `graphics2d::Drawables2DProvider`.
+
+In Lua: Scripts have no draw lists, and a component type of a script shows the sprites, texts and frames of the nodes that it adds.
+
+| Function | Returns | Thread | Errors | Description |
+| --- | --- | --- | --- | --- |
+| `getDefaultDrawing()` | `struct<Drawing>` | `frame` | None | Returns a drawing without a list, which stands where its node stands and takes the light that every draw takes. |
+| `setDrawing(component: instance, drawing: struct<Drawing>)` | Nothing | `frame` | `notFound`, `stale`, `invalid`, `unsupported` | Shows a drawing in a component from the next draw of its tree on, in the place of the one before. A plugin gives it as it makes the values of the component in `create` of its component type, which the engine calls for every component that comes to life, of a new node, a copy, a prefab or a tree that rolls back, so none of them draws without it. The setters of the type then hear the values that the component takes. Fails with `notFound` for an object that is the values of no component in a tree of 2D nodes of a type in the group `drawable2d`, with `stale` for a list that was released and with `invalid` for a light mask past 255. |
+
+#### The struct `Drawables2D.Drawing` of graphics2d
+
+What a component shows. A plugin starts from the values of `getDefaultDrawing` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `list` | `handle<DrawLists2D.DrawList2D>` | The list, recorded in the space of the node, or 0 for a component that shows nothing. The component keeps it after the plugin released it, and it shows what the plugin records into it later without another call. |
+| `content` | `rect` | The area around the node that a pick of the tools and a `pointer2d` of the shape `content` take, such as the body of a character without its shadow, or an empty rectangle for a component that neither finds. |
+| `drawn` | `rect` | The area around the node that the list paints, outside of which the tree leaves the component out, or an empty rectangle for the area that the engine works out from the list as the plugin records it. Give it for a list whose paths, polygons or streams move past what it recorded. |
+| `order` | `struct<Canvases2D.Order>` | Where the component stands among the draws of the canvas, whose layer, depth and sort offset add to those of the node, and how it takes light. |
+
 ### `haylen.graphics2d.TileMaps2D`
 
 A singleton service. The drawings of the Tiled maps that plugins hold through `haylen.tiled.Maps2D`, each kept until it is released or its owner ends. A drawing bakes the tiles of its map once, draws them in few calls and catches up with every change of a cell by itself, so a plugin draws a map of any size in every frame with one call. The C++ layer calls it through `graphics2d::TileMaps2DClient` and implements it through `graphics2d::TileMaps2DProvider`.
@@ -12098,7 +12120,7 @@ What a component type holds and when it runs.
 | `type` | `u32` | The id of the registered type of the values of one component, which `haylen.core.Types` gave. Its properties marked `serialize` are the options of a component, which saving writes. |
 | `dimensions` | `list<u32>` | The dimensions whose nodes take the type, each 2 or 3. |
 | `phases` | `list<enum<Phase>>` | The phases of the frame that the type runs its components in. |
-| `group` | `string` | The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group. |
+| `group` | `string` | The group of the type, such as `drawable2d` for what a 2D node shows, of which a node holds at most one component, or empty for a type of no group. The components of `drawable2d` show the draw lists that `haylen.graphics2d.Drawables2D` gives them. |
 | `events` | `list<string>` | The names in `camelCase` of the events that the components of the type tell, which `emit` sends, or none. |
 
 #### The struct `ComponentTypes.Event` of nodes

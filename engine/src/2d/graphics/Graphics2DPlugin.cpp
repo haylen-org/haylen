@@ -8,6 +8,8 @@
 #include "2d/graphics/AnimatedBatches2DService.hpp"
 #include "2d/graphics/Canvases2DService.hpp"
 #include "2d/graphics/DrawLists2DService.hpp"
+#include "2d/graphics/Drawables2DService.hpp"
+#include "2d/graphics/DrawingPool2D.hpp"
 #include "2d/graphics/Lighting2DService.hpp"
 #include "2d/graphics/Materials2DService.hpp"
 #include "2d/graphics/NodeLights2D.hpp"
@@ -42,7 +44,7 @@
 
 namespace haylen::graphics2d {
 
-Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), animatedBatches(std::make_unique<AnimatedBatches2DService>(renderer, *materials)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)), spriteAnimators(std::make_unique<SpriteAnimators2DService>(*this)) {}
+Graphics2DPlugin::Graphics2DPlugin() : polygons(std::make_unique<PolygonShapes2DService>()), paths(std::make_unique<Paths2DService>(*polygons)), materials(std::make_unique<Materials2DService>()), drawLists(std::make_unique<DrawLists2DService>(*polygons, *paths, *materials)), canvases(std::make_unique<Canvases2DService>(renderer, *drawLists)), drawables(std::make_unique<Drawables2DService>(*drawLists)), tileMaps(std::make_unique<TileMaps2DService>(renderer)), animatedBatches(std::make_unique<AnimatedBatches2DService>(renderer, *materials)), nodeLights(std::make_unique<NodeLights2D>()), lighting(std::make_unique<Lighting2DService>(*this)), spriteAnimators(std::make_unique<SpriteAnimators2DService>(*this)) {}
 
 Graphics2DPlugin::~Graphics2DPlugin() = default;
 
@@ -54,6 +56,7 @@ void Graphics2DPlugin::define(core::PluginDefinition& definition) {
     definition.provide(AnimatedBatches2DClient::kName, animatedBatches->getObject());
     definition.provide(Canvases2DClient::kName, canvases->getObject());
     definition.provide(DrawLists2DClient::kName, drawLists->getObject());
+    definition.provide(Drawables2DClient::kName, drawables->getObject());
     definition.provide(Materials2DClient::kName, materials->getObject());
     definition.provide(Paths2DClient::kName, paths->getObject());
     definition.provide(PolygonShapes2DClient::kName, polygons->getObject());
@@ -108,6 +111,9 @@ void Graphics2DPlugin::start(core::Engine& engine) {
         types.add(lights);
         types.add(occluders);
         types.add(pointers);
+
+        // The components of plugins in the group of what 2D nodes show draw the lists that their plugins give them.
+        types.setPoolMaker(std::string(DrawablePool2D::kGroup), nodes::Dimension::TwoD, [drawings = drawables->getDrawings()](std::unique_ptr<nodes::ComponentPool> values) { return std::make_unique<DrawingPool2D>(std::move(values), drawings); });
     }
 }
 

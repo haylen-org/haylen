@@ -121,6 +121,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Camera2D.cpp
   src/2d/graphics/CameraRig2D.cpp
   src/2d/graphics/Canvases2DService.cpp
+  src/2d/graphics/ComponentDrawings2D.cpp
   src/2d/graphics/ContractOrder2D.cpp
   src/2d/graphics/ContractLights2D.cpp
   src/2d/graphics/DebugDraw2D.cpp
@@ -128,6 +129,9 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/DrawItem2D.cpp
   src/2d/graphics/DrawList2D.cpp
   src/2d/graphics/DrawLists2DService.cpp
+  src/2d/graphics/Drawables2DService.cpp
+  src/2d/graphics/DrawingPool2D.cpp
+  src/2d/graphics/PlacedList2D.cpp
   src/2d/graphics/DrawablePool2D.cpp
   src/2d/graphics/FrameComponent2D.cpp
   src/2d/graphics/FrameSubmitter2D.cpp

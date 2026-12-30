@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `9410c378595a77239044132af4a374ba39a544c6cab027aceeb297046225a8d4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `1de00c60455c5396978d7f54c468d47bee9a4962f26127c5be9d2cd0b8eb15a0`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -123,6 +123,18 @@ typedef struct HaylenGraphics2DCanvases2DOccluder {
 
 // The id of the type of `HaylenGraphics2DCanvases2DOccluder`, the hash of `haylen.graphics2d.Canvases2D.Occluder`.
 static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_TYPE = 0xC4193C3B06AEC984ULL;
+
+// What a component shows. A plugin starts from the values of `getDefaultDrawing` and changes what it needs.
+typedef struct HaylenGraphics2DDrawables2DDrawing {
+    HaylenStruct header;
+    HaylenHandle list;
+    HaylenRect content;
+    HaylenRect drawn;
+    HaylenGraphics2DCanvases2DOrder order;
+} HaylenGraphics2DDrawables2DDrawing;
+
+// The id of the type of `HaylenGraphics2DDrawables2DDrawing`, the hash of `haylen.graphics2d.Drawables2D.Drawing`.
+static const uint64_t HAYLEN_GRAPHICS2D_DRAWABLES2D_DRAWING_TYPE = 0x6DDC26D7B69607E2ULL;
 
 // What a drawing shows.
 typedef struct HaylenGraphics2DTileMaps2DOptions {
@@ -655,6 +667,17 @@ typedef struct HaylenGraphics2DCanvases2DTable {
     // Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points.
     HaylenResult (*drawOccluder)(void* self, const HaylenGraphics2DCanvases2DOccluder* occluder, HaylenError* error);
 } HaylenGraphics2DCanvases2DTable;
+
+// The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DDrawables2DTable`.
+static const char HAYLEN_GRAPHICS2D_DRAWABLES2D_SERVICE[] = "haylen.graphics2d.Drawables2D";
+
+// What the 2D nodes of a tree show through the components of plugins, such as the character of a runtime of skeletons that stands between the sprites of the app. A component type of `haylen.nodes.ComponentTypes` in the group `drawable2d` shows the draw list that its plugin gives each component. The plugin records the list when what it shows changes, and the tree replays it in the order of its nodes, under their transforms and colors, so no frame calls the plugin to draw.
+typedef struct HaylenGraphics2DDrawables2DTable {
+    // Returns a drawing without a list, which stands where its node stands and takes the light that every draw takes.
+    void (*getDefaultDrawing)(void* self, HaylenGraphics2DDrawables2DDrawing* result);
+    // Shows a drawing in a component from the next draw of its tree on, in the place of the one before. A plugin gives it as it makes the values of the component in `create` of its component type, which the engine calls for every component that comes to life, of a new node, a copy, a prefab or a tree that rolls back, so none of them draws without it. The setters of the type then hear the values that the component takes. Fails with `notFound` for an object that is the values of no component in a tree of 2D nodes of a type in the group `drawable2d`, with `stale` for a list that was released and with `invalid` for a light mask past 255.
+    HaylenResult (*setDrawing)(void* self, HaylenInstance component, const HaylenGraphics2DDrawables2DDrawing* drawing, HaylenError* error);
+} HaylenGraphics2DDrawables2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenGraphics2DTileMaps2DTable`.
 static const char HAYLEN_GRAPHICS2D_TILE_MAPS2D_SERVICE[] = "haylen.graphics2d.TileMaps2D";

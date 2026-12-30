@@ -78,4 +78,13 @@ std::shared_ptr<const ComponentType> ComponentTypes::find(std::string_view name)
     return built != ofEngine.end() ? *built : nullptr;
 }
 
+void ComponentTypes::setPoolMaker(std::string group, Dimension dimension, PoolMaker maker) {
+    poolMakers.insert_or_assign({std::move(group), dimension}, std::move(maker));
+}
+
+std::unique_ptr<ComponentPool> ComponentTypes::finishPool(std::string_view group, Dimension dimension, std::unique_ptr<ComponentPool> values) const {
+    const auto maker = poolMakers.find({std::string(group), dimension});
+    return maker != poolMakers.end() ? maker->second(std::move(values)) : std::move(values);
+}
+
 } // namespace haylen::nodes
