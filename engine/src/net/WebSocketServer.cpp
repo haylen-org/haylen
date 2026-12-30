@@ -8,6 +8,7 @@
 
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
 #include "net/CertificateFiles.hpp"
@@ -184,8 +185,13 @@ void WebSocketServer::hearMessage(std::uint32_t player, std::span<const std::byt
 }
 
 // A connection that ended without a close was lost, while a client that closed it, such as a page that the person left, does not come back.
-void WebSocketServer::end(std::uint32_t connection, int code) {
-    leave(connection, code == kAbnormalClosure);
+void WebSocketServer::end(std::uint32_t connection, int code, std::string_view reason) {
+    const bool lost = code == kAbnormalClosure;
+    if (const std::uint32_t player = connections.at(connection).player; lost && player != 0) {
+        core::Log::info("The player {} lost its connection to the WebSocket server. {}", player, reason.empty() ? "Its app, its network or a proxy between them cut it." : reason);
+    }
+
+    leave(connection, lost);
 }
 
 void WebSocketServer::leave(std::uint32_t connection, bool lost) {
