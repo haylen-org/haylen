@@ -22,6 +22,7 @@ class RelaunchTests : HaylenUiTestCase() {
         // The palette reaches the activities one to two seconds after the setting changes, so starting the app these times after each change lands the relaunch at different moments of its start.
         val LEADS = listOf(1_500L, 1_000L, 500L, 0L)
         const val ROUNDS = 8
+        const val LAUNCH_ROUNDS = 6
         // The entries of the events log of the system for an activity that relaunches, resumed or not, and for the activity of the engine that resumes.
         val RELAUNCH = Regex("wm_relaunch(_resume)?_activity")
         val RESUME = Regex("wm_on_resume_called: \\[\\d+,dev\\.haylen\\.HaylenActivity,")
@@ -88,6 +89,18 @@ class RelaunchTests : HaylenUiTestCase() {
             waitForStatusBar("paper")
         } finally {
             restorePalette(saved)
+        }
+    }
+
+    // The middle launch may end before its window came, while the first one still holds its own, so the last one starts beside a window that goes.
+    @Test
+    fun theLastOfTwoLaunchesAtOnceShowsItsTest() {
+        repeat(LAUNCH_ROUNDS) {
+            launchApp(listOf("--test", STATUS_BAR_CODE))
+            waitFor(STATUS_BAR_CODE)
+            launchApp(listOf("--test", STATUS_BAR_CODE))
+            launchApp(listOf("--test", CODE))
+            waitFor(CODE)
         }
     }
 
