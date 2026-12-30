@@ -9,6 +9,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.served_site import ServedSite
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.emscripten import Emscripten
 
@@ -51,7 +52,9 @@ class WebGpuTests:
 
         output = tree.folder / "gpu-test-output"
         report = tree.folder / "gpu-test-report.json"
-        report.unlink(missing_ok=True)
+        results = output / SkippedTests.RESULTS
+        for earlier in (report, results):
+            earlier.unlink(missing_ok=True)
         browser = HeadlessBrowser(self.context, HeadlessBrowser.software_gpu(), "the GPU tests of the web")
         with ServedSite(tree.folder / "bin") as site, browser as debugging:
             tests = f'the shard "{shard.describe()}" of the GPU tests of the web' if shard else "the GPU tests of the web"
@@ -60,9 +63,11 @@ class WebGpuTests:
             self.context.process.run(
                 [Emscripten.node(), WebGpuTests.DRIVER, str(debugging), page, str(WebGpuTests.SECONDS), output, report], stream=True, seconds=WebGpuTests.SECONDS + HeadlessBrowser.DRIVER_SECONDS
             )
+        skipped = SkippedTests.read(output)
+        skipped.show(self.context.terminal)
         WebGpuTests.check(json.loads(report.read_text(encoding="utf-8")), browser.last_lines)
         self.context.terminal.success("The GPU tests of the web passed.")
-        return {"tree": str(tree.folder), "graphicsApi": api, "output": str(output), "shard": shard.describe() if shard else None}
+        return {"tree": str(tree.folder), "graphicsApi": api, "output": str(output), "shard": shard.describe() if shard else None, "skipped": skipped.describe()}
 
     @staticmethod
     def parameters(api: str | None, shard: SuiteShard | None) -> dict[str, str]:

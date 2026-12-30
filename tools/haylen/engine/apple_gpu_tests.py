@@ -1,4 +1,5 @@
 import contextlib
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
@@ -11,6 +12,7 @@ from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.apple_simulators import AppleSimulators
 
@@ -55,14 +57,17 @@ class AppleGpuTests:
         Folders.remove(output)
         family = AppleGpuTests.FAMILIES.get(platform)
         with contextlib.ExitStack() as stack:
+            results = stack.enter_context(tempfile.TemporaryDirectory())
             simulator = stack.enter_context(AppleSimulators(self.context).booted(family, requested)) if family else None
-            command, env = AppleGpuTests.command(tree.binary(DesktopGpuTests.TARGET), simulator["udid"] if simulator else None, api, self.context.environment)
+            command, env = AppleGpuTests.command(tree.binary(DesktopGpuTests.TARGET), simulator["udid"] if simulator else None, api, {**self.context.environment, SkippedTests.VARIABLE: results})
             where = f'the simulator "{simulator["name"]}"' if simulator else "Mac Catalyst"
             self.context.terminal.step(f'Running the GPU tests on "{api}" in {where}' if api else f"Running the GPU tests on every device of the build in {where}")
             try:
                 self.context.process.run(command, cwd=Repository.ENGINE / "tests", env=env, stream=True)
             finally:
+                skipped = SkippedTests.read(Path(results))
+                skipped.show(self.context.terminal)
                 if output.is_dir():
                     self.context.terminal.info(f"The images of the scenes that differ are in `{Repository.shown(output)}`.")
         self.context.terminal.success(f"The GPU tests passed in {where}.")
-        return {"tree": str(tree.folder), "target": platform, "graphicsApi": api, "output": str(output)}
+        return {"tree": str(tree.folder), "target": platform, "graphicsApi": api, "output": str(output), "skipped": skipped.describe()}

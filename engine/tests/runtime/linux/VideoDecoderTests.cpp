@@ -12,6 +12,7 @@
 #include "io/FileReader.hpp"
 #include "runtime/linux/Gstreamer.hpp"
 #include "runtime/linux/VideoDecoder.hpp"
+#include "support/MissingPackage.hpp"
 #include "support/TestPaths.hpp"
 #include "support/TurnedVideo.hpp"
 
@@ -48,7 +49,7 @@ class LinuxVideoDecoderTest : public ::testing::Test {
 // The clip made for the tests plays through GStreamer: its size and length, pictures in order as RGBA rows, the sound and a seek.
 TEST_F(LinuxVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
     if (const std::optional<std::string> missing = openDecoder("video/clip.mp4")) {
-        GTEST_SKIP() << *missing;
+        GTEST_SKIP() << test::MissingPackage::report(*missing);
     }
 
     ASSERT_TRUE(decoder.has_value());
@@ -87,7 +88,7 @@ TEST_F(LinuxVideoDecoderTest, DecodesPicturesAndSoundOfAClip) {
 
 TEST_F(LinuxVideoDecoderTest, ShowsAVideoThatAPhoneRecordedTurnedUpright) {
     if (const std::optional<std::string> missing = openDecoder(test::TurnedVideo::kFile)) {
-        GTEST_SKIP() << *missing;
+        GTEST_SKIP() << test::MissingPackage::report(*missing);
     }
 
     std::shared_ptr<io::PackageReader> file = test::TurnedVideo::open();
@@ -99,7 +100,7 @@ TEST_F(LinuxVideoDecoderTest, ShowsAVideoThatAPhoneRecordedTurnedUpright) {
 TEST_F(LinuxVideoDecoderTest, RefusesFilesThatHoldNoPicture) {
     try {
         if (const std::optional<std::string> missing = openDecoder("audio/tone.ogg")) {
-            GTEST_SKIP() << *missing;
+            GTEST_SKIP() << test::MissingPackage::report(*missing);
         }
 
         FAIL() << "A file of sound alone opened as a video.";

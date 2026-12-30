@@ -10,6 +10,7 @@ from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
 from haylen.engine.gpu_test_results import GpuTestResults
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.toolchains.apple_devices import AppleDevices
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.xcode_provisioning import XcodeProvisioning
@@ -73,12 +74,14 @@ class AppleDeviceGpuTests:
             devices.uninstall(device, AppleDeviceGpuTests.APP)
 
         # The command of devicectl exits with the status of the app, so the results say which tests failed, and only a launch that left no results stops with its own error.
-        results = output / "results.xml"
+        results = output / SkippedTests.RESULTS
         if failure is not None and not results.is_file():
             raise failure
         problem = GpuTestResults.problem(results)
+        skipped = SkippedTests.read(output)
+        skipped.show(self.context.terminal)
         GpuTestResults.show_images(output, self.context.terminal)
         if problem:
             raise BuildError(problem)
         self.context.terminal.success(f'The GPU tests passed on "{device}".')
-        return {"tree": str(tree.folder), "target": platform, "device": device, "graphicsApi": api, "output": str(output)}
+        return {"tree": str(tree.folder), "target": platform, "device": device, "graphicsApi": api, "output": str(output), "skipped": skipped.describe()}

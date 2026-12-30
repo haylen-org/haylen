@@ -9,6 +9,7 @@
 #include "runtime/SystemFontReader.hpp"
 #include "runtime/linux/Fonts.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/MissingPackage.hpp"
 
 namespace haylen::platform::linux {
 
@@ -16,7 +17,7 @@ namespace haylen::platform::linux {
 TEST(LinuxFontsTest, FindsTheFilesOfTheFacesOfCharacters) {
     void* fontconfig = dlopen("libfontconfig.so.1", RTLD_NOW | RTLD_LOCAL);
     if (fontconfig == nullptr) {
-        GTEST_SKIP() << "This system has no fontconfig, so it finds no font of the system.";
+        GTEST_SKIP() << test::MissingPackage::report("This system has no fontconfig, so it finds no font of the system.");
     }
     dlclose(fontconfig);
 
@@ -40,7 +41,7 @@ TEST(LinuxFontsTest, FindsTheFilesOfTheFacesOfCharacters) {
     EXPECT_EQ(before.has_value(), after.has_value());
 
     if (found == 0) {
-        GTEST_SKIP() << "This system has fontconfig but no font with outlines for these characters.";
+        GTEST_SKIP() << test::MissingPackage::report("This system has fontconfig but no font with outlines for these characters.");
     }
 }
 

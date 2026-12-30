@@ -10,7 +10,7 @@ class GpuTestResults:
     """The results that a GPU test app writes on a device, an emulator or a simulator, as the XML of GoogleTest, with the images of the scenes that differ in folders next to them."""
 
     # The variables of the tests that a run hands to the tests on a device, in a simulator or in the test app of Android, with every variable of GoogleTest, and no other variable of the machine, since the launch of an app on a device writes its variables into the log of the device.
-    VARIABLES = ("HAYLEN_TEST_GRAPHICS_API", "HAYLEN_TEST_GPU_SOFTWARE", "HAYLEN_TEST_GPU_LOW_POWER", "HAYLEN_GPU_REFERENCES")
+    VARIABLES = ("HAYLEN_TEST_GRAPHICS_API", "HAYLEN_TEST_GPU_SOFTWARE", "HAYLEN_TEST_GPU_LOW_POWER", "HAYLEN_GPU_REFERENCES", "HAYLEN_TEST_RESULTS")
     GOOGLE_TEST_PREFIX = "GTEST_"
 
     @staticmethod

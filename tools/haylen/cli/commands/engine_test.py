@@ -20,6 +20,7 @@ from haylen.engine.gltf_tests import GltfTests
 from haylen.engine.plugin_library_check import PluginLibraryCheck
 from haylen.engine.port_test import PortTest
 from haylen.engine.safari_checks import SafariChecks
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_checks import WebChecks
 from haylen.engine.web_gpu_tests import WebGpuTests
@@ -116,7 +117,23 @@ class EngineTestCommand(Command):
             help="Compile the HLSL of every shader of the engine with the compiler of Direct3D, which only Windows holds, instead of the engine tests. The shaders of 3D compile a small set of variants that still draws with each of their features. It needs no build of the engine.",
         )
 
+        parser.add_argument(
+            "--require-packages",
+            action="store_true",
+            help="Fail when an engine test or a GPU test skips since this machine lacks a package that it needs, such as GStreamer for the videos of Linux, for a machine that installs every one. A test that skips for a limit of its platform never fails.",
+        )
+
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
+        if not arguments.require_packages:
+            return self.run_tests(arguments, session)
+        others = arguments.build_only or arguments.engine_port or arguments.gltf or arguments.shaders or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
+        if others or (arguments.target == "web" and not arguments.gpu):
+            raise UnsupportedTargetError('The option "--require-packages" looks at the engine tests and the GPU tests that skip, so it takes no option that builds alone or runs other checks.')
+        result = self.run_tests(arguments, session)
+        SkippedTests.require_packages(result["skipped"])
+        return result
+
+    def run_tests(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         context = session.context
         target = arguments.target
         gpu = arguments.gpu or arguments.graphics_api is not None

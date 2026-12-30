@@ -784,7 +784,7 @@ Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `confi
 ### engine test
 
 ```sh
-haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--run-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--engine-port] [--gltf] [--shaders] [--keep-going]
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--run-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--engine-port] [--gltf] [--shaders] [--require-packages] [--keep-going]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -807,12 +807,13 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--engine-port` | Builds the engine with the test port and plays its app instead. |
 | `--shaders` | Runs [the check of the shaders with the compiler of Direct3D](../tools/testing.md#the-check-of-the-shaders-with-direct3d) instead, on Windows, without any other option and without a build of the engine. |
 | `--gltf` | Runs [the proof of glTF](../tools/testing.md#the-proof-of-gltf) instead, on this machine, with `--config` and `--graphics-api` alone. Its first run downloads the official sample models of glTF, more than a gigabyte, and their validator into `.tools/`. |
+| `--require-packages` | Fails when an engine test or a GPU test skipped since this machine lacks a package that it needs, for a machine that installs [every one](../tools/hardware-testing.md#what-a-linux-machine-needs). A test that skips for a limit of its platform never fails. |
 | `--keep-going` | Lets the build before the tests go on after a failed source and name every one at its end, as [`engine build`](#engine-build) describes. A failed build runs no test. |
 
 Result: the build tree with what ran, which depends on what the command ran:
 
-- The engine tests: `tree`, `configuration`, `sanitizer` and `shard`.
-- The GPU tests: `tree` and `graphicsApi`, with the `output` folder of their images everywhere but on this machine. The web adds the `shard`, Android the `abi`, and the Apple simulators, Mac Catalyst and the Apple devices the `target`, the devices with the `device` too.
+- The engine tests: `tree`, `configuration`, `sanitizer`, `shard` and `skipped`, the tests that skipped in one group for each sentence, with its `reason`, `missingPackage`, which tells whether the machine lacks a package, and its `tests`.
+- The GPU tests: `tree`, `graphicsApi` and `skipped`, with the `output` folder of their images everywhere but on this machine. The web adds the `shard`, Android the `abi`, and the Apple simulators, Mac Catalyst and the Apple devices the `target`, the devices with the `device` too.
 - The engine tests with `--build-only`: `tree`, `configuration` and `sanitizer`, and the GPU tests with it: `tree` and `target`.
 - The checks of the web: `graphicsApi`, `memory` and `shard`.
 - The checks of the web in Firefox: `browser` and `graphicsApi`, and in Safari: `browser` and `device`.

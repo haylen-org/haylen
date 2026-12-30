@@ -997,6 +997,7 @@ set(HAYLEN_TEST_SUPPORT_SOURCES
   support/DamagedNavMeshes2D.cpp
   support/FontCollection.cpp
   support/EngineFixture.cpp
+  support/Environment.cpp
   support/EventLog.cpp
   support/LocalTransport.cpp
   support/LogListener.cpp

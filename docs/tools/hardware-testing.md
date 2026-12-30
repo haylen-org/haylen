@@ -52,7 +52,7 @@ The windowed runs of the test project need a desktop session that nobody is usin
 | The installers | `desktop-file-utils` | Nothing checks the desktop entry. |
 | The checks of the web | Google Chrome, from its own package | The commands with `--target web` find no browser. |
 
-The logs of a round tell which tests skipped. Search them for `[  SKIPPED ]`, since only a test that belongs to another system may skip on a machine that has every package.
+The command `haylen engine test` names [the tests that skipped](testing.md#tests-that-skip) at its end, and with `--require-packages` it fails when one skipped for a missing package.
 
 ### Simulators and emulators
 

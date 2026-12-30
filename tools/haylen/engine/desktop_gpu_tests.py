@@ -3,6 +3,7 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.engine.skipped_tests import SkippedTests
 from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.software_adapter import SoftwareAdapter
 
@@ -47,6 +48,6 @@ class DesktopGpuTests:
 
         tests = f'the shard "{shard.describe()}" of the GPU tests' if shard else "the GPU tests"
         self.context.terminal.step(f'Running {tests} on "{api}"' if api else f"Running {tests} on every device of the build")
-        self.context.process.run([tree.binary(DesktopGpuTests.TARGET)], cwd=Repository.ENGINE / "tests", env=env, stream=True)
+        skipped = SkippedTests.run(self.context, [tree.binary(DesktopGpuTests.TARGET)], env, Repository.ENGINE / "tests")
         self.context.terminal.success("The GPU tests passed.")
-        return {"tree": str(tree.folder), "graphicsApi": api, "shard": shard.describe() if shard else None}
+        return {"tree": str(tree.folder), "graphicsApi": api, "shard": shard.describe() if shard else None, "skipped": skipped.describe()}

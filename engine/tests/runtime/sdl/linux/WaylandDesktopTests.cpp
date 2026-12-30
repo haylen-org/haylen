@@ -30,6 +30,7 @@
 #include "haylen/platform/WindowStyle.hpp"
 #include "runtime/sdl/linux/WaylandDesktop.hpp"
 #include "runtime/sdl/linux/WaylandDisplays.hpp"
+#include "support/MissingPackage.hpp"
 
 namespace haylen::platform::sdl::linux {
 
@@ -336,7 +337,7 @@ TEST_F(WaylandDesktopTest, RefusesTheLevelAndTheTaskbarThatTheCompositorKeeps) {
 TEST_F(WaylandDesktopTest, SizesTheWindowAtThePlaceThatTheCompositorGaveIt) {
     const char* display = findCompositor();
     if (display == nullptr) {
-        GTEST_SKIP() << kSkipReason;
+        GTEST_SKIP() << test::MissingPackage::report(kSkipReason);
     }
 
     ASSERT_NO_FATAL_FAILURE(openWindow(display));
@@ -360,7 +361,7 @@ TEST_F(WaylandDesktopTest, SizesTheWindowAtThePlaceThatTheCompositorGaveIt) {
 TEST_F(WaylandDesktopTest, LetsClicksThroughTheInputRegionOfTheSurface) {
     const char* display = findCompositor();
     if (display == nullptr) {
-        GTEST_SKIP() << kSkipReason;
+        GTEST_SKIP() << test::MissingPackage::report(kSkipReason);
     }
 
     ASSERT_NO_FATAL_FAILURE(openWindow(display));
@@ -378,7 +379,7 @@ TEST_F(WaylandDesktopTest, LetsClicksThroughTheInputRegionOfTheSurface) {
 TEST_F(WaylandDesktopTest, MovesTheWindowWithThePressOfTheLeftButton) {
     const char* display = findCompositor();
     if (display == nullptr) {
-        GTEST_SKIP() << kSkipReason;
+        GTEST_SKIP() << test::MissingPackage::report(kSkipReason);
     }
 
     ASSERT_NO_FATAL_FAILURE(openWindow(display, 0));
