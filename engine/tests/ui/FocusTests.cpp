@@ -539,6 +539,37 @@ TEST_F(FocusTest, TakesALostFocusBackWithADirection) {
     EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
 }
 
+// A page over the menu asks for the focus on a button that waits disabled for its data. The page gives the player its nearest control until the button is enabled, and the menu gets its focus back once the page is gone, whether the button came or not.
+TEST_F(FocusTest, KeepsTheFocusWhileTheControlThatWasAskedForWaitsDisabled) {
+    for (const bool comes : {false, true}) {
+        auto menu = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");
+        menu->command(getUi().getContext(), "second", "focus", core::Json::object());
+        frames(2);
+        button(input::GamepadButton::DpadDown);
+        ASSERT_TRUE(isFocused(*menu, "second"));
+
+        auto page = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "back", "text": "Back"}, {"kind": "button", "id": "run", "text": "Running", "enabled": false}]})", Placement::Screen, 1);
+        page->command(getUi().getContext(), "run", "focus", core::Json::object());
+        frames(1);
+        EXPECT_TRUE(isFocused(*menu, "second")) << "A control that takes no focus leaves it where it was.";
+        menu->setVisible(false);
+        frames(2);
+        EXPECT_TRUE(isFocused(*page, "back"));
+        if (comes) {
+            page->set("run", {{"enabled", true}});
+            frames(2);
+            EXPECT_TRUE(isFocused(*page, "run"));
+        }
+
+        getUi().unmount(*page);
+        menu->setVisible(true);
+        frames(2);
+        EXPECT_TRUE(isFocused(*menu, "second")) << comes;
+        getUi().unmount(*menu);
+        frames(1);
+    }
+}
+
 // A game without a play area reads the directions itself, so the HUD that never had the focus leaves them alone once the menu over it closed.
 TEST_F(FocusTest, LeavesTheDirectionsToTheGameUnderAHudThatNeverHadTheFocus) {
     auto hud = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "bag", "text": "Bag"}]})");

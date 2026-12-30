@@ -399,6 +399,13 @@ class FocusNavigator final {
         math::Rect2D bounds;
     };
 
+    // A control that was asked to take the focus while it takes none, with its GUI and where it is.
+    struct Request {
+        const Gui* gui = nullptr;
+        TargetId item = 0;
+        math::Rect2D bounds;
+    };
+
     // An area that scrolls with the end of its targets, and the GUI, the focus scope and the overlay that it lies in.
     struct Area {
         ScrollArea place;
@@ -528,7 +535,9 @@ class FocusNavigator final {
     [[nodiscard]] TargetId findListener(const Target& target) const noexcept;
     void cancel(const Target* source);
     [[nodiscard]] TargetId findRoot(const Gui* gui) const noexcept;
-    void arriveAt(TargetId item);
+    void arriveAt(TargetId item, const math::Rect2D& bounds);
+    void returnFromRequest();
+    void answerRequest();
     void remember(const Frame& frame, const Target& next, TargetId from);
     void keepControl(const Target& next, TargetId from);
     void restore();
@@ -558,6 +567,9 @@ class FocusNavigator final {
 
     // The last control of each GUI that had the focus of a player who navigates, the GUI that had it last at the end.
     std::vector<Holder> holders;
+
+    // The control that takes the focus once it can, until the focus goes elsewhere.
+    std::optional<Request> requested;
 
     // Whether the app took the focus away and no control has it since, so the directions stay with the app.
     bool keptByApp = false;

@@ -377,6 +377,10 @@ void FocusNavigator::addItem(TargetId item, const math::Rect2D& bounds, bool pla
     }
 
     building.targets.push_back({.id = item, .pane = panes.getCurrent(), .bounds = bounds, .place = bounds, .node = *level.node, .inputable = inputable, .play = play, .shown = shown, .navigable = level.navigable, .overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back()});
+    if (item == focusId && requested && requested->item == item) {
+        requested.reset();
+    }
+
     if (item == focusId && departed != 0) {
         const TargetId from = std::exchange(departed, 0);
         remember(building, building.targets.back(), from);
@@ -525,6 +529,10 @@ bool FocusNavigator::focusFirstSince(std::size_t first) {
 }
 
 void FocusNavigator::endDraw() {
+    if (requested && requested->item == focusId) {
+        returnFromRequest();
+    }
+
     departed = 0;
     const TargetId active = items.getActive();
     const TargetId lost = hasLostView() ? focusId : 0;
@@ -549,6 +557,7 @@ void FocusNavigator::endDraw() {
     // A target that starts to edit takes the focus, such as a text field that a press or a script started to edit.
     if (active != 0 && active != editedAtEnd && find(drawn, active) != nullptr) {
         focusId = active;
+        requested.reset();
     }
 
     editedAtEnd = active;
@@ -571,6 +580,7 @@ void FocusNavigator::endDraw() {
     focusOverlay();
     unpark();
     enterSought();
+    answerRequest();
 
     if (dropped || find(drawn, focusId) != nullptr) {
         lostPlace.reset();
@@ -636,16 +646,54 @@ FocusNavigator::Owner FocusNavigator::getOwner() const noexcept {
 }
 
 // A component may take the focus before it registers its target in the frame, such as a text field that starts to edit, so the target then finds out as it registers where the focus came from.
-void FocusNavigator::arriveAt(TargetId item) {
+void FocusNavigator::arriveAt(TargetId item, const math::Rect2D& bounds) {
+    requested.reset();
     if (const Target* target = find(building, item)) {
         remember(building, *target, focusId);
         keepControl(*target, focusId);
         return;
     }
 
+    requested = Request{.gui = currentGui, .item = item, .bounds = bounds};
     if (departed == 0) {
         departed = focusId;
     }
+}
+
+// A control that the app asked to focus while it takes no focus, such as a button that waits disabled for its data, leaves the focus where it was, so the GUI that had it still keeps its control for the way back.
+void FocusNavigator::returnFromRequest() {
+    focusId = departed;
+    const Frame& frame = find(building, departed) != nullptr ? building : drawn;
+    const Target* const before = find(frame, departed);
+    focusedGui = before != nullptr ? frame.nodes[before->node].gui : nullptr;
+    focusedPane = before != nullptr ? before->pane : std::nullopt;
+    focusedBounds = before != nullptr ? before->bounds : math::Rect2D{};
+}
+
+// The control that waits takes the focus once it can, unless the focus went elsewhere meanwhile. Until then a player who navigates has the control nearest to it, since no direction starts from nothing.
+void FocusNavigator::answerRequest() {
+    if (!requested) {
+        return;
+    }
+
+    const Target* const focused = find(drawn, focusId);
+    const Target* const target = find(drawn, requested->item);
+    if (target == nullptr) {
+        if (focused == nullptr) {
+            const Request waiting = *requested;
+            focusNearest(waiting.gui, waiting.bounds);
+            requested = waiting;
+        }
+
+        return;
+    }
+
+    if (focused == nullptr || (drawn.nodes[focused->node].gui == requested->gui && focused->overlay == target->overlay)) {
+        focusId = target->id;
+        revealNext = target->id;
+    }
+
+    requested.reset();
 }
 
 void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
@@ -653,7 +701,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
     revealMoved = {};
     ringVisible = ringVisible || lastInput == input::InputDevice::Gamepad || !pointerAvailable;
 
-    arriveAt(item);
+    arriveAt(item, bounds);
     focusId = item;
     given = 0;
     tabbedBackward = 0;
@@ -663,7 +711,7 @@ void FocusNavigator::focus(TargetId item, const math::Rect2D& bounds) {
 }
 
 void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
-    arriveAt(item);
+    arriveAt(item, bounds);
     focusId = item;
     given = 0;
     tabbedBackward = 0;
@@ -677,6 +725,10 @@ void FocusNavigator::forget(const Gui& gui) {
     std::erase_if(holders, [&gui](const Holder& holder) { return holder.gui == &gui; });
     if (sought == &gui) {
         sought = nullptr;
+    }
+
+    if (requested && requested->gui == &gui) {
+        requested.reset();
     }
 
     if (focusedGui == &gui) {
@@ -735,6 +787,7 @@ void FocusNavigator::clear() {
     cleared = true;
     keptByApp = true;
     sought = nullptr;
+    requested.reset();
     history.clear();
 }
 
@@ -1280,6 +1333,7 @@ void FocusNavigator::enter(bool backward) {
 }
 
 void FocusNavigator::apply(const Target& target) {
+    requested.reset();
     tabbedBackward = 0;
     given = 0;
     readingFrom = 0;
@@ -1340,6 +1394,7 @@ FocusNavigator::Activation FocusNavigator::takeActivation(TargetId item, bool ta
         activation.pressed = true;
         heldId = item;
         if (takesFocus) {
+            requested.reset();
             focusId = item;
         }
     }
