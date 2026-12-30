@@ -21,6 +21,7 @@
 #include "haylen/3d/particles/EmitterConfig3D.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -321,6 +322,9 @@ class GpuEmitter3D final {
     graphics::Buffer keys;
     graphics::Buffer order;
     std::vector<graphics::ComputeProgram> modules;
+
+    // The options of each module as the uniform block of its program holds them, empty for a program without the block.
+    std::vector<std::vector<HaylenVec4>> moduleOptions;
     std::vector<std::uint32_t> inputWords;
     std::vector<float> shapeValues;
     std::uint64_t poseRevision = 0;

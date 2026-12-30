@@ -23,6 +23,8 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "particles/EmitterKeys.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles2d {
 
@@ -72,6 +74,8 @@ void ParticleEmitter2D::validateModules(const EmitterConfig2D& settings) {
         if (module.lifetime.isEnded()) {
             throw std::invalid_argument(std::format("A particle emitter names the module \"{}\", which left its registry.", module.name));
         }
+
+        static_cast<void>(haylen::particles::ModuleOptions::resolve(module));
     }
 }
 
@@ -268,7 +272,7 @@ void ParticleEmitter2D::prepare() {
     prepareShape();
 
     using Mode = EmitterConfig2D::FrameMode;
-    usesTints = !config.tints.empty() || config.colorFromImage || inheritsColor;
+    usesTints = !config.tints.empty() || config.colorFromImage || inheritsColor || !config.modules.empty();
     usesAspects = config.aspect.min != 1.0F || config.aspect.max != 1.0F;
     flatten = std::max(std::cos(config.tilt), 0.0F);
     usesFrameStarts = config.frameMode == Mode::LoopRandomStart || config.frameMode == Mode::Random;
@@ -402,6 +406,20 @@ void ParticleEmitter2D::prepareModuleViews() {
     moduleViews[1] = varn::dataview::DataView::wrap(particles.velocities.data(), capacity * sizeof(math::Vec2), {});
     moduleViews[2] = varn::dataview::DataView::wrap(particles.ages.data(), capacity * sizeof(float), {});
     moduleViews[3] = varn::dataview::DataView::wrap(particles.lifetimes.data(), capacity * sizeof(float), {});
+    moduleViews[4] = varn::dataview::DataView::wrap(particles.rotations.data(), capacity * sizeof(float), {});
+    moduleViews[5] = varn::dataview::DataView::wrap(particles.spins.data(), capacity * sizeof(float), {});
+    moduleViews[6] = varn::dataview::DataView::wrap(particles.startSizes.data(), capacity * sizeof(float), {});
+    moduleViews[7] = varn::dataview::DataView::wrap(particles.endSizes.data(), capacity * sizeof(float), {});
+    moduleViews[8] = varn::dataview::DataView::wrap(particles.tints.data(), capacity * sizeof(math::Color), {});
+
+    moduleOptions.clear();
+    for (const EmitterConfig2D::Module& module : config.modules) {
+        moduleOptions.push_back(haylen::particles::ModuleOptions::resolve(module));
+    }
+
+    if (moduleKey == 0) {
+        moduleKey = haylen::particles::EmitterKeys::next();
+    }
 }
 
 void ParticleEmitter2D::requireModule(const EmitterConfig2D::Module& module) {
@@ -415,7 +433,7 @@ void ParticleEmitter2D::runModules(float deltaSeconds) {
         return;
     }
 
-    const Module2DClient::Step moduleStep{
+    Module2DClient::Step moduleStep{
         .deltaSeconds = deltaSeconds,
         .count = static_cast<std::uint32_t>(getCount()),
         .center = getCenter(),
@@ -423,9 +441,18 @@ void ParticleEmitter2D::runModules(float deltaSeconds) {
         .velocities = moduleViews[1].handle(),
         .ages = moduleViews[2].handle(),
         .lifetimes = moduleViews[3].handle(),
+        .emitter = moduleKey,
+        .options = {},
+        .rotations = moduleViews[4].handle(),
+        .spins = moduleViews[5].handle(),
+        .startSizes = moduleViews[6].handle(),
+        .endSizes = moduleViews[7].handle(),
+        .tints = moduleViews[8].handle(),
     };
-    for (const EmitterConfig2D::Module& module : config.modules) {
+    for (std::size_t index = 0; index < config.modules.size(); ++index) {
+        const EmitterConfig2D::Module& module = config.modules[index];
         requireModule(module);
+        moduleStep.options = moduleOptions[index];
         module.client.update(moduleStep);
     }
 }

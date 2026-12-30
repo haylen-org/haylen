@@ -21,6 +21,7 @@
 #include "haylen/math/FloatRange.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/particles/ModuleOption.hpp"
 
 namespace haylen::particles2d {
 
@@ -227,6 +228,9 @@ struct EmitterConfig2D {
         std::string name;
         Module2DClient client{};
         core::Lifetime lifetime{};
+
+        // The options that the emitter gives the module by their names, where the module takes its own default for each one that it leaves out.
+        std::vector<particles::ModuleOption> options{};
     };
 
     graphics::Texture texture{};

@@ -1,6 +1,6 @@
 {
-  "version": 632,
-  "digest": "9d1fcfdf79398786a076e0977c798d4a45f135a7dace5972e5075f93515e0e5b",
+  "version": 633,
+  "digest": "539d040e82b1d99e067bdcdf5b1ba49b14c90816af0420bab0314bab61c5fddd",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -498,6 +498,7 @@
     "haylen.nodes.Trees.Told": 5,
     "haylen.nodes.Worlds.Options": 1,
     "haylen.particles2d.Emitters2D.Facts": 4,
+    "haylen.particles2d.Module2D.Option": 3,
     "haylen.particles2d.Module2D.Step": 7,
     "haylen.particles3d.Cloths3D.Description": 9,
     "haylen.particles3d.Cloths3D.Obstacle": 5,
@@ -506,6 +507,7 @@
     "haylen.particles3d.Fluids3D.Description": 7,
     "haylen.particles3d.Fluids3D.Obstacle": 3,
     "haylen.particles3d.Fluids3D.Options": 12,
+    "haylen.particles3d.Module3D.Option": 3,
     "haylen.particles3d.Module3D.Step": 7,
     "haylen.physics2d.Bodies2D.BodyOfNode": 2,
     "haylen.physics2d.Bodies2D.Mass": 3,

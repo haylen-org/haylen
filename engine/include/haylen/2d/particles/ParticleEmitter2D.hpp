@@ -14,6 +14,7 @@
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/particles/Ribbon2D.hpp"
 #include "haylen/2d/physics/RayBatch2D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
@@ -362,8 +363,12 @@ class ParticleEmitter2D final {
     mutable std::vector<float> trailPlaces;
     mutable Ribbon2D ribbon;
 
-    // The views of the positions, the velocities, the ages and the lifetimes, which the modules receive, empty without modules.
-    std::array<varn::dataview::DataView, 4> moduleViews{};
+    // The views of the positions, the velocities, the ages, the lifetimes, the rotations, the spins, both sizes and the tints, which the modules receive, empty without modules.
+    std::array<varn::dataview::DataView, 9> moduleViews{};
+
+    // The options of each module in the order that it declares them, and the key by which the modules know the emitter, 0 until it names one.
+    std::vector<std::vector<HaylenVec4>> moduleOptions;
+    std::uint64_t moduleKey = 0;
 
     // The positions before the step, which world collision casts rays from, and then the positions where the particles of the step were born.
     std::vector<math::Vec2> previousPositions;

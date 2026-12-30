@@ -176,7 +176,7 @@ Each action takes keys of its own:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `modules` | table | none | A list of the names of the modules of particles that plugins added, such as `{'weather.wind'}`, which the emitter runs in that order in every update, after its particles moved and before the expired ones leave. The [particles guide](../3d/particles.md#modules-of-plugins) explains how a plugin adds one. |
+| `modules` | table | none | A list of the modules of particles that plugins added, each one its name, such as `'weather.wind'`, or a table with its `name` and its `options`, such as `{name = 'weather.wind', options = {strength = 40}}`, whose values are numbers, vectors, colors or lists of 1 to 4 numbers. The emitter runs them in that order in every update, after its particles moved and before the expired ones leave. The [particles guide](../3d/particles.md#modules-of-plugins) explains how a plugin adds one. |
 
 #### Trails and lights
 
@@ -981,6 +981,9 @@ An unknown key raises `Unknown option "<key>".`, a name that is not in its list 
 | `A particle emitter of 3D holds from 1 to 65536 particles on the CPU and to 4194304 on the GPU.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `The particles of an emitter that simulates on the GPU collide with the floor, with bounds, with heights, with a distance field or with the depth of the view, and not with the bodies of a physics world. Simulate the emitter on the CPU for them.` | Raised by the collision type `'world'` with the simulation `'gpu'`, on every device. |
 | `The particle module "<name>" of the plugin "<plugin>" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.` | Raised by `modules` with the simulation `'gpu'`, on every device. |
+| `The particle module "<name>" has no option "<option>".` | Raised by `modules` for a name in the `options` of a module that the module lacks. The sentence goes on with the closest name. |
+| `The option "<option>" of the particle module "<name>" takes <count> numbers, not <given>.` | Raised by `modules` for a value with another count of numbers. |
+| `The particle module "<name>" declares options that its compute program does not read. Include the block of the options in the program.` | Raised by `modules` for a module of an emitter on the GPU whose program lacks the block of its options. |
 | `The observers of an emitter that simulates on the GPU watch its "count" and its "time", since the CPU reads none of its particles. Simulate the emitter on the CPU for the other conditions.` | Raised by an observer of another condition with the simulation `'gpu'`, on every device. |
 | `Particles need a finite, non-negative rate and a positive lifetime range.` | Raised by the [emitter options](#emitter-options), which the sentence names. |
 | `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.` | Raised by the [emitter options](#emitter-options), which the sentence names. |

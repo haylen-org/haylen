@@ -308,6 +308,32 @@ local particles2d = require('haylen.particles2d')
 local leaves = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 30, lifetime = 3, speed = 20, modules = {'weather.wind'}})
 ```
 
+### Options of a module
+
+A module tells the options that it takes with `listOptions`, at most 16, each with its name, its default and its count of numbers, from 1 for a strength to 4 for a color. An emitter gives them by their names, and the engine refuses a name that the module lacks and a value with another count of numbers with a sentence that names both. The step carries one value for each option, in the order that the module lists them, with the default for every option that the emitter leaves out.
+
+```cpp
+void listOptions(HaylenSink options) noexcept override {
+    const HaylenParticles2DModule2DOption strength{.header = {.type = HAYLEN_PARTICLES2D_MODULE2D_OPTION_TYPE, .flags = 0, .next = nullptr}, .name = {"strength", 8}, .value = {80.0F, 0.0F, 0.0F, 0.0F}, .size = 1};
+    options.write(options.user, &strength);
+}
+
+void update(const haylen::particles2d::Module2DClient::Step& step) override {
+    blow(step, step.options[0].x);
+}
+```
+
+```lua
+local particles2d = require('haylen.particles2d')
+local graphics = require('haylen.graphics')
+
+local gale = particles2d.newEmitter({texture = graphics.whiteTexture(), rate = 30, modules = {{name = 'weather.wind', options = {strength = 200}}}})
+```
+
+An effect file writes the same: `"modules": [{"name": "weather.wind", "options": {"strength": 200}}]`, where an option of several numbers is a list.
+
+Besides the positions, velocities, ages and lifetimes, the step has views of the `rotations`, the `spins`, the `startSizes` and `endSizes` and the `tints` of the particles, which the module may change too. Its `emitter` is a key that no other emitter of the app has, so a module that keeps a state for each emitter, such as the phase of a swarm, finds it again in the next update.
+
 ### Modules on the GPU
 
 An emitter on the GPU runs the compute program of each module instead of its `update`. A module gives the bytes of a shader package with `getKernel` and the name of its compute program with `getKernelProgram`, while one that serves the CPU alone, such as the wind above, leaves both out, and one that serves the GPU alone leaves out `update`. An emitter on the GPU refuses a module that gives none with a sentence that names the module and its plugin. The program includes the block `particles2d_module` of `haylen/particles2d.glsl` from the [shader library](../graphics/shaders.md#the-shader-library), runs workgroups of 128 invocations, one for each particle, and reads and writes the particles with `particles2d_load` and `particles2d_store`. The block `particles2d_record` declares the fields of a particle, its position, velocity, age, lifetime, sizes, rotation, spin, accelerations, tint, aspect, frame and flags.
@@ -334,6 +360,8 @@ void main() {
 
 @program wind wind_cs
 ```
+
+A module with options also includes the block `particles2d_options`, and `particles2d_option(0)` then returns the numbers of its first option as a `vec4`. The engine refuses a module that lists options that its program does not read.
 
 The tooling compiles the source in `content/shaders/` of the plugin with the other shaders of the app, and the module reads the package from the package of the app.
 

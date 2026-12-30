@@ -19,6 +19,7 @@
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/audio/MixerClient.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
@@ -288,8 +289,12 @@ class EmitterSimulation3D final {
     std::uint32_t heldByEmitter = 0;
     std::vector<std::size_t> soundsPlayed;
 
-    // The views of the positions, the velocities, the ages and the lifetimes, which the modules receive, empty without modules.
-    std::array<varn::dataview::DataView, 4> moduleViews{};
+    // The views of the positions, the velocities, the ages, the lifetimes, the rotations, the spins, both sizes and the tints, which the modules receive, empty without modules.
+    std::array<varn::dataview::DataView, 9> moduleViews{};
+
+    // The options of each module in the order that it declares them, and the key by which the modules know the emitter, 0 until it names one.
+    std::vector<std::vector<HaylenVec4>> moduleOptions;
+    std::uint64_t moduleKey = 0;
 
     std::shared_ptr<physics3d::PhysicsWorld3D> collisionWorld;
     std::uint32_t collisionMask = ~std::uint32_t{0};

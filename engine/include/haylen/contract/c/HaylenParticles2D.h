@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `aaf1a6782e2837cfc22df9c2ecea8fa6831a4a391c3d0fc80c72f7956aa5d696`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `82f1dfd77817c968f000395e4dfe0a275b316b6ef3e9baae3d8161713dbd910c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -19,10 +19,29 @@ typedef struct HaylenParticles2DModule2DStep {
     varn_dataview* velocities;
     varn_dataview* ages;
     varn_dataview* lifetimes;
+    uint64_t emitter;
+    const HaylenVec4* options;
+    size_t optionsCount;
+    varn_dataview* rotations;
+    varn_dataview* spins;
+    varn_dataview* startSizes;
+    varn_dataview* endSizes;
+    varn_dataview* tints;
 } HaylenParticles2DModule2DStep;
 
 // The id of the type of `HaylenParticles2DModule2DStep`, the hash of `haylen.particles2d.Module2D.Step`.
 static const uint64_t HAYLEN_PARTICLES2D_MODULE2D_STEP_TYPE = 0xE09550A7C56AC7E3ULL;
+
+// An option that a module takes, which an emitter gives by its name.
+typedef struct HaylenParticles2DModule2DOption {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenVec4 value;
+    uint32_t size;
+} HaylenParticles2DModule2DOption;
+
+// The id of the type of `HaylenParticles2DModule2DOption`, the hash of `haylen.particles2d.Module2D.Option`.
+static const uint64_t HAYLEN_PARTICLES2D_MODULE2D_OPTION_TYPE = 0xA2A6CCD51EF72408ULL;
 
 // What the emitters of a component do.
 typedef struct HaylenParticles2DEmitters2DFacts {
@@ -47,6 +66,9 @@ typedef struct HaylenParticles2DModule2DTable {
     // Returns the name of the compute program of the module in the shader package that `getKernel` returns.
     // The pointer may be null. The module has no compute program.
     HaylenString (*getKernelProgram)(void* self);
+    // Hands the options that the module takes to the sink, at most 16, always the same in the same order. An emitter gives them by their names in its `modules`, and the engine refuses a name that the module lacks and a value with another count of numbers. The step carries them in this order, and the compute program of `getKernel` reads them in it through the block `particles2d_options` of the library that it includes.
+    // The pointer may be null. The module takes no options, and an emitter that gives it one is refused.
+    void (*listOptions)(void* self, HaylenSink options);
 } HaylenParticles2DModule2DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles2DModules2DTable`.

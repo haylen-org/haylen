@@ -18,6 +18,7 @@
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "math/NoiseHelper.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles2d {
 
@@ -140,11 +141,14 @@ std::vector<std::uint32_t> GpuEmitter2D::makeTrailIndices(std::size_t capacity, 
 // A module of a plugin moves the particles of a GPU emitter through the compute program that it gives, which the simulation keeps for every emitter that names the module.
 void GpuEmitter2D::prepareModules(const EmitterConfig2D& config) {
     std::vector<graphics::ComputeProgram> made;
+    std::vector<std::vector<HaylenVec4>> options;
     for (const EmitterConfig2D::Module& module : config.modules) {
         made.push_back(gpu.getModuleKernels().get({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()}));
+        options.push_back(haylen::particles::ModuleOptions::resolveForKernel(module, made.back().findBinding(programs.getDevice(), "particles2d_options").has_value()));
     }
 
     modules = std::move(made);
+    moduleOptions = std::move(options);
 }
 
 bool GpuEmitter2D::isReady() {
@@ -576,9 +580,16 @@ void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& reques
     dispatch(Program::Simulate, {{"particles2d_params", before}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kParticleGroups);
 
     const std::array<float, 4> moduleStep{deltaSeconds, place.center.x, place.center.y, 0.0F};
-    for (const graphics::ComputeProgram& module : modules) {
+    for (std::size_t index = 0; index < modules.size(); ++index) {
+        const graphics::ComputeProgram& module = modules[index];
         const graphics::ComputeProgram::Resource uniforms = programs.writeUniforms(std::as_bytes(std::span(moduleStep)));
-        dispatch(module, {{"particles2d_step", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}}, kParticleGroups);
+        if (moduleOptions[index].empty()) {
+            dispatch(module, {{"particles2d_step", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}}, kParticleGroups);
+            continue;
+        }
+
+        const graphics::ComputeProgram::Resource options = programs.writeUniforms(std::as_bytes(std::span(moduleOptions[index])));
+        dispatch(module, {{"particles2d_step", uniforms}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_options", options}}, kParticleGroups);
     }
 
     dispatch(Program::Mark, {{"particles2d_params", before}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}}, kParticleGroups);

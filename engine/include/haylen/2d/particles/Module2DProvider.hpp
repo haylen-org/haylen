@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `0910ac0ac7febff021b904b96bbf8ff6a2da695f95fee49087bde791cda3811d`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `48c35bae9f264f0fcf2e8495f5c0541b60dc729d3c7f008672c8b0868ce32f81`.
 #pragma once
 
 #include <cstddef>
@@ -52,6 +52,7 @@ class Module2DProvider {
     [[nodiscard]] virtual std::string_view getKernelProgram() noexcept {
         return {};
     }
+    virtual void listOptions(HaylenSink /*options*/) noexcept {}
 
   protected:
     Module2DProvider() = default;
@@ -74,8 +75,12 @@ class Module2DProvider {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Module2DClient::kName, "getKernelProgram", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<Module2DProvider*>(self)->getKernelProgram()); });
     }
 
+    static void listOptionsEntry(void* self, HaylenSink options) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Module2DClient::kName, "listOptions", {}}, [&]() noexcept { static_cast<Module2DProvider*>(self)->listOptions(options); });
+    }
+
     [[nodiscard]] static const HaylenParticles2DModule2DTable& getTable() noexcept {
-        static constexpr HaylenParticles2DModule2DTable table{.update = &Module2DProvider::updateEntry, .getKernel = &Module2DProvider::getKernelEntry, .getKernelProgram = &Module2DProvider::getKernelProgramEntry};
+        static constexpr HaylenParticles2DModule2DTable table{.update = &Module2DProvider::updateEntry, .getKernel = &Module2DProvider::getKernelEntry, .getKernelProgram = &Module2DProvider::getKernelProgramEntry, .listOptions = &Module2DProvider::listOptionsEntry};
         return table;
     }
 };

@@ -1,4 +1,4 @@
-// The particles of 2D that an emitter simulates on the GPU, which the kernels of the engine and the kernels of the modules of plugins include. The block `particles2d_record` declares the record of a particle, and the block `particles2d_module` declares what the kernel of a module reads and writes: the particles of its emitter, which hold the live particles from the first record on in the order they were born, the count of the live particles in the first word of the state, and the step of the update. A module kernel runs in workgroups of 128 invocations, one invocation for each particle, and reads and writes the particles with `particles2d_load` and `particles2d_store`, as `docs/2d/particles.md` describes.
+// The particles of 2D that an emitter simulates on the GPU, which the kernels of the engine and the kernels of the modules of plugins include. The block `particles2d_record` declares the record of a particle, and the block `particles2d_module` declares what the kernel of a module reads and writes: the particles of its emitter, which hold the live particles from the first record on in the order they were born, the count of the live particles in the first word of the state, and the step of the update. A module kernel runs in workgroups of 128 invocations, one invocation for each particle, and reads and writes the particles with `particles2d_load` and `particles2d_store`, as `docs/2d/particles.md` describes. The block `particles2d_options` declares the options of a module that takes any, which `particles2d_option` reads by their places.
 @block particles2d_record
 // A particle: its position, in the units of the world or relative to the emitter for an emitter in local space, its velocity in units per second, its age and its lifetime in seconds, its sizes at birth and at the end of its life, its rotation and its spin in radians, its radial and tangential accelerations, its tint as four bytes of red, green, blue and alpha from the lowest byte, the aspect of its width, the frame it starts on, and its flags, where the first bit marks a particle that stuck, the second one a particle that hit something in this step, the third one a particle of a mirrored emitter, the fourth one a particle that wrapped around the bounds in this step and the second byte counts the points of its trail.
 struct Particle2D {
@@ -92,5 +92,16 @@ void particles2d_store(uint index, Particle2D particle) {
     for (int part = 0; part < 4; ++part) {
         particles2d_list[index * 4u + uint(part)] = particles2d_part(particle, part);
     }
+}
+@end
+
+@block particles2d_options
+// The options that the emitter gives the module, in the order that the module declares them, each with its numbers from `x` on.
+layout(binding=1) uniform particles2d_options {
+    vec4 particles2d_option_list[16];
+};
+
+vec4 particles2d_option(int index) {
+    return particles2d_option_list[index];
 }
 @end

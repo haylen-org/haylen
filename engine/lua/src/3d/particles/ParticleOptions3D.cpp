@@ -14,6 +14,7 @@
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "particles/ModuleNames.hpp"
 
 namespace haylen::lua {
 
@@ -192,11 +193,11 @@ template <typename T> void ParticleOptions3D::readRequired(lua_State* L, int tab
 }
 
 void ParticleOptions3D::readModules(lua_State* L, std::vector<Config::Module>& modules) {
-    const haylen::particles3d::Particles3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::particles3d::Particles3DPlugin>();
-    modules.clear();
-    for (const std::string& name : lua::Stack::read<std::vector<std::string>>(L, -1)) {
-        modules.push_back(plugin.findModule(name));
+    if (!lua_istable(L, -1)) {
+        throw std::runtime_error("The modules of a particle emitter are a list of names or of tables.");
     }
+
+    haylen::lua::particles::ModuleNames::read(L, lua::Runtime::getEngine(L).getService<haylen::particles3d::Particles3DPlugin>(), modules);
 }
 
 std::shared_ptr<ParticleOptions3D::Config> ParticleOptions3D::readChild(lua_State* L, int table, std::string_view subject, const lua::OpenTable& open) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `6325394b0b102e26702484aca304dd1cdfdf2090c433dbc0fa1223048824ea74`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `85f728e5990accbad2f1fa5fc0f3939dafd35866e5d01247c0bf112f56d194f8`.
 #pragma once
 
 #include <functional>
@@ -16,6 +16,7 @@ class FakeParticles2DModule2D final : public haylen::particles2d::Module2DProvid
         std::function<void(const haylen::particles2d::Module2DClient::Step& step)> update;
         std::function<std::span<const std::byte>()> getKernel;
         std::function<std::string_view()> getKernelProgram;
+        std::function<void(HaylenSink options)> listOptions;
     };
 
     Answers answers;
@@ -44,6 +45,15 @@ class FakeParticles2DModule2D final : public haylen::particles2d::Module2DProvid
             return answers.getKernelProgram();
         }
         return haylen::particles2d::Module2DProvider::getKernelProgram();
+    }
+
+    void listOptions(HaylenSink options) noexcept override {
+        calls.emplace_back("listOptions");
+        if (answers.listOptions) {
+            answers.listOptions(options);
+            return;
+        }
+        haylen::particles2d::Module2DProvider::listOptions(options);
     }
 };
 

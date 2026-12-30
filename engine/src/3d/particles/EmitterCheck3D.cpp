@@ -11,6 +11,7 @@
 #include "haylen/graphics/ParticleKernels.hpp"
 #include "haylen/math/AngleLimit.hpp"
 #include "math/ColorCheck.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles3d {
 
@@ -348,6 +349,8 @@ void EmitterCheck3D::checkModules(const EmitterConfig3D& config) {
         if (module.lifetime.isEnded()) {
             throw std::invalid_argument(std::format("A particle emitter names the module \"{}\", which left its registry.", module.name));
         }
+
+        static_cast<void>(haylen::particles::ModuleOptions::resolve(module));
     }
 }
 

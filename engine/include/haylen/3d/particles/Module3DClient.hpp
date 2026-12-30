@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `8e0e8177dc98445e96997c92d1d81d6c9eb832f562e30f2f1f1b3413037b638f`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `5c5cb93cde88a04263cdf717f50dcf73b6876474ed98a7e405a3cc7d84c90dcd`.
 #pragma once
 
 #include <cstddef>
@@ -12,6 +12,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/math/Vec4.hpp"
 
 namespace haylen::particles3d {
 
@@ -30,6 +31,13 @@ class Module3DClient final {
         varn_dataview* velocities = nullptr;
         varn_dataview* ages = nullptr;
         varn_dataview* lifetimes = nullptr;
+        std::uint64_t emitter{};
+        std::span<const HaylenVec4> options{};
+        varn_dataview* rotations = nullptr;
+        varn_dataview* spins = nullptr;
+        varn_dataview* startSizes = nullptr;
+        varn_dataview* endSizes = nullptr;
+        varn_dataview* tints = nullptr;
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenParticles3DModule3DStep toC(const Step& value) noexcept {
@@ -43,6 +51,14 @@ class Module3DClient final {
             result.velocities = value.velocities;
             result.ages = value.ages;
             result.lifetimes = value.lifetimes;
+            result.emitter = value.emitter;
+            result.options = value.options.data();
+            result.optionsCount = value.options.size();
+            result.rotations = value.rotations;
+            result.spins = value.spins;
+            result.startSizes = value.startSizes;
+            result.endSizes = value.endSizes;
+            result.tints = value.tints;
             return result;
         }
         [[nodiscard]] static Step fromC(const HaylenParticles3DModule3DStep& value) noexcept {
@@ -54,6 +70,42 @@ class Module3DClient final {
             result.velocities = value.velocities;
             result.ages = value.ages;
             result.lifetimes = value.lifetimes;
+            result.emitter = value.emitter;
+            result.options = value.optionsCount == 0 ? std::span<const HaylenVec4>() : std::span<const HaylenVec4>(value.options, value.optionsCount);
+            result.rotations = value.rotations;
+            result.spins = value.spins;
+            result.startSizes = value.startSizes;
+            result.endSizes = value.endSizes;
+            result.tints = value.tints;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // An option that a module takes, which an emitter gives by its name.
+    struct Option {
+        static constexpr std::uint64_t kType = HAYLEN_PARTICLES3D_MODULE3D_OPTION_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.particles3d.Module3D.Option";
+
+        std::string_view name{};
+        haylen::math::Vec4 value{};
+        std::uint32_t size{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenParticles3DModule3DOption toC(const Option& value) noexcept {
+            HaylenParticles3DModule3DOption result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.name = haylen::core::ContractValues::toC(value.name);
+            result.value = haylen::core::ContractValues::toC(value.value);
+            result.size = value.size;
+            return result;
+        }
+        [[nodiscard]] static Option fromC(const HaylenParticles3DModule3DOption& value) noexcept {
+            Option result;
+            result.name = haylen::core::ContractValues::fromC(value.name);
+            result.value = haylen::core::ContractValues::fromC(value.value);
+            result.size = value.size;
             result.next = value.header.next;
             return result;
         }
@@ -104,6 +156,13 @@ class Module3DClient final {
             return {};
         }
         return haylen::core::ContractValues::fromC(table->getKernelProgram(self));
+    }
+
+    void listOptions(HaylenSink options) const noexcept {
+        if (table->listOptions == nullptr) {
+            return;
+        }
+        table->listOptions(self, options);
     }
 
   private:

@@ -14,6 +14,7 @@
 #include "haylen/2d/particles/EmitterConfig2D.hpp"
 #include "haylen/2d/particles/GpuSimulation2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
+#include "haylen/contract/HaylenContract.h"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Buffer.hpp"
 #include "haylen/graphics/ComputeProgram.hpp"
@@ -215,6 +216,9 @@ class GpuEmitter2D final {
     bool usesWorld = false;
     bool usesField = false;
     std::vector<graphics::ComputeProgram> modules;
+
+    // The options of each module as the uniform block of its program holds them, empty for a program without the block.
+    std::vector<std::vector<HaylenVec4>> moduleOptions;
     std::array<graphics::Buffer, 2> particles;
     std::size_t current = 0;
     graphics::Buffer state;

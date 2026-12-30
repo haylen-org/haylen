@@ -113,6 +113,8 @@ haylen::particles2d::EmitterConfig2D::Module::client field Module2DClient defaul
 haylen::particles2d::EmitterConfig2D::Module::lifetime field core::Lifetime
 haylen::particles2d::EmitterConfig2D::Module::lifetime field core::Lifetime default { }
 haylen::particles2d::EmitterConfig2D::Module::name field std::string
+haylen::particles2d::EmitterConfig2D::Module::options field std::vector<particles::ModuleOption>
+haylen::particles2d::EmitterConfig2D::Module::options field std::vector<particles::ModuleOption> default { }
 haylen::particles2d::EmitterConfig2D::ParticleLights class
 haylen::particles2d::EmitterConfig2D::ParticleLights::intensity field float
 haylen::particles2d::EmitterConfig2D::ParticleLights::intensity field float default 0.5F

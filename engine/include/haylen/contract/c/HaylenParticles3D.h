@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `63649127c700801d8e3a28f4103b6b9cbc23e84b22443acab43ab6eb82d7a219`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `b4b859b9b8d6840d19db503b492394ad0d6391a77bda310871e382a443c58161`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -23,10 +23,29 @@ typedef struct HaylenParticles3DModule3DStep {
     varn_dataview* velocities;
     varn_dataview* ages;
     varn_dataview* lifetimes;
+    uint64_t emitter;
+    const HaylenVec4* options;
+    size_t optionsCount;
+    varn_dataview* rotations;
+    varn_dataview* spins;
+    varn_dataview* startSizes;
+    varn_dataview* endSizes;
+    varn_dataview* tints;
 } HaylenParticles3DModule3DStep;
 
 // The id of the type of `HaylenParticles3DModule3DStep`, the hash of `haylen.particles3d.Module3D.Step`.
 static const uint64_t HAYLEN_PARTICLES3D_MODULE3D_STEP_TYPE = 0x52ADEAE65C223A95ULL;
+
+// An option that a module takes, which an emitter gives by its name.
+typedef struct HaylenParticles3DModule3DOption {
+    HaylenStruct header;
+    HaylenString name;
+    HaylenVec4 value;
+    uint32_t size;
+} HaylenParticles3DModule3DOption;
+
+// The id of the type of `HaylenParticles3DModule3DOption`, the hash of `haylen.particles3d.Module3D.Option`.
+static const uint64_t HAYLEN_PARTICLES3D_MODULE3D_OPTION_TYPE = 0x7642AB5F645D0FF2ULL;
 
 // How `create` makes a cloth. The numbers of a common cloth come from `getDefaults`.
 typedef struct HaylenParticles3DCloths3DOptions {
@@ -162,6 +181,9 @@ typedef struct HaylenParticles3DModule3DTable {
     // Returns the name of the compute program of the module in the shader package that `getKernel` returns.
     // The pointer may be null. The module has no compute program.
     HaylenString (*getKernelProgram)(void* self);
+    // Hands the options that the module takes to the sink, at most 16, always the same in the same order. An emitter gives them by their names in its `modules`, and the engine refuses a name that the module lacks and a value with another count of numbers. The step carries them in this order, and the compute program of `getKernel` reads them in it through the block `particles3d_options` of the library that it includes.
+    // The pointer may be null. The module takes no options, and an emitter that gives it one is refused.
+    void (*listOptions)(void* self, HaylenSink options);
 } HaylenParticles3DModule3DTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles3DModules3DTable`.

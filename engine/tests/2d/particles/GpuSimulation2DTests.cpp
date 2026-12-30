@@ -52,6 +52,11 @@ class GpuSimulation2DTest : public ::testing::Test {
             return "particles_wind";
         }
 
+        void listOptions(HaylenSink options) noexcept override {
+            const HaylenParticles2DModule2DOption speed{.header = {.type = HAYLEN_PARTICLES2D_MODULE2D_OPTION_TYPE, .flags = 0, .next = nullptr}, .name = {.data = "speed", .size = 5}, .value = {.x = 50.0F, .y = 0.0F, .z = 0.0F, .w = 0.0F}, .size = 1};
+            options.write(options.user, &speed);
+        }
+
         std::vector<std::uint8_t> kernel;
         int updates = 0;
     };

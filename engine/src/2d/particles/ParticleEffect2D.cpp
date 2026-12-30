@@ -15,6 +15,7 @@
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/io/Path.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles2d {
 
@@ -190,7 +191,7 @@ void ParticleEffect2D::readKey(const std::string& key, const core::JsonReader& v
     } else if (key == "wrap") {
         files.textureOptions["wrap"] = core::EnumNames<graphics::Texture::Wrap>::name(value.readName<graphics::Texture::Wrap>());
     } else if (key == "modules") {
-        config.modules = value.readList<EmitterConfig2D::Module>([](const core::JsonReader& item) { return EmitterConfig2D::Module{.name = item.readText()}; });
+        config.modules = value.readList<EmitterConfig2D::Module>(&particles::ModuleOptions::read<EmitterConfig2D::Module>);
     } else if (key == "subEmitters") {
         value.requireList();
         config.subEmitters.clear();
@@ -508,7 +509,9 @@ void ParticleEffect2D::applyTextures(EmitterConfig2D& config, const Files& files
 
 void ParticleEffect2D::resolveModules(EmitterConfig2D& config, const ModuleFinder& find) {
     for (EmitterConfig2D::Module& module : config.modules) {
+        std::vector<particles::ModuleOption> options = std::move(module.options);
         module = find(module.name);
+        module.options = std::move(options);
     }
 
     for (EmitterConfig2D::SubEmitter& sub : config.subEmitters) {

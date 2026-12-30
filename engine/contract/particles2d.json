@@ -18,7 +18,23 @@
             {"name": "positions", "type": "view", "documentation": "The positions of the particles, two 32-bit floats each, which the module may change."},
             {"name": "velocities", "type": "view", "documentation": "The velocities of the particles in units per second, two 32-bit floats each, which the module may change."},
             {"name": "ages", "type": "view", "documentation": "The seconds that each particle has lived, a 32-bit float each, which the module may change."},
-            {"name": "lifetimes", "type": "view", "documentation": "The seconds that each particle lives, a 32-bit float each, which the module reads."}
+            {"name": "lifetimes", "type": "view", "documentation": "The seconds that each particle lives, a 32-bit float each, which the module reads."},
+            {"name": "emitter", "type": "u64", "zero": "With 0, nothing names the emitter.", "documentation": "The key of the emitter, which no other emitter of the app has or takes later, so a module that keeps a state for each emitter finds it again and drops the state of an emitter that it did not see for a while."},
+            {"name": "options", "type": "list<vec4>", "zero": "Without items, the module takes no options.", "documentation": "The options that the emitter gives the module, one for each option of `listOptions` in its order, with the default of the option for each one that the emitter leaves out."},
+            {"name": "rotations", "type": "view", "zero": "Without a view, nothing tells the rotations.", "documentation": "The rotations of the particles in radians, a 32-bit float each, which the module may change."},
+            {"name": "spins", "type": "view", "zero": "Without a view, nothing tells the spins.", "documentation": "How fast the particles turn in radians per second, a 32-bit float each, which the module may change."},
+            {"name": "startSizes", "type": "view", "zero": "Without a view, nothing tells the sizes.", "documentation": "The sizes of the particles at their birth in the units of the world, a 32-bit float each, which the module may change."},
+            {"name": "endSizes", "type": "view", "zero": "Without a view, nothing tells the sizes.", "documentation": "The sizes of the particles at the end of their lives in the units of the world, a 32-bit float each, which the module may change. A particle grows from one size to the other over its life."},
+            {"name": "tints", "type": "view", "zero": "Without a view, nothing tells the tints.", "documentation": "The tints of the particles, four 32-bit floats each for red, green, blue and alpha, which multiply the colors over their lives and which the module may change."}
+          ]
+        },
+        {
+          "name": "Option",
+          "documentation": "An option that a module takes, which an emitter gives by its name.",
+          "fields": [
+            {"name": "name", "type": "string", "documentation": "The name of the option in camelCase, such as `strength`, which no other option of the module has."},
+            {"name": "value", "type": "vec4", "documentation": "The value of the option for an emitter that leaves it out, whose numbers past `size` are 0."},
+            {"name": "size", "type": "u32", "documentation": "How many numbers the option takes, from 1 to 4, such as 1 for a strength and 4 for a color."}
           ]
         }
       ],
@@ -52,6 +68,14 @@
           "errors": [],
           "parameters": [],
           "returns": {"type": "string", "documentation": "The name of the program, or an empty text for a module without a compute program."}
+        },
+        {
+          "name": "listOptions",
+          "optional": {"answers": null, "documentation": "The module takes no options, and an emitter that gives it one is refused."},
+          "documentation": "Hands the options that the module takes to the sink, at most 16, always the same in the same order. An emitter gives them by their names in its `modules`, and the engine refuses a name that the module lacks and a value with another count of numbers. The step carries them in this order, and the compute program of `getKernel` reads them in it through the block `particles2d_options` of the library that it includes.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [{"name": "options", "type": "sink<Option>", "documentation": "Receives each option."}]
         }
       ]
     }

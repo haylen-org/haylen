@@ -12570,19 +12570,33 @@ haylen.particles2d.Module2D function getKernel on frame returns bytes required
 haylen.particles2d.Module2D function getKernelProgram on frame
 haylen.particles2d.Module2D function getKernelProgram on frame returns string
 haylen.particles2d.Module2D function getKernelProgram on frame returns string required
+haylen.particles2d.Module2D function listOptions on frame
+haylen.particles2d.Module2D function listOptions on frame parameter 1 options sink<Option>
+haylen.particles2d.Module2D function listOptions on frame parameter 1 options sink<Option> required
 haylen.particles2d.Module2D function update on frame
 haylen.particles2d.Module2D function update on frame error failed
 haylen.particles2d.Module2D function update on frame error unsupported
 haylen.particles2d.Module2D function update on frame parameter 1 step struct<Step>
 haylen.particles2d.Module2D function update on frame parameter 1 step struct<Step> required
 haylen.particles2d.Module2D interface
+haylen.particles2d.Module2D struct Option
+haylen.particles2d.Module2D struct Option field name string
+haylen.particles2d.Module2D struct Option field size u32
+haylen.particles2d.Module2D struct Option field value vec4
 haylen.particles2d.Module2D struct Step
 haylen.particles2d.Module2D struct Step field ages view
 haylen.particles2d.Module2D struct Step field center vec2
 haylen.particles2d.Module2D struct Step field count u32
 haylen.particles2d.Module2D struct Step field deltaSeconds f32
+haylen.particles2d.Module2D struct Step field emitter u64
+haylen.particles2d.Module2D struct Step field endSizes view
 haylen.particles2d.Module2D struct Step field lifetimes view
+haylen.particles2d.Module2D struct Step field options list<vec4>
 haylen.particles2d.Module2D struct Step field positions view
+haylen.particles2d.Module2D struct Step field rotations view
+haylen.particles2d.Module2D struct Step field spins view
+haylen.particles2d.Module2D struct Step field startSizes view
+haylen.particles2d.Module2D struct Step field tints view
 haylen.particles2d.Module2D struct Step field velocities view
 haylen.particles2d.Modules2D function add on frame
 haylen.particles2d.Modules2D function add on frame error invalid

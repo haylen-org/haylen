@@ -9,6 +9,7 @@
 #include "haylen/core/SimilarName.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/io/Path.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles3d {
 
@@ -160,7 +161,7 @@ void ParticleEffect3D::readEmission(const core::JsonReader& options, EmitterConf
     options.readInto("localSpace", config.localSpace);
     options.readInto("particleOrder", config.particleOrder);
     if (const std::optional<core::JsonReader> modules = options.find("modules")) {
-        config.modules = modules->readList<EmitterConfig3D::Module>([](const core::JsonReader& item) { return EmitterConfig3D::Module{.name = item.readText()}; });
+        config.modules = modules->readList<EmitterConfig3D::Module>(&particles::ModuleOptions::read<EmitterConfig3D::Module>);
     }
 
     const std::optional<core::JsonReader> bursts = options.find("bursts");
@@ -525,7 +526,9 @@ void ParticleEffect3D::applyAssets(const Loader& loader) {
 
 void ParticleEffect3D::resolveModules(EmitterConfig3D& config, const ModuleFinder& find) {
     for (EmitterConfig3D::Module& module : config.modules) {
+        std::vector<particles::ModuleOption> options = std::move(module.options);
         module = find(module.name);
+        module.options = std::move(options);
     }
 
     for (const EmitterConfig3D::SubEmitter& sub : config.subEmitters) {

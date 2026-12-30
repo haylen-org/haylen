@@ -22,6 +22,7 @@
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/particles/ModuleOption.hpp"
 
 namespace haylen::particles3d {
 
@@ -288,6 +289,9 @@ struct EmitterConfig3D {
         std::string name;
         Module3DClient client{};
         core::Lifetime lifetime{};
+
+        // The options that the emitter gives the module by their names, where the module takes its own default for each one that it leaves out.
+        std::vector<particles::ModuleOption> options{};
     };
 
     // The particles move on the CPU, or on the GPU through the compute programs of the particles plugin, where the CPU never reads them, as `ParticleEmitter3D` describes. The effects of the sub-emitters and of the observers simulate where their emitter does.

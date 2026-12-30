@@ -74,9 +74,16 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
       public:
         void update(const haylen::particles2d::Module2DClient::Step& step) override {
             particles += step.count;
+            weight = step.options[0].x;
+        }
+
+        void listOptions(HaylenSink options) noexcept override {
+            const HaylenParticles2DModule2DOption option{.header = {.type = HAYLEN_PARTICLES2D_MODULE2D_OPTION_TYPE, .flags = 0, .next = nullptr}, .name = {.data = "weight", .size = 6}, .value = {.x = 2.0F, .y = 0.0F, .z = 0.0F, .w = 0.0F}, .size = 1};
+            options.write(options.user, &option);
         }
 
         unsigned particles = 0;
+        float weight = 0.0F;
     };
 
     // The engine keeps the entry until it stops, so the module outlives the fixture.
@@ -97,6 +104,12 @@ TEST(Particles2DTest, NamesTheModulesOfPluginsInTheOptionsOfAnEmitter) {
     // The modules run before the births of an update, so the module meets the particles of the first update in the second one.
     EXPECT_EQ(counter.particles, 5U);
     EXPECT_EQ(fixture.lua("local names = counted.config.modules return #names .. ' ' .. names[1]"), "1 test.counter");
+    EXPECT_FLOAT_EQ(counter.weight, 2.0F);
+    fixture.runLua("counted:configure({modules = {{name = 'test.counter', options = {weight = 7}}}}) counted:update(0.1)");
+    EXPECT_FLOAT_EQ(counter.weight, 7.0F);
+    EXPECT_EQ(fixture.lua("local module = counted.config.modules[1] return module.name .. ' ' .. module.options.weight"), "test.counter 7.0");
+    EXPECT_NE(fixture.lua("counted:configure({modules = {{name = 'test.counter', options = {wieght = 7}}}})").find("The particle module \"test.counter\" has no option \"wieght\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("counted:configure({modules = {{name = 'test.counter', option = {}}}})").find("Unknown option \"option\""), std::string::npos);
     EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), modules = {'test.lost'}})").find("No particle module is named \"test.lost\""), std::string::npos);
     EXPECT_NE(fixture.lua("particles2d.newEmitter({texture = graphics.whiteTexture(), simulation = 'gpu', modules = {'test.counter'}})").find("The particle module \"test.counter\" of the plugin \"test\" gives no compute program"), std::string::npos);
 }

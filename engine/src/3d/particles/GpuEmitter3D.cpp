@@ -16,6 +16,7 @@
 #include "haylen/graphics/GpuAlgorithms.hpp"
 #include "haylen/math/Math.hpp"
 #include "math/NoiseHelper.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles3d {
 
@@ -62,11 +63,14 @@ void GpuEmitter3D::configure() {
 // A module of a plugin moves the particles through the compute program that it gives, which the simulation keeps for every emitter that names the module.
 void GpuEmitter3D::prepareModules() {
     std::vector<graphics::ComputeProgram> made;
+    std::vector<std::vector<HaylenVec4>> options;
     for (const EmitterConfig3D::Module& module : config.modules) {
         made.push_back(gpu.getModuleKernels().get({.module = module.name, .package = module.client.getKernel(), .program = module.client.getKernelProgram()}));
+        options.push_back(haylen::particles::ModuleOptions::resolveForKernel(module, made.back().findBinding(programs.getDevice(), "particles3d_options").has_value()));
     }
 
     modules = std::move(made);
+    moduleOptions = std::move(options);
     births.setLasting(!modules.empty());
 }
 
@@ -727,8 +731,16 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
 
     const math::Vec3 center = moment.place.getCenter();
     const std::array<float, 4> moduleStep{deltaSeconds, center.x, center.y, center.z};
-    for (const graphics::ComputeProgram& module : modules) {
-        programs.dispatch(module, {{"particles3d_step", programs.writeUniforms(std::as_bytes(std::span(moduleStep)))}, {"particles3d_particles", live}, {"particles3d_state", stateBound}}, arguments, kParticleGroups * sizeof(std::uint32_t));
+    for (std::size_t index = 0; index < modules.size(); ++index) {
+        const graphics::ComputeProgram& module = modules[index];
+        const Resource stepped = programs.writeUniforms(std::as_bytes(std::span(moduleStep)));
+        if (moduleOptions[index].empty()) {
+            programs.dispatch(module, {{"particles3d_step", stepped}, {"particles3d_particles", live}, {"particles3d_state", stateBound}}, arguments, kParticleGroups * sizeof(std::uint32_t));
+            continue;
+        }
+
+        const Resource options = programs.writeUniforms(std::as_bytes(std::span(moduleOptions[index])));
+        programs.dispatch(module, {{"particles3d_step", stepped}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_options", options}}, arguments, kParticleGroups * sizeof(std::uint32_t));
     }
 
     dispatch(Program::Mark, {{"particles3d_params", uniforms}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_inputs", inputsBound}}, kParticleGroups);

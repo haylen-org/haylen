@@ -17,6 +17,8 @@
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/math/Math.hpp"
 #include "math/NoiseHelper.hpp"
+#include "particles/EmitterKeys.hpp"
+#include "particles/ModuleOptions.hpp"
 
 namespace haylen::particles3d {
 
@@ -121,7 +123,7 @@ void EmitterSimulation3D::prepareStore() {
     });
     // clang-format on
     const ParticleStore3D::Features features{
-        .tints = !config.tints.empty() || inheritsColor,
+        .tints = !config.tints.empty() || inheritsColor || !config.modules.empty(),
         .aspects = config.aspect.min != 1.0F || config.aspect.max != 1.0F,
         .frames = config.frameMode == Mode::LoopRandomStart || config.frameMode == Mode::Random,
         .flags = config.collision.type != EmitterConfig3D::Collision::Type::None,
@@ -203,6 +205,20 @@ void EmitterSimulation3D::prepareModuleViews() {
     moduleViews[1] = varn::dataview::DataView::wrap(store.velocities.data(), capacity * sizeof(math::Vec3), {});
     moduleViews[2] = varn::dataview::DataView::wrap(store.ages.data(), capacity * sizeof(float), {});
     moduleViews[3] = varn::dataview::DataView::wrap(store.lifetimes.data(), capacity * sizeof(float), {});
+    moduleViews[4] = varn::dataview::DataView::wrap(store.rotations.data(), capacity * sizeof(float), {});
+    moduleViews[5] = varn::dataview::DataView::wrap(store.spins.data(), capacity * sizeof(float), {});
+    moduleViews[6] = varn::dataview::DataView::wrap(store.startSizes.data(), capacity * sizeof(float), {});
+    moduleViews[7] = varn::dataview::DataView::wrap(store.endSizes.data(), capacity * sizeof(float), {});
+    moduleViews[8] = varn::dataview::DataView::wrap(store.tints.data(), capacity * sizeof(math::Color), {});
+
+    moduleOptions.clear();
+    for (const EmitterConfig3D::Module& module : config.modules) {
+        moduleOptions.push_back(haylen::particles::ModuleOptions::resolve(module));
+    }
+
+    if (moduleKey == 0) {
+        moduleKey = haylen::particles::EmitterKeys::next();
+    }
 }
 
 void EmitterSimulation3D::setAttractor(std::size_t index, math::Vec3 value) {
@@ -606,7 +622,7 @@ void EmitterSimulation3D::runModules(float deltaSeconds) {
         return;
     }
 
-    const Module3DClient::Step moduleStep{
+    Module3DClient::Step moduleStep{
         .deltaSeconds = deltaSeconds,
         .count = static_cast<std::uint32_t>(store.size()),
         .center = place.getCenter(),
@@ -614,9 +630,18 @@ void EmitterSimulation3D::runModules(float deltaSeconds) {
         .velocities = moduleViews[1].handle(),
         .ages = moduleViews[2].handle(),
         .lifetimes = moduleViews[3].handle(),
+        .emitter = moduleKey,
+        .options = {},
+        .rotations = moduleViews[4].handle(),
+        .spins = moduleViews[5].handle(),
+        .startSizes = moduleViews[6].handle(),
+        .endSizes = moduleViews[7].handle(),
+        .tints = moduleViews[8].handle(),
     };
-    for (const EmitterConfig3D::Module& module : config.modules) {
+    for (std::size_t index = 0; index < config.modules.size(); ++index) {
+        const EmitterConfig3D::Module& module = config.modules[index];
         EmitterCheck3D::requireModule(module);
+        moduleStep.options = moduleOptions[index];
         module.client.update(moduleStep);
     }
 }

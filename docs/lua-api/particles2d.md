@@ -145,7 +145,7 @@ A composite effect in `effect` raises `A sub-emitter needs an effect of one emit
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `modules` | table | none | A list of the names of the modules of particles that plugins added, such as `{'weather.wind'}`, which the emitter runs in that order in every update, after its particles moved and before the expired ones leave. The [particles guide](../2d/particles.md#modules-of-plugins) explains how a plugin adds one. |
+| `modules` | table | none | A list of the modules of particles that plugins added, each one its name, such as `'weather.wind'`, or a table with its `name` and its `options`, such as `{name = 'weather.wind', options = {strength = 40}}`, whose values are numbers, vectors, colors or lists of 1 to 4 numbers. The emitter runs them in that order in every update, after its particles moved and before the expired ones leave. The [particles guide](../2d/particles.md#modules-of-plugins) explains how a plugin adds one. |
 
 A name that no plugin added raises `No particle module is named "<name>". Add the plugin that provides it to the app.`, and an emitter whose module a plugin removed raises an error at its next update that names the module.
 
@@ -175,6 +175,9 @@ Unknown keys raise `Unknown option "<key>".`, and an unknown name raises an erro
 - `A particle emitter needs a texture, room for particles and at least one color.`
 - `A particle emitter holds at most 1000000 particles.`
 - `The particle module "<name>" of the plugin "<plugin>" gives no compute program, so an emitter that simulates on the GPU cannot run it. Give the module a compute program, or simulate the emitter on the CPU.`, for a module of an emitter whose `simulation` is `'gpu'`.
+- `The particle module "<name>" has no option "<option>".`, for a name in the `options` of a module that the module lacks. The sentence goes on with the closest name.
+- `The option "<option>" of the particle module "<name>" takes <count> numbers, not <given>.`, for a value with another count of numbers.
+- `The particle module "<name>" declares options that its compute program does not read. Include the block of the options in the program.`, for a module of an emitter on the GPU whose program lacks the block of its options.
 - `Particles need a finite, non-negative rate and a positive lifetime range.`
 - `Particle durations must be finite and not negative, and prewarm times must be from 0 to 60 seconds.`
 - `A particle emitter that plays once or loops needs a duration of at least 0.001 seconds.`
@@ -279,7 +282,7 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
 | `sizeCurve`, `speedCurve`, `spinCurve` | A curve name such as `"quadOut"`, or an object such as `{"curve": "backOut", "overshoot": 3}`, `{"curve": "elasticOut", "amplitude": 1.5, "period": 0.4}`, `{"steps": 4, "position": "end"}`, `{"cubicBezier": [0.2, 0, 0.4, 1]}` or `{"points": [0, 1.2, 1]}`. |
 | `frameGrid`, `turbulence`, `collision`, `trail`, `light`, `particleLights` | Objects with the keys of the options table, where colors are strings, vectors are pairs and `collision.area` is a rectangle. The `texture` of a trail is a path relative to the effect file. |
 | `attractors` | A list of objects with the keys of the options table. |
-| `modules` | A list of the names of modules of plugins. |
+| `modules` | A list of modules of plugins, each one its name or an object with its `name` and its `options`, such as `{"name": "weather.wind", "options": {"strength": 40}}`. |
 | `subEmitters` | A list of objects whose `effect` is the path of another effect file relative to this one, with `overrides`, an object of emitter keys applied on top of it, whose objects, such as `turbulence` or `light`, keep the values they leave out, and the other keys of the options table. |
 | `shapeImage` | The path of an image relative to the effect file, or `{"path", "source", "alphaThreshold"}`, which the effect reads into an image shape while it loads. |
 | `cycle`, `shape`, `frameMode`, `directionMode`, `colorBlend`, `tintMode`, `boundsMode`, `particleOrder`, `blend` | Names, as in the options table. |

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 632 of the contract.
+The engine follows version 633 of the contract.
 
 ## The context ai
 
@@ -12385,6 +12385,7 @@ In Lua: An emitter runs its modules in every update over the arrays of its parti
 | `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. **Optional.** Without it, a call fails with `unsupported`: "The module runs on the GPU alone." |
 | `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/2d/particles.md` describes, and which includes `haylen/particles2d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. **Optional.** Without it, a call answers an empty value. The module runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
 | `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. **Optional.** Without it, a call answers an empty value. The module has no compute program. |
+| `listOptions(options: sink<Option>)` | Nothing | `frame` | None | Hands the options that the module takes to the sink, at most 16, always the same in the same order. An emitter gives them by their names in its `modules`, and the engine refuses a name that the module lacks and a value with another count of numbers. The step carries them in this order, and the compute program of `getKernel` reads them in it through the block `particles2d_options` of the library that it includes. **Optional.** Without it, a call does nothing. |
 
 A provider gives at least one of `update`, `getKernel`.
 
@@ -12403,6 +12404,23 @@ The particles of one emitter in one update, as views of the arrays of the emitte
 | `velocities` | `view` | The velocities of the particles in units per second, two 32-bit floats each, which the module may change. |
 | `ages` | `view` | The seconds that each particle has lived, a 32-bit float each, which the module may change. |
 | `lifetimes` | `view` | The seconds that each particle lives, a 32-bit float each, which the module reads. |
+| `emitter` | `u64` | The key of the emitter, which no other emitter of the app has or takes later, so a module that keeps a state for each emitter finds it again and drops the state of an emitter that it did not see for a while. With 0, nothing names the emitter. |
+| `options` | `list<vec4>` | The options that the emitter gives the module, one for each option of `listOptions` in its order, with the default of the option for each one that the emitter leaves out. Without items, the module takes no options. |
+| `rotations` | `view` | The rotations of the particles in radians, a 32-bit float each, which the module may change. Without a view, nothing tells the rotations. |
+| `spins` | `view` | How fast the particles turn in radians per second, a 32-bit float each, which the module may change. Without a view, nothing tells the spins. |
+| `startSizes` | `view` | The sizes of the particles at their birth in the units of the world, a 32-bit float each, which the module may change. Without a view, nothing tells the sizes. |
+| `endSizes` | `view` | The sizes of the particles at the end of their lives in the units of the world, a 32-bit float each, which the module may change. A particle grows from one size to the other over its life. Without a view, nothing tells the sizes. |
+| `tints` | `view` | The tints of the particles, four 32-bit floats each for red, green, blue and alpha, which multiply the colors over their lives and which the module may change. Without a view, nothing tells the tints. |
+
+#### The struct `Module2D.Option` of particles2d
+
+An option that a module takes, which an emitter gives by its name.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the option in camelCase, such as `strength`, which no other option of the module has. |
+| `value` | `vec4` | The value of the option for an emitter that leaves it out, whose numbers past `size` are 0. |
+| `size` | `u32` | How many numbers the option takes, from 1 to 4, such as 1 for a strength and 4 for a color. |
 
 ### `haylen.particles2d.Modules2D`
 
@@ -12469,6 +12487,7 @@ In Lua: An emitter runs its modules in every update over the arrays of its parti
 | `update(step: struct<Step>)` | Nothing | `frame` | `failed`, `unsupported` | Changes the particles of an emitter for one update. **Optional.** Without it, a call fails with `unsupported`: "The module runs on the GPU alone." |
 | `getKernel()` | `bytes` | `frame` | None | Returns the shader package that holds the compute program of the module, which an emitter that simulates on the GPU runs over its particles in each update in the place of `update`, as `docs/3d/particles.md` describes, and which includes `haylen/3d/particlekernel3d.glsl`. A module without one runs on the CPU alone, and an emitter that simulates on the GPU refuses it. **Optional.** Without it, a call answers an empty value. The module runs on the CPU alone, and an emitter that simulates on the GPU refuses it. |
 | `getKernelProgram()` | `string` | `frame` | None | Returns the name of the compute program of the module in the shader package that `getKernel` returns. **Optional.** Without it, a call answers an empty value. The module has no compute program. |
+| `listOptions(options: sink<Option>)` | Nothing | `frame` | None | Hands the options that the module takes to the sink, at most 16, always the same in the same order. An emitter gives them by their names in its `modules`, and the engine refuses a name that the module lacks and a value with another count of numbers. The step carries them in this order, and the compute program of `getKernel` reads them in it through the block `particles3d_options` of the library that it includes. **Optional.** Without it, a call does nothing. |
 
 A provider gives at least one of `update`, `getKernel`.
 
@@ -12487,6 +12506,23 @@ The particles of one emitter in one update, as views of the arrays of the emitte
 | `velocities` | `view` | The velocities of the particles in meters per second, three 32-bit floats each, which the module may change. |
 | `ages` | `view` | The seconds that each particle has lived, a 32-bit float each, which the module may change. |
 | `lifetimes` | `view` | The seconds that each particle lives, a 32-bit float each, which the module reads. |
+| `emitter` | `u64` | The key of the emitter, which no other emitter of the app has or takes later, so a module that keeps a state for each emitter finds it again and drops the state of an emitter that it did not see for a while. With 0, nothing names the emitter. |
+| `options` | `list<vec4>` | The options that the emitter gives the module, one for each option of `listOptions` in its order, with the default of the option for each one that the emitter leaves out. Without items, the module takes no options. |
+| `rotations` | `view` | The rotations of the particles in radians, a 32-bit float each, which the module may change. Without a view, nothing tells the rotations. |
+| `spins` | `view` | How fast the particles turn in radians per second, a 32-bit float each, which the module may change. Without a view, nothing tells the spins. |
+| `startSizes` | `view` | The sizes of the particles at their birth in meters, a 32-bit float each, which the module may change. Without a view, nothing tells the sizes. |
+| `endSizes` | `view` | The sizes of the particles at the end of their lives in meters, a 32-bit float each, which the module may change. A particle grows from one size to the other over its life. Without a view, nothing tells the sizes. |
+| `tints` | `view` | The tints of the particles, four 32-bit floats each for red, green, blue and alpha, which multiply the colors over their lives and which the module may change. Without a view, nothing tells the tints. |
+
+#### The struct `Module3D.Option` of particles3d
+
+An option that a module takes, which an emitter gives by its name.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The name of the option in camelCase, such as `strength`, which no other option of the module has. |
+| `value` | `vec4` | The value of the option for an emitter that leaves it out, whose numbers past `size` are 0. |
+| `size` | `u32` | How many numbers the option takes, from 1 to 4, such as 1 for a strength and 4 for a color. |
 
 ### `haylen.particles3d.Modules3D`
 

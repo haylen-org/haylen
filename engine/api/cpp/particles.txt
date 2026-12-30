@@ -1,3 +1,21 @@
+haylen::particles::ModuleOption class
+haylen::particles::ModuleOption::ModuleOption() -> void
+haylen::particles::ModuleOption::ModuleOption(std::string, const math::Color &) -> void
+haylen::particles::ModuleOption::ModuleOption(std::string, float) -> void
+haylen::particles::ModuleOption::ModuleOption(std::string, math::Vec2) -> void
+haylen::particles::ModuleOption::ModuleOption(std::string, math::Vec3) -> void
+haylen::particles::ModuleOption::ModuleOption(std::string, math::Vec4, std::uint32_t) -> void
+haylen::particles::ModuleOption::ModuleOption(std::string, math::Vec4, std::uint32_t) -> void default 3 kMostNumbers
+haylen::particles::ModuleOption::fromVariant(std::string, const core::Variant &) -> ModuleOption static
+haylen::particles::ModuleOption::kMostNumbers field const std::uint32_t
+haylen::particles::ModuleOption::kMostNumbers field const std::uint32_t default 4
+haylen::particles::ModuleOption::name field std::string
+haylen::particles::ModuleOption::operator==(const ModuleOption &) -> bool const
+haylen::particles::ModuleOption::size field std::uint32_t
+haylen::particles::ModuleOption::size field std::uint32_t default 1
+haylen::particles::ModuleOption::toVariant() -> core::Variant const
+haylen::particles::ModuleOption::value field math::Vec4
+haylen::particles::ModuleOption::value field math::Vec4 default { }
 haylen::particles::TrailClock class
 haylen::particles::TrailClock::advance(float, float, std::size_t) -> std::size_t
 haylen::particles::TrailClock::restart() -> void
