@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `7fc4fce0aea67d4cff493603e1d77a5b1cda9faec5434a509978be2c77fcd44f`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `27249fa6d8515a093db7df82414a62a2193080638a9d5da79ce3bd4723187057`.
 #pragma once
 
 #include <array>
@@ -10,6 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractArguments.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -53,6 +54,35 @@ class HttpClient final {
         [[nodiscard]] static SendOptions fromC(const HaylenNetHttpSendOptions& value) noexcept {
             SendOptions result;
             result.owner = value.owner;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How an interceptor holds a request.
+    struct HoldOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_HTTP_HOLD_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Http.HoldOptions";
+
+        HaylenOwner owner{};
+        double seconds{};
+        std::string_view reason{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetHttpHoldOptions toC(const HoldOptions& value) noexcept {
+            HaylenNetHttpHoldOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.owner = value.owner;
+            result.seconds = value.seconds;
+            result.reason = haylen::core::ContractValues::toC(value.reason);
+            return result;
+        }
+        [[nodiscard]] static HoldOptions fromC(const HaylenNetHttpHoldOptions& value) noexcept {
+            HoldOptions result;
+            result.owner = value.owner;
+            result.seconds = value.seconds;
+            result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.next = value.header.next;
             return result;
         }
@@ -215,6 +245,27 @@ class HttpClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->answer(self, request, &responseValue, failure.getError());
         failure.check(code, kName, "answer");
+    }
+
+    [[nodiscard]] HaylenHandle hold(HaylenHandle request, const HttpClient::HoldOptions& options) const {
+        if (table->hold == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The client sends a request as soon as its interceptors prepared it.");
+        }
+        const HaylenNetHttpHoldOptions optionsValue = HttpClient::HoldOptions::toC(options);
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->hold(self, request, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "hold");
+        return result;
+    }
+
+    void releaseHold(HaylenHandle hold) const {
+        if (table->releaseHold == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The client sends a request as soon as its interceptors prepared it.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->releaseHold(self, hold, failure.getError());
+        failure.check(code, kName, "releaseHold");
     }
 
   private:

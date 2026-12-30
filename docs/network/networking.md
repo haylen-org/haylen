@@ -288,7 +288,7 @@ An interceptor hears the whole answer of a request whose caller takes the body a
 
 An interceptor reads the address, the headers and the answer of what it passes, so a request with a secret sets `confidential`, a field of `Http::Request` and of the request of the service `haylen.net.Http`, such as one that fetches a content key or signs the player in. Interceptors hear neither that it left nor how it ended. The log names each interceptor as a plugin adds it, so whoever builds the app sees which plugins hear its requests.
 
-A plugin of any language adds its interceptor by name to the registry `haylen.net.HttpInterceptors` of the [plugin contract](../reference/contract.md), and changes the request through the service `haylen.net.Http` while its `prepare` runs, with `setHeader`, `removeHeader`, `setUrl` and `answer`. A change outside `prepare` fails with `stale`. The same service sends requests of the plugin with `send`, which answers on the frame thread with the response or the failure. The `cancel` takes the handle that `send` returned, and the end of the `owner` of its options cancels the request without an answer, so no answer reaches a plugin that stopped.
+A plugin of any language adds its interceptor by name to the registry `haylen.net.HttpInterceptors` of the [plugin contract](../reference/contract.md), and changes the request through the service `haylen.net.Http` while its `prepare` runs, with `setHeader`, `removeHeader`, `setUrl` and `answer`. A change outside `prepare` fails with `stale`, unless an interceptor holds the request. The same service sends requests of the plugin with `send`, which answers on the frame thread with the response or the failure. The `cancel` takes the handle that `send` returned, and the end of the `owner` of its options cancels the request without an answer, so no answer reaches a plugin that stopped.
 
 ```cpp
 #include "haylen/core/Engine.hpp"
@@ -335,7 +335,63 @@ const haylen::net::HttpInterceptorsClient interceptors = engine.getClient<haylen
 const HaylenHandle added = interceptors.add("game-services.SignIn", signIn.getClient(), owner);
 ```
 
-A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `addInterceptor(interceptor, owner)`, whose `prepare(number, request)` changes the `Request` in place or returns a `Response`, and what it throws fails the request with the code `callback`. The timeout alone does not change there, since it runs from the moment that the request was sent.
+An interceptor that needs more time, such as a sign-in whose key expired, holds the request with `hold` while its `prepare` runs. The request then waits. The functions `setHeader`, `removeHeader`, `setUrl` and `answer` go on working on it until `releaseHold` lets it go to the interceptors after this one and to its server. A hold names the `reason` that it waits for and the `seconds` that it lasts at most. When they pass, the request ends with the failure `timeout`, whose sentence names the interceptor, the seconds and the reason, and it never leaves without what it waited for. The timeout of the request runs meanwhile and may end it earlier. A cancellation of the request ends its holds, the end of the `owner` of a hold releases it, and a later `releaseHold` fails with `stale`. A request that the plugin sends to renew the key sets `confidential`, or it would pass the same interceptor and wait for itself. When no key comes, the plugin answers the request with a response of its own, such as one with the status 401, and releases it.
+
+This interceptor renews its key before the first request that finds it expired:
+
+```cpp
+#include <functional>
+#include <string>
+#include <utility>
+
+#include "haylen/core/ContractCallback.hpp"
+#include "haylen/net/HttpClient.hpp"
+#include "haylen/net/HttpInterceptorProvider.hpp"
+
+namespace game_services_plugin {
+
+class Renewal final : public haylen::net::HttpInterceptorProvider {
+  public:
+    explicit Renewal(haylen::net::HttpClient service) : http(service) {}
+
+    void prepare(HaylenHandle request, const haylen::net::HttpClient::Request&) override {
+        if (!expired) {
+            http.setHeader(request, "Authorization", "Bearer " + token);
+            return;
+        }
+
+        const HaylenHandle hold = http.hold(request, {.seconds = 10.0, .reason = "a new key of the player"});
+        // clang-format off
+        std::function<void(const haylen::net::HttpClient::Answer&)> renewed = [this, request, hold](const haylen::net::HttpClient::Answer& answer) {
+            expired = answer.response.status != 200;
+            token.assign(reinterpret_cast<const char*>(answer.response.body.data()), answer.response.body.size());
+            http.setHeader(request, "Authorization", "Bearer " + token);
+            http.releaseHold(hold);
+        };
+        // clang-format on
+        http.send({.method = "POST", .url = "https://api.example.com/key", .timeout = 8.0F, .maxResponseBytes = 4096, .confidential = true}, {}, haylen::core::ContractCallback::make(std::move(renewed)));
+    }
+
+    void complete(const haylen::net::HttpClient::Request&, const haylen::net::HttpClient::Answer& answer) override {
+        expired = expired || answer.response.status == 401;
+    }
+
+    bool hearsContent() noexcept override {
+        return false;
+    }
+
+  private:
+    haylen::net::HttpClient http;
+    std::string token;
+    bool expired = true;
+};
+
+} // namespace game_services_plugin
+```
+
+The plugin file of a Lua plugin does the same with the client that it receives as it [wraps](../core/plugins.md#wrapping-a-service) `haylen.net.Http`: `local hold = http:hold(request, {seconds = 10, reason = 'a new key of the player'})` in the `prepare` of its interceptor, and `http:releaseHold(hold)` in the task that brought the key.
+
+A C++ app adds a `haylen::net::Http::Interceptor` to a client of its own with `addInterceptor(interceptor, owner)`, whose `prepare(number, request)` changes the `Request` in place or returns a `Response`, and what it throws fails the request with the code `callback`. The timeout alone does not change there, since it runs from the moment that the request was sent. The function `Http::hold(number, options)` holds the request from inside `prepare` and returns a `Http::Hold`, whose `findRequest` gives the request to change, whose `answer` gives it a response and whose `release`, or its end, lets it go.
 
 ## WebSockets
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `67c9952a255aa12ca836df203ce872f7914c4df416e563cc627a739de500f8d3`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `2ce224536238d603c032896bf69573ac8bcdf14cadb826db8966d6c5ab3fcc9a`.
 #pragma once
 
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/net/HttpClient.hpp"
@@ -61,6 +62,19 @@ class HttpProvider {
     virtual void removeHeader(HaylenHandle request, std::string_view name) = 0;
     virtual void setUrl(HaylenHandle request, std::string_view url) = 0;
     virtual void answer(HaylenHandle request, const HttpClient::Response& response) = 0;
+    [[nodiscard]] virtual HaylenHandle hold(HaylenHandle request, const HttpClient::HoldOptions& options) {
+        if (inner.table != nullptr) {
+            return getInner().hold(request, options);
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The client sends a request as soon as its interceptors prepared it.");
+    }
+    virtual void releaseHold(HaylenHandle hold) {
+        if (inner.table != nullptr) {
+            getInner().releaseHold(hold);
+            return;
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The client sends a request as soon as its interceptors prepared it.");
+    }
 
   protected:
     HttpProvider() = default;
@@ -114,8 +128,21 @@ class HttpProvider {
         // clang-format on
     }
 
+    static HaylenResult holdEntry(void* self, HaylenHandle request, const HaylenNetHttpHoldOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "hold", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_HTTP_HOLD_OPTIONS_TYPE, "haylen.net.Http.HoldOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<HttpProvider*>(self)->getKnownChains(), HttpClient::kName, "hold");
+            *result = static_cast<HttpProvider*>(self)->hold(request, HttpClient::HoldOptions::fromC(*options));
+        });
+        // clang-format on
+    }
+
+    static HaylenResult releaseHoldEntry(void* self, HaylenHandle hold, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "releaseHold", {}}, [&] { static_cast<HttpProvider*>(self)->releaseHold(hold); });
+    }
+
     [[nodiscard]] static const HaylenNetHttpTable& getTable() noexcept {
-        static constexpr HaylenNetHttpTable table{.send = &HttpProvider::sendEntry, .cancel = &HttpProvider::cancelEntry, .setHeader = &HttpProvider::setHeaderEntry, .removeHeader = &HttpProvider::removeHeaderEntry, .setUrl = &HttpProvider::setUrlEntry, .answer = &HttpProvider::answerEntry};
+        static constexpr HaylenNetHttpTable table{.send = &HttpProvider::sendEntry, .cancel = &HttpProvider::cancelEntry, .setHeader = &HttpProvider::setHeaderEntry, .removeHeader = &HttpProvider::removeHeaderEntry, .setUrl = &HttpProvider::setUrlEntry, .answer = &HttpProvider::answerEntry, .hold = &HttpProvider::holdEntry, .releaseHold = &HttpProvider::releaseHoldEntry};
         return table;
     }
 };

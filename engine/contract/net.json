@@ -1302,7 +1302,7 @@
       "functions": [
         {
           "name": "prepare",
-          "documentation": "Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor.",
+          "documentation": "Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. An interceptor that needs more time, such as to renew a key, holds the request with `hold` before it returns and changes it until it releases the hold. The requests that it sends itself pass through it too, unless they are `confidential`, so it holds none that its own work waits for.",
           "thread": "frame",
           "errors": ["failed", "unsupported"],
           "parameters": [
@@ -2042,7 +2042,7 @@
             {"name": "offline", "documentation": "The server could not be reached."},
             {"name": "interrupted", "documentation": "The connection ended during the body."},
             {"name": "tls", "documentation": "The secure connection failed."},
-            {"name": "timeout", "documentation": "The request took longer than its timeout."},
+            {"name": "timeout", "documentation": "The request took longer than its timeout, or an interceptor held it longer than the time of its hold."},
             {"name": "cancelled", "documentation": "The request was cancelled."},
             {"name": "tooLarge", "documentation": "The body is larger than the most bytes that the request takes."},
             {"name": "redirect", "documentation": "The request was redirected, which it refuses."},
@@ -2056,6 +2056,15 @@
           "documentation": "How a request is sent.",
           "fields": [
             {"name": "owner", "type": "owner", "documentation": "The owner of the request, whose end cancels it without an answer, or 0 for a request that answers whatever ends."}
+          ]
+        },
+        {
+          "name": "HoldOptions",
+          "documentation": "How an interceptor holds a request.",
+          "fields": [
+            {"name": "owner", "type": "owner", "documentation": "The owner whose end releases the hold, or 0 for a hold that lasts until it is released or its time passes."},
+            {"name": "seconds", "type": "f64", "documentation": "The longest the hold keeps the request, above 0 and up to a day, after which the request ends with the failure `timeout`. The timeout of the request itself runs meanwhile and may end it earlier."},
+            {"name": "reason", "type": "string", "documentation": "What the request waits for, such as `a new key of the player`, which the sentence of the failure names."}
           ]
         },
         {
@@ -2152,6 +2161,28 @@
           "parameters": [
             {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."},
             {"name": "response", "type": "struct<Response>", "documentation": "The response."}
+          ]
+        },
+        {
+          "name": "hold",
+          "optional": {"fails": "The client sends a request as soon as its interceptors prepared it."},
+          "documentation": "Holds the request that an interceptor prepares, while its `prepare` runs, such as until a sign-in renewed a key that expired. Until the hold is released, `setHeader`, `removeHeader`, `setUrl` and `answer` go on working on the request, and the interceptors after the one that holds it wait, so they see what it changed. The request goes on once every hold of it is released, and it never leaves once the time of one passed. Its end, such as a cancellation, ends its holds.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "request", "type": "handle<Request>", "documentation": "The handle of the request."},
+            {"name": "options", "type": "struct<HoldOptions>", "documentation": "How the hold keeps the request."}
+          ],
+          "returns": {"type": "handle<Hold>", "documentation": "The handle of the hold, which `releaseHold` takes."}
+        },
+        {
+          "name": "releaseHold",
+          "optional": {"fails": "The client sends a request as soon as its interceptors prepared it."},
+          "documentation": "Releases a hold, so its request goes on to the interceptors after the one that held it and to its server. It fails with `stale` for a hold that ended, such as one whose time passed or whose request was cancelled.",
+          "thread": "frame",
+          "errors": ["stale", "unsupported"],
+          "parameters": [
+            {"name": "hold", "type": "handle<Hold>", "documentation": "The handle of the hold."}
           ]
         }
       ]

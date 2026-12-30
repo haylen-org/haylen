@@ -139,6 +139,22 @@ haylen::net::Http::Head::status field int default 0
 haylen::net::Http::Head::url field std::string
 haylen::net::Http::Head::url field std::string default { }
 haylen::net::Http::Headers alias std::vector<std::pair<std::string, std::string>>
+haylen::net::Http::Hold class
+haylen::net::Http::Hold::Hold() -> void
+haylen::net::Http::Hold::Hold(Hold &&) -> void
+haylen::net::Http::Hold::Hold(const Hold &) -> void
+haylen::net::Http::Hold::answer(Response) -> void const
+haylen::net::Http::Hold::findRequest() -> Request * const
+haylen::net::Http::Hold::operator=(Hold &&) -> Hold &
+haylen::net::Http::Hold::operator=(const Hold &) -> Hold &
+haylen::net::Http::Hold::release() -> void
+haylen::net::Http::HoldOptions class
+haylen::net::Http::HoldOptions::owner field core::Lifetime
+haylen::net::Http::HoldOptions::owner field core::Lifetime default { }
+haylen::net::Http::HoldOptions::reason field std::string
+haylen::net::Http::HoldOptions::reason field std::string default { }
+haylen::net::Http::HoldOptions::seconds field double
+haylen::net::Http::HoldOptions::seconds field double default 0.0
 haylen::net::Http::Http(const Http &) -> void
 haylen::net::Http::Http(core::JobSystem &, std::string) -> void
 haylen::net::Http::Http(core::JobSystem &, std::string) -> void default 2 { }
@@ -146,6 +162,7 @@ haylen::net::Http::Http(core::JobSystem &, std::string, HttpInterceptorChain &) 
 haylen::net::Http::Interceptor class
 haylen::net::Http::Interceptor::complete(const Request &, const Result &) -> void
 haylen::net::Http::Interceptor::complete(const Request &, const Result &) -> void required
+haylen::net::Http::Interceptor::getName() -> std::string_view const
 haylen::net::Http::Interceptor::hearsContent() -> bool const
 haylen::net::Http::Interceptor::prepare(std::uint64_t, Request &) -> std::optional<Response>
 haylen::net::Http::Interceptor::prepare(std::uint64_t, Request &) -> std::optional<Response> required
@@ -188,6 +205,7 @@ haylen::net::Http::Transfer::cancel() -> void const
 haylen::net::Http::Transfer::getNumber() -> std::uint64_t const
 haylen::net::Http::Transfer::isActive() -> bool const
 haylen::net::Http::addInterceptor(std::shared_ptr<Interceptor>, core::Lifetime) -> void
+haylen::net::Http::hold(std::uint64_t, HoldOptions) -> Hold
 haylen::net::Http::operator=(const Http &) -> Http &
 haylen::net::Http::send(Request, std::function<void (Result)>, Options) -> Transfer
 haylen::net::Http::send(Request, std::function<void (Result)>, Options) -> Transfer default 3 kDefaultOptions
@@ -199,11 +217,19 @@ haylen::net::HttpInterceptorChain::HttpInterceptorChain(const HttpInterceptorCha
 haylen::net::HttpInterceptorChain::Origin enum
 haylen::net::HttpInterceptorChain::Origin::App value
 haylen::net::HttpInterceptorChain::Origin::Content value
+haylen::net::HttpInterceptorChain::Preparing class
+haylen::net::HttpInterceptorChain::Preparing::answered field std::optional<Http::Response>
+haylen::net::HttpInterceptorChain::Preparing::request field Http::Request
 haylen::net::HttpInterceptorChain::add(std::shared_ptr<Http::Interceptor>, core::Lifetime) -> void
+haylen::net::HttpInterceptorChain::findHeld(std::uint64_t) -> Preparing * const
+haylen::net::HttpInterceptorChain::findPreparing(std::uint64_t) -> Preparing * const
 haylen::net::HttpInterceptorChain::getHook(Origin) -> std::shared_ptr<varn::http::client::HttpClientInterceptor> const
+haylen::net::HttpInterceptorChain::getLifetime() -> core::Lifetime const
+haylen::net::HttpInterceptorChain::hold(std::uint64_t, Http::HoldOptions) -> std::uint64_t
 haylen::net::HttpInterceptorChain::kService field const std::string_view
 haylen::net::HttpInterceptorChain::kService field const std::string_view default "haylen.net.HttpInterceptorChain"
 haylen::net::HttpInterceptorChain::operator=(const HttpInterceptorChain &) -> HttpInterceptorChain &
+haylen::net::HttpInterceptorChain::release(std::uint64_t) -> bool
 haylen::net::HttpInterceptorChain::start(core::JobSystem &) -> void
 haylen::net::HttpInterceptorChain::stop() -> void
 haylen::net::Lobby class

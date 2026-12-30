@@ -1,0 +1,195 @@
+Lets an interceptor of the HTTP client decide about a request after its call returned, so the request waits for it.
+
+--- a/modules/http/include/varn/http/HttpClientInterceptor.h
++++ b/modules/http/include/varn/http/HttpClientInterceptor.h
+@@ -3,6 +3,7 @@
+ #include "varn/http/HttpClientTypes.h"
+ 
+ #include <cstdint>
++#include <functional>
+ #include <optional>
+ #include <string>
+ #include <string_view>
+@@ -19,6 +20,15 @@ public:
+         std::string body;
+     };
+ 
++    // What becomes of a request once the interceptor prepared it: it goes to its server, or it ends with the answer or with the error.
++    struct Decision
++    {
++        std::optional<Answer> answer;
++        std::optional<Error> error;
++    };
++
++    using Decide = std::function<void(Decision decision)>;
++
+     struct Outcome
+     {
+         std::optional<ResponseHead> head;
+@@ -32,10 +42,12 @@ public:
+     virtual bool intercepts() const = 0;
+ 
+     // Runs on the loop thread before the request leaves, and changes it or answers it without a server.
+-    // The number is the one of the handle of the request, and what this throws fails the request with the code `Interceptor` and its message.
+-    virtual std::optional<Answer> prepare(std::uint64_t number, Request& request) = 0;
++    // The request waits until `decide` is called on the loop thread, before this returns or later, such as once a key that expired is renewed, and its deadline runs meanwhile. Only the first call counts, and one after the request ended does nothing.
++    // The request may change until then and stays valid while a copy of `decide` lives. An interceptor that lets go of `decide` without a call leaves the request to its deadline.
++    // The number is the one of the handle of the request, and what this throws before a decision fails the request with the code `Interceptor` and its message.
++    virtual void prepare(std::uint64_t number, Request& request, Decide decide) = 0;
+ 
+-    // Runs on the loop thread once a request that `prepare` saw ended, before the completion of its caller, with the request as it left.
++    // Runs on the loop thread once a request that `prepare` saw ended, also one that still waited for its decision, before the completion of its caller, with the request as it left.
+     // The outcome holds the head once it arrived, the error of a request that failed, and the body of one that did not where the caller gathered it whole.
+     virtual void complete(std::uint64_t number, const Request& request, const Outcome& outcome) = 0;
+ };
+--- a/modules/http/src/HttpClient.cpp
++++ b/modules/http/src/HttpClient.cpp
+@@ -77,22 +77,20 @@ Handle HttpClient::send(Request request, Callbacks callbacks)
+         return Handle(transfer);
+     }
+ 
+-    // The interceptor belongs to the loop, and the caller may send from any thread, so the request leaves from the next poll, held to the same rules once the interceptor changed it.
++    // The interceptor belongs to the loop, and the caller may send from any thread, so the request leaves from the next poll or once the interceptor decided, held to the same rules after its changes.
+     // clang-format off
+     scheduler.mainLoop().post([transfer, shared = connections, hook = interceptor]
+     {
+-        if (!transfer->prepare(hook))
++        transfer->prepare(hook, [shared](const std::shared_ptr<HttpClientTransfer>& prepared)
+         {
+-            return;
+-        }
+-
+-        if (const std::optional<Error> changed = refusal(transfer->request()))
+-        {
+-            transfer->fail(*changed);
+-            return;
+-        }
+-
+-        launch(shared, transfer);
++            if (const std::optional<Error> changed = refusal(prepared->request()))
++            {
++                prepared->fail(*changed);
++                return;
++            }
++
++            launch(shared, prepared);
++        });
+     });
+     // clang-format on
+ 
+--- a/modules/http/src/HttpClientTransfer.cpp
++++ b/modules/http/src/HttpClientTransfer.cpp
+@@ -57,38 +57,65 @@ std::uint64_t HttpClientTransfer::nextNumber()
+     return ++count;
+ }
+ 
+-// Lets the interceptor change the request or answer it, on the loop and before any transport sees it, and answers whether the request still goes to its server.
+-bool HttpClientTransfer::prepare(const std::shared_ptr<HttpClientInterceptor>& hook)
++// Lets the interceptor change the request or answer it, on the loop and before any transport sees it, and launches the request once the interceptor decided that it goes to its server.
++void HttpClientTransfer::prepare(const std::shared_ptr<HttpClientInterceptor>& hook, std::function<void(const std::shared_ptr<HttpClientTransfer>&)> launch)
+ {
+     if (skipping())
+     {
+-        return false;
++        return;
+     }
+ 
+     interceptor = hook;
+-    const Headers before = wanted.headers;
+-    std::optional<HttpClientInterceptor::Answer> given;
++
++    // clang-format off
++    const HttpClientInterceptor::Decide decide = [self = shared_from_this(), before = wanted.headers, launch = std::move(launch)](HttpClientInterceptor::Decision decision)
++    {
++        if (self->follow(before, std::move(decision)))
++        {
++            launch(self);
++        }
++    };
++    // clang-format on
++
++    std::string failure;
+     try
+     {
+-        given = interceptor->prepare(id, wanted);
++        interceptor->prepare(id, wanted, decide);
++        return;
+     }
+-    catch (const std::exception& failure)
++    catch (const std::exception& thrown)
+     {
+-        fail(Error{ErrorCode::Interceptor, failure.what()});
+-        return false;
++        failure = thrown.what();
+     }
+     catch (...)
+     {
+-        fail(Error{ErrorCode::Interceptor, "The interceptor of the request failed without a message."});
++        failure = "The interceptor of the request failed without a message.";
++    }
++
++    if (decided)
++    {
++        varn::log::Log::error("The interceptor of a request failed after its decision: " + failure);
++        return;
++    }
++
++    decide({std::nullopt, Error{ErrorCode::Interceptor, failure}});
++}
++
++// Takes the first decision about a request that still runs, and answers whether the request goes to its server.
++bool HttpClientTransfer::follow(const Headers& before, HttpClientInterceptor::Decision decision)
++{
++    if (std::exchange(decided, true) || skipping())
++    {
+         return false;
+     }
+ 
+-    if (skipping())
++    if (decision.error)
+     {
++        fail(std::move(*decision.error));
+         return false;
+     }
+ 
+-    if (!given)
++    if (!decision.answer)
+     {
+         for (const auto& header : wanted.headers)
+         {
+@@ -103,7 +130,7 @@ bool HttpClientTransfer::prepare(const std::shared_ptr<HttpClientInterceptor>& h
+ 
+     // The answer arrives from a thread of the pool as the one of a server does, so a sink writes the body where it always writes it.
+     // clang-format off
+-    scheduler.ioPool().post([self = shared_from_this(), given = std::move(*given)]() mutable
++    scheduler.ioPool().post([self = shared_from_this(), given = std::move(*decision.answer)]() mutable
+     {
+         self->answer(std::move(given));
+     });
+--- a/modules/http/src/HttpClientTransfer.h
++++ b/modules/http/src/HttpClientTransfer.h
+@@ -45,7 +45,7 @@ public:
+     bool releasedByCaller() const { return callerReleases; }
+ 
+     void begin();
+-    [[nodiscard]] bool prepare(const std::shared_ptr<HttpClientInterceptor>& hook);
++    void prepare(const std::shared_ptr<HttpClientInterceptor>& hook, std::function<void(const std::shared_ptr<HttpClientTransfer>&)> launch);
+     void cancel();
+     void abandon();
+ 
+@@ -65,6 +65,7 @@ public:
+ private:
+     static Headers combined(Headers headers);
+     static std::uint64_t nextNumber();
++    [[nodiscard]] bool follow(const Headers& before, HttpClientInterceptor::Decision decision);
+     void answer(HttpClientInterceptor::Answer answer);
+     void tellInterceptor(const HttpClient::Callbacks& done, const std::optional<Error>& error);
+     [[nodiscard]] bool sink(const char* data, std::size_t length);
+@@ -86,6 +87,7 @@ private:
+     std::shared_ptr<HttpClientInterceptor> interceptor;
+     std::vector<std::string> interceptedHeaders;
+     std::optional<ResponseHead> answered;
++    bool decided = false;
+     bool callerReleases = false;
+     std::chrono::steady_clock::time_point end;
+     varn::runtime::EventLoop::TimerId timer = 0;

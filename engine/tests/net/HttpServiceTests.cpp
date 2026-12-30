@@ -3,22 +3,32 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "KeysPlugin.h"
 #include "haylen/content/TransferClient.hpp"
 #include "haylen/content/TransportClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Variant.hpp"
+#include "haylen/net/Http.hpp"
 #include "haylen/net/HttpClient.hpp"
 #include "haylen/net/HttpInterceptorProvider.hpp"
 #include "haylen/net/HttpInterceptorsClient.hpp"
+#include "haylen/net/NetPlugin.hpp"
 #include "support/ContentServer.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -33,6 +43,7 @@ class HttpServiceTest : public ::testing::Test {
         HttpClient::Failure failure = HttpClient::Failure::None;
         std::int32_t status = 0;
         std::string body;
+        std::string message;
     };
 
     // Asks for the first bytes of every request, answers it with a body of its own while `cached` holds one or changes nothing while it only `listens`, and keeps what it heard. It takes the requests of the content with `content`.
@@ -42,6 +53,7 @@ class HttpServiceTest : public ::testing::Test {
 
         void prepare(HaylenHandle request, const HttpClient::Request& info) override {
             prepared.emplace_back(info.url);
+            preparedHeaders = info.headers;
             if (listens) {
                 return;
             }
@@ -57,6 +69,7 @@ class HttpServiceTest : public ::testing::Test {
         void complete(const HttpClient::Request& info, const HttpClient::Answer& answer) override {
             completedHeaders = info.headers;
             completedStatus = answer.response.status;
+            completedFailure = answer.failure;
             completedBytes = answer.response.body.size();
         }
 
@@ -69,7 +82,9 @@ class HttpServiceTest : public ::testing::Test {
         bool listens = false;
         bool content = false;
         std::vector<std::string> prepared;
+        core::Variant preparedHeaders;
         core::Variant completedHeaders;
+        HttpClient::Failure completedFailure = HttpClient::Failure::None;
         std::int32_t completedStatus = 0;
         std::size_t completedBytes = 0;
     };
@@ -89,13 +104,30 @@ class HttpServiceTest : public ::testing::Test {
         return owner;
     }
 
+    // The plugin of C that holds every request, once `startKeys` told it to, until the key of an address arrives.
+    [[nodiscard]] HaylenObject getKeys() {
+        return fixture.engine().findObject(core::Names::intern(TEST_KEYS_SERVICE));
+    }
+    void startKeys(const std::string& address, double seconds) {
+        const HaylenObject keys = getKeys();
+        ASSERT_EQ(static_cast<const TestKeysTable*>(keys.table)->start(keys.self, core::ContractValues::toC(address), seconds, nullptr), HAYLEN_RESULT_OK);
+    }
+    [[nodiscard]] HaylenResult releaseKeys() {
+        const HaylenObject keys = getKeys();
+        return static_cast<const TestKeysTable*>(keys.table)->release(keys.self, nullptr);
+    }
+    [[nodiscard]] HaylenResult changeWithKeys() {
+        const HaylenObject keys = getKeys();
+        return static_cast<const TestKeysTable*>(keys.table)->change(keys.self, nullptr);
+    }
+
     // Sends a request through the service and plays frames until it answers.
     [[nodiscard]] std::optional<Outcome> send(std::string_view url, bool confidential = false) {
         std::optional<Outcome> outcome;
         // clang-format off
         std::function<void(const HttpClient::Answer&)> done = [&outcome](const HttpClient::Answer& answer) {
             const auto* bytes = reinterpret_cast<const char*>(answer.response.body.data());
-            outcome = Outcome{.failure = answer.failure, .status = answer.response.status, .body = std::string(bytes, answer.response.body.size())};
+            outcome = Outcome{.failure = answer.failure, .status = answer.response.status, .body = std::string(bytes, answer.response.body.size()), .message = std::string(answer.message)};
         };
         // clang-format on
         static_cast<void>(getHttp().send({.method = "GET", .url = url, .headers = core::Variant(), .body = {}, .timeout = 10.0F, .maxResponseBytes = 1024, .confidential = confidential, .next = nullptr}, {}, core::ContractCallback::make(std::move(done))));
@@ -130,7 +162,7 @@ class HttpServiceTest : public ::testing::Test {
 
     test::TemporaryDirectory served;
     test::ContentServer server{served.getPath()};
-    test::EngineFixture fixture;
+    test::EngineFixture fixture{{}, nullptr, {.appPlugins = {{.id = "c-keys", .entry = &haylen_plugin_c_keys}}}};
     core::LifetimesClient lifetimes = fixture.engine().getClient<core::LifetimesClient>();
 };
 
@@ -229,6 +261,116 @@ TEST_F(HttpServiceTest, HearsTheDownloadsOfTheContentOnlyWhenItAsksForThem) {
     ASSERT_TRUE(fixture.frameUntil([&interceptor] { return interceptor.completedStatus != 0; }));
     EXPECT_EQ(interceptor.completedStatus, 200);
     EXPECT_EQ(interceptor.completedBytes, 0U);
+}
+
+// A plugin of C holds a request until the key that it renews arrives, and the interceptor after it sees the request with the key.
+TEST_F(HttpServiceTest, ARequestWaitsForTheKeyThatAPluginOfCRenews) {
+    served.write("files/key.txt", "bytes=0-4");
+    startKeys(server.getUrl() + "files/key.txt", 10.0);
+    Interceptor later(getHttp());
+    later.listens = true;
+    static_cast<void>(addInterceptor(later));
+
+    const std::optional<Outcome> outcome = send(url());
+    ASSERT_TRUE(outcome);
+    EXPECT_EQ(outcome->message, "");
+    EXPECT_EQ(outcome->status, 206);
+    EXPECT_EQ(outcome->body, "01234");
+    EXPECT_EQ(later.preparedHeaders, core::Variant::fromList({core::Variant::fromList({core::Variant::fromString("Range"), core::Variant::fromString("bytes=0-4")})}));
+    EXPECT_EQ(releaseKeys(), HAYLEN_RESULT_STALE);
+    EXPECT_EQ(changeWithKeys(), HAYLEN_RESULT_STALE);
+}
+
+// A request never leaves without what it waited for: the time of the hold ends it with the interceptor, the reason and the time.
+TEST_F(HttpServiceTest, ARequestThatIsHeldTooLongEndsWithAClearFailure) {
+    startKeys("", 0.05);
+    const std::optional<Outcome> outcome = send(url());
+    ASSERT_TRUE(outcome);
+    EXPECT_EQ(outcome->failure, HttpClient::Failure::Timeout);
+    EXPECT_EQ(outcome->message, "The request to \"" + url() + "\" never left, since the interceptor \"c-keys.Renewal\" held it for 0.05 seconds and did not release it. It waited for: a new key of the player.");
+    EXPECT_TRUE(server.getExchanges().empty());
+    EXPECT_EQ(releaseKeys(), HAYLEN_RESULT_STALE);
+}
+
+// The cancellation of a request ends its holds, and the interceptors that saw it hear its end.
+TEST_F(HttpServiceTest, ACancelledRequestEndsItsHolds) {
+    Interceptor first(getHttp());
+    first.listens = true;
+    static_cast<void>(addInterceptor(first));
+    startKeys("", 10.0);
+
+    HttpClient::Failure failure = HttpClient::Failure::None;
+    std::function<void(const HttpClient::Answer&)> done = [&failure](const HttpClient::Answer& answer) { failure = answer.failure; };
+    const HaylenHandle request = getHttp().send({.method = "GET", .url = url(), .timeout = 10.0F, .maxResponseBytes = 1024}, {}, core::ContractCallback::make(std::move(done)));
+    ASSERT_TRUE(fixture.frameUntil([&first] { return !first.prepared.empty(); }));
+    fixture.frames(3);
+    EXPECT_EQ(failure, HttpClient::Failure::None);
+    EXPECT_EQ(changeWithKeys(), HAYLEN_RESULT_OK);
+
+    getHttp().cancel(request);
+    ASSERT_TRUE(fixture.frameUntil([&first] { return first.completedFailure != HttpClient::Failure::None; }));
+    EXPECT_EQ(failure, HttpClient::Failure::Cancelled);
+    EXPECT_EQ(first.completedFailure, HttpClient::Failure::Cancelled);
+    EXPECT_EQ(releaseKeys(), HAYLEN_RESULT_STALE);
+    EXPECT_TRUE(server.getExchanges().empty());
+}
+
+// An interceptor of C++ holds a request with an object, which changes it, answers it and releases it as it goes, and the end of the owner of a hold releases it too. No request is held outside the `prepare` of an interceptor or without a time and a reason.
+TEST_F(HttpServiceTest, AnInterceptorOfCppHoldsARequestWithAnObject) {
+    class Holder final : public Http::Interceptor {
+      public:
+        Holder(Http& client, core::Lifetime lifetime) : http(client), owner(std::move(lifetime)) {}
+
+        [[nodiscard]] std::optional<Http::Response> prepare(std::uint64_t number, Http::Request&) override {
+            EXPECT_THROW(static_cast<void>(http.hold(number, {.seconds = 10.0})), std::invalid_argument);
+            EXPECT_THROW(static_cast<void>(http.hold(number, {.seconds = 0.0, .reason = "the test"})), std::invalid_argument);
+            hold = http.hold(number, {.owner = owner, .seconds = 10.0, .reason = "the test"});
+            return std::nullopt;
+        }
+        void complete(const Http::Request&, const Http::Result&) override {}
+
+        Http& http;
+        core::Lifetime owner;
+        Http::Hold hold;
+    };
+
+    Http& http = fixture.engine().getService<NetPlugin>().getHttp();
+    EXPECT_THROW(static_cast<void>(http.hold(1, {.seconds = 10.0, .reason = "the test"})), std::logic_error);
+
+    core::LifetimeSource source;
+    core::LifetimeSource owner;
+    const auto holder = std::make_shared<Holder>(http, owner.getLifetime());
+    http.addInterceptor(holder, source.getLifetime());
+    std::optional<Http::Result> result;
+    // clang-format off
+    const auto start = [&] {
+        result.reset();
+        static_cast<void>(http.send({.url = url()}, [&result](Http::Result answer) { result.emplace(std::move(answer)); }, {}));
+        ASSERT_TRUE(fixture.frameUntil([&holder] { return holder->hold.findRequest() != nullptr; }));
+        EXPECT_FALSE(result);
+    };
+    // clang-format on
+
+    start();
+    holder->hold.findRequest()->headers.emplace_back("Range", "bytes=0-1");
+    holder->hold = {};
+    ASSERT_TRUE(fixture.frameUntil([&result] { return result.has_value(); }));
+    ASSERT_TRUE(result->isOk());
+    EXPECT_EQ(result->getValue().body, "01");
+
+    start();
+    holder->hold.answer({.head = {.status = 401}, .body = "No key."});
+    holder->hold.release();
+    EXPECT_EQ(holder->hold.findRequest(), nullptr);
+    ASSERT_TRUE(fixture.frameUntil([&result] { return result.has_value(); }));
+    ASSERT_TRUE(result->isOk());
+    EXPECT_EQ(result->getValue().head.status, 401);
+
+    start();
+    owner.end();
+    ASSERT_TRUE(fixture.frameUntil([&result] { return result.has_value(); }));
+    ASSERT_TRUE(result->isOk());
+    EXPECT_EQ(result->getValue().body.size(), 20U);
 }
 
 // A request changes only while an interceptor prepares it, and the service refuses an address that is no HTTP address.

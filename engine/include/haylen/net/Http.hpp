@@ -118,6 +118,47 @@ class Http final {
         core::Lifetime owner{};
     };
 
+    // How an interceptor holds a request.
+    struct HoldOptions {
+        // The owner whose end releases the hold.
+        core::Lifetime owner{};
+
+        // The longest the hold keeps the request, above 0, after which the request ends with the code `Timeout`. The timeout of the request itself runs meanwhile and may end it earlier.
+        double seconds = 0.0;
+
+        // What the request waits for, such as "a new key of the player", which the sentence of the failure names.
+        std::string reason{};
+    };
+
+    // Keeps a request that an interceptor prepares from leaving until it is released or goes away. Only the frame thread uses it.
+    class Hold final {
+      public:
+        Hold() = default;
+        ~Hold();
+        Hold(Hold&& other) noexcept;
+        Hold& operator=(Hold&& other) noexcept;
+        Hold(const Hold&) = delete;
+        Hold& operator=(const Hold&) = delete;
+
+        // The request, which changes until the hold is released, or null once the hold or the request ended.
+        [[nodiscard]] Request* findRequest() const noexcept;
+
+        // Gives the request a response of its own, so it reaches no server and no later interceptor once the hold is released, and does nothing for a hold that ended.
+        void answer(Response response) const;
+
+        // Lets the request go on to the interceptors after this one and to its server.
+        void release() noexcept;
+
+      private:
+        friend class Http;
+
+        Hold(HttpInterceptorChain& holding, core::Lifetime alive, std::uint64_t held) noexcept;
+
+        HttpInterceptorChain* chain = nullptr;
+        core::Lifetime chainAlive;
+        std::uint64_t id = 0;
+    };
+
     // A step that every request of the client passes through unless it is confidential, such as one that signs requests in, answers them from a cache or writes them to a log. Its functions run on the frame thread.
     class Interceptor {
       public:
@@ -128,6 +169,11 @@ class Http final {
 
         // Hears how a request that it prepared ended, with the request as it left. A request whose body its caller streams hands over the head of its response with an empty body. What it throws reaches the engine as an error.
         virtual void complete(const Request& request, const Result& result) = 0;
+
+        // The name that the failure of a request that it held too long shows, such as `game-services.SignIn`.
+        [[nodiscard]] virtual std::string_view getName() const {
+            return {};
+        }
 
         // Whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. It is asked for each of them.
         [[nodiscard]] virtual bool hearsContent() const {
@@ -173,6 +219,9 @@ class Http final {
 
     // Adds an interceptor after the ones added before, which prepares the requests that leave from the next one on and hears how they ended, until its owner ends. Call it on the frame thread.
     void addInterceptor(std::shared_ptr<Interceptor> interceptor, core::Lifetime owner);
+
+    // Holds a request of the number that `prepare` of an interceptor received, while that call runs, such as until a sign-in renewed its key. The request goes on once every hold of it is released, and the interceptors after the one that holds it then see what it changed. Throws `std::logic_error` when no interceptor prepares the request now, and `std::invalid_argument` for a hold without a reason or a time above 0.
+    [[nodiscard]] Hold hold(std::uint64_t number, HoldOptions options);
 
   private:
     static const Options& kDefaultOptions;

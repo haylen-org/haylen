@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0a47ee249ba7182e3435ef3943ce7455eba509753f354b5845579e01dee55d0a`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b01526e42abbb0f394f68845e1284bdff31852f108594f10fa98c14321531176`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -528,6 +528,17 @@ typedef struct HaylenNetHttpSendOptions {
 // The id of the type of `HaylenNetHttpSendOptions`, the hash of `haylen.net.Http.SendOptions`.
 static const uint64_t HAYLEN_NET_HTTP_SEND_OPTIONS_TYPE = 0x23D888C7C5167133ULL;
 
+// How an interceptor holds a request.
+typedef struct HaylenNetHttpHoldOptions {
+    HaylenStruct header;
+    HaylenOwner owner;
+    double seconds;
+    HaylenString reason;
+} HaylenNetHttpHoldOptions;
+
+// The id of the type of `HaylenNetHttpHoldOptions`, the hash of `haylen.net.Http.HoldOptions`.
+static const uint64_t HAYLEN_NET_HTTP_HOLD_OPTIONS_TYPE = 0x7678D62598129F4EULL;
+
 // A request to send.
 typedef struct HaylenNetHttpRequest {
     HaylenStruct header;
@@ -720,7 +731,7 @@ typedef struct HaylenNetAuthenticatorTable {
 
 // A step that the HTTP requests of the app pass through, those of its scripts, its plugins and its files of the network, which a plugin adds to `HttpInterceptors`, such as one that signs requests in, answers them from a cache or writes them to a log. It prepares each request before it leaves, in the order the interceptors were added, and hears how each one ended. It runs on the frame thread, so a request made on another thread leaves once the next poll of the event loop prepared it.
 typedef struct HaylenNetHttpInterceptorTable {
-    // Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor.
+    // Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. An interceptor that needs more time, such as to renew a key, holds the request with `hold` before it returns and changes it until it releases the hold. The requests that it sends itself pass through it too, unless they are `confidential`, so it holds none that its own work waits for.
     HaylenResult (*prepare)(void* self, HaylenHandle request, const HaylenNetHttpRequest* info, HaylenError* error);
     // Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests.
     bool (*hearsContent)(void* self);
@@ -855,6 +866,12 @@ typedef struct HaylenNetHttpTable {
     HaylenResult (*setUrl)(void* self, HaylenHandle request, HaylenString url, HaylenError* error);
     // Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server.
     HaylenResult (*answer)(void* self, HaylenHandle request, const HaylenNetHttpResponse* response, HaylenError* error);
+    // Holds the request that an interceptor prepares, while its `prepare` runs, such as until a sign-in renewed a key that expired. Until the hold is released, `setHeader`, `removeHeader`, `setUrl` and `answer` go on working on the request, and the interceptors after the one that holds it wait, so they see what it changed. The request goes on once every hold of it is released, and it never leaves once the time of one passed. Its end, such as a cancellation, ends its holds.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The client sends a request as soon as its interceptors prepared it."
+    HaylenResult (*hold)(void* self, HaylenHandle request, const HaylenNetHttpHoldOptions* options, HaylenHandle* result, HaylenError* error);
+    // Releases a hold, so its request goes on to the interceptors after the one that held it and to its server. It fails with `stale` for a hold that ended, such as one whose time passed or whose request was cancelled.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The client sends a request as soon as its interceptors prepared it."
+    HaylenResult (*releaseHold)(void* self, HaylenHandle hold, HaylenError* error);
 } HaylenNetHttpTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenNetHttpInterceptorsTable`.

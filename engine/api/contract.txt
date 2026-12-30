@@ -10975,6 +10975,21 @@ haylen.net.Http function cancel on frame
 haylen.net.Http function cancel on frame parameter 1 request handle<Request>
 haylen.net.Http function cancel on frame parameter 1 request handle<Request> required
 haylen.net.Http function cancel on frame required
+haylen.net.Http function hold on frame
+haylen.net.Http function hold on frame error invalid
+haylen.net.Http function hold on frame error stale
+haylen.net.Http function hold on frame error unsupported
+haylen.net.Http function hold on frame parameter 1 request handle<Request>
+haylen.net.Http function hold on frame parameter 1 request handle<Request> required
+haylen.net.Http function hold on frame parameter 2 options struct<HoldOptions>
+haylen.net.Http function hold on frame parameter 2 options struct<HoldOptions> required
+haylen.net.Http function hold on frame returns handle<Hold>
+haylen.net.Http function hold on frame returns handle<Hold> required
+haylen.net.Http function releaseHold on frame
+haylen.net.Http function releaseHold on frame error stale
+haylen.net.Http function releaseHold on frame error unsupported
+haylen.net.Http function releaseHold on frame parameter 1 hold handle<Hold>
+haylen.net.Http function releaseHold on frame parameter 1 hold handle<Hold> required
 haylen.net.Http function removeHeader on frame
 haylen.net.Http function removeHeader on frame error stale
 haylen.net.Http function removeHeader on frame parameter 1 request handle<Request>
@@ -11018,6 +11033,10 @@ haylen.net.Http struct Answer
 haylen.net.Http struct Answer field failure enum<Failure>
 haylen.net.Http struct Answer field message string
 haylen.net.Http struct Answer field response struct<Response>
+haylen.net.Http struct HoldOptions
+haylen.net.Http struct HoldOptions field owner owner
+haylen.net.Http struct HoldOptions field reason string
+haylen.net.Http struct HoldOptions field seconds f64
 haylen.net.Http struct Request
 haylen.net.Http struct Request field body bytes
 haylen.net.Http struct Request field confidential bool

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `86c6251dc82f2c44a836f97521adae360c0475834eb59f86738c52e726a5b89a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1a148c8f1f3860cc52edf50eb2834f9dc97aa43afc7be8c9b11756f549dbe604`.
 #pragma once
 
 #include <exception>
@@ -103,12 +103,50 @@ class ScriptedHttpProvider final : public haylen::net::HttpProvider, public hayl
         // clang-format on
     }
 
+    [[nodiscard]] HaylenHandle hold(HaylenHandle request, const haylen::net::HttpClient::HoldOptions& options) override {
+        HaylenHandle result{};
+        // clang-format off
+        const bool given = tryMethod("hold", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, request);
+            pushNetHttpHoldOptions(L, options);
+            callMethod(L, 2, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        if (!given) {
+            return haylen::net::HttpProvider::hold(request, options);
+        }
+        return result;
+    }
+
+    void releaseHold(HaylenHandle hold) override {
+        // clang-format off
+        const bool given = tryMethod("releaseHold", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, hold);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+        if (!given) {
+            haylen::net::HttpProvider::releaseHold(hold);
+        }
+    }
+
   private:
     static void callNetHttpAnswer(lua_State* L, int index, const haylen::core::ContractCallback& callback) {
         haylen::lua::ContractValues::Storage storage;
         const haylen::net::HttpClient::Answer value = readNetHttpAnswer(L, index, storage);
         const HaylenNetHttpAnswer converted = haylen::net::HttpClient::Answer::toC(value);
         callback.invoke(converted.header);
+    }
+
+    static void pushNetHttpHoldOptions(lua_State* L, const haylen::net::HttpClient::HoldOptions& value) {
+        lua_createtable(L, 0, 3);
+        haylen::lua::ContractValues::pushOwner(L, value.owner);
+        lua_setfield(L, -2, "owner");
+        haylen::lua::Stack::push(L, value.seconds);
+        lua_setfield(L, -2, "seconds");
+        haylen::lua::Stack::push(L, value.reason);
+        lua_setfield(L, -2, "reason");
     }
 
     static void pushNetHttpRequest(lua_State* L, const haylen::net::HttpClient::Request& value) {

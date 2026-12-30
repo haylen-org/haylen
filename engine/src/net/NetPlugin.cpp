@@ -93,7 +93,7 @@ void NetPlugin::start(core::Engine& engine) {
     httpInterceptors->start(lifetimes);
     // clang-format off
     httpInterceptors->setAdding([this](std::string_view name, const core::NamedRegistry<HttpInterceptorsProvider, HttpInterceptorClient>::Entry& entry) {
-        httpService->addInterceptor(entry.client, entry.lifetime);
+        httpService->addInterceptor(name, entry.client, entry.lifetime);
         core::Log::info("The HTTP interceptor \"{}\" hears the HTTP requests of the app{}, besides the confidential ones of plugins.", name, entry.client.hearsContent() ? " and of its content" : "");
     });
     // clang-format on

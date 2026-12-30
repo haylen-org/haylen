@@ -1,6 +1,6 @@
 {
-  "version": 634,
-  "digest": "f634878ed231374174793d0ac222806d9d02834dac937f24c2b941a631425c4b",
+  "version": 635,
+  "digest": "32b84e323d011475674bbc85f50e67069f52e1021a26726257b393baf164a157",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -451,6 +451,7 @@
     "haylen.net.ConnectTokens.Claims": 3,
     "haylen.net.ConnectTokens.TokenOptions": 3,
     "haylen.net.Http.Answer": 3,
+    "haylen.net.Http.HoldOptions": 3,
     "haylen.net.Http.Request": 7,
     "haylen.net.Http.Response": 4,
     "haylen.net.Http.SendOptions": 1,

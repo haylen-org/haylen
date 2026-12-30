@@ -18,6 +18,7 @@ namespace haylen::net {
 void HttpService::start(core::Kernel& kernel, core::JobSystem& jobs, std::string failureHint, HttpInterceptorChain& chain) {
     http = std::make_unique<Http>(jobs, std::move(failureHint), chain);
     owners.emplace(kernel);
+    interceptors = &chain;
 }
 
 // The client ends every request it still runs, and the answers of the requests of plugins never arrive after it.
@@ -26,6 +27,7 @@ void HttpService::stop() noexcept {
     transfers.clear();
     http.reset();
     owners.reset();
+    interceptors = nullptr;
 }
 
 Http& HttpService::getHttp() const {
@@ -36,8 +38,8 @@ Http& HttpService::getHttp() const {
     return *http;
 }
 
-void HttpService::addInterceptor(HttpInterceptorClient interceptor, core::Lifetime lifetime) {
-    getHttp().addInterceptor(std::make_shared<Interceptor>(*this, interceptor), std::move(lifetime));
+void HttpService::addInterceptor(std::string_view name, HttpInterceptorClient interceptor, core::Lifetime lifetime) {
+    getHttp().addInterceptor(std::make_shared<Interceptor>(std::string(name), interceptor), std::move(lifetime));
 }
 
 // A request whose callback throws hands the failure to the engine, since no caller hears it. The end of its owner cancels it, and the end of the service keeps its answer from a plugin that goes on without the engine.
@@ -62,40 +64,49 @@ void HttpService::cancel(HaylenHandle request) noexcept {
 
 void HttpService::setHeader(HaylenHandle request, std::string_view name, std::string_view value) {
     checkHeader(name, value);
-    Http::Request& prepared = *findPreparing(request).request;
+    Http::Request& prepared = findPreparing(request).request;
     eraseHeader(prepared.headers, name);
     prepared.headers.emplace_back(name, value);
 }
 
 void HttpService::removeHeader(HaylenHandle request, std::string_view name) {
-    eraseHeader(findPreparing(request).request->headers, name);
+    eraseHeader(findPreparing(request).request.headers, name);
 }
 
 void HttpService::setUrl(HaylenHandle request, std::string_view url) {
     checkUrl(url);
-    findPreparing(request).request->url = url;
+    findPreparing(request).request.url = url;
 }
 
 void HttpService::answer(HaylenHandle request, const HttpClient::Response& response) {
     findPreparing(request).answered = readResponse(response);
 }
 
-// The request reaches the interceptor with copies of its method and its address, so what the interceptor reads stays as it was while it changes the request.
+HaylenHandle HttpService::hold(HaylenHandle request, const HttpClient::HoldOptions& options) {
+    static_cast<void>(findPreparing(request));
+    const core::Lifetime owner = options.owner != 0 ? owners->toLifetime(options.owner) : core::Lifetime();
+    try {
+        return interceptors->hold(request, {.owner = owner, .seconds = options.seconds, .reason = std::string(options.reason)});
+    } catch (const std::invalid_argument& error) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
+    } catch (const std::logic_error& error) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, error.what());
+    }
+}
+
+void HttpService::releaseHold(HaylenHandle hold) {
+    if (interceptors == nullptr || !interceptors->release(hold)) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The hold {} of an HTTP request ended already, since it was released, its time passed, its owner ended or its request did.", hold));
+    }
+}
+
+// The request reaches the interceptor with copies of its method and its address, so what the interceptor reads stays as it was while it changes the request, and an answer that it gives goes to the request in the chain.
 std::optional<Http::Response> HttpService::Interceptor::prepare(std::uint64_t number, Http::Request& request) {
     const std::string method = request.method;
     const std::string url = request.url;
     const HttpClient::Request info{.method = method, .url = url, .headers = writeHeaders(request.headers), .body = std::as_bytes(std::span(request.body)), .timeout = std::chrono::duration<float>(request.timeout).count(), .maxResponseBytes = request.maxResponseBytes, .next = nullptr};
-    service.preparing.push_back({.number = number, .request = &request, .answered = std::nullopt});
-    try {
-        client.prepare(number, info);
-    } catch (...) {
-        service.preparing.pop_back();
-        throw;
-    }
-
-    std::optional<Http::Response> answered = std::move(service.preparing.back().answered);
-    service.preparing.pop_back();
-    return answered;
+    client.prepare(number, info);
+    return std::nullopt;
 }
 
 void HttpService::Interceptor::complete(const Http::Request& request, const Http::Result& result) {
@@ -116,10 +127,10 @@ bool HttpService::Interceptor::hearsContent() const {
     return client.hearsContent();
 }
 
-HttpService::Preparing& HttpService::findPreparing(std::uint64_t number) {
-    const auto found = std::ranges::find(preparing, number, &Preparing::number);
-    if (found == preparing.end()) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("No interceptor prepares the HTTP request {} now, and a request changes only while the \"prepare\" of an interceptor runs.", number));
+HttpInterceptorChain::Preparing& HttpService::findPreparing(std::uint64_t number) const {
+    HttpInterceptorChain::Preparing* found = interceptors != nullptr ? interceptors->findPreparing(number) : nullptr;
+    if (found == nullptr) {
+        throw core::ContractError(HAYLEN_RESULT_STALE, std::format("No interceptor prepares the HTTP request {} now, and a request changes only while the \"prepare\" of an interceptor runs or an interceptor holds it.", number));
     }
 
     return *found;

@@ -135,6 +135,51 @@ void Http::addInterceptor(std::shared_ptr<Interceptor> interceptor, core::Lifeti
     chain.add(std::move(interceptor), std::move(owner));
 }
 
+Http::Hold Http::hold(std::uint64_t number, HoldOptions options) {
+    return {chain, chain.getLifetime(), chain.hold(number, std::move(options))};
+}
+
+Http::Hold::Hold(HttpInterceptorChain& holding, core::Lifetime alive, std::uint64_t held) noexcept : chain(&holding), chainAlive(std::move(alive)), id(held) {}
+
+Http::Hold::~Hold() {
+    release();
+}
+
+Http::Hold::Hold(Hold&& other) noexcept : chain(std::exchange(other.chain, nullptr)), chainAlive(std::move(other.chainAlive)), id(std::exchange(other.id, 0)) {}
+
+Http::Hold& Http::Hold::operator=(Hold&& other) noexcept {
+    if (this != &other) {
+        release();
+        chain = std::exchange(other.chain, nullptr);
+        chainAlive = std::move(other.chainAlive);
+        id = std::exchange(other.id, 0);
+    }
+
+    return *this;
+}
+
+Http::Request* Http::Hold::findRequest() const noexcept {
+    HttpInterceptorChain::Preparing* held = chain != nullptr && !chainAlive.isEnded() ? chain->findHeld(id) : nullptr;
+    return held != nullptr ? &held->request : nullptr;
+}
+
+void Http::Hold::answer(Response response) const {
+    if (chain == nullptr || chainAlive.isEnded()) {
+        return;
+    }
+
+    if (HttpInterceptorChain::Preparing* held = chain->findHeld(id)) {
+        held->answered = std::move(response);
+    }
+}
+
+void Http::Hold::release() noexcept {
+    HttpInterceptorChain* holding = std::exchange(chain, nullptr);
+    if (holding != nullptr && !chainAlive.isEnded()) {
+        holding->release(id);
+    }
+}
+
 std::shared_ptr<Http::Transfer::State> Http::track(std::string url, core::Lifetime owner) {
     auto state = std::make_shared<Transfer::State>();
     state->url = std::move(url);

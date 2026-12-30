@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 634 of the contract.
+The engine follows version 635 of the contract.
 
 ## The context ai
 
@@ -11621,7 +11621,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `prepare(request: handle<Http.Request>, info: struct<Http.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. |
+| `prepare(request: handle<Http.Request>, info: struct<Http.Request>)` | Nothing | `frame` | `failed`, `unsupported` | Reads a request before it leaves and changes it through `setHeader`, `removeHeader` and `setUrl` of `haylen.net.Http`, or answers it with `answer`, while the call runs. A request that an interceptor answered reaches no server and no later interceptor. An interceptor that needs more time, such as to renew a key, holds the request with `hold` before it returns and changes it until it releases the hold. The requests that it sends itself pass through it too, unless they are `confidential`, so it holds none that its own work waits for. |
 | `hearsContent()` | `bool` | `frame` | None | Returns whether the interceptor also takes the requests that download the protected content of the app, whose bytes it never hears. Without it, neither the address of the content server nor a request to it reaches the interceptor, so a sign-in of the app never travels there. The engine asks for each of these requests. |
 | `complete(info: struct<Http.Request>, answer: struct<Http.Answer>)` | Nothing | `frame` | `failed`, `unsupported` | Hears how a request ended, whether a server or an interceptor answered it. A request whose body its caller streams hands over its status and headers with an empty body. |
 
@@ -11959,6 +11959,8 @@ In Lua: the module `haylen.net` reaches it.
 | `removeHeader(request: handle<Request>, name: string)` | Nothing | `frame` | `stale` | Removes every header of a name in any case from the request that an interceptor prepares. |
 | `setUrl(request: handle<Request>, url: string)` | Nothing | `frame` | `invalid`, `stale` | Sends the request that an interceptor prepares to another address. |
 | `answer(request: handle<Request>, response: struct<Response>)` | Nothing | `frame` | `stale`, `unsupported` | Answers the request that an interceptor prepares with a response of its own, such as one from a cache, so the request reaches no server. |
+| `hold(request: handle<Request>, options: struct<HoldOptions>)` | `handle<Hold>` | `frame` | `invalid`, `stale`, `unsupported` | Holds the request that an interceptor prepares, while its `prepare` runs, such as until a sign-in renewed a key that expired. Until the hold is released, `setHeader`, `removeHeader`, `setUrl` and `answer` go on working on the request, and the interceptors after the one that holds it wait, so they see what it changed. The request goes on once every hold of it is released, and it never leaves once the time of one passed. Its end, such as a cancellation, ends its holds. **Optional.** Without it, a call fails with `unsupported`: "The client sends a request as soon as its interceptors prepared it." |
+| `releaseHold(hold: handle<Hold>)` | Nothing | `frame` | `stale`, `unsupported` | Releases a hold, so its request goes on to the interceptors after the one that held it and to its server. It fails with `stale` for a hold that ended, such as one whose time passed or whose request was cancelled. **Optional.** Without it, a call fails with `unsupported`: "The client sends a request as soon as its interceptors prepared it." |
 
 #### The enum `Http.Failure` of net
 
@@ -11972,7 +11974,7 @@ Why a request ended without its whole response.
 | `offline` | The server could not be reached. |
 | `interrupted` | The connection ended during the body. |
 | `tls` | The secure connection failed. |
-| `timeout` | The request took longer than its timeout. |
+| `timeout` | The request took longer than its timeout, or an interceptor held it longer than the time of its hold. |
 | `cancelled` | The request was cancelled. |
 | `tooLarge` | The body is larger than the most bytes that the request takes. |
 | `redirect` | The request was redirected, which it refuses. |
@@ -11985,6 +11987,16 @@ How a request is sent.
 | Field | Type | Description |
 | --- | --- | --- |
 | `owner` | `owner` | The owner of the request, whose end cancels it without an answer, or 0 for a request that answers whatever ends. |
+
+#### The struct `Http.HoldOptions` of net
+
+How an interceptor holds a request.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `owner` | `owner` | The owner whose end releases the hold, or 0 for a hold that lasts until it is released or its time passes. |
+| `seconds` | `f64` | The longest the hold keeps the request, above 0 and up to a day, after which the request ends with the failure `timeout`. The timeout of the request itself runs meanwhile and may end it earlier. |
+| `reason` | `string` | What the request waits for, such as `a new key of the player`, which the sentence of the failure names. |
 
 #### The struct `Http.Request` of net
 

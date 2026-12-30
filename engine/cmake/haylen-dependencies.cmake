@@ -87,10 +87,15 @@ if(HAYLEN_PORT_PLATFORM)
 endif()
 
 # The engine links the static core of Varn, which the `cli` target builds, and Varn picks the HTTP driver of every platform itself: the URL Loading System on iOS, tvOS and Mac Catalyst, the Android stack on Android and the fetch of the browser on the web.
+set(varn_patches "${CMAKE_CURRENT_LIST_DIR}/patches/varn-http-hold.patch")
+set(varn_hash 9e3fec493971aecf80c74e1c54bad500fd6d1da355f46521864ba8b399d9aab0)
+haylen_patched_package_key(varn_cache_key ${varn_hash} ${varn_patches})
 CPMAddPackage(
   NAME varn
   URL "https://github.com/varn-org/varn/archive/e9a7de03cfd312d991615e8ed84902a214459227.tar.gz"
-  URL_HASH SHA256=9e3fec493971aecf80c74e1c54bad500fd6d1da355f46521864ba8b399d9aab0
+  URL_HASH SHA256=${varn_hash}
+  PATCHES ${varn_patches}
+  CUSTOM_CACHE_KEY ${varn_cache_key}
   OPTIONS "VARN_TARGET ${HAYLEN_VARN_TARGET}" "VARN_BUILD_TESTS OFF" "VARN_SANITIZE ${HAYLEN_VARN_SANITIZE}"
   EXCLUDE_FROM_ALL YES
   SYSTEM YES

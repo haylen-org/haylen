@@ -998,6 +998,10 @@ The code of the engine, the samples and the templates gives no name to a paramet
 
 A change to the source of a dependency is a patch in `engine/cmake/patches/` that CPM applies. CPM applies the patches of each package in the order of its list in `engine/cmake/haylen-dependencies.cmake`. On Windows the patches take the `patch` that Git for Windows installs in its `usr/bin` folder, because many machines put the older `patch` of Strawberry Perl first on the path, which crashes on the patches of SDL. The cache path `PATCH_EXECUTABLE` names another one. Each patch below fixes one problem of the pinned commit.
 
+#### varn-http-hold.patch
+
+The HTTP client of Varn takes the decision of an interceptor as the value that its `prepare` returns, so a request leaves or is answered at once and an interceptor that renews an expired key has nothing to wait with. The patch hands `prepare` a function that the interceptor calls once with its decision, before it returns or later on the loop thread. The request changes until then, its deadline runs meanwhile, and a cancellation ends it as it ends any other request. The [holds of interceptors](../network/networking.md#interceptors) build on it.
+
 #### sdl-uikit-presses.patch
 
 SDL reads the keys of keyboards on iOS, iPadOS, Mac Catalyst, tvOS and visionOS through GameController while it knows a keyboard there, and through the presses of UIKit otherwise. GameController sees only the keyboards of the hardware, so the keys of Full Keyboard Access, Voice Control, Switch Control, remote control and UI tests never reach an app that reads the keys there. SDL also turns the arrows and escape of a keyboard into key commands of its view controller, drops the presses of remotes and game controllers while a keyboard is connected, and turns the swipes on the touch surface of the Apple TV remote into arrows, while the runtime reads that surface as the stick of the remote. The patch:

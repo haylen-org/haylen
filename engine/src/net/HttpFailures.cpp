@@ -24,7 +24,8 @@ Http::Failure HttpFailures::describe(const std::string& url, int code, const std
     case client::ErrorCode::Tls:
         return {Http::Failure::Code::Tls, "The secure connection to the server of \"" + url + "\" failed: " + message + ending};
     case client::ErrorCode::Timeout:
-        return {Http::Failure::Code::Timeout, "The request to \"" + url + "\" took longer than its timeout." + ending};
+        // The sentence tells whether the timeout passed or the time that an interceptor held the request, and holds the hint already where the client knows it.
+        return {Http::Failure::Code::Timeout, message.ends_with(hint) ? message : message + ending};
     case client::ErrorCode::Cancelled:
         return {Http::Failure::Code::Cancelled, "The request to \"" + url + "\" was cancelled."};
     case client::ErrorCode::TooLarge:

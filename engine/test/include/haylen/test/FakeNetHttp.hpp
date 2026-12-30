@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `0d1c588e7477d688836e319fac55ea0989b257942b50f9e8119ed16f4d45f8a7`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ff81921ec4dd7c754200ed178ed7feced4715da267782f77fd7ce91f43b7fc61`.
 #pragma once
 
 #include <functional>
@@ -20,6 +20,8 @@ class FakeNetHttp final : public haylen::net::HttpProvider {
         std::function<void(HaylenHandle request, std::string_view name)> removeHeader;
         std::function<void(HaylenHandle request, std::string_view url)> setUrl;
         std::function<void(HaylenHandle request, const haylen::net::HttpClient::Response& response)> answer;
+        std::function<HaylenHandle(HaylenHandle request, const haylen::net::HttpClient::HoldOptions& options)> hold;
+        std::function<void(HaylenHandle hold)> releaseHold;
     };
 
     Answers answers;
@@ -67,6 +69,23 @@ class FakeNetHttp final : public haylen::net::HttpProvider {
         if (answers.answer) {
             answers.answer(request, response);
         }
+    }
+
+    [[nodiscard]] HaylenHandle hold(HaylenHandle request, const haylen::net::HttpClient::HoldOptions& options) override {
+        calls.emplace_back("hold");
+        if (answers.hold) {
+            return answers.hold(request, options);
+        }
+        return haylen::net::HttpProvider::hold(request, options);
+    }
+
+    void releaseHold(HaylenHandle hold) override {
+        calls.emplace_back("releaseHold");
+        if (answers.releaseHold) {
+            answers.releaseHold(hold);
+            return;
+        }
+        haylen::net::HttpProvider::releaseHold(hold);
     }
 };
 
