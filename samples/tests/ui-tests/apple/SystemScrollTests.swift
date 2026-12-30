@@ -1,7 +1,7 @@
 import XCTest
 
 #if os(iOS)
-// GUI-057: a fling of the list of the GUI goes as far and as fast as one of a scroll view of UIKit that the same movement of the finger flings, within the tolerance of the test.
+// GUI-057: a fling of the list of the GUI goes as far and as fast as one of a table of UIKit that the same movement of the finger flings, within the tolerance of the test.
 class SystemScrollTests: TestProjectCase {
     // The share by which the way and the time of the two flings may differ, since each list measures the speed of the finger from the touches of its own frames.
     static let tolerance = 0.15

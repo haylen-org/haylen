@@ -1,4 +1,4 @@
--- A list of the GUI beside a list of the system, a scroll view of UIKit or a `RecyclerView` of Android that the plugin "native-demo" adds, with the same height, so a person flicks both and compares them. A line under each list tells how far the last flick moved it in heights of the list and how fast it went over the later part of that way.
+-- A list of the GUI beside a list of the system, a table of UIKit or a `RecyclerView` of Android that the plugin "native-demo" adds, with the same height, so a person flicks both and compares them. A line under each list tells how far the last flick moved it in heights of the list and how fast it went over the later part of that way.
 local datetime = require('datetime')
 local haylen = require('haylen')
 local input = require('haylen.input')

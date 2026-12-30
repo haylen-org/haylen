@@ -3,10 +3,12 @@ import Foundation
 #if os(iOS) || os(visionOS)
 import UIKit
 
-// The view `rows` of the demo, a long list in a scroll view of UIKit, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
+// The view `rows` of the demo, a long list in a table of UIKit, which makes only the rows on the screen and shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds that it took from half to nine tenths of that way, which depend on no moment in which the finger lifted.
 @MainActor
-final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
+final class NativeDemoRowsView: NSObject, HaylenView, UITableViewDataSource, UITableViewDelegate {
     private static let rows = 400
+    private static let row = "row"
+    private static let space: CGFloat = 24
     // The parts of the way whose times tell the pace of a fling, since the last pixels crawl for as long as the system lets them.
     private static let from = 0.5
     private static let to = 0.9
@@ -17,7 +19,7 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     }
 
     private let request: HaylenViewRequest
-    private let scroll = UIScrollView()
+    private let table = UITableView()
     private var samples: [Sample] = []
     // Where the list stood as the finger began to drag it.
     private var start: CGFloat = 0
@@ -27,10 +29,14 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     private init(request: HaylenViewRequest) {
         self.request = request
         super.init()
-        scroll.backgroundColor = .systemBackground
-        scroll.contentInsetAdjustmentBehavior = .never
-        scroll.delegate = self
-        fill()
+        table.backgroundColor = .systemBackground
+        table.contentInsetAdjustmentBehavior = .never
+        table.separatorStyle = .none
+        table.allowsSelection = false
+        table.rowHeight = (UIFont.preferredFont(forTextStyle: .body).lineHeight + Self.space).rounded(.up)
+        table.register(UITableViewCell.self, forCellReuseIdentifier: Self.row)
+        table.dataSource = self
+        table.delegate = self
     }
 
     static func make(_ request: HaylenViewRequest) -> (any HaylenView)? {
@@ -42,30 +48,19 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     }
 
     var view: UIView {
-        scroll
+        table
     }
 
-    private func fill() {
-        let column = UIStackView()
-        column.axis = .vertical
-        column.spacing = 24
-        column.translatesAutoresizingMaskIntoConstraints = false
-        for index in 1...Self.rows {
-            let label = UILabel()
-            label.text = "System voyage \(index)"
-            label.font = .preferredFont(forTextStyle: .body)
-            column.addArrangedSubview(label)
-        }
-        scroll.addSubview(column)
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        Self.rows
+    }
 
-        let content = scroll.contentLayoutGuide
-        NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            column.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
-            column.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
-            column.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
-            column.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32),
-        ])
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: Self.row, for: indexPath)
+        var content = cell.defaultContentConfiguration()
+        content.text = "System voyage \(indexPath.row + 1)"
+        cell.contentConfiguration = content
+        return cell
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
