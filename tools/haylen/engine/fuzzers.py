@@ -69,6 +69,8 @@ class Fuzzers:
         "haylen-zip-package-fuzzer": ("engine", "tests", "data", "zip-packages"),
     }
     MAXIMUM_LENGTH = 65536
+    # No parser needs this much memory at once for an input of that length, so one that asks for more believed a size that the input claims.
+    MAXIMUM_ALLOCATION_MEBIBYTES = 256
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -86,6 +88,17 @@ class Fuzzers:
             corpus.mkdir(parents=True, exist_ok=True)
             self.context.terminal.step(f'Running "{fuzzer}" for {seconds} seconds')
             seeds = [Repository.ROOT.joinpath(*Fuzzers.SEEDS[fuzzer])] if fuzzer in Fuzzers.SEEDS else []
-            self.context.process.run([tree.binary(fuzzer), corpus, *seeds, f"-max_total_time={seconds}", f"-max_len={Fuzzers.MAXIMUM_LENGTH}", "-print_final_stats=1"], stream=True)
+            self.context.process.run(
+                [
+                    tree.binary(fuzzer),
+                    corpus,
+                    *seeds,
+                    f"-max_total_time={seconds}",
+                    f"-max_len={Fuzzers.MAXIMUM_LENGTH}",
+                    f"-malloc_limit_mb={Fuzzers.MAXIMUM_ALLOCATION_MEBIBYTES}",
+                    "-print_final_stats=1",
+                ],
+                stream=True,
+            )
         self.context.terminal.success(f"The {len(Fuzzers.TARGETS)} fuzzers ran without a crash.")
         return {"tree": str(tree.folder), "fuzzers": list(Fuzzers.TARGETS), "seconds": seconds}

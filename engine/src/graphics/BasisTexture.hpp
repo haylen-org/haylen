@@ -37,7 +37,13 @@ class BasisTexture final {
     [[nodiscard]] static Target choose(const gpu::Device::Capabilities& device, Kind kind, bool srgb);
 
   private:
+    // The bytes of a block of UASTC and of ASTC, whatever pixels it covers.
+    static constexpr std::uint64_t kBlockBytes = 16;
+
     static void initialize();
+
+    // The blocks along a side of a level, whose last block may reach past the image.
+    [[nodiscard]] static std::uint32_t getBlockCount(std::uint32_t pixels, std::uint32_t blockPixels) noexcept;
 };
 
 } // namespace haylen::graphics

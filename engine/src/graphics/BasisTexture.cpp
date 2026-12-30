@@ -59,6 +59,10 @@ BasisTexture::Target BasisTexture::choose(const gpu::Device::Capabilities& devic
     return *sampled;
 }
 
+std::uint32_t BasisTexture::getBlockCount(std::uint32_t pixels, std::uint32_t blockPixels) noexcept {
+    return (std::max(pixels, 1U) + blockPixels - 1U) / blockPixels;
+}
+
 // The transcoder reads the header, the level index and the descriptor of the format itself, and every size that the levels take is checked against the largest texture before a byte is made for them.
 KtxTexture BasisTexture::transcode(std::span<const std::uint8_t> encoded, const gpu::Device::Capabilities& device, std::string_view file) {
     const std::string name = file.empty() ? std::string("The texture") : std::format("The texture \"{}\"", file);
@@ -114,6 +118,17 @@ KtxTexture BasisTexture::transcode(std::span<const std::uint8_t> encoded, const 
         total += gpu::ImageInfo::getLevelBytes(shape, static_cast<int>(level));
         if (total > KtxTexture::kMaxBytes) {
             throw std::runtime_error(std::format("{} holds more than the {} MiB that a texture of a KTX2 file may take.", name, KtxTexture::kMaxBytes / (1024U * 1024U)));
+        }
+    }
+
+    // The transcoder makes room for the size that a level of Zstandard claims to unpack to before it reads the level, so a level that claims another size than its blocks take fails here.
+    if (transcoder.get_header().m_supercompression_scheme == basist::KTX2_SS_ZSTANDARD) {
+        for (std::uint32_t level = 0; level < levelCount; ++level) {
+            const std::uint64_t columns = getBlockCount(transcoder.get_width() >> level, transcoder.get_block_width());
+            const std::uint64_t rows = getBlockCount(transcoder.get_height() >> level, transcoder.get_block_height());
+            if (transcoder.get_level_index()[level].m_uncompressed_byte_length.get_uint64() != columns * rows * static_cast<std::uint64_t>(texture.layers) * kBlockBytes) {
+                throw std::runtime_error(damaged);
+            }
         }
     }
 
