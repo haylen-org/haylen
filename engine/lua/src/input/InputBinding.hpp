@@ -52,7 +52,7 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
     static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "deltaX", "deltaY", "scale", "rotation"};
     static constexpr std::array<std::string_view, 10> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "doubleClickInterval", "doubleClickDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
-    static constexpr std::array<std::string_view, 5> kSettingFields{"gamepadDeadZone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "gestures"};
+    static constexpr std::array<std::string_view, 6> kSettingFields{"gamepadDeadZone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "touchResampling", "gestures"};
 
     [[nodiscard]] static haylen::input::Input& getInput(lua_State* L);
     [[nodiscard]] static haylen::platform::Rumble readRumble(lua_State* L, int index);
@@ -130,6 +130,8 @@ class InputBinding final {
     static int mouseAsTouch(lua_State* L);
     static int setTouchAsMouse(lua_State* L);
     static int touchAsMouse(lua_State* L);
+    static int setTouchResampling(lua_State* L);
+    static int touchResampling(lua_State* L);
     static int setVirtualButton(lua_State* L);
     static int setVirtualStick(lua_State* L);
     static int clearVirtual(lua_State* L);

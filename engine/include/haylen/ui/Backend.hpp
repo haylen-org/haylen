@@ -106,12 +106,6 @@ class Backend final {
     }
 
     // Takes what tells the moment that counts as now for the input, which is that of the engine for the UI of an app and `platform::InputClock::now` before.
-    // Takes the refresh of the display that the next frame shows at, in seconds of `platform::InputClock`, or 0 where the platform tells none, which places the drags of a finger whose samples come at times of their own.
-    void setRefresh(double seconds) noexcept;
-    [[nodiscard]] double getRefresh() const noexcept {
-        return refresh;
-    }
-
     void setInputClock(platform::InputClock::Source value) noexcept {
         inputClock = std::move(value);
     }
@@ -349,6 +343,9 @@ class Backend final {
     [[nodiscard]] math::Rect2D getPopupArea() const noexcept;
 
   private:
+    // The moment that the pointer reads its speed at, or 0 for a place that the engine worked out for the frame, which is no sample of the finger.
+    [[nodiscard]] static double getSampleTime(const PointerEvent& event) noexcept;
+
     // A finger on the screen, with where it stands in UI units and in the pixels of the framebuffer.
     struct Finger {
         std::uint64_t id = 0;
@@ -399,7 +396,6 @@ class Backend final {
     std::unique_ptr<TextSession> textSession;
     std::unique_ptr<ScrollArbiter> scrollArbiter;
     platform::InputClock::Source inputClock = &platform::InputClock::now;
-    double refresh = 0.0;
     std::unique_ptr<PointerQueue> pointerQueue;
     PointerFrame pointer;
     DrawListPlayer player;

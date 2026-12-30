@@ -30,27 +30,7 @@ void GuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport
     }
 
     backend.beginFrame(deltaSeconds, viewport, input, navigation, withheld);
-    placeDrags();
     takenKeys.reset();
-}
-
-void GuiLayer::placeDrags() {
-    for (const Press& record : presses) {
-        if (!record.active || record.pressed.isEmpty() || record.device != PointerEvent::Device::Touch) {
-            continue;
-        }
-
-        const math::Vec2 offset = record.track.findDragOffset(backend.getRefresh());
-        if (const std::shared_ptr<PointerRegion> region = record.pressed.region.lock()) {
-            region->getState().setDragOffset(offset);
-            continue;
-        }
-
-        const std::shared_ptr<Gui> gui = record.pressed.gui.lock();
-        if (Component* node = gui ? gui->findNode(record.pressed.node) : nullptr) {
-            node->getPointerState().setDragOffset(offset);
-        }
-    }
 }
 
 bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& router) const {
@@ -708,7 +688,6 @@ bool GuiLayer::press(const PointerEvent& event) {
     // A press outside every open overlay closes them and presses nothing under them, and a press on an overlay closes the overlays that opened above it. The edit menu and the handles of a field in an overlay belong to it wherever they reach.
     Press& record = *found;
     record = Press{.active = true, .device = event.device, .id = event.id, .button = event.button, .clicks = countPress(event), .start = event.position, .position = event.position, .started = event.time, .time = event.time};
-    record.track.add(event.inputTime, event.position);
     if (!isOverOverlay(event.position) && focus.getOverlays().dismissAt(event.position)) {
         record.taken = true;
         return true;
@@ -864,7 +843,6 @@ bool GuiLayer::move(const PointerEvent& event) {
     const PointerEvent moved = withPrecision(event, *record);
     record->position = moved.position;
     record->time = moved.time;
-    record->track.add(moved.inputTime, moved.position);
     record->travelled = record->travelled || (moved.position - record->start).getLengthSquared() >= arena.getSlop() * arena.getSlop();
     counters[static_cast<std::size_t>(record->device)][static_cast<std::size_t>(record->button)].move(moved.position);
     arena.move(moved);

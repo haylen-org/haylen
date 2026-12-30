@@ -96,6 +96,7 @@ PointerEvent InputRouter::makePointer(const platform::Event& event, PointerEvent
         .modifiers = event.modifiers,
         .time = time,
         .inputTime = platform::InputClock::toSeconds(event.time != 0 ? event.time : platform::InputClock::now()),
+        .resampled = event.resampled,
         .scroll = event.scroll,
         .preciseScroll = event.preciseScroll,
         .scrollPhase = event.scrollPhase,

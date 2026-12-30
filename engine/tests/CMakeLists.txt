@@ -593,6 +593,7 @@ set(HAYLEN_TEST_SOURCES
   input/EditingKeysTests.cpp
   input/InputPluginTests.cpp
   input/InputTests.cpp
+  input/TouchResamplerTests.cpp
   input/PointerEmulationTests.cpp
   input/RecognizersTests.cpp
   input/SettingsServiceTests.cpp

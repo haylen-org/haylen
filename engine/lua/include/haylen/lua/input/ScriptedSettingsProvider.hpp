@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac2fb85cc889517f6fffe86eb8f1614719b4b22b0a712c292ec32825d9dc8b89`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `63603f94fbfeeb17df6c55b861513f209cd79237535d81dd1058b820931910ff`.
 #pragma once
 
 #include <exception>
@@ -132,7 +132,7 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
     }
 
     static void pushInputSettingsValues(lua_State* L, const haylen::input::SettingsClient::Values& value) {
-        lua_createtable(L, 0, 9);
+        lua_createtable(L, 0, 11);
         haylen::lua::Stack::push(L, value.hasGamepadDeadZone);
         lua_setfield(L, -2, "hasGamepadDeadZone");
         haylen::lua::Stack::push(L, value.gamepadDeadZone);
@@ -151,6 +151,10 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
         lua_setfield(L, -2, "touchAsMouse");
         pushInputSettingsGestures(L, value.gestures);
         lua_setfield(L, -2, "gestures");
+        haylen::lua::Stack::push(L, value.hasTouchResampling);
+        lua_setfield(L, -2, "hasTouchResampling");
+        haylen::lua::Stack::push(L, value.touchResampling);
+        lua_setfield(L, -2, "touchResampling");
     }
 
     [[nodiscard]] static haylen::input::SettingsClient::Gestures readInputSettingsGestures(lua_State* L, int index) {
@@ -193,6 +197,8 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
         haylen::lua::ContractValues::readField(L, table, "hasTouchAsMouse", [&] { result.hasTouchAsMouse = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "touchAsMouse", [&] { result.touchAsMouse = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "gestures", [&] { result.gestures = readInputSettingsGestures(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasTouchResampling", [&] { result.hasTouchResampling = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "touchResampling", [&] { result.touchResampling = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

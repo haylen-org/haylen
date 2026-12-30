@@ -589,6 +589,7 @@ haylen::input::Input::isMouseReported() -> bool const
 haylen::input::Input::isOnControl(math::Vec2) -> bool const
 haylen::input::Input::isPointerCaptured() -> bool const
 haylen::input::Input::isScrollCaptured() -> bool const
+haylen::input::Input::isTouchResampling() -> bool const
 haylen::input::Input::kControlDownPoint field const float
 haylen::input::Input::kControlDownPoint field const float default 0.5F
 haylen::input::Input::kMaxGamepads field const std::size_t
@@ -606,6 +607,7 @@ haylen::input::Input::setGamepadDeadZone(float) -> void
 haylen::input::Input::setPointerCaptured(bool) -> void
 haylen::input::Input::setScrollCaptured(bool) -> void
 haylen::input::Input::setScrollSpeed(float) -> void
+haylen::input::Input::setTouchResampling(bool) -> void
 haylen::input::Input::updateDevice(HaylenHandle, std::span<const math::Vec4>) -> void
 haylen::input::Input::updateGamepads(std::span<const GamepadState>) -> void
 haylen::input::Key enum
@@ -790,6 +792,7 @@ haylen::input::PlayerInput::operator=(PlayerInput &&) -> PlayerInput &
 haylen::input::PlayerInput::operator=(const PlayerInput &) -> PlayerInput &
 haylen::input::PlayerInput::receive(const platform::Event &) -> void
 haylen::input::PlayerInput::receive(const platform::Event &) -> void required
+haylen::input::PlayerInput::takeWaiting(std::uint64_t) -> std::span<const platform::Event>
 haylen::input::PointerEmulation class
 haylen::input::PointerEmulation::PointerEmulation(const Input &) -> void
 haylen::input::PointerEmulation::convert(const platform::Event &, const graphics::Viewport &) -> std::span<const platform::Event>
@@ -910,6 +913,8 @@ haylen::input::Settings::scrollSpeed field std::optional<float>
 haylen::input::Settings::scrollSpeed field std::optional<float> default { }
 haylen::input::Settings::touchAsMouse field std::optional<bool>
 haylen::input::Settings::touchAsMouse field std::optional<bool> default { }
+haylen::input::Settings::touchResampling field std::optional<bool>
+haylen::input::Settings::touchResampling field std::optional<bool> default { }
 haylen::input::Touch class
 haylen::input::Touch::began field bool
 haylen::input::Touch::began field bool default true

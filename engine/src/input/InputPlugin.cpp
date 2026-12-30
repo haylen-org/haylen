@@ -1,6 +1,7 @@
 #include "input/InputPlugin.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <optional>
 #include <utility>
@@ -91,6 +92,7 @@ void InputPlugin::start(core::Engine& owner) {
     const core::AppConfig::Input& config = owner.getConfig().input;
     pointerEmulation.setMouseAsTouch(config.mouseAsTouch);
     pointerEmulation.setTouchAsMouse(config.touchAsMouse);
+    input.setTouchResampling(config.touchResampling);
     input.setScrollSpeed(config.scrollSpeed);
     gamepadMotion.setGamepads(platform::GamepadsClient(gamepadsObject));
     gamepads.setPlatform(platform::GamepadsClient(gamepadsObject));
@@ -146,7 +148,26 @@ void InputPlugin::stop(core::Engine&) {
 std::span<const platform::Event> InputPlugin::convert(const platform::Event& event) {
     scaled = event;
     scaled.scroll *= input.getScrollSpeed();
-    return pointerEmulation.convert(scaled, engine->getService<graphics::Viewport>());
+    return emulate(touchResampler.take(scaled, input.isTouchResampling()));
+}
+
+std::span<const platform::Event> InputPlugin::takeWaiting(std::uint64_t refreshTime) {
+    return emulate(touchResampler.place(refreshTime, input.isTouchResampling()));
+}
+
+std::span<const platform::Event> InputPlugin::emulate(std::span<const platform::Event> events) {
+    const graphics::Viewport& viewport = engine->getService<graphics::Viewport>();
+    if (events.size() == 1) {
+        return pointerEmulation.convert(events.front(), viewport);
+    }
+
+    converted.clear();
+    for (const platform::Event& event : events) {
+        const std::span<const platform::Event> emulated = pointerEmulation.convert(event, viewport);
+        converted.insert(converted.end(), emulated.begin(), emulated.end());
+    }
+
+    return converted;
 }
 
 // A filter that fails lets the input pass, and its failure shows on the error screen once the input went on.
@@ -268,6 +289,7 @@ void InputPlugin::leaveInput() {
     gamepads.stopRumbles();
     input.releaseAll();
     input.getFilters().releaseAll();
+    touchResampler.clear();
     pointerEmulation.releaseAll();
     input.getRecognizers().cancel();
     virtualInput.clear();

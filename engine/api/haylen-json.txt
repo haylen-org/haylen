@@ -199,6 +199,8 @@ haylen.json input.scrollSpeed
 haylen.json input.scrollSpeed type number
 haylen.json input.touchAsMouse
 haylen.json input.touchAsMouse type boolean
+haylen.json input.touchResampling
+haylen.json input.touchResampling type boolean
 haylen.json kind
 haylen.json kind type string
 haylen.json lifecycle

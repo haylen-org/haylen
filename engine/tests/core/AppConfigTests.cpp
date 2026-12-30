@@ -56,7 +56,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
         "maxFrameTime": 0.1,
         "clearColor": "#102030",
         "splash": {"logo": "ui/logo.png", "background": "#405060", "darkBackground": "#FF000000", "duration": 1.5, "fadeOut": 0.5},
-        "input": {"mouseAsTouch": true, "scrollSpeed": 0.5, "returnHold": {"escape": false, "back": true}},
+        "input": {"mouseAsTouch": true, "touchResampling": false, "scrollSpeed": 0.5, "returnHold": {"escape": false, "back": true}},
         "ui": {"scaleMode": "physical", "scale": 1.25},
         "native": {"game_platform": {"files": {"macos": "platform/apple/libgame_platform.dylib"}}}
     })"));
@@ -87,6 +87,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_TRUE(config.input.mouseAsTouch);
     EXPECT_FALSE(config.input.touchAsMouse);
     EXPECT_EQ(config.input.scrollSpeed, 0.5F);
+    EXPECT_FALSE(config.input.touchResampling);
     EXPECT_EQ(config.input.returnHold.escape, false);
     EXPECT_EQ(config.input.returnHold.back, true);
     EXPECT_FALSE(config.input.returnHold.fingers.has_value());

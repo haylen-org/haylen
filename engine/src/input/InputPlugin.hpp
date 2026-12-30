@@ -33,6 +33,7 @@
 #include "input/RecognizersService.hpp"
 #include "input/RecordingsService.hpp"
 #include "input/SettingsService.hpp"
+#include "input/TouchResampler.hpp"
 #include "input/TriggersService.hpp"
 #include "input/UsersService.hpp"
 #include "input/VirtualGamepadsService.hpp"
@@ -55,6 +56,9 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
     // The scroll speed of the app scales the events, and the emulation of the mouse and the fingers may turn one into several.
     [[nodiscard]] std::span<const platform::Event> convert(const platform::Event& event) override;
 
+    // The moves of the fingers go on where the fingers are at the time of the frame.
+    [[nodiscard]] std::span<const platform::Event> takeWaiting(std::uint64_t refreshTime) override;
+
     // The filters hear input of the player first, and what they leave updates the state of the input at once and reaches the listeners in the next stage `haylen.stage.input`.
     void receive(const platform::Event& event) override;
 
@@ -65,6 +69,7 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
 
   private:
     static void report(core::Engine& engine, const std::vector<std::exception_ptr>& failures);
+    [[nodiscard]] std::span<const platform::Event> emulate(std::span<const platform::Event> events);
     void deliverInput(core::Engine& engine);
     void readGamepads(core::Engine& engine);
     void publishGamepadChanges(core::Engine& engine);
@@ -79,6 +84,7 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
     input::Input input;
     input::ActionMaps actions;
     input::VirtualInput virtualInput;
+    TouchResampler touchResampler;
     input::PointerEmulation pointerEmulation{input};
     input::AppTextField appTextField;
     input::GamepadMotion gamepadMotion;
@@ -103,6 +109,9 @@ class InputPlugin final : public core::Plugin, public PlayerInput {
 
     // The event that the last conversion scaled, which the events it returned may point at until the next one.
     platform::Event scaled{};
+
+    // The events of the last conversion of several events.
+    std::vector<platform::Event> converted;
 
     // The input of the player that arrived since the last stage, and the input that the stage hands to the listeners, which a listener may add to.
     std::vector<platform::Event> queuedInput;

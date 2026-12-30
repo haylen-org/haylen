@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2cd9a07dd6ccbcc0f44c9afab6a8b998b42b2ca8ede79a82a8f0afcf5a5e23c0`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `7e26de0e9a8069bbe56257c182f749ae140b4a15595acb3776a50f432c16f318`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -432,6 +432,8 @@ typedef struct HaylenInputSettingsValues {
     bool hasTouchAsMouse;
     bool touchAsMouse;
     HaylenInputSettingsGestures gestures;
+    bool hasTouchResampling;
+    bool touchResampling;
 } HaylenInputSettingsValues;
 
 // The id of the type of `HaylenInputSettingsValues`, the hash of `haylen.input.Settings.Values`.

@@ -132,6 +132,7 @@ core::Json EmbeddedRecording::writeEvent(const Event& event) {
     writeFlag(object, "alt", event.modifiers.alt);
     writeFlag(object, "super", event.modifiers.super);
     writeFlag(object, "fromTouch", event.fromTouch);
+    writeFlag(object, "resampled", event.resampled);
     if (event.fromPen) {
         object["pen"] = writePen(event.pen);
     }
@@ -169,7 +170,7 @@ core::Json EmbeddedRecording::writeEvent(const Event& event) {
 }
 
 Event EmbeddedRecording::readEvent(const core::JsonReader& reader) {
-    reader.requireObject({"type", "time", "key", "character", "button", "repeat", "typedOnScreen", "fromBackButton", "posted", "shift", "control", "alt", "super", "fromTouch", "pen", "position", "delta", "rawDelta", "scroll", "preciseScroll", "scrollPhase", "rotation", "touches", "edit", "action", "command"});
+    reader.requireObject({"type", "time", "key", "character", "button", "repeat", "typedOnScreen", "fromBackButton", "posted", "shift", "control", "alt", "super", "fromTouch", "resampled", "pen", "position", "delta", "rawDelta", "scroll", "preciseScroll", "scrollPhase", "rotation", "touches", "edit", "action", "command"});
     Event event{.type = reader.at("type").readName<Event::Type>()};
     if (!keeps(event)) {
         reader.at("type").fail("a type of input or a change of the focus");
@@ -197,6 +198,7 @@ Event EmbeddedRecording::readEvent(const core::JsonReader& reader) {
     reader.readInto("alt", event.modifiers.alt);
     reader.readInto("super", event.modifiers.super);
     reader.readInto("fromTouch", event.fromTouch);
+    reader.readInto("resampled", event.resampled);
     if (const std::optional<core::JsonReader> pen = reader.find("pen")) {
         event.fromPen = true;
         event.pen = readPen(*pen);

@@ -119,6 +119,7 @@
             "properties": {
                 "mouseAsTouch": {"type": "boolean"},
                 "touchAsMouse": {"type": "boolean"},
+                "touchResampling": {"type": "boolean"},
                 "scrollSpeed": {"type": "number", "exclusiveMinimum": 0},
                 "returnHold": {
                     "type": "object",

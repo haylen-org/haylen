@@ -122,6 +122,8 @@ haylen.input function input.addSettings key scrollSpeed
 haylen.input function input.addSettings key scrollSpeed type number
 haylen.input function input.addSettings key touchAsMouse
 haylen.input function input.addSettings key touchAsMouse type boolean
+haylen.input function input.addSettings key touchResampling
+haylen.input function input.addSettings key touchResampling type boolean
 haylen.input function input.addUser
 haylen.input function input.addUser argument 1 options
 haylen.input function input.addUser key actions
@@ -508,6 +510,9 @@ haylen.input function input.setScrollSpeed argument 1 speed required
 haylen.input function input.setTouchAsMouse
 haylen.input function input.setTouchAsMouse argument 1 enabled
 haylen.input function input.setTouchAsMouse argument 1 enabled required
+haylen.input function input.setTouchResampling
+haylen.input function input.setTouchResampling argument 1 enabled
+haylen.input function input.setTouchResampling argument 1 enabled required
 haylen.input function input.setVirtualButton
 haylen.input function input.setVirtualButton argument 1 name
 haylen.input function input.setVirtualButton argument 1 name required
@@ -539,6 +544,7 @@ haylen.input function input.stepReleased argument 1 action
 haylen.input function input.stepReleased argument 1 action required
 haylen.input function input.text
 haylen.input function input.touchAsMouse
+haylen.input function input.touchResampling
 haylen.input function input.touches
 haylen.input function input.touches field began
 haylen.input function input.touches field began type boolean

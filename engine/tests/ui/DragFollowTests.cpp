@@ -13,6 +13,7 @@
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Input.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
@@ -121,10 +122,11 @@ class DragFollowTest : public ::testing::Test, public test::UiFixture {
         return mount(R"({"kind": "column", "children": [{"kind": "scroll", "id": "page", "width": 600, "height": 600, "children": [{"kind": "column", "id": "content", "gap": 0, "children": [{"kind": "spacer", "height": 200}, )" + child + R"(, {"kind": "spacer", "height": 9000}]}]}]})");
     }
 
-  private:
-    std::uint64_t landed = 0;
     double lastTouch = 0.0;
     math::Vec2 lastPoint;
+
+  private:
+    std::uint64_t landed = 0;
 };
 
 // The rows lie under the finger in every frame, from the first one that shows it past the slop, whatever they hold, how fast it goes and how often its screen reads it.
@@ -186,6 +188,60 @@ TEST_F(DragFollowTest, AListTakesEvenStepsUnderTouchesAtTimesOfTheirOwn) {
         getUi().unmount(*gui);
         frames(2);
     }
+}
+
+// Everything else that a finger holds takes the same equal steps, since the engine places the finger before anything reads it, and so does a game that reads the finger itself.
+TEST_F(DragFollowTest, EverythingUnderAFingerTakesEvenStepsUnderTouchesAtTimesOfTheirOwn) {
+    const Screen screen{"120 in whole milliseconds", {0.008, 0.009, 0.008}};
+    // clang-format off
+    const auto expectEven = [](const std::vector<Step>& steps, float step) {
+        for (std::size_t frame = 4; frame < steps.size(); ++frame) {
+            EXPECT_NEAR(steps[frame].content - steps[frame - 1].content, step, step * 0.09F) << "in frame " << frame + 1;
+        }
+    };
+    // clang-format on
+
+    getFixture().setTellingRefresh(true);
+    auto gui = mountPage(R"({"kind": "slider", "id": "target", "min": 0, "max": 1000, "value": 100, "width": 580, "height": 60})");
+    const math::Rect2D slider = getBounds(*gui, "target");
+    const auto readValue = [this] { return countEvents("target:change") == 0 ? 0.0F : getLastEvent().value.at("value").get<float>(); };
+    const std::vector<Step> slides = drag({slider.x + slider.width * 0.2F, slider.getCenter().y}, {1200.0F, 0.0F}, screen, 16, readValue);
+    expectEven(slides, (slides.back().content - slides[3].content) / static_cast<float>(slides.size() - 4));
+    EXPECT_GT(slides.back().content - slides[3].content, 300.0F);
+    lift();
+    getUi().unmount(*gui);
+
+    const input::Input& input = getEngine().getService<input::Input>();
+    const auto readFinger = [&input] { return input.getTouches().empty() ? 0.0F : input.getTouches().front().position.x - input.getTouches().front().startPosition.x; };
+    expectEven(drag({300.0F, 300.0F}, {1200.0F, 0.0F}, screen, 16, readFinger), 20.0F);
+
+    // The finger lifts where the screen felt it, after the last place that a frame showed.
+    const float shown = readFinger();
+    send(platform::Event::Type::TouchEnded, lastPoint, lastTouch);
+    getFixture().setTellingRefresh(false);
+    EXPECT_NEAR(readFinger(), 1200.0F * static_cast<float>(lastTouch), 0.5F);
+    EXPECT_LT(std::fabs(readFinger() - shown), 1200.0F * 0.013F);
+    frames(kSettleFrames);
+}
+
+// The places that the engine works out are no samples of the finger, so a flick throws a list as far as without them.
+TEST_F(DragFollowTest, AFlickThrowsTheListAsFarWhateverTheEnginePlaces) {
+    std::vector<double> ends;
+    for (const bool tells : {false, true}) {
+        auto gui = mountList(R"({"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60})");
+        const Collection& list = gui->getCollection("list");
+        getFixture().setTellingRefresh(tells);
+        static_cast<void>(drag(getBounds(*gui, "list").getCenter() + math::Vec2{0.0F, 350.0F}, {0.0F, -1500.0F}, {"120 in whole milliseconds", {0.008, 0.009, 0.008}}, 12, [&list] { return static_cast<float>(list.getScrollOffset()); }));
+        send(platform::Event::Type::TouchEnded, lastPoint, lastTouch);
+        frames(240);
+        getFixture().setTellingRefresh(false);
+        ends.push_back(list.getScrollOffset());
+        getUi().unmount(*gui);
+        frames(2);
+    }
+
+    EXPECT_GT(ends.front(), 600.0);
+    EXPECT_NEAR(ends.back(), ends.front(), 2.0);
 }
 
 // A finger that starts on a button lets it go without a click, and one that starts in a field scrolls the page around it, each from the frame that passes the slop.

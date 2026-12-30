@@ -26,6 +26,7 @@ struct Settings {
     std::optional<float> scrollSpeed{};
     std::optional<bool> mouseAsTouch{};
     std::optional<bool> touchAsMouse{};
+    std::optional<bool> touchResampling{};
     Gestures gestures{};
 };
 

@@ -34,9 +34,6 @@ class PointerState final {
 
         // Where the travel of a drag that the owner won counts from: the slop past the place where the pointer went down, toward where it went as the owner won it, so what the drag moves neither jumps by the slop nor stands still as the pointer turns back.
         math::Vec2 origin{};
-
-        // How far from its position the drag finds the pointer in this frame, as `VelocityTracker::findDragOffset` tells.
-        math::Vec2 dragOffset{};
         bool rested = false;
         int clicks = 1;
         std::optional<float> swiped{};
@@ -55,7 +52,7 @@ class PointerState final {
             return (down || began) && !cancelled;
         }
         [[nodiscard]] math::Vec2 getDragTravel() const noexcept {
-            return position + dragOffset - origin;
+            return position - origin;
         }
         [[nodiscard]] bool isFrom(const PointerEvent& event) const noexcept {
             return device == event.device && id == event.id;
@@ -80,9 +77,6 @@ class PointerState final {
 
     // Records where the travel of the drag of the press counts from.
     void setDragOrigin(math::Vec2 origin) noexcept;
-
-    // Takes how far from its position the drag of the press finds the pointer in this frame, until the next event of the pointer.
-    void setDragOffset(math::Vec2 offset) noexcept;
 
     // Records that the press of the owner ends as a swipe that took a time in seconds.
     void swipe(float seconds) noexcept;

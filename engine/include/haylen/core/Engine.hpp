@@ -882,6 +882,7 @@ class Engine final {
     void startApplication();
     void leaveErrorScreen();
     void showError(const core::AppError& error, bool resumable);
+    void handWaitingInput();
     void handPostedInput();
     void renderInOuter();
     void endFrame(double frameSeconds);

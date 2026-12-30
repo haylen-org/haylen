@@ -187,6 +187,10 @@ void Backend::takePress(PointerEvent::Device device, std::uint64_t id) {
     }
 }
 
+double Backend::getSampleTime(const PointerEvent& event) noexcept {
+    return event.resampled ? 0.0 : event.inputTime;
+}
+
 input::MouseButton Backend::getPressButton(const PointerEvent& down) const {
     const bool secondary = !down.isFingerLike() && down.button == input::MouseButton::Left && down.modifiers.control && system.getInfo().os == platform::SystemInfo::Os::MacOs;
     return secondary ? input::MouseButton::Right : down.button;
@@ -195,7 +199,7 @@ input::MouseButton Backend::getPressButton(const PointerEvent& down) const {
 // A pen that hovers, or that touches the screen as a precise pointer, moves the pointer of the UI as the mouse does, with what it reports, and a pen that lifts off the screen leaves it until it hovers again. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
 void Backend::handleMouse(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
-    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering, .precise = event.precise, .time = event.inputTime};
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .hovering = event.hovering, .precise = event.precise, .time = getSampleTime(event)};
     switch (event.kind) {
     case Kind::Move:
         pointerPosition = event.framebufferPosition;
@@ -251,7 +255,7 @@ void Backend::handleMouse(const PointerEvent& event) {
 
 // The UI follows one pointer, so the first finger down drives it until it lifts and other fingers stay with the app. Only a finger that lands on an area that a finger scrolls goes on with that scroll at once, and one that stays there goes on once the other lifts, so two thumbs scroll a list in turns. A pen that touches the screen and scrolls the areas drives it as a finger with what it reports. While a field edits, a finger that presses outside it is held from the pointer of the UI, so the editing never ends at the press: the areas scroll under it and the field keeps editing, and only a finger that lifts within the slop presses, as a tap that ends the editing and presses what it tapped. The pointer stands where a held finger landed for one frame and where it lifted for another, as with a finger that presses, so the area under it takes a finger that landed and lifted between two frames. A finger on a handle of the field or on the edit menu of the UI belongs to that control alone and never presses.
 void Backend::handleTouch(const PointerEvent& event) {
-    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .time = event.inputTime};
+    const PointerFrame::Input place{.kind = PointerFrame::Input::Kind::Position, .device = event.device, .position = event.position, .pen = event.pen, .time = getSampleTime(event)};
     const PointerFrame::Input press{.kind = PointerFrame::Input::Kind::Button, .device = event.device, .down = true, .modifiers = event.modifiers, .pen = event.pen, .time = event.inputTime};
     switch (event.kind) {
     case PointerEvent::Kind::Down:
@@ -293,7 +297,7 @@ void Backend::handleTouch(const PointerEvent& event) {
         if (primaryTouch == event.id) {
             pointerPosition = event.framebufferPosition;
             pushPointer(place);
-            scrollArbiter->moveFinger(event.position, event.inputTime);
+            scrollArbiter->moveFinger(event.position, getSampleTime(event));
         }
 
         break;
@@ -410,11 +414,6 @@ std::bitset<NavigationInput::kActionCount> Backend::findUpActions(const input::I
     }
 
     return up;
-}
-
-void Backend::setRefresh(double seconds) noexcept {
-    refresh = seconds;
-    scrollArbiter->setRefresh(seconds);
 }
 
 void Backend::setTouch(const FlingLimits& flings, float slopPoints) noexcept {

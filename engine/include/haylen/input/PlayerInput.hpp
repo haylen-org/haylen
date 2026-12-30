@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -20,6 +21,11 @@ class PlayerInput {
 
     // Turns an event of the window into the events the app takes, such as several for one event that the emulation of the mouse and the fingers repeats. The events last until the next call.
     [[nodiscard]] virtual std::span<const platform::Event> convert(const platform::Event& event) = 0;
+
+    // Returns the events that waited for the frame that begins, such as the moves of a finger that it shows, in their order. The frame belongs to a refresh of the display in nanoseconds of `platform::InputClock`, or to 0 where the platform tells none. The events last until the next call.
+    [[nodiscard]] virtual std::span<const platform::Event> takeWaiting(std::uint64_t) {
+        return {};
+    }
 
     // Takes an event of the window as it arrives, which updates the state of the input.
     virtual void receive(const platform::Event& event) = 0;
