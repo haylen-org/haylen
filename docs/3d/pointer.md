@@ -108,13 +108,21 @@ The world casts one ray for each pointer, and only for pointers that move or pre
 
 The class `graphics3d::Pointer3D` is the same handle, for a component of the type that `Graphics3DPlugin::getPointerType` returns:
 
+<!-- example
+struct Cellar {
+    void example(haylen::core::Engine& engine, haylen::nodes3d::Node3D chest);
+    void open(const haylen::nodes3d::Node3D& node);
+    haylen::core::Lifetime getLifetime();
+};
+void Cellar::example(haylen::core::Engine& engine, haylen::nodes3d::Node3D chest)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Pointer3D.hpp"
 
-auto& graphics = engine.getService<graphics3d::Graphics3DPlugin>();
-const graphics3d::Pointer3D pointer(chest.addComponent(graphics.getPointerType(), {{"drag", "view"}}));
-static_cast<void>(pointer.onEvent(graphics3d::Pointer3D::Kind::Click, [this](const graphics3d::Pointer3D::Event& event) { open(event.node); }, {.owner = getLifetime()}));
+auto& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
+const haylen::graphics3d::Pointer3D pointer(chest.addComponent(graphics.getPointerType(), {{"drag", "view"}}));
+static_cast<void>(pointer.onEvent(haylen::graphics3d::Pointer3D::Kind::Click, [this](const haylen::graphics3d::Pointer3D::Event& event) { open(event.node); }, {.owner = getLifetime()}));
 ```
 
 A thing of the world that a plugin draws hears pointers as a `RenderWorld3D::Part`, through its methods `takesPointers`, `handlePointer`, `isUsingPointer`, `getCover` and `coversHidden`.

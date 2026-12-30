@@ -134,14 +134,24 @@ A script that hears the events in its component type names them under the type: 
 
 The handles `nodes3d::Path3D`, `nodes3d::PathFollower3D` and `graphics3d::Visibility3D` do the same from a `nodes::Component`:
 
+<!-- example
+#include "haylen/3d/nodes/Node3D.hpp"
+struct Railway {
+    haylen::core::Connection connection;
+    void example(haylen::core::Engine& engine, haylen::nodes3d::Node3D train);
+    void arrive(float distance);
+    haylen::core::Lifetime getLifetime();
+};
+void Railway::example(haylen::core::Engine& engine, haylen::nodes3d::Node3D train)
+-->
 ```cpp
 #include "haylen/3d/nodes/PathFollower3D.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 
-const nodes::ComponentTypes& types = engine.getService<nodes::NodesPlugin>().getComponentTypes();
-const nodes3d::PathFollower3D follower(train.addComponent(types.find("pathFollower3d"), {{"path", "Track"}, {"speed", 8.0F}, {"loop", "once"}}));
-connection = follower.onComplete([this](const nodes3d::PathFollower3D::Passage& passage) { arrive(passage.distance); }, {.owner = getLifetime()});
+const haylen::nodes::ComponentTypes& types = engine.getService<haylen::nodes::NodesPlugin>().getComponentTypes();
+const haylen::nodes3d::PathFollower3D follower(train.addComponent(types.find("pathFollower3d"), {{"path", "Track"}, {"speed", 8.0F}, {"loop", "once"}}));
+connection = follower.onComplete([this](const haylen::nodes3d::PathFollower3D::Passage& passage) { arrive(passage.distance); }, {.owner = getLifetime()});
 ```
 
 The functions, properties and errors are in the references of [`haylen.nodes3d`](../lua-api/nodes3d.md#path3d) and [`haylen.graphics3d`](../lua-api/graphics3d.md#visibility3d).

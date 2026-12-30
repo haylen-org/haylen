@@ -1123,6 +1123,13 @@ For example, the light map of lit canvases is `Rgba16Float` only when that forma
 
 Plugins of every language read the device through the service `haylen.gpu.Device` of the [plugin contract](../tools/contract.md), which the built-in plugin `haylen.graphics` provides: the graphics API, `gpu::Api`, the shader language, `gpu::Language`, the capabilities above without the formats, and the capture tool, `gpu::CaptureTool`, whose call fails with `unsupported` and the sentence that says what is missing on a device without one. The enums are the ones the devices use, and `gpu::SurfaceKind` names what the native handles of a surface are, for the windows of the platforms and the outputs of plugins alike. The objects of the graphics API and the native scopes are the service `haylen.gpu.NativeInterop`, as [native scopes](#native-scopes) describes. A C++ plugin reads the same values through the client:
 
+<!-- example
+struct ShaderPicker {
+    bool useStorageBuffers = false;
+    haylen::gpu::Language language{};
+    void start(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/gpu/DeviceClient.hpp"
@@ -1140,6 +1147,19 @@ The same service hands a plugin the device itself. `getGraphicsDevice` returns a
 
 The object follows the device that draws the app. A plugin asks for it once and keeps it while it runs, also when [another device replaces a lost one](#lost-devices). A plugin records between the passes of the frame in `renderOffscreen` of a [frame source](rendering.md#frame-sources-of-plugins-of-any-language), and its draws join the pass of the composer in `composite`. This renderer clears an image of its own in every frame:
 
+<!-- example
+struct Glow {
+    haylen::gpu::DeviceClient service;
+    haylen::gpu::GraphicsDeviceClient device;
+    HaylenHandle image = 0;
+    int side = 0;
+    void start(haylen::core::Engine& engine);
+    void makeObjects();
+    void renderOffscreen(std::uint64_t frame);
+    void stop(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <algorithm>
 #include <array>

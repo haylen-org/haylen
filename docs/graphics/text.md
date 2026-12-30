@@ -153,6 +153,17 @@ A `text::FontFormat` gives a font one of two things:
 
 A face draws a glyph for each letter, and a [shaper](#shapers-of-plugins) joins letters and places marks for it. A format runs on the workers that load fonts, so it keeps no state of a file. Its extensions load as `font` once the plugin adds them with [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) or `assets::Manager::addExtensions`. The fonts that a format opened stay when the format leaves.
 
+<!-- example
+struct PackedFontFormat : haylen::text::FontFormat {
+    std::span<const std::string_view> getExtensions() const noexcept override;
+    bool recognizes(std::span<const std::uint8_t> file) const override;
+    Decoded decode(std::vector<std::uint8_t> file, unsigned int face) const override;
+};
+struct PackedFontsPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <memory>
 
@@ -449,6 +460,15 @@ HarfBuzz shapes the text of every TrueType and OpenType font. A plugin puts a sh
 
 A shaper gets the bytes of the font file and an id of the font, so it opens the font once and keeps it under that id until `releaseFont` tells that the font ended or read another file. Text that is laid out already lays out again when a shaper comes or leaves. A glyph that belongs to no letter of its run raises an error that names the character, and a bitmap font asks no shaper.
 
+<!-- example
+struct NastaliqShaper : haylen::text::Shaper {
+    bool shape(const Source& font, const haylen::text::Font::Run& run, std::vector<Glyph>& glyphs) override;
+};
+struct NastaliqPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <memory>
 
@@ -789,6 +809,9 @@ Markup that parses can still name what the host does not have, which raises an e
 
 The tag `[icon=name]` shows an icon by its name. A script adds one with [`text.addIcon`](../lua-api/text.md#textaddiconname-texture-options), C++ with `text::RichTextRegistry::addIcon`, and a plugin of any language with the service `haylen.text.Icons` of the [plugin contract](../reference/contract.md), which takes the path of an image or a texture of the plugin. The icon added last under a name answers, so a plugin replaces an icon of the app by adding one under its name, and the icon before it answers again once the owner of the new one ends.
 
+<!-- example
+void example(const haylen::text::IconsClient& icons, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/text/IconsClient.hpp"
 
@@ -1118,6 +1141,9 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
 - The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `text.measureRichText` use, while frames keep using it.
 
+<!-- example
+void example(haylen::core::Engine& engine, std::shared_ptr<haylen::text::Font> arabicFont, std::shared_ptr<haylen::text::Font> devanagariFont, float deltaSeconds)
+-->
 ```cpp
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/Engine.hpp"

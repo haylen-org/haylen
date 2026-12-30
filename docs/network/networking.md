@@ -369,7 +369,7 @@ class Renewal final : public haylen::net::HttpInterceptorProvider {
             http.releaseHold(hold);
         };
         // clang-format on
-        http.send({.method = "POST", .url = "https://api.example.com/key", .timeout = 8.0F, .maxResponseBytes = 4096, .confidential = true}, {}, haylen::core::ContractCallback::make(std::move(renewed)));
+        static_cast<void>(http.send({.method = "POST", .url = "https://api.example.com/key", .timeout = 8.0F, .maxResponseBytes = 4096, .confidential = true}, {}, haylen::core::ContractCallback::make(std::move(renewed))));
     }
 
     void complete(const haylen::net::HttpClient::Request&, const haylen::net::HttpClient::Answer& answer) override {

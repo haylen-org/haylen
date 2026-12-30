@@ -297,6 +297,11 @@ ui.addPropertyEditor{property = 'volume',
 
 A plugin of any language adds an editor with the service `haylen.ui.PropertyEditors` of the [plugin contract](../reference/contract.md). The call names the type or the property that it edits, the cell as a variant map in the form of a node of a GUI file, and the object `haylen.ui.PropertyEditor` that converts the values. The function `accepts` says whether the editor takes a value, so a value of another kind goes to the next editor. The function `show` returns the fields that the cell binds as a variant map, and `read` returns the value that a change makes or fails with `invalid` and the sentence that says why. The editor leaves once the plugin removes it or its owner ends, and the inspectors that show it change editors at once.
 
+<!-- example
+using haylen::core::Variant;
+class VolumeEditor;
+void example(const haylen::ui::PropertyEditorsClient& editors, VolumeEditor& volume, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/ui/PropertyEditorProvider.hpp"
 #include "haylen/ui/PropertyEditorsClient.hpp"
@@ -394,6 +399,9 @@ local gui = ui.mount(ui.filePreview{id = 'preview', file = 'audio/rain.ogg', wid
 gui:set('preview', {file = 'videos/intro.mp4'})
 ```
 
+<!-- example
+void example(const haylen::ui::FilePreviewsClient& previews, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/ui/FilePreviewsClient.hpp"
 

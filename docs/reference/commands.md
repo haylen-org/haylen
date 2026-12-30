@@ -891,6 +891,16 @@ Checks the sources of the engine, of its Lua layer and of its host tools, with t
 
 Result: `tree`, `sources`, the number of checked sources, and `shard`, the part that `--shard` named.
 
+### engine examples
+
+```sh
+haylen engine examples [<path> ...]
+```
+
+Checks that the whole C++ examples of the docs, the ones that bring their `#include` lines, compile against the public headers of the engine, of its Lua layer and of its test kit. It configures the Debug tree of this machine when it needs it and builds nothing of the engine, since the compiler only reads each example. An error names the page and the line of the docs. Without a path it checks every page, and with paths the ones in those files and folders of `docs`. The [testing guide](../tools/testing.md#the-examples-of-the-docs) says how to write an example. The check runs on macOS and Linux.
+
+Result: `tree` and `examples`, the number of checked examples.
+
 ### engine contract
 
 ```sh

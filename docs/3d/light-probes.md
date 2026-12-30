@@ -252,6 +252,9 @@ A view takes at most 16 grids, where each level of a grid counts as one, and tho
 
 The class `graphics3d::RenderWorld3D` holds the grids with `graphics3d::LightProbeGridInstance3D` handles, and `lighting3d::LightProbeGrid3D` holds the options of one. The function `Graphics3DPlugin::getLightProbeGridType` names the component type, and `setLightProbeGrid`, `getLightProbeGrid` and `refreshLightProbeGrid` of the plugin work on the grid of a component. The function `RenderWorld3D::sampleLightProbes` answers the light at a point.
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/LightProbeGrid3D.hpp"

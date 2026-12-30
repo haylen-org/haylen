@@ -820,6 +820,13 @@ A job ends once: `completed`, `failed` with the sentence that its work gave to `
 
 A plugin hears what a component of a node tells through `listenComponent` of `haylen.nodes.Trees`, whatever the type of the component is: a type of the engine, of a plugin or of a script. It names the node by the keys of its tree and its own, the type and the event, and the listener receives the event with its value, a map of its fields. The code that compiles with the engine hears the same with `nodes::Component::on`, and a script with [`component:on`](../lua-api/nodes.md#componentonevent-listener-options).
 
+<!-- example
+struct CratesPlugin {
+    void example(HaylenObject treesObject, std::uint64_t tree, std::uint64_t crate, HaylenOwner owner);
+    void hurt(std::uint64_t crate);
+};
+void CratesPlugin::example(HaylenObject treesObject, std::uint64_t tree, std::uint64_t crate, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/nodes/TreesClient.hpp"

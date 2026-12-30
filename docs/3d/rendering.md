@@ -1227,6 +1227,13 @@ void joinWall(const Meshes& meshes, std::span<const HaylenHandle> stones, std::s
 
 `graphics3d::Graphics3DPlugin` runs `graphics3d::Renderer3D`, a `graphics::FrameSource` of the frame composer, as the [rendering guide](../graphics/rendering.md) of both dimensions explains, and provides it as the source-only service `haylen.graphics3d.Renderer3D`, which a plugin finds with `engine.getService<graphics3d::Renderer3D>()`.
 
+<!-- example
+extern std::shared_ptr<haylen::graphics3d::RenderWorld3D> world;
+extern haylen::graphics3d::Camera3D camera;
+struct MyScene {
+    void render(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"

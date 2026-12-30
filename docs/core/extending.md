@@ -917,6 +917,14 @@ void configurePlugins(haylen::core::PluginSet& plugins) override {
 
 The app pushes its slots to the backend and pulls them from it by the name of the backend, as [`storage.pushSlotAsync`](../lua-api/storage.md#save-backends) shows. Each call answers its callback once, at any later time on the frame thread. The class `CloudAccount` stands for the client of the service. It names each content of a slot with a version and stores an upload only while it still holds the version that the upload expects, so two devices that push at once never write over each other. A service without such versions leaves `version` empty and ignores `expected`, and the [guide of the storage](storage.md#choosing-a-backend) says what the player may lose then.
 
+<!-- example
+struct CloudAccount {
+    void upload(std::string_view slot, std::span<const std::byte> bytes, std::string_view expected, std::function<void(bool otherVersion, std::string_view failure)> done);
+    void download(std::string_view slot, std::function<void(bool found, std::span<const std::byte> bytes, std::string_view version, std::string_view failure)> done);
+    void remove(std::string_view slot, std::function<void(std::string_view failure)> done);
+    void list(std::function<void(const std::vector<std::string>& slots, std::string_view failure)> done);
+};
+-->
 ```cpp
 #include <cstddef>
 #include <memory>
@@ -1231,8 +1239,16 @@ class DustSimulation final : public haylen::physics2d::Simulation2DProvider {
 };
 ```
 
+<!-- example
+#include "haylen/2d/physics/Simulation2DProvider.hpp"
+struct DustSimulation {
+    DustSimulation(const haylen::physics2d::Simulation2DClient::Settings& options, haylen::physics2d::Shapes2DClient shapes);
+    haylen::physics2d::Simulation2DClient getClient();
+};
+-->
 ```cpp
 #include "haylen/2d/physics/Backend2DProvider.hpp"
+#include "haylen/2d/physics/Shapes2DClient.hpp"
 
 class DustBackend final : public haylen::physics2d::Backend2DProvider {
   public:
@@ -2246,6 +2262,21 @@ The players of a match across a network then talk through a [transport](../netwo
 
 The store holds the content that an app downloads, such as on a memory card that the system does not know. Reads run on several threads at once. A file that `write` replaced lasts through a loss of power, while the bytes of `append` last only once `sync` returned. The class `CardFolder` stands for the files of the card. The store serves the process before any engine starts, and the data view of `readRange` belongs to the library of the engine, so the plugin is one of the process in a C++ app.
 
+<!-- example
+struct CardFolder {
+    explicit CardFolder(std::string_view name);
+    bool contains(std::string_view file);
+    std::uint64_t measure(std::string_view file);
+    void read(std::string_view file, std::uint64_t offset, std::span<std::byte> target);
+    void replace(std::string_view file, std::span<const std::byte> data);
+    std::uint64_t append(std::string_view file, std::span<const std::byte> data);
+    void flush(std::string_view file);
+    void shorten(std::string_view file, std::uint64_t size);
+    void erase(std::string_view file);
+    std::vector<std::string> list(std::string_view parent);
+    std::uint64_t getFreeSpace();
+};
+-->
 ```cpp
 #include <cstddef>
 #include <cstdint>
@@ -2353,6 +2384,19 @@ The function `Application::configureProcess` of the app adds the plugin, as [sco
 
 On Windows and Linux the engine part makes the content of a `nativeView` node, a child window that the platform places where the node lies. The class `MapWindow` stands for the window of the SDK of the maps. The [native views guide](../ui/native-views.md) explains the views and the native parts that make them on the other platforms.
 
+<!-- example
+// MapWindow.hpp
+#pragma once
+#include <cstdint>
+#include <string_view>
+
+struct MapWindow {
+    MapWindow(std::uint64_t parent, std::string_view params);
+    std::uint64_t getHandle() noexcept;
+    void show(std::string_view params) noexcept;
+    void takeFocus() noexcept;
+};
+-->
 ```cpp
 #include <cstdint>
 #include <memory>

@@ -98,6 +98,12 @@ The descriptor of the type of the object reads and writes the properties of its 
 
 A tween animates a property of a registered object by its name through `core::PropertyTrack::forProperty`, which finds the property once, of the type or of a base, and reads and writes it through the descriptor. The values travel as `core::VariantMath` mixes them, so numbers, integers, vectors, rotations, colors and texts animate alike. The lifetime of the object ends the tween, and so does an object that its type no longer finds usable, so a tween never writes into an object that is gone:
 
+<!-- example
+struct Spinner {
+    haylen::core::LifetimeSource lifetime;
+};
+void example(haylen::core::Engine& engine, Spinner& spinner)
+-->
 ```cpp
 #include "haylen/core/PropertyTrack.hpp"
 #include "haylen/core/PropertyTween.hpp"
@@ -116,6 +122,12 @@ A property that the type does not have, or does not mark `animate`, throws `std:
 
 The debug plugin shows the objects that native code watches under the root `objects` of the inspector, next to the values of the scripts of the app, with the properties that their types mark `inspect`. An object stays there until its lifetime ends or `unwatch` takes it away:
 
+<!-- example
+struct Spinner {
+    haylen::core::LifetimeSource lifetime;
+};
+void example(haylen::core::Engine& engine, Spinner& spinner)
+-->
 ```cpp
 #include "haylen/debug/DebugPlugin.hpp"
 

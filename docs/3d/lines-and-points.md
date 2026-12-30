@@ -160,6 +160,9 @@ A line that passes behind the camera is cut just in front of it. With a color fo
 
 The plugin `Graphics3DPlugin` makes a `Lines3D` and a `Points3D` from their options, and `RenderWorld3D::addPart` adds them to a world. Their data, `LineData3D` and `PointData3D`, is shared, so many parts may show the same points. In C++, `LineData3D::starts` count from 0.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Lines3D.hpp"

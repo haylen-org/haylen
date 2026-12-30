@@ -28,6 +28,10 @@ The hash `core::Fnv1a` and the generator `math::Random` are fast and protect not
 
 A digest is a short fingerprint of data. The same data always gives the same digest, and any change gives another one. The algorithms are `Sha1`, `Sha224`, `Sha256`, `Sha384` and `Sha512` of `Crypto::Algorithm`. Take `Sha256` for new work. `Sha1` is there only for protocols that ask for it, since people can make two files with one digest of it.
 
+<!-- example
+#include "haylen/io/Package.hpp"
+void example(const haylen::io::Package& package)
+-->
 ```cpp
 #include "haylen/core/Crypto.hpp"
 #include "haylen/core/Hex.hpp"
@@ -127,6 +131,10 @@ const std::string save = "saves/" + haylen::core::Uuid::makeV7() + ".json";
 
 JSON and addresses hold text alone. `Base64` writes three bytes as four characters and `Hex` one byte as two digits, which people compare more easily. Both decoders answer nothing for a text that is not theirs.
 
+<!-- example
+void show(const std::vector<std::uint8_t>& picture);
+void example(const std::vector<std::uint8_t>& thumbnail)
+-->
 ```cpp
 #include "haylen/core/Base64.hpp"
 #include "haylen/core/Crypto.hpp"
@@ -147,6 +155,10 @@ const std::string token = Base64::encode(Crypto::randomBytes(24), Base64::Alphab
 
 A `DateTime` is one moment, kept in UTC with the precision of a millisecond. Moments compare with `<` and `==`, wherever they came from. The functions `fromMillis`, `fromSeconds`, `fromFields` and `parse` make one from what a server, a file or a calendar gives, and `toIso` writes it as ISO 8601, the form that most services read.
 
+<!-- example
+void openChest();
+void example(const haylen::core::DateTime& eventEnd)
+-->
 ```cpp
 #include "haylen/core/DateTime.hpp"
 
@@ -174,6 +186,13 @@ The clock of a device is in the hands of its owner. A reward that must not open 
 
 The class `Xml` reads a document into a tree of nodes and writes a tree back. A node has a name, its attributes in their order, its children and the text directly inside it.
 
+<!-- example
+struct Response {
+    std::string body;
+};
+void addNews(const std::string& id, const std::string& title);
+void example(const Response& response)
+-->
 ```cpp
 #include "haylen/core/Xml.hpp"
 
@@ -200,6 +219,15 @@ The class `io::ZipFile` lists, extracts and writes zip files on the disk, such a
 
 The functions wait for the disk, so the frame thread calls the forms with the suffix `Async`. They run on the I/O pool and answer on the frame thread, unless their owner ended first.
 
+<!-- example
+struct Levels {
+    haylen::core::LifetimeSource lifetime;
+    void example(haylen::core::Engine& engine, const std::filesystem::path& download, const std::filesystem::path& folder, const std::filesystem::path& backup, const std::filesystem::path& saves);
+    void showMessage(const std::string& message);
+    void openLevels();
+};
+void Levels::example(haylen::core::Engine& engine, const std::filesystem::path& download, const std::filesystem::path& folder, const std::filesystem::path& backup, const std::filesystem::path& saves)
+-->
 ```cpp
 #include "haylen/io/ZipFile.hpp"
 

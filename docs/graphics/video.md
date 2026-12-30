@@ -309,6 +309,16 @@ A plugin adds a video format, such as a container or a codec that the platform l
 
 The method `assets::Manager::addExtensions` makes the files of its extensions load as `video` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.
 
+<!-- example
+#include "haylen/graphics/VideoDecoderProvider.hpp"
+extern haylen::graphics::VideoDecoderProvider& matroska;
+extern HaylenHandle added;
+extern HaylenOwner owner;
+struct MatroskaPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"

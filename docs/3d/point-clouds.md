@@ -138,6 +138,9 @@ An app that lists its [features of 3D](rendering.md#features-of-3d) lists `verte
 
 `PointCloudData3D::create` builds the data on any thread, the plugin `Graphics3DPlugin` makes the cloud, and `RenderWorld3D::addPart` adds it to a world.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world, std::vector<haylen::math::Vec3> positions, std::vector<haylen::math::Color> colors)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/PointCloud3D.hpp"

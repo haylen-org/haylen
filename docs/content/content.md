@@ -42,10 +42,8 @@ Reading a catalog checks that every file belongs to the domain of its manifest, 
 ## Reading a release
 
 ```cpp
-#include "content/ReleasePackage.hpp"
-
-std::shared_ptr<const io::Package> files = io::Package::openFolder(releaseFolder);
-std::unique_ptr<io::Package> package = content::ReleasePackage::open(files, keys, trustedKeys, compatibility);
+std::shared_ptr<const haylen::io::Package> files = haylen::io::Package::openFolder(releaseFolder);
+std::unique_ptr<haylen::io::Package> package = haylen::content::ReleasePackage::open(files, keys, trustedKeys, compatibility);
 const std::vector<std::uint8_t> map = package->readAsset("maps/island.tmj");
 ```
 

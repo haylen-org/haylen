@@ -340,6 +340,9 @@ The plugin adds it as it starts, with `sources.add("ocean-kit.sea-floor", seaFlo
 
 An app in C++ writes a `terrain3d::TileSource3D`, whose `fill` takes the terrain of the tile itself, and hands it to a `terrain3d::TerrainStream3D`, or adds it by name to `Terrain3DPlugin::getTileSources` for its scripts:
 
+<!-- example
+void example(haylen::core::Engine& engine, const std::shared_ptr<haylen::terrain3d::TerrainTiles3D>& land, haylen::math::Vec3 viewer)
+-->
 ```cpp
 #include "haylen/3d/terrain/TerrainStream3D.hpp"
 

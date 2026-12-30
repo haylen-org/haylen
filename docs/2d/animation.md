@@ -417,10 +417,31 @@ The service `haylen.animation2d.Animators2D` reaches the animator of a node by t
 
 This kind turns a bone toward the target by a share of the way in every update, and the plugin adds it to a character of the app:
 
+<!-- example
+struct AimSettings {
+    std::string bone;
+    float share = 0.0F;
+    int index = 0;
+
+    static AimSettings read(const haylen::core::Variant& description);
+};
+class Aim;
+extern Aim aim;
+extern HaylenObject modifiersObject;
+extern HaylenObject animatorsObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void start(haylen::core::Engine& engine);
+    void watch(std::uint64_t tree, std::uint64_t guard, std::uint64_t hero);
+};
+-->
 ```cpp
+#include <unordered_map>
+
 #include "haylen/2d/animation/Animators2DClient.hpp"
 #include "haylen/2d/animation/SkeletonModifier2DProvider.hpp"
 #include "haylen/2d/animation/SkeletonModifiers2DClient.hpp"
+#include "haylen/core/Engine.hpp"
 
 class Aim final : public haylen::animation2d::SkeletonModifier2DProvider {
   public:
@@ -493,6 +514,20 @@ A plugin also takes the skeleton of a file. It loads the asset with `haylen.asse
 
 The service `haylen.animation2d.SpriteAnimators2D` plays the frames of an atlas, as [`animation2d.newSpriteAnimator`](../lua-api/animation2d.md#spriteanimator2d) does for scripts. An animator takes every animation of an atlas or some of several atlases by name. It plays, queues, seeks and stops them, moves by seconds or by ticks, tells its frame and calls listeners on its frames, events and ends. The function `show` puts the frame on the `sprite2d` component of a node:
 
+<!-- example
+struct Torch {
+    HaylenHandle animator = 0;
+    std::uint64_t tree = 0;
+    std::uint64_t node = 0;
+};
+extern Torch torch;
+extern HaylenObject spriteAnimatorsObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void addTorch(std::uint64_t tree, std::uint64_t node, HaylenHandle atlas);
+    void update(float deltaSeconds);
+};
+-->
 ```cpp
 #include "haylen/2d/animation/SpriteAnimators2DClient.hpp"
 
@@ -515,6 +550,18 @@ A plugin that draws by itself reads the source and the pivot of the frame with `
 
 The service `haylen.graphics2d.AnimatedBatches2D` makes the crowds of a plugin, as [`animation2d.newAnimatedBatch`](../lua-api/animation2d.md#animatedbatch2d) does for scripts. A batch starts from an atlas, whose animations it takes, or from a texture, and `addAnimation` adds animations by name. The sprites count from 0, and one call adds, moves, plays, removes or draws many of them, so a crowd of thousands costs a plugin a few calls in each frame:
 
+<!-- example
+constexpr std::uint32_t kVillagers = 1000;
+extern HaylenHandle villagers;
+extern varn_dataview* places;
+extern HaylenObject batchesObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void addVillagers(HaylenHandle atlas);
+    void update(float deltaSeconds);
+    void render();
+};
+-->
 ```cpp
 #include "haylen/2d/graphics/AnimatedBatches2DClient.hpp"
 

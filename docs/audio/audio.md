@@ -296,6 +296,17 @@ A C++ plugin adds a format, such as the modules of a music tracker, or reads a f
 
 The method `Decoders::add` adds the decoder with an owner, and the decoder answers before the decoders of the engine until its owner ends. The method `assets::Manager::addExtensions` makes the files of its extensions load as the type `sound` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.
 
+<!-- example
+struct ModuleDecoder : haylen::audio::Decoder {
+    std::span<const std::string_view> getExtensions() const noexcept override;
+    bool recognizes(haylen::io::PackageReader& reader) const override;
+    std::unique_ptr<Stream> open(std::shared_ptr<haylen::io::PackageReader> reader) const override;
+};
+struct ModulePlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <memory>
 
@@ -323,6 +334,17 @@ A plugin of any language hands the mixer objects of its own:
 
 The sounds, the audio streams and the effects that the engine lends, such as the ones that a script holds, come back to the mixer as they are, so they cross the contract without a copy. The C++ layer of the contract wraps every object, so a C++ plugin reaches the mixer through `haylen::audio::MixerClient`, which `engine.findClient` returns and which is not present in an app without audio:
 
+<!-- example
+#include "haylen/audio/SoundProvider.hpp"
+extern haylen::audio::SoundProvider& synth;
+extern haylen::audio::Sound chimeSound;
+extern std::shared_ptr<haylen::platform::AudioStream> callStream;
+extern HaylenHandle voice;
+extern HaylenHandle callVoice;
+struct SynthPlugin {
+    void play(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include "haylen/audio/LiveStream.hpp"
 #include "haylen/audio/MixerClient.hpp"

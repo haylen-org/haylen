@@ -834,6 +834,11 @@ scene.push({
 
 A plugin of C++ adds its device with the client of the service and an object of its own class, which derives from `haylen::input::DeviceProvider` and runs the rumble:
 
+<!-- example
+struct WheelDriver {
+    void rumble(float low, float high, float duration);
+};
+-->
 ```cpp
 #include <array>
 
@@ -906,6 +911,11 @@ scene.push({
 
 A plugin of C++ adds its gamepad with the client of the service and an object of its own class, which derives from `haylen::input::VirtualGamepadProvider` and runs the rumble:
 
+<!-- example
+struct PhoneConnection {
+    void sendRumble(float low, float high, float duration);
+};
+-->
 ```cpp
 #include <array>
 #include <cstddef>
@@ -1180,6 +1190,9 @@ scene.push({
 
 A plugin of any language adds a filter through the service `haylen.input.Filters` of the [contract](../reference/contract.md), with an object that answers `filter`. Its positions are in the units of the design of the app, or in the points of a display that a plugin provides. A plugin of C++ derives from `haylen::input::FilterProvider`:
 
+<!-- example
+void saveScreenshot();
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"

@@ -340,6 +340,17 @@ The plugin of 2D navigation keeps the backends in a `navigation2d::BackendRegist
 
 A C++ plugin brings a backend by deriving `navigation2d::Backend2D`, which builds and decodes, `navigation2d::NavMeshBackend2D`, which holds one mesh and answers its queries, obstacles, links and rebuilds, and `navigation2d::CrowdBackend2D`, which moves the agents of one crowd. These are the same three parts as the backends of [3D navigation](../3d/navigation.md#backends). `NavMesh2D` and `Crowd2D` check every value before it reaches the backend, so a backend never repeats those checks. The plugin adds its backend in its `start`, which runs after the plugin of 2D navigation:
 
+<!-- example
+struct SquareCellBackend : haylen::navigation2d::Backend2D {
+    std::string_view getName() const noexcept override;
+    std::unique_ptr<haylen::navigation2d::NavMeshBackend2D> bake(const haylen::navigation2d::SourceGeometry2D& source, const haylen::navigation2d::NavMeshSettings2D& settings) const override;
+    std::unique_ptr<haylen::navigation2d::NavMeshBackend2D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const override;
+};
+struct GridNavigationPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include "haylen/2d/navigation/Navigation2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -355,6 +366,15 @@ The backend joins under an owner, here the plugin, and leaves the registry when 
 
 Plugins written in C, or in any language that reaches C, and plugins that ship prebuilt binaries add their backends through the registry `haylen.navigation2d.Backends2D` of the [plugin contract](../tools/contract.md). Its interfaces `Backend2D`, `NavMesh2D` and `Crowd2D` hold the same three parts as tables of functions. Each backend joins under an owner and leaves when the owner ends, and `find` hands a plugin the built-in `delaunay`, so a backend can wrap it, such as to count its builds. When a plugin calls a mesh or a crowd of the engine, the engine checks each value the way it checks the values of scripts and answers `invalid` with a sentence that names the mistake. Every function is listed in [the contract reference](../reference/contract.md):
 
+<!-- example
+class CountingBackend;
+extern std::unique_ptr<CountingBackend> backend;
+extern HaylenObject backendsObject;
+extern HaylenOwner owner;
+struct CountingPlugin {
+    void start(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include "haylen/2d/navigation/Backend2DProvider.hpp"
 #include "haylen/2d/navigation/Backends2DClient.hpp"
@@ -422,6 +442,15 @@ A plugin asks the meshes of the app for paths too, such as one that marks the wa
 
 The plugin shares the object until it calls `release`, whatever the app does with its own reference. The engine rebuilds the tiles that changed, so a plugin that adds an obstacle calls nothing more. Whoever made a crowd steps it, while the engine steps the crowds of the worlds:
 
+<!-- example
+extern HaylenSink points;
+extern HaylenObject assetsObject;
+extern HaylenObject meshesObject;
+extern HaylenOwner owner;
+struct WayPlugin {
+    float measure(haylen::math::Vec2 start, haylen::math::Vec2 goal);
+};
+-->
 ```cpp
 #include "haylen/2d/navigation/NavMeshes2DClient.hpp"
 #include "haylen/assets/AssetsClient.hpp"
@@ -632,6 +661,11 @@ An agent whose node leaves the mesh leaves the crowd too, and joins it again whe
 
 The reference lists every property of [the agent component](../lua-api/navigation2d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation2d.md#the-obstacle-component). In C++, the class `navigation2d::Agent2D` is the handle of an agent:
 
+<!-- example
+struct Harbor {
+    void start(haylen::core::Engine& engine, haylen::nodes::World& world, std::shared_ptr<haylen::navigation2d::NavMesh2D> mesh);
+};
+-->
 ```cpp
 #include <memory>
 

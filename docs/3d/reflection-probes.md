@@ -121,6 +121,9 @@ A view takes at most 32 probes, those that cover the most of it. The [statistics
 
 The class `graphics3d::RenderWorld3D` holds the probes with `graphics3d::ReflectionProbeInstance3D` handles, and `lighting3d::ReflectionProbe3D` holds the options of one. The function `Graphics3DPlugin::getReflectionProbeType` names the component type, and `setReflectionProbe`, `getReflectionProbe` and `refreshReflectionProbe` of the plugin work on the probe of a component.
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"

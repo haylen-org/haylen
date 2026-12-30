@@ -405,6 +405,13 @@ A plugin plays particles in the nodes of the app too, such as one that throws sp
 - The functions `burst`, `start`, `stop`, `restart` and `clear` steer the emitter of a name of the effect, or every emitter for an empty name.
 - The function `getFacts` counts the particles and tells whether the emitters still emit or live, so a plugin removes a node whose effect ended.
 
+<!-- example
+extern HaylenObject assetsObject;
+extern HaylenObject emittersObject;
+struct SparksPlugin {
+    void strike(std::uint64_t tree, std::uint64_t node);
+};
+-->
 ```cpp
 #include "haylen/2d/particles/Emitters2DClient.hpp"
 #include "haylen/assets/AssetsClient.hpp"

@@ -561,6 +561,13 @@ The cloth lies on what the plugin hands it. The function `setObstacles` takes up
 
 An obstacle stands in the space of the mesh. This function of an engine part lays the cloth of a render instance without a transform, whose space is the one of the world, on a ball of the physics:
 
+<!-- example
+extern HaylenObject clothsObject;
+extern HaylenObject bodiesObject;
+struct Table {
+    void follow(HaylenHandle cloth, HaylenHandle world, HaylenHandle ball, float radius) const;
+};
+-->
 ```cpp
 #include <array>
 
@@ -579,6 +586,13 @@ void Table::follow(HaylenHandle cloth, HaylenHandle world, HaylenHandle ball, fl
 
 The service `haylen.particles3d.Fluids3D` makes liquids the same way. A plugin gives `create` the box of the liquid, pours particles into it with `fill` or `spawn`, moves it with `update` and places the mesh of its surface with a material such as glass or lava. This function of an engine part fills a tank with water:
 
+<!-- example
+extern HaylenObject fluidsObject;
+extern HaylenObject worldsObject;
+struct Aquarium {
+    HaylenHandle fillTank(HaylenHandle world, HaylenHandle glass, HaylenOwner owner) const;
+};
+-->
 ```cpp
 #include <array>
 
@@ -615,6 +629,13 @@ A plugin plays particles in the nodes of the app too, such as one that throws sp
 - The functions `burst`, `start`, `stop`, `restart` and `clear` steer the emitter of a name of the effect, or every emitter for an empty name.
 - The function `getFacts` counts the particles and tells whether the emitters still emit or live, so a plugin removes a node whose effect ended.
 
+<!-- example
+extern HaylenObject assetsObject;
+extern HaylenObject emittersObject;
+struct SparksPlugin {
+    void strike(std::uint64_t tree, std::uint64_t node);
+};
+-->
 ```cpp
 #include "haylen/3d/particles/Emitters3DClient.hpp"
 #include "haylen/assets/AssetsClient.hpp"

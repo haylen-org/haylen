@@ -345,10 +345,6 @@ A platform whose graphics API the engine already has names it in `GRAPHICS_APIS`
 A port whose graphics API the engine has no device of defines the class `port::Device` of `haylen/port/Device.hpp`:
 
 ```cpp
-#include "haylen/port/Device.hpp"
-
-#include "ConsoleDevice.hpp"
-
 namespace haylen::port {
 
 std::unique_ptr<gpu::Device> Device::create(const std::optional<gpu::Surface>& surface, const gpu::DeviceOptions& options) {

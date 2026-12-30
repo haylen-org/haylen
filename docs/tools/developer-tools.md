@@ -638,14 +638,19 @@ A recording holds the messages of the match as they are, with what the players w
 
 The class `net::PeerWatch` of the network plugin holds all of it: `watch` returns a followed peer, `setConditions` changes the simulated network, `readConnections` fills a list with the connections, and `startRecording` and `stopRecording` record. The plugin follows the peers that the transports and the lobbies of its registries open. C++ code that adds a peer to a session of its own hands it to the watch, and names a replicator with `watchReplicator` to see its objects in the inspector.
 
+<!-- example
+#include "haylen/net/WebSocketServer.hpp"
+#include "haylen/net/StateReplicator.hpp"
+void example(haylen::core::Engine& engine, const std::shared_ptr<haylen::net::WebSocketServer>& session, const std::shared_ptr<haylen::net::StateReplicator>& replicator)
+-->
 ```cpp
 #include "haylen/net/NetPlugin.hpp"
 #include "haylen/net/PeerWatch.hpp"
 
-auto& network = engine.getService<net::NetPlugin>();
-net::PeerWatch& watch = network.getPeerWatch();
-const net::Peer peer = watch.watch(session->addPeer());
-watch.setConditions(net::NetworkConditions::get(net::NetworkConditions::Profile::Mobile));
+auto& network = engine.getService<haylen::net::NetPlugin>();
+haylen::net::PeerWatch& watch = network.getPeerWatch();
+const haylen::net::Peer peer = watch.watch(session->addPeer());
+watch.setConditions(haylen::net::NetworkConditions::get(haylen::net::NetworkConditions::Profile::Mobile));
 network.watchReplicator(replicator);
 ```
 

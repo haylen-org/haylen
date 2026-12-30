@@ -289,6 +289,9 @@ The plugin keeps the object while the source is added. The functions run on the 
 
 The gizmo itself, `graphics::Gizmo`, knows no dimension and no renderer. It sees the world through a `graphics::GizmoView`, a view-projection matrix and the area of the destination, lays out its handles into `graphics::GizmoPiece` values and leaves the drawing to its drawer. The class `graphics3d::Gizmo3D` draws it through the 3D renderer, and the inspector of the engine draws it over the things of 2D it picks, through `GizmoView::flat`, and over the mesh instances and the nodes of 3D it picks, through the camera of the view that draws them. A view offers its instances to the pick of the inspector while it draws on the screen, through `Renderer3D::setPicking`, and a [source of picks](#places-that-a-script-or-a-plugin-keeps), `Renderer3D::PickSource`, places and moves the instances that something else drives, as the `mesh3d` component places the instances of nodes as the transforms of their nodes.
 
+<!-- example
+void example(haylen::core::Engine& engine, const std::shared_ptr<haylen::graphics3d::RenderWorld3D>& world, const haylen::graphics3d::Camera3D& camera, haylen::graphics3d::MeshInstance3D crate, float deltaTime)
+-->
 ```cpp
 #include "haylen/3d/graphics/Gizmo3D.hpp"
 #include "haylen/core/Engine.hpp"

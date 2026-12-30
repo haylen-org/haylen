@@ -123,6 +123,10 @@ async.spawn(function()
 end)
 ```
 
+<!-- example
+void report(const haylen::core::Result<void>& saved);
+void example(haylen::core::Engine& engine, haylen::core::Lifetime owner)
+-->
 ```cpp
 #include "haylen/3d/graphics/MaterialGraph3D.hpp"
 

@@ -153,6 +153,9 @@ The `call` works only while `run` runs. It reads the inputs as they were before 
 
 The handle is `haylen::graphics3d::Behavior3D`, whose values are `haylen::nodes3d::BehaviorValue3D`. The functions `Graphics3DPlugin::selectNode` and `hoverNode` route the rays, and `Graphics3DPlugin::getBehaviorOperations` is the registry of the operations.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::nodes3d::Node3D root)
+-->
 ```cpp
 #include "haylen/3d/graphics/Behavior3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"

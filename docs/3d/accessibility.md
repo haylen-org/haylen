@@ -99,6 +99,9 @@ The elements of the GUIs of panels join the tree that screen readers read, at th
 
 The effects are `haylen::graphics3d::FlashReduction3D` and `haylen::graphics3d::ColorVision3D`, whose options a camera takes as `PostSettings3D`. The shake takes whether it holds still, which an app reads from the settings of the engine:
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::graphics3d::Camera3D& camera, haylen::graphics3d::CameraShake3D& shake, float deltaTime)
+-->
 ```cpp
 #include "haylen/3d/graphics/CameraShake3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"

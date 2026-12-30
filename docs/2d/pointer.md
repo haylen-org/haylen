@@ -141,13 +141,21 @@ A tree without the component costs nothing. A tree with it walks its nodes once 
 
 The class `graphics2d::Pointer2D` is the same handle, for a component of the type that `Graphics2DPlugin::getPointerType` returns:
 
+<!-- example
+struct Table {
+    void example(haylen::core::Engine& engine, haylen::nodes2d::Node2D card);
+    void flip(const haylen::nodes2d::Node2D& node);
+    haylen::core::Lifetime getLifetime();
+};
+void Table::example(haylen::core::Engine& engine, haylen::nodes2d::Node2D card)
+-->
 ```cpp
 #include "haylen/2d/graphics/Graphics2DPlugin.hpp"
 #include "haylen/2d/graphics/Pointer2D.hpp"
 
-auto& graphics = engine.getService<graphics2d::Graphics2DPlugin>();
-const graphics2d::Pointer2D pointer(card.addComponent(graphics.getPointerType(), {{"drag", "view"}}));
-static_cast<void>(pointer.onEvent(graphics2d::Pointer2D::Kind::Click, [this](const graphics2d::Pointer2D::Event& event) { flip(event.node); }, {.owner = getLifetime()}));
+auto& graphics = engine.getService<haylen::graphics2d::Graphics2DPlugin>();
+const haylen::graphics2d::Pointer2D pointer(card.addComponent(graphics.getPointerType(), {{"drag", "view"}}));
+static_cast<void>(pointer.onEvent(haylen::graphics2d::Pointer2D::Kind::Click, [this](const haylen::graphics2d::Pointer2D::Event& event) { flip(event.node); }, {.owner = getLifetime()}));
 ```
 
 A plugin takes part through these classes:

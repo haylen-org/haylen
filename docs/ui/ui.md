@@ -876,6 +876,9 @@ A theme lasts until its owner ends, and the theme added last under a name answer
 
 A script adds a theme with [`ui.addTheme`](../lua-api/ui.md#uiaddthemedefinition-options), C++ with `ui::Ui::addTheme`, and a plugin of any language with the service `haylen.ui.Themes` of the [plugin contract](../reference/contract.md), which takes the JSON text of a theme file.
 
+<!-- example
+void example(const haylen::ui::ThemesClient& themes, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/ui/ThemesClient.hpp"
 
@@ -1902,6 +1905,11 @@ Four registries of the contract let a plugin of any language extend the UI with 
 - `haylen.ui.TextInputSessions` edits a field that a plugin draws itself through the native text input of the platform, one session at a time, as [the text input guide](text-input.md#from-c) describes.
 - `haylen.ui.AccessibilityProviders` adds what screen readers read for what a plugin draws without nodes, such as a game in a play area. The tree grafts the elements of the provider under a group with its label, and the actions of screen readers on them reach the provider by the ids it gave them.
 
+<!-- example
+class DialKind;
+class DialControl;
+void example(haylen::core::Engine& engine, DialKind& dialKind, DialControl& dialControl, std::uint32_t dialType, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/Variant.hpp"
@@ -1948,6 +1956,15 @@ const HaylenHandle dial = kinds.add("dial", {.type = dialType, .parts = parts, .
 
 The functions of `haylen.ui.Guis` take the words of the [`Gui`](../lua-api/ui.md#gui) of Lua. The functions `set`, `get`, `replaceChildren` and `command` change and read a node by its id, `show` and `hide` act on the whole GUI, and the command `focus` moves the focus. The function `listen` hears the events of one node or of every node of a GUI, each as one struct with the node, the name of the event and a map of its fields. The events arrive at the next update, after the GUI drew, so a listener changes the GUI, unmounts it or removes itself while it runs. A listener ends with its owner and with its GUI. It hears the nodes that `replaceChildren` puts in the place of others under the same id.
 
+<!-- example
+extern haylen::core::Engine& engine;
+extern haylen::ui::GuisClient guis;
+extern HaylenHandle panel;
+struct SignInPanel {
+    void open(const haylen::core::Variant& tree, HaylenOwner owner);
+    void signIn();
+};
+-->
 ```cpp
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Variant.hpp"
@@ -1985,6 +2002,10 @@ void SignInPanel::signIn() {
 
 Every kind describes itself once with a static `describe(ui::KindBuilder<Kind>&)`: each property with the members that hold it, what a change of it invalidates, its range, its unit, its marks and the group and hint that tools show it with, the parts that a style names, the states of its own and the events it reports. The registry reads JSON and Lua tables through that description with the same messages, `Gui::getProperties` and `gui:get` write the current values back from it, and registering a kind registers its C++ type in the type registry of the engine, so the inspector shows the properties marked `inspect` and tweens animate the ones marked `animate` by their names. Each property of a kind takes the value of a new node of the kind as its default in the type registry, so a tool resets it and [`types.describe`](../lua-api/types.md#typesdescribename) shows it. Numbers, flags, texts, colors and names of a table go into the type registry, while lists, tables and texts with arguments, such as the `items` of a `list`, stay in the description of the kind alone.
 
+<!-- example
+#include "haylen/ui/Ui.hpp"
+void example(haylen::ui::Ui& ui)
+-->
 ```cpp
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/ui/Component.hpp"

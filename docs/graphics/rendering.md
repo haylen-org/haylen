@@ -423,6 +423,18 @@ A plugin adds an image format, such as JPEG XL, or reads a format of the engine 
 
 The decoders are the service `haylen.graphics.ImageFormats` in C++, whose method `add` adds a decoder with an owner. The method `assets::Manager::addExtensions` makes the files of its extensions load as `texture` when a load names no type, which [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does from Lua.
 
+<!-- example
+struct JpegXlDecoder : haylen::graphics::ImageDecoder {
+    std::span<const std::string_view> getExtensions() const noexcept override;
+    bool recognizes(std::span<const std::uint8_t> encoded) const override;
+    Size measure(std::span<const std::uint8_t> encoded, std::string_view file) const override;
+    Decoded decode(std::span<const std::uint8_t> encoded, const Size& size, std::string_view file) const override;
+};
+struct JpegXlPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <memory>
 
@@ -655,11 +667,16 @@ What a texture needs comes from the frames:
 
 Only a KTX2 file with its mip levels streams, such as the ones that the [profiles of textures](#encoding-textures) write with `mipmaps`, as a file of its own or inside a GLB file. A PNG image, a KTX2 file of one level or a texture of at most 64 pixels loads whole with the option, so an app may set it for all of its textures. A streamed texture has no views, since its image changes with its levels, takes neither `minLod` nor `maxLod`, and reads back only the levels that it holds.
 
+<!-- example
+struct Walls {
+    void drawWall(haylen::core::Engine& engine, const haylen::graphics::Texture& wall, float pixels);
+};
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/graphics/Device.hpp"
 
-void Walls::drawWall(core::Engine& engine, const graphics::Texture& wall, float pixels) {
+void Walls::drawWall(haylen::core::Engine& engine, const haylen::graphics::Texture& wall, float pixels) {
     engine.getGraphics().requestLevels(wall, pixels);
 }
 ```

@@ -179,6 +179,9 @@ A text keeps its letters in one mesh, which draws once for each texture and look
 
 The plugin `Graphics3DPlugin` makes a `Sprite3D` and a `Text3D` from their options, and `RenderWorld3D::addPart` adds them to a world. Both are parts of a render world, as [things with instances of their own](render-worlds.md#things-with-instances-of-their-own) explains.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world, const haylen::graphics::Texture& texture)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Sprite3D.hpp"

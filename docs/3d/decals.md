@@ -81,6 +81,9 @@ The textures of the decals of a frame and the [cookies](lighting.md#light-cookie
 
 The class `graphics3d::RenderWorld3D` holds the decals with `graphics3d::DecalInstance3D` handles. The function `RenderWorld3D::setDecal` replaces the `RenderWorld3D::DecalOptions` of a decal, and `RenderWorld3D::getDecals` gives the array that a renderer of a plugin reads. In C++, `Graphics3DPlugin::getDecalType` names the component type, and `Graphics3DPlugin::setDecal` and `Graphics3DPlugin::getDecal` give a component the `RenderWorld3D::DecalOptions` it shows and read them, with the errors of `RenderWorld3D::addDecal`.
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 

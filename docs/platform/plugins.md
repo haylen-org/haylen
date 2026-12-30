@@ -2436,6 +2436,10 @@ On Windows the engine part sees the messages of the window of the app through `h
 
 A Linux app builds against [the sysroot of Linux](../tools/build.md#the-sysroot-of-linux), which holds the libraries that every distribution has, such as GLib, D-Bus and X11, and no others, such as ALSA, GTK or WebKitGTK. A program that links a library starts only on a system that holds it, so the engine part of a plugin opens every other library of the system while the app runs, with `haylen::native::SystemLibrary`. The app then builds without the headers of the library and starts on a system that lacks it, where only the calls of the plugin answer `unsupported`.
 
+<!-- example
+#include <nlohmann/json.hpp>
+void unsupported(std::string_view message, const nlohmann::json& data);
+-->
 ```cpp
 #include <haylen/native/posix/SystemLibrary.hpp>
 

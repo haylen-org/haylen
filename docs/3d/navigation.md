@@ -259,6 +259,11 @@ The agent stays with a character that jumps up to the `height` of the agent abov
 
 The reference lists every property of [the agent component](../lua-api/navigation3d.md#the-agent-component) and of [the obstacle component](../lua-api/navigation3d.md#the-obstacle-component). In C++, the class `navigation3d::Agent3D` is the handle of an agent:
 
+<!-- example
+struct Harbor {
+    void start(haylen::core::Engine& engine, haylen::nodes::World& world, std::shared_ptr<haylen::navigation3d::NavMesh3D> mesh);
+};
+-->
 ```cpp
 #include <memory>
 
@@ -435,6 +440,17 @@ The plugin of 3D navigation keeps the backends in a `navigation3d::BackendRegist
 
 A C++ plugin brings a backend by deriving `navigation3d::Backend3D`, which bakes and decodes, `navigation3d::NavMeshBackend3D`, which holds one mesh and answers its queries, obstacles, links and rebuilds, and `navigation3d::CrowdBackend3D`, which moves the agents of one crowd. `NavMesh3D` and `Crowd3D` check every value before it reaches the backend, so a backend never repeats those checks. The plugin adds its backend in its `start`, which runs after the plugin of 3D navigation:
 
+<!-- example
+struct TownBackend : haylen::navigation3d::Backend3D {
+    std::string_view getName() const noexcept override;
+    std::unique_ptr<haylen::navigation3d::NavMeshBackend3D> bake(const haylen::navigation3d::SourceGeometry3D& source, const haylen::navigation3d::NavMeshSettings3D& settings) const override;
+    std::unique_ptr<haylen::navigation3d::NavMeshBackend3D> decode(std::span<const std::uint8_t> bytes, std::string_view file) const override;
+};
+struct TownNavigationPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include "haylen/3d/navigation/Navigation3DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
@@ -450,9 +466,19 @@ The backend joins under an owner, here the plugin, and leaves the registry when 
 
 A plugin of any language that calls C brings a backend through the registry `haylen.navigation3d.Backends3D` of the [plugin contract](../tools/contract.md), whose interfaces `Backend3D`, `NavMesh3D` and `Crowd3D` are the same three parts as tables of functions, so a plugin shipped as a prebuilt binary bakes and walks the meshes of an app too. The registry adds the backend under an owner, whose end removes it, and `find` lends the built-in `recast` to a backend that wraps it, such as one that counts its bakes. A part of the engine that a plugin calls checks every value as the scripts do and answers `invalid` with the sentence of the mistake, and the reference of every function is in [the contract reference](../reference/contract.md):
 
+<!-- example
+class CountingBackend;
+extern std::unique_ptr<CountingBackend> backend;
+extern HaylenObject backendsObject;
+extern HaylenOwner owner;
+struct CountingPlugin {
+    void start(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include "haylen/3d/navigation/Backend3DProvider.hpp"
 #include "haylen/3d/navigation/Backends3DClient.hpp"
+#include "haylen/core/Engine.hpp"
 
 class CountingBackend final : public haylen::navigation3d::Backend3DProvider {
   public:
@@ -520,6 +546,15 @@ A plugin reaches the navigation of the app too, such as one that sends the guard
 
 The engine rebuilds the tiles that changed and steps the crowds of the worlds, so a plugin calls neither `update` nor `step` on them:
 
+<!-- example
+extern HaylenObject agentsObject;
+extern HaylenObject treesObject;
+extern HaylenOwner owner;
+struct GuardsPlugin {
+    void investigate(std::uint64_t tree, std::uint64_t guard, haylen::math::Vec3 noise);
+    void lookAround(std::uint64_t guard, haylen::math::Vec3 position);
+};
+-->
 ```cpp
 #include "haylen/3d/navigation/Agents3DClient.hpp"
 #include "haylen/core/ContractCallback.hpp"
@@ -540,6 +575,13 @@ void GuardsPlugin::investigate(std::uint64_t tree, std::uint64_t guard, haylen::
 
 A plugin that makes its own world, such as a dungeon, bakes the mesh of it with a backend that `find` of `haylen.navigation3d.Backends3D` returns, and `setMesh` of `NavMeshes3D` gives it to the world, whose agents then walk it. The world shares the mesh, so the plugin releases its object once it needs it no more, and `setMesh` without a mesh takes the one of the name away:
 
+<!-- example
+extern HaylenObject backendsObject;
+extern HaylenObject meshesObject;
+struct DungeonPlugin {
+    void openLevel(std::uint64_t tree, const haylen::navigation3d::NavGeometry3D& level, const haylen::navigation3d::BakeSettings3D& settings);
+};
+-->
 ```cpp
 #include "haylen/3d/navigation/Backends3DClient.hpp"
 #include "haylen/3d/navigation/NavMeshes3DClient.hpp"

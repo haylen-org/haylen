@@ -143,6 +143,10 @@ A page is a texture of `pageSize` pixels on each side, 1024 at first, and an atl
 
 The function `Graphics3DPlugin::createModelAtlas` makes the atlas, and `ModelAtlas3D::addModel` returns the handle `AtlasModel3D` of a model:
 
+<!-- example
+haylen::core::Lifetime getLifetime();
+void example(haylen::core::Engine& engine, const haylen::graphics3d::Model3D& model, haylen::math::Vec2 place)
+-->
 ```cpp
 #include "haylen/2d/graphics/Sprite2D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"

@@ -245,15 +245,9 @@ A binding test runs Lua through the fixture and checks what matters to an app: r
 - Advance frames for anything asynchronous. Promises settle and coroutines resume during a frame, so a test waits with `frameUntil`.
 - Check engine state through `fixture.engine()` and `fixture.device()` when a binding changes the engine, such as the window title or a platform call.
 
-The test `Spatial2DTest.StoresLuaValuesInEveryStructure` in `engine/lua/tests/2d/spatial/Spatial2DTests.cpp` is a compact model for a synchronous module. A test like this one covers `jobs.spawn`, whose task resolves its promise in a later frame, as the tests of `JobsTest` in `engine/lua/tests/core/CoreTests.cpp` do:
+The test `Spatial2DTest.StoresLuaValuesInEveryStructure` in `engine/lua/tests/2d/spatial/Spatial2DTests.cpp` is a compact model for a synchronous module. A test like this one covers `jobs.spawn`, whose task resolves its promise in a later frame, as the tests of `JobsTest` in `engine/lua/tests/core/CoreTests.cpp` do, in a file that includes `gtest/gtest.h` and `support/LuaFixture.hpp`:
 
 ```cpp
-#include <gtest/gtest.h>
-
-#include <string>
-
-#include "support/LuaFixture.hpp"
-
 namespace haylen::core {
 
 TEST(JobsTest, ResolvesSpawnedJobsInLaterFrames) {
@@ -886,6 +880,14 @@ The engine part of a plugin is tested on its own, without an engine, a window or
 
 The folder `tests` of a plugin holds the CMake project of its tests, which adds the CMake project of its engine part and builds the executable `haylen-plugin-<id>-tests`, as `haylen plugin new` writes it. The command `haylen plugin test <plugin>` builds it against the desktop SDK of this machine in its Release configuration and runs it, with the results printed as the tests run:
 
+<!-- example
+// ../engine/MapsEngine.hpp
+#pragma once
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/LogClient.hpp"
+
+extern "C" HaylenResult haylen_plugin_maps(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
+-->
 ```cpp
 #include <gtest/gtest.h>
 
@@ -1458,6 +1460,35 @@ The command covers the sources in `engine/src`, `engine/lua/src` and `engine/too
 
 The command takes the `clang-tidy` of the folder that `--llvm` or the variable `HAYLEN_LLVM` names, of the LLVM of a package manager or of the path. The Mac takes it from `brew install llvm`, since Xcode ships none, and Debian and Ubuntu from `sudo apt install clang-tidy`. The job `tidy` of the workflow of the engine runs it too in a run of Linux started by hand.
 
+## The examples of the docs
+
+```sh
+haylen engine examples
+haylen engine examples docs/2d docs/core/plugins.md
+```
+
+A name that changes in the engine must not leave a page of the docs behind. So the command `haylen engine examples` compiles every whole example of C++ of the docs, one whose block brings its `#include` lines, against the public headers. The compiler only reads the examples, so the check needs a configured tree and no build of the engine. An error names the page and the line, such as `docs/2d/physics.md:120`, and one run reports every example that fails.
+
+A block without an `#include` is an excerpt, which the check leaves out. A whole example takes one of two forms:
+
+- A file, with its types and functions, which compiles as it stands. A comment in its first line may name it, such as `// plugins/wind/engine/WindEngine.hpp`, and the other examples of the page then include it by that name.
+- Statements, which show how to call something. The check puts them into a function that has the `haylen::core::Engine& engine` of the app and a `HaylenOwner owner`, so an example makes or takes everything else that it uses, such as `auto& audio = engine.getService<haylen::audio::Audio>();`.
+
+An example that builds on what its page tells in words says so in a comment of Markdown right above its block, which no reader of the page sees. The comment starts with the line `<!-- example` and holds C++: the declaration of a type that an earlier example defines, and the function with what the statements take in place of `engine` and `owner`. When its first line names a file, such as `// ConsoleDevice.hpp`, it is that file, which the example includes. The first form looks like this:
+
+````markdown
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world)
+-->
+```cpp
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+
+world.addDecal({.position = {0.0F, 0.0F, 1.0F}});
+```
+````
+
+The job `linux-programs` of the workflow of the engine runs the check after its build.
+
 ## Fuzzing
 
 ```sh
@@ -1774,7 +1805,7 @@ GitHub runs at most 20 jobs of a public repository at once, and at most 5 of the
 | --- | --- | --- |
 | `checks` | Ubuntu | Runs `engine format --check` with the clang-format of the locked development group, which checks the C-family sources, the markers of lambdas and raw strings and the Python of the repository with Ruff, runs `engine contract --check`, which checks the [plugin contract](contract.md) against its description, and runs `uv run pytest`, the [tests of the tooling](#the-tests-of-the-tooling). On a push and a pull request it runs `engine commits` on the commits they bring, the commits after the earlier head of the branch or after the base of the pull request, or the commits that the branch adds to the default branch when that head left it, as the [build guide](build.md#engine-commits) describes. |
 | `windows-shaders` | Ubuntu | Compiles the shaders of the Debug build of Windows on Linux and in a run started by hand also those of its SDK, and saves them for `windows-programs` and `windows-sdk`, unless the bucket holds the finished packages of the same sources. |
-| `linux-programs` and `windows-programs` | Ubuntu and Windows | Compiles the shaders and saves their stages, builds the programs of the tests, the players, the host tools and the starter C++ app of the Debug tree of the system with `engine build`, hands the programs of the engine tests and of the GPU tests to the jobs that run them, and runs the tests that read the build tree with `engine test --build-only`. Linux also builds the benchmarks, and Windows builds them only in a run started by hand, since they took about 18 of the 22 minutes of its links. |
+| `linux-programs` and `windows-programs` | Ubuntu and Windows | Compiles the shaders and saves their stages, builds the programs of the tests, the players, the host tools and the starter C++ app of the Debug tree of the system with `engine build`, hands the programs of the engine tests and of the GPU tests to the jobs that run them, and runs the tests that read the build tree with `engine test --build-only`. Linux also compiles [the examples of the docs](#the-examples-of-the-docs) with `engine examples` and builds the benchmarks, and Windows builds them only in a run started by hand, since they took about 18 of the 22 minutes of its links. |
 | `linux-tests` and `windows-tests` | Ubuntu and Windows | Takes the programs of its system and runs `engine test --run-only`, the engine tests in Debug, on Windows in two shards. It builds nothing. The engine tests of Linux also drive the desktop of a Wayland session on a headless compositor and decode the videos of the tests through GStreamer, and those of Windows start through the launcher `haylen.cmd`. |
 | `macos-tests` | macOS | Compiles the shaders with their Metal libraries and saves their stages, builds the programs of the tests, the players, the host tools and the starter C++ app in Debug, runs the GPU tests on the paravirtual GPU of the runner with `engine test --gpu --run-only --graphics-api metal`, and then the engine tests, also after a failure of the GPU tests. One job does it all, since GitHub has few Macs and cancels a job that finds none within a quarter of an hour. A run started by hand builds the benchmarks too. |
 | `sanitizer-programs` | Ubuntu | Builds the two programs of the engine tests once for each sanitizer, `address` and `thread`, hands them to the shards of `sanitizers`, and then runs the tests that read the build tree with `engine test --build-only`. It builds these programs alone, through `--cmake-target`, since the players, the benchmarks, the GPU tests and the host tools of a tree with the sanitizers together fill the disk of the runner. The step that hands them over writes the size of the artifact, compressed, into its log. |

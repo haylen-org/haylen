@@ -91,6 +91,13 @@ An anchor projects its point on the CPU once a frame and allocates nothing. The 
 
 The UI never depends on 3D. It offers the extension point `ui::GuiAnchor` (`haylen/ui/GuiAnchor.hpp`), whose method `locate` returns where the GUI goes in each frame, and `ui::Gui::setAnchor` gives a GUI its anchor. The 3D renderer implements it with `graphics3d::Anchor3D` (`haylen/3d/graphics/Anchor3D.hpp`), and `graphics3d::Renderer3D::addAnchor` lets the renderer measure the occlusion of an anchor while it lives. A plugin anchors GUIs to anything of its own, such as the bodies of a 2D world, by deriving from `ui::GuiAnchor`, and its Lua binding calls `lua::GuiAnchorConverter::record<T>` so `gui:anchorTo` takes its values, as the [UI guide](../ui/ui.md#from-c) explains.
 
+<!-- example
+extern std::shared_ptr<haylen::graphics3d::Anchor3D> anchor;
+extern haylen::graphics3d::Camera3D camera;
+struct Labels {
+    void start(haylen::core::Engine& engine, const std::shared_ptr<haylen::ui::Gui>& tag);
+};
+-->
 ```cpp
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"

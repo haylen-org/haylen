@@ -524,6 +524,14 @@ The codec also keeps these rules:
 - The files of an [app group](#app-groups) stay as they are, since other apps read them, and so do the files that a script writes itself through the module `fs`.
 - A save slot that goes to a [save backend](#copies-on-other-devices) travels decoded, so another device reads it with a key of its own.
 
+<!-- example
+struct Cipher {
+    std::vector<std::byte> seal(std::string_view path, std::span<const std::byte> bytes);
+    std::vector<std::byte> open(std::string_view path, std::span<const std::byte> bytes);
+    bool isSealed(std::span<const std::byte> bytes);
+    bool isIntact(std::string_view path, std::span<const std::byte> bytes);
+};
+-->
 ```cpp
 #include <cstddef>
 #include <span>

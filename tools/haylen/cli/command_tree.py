@@ -40,6 +40,7 @@ from haylen.cli.commands.engine_consumers import EngineConsumersCommand
 from haylen.cli.commands.engine_contract import EngineContractCommand
 from haylen.cli.commands.engine_coverage import EngineCoverageCommand
 from haylen.cli.commands.engine_deliverables import EngineDeliverablesCommand
+from haylen.cli.commands.engine_examples import EngineExamplesCommand
 from haylen.cli.commands.engine_format import EngineFormatCommand
 from haylen.cli.commands.engine_fuzz import EngineFuzzCommand
 from haylen.cli.commands.engine_test import EngineTestCommand
@@ -128,6 +129,7 @@ class CommandTree:
         EngineBenchCommand,
         EngineFuzzCommand,
         EngineCoverageCommand,
+        EngineExamplesCommand,
         EngineFormatCommand,
         EngineTidyCommand,
         EngineContractCommand,

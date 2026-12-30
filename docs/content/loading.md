@@ -293,6 +293,14 @@ print(island.type, island.value.width)
 
 A plugin loads many assets together through the same service, in the preload groups that scripts use, by the same names. The function `defineGroup` names files and folders, `preloadGroup` loads them behind a loading screen, and `unloadGroup` lets them go. The callback of a preload hears `progress` with the share that finished and at last `loaded`, with a sentence for each asset that failed. The end of its owner drops the callback, while the group loads on. The function `getGroup` tells how far a group is, `listGroups` writes every group, and `listGroupPaths` writes the files of one. Whether a group is on the device already tells `isGroupLocal` of [`haylen.content.Downloads`](content.md#the-downloads-from-a-plugin).
 
+<!-- example
+struct Castle {
+    void example(haylen::core::Engine& engine, HaylenOwner owner);
+    void showProgress(double progress);
+    void openCastle(bool complete);
+};
+void Castle::example(haylen::core::Engine& engine, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/assets/AssetsClient.hpp"
 #include "haylen/core/ContractCallback.hpp"

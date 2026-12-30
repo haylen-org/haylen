@@ -806,6 +806,9 @@ A model draws the triangles of a file, with their strips and fans, and its point
 
 The model is `haylen::graphics3d::Model3D` of `haylen/3d/graphics/Model3D.hpp`, a shared handle whose copies are one model. The asset type `model3d` reads a file into a `ModelData3D` on a worker and makes the model on the frame thread, and `Graphics3DPlugin::instantiate` places it in a tree. The function `Graphics3DPlugin::getSounds` gives the sounds of a copy, and `Model3D::getEnvironment` gives the environment of the image-based light of the file, or none.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::nodes3d::NodeTree3D& tree)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Model3D.hpp"
@@ -820,6 +823,11 @@ const std::span<const haylen::math::Mat4> copies = graphics.getBatch(posts);
 
 The function `Graphics3DPlugin::encodeModel` writes nodes into the bytes of a GLB file with the options of `haylen/3d/graphics/ModelExport3D.hpp`, and hands them to a callback on the frame thread:
 
+<!-- example
+#include "haylen/3d/graphics/Graphics3DPlugin.hpp"
+haylen::core::Lifetime getLifetime();
+void example(haylen::core::Engine& engine, haylen::graphics3d::Graphics3DPlugin& graphics, const haylen::nodes3d::Node3D& root)
+-->
 ```cpp
 #include "haylen/3d/graphics/ModelExport3D.hpp"
 #include "haylen/core/Log.hpp"

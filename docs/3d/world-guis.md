@@ -140,6 +140,9 @@ A panel that shows draws its GUIs in every frame, as the GUIs of the screen do, 
 
 The plugin `Graphics3DPlugin` makes a `GuiPanel3D` and a `Captions3D` from their options, and `RenderWorld3D::addPart` adds them to a world. Both are [parts of a render world](render-worlds.md#things-with-instances-of-their-own). The class `GuiPanel3D` hands its `ui::Surface` with `getSurface`, and `RenderWorld3D::point` casts a pointer into the world.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world, haylen::core::Lifetime owner)
+-->
 ```cpp
 #include "haylen/3d/graphics/Captions3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
@@ -151,7 +154,7 @@ const auto panel = graphics.createGuiPanel({.size = {1.6F, 0.9F}, .curveRadius =
 world.addPart(panel);
 
 auto& ui = engine.getService<haylen::ui::Ui>();
-ui.mount(ui.createGui({{"kind", "button"}, {"id", "open"}, {"text", "Open"}}), *panel->getSurface(), 0, owner);
+ui.mount(ui.createGui({{"kind", "button"}, {"id", "open"}, {"text", "Open"}}), {.surface = panel->getSurface().get(), .owner = owner});
 
 const auto captions = graphics.createCaptions({}, owner);
 world.addPart(captions);

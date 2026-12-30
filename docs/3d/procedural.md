@@ -637,6 +637,9 @@ The class `graphics3d::MetaballMesh3D` keeps the surface of a `Metaballs3D` in a
 
 The class `graphics3d::MeshBooleans3D` combines meshes through a boolean of the registry `haylen.procedural3d.Booleans3D`. The function `combine` takes the one that the engine picks:
 
+<!-- example
+void example(haylen::core::Engine& engine, const haylen::graphics3d::MeshData3D& wall, const haylen::graphics3d::MeshData3D& door)
+-->
 ```cpp
 #include "haylen/3d/graphics/MeshBooleans3D.hpp"
 #include "haylen/3d/procedural/Booleans3DClient.hpp"

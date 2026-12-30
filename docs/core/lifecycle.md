@@ -1253,6 +1253,12 @@ Plugins of every language add types of scenes by name through the service `hayle
 
 The hook `load` never blocks the frame. It returns `false` when the scene is ready, or starts its work, such as a job or a download, and returns `true`, which keeps the load open. The plugin then tells how far the load is with `Scenes.setLoadProgress` and ends it with `Scenes.completeLoad`, or with `Scenes.failLoad` and the sentence that says why. Work that belongs to the owner of the scene ends with a scene that is dropped while it loads, so nothing ends a load that is gone.
 
+<!-- example
+struct MapTiles {
+    void decode();
+    void draw();
+};
+-->
 ```cpp
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/Engine.hpp"

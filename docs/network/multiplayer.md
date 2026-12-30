@@ -1405,6 +1405,14 @@ The match talks to a peer and to the names of services, so a plugin replaces any
 
 C++ apps and plugins build a model on the same pieces: `net::MatchClock`, `net::CommandHistory`, `core::Snapshots` and `net::StateReplicator`. The [network architecture guide](architecture.md) shows each one in C++.
 
+<!-- example
+extern std::uint64_t step;
+struct Duel {
+    void update(double seconds, haylen::net::MatchClock& clock, haylen::net::CommandHistory& commands);
+    void playAgainFrom(std::uint64_t wrong);
+    void run(std::uint64_t place);
+};
+-->
 ```cpp
 #include "haylen/net/CommandHistory.hpp"
 #include "haylen/net/MatchClock.hpp"

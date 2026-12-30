@@ -154,6 +154,8 @@ jobs:
           gpu: "true"
       - name: Tests of the build tree
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only
+      - name: Examples of the docs
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine examples
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

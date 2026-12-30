@@ -538,6 +538,10 @@ tween.to(glow, 2, {strength = 1.2}, {owner = self, repeatCount = -1, loopMode = 
 
 The same material in C++ names its passes in its options:
 
+<!-- example
+haylen::core::Lifetime getLifetime();
+void example(haylen::core::Engine& engine, const haylen::graphics::Shader& shader)
+-->
 ```cpp
 #include <array>
 #include <memory>
@@ -776,6 +780,12 @@ The renderer offers the effects by name. It offers the built-in ones as `ambient
 
 A plugin writes an effect in C++ as a `graphics3d::ViewEffect3D`. It tells how it runs on the tier and the capabilities of the device, what it reads of a view, the motion, the light of the frame before and the volume of voxels around the camera, and the images it writes. Its `render` receives the G-buffer, the matrices of the view in this frame and the one before, the numbers that place its pixels, the images of the light of the screen and the lights with contact shadows, draws its passes through the frame composer and returns `true` while its images still change in a view that holds still. While it answers `false` in `changesView`, a view on the screen leaves it out with the G-buffer that it would ask for. The `written` of the view names the images that the effects before it wrote in this frame. The light there is premultiplied by its share in the alpha, so an effect that keeps the image and blends goes over it or fills the share that is left. An effect that answers a `voxelSize` above 0 in its needs reads the [volume of voxels](#global-illumination-of-the-voxels) in `voxels`, which is null while the volume holds no light yet. Its program pastes the block `haylen_voxels3d` of `haylen/3d/voxels3d.glsl` after the block `haylen_view3d` of `haylen/3d/view3d.glsl`. Its function `haylen_voxel_trace` finds the first surface along a ray with the light that it sends out, `Voxels::bind` puts the images into the slots of the block, and the numbers of `Voxels::block` go into the slot `Voxels::kBlockSlot`. The `voxelCenterDistance` of its needs moves the volume in front of the camera. Effects that ask for different sizes share the volume of the smallest one. Its `getTileChanges` lists, as sentences, what it draws differently in the tiles of a [large capture](rendering.md#captures). Its programs read the G-buffer with the functions of `haylen/3d/view3d.glsl` of the [shader library](../graphics/shaders.md), which unfold the normals and turn a pixel and its depth into a point in the space of the camera on every graphics API, with reversed or logarithmic depth, and a `Denoiser3D` of its own gathers its samples, whose `upsample` brings an image smaller than the view to its size.
 
+<!-- example
+extern haylen::core::Connection connection;
+struct HazePlugin {
+    void start(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include <memory>
 #include <string>

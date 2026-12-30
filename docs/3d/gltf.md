@@ -183,9 +183,26 @@ local document = gltf.read('models/rock.glb')
 
 A reader of Lua runs on the frame thread and only for the functions of `haylen.gltf`, so a model or an emitter that loads a file which requires the extension and holds accessors without bytes fails with a sentence that says so. A plugin with an engine part adds its extension to the registry `haylen.gltf.Extensions3D` of the [plugin contract](../tools/contract.md) from any language that calls C. Its reader runs on the thread that reads the file, for `haylen.gltf`, for the models that load as the asset type `model3d` or that `graphics3d.newModelAsync` makes and for the meshes that emitters of particles name. The interface `ExtensionReader3D` has the one function `read`, which receives the name of the extension, the JSON pointer of the object that carries it, such as `/meshes/0/primitives/1`, the data and an `ExtensionDocument3D`. That document gives the bytes of a buffer view, what an accessor holds and the attributes and the indices of a primitive. It takes the unpacked bytes with `addBufferView` and `setAccessorView`, and a value in place of the data with `setData`. Several files may be read at once, so a reader keeps no state of a file:
 
+<!-- example
+struct PackedPrimitive {
+    int bufferView = 0;
+    int accessor = 0;
+
+    static PackedPrimitive parse(std::string_view pointer, const haylen::core::Variant& data);
+    std::vector<float> unpack(std::span<const std::byte> bytes) const;
+};
+class PackedPoints;
+extern PackedPoints packedPoints;
+extern HaylenObject extensionsObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void start(haylen::core::Engine& engine);
+};
+-->
 ```cpp
 #include "haylen/3d/gltf/ExtensionReader3DProvider.hpp"
 #include "haylen/3d/gltf/Extensions3DClient.hpp"
+#include "haylen/core/Engine.hpp"
 
 class PackedPoints final : public haylen::gltf::ExtensionReader3DProvider {
   public:
@@ -306,6 +323,9 @@ const std::vector<float> positions = haylen::gltf::AccessorReader3D::readFloats(
 
 The function `GltfReader3D::read` runs the three steps at once, from a package or from bytes in memory. The opening step and `GltfReader3D::read` take the limits and then the set of the extensions that the code of the caller reads, which a file may require. The engine keeps them in the `gltf::GltfExtensions3D` of `gltf::Gltf3DPlugin`, whose `add` takes a name with its owner and a `gltf::ExtensionReader3D`, or none for an extension whose JSON stays as it is, and returns its `core::Connection`. Its `getSet` hands the `gltf::ExtensionSet3D` of the moment to any thread. An `ExtensionReader3D` returns the value that takes the place of the data, or nothing, and adds the bytes that it unpacks through the `gltf::ExtensionDocument3D` of the call:
 
+<!-- example
+haylen::core::Lifetime getLifetime();
+-->
 ```cpp
 #include "haylen/3d/gltf/Gltf3DPlugin.hpp"
 #include "haylen/3d/gltf/GltfReader3D.hpp"

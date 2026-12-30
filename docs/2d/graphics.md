@@ -738,7 +738,7 @@ class RingScene final : public haylen::core::Scene {
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
         renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0xFF3A7BD5U), .rule = haylen::math::Polygon2D::FillRule::EvenOdd}, {.transform = place});
-        renderer.strokePath(ring, {.width = 2.0F, .color = haylen::math::Color::white()}, {}, place);
+        renderer.strokePath(ring, {.width = 2.0F, .color = haylen::math::Color::white()}, {.transform = place});
     }
 
   private:
@@ -1054,6 +1054,17 @@ The picture tells its size in its units with `getSize`, which must be finite and
 
 All these functions run on worker threads, several at once, so a format keeps no state of a file. The formats are the service `haylen.graphics.VectorImages` in C++. The method `assets::Manager::addExtensions` makes the files of its extensions load as `vectorImage` when a load names no type, which also makes the UI draw them, and [`assets.addExtensions`](../lua-api/assets.md#assetsaddextensionstype-extensions-options) does it from Lua.
 
+<!-- example
+struct DrawingFormat : haylen::graphics::VectorFormat {
+    std::span<const std::string_view> getExtensions() const noexcept override;
+    bool recognizes(std::span<const std::uint8_t> encoded) const override;
+    std::unique_ptr<const haylen::graphics::VectorPicture> open(std::span<const std::uint8_t> encoded, std::string_view file) const override;
+};
+struct DrawingPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <memory>
 
@@ -1069,6 +1080,10 @@ void DrawingPlugin::start(haylen::core::Engine& engine) {
 
 A plugin of any language adds a format through the registry `haylen.graphics.VectorFormats` of the [plugin contract](../reference/contract.md) and the extension through `haylen.assets.Types`. The interface `VectorFormat` lists its extensions, recognizes a file and opens it as a `VectorPicture`, which paints into a view of exactly the bytes of the raster and writes its outlines into a sink. An image may outlive the plugin, so a picture holds everything that it needs itself until the engine calls its `release`.
 
+<!-- example
+#include "haylen/graphics/VectorFormatProvider.hpp"
+void example(const haylen::graphics::VectorFormatsClient& formats, haylen::graphics::VectorFormatProvider& drawing, const haylen::assets::TypesClient& types, HaylenOwner owner)
+-->
 ```cpp
 #include <array>
 

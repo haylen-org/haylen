@@ -642,6 +642,9 @@ A device that draws, filters or makes the mip levels of no images of half floats
 
 The C++ type is `lighting3d::Environment3D` of `haylen/3d/lighting/Environment3D.hpp`. Its options are a plain struct, and `Environment3D::create` checks them with the sentences that the [reference](../lua-api/lighting3d.md#errors) lists.
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Environment3D.hpp"
@@ -661,8 +664,15 @@ const haylen::graphics3d::LightInstance3D sun = world.addLight({.intensity = 10.
 
 The layers of clouds are options too, and a `lighting3d::TimeOfDay3D` of `haylen/3d/lighting/TimeOfDay3D.hpp` tells where the sun, the moon and the stars stand. The function `RenderWorld3D::setLight` turns the light of the sun:
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::LightInstance3D sun, haylen::lighting3d::Environment3D::Options options)
+-->
 ```cpp
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
+#include "haylen/3d/lighting/Environment3D.hpp"
 #include "haylen/3d/lighting/TimeOfDay3D.hpp"
+
+using haylen::lighting3d::Environment3D;
 
 const haylen::lighting3d::TimeOfDay3D time({.hour = 18.0F, .latitude = 0.7F});
 haylen::lighting3d::Light3D light = world.getLight(sun);
@@ -691,10 +701,13 @@ A camera takes an environment of its own in its field `environment`, and `Camera
 
 The 3D graphics plugin holds the `environment3d` component type, which `Graphics3DPlugin::getEnvironmentType` returns, and `Graphics3DPlugin::setEnvironment` gives a component its environment. `RenderWorld3D::setEnvironmentRotation` turns the sky of one world.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::nodes3d::Node3D node, const haylen::lighting3d::Environment3D::Options& options)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 
 haylen::graphics3d::Graphics3DPlugin& graphics = engine.getService<haylen::graphics3d::Graphics3DPlugin>();
 const haylen::nodes::Component component = node.addComponent(graphics.getEnvironmentType());
-graphics.setEnvironment(component, Environment3D::create(options));
+graphics.setEnvironment(component, haylen::lighting3d::Environment3D::create(options));
 ```

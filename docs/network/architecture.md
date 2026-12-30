@@ -574,6 +574,9 @@ class StorePeer final : public haylen::net::PeerProvider {
 
 Every transport of the engine carries the messages of a peer in one form, `net::MessageFraming`, which a plugin uses for its own transport too, so two transports that carry the same bytes, such as a WebSocket and a stream of WebTransport, reach the same server. On a stream, which carries bytes without bounds, a message is an unsigned LEB128 length of its bytes, a channel byte and its bytes. In a packet, which keeps the bounds of what was sent, such as a datagram or a WebSocket message, a message is a channel byte and its bytes. The channel byte is the value of `Peer::Channel`: `0` for `reliableOrdered`, `1` for `reliableUnordered` and `2` for `unreliable`. A reader refuses a length past 64 bits, a message larger than the largest one of the peer and an unknown channel with `MessageFraming::Error`, and the transport closes that connection.
 
+<!-- example
+void example(const std::vector<std::byte>& data, const std::vector<std::byte>& arrived)
+-->
 ```cpp
 #include "haylen/net/MessageFraming.hpp"
 #include "haylen/net/WebRtcSession.hpp"
@@ -608,6 +611,17 @@ The round trip does not tell how long the frames of a slow machine hold its comm
 
 A player that predicts its own moves runs every step up to `getInputStep` in each frame. After a long frame it therefore plays all the steps that passed at once, with the command that the person holds, and its own character ends where the server puts it. Bound the steps of one frame in the game, such as at half a second, and take the state of the server beyond them.
 
+<!-- example
+#include "haylen/net/CommandHistory.hpp"
+extern haylen::net::CommandHistory commands;
+extern std::uint32_t player;
+extern std::uint32_t nextInput;
+struct Match {
+    void update(double seconds);
+    void simulate(std::uint32_t step);
+    std::vector<std::byte> readInput();
+};
+-->
 ```cpp
 #include "haylen/net/MatchClock.hpp"
 
@@ -690,6 +704,15 @@ The commands of the local player go into the history and over the network with t
 
 A C++ plugin adds its parts through `Engine::getSnapshots`, and a plugin of any language through the registry `haylen.core.Snapshots` of the plugin contract, whose `SnapshotPart` saves, restores and discards the states of one part. Each part ends with its owner. An app that runs one more simulation, such as each player of a match that a test plays inside it, keeps its states apart in a `core::Snapshots(engine.getEvents())` of its own, or in [`snapshots.newSnapshots`](../lua-api/snapshots.md#snapshotsnewsnapshotsoptions) in Lua.
 
+<!-- example
+class ScorePart;
+extern ScorePart part;
+extern haylen::core::Connection scores;
+struct MatchPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <cstdint>
 #include <map>
@@ -726,6 +749,14 @@ void MatchPlugin::start(haylen::core::Engine& engine) {
 
 An object that copies its whole state into a value, such as a timer scheduler, a tween scheduler or a world of physics, joins through `core::StatePart` instead of a class of its own. The object declares a `State` and three methods: `save(State&) const` fills a state, `restore(const State&)` takes it back and `computeStateHash() const` mixes every field into a `core::Fnv1a<std::uint64_t>` in a fixed order, with floats by their bits. The part keeps one state for each step and reuses the states of the discarded steps, so it allocates nothing once every state grew. The Lua binding of such an object calls `lua::SnapshotSubjects::add<T>` when it installs, and `snapshots.add` then takes the object itself. A binding whose part keeps more than the object, such as a tree of nodes that also keeps the `data` tables of its nodes, hands `add<T>` the function that makes its part. A binding whose objects hold the fields of a [replicated state](#replicated-state), or are handed to other parts of the engine by their registered type, calls `lua::RegisteredObjects::add<T>` the same way.
 
+<!-- example
+extern haylen::core::Connection timersConnection;
+struct MatchPlugin {
+    void start(haylen::core::Engine& engine);
+    void step();
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Snapshots.hpp"
@@ -831,6 +862,13 @@ for _, event in ipairs(view:update(clock.preciseStep - 6)) do
 end
 ```
 
+<!-- example
+struct Match {
+    std::vector<std::uint32_t> players;
+    haylen::net::StateSchema describe();
+    void send(haylen::net::StateReplicator& state, haylen::net::Peer& peer, std::uint64_t step);
+};
+-->
 ```cpp
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/StateReplicator.hpp"
@@ -1018,6 +1056,10 @@ net.addSharedPeer('my-game.Match', peer)
 local match = net.findSharedPeer('store-network.Match')
 ```
 
+<!-- example
+#include "haylen/net/WebSocketServer.hpp"
+void example(haylen::core::Engine& engine, const std::shared_ptr<haylen::net::WebSocketServer>& session, std::span<const std::byte> message)
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/net/NetPlugin.hpp"
@@ -1054,6 +1096,10 @@ client:send(server.localPlayer, 'ready')
 
 `open` answers the peer at once, and the peer then reports the players it reaches through `receive`, such as a client that hears its server join once it connected. It fails with `unsupported` for a role that the transport does not serve, with `invalid` for options that it does not take and with `failed` for anything else, and the call raises that sentence. A C++ plugin derives from `net::TransportProvider`, whose `open` answers a `PeerClient` of a `net::PeerProvider` of its own, and C++ code opens a peer through `NetPlugin::openPeer`.
 
+<!-- example
+class RelayTransport;
+void example(haylen::core::Engine& engine, RelayTransport& relay)
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -1147,6 +1193,9 @@ local peer = net.newPeer('my-game.Lobbies', 'member', {lobby = lobby.id})
 - The connection comes back by itself over a transport that does: a WebSocket with `reconnect` and a UDP session, whose player joins again. Until then its state is `reconnecting`. The player shows the secret that the server gave it at the start, so nobody else takes its place, and a second connection with the secret ends the first one.
 - A server that is gone for good, such as one that started again, closes the lobby, while the peers keep their direct players until the app closes them.
 
+<!-- example
+void example(haylen::core::Engine& engine, const std::shared_ptr<haylen::net::WebSocketServer>& sockets, const std::shared_ptr<haylen::net::WebSocket>& socket, haylen::core::Lifetime lifetime)
+-->
 ```cpp
 #include "haylen/core/Engine.hpp"
 #include "haylen/net/LobbyConnection.hpp"

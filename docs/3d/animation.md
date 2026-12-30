@@ -519,9 +519,28 @@ animator:addModifier('plant', {kind = 'plant', bone = 'RightHand'}, {target = ra
 
 A plugin with an engine part adds a kind to the registry `haylen.animation3d.SkeletonModifiers3D` of the [plugin contract](../tools/contract.md) from any language that calls C, such as a solver of a studio or the poses of a motion capture suit. The name of the kind starts with the id of the plugin and a dot. The plugin implements the interface `SkeletonModifier3D`, whose `create` makes a modifier from the description and answers its number, which every other function takes. `bind` finds the bones of the modifier in the skeleton, and `apply` moves them in every update through a `ModifierPose3D` with the transforms of the bones, the target, the ground under the character and the hands, the body and the face that XR tracks. The skeleton and the pose are valid during the call alone. This kind moves a bone toward the target by a share of the way in every update. Its struct `DriftSettings` reads the name `bone` and the number `share` from the JSON of the description and keeps the index of the bone. It leaves out the functions that it has no use for, such as `reset` and `isMoving`:
 
+<!-- example
+struct DriftSettings {
+    std::string bone;
+    float share = 0.0F;
+    int index = 0;
+
+    static DriftSettings read(const haylen::core::Variant& description);
+};
+class Drift;
+extern Drift drift;
+extern HaylenObject modifiersObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void start(haylen::core::Engine& engine);
+};
+-->
 ```cpp
+#include <unordered_map>
+
 #include "haylen/3d/animation/SkeletonModifier3DProvider.hpp"
 #include "haylen/3d/animation/SkeletonModifiers3DClient.hpp"
+#include "haylen/core/Engine.hpp"
 
 class Drift final : public haylen::animation3d::SkeletonModifier3DProvider {
   public:
@@ -577,6 +596,18 @@ The service `Animators3D` gives the animator its skeleton and its clips, crossfa
 
 This plugin plays a take that it recorded. The animator keeps the clip, so the plugin lets go of its handle at once:
 
+<!-- example
+struct Take {
+    std::vector<float> times;
+    std::vector<float> rotations;
+};
+extern HaylenObject clipsObject;
+extern HaylenObject animatorsObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void play(std::uint64_t tree, std::uint64_t node, const Take& take);
+};
+-->
 ```cpp
 #include "haylen/3d/animation/Animators3DClient.hpp"
 #include "haylen/3d/animation/Clips3DClient.hpp"
@@ -780,6 +811,17 @@ Plugins of every language that calls C make and play timelines through two servi
 
 This plugin plays a cutscene and draws through the camera of the moment. A player plays once at the speed 1 until `setLoop` and `setSpeed` say otherwise, and it moves only when its owner calls `update`, once in each update of the game and before the animators move, such as in a hook of the stage `haylen.stage.preUpdate`:
 
+<!-- example
+extern HaylenHandle scene;
+extern std::uint64_t camera;
+extern HaylenObject timelinesObject;
+extern HaylenObject playersObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void playScene(std::uint64_t tree, std::uint64_t stage, std::string_view document);
+    void preUpdate(float deltaSeconds);
+};
+-->
 ```cpp
 #include "haylen/3d/animation/TimelinePlayers3DClient.hpp"
 #include "haylen/3d/animation/Timelines3DClient.hpp"
@@ -804,6 +846,14 @@ An editor of cutscenes keeps the handle of the timeline. It moves the player wit
 
 A tool that shows a timeline reads it back, also one that a file made. The functions `getClips`, `getCameras`, `getSounds`, `getEvents` and `getProperties` hand over each part in the order of the timeline, and `getKeys` the keys of one property by its place among them, with the values as the JSON of the file:
 
+<!-- example
+extern HaylenObject timelinesObject;
+struct StudioPlugin {
+    static void hearCut(void* user, const void* item);
+    void drawCut(double time, std::string_view node);
+    void drawCuts(HaylenHandle timeline);
+};
+-->
 ```cpp
 #include "haylen/3d/animation/Timelines3DClient.hpp"
 #include "haylen/core/ContractStruct.hpp"

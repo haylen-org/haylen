@@ -353,6 +353,12 @@ The internal `ui::GuiHost` of the UI plugin holds the mounted GUIs and draws the
 
 `Ui::addLayer(layer, lifetime)` adds a layer once the UI started, and the layer leaves the stack when the lifetime of its owner ends or `Ui::removeLayer` removes it. The `ui::InputRouter` of `Ui::getInputRouter` queues the events of the platform that `Ui::event` receives and hands them to the layers in `haylen.stage.input`, from the top, as [the UI guide](../ui/ui.md#layers-and-the-input-router) describes, and its `handle(const platform::Event&)` answers whether the UI took an event. `Ui::isUsingPointer()`, `isUsingPointer(touchId)`, `isUsingWheel` and `isUsingKeyboard`, which `ui.usingPointer()`, `ui.usingPointer(id)`, `ui.usingWheel()` and `ui.usingKeyboard()` return, ask the layers through the router, for the mouse of the app, for one finger, for the wheel and for the keyboard.
 
+<!-- example
+struct PaintPlugin {
+    void start(haylen::core::Engine& engine);
+    haylen::core::Lifetime getLifetime();
+};
+-->
 ```cpp
 #include <vector>
 
@@ -929,6 +935,12 @@ The frame thread owns the GPU, the Lua state, scenes, UI, audio control and phys
 
 A job reads what it was given and hands its result back, and the frame thread makes the change. A call from another thread that adds, moves, changes or destroys a node, that changes a render world of 3D, or that makes, changes or reads a texture, a render target or a buffer of the GPU, throws `std::logic_error` with a sentence that says so, before it touches anything. The class `core::FrameThread` of `haylen/core/FrameThread.hpp` is the one check behind all of them, and a plugin that keeps state for the frame thread alone asks it the same way:
 
+<!-- example
+struct Flock {
+    haylen::math::Vec3 target;
+    void setTarget(haylen::math::Vec3 value);
+};
+-->
 ```cpp
 #include "haylen/core/FrameThread.hpp"
 #include "haylen/math/Vec3.hpp"

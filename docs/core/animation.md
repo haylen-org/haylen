@@ -260,6 +260,17 @@ Plugins of every language that calls C make and play state graphs through two se
 
 The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D`, `haylen.animation2d.SpriteAnimators2D`, `haylen.graphics2d.AnimatedBatches2D` and `haylen.animation3d.Animators3D` makes the player of a character, so the code of a plugin is the same in both dimensions. A player moves only when its owner calls `update`, once in each update of the game and before the animator moves, such as in a hook of the stage `haylen.stage.preUpdate`:
 
+<!-- example
+extern HaylenHandle walker;
+extern HaylenObject graphsObject;
+extern HaylenObject animatorsObject;
+extern HaylenObject playersObject;
+extern HaylenOwner owner;
+struct StudioPlugin {
+    void addWalker(std::uint64_t tree, std::uint64_t node);
+    void preUpdate(float deltaSeconds, float speed);
+};
+-->
 ```cpp
 #include "haylen/3d/animation/Animators3DClient.hpp"
 #include "haylen/animation/StateGraphPlayersClient.hpp"
@@ -303,6 +314,24 @@ A plugin with a character runtime of its own, such as one that plays the rigs of
 
 This character of a plugin in C++ shows one clip at a time:
 
+<!-- example
+struct Rig {
+    bool hasMotion(std::string_view motion);
+    float getMotionSeconds(std::string_view motion);
+    std::string_view getMotion();
+    float getTime();
+    float getPlayedSeconds();
+    void playMotion(std::string_view motion, float share, float fadeSeconds);
+};
+class RigTarget;
+extern RigTarget target;
+extern HaylenHandle walker;
+extern HaylenObject playersObject;
+extern HaylenOwner owner;
+struct RigPlugin {
+    void addWalker(HaylenHandle graph);
+};
+-->
 ```cpp
 #include "haylen/animation/StateGraphPlayersClient.hpp"
 #include "haylen/animation/StateGraphTargetProvider.hpp"
@@ -339,6 +368,9 @@ The plugin moves the rig itself in every frame, after `update` moved the player,
 
 The C++ types live in `haylen/animation/`, in the namespace `haylen::animation`: the enums `Loop` and `Interpolation`, the struct `Event` with its `time`, `name` and JSON `data`, the `Playhead`, whose `follow` moves a clip to the share of a pass of another, the `StateGraph`, which `StateGraph::parse` reads from a JSON description through a `core::JsonReader` that names the document, the `BlendTree` of a state, which evaluates into `BlendTree::Leaf` values, and the `StateGraphPlayer`, whose `travel` follows the route that `StateGraph::findRoute` finds. A player drives a `StateGraphPlayer::Target`, an interface of eight methods that every animator of 2D and 3D implements in its nested `StateGraphTarget`, whose `play` takes the `StateGraph::Fade` of the transition with its seconds, `curve` and `sync` and whose `blend` takes the leaves of the trees with the share they take together, so a plugin that brings an animator of its own plays state graphs by implementing the same interface. The plugin adds the asset type `stateGraph`, which reads `.animgraph` files into a `std::shared_ptr<StateGraph>` and reloads a changed file through `StateGraph::replace`, which every `StateGraphPlayer` of the graph follows, so code that changes a graph it made itself calls it too. The built-in plugin `AnimationPlugin` keeps the tracks and the blend nodes that plugins add through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes`, whose interfaces `TrackProvider` and `BlendNodeProvider` have no dimension, as [tracks and blend nodes of plugins](../2d/animation.md#tracks-and-blend-nodes-of-plugins) describes. The player emits `stateChanged` with the state left and the state entered, and `updating` with the seconds of each update before it reads a parameter.
 
+<!-- example
+void example(const std::shared_ptr<haylen::animation2d::SpriteAnimator2D>& animator)
+-->
 ```cpp
 #include <memory>
 

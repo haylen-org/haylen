@@ -219,7 +219,11 @@ The light of both fogs comes before the exposure of the view, as `s.emission` an
 
 The C++ type is `lighting3d::Fog3D` of `haylen/3d/lighting/Fog3D.hpp`. Its options are a plain struct, and `Fog3D::create` checks them with the sentences that the [reference](../lua-api/lighting3d.md#errors) lists.
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world, haylen::graphics3d::Camera3D& camera)
+-->
 ```cpp
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/Fog3D.hpp"
 
@@ -231,7 +235,11 @@ camera.fog = Fog3D::create({.falloff = Fog3D::Falloff::Linear, .startDistance = 
 
 A volume is the plain struct `lighting3d::FogVolume3D` of `haylen/3d/lighting/FogVolume3D.hpp`, which `graphics3d::RenderWorld3D` keeps under a `graphics3d::FogVolumeInstance3D`. The function `Graphics3DPlugin::getFogVolumeType` names the component type, and `setFogVolume` and `getFogVolume` of the plugin work on the volume of a component.
 
+<!-- example
+void example(haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/lighting/FogVolume3D.hpp"
 
 using haylen::lighting3d::FogVolume3D;

@@ -198,6 +198,9 @@ The data stays in memory and on the GPU. It takes one byte for each cell of `byt
 
 The class `VolumeData3D` holds the values and `Graphics3DPlugin::createVolume` makes a `Volume3D` of them, which `RenderWorld3D::addPart` adds to a world.
 
+<!-- example
+void example(haylen::core::Engine& engine, haylen::graphics3d::RenderWorld3D& world)
+-->
 ```cpp
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/Volume3D.hpp"

@@ -224,6 +224,13 @@ An update measures the distance of each cell to each viewer and allocates nothin
 
 The same cells are `haylen::nodes3d::WorldCells3D` in `haylen/3d/nodes/WorldCells3D.hpp`. `nodes::Prefab::of` names a prefab file that the cell reads as it loads, the signal `stateChanged` tells of every state, and `whenReady` calls back once what is in reach stands. The object emits on the frame thread, and only once its call finished its own work, so a listener may add cells, remove cells or call `destroy`.
 
+<!-- example
+extern std::unique_ptr<haylen::nodes3d::WorldCells3D> cells;
+struct City {
+    void load(haylen::core::Engine& engine, haylen::nodes3d::NodeTree3D& tree);
+    void update(haylen::math::Vec3 eye, float deltaSeconds);
+};
+-->
 ```cpp
 #include <array>
 #include <memory>

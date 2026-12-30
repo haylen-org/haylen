@@ -474,6 +474,10 @@ The command `haylen engine bench --suite nodes2d` times a tree of 100,000 sprite
 
 A plugin of any language adds a component type through `haylen.nodes.ComponentTypes` of the [plugin contract](../tools/contract.md). Its components go on nodes, saves and prefabs by its name like the built-in types, such as `{"spinner2d": {"speed": 2}}` in the `components` of a node. The plugin registers the type of the values of one component with `haylen.core.Types`, and the properties marked `serialize` are the options of a component. The object of the type makes and destroys the values of each component, and the engine calls its `run` once for each tree in each phase that the type names, with the values of the components whose nodes are on and their nodes. Each node arrives as an object of the registered type `Node2D`, whose properties, such as `position`, `rotation`, `scale`, `color`, `visible`, `layer`, `worldPosition` and `worldRotation`, the plugin reads and writes through `haylen.core.Types`. A 3D type receives objects of the type `Node3D` the same way. The type answers `isAnimating` for an app that redraws on change, and it leaves with its owner, which takes its components off the nodes of every world.
 
+<!-- example
+class Spinner;
+void example(const haylen::nodes::ComponentTypesClient& componentTypes, std::uint32_t spinType, Spinner& spinner, HaylenOwner owner)
+-->
 ```cpp
 #include <array>
 #include <cstdint>
@@ -582,6 +586,9 @@ A plugin of any language makes, finds, moves and destroys nodes of 2D and 3D thr
 
 The object of `getNode` holds what a node is, such as its `name`, `position` and `enabled`. The plugin reads and writes these properties through `haylen.core.Types`. The components of a node take their options and properties by the names that saved scenes use.
 
+<!-- example
+void example(const haylen::scenes::ScenesClient& scenes, const haylen::nodes::TreesClient& trees, const haylen::core::TypesClient& types)
+-->
 ```cpp
 #include <cstdint>
 
@@ -620,6 +627,10 @@ A node that jumps to a new place calls `resetInterpolation`, as [the smooth moti
 
 A plugin that needs nodes beside those of the scenes, such as those of a view that shows a small scene of its own, makes a world with `haylen.nodes.Worlds`. The world ends with its nodes once the plugin releases it or its owner ends. A paused world runs no component of its nodes. A plugin pauses only the worlds that it made, since a scene pauses its own world while another scene covers it. The function `fromInstance` shares a world that a script hands over, such as the world of its scene, and `getInstance` hands a world to a script, which receives it as the same object that `nodes.newWorld` makes.
 
+<!-- example
+#include "haylen/nodes/TreesClient.hpp"
+void example(const haylen::nodes::WorldsClient& worlds, const haylen::nodes::TreesClient& trees, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/nodes/WorldsClient.hpp"
 
@@ -633,6 +644,13 @@ const std::uint64_t statue = trees.add(stage, 0, "Statue");
 
 A plugin builds prefabs through `haylen.nodes.Prefabs`. The path names a `.prefab` file, a model or any other asset that builds nodes. The function `instantiate` builds it at once and returns the key of its root. The function `instantiateAsync` builds it over many frames, as [large prefabs over frames](#large-prefabs-over-frames) explains, and returns a handle. Its callback always hears once how the build ended: `completed`, `failed` with a message, or `cancelled` when the plugin called `cancel`, its owner ended or the tree went away. A build that does not complete leaves no node.
 
+<!-- example
+struct CampPlugin {
+    std::uint64_t camp = 0;
+    void example(const haylen::nodes::PrefabsClient& prefabs, std::uint64_t tree, std::uint64_t place, HaylenOwner owner);
+};
+void CampPlugin::example(const haylen::nodes::PrefabsClient& prefabs, std::uint64_t tree, std::uint64_t place, HaylenOwner owner)
+-->
 ```cpp
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/nodes/BuildOutcome.hpp"
