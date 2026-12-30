@@ -23,8 +23,6 @@ class Services final {
     static void provide(RuntimePlugin& runtime);
     [[nodiscard]] static std::shared_ptr<io::Package> openBundledPackage();
 
-    [[nodiscard]] static std::unique_ptr<NativeVideoDecoder> openVideo(std::shared_ptr<io::PackageReader> file, std::string_view path);
-
   private:
     [[nodiscard]] static std::filesystem::path getUserDataDirectory(std::string_view identifier);
     [[nodiscard]] static std::filesystem::path getLocalData();

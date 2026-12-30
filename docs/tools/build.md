@@ -354,7 +354,7 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `shell32`, `shcore`, `shlwapi`, `ole32`, `oleaut32`, `advapi32`, `uuid` | Windows | The shell, the DPI awareness, COM and the registry that the runtime uses. |
 | `dwrite` | Windows | The fonts of the system. |
 | `iphlpapi` | Windows | The addresses of the machine in its own network, which the players of one house tell each other for a direct connection. |
-| `mfplat`, `mfreadwrite`, `mfuuid` | Windows | The decoding of videos through Media Foundation. |
+| `mfuuid` | Windows | The names of the formats of Media Foundation, which decodes videos. Its libraries `mfplat.dll` and `mfreadwrite.dll` load while the app runs, since the N editions of Windows leave them out. |
 | `uiautomationcore` | Windows | The accessibility of the UI for screen readers. |
 | `runtimeobject`, `CoreMessaging` | Windows | The display information of the Windows Runtime, which tells the changes of the brightness and the SDR white of a monitor, and the dispatcher queue of the thread of the window that its events reach. |
 | `android`, `log` | Android | The native activity, the window with its transactions, the assets and the log. |

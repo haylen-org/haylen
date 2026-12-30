@@ -15,14 +15,15 @@
 
 #include "haylen/io/PackageReader.hpp"
 #include "platform/NativeVideoDecoder.hpp"
+#include "runtime/windows/MediaFoundation.hpp"
 
 namespace haylen::platform::windows {
 
 // Decodes a video file of the package with the source reader of Media Foundation, which reads the file through a `PackageStream` and converts the picture into 32-bit RGB, which turns into RGBA, and the sound into interleaved floats. Media Foundation and COM start on every thread that uses the decoder, the workers of the pools included.
 class VideoDecoder final : public NativeVideoDecoder {
   public:
-    // Opens the file. Throws `std::runtime_error` for a file that Media Foundation cannot play or that holds no picture.
-    VideoDecoder(std::shared_ptr<io::PackageReader> file, std::string_view path);
+    // Opens the file. Throws `std::runtime_error` for a file that Media Foundation cannot play or that holds no picture, and as `MediaFoundation::open` does on a Windows without it.
+    VideoDecoder(const std::shared_ptr<MediaFoundation>& foundation, std::shared_ptr<io::PackageReader> file, std::string_view path);
     ~VideoDecoder() override;
 
     VideoDecoder(const VideoDecoder&) = delete;
@@ -44,6 +45,8 @@ class VideoDecoder final : public NativeVideoDecoder {
     void chooseFormats();
     void readPictureFormat();
 
+    std::shared_ptr<MediaFoundation> owner;
+    const MediaFoundation::Library& media;
     std::string path;
     Info info;
     Microsoft::WRL::ComPtr<IMFSourceReader> reader;
