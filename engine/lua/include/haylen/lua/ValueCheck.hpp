@@ -27,6 +27,10 @@ class ValueCheck final {
     static void requireType(lua_State* L, int index, int type);
     [[nodiscard]] static lua_Integer readInteger(lua_State* L, int index);
     [[nodiscard]] static lua_Number readNumber(lua_State* L, int index);
+
+    // Read a number and refuse one that the type it converts to does not hold: an integer outside of the ends, whose lower one is 0 for an unsigned type, and a finite number farther from 0 than the largest one.
+    [[nodiscard]] static lua_Integer readInteger(lua_State* L, int index, lua_Integer lowest, lua_Integer highest);
+    [[nodiscard]] static lua_Number readNumber(lua_State* L, int index, lua_Number largest);
     [[nodiscard]] static std::string_view readText(lua_State* L, int index);
 
     // Run `read`, and hand on the error of a value that it cannot read with the field, or the item counted from 1, around that value in its path.

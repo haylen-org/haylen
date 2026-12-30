@@ -77,6 +77,19 @@ haylen::lua::ClassExtension::ClassExtension<T>(const ClassExtension<T> &) -> voi
 haylen::lua::ClassExtension::ClassExtension<T>(lua_State *) -> void
 haylen::lua::ClassExtension::function(const char *, lua_CFunction) -> ClassExtension<T> &
 haylen::lua::ClassExtension::operator=(const ClassExtension<T> &) -> ClassExtension<T> &
+haylen::lua::ClassTable class
+haylen::lua::ClassTable::ClassTable(const ClassTable &) -> void
+haylen::lua::ClassTable::ClassTable(lua_State *, const char *) -> void
+haylen::lua::ClassTable::addFunction(const char *, lua_CFunction) -> void
+haylen::lua::ClassTable::addMeta(const char *, lua_CFunction) -> void
+haylen::lua::ClassTable::addProperty(const char *, lua_CFunction, lua_CFunction) -> void
+haylen::lua::ClassTable::finish() -> void
+haylen::lua::ClassTable::metatable field int
+haylen::lua::ClassTable::metatable field int default 0
+haylen::lua::ClassTable::operator=(const ClassTable &) -> ClassTable &
+haylen::lua::ClassTable::setIndexer(lua_CFunction, lua_CFunction) -> void
+haylen::lua::ClassTable::setNamed(lua_CFunction, lua_CFunction) -> void
+haylen::lua::ClassTable::state field lua_State *
 haylen::lua::CodedError class
 haylen::lua::CodedError class extends haylen::core::FailureSource
 haylen::lua::CodedError class extends std::runtime_error
@@ -439,7 +452,9 @@ haylen::lua::ValueCheck::inField(std::string_view, Read &&) -> auto static
 haylen::lua::ValueCheck::inFunction(std::string_view, Read &&) -> auto static
 haylen::lua::ValueCheck::inItem(std::size_t, Read &&) -> auto static
 haylen::lua::ValueCheck::readInteger(lua_State *, int) -> lua_Integer static
+haylen::lua::ValueCheck::readInteger(lua_State *, int, lua_Integer, lua_Integer) -> lua_Integer static
 haylen::lua::ValueCheck::readNumber(lua_State *, int) -> lua_Number static
+haylen::lua::ValueCheck::readNumber(lua_State *, int, lua_Number) -> lua_Number static
 haylen::lua::ValueCheck::readText(lua_State *, int) -> std::string_view static
 haylen::lua::ValueCheck::require(lua_State *, int, bool, std::string_view) -> void static
 haylen::lua::ValueCheck::requireType(lua_State *, int, int) -> void static

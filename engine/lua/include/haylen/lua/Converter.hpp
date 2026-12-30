@@ -76,14 +76,10 @@ template <Integer T> struct Converter<T> {
         lua_pushinteger(L, static_cast<lua_Integer>(value));
     }
     static T read(lua_State* L, int index) {
-        const lua_Integer value = ValueCheck::readInteger(L, index);
-        if constexpr (std::is_unsigned_v<T>) {
-            ValueCheck::require(L, index, value >= 0, "expected a non-negative integer");
-        }
-
         // Narrow integers never wrap silently, so a light mask of 300 is an error instead of 44.
-        ValueCheck::require(L, index, std::in_range<T>(value), "integer out of range");
-        return static_cast<T>(value);
+        constexpr lua_Integer lowest = std::is_unsigned_v<T> ? 0 : static_cast<lua_Integer>(std::numeric_limits<T>::min());
+        constexpr lua_Integer highest = std::in_range<lua_Integer>(std::numeric_limits<T>::max()) ? static_cast<lua_Integer>(std::numeric_limits<T>::max()) : std::numeric_limits<lua_Integer>::max();
+        return static_cast<T>(ValueCheck::readInteger(L, index, lowest, highest));
     }
     static bool is(lua_State* L, int index) {
         return lua_isinteger(L, index) != 0;
@@ -96,9 +92,7 @@ template <std::floating_point T> struct Converter<T> {
         lua_pushnumber(L, static_cast<lua_Number>(value) + 0.0);
     }
     static T read(lua_State* L, int index) {
-        const lua_Number value = ValueCheck::readNumber(L, index);
-        ValueCheck::require(L, index, fits(value), "number out of range");
-        return static_cast<T>(value);
+        return static_cast<T>(ValueCheck::readNumber(L, index, static_cast<lua_Number>(std::numeric_limits<T>::max())));
     }
     static bool is(lua_State* L, int index) {
         return lua_type(L, index) == LUA_TNUMBER;

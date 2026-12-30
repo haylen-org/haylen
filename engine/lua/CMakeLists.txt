@@ -324,6 +324,7 @@ set(HAYLEN_LUA_SOURCES
   src/toolkit/Application.cpp
   src/toolkit/Binding.cpp
   src/toolkit/Cancellation.cpp
+  src/toolkit/ClassTable.cpp
   src/toolkit/CodedError.cpp
   src/toolkit/ContractValues.cpp
   src/toolkit/GuiAnchorConverter.cpp

@@ -2,14 +2,12 @@
 
 #include <lua.hpp>
 
-#include <format>
-#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 
 #include "haylen/core/FunctionTraits.hpp"
 #include "haylen/lua/Binding.hpp"
-#include "haylen/lua/MissingMember.hpp"
+#include "haylen/lua/ClassTable.hpp"
 #include "haylen/lua/NativeProperty.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/TypeTable.hpp"
@@ -18,27 +16,17 @@
 namespace haylen::lua {
 
 // Builds the metatable of a bound type with methods, read-write properties and metamethods. Unknown keys raise errors. A name that the type already has throws `std::logic_error`, since the second member would hide the first. Number, `Vec2`, `Vec3`, `Quat` and `Color` fields and accessors are also recorded as native properties, which tweens animate without running Lua. The metatable keeps the getters of the properties under `__properties` and their setters under `__writable`, which the inspector of the debug tools reads to list and edit the properties of any bound object.
-template <Bound T> class ClassBuilder final {
+template <Bound T> class ClassBuilder final : private ClassTable {
   public:
-    explicit ClassBuilder(lua_State* L) : state(L) {
-        Userdata::newMetatable(L, Type<T>::kName);
-        metatable = lua_gettop(L);
+    explicit ClassBuilder(lua_State* L) : ClassTable(L, Type<T>::kName) {
         TypeTable::add<T>(L, metatable);
-        lua_newtable(L);
-        methods = lua_gettop(L);
-        lua_newtable(L);
-        getters = lua_gettop(L);
-        lua_newtable(L);
-        setters = lua_gettop(L);
     }
 
     ClassBuilder(const ClassBuilder&) = delete;
     ClassBuilder& operator=(const ClassBuilder&) = delete;
 
     ClassBuilder& function(const char* name, lua_CFunction callable) {
-        requireNewName(name);
-        lua_pushcfunction(state, callable);
-        lua_setfield(state, methods, name);
+        addFunction(name, callable);
         return *this;
     }
 
@@ -47,15 +35,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     ClassBuilder& property(const char* name, lua_CFunction getter, lua_CFunction setter = nullptr) {
-        requireNewName(name);
-        lua_pushcfunction(state, getter);
-        lua_setfield(state, getters, name);
-
-        if (setter != nullptr) {
-            lua_pushcfunction(state, setter);
-            lua_setfield(state, setters, name);
-        }
-
+        addProperty(name, getter, setter);
         return *this;
     }
 
@@ -107,78 +87,30 @@ template <Bound T> class ClassBuilder final {
 
     // Sends integer keys to the getter and the setter before any method or property, such as the values of a buffer. They receive the object, the key and, for the setter, the value.
     ClassBuilder& indexer(lua_CFunction getter, lua_CFunction setter) {
-        indexGetter = getter;
-        indexSetter = setter;
+        setIndexer(getter, setter);
         return *this;
     }
 
     // Sends the names that no method or property holds to the getter and the setter, such as the properties that the kind of a UI node describes. They receive the object, the name and, for the setter, the value.
     ClassBuilder& named(lua_CFunction getter, lua_CFunction setter) {
-        nameGetter = getter;
-        nameSetter = setter;
+        setNamed(getter, setter);
         return *this;
     }
 
     ClassBuilder& meta(const char* name, lua_CFunction callable) {
-        lua_pushcfunction(state, callable);
-        lua_setfield(state, metatable, name);
+        addMeta(name, callable);
         return *this;
     }
 
     void install() {
         if constexpr (FinalizedBound<T>) {
-            lua_pushcfunction(state, &collect);
-            lua_setfield(state, metatable, "__gc");
+            addMeta("__gc", &collect);
         }
 
-        lua_pushvalue(state, getters);
-        lua_setfield(state, metatable, "__properties");
-        lua_pushvalue(state, setters);
-        lua_setfield(state, metatable, "__writable");
-
-        lua_pushvalue(state, methods);
-        lua_pushvalue(state, getters);
-
-        if (indexGetter != nullptr) {
-            lua_pushcfunction(state, indexGetter);
-            lua_pushcclosure(state, &indexWithIntegers, 3);
-        } else if (nameGetter != nullptr) {
-            lua_pushcfunction(state, nameGetter);
-            lua_pushcclosure(state, &indexWithNames, 3);
-        } else {
-            lua_pushcclosure(state, &index, 2);
-        }
-
-        lua_setfield(state, metatable, "__index");
-
-        lua_pushvalue(state, setters);
-
-        if (indexSetter != nullptr) {
-            lua_pushcfunction(state, indexSetter);
-            lua_pushcclosure(state, &newIndexWithIntegers, 2);
-        } else if (nameSetter != nullptr) {
-            lua_pushcfunction(state, nameSetter);
-            lua_pushcclosure(state, &newIndexWithNames, 2);
-        } else {
-            lua_pushcclosure(state, &newIndex, 1);
-        }
-
-        lua_setfield(state, metatable, "__newindex");
-
-        lua_settop(state, metatable - 1);
+        finish();
     }
 
   private:
-    void requireNewName(const char* name) {
-        const int top = lua_gettop(state);
-        const bool taken = lua_getfield(state, methods, name) != LUA_TNIL || lua_getfield(state, getters, name) != LUA_TNIL;
-        lua_settop(state, top);
-        if (taken) {
-            lua_settop(state, metatable - 1);
-            throw std::logic_error(std::format("The type \"{}\" has two members with the name \"{}\". Give each member a name of its own.", Type<T>::kName, name));
-        }
-    }
-
     // Returns the object a userdata block of the type holds, or null when a shared object was released or the owner of a weak one destroyed it.
     [[nodiscard]] static T* objectOf(void* storage) noexcept {
         auto* stored = static_cast<typename Type<T>::Storage*>(storage);
@@ -329,99 +261,6 @@ template <Bound T> class ClassBuilder final {
         Userdata::getCounter<T>().remove();
         return 0;
     }
-
-    static int refuseMember(lua_State* L) {
-        MissingMember::raise(L, std::format("The type \"{}\" has no member", Type<T>::kName), 2, {lua_upvalueindex(1), lua_upvalueindex(2)});
-    }
-
-    static int refuseProperty(lua_State* L) {
-        MissingMember::raise(L, std::format("The type \"{}\" has no writable property", Type<T>::kName), 2, {lua_upvalueindex(1)});
-    }
-
-    static int index(lua_State* L) {
-        lua_pushvalue(L, 2);
-        if (lua_rawget(L, lua_upvalueindex(1)) != LUA_TNIL) {
-            return 1;
-        }
-
-        lua_pop(L, 1);
-
-        lua_pushvalue(L, 2);
-        if (lua_rawget(L, lua_upvalueindex(2)) == LUA_TFUNCTION) {
-            const lua_CFunction getter = lua_tocfunction(L, -1);
-            lua_pop(L, 1);
-            return getter(L);
-        }
-
-        return Binding::native<&refuseMember>(L);
-    }
-
-    static int indexWithIntegers(lua_State* L) {
-        if (lua_type(L, 2) == LUA_TNUMBER) {
-            return lua_tocfunction(L, lua_upvalueindex(3))(L);
-        }
-
-        return index(L);
-    }
-
-    static int indexWithNames(lua_State* L) {
-        lua_pushvalue(L, 2);
-        if (lua_rawget(L, lua_upvalueindex(1)) != LUA_TNIL) {
-            return 1;
-        }
-
-        lua_pop(L, 1);
-        lua_pushvalue(L, 2);
-        if (lua_rawget(L, lua_upvalueindex(2)) == LUA_TFUNCTION) {
-            const lua_CFunction getter = lua_tocfunction(L, -1);
-            lua_pop(L, 1);
-            return getter(L);
-        }
-
-        lua_pop(L, 1);
-        return lua_tocfunction(L, lua_upvalueindex(3))(L);
-    }
-
-    static int newIndexWithNames(lua_State* L) {
-        lua_pushvalue(L, 2);
-        if (lua_rawget(L, lua_upvalueindex(1)) == LUA_TFUNCTION) {
-            const lua_CFunction setter = lua_tocfunction(L, -1);
-            lua_pop(L, 1);
-            return setter(L);
-        }
-
-        lua_pop(L, 1);
-        return lua_tocfunction(L, lua_upvalueindex(2))(L);
-    }
-
-    static int newIndexWithIntegers(lua_State* L) {
-        if (lua_type(L, 2) == LUA_TNUMBER) {
-            return lua_tocfunction(L, lua_upvalueindex(2))(L);
-        }
-
-        return newIndex(L);
-    }
-
-    static int newIndex(lua_State* L) {
-        lua_pushvalue(L, 2);
-        if (lua_rawget(L, lua_upvalueindex(1)) == LUA_TFUNCTION) {
-            const lua_CFunction setter = lua_tocfunction(L, -1);
-            lua_pop(L, 1);
-            return setter(L);
-        }
-
-        return Binding::native<&refuseProperty>(L);
-    }
-
-    lua_State* state;
-    int metatable = 0;
-    int methods = 0;
-    int getters = 0;
-    int setters = 0;
-    lua_CFunction indexGetter = nullptr;
-    lua_CFunction indexSetter = nullptr;
-    lua_CFunction nameGetter = nullptr;
-    lua_CFunction nameSetter = nullptr;
 };
 
 } // namespace haylen::lua

@@ -1,5 +1,6 @@
 #include "haylen/lua/ValueCheck.hpp"
 
+#include <cmath>
 #include <format>
 #include <string>
 
@@ -69,6 +70,28 @@ lua_Number ValueCheck::readNumber(lua_State* L, int index) {
     const lua_Number value = lua_tonumberx(L, index, &number);
     if (number == 0) {
         failType(L, index, "number");
+    }
+
+    return value;
+}
+
+lua_Integer ValueCheck::readInteger(lua_State* L, int index, lua_Integer lowest, lua_Integer highest) {
+    const lua_Integer value = readInteger(L, index);
+    if (value < 0 && lowest == 0) {
+        fail(L, index, "expected a non-negative integer");
+    }
+
+    if (value < lowest || value > highest) {
+        fail(L, index, "integer out of range");
+    }
+
+    return value;
+}
+
+lua_Number ValueCheck::readNumber(lua_State* L, int index, lua_Number largest) {
+    const lua_Number value = readNumber(L, index);
+    if (std::isfinite(value) && std::fabs(value) > largest) {
+        fail(L, index, "number out of range");
     }
 
     return value;

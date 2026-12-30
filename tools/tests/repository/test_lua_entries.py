@@ -9,7 +9,7 @@ class LuaEntriesTest:
 
     # The entries that no guard covers, with the reason.
     OUTSIDE: ClassVar[dict[str, str]] = {
-        f"ClassBuilder::{name}": "Every use of a member of a bound type runs it, so it only finds the entry of the member, which has a guard, and takes a guard itself where the name has no member."
+        f"ClassTable::{name}": "Every use of a member of a bound type runs it, so it only finds the entry of the member, which has a guard, and takes a guard itself where the name has no member."
         for name in ("index", "indexWithIntegers", "indexWithNames", "newIndex", "newIndexWithIntegers", "newIndexWithNames")
     }
 
