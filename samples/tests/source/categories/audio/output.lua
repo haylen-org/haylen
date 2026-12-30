@@ -56,6 +56,9 @@ function Output:enter()
             end}},
         },
     })
+    self:expect{failure = string.format('The limiter took nothing away from %d explosions at once.', kExplosions), seconds = 8, check = function()
+        return self.limiter ~= nil and self.limiter.reduction ~= 0
+    end}
 end
 
 function Output:exit()

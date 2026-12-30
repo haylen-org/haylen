@@ -1,4 +1,4 @@
--- Rows of checks of a test: a state, a name and a detail. The states are waiting, pass, fail, info and skip, which marks what does not apply to the platform, such as an unsupported call. A test shows them as cards in a panel of its GUI, or draws them on its stage. Every row that settles in a new state goes to the log with the code of the test, and a row that fails publishes the event "testCheckFailed", which fails the test in a run of every test. Screen readers and the UI tests read each card as one element whose label is the line of its row, such as "Pass: The camera starts. The camera started at 640 by 480 pixels.", without the code.
+-- Rows of checks of a test: a state, a name and a detail. The states are waiting, for work that comes to an end by itself, person, for what only a person starts, such as a tap on a notification, pass, fail, info and skip, which marks what does not apply to the platform, such as an unsupported call. A row that still waits as its test ends fails the test in a run of every test, while one that waits for a person does not. A test shows them as cards in a panel of its GUI, or draws them on its stage. Every row that settles in a new state goes to the log with the code of the test, and a row that fails publishes the event "testCheckFailed", which fails the test in a run of every test. Screen readers and the UI tests read each card as one element whose label is the line of its row, such as "Pass: The camera starts. The camera started at 640 by 480 pixels.", without the code.
 local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -10,12 +10,12 @@ local Test = require('harness.test')
 
 local Results = haylen.class('Results')
 
-Results.colors = {waiting = Test.warm, pass = Test.green, fail = Test.red, info = Test.accent, skip = Test.muted}
-Results.marks = {waiting = 'Waiting', pass = 'Pass', fail = 'Fail', info = 'Info', skip = 'N/A'}
+Results.colors = {waiting = Test.warm, person = Test.warm, pass = Test.green, fail = Test.red, info = Test.accent, skip = Test.muted}
+Results.marks = {waiting = 'Waiting', person = 'Waiting', pass = 'Pass', fail = 'Fail', info = 'Info', skip = 'N/A'}
 
 -- The cards of the rows: the tone of the badge of each state, the color of its icon and the icon itself, while a row that waits shows a spinning ring.
-Results.tones = {waiting = 'warning', pass = 'success', fail = 'danger', info = 'information', skip = 'neutral'}
-Results.inks = {waiting = 'warningText', pass = 'successText', fail = 'dangerText', info = 'informationText', skip = 'textMuted'}
+Results.tones = {waiting = 'warning', person = 'warning', pass = 'success', fail = 'danger', info = 'information', skip = 'neutral'}
+Results.inks = {waiting = 'warningText', person = 'warningText', pass = 'successText', fail = 'dangerText', info = 'informationText', skip = 'textMuted'}
 Results.icons = {pass = 'interface/states/pass.svg', fail = 'interface/states/fail.svg', info = 'interface/states/info.svg', skip = 'interface/states/skip.svg'}
 Results.iconSize = 36
 
@@ -26,6 +26,11 @@ Results.indent = 140
 Results.line = 32
 Results.spacing = 24
 Results.detailSize = 19
+
+-- Whether a row in the state still waits, for its work or for a person.
+function Results.isOpen(state)
+    return state == 'waiting' or state == 'person'
+end
 
 function Results:init(code)
     self.code = code
@@ -43,7 +48,7 @@ function Results:set(key, state, name, detail)
         self.rows[#self.rows + 1] = row
         row.id = 'check-' .. #self.rows
     end
-    local settled = state ~= 'waiting' and row.state ~= state
+    local settled = not Results.isOpen(state) and row.state ~= state
     local before = {state = row.state, name = row.name, detail = row.detail}
     row.state, row.name, row.detail = state, name, tostring(detail or '')
     if settled then
@@ -79,7 +84,7 @@ end
 -- Writes the line of every settled row whose line changed since the log last showed it, such as a check that holds over a whole test and settles again with each new extreme, so the log ends with what the cards show. A test calls it as it ends.
 function Results:flush()
     for _, row in ipairs(self.rows) do
-        if row.state ~= 'waiting' and row.logged ~= Results.describe(row) then
+        if not Results.isOpen(row.state) and row.logged ~= Results.describe(row) then
             self:write(row)
         end
     end
@@ -88,7 +93,7 @@ end
 -- Whether the log last showed the line that every settled row has now.
 function Results:isLogged()
     for _, row in ipairs(self.rows) do
-        if row.state ~= 'waiting' and row.logged ~= Results.describe(row) then
+        if not Results.isOpen(row.state) and row.logged ~= Results.describe(row) then
             return false
         end
     end
@@ -118,6 +123,16 @@ function Results:failure(key, name, failure)
     end
 end
 
+-- The first row in the state, or nothing.
+function Results:first(state)
+    for _, row in ipairs(self.rows) do
+        if row.state == state then
+            return row
+        end
+    end
+    return nil
+end
+
 function Results:count(state)
     local count = 0
     for _, row in ipairs(self.rows) do
@@ -135,7 +150,7 @@ function Results:summary()
         return ''
     end
     local parts = {string.format('%d of %d %s passed', self:count('pass'), checks, checks == 1 and 'check' or 'checks')}
-    local failed, waiting, skipped = self:count('fail'), self:count('waiting'), self:count('skip')
+    local failed, waiting, skipped = self:count('fail'), self:count('waiting') + self:count('person'), self:count('skip')
     if failed > 0 then
         parts[#parts + 1] = string.format('%d failed', failed)
     end
@@ -157,7 +172,7 @@ function Results:badge()
     if checks == 0 then
         return '', 'neutral'
     end
-    local failed, waiting = self:count('fail'), self:count('waiting')
+    local failed, waiting = self:count('fail'), self:count('waiting') + self:count('person')
     if failed > 0 then
         return string.format('%d failed', failed), 'danger'
     end
@@ -209,8 +224,8 @@ function Results:card(row)
     return ui.card{id = id, padding = {16, 20}, accessibilityLabel = Results.describe(row),
         ui.row{gap = 18, alignItems = 'start',
             ui.stack{width = Results.iconSize, height = Results.iconSize,
-                ui.icon{id = id .. '-icon', image = Results.icons[row.state], size = Results.iconSize, color = Results.inks[row.state], visible = row.state ~= 'waiting'},
-                ui.busyIndicator{id = id .. '-busy', size = Results.iconSize, color = 'warning', visible = row.state == 'waiting'},
+                ui.icon{id = id .. '-icon', image = Results.icons[row.state], size = Results.iconSize, color = Results.inks[row.state], visible = not Results.isOpen(row.state)},
+                ui.busyIndicator{id = id .. '-busy', size = Results.iconSize, color = 'warning', visible = Results.isOpen(row.state)},
             },
             ui.column{grow = 1, gap = 4,
                 ui.label{id = id .. '-name', text = row.name},
@@ -226,8 +241,8 @@ function Results:refreshCard(row, before)
     local id = row.id
     self.gui:set(id, {accessibilityLabel = Results.describe(row)})
     if row.state ~= before.state then
-        self.gui:set(id .. '-icon', {image = Results.icons[row.state], color = Results.inks[row.state], visible = row.state ~= 'waiting'})
-        self.gui:set(id .. '-busy', {visible = row.state == 'waiting'})
+        self.gui:set(id .. '-icon', {image = Results.icons[row.state], color = Results.inks[row.state], visible = not Results.isOpen(row.state)})
+        self.gui:set(id .. '-busy', {visible = Results.isOpen(row.state)})
         self.gui:set(id .. '-state', {text = Results.marks[row.state], tone = Results.tones[row.state]})
     end
     if row.name ~= before.name then

@@ -60,7 +60,7 @@ function Errors:showError()
     local name = 'The native part sends the last error back'
     local received = Errors.received
     if not received then
-        self.results:set('last', 'waiting', name, 'No earlier app of this process stopped with an error. Raise one and restart with R.')
+        self.results:set('last', 'person', name, 'No earlier app of this process stopped with an error. Raise one and restart with R.')
         return
     end
     self:set('errorMessage', {text = received.message})

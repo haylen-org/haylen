@@ -50,6 +50,9 @@ function Prefetch:enter()
         focus = 'again',
     }
     self:prefetch()
+    self:expect{failure = 'The tracks did not all come to the device.', seconds = 20, check = function()
+        return self.arrived == true, self.problem
+    end}
 end
 
 -- Shows each track as on the device or still to come.
@@ -78,6 +81,7 @@ function Prefetch:prefetch()
             self:set('progress', {value = share})
             self:set('bytes', {text = string.format('%d of %d bytes', progress.receivedBytes, progress.totalBytes)})
         end}):await()
+        self.arrived, self.problem = done and true or false, err and tostring(err)
         if not done then
             self:set('result', {tone = 'danger', title = 'The prefetch failed', message = tostring(err)})
             return

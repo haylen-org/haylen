@@ -89,6 +89,9 @@ function WebSocket:enter()
         }},
     }
     self:connect()
+    self:expect{failure = 'The ping did not come back from the echo server over the secure WebSocket.', seconds = 15, server = services.echo, check = function()
+        return self.returned == true, self.problem
+    end}
 end
 
 function WebSocket:update(dt)
@@ -129,6 +132,7 @@ function WebSocket:connect()
         self:receive(data, binary)
     end, {owner = self})
     socket:on('error', function(failure)
+        self.problem = failure.message
         self:record('Event "error"', failure.code .. ': ' .. failure.message)
     end, {owner = self})
     socket:on('closed', function(code, reason)
@@ -202,6 +206,7 @@ function WebSocket:receive(data, binary)
     local sentAt = WebSocket.pingTime(data)
     if sentAt then
         local roundTrip = readout.millis() - sentAt
+        self.returned = true
         self:set('roundTrip', {text = string.format('%d ms', roundTrip)})
         self:record('Event "message", text', string.format('The ping that left at %s, back after %d ms', WebSocket.clock(sentAt), roundTrip))
         return

@@ -47,12 +47,13 @@ Test.green = '#FF6FDCA0'
 Test.red = '#FFFF8A84'
 Test.violet = '#FFC9A0FF'
 
--- The stage camera shows stage-local coordinates, where 0, 0 is the top-left corner of the play area wherever the layout puts it, unless the frame names a `view` to fit. A test keeps `entry`, `camera`, `view`, `gui`, `hasPointer`, `stage`, `area`, `statusTime`, `statusText`, `pendingStatus`, `codeSource`, `codeTheme` and `regionGuis` on itself for the harness, so its own fields and methods take other names, and `log`, `status`, `set`, `setCode`, `cancel`, `spawn` and `listen` stay the methods of the harness and of scenes, as do the scene hooks such as `load`, `pause`, `resume` and `event`, which the scene system calls.
+-- The stage camera shows stage-local coordinates, where 0, 0 is the top-left corner of the play area wherever the layout puts it, unless the frame names a `view` to fit. A test keeps `entry`, `camera`, `view`, `gui`, `hasPointer`, `stage`, `area`, `statusTime`, `statusText`, `pendingStatus`, `codeSource`, `codeTheme`, `regionGuis`, `expectations` and `notRunReason` on itself for the harness, so its own fields and methods take other names, and `log`, `status`, `set`, `setCode`, `cancel`, `expect`, `notRun`, `spawn` and `listen` stay the methods of the harness and of scenes, as do the scene hooks such as `load`, `pause`, `resume` and `event`, which the scene system calls.
 function Test:init(entry)
     self.entry = entry
     self.statusTime = Test.statusInterval
     self.statusText = ''
     self.regionGuis = {}
+    self.expectations = {}
     self.camera = graphics2d.newCamera({anchor = 'topLeft'})
 end
 
@@ -226,6 +227,16 @@ end
 -- Whether the automatic run still takes the test through its steps, which keeps the test running past its seconds, such as a 3D stage whose handles wait for their drags.
 function Test:isTouring()
     return false
+end
+
+-- Tells the automatic run something that the test does by itself and that can go wrong without an error, such as a connection that never opens. The function `check` gets the seconds since the test opened and returns `true` once it happened, or `false` and, when it knows more, a sentence about how far it came. The run asks it in every frame for `seconds` seconds, keeps the test open for as long, and then fails the test with `failure`, the sentence of what did not happen. A test that needs a server of the internet names its address in `server`, so a run on a device that does not reach the server says that the test did not run. A person who opens the test sees nothing of it.
+function Test:expect(options)
+    self.expectations[#self.expectations + 1] = {failure = options.failure, seconds = options.seconds, server = options.server, check = options.check, elapsed = 0}
+end
+
+-- Tells the automatic run that the test could not do what it shows here, with the sentence that says why, such as a server that answers that it is busy or a device without a microphone.
+function Test:notRun(reason)
+    self.notRunReason = reason
 end
 
 -- Loads the action map of the test, which the project keeps with the action that moves the focus between the test and its controls, until the test exits.

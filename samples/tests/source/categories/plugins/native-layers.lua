@@ -48,6 +48,9 @@ function NativeLayers:enter()
         },
     }
     self.results:show(self.gui)
+    self:expect{failure = 'The canvas of the plugin neither showed nor failed with a reason.', seconds = 10, check = function()
+        return self.results.byKey[NativeLayers.views[1].id] ~= nil
+    end}
 end
 
 function NativeLayers.card(test, entry, over)

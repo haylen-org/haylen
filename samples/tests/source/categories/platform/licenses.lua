@@ -37,12 +37,16 @@ function Licenses:enter()
         },
     }
     haylen.spawn(function() self:read() end, {owner = self})
+    self:expect{failure = 'The app told no license of what it ships.', seconds = 10, check = function()
+        return self.licenses ~= nil and next(self.licenses) ~= nil, self.problem
+    end}
 end
 
 function Licenses:read()
     local licenses, message, failure = system.licensesAsync({owner = self}):await()
     if failure then
         self:log('The licenses failed with "%s". %s', failure.code, message)
+        self.problem = message
         self:set('reason', {text = message})
         return
     end

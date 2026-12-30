@@ -51,7 +51,7 @@ function Screen:enter()
         return
     end
     for _, row in ipairs(Screen.rows) do
-        self.results:set(row.key, 'waiting', row.name, row.waiting)
+        self.results:set(row.key, 'person', row.name, row.waiting)
     end
     if haylen.platform ~= 'web' then
         self.results:set('redirect', 'skip', Screen.rows[6].name, 'Only the web opens a screen by redirect.')
@@ -76,7 +76,7 @@ end
 function Screen:open()
     self:act(function()
         local name = Screen.rows[1].name
-        self.results:set('result', 'waiting', name, 'The screen shows. Confirm or decline it.')
+        self.results:set('result', 'person', name, 'The screen shows. Confirm or decline it.')
         self.watch = {renders = 0, updates = 0}
         local promise = demo.openScreenAsync({state = {test = 'screen', openedAt = os.date('%H:%M:%S')}})
         self:openSecond()
@@ -141,7 +141,7 @@ end
 function Screen:openAndRestart()
     self:act(function()
         local name = Screen.rows[5].name
-        self.results:set('restored', 'waiting', name, 'The app restarts under the screen. Answer it and open this test again.')
+        self.results:set('restored', 'person', name, 'The app restarts under the screen. Answer it and open this test again.')
         local promise = demo.openScreenAsync({state = {test = 'screen', restartedAt = os.date('%H:%M:%S')}})
         self:act(function()
             while not (promise:isDone() or bridge.screenShowing() and haylen.appCovered()) do
@@ -180,7 +180,7 @@ end
 function Screen:openSwiftUI()
     self:act(function()
         local name = Screen.rows[7].name
-        self.results:set('swiftUI', 'waiting', name, 'The SwiftUI screen shows. Answer or close it.')
+        self.results:set('swiftUI', 'person', name, 'The SwiftUI screen shows. Answer or close it.')
         local answer, _, failure = demo.openSwiftUIScreenAsync({opaque = false}):await()
         if failure and failure.code == 'noHandler' then
             self.results:set('swiftUI', 'skip', name, 'Only Apple platforms open the SwiftUI screen.')

@@ -80,6 +80,9 @@ function SaveSlots:enter()
     self:saveExamples()
     self:showGame()
     self:refresh()
+    self:expect{failure = 'The storage lists no slot, though the test saved two games.', seconds = 0, check = function()
+        return #storage.listSlots() > 0
+    end}
 end
 
 -- The first visit, with no slot saved yet, saves the example games.

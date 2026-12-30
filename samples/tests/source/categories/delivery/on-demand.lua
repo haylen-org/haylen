@@ -80,6 +80,9 @@ assets.addSource({isLocal = hasLanded, acquire = sail}, {owner = self})  -- Anot
         },
     }
     self:open(OnDemand.maps[1].path)
+    self:expect{failure = 'The first map did not come to the device.', seconds = 20, check = function()
+        return self.map ~= nil, self.problem
+    end}
 end
 
 -- The maps of the list, each with the picture of where it is: on the device or still in the cloud.
@@ -106,7 +109,8 @@ function OnDemand:open(path)
         local map, err = assets.loadAsync(path):await()
         if not map then
             self:set('asynchronous', {text = 'Failed', tone = 'danger'})
-            self:set('local', {text = tostring(err)})
+            self.problem = tostring(err)
+            self:set('local', {text = self.problem})
             return
         end
         self.map = map

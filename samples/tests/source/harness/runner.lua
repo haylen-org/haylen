@@ -1,4 +1,4 @@
--- Runs every test that this platform supports and that the filter of the menu shows, one after the other for a few seconds each, and lists the tests that raised an error, failed a check or whose scene failed to load with their codes. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The launch argument "--controls" makes the headless run use every control of a test once its time passed. The run takes no input, so it keeps the screen on until it ends.
+-- Runs every test that this platform supports and that the filter of the menu shows, one after the other for a few seconds each, and lists the tests that raised an error, failed a check, did not do what they expect of themselves or whose scene failed to load with their codes, and the tests that did not run with the reason. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The launch argument "--controls" makes the headless run use every control of a test once its time passed. The run takes no input, so it keeps the screen on until it ends.
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local haylen = require('haylen')
@@ -17,13 +17,14 @@ local navigation = require('harness.navigation')
 local PassCount = require('harness.pass-count')
 local shard = require('harness.shard')
 local Unsupported = require('harness.unsupported')
+local Verdict = require('harness.verdict')
 local Walk = require('harness.walk')
 
 local runner = {}
 
 runner.seconds = 2
 
--- The longest a test runs while the automatic run still takes it through its steps or its view of 3D is still empty, and how often the run asks once its seconds passed.
+-- The longest a test runs while the automatic run still takes it through its steps, a check still waits or its view of 3D is still empty, and how often the run asks once its seconds passed.
 runner.longestSeconds = 20
 runner.settleSeconds = 0.25
 
@@ -60,13 +61,35 @@ function runner.show()
         return
     end
     local total = #runner.queue
-    local text = runner.index > total and string.format('Done: %d tests ran, %d failed.', total, #runner.failures) or string.format('Running %d of %d, %d failed so far.', runner.index, total, #runner.failures)
+    local text = runner.index > total and runner.summary() or string.format('Running %d of %d, %d failed so far.', runner.index, total, #runner.failedCodes())
     gui:set('progress', {text = text})
     local rows = {}
     for index, failure in ipairs(runner.failures) do
         rows[index] = ui.label{text = string.format('%s  %s: %s', failure.test.code, failure.test.title, failure.message), color = 'dangerText'}
     end
+    for _, idle in ipairs(runner.idle) do
+        rows[#rows + 1] = ui.label{text = string.format('%s  %s did not run: %s', idle.test.code, idle.test.title, idle.reason), color = 'textMuted'}
+    end
     gui:replaceChildren('failures', rows)
+end
+
+-- The codes of the tests that failed, each once, in the order they failed in.
+function runner.failedCodes()
+    local codes, listed = {}, {}
+    for _, failure in ipairs(runner.failures) do
+        local code = failure.test.code
+        if not listed[code] then
+            listed[code] = true
+            codes[#codes + 1] = code
+        end
+    end
+    return codes
+end
+
+-- How many tests passed, failed and did not run, in a sentence.
+function runner.summary()
+    local failed = #runner.failedCodes()
+    return string.format('Of %d tests, %d passed, %d failed and %d did not run.', #runner.queue, #runner.queue - failed - #runner.idle, failed, #runner.idle)
 end
 
 -- Puts the progress screen alone on the stack, dropping whatever the last test left there.
@@ -103,6 +126,7 @@ function runner.start(options)
     end
     runner.index = 0
     runner.failures = {}
+    runner.idle = {}
 
     -- A test that some platform cannot run shows its code on the page that says why, which reads it from the class of the test.
     for _, test in ipairs(catalog.tests) do
@@ -239,22 +263,26 @@ function runner.open(test)
     runner.watched = nil
     runner.view = {waits = test.dimension == '3d', drawn = false, empty = 0}
     runner.passCount = PassCount(test)
+    runner.verdict = Verdict(runner.current, runner.screen)
     runner.watch = timer.every(0, function()
         runner.watchStage(test)
         runner.watchView(test)
         runner.passCount:addFrame()
+        runner.verdict:update(haylen.unscaledDelta())
     end, {processMode = 'always', unscaled = true})
     -- The run counts real frames whatever a test does to the time scale or the game pause.
     runner.timer = timer.after(runner.seconds, function() runner.settle(test, runner.seconds) end, {processMode = 'always', unscaled = true})
 end
 
--- Ends the test once the automatic run took it through its steps and its view of 3D showed its scene for the seconds of a test, or fails it once it ran for the longest time that the run gives it.
+-- Ends the test once the automatic run took it through its steps, what it expects of itself settled and its view of 3D showed its scene for the seconds of a test, or fails it once it ran for the longest time that the run gives it.
 function runner.settle(test, elapsed)
     runner.timer = nil
     local touring = runner.current and runner.current:isTouring()
     local view = runner.view
-    local rest = (touring or view.waits) and runner.settleSeconds or runner.seconds + view.empty - elapsed
-    if rest > 0 and elapsed < runner.longestSeconds then
+    local verdict = runner.verdict
+    local open = verdict:isOpen() and not runner.hasFailed(test)
+    local rest = (touring or view.waits or open) and runner.settleSeconds or runner.seconds + view.empty - elapsed
+    if rest > 0 and (elapsed < runner.longestSeconds or (open and verdict:isExpecting())) then
         runner.timer = timer.after(rest, function() runner.settle(test, elapsed + rest) end, {processMode = 'always', unscaled = true})
         return
     end
@@ -267,6 +295,11 @@ function runner.settle(test, elapsed)
         local message = string.format('The view of 3D stayed empty for %.1f seconds, since a part of what it shows never got ready.', view.empty)
         runner.failures[#runner.failures + 1] = {test = test, message = message}
         log.error(string.format('[%s] Failed: %s', test.code, message))
+    end
+    verdict:conclude()
+    if verdict.problem and not runner.hasFailed(test) then
+        runner.failures[#runner.failures + 1] = {test = test, message = verdict.problem}
+        log.error(string.format('[%s] Failed: %s', test.code, verdict.problem))
     end
     if runner.takesPictures then
         runner.takePicture(test)
@@ -363,18 +396,26 @@ function runner.complete(test)
 end
 
 function runner.close(test)
-    local failure = runner.failures[#runner.failures]
-    if not failure or failure.test ~= test then
+    if not runner.hasFailed(test) then
         local problem = runner.passCount:problem()
+        local reason = runner.verdict.reason
         if problem then
             runner.failures[#runner.failures + 1] = {test = test, message = problem}
             log.error(string.format('[%s] Failed: %s', test.code, problem))
+        elseif reason then
+            runner.idle[#runner.idle + 1] = {test = test, reason = reason}
+            log.info(string.format('[%s] Not run: %s', test.code, reason))
         else
-            log.info(string.format('[%s] Passed.', test.code))
+            log.info(string.format('[%s] Passed%s.', test.code, runner.verdict.rest))
         end
     end
     scene.popTo(1)
     runner.next()
+end
+
+function runner.hasFailed(test)
+    local failure = runner.failures[#runner.failures]
+    return failure ~= nil and failure.test == test
 end
 
 -- The play area of a test keeps its size from the first frame that lays it out while the window and its safe area keep theirs, so nothing that the test shows moves under the person, and a test whose play area changes alone fails once.
@@ -443,21 +484,19 @@ end
 
 -- A run that quits ends the app once every test ran, with the status 1 when any test failed, which the headless player and the desktop player exit with.
 function runner.finish()
-    local codes, listed = {}, {}
-    for _, failure in ipairs(runner.failures) do
-        local code = failure.test.code
-        if not listed[code] then
-            listed[code] = true
-            codes[#codes + 1] = code
-        end
+    local codes, idle = runner.failedCodes(), {}
+    for index, entry in ipairs(runner.idle) do
+        idle[index] = entry.test.code
     end
     runner.disconnect()
     window.setKeepScreenOnAsync(runner.screenKeptOn)
     log.info(string.format('The run took %d frames.', haylen.frameIndex()))
-    if #codes == 0 then
-        log.info(string.format('Ran %d tests, and none failed.', #runner.queue))
-    else
-        log.error(string.format('Ran %d tests, and %d failed: %s.', #runner.queue, #codes, table.concat(codes, ', ')))
+    log.info(runner.summary())
+    if #idle > 0 then
+        log.info(string.format('Did not run: %s.', table.concat(idle, ', ')))
+    end
+    if #codes > 0 then
+        log.error(string.format('Failed: %s.', table.concat(codes, ', ')))
     end
     if runner.quits then
         haylen.quit({status = #codes == 0 and 0 or 1})

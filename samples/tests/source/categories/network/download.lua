@@ -66,6 +66,9 @@ function Download:enter()
         }},
     }
     self:stream()
+    self:expect{failure = 'The download did not arrive whole in the user folder.', seconds = 32, server = self.choice.url, check = function()
+        return self.savedBytes ~= nil and self.savedBytes == self.expected, self.problem
+    end}
 end
 
 -- The chunks arrive through callbacks of Varn, which only count bytes, and the page reads the count once per frame.
@@ -95,6 +98,7 @@ function Download:finish(data, failure)
     self.running = false
     self:set('busy', {visible = false})
     if data == nil then
+        self.problem = tostring(failure)
         self:set('outcome', {text = 'The download failed: ' .. tostring(failure), color = 'dangerText'})
         return
     end
@@ -105,6 +109,7 @@ function Download:finish(data, failure)
     local folder = storage.root() .. '/downloads'
     fs.mkdir(folder):await()
     local saved, problem = fs.writeFile(folder .. '/' .. self.choice.file, data):await()
+    self.savedBytes, self.problem = saved and #data or nil, problem and tostring(problem)
     self:set('result', {text = saved and 'Saved as "' .. folder .. '/' .. self.choice.file .. '".' or 'Saving failed: ' .. tostring(problem)})
     self.finished = (self.finished or 0) + 1
     self.history = self.history or {}
@@ -130,6 +135,10 @@ function Download:stream()
         if done == nil then
             self:finish(nil, failure)
         elseif self.answer and self.answer >= 400 then
+            local refusal = services.refusal(self.answer)
+            if refusal then
+                self:notRun(refusal)
+            end
             self:finish(nil, 'the server answered ' .. self.answer)
         else
             self:finish(table.concat(chunks))

@@ -6,7 +6,7 @@ Haylen Tests is the test project of the engine: one app with a test of every eng
 
 - Desktop: `haylen app run samples/tests` runs the project in the player of the desktop SDK with hot reload. The first run builds that SDK.
 - A target: `haylen app run samples/tests --target ios-simulator`, and the same with `tvos-simulator`, `android`, `web`, `macos`, `windows` or `linux`. The first run for a target builds its SDK.
-- Automatic: the headless player of the desktop SDK runs every test that the headless platform supports, one after the other for 2 seconds each, lists the tests that raised an error, failed a check of their results or whose scene failed to load, and exits with the status 1 when any test failed. The command `app build --target player` builds the native libraries and the engine part of the plugins of the project, which the headless player takes with `--native` and `--plugins` from the `auxiliary` of the product in the result. In the commands below, `$sdk` is the folder of the desktop SDK, `$native` the folder of the native libraries and `$plugins` the list of the engine parts, both from that `auxiliary`, and `$package` the staged package, the `path` of the product:
+- Automatic: the headless player of the desktop SDK runs every test that the headless platform supports, one after the other for 2 seconds each, lists the tests that raised an error, failed a check of their results, did not do [what they expect of themselves](#what-the-automatic-run-checks) or whose scene failed to load, and exits with the status 1 when any test failed. Its last lines count the tests that passed, that failed and that did not run, such as a test of a server that the machine does not reach. The command `app build --target player` builds the native libraries and the engine part of the plugins of the project, which the headless player takes with `--native` and `--plugins` from the `auxiliary` of the product in the result. In the commands below, `$sdk` is the folder of the desktop SDK, `$native` the folder of the native libraries and `$plugins` the list of the engine parts, both from that `auxiliary`, and `$package` the staged package, the `path` of the product:
 
 ```sh
 haylen --json app build samples/tests --target player > build/test-project.json
@@ -30,6 +30,92 @@ HAYLEN_TESTS_SHARD=2/4 "$sdk/bin/haylen-headless" --native "$native" --plugins "
 - One test: the launch arguments `--test <code>` open the test with that code over its list, such as `haylen --dev samples/tests -- --test PLG-016`, which the UI tests use to start on the test they check. A test opened this way is not the one that `Continue with` offers next time, since no person picked it. A code of no test stops the project with the code.
 - One dimension: the launch arguments `--dimension <filter>`, with the filter `all`, `2d` or `3d`, open the menu with that filter picked, such as `haylen --dev samples/tests -- --dimension 3d`, and the page of the web takes them as `?argument=--dimension&argument=3d`, the way it takes `--test <code>`. With `--run-all`, and on the headless player, the automatic run takes only the tests of the filter, so `haylen-headless samples/tests -- --dimension 3d` runs the tests of 3D alone. A name of no filter stops the project with the name, and so does a test of `--test` that the filter hides.
 - Sections: the launch arguments `--section <id>`, one pair for each section, make the automatic run take only the tests of those sections, with the ids `graphics-2d`, `graphics-3d`, `gameplay-2d`, `gameplay-3d`, `2d-and-3d`, `interface`, `system` and `stress` of the sections of the menu. So `haylen samples/tests --graphics-api metal -- --run-all --section graphics-2d --section graphics-3d` runs the tests of graphics on Metal, as the job `macos-gpu` of the workflow `desktop-devices.yml` does with the sections of graphics and of 3D. An id of no section stops the project with the id, and so does a test of `--test` outside the sections.
+
+## What the automatic run checks
+
+A page can open, draw and stay wrong without an error, such as a connection that never opens. So a test tells the automatic run what it does by itself, in one of two ways, and a person who opens the page sees nothing of it:
+
+- **A row of its checks.** A row of `harness/results.lua` in the state `waiting` stands for work that comes to an end by itself. The run keeps the test open until every such row settled, for 20 seconds at most, and fails the test when one still waits. A row of what only a person starts, such as the tap on a notification, takes the state `person`, which looks the same and never fails the run.
+- **An expectation.** A test without rows calls `Test:expect` once it mounted its frame. The run asks `check` in every frame, and after `seconds` it fails the test with `failure`, the sentence of what did not happen, and the second value of `check`, which says what the test knows about it:
+
+```lua
+self:expect{
+    failure = 'The ping did not come back from the echo server over the secure WebSocket.',
+    seconds = 15,
+    server = services.echo,
+    check = function() return self.returned == true, self.problem end,
+}
+```
+
+A test that could not do what it shows here did not run, which the run counts apart from the tests that passed, with the reason:
+
+- The option `server` names the address of a server of the internet. When the expectation runs out, the run opens a plain connection to that server. A server that answers fails the test, since the fault lies in the app, while a device without a network, or a server that does not answer, makes the test one that did not run. A page of the browser opens no plain connection, so there only a device without a network does.
+- The method `Test:notRun` takes the reason from the test itself, such as a server that answers that it is busy or a browser that keeps the sound locked until the first tap.
+- A test all of whose checks do not apply to the platform, or wait for a person, did not run either.
+
+The tests of audio share `harness/sound-check.lua`, which listens to the mix and asks whether the output of the device plays it. A test that says nothing about itself passes when it opens and draws without an error, and its line in the log says so: `[CODE] Passed without an error, and what it shows is for a person to judge.` The section [Tests for a person to judge](#tests-for-a-person-to-judge) lists them.
+
+### Tests for a person to judge
+
+These tests of plugins and of the platform start only when a person presses a button, answers the system or connects a device, so the automatic run opens them and leaves the rest to the UI tests or to a person:
+
+| Test | What a person does |
+| --- | --- |
+| `PLG-007` | Shows the banner and taps its button and the zone beside the checks. |
+| `PLG-008` | Shows the native screen and closes it. |
+| `PLG-009` | Opens the screen of the plugin and confirms or declines it. |
+| `PLG-010` | Picks a file in the picker of the system. |
+| `PLG-013` | Opens a link of the plugin from another app. |
+| `PLG-014` | Raises the error and restarts the app. |
+| `PLG-016` | Starts the camera and the microphone and allows them. |
+| `PLG-017` | Finds the location, allows it and shows the map. |
+| `PLG-018` | Shares a text and opens the settings, a map app and the mail app. |
+| `PLG-020` | Watches an ad to its end. |
+| `PLG-021` | Signs in with an account and signs out. |
+| `PLG-025` | Allows notifications and taps one. |
+| `PLG-036` | Opens a note with the app. |
+| `PLT-009` | Connects a second display and opens the scoreboard on it. |
+| `PLT-015` | Presses the embedded app, types into it and gives the focus back. |
+| `FIL-008` | Ends the app from the system while it is in the background and opens it again. |
+
+These tests draw or do something that the run does not measure, so it knows only that they open and draw without an error:
+
+| Category | Tests |
+| --- | --- |
+| Sprites | `SPR-001` to `SPR-007`, `SPR-009`, `SPR-010`, `SPR-012` to `SPR-025` |
+| Animation | `ANI-001` to `ANI-005` |
+| Nodes | `NOD-001`, `NOD-002` |
+| Camera | `CAM-001` to `CAM-016` |
+| Text and fonts | `TXT-001` to `TXT-024` |
+| Lighting | `LIT-001` to `LIT-012`, `LIT-014`, `LIT-016` |
+| Nine-slice | `NSL-001` to `NSL-005` |
+| Particles | `PRT-011` to `PRT-017`, `PRT-019` to `PRT-033`, `PRT-036`, `PRT-037` |
+| Screen and sprite effects | `EFX-001` to `EFX-006`, `EFX-008` to `EFX-013` |
+| Scenes and transitions | `SCN-001` to `SCN-005` |
+| Shaders | `SHD-001` to `SHD-007`, `SHD-009`, `SHD-010` |
+| 3D graphics | `G3D-005`, `G3D-027`, `G3D-028`, `G3D-030`, `G3D-034`, `G3D-046`, `G3D-066`, `G3D-067`, `G3D-070` |
+| Terrain | `TER-003` |
+| Algorithms | `ALG-001` to `ALG-012`, `ALG-014` to `ALG-031` |
+| Events | `EVT-001` to `EVT-009` |
+| Input | `INP-001` to `INP-008`, `INP-010` to `INP-017` |
+| Physics | `PHY-001` to `PHY-016`, `PHY-019` to `PHY-030`, `PHY-035`, `PHY-036`, `PHY-048` to `PHY-052`, `PHY-056`, `PHY-064` to `PHY-072` |
+| Procedural generation | `GEN-001`, `GEN-003`, `GEN-007` to `GEN-009` |
+| Tiled | `TLD-001` to `TLD-016` |
+| Tween | `TWN-001` to `TWN-018` |
+| Navigation and senses | `NAV-002`, `NAV-013` |
+| 2D and 3D together | `HYB-003`, `HYB-006` |
+| Interface | `GUI-001` to `GUI-016`, `GUI-018`, `GUI-020` to `GUI-032`, `GUI-034` to `GUI-039`, `GUI-041` to `GUI-048`, `GUI-050` to `GUI-056`, `GUI-058` to `GUI-060` |
+| Accessibility | `ACC-001` to `ACC-004` |
+| Orientation | `ORI-001` to `ORI-005` |
+| Safe area | `SAF-001` to `SAF-006` |
+| Content delivery | `DLV-001`, `DLV-004` |
+| Development | `DEV-001` to `DEV-013` |
+| Files and storage | `FIL-007` |
+| Localization | `LOC-001` to `LOC-011` |
+| Platform | `PLT-003`, `PLT-006` to `PLT-008`, `PLT-011` to `PLT-013`, `PLT-018` |
+| Preferences | `PRF-001` to `PRF-004` |
+| XR | `XRS-001` |
+| Stress | `STR-001` to `STR-004`, `STR-009`, `STR-011`, `STR-014` to `STR-016` |
 
 ## Using the project
 
@@ -68,7 +154,7 @@ Every test of 3D whose subject is an object or an effect seen on a ground shows 
 | --- | --- |
 | `haylen.json` | The project in landscape at a design size of 1920 by 1080, the rules that deliver the content of each category on demand, the autoloads of the Events tests and of the watch app, the native test libraries and the plugins the tests use. |
 | `source/main.lua` | Loads the catalog, makes the app recoverable, picks the filter that the launch arguments `--dimension <filter>` name and opens the menu, or the test that the launch arguments `--test <code>` name, or starts the automatic run on the headless platform and with the launch argument `--run-all`, over the sections that the launch arguments `--section <id>` name. |
-| `source/harness/` | What every test shares: the catalog of the manifests, the menu, the test list, the content of each category with the page that shows its download, the base class `Test` with its frame and play area, the unsupported page, the automatic run with its shards, its count of render passes and the gamepad that uses every control, rows of checks, a log of lines, a pointer for every device and the way between the screens. |
+| `source/harness/` | What every test shares: the catalog of the manifests, the menu, the test list, the content of each category with the page that shows its download, the base class `Test` with its frame and play area, the unsupported page, the automatic run with its shards, its verdict of each test, its count of render passes and the gamepad that uses every control, rows of checks, the check of the sound that a test plays, a log of lines, a pointer for every device and the way between the screens. |
 | `source/categories/<category>/` | One folder per category with `manifest.lua`, one file per test and the modules its tests share. |
 | `content/<category>/` | The assets of each category, with the open-license fonts that several categories share in `content/text/fonts/`, each next to its license. |
 | `plugins/` | `native-demo`, the plugin that exercises every capability of native plugins, `native-base`, the plugin that `native-demo` depends on, `platform-handlers` with the platform handlers of the Native tests, `native-test`, which answers the test library in the browser and holds the CMake project of that library in `native/`, and `native-watch`, the watch app that the build profile `watch` adds, whose message wakes the iPhone app and gets the answer of the autoload `categories.plugins.watch-messages`, which the UI tests of `ui-tests/watchos` drive. |

@@ -68,6 +68,10 @@ function Http:enter()
         }},
     }
     self:getQuery()
+    self:expect{failure = 'The echo service did not send the query of the GET request back.', seconds = Http.timeout + 1, server = services.get, check = function()
+        local response = self.response
+        return response ~= nil and response.ok and response.json().args.test == 'haylen', self.problem
+    end}
 end
 
 -- The first request goes out as the test opens, so the response shows at once.
@@ -93,6 +97,7 @@ function Http:request(method, url, send)
             return send():await()
         end)
         local elapsed = string.format('%d ms', readout.millis() - started)
+        self.response, self.problem = ok and response or nil, tostring(ok and failure or response)
         if not ok or response == nil then
             self:set('state', {text = 'The request failed', tone = 'danger'})
             self:set('timing', {text = elapsed})
@@ -101,6 +106,10 @@ function Http:request(method, url, send)
             return
         end
 
+        local refusal = services.refusal(response.status)
+        if refusal then
+            self:notRun(refusal)
+        end
         local rows = {}
         for name, value in pairs(response.headers) do
             rows[#rows + 1] = {id = name, cells = {name, tostring(value)}}

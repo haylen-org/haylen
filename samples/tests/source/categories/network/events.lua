@@ -127,6 +127,17 @@ function Events:enter()
     end
     self:open(services.echo, nil)
     self:open(services.unreachable, Events.failing)
+    self:expect{failure = 'The socket and the event bus did not both tell that the echo socket connected.', seconds = 15, server = services.echo, check = function()
+        return self:heard('socket connected', 1) and self:heard('bus webSocketConnected', 1), self.problem
+    end}
+    self:expect{failure = 'The socket and the event bus did not both tell each attempt of the failing socket until it gave up.', seconds = 10, check = function()
+        local attempts = Events.failing.maxAttempts
+        return self:heard('socket reconnecting', attempts) and self:heard('bus webSocketReconnecting', attempts) and self:heard('socket closed', 1)
+    end}
+end
+
+function Events:heard(key, times)
+    return (self.counts[key] or 0) >= times
 end
 
 function Events:update(dt)
@@ -158,6 +169,9 @@ end
 function Events:open(url, reconnect)
     local socket = net.connectWebSocket(url, {reconnect = reconnect or false, owner = self})
     self.sockets[#self.sockets + 1] = socket
+    if url == services.echo then
+        socket:on('error', function(failure) self.problem = failure.message end, {owner = self})
+    end
     for _, name in ipairs(Events.socketEvents) do
         socket:on(name, function(...)
             self:record('socket', name, table.pack(...))

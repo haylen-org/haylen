@@ -112,7 +112,7 @@ end
 function Store:buy(product)
     self:act(function()
         local name = 'The purchase of "' .. product.id .. '" answers'
-        self.results:set(product.id, 'waiting', name, 'The purchase sheet shows. Buy or cancel.')
+        self.results:set(product.id, 'person', name, 'The purchase sheet shows. Buy or cancel.')
         local purchase, _, failure = demo.purchaseAsync(product.id):await()
         if failure and failure.code == 'cancelled' then
             self.results:set(product.id, 'pass', name, 'The person cancelled, and the call failed with the code "cancelled".')

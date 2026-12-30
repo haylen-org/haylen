@@ -60,7 +60,7 @@ end
 function Sharing:share()
     self:act(function()
         local name = 'The share sheet opens'
-        self.results:set('share', 'waiting', name, 'The share sheet shows.')
+        self.results:set('share', 'person', name, 'The share sheet shows.')
         local result, _, failure = demo.shareAsync(Sharing.text, Sharing.link):await()
         if failure then
             self:set('shareState', {text = 'The share sheet did not open: ' .. failure.message})

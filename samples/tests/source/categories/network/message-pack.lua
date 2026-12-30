@@ -15,6 +15,8 @@ local replay = net.decodeMessagePackAsync(large):await()  -- Decodes on the task
 local ok, failure = pcall(net.decodeMessagePack, '\193')  -- Broken bytes raise "invalid".]]
 
 MessagePack.kept = 24
+-- The frames of the large message.
+MessagePack.frames = 20000
 
 function MessagePack:enter()
     self.messages = {}
@@ -37,6 +39,9 @@ function MessagePack:enter()
     self:roundTrip()
     self:decodeLarge()
     self:decodeBroken()
+    self:expect{failure = 'The large message did not decode off the frame, or broken bytes decoded.', seconds = 10, check = function()
+        return self.decoded == MessagePack.frames and not self.accepted
+    end}
 end
 
 -- Adds a result at the end, the newest at the bottom, with a badge of what happened.
@@ -63,13 +68,14 @@ end
 
 function MessagePack:decodeLarge()
     local frames = {}
-    for index = 1, 20000 do
+    for index = 1, MessagePack.frames do
         frames[index] = {tick = index, inputs = {index % 4, index % 7}}
     end
     local bytes = net.encodeMessagePack({frames = frames})
     local started = datetime.now():millis()
     haylen.spawn(function()
         local value = net.decodeMessagePackAsync(bytes):await()
+        self.decoded = #value.frames
         self:note('Off the frame', 'information', string.format('Decoded %d bytes into %d frames on the task pool in %d ms.', #bytes, #value.frames, datetime.now():millis() - started))
     end, {owner = self})
 end
@@ -78,6 +84,7 @@ function MessagePack:decodeBroken()
     for _, bytes in ipairs({'\147\1', '\7\7', '\212\1\2', '\193'}) do
         local ok, failure = pcall(net.decodeMessagePack, bytes)
         if ok then
+            self.accepted = true
             self:note('Accepted', 'danger', 'The broken bytes decoded, which is a failure.')
         else
             self:note('Refused', 'warning', failure.message)

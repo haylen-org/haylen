@@ -49,9 +49,9 @@ function Cover:show()
         local name = 'The native screen closes'
         self.states = {}
         self.cover = {}
-        self.results:set('screen', 'waiting', name, 'The native screen shows. Close it with its Close button.')
+        self.results:set('screen', 'person', name, 'The native screen shows. Close it with its Close button.')
         for _, row in ipairs(Cover.rows) do
-            self.results:set(row.key, 'waiting', row.name, row.waiting)
+            self.results:set(row.key, 'person', row.name, row.waiting)
         end
         local closed, _, failure = demo.showScreenAsync('Haylen Tests'):await()
         if failure then

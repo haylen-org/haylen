@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local text = require('haylen.text')
 
+local SoundCheck = require('harness.sound-check')
 local Test = require('harness.test')
 
 -- The sounds module defines the preload group that `load` waits for.
@@ -17,6 +18,12 @@ AudioTest.noteStyle = {size = 20, color = Test.ink, anchor = {0, 0.5}, layer = 3
 
 function AudioTest:load(context)
     context:preloadAsync('audio'):await()
+end
+
+-- Every audio test plays a sound by itself as it opens, which the automatic run listens for.
+function AudioTest:frame(options)
+    AudioTest.super.frame(self, options)
+    SoundCheck.expect(self)
 end
 
 -- Draws a horizontal pill filled to `value` from 0 to 1, whose fill starts as a dot as wide as the bar is tall, so both keep round ends.

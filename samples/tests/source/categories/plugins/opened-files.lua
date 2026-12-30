@@ -55,7 +55,7 @@ function OpenedFiles:enter()
         },
     }
     self.results:show(self.gui)
-    self.results:set('opened', 'waiting', OpenedFiles.check, 'No file has opened the app yet.')
+    self.results:set('opened', 'person', OpenedFiles.check, 'No file has opened the app yet.')
     events.on('fileOpened', function(file)
         haylen.spawn(function()
             self:read(file)

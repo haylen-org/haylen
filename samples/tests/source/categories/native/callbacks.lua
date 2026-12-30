@@ -17,25 +17,25 @@ Callbacks.report = 'void (int32_t value, const uint8_t data[size], size_t size)'
 local expect = Checks.expect
 
 function Callbacks:enter()
-    self.checks = Checks(self.entry.code)
+    self.results = Checks(self.entry.code)
     self:frame{
         hint = 'Run the checks again to see that they hold.',
         focus = 'run',
-        content = {self.checks:view()},
+        content = {self.results:view()},
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
             ui.label{text = 'A callback of "native.callback" copies its arguments and runs the Lua function on the frame thread, during the call or at the next frame. A callback of "ffi.cast" runs at once, so only native code on the frame thread may call it.', color = 'textMuted', font = 'caption'},
         },
         code = "local report = native.callback(\n  'void (int32_t value, const uint8_t data[size], size_t size)',\n  function(value, data, size) print(value, #data) end)\nlib.native_test_report_later(report.pointer, 42)",
     }
-    self.checks:show(self.gui)
+    self.results:show(self.gui)
     self:run()
 end
 
 -- Callbacks live until they are released, so the ones of the previous run go before new ones take their place.
 function Callbacks:run()
     self:releaseCallbacks()
-    self.checks:clear()
+    self.results:clear()
     haylen.spawn(function()
         if native.supported() then
             self:runLibrary()
@@ -49,7 +49,7 @@ end
 Callbacks.libraryChecks = {'A callback of "ffi.cast" during the call', 'A frame callback during the call', 'A callback at the next frame', 'A callback from a thread of the library', 'Bytes bounded by a length'}
 
 function Callbacks:runLibrary()
-    local checks = self.checks
+    local checks = self.results
     local lib
     if not checks:run('Load the library', function()
         lib = library.load()
@@ -107,7 +107,7 @@ function Callbacks:runLibrary()
 end
 
 function Callbacks:runPage()
-    local checks = self.checks
+    local checks = self.results
     local report
     checks:run('A report from the page', function()
         local connection = bridge.on('native-test.report', function(payload) report = payload end, {owner = self})
@@ -141,7 +141,7 @@ end
 
 function Callbacks:update(dt)
     Callbacks.super.update(self, dt)
-    self:status(self.checks:summary())
+    self:status(self.results:summary())
 end
 
 return Callbacks

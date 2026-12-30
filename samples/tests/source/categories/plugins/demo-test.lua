@@ -32,6 +32,9 @@ function DemoTest:frame(options)
     end
     DemoTest.super.frame(self, {hint = options.hint, focus = options.focus, controls = options.controls, code = options.code, content = content})
     self.results:show(self.gui)
+    if not self.native and haylen.platform ~= 'headless' then
+        self:expect{failure = 'The native part of the plugin "native-demo" is not in the app, though the test runs on this platform.', seconds = 0, check = demo.supported}
+    end
 end
 
 function DemoTest:update(dt)

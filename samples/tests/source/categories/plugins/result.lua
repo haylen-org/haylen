@@ -43,7 +43,7 @@ function Result:pick()
         self.picks = self.picks + 1
         local key = 'pick' .. self.picks
         local name = 'The call "pickFile", attempt ' .. self.picks
-        self.results:set(key, 'waiting', name, 'The file picker shows.')
+        self.results:set(key, 'person', name, 'The file picker shows.')
         local picked, _, failure = demo.pickFileAsync():await()
         if failure and failure.code == 'noUserGesture' then
             self.results:set(key, 'info', name, failure.message)

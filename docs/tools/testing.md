@@ -950,11 +950,12 @@ The headless player exits with 1 when an error stopped the app, even one that th
 
 On the headless platform the test project runs every test that supports the platform for 2 seconds each:
 
-- It writes `[CODE] Running`, `[CODE] Passed`, `[CODE] Failed: <message>` or `[CODE] Failed to load: <message>` for each test. A check of the results of a test that settles on a failure fails the test too, and so does a play area that changes its size while the window and its safe area keep theirs, since nothing that a test shows may move under the person after its first frame.
+- It writes `[CODE] Running`, and then `[CODE] Passed`, `[CODE] Failed: <message>`, `[CODE] Failed to load: <message>` or `[CODE] Not run: <reason>` for each test. A check of the results of a test that settles on a failure fails the test too, and so does a play area that changes its size while the window and its safe area keep theirs, since nothing that a test shows may move under the person after its first frame.
+- It keeps a test open until what the test does by itself happened, and fails it when that did not happen in its time, as [what the automatic run checks](../../samples/tests/README.md#what-the-automatic-run-checks) describes. A test of a server that the machine does not reach did not run, and never passes.
 - It counts the time of a test of 3D from the first frame that showed its scene, since a view of 3D stays empty while the programs of its first opening compile. The line `[CODE] The view of 3D showed its scene after <seconds> seconds.` says how long that took, from `haylen.frameComplete()`, and a test whose view stays empty for 20 seconds fails with a sentence that says so.
 - It counts the render passes of the frames of each test, because every pass costs a modest GPU a load and a store of the pixels it covers. A test whose frames take more passes on average than the bound of its dimension in `harness/pass-count.lua` fails, unless the `passes` of its manifest name more with the reason.
 - It goes back from every error with `haylen.recover()`.
-- It ends with the frames that the run took and a summary, and quits with the status 1 when any test failed.
+- It ends with the frames that the run took and a summary, such as `Of 40 tests, 37 passed, 1 failed and 2 did not run.`, followed by the codes of the tests that did not run and of those that failed, and quits with the status 1 when any test failed.
 
 So the headless player exits with 1 when a test raised an error, failed a check or its scene failed to load. A test that needs a person, a device or a native part that the headless platform does not load lists `headless` among its unsupported platforms in its manifest.
 

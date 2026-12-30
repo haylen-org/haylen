@@ -29,19 +29,19 @@ PlatformHandlers.registrations = {
 }
 
 function PlatformHandlers:enter()
-    self.checks = Checks(self.entry.code)
+    self.results = Checks(self.entry.code)
     self.stopped = {}
     self.connection = platformHandlers.on('cancelled', function(payload) self.stopped[#self.stopped + 1] = payload.language end)
     self:frame{
         hint = 'Run the checks again to see that they hold.',
         focus = 'run',
-        content = {self.checks:view()},
+        content = {self.results:view()},
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
             ui.label{text = PlatformHandlers.registrations[haylen.platform] or PlatformHandlers.registrations.desktop, color = 'textMuted', font = 'caption'},
         },
     }
-    self.checks:show(self.gui)
+    self.results:show(self.gui)
     self:run()
 end
 
@@ -51,9 +51,9 @@ function PlatformHandlers:exit()
 end
 
 function PlatformHandlers:run()
-    self.checks:clear()
+    self.results:clear()
     haylen.spawn(function()
-        local checks = self.checks
+        local checks = self.results
         local greeting, message, failure = platformHandlers.greetAsync('Lua'):await()
         if failure and failure.code == 'noHandler' then
             checks:skip('An async handler', 'No native part of the plugin runs here: ' .. message)
@@ -102,7 +102,7 @@ end
 
 function PlatformHandlers:update(dt)
     PlatformHandlers.super.update(self, dt)
-    self:status(self.checks:summary())
+    self:status(self.results:summary())
 end
 
 return PlatformHandlers

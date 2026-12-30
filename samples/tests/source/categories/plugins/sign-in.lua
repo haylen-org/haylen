@@ -65,7 +65,7 @@ end
 function SignIn:signIn()
     self:act(function()
         local name = 'The sign-in answers with an account'
-        self.results:set('signIn', 'waiting', name, 'The sign-in sheet shows. Pick an account or cancel.')
+        self.results:set('signIn', 'person', name, 'The sign-in sheet shows. Pick an account or cancel.')
         local account, _, failure = demo.signInAsync():await()
         if failure and failure.code == 'cancelled' then
             self.results:set('signIn', 'pass', name, 'The person cancelled, and the call failed with the code "cancelled".')

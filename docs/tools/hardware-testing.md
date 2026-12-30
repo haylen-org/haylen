@@ -10,7 +10,7 @@ Every place runs the same suites:
 
 - The engine tests: `haylen engine test`.
 - The GPU tests, the conformance suite and the reference scenes of the 2D and 3D renderers on each graphics API: `haylen engine test --gpu`, or one API with `--graphics-api <name>`.
-- The test project in its run-all mode, which runs every test of `samples/tests` for two seconds each and ends with the line "Ran N tests, and none failed.". The launch argument `--run-all` starts it in a window without a person and quits at the end with the status 1 when a test failed, such as `haylen --dev samples/tests --graphics-api openGl -- --run-all` with the desktop player.
+- The test project in its run-all mode, which runs every test of `samples/tests` for two seconds each and ends with a line such as "Of 40 tests, 38 passed, 0 failed and 2 did not run.", after which the log names the tests that did not run and those that failed. The launch argument `--run-all` starts it in a window without a person and quits at the end with the status 1 when a test failed, such as `haylen --dev samples/tests --graphics-api openGl -- --run-all` with the desktop player.
 - The benchmarks on each API: `haylen engine bench --gpu`, described in [Benchmarks](benchmarks.md).
 - The tests of the category Stress of the test project, `STR-001` to `STR-011`, whose readout shows the API and the GPU time. The launch arguments `--test <code>` open one of them, such as `haylen --dev samples/tests -- --test STR-001` with the desktop player.
 

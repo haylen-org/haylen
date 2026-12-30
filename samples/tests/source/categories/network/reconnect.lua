@@ -15,6 +15,8 @@ socket:on('reconnecting', function(attempt, delay) print(attempt, delay) end)
 socket:on('closed', function(code, reason) print('Gave up with ' .. code) end)]]
 
 Reconnect.settings = {initialDelay = 0.5, maxDelay = 6, multiplier = 2, jitter = 0.25, maxAttempts = 6}
+-- The attempt that the automatic run waits for, after the waits of the ones before it, which take 3.5 seconds at most.
+Reconnect.expectedAttempt = 4
 Reconnect.targets = {{id = 'unreachable', text = 'Unreachable server'}, {id = 'echo', text = 'Echo server'}}
 
 function Reconnect:init(entry)
@@ -61,6 +63,9 @@ function Reconnect:enter()
         }},
     }
     self:start()
+    self:expect{failure = string.format('The socket did not schedule its attempt %d after the server refused the ones before.', Reconnect.expectedAttempt), seconds = 10, check = function()
+        return self.attempt == Reconnect.expectedAttempt
+    end}
 end
 
 -- The keys of the option in the order the code gives them, with their values and units.
@@ -138,6 +143,7 @@ function Reconnect:start()
         self:record('Event "disconnected"', string.format('Code %d %s', code, reason))
     end, {owner = self})
     socket:on('reconnecting', function(attempt, delay)
+        self.attempt = attempt
         self:record('Event "reconnecting"', string.format('Attempt %d in %.2f s', attempt, delay))
         if attempt <= Reconnect.settings.maxAttempts then
             self:set('wait-' .. attempt, {value = delay / Reconnect.settings.maxDelay, tone = 'warning', text = string.format('Waited %.2f s', delay), style = {}})

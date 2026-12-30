@@ -50,8 +50,8 @@ function Banner:enter()
         },
     }
     if self.native then
-        self.results:set('taps', 'waiting', 'The native button reaches Lua', 'Tap the button of the banner.')
-        self.results:set('game', 'waiting', 'Other taps reach the app', 'Tap or click the zone next to the checks.')
+        self.results:set('taps', 'person', 'The native button reaches Lua', 'Tap the button of the banner.')
+        self.results:set('game', 'person', 'Other taps reach the app', 'Tap or click the zone next to the checks.')
     end
 end
 

@@ -6,6 +6,7 @@ local ui = require('haylen.ui')
 
 local Test = require('harness.test')
 local readout = require('categories.network.readout')
+local services = require('categories.network.services')
 
 local Errors = haylen.class('Errors', Test)
 
@@ -16,7 +17,7 @@ local late = async.timeout(http.client.get('https://httpbin.org/delay/5'), 1500)
 local page = http.client.get('https://httpbin.org/html'):await()
 local ok, problem = pcall(page.json)  -- The body is not JSON, so it raises.]]
 
--- Each case sends one request and turns what came back into a line of text.
+-- Each case sends one request and turns what came back into a line of text. The `status` is the one that has to come back, and a case without one gets no response.
 Errors.cases = {
     {id = 'host', group = 'network', text = 'Unknown host', call = "http.client.get('https://no-such-host.invalid/')", run = function()
         return http.client.get('https://no-such-host.invalid/', {timeoutSeconds = 10}):await()
@@ -30,16 +31,16 @@ Errors.cases = {
     {id = 'giveUp', group = 'time', text = 'Timeout with "async.timeout"', call = "async.timeout(http.client.get('https://httpbin.org/delay/5'), 1500)", run = function()
         return async.timeout(http.client.get('https://httpbin.org/delay/5', {timeoutSeconds = 10}), 1500):await()
     end},
-    {id = 'missing', group = 'status', text = 'Status 404', call = "http.client.get('https://httpbin.org/status/404')", run = function()
+    {id = 'missing', status = 404, group = 'status', text = 'Status 404', call = "http.client.get('https://httpbin.org/status/404')", run = function()
         return http.client.get('https://httpbin.org/status/404', {timeoutSeconds = 10}):await()
     end},
-    {id = 'server', group = 'status', text = 'Status 500', call = "http.client.get('https://httpbin.org/status/500')", run = function()
+    {id = 'server', status = 500, group = 'status', text = 'Status 500', call = "http.client.get('https://httpbin.org/status/500')", run = function()
         return http.client.get('https://httpbin.org/status/500', {timeoutSeconds = 10}):await()
     end},
     {id = 'certificate', group = 'network', text = 'Expired certificate', call = "http.client.get('https://expired.badssl.com/')", run = function()
         return http.client.get('https://expired.badssl.com/', {timeoutSeconds = 10}):await()
     end},
-    {id = 'notJson', group = 'content', text = 'Body that is not JSON', call = "http.client.get('https://httpbin.org/html').json()", json = true, run = function()
+    {id = 'notJson', status = 200, group = 'content', text = 'Body that is not JSON', call = "http.client.get('https://httpbin.org/html').json()", json = true, run = function()
         return http.client.get('https://httpbin.org/html', {timeoutSeconds = 10}):await()
     end},
 }
@@ -92,8 +93,13 @@ function Errors:enter()
             },
         }},
     }
+    self.outcomes = {}
     for _, case in ipairs(Errors.cases) do
         self:try(case)
+        self:expect{failure = string.format('The case "%s" did not end with %s.', case.text, case.status and 'the status ' .. case.status or 'no response'), seconds = 12, server = case.status and services.get, check = function()
+            local outcome = self.outcomes[case.id]
+            return outcome ~= nil and outcome.status == case.status, outcome and outcome.answer
+        end}
     end
 end
 
@@ -113,6 +119,11 @@ function Errors:try(case)
         local state, answer = 'No response', string.format('No response came back, only the reason: %s', tostring(failure))
         if response then
             state, answer = Errors.describe(case, response)
+        end
+        self.outcomes[case.id] = {status = response and response.status, answer = answer}
+        local refusal = case.status and response and services.refusal(response.status)
+        if refusal then
+            self:notRun(refusal)
         end
         self:set(case.id .. '-state', {text = state, tone = tone})
         self:set(case.id .. '-outcome', {text = string.format('%s It took %d ms.', answer:match('[.!?]$') and answer or answer .. '.', readout.millis() - started), color = 'text'})

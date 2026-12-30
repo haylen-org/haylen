@@ -47,6 +47,9 @@ function NativeViews:enter()
         },
     }
     self.results:show(self.gui)
+    self:expect{failure = 'The stream of the video neither showed nor failed with a reason.', seconds = 10, check = function()
+        return self.results.byKey.stream ~= nil
+    end}
 end
 
 function NativeViews.card(test, card)

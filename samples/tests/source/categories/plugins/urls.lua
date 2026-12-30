@@ -77,7 +77,7 @@ end
 function Urls:showLinks()
     local received = Urls.received
     if #received == 0 then
-        self.results:set('opened', 'waiting', 'A link opens the app', 'No link has opened the app yet.')
+        self.results:set('opened', 'person', 'A link opens the app', 'No link has opened the app yet.')
         return
     end
     local arrivals = {}

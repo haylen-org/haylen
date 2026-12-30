@@ -59,6 +59,9 @@ function TwoDevices:enter()
         }},
     }
     self:run(self.tell)
+    self:expect{failure = 'The tablet did not hear that both devices played.', seconds = 10, check = function()
+        return self.tablet.conflict ~= nil
+    end}
 end
 
 function TwoDevices:exit()

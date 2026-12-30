@@ -17,6 +17,8 @@ end, {owner = self})
 graphics2d.draw(self.clip.texture, x, y, {width = width, height = height})
 self.clip.time = 0]]
 
+-- The frames of the clip that the automatic run waits for, a third of a second of it.
+Playback.expectedFrames = 10
 Playback.states = {loading = 'loading', ready = 'ready', playing = 'playing', paused = 'paused', ended = 'ended', error = 'failed'}
 
 function Playback:enter()
@@ -29,7 +31,10 @@ function Playback:enter()
         self:set('picture', {visible = true})
     end, {owner = self})
     self.clip:on('complete', function() self:note('The clip ended.') end, {owner = self})
-    self.clip:on('error', function(error) self:note('The clip failed with the code "' .. error.code .. '": ' .. error.message) end, {owner = self})
+    self.clip:on('error', function(error)
+        self.problem = error.message
+        self:note('The clip failed with the code "' .. error.code .. '": ' .. error.message)
+    end, {owner = self})
     self:frame{
         code = Playback.code,
         hint = 'The hero runs over the island, and a note rises every second.',
@@ -48,6 +53,9 @@ function Playback:enter()
         },
         panelWidth = 520,
     }
+    self:expect{failure = 'The clip did not play.', seconds = 10, check = function()
+        return self.clip.time > 0 and self.clip.frameCount >= Playback.expectedFrames, self.problem
+    end}
 end
 
 function Playback:note(line)

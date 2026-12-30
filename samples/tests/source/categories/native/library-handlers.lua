@@ -11,7 +11,7 @@ local LibraryHandlers = haylen.class('LibraryHandlers', Test)
 local expect = Checks.expect
 
 function LibraryHandlers:enter()
-    self.checks = Checks(self.entry.code)
+    self.results = Checks(self.entry.code)
     self.cancelledCount = 0
     self.connections = {
         bridge.on('native-test.echoed', function(payload) self.echoed = payload end),
@@ -20,14 +20,14 @@ function LibraryHandlers:enter()
     self:frame{
         hint = 'Run the checks again to see that they hold.',
         focus = 'run',
-        content = {self.checks:view()},
+        content = {self.results:view()},
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
             ui.label{text = LibraryHandlers.explanation(), color = 'textMuted', font = 'caption'},
         },
         code = "local promise = bridge.callAsync('native-test.wait', nil, {timeout = 0.2})\nlocal _, _, failure = promise:await()\nprint(failure.code)",
     }
-    self.checks:show(self.gui)
+    self.results:show(self.gui)
     self:run()
 end
 
@@ -45,9 +45,9 @@ end
 
 function LibraryHandlers:run()
     self.echoed = nil
-    self.checks:clear()
+    self.results:clear()
     haylen.spawn(function()
-        local checks = self.checks
+        local checks = self.results
         checks:run('An answer from a thread of the part', function()
             local echo = Checks.call('native-test.echo', {word = 'hello'})
             expect(echo.thread, haylen.platform ~= 'web', 'the thread flag')

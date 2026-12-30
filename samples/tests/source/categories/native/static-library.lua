@@ -18,17 +18,17 @@ local lib = native.load('native-test-static')
 print(ffi.string(lib.native_test_origin()))]]
 
 function StaticLibrary:enter()
-    self.checks = Checks(self.entry.code)
+    self.results = Checks(self.entry.code)
     self:frame{
         hint = 'Run the checks again to see that they hold.',
         focus = 'run',
-        content = {self.checks:view()},
+        content = {self.results:view()},
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
             ui.label{text = 'The "native" section of "haylen.json" links "native-test-static" into the apps of iOS, Mac Catalyst, tvOS and visionOS and lists the symbols Lua reaches, which the generated "HaylenAppNativeLibraries.cpp" keeps and adds. The function "native.load" returns "ffi.C" for a linked library, because its symbols are part of the app.', color = 'textMuted', font = 'caption'},
         },
     }
-    self.checks:show(self.gui)
+    self.results:show(self.gui)
     self:run()
 end
 
@@ -36,9 +36,9 @@ end
 StaticLibrary.libraryChecks = {'The symbol table', 'Text from the linked copy', 'Integers'}
 
 function StaticLibrary:run()
-    self.checks:clear()
+    self.results:clear()
     haylen.spawn(function()
-        local checks = self.checks
+        local checks = self.results
         local lib
         if not checks:run('The linked library', function()
             lib = native.load('native-test-static')
@@ -66,7 +66,7 @@ end
 
 function StaticLibrary:update(dt)
     StaticLibrary.super.update(self, dt)
-    self:status(self.checks:summary())
+    self:status(self.results:summary())
 end
 
 return StaticLibrary

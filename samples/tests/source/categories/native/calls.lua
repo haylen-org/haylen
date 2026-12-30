@@ -14,23 +14,23 @@ local Calls = haylen.class('Calls', Test)
 local expect = Checks.expect
 
 function Calls:enter()
-    self.checks = Checks(self.entry.code)
+    self.results = Checks(self.entry.code)
     self:frame{
         hint = 'Run the checks again to see that they hold.',
         focus = 'run',
-        content = {self.checks:view()},
+        content = {self.results:view()},
         controls = {
             ui.button{id = 'run', text = 'Run the checks again', variant = 'primary', onClick = function() self:run() end},
             ui.label{text = 'The function "native.load" finds "native-test" next to the app, loads it and hands it to Varn "ffi", which calls the functions that "ffi.cdef" declares with the C types of their parameters and results.', color = 'textMuted', font = 'caption'},
         },
         code = "local lib = native.load('native-test')\nprint(lib.native_test_add(20, 22))\nlocal sum = lib.native_test_point_add(ffi.new('NativeTestPoint', {1, 2}), other)\nlib.native_test_rect_grow(rect, 2)  -- Changes the struct through its pointer.\nlocal buffer = ffi.new('uint8_t[?]', 8)\nlib.native_test_fill(buffer, 8, 250)",
     }
-    self.checks:show(self.gui)
+    self.results:show(self.gui)
     self:run()
 end
 
 function Calls:run()
-    self.checks:clear()
+    self.results:clear()
     haylen.spawn(function()
         if native.supported() then
             self:runLibrary()
@@ -44,7 +44,7 @@ end
 Calls.libraryChecks = {'Integers', 'Doubles', 'Text', 'Struct by value', 'Struct by pointer', 'Buffer', 'Symbol'}
 
 function Calls:runLibrary()
-    local checks = self.checks
+    local checks = self.results
     local lib
     checks:run('Load by name', function()
         lib = library.load()
@@ -85,7 +85,7 @@ function Calls:runLibrary()
 end
 
 function Calls:runPage()
-    local checks = self.checks
+    local checks = self.results
     checks:run('Integers', function() return 'The method "native-test.add" returned ' .. expect(Checks.await(nativeTest.callAsync('add', {a = 20, b = 22})), 42, 'the sum') .. '.' end)
     checks:run('Doubles', function() return 'The method "native-test.scale" returned ' .. expect(Checks.await(nativeTest.callAsync('scale', {value = 1.5, factor = 4})), 6, 'the product') .. '.' end)
     checks:run('Text', function() return 'The method "native-test.origin" returned "' .. expect(Checks.await(nativeTest.callAsync('origin')), 'javascript', 'the origin') .. '".' end)
@@ -107,7 +107,7 @@ end
 
 function Calls:update(dt)
     Calls.super.update(self, dt)
-    self:status(self.checks:summary())
+    self:status(self.results:summary())
 end
 
 return Calls

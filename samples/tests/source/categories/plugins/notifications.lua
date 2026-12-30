@@ -71,7 +71,7 @@ function Notifications:notify()
         end
         self:set('notification', {text = string.format('The notification shows in %d seconds. Tap it now, or close the app first to see the tap launch it, except on the web, where a closed page shows nothing.', Notifications.notifySeconds)})
         self.results:set('notify', 'pass', name, string.format('The notification "%s" is on its way.', scheduled.identifier))
-        self.results:set('opened', 'waiting', Notifications.openedName, string.format('The app received %d taps so far and waits for the tap on "%s".', #Notifications.opened, scheduled.identifier))
+        self.results:set('opened', 'person', Notifications.openedName, string.format('The app received %d taps so far and waits for the tap on "%s".', #Notifications.opened, scheduled.identifier))
     end)
 end
 
@@ -79,7 +79,7 @@ function Notifications:showOpened()
     local name = Notifications.openedName
     local opened = Notifications.opened
     if #opened == 0 then
-        self.results:set('opened', 'waiting', name, 'No notification of the plugin was tapped yet.')
+        self.results:set('opened', 'person', name, 'No notification of the plugin was tapped yet.')
         return
     end
     local last = opened[#opened]

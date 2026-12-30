@@ -74,10 +74,10 @@ function EmbeddedApp:enter()
     }
     self.results:show(self.gui)
     self.results:set('start', 'waiting', 'The app starts inside the view', 'The app starts.')
-    self.results:set('press', 'waiting', 'A press on the view reaches the app', 'Press the app on the left.')
-    self.results:set('focus', 'waiting', 'The app takes the focus', 'Press the app or move the focus onto it.')
-    self.results:set('key', 'waiting', 'Keys reach the app', 'Press a key while the app has the focus.')
-    self.results:set('leave', 'waiting', 'The focus comes back to the project', 'Press "Give the focus back" once the app has the focus.')
+    self.results:set('press', 'person', 'A press on the view reaches the app', 'Press the app on the left.')
+    self.results:set('focus', 'person', 'The app takes the focus', 'Press the app or move the focus onto it.')
+    self.results:set('key', 'person', 'Keys reach the app', 'Press a key while the app has the focus.')
+    self.results:set('leave', 'person', 'The focus comes back to the project', 'Press "Give the focus back" once the app has the focus.')
     self.app:start()
 end
 

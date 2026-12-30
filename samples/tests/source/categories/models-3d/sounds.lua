@@ -9,6 +9,7 @@ local nodes3d = require('haylen.nodes3d')
 local ui = require('haylen.ui')
 
 local Results = require('harness.results')
+local SoundCheck = require('harness.sound-check')
 local Stage3D = require('harness.stage3d')
 
 local Sounds = haylen.class('Sounds', Stage3D)
@@ -65,6 +66,7 @@ function Sounds:enter()
         hint = 'The model file brings the song and the way the lid muffles it. You hear from the middle in front of the chests, so each song comes from its side. Open and close the lids by hand, and pause one chest while the other plays on.',
         controls = controls,
     })
+    SoundCheck.expect(self)
 end
 
 function Sounds:play(chest, on)

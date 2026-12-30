@@ -44,6 +44,11 @@ function Benchmark:enter()
         },
     }
     self:run()
+    -- The four measurements take about 35 seconds, longer than the automatic run gives a check that waits.
+    self:expect{failure = 'The benchmark did not measure its last step.', seconds = 90, check = function()
+        local row = self.results.byKey.events
+        return not self.native or (row ~= nil and row.state ~= 'waiting')
+    end}
 end
 
 -- A card with one big number under its name.

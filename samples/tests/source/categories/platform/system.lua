@@ -107,6 +107,12 @@ function System:enter()
         code = "local info = system.info()\nprint(info.os, info.deviceModel, info.cpuCores)\nprint(system.theme(), system.battery().level, system.powerSaving(), system.thermalState(), system.timeZone())\nprint(table.concat(system.languages(), ', '))\nlocal _, message = system.writeClipboardAsync(info.deviceModel):await()\nlocal text = system.readClipboardAsync():await()",
     }
     self:showValues()
+    -- The headless platform is no system, so it has no version or time zone to tell.
+    if haylen.platform ~= 'headless' then
+        self:expect{failure = 'The platform did not tell its version, its languages or its time zone.', seconds = 2, check = function()
+            return self.device.osVersion ~= nil and #system.languages() > 0 and system.timeZone() ~= nil
+        end}
+    end
 end
 
 function System:record(text, detail)

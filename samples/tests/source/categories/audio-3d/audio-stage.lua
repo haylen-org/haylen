@@ -7,6 +7,7 @@ local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')
+local SoundCheck = require('harness.sound-check')
 local Stage3D = require('harness.stage3d')
 local Test = require('harness.test')
 local parts = require('categories.animation-3d.parts')
@@ -34,6 +35,12 @@ end
 -- The sounds of the audio tests preload while the transition covers the screen.
 function AudioStage3D:load(context)
     context:preloadAsync('audio'):await()
+end
+
+-- Every test of 3D audio plays a sound by itself as it opens, which the automatic run listens for.
+function AudioStage3D:frame(options)
+    AudioStage3D.super.frame(self, options)
+    SoundCheck.expect(self)
 end
 
 -- Plays a sound that the test keeps until it ends.

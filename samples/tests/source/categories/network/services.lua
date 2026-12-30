@@ -1,5 +1,5 @@
 -- The public services the tests talk to. They echo what they receive or serve test data, so the project needs no server of its own.
-return {
+local services = {
     get = 'https://httpbin.org/get',
     post = 'https://httpbin.org/post',
     downloads = {
@@ -11,3 +11,13 @@ return {
     -- Nothing listens on this port of the device itself, so every connection is refused at once.
     unreachable = 'wss://127.0.0.1:9',
 }
+
+-- The sentence that says why a test did not run for a status with which a public service turns everybody away, or nothing for any other status.
+function services.refusal(status)
+    if status == 429 or status == 502 or status == 503 or status == 504 then
+        return string.format('The public service answered with the status %d, so it has no room for the test now.', status)
+    end
+    return nil
+end
+
+return services

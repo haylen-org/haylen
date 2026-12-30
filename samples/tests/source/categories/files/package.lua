@@ -93,6 +93,16 @@ function Package:enter()
             },
         }},
     }
+    self:expect{failure = 'A file of the package could not be read.', seconds = 0, check = function()
+        for index = 1, #self.paths - 1 do
+            local path = self.paths[index]
+            local ok, result = pcall(Package.readers[path:match('%.(%w+)$')].read, path)
+            if not ok then
+                return false, tostring(result)
+            end
+        end
+        return #self.paths > 1
+    end}
     self:open(self.paths[1])
 end
 

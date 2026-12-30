@@ -31,6 +31,9 @@ function SecondDisplay:enter()
             ui.label{id = 'answer', text = '', color = 'textMuted', font = 'caption'},
         },
     }
+    if #display.list() < 2 then
+        self:notRun('The app sees no display besides the one of its window.')
+    end
     if display.unlisted() then
         self:set('answer', {text = 'This browser shows the app only the screen of its window until the person lets it see every screen. Click "Open on the next display" to ask for them.'})
     end

@@ -74,6 +74,9 @@ function Storage:enter()
     self:write()
     self:writeJson()
     self:refresh()
+    self:expect{failure = 'The storage does not list the two files that the test wrote.', seconds = 0, check = function()
+        return storage.exists(Storage.note) and #storage.list('notes') > 0 and #storage.list('profile') > 0
+    end}
 end
 
 -- Lists the files of the folders of this test with their sizes, which `storage` learns by reading each file.
