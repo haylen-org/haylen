@@ -84,10 +84,18 @@ void Surfaces::draw(Painter& painter, Context& context, Theme::Surface role, con
 }
 
 void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part) {
-    drawBox(painter, context, bounds, part, part.box.polygon);
+    paintBox(painter, context, bounds, part, part.box.polygon, Place::Among);
 }
 
 void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon) {
+    paintBox(painter, context, bounds, part, polygon, Place::Among);
+}
+
+void Surfaces::drawFloatingBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part) {
+    paintBox(painter, context, bounds, part, part.box.polygon, Place::Floating);
+}
+
+void Surfaces::paintBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon, Place place) {
     if (bounds.isEmpty() || !part.isPainted()) {
         return;
     }
@@ -128,7 +136,11 @@ void Surfaces::drawBox(Painter& painter, Context& context, const math::Rect2D& b
         return;
     }
 
-    painter.drawBox(bounds, part.box, radii, polygon);
+    if (place == Place::Floating) {
+        painter.drawFloatingBox(bounds, part.box, radii, polygon);
+    } else {
+        painter.drawBox(bounds, part.box, radii, polygon);
+    }
 }
 
 bool Surfaces::isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, bool polygonal) noexcept {

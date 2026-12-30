@@ -1,5 +1,6 @@
 #include "haylen/ui/paint/Painter.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -88,6 +89,41 @@ void Painter::drawBox(const math::Rect2D& rect, const graphics2d::Box2D& box, co
     }
 }
 
+void Painter::drawFloatingBox(const math::Rect2D& rect, const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon) {
+    const math::Rect2D reach = getReach(rect, box);
+    if (reach == rect) {
+        drawBox(rect, box, radii, polygon);
+        return;
+    }
+
+    pushClip(reach, 0.0F, ClipMode::Replace);
+    drawBox(rect, box, radii, polygon);
+    popClip();
+}
+
+math::Rect2D Painter::getReach(const math::Rect2D& rect, const graphics2d::Box2D& box) noexcept {
+    float border = 0.0F;
+    if (box.border.align != graphics2d::Box2D::BorderAlign::Inside) {
+        for (const graphics2d::Box2D::Side& side : box.border.sides) {
+            border = std::max(border, side.width);
+        }
+    }
+
+    const float outline = box.outline.width > 0.0F ? std::max(box.outline.offset + box.outline.width, 0.0F) : 0.0F;
+    math::Rect2D reach = rect.expanded(border + outline);
+    for (const graphics2d::Box2D::Shadow& shadow : box.shadows) {
+        if (!shadow.inset && shadow.color.a > 0.0F) {
+            reach = reach.merged(getReach(rect, shadow));
+        }
+    }
+
+    return reach;
+}
+
+math::Rect2D Painter::getReach(const math::Rect2D& rect, const graphics2d::Box2D::Shadow& shadow) noexcept {
+    return rect.expanded(std::max(shadow.blur * kShadowReach + shadow.spread, 0.0F)).translated(shadow.offset);
+}
+
 // The box keeps the storage of the shadows the command held, so a box that records again with as many shadows allocates nothing.
 graphics2d::Box2D& Painter::recordBox(const math::Rect2D& rect, const graphics2d::Box2D& box) {
     graphics2d::DrawList2D::Box& recorded = list.getDraws().add<graphics2d::DrawList2D::Box>();
@@ -121,7 +157,7 @@ void Painter::drawShadows(const math::Rect2D& bounds, const std::array<float, 4>
             continue;
         }
 
-        pushClip(bounds.translated(shadow.offset).expanded(shadow.size * kShadowReach), 0.0F, ClipMode::Replace);
+        pushClip(getReach(bounds, graphics2d::Box2D::Shadow{.offset = shadow.offset, .blur = shadow.size}), 0.0F, ClipMode::Replace);
         recordShadow(bounds, radii, shadow);
         popClip();
     }

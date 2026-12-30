@@ -3010,6 +3010,7 @@ haylen::ui::Surfaces::draw(Painter &, Context &, Theme::Surface, const math::Rec
 haylen::ui::Surfaces::draw(Painter &, Context &, Theme::Surface, const math::Rect2D &, math::Color, std::optional<math::Color>, float) -> void static default 7 - 1.0F
 haylen::ui::Surfaces::drawBox(Painter &, Context &, const math::Rect2D &, const ResolvedStyle::Part &) -> void static
 haylen::ui::Surfaces::drawBox(Painter &, Context &, const math::Rect2D &, const ResolvedStyle::Part &, const std::shared_ptr<const graphics2d::PolygonShape2D> &) -> void static
+haylen::ui::Surfaces::drawFloatingBox(Painter &, Context &, const math::Rect2D &, const ResolvedStyle::Part &) -> void static
 haylen::ui::Surfaces::drawGlass(Painter &, Context &, const math::Rect2D &, std::optional<math::Color>, float) -> void static
 haylen::ui::Surfaces::drawNineSlice(Painter &, Context &, const Theme::Image &, const math::Rect2D &, math::Color) -> void static
 haylen::ui::Surfaces::drawShadow(Painter &, Context &, const math::Rect2D &, const std::array<float, 4> &, float) -> void static

@@ -9,6 +9,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/OverlayCollector.hpp"
@@ -93,6 +94,19 @@ TEST_F(PopupTest, ClosesWithCancelAndGivesTheFocusBack) {
     EXPECT_EQ(getUi().getFocus().getFocusedTarget(), control);
     EXPECT_TRUE(isFocused(*gui, "mode"));
     EXPECT_FALSE(getEngine().isBackCaptured());
+}
+
+// The shadow of an open menu shows past its frame, where the pane of the menu takes no pointer.
+TEST_F(PopupTest, TakesNoPointerInItsShadow) {
+    auto gui = mount(R"({"kind": "menuButton", "id": "file", "text": "File", "items": [{"id": "new", "text": "New"}, {"id": "open", "text": "Open"}]})");
+    frames(2);
+    click(*gui, "file");
+    frames(getTransitionFrames());
+    const math::Rect2D frame = getOpenFrame();
+    const Backend& backend = getUi().getBackend();
+    const float size = getMetric(Theme::Metric::ShadowSize);
+    EXPECT_TRUE(hasClip(getUi(), frame.expanded(size * 1.5F).translated({0.0F, getMetric(Theme::Metric::ShadowOffset)}), 0.01F));
+    EXPECT_NE(backend.findPointerPane(frame.getCenter()), backend.findPointerPane({frame.getCenter().x, frame.getBottom() + 2.0F}));
 }
 
 // The rows of a menu are touch targets at least as tall as a button.

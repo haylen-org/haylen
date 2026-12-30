@@ -2691,6 +2691,7 @@ The list of a `combo`, the menu of a `menuButton`, a `contextMenu`, the picker o
 
 - It stays inside the popup area: the safe area above the on-screen keyboard, inside a small margin. The function [`ui.popupArea`](#uipopuparea) returns it.
 - It hangs below its control, or above it when the room below is too short and the room above is larger. It moves along that side to stay inside the area, and content taller than the room scrolls inside the popup.
+- Its shadow and its outline show around it, past its frame, where they take no press. A style of the part `popup` with an empty list in `shadows` takes the shadow away.
 - A press outside every open popup closes them and presses nothing under them. The action `uiCancel` and the system back close the popup on top. The focus then goes back to where it was before the popup opened.
 - While a popup is open, the focus moves only among its rows and controls, and the rest of the UI takes no pointer.
 - The rows of lists and menus are at least as tall as the theme `controlHeight`, the height of a button, so a finger picks one as surely as it presses a control.

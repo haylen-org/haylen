@@ -95,7 +95,7 @@ std::optional<math::Rect2D> Popup::begin(Context& context, float contentPadding,
     beginLook(context, node, anchor);
     DrawList& list = context.getFrameDrawList();
     Painter painter(list);
-    Surfaces::drawBox(painter, context, frame, node.getPartStyle(kPart));
+    Surfaces::drawFloatingBox(painter, context, frame, node.getPartStyle(kPart));
     context.play(list);
 
     // The content draws moved by the offset of the popup inside its frame, and fades out along the edges of the frame where more of it continues, as the content of the other areas that scroll does.

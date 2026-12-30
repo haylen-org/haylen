@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -29,6 +30,9 @@ class Surfaces final {
 
     // Draws the box with a polygon as its form, or with its corners for null, whatever polygon its style names.
     static void drawBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon);
+
+    // Draws the resolved box of a part that floats over the GUIs in a pane of its own, such as the popup of a menu, as `drawBox` does but with its shadows and its outline showing past the clip of the pane, as `drawShadow` shows the shadow of a surface that the theme alone paints. Every surface that floats draws through one of the two.
+    static void drawFloatingBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part);
 
     // Draws a surface whose corners round by their own radii, each at most half the shorter side, top-left first and clockwise.
     static void draw(Painter& painter, Context& context, Theme::Surface role, const math::Rect2D& bounds, math::Color fill, std::optional<math::Color> border, const std::array<float, 4>& radii);
@@ -74,6 +78,14 @@ class Surfaces final {
     [[nodiscard]] static Frame rasterSlice(Context& context, const Theme::Image& image);
 
   private:
+    // Where a box lies: among the nodes, inside the clips around it, or over them in a pane of its own.
+    enum class Place : std::uint8_t {
+        Among,
+        Floating,
+    };
+
+    static void paintBox(Painter& painter, Context& context, const math::Rect2D& bounds, const ResolvedStyle::Part& part, const std::shared_ptr<const graphics2d::PolygonShape2D>& polygon, Place place);
+
     // Whether a box draws as a shape: a background of one color, round corners alike on both axes, every side of its border alike, solid and inside its edge, and no shadow or outline.
     [[nodiscard]] static bool isShape(const graphics2d::Box2D& box, const std::array<math::Vec2, 4>& radii, bool polygonal) noexcept;
 

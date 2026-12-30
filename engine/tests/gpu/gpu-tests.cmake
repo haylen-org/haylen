@@ -22,6 +22,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/DriverIssuesTests.cpp"
   "${haylen_tests_dir}/gpu/EmbeddedReplayTests.cpp"
   "${haylen_tests_dir}/gpu/ExternalImageTests.cpp"
+  "${haylen_tests_dir}/gpu/FloatingSurfacesTests.cpp"
   "${haylen_tests_dir}/gpu/Fluid3DTests.cpp"
   "${haylen_tests_dir}/gpu/GpuAlgorithmsTests.cpp"
   "${haylen_tests_dir}/gpu/LifetimeTests.cpp"
@@ -73,7 +74,9 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/support/NavMeshBackends3D.cpp"
   "${haylen_tests_dir}/support/TemporaryDirectory.cpp"
   "${haylen_tests_dir}/support/TestDevice.cpp"
+  "${haylen_tests_dir}/support/RecordedEvent.cpp"
   "${haylen_tests_dir}/support/TestFiles.cpp"
+  "${haylen_tests_dir}/support/UiFixture.cpp"
   ${HAYLEN_GPU_TEST_SOURCES}
   ${HAYLEN_GPU_OFFSCREEN_SOURCES}
 )
