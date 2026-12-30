@@ -91,10 +91,14 @@ void DrawLists2DService::addGlass(HaylenHandle list, const DrawLists2DClient::Sh
     const Shape2D converted = toShape(shape);
     const Filter2D::ColorMatrix colors = toMatrix(glass.colors);
     std::optional<BlurMap2D> blurMap = toBlurMap(glass.blurMap);
+    const graphics::BlendMode::Type blend = core::ContractEnums::convert<graphics::BlendMode::Type>(shape.blend, "blend");
+    const Material2D material = materials->get(shape.material);
 
     DrawList2D::Glass& recorded = found.draws.add<DrawList2D::Glass>();
     recorded.shape = converted;
     recorded.glass = {.blur = glass.blur, .blurMap = std::move(blurMap), .saturation = glass.saturation, .brightness = glass.brightness, .colors = colors, .tint = glass.tint, .rim = glass.rim, .rimWidth = glass.rimWidth, .refraction = glass.refraction};
+    recorded.blend = blend;
+    recorded.material = material;
 }
 
 void DrawLists2DService::addBox(HaylenHandle list, math::Rect2D rect, const DrawLists2DClient::Box& box) {
@@ -209,6 +213,7 @@ void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const
     List& found = find(list);
     const graphics::Texture drawn = graphics::ContractTextures::getTexture(*engine, texture);
     const Material2D material = materials->get(image.material);
+    const graphics::Texture normalMap = getTexture(image.normalMap);
 
     DrawList2D::Image& recorded = found.draws.add<DrawList2D::Image>();
     recorded.texture = drawn;
@@ -216,6 +221,7 @@ void DrawLists2DService::addImage(HaylenHandle list, HaylenHandle texture, const
     recorded.source = image.source;
     recorded.tint = image.tint;
     recorded.material = material;
+    recorded.normalMap = normalMap;
 }
 
 void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const DrawLists2DClient::Mesh& mesh) {
@@ -224,12 +230,14 @@ void DrawLists2DService::addMesh(HaylenHandle list, HaylenHandle texture, const 
     const graphics::Texture drawn = getTexture(texture);
     const graphics::BlendMode::Type blend = toBlend(mesh.blend, drawn);
     const Material2D material = materials->get(mesh.material);
+    const graphics::Texture normalMap = getTexture(mesh.normalMap);
 
     DrawList2D::Mesh& recorded = found.draws.add<DrawList2D::Mesh>();
     recorded.texture = drawn;
     recorded.blend = blend;
     recorded.fadeEdges = !mesh.hardEdges;
     recorded.material = material;
+    recorded.normalMap = normalMap;
     recorded.indices.assign(mesh.indices.begin(), mesh.indices.end());
     recorded.vertices.clear();
     for (std::size_t index = 0; index < mesh.points.size(); ++index) {
@@ -252,6 +260,7 @@ void DrawLists2DService::addStream(HaylenHandle list, const DrawLists2DClient::S
     recorded.source = stream.source;
     recorded.tint = stream.tint;
     recorded.material = {};
+    recorded.normalMap = {};
 }
 
 void DrawLists2DService::pushClip(HaylenHandle list, math::Rect2D rect, float radius) {

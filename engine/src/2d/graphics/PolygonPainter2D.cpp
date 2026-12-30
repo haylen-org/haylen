@@ -307,7 +307,7 @@ void PolygonPainter2D::endMaskShape() {
 DrawOrder2D PolygonPainter2D::placeGroup(const Place& place, const DrawOrder2D& order) const {
     DrawOrder2D placed = order;
     const Canvas2D& canvas = state.getCanvas();
-    if (canvas.options.sort == Renderer2D::SortMode::Y) {
+    if (canvas.options.sort == Renderer2D::SortMode::Y && !state.listStanding) {
         placed.sortOffset += state.transform.apply({0.0F, place.standing}).y - canvas.getWorldBounds().getBottom();
     }
 

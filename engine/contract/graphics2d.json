@@ -107,6 +107,34 @@
       ],
       "structs": [
         {
+          "name": "Order",
+          "documentation": "Where a draw list stands among the other draws of a canvas and how it takes light there. A plugin starts from the order of `getDefaultPlacement` and changes what it needs.",
+          "fields": [
+            {"name": "layer", "type": "i32", "documentation": "The layer of the canvas, where higher layers draw later."},
+            {"name": "depth", "type": "f32", "documentation": "The depth inside the layer, where higher depths draw later in a canvas that sorts by depth."},
+            {"name": "sortOffset", "type": "f32", "documentation": "How far below its place the list sorts in a canvas that sorts by y, such as from the middle of a character down to its feet."},
+            {"name": "sortId", "type": "u32", "documentation": "The order among draws whose layer and depth or y are equal, lowest first."},
+            {"name": "visibility", "type": "u32", "documentation": "The bits that the list shares with the visibility mask of the canvases that show it."},
+            {"name": "specular", "type": "f32", "documentation": "The strength of the highlights of the images and the meshes with a normal map."},
+            {"name": "shininess", "type": "f32", "documentation": "How tight the highlights are, from 1 to 255."},
+            {"name": "emission", "type": "f32", "documentation": "How much the colors glow whatever the light."},
+            {"name": "lightMask", "type": "u32", "documentation": "The bits, up to 255, that the list shares with the item mask of the lights that reach it."},
+            {"name": "unshaded", "type": "bool", "documentation": "Whether the list keeps its own colors in a lit canvas."},
+            {"name": "distortion", "type": "f32", "documentation": "How far the shapes, the images and the meshes of the list bend the image of the canvas instead of drawing colors, or 0 to draw them. A list that holds anything else draws without distortion."}
+          ]
+        },
+        {
+          "name": "Placement",
+          "documentation": "Where and how a draw list draws in a canvas, so one list draws many things, or one thing that moves, without being recorded again. A plugin starts from the values of `getDefaultPlacement` and changes what it needs.",
+          "fields": [
+            {"name": "position", "type": "vec2", "documentation": "Where the origin of the list lies in the canvas, whose y sorts the whole list in a canvas that sorts by y."},
+            {"name": "rotation", "type": "f32", "documentation": "How far the list turns around its origin, in radians."},
+            {"name": "scale", "type": "vec2", "documentation": "How much the list grows from its origin."},
+            {"name": "tint", "type": "color", "documentation": "The color that multiplies the colors of the list."},
+            {"name": "order", "type": "struct<Order>", "documentation": "Where the list stands among the other draws and how it takes light."}
+          ]
+        },
+        {
           "name": "Canvas",
           "documentation": "How a canvas draws.",
           "fields": [
@@ -407,6 +435,26 @@
               "type": "handle<DrawList2D>",
               "documentation": "The list, whose clips, fades and filters are all ended."
             }
+          ]
+        },
+        {
+          "name": "getDefaultPlacement",
+          "optional": {"answers": null, "documentation": "The placement is empty, so a list shows nothing until the plugin gives it a scale, a tint and a visibility."},
+          "documentation": "Returns the placement of a list at the origin of its canvas, at its own size and colors, in the layer 0 with the light that every draw takes.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "struct<Placement>", "documentation": "The placement."}
+        },
+        {
+          "name": "drawPlaced",
+          "optional": {"fails": "The canvases draw a list only in the order that it recorded."},
+          "documentation": "Draws a list into the canvas that is open, in one call, as one thing among the draws of the canvas, such as a character made of many images. The list keeps the order that it recorded inside, and it draws over and under what else the canvas draws by the order of the placement. Fails with `invalid` when no canvas is open and for a light mask past 255.",
+          "thread": "frame",
+          "errors": ["stale", "invalid", "unsupported"],
+          "parameters": [
+            {"name": "list", "type": "handle<DrawList2D>", "documentation": "The list, whose clips, fades and filters are all ended."},
+            {"name": "placement", "type": "struct<Placement>", "documentation": "Where and how the list draws."}
           ]
         },
         {
@@ -1894,7 +1942,8 @@
               "name": "material",
               "type": "handle<Materials2D.Material2D>",
               "documentation": "The material of `Materials2D` that shades the pixels of the image, or 0 for none. The draw keeps the values that the material has when the list draws."
-            }
+            },
+            {"name": "normalMap", "type": "handle<graphics.Textures.Texture>", "zero": "With 0, light reaches the image as it reaches a flat one.", "documentation": "The normal map that lights the image in a lit canvas, laid out as the texture, whose highlights `Canvases2D.Order` shapes."}
           ]
         },
         {
@@ -1940,7 +1989,8 @@
               "name": "material",
               "type": "handle<Materials2D.Material2D>",
               "documentation": "The material of `Materials2D` that shades the pixels of the triangles, or 0 for none. The draw keeps the values that the material has when the list draws."
-            }
+            },
+            {"name": "normalMap", "type": "handle<graphics.Textures.Texture>", "zero": "With 0, light reaches the triangles as it reaches flat ones.", "documentation": "The normal map that lights the triangles in a lit canvas, laid out as the texture, whose highlights `Canvases2D.Order` shapes."}
           ]
         },
         {
@@ -2090,7 +2140,7 @@
         },
         {
           "name": "addGlass",
-          "documentation": "Records a glass shape, which blurs and grades what lies behind it.",
+          "documentation": "Records a glass shape, which blurs and grades what lies behind it. The material of the shape shades the glass, whose shader reads the image behind as `haylen_backdrop`, so a glass over the whole screen on a canvas above the others is an effect of the screen, such as a heat haze.",
           "thread": "frame",
           "errors": [
             "stale",

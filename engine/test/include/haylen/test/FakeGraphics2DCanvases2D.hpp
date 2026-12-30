@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `c8588a294ed457e23805e9535d9a71061b809a427d06845995868190caf5db60`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `0b8c77cf0b649d28687f68bf9d5c9618555b955f2167c9f143319b29cc45f2aa`.
 #pragma once
 
 #include <functional>
@@ -18,6 +18,8 @@ class FakeGraphics2DCanvases2D final : public haylen::graphics2d::Canvases2DProv
         std::function<void(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginTarget;
         std::function<void(HaylenHandle target, const haylen::graphics2d::Canvases2DClient::Camera& camera, const haylen::graphics2d::Canvases2DClient::Canvas& canvas)> beginTargetWorld;
         std::function<void(HaylenHandle list)> draw;
+        std::function<haylen::graphics2d::Canvases2DClient::Placement()> getDefaultPlacement;
+        std::function<void(HaylenHandle list, const haylen::graphics2d::Canvases2DClient::Placement& placement)> drawPlaced;
         std::function<void(const haylen::graphics2d::Canvases2DClient::Light& light)> drawLight;
         std::function<void(const haylen::graphics2d::Canvases2DClient::Occluder& occluder)> drawOccluder;
     };
@@ -58,6 +60,23 @@ class FakeGraphics2DCanvases2D final : public haylen::graphics2d::Canvases2DProv
         if (answers.draw) {
             answers.draw(list);
         }
+    }
+
+    [[nodiscard]] haylen::graphics2d::Canvases2DClient::Placement getDefaultPlacement() noexcept override {
+        calls.emplace_back("getDefaultPlacement");
+        if (answers.getDefaultPlacement) {
+            return answers.getDefaultPlacement();
+        }
+        return haylen::graphics2d::Canvases2DProvider::getDefaultPlacement();
+    }
+
+    void drawPlaced(HaylenHandle list, const haylen::graphics2d::Canvases2DClient::Placement& placement) override {
+        calls.emplace_back("drawPlaced");
+        if (answers.drawPlaced) {
+            answers.drawPlaced(list, placement);
+            return;
+        }
+        haylen::graphics2d::Canvases2DProvider::drawPlaced(list, placement);
     }
 
     void drawLight(const haylen::graphics2d::Canvases2DClient::Light& light) override {

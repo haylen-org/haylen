@@ -349,12 +349,18 @@ haylen::graphics2d::DrawList2D::Box::box field graphics2d::Box2D
 haylen::graphics2d::DrawList2D::Box::rect field math::Rect2D
 haylen::graphics2d::DrawList2D::Command alias std::variant<Shape, Glass, Box, Polygon, Polyline, PathFill, PathStroke, Text, RichText, NineSlice, Image, Mesh, PushClip, PopClip, PushFade, PopFade, PushFilter, PopFilter, Mark>
 haylen::graphics2d::DrawList2D::Glass class
+haylen::graphics2d::DrawList2D::Glass::blend field graphics::BlendMode::Type
+haylen::graphics2d::DrawList2D::Glass::blend field graphics::BlendMode::Type default graphics :: BlendMode :: Type :: Alpha
 haylen::graphics2d::DrawList2D::Glass::glass field graphics2d::Glass2D
+haylen::graphics2d::DrawList2D::Glass::material field Material2D
+haylen::graphics2d::DrawList2D::Glass::material field Material2D default { }
 haylen::graphics2d::DrawList2D::Glass::shape field graphics2d::Shape2D
 haylen::graphics2d::DrawList2D::Image class
 haylen::graphics2d::DrawList2D::Image::area field math::Rect2D
 haylen::graphics2d::DrawList2D::Image::material field Material2D
 haylen::graphics2d::DrawList2D::Image::material field Material2D default { }
+haylen::graphics2d::DrawList2D::Image::normalMap field graphics::Texture
+haylen::graphics2d::DrawList2D::Image::normalMap field graphics::Texture default { }
 haylen::graphics2d::DrawList2D::Image::source field math::Rect2D
 haylen::graphics2d::DrawList2D::Image::texture field graphics::Texture
 haylen::graphics2d::DrawList2D::Image::tint field math::Color
@@ -372,6 +378,8 @@ haylen::graphics2d::DrawList2D::Mesh::fadeEdges field bool default true
 haylen::graphics2d::DrawList2D::Mesh::indices field std::vector<std::uint32_t>
 haylen::graphics2d::DrawList2D::Mesh::material field Material2D
 haylen::graphics2d::DrawList2D::Mesh::material field Material2D default { }
+haylen::graphics2d::DrawList2D::Mesh::normalMap field graphics::Texture
+haylen::graphics2d::DrawList2D::Mesh::normalMap field graphics::Texture default { }
 haylen::graphics2d::DrawList2D::Mesh::texture field graphics::Texture
 haylen::graphics2d::DrawList2D::Mesh::vertices field std::vector<MeshVertex2D>
 haylen::graphics2d::DrawList2D::NineSlice class
@@ -1195,6 +1203,7 @@ haylen::graphics2d::Renderer2D::drawLightBuffer(const LightBuffer2D &) -> void
 haylen::graphics2d::Renderer2D::drawLine(math::Vec2, math::Vec2, float, math::Color, const DrawOrder2D &) -> void
 haylen::graphics2d::Renderer2D::drawLine(math::Vec2, math::Vec2, float, math::Color, const DrawOrder2D &) -> void default 5 { }
 haylen::graphics2d::Renderer2D::drawList(const DrawList2D &) -> void
+haylen::graphics2d::Renderer2D::drawList(const DrawList2D &, const DrawOrder2D &) -> void
 haylen::graphics2d::Renderer2D::drawList(const DrawList2D &, std::size_t, std::size_t) -> void
 haylen::graphics2d::Renderer2D::drawMesh(const Mesh2D &, const MeshDraw &) -> void
 haylen::graphics2d::Renderer2D::drawMesh(const Mesh2D &, const MeshDraw &) -> void default 2 kDefaultMesh

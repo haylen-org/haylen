@@ -792,8 +792,8 @@ DrawItem2D& RendererState2D::addItem(Program2D program, const DrawOrder2D& order
     const bool distorts = order.distortion > 0.0F;
     const std::uint32_t clip = clipStack.empty() ? 0U : clipStack.back();
 
-    // The coverage of distortion draws adds up in the distortion map, whatever their blend. A transformed draw stands where its transform moves the point of its standing y on the y axis.
-    const float standing = transform.apply({0.0F, standingY}).y;
+    // The coverage of distortion draws adds up in the distortion map, whatever their blend. A transformed draw stands where its transform moves the point of its standing y on the y axis, and a draw of a list that draws as one thing where the list stands.
+    const float standing = listStanding.value_or(transform.apply({0.0F, standingY}).y);
     DrawItem2D item{
         .key = DrawItem2D::makeKey(order, layerOffset, current.options.sort, standing),
         .sortId = order.sortId,

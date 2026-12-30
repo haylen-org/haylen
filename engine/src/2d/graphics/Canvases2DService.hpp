@@ -30,6 +30,8 @@ class Canvases2DService final : public Canvases2DProvider {
     void beginTarget(HaylenHandle target, const Canvases2DClient::Canvas& canvas) override;
     void beginTargetWorld(HaylenHandle target, const Canvases2DClient::Camera& camera, const Canvases2DClient::Canvas& canvas) override;
     void draw(HaylenHandle list) override;
+    [[nodiscard]] Canvases2DClient::Placement getDefaultPlacement() noexcept override;
+    void drawPlaced(HaylenHandle list, const Canvases2DClient::Placement& placement) override;
     void drawLight(const Canvases2DClient::Light& light) override;
     void drawOccluder(const Canvases2DClient::Occluder& occluder) override;
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `a22b111f1e6898f0f5d1e2c43cff036e37fd20e1e4c866d5d0422bdc9081053b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `66d0e21ff67df87bea28b22b9a685de6b200a73be4264c794b45bd52b48eef8f`.
 #pragma once
 
 #include <array>
@@ -657,6 +657,7 @@ class DrawLists2DClient final {
         haylen::math::Rect2D source{};
         haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
         HaylenHandle material{};
+        HaylenHandle normalMap{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DImage toC(const Image& value) noexcept {
@@ -667,6 +668,7 @@ class DrawLists2DClient final {
             result.source = haylen::core::ContractValues::toC(value.source);
             result.tint = haylen::core::ContractValues::toC(value.tint);
             result.material = value.material;
+            result.normalMap = value.normalMap;
             return result;
         }
         [[nodiscard]] static Image fromC(const HaylenGraphics2DDrawLists2DImage& value) noexcept {
@@ -675,6 +677,7 @@ class DrawLists2DClient final {
             result.source = haylen::core::ContractValues::fromC(value.source);
             result.tint = haylen::core::ContractValues::fromC(value.tint);
             result.material = value.material;
+            result.normalMap = value.normalMap;
             result.next = value.header.next;
             return result;
         }
@@ -693,6 +696,7 @@ class DrawLists2DClient final {
         DrawLists2DClient::Blend blend{};
         bool hardEdges{};
         HaylenHandle material{};
+        HaylenHandle normalMap{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphics2DDrawLists2DMesh toC(const Mesh& value) noexcept {
@@ -711,6 +715,7 @@ class DrawLists2DClient final {
             result.blend = static_cast<std::uint32_t>(value.blend);
             result.hardEdges = value.hardEdges;
             result.material = value.material;
+            result.normalMap = value.normalMap;
             return result;
         }
         [[nodiscard]] static Mesh fromC(const HaylenGraphics2DDrawLists2DMesh& value) noexcept {
@@ -723,6 +728,7 @@ class DrawLists2DClient final {
             result.blend = static_cast<DrawLists2DClient::Blend>(value.blend);
             result.hardEdges = value.hardEdges;
             result.material = value.material;
+            result.normalMap = value.normalMap;
             result.next = value.header.next;
             return result;
         }

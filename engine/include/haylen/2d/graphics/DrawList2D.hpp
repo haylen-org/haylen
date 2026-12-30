@@ -47,9 +47,12 @@ class DrawList2D final {
         Material2D material{};
     };
 
+    // A material shades the pixels of the glass from the image behind it, as `haylen_backdrop` of its shader.
     struct Glass {
         graphics2d::Shape2D shape;
         graphics2d::Glass2D glass;
+        graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
+        Material2D material{};
     };
 
     struct Box {
@@ -130,16 +133,17 @@ class DrawList2D final {
         float borderScale = 1.0F;
     };
 
-    // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint, whose edges stay where the pixels of the texture end. The tint is straight, also over the texture of a render target, whose premultiplied colors blend as the canvases left them.
+    // A part of a texture, the source in its pixels, stretched over the area and multiplied by the tint, whose edges stay where the pixels of the texture end. The tint is straight, also over the texture of a render target, whose premultiplied colors blend as the canvases left them. The normal map shares the layout of the texture and lights the image in a lit canvas, as that of `DrawOrder2D` does.
     struct Image {
         graphics::Texture texture;
         math::Rect2D area;
         math::Rect2D source;
         math::Color tint = math::Color::white();
         Material2D material{};
+        graphics::Texture normalMap{};
     };
 
-    // Triangles of a texture, or of plain colors without one, whose outline fades over one pixel unless `fadeEdges` is off, with their vertices and indices kept in storage that the next recording of the command reuses.
+    // Triangles of a texture, or of plain colors without one, whose outline fades over one pixel unless `fadeEdges` is off, with their vertices and indices kept in storage that the next recording of the command reuses, and a normal map as an image takes one.
     struct Mesh {
         graphics::Texture texture;
         std::vector<MeshVertex2D> vertices;
@@ -147,6 +151,7 @@ class DrawList2D final {
         graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha;
         bool fadeEdges = true;
         Material2D material{};
+        graphics::Texture normalMap{};
     };
 
     // A clip with rounded corners clips through a mask of its shape.
@@ -227,6 +232,9 @@ class DrawList2D final {
   private:
     // The texture that a command draws, or null for a command of a kind without one.
     [[nodiscard]] static graphics::Texture* findTexture(Command& command) noexcept;
+
+    // The normal map of a command that takes one, or null.
+    [[nodiscard]] static graphics::Texture* findNormalMap(Command& command) noexcept;
 
     // Turns a command into one of another kind. A box that leaves its place waits in the list for the next box, so a list whose frames record boxes in turns with other commands, such as the one of a menu and then of a tooltip, keeps the storage of their shadows.
     template <typename Kind> void replace(Command& command) {

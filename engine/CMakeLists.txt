@@ -121,6 +121,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/Camera2D.cpp
   src/2d/graphics/CameraRig2D.cpp
   src/2d/graphics/Canvases2DService.cpp
+  src/2d/graphics/ContractOrder2D.cpp
   src/2d/graphics/ContractLights2D.cpp
   src/2d/graphics/DebugDraw2D.cpp
   src/2d/graphics/DistanceField2D.cpp

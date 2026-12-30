@@ -49,6 +49,7 @@ set(haylen_gpu_test_sources
   "${haylen_tests_dir}/gpu/TextureTests.cpp"
   "${haylen_tests_dir}/gpu/TraceScene3DTests.cpp"
   "${haylen_tests_dir}/gpu/XrSessionTests.cpp"
+  "${haylen_tests_dir}/data/contract/c-plugin/HazePlugin.c"
   "${haylen_tests_dir}/data/contract/c-plugin/PicturesPlugin.c"
   "${haylen_tests_dir}/data/contract/c-plugin/ScenePlugin.c"
   "${haylen_tests_dir}/data/contract/c-plugin/ShadePlugin.c"

@@ -362,54 +362,86 @@ void Renderer2D::requireBlendedColor(const graphics::RenderTarget& target) const
 }
 
 void Renderer2D::drawList(const DrawList2D& list) {
-    drawList(list, 0, list.size());
+    replay(list, 0, list.size(), {});
 }
 
-// An image draws as the quad of its area with the texture coordinates of its source, without the fade of the edges of a mesh, so its edges stay where the pixels of the texture end, an image of a render target blends its colors as the canvases left them, premultiplied by their alpha, and an image of an empty texture draws nothing.
 void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t end) {
     if (first > end || end > list.size()) {
         throw std::out_of_range(std::format("A draw list of {} commands has no commands from {} to {}.", list.size(), first, end));
     }
 
+    replay(list, first, end, {});
+}
+
+// The draws of the list and the images of its groups stand on one line of a canvas that sorts by y, wherever they lie, and a draw that fails leaves the draws after the list their own lines.
+void Renderer2D::drawList(const DrawList2D& list, const DrawOrder2D& order) {
+    if (!state->accepts(order)) {
+        return;
+    }
+
+    const std::optional<float> around = std::exchange(state->listStanding, state->transform.getTranslation().y);
+    try {
+        replay(list, 0, list.size(), order);
+    } catch (...) {
+        state->listStanding = around;
+        throw;
+    }
+
+    state->listStanding = around;
+}
+
+// An image draws as the quad of its area with the texture coordinates of its source, without the fade of the edges of a mesh, so its edges stay where the pixels of the texture end, an image of a render target blends its colors as the canvases left them, premultiplied by their alpha, and an image of an empty texture draws nothing.
+void Renderer2D::replay(const DrawList2D& list, std::size_t first, std::size_t end, const DrawOrder2D& order) {
+    // clang-format off
+    const auto place = [&order](graphics::BlendMode::Type blend = graphics::BlendMode::Type::Alpha, const Material2D& material = {}, const graphics::Texture& normalMap = {}) {
+        DrawOrder2D placed = order;
+        placed.blend = blend;
+        placed.material = material;
+        placed.normalMap = normalMap;
+        placed.partMask = {};
+        return placed;
+    };
+    // clang-format on
+
     const std::span<const DrawList2D::Command> commands = list.getCommands().subspan(first, end - first);
     for (const DrawList2D::Command& command : commands) {
         // clang-format off
-        std::visit([this](const auto& drawn) {
+        std::visit([this, &place](const auto& drawn) {
             using Kind = std::decay_t<decltype(drawn)>;
             if constexpr (std::is_same_v<Kind, DrawList2D::Shape>) {
-                drawShape(drawn.shape, {.blend = drawn.blend, .material = drawn.material});
+                drawShape(drawn.shape, place(drawn.blend, drawn.material));
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Glass>) {
-                drawGlass(drawn.shape, drawn.glass);
+                drawGlass(drawn.shape, drawn.glass, place(drawn.blend, drawn.material));
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Box>) {
-                drawBox(drawn.rect, drawn.box);
+                drawBox(drawn.rect, drawn.box, place());
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Polygon>) {
-                fillPath(drawn.kept.follow(drawn.points, true), {.color = drawn.color});
+                fillPath(drawn.kept.follow(drawn.points, true), {.color = drawn.color}, {.order = place()});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Polyline>) {
-                strokePath(drawn.kept.follow(drawn.points, drawn.closed), {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap});
+                strokePath(drawn.kept.follow(drawn.points, drawn.closed), {.width = drawn.width, .color = drawn.color, .join = drawn.join, .cap = drawn.cap}, {.order = place()});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PathFill>) {
-                fillPath(*drawn.path, drawn.fill, {.order = {.blend = drawn.blend, .material = drawn.material}, .transform = drawn.transform});
+                fillPath(*drawn.path, drawn.fill, {.order = place(drawn.blend, drawn.material), .transform = drawn.transform});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PathStroke>) {
                 Stroke2D stroke = drawn.stroke;
                 stroke.dashes = drawn.dashes;
-                strokePath(*drawn.path, stroke, {.order = {.blend = drawn.blend, .material = drawn.material}, .transform = drawn.transform});
+                strokePath(*drawn.path, stroke, {.order = place(drawn.blend, drawn.material), .transform = drawn.transform});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Text>) {
-                drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors);
+                drawText(*drawn.layout, drawn.position, drawn.style, drawn.colors, place());
             } else if constexpr (std::is_same_v<Kind, DrawList2D::RichText>) {
-                drawRichText(*drawn.richText, drawn.position, {.scale = drawn.scale, .tint = drawn.tint});
+                drawRichText(*drawn.richText, drawn.position, {.order = place(), .scale = drawn.scale, .tint = drawn.tint});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::NineSlice>) {
-                drawNineSlice(drawn.slice, drawn.area, drawn.color, {.borderScale = drawn.borderScale});
+                drawNineSlice(drawn.slice, drawn.area, drawn.color, {.order = place(), .borderScale = drawn.borderScale});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Image>) {
                 const math::Vec2 size = drawn.texture.getSize();
                 if (size.x > 0.0F && size.y > 0.0F) {
                     const bool premultiplied = drawn.texture.getResource()->isPremultiplied();
                     const math::Color color = premultiplied ? drawn.tint.getPremultiplied() : drawn.tint;
                     const graphics::BlendMode::Type blend = premultiplied ? graphics::BlendMode::Type::Premultiplied : graphics::BlendMode::Type::Alpha;
-                    draw(Sprite2D{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = {.blend = blend, .material = drawn.material}});
+                    draw(Sprite2D{.texture = drawn.texture, .source = drawn.source, .position = drawn.area.getMin(), .size = drawn.area.getSize(), .pivot = {}, .color = color, .order = place(blend, drawn.material, drawn.normalMap)});
                 }
             } else if constexpr (std::is_same_v<Kind, DrawList2D::Mesh>) {
-                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.order = {.blend = drawn.blend, .material = drawn.material}, .fadeEdges = drawn.fadeEdges});
+                drawMesh(drawn.texture, drawn.vertices, drawn.indices, {.order = place(drawn.blend, drawn.material, drawn.normalMap), .fadeEdges = drawn.fadeEdges});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushClip>) {
-                pushClip(drawn.rect, drawn.radius);
+                openClip(drawn.rect, drawn.radius, place());
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PopClip>) {
                 popClip();
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushFade>) {
@@ -417,7 +449,7 @@ void Renderer2D::drawList(const DrawList2D& list, std::size_t first, std::size_t
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PopFade>) {
                 popFade();
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PushFilter>) {
-                beginGroup({.filter = {.colors = drawn.colors}});
+                beginGroup({.order = place(), .filter = {.colors = drawn.colors}});
             } else if constexpr (std::is_same_v<Kind, DrawList2D::PopFilter>) {
                 endGroup();
             }
@@ -1428,7 +1460,7 @@ void Renderer2D::addComposite(const GroupScope2D& scope, const DrawOrder2D& orde
     const ImageBlend2D blend{.pattern = ImageBlend2D::Pattern::Mask, .from = state->white, .to = state->white, .progress = scope.shape ? 1.0F : 0.0F, .reversed = scope.outside};
     const float bottom = std::max({origin.y, origin.y + rows.y, origin.y + columns.y, origin.y + rows.y + columns.y});
     DrawItem2D& item = state->addItem(backdrop ? Program2D::Backdrop : Program2D::ImageBlend, order, state->white.getResource().get(), bottom);
-    item.key = DrawItem2D::makeKey(order, state->layerOffset, canvas.options.sort, bottom);
+    item.key = DrawItem2D::makeKey(order, state->layerOffset, canvas.options.sort, state->listStanding.value_or(bottom));
     item.transform = {};
     item.tint = math::Color::white();
     item.first = static_cast<std::uint32_t>(state->blends.size());
@@ -1777,6 +1809,10 @@ void Renderer2D::offerPick(const debug::Picking::Tag& tag, const debug::Picking:
 
 // A clip through a mask also clips the image of the mask to the bounds of its shape, so the image covers only those pixels as it draws.
 void Renderer2D::pushClip(const math::Rect2D& rect, float radius) {
+    openClip(rect, radius, {});
+}
+
+void Renderer2D::openClip(const math::Rect2D& rect, float radius, const DrawOrder2D& order) {
     static_cast<void>(state->getCanvas());
     if (!(radius >= 0.0F)) {
         throw std::invalid_argument("A clip needs a corner radius of zero or more.");
@@ -1794,7 +1830,7 @@ void Renderer2D::pushClip(const math::Rect2D& rect, float radius) {
 
     openScissor(bounds.expanded(state->getCanvasPixelSize()));
     FrameStorage2D::append(state->openClips, {.masked = true, .depth = state->groups.size()});
-    pushMask({});
+    pushMask({.order = order});
 
     // The shape of the mask covers by its coverage alone, whatever the tint of the draws around it.
     const math::Color tint = state->tint;

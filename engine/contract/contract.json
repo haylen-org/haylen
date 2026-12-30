@@ -1,6 +1,6 @@
 {
-  "version": 626,
-  "digest": "26121f21516a6c0b21f258ab7ba483c272187d862f21d2cd8ce0eb77363b88ff",
+  "version": 627,
+  "digest": "cd01c19d34714fd733ca92ed5f03ad0f9a7908eac4bd97f46de4d1e14e6a4f46",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -274,6 +274,8 @@
     "haylen.graphics2d.Canvases2D.Canvas": 5,
     "haylen.graphics2d.Canvases2D.Light": 20,
     "haylen.graphics2d.Canvases2D.Occluder": 7,
+    "haylen.graphics2d.Canvases2D.Order": 11,
+    "haylen.graphics2d.Canvases2D.Placement": 5,
     "haylen.graphics2d.DrawLists2D.BlurMap": 9,
     "haylen.graphics2d.DrawLists2D.BlurStop": 2,
     "haylen.graphics2d.DrawLists2D.Box": 15,

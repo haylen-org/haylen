@@ -1734,6 +1734,20 @@ void drawBadges(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics
 }
 ```
 
+A list that draws among the sprites of a canvas that sorts, such as a character made of many images, takes a draw order: `drawList(list, order)` gives every draw of the list the layer, the depth, the visibility and the light of the order, while each draw keeps its own blend, material and normal map. The list stands as one thing. Its draws keep the order that it recorded, and a canvas that sorts by y sorts the whole list by the origin of the open transforms, moved by `sortOffset`, wherever its images lie.
+
+```cpp
+#include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
+
+// Draws a character whose feet stand at the origin of its list, behind what stands lower on the screen.
+void drawCharacter(haylen::graphics2d::Renderer2D& renderer, const haylen::graphics2d::DrawList2D& character, haylen::math::Vec2 feet) {
+    renderer.pushTransform(haylen::math::Transform2D::translation(feet));
+    renderer.drawList(character, {.layer = 1, .lightMask = 3});
+    renderer.popTransform();
+}
+```
+
 ### Draw lists of plugins of any language
 
 Plugins of every language that calls C record and draw lists through the services `haylen.graphics2d.DrawLists2D` and `haylen.graphics2d.Canvases2D` of the plugin contract. `DrawLists2D` makes a list under an owner and records shapes, glass, boxes with their borders and shadows, polygons, lines, paths, texts, textures and meshes into it, with the clips, fades and filters around them, and `Canvases2D` begins a canvas of the screen, of a world or of a render target and draws a list into the canvas that is open in one call, such as in a hook of the stage `haylen.stage.render`. A text lays out once as the list records it, in a family of the font library such as `default` or one that the app added. The function `measureText` returns the size that a text takes, so a plugin places what stands around it. A list draws only once every clip, fade and filter it pushed is popped, and a list whose owner ends is gone. The service `haylen.graphics2d.PolygonShapes2D` makes the [rounded polygons and the morphs](#rounded-polygons-and-morphs) of plugins, whose handles the shapes and boxes of a list take in `polygon`, and a morph shows its newest progress each time a list draws, so a plugin that moves it records nothing again. Scripts draw through the canvases and the functions of `haylen.graphics2d` instead.
@@ -1782,6 +1796,54 @@ HaylenHandle recordMap(const DrawLists2DClient& lists, HaylenHandle map, HaylenO
 void drawMap(const Canvases2DClient& canvases, HaylenHandle screen, HaylenHandle list) {
     canvases.beginTarget(screen, {});
     canvases.draw(list);
+}
+```
+
+#### Lists among the sprites of an app
+
+The function `draw` replays a list in the order it recorded, in the layer 0. The function `drawPlaced` draws it as one thing among what else the canvas draws, at a `Placement` that starts from `getDefaultPlacement`: its position, rotation, scale and tint, and an order with the layer, the depth, the bits of visibility and the light of the list. So a plugin records a character once and draws it every frame where it stands, in one call. A canvas that sorts by y sorts the list by its position, moved by `sortOffset`, so record a character with its feet at the origin. An image and a mesh of a list take a `normalMap`, which the lights of a lit canvas read.
+
+```cpp
+#include "haylen/2d/graphics/Canvases2DClient.hpp"
+
+using haylen::graphics2d::Canvases2DClient;
+
+void drawCharacter(const Canvases2DClient& canvases, HaylenHandle character, haylen::math::Vec2 feet) {
+    Canvases2DClient::Placement placement = canvases.getDefaultPlacement();
+    placement.position = feet;
+    placement.order.layer = 1;
+    placement.order.specular = 0.4F;
+    canvases.drawPlaced(character, placement);
+}
+```
+
+#### Effects of the screen from plugins
+
+The material of the shape that `addGlass` records shades the glass, and its shader reads what lies behind through `haylen_backdrop`, as [an effect on a glass](../graphics/effects.md#an-effect-on-a-glass) describes. A glass over the whole screen, in a canvas with a higher order than those of the app, is an effect of the screen, such as an old television, a heat haze or a filter for color blindness.
+
+```cpp
+#include <cstddef>
+#include <span>
+
+#include "haylen/2d/graphics/Canvases2DClient.hpp"
+#include "haylen/2d/graphics/DrawLists2DClient.hpp"
+#include "haylen/2d/graphics/Materials2DClient.hpp"
+
+using haylen::graphics2d::Canvases2DClient;
+using haylen::graphics2d::DrawLists2DClient;
+using haylen::graphics2d::Materials2DClient;
+
+// Records the haze once from the package that the shader compiler wrote for the plugin.
+HaylenHandle recordHaze(const Materials2DClient& materials, const DrawLists2DClient& lists, std::span<const std::byte> shader, haylen::math::Rect2D screen, HaylenOwner owner) {
+    const HaylenHandle haze = materials.create(owner, {.shader = shader});
+    const HaylenHandle list = lists.create(owner, {.capacity = 1});
+    lists.addGlass(list, {.bounds = screen, .sweep = 6.2831853F, .color = haylen::math::Color::white(), .material = haze}, {.saturation = 1.0F, .brightness = 1.0F, .refraction = 12.0F});
+    return list;
+}
+
+void drawHaze(const Canvases2DClient& canvases, HaylenHandle haze) {
+    canvases.beginScreen({.order = 1000});
+    canvases.draw(haze);
 }
 ```
 

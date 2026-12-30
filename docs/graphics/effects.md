@@ -167,7 +167,7 @@ An effect of your own is a fragment shader in the [Haylen shader language](shade
 | --- | --- | --- |
 | A draw | The texture and color of the draw, through `haylen_base`. | The `material` of the draw order of any sprite, shape, mesh or text. |
 | A canvas | The image of the whole canvas, through `haylen_texture(uv)`. | The `materials` of the `postProcess` of a world or render target canvas. |
-| A glass | What lies behind the glass, through `haylen_backdrop(shift)`. | The `material` of `graphics2d.drawGlass`. |
+| A glass | What lies behind the glass, through `haylen_backdrop(shift)`. | The `material` of `graphics2d.drawGlass`, or of the shape of a glass in a [draw list of a plugin](../2d/graphics.md#effects-of-the-screen-from-plugins). |
 
 ### An effect on a glass
 

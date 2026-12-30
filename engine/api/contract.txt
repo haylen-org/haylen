@@ -7942,6 +7942,17 @@ haylen.graphics2d.Canvases2D function drawOccluder on frame error unsupported
 haylen.graphics2d.Canvases2D function drawOccluder on frame parameter 1 occluder struct<Occluder>
 haylen.graphics2d.Canvases2D function drawOccluder on frame parameter 1 occluder struct<Occluder> required
 haylen.graphics2d.Canvases2D function drawOccluder on frame required
+haylen.graphics2d.Canvases2D function drawPlaced on frame
+haylen.graphics2d.Canvases2D function drawPlaced on frame error invalid
+haylen.graphics2d.Canvases2D function drawPlaced on frame error stale
+haylen.graphics2d.Canvases2D function drawPlaced on frame error unsupported
+haylen.graphics2d.Canvases2D function drawPlaced on frame parameter 1 list handle<DrawList2D>
+haylen.graphics2d.Canvases2D function drawPlaced on frame parameter 1 list handle<DrawList2D> required
+haylen.graphics2d.Canvases2D function drawPlaced on frame parameter 2 placement struct<Placement>
+haylen.graphics2d.Canvases2D function drawPlaced on frame parameter 2 placement struct<Placement> required
+haylen.graphics2d.Canvases2D function getDefaultPlacement on frame
+haylen.graphics2d.Canvases2D function getDefaultPlacement on frame returns struct<Placement>
+haylen.graphics2d.Canvases2D function getDefaultPlacement on frame returns struct<Placement> required
 haylen.graphics2d.Canvases2D service singleton
 haylen.graphics2d.Canvases2D struct Camera
 haylen.graphics2d.Canvases2D struct Camera field position vec2
@@ -7982,6 +7993,24 @@ haylen.graphics2d.Canvases2D struct Occluder field points list<vec2>
 haylen.graphics2d.Canvases2D struct Occluder field position vec2
 haylen.graphics2d.Canvases2D struct Occluder field rotation f32
 haylen.graphics2d.Canvases2D struct Occluder field scale vec2
+haylen.graphics2d.Canvases2D struct Order
+haylen.graphics2d.Canvases2D struct Order field depth f32
+haylen.graphics2d.Canvases2D struct Order field distortion f32
+haylen.graphics2d.Canvases2D struct Order field emission f32
+haylen.graphics2d.Canvases2D struct Order field layer i32
+haylen.graphics2d.Canvases2D struct Order field lightMask u32
+haylen.graphics2d.Canvases2D struct Order field shininess f32
+haylen.graphics2d.Canvases2D struct Order field sortId u32
+haylen.graphics2d.Canvases2D struct Order field sortOffset f32
+haylen.graphics2d.Canvases2D struct Order field specular f32
+haylen.graphics2d.Canvases2D struct Order field unshaded bool
+haylen.graphics2d.Canvases2D struct Order field visibility u32
+haylen.graphics2d.Canvases2D struct Placement
+haylen.graphics2d.Canvases2D struct Placement field order struct<Order>
+haylen.graphics2d.Canvases2D struct Placement field position vec2
+haylen.graphics2d.Canvases2D struct Placement field rotation f32
+haylen.graphics2d.Canvases2D struct Placement field scale vec2
+haylen.graphics2d.Canvases2D struct Placement field tint color
 haylen.graphics2d.DrawLists2D enum Blend
 haylen.graphics2d.DrawLists2D enum Blend value additive
 haylen.graphics2d.DrawLists2D enum Blend value alpha
@@ -8280,6 +8309,7 @@ haylen.graphics2d.DrawLists2D struct Glass field tint color
 haylen.graphics2d.DrawLists2D struct Image
 haylen.graphics2d.DrawLists2D struct Image field area rect
 haylen.graphics2d.DrawLists2D struct Image field material handle<Materials2D.Material2D>
+haylen.graphics2d.DrawLists2D struct Image field normalMap handle<graphics.Textures.Texture>
 haylen.graphics2d.DrawLists2D struct Image field source rect
 haylen.graphics2d.DrawLists2D struct Image field tint color
 haylen.graphics2d.DrawLists2D struct Line
@@ -8295,6 +8325,7 @@ haylen.graphics2d.DrawLists2D struct Mesh field coordinates list<vec2>
 haylen.graphics2d.DrawLists2D struct Mesh field hardEdges bool
 haylen.graphics2d.DrawLists2D struct Mesh field indices list<u32>
 haylen.graphics2d.DrawLists2D struct Mesh field material handle<Materials2D.Material2D>
+haylen.graphics2d.DrawLists2D struct Mesh field normalMap handle<graphics.Textures.Texture>
 haylen.graphics2d.DrawLists2D struct Mesh field points list<vec2>
 haylen.graphics2d.DrawLists2D struct Mesh field tint color
 haylen.graphics2d.DrawLists2D struct Options

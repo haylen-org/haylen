@@ -62,6 +62,10 @@ bool DrawList2D::releaseTextures() noexcept {
         }
 
         *texture = {};
+        if (graphics::Texture* normalMap = findNormalMap(commands[index])) {
+            *normalMap = {};
+        }
+
         drawn = drawn || index < used;
     }
 
@@ -70,6 +74,15 @@ bool DrawList2D::releaseTextures() noexcept {
     }
 
     return drawn;
+}
+
+graphics::Texture* DrawList2D::findNormalMap(Command& command) noexcept {
+    if (auto* image = std::get_if<Image>(&command)) {
+        return &image->normalMap;
+    }
+
+    auto* mesh = std::get_if<Mesh>(&command);
+    return mesh != nullptr ? &mesh->normalMap : nullptr;
 }
 
 graphics::Texture* DrawList2D::findTexture(Command& command) noexcept {

@@ -290,6 +290,9 @@ class Renderer2D final : public graphics::FrameSource {
     void drawList(const DrawList2D& list);
     void drawList(const DrawList2D& list, std::size_t first, std::size_t end);
 
+    // Replays a whole list as one thing among the draws of a canvas that sorts, such as a character made of many images. Every draw of the list takes the layer, the depth, the visibility and the light of the order and keeps its own blend, material and normal map, and the draws of one list draw in the order it recorded them. A canvas that sorts by y sorts the list by the origin of the transforms that are open, moved by the sort offset. A list that the visibility mask of the canvas leaves out draws nothing.
+    void drawList(const DrawList2D& list, const DrawOrder2D& order);
+
     // A sprite or a batch whose order has a part mask recolors its parts with the part colors of each sprite, where a batch gives white to the sprites past the end of its part colors.
     void draw(const Sprite2D& sprite);
     void drawBatch(const graphics::Texture& texture, std::span<const SpriteInstance2D> sprites, const BatchDraw& draw = kDefaultBatch);
@@ -561,6 +564,12 @@ class Renderer2D final : public graphics::FrameSource {
 
     // Returns how much the transform stretches lengths along the axis it stretches the least.
     [[nodiscard]] static float getLeastScale(const math::Transform2D& transform) noexcept;
+
+    // Replays the commands of a list from the first to the one before the end, each in the order with its own blend, material and normal map.
+    void replay(const DrawList2D& list, std::size_t first, std::size_t end, const DrawOrder2D& order);
+
+    // Opens a clip whose mask, when it needs one, draws in the order.
+    void openClip(const math::Rect2D& rect, float radius, const DrawOrder2D& order);
 
     // Adds a clip of the scissor of the GPU, a rectangle in canvas coordinates inside the clips around it.
     void openScissor(const math::Rect2D& rect);

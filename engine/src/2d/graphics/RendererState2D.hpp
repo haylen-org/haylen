@@ -329,6 +329,9 @@ struct RendererState2D {
     std::uint64_t frame = 0;
     std::uint32_t sequence = 0;
     int layerOffset = 0;
+
+    // The y that every draw of a list which draws as one thing stands at in its canvas, or none outside of such a list.
+    std::optional<float> listStanding;
     bool canvasOpen = false;
     Renderer2D::Stats stats{};
 

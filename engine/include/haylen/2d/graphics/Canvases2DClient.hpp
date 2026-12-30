@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `9bd042c0c63984fc92d4215010bac2b25bee7e18e81755c0ea2bcfb7a355b16f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `0f736445783bb73c799503779088ad0c39efe98e185284e8e27b5e8fc0cef7d2`.
 #pragma once
 
 #include <array>
@@ -8,6 +8,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGraphics2D.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -53,6 +54,94 @@ class Canvases2DClient final {
         Disabled,
         Clockwise,
         CounterClockwise,
+    };
+
+    // Where a draw list stands among the other draws of a canvas and how it takes light there. A plugin starts from the order of `getDefaultPlacement` and changes what it needs.
+    struct Order {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_CANVASES2D_ORDER_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Canvases2D.Order";
+
+        std::int32_t layer{};
+        float depth{};
+        float sortOffset{};
+        std::uint32_t sortId{};
+        std::uint32_t visibility{};
+        float specular{};
+        float shininess{};
+        float emission{};
+        std::uint32_t lightMask{};
+        bool unshaded{};
+        float distortion{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DCanvases2DOrder toC(const Order& value) noexcept {
+            HaylenGraphics2DCanvases2DOrder result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.layer = value.layer;
+            result.depth = value.depth;
+            result.sortOffset = value.sortOffset;
+            result.sortId = value.sortId;
+            result.visibility = value.visibility;
+            result.specular = value.specular;
+            result.shininess = value.shininess;
+            result.emission = value.emission;
+            result.lightMask = value.lightMask;
+            result.unshaded = value.unshaded;
+            result.distortion = value.distortion;
+            return result;
+        }
+        [[nodiscard]] static Order fromC(const HaylenGraphics2DCanvases2DOrder& value) noexcept {
+            Order result;
+            result.layer = value.layer;
+            result.depth = value.depth;
+            result.sortOffset = value.sortOffset;
+            result.sortId = value.sortId;
+            result.visibility = value.visibility;
+            result.specular = value.specular;
+            result.shininess = value.shininess;
+            result.emission = value.emission;
+            result.lightMask = value.lightMask;
+            result.unshaded = value.unshaded;
+            result.distortion = value.distortion;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // Where and how a draw list draws in a canvas, so one list draws many things, or one thing that moves, without being recorded again. A plugin starts from the values of `getDefaultPlacement` and changes what it needs.
+    struct Placement {
+        static constexpr std::uint64_t kType = HAYLEN_GRAPHICS2D_CANVASES2D_PLACEMENT_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.graphics2d.Canvases2D.Placement";
+
+        haylen::math::Vec2 position{};
+        float rotation{};
+        haylen::math::Vec2 scale{};
+        haylen::math::Color tint{0.0F, 0.0F, 0.0F, 0.0F};
+        Canvases2DClient::Order order{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenGraphics2DCanvases2DPlacement toC(const Placement& value) noexcept {
+            HaylenGraphics2DCanvases2DPlacement result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.position = haylen::core::ContractValues::toC(value.position);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::toC(value.scale);
+            result.tint = haylen::core::ContractValues::toC(value.tint);
+            result.order = Canvases2DClient::Order::toC(value.order);
+            return result;
+        }
+        [[nodiscard]] static Placement fromC(const HaylenGraphics2DCanvases2DPlacement& value) noexcept {
+            Placement result;
+            result.position = haylen::core::ContractValues::fromC(value.position);
+            result.rotation = value.rotation;
+            result.scale = haylen::core::ContractValues::fromC(value.scale);
+            result.tint = haylen::core::ContractValues::fromC(value.tint);
+            result.order = Canvases2DClient::Order::fromC(value.order);
+            result.next = value.header.next;
+            return result;
+        }
     };
 
     // How a canvas draws.
@@ -287,6 +376,25 @@ class Canvases2DClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->draw(self, list, failure.getError());
         failure.check(code, kName, "draw");
+    }
+
+    [[nodiscard]] Canvases2DClient::Placement getDefaultPlacement() const noexcept {
+        if (table->getDefaultPlacement == nullptr) {
+            return {};
+        }
+        HaylenGraphics2DCanvases2DPlacement result{};
+        table->getDefaultPlacement(self, &result);
+        return Canvases2DClient::Placement::fromC(result);
+    }
+
+    void drawPlaced(HaylenHandle list, const Canvases2DClient::Placement& placement) const {
+        if (table->drawPlaced == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The canvases draw a list only in the order that it recorded.");
+        }
+        const HaylenGraphics2DCanvases2DPlacement placementValue = Canvases2DClient::Placement::toC(placement);
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->drawPlaced(self, list, &placementValue, failure.getError());
+        failure.check(code, kName, "drawPlaced");
     }
 
     void drawLight(const Canvases2DClient::Light& light) const {

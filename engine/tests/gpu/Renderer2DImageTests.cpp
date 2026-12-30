@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "2d/graphics/BlurPyramid2D.hpp"
+#include "HazePlugin.h"
 #include "core/EmbeddedFiles.hpp"
 #include "gpu/support/GpuFixture.hpp"
 #include "gpu/support/ImageComparison.hpp"
@@ -50,6 +51,7 @@
 #include "haylen/2d/particles/Particles2DPlugin.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimeSource.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/gpu/Devices.hpp"
@@ -61,6 +63,7 @@
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TexturesClient.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Circle2D.hpp"
 #include "haylen/math/ColorSpace.hpp"
@@ -104,7 +107,7 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
         };
         // clang-format on
         try {
-            fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+            fixture = std::make_unique<test::EngineFixture>(std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice, .appPlugins = {{.id = "c-haze", .entry = &haylen_plugin_c_haze}}});
         } catch (const std::runtime_error& error) {
             if (test::GpuFixture::isApiRequired()) {
                 FAIL() << "The device of \"" << core::EnumNames<Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
@@ -1438,6 +1441,35 @@ TEST_P(GpuRenderer2DTest, ShadesGlassWithAMaterialThatReadsWhatLiesBehind) {
     const math::Color below = image->getPixel(70, 64);
     EXPECT_GT(below.b, 0.9F);
     EXPECT_LT(below.g, 0.1F);
+}
+
+// The effect of the screen of a plugin of C, a glass of its draw list whose material is its own shader, shows the pixels that the same glass of C++ shows.
+TEST_P(GpuRenderer2DTest, ShadesTheGlassOfAPluginWithItsOwnShader) {
+    const std::span<const std::uint8_t> package = core::EmbeddedFiles::getBackdropShiftShader();
+    const HaylenObject haze = fixture->engine().findObject(core::Names::intern(TEST_HAZE_SERVICE));
+    ASSERT_NE(haze.table, nullptr);
+    const auto& plugin = *static_cast<const TestHazeTable*>(haze.table);
+    const auto textures = fixture->engine().getClient<graphics::TexturesClient>();
+    const HaylenHandle plain = textures.create(0, {.width = 4, .height = 4, .format = PixelFormat::Rgba8});
+    ASSERT_EQ(plugin.record(haze.self, {package.data(), package.size()}, plain, plain, 0, nullptr), HAYLEN_RESULT_OK);
+
+    std::optional<graphics::Image> image;
+    // clang-format off
+    readScene("glass material of a plugin", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::black()});
+        renderer.drawRect({0.0F, 0.0F, 64.0F, static_cast<float>(kSize)}, math::Color(1.0F, 0.0F, 0.0F, 1.0F));
+        renderer.drawRect({64.0F, 0.0F, 64.0F, static_cast<float>(kSize)}, math::Color(0.0F, 0.0F, 1.0F, 1.0F));
+        EXPECT_EQ(plugin.drawHaze(haze.self, nullptr), HAYLEN_RESULT_OK);
+    }, image);
+    // clang-format on
+    ASSERT_TRUE(image.has_value());
+
+    // The shader turns the red of 24 pixels to the left into green, which a glass that drops it leaves blue.
+    const math::Color shifted = image->getPixel(70, 24);
+    EXPECT_LT(shifted.r, 0.1F);
+    EXPECT_GT(shifted.g, 0.9F);
+    EXPECT_GT(image->getPixel(92, 24).b, 0.9F);
+    textures.release(plain);
 }
 
 // Glass in a canvas of a capture reads what the canvases before it drew into the capture, as glass on the screen does, so glass without saturation turns the red of an earlier canvas gray.

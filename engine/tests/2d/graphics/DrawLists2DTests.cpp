@@ -3,12 +3,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
+#include "HazePlugin.h"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/Box2D.hpp"
+#include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Canvases2DClient.hpp"
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/2d/graphics/DrawLists2DClient.hpp"
@@ -28,9 +33,13 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/LifetimesClient.hpp"
+#include "haylen/core/Names.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 #include "haylen/graphics/ExternalTexture.hpp"
+#include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
+#include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TexturesClient.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -68,7 +77,16 @@ class DrawLists2DTest : public ::testing::Test {
     static constexpr math::Rect2D kArea{10.0F, 10.0F, 60.0F, 40.0F};
     static constexpr std::array<HaylenVec2, 3> kTriangle{{{20.0F, 20.0F}, {60.0F, 20.0F}, {40.0F, 45.0F}}};
 
-    test::EngineFixture fixture;
+    // Has the plugin of C record its puppet of two images, whose hat lies 32 units and more above its feet.
+    void recordPuppet(HaylenHandle body, HaylenHandle hat, HaylenHandle normalMap) {
+        const std::vector<std::uint8_t>& shader = test::MaterialShaders::tint();
+        ASSERT_EQ(haze.record(hazeObject.self, {shader.data(), shader.size()}, body, hat, normalMap, nullptr), HAYLEN_RESULT_OK);
+    }
+
+    test::EngineFixture fixture{std::map<std::string, std::string>{}, nullptr, test::EngineFixture::Options{.appPlugins = {{.id = "c-haze", .entry = &haylen_plugin_c_haze}}}};
+    HaylenObject hazeObject = fixture.engine().findObject(core::Names::intern(TEST_HAZE_SERVICE));
+    const TestHazeTable& haze = *static_cast<const TestHazeTable*>(hazeObject.table);
+    graphics::TexturesClient textures = fixture.engine().getClient<graphics::TexturesClient>();
     DrawLists2DClient lists = fixture.engine().getClient<DrawLists2DClient>();
     Canvases2DClient canvases = fixture.engine().getClient<Canvases2DClient>();
     PolygonShapes2DClient polygons = fixture.engine().getClient<PolygonShapes2DClient>();
@@ -147,6 +165,110 @@ TEST_F(DrawLists2DTest, DrawsWithTheMaterialsOfPlugins) {
     EXPECT_EQ(sent.instances, drawn.instances);
 
     EXPECT_THROW(static_cast<void>(materials.create(0, {.shader = {}})), core::ContractError);
+}
+
+// A puppet of a plugin stands among the sprites of the app as one thing: the canvas sorts it by its feet, while its images keep their order, and a list that draws in the default order sorts each image alone.
+TEST_F(DrawLists2DTest, SortsAPlacedListByItsFeetAmongTheDrawsOfTheCanvas) {
+    const HaylenHandle body = textures.create(0, {.width = 4, .height = 4, .format = gpu::PixelFormat::Rgba8});
+    const HaylenHandle hat = textures.create(0, {.width = 4, .height = 4, .format = gpu::PixelFormat::Rgba8});
+    const graphics::Texture tree = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+    recordPuppet(body, hat, 0);
+    // clang-format off
+    const auto drawCalls = [&](bool withTree) {
+        return test::FrameRenderer::renderOnce(fixture, [&, withTree](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<Renderer2D>();
+            renderer.beginWorld(Camera2D{}, {.sort = Renderer2D::SortMode::Y});
+            EXPECT_EQ(haze.drawPuppet(hazeObject.self, {0.0F, 60.0F}, nullptr), HAYLEN_RESULT_OK);
+            EXPECT_EQ(haze.drawPuppet(hazeObject.self, {0.0F, 50.0F}, nullptr), HAYLEN_RESULT_OK);
+            if (withTree) {
+                renderer.draw({.texture = tree, .position = {0.0F, 55.0F}});
+            }
+        }).drawCalls;
+    };
+    // clang-format on
+
+    // Sorted one by one, the two hats would share one draw and the two bodies the next one.
+    EXPECT_EQ(drawCalls(false), 4U);
+    EXPECT_EQ(drawCalls(true), 5U) << "The tree draws between the two puppets.";
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    EXPECT_EQ(haze.drawPuppet(hazeObject.self, {}, nullptr), HAYLEN_RESULT_INVALID) << "No canvas is open between two frames.";
+    textures.release(body);
+    textures.release(hat);
+}
+
+// The image of a group inside a placed list, such as one that a filter grades, stands where the list stands.
+TEST_F(DrawLists2DTest, SortsTheGroupsOfAPlacedListWithIt) {
+    const HaylenHandle picture = textures.create(0, {.width = 4, .height = 4, .format = gpu::PixelFormat::Rgba8});
+    const graphics::Texture tree = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
+    const std::array<float, 20> halved{0.5F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F};
+    const HaylenHandle list = lists.create(0, {.capacity = 3});
+    lists.pushFilter(list, halved);
+    lists.addImage(list, picture, {.area = {-2.0F, -4.0F, 4.0F, 4.0F}, .tint = math::Color::white()});
+    lists.popFilter(list);
+
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<Renderer2D>();
+        renderer.beginWorld(Camera2D{}, {.sort = Renderer2D::SortMode::Y});
+        renderer.draw({.texture = tree, .position = {0.0F, 40.0F}});
+        renderer.draw({.texture = tree, .position = {0.0F, 60.0F}});
+        Canvases2DClient::Placement placement = canvases.getDefaultPlacement();
+        placement.position = {0.0F, 50.0F};
+        canvases.drawPlaced(list, placement);
+    });
+    // clang-format on
+    EXPECT_EQ(stats.drawCalls, 4U) << "The group draws its image and its result between the two trees.";
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    lists.release(list);
+    textures.release(picture);
+}
+
+// Light reaches the images of a placed list by their normal maps and by the light mask of the list, as it reaches the sprites of the app.
+TEST_F(DrawLists2DTest, LightsAPlacedListAsTheSpritesOfTheApp) {
+    const HaylenHandle picture = textures.create(0, {.width = 4, .height = 4, .format = gpu::PixelFormat::Rgba8});
+    const HaylenHandle list = lists.create(0, {.capacity = 1});
+    // clang-format off
+    const auto countImages = [&](HaylenHandle normalMap, const std::function<void(Canvases2DClient::Order&)>& change) {
+        lists.clear(list);
+        lists.addImage(list, picture, {.area = {-8.0F, -8.0F, 16.0F, 16.0F}, .tint = math::Color::white(), .normalMap = normalMap});
+        static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<Renderer2D>();
+            renderer.beginWorld(Camera2D{}, {.ambientLight = math::Color{0.2F, 0.2F, 0.3F, 1.0F}});
+            Canvases2DClient::Placement placement = canvases.getDefaultPlacement();
+            change(placement.order);
+            canvases.drawPlaced(list, placement);
+            renderer.drawLight({.position = {0.0F, 0.0F}, .radius = 100.0F});
+        }));
+        const std::vector<gpu::NullDevice::PassRecord>& passes = fixture.device().getGpu().getLastFrame().passes;
+        return passes.empty() ? std::size_t{0} : passes.front().colors;
+    };
+    // clang-format on
+
+    // A scene whose draws take the light alike fills one image, one that glows two, and a normal map or a light mask of its own four.
+    EXPECT_EQ(countImages(0, [](Canvases2DClient::Order&) {}), 1U);
+    EXPECT_EQ(countImages(0, [](Canvases2DClient::Order& order) { order.emission = 1.0F; }), 2U);
+    EXPECT_EQ(countImages(picture, [](Canvases2DClient::Order&) {}), 4U);
+    EXPECT_EQ(countImages(0, [](Canvases2DClient::Order& order) { order.lightMask = 2; }), 4U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    Canvases2DClient::Placement placement = canvases.getDefaultPlacement();
+    placement.order.lightMask = 256;
+    EXPECT_THROW(canvases.drawPlaced(list, placement), core::ContractError);
+    lists.release(list);
+    textures.release(picture);
+}
+
+// A glass takes the material of its shape, so one that its plugin released is refused like that of a shape.
+TEST_F(DrawLists2DTest, ShadesAGlassWithTheMaterialOfItsShape) {
+    const Materials2DClient materials = fixture.engine().getClient<Materials2DClient>();
+    const HaylenHandle material = materials.create(0, {.shader = std::as_bytes(std::span(test::MaterialShaders::tint()))});
+    const HaylenHandle list = lists.create(0, {.capacity = 1});
+    const DrawLists2DClient::Glass glass{.saturation = 1.0F, .brightness = 1.0F};
+    lists.addGlass(list, {.bounds = kArea, .sweep = 6.283F, .color = math::Color::white(), .material = material}, glass);
+    materials.release(material);
+    EXPECT_THROW(lists.addGlass(list, {.bounds = kArea, .sweep = 6.283F, .material = material}, glass), core::ContractError);
+    lists.release(list);
 }
 
 TEST_F(DrawLists2DTest, DrawsTheSameFrameAsTheCommandsOfTheRenderer) {

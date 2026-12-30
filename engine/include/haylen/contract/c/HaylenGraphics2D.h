@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `918ee5f661fc9963f33c5a3149cf4a624486939124e7ce0c9d0e88e86bcc4f0c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `9410c378595a77239044132af4a374ba39a544c6cab027aceeb297046225a8d4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -23,6 +23,38 @@ enum HaylenGraphics2DCanvases2DShadowFilter { HAYLEN_GRAPHICS2D_CANVASES2D_SHADO
 
 // The edges of an occluder that cast no shadow, by how the light sees them wound on the screen.
 enum HaylenGraphics2DCanvases2DOccluderCull { HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_CULL_DISABLED = 0, HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_CULL_CLOCKWISE = 1, HAYLEN_GRAPHICS2D_CANVASES2D_OCCLUDER_CULL_COUNTER_CLOCKWISE = 2 };
+
+// Where a draw list stands among the other draws of a canvas and how it takes light there. A plugin starts from the order of `getDefaultPlacement` and changes what it needs.
+typedef struct HaylenGraphics2DCanvases2DOrder {
+    HaylenStruct header;
+    int32_t layer;
+    float depth;
+    float sortOffset;
+    uint32_t sortId;
+    uint32_t visibility;
+    float specular;
+    float shininess;
+    float emission;
+    uint32_t lightMask;
+    bool unshaded;
+    float distortion;
+} HaylenGraphics2DCanvases2DOrder;
+
+// The id of the type of `HaylenGraphics2DCanvases2DOrder`, the hash of `haylen.graphics2d.Canvases2D.Order`.
+static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_ORDER_TYPE = 0xB0D5EF220ED02339ULL;
+
+// Where and how a draw list draws in a canvas, so one list draws many things, or one thing that moves, without being recorded again. A plugin starts from the values of `getDefaultPlacement` and changes what it needs.
+typedef struct HaylenGraphics2DCanvases2DPlacement {
+    HaylenStruct header;
+    HaylenVec2 position;
+    float rotation;
+    HaylenVec2 scale;
+    HaylenColor tint;
+    HaylenGraphics2DCanvases2DOrder order;
+} HaylenGraphics2DCanvases2DPlacement;
+
+// The id of the type of `HaylenGraphics2DCanvases2DPlacement`, the hash of `haylen.graphics2d.Canvases2D.Placement`.
+static const uint64_t HAYLEN_GRAPHICS2D_CANVASES2D_PLACEMENT_TYPE = 0x91AA8EEF4DC8AC96ULL;
 
 // How a canvas draws.
 typedef struct HaylenGraphics2DCanvases2DCanvas {
@@ -434,6 +466,7 @@ typedef struct HaylenGraphics2DDrawLists2DImage {
     HaylenRect source;
     HaylenColor tint;
     HaylenHandle material;
+    HaylenHandle normalMap;
 } HaylenGraphics2DDrawLists2DImage;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DImage`, the hash of `haylen.graphics2d.DrawLists2D.Image`.
@@ -454,6 +487,7 @@ typedef struct HaylenGraphics2DDrawLists2DMesh {
     uint32_t blend;
     bool hardEdges;
     HaylenHandle material;
+    HaylenHandle normalMap;
 } HaylenGraphics2DDrawLists2DMesh;
 
 // The id of the type of `HaylenGraphics2DDrawLists2DMesh`, the hash of `haylen.graphics2d.DrawLists2D.Mesh`.
@@ -610,6 +644,12 @@ typedef struct HaylenGraphics2DCanvases2DTable {
     HaylenResult (*beginTargetWorld)(void* self, HaylenHandle target, const HaylenGraphics2DCanvases2DCamera* camera, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error);
     // Draws a list into the canvas that is open, in one call, in the order it recorded its draws.
     HaylenResult (*draw)(void* self, HaylenHandle list, HaylenError* error);
+    // Returns the placement of a list at the origin of its canvas, at its own size and colors, in the layer 0 with the light that every draw takes.
+    // The pointer may be null. The placement is empty, so a list shows nothing until the plugin gives it a scale, a tint and a visibility.
+    void (*getDefaultPlacement)(void* self, HaylenGraphics2DCanvases2DPlacement* result);
+    // Draws a list into the canvas that is open, in one call, as one thing among the draws of the canvas, such as a character made of many images. The list keeps the order that it recorded inside, and it draws over and under what else the canvas draws by the order of the placement. Fails with `invalid` when no canvas is open and for a light mask past 255.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The canvases draw a list only in the order that it recorded."
+    HaylenResult (*drawPlaced)(void* self, HaylenHandle list, const HaylenGraphics2DCanvases2DPlacement* placement, HaylenError* error);
     // Shines a light in the lit canvas that is open. Fails with `invalid` in a canvas that is not lit and for a light whose values are out of their range, such as a radius of 0, with the sentence that names the value.
     HaylenResult (*drawLight)(void* self, const HaylenGraphics2DCanvases2DLight* light, HaylenError* error);
     // Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points.
@@ -680,7 +720,7 @@ typedef struct HaylenGraphics2DDrawLists2DTable {
     HaylenResult (*clear)(void* self, HaylenHandle list, HaylenError* error);
     // Records a shape.
     HaylenResult (*addShape)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DShape* shape, HaylenError* error);
-    // Records a glass shape, which blurs and grades what lies behind it.
+    // Records a glass shape, which blurs and grades what lies behind it. The material of the shape shades the glass, whose shader reads the image behind as `haylen_backdrop`, so a glass over the whole screen on a canvas above the others is an effect of the screen, such as a heat haze.
     HaylenResult (*addGlass)(void* self, HaylenHandle list, const HaylenGraphics2DDrawLists2DShape* shape, const HaylenGraphics2DDrawLists2DGlass* glass, HaylenError* error);
     // Records a box.
     HaylenResult (*addBox)(void* self, HaylenHandle list, HaylenRect rect, const HaylenGraphics2DDrawLists2DBox* box, HaylenError* error);

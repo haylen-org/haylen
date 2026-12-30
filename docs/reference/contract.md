@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 626 of the contract.
+The engine follows version 627 of the contract.
 
 ## The context ai
 
@@ -6514,6 +6514,8 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `beginTarget(target: handle<graphics.RenderTargets.RenderTarget>, canvas: struct<Canvas>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Begins a canvas that draws into a render target in its pixels, with the origin at its top left. Fails with `invalid` for a target whose first color the device does not blend into. |
 | `beginTargetWorld(target: handle<graphics.RenderTargets.RenderTarget>, camera: struct<Camera>, canvas: struct<Canvas>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Begins a canvas that draws the world that a camera sees into the whole of a render target. Fails with `invalid` for a camera whose zoom is not above 0 and for a target whose first color the device does not blend into. |
 | `draw(list: handle<DrawList2D>)` | Nothing | `frame` | `stale`, `invalid` | Draws a list into the canvas that is open, in one call, in the order it recorded its draws. |
+| `getDefaultPlacement()` | `struct<Placement>` | `frame` | None | Returns the placement of a list at the origin of its canvas, at its own size and colors, in the layer 0 with the light that every draw takes. **Optional.** Without it, a call answers an empty value. The placement is empty, so a list shows nothing until the plugin gives it a scale, a tint and a visibility. |
+| `drawPlaced(list: handle<DrawList2D>, placement: struct<Placement>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Draws a list into the canvas that is open, in one call, as one thing among the draws of the canvas, such as a character made of many images. The list keeps the order that it recorded inside, and it draws over and under what else the canvas draws by the order of the placement. Fails with `invalid` when no canvas is open and for a light mask past 255. **Optional.** Without it, a call fails with `unsupported`: "The canvases draw a list only in the order that it recorded." |
 | `drawLight(light: struct<Light>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Shines a light in the lit canvas that is open. Fails with `invalid` in a canvas that is not lit and for a light whose values are out of their range, such as a radius of 0, with the sentence that names the value. |
 | `drawOccluder(occluder: struct<Occluder>)` | Nothing | `frame` | `invalid`, `unsupported` | Blocks the lights with shadows of the lit canvas that is open with an outline, whichever draws first. Fails with `invalid` in a canvas that is not lit and for an outline with too few points. |
 
@@ -6567,6 +6569,36 @@ The edges of an occluder that cast no shadow, by how the light sees them wound o
 | `disabled` | None, so every edge casts a shadow. |
 | `clockwise` | The ones wound clockwise. |
 | `counterClockwise` | The ones wound counterclockwise, so an outline whose points run clockwise stays lit itself and darkens only what lies behind it. |
+
+#### The struct `Canvases2D.Order` of graphics2d
+
+Where a draw list stands among the other draws of a canvas and how it takes light there. A plugin starts from the order of `getDefaultPlacement` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `layer` | `i32` | The layer of the canvas, where higher layers draw later. |
+| `depth` | `f32` | The depth inside the layer, where higher depths draw later in a canvas that sorts by depth. |
+| `sortOffset` | `f32` | How far below its place the list sorts in a canvas that sorts by y, such as from the middle of a character down to its feet. |
+| `sortId` | `u32` | The order among draws whose layer and depth or y are equal, lowest first. |
+| `visibility` | `u32` | The bits that the list shares with the visibility mask of the canvases that show it. |
+| `specular` | `f32` | The strength of the highlights of the images and the meshes with a normal map. |
+| `shininess` | `f32` | How tight the highlights are, from 1 to 255. |
+| `emission` | `f32` | How much the colors glow whatever the light. |
+| `lightMask` | `u32` | The bits, up to 255, that the list shares with the item mask of the lights that reach it. |
+| `unshaded` | `bool` | Whether the list keeps its own colors in a lit canvas. |
+| `distortion` | `f32` | How far the shapes, the images and the meshes of the list bend the image of the canvas instead of drawing colors, or 0 to draw them. A list that holds anything else draws without distortion. |
+
+#### The struct `Canvases2D.Placement` of graphics2d
+
+Where and how a draw list draws in a canvas, so one list draws many things, or one thing that moves, without being recorded again. A plugin starts from the values of `getDefaultPlacement` and changes what it needs.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `position` | `vec2` | Where the origin of the list lies in the canvas, whose y sorts the whole list in a canvas that sorts by y. |
+| `rotation` | `f32` | How far the list turns around its origin, in radians. |
+| `scale` | `vec2` | How much the list grows from its origin. |
+| `tint` | `color` | The color that multiplies the colors of the list. |
+| `order` | `struct<Order>` | Where the list stands among the other draws and how it takes light. |
 
 #### The struct `Canvases2D.Canvas` of graphics2d
 
@@ -6797,7 +6829,7 @@ In Lua: Scripts draw through the canvases and the draw functions of `haylen.grap
 | `release(list: handle<DrawList2D>)` | Nothing | `frame` | `stale` | Lets go of a list. |
 | `clear(list: handle<DrawList2D>)` | Nothing | `frame` | `stale` | Forgets the draws of a list and keeps its storage, so the draws that it records next reuse it. |
 | `addShape(list: handle<DrawList2D>, shape: struct<Shape>)` | Nothing | `frame` | `stale`, `unsupported` | Records a shape. |
-| `addGlass(list: handle<DrawList2D>, shape: struct<Shape>, glass: struct<Glass>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a glass shape, which blurs and grades what lies behind it. |
+| `addGlass(list: handle<DrawList2D>, shape: struct<Shape>, glass: struct<Glass>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a glass shape, which blurs and grades what lies behind it. The material of the shape shades the glass, whose shader reads the image behind as `haylen_backdrop`, so a glass over the whole screen on a canvas above the others is an effect of the screen, such as a heat haze. |
 | `addBox(list: handle<DrawList2D>, rect: rect, box: struct<Box>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a box. |
 | `addPolygon(list: handle<DrawList2D>, points: list<vec2>, color: color)` | Nothing | `frame` | `stale`, `invalid` | Records a filled polygon, whose outline fades over a fringe one pixel wide. |
 | `addPolyline(list: handle<DrawList2D>, points: list<vec2>, line: struct<Line>)` | Nothing | `frame` | `stale`, `invalid`, `unsupported` | Records a line through points, whose segments meet in the joins of one stroke. |
@@ -7137,6 +7169,7 @@ How a texture draws, stretched over a rectangle, whose edges stay where its pixe
 | `source` | `rect` | The pixels of the texture that draw, or an empty rectangle for the whole texture. |
 | `tint` | `color` | The color that multiplies the image. |
 | `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the pixels of the image, or 0 for none. The draw keeps the values that the material has when the list draws. |
+| `normalMap` | `handle<graphics.Textures.Texture>` | The normal map that lights the image in a lit canvas, laid out as the texture, whose highlights `Canvases2D.Order` shapes. With 0, light reaches the image as it reaches a flat one. |
 
 #### The struct `DrawLists2D.Mesh` of graphics2d
 
@@ -7152,6 +7185,7 @@ Triangles of a texture or of plain colors.
 | `blend` | `enum<Blend>` | How the mesh mixes with what lies below it. |
 | `hardEdges` | `bool` | Whether the outline of the mesh ends without the fade over one pixel, such as where meshes meet edge to edge. |
 | `material` | `handle<Materials2D.Material2D>` | The material of `Materials2D` that shades the pixels of the triangles, or 0 for none. The draw keeps the values that the material has when the list draws. |
+| `normalMap` | `handle<graphics.Textures.Texture>` | The normal map that lights the triangles in a lit canvas, laid out as the texture, whose highlights `Canvases2D.Order` shapes. With 0, light reaches the triangles as it reaches flat ones. |
 
 #### The struct `DrawLists2D.Stream` of graphics2d
 
