@@ -155,7 +155,7 @@ jobs:
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
-          packages: dpkg-dev desktop-file-utils
+          packages: desktop-file-utils
       - name: Take the Linux SDK
         uses: ./.github/actions/sdk
         with:

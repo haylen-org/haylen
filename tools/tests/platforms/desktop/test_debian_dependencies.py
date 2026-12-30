@@ -4,32 +4,25 @@ import pytest
 
 from haylen.platforms.desktop.debian_dependencies import DebianDependencies
 from tests.support.native_binaries import NativeBinaries
-from tests.support.recorded_commands import RecordedCommands
 
 
 class DebianDependenciesTest:
-    """A `.deb` installs on every distribution that the app starts on, since the C library that it asks for is the oldest one of the app and never the one of the machine that packed it."""
+    """A `.deb` installs on every distribution that the app starts on, since it asks for the C library of the app and for the other libraries by their names alone, and never for the versions of the machine that packed it."""
 
     @pytest.mark.parametrize(
-        ("answer", "required", "depends"),
+        ("linked", "required", "brought", "depends"),
         [
-            ("shlibs:Depends=libx11-6, libxrandr2 (>= 2:1.5.0)\n", (), "libc6 (>= 2.28), libx11-6, libxrandr2 (>= 2:1.5.0)"),
-            ("shlibs:Depends=\n", (), "libc6 (>= 2.28)"),
-            ("", ("libvendor2 | libvendor1",), "libc6 (>= 2.28), libvendor2 | libvendor1"),
+            (("libX11.so.6", "libXrandr.so.2", "libc.so.6", "libm.so.6", "ld-linux-x86-64.so.2"), (), (), "libc6 (>= 2.28), libx11-6, libxrandr2"),
+            ((), (), (), "libc6 (>= 2.28)"),
+            (("libgobject-2.0.so.0", "libglib-2.0.so.0", "libgcc_s.so.1"), (), (), "libc6 (>= 2.28), libgcc-s1 | libgcc1, libglib2.0-0"),
+            (("libdbus-1.so.3", "libmaps.so", "libvendor.so.2"), ("libvendor2 | libvendor1", "libdbus-1-3"), ("libvendor.so.2",), "libc6 (>= 2.28), libdbus-1-3, libvendor2 | libvendor1"),
         ],
     )
-    def test_the_c_library_comes_from_the_app_and_the_other_packages_from_its_files_and_its_plugins(self, tmp_path: Path, answer: str, required: tuple[str, ...], depends: str):
-        app = tmp_path / "products"
-        libraries = app / "lib" / "island" / "lib"
-        libraries.mkdir(parents=True)
-        executable = app / "lib" / "island" / "island"
-        executable.write_bytes(NativeBinaries.elf([]))
-        (libraries / "libmaps.so").write_bytes(NativeBinaries.elf([]))
-        (app / "lib" / "island" / "notes.txt").write_text("Notes", encoding="utf-8")
+    def test_the_packages_come_from_the_files_that_the_app_links_and_from_its_plugins(self, tmp_path: Path, linked: tuple[str, ...], required: tuple[str, ...], brought: tuple[str, ...], depends: str):
+        libraries = tmp_path / "lib"
+        libraries.mkdir()
+        (tmp_path / "island").write_bytes(NativeBinaries.elf([], libraries=linked))
+        (libraries / "libmaps.so").write_bytes(NativeBinaries.elf([], libraries=("libc.so.6",)))
+        (tmp_path / "notes.txt").write_text("Notes", encoding="utf-8")
 
-        recorded = RecordedCommands(tmp_path, answer=lambda command: answer)
-        scratch = tmp_path / "dependencies"
-        assert DebianDependencies.find(recorded.context, app, libraries, "2.28", required, scratch) == depends
-        assert recorded.commands == [["dpkg-shlibdeps", "-O", "--ignore-missing-info", "-xlibc6", f"-l{libraries}", f"-e{executable}", f"-e{libraries / 'libmaps.so'}"]]
-        assert recorded.options == [{"cwd": scratch}]
-        assert (scratch / "debian" / "control").is_file()
+        assert DebianDependencies.find(tmp_path, "2.28", required, brought) == depends
