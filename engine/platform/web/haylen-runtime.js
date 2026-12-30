@@ -507,13 +507,24 @@ class HaylenSockets {
 
         socket.binaryType = "arraybuffer";
         socket.onopen = () => HaylenSockets.report(id, "haylen_web_socket_opened", ["string"], [socket.protocol]);
-        socket.onerror = () => HaylenSockets.report(id, "haylen_web_socket_failed", ["string"], ["The WebSocket connection to \"" + url + "\" failed. A browser hides the reason from the app, and its console may show it."]);
-        socket.onclose = (event) => {
-            this.open.delete(id);
-            HaylenSockets.report(id, "haylen_web_socket_closed", ["number", "string"], [event.code, event.reason]);
+        socket.onerror = () => {
+            HaylenSockets.report(id, "haylen_web_socket_failed", ["string"], ["The WebSocket connection to \"" + url + "\" failed. A browser hides the reason from the app, and its console may show it."]);
+
+            // Every browser sends the close event of a failed connection in the task of its error, besides WebKit, which sends none for a port that it blocks.
+            setTimeout(() => {
+                if (this.open.get(id) === socket && socket.readyState === WebSocket.CLOSED) {
+                    this.finish(id, 1006, "");
+                }
+            });
         };
+        socket.onclose = (event) => this.finish(id, event.code, event.reason);
         socket.onmessage = (event) => HaylenSockets.receive(id, event.data);
         this.open.set(id, socket);
+    }
+
+    finish(id, code, reason) {
+        this.open.delete(id);
+        HaylenSockets.report(id, "haylen_web_socket_closed", ["number", "string"], [code, reason]);
     }
 
     static receive(id, data) {
