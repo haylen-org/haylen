@@ -383,7 +383,7 @@ TEST_F(WebSocketTest, TimesOutAttemptsThatNeverOpen) {
     EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = 3601.0F}), std::invalid_argument);
 }
 
-// A system that gathers small messages holds the second one back until the server acknowledged the first, which a server without an answer yet does late.
+// A system that gathers small messages holds the second one back until the server acknowledged the first, which a server without an answer yet does late. The server tells how long it waited for the second message, since the sleep between the polls of the test may last longer than that.
 TEST_F(WebSocketTest, SendsASmallMessageWithoutWaitingForTheOneBefore) {
     // clang-format off
     const test::LoopbackServer server([](test::LoopbackPeer& peer) {
@@ -393,31 +393,34 @@ TEST_F(WebSocketTest, SendsASmallMessageWithoutWaitingForTheOneBefore) {
             return;
         }
 
-        while (socket.receive() && socket.receive()) {
-            socket.send(test::LoopbackWebSocket::Opcode::Text, "both");
+        while (socket.receive()) {
+            const auto first = std::chrono::steady_clock::now();
+            if (!socket.receive()) {
+                return;
+            }
+
+            const auto waited = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - first);
+            socket.send(test::LoopbackWebSocket::Opcode::Text, std::to_string(waited.count()));
         }
     });
-    // clang-format on
     WebSocket socket(jobs, server.getUrl("ws"));
-    int answers = 0;
-    socket.received.connect([&answers](std::string_view, bool) { ++answers; });
+    std::vector<std::chrono::microseconds> waits;
+    socket.received.connect([&waits](std::string_view microseconds, bool) {
+        waits.emplace_back(std::stoll(std::string(microseconds)));
+    });
+    // clang-format on
     ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
 
     // A system acknowledges the first messages of a connection at once, so the later rounds alone tell.
-    constexpr int kRounds = 40;
-    constexpr int kToldRounds = 15;
-    std::chrono::steady_clock::duration shortest = std::chrono::seconds(10);
-    for (int round = 1; round <= kRounds; ++round) {
-        const auto start = std::chrono::steady_clock::now();
+    constexpr std::size_t kRounds = 40;
+    constexpr std::ptrdiff_t kToldRounds = 15;
+    for (std::size_t round = 1; round <= kRounds; ++round) {
         socket.send("move");
         socket.send("jump");
-        ASSERT_TRUE(pumpUntil(socket, [&] { return answers == round; }));
-        if (round > kRounds - kToldRounds) {
-            shortest = std::min(shortest, std::chrono::steady_clock::now() - start);
-        }
+        ASSERT_TRUE(pumpUntil(socket, [&] { return waits.size() == round; }));
     }
 
-    EXPECT_LT(shortest, std::chrono::milliseconds(20));
+    EXPECT_LT(*std::min_element(waits.end() - kToldRounds, waits.end()), std::chrono::milliseconds(20));
 }
 
 // A phone that changes its network leaves a connection that nothing ends, which the socket finds by a ping that stays without an answer, and then it connects again.
