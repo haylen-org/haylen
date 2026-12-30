@@ -5,6 +5,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 
 class DesktopUiTestCase(ABC):
     """What the UI tests of a Haylen app share on every desktop, which the `HaylenUiTestCase` of each system completes. The command "haylen app test <app>" builds the app and names its executable in `HAYLEN_UI_APP`, and each test starts it again with the launch arguments of its class and ends it afterwards. The GUIs of the app expose their components through the accessibility tree of the system, each element named by the text it shows, which the tests find it by."""
@@ -18,8 +20,13 @@ class DesktopUiTestCase(ABC):
 
     def setup_method(self) -> None:
         self.connect()
+        # Pytest names the running test there as "file.py::Class::test (setup)".
+        self.test = "-".join(os.environ["PYTEST_CURRENT_TEST"].split(" ")[0].split("::")[1:])
         arguments = ["--", *self.launch_arguments] if self.launch_arguments else []
-        self.process = subprocess.Popen([self.executable(), *self.options, *arguments], env=self.environment(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        output = Path(os.environ["HAYLEN_UI_OUTPUT"])
+        output.mkdir(parents=True, exist_ok=True)
+        with (output / f"{self.test}-log.txt").open("wb") as log:
+            self.process = subprocess.Popen([self.executable(), *self.options, *arguments], env=self.environment(), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
             self.window = self.wait_for_window()
         except BaseException:
@@ -63,14 +70,26 @@ class DesktopUiTestCase(ABC):
         """Whether the element holds the keyboard focus."""
 
     @abstractmethod
+    def save_screenshot(self, name: str) -> None:
+        """Saves a picture of the window of the app, named after the text, in the folder of the screenshots of the run."""
+
+    @abstractmethod
     def click(self, name: str) -> None:
         """Clicks the middle of the element with the name, as the mouse of a person does."""
+
+    def fail(self, message: str) -> None:
+        """Fails the test with the message and keeps a picture of the window beside the log of the app, which show what the app did instead."""
+        try:
+            self.save_screenshot(f"failed-{self.test}")
+        finally:
+            pytest.fail(message)
 
     def wait_until(self, message: str, condition: Callable[[], bool], timeout: float = TIMEOUT) -> None:
         """Checks the condition four times a second until it holds, and fails with the message when it never does."""
         deadline = time.monotonic() + timeout
         while not condition():
-            assert time.monotonic() < deadline, message
+            if time.monotonic() >= deadline:
+                self.fail(message)
             assert self.process.poll() is None, f"The app ended with the status {self.process.returncode} while the test waited. {message}"
             time.sleep(DesktopUiTestCase.POLL)
 
@@ -93,7 +112,8 @@ class DesktopUiTestCase(ABC):
             if element is not None:
                 return element
             assert self.process.poll() is None, f'The app ended with the status {self.process.returncode} while the test waited for "{name}".'
-            assert time.monotonic() < deadline, f'The app shows no "{name}" after {timeout:g} seconds. It shows {self.describe()}.'
+            if time.monotonic() >= deadline:
+                self.fail(f'The app shows no "{name}" after {timeout:g} seconds. It shows {self.describe()}.')
             time.sleep(DesktopUiTestCase.POLL)
 
     def wait_for_start(self, prefix: str, timeout: float = TIMEOUT) -> str:
