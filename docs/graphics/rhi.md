@@ -709,7 +709,17 @@ So a Vulkan swapchain of Android takes both together: four images, and the Andro
 | Four images | 60 | 67.8 ms | 9 of 1007 |
 | Four images with the library | 60 | 48.2 ms | 6 of 882 |
 
-The library ran there with a longest interval of one and a half refreshes and one frame in flight ahead at all times, while the engine leaves both to the library, and no phone was measured with that yet. The driver of that phone has `VK_GOOGLE_display_timing` and no `VK_KHR_present_wait`. No phone with `VK_KHR_present_wait` was measured, so the table says nothing about one.
+The library can also pick the pace by itself, and the engine turns that off. By itself it shows a frame only at every second refresh once a tenth of the frames of two seconds came late, and it goes back only after two seconds without a single late one. So one heavy moment left the pages after it at 30 frames a second, although they fit 60. The same phone played 180 pages of the test project one after the other, light and heavy ones, each for about two seconds:
+
+| Way | Frames a second, mean of the pages | Pages at 30 or less | Pages between 31 and 55 |
+| --- | --- | --- | --- |
+| The library with a pace of its own | 53.6 | 29 | 18 |
+| No library, three images | 57.2 | 0 | 30 |
+| The library at every refresh, as the engine asks | 57.6 | 3 | 18 |
+
+The three pages at 30 or less draw more than a refresh allows or compile their shaders for the first time. A finger that drags a list saw no difference, 54 to 57 ms from the finger to the picture both ways.
+
+The driver of that phone has `VK_GOOGLE_display_timing` and no `VK_KHR_present_wait`. No phone with `VK_KHR_present_wait` was measured, so the table says nothing about one.
 
 Three images hold the pace only by luck: other plays of one of these pages stayed at 40 frames a second from their start to their end.
 

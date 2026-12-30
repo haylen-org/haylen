@@ -12,7 +12,7 @@
 
 namespace haylen::gpu::vulkan {
 
-// The library keeps its own settings, which pick the number of refreshes of each frame and the frames in flight by the time that the frames take, and it follows the refresh of the display. The interval names the shortest refresh, since the library shows no frame sooner than it.
+// Every frame aims at the next refresh of the display, whose changes the library follows. Its automatic interval stays off, since one heavy moment moves it to every second refresh, where a single late frame in two seconds keeps it, long after the frames fit one refresh again.
 LibraryPacer::LibraryPacer(const Context& owner, const Surface::Pacing& pacing, VkSwapchainKHR target) : context(owner), swapchain(target) {
     JNIEnv* environment = nullptr;
     if (static_cast<JavaVM*>(pacing.vm)->GetEnv(reinterpret_cast<void**>(&environment), JNI_VERSION_1_6) != JNI_OK) {
@@ -29,6 +29,7 @@ LibraryPacer::LibraryPacer(const Context& owner, const Surface::Pacing& pacing, 
         return;
     }
 
+    SwappyVk_setAutoSwapInterval(false);
     SwappyVk_setSwapIntervalNS(context.getDevice(), swapchain, pacing.refreshNanoseconds);
 }
 
