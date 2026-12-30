@@ -2,9 +2,12 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/3d/graphics/Camera3D.hpp"
@@ -24,6 +27,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/math/Math.hpp"
+#include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
@@ -111,6 +116,80 @@ TEST_F(Particles3DPluginTest, PausesTheEndlessParticlesThatNobodySees) {
 
     fixture.frames(10);
     EXPECT_NEAR(endless->getCycleTime(), held + 10.0 / 60.0, 1e-3);
+}
+
+// Particles that paused beside the view come into it once their emitter, its configuration or their node changes so that they reach it, while the turns of a node leave those that fly everywhere at rest.
+TEST_F(Particles3DPluginTest, WakesPausedParticlesWhoseRoomChanges) {
+    ASSERT_TRUE(fixture.readShaders3D());
+    core::Engine& engine = fixture.engine();
+    const Particles3DPlugin& plugin = engine.getService<Particles3DPlugin>();
+    const std::shared_ptr<nodes::World> nodesWorld = engine.getService<nodes::NodesPlugin>().createWorld();
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
+    const std::shared_ptr<graphics3d::RenderWorld3D> world = engine.getService<graphics3d::Graphics3DPlugin>().getRenderWorld(*nodesWorld);
+    graphics3d::Camera3D camera;
+    camera.position = {0.0F, 0.0F, 5.0F};
+    camera.fieldOfView = 0.5F;
+    // clang-format off
+    engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& drawn) {
+        drawn.getService<graphics3d::Renderer3D>().render(world, camera);
+    }));
+    const auto jet = [](float speed, float direction) {
+        return EmitterConfig3D{.rate = 200.0F, .lifetime = {0.2F, 0.2F}, .speed = {speed, speed}, .direction = {direction, 0.0F, 0.0F}, .spread = 0.0F};
+    };
+    const auto advances = [this, &plugin](const nodes::Component& particles) {
+        const double before = plugin.getEmitter(particles)->getCycleTime();
+        fixture.frames(5);
+        return plugin.getEmitter(particles)->getCycleTime() > before;
+    };
+    using Change = std::function<void(nodes3d::Node3D&, const nodes::Component&)>;
+    const std::vector<std::pair<std::string_view, Change>> changes{
+        {"emitter", [&](nodes3d::Node3D&, const nodes::Component& particles) { plugin.setEmitter(particles, jet(300.0F, 1.0F)); }},
+        {"configuration", [&](nodes3d::Node3D&, const nodes::Component& particles) { plugin.getEmitter(particles)->setConfig(jet(300.0F, 1.0F)); }},
+        {"scale", [](nodes3d::Node3D& node, const nodes::Component&) { node.setScale({300.0F, 300.0F, 300.0F}); }}
+    };
+    const auto add = [&engine, &tree](const EmitterConfig3D& config) {
+        nodes3d::Node3D node = tree->add({.position = {-60.0F, 0.0F, 0.0F}});
+        const nodes::Component particles = node.addComponent(engine.getService<nodes::NodesPlugin>().getComponentTypes().find("particles3d"), core::Json::object());
+        engine.getService<Particles3DPlugin>().setEmitter(particles, config);
+        return std::pair{node, particles};
+    };
+    // clang-format on
+    for (const auto& [name, change] : changes) {
+        auto [node, particles] = add(jet(1.0F, 1.0F));
+        fixture.frames(40);
+        EXPECT_FALSE(advances(particles)) << name;
+        change(node, particles);
+        fixture.frames(40);
+        EXPECT_TRUE(advances(particles)) << name;
+        node.destroy();
+    }
+
+    // A jet that points away from the view turns toward it with its node.
+    auto [node, particles] = add(jet(300.0F, -1.0F));
+    fixture.frames(40);
+    EXPECT_FALSE(advances(particles));
+    node.setRotation(math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, math::Math::kPi));
+    fixture.frames(40);
+    EXPECT_TRUE(advances(particles));
+    node.destroy();
+
+    EmitterConfig3D sparkles = jet(1.0F, 1.0F);
+    sparkles.spread = math::Math::kPi * 2.0F;
+    auto [coin, glitter] = add(sparkles);
+    fixture.frames(40);
+    for (int step = 1; step <= 10; ++step) {
+        coin.setRotation(math::Quat::fromAxisAngle({0.0F, 1.0F, 0.0F}, 0.2F * static_cast<float>(step)));
+        EXPECT_FALSE(advances(glitter)) << "in step " << step;
+    }
+
+    // An emitter that starts again fills up out of view.
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin.getEmitter(glitter);
+    const std::size_t steady = emitter->getCount();
+    EXPECT_GT(steady, 20U);
+    emitter->restart();
+    EXPECT_EQ(emitter->getCount(), 0U);
+    fixture.frames(40);
+    EXPECT_NEAR(static_cast<double>(emitter->getCount()), static_cast<double>(steady), 4.0);
 }
 
 } // namespace haylen::particles3d

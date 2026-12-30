@@ -62,13 +62,18 @@ float ParticleSystem3D::getSettleSeconds() const noexcept {
     return longest;
 }
 
-std::uint64_t ParticleSystem3D::getAskedBursts() const noexcept {
-    std::uint64_t asked = 0;
+// The emitters stand at their offsets around the system, so only one that stands at its center holds its place as the system turns.
+bool ParticleSystem3D::isSameTurned() const noexcept {
+    return std::ranges::all_of(emitters, [](const Placed& placed) { return placed.offset.isZero() && placed.emitter->isSameTurned(); });
+}
+
+std::uint64_t ParticleSystem3D::getChanges() const noexcept {
+    std::uint64_t changes = 0;
     for (const Placed& placed : emitters) {
-        asked += placed.emitter->getAskedBursts();
+        changes += placed.emitter->getChanges();
     }
 
-    return asked;
+    return changes;
 }
 
 std::optional<math::Box3D> ParticleSystem3D::getShownBox() const {

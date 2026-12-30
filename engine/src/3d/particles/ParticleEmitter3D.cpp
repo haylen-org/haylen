@@ -75,8 +75,12 @@ float ParticleEmitter3D::getSettleSeconds() const noexcept {
     return simulation->getSettleSeconds();
 }
 
-std::uint64_t ParticleEmitter3D::getAskedBursts() const noexcept {
-    return simulation->getAskedBursts();
+bool ParticleEmitter3D::isSameTurned() const noexcept {
+    return simulation->isSameTurned();
+}
+
+std::uint64_t ParticleEmitter3D::getChanges() const noexcept {
+    return changes;
 }
 
 std::optional<math::Box3D> ParticleEmitter3D::getShownBox() const {
@@ -85,14 +89,17 @@ std::optional<math::Box3D> ParticleEmitter3D::getShownBox() const {
 
 void ParticleEmitter3D::burst(std::size_t count) {
     simulation->burst(count);
+    ++changes;
 }
 
 void ParticleEmitter3D::clear() noexcept {
     simulation->clear();
+    ++changes;
 }
 
 void ParticleEmitter3D::restart() {
     simulation->restart();
+    ++changes;
 }
 
 std::size_t ParticleEmitter3D::getCount() const noexcept {
@@ -138,18 +145,22 @@ const EmitterConfig3D& ParticleEmitter3D::getConfig() const noexcept {
 void ParticleEmitter3D::setConfig(EmitterConfig3D value) {
     requireSounds(value);
     simulation->setConfig(std::move(value));
+    ++changes;
 }
 
 void ParticleEmitter3D::setAttractor(std::size_t index, math::Vec3 value) {
     simulation->setAttractor(index, value);
+    ++changes;
 }
 
 void ParticleEmitter3D::setCollisionWorld(std::shared_ptr<physics3d::PhysicsWorld3D> world, std::uint32_t mask) {
     simulation->setCollisionWorld(world, mask);
+    ++changes;
 }
 
 void ParticleEmitter3D::setCollisionHeights(std::shared_ptr<const HeightField3D> heights) {
     simulation->setCollisionHeights(heights);
+    ++changes;
 }
 
 std::uint32_t ParticleEmitter3D::getCollisionMask() const noexcept {
@@ -162,6 +173,7 @@ const std::shared_ptr<const HeightField3D>& ParticleEmitter3D::getCollisionHeigh
 
 void ParticleEmitter3D::setCollisionField(const PlacedDistanceField3D& field) {
     simulation->setCollisionField(field);
+    ++changes;
 }
 
 const PlacedDistanceField3D& ParticleEmitter3D::getCollisionField() const noexcept {
@@ -170,6 +182,7 @@ const PlacedDistanceField3D& ParticleEmitter3D::getCollisionField() const noexce
 
 void ParticleEmitter3D::setVectorField(const PlacedVectorField3D& field) {
     simulation->setVectorField(field);
+    ++changes;
 }
 
 const PlacedVectorField3D& ParticleEmitter3D::getVectorField() const noexcept {

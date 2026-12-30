@@ -104,10 +104,11 @@ class ParticleSystem3D final : public graphics3d::RenderWorld3D::Part {
     // Goes on after a rest that nobody saw from where it stands, with the particles that it had around it.
     void carry();
 
-    // Whether what still plays goes on until the app stops it, the seconds in which the particles take their whole room, the bursts that code asked for and the box in the world that holds what shows.
+    // Whether what still plays goes on until the app stops it, the seconds in which the particles take their whole room, whether particles born after a turn take the same room, the count of the changes that code asked for and the box in the world that holds what shows.
     [[nodiscard]] bool isEndless() const noexcept;
     [[nodiscard]] float getSettleSeconds() const noexcept;
-    [[nodiscard]] std::uint64_t getAskedBursts() const noexcept;
+    [[nodiscard]] bool isSameTurned() const noexcept;
+    [[nodiscard]] std::uint64_t getChanges() const noexcept;
     [[nodiscard]] std::optional<math::Box3D> getShownBox() const;
     void step(float deltaSeconds, core::JobSystem* jobs);
     [[nodiscard]] const Placed& at(std::size_t index) const;

@@ -78,14 +78,12 @@ class EmitterSimulation3D final {
     // Goes on after a rest that nobody saw from where the emitter stands, with the particles that it had around it.
     void carry();
 
-    // Whether the emission goes on until the app stops it, the seconds in which the particles take their whole room with those of the children, and the bursts that code asked for.
+    // Whether the emission goes on until the app stops it, the seconds in which the particles take their whole room with those of the children, and whether particles that are born after a turn of the emitter take the same room, as those that fly in every direction from a point or a ball do.
     [[nodiscard]] bool isEndless() const noexcept {
         return emitting && config.cycle != EmitterConfig3D::Cycle::Once;
     }
     [[nodiscard]] float getSettleSeconds() const noexcept;
-    [[nodiscard]] std::uint64_t getAskedBursts() const noexcept {
-        return askedBursts;
-    }
+    [[nodiscard]] bool isSameTurned() const noexcept;
 
     // The box in the world that holds what the emitter and its children show and light, or nothing while they show nothing.
     [[nodiscard]] std::optional<math::Box3D> getShownBox() const;
@@ -300,7 +298,6 @@ class EmitterSimulation3D final {
     PlacedVectorField3D vectorField;
 
     std::vector<HeldBurst> heldBursts;
-    std::uint64_t askedBursts = 0;
 
     // The emitter of a sub-emitter that inherits the color of its parent tints every particle it spawns.
     bool inheritsColor = false;

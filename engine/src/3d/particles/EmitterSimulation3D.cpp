@@ -15,6 +15,7 @@
 #include "haylen/audio/MixerValues.hpp"
 #include "haylen/audio/SoundObject.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Math.hpp"
 #include "math/NoiseHelper.hpp"
 
 namespace haylen::particles3d {
@@ -427,6 +428,23 @@ float EmitterSimulation3D::getSettleSeconds() const noexcept {
     return clock.getCycleSeconds(config) + config.lifetime.max + (config.trail.length > 0 ? config.trail.lifetime : 0.0F) + below;
 }
 
+// The bounds, the walls and the floor of the emitter turn with it, while the world around it stands still.
+bool EmitterSimulation3D::isSameTurned() const noexcept {
+    using Shape = EmitterConfig3D::Shape;
+    using Collision = EmitterConfig3D::Collision::Type;
+    using Direction = EmitterConfig3D::DirectionMode;
+    const bool round = config.shape == Shape::Point || config.shape == Shape::Sphere;
+    const bool everywhere = config.spread >= math::Math::kPi * 2.0F || config.directionMode == Direction::Outward || config.directionMode == Direction::Inward;
+    const bool open = !config.bounds && config.collision.type != Collision::Bounds && config.collision.type != Collision::Floor;
+    const bool even = config.tangentialAcceleration.min == 0.0F && config.tangentialAcceleration.max == 0.0F && (!config.light || config.light->offset.isZero()) && config.modules.empty();
+
+    // clang-format off
+    return round && everywhere && open && even
+        && std::ranges::none_of(config.attractors, [](const EmitterConfig3D::Attractor& attractor) { return attractor.space == EmitterConfig3D::Attractor::Space::Emitter && !attractor.position.isZero(); })
+        && std::ranges::all_of(children, [](const std::shared_ptr<EmitterSimulation3D>& child) { return child->isSameTurned(); });
+    // clang-format on
+}
+
 std::optional<math::Box3D> EmitterSimulation3D::getShownBox() const {
     std::optional<math::Box3D> box;
     const auto cover = [&box](const math::Box3D& other) { box = box ? box->merged(other) : other; };
@@ -731,7 +749,6 @@ void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
 }
 
 void EmitterSimulation3D::burst(std::size_t count) {
-    ++askedBursts;
     const HeldBurst asked{.count = count, .position = place.position, .velocity = velocity};
     if (count > 0 && isWaiting()) {
         heldBursts.push_back(asked);

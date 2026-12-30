@@ -270,6 +270,8 @@ tree:add({name = 'torch', position = {2, 1.5, 0}, components = {particles3d = {e
 
 An emitter of a node whose `cycle` is `'endless'` or `'loop'`, such as a torch, a waterfall or the smoke of a chimney, pauses while no view shows it, so a level with hundreds of torches costs only the ones on the screen. As it leaves every view, it first runs on until its particles took their whole room once, which takes its `delay`, its cycle and the longest life of its particles. The engine learns from that where the particles would show, so nobody sets an area by hand. As that room comes near a view again, the emitter goes on where it stopped, with all of its particles. A node that moved meanwhile has them around its new place.
 
+A change that moves where the particles show wakes a paused emitter, which runs until they took their new room and then pauses again. Such changes are a new effect, emitter or configuration, a moved attractor, another surface to hit or another vector field, a restart, a `clear`, and a node that scales or turns. Particles that fly in all directions from a point or a sphere look the same turned, so a node that turns leaves them at rest, such as the sparkles around a spinning coin. Every other emitter under a node that turns without end never pauses.
+
 Some particles never pause:
 
 - Those that end by themselves, such as an explosion with the `cycle` `'once'`, and those of an emitter that the app stopped. They run to their end wherever they are.
