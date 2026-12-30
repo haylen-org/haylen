@@ -129,14 +129,15 @@ function Simulations.describe(simulation)
     return 'The simulation uses custom insets'
 end
 
--- The edge of the visible area that a cutout lies nearest to.
+-- The edge of the visible area that the middle of a cutout lies nearest to, since the strip that an iPhone reports in landscape touches three edges.
 function Simulations.side(cutout)
     local visible = viewport.visibleRect()
+    local x, y = cutout.x + cutout.width / 2, cutout.y + cutout.height / 2
     local distances = {
-        top = cutout.y - visible.y,
-        right = visible.x + visible.width - cutout.x - cutout.width,
-        bottom = visible.y + visible.height - cutout.y - cutout.height,
-        left = cutout.x - visible.x
+        top = y - visible.y,
+        right = visible.x + visible.width - x,
+        bottom = visible.y + visible.height - y,
+        left = x - visible.x
     }
     local nearest = 'top'
     for _, side in ipairs(Simulations.sides) do
