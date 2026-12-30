@@ -26,20 +26,26 @@ void Swapchain::attach(const Surface& surface) {
     layer = (__bridge CAMetalLayer*)surface.layer;
     layer.device = device;
     layer.pixelFormat = getColorFormat();
+    // A layer without a color space matches no colors, so a display of wide gamut would show the colors of sRGB stronger than the native views beside them.
+    const ColorSpace space(CGColorSpaceCreateWithName(getColorSpaceName()), &CGColorSpaceRelease);
+    layer.colorspace = space.get();
     if (extended) {
-        const ColorSpace space(CGColorSpaceCreateWithName(kCGColorSpaceExtendedSRGB), &CGColorSpaceRelease);
-        layer.colorspace = space.get();
         showExtendedRange();
-    } else if (wideGamut) {
-        // A layer of standard range shows the encoded colors of Display P3 that the frame composer writes, while the extended sRGB of a layer of extended range already holds them.
-        const ColorSpace space(CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3), &CGColorSpaceRelease);
-        layer.colorspace = space.get();
     }
 
     layer.framebufferOnly = YES;
     layer.opaque = surface.transparent ? NO : YES;
     setVsync(surface.vsync);
     resize(surface.size);
+}
+
+// A layer of standard range shows the encoded colors of Display P3 that the frame composer writes, while the extended sRGB of a layer of extended range already holds them.
+CFStringRef Swapchain::getColorSpaceName() const noexcept {
+    if (extended) {
+        return kCGColorSpaceExtendedSRGB;
+    }
+
+    return wideGamut ? kCGColorSpaceDisplayP3 : kCGColorSpaceSRGB;
 }
 
 #if TARGET_OS_TV

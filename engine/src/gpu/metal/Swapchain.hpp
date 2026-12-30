@@ -112,6 +112,7 @@ class Swapchain final {
   private:
     using ColorSpace = std::unique_ptr<std::remove_pointer_t<CGColorSpaceRef>, decltype(&CGColorSpaceRelease)>;
 
+    [[nodiscard]] CFStringRef getColorSpaceName() const noexcept;
     void showExtendedRange() noexcept;
     void makeAttachments(NSUInteger pixelWidth, NSUInteger pixelHeight);
     [[nodiscard]] id<MTLTexture> makeAttachment(MTLPixelFormat format, int samples, NSUInteger pixelWidth, NSUInteger pixelHeight, NSString* label);

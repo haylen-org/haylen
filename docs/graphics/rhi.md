@@ -818,7 +818,7 @@ A device made with `displayP3` in its `gpu::DeviceOptions` shows the window in t
 
 | Device | Display P3 |
 | --- | --- |
-| Metal | Yes. The `CAMetalLayer` takes the color space `kCGColorSpaceDisplayP3` in standard range, and the extended range of `kCGColorSpaceExtendedSRGB` holds every color of Display P3. |
+| Metal | Yes. The `CAMetalLayer` takes the color space `kCGColorSpaceDisplayP3` in standard range, in place of the `kCGColorSpaceSRGB` that it names for every other app, so a color of the app always looks like the same color of a native view, and the extended range of `kCGColorSpaceExtendedSRGB` holds every color of Display P3. |
 | Vulkan | Where the loader offers the extension `VK_EXT_swapchain_colorspace` and the surface offers an 8-bit format in `VK_COLOR_SPACE_DISPLAY_P3_NONLINEAR_EXT`, as Android does on displays of wide gamut, or in extended range. Otherwise `missing` says what the system lacks. |
 | WebGPU | Where the browser takes the color space `display-p3` of canvases, which the device reads back from the configuration of the canvas, or in extended range. |
 | WebGL2 | Where the browser takes `drawingBufferColorSpace` of `display-p3` on the canvas. |

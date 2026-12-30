@@ -129,12 +129,36 @@ function Simulations.describe(simulation)
     return 'The simulation uses custom insets'
 end
 
+-- The edge of the visible area that a cutout lies nearest to.
+function Simulations.side(cutout)
+    local visible = viewport.visibleRect()
+    local distances = {
+        top = cutout.y - visible.y,
+        right = visible.x + visible.width - cutout.x - cutout.width,
+        bottom = visible.y + visible.height - cutout.y - cutout.height,
+        left = cutout.x - visible.x
+    }
+    local nearest = 'top'
+    for _, side in ipairs(Simulations.sides) do
+        if distances[side] < distances[nearest] then
+            nearest = side
+        end
+    end
+    return nearest
+end
+
+function Simulations.countCutouts()
+    local cutouts = viewport.cutouts()
+    if #cutouts == 0 then
+        return 'no cutout'
+    end
+    return #cutouts == 1 and string.format('one cutout at the %s', Simulations.side(cutouts[1])) or string.format('%d cutouts', #cutouts)
+end
+
 function Simulations:update(dt)
     Simulations.super.update(self, dt)
     local points = Simulations.points()
-    local cutouts = #viewport.cutouts()
-    local counted = cutouts == 0 and 'no cutout' or (cutouts == 1 and 'one cutout' or string.format('%d cutouts', cutouts))
-    self:status(string.format('%s, which keeps the HUD %d points from the top, %d from the right, %d from the bottom and %d from the left, with %s over the window.', Simulations.describe(viewport.safeAreaSimulation()), points.top, points.right, points.bottom, points.left, counted))
+    self:status(string.format('%s, which keeps the HUD %d points from the top, %d from the right, %d from the bottom and %d from the left, with %s over the window.', Simulations.describe(viewport.safeAreaSimulation()), points.top, points.right, points.bottom, points.left, Simulations.countCutouts()))
     -- The safe area of the preview takes the insets the engine reports, scaled to the screen of the preview.
     local screen = self.gui:bounds('screen')
     if screen then

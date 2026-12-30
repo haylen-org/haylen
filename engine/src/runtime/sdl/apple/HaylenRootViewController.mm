@@ -28,23 +28,30 @@ using haylen::platform::Window;
     return elements != nil ? @[ elements ] : [super preferredFocusEnvironments];
 }
 
-#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 
-// The fold of a foldable iPhone, the cutouts of the screen and the display of the window move with every layout of the window, such as when the device turns or folds, or when the person resizes the window on visionOS.
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
+// UIKit observes the regions of the view that this method reads and calls it again once one of them moves, also when an iPhone turns from one landscape to the other, which keeps the size of the view and its safe area while the cutout changes its side.
+- (void)viewWillLayoutSubviews {
+    [super viewWillLayoutSubviews];
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         const RuntimeCapabilities& capabilities = Process::getCurrent().getCapabilities();
-#if TARGET_OS_IOS
         haylen::platform::apple::Fold& fold = capabilities.get<haylen::platform::apple::Fold>();
         fold.attach(self.view);
         fold.refresh(self.view);
         capabilities.get<haylen::platform::apple::Cutouts>().refresh(self.view);
-#endif
-        capabilities.get<haylen::platform::apple::Displays>().followWindow();
     });
     // clang-format on
+}
+
+#endif
+
+#if !TARGET_OS_TV && !TARGET_OS_MACCATALYST
+
+// The display of the window can change with every layout of the window, such as when the person resizes the window on visionOS.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    BoundaryGuard::run(__func__, [] { Process::getCurrent().getCapabilities().get<haylen::platform::apple::Displays>().followWindow(); });
 }
 
 #endif
