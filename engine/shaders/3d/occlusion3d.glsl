@@ -195,9 +195,10 @@ vec3 surface_point(vec2 place, ivec2 texel, float depth) {
     return on_ray + ray * (dot(middle - on_ray, normal) / facing);
 }
 
-// The cosine of the highest horizon along one side of a slice, from the lowest it may be, the plane of the surface: the highest of the points of the surfaces the view sees along the slice within the radius, whose weight fades over the outer part of the radius so a far wall raises no horizon.
+// The cosine of the horizon along one side of a slice, from the lowest it may be, the plane of the surface. The points of the surfaces the view sees along the slice within the radius raise it from the nearest to the farthest, each one by what it stands above all of those before it times its weight, which fades over the outer part of the radius. So a wall hides the sum of what its parts hide, the near ones whole and the far ones less, as rays that lose their weight with the distance find it, and a wall past the radius raises no horizon.
 float find_horizon(vec2 pixel, vec2 direction, float reach, float jitter, vec3 p, vec3 v, float radius, float lowest) {
     float highest = lowest;
+    float horizon = lowest;
     bool inside = true;
     for (int index = 0; index < kSteps && inside; ++index) {
         vec2 landing = pixel + direction * (reach * (float(index) + jitter) / float(kSteps) + 1.0);
@@ -207,14 +208,19 @@ float find_horizon(vec2 pixel, vec2 direction, float reach, float jitter, vec3 p
         if (inside && seen != settings.w) {
             vec3 point = surface_point(landing, texel, seen);
             vec3 toward = point - p;
-            float distance = length(toward);
-            float fade = clamp((radius - distance) / (kFadeShare * radius), 0.0, 1.0);
-            highest = max(highest, mix(lowest, dot(toward, v) / max(distance, 1e-4), fade));
+
+            // One root gives the distance and what divides by it.
+            float squared = dot(toward, toward);
+            float shrink = inversesqrt(max(squared, 1e-8));
+            float fade = clamp((radius - squared * shrink) / (kFadeShare * radius), 0.0, 1.0);
+            float raised = max(highest, dot(toward, v) * shrink);
+            horizon += (raised - highest) * fade;
+            highest = raised;
         }
     }
 
     // Rounding may lift the cosine a little past 1, which has no angle.
-    return min(highest, 1.0);
+    return min(horizon, 1.0);
 }
 
 // Each slice through the eye and the normal raises a horizon on each side, and the cosine-weighted share of the sky between the horizons, projected onto the slice, adds up over the slices into the light that reaches the surface.
