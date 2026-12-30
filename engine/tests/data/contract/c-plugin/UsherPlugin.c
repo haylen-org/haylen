@@ -42,13 +42,14 @@ static void usherWrite(UsherState* state, HaylenString text) {
 
 static HaylenResult usherWriteField(UsherState* state, HaylenInstance event, const char* field, HaylenError* error) {
     const HaylenCoreTypesTable* types = (const HaylenCoreTypesTable*)state->types.table;
-    HaylenVariant value;
     uint32_t property = 0;
     HaylenResult result = types->findProperty(state->types.self, event.type, usherText(field), &property, error);
-    if (result == HAYLEN_RESULT_OK) {
-        result = types->read(state->types.self, event, property, &value, error);
+    if (result != HAYLEN_RESULT_OK) {
+        return result;
     }
 
+    HaylenVariant value;
+    result = types->read(state->types.self, event, property, &value, error);
     if (result == HAYLEN_RESULT_OK) {
         usherWrite(state, value.value.string);
     }
