@@ -13,12 +13,13 @@
 
 namespace haylen::lighting2d {
 
-// Casts the 1D shadow maps of lights on the CPU. A point or spot light stores the distance of the nearest occluder in every direction around it, and a directional light the depth of the nearest occluder along the light at every point across it, both as fractions of their range. The light pass reads one row per shadowed light: the map of `kResolution` texels, then smaller copies of it, each half as wide as the one before, whose texels keep the nearest occluder of the two texels they cover, so a wide soft edge reads few texels and never misses an occluder.
+// Casts the 1D shadow maps of lights on the CPU. A point or spot light stores the distance of the nearest occluder in every direction around it, and a directional light the depth of the nearest occluder along the light at every point across it, both as fractions of their range. The light pass reads one row per shadowed light: the map of `kResolution` texels, then smaller copies of it, each half as wide as the one before, down to one texel, whose texels keep the nearest occluder of the two texels they cover, so a wide soft edge reads few texels and never misses an occluder, and a point that nothing stands before finds that out with two reads. The copies of the farthest of those occluders follow, from the one of `kFarTexels` texels down to one, and tell with two reads that a point lies in full shadow.
 class ShadowMap2D final {
   public:
     static constexpr int kResolution = 1024;
-    static constexpr int kLevels = 7;
-    static constexpr int kRowTexels = 2 * kResolution;
+    static constexpr int kLevels = 11;
+    static constexpr int kFarTexels = 64;
+    static constexpr int kRowTexels = 2 * kResolution + 2 * kFarTexels;
 
     // Depth of the texels that no occluder reaches.
     static constexpr float kClear = 1.0e9F;
