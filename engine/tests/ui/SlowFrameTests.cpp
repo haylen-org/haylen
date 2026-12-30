@@ -40,8 +40,8 @@ class SlowFrameTest : public ::testing::Test, public test::UiFixture {
         frames(6);
     }
 
-    // Sends the points of a swipe 12 milliseconds apart, with no frame between them.
-    void send(math::Vec2 from, math::Vec2 to, bool finger, std::uint64_t ago) {
+    // Sends the points of a swipe 12 milliseconds apart, with no frame between them, which rests for `rest` nanoseconds before it lifts.
+    void send(math::Vec2 from, math::Vec2 to, bool finger, std::uint64_t ago, std::uint64_t rest = 0) {
         const std::uint64_t lifted = getEngine().getInputTime() - ago;
         if (!finger) {
             pointer(Type::MouseMove, from);
@@ -53,7 +53,7 @@ class SlowFrameTest : public ::testing::Test, public test::UiFixture {
             const bool first = step == 0;
             const bool last = step > kSteps;
             platform::Event event;
-            event.time = lifted - static_cast<std::uint64_t>(kSteps + 1 - step) * kStep;
+            event.time = lifted - static_cast<std::uint64_t>(kSteps + 1 - step) * kStep - (last ? 0 : rest);
             const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
             const math::Vec2 place = viewport.toFramebuffer(from + (to - from) * share + viewport.getVisibleRect().getMin());
             if (finger) {
@@ -68,6 +68,22 @@ class SlowFrameTest : public ::testing::Test, public test::UiFixture {
 
             getFixture().handleEvent(event);
         }
+    }
+
+    // A page that scrolls a button far taller than it, under a field.
+    [[nodiscard]] std::shared_ptr<Gui> mountWall(const std::string& physics) {
+        return mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 300}, {"kind": "scroll", "id": "page", "width": 600, "height": 500, "scrollPhysics": ")" + physics + R"(", "children": [{"kind": "column", "gap": 0, "padding": 0, "children": [{"kind": "spacer", "id": "tall", "width": 600, "height": 100}, {"kind": "button", "id": "wall", "text": "Wall", "width": 600, "height": 60000}]}]}]})");
+    }
+
+    // Reports that a second finger landed or lifted at a point, which the system took `ago` nanoseconds before now.
+    void touchAgo(Type type, math::Vec2 point, std::uint64_t ago) {
+        const graphics::Viewport& viewport = getEngine().getService<graphics::Viewport>();
+        platform::Event event;
+        event.type = type;
+        event.time = getEngine().getInputTime() - ago;
+        event.touchCount = 1;
+        event.touches[0] = {.id = 2, .position = viewport.toFramebuffer(point + viewport.getVisibleRect().getMin()), .changed = true};
+        getFixture().handleEvent(event);
     }
 };
 
@@ -235,6 +251,58 @@ TEST_F(SlowFrameTest, CountsEveryPressOfAKey) {
     press(input::Key::Enter, 2);
     frames(4);
     EXPECT_EQ(countEvents("d:click"), 0U);
+}
+
+// An app that stands still for longer than a whole fling hears the finger lift and land again in one frame, and the finger catches the content where it was as it landed, as it does in an app of quick frames, and presses nothing.
+TEST_F(SlowFrameTest, CatchesTheFlingOfAFingerThatLiftedAndLandedWhileTheAppStoodStill) {
+    // clang-format off
+    const auto measure = [this](const std::string& physics, bool edits, bool frozen) {
+        auto gui = mountWall(physics);
+        if (edits) {
+            gui->command(getUi().getContext(), "name", "focus", core::Json::object());
+            frames(3);
+        }
+
+        clearEvents();
+        const float start = getBounds(*gui, "tall").y;
+        const math::Vec2 center = getBounds(*gui, "page").getCenter();
+        send(center + math::Vec2{0.0F, 100.0F}, center - math::Vec2{0.0F, 100.0F}, true, frozen ? 4'000'000'000 : 0);
+        if (!frozen) {
+            frames(12);
+        }
+
+        touchAgo(Type::TouchBegan, center, frozen ? 3'800'000'000 : 0);
+        frames(10);
+        const float caught = start - getBounds(*gui, "tall").y;
+        touchAgo(Type::TouchEnded, center, 0);
+        frames(60);
+        EXPECT_NEAR(start - getBounds(*gui, "tall").y, caught, 1.0F);
+        EXPECT_EQ(countEvents("wall:click"), 0U);
+        getUi().unmount(*gui);
+        return caught;
+    };
+    // clang-format on
+
+    for (const bool edits : {false, true}) {
+        for (const std::string physics : {"stretch", "bounce", "clamp"}) {
+            SCOPED_TRACE(physics + (edits ? " while a field edits" : ""));
+            const float quick = measure(physics, edits, false);
+            EXPECT_GT(quick, 250.0F);
+            EXPECT_NEAR(measure(physics, edits, true), quick, quick * 0.1F);
+        }
+    }
+}
+
+// A finger that rests before it lifts flings nothing, so the tap after it presses what it touched, also when the app stood still for both.
+TEST_F(SlowFrameTest, PressesAfterAFingerThatRestedBeforeItLifted) {
+    auto gui = mountWall("stretch");
+    clearEvents();
+    const math::Vec2 center = getBounds(*gui, "page").getCenter();
+    send(center + math::Vec2{0.0F, 100.0F}, center - math::Vec2{0.0F, 100.0F}, true, 1'000'000'000, 400'000'000);
+    touchAgo(Type::TouchBegan, center, 800'000'000);
+    touchAgo(Type::TouchEnded, center, 750'000'000);
+    frames(10);
+    EXPECT_EQ(countEvents("wall:click"), 1U);
 }
 
 } // namespace haylen::ui

@@ -31,6 +31,12 @@ class PointerQueue final {
     }
     [[nodiscard]] bool hasButton() const noexcept;
 
+    // The moment at which the system took the first press that waits for a later frame, in seconds of `platform::InputClock`, or nothing while no press with a moment waits.
+    [[nodiscard]] std::optional<double> findPressTime() const noexcept;
+
+    // The speed at which the last press of the left button that lets go in the waiting inputs lifts, as the pointer of the frame reads it once it took them, or nothing while no release waits.
+    [[nodiscard]] std::optional<math::Vec2> findReleaseVelocity(PointerFrame frame) const noexcept;
+
     // The device of the latest input, which a position that the backend adds by itself keeps.
     [[nodiscard]] PointerEvent::Device getDevice() const noexcept {
         return latestDevice;

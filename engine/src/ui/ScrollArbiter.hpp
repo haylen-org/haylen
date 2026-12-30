@@ -156,6 +156,11 @@ class ScrollArbiter final {
     // Lets the held finger go as the system took its end at `seconds`, and returns whether it `lifted` and never travelled the slop, which makes it a tap.
     [[nodiscard]] bool releaseFinger(double seconds, bool lifted) noexcept;
 
+    // The speed of the last held finger that lifted after it travelled and that no frame read yet, or nothing.
+    [[nodiscard]] std::optional<math::Vec2> findLiftVelocity() const noexcept {
+        return lifts.empty() ? std::nullopt : std::optional(lifts.back().velocity);
+    }
+
     [[nodiscard]] bool isHoldingFinger() const noexcept {
         return held.has_value();
     }
@@ -215,6 +220,7 @@ class ScrollArbiter final {
         math::Vec2 start;
         math::Vec2 position;
         math::Vec2 previous;
+        double landed = 0.0;
         bool began = true;
         bool travelled = false;
     };
@@ -271,8 +277,11 @@ class ScrollArbiter final {
 
     void readPress(const PointerFrame& frame);
 
-    // How long before the frame a press lifted at `seconds`, which is the time of the frame for a lift without a time.
-    [[nodiscard]] float getAge(double seconds) const noexcept;
+    // How long before `now` a press lifted at `seconds`, which is the time of the frame for a lift without a time.
+    [[nodiscard]] float getAge(double seconds, double now) const noexcept;
+
+    // The moment that the oldest lift counts to: the frame, or the landing of the finger that came after it and that a later frame reads.
+    [[nodiscard]] double findLiftEnd() const noexcept;
 
     // The press of a held finger in this frame, from where the last frame read it.
     [[nodiscard]] static Press follow(HeldFinger& finger, math::Vec2 velocity) noexcept;

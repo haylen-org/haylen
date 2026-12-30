@@ -120,7 +120,7 @@ void ScrollArbiter::chooseEdge(math::Vec2 place) {
 }
 
 void ScrollArbiter::holdFinger(math::Vec2 point, double seconds) noexcept {
-    held = HeldFinger{.start = point, .position = point, .previous = point};
+    held = HeldFinger{.start = point, .position = point, .previous = point, .landed = seconds};
     heldTracker.clear();
     heldTracker.add(seconds, point);
 }
@@ -407,8 +407,13 @@ ScrollArbiter::DragShare ScrollArbiter::takeDragShare(ItemStack::Id area, DragRo
     return {.distance = link->share, .chained = findAreaAround(area) != nullptr};
 }
 
-float ScrollArbiter::getAge(double seconds) const noexcept {
-    return seconds > 0.0 ? static_cast<float>(std::max(0.0, frameTime - seconds)) : frameSeconds;
+float ScrollArbiter::getAge(double seconds, double now) const noexcept {
+    return seconds > 0.0 ? static_cast<float>(std::max(0.0, now - seconds)) : frameSeconds;
+}
+
+double ScrollArbiter::findLiftEnd() const noexcept {
+    const HeldFinger* next = lifts.size() > 1 ? &lifts[1].finger : (held ? &*held : nullptr);
+    return next != nullptr ? std::min(frameTime, next->landed) : frameTime;
 }
 
 ScrollArbiter::Fling ScrollArbiter::takeRelease(ItemStack::Id area, ScrollPhysics physics) const noexcept {
@@ -442,7 +447,7 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
         if (lift.finger.began || lift.finger.position != lift.finger.previous) {
             press = follow(lift.finger, lift.velocity);
         } else {
-            press = {.start = lift.finger.start, .travel = lift.finger.position - lift.finger.start, .motion = {}, .velocity = lift.velocity, .settledVelocity = lift.settledVelocity, .sinceLift = getAge(lift.seconds), .lifted = true, .touch = true};
+            press = {.start = lift.finger.start, .travel = lift.finger.position - lift.finger.start, .motion = {}, .velocity = lift.velocity, .settledVelocity = lift.settledVelocity, .sinceLift = getAge(lift.seconds, findLiftEnd()), .lifted = true, .touch = true};
             lifts.erase(lifts.begin());
         }
 
@@ -459,7 +464,7 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
         press = previous;
         press.velocity = heldTap ? math::Vec2{} : frame.getVelocity();
         press.settledVelocity = heldTap ? math::Vec2{} : frame.getSettledVelocity();
-        press.sinceLift = heldTap ? 0.0F : getAge(frame.getLiftTime());
+        press.sinceLift = heldTap ? 0.0F : getAge(frame.getLiftTime(), frameTime);
         press.began = false;
         press.down = false;
         press.lifted = true;
@@ -490,7 +495,7 @@ ScrollArbiter::AxisWheel ScrollArbiter::takeWheel(ItemStack::Id area, const math
     result.velocity = static_cast<float>(horizontal ? trackpad.getVelocity(trackpadTime).x : trackpad.getVelocity(trackpadTime).y);
     result.held = phased && (fingers || lifted);
     result.lifted = phased && lifted;
-    result.late = result.lifted ? getAge(trackpadTime) - frameSeconds : 0.0F;
+    result.late = result.lifted ? getAge(trackpadTime, frameTime) - frameSeconds : 0.0F;
     return result;
 }
 

@@ -185,6 +185,9 @@ class Backend final {
         return flingLimits;
     }
 
+    // Whether a finger lifted fast enough to fling and no frame read its release yet, so the app has not shown the fling, such as one that stood still.
+    [[nodiscard]] bool isFlingWaiting() const;
+
     // The pointer of the UI in the current frame, which the components read their presses, drags and releases from.
     [[nodiscard]] const PointerFrame& getPointer() const noexcept {
         return pointer;

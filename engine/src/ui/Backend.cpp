@@ -417,6 +417,12 @@ void Backend::setTouch(const FlingLimits& flings, float slopPoints) noexcept {
     scrollArbiter->setSlop(slopPoints);
 }
 
+bool Backend::isFlingWaiting() const {
+    const std::optional<math::Vec2> held = scrollArbiter->findLiftVelocity();
+    const std::optional<math::Vec2> velocity = held ? held : pointerQueue->findReleaseVelocity(pointer);
+    return velocity && velocity->getLength() * getPointsPerUnit() > flingLimits.minimumSpeed;
+}
+
 // A frame that a failed script left open closes its panes first.
 void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& withheld) {
     if (frameActive) {
@@ -453,7 +459,10 @@ void Backend::beginFrame(float deltaSeconds, const graphics::Viewport& viewport,
     drawnPanes.clear();
     fades.clear();
     effects.clear();
-    scrollArbiter->beginFrame(deltaSeconds, platform::InputClock::toSeconds(inputClock()), pointer);
+
+    // A press that came after a finger lifted and waits for the next frame meets the content where it was as that press landed, so a finger catches a fling that a frozen app has not shown yet.
+    const double now = platform::InputClock::toSeconds(inputClock());
+    scrollArbiter->beginFrame(deltaSeconds, std::min(now, pointerQueue->findPressTime().value_or(now)), pointer);
     frameActive = true;
 }
 

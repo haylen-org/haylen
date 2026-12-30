@@ -39,6 +39,27 @@ bool PointerQueue::hasButton() const noexcept {
     return std::ranges::any_of(entries, [](const std::optional<PointerFrame::Input>& input) { return input && input->kind == PointerFrame::Input::Kind::Button; });
 }
 
+std::optional<double> PointerQueue::findPressTime() const noexcept {
+    const auto found = std::ranges::find_if(entries, [](const std::optional<PointerFrame::Input>& input) { return input && input->kind == PointerFrame::Input::Kind::Button && input->down && input->time > 0.0; });
+    return found != entries.end() ? std::optional((*found)->time) : std::nullopt;
+}
+
+std::optional<math::Vec2> PointerQueue::findReleaseVelocity(PointerFrame frame) const noexcept {
+    std::optional<math::Vec2> velocity;
+    for (const std::optional<PointerFrame::Input>& input : entries) {
+        if (!input) {
+            continue;
+        }
+
+        frame.apply(*input);
+        if (input->kind == PointerFrame::Input::Kind::Button && input->button == input::MouseButton::Left && !input->down) {
+            velocity = input->cancelled ? math::Vec2{} : frame.getVelocity();
+        }
+    }
+
+    return velocity;
+}
+
 std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& frame) {
     taken.clear();
     State latest = readState(frame);

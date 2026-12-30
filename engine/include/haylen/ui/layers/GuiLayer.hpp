@@ -173,7 +173,7 @@ class GuiLayer final : public Layer {
         [[nodiscard]] bool isSame(const Target& other) const noexcept;
     };
 
-    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it went down and is now, whether it travelled past the slop whether the holder heard that it rests and whether a node won it for a swipe. The pointer frame of the UI hears every other pointer.
+    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it went down and is now, whether it travelled past the slop, whether the holder heard that it rests, whether a node won it for a swipe and which member won it for its scroll. The pointer frame of the UI hears every other pointer.
     struct Press {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
@@ -198,6 +198,7 @@ class GuiLayer final : public Layer {
         bool travelled = false;
         bool rested = false;
         bool swiping = false;
+        std::optional<std::size_t> scrolled{};
 
         // Whether another button of the pointer went down or up while a node holds the press of its first button.
         [[nodiscard]] bool isJoinedBy(const PointerEvent& event) const noexcept {
@@ -356,6 +357,9 @@ class GuiLayer final : public Layer {
     std::vector<Shown> shown;
     std::array<Press, GestureArena::kMaxPointers> presses{};
     std::array<Hover, kMaxHovers> hovers{};
+
+    // The area that the finger which lifted last scrolled.
+    Target flung;
     std::array<std::array<input::PressCounter, PointerFrame::kButtonCount>, core::EnumNames<PointerEvent::Device>::kNames.size()> counters{};
     Settings settings;
     std::vector<Decision> decisions;

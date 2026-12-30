@@ -448,6 +448,8 @@ haylen::input::Gesture::delta field math::Vec2 default { }
 haylen::input::Gesture::kBuiltInTypes field const std::array<std::string_view, 5>
 haylen::input::Gesture::kDoubleTap field const std::string_view
 haylen::input::Gesture::kDoubleTap field const std::string_view default "doubleTap"
+haylen::input::Gesture::kFrameRoom field const std::size_t
+haylen::input::Gesture::kFrameRoom field const std::size_t default 8
 haylen::input::Gesture::kLongPress field const std::string_view
 haylen::input::Gesture::kLongPress field const std::string_view default "longPress"
 haylen::input::Gesture::kPinch field const std::string_view
@@ -834,6 +836,7 @@ haylen::input::Recognizers class
 haylen::input::Recognizers::Recognizer class
 haylen::input::Recognizers::Recognizer::cancel field std::function<void ()>
 haylen::input::Recognizers::Recognizer::update field std::function<void (const Input &)>
+haylen::input::Recognizers::Recognizers() -> void
 haylen::input::Recognizers::add(Recognizer, std::span<const std::string_view>, core::Lifetime) -> core::Connection
 haylen::input::Recognizers::cancel() -> void
 haylen::input::Recognizers::clear() -> void

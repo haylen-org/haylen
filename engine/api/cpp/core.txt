@@ -882,6 +882,8 @@ haylen::core::Engine::Setup::budget field std::optional<Budget> default { }
 haylen::core::Engine::Setup::console field platform::ConsoleRelay &
 haylen::core::Engine::Setup::embedded field bool
 haylen::core::Engine::Setup::embedded field bool default false
+haylen::core::Engine::Setup::inputClock field platform::InputClock::Source
+haylen::core::Engine::Setup::inputClock field platform::InputClock::Source default & platform :: InputClock :: now
 haylen::core::Engine::Setup::kernel field Kernel &
 haylen::core::Engine::Setup::launchReason field std::string_view
 haylen::core::Engine::Setup::launchReason field std::string_view default kWindowLaunchReason
@@ -988,6 +990,7 @@ haylen::core::Engine::getFrameComposer() -> graphics::FrameComposer &
 haylen::core::Engine::getFrameQueue() -> FrameQueue &
 haylen::core::Engine::getFrames() -> Frames &
 haylen::core::Engine::getGraphics() -> graphics::Device &
+haylen::core::Engine::getInputTime() -> std::uint64_t const
 haylen::core::Engine::getInterface() -> const HaylenKernel & const
 haylen::core::Engine::getJobs() -> JobSystem &
 haylen::core::Engine::getKernel() -> Kernel &

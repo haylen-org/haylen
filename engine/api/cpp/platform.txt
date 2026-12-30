@@ -792,6 +792,7 @@ haylen::platform::HotReloadPlugin::setScripts(Scripts *) -> void
 haylen::platform::HotReloadPlugin::start(core::Engine &) -> void
 haylen::platform::HotReloadPlugin::stop(core::Engine &) -> void
 haylen::platform::InputClock class
+haylen::platform::InputClock::Source alias std::function<std::uint64_t ()>
 haylen::platform::InputClock::ago(std::int64_t) -> std::uint64_t static
 haylen::platform::InputClock::now() -> std::uint64_t static
 haylen::platform::InputClock::toSeconds(std::uint64_t) -> double static

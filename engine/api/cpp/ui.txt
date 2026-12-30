@@ -93,6 +93,7 @@ haylen::ui::Backend::handleText(const TextEvent &) -> bool
 haylen::ui::Backend::hasWaitingPointer() -> bool const
 haylen::ui::Backend::inspect() -> DrawListPlayer::Drawn const
 haylen::ui::Backend::isEditingText() -> bool const
+haylen::ui::Backend::isFlingWaiting() -> bool const
 haylen::ui::Backend::isFrameActive() -> bool const
 haylen::ui::Backend::isPaintingIn(Panes::Id, const math::Rect2D &) -> bool const
 haylen::ui::Backend::isPaneOver(Panes::Id, Panes::Id) -> bool const
@@ -117,6 +118,7 @@ haylen::ui::Backend::replayFrom(graphics2d::Renderer2D &, const Cut &) -> void
 haylen::ui::Backend::runEditCommand(std::uint64_t, platform::TextInput::EditCommand) -> void
 haylen::ui::Backend::setCursor(platform::Window::Cursor) -> void
 haylen::ui::Backend::setFocused(bool) -> void
+haylen::ui::Backend::setInputClock(platform::InputClock::Source) -> void
 haylen::ui::Backend::setKeyboardArea(const math::Rect2D &) -> void
 haylen::ui::Backend::setPressSeries(const input::PressSeries &) -> void
 haylen::ui::Backend::setScale(float) -> void

@@ -697,13 +697,16 @@ bool GuiLayer::press(const PointerEvent& event) {
     }
 
     // A pen that touches the screen scrolls the areas as a finger does, unless an area under it turns that off, which makes it a precise pointer for the whole press.
+    // A finger that lands before a frame showed the fling of the finger before it catches the content too, since the person aimed at what the screen still showed.
+    const bool catches = event.isFingerLike() && !flung.isEmpty() && backend.isFlingWaiting();
     const std::size_t depth = findPath(event.position, path);
     std::size_t count = addEdges(event, depth);
     const bool edged = count > 0;
     bool penScrolls = true;
     for (std::size_t index = 0; index < depth; ++index) {
         if (path[index].enabled) {
-            const GestureInterest interest = getInterest(path[index], event);
+            GestureInterest interest = getInterest(path[index], event);
+            interest.gliding = interest.gliding || (catches && path[index].isSame(flung));
             penScrolls = penScrolls && interest.penScrolls;
             count = addMembers(interest, path[index], count);
         }
@@ -887,6 +890,7 @@ bool GuiLayer::end(const PointerEvent& event) {
     const PointerEvent lifted = withPrecision(event, *record);
     arena.close(lifted);
     collectDecisions(lifted.time);
+    flung = event.kind == PointerEvent::Kind::Up && record->scrolled ? record->members[*record->scrolled] : Target{};
     const bool taken = record->taken;
     if (!record->holder.isEmpty()) {
         static_cast<void>(deliver(record->holder, lifted));
@@ -1164,6 +1168,8 @@ void GuiLayer::collectDecisions(double time) {
         }
 
         const Target* winner = made.winner && *made.winner < record->memberCount ? &record->members[*made.winner] : nullptr;
+        const bool scrolls = made.gesture == GestureArena::Gesture::ScrollHorizontal || made.gesture == GestureArena::Gesture::ScrollVertical;
+        record->scrolled = winner != nullptr && scrolls ? made.winner : std::nullopt;
         if (decisions.size() == kKeptDecisions) {
             decisions.erase(decisions.begin());
         }
