@@ -952,6 +952,37 @@ The engine takes these services from the process before the plugins of an engine
 
 The [reference of the contract](../reference/contract.md) says it under each of them. A plugin of the engine scope still requires every one of these services and calls it.
 
+A wrapper of such a service belongs to a plugin of the process too, which then hears the calls of the engine and those of the plugins alike:
+
+```cpp
+// Trims every text before the system takes it, whether a script, the UI or a plugin copied it.
+class TrimmedClipboard final : public haylen::core::Plugin, public haylen::platform::ClipboardProvider {
+  public:
+    void define(haylen::core::PluginDefinition& definition) override {
+        definition.setId("trimmed-clipboard");
+        definition.setScope(haylen::core::PluginDefinition::Scope::Process);
+        definition.wrap<haylen::platform::ClipboardProvider>(*this);
+    }
+
+    void setText(std::string_view text, HaylenCallback answer) override {
+        getInner().setText(trim(text), answer);
+    }
+    std::string_view getText() noexcept override {
+        return getInner().getText();
+    }
+    void readText(HaylenCallback contents) override {
+        getInner().readText(contents);
+    }
+
+  private:
+    [[nodiscard]] static std::string_view trim(std::string_view text);
+};
+
+void haylen::core::Application::configureProcess(haylen::core::PluginSet& set) {
+    set.add(std::make_unique<TrimmedClipboard>());
+}
+```
+
 A plugin of the process that provides `haylen.core.Executor` runs the jobs of every engine of the process on its own threads, such as the cores that a console gives each kind of work. The job system of each engine keeps its queues, the order of its jobs and their cancellation, and posts the executor one turn of a pool at a time, which a thread of the pool runs and then releases, and the job system waits for every release before it stops. Without an executor, the job system runs its jobs on threads of its own.
 
 ```cpp
