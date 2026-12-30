@@ -74,6 +74,10 @@ bool TextInput::isKeyboardUp() const noexcept {
     return editor.keyboardUp == YES;
 }
 
+bool TextInput::isKeyboardLeaving() const noexcept {
+    return editor.keyboardLeaving == YES;
+}
+
 void TextInput::followKeyboard() {
     [editor followKeyboard];
 }

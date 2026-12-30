@@ -8,4 +8,8 @@ void ControllerRoute::follow(Side wanted, bool buttonDown) noexcept {
     }
 }
 
+bool ControllerRoute::takesPress(bool goesBack, bool keyboardLeaving, bool backToSystem) const noexcept {
+    return side == Side::App || (keyboardLeaving && !(goesBack && backToSystem));
+}
+
 } // namespace haylen::platform

@@ -75,7 +75,8 @@ void ControllerInput::watchRemote(const void* handle) {
 void ControllerInput::press(std::size_t index, bool pressed) {
     Button& button = buttons[index];
     if (pressed) {
-        button.posted = route.getSide() == ControllerRoute::Side::App;
+        const bool leaving = platform::Process::getCurrent().getCapabilities().get<platform::apple::TextInput>().isKeyboardLeaving();
+        button.posted = route.takesPress(button.fromBackButton, leaving, Player::isBackToSystem());
     }
 
     if (!button.posted) {
