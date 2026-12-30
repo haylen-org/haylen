@@ -11,6 +11,8 @@ Cave.blend = 14
 Cave.outlinePoints = 72
 Cave.cornerPoints = 24
 Cave.walkStep = 32
+-- How near its height a point counts as put there, in world units.
+Cave.closeEnough = 0.05
 Cave.colors = {edge = '#FF1E1B33', rim = '#FF6E5A86', air = '#FF121722', glow = '#FF262F45'}
 -- The world units one copy of the stone texture covers, and the layer the stone draws at, over the legs of the creatures and under their bodies.
 Cave.textureSize = 420
@@ -152,10 +154,13 @@ function Cave:normal(x, y)
     return nx / length, ny / length
 end
 
--- Moves a point along the normal until it sits `height` over the nearest rock.
+-- Moves a point along the normal until it sits `height` over the nearest rock, at most three times, since a point that already sits there needs no move.
 function Cave:project(x, y, height)
     for _ = 1, 3 do
         local distance = self:distance(x, y) - height
+        if math.abs(distance) < Cave.closeEnough then
+            break
+        end
         local nx, ny = self:normal(x, y)
         x, y = x - nx * distance, y - ny * distance
     end
