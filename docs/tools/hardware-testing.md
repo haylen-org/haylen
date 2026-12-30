@@ -49,7 +49,7 @@ The windowed runs of the test project need a desktop session that nobody is usin
 | The GPU tests without a GPU | `xvfb`, `mesa-vulkan-drivers`, `libvulkan1`, `vulkan-validationlayers`, `libegl-mesa0`, `libgl1-mesa-dri` | Vulkan and OpenGL do not start, or Vulkan draws without its validation, which finds wrong calls. |
 | The UI tests of apps | `xvfb`, `xauth`, `dbus`, `at-spi2-core`, `libxtst6`, `ibus-mozc` | The command `haylen app test` stops and names what to install. |
 | The warnings of GCC and the rules of the code | `g++`, `clang-tidy` | The commands `haylen engine build --compiler gcc` and `haylen engine tidy` stop. |
-| The installers | `dpkg-dev`, `desktop-file-utils` | The installer of Debian packages does not build, and nothing checks the desktop entry. |
+| The installers | `desktop-file-utils` | Nothing checks the desktop entry. |
 | The checks of the web | Google Chrome, from its own package | The commands with `--target web` find no browser. |
 
 The logs of a round tell which tests skipped. Search them for `[  SKIPPED ]`, since only a test that belongs to another system may skip on a machine that has every package.
