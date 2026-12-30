@@ -39,8 +39,7 @@ function game.new(class, place)
     self.campfire = campfire.new(self.island.world, self.island.fire.x, self.island.fire.y)
     self.player = player.new(self, class, self.island.start.x, self.island.start.y)
 
-    self.camera = graphics2d.newCamera()
-    self.camera.limits = self.island.bounds
+    self.camera = graphics2d.newCamera({limits = self.island.bounds})
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 6})
     self.rig:snapTo(self.island.start.x, self.island.start.y)
 

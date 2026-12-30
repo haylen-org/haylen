@@ -1166,8 +1166,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local portrait = graphics.newRenderTarget(128, 128)
-local camera = graphics2d.newCamera()
-camera.position = {64, 64}
+local camera = graphics2d.newCamera({position = {64, 64}})
 
 scene.push({
     enter = function(self)

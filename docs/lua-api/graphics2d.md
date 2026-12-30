@@ -31,7 +31,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.popFade()`](#graphics2dpopfade) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.pushLayerOffset(offset)`](#graphics2dpushlayeroffsetoffset) | Nothing | [Canvases](#canvases) |
 | [`graphics2d.popLayerOffset()`](#graphics2dpoplayeroffset) | Nothing | [Canvases](#canvases) |
-| [`graphics2d.newCamera()`](#graphics2dnewcamera) | A camera | [Camera](#camera2d) |
+| [`graphics2d.newCamera(options)`](#graphics2dnewcameraoptions) | A camera | [Camera](#camera2d) |
 | [`graphics2d.blendCameras(from, to, amount)`](#graphics2dblendcamerasfrom-to-amount) | A camera between two views | [Camera](#camera2d) |
 | [`graphics2d.newCameraRig(kind, camera, options)`](#graphics2dnewcamerarigkind-camera-options) | A camera rig | [CameraRig2D](#camerarig2d) |
 | [`graphics2d.newPixelCanvas(width, height, options)`](#graphics2dnewpixelcanvaswidth-height-options) | A pixel canvas | [PixelCanvas](#pixelcanvas2d) |
@@ -327,9 +327,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local minimap = graphics.newRenderTarget(256, 256)
-local minimapCamera = graphics2d.newCamera()
-minimapCamera.x = 128
-minimapCamera.y = 128
+local minimapCamera = graphics2d.newCamera({x = 128, y = 128})
 
 scene.push({
     render = function(self)
@@ -396,8 +394,7 @@ Returns how long one unit of the destination is in the coordinates of the open c
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.zoom = {3, 3}
+local camera = graphics2d.newCamera({zoom = {3, 3}})
 
 scene.push({
     render = function(self)
@@ -1742,8 +1739,7 @@ local scene = require('haylen.scene')
 
 local day = graphics.newRenderTarget(320, 180)
 local night = graphics.newRenderTarget(320, 180)
-local camera = graphics2d.newCamera()
-camera.position = {160, 90}
+local camera = graphics2d.newCamera({position = {160, 90}})
 local time = 0
 
 scene.push({
@@ -2181,16 +2177,15 @@ A `Camera2D` shows a part of the world for `graphics2d.beginWorld` and `graphics
 
 The methods measure the view with the screen, the visible design area of `viewport.visibleRect()`, and a `viewport` is a rectangle of that screen in design coordinates. Screen points, such as the pointer positions of [`haylen.input`](input.md), are in the same design coordinates. A render target canvas measures the view with the target instead, so for a camera used with `graphics2d.beginTarget` the methods describe the screen view unless the camera has a viewport.
 
-### graphics2d.newCamera()
+### graphics2d.newCamera(options)
 
-Returns a new `Camera2D` at 0, 0 with zoom 1. Without a viewport, its view always follows the current visible design area, so it stays right when the window is resized.
+Returns a new `Camera2D`, at 0, 0 with zoom 1 unless the options say otherwise. The table `options` is optional and takes the [properties](#properties) of the camera that a script writes, with their values and their errors, in any order. Another key raises `Unknown option "<key>".`. Without a viewport, its view always follows the current visible design area, so it stays right when the window is resized.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.zoom = {2, 2}
+local camera = graphics2d.newCamera({zoom = {2, 2}})
 
 scene.push({
     render = function(self)
@@ -2210,9 +2205,7 @@ local scene = require('haylen.scene')
 local tween = require('haylen.tween')
 
 local player = graphics2d.newCamera()
-local boss = graphics2d.newCamera()
-boss.position = {1200, 300}
-boss.zoom = {0.5, 0.5}
+local boss = graphics2d.newCamera({position = {1200, 300}, zoom = {0.5, 0.5}})
 local cut = {amount = 0}
 tween.to(cut, 2, {amount = 1}, {ease = 'quadInOut'})
 
@@ -2251,13 +2244,7 @@ scene.push({
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.anchor = 'center'
-camera.offset = {0, -40}
-camera.rotation = 0.05
-camera.minZoom = 0.5
-camera.maxZoom = 3
-camera.limits = {0, 0, 3584, 2304}
+local camera = graphics2d.newCamera({anchor = 'center', offset = {0, -40}, rotation = 0.05, minZoom = 0.5, maxZoom = 3, limits = {0, 0, 3584, 2304}})
 camera.rotationMode = 'smooth'
 camera.rotationSmoothingSpeed = 4
 camera.maxShakeAngle = 0.03
@@ -2291,9 +2278,7 @@ Adds shake that moves in every direction. The trauma stays between 0 and 1, and 
 local graphics2d = require('haylen.graphics2d')
 local timer = require('haylen.timer')
 
-local camera = graphics2d.newCamera()
-camera.maxShakeOffset = 16
-camera.shakeFrequency = 18
+local camera = graphics2d.newCamera({maxShakeOffset = 16, shakeFrequency = 18})
 timer.every(2, function() camera:addTrauma(0.6) end)
 ```
 
@@ -2328,8 +2313,7 @@ Moves the view to `x`, `y` at once, inside the limits, and puts the drawn rotati
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.limits = {0, 0, 2000, 1200}
+local camera = graphics2d.newCamera({limits = {0, 0, 2000, 1200}})
 camera:snapTo(-500, -500)
 print(camera.x, camera.y)
 ```
@@ -2341,9 +2325,7 @@ Puts the drawn rotation on `rotation` at once, without easing it.
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.rotationMode = 'smooth'
-camera.rotation = 1.2
+local camera = graphics2d.newCamera({rotationMode = 'smooth', rotation = 1.2})
 camera:resetSmoothing()
 print(camera:renderRotation())
 ```
@@ -2355,9 +2337,7 @@ Moves the camera so its view stays inside `limits`. Without limits it does nothi
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.limits = {0, 0, 2000, 1200}
-camera.position = {5000, 0}
+local camera = graphics2d.newCamera({limits = {0, 0, 2000, 1200}, position = {5000, 0}})
 camera:clampToLimits()
 print(camera.x, camera.y)
 ```
@@ -2371,9 +2351,7 @@ local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.minZoom = 0.5
-camera.maxZoom = 4
+local camera = graphics2d.newCamera({minZoom = 0.5, maxZoom = 4})
 
 scene.push({
     enter = function(self)
@@ -2449,8 +2427,7 @@ Returns the position the view is drawn from as a `Vec2`: the position plus the o
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.offset = {10, 0}
+local camera = graphics2d.newCamera({offset = {10, 0}})
 local position = camera:renderPosition()
 print(position.x, position.y)
 ```
@@ -2463,9 +2440,7 @@ Returns the rotation the view is drawn with: the rotation, eased in the rotation
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.rotationMode = 'smooth'
-camera.rotation = 0.3
+local camera = graphics2d.newCamera({rotationMode = 'smooth', rotation = 0.3})
 
 scene.push({
     update = function(self, dt)
@@ -2504,9 +2479,7 @@ Returns the `Transform2D` from [`haylen.math`](math.md) that maps world coordina
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.position = {100, 50}
-camera.zoom = {2, 2}
+local camera = graphics2d.newCamera({position = {100, 50}, zoom = {2, 2}})
 local transform = camera:viewTransform()
 local view = transform:apply({100, 50})
 local world = transform:inverse():apply(view)
@@ -2520,8 +2493,7 @@ Returns a `Rect2D` with the world area that the view covers, with the zoom, rota
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.zoom = {2, 2}
+local camera = graphics2d.newCamera({zoom = {2, 2}})
 local visible = camera:visibleBounds()
 print(visible.x, visible.y, visible.width, visible.height)
 ```
@@ -2594,11 +2566,8 @@ Draws the view as the screen shows it and the limits. It draws in world coordina
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.limits = {-600, -400, 1200, 800}
-local overview = graphics2d.newCamera()
-overview.zoom = {0.4, 0.4}
-overview.viewport = {1500, 20, 400, 240}
+local camera = graphics2d.newCamera({limits = {-600, -400, 1200, 800}})
+local overview = graphics2d.newCamera({zoom = {0.4, 0.4}, viewport = {1500, 20, 400, 240}})
 local time = 0
 
 scene.push({
@@ -2630,8 +2599,7 @@ local left = graphics2d.newCamera()
 local right = graphics2d.newCamera()
 local leftRig = graphics2d.newCameraRig('follow', left)
 local rightRig = graphics2d.newCameraRig('follow', right)
-local minimap = graphics2d.newCamera()
-minimap.zoom = {0.1, 0.1}
+local minimap = graphics2d.newCamera({zoom = {0.1, 0.1}})
 local players = {{x = -300, y = 0}, {x = 300, y = 100}}
 
 local function drawWorld()
@@ -2699,8 +2667,7 @@ A rig of the kind `'rail'` also takes `rail`, the points of its rail as a list `
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.limits = {0, 0, 3584, 2304}
+local camera = graphics2d.newCamera({limits = {0, 0, 3584, 2304}})
 local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position', smoothingSpeed = 6, dragHorizontal = true, dragMargins = {0.3, 0.2, 0.3, 0.2}, lookAheadTime = 0.3})
 local player = {x = 400, y = 300}
 rig:snapTo(player.x, player.y)
@@ -2797,9 +2764,7 @@ Follows the middle of a list of points and zooms the camera until they fit insid
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.minZoom = 0.25
-camera.maxZoom = 2
+local camera = graphics2d.newCamera({minZoom = 0.25, maxZoom = 2})
 local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
 local players = {{x = 0, y = 0}, {x = 600, y = 200}}
 local time = 0
@@ -2826,8 +2791,7 @@ Moves the view to `x`, `y` at once, inside the limits of the camera, without smo
 ```lua
 local graphics2d = require('haylen.graphics2d')
 
-local camera = graphics2d.newCamera()
-camera.limits = {0, 0, 2000, 1200}
+local camera = graphics2d.newCamera({limits = {0, 0, 2000, 1200}})
 local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
 rig:snapTo(-500, -500)
 print(camera.x, camera.y)
@@ -2868,12 +2832,9 @@ Draws the box where the target moves without moving the view, with a cross on th
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.limits = {-600, -400, 1200, 800}
+local camera = graphics2d.newCamera({limits = {-600, -400, 1200, 800}})
 local rig = graphics2d.newCameraRig('follow', camera, {deadZone = {200, 120}})
-local overview = graphics2d.newCamera()
-overview.zoom = {0.4, 0.4}
-overview.viewport = {1500, 20, 400, 240}
+local overview = graphics2d.newCamera({zoom = {0.4, 0.4}, viewport = {1500, 20, 400, 240}})
 local time = 0
 
 scene.push({
@@ -3139,8 +3100,7 @@ local scene = require('haylen.scene')
 local camera = graphics2d.newCamera()
 local stripes = graphics.newRenderTarget(256, 128)
 local clouds = graphics2d.newParallax(stripes.texture, {scrollScale = {0.3, 0.3}, repeatX = true, autoscroll = {-20, 0}, color = '#C0FFFFFF'})
-local stripeCamera = graphics2d.newCamera()
-stripeCamera.position = {128, 64}
+local stripeCamera = graphics2d.newCamera({position = {128, 64}})
 
 scene.push({
     update = function(self, dt)
@@ -3262,8 +3222,7 @@ local camera = graphics2d.newCamera()
 local hills = graphics.newRenderTarget(512, 256)
 local far = graphics2d.newParallax(hills.texture, {position = {0, -200}, scrollScale = {0.2, 1}, repeatX = true, color = '#FF6080A0'})
 local near = graphics2d.newParallax(hills.texture, {position = {0, -60}, scrollScale = {0.6, 1}, repeatX = true, repeatSize = {700, 256}})
-local hillCamera = graphics2d.newCamera()
-hillCamera.position = {256, 128}
+local hillCamera = graphics2d.newCamera({position = {256, 128}})
 
 scene.push({
     update = function(self, dt)
@@ -3988,8 +3947,7 @@ local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/island.tmj'))
 local renderer = graphics2d.newTileMapRenderer(map)
-local camera = graphics2d.newCamera()
-camera.limits = map.pixelBounds
+local camera = graphics2d.newCamera({limits = map.pixelBounds})
 camera:snapTo(map.pixelBounds.width / 2, map.pixelBounds.height / 2)
 
 scene.push({

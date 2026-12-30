@@ -319,6 +319,19 @@ TEST_F(Graphics2DTest, ControlsCameras) {
     EXPECT_GT(std::stoi(lua("return graphics2d.stats().vertices")), 0);
 }
 
+// The options of a new camera are the properties that a script writes, and the limits of the zoom come first in whatever order the table holds them.
+TEST_F(Graphics2DTest, MakesCamerasWithOptions) {
+    EXPECT_EQ(lua("local plain, empty = graphics2d.newCamera(), graphics2d.newCamera({}) return plain.zoom.x .. ' ' .. empty.zoom.x .. ' ' .. empty.anchor .. ' ' .. tostring(empty.limits)"), "1.0 1.0 center nil");
+    EXPECT_EQ(lua("local camera = graphics2d.newCamera({position = {10, 20}, y = 30, zoom = {40, 40}, minZoom = 30, maxZoom = 50}) return camera.x .. ',' .. camera.y .. ' ' .. camera.zoom.x .. ' ' .. camera.minZoom .. '-' .. camera.maxZoom"), "10.0,30.0 40.0 30.0-50.0");
+    EXPECT_EQ(lua("local camera = graphics2d.newCamera({minZoom = 0.01, maxZoom = 0.02}) return string.format('%.2f %.2f', camera.zoom.x, camera.minZoom)"), "0.02 0.01");
+    EXPECT_EQ(lua("local camera = graphics2d.newCamera({offset = {1, 2}, anchor = 'topLeft', rotation = 0.5, rotationMode = 'smooth', viewport = {0, 0, 64, 32}, limits = {0, 0, 9, 9}, rotationSmoothingSpeed = 2, maxShakeOffset = 3, maxShakeAngle = 0.25, shakeFrequency = 4, traumaDecay = 0.5, trauma = 0.75, pixelSnap = true}) return table.concat({camera.offset.y, camera.anchor, camera.rotation, camera.rotationMode, camera.viewSize.x, camera.limits.width, camera.rotationSmoothingSpeed, camera.maxShakeOffset, camera.maxShakeAngle, camera.shakeFrequency, camera.traumaDecay, camera.trauma, tostring(camera.pixelSnap)}, ' ')"), "2.0 topLeft 0.5 smooth 64.0 9.0 2.0 3.0 0.25 4.0 0.5 0.75 true");
+
+    EXPECT_NE(lua("graphics2d.newCamera({zom = {2, 2}})").find("Unknown option \"zom\"."), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newCamera({viewSize = {2, 2}})").find("Unknown option \"viewSize\"."), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newCamera({minZoom = 3, maxZoom = 2})").find("zoom must"), std::string::npos);
+    EXPECT_NE(lua("graphics2d.newCamera(2)").find("table expected"), std::string::npos);
+}
+
 TEST_F(Graphics2DTest, KeepsCamerasInStepWithTheVisibleArea) {
     lua("camera = graphics2d.newCamera() camera.limits = {0, 0, 4000, 1000}");
     fixture.device().resize({2400.0F, 1080.0F});

@@ -16,8 +16,7 @@ local Map = {width = 4000, height = 3000}
 
 function Map:enter()
     self.x, self.y = 2000, 1500
-    self.camera = graphics2d.newCamera()
-    self.camera.limits = {0, 0, self.width, self.height}
+    self.camera = graphics2d.newCamera({limits = {0, 0, self.width, self.height}})
     self.camera.minZoom, self.camera.maxZoom = 0.5, 3
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 6, deadZone = {120, 80}})
     self.rig:snapTo(self.x, self.y)

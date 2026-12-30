@@ -30,8 +30,7 @@ graphics2d.drawMesh(target.texture, vertices, indices)  -- The same texture on a
 function RenderTargets:enter()
     local columns = RenderTargets.columns
     self.target = graphics.newRenderTarget(RenderTargets.width, RenderTargets.height, {filter = 'linear'})
-    self.targetCamera = graphics2d.newCamera()
-    self.targetCamera.position = {RenderTargets.width / 2, RenderTargets.height / 2}
+    self.targetCamera = graphics2d.newCamera({position = {RenderTargets.width / 2, RenderTargets.height / 2}})
     self.landscape = Landscape()
     local sheet = SpriteTest.texture('sheets/walker.png')
     self.walker = graphics2d.newSprite(sheet, {scaleX = 0.46, scaleY = 0.46, layer = 2})

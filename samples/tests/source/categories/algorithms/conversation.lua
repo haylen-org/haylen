@@ -46,8 +46,7 @@ function Conversation:enter()
     self.talk = assets.load('algorithms/smith.conversation')
     self.smith = assets.texture('algorithms/smith.png', {filter = 'linear'})
     self.target = graphics.newRenderTarget(Conversation.pictureSize[1], Conversation.pictureSize[2], {filter = 'linear'})
-    self.pictureCamera = graphics2d.newCamera()
-    self.pictureCamera.anchor = 'topLeft'
+    self.pictureCamera = graphics2d.newCamera({anchor = 'topLeft'})
     ui.addImage(Conversation.picture, self.target, {owner = self})
     local choices = {}
     for index = 1, Conversation.choiceCount do

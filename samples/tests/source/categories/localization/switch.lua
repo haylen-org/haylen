@@ -35,8 +35,7 @@ Switch.plate = '#B0101418'
 function Switch:content()
     self.landscape = Landscape()
     self.backdropTarget = graphics.newRenderTarget(Switch.backdropSize[1], Switch.backdropSize[2], {filter = 'linear'})
-    self.backdropCamera = graphics2d.newCamera()
-    self.backdropCamera.anchor = 'topLeft'
+    self.backdropCamera = graphics2d.newCamera({anchor = 'topLeft'})
     ui.addImage(Switch.backdrop, self.backdropTarget, {owner = self})
 
     local buttons = {}

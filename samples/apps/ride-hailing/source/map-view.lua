@@ -28,8 +28,7 @@ MapView.panSpeed = 900
 MapView.zoomRate = 3
 
 function MapView:init()
-    self.camera = graphics2d.newCamera()
-    self.camera.zoom = {0.8, 0.8}
+    self.camera = graphics2d.newCamera({zoom = {0.8, 0.8}})
     self.zoomFactor = 1
     self.pan = {0, 0}
 end

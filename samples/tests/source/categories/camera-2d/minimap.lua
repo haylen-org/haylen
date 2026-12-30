@@ -32,8 +32,7 @@ function Minimap:init(entry)
     self.camera = graphics2d.newCamera()
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position'})
     self.rig:snapTo(self.walker.x, self.walker.y)
-    self.minimap = graphics2d.newCamera()
-    self.minimap.zoom = {Minimap.zoom, Minimap.zoom}
+    self.minimap = graphics2d.newCamera({zoom = {Minimap.zoom, Minimap.zoom}})
     self.details = false
 end
 

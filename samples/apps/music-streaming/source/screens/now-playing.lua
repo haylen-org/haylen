@@ -41,8 +41,7 @@ function NowPlaying:init(params)
     end
     local track = Player.current()
     self.glow = track and track.genre
-    self.camera = graphics2d.newCamera()
-    self.camera.anchor = 'topLeft'
+    self.camera = graphics2d.newCamera({anchor = 'topLeft'})
     self.low, self.high = math2d.color(Style.color.violet), math2d.color(Style.color.pink)
     self.bar, self.barStyle = {0, 0, 0, 0}, {}
     self.colors = {}

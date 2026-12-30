@@ -33,9 +33,7 @@ function Framing:init(entry)
         self.walkers[index] = Walker(spec.x, spec.y, {action = spec.action, route = spec.route, color = spec.color})
         self.framed[index] = true
     end
-    self.camera = graphics2d.newCamera()
-    self.camera.minZoom = 0.4
-    self.camera.maxZoom = 1.4
+    self.camera = graphics2d.newCamera({minZoom = 0.4, maxZoom = 1.4})
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', smoothingSpeed = 3})
     self.rig:snapTo(-350, 230)
 end

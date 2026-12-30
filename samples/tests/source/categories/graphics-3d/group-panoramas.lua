@@ -97,9 +97,7 @@ end
 -- The board at the back of the courtyard: a dark screen in a wooden frame on two legs, which shows the last panorama as the light it gives off, as bright as the camera of the stage shows the colors of the panorama, and a sentence that says the panorama is drawing until the first one arrives.
 function GroupPanoramas:buildBoard(world)
     self.waiting = graphics.newRenderTarget(GroupPanoramas.waitSize.x, GroupPanoramas.waitSize.y, {filter = 'linear'})
-    self.waitingCamera = graphics2d.newCamera()
-    self.waitingCamera.x = GroupPanoramas.waitSize.x / 2
-    self.waitingCamera.y = GroupPanoramas.waitSize.y / 2
+    self.waitingCamera = graphics2d.newCamera({x = GroupPanoramas.waitSize.x / 2, y = GroupPanoramas.waitSize.y / 2})
     self.boardMaterial = graphics3d.newMaterial({baseColor = {r = 0.04, g = 0.04, b = 0.05, a = 1}, roughness = 0.9, emissiveColor = {r = 1, g = 1, b = 1, a = 1}, emissiveTexture = self.waiting.texture, emissiveStrength = 1 / OrbitView.exposure})
     local front = m.vec3(0, 0, 1)
     local face = graphics3d.newMesh({

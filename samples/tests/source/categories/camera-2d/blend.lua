@@ -13,10 +13,7 @@ local actions = require('categories.camera-2d.actions')
 local Blend = haylen.class('Blend', CameraTest)
 
 Blend.code = [[
-local landmark = graphics2d.newCamera()
-landmark.position = {820, 380}
-landmark.zoom = {1.5, 1.5}
-landmark.rotation = 0.15
+local landmark = graphics2d.newCamera({position = {820, 380}, zoom = {1.5, 1.5}, rotation = 0.15})
 tween.to(cut, 1.4, {amount = 1}, {ease = 'cubicInOut', owner = self})  -- Cuts from the walker to the shrine.
 graphics2d.beginWorld(graphics2d.blendCameras(camera, landmark, cut.amount))]]
 
@@ -31,10 +28,7 @@ function Blend:init(entry)
     self.camera = graphics2d.newCamera()
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position'})
     self.rig:snapTo(self.walker.x, self.walker.y)
-    self.landmark = graphics2d.newCamera()
-    self.landmark.position = {World.shrine.x, World.shrine.y - 90}
-    self.landmark.zoom = {1.5, 1.5}
-    self.landmark.rotation = 0.15
+    self.landmark = graphics2d.newCamera({position = {World.shrine.x, World.shrine.y - 90}, zoom = {1.5, 1.5}, rotation = 0.15})
     self.cut = {amount = 0}
     self.time = 1.5
     self.cycling = true

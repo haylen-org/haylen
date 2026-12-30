@@ -51,8 +51,7 @@ function EdgeCases:enter()
     self.time = 0
     self.results = Results(self.entry.code)
     self:check()
-    self.tinyCamera = graphics2d.newCamera()
-    self.tinyCamera.anchor = 'topLeft'
+    self.tinyCamera = graphics2d.newCamera({anchor = 'topLeft'})
     self:frame{
         code = EdgeCases.code,
         hint = 'No pink seam may show anywhere, the tiled frame ends every edge on a whole or partial tile, the small frames shrink their borders until they meet, and the two frames of the last card look alike.',

@@ -79,12 +79,8 @@ function Panoramas:enter()
     local smooth = {filter = 'linear', wrapU = 'repeat'}
     self.single = graphics.newRenderTarget(Panoramas.width, Panoramas.height, smooth)
     self.stacked = graphics.newRenderTarget(Panoramas.width, Panoramas.height * 2, smooth)
-    self.canvasCamera = graphics2d.newCamera()
-    self.canvasCamera.x = Panoramas.width / 2
-    self.canvasCamera.y = Panoramas.height / 2
-    self.stackedCamera = graphics2d.newCamera()
-    self.stackedCamera.x = Panoramas.width / 2
-    self.stackedCamera.y = Panoramas.height
+    self.canvasCamera = graphics2d.newCamera({x = Panoramas.width / 2, y = Panoramas.height / 2})
+    self.stackedCamera = graphics2d.newCamera({x = Panoramas.width / 2, y = Panoramas.height})
     -- The dome shows the valley as light as bright as the background does under the exposure of the stage: 1 over the exposure in linear light, which the base color holds in sRGB.
     local glow = 1 / OrbitView.exposure
     self.screen = graphics3d.newMaterial({model = 'unlit', baseColor = m.colorSpace.encode(m.color(glow, glow, glow), 'srgb')})

@@ -22,8 +22,7 @@ Stage.__index = Stage
 -- With the option `quiet`, the stage plays no sound, as behind the menu, and `shift` moves its middle aside by a share of the screen.
 function Stage.new(match, options)
     options = options or {}
-    local camera = graphics2d.newCamera()
-    camera.maxShakeAngle = 0.012
+    local camera = graphics2d.newCamera({maxShakeAngle = 0.012})
     return setmetatable({
         match = match, quiet = options.quiet, shift = options.shift or 0, camera = camera, sea = Sea.new(match.world.mode), effects = Effects.new(), tracers = Tracers.new(), labels = Labels.new(),
         poses = {}, shown = {}, loot = {}, balloons = {}, covers = {}, time = 0, radius = match.world.radius, reach = 1,

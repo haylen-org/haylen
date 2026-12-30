@@ -41,6 +41,43 @@ float Camera2DBinding::readSeconds(lua_State* L, int index) {
     return seconds;
 }
 
+void Camera2DBinding::readZoomLimits(const lua::Options& fields, haylen::graphics2d::Camera2D& camera) {
+    float smallest = camera.getMinZoom();
+    float largest = camera.getMaxZoom();
+    fields.read("minZoom", smallest);
+    fields.read("maxZoom", largest);
+    if (largest < camera.getMinZoom()) {
+        camera.setMinZoom(smallest);
+        camera.setMaxZoom(largest);
+        return;
+    }
+
+    camera.setMaxZoom(largest);
+    camera.setMinZoom(smallest);
+}
+
+int Camera2DBinding::create(lua_State* L) {
+    lua_settop(L, 1);
+    haylen::graphics2d::Camera2D& camera = lua::Userdata::emplace<haylen::graphics2d::Camera2D>(L);
+    if (lua_isnil(L, 1)) {
+        return 1;
+    }
+
+    luaL_checktype(L, 1, LUA_TTABLE);
+    readZoomLimits(lua::Options(L, 1, {kZoomLimits, kFields}), camera);
+    for (const std::string_view field : kFields) {
+        lua_getfield(L, 1, field.data());
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        lua_setfield(L, 2, field.data());
+    }
+
+    return 1;
+}
+
 int Camera2DBinding::update(lua_State* L) {
     lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 1).update(readSeconds(L, 2));
     return 0;

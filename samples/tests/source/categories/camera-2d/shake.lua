@@ -26,9 +26,7 @@ function Shake:init(entry)
     Shake.super.init(self, entry)
     self.world = World()
     self.walker = Walker(620, 560, {action = 'move', route = Shake.route})
-    self.camera = graphics2d.newCamera()
-    self.camera.maxShakeOffset = 40
-    self.camera.maxShakeAngle = 0.06
+    self.camera = graphics2d.newCamera({maxShakeOffset = 40, maxShakeAngle = 0.06})
     self.camera:snapTo(self.walker.x, self.walker.y - 120)
     self.rig = graphics2d.newCameraRig('follow', self.camera)
     self.time = Shake.beat - 0.6

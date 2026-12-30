@@ -91,9 +91,7 @@ end
 
 -- A render target of the size with the camera that shows it whole.
 function LightCookies.newPicture(size)
-    local camera = graphics2d.newCamera()
-    camera.x = size.x / 2
-    camera.y = size.y / 2
+    local camera = graphics2d.newCamera({x = size.x / 2, y = size.y / 2})
     return {target = graphics.newRenderTarget(size.x, size.y, {filter = 'linear'}), camera = camera, size = size}
 end
 

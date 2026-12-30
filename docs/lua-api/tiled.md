@@ -20,8 +20,7 @@ local tiled = require('haylen.tiled')
 
 local map = tiled.newMap(assets.load('maps/island.tmj'))
 local renderer = graphics2d.newTileMapRenderer(map)
-local camera = graphics2d.newCamera()
-camera.limits = map.pixelBounds
+local camera = graphics2d.newCamera({limits = map.pixelBounds})
 camera:snapTo(map.pixelBounds.width / 2, map.pixelBounds.height / 2)
 
 scene.push({

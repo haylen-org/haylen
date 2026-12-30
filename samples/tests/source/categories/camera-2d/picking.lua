@@ -33,9 +33,7 @@ Picking.things = {
 
 function Picking:init(entry)
     Picking.super.init(self, entry)
-    self.camera = graphics2d.newCamera()
-    self.camera.zoom = {1.2, 1.2}
-    self.camera.rotation = 0.3
+    self.camera = graphics2d.newCamera({zoom = {1.2, 1.2}, rotation = 0.3})
     self.worldX, self.worldY = 0, 0
 
     local area, cell = Picking.area, Picking.cell

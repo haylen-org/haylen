@@ -61,8 +61,7 @@ function Window:enter()
     self.lines = {}
     self.logged = 0
     self.previewTarget = graphics.newRenderTarget(Window.previewSize[1], Window.previewSize[2], {filter = 'linear'})
-    self.previewCamera = graphics2d.newCamera()
-    self.previewCamera.anchor = 'topLeft'
+    self.previewCamera = graphics2d.newCamera({anchor = 'topLeft'})
     ui.addImage(Window.preview, self.previewTarget, {owner = self})
     for _, name in ipairs(Window.events) do
         events.on(name, function(value)

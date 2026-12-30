@@ -80,7 +80,6 @@ class Graphics2DBinding final {
 
     static int newSprite(lua_State* L);
     static int newSpriteBatch(lua_State* L);
-    static int newCamera(lua_State* L);
     static int newNineSlice(lua_State* L);
     static int newParallax(lua_State* L);
     static int blendCameras(lua_State* L);

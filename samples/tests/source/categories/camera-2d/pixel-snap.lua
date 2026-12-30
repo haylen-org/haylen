@@ -38,9 +38,7 @@ function PixelSnap:init(entry)
     self.island, self.knight = PixelSnap.art()
     self.cameras = {}
     for index = 1, 2 do
-        local camera = graphics2d.newCamera()
-        camera.zoom = {4, 4}
-        camera.pixelSnap = index == 2
+        local camera = graphics2d.newCamera({zoom = {4, 4}, pixelSnap = index == 2})
         self.cameras[index] = camera
     end
     self.speed = 6

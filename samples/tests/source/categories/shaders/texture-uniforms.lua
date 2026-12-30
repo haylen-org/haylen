@@ -21,8 +21,7 @@ graphics2d.draw(planet, x, y, {width = 300, height = 300, material = material})]
 function TextureUniforms:init(entry)
     TextureUniforms.super.init(self, entry)
     self.live = graphics.newRenderTarget(256, 4, {filter = 'linear'})
-    self.liveCamera = graphics2d.newCamera()
-    self.liveCamera.position = {128, 2}
+    self.liveCamera = graphics2d.newCamera({position = {128, 2}})
     self.ramps = {fire = ShaderTest.ramp('fire'), ice = ShaderTest.ramp('ice'), toxic = ShaderTest.ramp('toxic'), live = self.live.texture}
     self.patterns = {stripes = ShaderTest.pattern(), noise = ShaderTest.noise()}
     self.ramp = 'fire'

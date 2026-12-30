@@ -25,11 +25,7 @@ function Rotation:init(entry)
     Rotation.super.init(self, entry)
     self.world = World()
     self.walker = Walker(World.cottage.x + 60, World.cottage.y + 190, {action = 'move'})
-    self.camera = graphics2d.newCamera()
-    self.camera.rotationMode = 'smooth'
-    self.camera.rotationSmoothingSpeed = 4
-    self.camera.maxShakeAngle = 0.15
-    self.camera.rotation = 0.35
+    self.camera = graphics2d.newCamera({rotationMode = 'smooth', rotationSmoothingSpeed = 4, maxShakeAngle = 0.15, rotation = 0.35})
     self.camera:snapTo(self.walker.x, self.walker.y - 100)
     self.rig = graphics2d.newCameraRig('follow', self.camera)
     self.time = 0

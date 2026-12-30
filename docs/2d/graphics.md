@@ -74,8 +74,7 @@ local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
 local mirror = graphics.newRenderTarget(256, 144)
-local mirrorCamera = graphics2d.newCamera()
-mirrorCamera.position = {128, 72}
+local mirrorCamera = graphics2d.newCamera({position = {128, 72}})
 
 scene.push({
     render = function(self)
@@ -258,8 +257,7 @@ A camera with a `viewport` draws into that rectangle of the screen, and every ca
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local camera = graphics2d.newCamera()
-camera.limits = {0, 0, 4000, 1200}
+local camera = graphics2d.newCamera({limits = {0, 0, 4000, 1200}})
 local rig = graphics2d.newCameraRig('follow', camera, {smoothing = 'position'})
 local player = {x = 100, y = 600}
 

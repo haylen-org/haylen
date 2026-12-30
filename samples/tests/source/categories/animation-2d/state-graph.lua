@@ -101,9 +101,7 @@ function StateGraph:enter()
     self.firedTime = 0
 
     self.target = graphics.newRenderTarget(StateGraph.box[1] * StateGraph.density, StateGraph.box[2] * StateGraph.density, {filter = 'linear'})
-    self.targetCamera = graphics2d.newCamera()
-    self.targetCamera.position = {StateGraph.box[1] / 2, StateGraph.box[2] / 2}
-    self.targetCamera.zoom = {StateGraph.density, StateGraph.density}
+    self.targetCamera = graphics2d.newCamera({position = {StateGraph.box[1] / 2, StateGraph.box[2] / 2}, zoom = {StateGraph.density, StateGraph.density}})
     ui.addImage(StateGraph.image, self.target, {owner = self})
     self.edgeColor, self.firedColor = m.color(StateGraph.colors.edge), m.color(StateGraph.colors.fired)
     self.curves, self.chips = {}, {}

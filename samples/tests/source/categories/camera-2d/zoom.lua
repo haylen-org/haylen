@@ -25,10 +25,7 @@ function Zoom:init(entry)
     self.world = World()
     -- The walker waits by the cottage as a measure of the size of things at every zoom.
     self.walker = Walker(World.cottage.x + 160, World.cottage.y + 150)
-    self.camera = graphics2d.newCamera()
-    self.camera.minZoom = 0.4
-    self.camera.maxZoom = 4
-    self.camera.position = {Zoom.home.x, Zoom.home.y}
+    self.camera = graphics2d.newCamera({minZoom = 0.4, maxZoom = 4, position = {Zoom.home.x, Zoom.home.y}})
     self.shown = 1
 end
 

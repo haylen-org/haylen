@@ -53,8 +53,7 @@ function Test:init(entry)
     self.statusTime = Test.statusInterval
     self.statusText = ''
     self.regionGuis = {}
-    self.camera = graphics2d.newCamera()
-    self.camera.anchor = 'topLeft'
+    self.camera = graphics2d.newCamera({anchor = 'topLeft'})
 end
 
 -- A test may give the stage a 2D camera of its own under the name `camera`, whose viewport the harness sets in design units, while a camera of another kind there, such as a 3D camera, breaks the frame, so the harness stops it at once with the name to change, on every platform and on the headless player alike.

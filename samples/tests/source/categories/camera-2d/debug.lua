@@ -36,15 +36,12 @@ function Debug:init(entry)
     self.world = World()
     self.world:chart()
     self.walker = Walker(-1000, 60, {action = 'move', route = Debug.route})
-    self.camera = graphics2d.newCamera()
-    self.camera.limits = Debug.limits
+    self.camera = graphics2d.newCamera({limits = Debug.limits})
     self.rig = graphics2d.newCameraRig('follow', self.camera, {smoothing = 'position', dragHorizontal = true, dragVertical = true, dragMargins = {0.4, 0.3, 0.4, 0.3}, lookAheadTime = 0.2})
     self.rig:snapTo(self.walker.x, self.walker.y)
     local bounds = World.bounds
     self.target = graphics.newRenderTarget(bounds.width * Debug.zoom, bounds.height * Debug.zoom, {filter = 'linear'})
-    self.overview = graphics2d.newCamera()
-    self.overview.zoom = {Debug.zoom, Debug.zoom}
-    self.overview.position = {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2}
+    self.overview = graphics2d.newCamera({zoom = {Debug.zoom, Debug.zoom}, position = {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2}})
     self.onMain = false
 end
 

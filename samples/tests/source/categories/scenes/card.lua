@@ -29,9 +29,7 @@ function Card:init(options)
     self.transparent = self.stage ~= nil
     self.scenery = Scenery()
     self.font = assets.font('text/fonts/lilita-one-regular.ttf')
-    self.camera = graphics2d.newCamera()
-    self.camera.anchor = 'center'
-    self.camera.position = {0, 0}
+    self.camera = graphics2d.newCamera({anchor = 'center', position = {0, 0}})
 end
 
 function Card:report(hook, detail)

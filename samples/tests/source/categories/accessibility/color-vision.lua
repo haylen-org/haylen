@@ -27,8 +27,7 @@ ColorVision.markers = {{0.3, 0.32, '#FFD03B2F', 'Danger'}, {0.62, 0.3, '#FF3F9B3
 function ColorVision:enter()
     self.vision = 'deuteranopia'
     self.correct = false
-    self.seen = graphics2d.newCamera()
-    self.seen.anchor = 'topLeft'
+    self.seen = graphics2d.newCamera({anchor = 'topLeft'})
     self.map = assets.texture('interface/images/island-map.png', {filter = 'linear'})
     self:frame{
         hint = 'Pick a deficiency to see the right half as it sees it, and turn the correction on to shift what it loses into colors it sees.',
