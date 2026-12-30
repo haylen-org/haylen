@@ -561,6 +561,65 @@ TEST_F(TextFieldTest, TurnsActionsIntoSubmitNextPreviousCancelAndDismiss) {
     EXPECT_TRUE(events.empty());
 }
 
+// A machine that draws few frames a second hands the UI several keys at once, and what follows tab or a return key labelled `next` belongs to the field that they lead to.
+TEST_F(TextFieldTest, TypesWhatFollowsTabAndNextWithinOneFrameIntoTheNextField) {
+    fixture.device().setNativeTextInput(false);
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "textField", "id": "first"},
+        {"kind": "textField", "id": "second", "returnKey": "next"},
+        {"kind": "textField", "id": "third"}
+    ]})");
+    const auto type = [this](input::Key key, char32_t character) {
+        getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = key});
+        if (character != 0) {
+            getEngine().handleEvent({.type = platform::Event::Type::Character, .character = character});
+        }
+
+        getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = key});
+    };
+    // clang-format on
+    focus(*gui, "first");
+    events.clear();
+
+    type(input::Key::A, U'a');
+    type(input::Key::Tab, 0);
+    type(input::Key::B, U'b');
+    type(input::Key::C, U'c');
+    type(input::Key::Enter, 0);
+    type(input::Key::D, U'd');
+    fixture.frames(4);
+    EXPECT_EQ(events, (std::vector<std::string>{R"(first:change {"value":"a"})", R"(second:change {"value":"bc"})", R"(third:change {"value":"d"})"}));
+}
+
+// A native field goes on with the text of the field that tab left until it hears of the next one, whose letters it types meanwhile, while a correction of the text that it left stays out of the next field.
+TEST_F(TextFieldTest, TypesWhatTheNativeFieldAddsAfterTabIntoTheNextField) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "first"}, {"kind": "textField", "id": "second"}]})");
+    focus(*gui, "first");
+    edit("a", 1, 1);
+    events.clear();
+
+    const TextInput::Field first = getPublished();
+    // clang-format off
+    const auto add = [this, &first](std::string text) {
+        const int end = static_cast<int>(text.size());
+        getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = first.id, .revision = first.revision, .text = std::move(text), .selectionStart = end, .selectionEnd = end}});
+    };
+    // clang-format on
+    getEngine().handleEvent({.type = platform::Event::Type::TextAction, .textEdit = {.field = first.id}, .textAction = TextInput::Action::Next});
+    add("ab");
+    fixture.frames(3);
+    EXPECT_EQ(events, (std::vector<std::string>{R"(second:change {"value":"b"})"}));
+
+    add("abc");
+    fixture.frames(1);
+    add("Abc");
+    fixture.frames(1);
+    EXPECT_EQ(events, (std::vector<std::string>{R"(second:change {"value":"b"})", R"(second:change {"value":"bc"})"}));
+    EXPECT_NE(getPublished().id, first.id);
+    EXPECT_EQ(getPublished().text, "bc");
+}
+
 // A field that edits with its text selected draws the same frames as it does unfocused, without allocating.
 TEST_F(TextFieldTest, DrawsAFieldWithASelectionWithoutAllocating) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "value": "A long name that a person typed into the field", "width": 900}]})");

@@ -46,6 +46,13 @@ text::Editing::Result LateEdit::apply(text::Editing& editing, const Base& base, 
     return editing.replace(from, to, inserted, text::Selection::cursor(head), kind, time);
 }
 
+std::u32string LateEdit::findTyped(const Base& base, const platform::TextInput::Edit& edit) {
+    const std::u32string before = core::Utf8::decode(base.text);
+    const std::u32string after = core::Utf8::decode(edit.text);
+    const Change change = findChange(base, edit, before, after);
+    return change.removed.empty() ? std::u32string(change.inserted) : std::u32string();
+}
+
 LateEdit::Change LateEdit::findChange(const Base& base, const platform::TextInput::Edit& edit, std::u32string_view before, std::u32string_view after) {
     const std::size_t caret = std::min(static_cast<std::size_t>(std::max({0, edit.selectionStart, edit.selectionEnd})), after.size());
     const std::size_t behind = std::min(after.size() - caret, before.size());

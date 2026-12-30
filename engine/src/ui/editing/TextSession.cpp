@@ -176,6 +176,7 @@ text::Editing::Result TextSession::synchronize(ItemStack::Id id, text::Editing& 
 
     const bool activated = id != active;
     if (activated) {
+        keepLeft();
         active = id;
         revision = ++lastRevision;
         pressed = false;
@@ -430,6 +431,55 @@ text::Editing::Command TextSession::toCommand(platform::TextInput::EditCommand c
     return text::Editing::Command::SelectAll;
 }
 
+// The return key of a field of many lines types a line, and the keys of a native field reach the UI as its actions.
+bool TextSession::isLeftBy(const KeyEvent& event) const noexcept {
+    if (active == 0 || !event.down || event.cancelled || (input.isNative() && !event.posted)) {
+        return false;
+    }
+
+    switch (event.key) {
+    case input::Key::Escape:
+        return !event.repeat;
+    case input::Key::Enter:
+    case input::Key::KeypadEnter:
+        return !event.repeat && options.keyboard != platform::TextInput::Keyboard::Multiline;
+    case input::Key::Tab:
+        return !event.modifiers.control && !event.modifiers.alt && (event.modifiers.shift || !typesTabs);
+    default:
+        return false;
+    }
+}
+
+bool TextSession::isLeftBy(const TextEvent& event) const noexcept {
+    using Action = platform::TextInput::Action;
+    if (event.kind != TextEvent::Kind::Action || active == 0 || event.edit.field != active) {
+        return false;
+    }
+
+    return event.action == Action::Submit || event.action == Action::Cancel || event.action == Action::Previous || (event.action == Action::Next && !typesTabs);
+}
+
+void TextSession::keepLeft() {
+    if (active == 0) {
+        return;
+    }
+
+    leftField = active;
+    left = {.revision = revision, .text = text, .selectionStart = selectionStart, .selectionEnd = selectionEnd, .windowStart = windowStart};
+}
+
+std::u32string TextSession::takeLateTyping(const platform::TextInput::Edit& edit) {
+    if (active == 0 || edit.field == active || edit.field != leftField || edit.revision != left.revision || edit.isComposing()) {
+        return {};
+    }
+
+    std::u32string typed = LateEdit::findTyped(left, edit);
+    left.text = edit.text;
+    left.selectionStart = edit.selectionStart;
+    left.selectionEnd = edit.selectionEnd;
+    return typed;
+}
+
 bool TextSession::focusNextField() {
     if (active == 0 || following.first != active || following.second == 0) {
         return false;
@@ -565,6 +615,7 @@ void TextSession::publish() {
 
     const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
     if (!activeThisFrame) {
+        keepLeft();
         yielded = 0;
         active = 0;
         incoming.clear();

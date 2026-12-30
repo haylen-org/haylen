@@ -13,7 +13,9 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/TextInput.hpp"
 #include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/input/KeyEvent.hpp"
 #include "haylen/ui/input/KeyState.hpp"
+#include "haylen/ui/input/TextEvent.hpp"
 #include "haylen/ui/paint/Panes.hpp"
 #include "input/EditingKeys.hpp"
 #include "text/Editing.hpp"
@@ -145,6 +147,13 @@ class TextSession final {
 
     // Declares a text field drawn this frame before it edits, with the pane it draws into and the keyboard lift that moved it up from where its GUI laid it out. A field that `typesTabs` takes the tab key of the native field as an action, and the key moves the focus on from every other field.
     void addField(ItemStack::Id id, std::optional<Panes::Id> pane, const math::Rect2D& bounds, float lift, const platform::TextInput::Options& options, bool typesTabs = false);
+
+    // Whether a key that the UI reads itself, or an action of the native field, leaves the field being edited: escape, the return key of a field of one line, and tab unless the field types it.
+    [[nodiscard]] bool isLeftBy(const KeyEvent& event) const noexcept;
+    [[nodiscard]] bool isLeftBy(const TextEvent& event) const noexcept;
+
+    // Returns the characters that the native field still added to the field that edited before the one that edits now, such as a letter typed right after tab, before the native field heard of the next field. They belong to the field that edits now.
+    [[nodiscard]] std::u32string takeLateTyping(const platform::TextInput::Edit& edit);
 
     // Whether the field being edited types the tab key.
     [[nodiscard]] bool isTypingTabs() const noexcept {
@@ -320,6 +329,9 @@ class TextSession final {
     void publishVisibleFields();
     void noteFollowing();
 
+    // Keeps what the native field holds of the field that stops editing.
+    void keepLeft();
+
     platform::TextInput& input;
     const KeyState& keys;
     graphics::Viewport viewport;
@@ -354,6 +366,10 @@ class TextSession final {
     ItemStack::Id active = 0;
     bool activeThisFrame = false;
     bool typesTabs = false;
+
+    // The field that edited before, with the text that the native field had in place for it.
+    ItemStack::Id leftField = 0;
+    LateEdit::Base left;
 
     // The field whose native input another editor took, such as the field of a plugin, which publishes nothing until it stops editing.
     ItemStack::Id yielded = 0;

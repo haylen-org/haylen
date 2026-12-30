@@ -7,7 +7,10 @@
 #include <optional>
 #include <ranges>
 #include <span>
+#include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
@@ -16,6 +19,7 @@
 #include "haylen/ui/input/InputContext.hpp"
 #include "haylen/ui/input/InputRouter.hpp"
 #include "ui/ScrollArbiter.hpp"
+#include "ui/editing/TextSession.hpp"
 
 namespace haylen::ui {
 
@@ -29,8 +33,16 @@ void GuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport
         withheld.set(index, isActionTaken(static_cast<NavigationInput::Action>(index), router));
     }
 
+    // A field that the app focuses as it hears a submit starts editing one frame after the one that it follows.
+    if (leaving && framesSinceLeaving > 0 && (backend.isEditingText() || framesSinceLeaving > 1)) {
+        handTypedAhead();
+    }
+
     backend.beginFrame(deltaSeconds, viewport, input, navigation, withheld);
     takenKeys.reset();
+    if (leaving && !backend.getKeys().hasWaitingPresses()) {
+        ++framesSinceLeaving;
+    }
 }
 
 bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& router) const {
@@ -273,7 +285,7 @@ bool GuiLayer::isUsingKeyboard(bool held) const {
 }
 
 bool GuiLayer::isAnimating() const {
-    return arena.isWaiting() || std::ranges::any_of(presses, [this](const Press& record) { return awaitsRest(record); }) || awaitedCount > 0 || backend.isSettling();
+    return arena.isWaiting() || std::ranges::any_of(presses, [this](const Press& record) { return awaitsRest(record); }) || awaitedCount > 0 || leaving || backend.isSettling();
 }
 
 void GuiLayer::reset() noexcept {
@@ -285,6 +297,9 @@ void GuiLayer::reset() noexcept {
     actionHolders.fill(Target{});
     heldKeys.reset();
     takenKeys.reset();
+    typedAhead.clear();
+    leaving = false;
+    framesSinceLeaving = 0;
     tracked.fill(Target{});
     trackedCount = 0;
     awaitedCount = 0;
@@ -320,6 +335,53 @@ GuiLayer::Focused GuiLayer::findListening() const {
 }
 
 bool GuiLayer::handleKey(const KeyEvent& event) {
+    if (!isLeavingField()) {
+        handTypedAhead();
+        return hearKey(event);
+    }
+
+    // The navigation reads the key as up while it waits, as it reads every key that a node holds.
+    if (const auto index = static_cast<std::size_t>(event.key); event.down && index < heldKeys.size()) {
+        heldKeys.set(index);
+    }
+
+    typedAhead.emplace_back(event);
+    return true;
+}
+
+bool GuiLayer::handleText(const TextEvent& event) {
+    if (!isLeavingField()) {
+        handTypedAhead();
+        return hearText(event);
+    }
+
+    typedAhead.emplace_back(event);
+    return true;
+}
+
+void GuiLayer::leaveField() noexcept {
+    leaving = true;
+    framesSinceLeaving = 0;
+}
+
+void GuiLayer::handTypedAhead() {
+    if (!leaving) {
+        return;
+    }
+
+    leaving = false;
+    framesSinceLeaving = 0;
+    const std::vector<std::variant<KeyEvent, TextEvent>> typed = std::exchange(typedAhead, {});
+    for (const std::variant<KeyEvent, TextEvent>& event : typed) {
+        if (const KeyEvent* key = std::get_if<KeyEvent>(&event)) {
+            static_cast<void>(handleKey(*key));
+        } else {
+            static_cast<void>(handleText(std::get<TextEvent>(event)));
+        }
+    }
+}
+
+bool GuiLayer::hearKey(const KeyEvent& event) {
     pointing = pointing && !event.down;
     const auto index = static_cast<std::size_t>(event.key);
     if (index >= keyHolders.size()) {
@@ -331,6 +393,10 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
     const bool taken = route(keyHolders[index], event.down && !event.repeat, !event.down, take);
     heldKeys.set(index, !keyHolders[index].isEmpty());
     takenKeys.set(index, takenKeys.test(index) || heldKeys.test(index));
+    if (backend.getTextSession().isLeftBy(event)) {
+        leaveField();
+    }
+
     if (taken) {
         return true;
     }
@@ -340,7 +406,17 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
 }
 
 // Text goes to the first node from the focus out that takes it and is held by no node, since every character stands alone.
-bool GuiLayer::handleText(const TextEvent& event) {
+bool GuiLayer::hearText(const TextEvent& event) {
+    TextSession& session = backend.getTextSession();
+    const std::u32string late = event.kind == TextEvent::Kind::Edit ? session.takeLateTyping(event.edit) : std::u32string();
+    for (const char32_t character : late) {
+        static_cast<void>(hearText({.character = character, .posted = true}));
+    }
+
+    if (session.isLeftBy(event)) {
+        leaveField();
+    }
+
     const Focused focused = findListening();
     if (focused.node != nullptr && hearText(focused, event)) {
         return true;

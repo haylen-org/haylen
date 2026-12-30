@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
@@ -249,6 +250,17 @@ class GuiLayer final : public Layer {
 
     // The node with the focus, or no node while a control edits.
     [[nodiscard]] Focused findListening() const;
+
+    // Hands a key or a text to the node with the focus, and to the text session and the keys of the UI after it.
+    bool hearKey(const KeyEvent& event);
+    bool hearText(const TextEvent& event);
+
+    // What the person types after a key or an action that leaves the field being edited waits for the frame that answers it, so it reaches what has the focus then. The input goes on in its order, up to the next one that leaves a field.
+    void leaveField() noexcept;
+    [[nodiscard]] bool isLeavingField() const noexcept {
+        return leaving && framesSinceLeaving == 0;
+    }
+    void handTypedAhead();
     [[nodiscard]] static bool hearText(const Focused& focused, const TextEvent& event);
 
     // Hands a key or an action to the node that holds it, or a press of one to the node with the focus and out from it until a node takes it, which then holds it, and returns whether a node had it.
@@ -399,6 +411,11 @@ class GuiLayer final : public Layer {
     std::array<Target, NavigationInput::kActionCount> actionHolders{};
     std::bitset<input::Controls::kKeyCount> heldKeys;
     std::bitset<input::Controls::kKeyCount> takenKeys;
+
+    // What the person typed after a key or an action that leaves the field, whether it still waits, and how many frames began since the UI read that key or action.
+    std::vector<std::variant<KeyEvent, TextEvent>> typedAhead;
+    bool leaving = false;
+    int framesSinceLeaving = 0;
 };
 
 } // namespace haylen::ui

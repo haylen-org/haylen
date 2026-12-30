@@ -26,6 +26,9 @@ class LateEdit final {
     // Applies what an edit changed since its base to a field, at the selection that the field has now.
     static text::Editing::Result apply(text::Editing& editing, const Base& base, const platform::TextInput::Edit& edit, double time);
 
+    // Returns the characters that an edit added to its base, or none when it changed what the base held, as a correction of the keyboard does.
+    [[nodiscard]] static std::u32string findTyped(const Base& base, const platform::TextInput::Edit& edit);
+
   private:
     // The code points of the base that the edit replaced, and the text it put there.
     struct Change {
