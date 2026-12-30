@@ -7,7 +7,7 @@ class UdpMatchTests: TestProjectCase {
     static let messages = "Messages in order"
     // The messages of the server that show that the match goes on, about two seconds of it.
     static let moreMessages = 20
-    // The time in the background, longer than the 10 seconds after which the server ends the connection of a silent player and shorter than the 60 seconds in which it takes the player back.
+    // The time that the app is suspended, longer than the 10 seconds after which the server ends the connection of a silent player and shorter than the 60 seconds in which it takes the player back.
     static let away: TimeInterval = 20
 
     override var code: String {
@@ -23,6 +23,9 @@ class UdpMatchTests: TestProjectCase {
         let joined = expectCheck(Self.player, containing: "Joins: 1.")
         try expectMoreMessages()
         goHome()
+
+        // The app keeps its place in the match for as long as the system still runs it, which can take a while on a busy Mac, so the time away starts once it is suspended.
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: Self.timeout), "The system did not suspend the app in the background.")
         Thread.sleep(forTimeInterval: Self.away)
         app.activate()
         expectCheck(Self.player, containing: "Joins: 2.")

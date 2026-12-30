@@ -1720,7 +1720,7 @@ local session = net.newWebTransportSession({url = 'https://127.0.0.1:' .. server
 
 ## UdpSession
 
-A `UdpSession`, named `haylen.UdpSession` in messages, is the session that [`net.newUdpSession`](#netnewudpsessionoptions) makes. The peer of a server is the player `1`, and every client that joins takes the next ID from `2` up. The engine reads the packets at the start of every frame of an app in the foreground and sends what the app sent at the end of the frame, so a connection of an app in the background falls silent, and the client joins again as the same player once the app comes back within `resumeWindow`. Its peer keeps it alive, and the engine ends its connections when the app stops.
+A `UdpSession`, named `haylen.UdpSession` in messages, is the session that [`net.newUdpSession`](#netnewudpsessionoptions) makes. The peer of a server is the player `1`, and every client that joins takes the next ID from `2` up. The engine reads the packets at the start of every frame of an app in the foreground and sends what the app sent at the end of the frame, while an app in the background reads nothing. It keeps its place for as long as the system still runs its frames, which go on sending signs of life. Once the system stops the app, such as an iPhone a few seconds later, its connection falls silent, and the client joins again as the same player once the app comes back within `resumeWindow`. Its peer keeps it alive, and the engine ends its connections when the app stops.
 
 ### session:addPeer()
 
