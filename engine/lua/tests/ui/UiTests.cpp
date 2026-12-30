@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
@@ -163,6 +165,51 @@ TEST_F(UiTest, MountsTreesAndCallsHandlers) {
     fixture.frames(1);
     click("hud", "play");
     EXPECT_EQ(fixture.lua("return clicks[#clicks] .. ' ' .. hud:get('day').text .. ' ' .. hud:get('play').text"), "changed Day 2 Go");
+}
+
+// A handler of an event that no node of the kind reports would wait forever, so it raises with the closest handler that exists, and the GUI stays as it was.
+TEST_F(UiTest, RefusesHandlersOfEventsThatTheKindNeverReports) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        heard = {}
+        local function hear(name)
+            return function() heard[#heard + 1] = name end
+        end
+        ui.addComponent('badge', {build = function() return ui.label{text = 'New'} end})
+        page = ui.mount(ui.column{id = 'page', padding = 20, ui.button{id = 'play', text = 'Play', onClick = hear('first'), onHover = hear('hover')}}, {placement = 'screen'})
+        list = ui.mount(ui.collection{id = 'list', types = {row = {template = ui.row{ui.button{part = 'buy', text = 'Buy'}}}}, onClick = hear('buy'), onEndReached = hear('end')})
+        function refuse(work)
+            local done, failure = pcall(work, function() end)
+            return done and 'taken' or tostring(failure)
+        end
+    )");
+    // clang-format on
+    fixture.frames(1);
+
+    const auto refuse = [this](const std::string& work) { return fixture.lua("return refuse(function(f) " + work + " end)"); };
+    const std::array<std::pair<std::string, std::string>, 9> cases{{
+        {"ui.mount(ui.button{text = 'Go', onClicked = f})", R"(The handler "onClicked" of a "button" answers no event of the kind. Did you mean "onClick"?)"},
+        {"ui.mount(ui.column{ui.nativeView{name = 'map', onFailed = f}})", R"(The handler "onFailed" of a "nativeView" answers no event of the kind. Did you mean "onFail"?)"},
+        {"ui.mount(ui.label{text = 'Go', onChange = f})", R"(The handler "onChange" of a "label" answers no event of the kind.)"},
+        {"ui.mount(ui.badge{onClick = f})", R"(The handler "onClick" of a "badge" answers no event of the kind.)"},
+        {"ui.mount(ui.collection{types = {row = {template = ui.label{}}}, onClick = f})", R"(The handler "onClick" of a "collection" answers no event of the kind.)"},
+        {"page:set('play', {text = 'Stop', onClicked = f})", R"(The handler "onClicked" of a "button" answers no event of the kind. Did you mean "onClick"?)"},
+        {"page:replaceChildren('page', {ui.slider{id = 'volume', onChanged = f}})", R"(The handler "onChanged" of a "slider" answers no event of the kind. Did you mean "onChange"?)"},
+        {"page:removeHandler('play', 'clicked')", R"(The handler "onClicked" of a "button" answers no event of the kind. Did you mean "onClick"?)"},
+        {"list:set('list', {onSubmit = f})", R"(The handler "onSubmit" of a "collection" answers no event of the kind.)"},
+    }};
+    for (const auto& [work, sentence] : cases) {
+        EXPECT_NE(refuse(work).find(sentence), std::string::npos) << refuse(work);
+    }
+
+    EXPECT_EQ(refuse("list:set('list', {onClick = f})"), "taken");
+    EXPECT_EQ(refuse("list:set('list', {types = {row = {template = ui.checkbox{text = 'Done'}}}, onChange = f})"), "taken");
+    fixture.runLua("list:close()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return page:get('play').text"), "Play");
+    click("page", "play");
+    EXPECT_EQ(fixture.lua("return heard[#heard]"), "first");
 }
 
 TEST_F(UiTest, TellsTheStatesOfANode) {

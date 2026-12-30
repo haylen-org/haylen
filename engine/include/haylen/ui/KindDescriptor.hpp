@@ -175,6 +175,14 @@ class KindDescriptor final {
         return events;
     }
 
+    // The names that handlers hear the events by, such as `click`, in the order of `getEvents`.
+    [[nodiscard]] std::span<const std::string_view> getEventNames() const noexcept {
+        return eventNames;
+    }
+
+    // Whether the nodes of the kind report an event of the name, one of the kind or one that every kind shares.
+    [[nodiscard]] bool hasEvent(std::string_view event) const noexcept;
+
     // What the nodes of the kind read from the theme, which they write while they draw, so it changes through a description that is otherwise fixed.
     [[nodiscard]] ThemeUse& getThemeUse() const noexcept {
         return *themeUse;
@@ -212,6 +220,7 @@ class KindDescriptor final {
     std::vector<StyleProperty> styleProperties;
     Theme::KindStyles styles;
     std::vector<const core::TypeDescriptor*> events;
+    std::vector<std::string_view> eventNames;
     std::unique_ptr<ThemeUse> themeUse = std::make_unique<ThemeUse>();
     std::uint64_t reload = 0;
 };

@@ -60,6 +60,7 @@ template <typename Kind> class KindBuilder final {
     template <typename Event> KindBuilder& event() {
         const core::TypeDescriptor* found = types.find<Event>();
         descriptor.events.push_back(found != nullptr ? found : &types.add<Event>());
+        descriptor.eventNames.push_back(Event::kName);
         return *this;
     }
 

@@ -81,6 +81,25 @@ TEST_F(GuisServiceTest, HearsTheValuesOfItsNodesAndReadsThemBack) {
     EXPECT_TRUE(guis.get(form, "music", "checked").getBool());
 }
 
+TEST_F(GuisServiceTest, RefusesAListenerOfAnEventThatNoNodeReports) {
+    const HaylenHandle form = guis.mount(toVariant(R"({"kind": "column", "children": [{"kind": "button", "id": "save", "text": "Save"}]})"), {.placement = Placement::Screen, .layer = 1});
+    // clang-format off
+    const auto refuse = [&](std::string_view node, std::string_view event) {
+        try {
+            static_cast<void>(guis.listen(form, node, event, record(), 0));
+        } catch (const core::ContractError& failure) {
+            return std::string(failure.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+    EXPECT_NE(refuse("save", "clicked").find(R"(The node "save" is a "button", which has no event "clicked". Did you mean "click"?)"), std::string::npos);
+    EXPECT_NE(refuse("save", "change").find(R"(The node "save" is a "button", which has no event "change".)"), std::string::npos);
+    EXPECT_NE(refuse("", "changed").find(R"(No kind of node has an event "changed". Did you mean "change"?)"), std::string::npos);
+    EXPECT_TRUE(refuse("", "change").empty());
+}
+
 // An event that a node reports only while somebody listens stops with its last listener and goes on with a node that takes the id of the one before it.
 TEST_F(GuisServiceTest, HearsTheHoverOfANodeUntilItsListenersLeave) {
     const core::Variant button = toVariant(R"([{"kind": "button", "id": "save", "text": "Save"}])");

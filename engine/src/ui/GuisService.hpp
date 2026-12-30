@@ -77,6 +77,9 @@ class GuisService final : public GuisProvider {
     static void hear(const Listener& listener, const Gui& gui, const NodeEvent& event);
     static void requireNode(const Gui& gui, std::string_view node);
 
+    // Fails for an event that the node never reports, or that no kind of node reports when the name of the node is empty.
+    void requireEvent(const Gui& gui, std::string_view node, std::string_view event) const;
+
     // Lets the node of a listener that leaves stop reporting its notice, unless another listener still hears it.
     void leave(const Listener& listener);
     void forget(const Gui& gui);

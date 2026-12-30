@@ -3,16 +3,21 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "core/VariantJson.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Owners.hpp"
+#include "haylen/core/SimilarName.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/KindDescriptor.hpp"
@@ -163,6 +168,7 @@ HaylenHandle GuisService::listen(HaylenHandle gui, std::string_view node, std::s
         requireNode(*found, node);
     }
 
+    requireEvent(*found, node, event);
     entry->notice = core::EnumNames<Component::Notice>::fromName(event);
     if (entry->notice && node.empty()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("A node reports the event \"{}\" only while somebody listens to it, so the listener needs the id of the node.", event));
@@ -184,6 +190,37 @@ HaylenHandle GuisService::listen(HaylenHandle gui, std::string_view node, std::s
     listening.push_back(entry);
     entry->id = listeners.add(entry, lifetime);
     return entry->id;
+}
+
+// A listener without a node hears every node of the GUI, now and later, so it takes the event of any kind.
+void GuisService::requireEvent(const Gui& gui, std::string_view node, std::string_view event) const {
+    if (event.empty()) {
+        return;
+    }
+
+    const ComponentRegistry& components = ui.getComponents();
+    std::vector<const KindDescriptor*> kinds;
+    if (node.empty()) {
+        std::ranges::transform(components.getKinds(), std::back_inserter(kinds), [&components](const std::string& kind) { return components.findKind(kind); });
+    } else {
+        kinds = components.findReporting(gui.find(node)->getKind(), gui.getProperties(node).value_or(core::Json::object()).value("types", core::Json()));
+    }
+
+    core::SimilarName similar(event);
+    for (const KindDescriptor* kind : kinds) {
+        for (const KindDescriptor* level = kind; level != nullptr; level = level->getBase()) {
+            for (const std::string_view known : level->getEventNames()) {
+                if (known == event) {
+                    return;
+                }
+
+                similar.offer(known);
+            }
+        }
+    }
+
+    const std::string kind = node.empty() ? std::string("No kind of node") : std::format("The node \"{}\" is {}, which", node, PropertyReader::describeKind(gui.find(node)->getKind()));
+    throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("{} has {} event \"{}\".{}", kind, node.empty() ? "an" : "no", event, similar.getQuestion()));
 }
 
 void GuisService::removeListener(HaylenHandle listener) {

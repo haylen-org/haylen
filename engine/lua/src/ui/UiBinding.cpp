@@ -135,6 +135,39 @@ void UiBinding::storeHandlers(lua_State* L, int handlers, const std::string& id,
     }
 }
 
+void UiBinding::requireEvents(lua_State* L, int collected, std::string_view kind, const haylen::core::Json& types) {
+    const std::vector<const haylen::ui::KindDescriptor*> kinds = getUi(L).getComponents().findReporting(kind, types);
+    if (kinds.empty()) {
+        return;
+    }
+
+    lua_pushnil(L);
+    while (lua_next(L, collected) != 0) {
+        lua_pop(L, 1);
+        const std::string event = lua::Stack::read<std::string>(L, -1);
+        if (std::ranges::any_of(kinds, [&event](const haylen::ui::KindDescriptor* reporting) { return reporting->hasEvent(event); })) {
+            continue;
+        }
+
+        const std::string handler = toHandler(event);
+        haylen::core::SimilarName similar(handler);
+        for (const haylen::ui::KindDescriptor* reporting : kinds) {
+            for (const haylen::ui::KindDescriptor* level = reporting; level != nullptr; level = level->getBase()) {
+                std::ranges::for_each(level->getEventNames(), [&similar](std::string_view known) { similar.offer(toHandler(known)); });
+            }
+        }
+
+        throw std::invalid_argument(std::format("The handler \"{}\" of {} answers no event of the kind.{}", handler, haylen::ui::PropertyReader::describeKind(kind), similar.getQuestion()));
+    }
+}
+
+// The key of the handler of an event, such as `onClick` for `click`.
+std::string UiBinding::toHandler(std::string_view event) {
+    std::string handler = "on" + std::string(event);
+    handler[2] = static_cast<char>(std::toupper(static_cast<unsigned char>(handler[2])));
+    return handler;
+}
+
 std::string UiBinding::nextGeneratedId(lua_State* L) {
     pushRoot(L);
     lua_getfield(L, -1, "generated");
@@ -197,6 +230,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
     }
 
     if (hasHandlers) {
+        requireEvents(L, collected, kind, json.value("types", haylen::core::Json()));
         if (!json.contains("id")) {
             json["id"] = nextGeneratedId(L);
         }
@@ -624,7 +658,13 @@ int UiBinding::guiSet(lua_State* L) {
     lua_newtable(L);
     const int collected = lua_gettop(L);
     const haylen::ui::Component* node = self.find(id);
-    self.set(id, convertProperties(L, 3, collected, node != nullptr ? node->getKind() : std::string_view()));
+    const std::string kind(node != nullptr ? node->getKind() : std::string_view());
+    const haylen::core::Json properties = convertProperties(L, 3, collected, kind);
+    if (node != nullptr) {
+        requireEvents(L, collected, kind, properties.contains("types") ? properties.at("types") : self.getProperties(id).value_or(haylen::core::Json::object()).value("types", haylen::core::Json()));
+    }
+
+    self.set(id, properties);
 
     storeHandlers(L, handlers, id, collected);
     listenToEvents(L, self, id, collected);
@@ -701,10 +741,16 @@ int UiBinding::guiRemoveHandler(lua_State* L) {
         throw std::runtime_error("The GUI is not mounted.");
     }
 
-    if (self.find(id) == nullptr) {
+    const haylen::ui::Component* node = self.find(id);
+    if (node == nullptr) {
         throw std::runtime_error(std::format("The GUI has no node with the id \"{}\".", id));
     }
 
+    lua_createtable(L, 0, 1);
+    lua_pushboolean(L, 1);
+    lua_setfield(L, -2, event.c_str());
+    requireEvents(L, lua_gettop(L), node->getKind(), self.getProperties(id).value_or(haylen::core::Json::object()).value("types", haylen::core::Json()));
+    lua_pop(L, 1);
     if (lua_getfield(L, -1, id.c_str()) != LUA_TTABLE) {
         lua::Stack::push(L, false);
         return 1;

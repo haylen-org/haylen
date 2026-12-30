@@ -1087,6 +1087,8 @@ haylen::ui::ComponentRegistry::contains(std::string_view) -> bool const
 haylen::ui::ComponentRegistry::create(std::string_view) -> std::unique_ptr<Component> const
 haylen::ui::ComponentRegistry::describeTaken(std::string_view) -> std::string static
 haylen::ui::ComponentRegistry::findKind(std::string_view) -> const KindDescriptor * const
+haylen::ui::ComponentRegistry::findReporting(std::string_view, const core::Json &) -> std::vector<const KindDescriptor *> const
+haylen::ui::ComponentRegistry::findReporting(std::string_view, const core::Json &) -> std::vector<const KindDescriptor *> const default 2 { }
 haylen::ui::ComponentRegistry::getCommon() -> const KindDescriptor & const
 haylen::ui::ComponentRegistry::getFilePreviews() -> FilePreviews &
 haylen::ui::ComponentRegistry::getFilePreviews() -> const FilePreviews & const
@@ -1932,6 +1934,7 @@ haylen::ui::KindDescriptor::declares(std::span<const std::string>, std::span<con
 haylen::ui::KindDescriptor::findProperty(std::string_view) -> const Property * const
 haylen::ui::KindDescriptor::findStyleProperty(std::string_view) -> std::optional<std::size_t> const
 haylen::ui::KindDescriptor::getBase() -> const KindDescriptor * const
+haylen::ui::KindDescriptor::getEventNames() -> std::span<const std::string_view> const
 haylen::ui::KindDescriptor::getEvents() -> std::span<const core::TypeDescriptor *const> const
 haylen::ui::KindDescriptor::getFullName() -> const std::string & const
 haylen::ui::KindDescriptor::getKey() -> const std::string & const
@@ -1945,6 +1948,7 @@ haylen::ui::KindDescriptor::getStyleProperties() -> std::span<const StylePropert
 haylen::ui::KindDescriptor::getStyles() -> const Theme::KindStyles & const
 haylen::ui::KindDescriptor::getThemeUse() -> ThemeUse & const
 haylen::ui::KindDescriptor::getType() -> const core::TypeDescriptor & const
+haylen::ui::KindDescriptor::hasEvent(std::string_view) -> bool const
 haylen::ui::KindDescriptor::isBuiltIn() -> bool const
 haylen::ui::KindDescriptor::operator=(const KindDescriptor &) -> KindDescriptor &
 haylen::ui::KindDescriptor::read(PropertyReader &, Component &) -> void const

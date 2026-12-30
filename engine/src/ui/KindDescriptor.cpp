@@ -31,6 +31,10 @@ const KindDescriptor::Property* KindDescriptor::findProperty(std::string_view pr
     return nullptr;
 }
 
+bool KindDescriptor::hasEvent(std::string_view event) const noexcept {
+    return std::ranges::find(eventNames, event) != eventNames.end() || (base != nullptr && base->hasEvent(event));
+}
+
 std::optional<std::size_t> KindDescriptor::findStyleProperty(std::string_view propertyName) const noexcept {
     const auto found = std::ranges::find(styleProperties, propertyName, &StyleProperty::name);
     return found != styleProperties.end() ? std::optional(static_cast<std::size_t>(found - styleProperties.begin())) : std::nullopt;

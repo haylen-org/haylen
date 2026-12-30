@@ -92,6 +92,9 @@ class ComponentRegistry final : private core::NamedEntries<RegisteredKind>::Hold
     // The description of a kind, or null for a kind nobody registered.
     [[nodiscard]] const KindDescriptor* findKind(std::string_view kind) const;
 
+    // The kinds whose events a node of a kind reports, that kind first: a collection also reports the events of the cells that it makes from the templates of its property `types`, which the caller gives as the node holds it. Empty for a kind nobody registered.
+    [[nodiscard]] std::vector<const KindDescriptor*> findReporting(std::string_view kind, const core::Json& templates = {}) const;
+
     // The description of what every kind shares.
     [[nodiscard]] const KindDescriptor& getCommon() const noexcept {
         return *common;
@@ -130,6 +133,8 @@ class ComponentRegistry final : private core::NamedEntries<RegisteredKind>::Hold
     void addEntry(const std::shared_ptr<RegisteredKind>& entry) override;
     void removeEntry(const RegisteredKind& entry) override;
     bool takeOver(RegisteredKind& held, RegisteredKind& fresh) override;
+
+    void collectKinds(const core::Json& tree, std::vector<const KindDescriptor*>& reporting) const;
 
     // Returns the kind that builds the nodes of the name, or null.
     [[nodiscard]] const RegisteredKind* findEntry(std::string_view kind) const;

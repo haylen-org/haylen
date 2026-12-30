@@ -287,6 +287,36 @@ const KindDescriptor* ComponentRegistry::findKind(std::string_view kind) const {
     return entry != nullptr ? entry->descriptor.get() : nullptr;
 }
 
+std::vector<const KindDescriptor*> ComponentRegistry::findReporting(std::string_view kind, const core::Json& templates) const {
+    const KindDescriptor* found = findKind(kind);
+    if (found == nullptr) {
+        return {};
+    }
+
+    std::vector<const KindDescriptor*> reporting{found};
+    if (found->isBuiltIn() && found->getName() == "collection") {
+        collectKinds(templates, reporting);
+    }
+
+    return reporting;
+}
+
+void ComponentRegistry::collectKinds(const core::Json& tree, std::vector<const KindDescriptor*>& reporting) const {
+    if (tree.is_object()) {
+        const auto kind = tree.find("kind");
+        const KindDescriptor* found = kind != tree.end() && kind->is_string() ? findKind(kind->get<std::string>()) : nullptr;
+        if (found != nullptr) {
+            reporting.push_back(found);
+        }
+    }
+
+    for (const core::Json& inner : tree) {
+        if (inner.is_structured()) {
+            collectKinds(inner, reporting);
+        }
+    }
+}
+
 void ComponentRegistry::changeTheme(const Theme::Changes& changes) {
     for (const Kinds* held : {&builtIns, &replacements, &additions}) {
         for (const auto& [name, entry] : *held) {

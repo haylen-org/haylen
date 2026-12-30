@@ -82,6 +82,10 @@ class UiBinding final {
     [[nodiscard]] static std::optional<std::string> handlerEvent(lua_State* L, int key, int value);
     static void storeHandler(lua_State* L, int handlers, const std::string& id, const std::string& event, int value);
     static void storeHandlers(lua_State* L, int handlers, const std::string& id, int collected);
+
+    // Throws `std::invalid_argument` for a handler of the table at the collected index whose event no node of the kind reports. A collection takes those of its cells too, whose templates `types` holds, as `ComponentRegistry::findReporting` tells. A kind that nobody registered fails when its node is made.
+    static void requireEvents(lua_State* L, int collected, std::string_view kind, const haylen::core::Json& types);
+    [[nodiscard]] static std::string toHandler(std::string_view event);
     [[nodiscard]] static std::string nextGeneratedId(lua_State* L);
 
     // Converts a node table, pulling its handlers into the handlers table at the given index. A handlers index of 0 converts the node of a collection template, which takes no handlers.
