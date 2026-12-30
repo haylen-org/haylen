@@ -1621,14 +1621,14 @@ TEST_P(GpuRenderer2DTest, BlursGroupsBesideEachOtherAsAlone) {
     shadow.shadow = {.offset = {3.0F, 4.0F}, .blur = 1.0F, .color = math::Color(0.0F, 0.0F, 0.0F, 0.7F)};
     const std::array<graphics2d::Filter2D::Function, 2> functions{graphics2d::Filter2D::Function{.kind = graphics2d::Filter2D::Kind::Blur, .amount = 1.5F}, shadow};
     const graphics2d::Filter2D filter = graphics2d::Filter2D::fold(functions);
-    const std::array<math::Color, 6> colors{math::Color::fromHex(0xE63946FFU), math::Color::fromHex(0xFFB703FFU), math::Color::fromHex(0x2A9D8FFFU), math::Color::fromHex(0xF1FAEEFFU), math::Color::fromHex(0x1D3557FFU), math::Color::fromHex(0xE63946FFU)};
+    const std::array<math::Color, 6> colors{math::Color::fromHex(0xFFE63946U), math::Color::fromHex(0xFFFFB703U), math::Color::fromHex(0xFF2A9D8FU), math::Color::fromHex(0xFFF1FAEEU), math::Color::fromHex(0xFF1D3557U), math::Color::fromHex(0xFFE63946U)};
     const std::array<math::Vec2, 6> places{math::Vec2{32.3F, 31.7F}, math::Vec2{92.3F, 31.7F}, math::Vec2{38.3F, 36.7F}, math::Vec2{64.0F, 91.0F}, math::Vec2{71.5F, 95.0F}, math::Vec2{1.5F, 80.0F}};
 
     std::array<std::optional<graphics::Image>, 2> images;
     for (const bool whole : {false, true}) {
         // clang-format off
         readScene("blurred neighbors", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x457B9DFFU)});
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF457B9DU)});
             for (std::size_t index = 0; index < colors.size(); ++index) {
                 const math::Vec2 place = places[index];
                 renderer.pushClip({place.x - 30.0F, place.y - 30.0F, index == 1 ? 31.0F : 60.0F, 60.0F});
