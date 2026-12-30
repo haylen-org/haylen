@@ -1286,6 +1286,10 @@ RendererState2D::OutputColors RendererState2D::getOutputColors(graphics::BlendMo
     return mode == Mode::Premultiplied ? OutputColors::Premultiplied : OutputColors::Straight;
 }
 
+bool RendererState2D::isLitPass(PassTarget2D target) noexcept {
+    return target == PassTarget2D::LitScene || target == PassTarget2D::LitColors;
+}
+
 bool RendererState2D::isSmall(Program2D program, std::uint8_t features) noexcept {
     return features != 0 && (program == Program2D::Sprite || program == Program2D::Mesh || program == Program2D::Shape || program == Program2D::PlainText);
 }
@@ -1490,11 +1494,12 @@ RendererState2D::Targets RendererState2D::describeTargets(std::uint8_t blend, Pa
         targets.colors[0] = {.format = lightFormat, .writeMask = gpu::Device::ColorMask::Rgb, .blend = lightBlend(blend)};
         return targets;
     case PassTarget2D::LitScene:
+    case PassTarget2D::LitColors:
         break;
     }
 
     // Every color of a lit pass takes the blend and the write mask of the draw, as OpenGL applies them to every color of a pass, and the shader library writes what keeps the emission, the surface and the info as they were where a draw must leave them. The scene and the emission take the format of the pass, which holds the range of the canvas, and the surface and the info keep the offscreen format.
-    targets.count = 4;
+    targets.count = target == PassTarget2D::LitScene ? 4 : 2;
     for (std::size_t index = 0; index < targets.count; ++index) {
         targets.colors[index] = {.format = index < 2 ? layout.color : offscreen, .blend = blendState(mode)};
     }
@@ -1637,7 +1642,7 @@ gpu::Device::Pipeline RendererState2D::getPipeline(Program2D program, std::uint8
 }
 
 gpu::Device::Pipeline RendererState2D::addPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features) {
-    const bool lit = target == PassTarget2D::LitScene;
+    const bool lit = isLitPass(target);
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     const graphics::Shader::Program& made = getProgram(program, lit, features);
     graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, features);
@@ -1646,7 +1651,7 @@ gpu::Device::Pipeline RendererState2D::addPipeline(Program2D program, std::uint8
 
 // The variants of a material follow `Material2D::kVariants`: a kind of draw, each also lit.
 std::size_t RendererState2D::materialVariant(Program2D program, PassTarget2D target) {
-    const std::size_t lit = target == PassTarget2D::LitScene ? 1U : 0U;
+    const std::size_t lit = isLitPass(target) ? 1U : 0U;
     switch (program) {
     case Program2D::Sprite:
         return lit;
@@ -1691,7 +1696,7 @@ const graphics::Shader::Program& RendererState2D::getMaterialProgram(MaterialRes
     const graphics::Shader::Program& made = shader.getProgram(device, material.getProgram(materialVariant(program, target)));
 
     // The renderer fills the blocks of the shader library itself, so a shader compiled with another version of the library cannot draw.
-    const bool lit = target == PassTarget2D::LitScene;
+    const bool lit = isLitPass(target);
     if (made.blockSizes[kVertexBlock] != kVertexBlockSize || made.blockSizes[kDrawBlock] != kDrawBlockSize || (lit && made.blockSizes[kLitBlock] != kLitBlockSize)) {
         throw std::invalid_argument(std::format("The shader \"{}\" was compiled with another version of the shader library. Run the app with \"haylen app run\", which compiles its shaders again.", shader.getName()));
     }

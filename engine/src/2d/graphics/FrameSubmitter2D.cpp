@@ -105,6 +105,7 @@ void FrameSubmitter2D::prepareTargets() {
         if (canvas.isComposited()) {
             canvas.litIndex = litCount++;
             canvas.uniformLighting = canvas.isLit() && takesLightsAlike(canvas);
+            canvas.emits = canvas.uniformLighting && hasEmission(canvas);
         }
 
         if (canvas.hasPostMaterials()) {
@@ -133,7 +134,7 @@ bool FrameSubmitter2D::takesLightsAlike(const Canvas2D& canvas) const {
 
         checked = item.shade;
         const Shade2D& shade = state.shades[item.shade];
-        if (shade.material != nullptr || shade.normalMap != nullptr || shade.emission > 0.0F || shade.unshaded) {
+        if (shade.material != nullptr || shade.normalMap != nullptr) {
             return false;
         }
 
@@ -146,6 +147,16 @@ bool FrameSubmitter2D::takesLightsAlike(const Canvas2D& canvas) const {
     }
 
     return true;
+}
+
+bool FrameSubmitter2D::hasEmission(const Canvas2D& canvas) const {
+    const std::span<const DrawItem2D> items = std::span(state.items).subspan(canvas.itemBegin, canvas.itemEnd - canvas.itemBegin);
+    // clang-format off
+    return std::ranges::any_of(items, [this](const DrawItem2D& item) {
+        const Shade2D& shade = state.shades[item.shade];
+        return !item.distortion && (shade.emission > 0.0F || shade.unshaded);
+    });
+    // clang-format on
 }
 
 // Every shadowed light takes one row of the atlas, and the rows are cast in parallel from the occluders of their canvas.
@@ -782,7 +793,7 @@ GraphImage2D FrameSubmitter2D::addCompositedCanvas(Canvas2D& canvas) {
 
     // The draws of a canvas whose draws take the lights alike color its scene as they would without light, which is what the color image of a lit pass holds.
     const Draws draws{.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = PassTarget2D::Offscreen, .rect = full};
-    if (canvas.isLit() && !canvas.uniformLighting) {
+    if (canvas.isLit() && (!canvas.uniformLighting || canvas.emits)) {
         addLitDraws(canvas, draws, targets, clear);
     } else {
         addCommands(canvas, draws, targets.scene, {.clear = clear});
@@ -944,7 +955,7 @@ std::uint8_t FrameSubmitter2D::getBlend(const Command2D& command, const Draws& d
 std::uint8_t FrameSubmitter2D::getFeatures(const Command2D& command, PassTarget2D pass, TextureForm form) const noexcept {
     const bool text = command.program == Program2D::PlainText;
     const bool fills = text || command.program == Program2D::Sprite || command.program == Program2D::Mesh || command.program == Program2D::Shape;
-    if (!fills || pass == PassTarget2D::LitScene || command.fade != 0 || (!text && form == TextureForm::PixelArt)) {
+    if (!fills || RendererState2D::isLitPass(pass) || command.fade != 0 || (!text && form == TextureForm::PixelArt)) {
         return command.features;
     }
 
@@ -977,26 +988,29 @@ void FrameSubmitter2D::addDraws(const Canvas2D& canvas, const Draws& draws, Grap
     readImages(pass, canvas, draws);
 }
 
-// The info image starts with the light mask 1 and the layer 0 of draws that set neither, so lights reach the background like such a draw.
+// A canvas whose draws take the lights alike fills its scene and its emission, and any other one also the surface and the info. The info image starts with the light mask 1 and the layer 0 of draws that set neither, so lights reach the background like such a draw.
 void FrameSubmitter2D::addLitDraws(const Canvas2D& canvas, const Draws& draws, LitTargets2D& targets, math::Color clear) {
     const math::Vec2 size = targets.scene.getSize();
     targets.emission = createImage("haylen-emission2d", size, canvas.getColorFormat());
+    Draws lit = draws;
+    lit.pass = canvas.uniformLighting ? PassTarget2D::LitColors : PassTarget2D::LitScene;
+    const graphics::RenderGraph::Pass pass = addPass("haylen-lit-scene2d", targets.scene, {.clear = clear}, makeDraws(canvas, lit, targets.scene.layout));
+    targets.emission.version = getGraph().writeColor(pass, targets.emission.version, {.clear = math::Color(0.0F, 0.0F, 0.0F, 0.0F)});
+    readImages(pass, canvas, lit);
+    if (canvas.uniformLighting) {
+        return;
+    }
+
     targets.surface = createImage("haylen-surface2d", size, gpu::Device::PixelFormat::Rgba8);
     targets.info = createImage("haylen-info2d", size, gpu::Device::PixelFormat::Rgba8);
 
-    Draws lit = draws;
-    lit.pass = PassTarget2D::LitScene;
-    const graphics::RenderGraph::Pass pass = addPass("haylen-lit-scene2d", targets.scene, {.clear = clear}, makeDraws(canvas, lit, targets.scene.layout));
-    const std::array<std::pair<GraphImage2D*, math::Color>, 3> others{{
-        {&targets.emission, math::Color(0.0F, 0.0F, 0.0F, 0.0F)},
+    const std::array<std::pair<GraphImage2D*, math::Color>, 2> others{{
         {&targets.surface, math::Color(0.5F, 0.5F, 0.0F, 0.0F)},
         {&targets.info, math::Color(static_cast<float>(kBackgroundLightMask) / 255.0F, static_cast<float>(kBackgroundLayer + 128) / 255.0F, 0.0F, 0.0F)},
     }};
     for (const auto& [image, color] : others) {
         image->version = getGraph().writeColor(pass, image->version, {.clear = color});
     }
-
-    readImages(pass, canvas, lit);
 }
 
 graphics::RenderGraph::Execute FrameSubmitter2D::makeDraws(const Canvas2D& canvas, const Draws& draws, const PassLayout2D& layout) {
@@ -1284,7 +1298,7 @@ FrameSubmitter2D::CompositeImages FrameSubmitter2D::getCompositeImages(const Can
     const bool after = stage == Stage::Whole || stage == Stage::Finish;
     if (canvas.isLit() && before) {
         images.light = &targets.light;
-        images.emission = canvas.uniformLighting ? nullptr : &targets.emission;
+        images.emission = canvas.uniformLighting && !canvas.emits ? nullptr : &targets.emission;
     }
 
     if (canvas.distortEnd > canvas.distortBegin && before) {
@@ -1333,7 +1347,7 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     gpu::Device::Bindings bindings;
     bindings.textures[RendererState2D::kCompositeScene] = viewOf(images.image);
     bindings.textures[RendererState2D::kCompositeLight] = viewOf(images.light);
-    bindings.textures[RendererState2D::kCompositeEmission] = lit && canvas.uniformLighting ? state.transparent.getResource()->getImage() : viewOf(images.emission);
+    bindings.textures[RendererState2D::kCompositeEmission] = lit && images.emission == nullptr ? state.transparent.getResource()->getImage() : viewOf(images.emission);
     bindings.textures[RendererState2D::kCompositeDistortion] = viewOf(images.distortion);
     bindings.textures[RendererState2D::kCompositeBloom] = viewOf(images.bloom);
     bindings.textures[RendererState2D::kCompositeLut] = grades ? post.colorLut.getResource()->getImage() : viewOf(images.image);
@@ -2030,7 +2044,7 @@ gpu::Device::Bindings FrameSubmitter2D::makeBindings(const Command2D& command, c
     } else {
         bindings.textures[RendererState2D::kSpriteTexture] = command.texture->getImage();
         bindings.samplers[RendererState2D::kSpriteSampler] = command.texture->getSampler();
-        if (pass == PassTarget2D::LitScene && command.program == Program2D::Sprite) {
+        if (RendererState2D::isLitPass(pass) && command.program == Program2D::Sprite) {
             bindings.textures[RendererState2D::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->getImage();
         }
     }
@@ -2560,7 +2574,7 @@ FrameSubmitter2D::TextureForm FrameSubmitter2D::getTextureForm(const graphics::T
 
 // Alpha and opaque draws cover the surface and the info by straight alpha and premultiplied draws by premultiplied alpha, while adding, multiplying and screen draws leave them, and multiplying draws also leave the emission.
 void FrameSubmitter2D::applyShade(const Shade2D& shade, PassTarget2D pass, Program2D program, graphics::BlendMode::Type blend) {
-    if (pass == PassTarget2D::LitScene) {
+    if (RendererState2D::isLitPass(pass)) {
         using Mode = graphics::BlendMode::Type;
         const float covers = blend == Mode::Alpha || blend == Mode::Opaque ? 1.0F : (blend == Mode::Premultiplied ? 2.0F : 0.0F);
         const LitParams lit{
@@ -2593,7 +2607,7 @@ void FrameSubmitter2D::bindBatch(gpu::Device::Bindings& bindings, const Shade2D&
     }
 
     bindings.samplers[RendererState2D::kSpriteSampler] = texture.getSampler();
-    if (pass == PassTarget2D::LitScene) {
+    if (RendererState2D::isLitPass(pass)) {
         bindings.textures[RendererState2D::kNormalTexture] = (shade.normalMap != nullptr ? shade.normalMap : state.white.getResource().get())->getImage();
     }
 }
