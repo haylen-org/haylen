@@ -13,6 +13,7 @@ from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
 from haylen.model.resolved_product import ResolvedProduct
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.xc_framework import XcFramework
+from haylen.platforms.apple.apple_archives import AppleArchives
 from haylen.platforms.apple.apple_sdk_files import AppleSdkFiles
 from haylen.platforms.apple.xcode_target import XcodeTarget
 from haylen.resolution.static_linking import StaticLinking
@@ -88,10 +89,12 @@ class AppleNativeLibraries:
         return self.framework(library, joined, folder / f"{library.name}.framework")
 
     def joined(self, source: Path, target: str, title: str, static: bool, folder: Path) -> Path:
-        """Builds a CMake target for every architecture of the product into `folder` and joins the libraries into one with `lipo`."""
+        """Builds a CMake target for every architecture of the product into `folder`, joins the static libraries that a static one links with it and joins the architectures into one library with `lipo`."""
         extension = "a" if static else "dylib"
         architectures = [project.target.architecture for project in self.product.projects]
         built = [self.compile(source, target, title, static, architecture, folder / architecture) / f"lib{target}.{extension}" for architecture in architectures]
+        if static:
+            built = [AppleArchives.join(self.context, library) for library in built]
         joined = folder / f"lib{target}.{extension}"
         self.context.process.run(["lipo", "-create", *built, "-output", joined])
         return joined

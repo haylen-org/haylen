@@ -78,15 +78,20 @@ class AppleFixture:
         self.registry = BackendRegistry(self.context, [("apple", lambda: AppleBackend)], [("apple", lambda: ApplePort)])
         self.backend = AppleBackend(self.context)
         self.sdk = self.apple_sdk()
+        self.archives: tuple[str, ...] = ()
 
     def run(self, command: list[object], **options: object) -> None:
-        """Records a command, and writes the project that XcodeGen generates, so a preparation finds it the next time."""
+        """Records a command, and writes the project that XcodeGen generates, so a preparation finds it the next time, and the static libraries that `archives` names where a CMake project puts them."""
         self.recorded.run(command, **options)
         parts = [str(part) for part in command]
         if parts[0] == str(AppleFixture.XCODEGEN):
             project = Path(parts[parts.index("--project") + 1]) / AppleProject.XCODE_PROJECT
             project.mkdir(parents=True, exist_ok=True)
             (project / "project.pbxproj").write_text("// The project.\n", encoding="utf-8")
+        output = next((part.partition("=")[2] for part in parts if part.startswith("-DCMAKE_ARCHIVE_OUTPUT_DIRECTORY=")), None)
+        for name in self.archives if output else ():
+            Path(output).mkdir(parents=True, exist_ok=True)
+            (Path(output) / name).write_bytes(b"!<arch>\n")
 
     def apple_sdk(self) -> SdkManifest:
         folder = self.folder / "sdk" / "apple"

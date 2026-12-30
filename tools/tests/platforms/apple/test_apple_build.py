@@ -201,6 +201,27 @@ class AppleBuildTest:
         assert {"path": str(prepared.folders.project / "HaylenAppPlugins.cpp")} in target["sources"]
         assert '{"camera-kit", &haylen_plugin_camera_kit}' in (prepared.folders.project / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
 
+    def test_an_engine_part_reaches_xcode_with_the_static_libraries_that_it_links(self, apple):
+        app = apple.app({"plugins": {"camera-kit": {}}})
+        camera = apple.plugin(app, "camera-kit", {"platforms": ["ios"], "parts": {"lua": {}, "engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}})
+        (camera / "engine").mkdir()
+        (camera / "engine" / "CMakeLists.txt").write_text("", encoding="utf-8")
+        apple.archives = ("libhaylen-plugin-camera-kit.a", "libcamera-codec.a")
+
+        prepared = apple.prepare(app)
+        folder = prepared.folders.build / "engine-parts" / "camera-kit"
+        joined = []
+        for project in prepared.product.projects:
+            output = folder / project.target.architecture / "out"
+            library = output / "joined" / "libhaylen-plugin-camera-kit.a"
+            assert any(
+                command[:2] == ["xcrun", "libtool"] and command[-3:] == [str(library), str(output / "libhaylen-plugin-camera-kit.a"), str(output / "libcamera-codec.a")]
+                for command in apple.recorded.commands
+            )
+            joined.append(str(library))
+
+        assert ["lipo", "-create", *joined, "-output", str(folder / "libhaylen-plugin-camera-kit.a")] in apple.recorded.commands
+
     def test_dynamic_libraries_embed_without_linking(self, apple):
         app = apple.app({"native": {"vendor": {"files": {"macos": "native/libvendor.dylib"}}}})
         (app / "native").mkdir()

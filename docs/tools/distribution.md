@@ -1200,7 +1200,7 @@ The engine part of a plugin is a plugin of the [plugin contract](../core/plugins
 | Target | How the app takes the engine parts |
 | --- | --- |
 | The player | The backend builds the target `haylen-plugin-<id>` of each part as a shared library into `build/plugins/` of the product, with the list `haylen-plugins.json`, `{"plugins": [{"id", "library", "entry", "scope", "chooses", "parameters"}]}` with an item for each entry of a library, which is empty for an app without engine parts and which the player loads through `--plugins`. A library that a part opens while the app runs, such as the one of an SDK, comes into the same folder through a [`buildStep`](extensions.md) of the plugin, which gets the folder as `libraries`, for a part from source and for a prebuilt one alike. The result of `app build --target player` names the player, the folder of the native libraries and the list in its `auxiliary`, in that order. |
-| Apple platforms | The backend builds the target as a static library for every architecture of the product, joins them with `lipo` and links the library into the app, which compiles `HaylenAppPlugins.cpp`. |
+| Apple platforms | The backend builds the target as a static library for every architecture of the product, joins the static libraries that the part links with it, joins the architectures with `lipo` and links the library into the app, which compiles `HaylenAppPlugins.cpp`. |
 | Android, the web, Windows and Linux | The CMake project of the app adds the CMake project of each part with `BUILD_SHARED_LIBS` off and links its target into `haylen-app`, the runtime of the page or the executable, next to `HaylenAppPlugins.cpp`. |
 
 ```json
@@ -1235,7 +1235,7 @@ Every binary joins an app whose other libraries the plugin never sees, so the co
 
 | Target | Binary that the command builds |
 | --- | --- |
-| Apple platforms | `ld -r` joins the objects of each architecture into one object that exports the entry alone, and `lipo` joins the architectures of the slice into one static library. |
+| Apple platforms | `ld -r` joins the objects of each architecture, with those that they call of the static libraries that the part links, into one object that exports the entry alone, and `lipo` joins the architectures of the slice into one static library. |
 | Android and Linux | `ld.lld -r` of the toolchain joins the objects into one, and `llvm-objcopy` makes every symbol but the entry local. |
 | The web | `wasm-ld -r` of Emscripten joins the objects, with those that they call of the static libraries that the part links, into one. No tool makes a symbol of a WebAssembly object local, so every global symbol besides the entry [carries the namespace of the plugin](#names-of-a-closed-part-on-the-web). Next to it, a side module of the same sources and libraries compiled as position-independent code, `libhaylen-plugin-<id>.so`, which exports the entry alone and imports only the functions of the C and C++ libraries that the dynamic runtime of the web SDK offers, which the command checks against the list of the SDK. |
 | Windows and the player | A shared library that exports the entry alone, with the import library of a DLL, since the objects of Windows keep no local form of a global symbol. On Linux it holds the C++ library, whose symbols are visible, so the target `haylen::native` of the SDK links every shared library named `haylen-plugin-<id>` with a version script that keeps all but the entries local. |
