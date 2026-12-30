@@ -82,17 +82,20 @@ float effect_noise(vec2 point) {
     return mix(top, bottom, inside.y);
 }
 
-// How far the edge of the sprite lies from the point, as a share of the reach, or 1 when it lies further. Twelve rays look for the first of twelve steps covered more than half, and place the edge between that step and the one before by their coverage, so the distance changes smoothly from pixel to pixel.
-float effect_distance(vec2 reach, vec2 slopeX, vec2 slopeY) {
-    if (effect_sample(uv, slopeX, slopeY).a >= 0.5) {
+// How far the edge of the sprite lies from the point, whose own coverage is `covered`, as a share of the reach, or 1 when it lies further. Twelve rays look for the first of twelve steps covered more than half, and place the edge between that step and the one before by their coverage, so the distance changes smoothly from pixel to pixel. A ray ends where an earlier one found a nearer edge.
+float effect_distance(float covered, vec2 reach, vec2 slopeX, vec2 slopeY) {
+    if (covered >= 0.5) {
         return 0.0;
     }
     float nearest = 1.0;
     for (int ray = 0; ray < 12; ++ray) {
         float angle = float(ray) * 0.5235988;
         vec2 direction = vec2(cos(angle), sin(angle)) * reach;
-        float previous = effect_sample(uv, slopeX, slopeY).a;
+        float previous = covered;
         for (int index = 1; index <= 12; ++index) {
+            if (float(index) - 1.0 >= nearest * 12.0) {
+                break;
+            }
             float current = effect_sample(uv + direction * (float(index) / 12.0), slopeX, slopeY).a;
             if (current >= 0.5) {
                 nearest = min(nearest, (float(index) - 1.0 + (0.5 - previous) / max(current - previous, 0.0001)) / 12.0);
@@ -110,7 +113,8 @@ void main() {
     vec2 slopeX = dFdx(uv);
     vec2 slopeY = dFdy(uv);
     vec2 texel = 1.0 / vec2(textureSize(sampler2D(sprite_texture, sprite_sampler), 0));
-    vec4 base = effect_sample(uv, slopeX, slopeY) * color;
+    vec4 sampled = effect_sample(uv, slopeX, slopeY);
+    vec4 base = sampled * color;
     base.rgb = mix(base.rgb, haylen_flash.rgb, haylen_flash.a);
 
     float dissolve = amounts.x;
@@ -126,18 +130,20 @@ void main() {
         }
     }
 
-    // The outline takes the most covered of twelve points around each pixel at its width, and the glow fades with the square of the distance to the sprite over its size, so it shows no rings at any size.
+    // The outline takes the most covered of twelve points around each pixel at its width, and the glow fades with the square of the distance to the sprite over its size, so it shows no rings at any size. Neither shows under a pixel that covers what lies below it.
     float around = 0.0;
-    for (int index = 0; index < 12; ++index) {
-        float angle = float(index) * 0.5235988;
-        if (widths.x > 0.0) {
-            around = max(around, effect_sample(uv + vec2(cos(angle), sin(angle)) * texel * widths.x, slopeX, slopeY).a);
-        }
-    }
     float glow = 0.0;
-    if (widths.y > 0.0) {
-        float distance_share = 1.0 - effect_distance(texel * widths.y, slopeX, slopeY);
-        glow = distance_share * distance_share;
+    if (base.a < 1.0) {
+        if (widths.x > 0.0) {
+            for (int index = 0; index < 12 && around < 1.0; ++index) {
+                float angle = float(index) * 0.5235988;
+                around = max(around, effect_sample(uv + vec2(cos(angle), sin(angle)) * texel * widths.x, slopeX, slopeY).a);
+            }
+        }
+        if (widths.y > 0.0) {
+            float distance_share = 1.0 - effect_distance(sampled.a, texel * widths.y, slopeX, slopeY);
+            glow = distance_share * distance_share;
+        }
     }
     float fading = 1.0 - dissolve;
     vec4 under = vec4(glow_color.rgb, glow_color.a * glow * fading);
