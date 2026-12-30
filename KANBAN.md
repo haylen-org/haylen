@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (78 tasks) | DOING (36 tasks) | BLOCKED (6 tasks) | REVIEW (1 task) | TESTING (22 tasks) | DONE (876 tasks, 30 days) |
+| TODO (93 tasks) | DOING (36 tasks) | BLOCKED (6 tasks) | REVIEW (1 task) | TESTING (22 tasks) | DONE (876 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | **[KB-1121 · Uma imagem minúscula feita para isso não ocupa um gigabyte ao abrir](#kb-1121)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-1094 · Uma partida por WebSocket seguro não cai sozinha numa conexão boa](#kb-1094)**<br>🔴 critical · `bug` · 4/10 | **[KB-1113 · O jogador sabe na hora quando o servidor recomeçou e não o conhece mais](#kb-1113)**<br>🟠 high · `bug` · 3/10 |
@@ -28,75 +28,75 @@
 | **[KB-1089 · No Vulkan de um celular modesto, texturas em camadas têm os níveis menores e a junção certos](#kb-1089)**<br>🟠 high · `bug` · 3/10 | **[KB-1027 · Uma tela com vários desfoques e filtros roda lisa num celular modesto](#kb-1027)**<br>🟠 high · `performance` · 5/10/10 | — | — | **[KB-1126 · Na Apple TV, um campo preenchido abre com o texto selecionado e ninguém vê](#kb-1126)**<br>🟡 medium · `bug` · 2/10 | **[KB-1079 · Um plugin fechado roda na web, no macOS e no Windows, e os plugins com pacotes da Apple rodam em um app](#kb-1079)**<br>🟠 high · `feature` · 5/10 |
 | **[KB-1098 · Os plugins de partida em rede trazem de volta sozinhos um jogador que caiu](#kb-1098)**<br>🟠 high · `improvement` · 4/10 | **[KB-1059 · Um app que passou por centenas de telas devolve a memória do que não usa mais](#kb-1059)**<br>🟠 high · `performance` · 5/10 | — | — | — | **[KB-1078 · A lista volta para perto do dedo logo depois de dois quadros atrasados seguidos](#kb-1078)**<br>🔴 critical · `bug` · 2/10 |
 | **[KB-1128 · Cada plugin foi testado em cada sistema que ele promete, na mesma versão da engine](#kb-1128)**<br>🟠 high · `test` · 6/10 | **[KB-1104 · As cinco páginas de 2D que ficam a 30 quadros no Moto rodam lisas ou dizem o que custa](#kb-1104)**<br>🟠 high · `performance` · 5/10 | — | — | — | **[KB-1076 · Um pacote `.deb` feito num Ubuntu novo instala num mais antigo](#kb-1076)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-1118 · Com o iPhone deitado, o app recebe só o recorte da câmera, e não o lado inteiro da tela](#kb-1118)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1075 · O primeiro clique dentro de uma vista web no Linux nunca se perde](#kb-1075)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-1123 · Uma tecla depois do Tab entra no campo seguinte, mesmo num quadro atrasado](#kb-1123)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1072 · Um valor escrito pela metade no inspetor não para o app](#kb-1072)**<br>🟠 high · `bug` · 2/10 |
-| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-1127 · Uma lista diz o que um plugin ainda não troca na engine, e cada item vira um cartão](#kb-1127)**<br>🟠 high · `spike` · 4/10 | — | — | — | **[KB-1071 · O menu por baixo de uma página guarda o seu foco quando a página pede o foco num botão desligado](#kb-1071)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | — | **[KB-1070 · Um botão pequeno é fácil de acertar com o dedo](#kb-1070)**<br>🟠 high · `feature` · 3/10 |
-| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | — | **[KB-1069 · O fundo da lista nativa não pisca na página que compara as duas listas](#kb-1069)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | — | **[KB-1063 · A nossa lista acompanha o dedo com a mesma leveza da lista do sistema](#kb-1063)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | **[KB-918 · Gráficos de área que cruzam o zero pintam certo, e gráficos, tabelas e árvores custam pouco](#kb-918)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1062 · Um app de macOS sem equipe da Apple monta e abre no próprio Mac](#kb-1062)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | **[KB-924 · A cor do app é a mesma da tela nativa numa tela de cores largas, e o recorte segue o giro do iPhone](#kb-924)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1061 · Um plugin diz de quais bibliotecas do sistema a sua parte de Linux precisa](#kb-1061)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | **[KB-976 · O arco do sol da ilha de mesa fica reto e liso de qualquer lado](#kb-976)**<br>🟡 medium · `bug` · 2/10 | — | — | — | **[KB-1058 · No Android 17, trocar o que aparece na segunda tela não fecha a saída nova](#kb-1058)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | **[KB-1125 · No Windows, o leitor de tela espera um quadro por cada pergunta](#kb-1125)**<br>🟡 medium · `improvement` · 3/10 | — | — | — | **[KB-1057 · Um app dentro de outro app não anda em câmera lenta abaixo de 8 quadros por segundo](#kb-1057)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | **[KB-1056 · Toda entrega compila também os samples em C++, o app consumidor e os benchmarks](#kb-1056)**<br>🟠 high · `test` · 3/10 |
-| **[KB-915 · Neblina com volume, nuvens que andam e nuvens de pontos cabem num celular](#kb-915)**<br>🟡 medium · `performance` · 5/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | **[KB-1054 · Os samples não repetem o filtro que já é o padrão](#kb-1054)**<br>🟢 low · `refactor` · 2/10 |
-| **[KB-937 · No Windows, os testes completos na placa simulada e os modelos oficiais de glTF passam](#kb-937)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-1053 · As imagens dos samples na web esperam um quadro completo](#kb-1053)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-943 · A câmera de uma cena 3D não vira sozinha](#kb-943)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1052 · Dar o mesmo nome duas vezes a um tipo do Lua falha e diz o nome](#kb-1052)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-948 · Marble carrega sons e pistas atrás da tela de carregamento](#kb-948)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1050 · Um texto de um nó que não muda nunca é montado de novo, por mais que haja na tela](#kb-1050)**<br>🟡 medium · `performance` · 4/10 |
-| **[KB-988 · Uma captura de 3D em pedaços é igual à captura inteira no Direct3D 12](#kb-988)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1048 · Um efeito de partículas num objeto que gira sem parar também descansa fora da vista](#kb-1048)**<br>🟡 medium · `performance` · 3/10 |
-| **[KB-992 · A cache de compilação nunca entrega em silêncio o objeto de outro arquivo](#kb-992)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1047 · Um efeito de partículas 3D parado fora da vista acorda quando muda](#kb-1047)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-1006 · No Direct3D 11 da Intel, um desenho lê os valores novos de um buffer de uniformes](#kb-1006)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-1042 · No Android, o foco volta a aparecer na primeira seta depois que um dedo rola a lista](#kb-1042)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1010 · Uma linha 3D com cantos cobre toda a sua largura](#kb-1010)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-1041 · Quem empacota para a Apple sabe o que o Xcode pode criar na conta dele](#kb-1041)**<br>🟡 medium · `improvement` · 3/10 |
-| **[KB-1011 · O pé de uma caixa escurece no navegador como nas outras placas](#kb-1011)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-1038 · Ler os argumentos do Lua ocupa menos código](#kb-1038)**<br>🟢 low · `improvement` · 5/10 |
-| **[KB-1012 · Muitos desenhos novos de uma vez não param um app no Chrome do Mac](#kb-1012)**<br>🟡 medium · `performance` · 5/10/10 | — | — | — | — | **[KB-1037 · Um dedo que rola a tela não muda o foco](#kb-1037)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1015 · O impostor de um modelo 3D sai certo no WebGL2 de um Mac](#kb-1015)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-1004 · Uma textura ou um modelo carregado aos poucos se recupera de uma leitura que falhou](#kb-1004)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1016 · O primeiro uso da compressão BC7 no Vulkan da AMD não deixa o app esperando onze segundos](#kb-1016)**<br>🟡 medium · `performance` · 3/10/10 | — | — | — | — | **[KB-1003 · Gravar um arquivo pequeno não espera a leitura de um grande](#kb-1003)**<br>🟡 medium · `improvement` · 3/10 |
-| **[KB-1017 · O compilador de shaders grava blocos do tamanho que um celular lê sem espera](#kb-1017)**<br>🟡 medium · `performance` · 6/10/10 | — | — | — | — | **[KB-1002 · Fechar a saída de som não segura o quadro](#kb-1002)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1039 · Três páginas de 3D do projeto de testes cabem no limite de passadas, ou dizem por que precisam de mais](#kb-1039)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-994 · Depois de um quadro atrasado, o iPhone volta ao atraso normal entre o toque e a imagem](#kb-994)**<br>🟠 high · `bug` · 4/10 |
-| **[KB-1044 · Um app na web baixa os próprios shaders só para a API gráfica em uso](#kb-1044)**<br>🟡 medium · `performance` · 4/10 | — | — | — | — | **[KB-989 · Um app escuta o som de qualquer grupo, e não só o som final](#kb-989)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-1083 · O vidro do modelo oficial TransmissionTest desenha a tempo no OpenGL por processador](#kb-1083)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-985 · Um app abre num Windows sem os componentes de mídia](#kb-985)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1086 · Uma página de texto novo em chinês, japonês ou coreano aparece sem um tropeço](#kb-1086)**<br>🟡 medium · `performance` · 3/10 | — | — | — | — | **[KB-966 · O SDK Release do Windows compila todos os programas da placa de vídeo](#kb-966)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-1091 · Cores animadas de um texto não organizam o texto de novo a cada quadro](#kb-1091)**<br>🟡 medium · `performance` · 2/10 | — | — | — | — | **[KB-961 · Uma seta sem foco nenhum entra na interface, em vez de não fazer nada](#kb-961)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-1092 · Os exemplos em C++ da documentação compilam numa checagem](#kb-1092)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-946 · O som de um lado chega ao outro ouvido, e a saída de som descansa quando nada toca](#kb-946)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1103 · Um volume de neblina 3D fica no lugar certo numa vista sem perspectiva no Vulkan do Android](#kb-1103)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-945 · A sombra de um diálogo não calcula o que o diálogo cobre](#kb-945)**<br>🟢 low · `performance` · 3/10 |
-| **[KB-1115 · Dois testes de tela do Android que só falham no emulador lento do GitHub ficam verdes lá](#kb-1115)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-941 · Um leitor de tela rola as listas de um app no Mac](#kb-941)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-1119 · O 2D no Vulkan de uma placa Intel no Windows desenha igual às outras placas](#kb-1119)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-940 · Um aperto logo depois do teclado fechar não se perde na Apple TV](#kb-940)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1120 · Uma pessoa preenche uma senha guardada a partir do teclado do iPhone](#kb-1120)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-934 · O movimento anda igual em todo quadro, sem dar dois passos num e nenhum no outro](#kb-934)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-929 · O volume de um grupo de sons não estoura, e o som muda sem degraus](#kb-929)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-927 · No Android, os detalhes da tela, da fila de mensagens e das barras seguem o que o sistema espera](#kb-927)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-923 · O iPhone não gasta bateria num ritmo de tela que o app não pediu](#kb-923)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | — | — | — | — | **[KB-897 · Um app em chinês, japonês ou coreano não para quando usa milhares de letras diferentes](#kb-897)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-887 · Nenhuma extensão de um app da Apple em Release mostra uma pasta da máquina](#kb-887)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-944 · O teste da GUI-016 no Android não falha sem explicação](#kb-944)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 |
-| **[KB-970 · A janela de um app 2D não carrega profundidade nem estêncil que ninguém usa](#kb-970)**<br>🟢 low · `performance` · 5/10 | — | — | — | — | **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 |
-| **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 |
-| **[KB-1024 · Um teste das sondas de luz 3D não falha quando a máquina está cheia](#kb-1024)**<br>🟢 low · `test` · 2/10/10 | — | — | — | — | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 |
-| **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 |
-| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 |
-| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 |
-| **[KB-1090 · Um teste de vídeo pula com uma frase onde o aparelho não aceita aquele vídeo](#kb-1090)**<br>🟢 low · `test` · 1/10 | — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 |
-| **[KB-1110 · O teste da luz 3D que dobra uma esquina cabe com folga num navegador sem placa de vídeo](#kb-1110)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 |
-| **[KB-1112 · A parte nativa de um plugin só em C++ compila sem aviso do CMake](#kb-1112)**<br>🟢 low · `bug` · 1/10 | — | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-1114 · Um teste do GitHub que fica sem a compilação de que precisa não roda e não falha com um erro sem sentido](#kb-1114)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 |
-| **[KB-1117 · A checagem de threads passa numa máquina Linux que tem o GStreamer](#kb-1117)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 |
-| **[KB-1122 · Um plugin fechado e os plugins da Steam e da Epic rodam num Linux em ARM](#kb-1122)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-1049 · Uma transformação feita de uma tabela com rotação ou escala avisa em vez de ignorar](#kb-1049)**<br>🟡 medium · `bug` · 2/10 |
-| **[KB-1130 · O teste de desfazer do iPad falhou uma vez sem explicação](#kb-1130)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-1046 · Um editor na web devolve a placa de vídeo quando fecha um app](#kb-1046)**<br>🟡 medium · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-1043 · Uma passada que joga fora o conteúdo antigo não some mais no OpenGL ES do Android 10](#kb-1043)**<br>🟠 high · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-1035 · Uma textura grande comprimida em vários quadros sai inteira no Android 10](#kb-1035)**<br>🟡 medium · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-1034 · Uma cópia entre dois cálculos da placa lê o valor certo no Android 10](#kb-1034)**<br>🟡 medium · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-1033 · Uma imagem suavizada chega na camada certa de uma textura no Android 10](#kb-1033)**<br>🟡 medium · `bug` · 2/10 |
-| — | — | — | — | — | **[KB-1032 · Uma textura em camadas recebe todos os seus blocos comprimidos no OpenGL](#kb-1032)**<br>🟡 medium · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-1031 · A imagem da câmera ou do vídeo de um plugin aparece no OpenGL ES do Android 10](#kb-1031)**<br>🟠 high · `bug` · 3/10 |
-| — | — | — | — | — | **[KB-1030 · Um chão de blocos com formas que passam um pouco da sua casa não fica com um buraco](#kb-1030)**<br>🟠 high · `bug` · 4/10 |
-| — | — | — | — | — | **[KB-1029 · No Android, o leitor de tela não perde o lugar quando a pessoa sai de uma vista nativa ou de um campo](#kb-1029)**<br>🟠 high · `bug` · 2/10/10 |
-| — | — | — | — | — | **[KB-1028 · Trocar um item de lugar numa lista funciona também quando o gesto cabe num quadro lento](#kb-1028)**<br>🟡 medium · `bug` · 2/10/10 |
-| — | — | — | — | — | **[KB-1026 · Mudar um tile de um mapa isométrico ou hexagonal grande não trava o jogo](#kb-1026)**<br>🟠 high · `performance` · 4/10/10 |
-| — | — | — | — | — | **[KB-1025 · No Android, o gerenciador de senhas preenche o e-mail e também a senha](#kb-1025)**<br>🟠 high · `bug` · 2/10/10 |
-| — | — | — | — | — | **[KB-1021 · No OpenGL ES do Android, uma página simples nunca aparece vazia](#kb-1021)**<br>🔴 critical · `bug` · 5/10/10 |
-| — | — | — | — | — | **[KB-1020 · No Android, desfazer tira a palavra digitada, e não letra por letra](#kb-1020)**<br>🟠 high · `bug` · 4/10/10 |
-| — | — | — | — | — | **[KB-1019 · No OpenGL, uma imagem que muda nunca escreve seus pontos em outra imagem](#kb-1019)**<br>🔴 critical · `bug` · 4/10/10 |
-| — | — | — | — | — | **[KB-1018 · O app não cai quando a pessoa rola rápido uma lista longa](#kb-1018)**<br>🔴 critical · `bug` · 6/10/10 |
+| **[KB-1131 · Um controle de interface de um plugin fechado avisa o app quando o seu valor muda](#kb-1131)**<br>🟠 high · `feature` · 2/10 | **[KB-1118 · Com o iPhone deitado, o app recebe só o recorte da câmera, e não o lado inteiro da tela](#kb-1118)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1075 · O primeiro clique dentro de uma vista web no Linux nunca se perde](#kb-1075)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1132 · Um plugin fechado desenha um componente de cena 2D no meio dos outros](#kb-1132)**<br>🟠 high · `feature` · 5/10 | **[KB-1123 · Uma tecla depois do Tab entra no campo seguinte, mesmo num quadro atrasado](#kb-1123)**<br>🟠 high · `bug` · 3/10 | — | — | — | **[KB-1072 · Um valor escrito pela metade no inspetor não para o app](#kb-1072)**<br>🟠 high · `bug` · 2/10 |
+| **[KB-1133 · Um plugin fechado desenha gráficos, curvas e texturas dentro da interface](#kb-1133)**<br>🟠 high · `feature` · 3/10 | **[KB-1127 · Uma lista diz o que um plugin ainda não troca na engine, e cada item vira um cartão](#kb-1127)**<br>🟠 high · `spike` · 4/10 | — | — | — | **[KB-1071 · O menu por baixo de uma página guarda o seu foco quando a página pede o foco num botão desligado](#kb-1071)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1134 · Um plugin ouve qual tela aparece e os eventos de interface do app](#kb-1134)**<br>🟠 high · `feature` · 4/10 | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | — | **[KB-1070 · Um botão pequeno é fácil de acertar com o dedo](#kb-1070)**<br>🟠 high · `feature` · 3/10 |
+| **[KB-1135 · Um efeito de tela 2D de um plugin fechado usa o próprio shader, com ordem e luz](#kb-1135)**<br>🟠 high · `bug` · 4/10 | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | — | **[KB-1069 · O fundo da lista nativa não pisca na página que compara as duas listas](#kb-1069)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1136 · Um plugin fechado decide quais contatos a física aceita, em 2D e em 3D](#kb-1136)**<br>🟠 high · `feature` · 4/10 | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | — | **[KB-1063 · A nossa lista acompanha o dedo com a mesma leveza da lista do sistema](#kb-1063)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-1141 · Um plugin que troca uma parte que não aceita troca é avisado](#kb-1141)**<br>🟠 high · `bug` · 2/10 | **[KB-918 · Gráficos de área que cruzam o zero pintam certo, e gráficos, tabelas e árvores custam pouco](#kb-918)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1062 · Um app de macOS sem equipe da Apple monta e abre no próprio Mac](#kb-1062)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-924 · A cor do app é a mesma da tela nativa numa tela de cores largas, e o recorte segue o giro do iPhone](#kb-924)**<br>🟡 medium · `bug` · 3/10 | — | — | — | **[KB-1061 · Um plugin diz de quais bibliotecas do sistema a sua parte de Linux precisa](#kb-1061)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-976 · O arco do sol da ilha de mesa fica reto e liso de qualquer lado](#kb-976)**<br>🟡 medium · `bug` · 2/10 | — | — | — | **[KB-1058 · No Android 17, trocar o que aparece na segunda tela não fecha a saída nova](#kb-1058)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-1125 · No Windows, o leitor de tela espera um quadro por cada pergunta](#kb-1125)**<br>🟡 medium · `improvement` · 3/10 | — | — | — | **[KB-1057 · Um app dentro de outro app não anda em câmera lenta abaixo de 8 quadros por segundo](#kb-1057)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | — | **[KB-1056 · Toda entrega compila também os samples em C++, o app consumidor e os benchmarks](#kb-1056)**<br>🟠 high · `test` · 3/10 |
+| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | — | **[KB-1054 · Os samples não repetem o filtro que já é o padrão](#kb-1054)**<br>🟢 low · `refactor` · 2/10 |
+| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1053 · As imagens dos samples na web esperam um quadro completo](#kb-1053)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1052 · Dar o mesmo nome duas vezes a um tipo do Lua falha e diz o nome](#kb-1052)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | — | — | — | — | **[KB-1050 · Um texto de um nó que não muda nunca é montado de novo, por mais que haja na tela](#kb-1050)**<br>🟡 medium · `performance` · 4/10 |
+| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | — | — | — | — | **[KB-1048 · Um efeito de partículas num objeto que gira sem parar também descansa fora da vista](#kb-1048)**<br>🟡 medium · `performance` · 3/10 |
+| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | — | — | — | — | **[KB-1047 · Um efeito de partículas 3D parado fora da vista acorda quando muda](#kb-1047)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-1042 · No Android, o foco volta a aparecer na primeira seta depois que um dedo rola a lista](#kb-1042)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-915 · Neblina com volume, nuvens que andam e nuvens de pontos cabem num celular](#kb-915)**<br>🟡 medium · `performance` · 5/10 | — | — | — | — | **[KB-1041 · Quem empacota para a Apple sabe o que o Xcode pode criar na conta dele](#kb-1041)**<br>🟡 medium · `improvement` · 3/10 |
+| **[KB-937 · No Windows, os testes completos na placa simulada e os modelos oficiais de glTF passam](#kb-937)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-1038 · Ler os argumentos do Lua ocupa menos código](#kb-1038)**<br>🟢 low · `improvement` · 5/10 |
+| **[KB-943 · A câmera de uma cena 3D não vira sozinha](#kb-943)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1037 · Um dedo que rola a tela não muda o foco](#kb-1037)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-948 · Marble carrega sons e pistas atrás da tela de carregamento](#kb-948)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1004 · Uma textura ou um modelo carregado aos poucos se recupera de uma leitura que falhou](#kb-1004)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-988 · Uma captura de 3D em pedaços é igual à captura inteira no Direct3D 12](#kb-988)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-1003 · Gravar um arquivo pequeno não espera a leitura de um grande](#kb-1003)**<br>🟡 medium · `improvement` · 3/10 |
+| **[KB-992 · A cache de compilação nunca entrega em silêncio o objeto de outro arquivo](#kb-992)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-1002 · Fechar a saída de som não segura o quadro](#kb-1002)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1006 · No Direct3D 11 da Intel, um desenho lê os valores novos de um buffer de uniformes](#kb-1006)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-994 · Depois de um quadro atrasado, o iPhone volta ao atraso normal entre o toque e a imagem](#kb-994)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-1010 · Uma linha 3D com cantos cobre toda a sua largura](#kb-1010)**<br>🟡 medium · `bug` · 4/10/10 | — | — | — | — | **[KB-989 · Um app escuta o som de qualquer grupo, e não só o som final](#kb-989)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-1011 · O pé de uma caixa escurece no navegador como nas outras placas](#kb-1011)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-985 · Um app abre num Windows sem os componentes de mídia](#kb-985)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1012 · Muitos desenhos novos de uma vez não param um app no Chrome do Mac](#kb-1012)**<br>🟡 medium · `performance` · 5/10/10 | — | — | — | — | **[KB-966 · O SDK Release do Windows compila todos os programas da placa de vídeo](#kb-966)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1015 · O impostor de um modelo 3D sai certo no WebGL2 de um Mac](#kb-1015)**<br>🟡 medium · `bug` · 5/10/10 | — | — | — | — | **[KB-961 · Uma seta sem foco nenhum entra na interface, em vez de não fazer nada](#kb-961)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1016 · O primeiro uso da compressão BC7 no Vulkan da AMD não deixa o app esperando onze segundos](#kb-1016)**<br>🟡 medium · `performance` · 3/10/10 | — | — | — | — | **[KB-946 · O som de um lado chega ao outro ouvido, e a saída de som descansa quando nada toca](#kb-946)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1017 · O compilador de shaders grava blocos do tamanho que um celular lê sem espera](#kb-1017)**<br>🟡 medium · `performance` · 6/10/10 | — | — | — | — | **[KB-945 · A sombra de um diálogo não calcula o que o diálogo cobre](#kb-945)**<br>🟢 low · `performance` · 3/10 |
+| **[KB-1039 · Três páginas de 3D do projeto de testes cabem no limite de passadas, ou dizem por que precisam de mais](#kb-1039)**<br>🟡 medium · `test` · 2/10 | — | — | — | — | **[KB-941 · Um leitor de tela rola as listas de um app no Mac](#kb-941)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-1044 · Um app na web baixa os próprios shaders só para a API gráfica em uso](#kb-1044)**<br>🟡 medium · `performance` · 4/10 | — | — | — | — | **[KB-940 · Um aperto logo depois do teclado fechar não se perde na Apple TV](#kb-940)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1083 · O vidro do modelo oficial TransmissionTest desenha a tempo no OpenGL por processador](#kb-1083)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-934 · O movimento anda igual em todo quadro, sem dar dois passos num e nenhum no outro](#kb-934)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-1086 · Uma página de texto novo em chinês, japonês ou coreano aparece sem um tropeço](#kb-1086)**<br>🟡 medium · `performance` · 3/10 | — | — | — | — | **[KB-929 · O volume de um grupo de sons não estoura, e o som muda sem degraus](#kb-929)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1091 · Cores animadas de um texto não organizam o texto de novo a cada quadro](#kb-1091)**<br>🟡 medium · `performance` · 2/10 | — | — | — | — | **[KB-927 · No Android, os detalhes da tela, da fila de mensagens e das barras seguem o que o sistema espera](#kb-927)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1092 · Os exemplos em C++ da documentação compilam numa checagem](#kb-1092)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-923 · O iPhone não gasta bateria num ritmo de tela que o app não pediu](#kb-923)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1103 · Um volume de neblina 3D fica no lugar certo numa vista sem perspectiva no Vulkan do Android](#kb-1103)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-897 · Um app em chinês, japonês ou coreano não para quando usa milhares de letras diferentes](#kb-897)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-1115 · Dois testes de tela do Android que só falham no emulador lento do GitHub ficam verdes lá](#kb-1115)**<br>🟡 medium · `test` · 3/10 | — | — | — | — | **[KB-887 · Nenhuma extensão de um app da Apple em Release mostra uma pasta da máquina](#kb-887)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-1119 · O 2D no Vulkan de uma placa Intel no Windows desenha igual às outras placas](#kb-1119)**<br>🟡 medium · `bug` · 4/10 | — | — | — | — | **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 |
+| **[KB-1120 · Uma pessoa preenche uma senha guardada a partir do teclado do iPhone](#kb-1120)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 |
+| **[KB-1137 · Um módulo de partículas recebe opções e lê tamanho, giro e cor](#kb-1137)**<br>🟡 medium · `feature` · 4/10 | — | — | — | — | **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 |
+| **[KB-1138 · Um interceptador de pedidos da rede espera antes de mandar o pedido](#kb-1138)**<br>🟡 medium · `feature` · 5/10 | — | — | — | — | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 |
+| **[KB-1139 · A pressão e a inclinação da caneta chegam a um plugin fechado](#kb-1139)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 |
+| **[KB-1140 · Um plugin fechado lê as estatísticas da engine](#kb-1140)**<br>🟡 medium · `feature` · 2/10 | — | — | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-1142 · As preferências trocadas por um plugin também guardam volumes e controles](#kb-1142)**<br>🟡 medium · `bug` · 2/10 | — | — | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 |
+| **[KB-1143 · Vários plugins envolvem o mesmo módulo de Lua, e cada um chama o anterior](#kb-1143)**<br>🟡 medium · `bug` · 3/10 | — | — | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | — | — | — | — | **[KB-779 · Agentes e obstáculos de navegação em nós 2D](#kb-779)**<br>🟢 low · `feature` · 3/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | — | — | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | — | — | — | — | **[KB-416 · O `haylen app run` reabre o app no simulador da Apple sem perder a frente para a tela inicial](#kb-416)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 |
+| **[KB-944 · O teste da GUI-016 no Android não falha sem explicação](#kb-944)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-1049 · Uma transformação feita de uma tabela com rotação ou escala avisa em vez de ignorar](#kb-1049)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-970 · A janela de um app 2D não carrega profundidade nem estêncil que ninguém usa](#kb-970)**<br>🟢 low · `performance` · 5/10 | — | — | — | — | **[KB-1046 · Um editor na web devolve a placa de vídeo quando fecha um app](#kb-1046)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-1043 · Uma passada que joga fora o conteúdo antigo não some mais no OpenGL ES do Android 10](#kb-1043)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1024 · Um teste das sondas de luz 3D não falha quando a máquina está cheia](#kb-1024)**<br>🟢 low · `test` · 2/10/10 | — | — | — | — | **[KB-1035 · Uma textura grande comprimida em vários quadros sai inteira no Android 10](#kb-1035)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-1034 · Uma cópia entre dois cálculos da placa lê o valor certo no Android 10](#kb-1034)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-1033 · Uma imagem suavizada chega na camada certa de uma textura no Android 10](#kb-1033)**<br>🟡 medium · `bug` · 2/10 |
+| **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-1032 · Uma textura em camadas recebe todos os seus blocos comprimidos no OpenGL](#kb-1032)**<br>🟡 medium · `bug` · 3/10 |
+| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-1031 · A imagem da câmera ou do vídeo de um plugin aparece no OpenGL ES do Android 10](#kb-1031)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1090 · Um teste de vídeo pula com uma frase onde o aparelho não aceita aquele vídeo](#kb-1090)**<br>🟢 low · `test` · 1/10 | — | — | — | — | **[KB-1030 · Um chão de blocos com formas que passam um pouco da sua casa não fica com um buraco](#kb-1030)**<br>🟠 high · `bug` · 4/10 |
+| **[KB-1110 · O teste da luz 3D que dobra uma esquina cabe com folga num navegador sem placa de vídeo](#kb-1110)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-1029 · No Android, o leitor de tela não perde o lugar quando a pessoa sai de uma vista nativa ou de um campo](#kb-1029)**<br>🟠 high · `bug` · 2/10/10 |
+| **[KB-1112 · A parte nativa de um plugin só em C++ compila sem aviso do CMake](#kb-1112)**<br>🟢 low · `bug` · 1/10 | — | — | — | — | **[KB-1028 · Trocar um item de lugar numa lista funciona também quando o gesto cabe num quadro lento](#kb-1028)**<br>🟡 medium · `bug` · 2/10/10 |
+| **[KB-1114 · Um teste do GitHub que fica sem a compilação de que precisa não roda e não falha com um erro sem sentido](#kb-1114)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-1026 · Mudar um tile de um mapa isométrico ou hexagonal grande não trava o jogo](#kb-1026)**<br>🟠 high · `performance` · 4/10/10 |
+| **[KB-1117 · A checagem de threads passa numa máquina Linux que tem o GStreamer](#kb-1117)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-1025 · No Android, o gerenciador de senhas preenche o e-mail e também a senha](#kb-1025)**<br>🟠 high · `bug` · 2/10/10 |
+| **[KB-1122 · Um plugin fechado e os plugins da Steam e da Epic rodam num Linux em ARM](#kb-1122)**<br>🟢 low · `test` · 2/10 | — | — | — | — | **[KB-1021 · No OpenGL ES do Android, uma página simples nunca aparece vazia](#kb-1021)**<br>🔴 critical · `bug` · 5/10/10 |
+| **[KB-1130 · O teste de desfazer do iPad falhou uma vez sem explicação](#kb-1130)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-1020 · No Android, desfazer tira a palavra digitada, e não letra por letra](#kb-1020)**<br>🟠 high · `bug` · 4/10/10 |
+| **[KB-1144 · Um plugin lista os tipos de componente, e um idioma quebra palavras com hífen](#kb-1144)**<br>🟢 low · `feature` · 4/10 | — | — | — | — | **[KB-1019 · No OpenGL, uma imagem que muda nunca escreve seus pontos em outra imagem](#kb-1019)**<br>🔴 critical · `bug` · 4/10/10 |
+| **[KB-1145 · Uma lista que carrega aos poucos tenta de novo num app sem a parte de temporizadores](#kb-1145)**<br>🟢 low · `bug` · 1/10 | — | — | — | — | **[KB-1018 · O app não cai quando a pessoa rola rápido uma lista longa](#kb-1018)**<br>🔴 critical · `bug` · 6/10/10 |
 | — | — | — | — | — | **[KB-1014 · Texturas em camadas e o cache de programas funcionam no OpenGL ES do Android](#kb-1014)**<br>🟠 high · `bug` · 4/10/10 |
 | — | — | — | — | — | **[KB-1009 · Um servidor dedicado com poucos passos por segundo não anda em câmera lenta](#kb-1009)**<br>🟡 medium · `bug` · 3/10/10 |
 | — | — | — | — | — | **[KB-1008 · Um efeito de partículas sem fim que ninguém vê descansa até aparecer](#kb-1008)**<br>🟡 medium · `performance` · 4/10/10 |
@@ -29052,6 +29052,7 @@ Um campo aberto pelo controle seleciona o texto todo, como no computador. O tecl
 - **Type:** spike
 - **Priority:** high
 - **Complexity:** 4
+- **Progress:** Cinquenta partes foram lidas no código, fora do 3D, e catorze faltas viraram os cartões do [KB-1131](#kb-1131) ao [KB-1144](#kb-1144). Dez mudam o contrato só com acréscimos, e o código dos plugins continua compilando. As partes lidas só no texto do contrato ainda pedem um teste.
 - **Parent:** [KB-280](#kb-280)
 
 #### Description
@@ -29061,7 +29062,7 @@ Um plugin troca por inteiro uma parte que tem um provedor só, como o som, a jan
 #### Acceptance criteria
 
 - [ ] Uma tabela cobre cada parte da engine e diz se um plugin em C++ e um plugin fechado a acrescentam, envolvem ou trocam, com o arquivo que prova.
-- [ ] Cada falta tem um cartão, que diz se o contrato muda e se plugins fechados precisam ser empacotados de novo.
+- [x] Cada falta tem um cartão, que diz se o contrato muda e se plugins fechados precisam ser empacotados de novo.
 - [ ] As mudanças do contrato entram juntas, numa versão só.
 
 ### KB-1128
@@ -29123,6 +29124,282 @@ Na rodada inteira dos testes de tela no simulador do iPad, o teste de desfazer u
 - [ ] A causa está no card.
 - [ ] O teste passa em cinco rodadas inteiras seguidas no iPad.
 
+### KB-1131
+
+- **Title:** Um controle de interface de um plugin fechado avisa o app quando o seu valor muda
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 2
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um botão giratório ou uma roda de cores de um plugin fechado recebe os toques, mas não tem como dizer ao app que mudou.
+
+#### Acceptance criteria
+
+- [ ] O controle manda um evento com o valor, e o app ouve como ouve um controle da engine.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1132
+
+- **Title:** Um plugin fechado desenha um componente de cena 2D no meio dos outros
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um personagem feito por um plugin fechado precisa ficar entre os objetos do app. Hoje o contrato oferece esse grupo, e o desenho da cena falha com um erro.
+
+#### Acceptance criteria
+
+- [ ] O componente aparece na ordem da árvore, com seleção e recorte.
+- [ ] Nenhuma chamada cruza o contrato por objeto e por quadro.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1133
+
+- **Title:** Um plugin fechado desenha gráficos, curvas e texturas dentro da interface
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 3
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+O pincel de interface de um plugin fechado tem retângulo, círculo, linha, uma linha de texto e imagem. Falta o que o Lua já tem: caminhos, malhas, texturas e o tamanho do texto.
+
+#### Acceptance criteria
+
+- [ ] Um gráfico de um plugin fechado fica igual ao mesmo gráfico feito em Lua.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1134
+
+- **Title:** Um plugin ouve qual tela aparece e os eventos de interface do app
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 4
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Medir telas vistas, gravar uma sessão ou guiar a pessoa por uma visita pede saber qual tela está à vista. Hoje só a própria tela sabe.
+
+#### Acceptance criteria
+
+- [ ] Um evento avisa cada tela que aparece e que some, em C++, em Lua e no contrato.
+- [ ] Um plugin fechado ouve os eventos de todas as interfaces do app.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1135
+
+- **Title:** Um efeito de tela 2D de um plugin fechado usa o próprio shader, com ordem e luz
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 4
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+O contrato aceita um shader para o vidro e o ignora sem avisar. As imagens de um plugin fechado também não têm camada, profundidade nem luz.
+
+#### Acceptance criteria
+
+- [ ] O shader do vidro é usado.
+- [ ] Uma lista de desenhos entra na ordem e na luz da cena.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1136
+
+- **Title:** Um plugin fechado decide quais contatos a física aceita, em 2D e em 3D
+- **Status:** todo
+- **Type:** feature
+- **Priority:** high
+- **Complexity:** 4
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Paredes de um lado só, esteiras e veículos precisam dizer sim ou não a um contato. Um plugin em C++ faz isso, e um fechado não.
+
+#### Acceptance criteria
+
+- [ ] Um filtro de um plugin em C aceita e recusa contatos nas duas dimensões, com o mesmo resultado em todas as plataformas.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1137
+
+- **Title:** Um módulo de partículas recebe opções e lê tamanho, giro e cor
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 4
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um pacote de forças precisa de uma intensidade por efeito. Hoje o módulo só recebe o nome, a posição e o tempo, também em C++.
+
+#### Acceptance criteria
+
+- [ ] Uma opção por emissor chega ao módulo no processador e na placa, em 2D e em 3D.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1138
+
+- **Title:** Um interceptador de pedidos da rede espera antes de mandar o pedido
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 5
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um serviço de login precisa renovar uma chave vencida antes de o pedido sair. Hoje a resposta tem que vir na hora.
+
+#### Acceptance criteria
+
+- [ ] O pedido espera com um limite de tempo e sai com a chave nova.
+- [ ] Um limite que passa termina o pedido com um erro claro.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1139
+
+- **Title:** A pressão e a inclinação da caneta chegam a um plugin fechado
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Desenho e assinatura usam a pressão da caneta. C++ e Lua recebem, e o contrato deixa de fora.
+
+#### Acceptance criteria
+
+- [ ] O filtro de entrada e a camada de interface recebem os mesmos dados da caneta.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1140
+
+- **Title:** Um plugin fechado lê as estatísticas da engine
+- **Status:** todo
+- **Type:** feature
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um serviço de monitoramento quer saber dos desenhos, da memória da placa e dos quadros lentos. Só o Lua e a janela de estatísticas leem isso.
+
+#### Acceptance criteria
+
+- [ ] O plugin lê os mesmos números que a janela mostra, com nome e unidade.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1141
+
+- **Title:** Um plugin que troca uma parte que não aceita troca é avisado
+- **Status:** todo
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 2
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um plugin do app que fornece a área de transferência ou a entrada de texto é aceito, e a engine o ignora em silêncio.
+
+#### Acceptance criteria
+
+- [ ] O app para no começo com uma frase que diz a parte, o plugin e o que usar no lugar.
+- [ ] A documentação diz quais partes são assim.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1142
+
+- **Title:** As preferências trocadas por um plugin também guardam volumes e controles
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Quem troca o lugar das preferências, para guardar na nuvem, não recebe os volumes, a tela cheia nem os controles.
+
+#### Acceptance criteria
+
+- [ ] Os ajustes de cada parte passam pelo mesmo provedor que o app escolheu.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1143
+
+- **Title:** Vários plugins envolvem o mesmo módulo de Lua, e cada um chama o anterior
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 3
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um plugin que troca um módulo de Lua não alcança o original, e só um plugin pode trocar.
+
+#### Acceptance criteria
+
+- [ ] Dois plugins envolvem o mesmo módulo, e a ordem segue a lista de plugins.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1144
+
+- **Title:** Um plugin lista os tipos de componente, e um idioma quebra palavras com hífen
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 4
+- **Parent:** [KB-280](#kb-280)
+
+#### Description
+
+Um editor precisa da lista dos tipos de componente e de interface. Um plugin de idioma precisa mostrar o hífen onde quebra uma palavra.
+
+#### Acceptance criteria
+
+- [ ] A lista traz os tipos da engine e dos plugins.
+- [ ] O hífen aparece só na quebra, e copiar o texto não o leva.
+- [ ] Os testes da engine provam isso com um plugin em C, e a documentação e o Lua dizem o mesmo.
+
+### KB-1145
+
+- **Title:** Uma lista que carrega aos poucos tenta de novo num app sem a parte de temporizadores
+- **Status:** todo
+- **Type:** bug
+- **Priority:** low
+- **Complexity:** 1
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Num app que tira os temporizadores da engine, uma lista em Lua que falha ao carregar uma página termina num erro quando tenta de novo.
+
+#### Acceptance criteria
+
+- [ ] A lista tenta de novo sem os temporizadores, ou o app diz no começo que ela precisa deles.
+- [ ] Um teste roda um app sem essa parte.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -29147,7 +29424,7 @@ Na rodada inteira dos testes de tela no simulador do iPad, o teste de desfazer u
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1131. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1146. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
