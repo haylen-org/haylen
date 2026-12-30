@@ -47,7 +47,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, whether it rested because its node was off, the sides of its node as the world turns, scales and mirrors them, and the pause while no view shows it.
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, whether it rested because its node was off, the sides of its node in the world and the speed at which it turned, in radians per second, when its particles last took a new room, the angle that it stood at in the last update, and the pause while no view shows it.
     struct Entry {
         nodes2d::Node2D node{};
         Settings settings{};
@@ -57,6 +57,8 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         std::shared_ptr<ParticleEmitter2D> emitter{};
         bool rested = false;
         std::array<math::Vec2, 2> sides{};
+        float spin = 0.0F;
+        float angle = 0.0F;
         particles::OffscreenPause<math::Rect2D> pause{};
     };
 
@@ -112,10 +114,20 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         // Whether the particles of the entry run in an update of the seconds, and the room that they take while they run unseen.
         [[nodiscard]] static bool advancePause(Entry& entry, float deltaSeconds) noexcept;
         static void measureRoom(Entry& entry);
+        // Wakes the particles of a node whose sides in the world changed their room, or lets them rest on through an even turn.
+        static void reshape(Entry& entry, const std::array<math::Vec2, 2>& sides, float deltaSeconds) noexcept;
+        [[nodiscard]] static bool isTurn(const std::array<math::Vec2, 2>& from, const std::array<math::Vec2, 2>& to) noexcept;
         [[nodiscard]] static std::optional<math::Rect2D> getDrawnArea(const Entry& entry);
 
         // The room in world units of paused particles that showed nothing yet.
         static constexpr float kLeastRoom = 2.0F;
+
+        // The share of the squared length of a side by which the rounding of a turn may change it.
+        static constexpr float kTurnTolerance = 1e-4F;
+
+        // The share by which the speed of a turn may change while particles rest, which the uneven lengths of frames stay under, and the least change in radians per second.
+        static constexpr float kSpinTolerance = 0.1F;
+        static constexpr float kLeastSpin = 1e-3F;
 
         nodes2d::NodeTree2D& tree;
         assets::Manager& assets;

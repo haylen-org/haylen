@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -277,6 +278,122 @@ TEST_F(NodeDrawer2DTest, WakesPausedParticlesWhoseRoomChanges) {
     EXPECT_EQ(emitter->getCount(), 0U);
     play(40);
     EXPECT_NEAR(static_cast<double>(emitter->getCount()), static_cast<double>(steady), 4.0);
+}
+
+// Particles that look the same at every turn rest under a node that turns evenly, as does a plume that nothing in the world acts on, and both come back as they would look without a rest. Any other plume runs on, and so does one whose node changes its speed.
+TEST_F(NodeDrawer2DTest, RestsThroughTheTurnsThatKeepWhatParticlesShow) {
+    using Config = particles2d::EmitterConfig2D;
+    const particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
+    const Config jet{.texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4)), .rate = 200.0F, .lifetime = {0.2F, 0.2F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F};
+    constexpr float kTurn = 0.1F;
+    constexpr math::Vec2 kPlace{100.0F, 0.0F};
+    // clang-format off
+    const auto change = [](Config config, const std::function<void(Config&)>& edit) {
+        edit(config);
+        return config;
+    };
+    const Config falling = change(jet, [](Config& config) { config.gravity = {0.0F, 400.0F}; });
+    const Config sparkles = change(falling, [](Config& config) { config.spread = math::Math::kTau; });
+    const auto shaped = [&](const Config& config, Config::Shape shape) {
+        return change(config, [shape](Config& edited) { edited.shape = shape; edited.shapeSize = {60.0F, 5.0F}; edited.shapeArc = {0.0F, 1.0F}; });
+    };
+    const std::vector<std::tuple<std::string_view, bool, Config>> cases{
+        {"sparkles", true, sparkles},
+        {"sparkles of a disc", true, shaped(sparkles, Config::Shape::Circle)},
+        {"sparkles of a ring", true, shaped(sparkles, Config::Shape::Ring)},
+        {"sparkles of a cone all around", true, shaped(sparkles, Config::Shape::Cone)},
+        {"sparkles that start at an angle", true, change(sparkles, [](Config& config) { config.rotation = {0.5F, 0.5F}; })},
+        {"sparkles along their way", true, change(sparkles, [](Config& config) { config.alignToVelocity = true; })},
+        {"sparkles of a part of a ring", false, shaped(sparkles, Config::Shape::Arc)},
+        {"sparkles of a box", false, shaped(sparkles, Config::Shape::Rectangle)},
+        {"narrow cone that falls", false, shaped(falling, Config::Shape::Cone)},
+        {"jet", true, jet},
+        {"jet that starts at an angle", true, change(jet, [](Config& config) { config.rotation = {0.5F, 0.5F}; })},
+        {"jet along its way", true, change(jet, [](Config& config) { config.alignToVelocity = true; })},
+        {"jet that falls", false, falling},
+        {"jet to a point of the world", false, change(jet, [](Config& config) { config.attractors.push_back({.strength = 50.0F, .space = Config::Attractor::Space::World}); })}
+    };
+    // clang-format on
+    for (const auto& [name, rests, config] : cases) {
+        SCOPED_TRACE(name);
+        std::vector<std::shared_ptr<nodes::World>> worlds;
+        std::vector<nodes2d::Node2D> turning;
+        // The first emitter of every tree takes the same seed, so emitters that ran as long hold the same particles.
+        // clang-format off
+        const auto light = [&](const Config& settings, math::Vec2 place, bool pauses) {
+            worlds.push_back(getNodes().createWorld());
+            const nodes2d::Node2D node = worlds.back()->getTree<nodes2d::NodeTree2D>()->add({.position = place, .rotation = turning.empty() ? 0.0F : turning.front().getRotation()});
+            const nodes::Component particles = add(node, "particles2d", {{"pauseOffscreen", pauses}});
+            plugin.setEmitter(particles, settings);
+            turning.push_back(node);
+            return plugin.getEmitter(particles);
+        };
+        const auto play = [&](int frames, float turn) {
+            for (int frame = 0; frame < frames; ++frame) {
+                for (nodes2d::Node2D& node : turning) {
+                    node.setRotation(node.getRotation() + turn);
+                }
+
+                static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+                    fixture.engine().getService<Renderer2D>().beginWorld(Camera2D());
+                    for (const std::shared_ptr<nodes::World>& world : worlds) {
+                        static_cast<void>(getGraphics().drawTree(*world->getTree<nodes2d::NodeTree2D>()));
+                    }
+                }));
+            }
+        };
+        // clang-format on
+        const auto rested = light(config, {9000.0F, 0.0F}, true);
+        play(60, kTurn);
+        const int ran = static_cast<int>(std::lround(rested->getCycleTime() * 60.0));
+        EXPECT_EQ(ran < 30, rests);
+        if (!rests) {
+            continue;
+        }
+
+        // One emitter that never rests runs as long as the rested one did, and one without speed tells how far each particle fell.
+        const auto running = light(config, kPlace, false);
+        // clang-format off
+        const Config standing = change(config, [](Config& edited) { edited.speed = {0.0F, 0.0F}; edited.shape = Config::Shape::Point; });
+        // clang-format on
+        const auto still = light(standing, kPlace, false);
+        play(ran - 1, kTurn);
+        turning.front().setPosition(kPlace);
+        play(1, kTurn);
+        ASSERT_EQ(rested->getCount(), running->getCount());
+        ASSERT_EQ(still->getCount(), running->getCount());
+        ASSERT_GT(running->getCount(), 20U);
+        for (std::size_t index = 0; index < running->getCount(); ++index) {
+            const particles2d::ParticleEmitter2D::Particle back = rested->getParticle(index);
+            const particles2d::ParticleEmitter2D::Particle wanted = running->getParticle(index);
+            const math::Vec2 middle = still->getParticle(index).position;
+            EXPECT_NEAR(back.age, wanted.age, 1e-4F);
+            EXPECT_NEAR(math::Vec2::distance(back.position, middle), math::Vec2::distance(wanted.position, middle), 0.05F);
+            EXPECT_NEAR(back.sprite.size.x, wanted.sprite.size.x, 1e-3F);
+
+            // Sparkles fly every way, so only a plume has one place for each particle, and only a picture that follows its way has another angle.
+            const bool plume = config.spread == 0.0F;
+            if (plume) {
+                EXPECT_LT(math::Vec2::distance(back.position, wanted.position), 0.05F);
+            }
+
+            if (plume || !config.alignToVelocity) {
+                EXPECT_NEAR(math::Math::wrapAngle(back.sprite.rotation - wanted.sprite.rotation), 0.0F, 1e-3F);
+            }
+        }
+
+        // A node that stops leaves another plume, which the particles take before they rest again.
+        turning.front().setPosition({9000.0F, 0.0F});
+        play(60, kTurn);
+        const double turned = rested->getCycleTime();
+        play(5, kTurn);
+        EXPECT_DOUBLE_EQ(rested->getCycleTime(), turned);
+        play(60, 0.0F);
+        const double stopped = rested->getCycleTime();
+        EXPECT_GT(stopped, turned + 0.15);
+        play(5, 0.0F);
+        EXPECT_DOUBLE_EQ(rested->getCycleTime(), stopped);
+    }
 }
 
 // A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales. A pick takes the sprite alone, without its glow.

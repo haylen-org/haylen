@@ -95,8 +95,12 @@ class ParticleSystem2D final {
     // Places the emitters without spawning anything along the way they went while the system rested.
     void hold();
 
-    // Places the emitters after a rest that nobody saw, with the particles that each had around it.
-    void carry() noexcept;
+    // Places the emitters after a rest that nobody saw, with the particles that each had around it, and the `turn` that the system made meanwhile.
+    void carry(float turn) noexcept;
+
+    // Whether the particles of every emitter look the same whichever way the system turns, and whether every emitter that does not turns its particles with the system as a whole.
+    [[nodiscard]] bool isSameTurned() const noexcept;
+    [[nodiscard]] bool turnsWhole() const noexcept;
 
     // Whether every emitter that still plays goes on until the app stops it, the seconds in which the particles take their whole room and the count of the changes that code asked for.
     [[nodiscard]] bool isEndless() const noexcept;

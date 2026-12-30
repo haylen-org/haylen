@@ -136,23 +136,30 @@ void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform
     // The placement keeps a mirror on its height, and an emitter swaps left and right, which is the same mirror half a turn further.
     const bool mirrored = placement.scale.y < 0.0F;
     const float rotation = mirrored ? math::Math::wrapAngle(placement.rotation + math::Math::kPi) : placement.rotation;
+    // clang-format off
+    const auto turnFrom = [&](float before, bool wasMirrored) {
+        return mirrored == wasMirrored ? rotation - before : 0.0F;
+    };
+    // clang-format on
     if (entry.system) {
+        const float turn = turnFrom(entry.system->getRotation(), entry.system->isMirrored());
         entry.system->setPosition(placement.position);
         entry.system->setRotation(rotation);
         entry.system->setMirrored(mirrored);
         entry.system->setScale(scale);
         if (arrival == Arrival::Unseen) {
-            entry.system->carry();
+            entry.system->carry(turn);
         } else if (arrival == Arrival::Rested) {
             entry.system->hold();
         }
     } else if (entry.emitter) {
+        const float turn = turnFrom(entry.emitter->rotation, entry.emitter->mirrored);
         entry.emitter->position = placement.position;
         entry.emitter->rotation = rotation;
         entry.emitter->mirrored = mirrored;
         entry.emitter->scale = scale;
         if (arrival == Arrival::Unseen) {
-            entry.emitter->carry();
+            entry.emitter->carry(turn);
         } else if (arrival == Arrival::Rested) {
             entry.emitter->hold();
         }
@@ -178,14 +185,9 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
-        // A node that only moves takes the room of its particles along, and one that turns, grows or mirrors them changes it.
         const bool unseen = entry.pause.isPaused();
         const math::Transform2D& world = tree.getWorldState(batch.nodes[index].getIndex()).transform;
-        const std::array sides{world.applyVector({1.0F, 0.0F}), world.applyVector({0.0F, 1.0F})};
-        if (sides != entry.sides) {
-            entry.sides = sides;
-            entry.pause.wake();
-        }
+        reshape(entry, {world.applyVector({1.0F, 0.0F}), world.applyVector({0.0F, 1.0F})}, batch.deltaSeconds);
 
         if (!advancePause(entry, batch.deltaSeconds)) {
             continue;
@@ -210,6 +212,46 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             measureRoom(entries[index]);
         }
     }
+}
+
+// A node that only moves takes the room of its particles along. One that turns on at the speed at which they settled keeps it for particles that look the same turned, and takes it along in every direction for those that turn as a whole. Any other change gives the particles a new room, and so does a new speed, since the plume of a node that turns is another one than that of a node that stands still.
+void ParticlesComponent2D::Pool::reshape(Entry& entry, const std::array<math::Vec2, 2>& sides, float deltaSeconds) noexcept {
+    if ((sides == entry.sides && entry.spin == 0.0F) || deltaSeconds <= 0.0F) {
+        return;
+    }
+
+    const float angle = sides[0].getAngle();
+    const float spin = math::Math::wrapAngle(angle - entry.angle) / deltaSeconds;
+    entry.angle = angle;
+
+    const float most = std::max(std::max(std::fabs(spin), std::fabs(entry.spin)) * kSpinTolerance, kLeastSpin);
+    if (std::fabs(spin - entry.spin) <= most && isTurn(entry.sides, sides)) {
+        if (entry.system ? entry.system->isSameTurned() : entry.emitter && entry.emitter->isSameTurned()) {
+            return;
+        }
+
+        if (entry.system ? entry.system->turnsWhole() : entry.emitter && entry.emitter->turnsWhole()) {
+            entry.pause.turn();
+            return;
+        }
+    }
+
+    entry.sides = sides;
+    entry.spin = spin;
+    entry.pause.wake();
+}
+
+// A turn keeps the lengths of the sides, the angle between them and the hand they stand in.
+bool ParticlesComponent2D::Pool::isTurn(const std::array<math::Vec2, 2>& from, const std::array<math::Vec2, 2>& to) noexcept {
+    const float across = from[0].getLengthSquared();
+    const float down = from[1].getLengthSquared();
+    const float most = std::max(across, down) * kTurnTolerance;
+    // clang-format off
+    const auto isSame = [most](float before, float after) {
+        return std::fabs(before - after) <= most;
+    };
+    // clang-format on
+    return isSame(across, to[0].getLengthSquared()) && isSame(down, to[1].getLengthSquared()) && isSame(math::Vec2::dot(from[0], from[1]), math::Vec2::dot(to[0], to[1])) && isSame(math::Vec2::cross(from[0], from[1]), math::Vec2::cross(to[0], to[1]));
 }
 
 // Particles that end by themselves run to their end wherever they are, so none of them waits for a view to show the rest of its life.
@@ -270,7 +312,12 @@ std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::ge
 
     // Paused particles come along with their node, so their room stands there, with half of its size more around it, where they go on before a view shows them.
     if (paused) {
-        const math::Rect2D around = room.value_or(math::Rect2D{});
+        math::Rect2D around = room.value_or(math::Rect2D{});
+        if (entry.pause.hasTurned()) {
+            const float reach = math::Vec2{std::max(-around.getLeft(), around.getRight()), std::max(-around.getTop(), around.getBottom())}.getLength();
+            around = {-reach, -reach, reach * 2.0F, reach * 2.0F};
+        }
+
         area = around.translated(world.transform.getTranslation()).expanded(std::max({around.width, around.height, kLeastRoom}) * 0.5F);
     }
 

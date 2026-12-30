@@ -20,6 +20,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/FloatRange.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -199,6 +200,9 @@ class ParticleEmitter2D final {
     static constexpr std::size_t kMaxTrailLength = 64;
     static constexpr std::size_t kMaxTrailPoints = 1000000;
     static constexpr std::size_t kMaxParticleLights = 1024;
+    // A spread of the whole circle, up to the rounding of a value that a person wrote.
+    static constexpr float kFullSpread = math::Math::kTau - 0.001F;
+
     // A plane tilted by a right angle lies edge on to the viewer.
     static constexpr float kMaxTilt = 1.5708F;
     static constexpr std::size_t kParallelGrain = 4096;
@@ -238,9 +242,16 @@ class ParticleEmitter2D final {
     // Keeps the emitter as it is for an update that waits for a program or as it goes on after a rest, so the way it went meanwhile spawns nothing and gives no velocity.
     void hold() noexcept;
 
-    // Goes on after a rest that nobody saw from where the emitter stands, with the particles that it had around it.
-    void carry() noexcept;
+    // Goes on after a rest that nobody saw from where the emitter stands, with the particles that it had around it, and the `turn` that it made meanwhile.
+    void carry(float turn) noexcept;
     void moveParticles(math::Vec2 offset) noexcept;
+
+    // Turns the pictures of the particles, and for a `whole` plume also their places and their motion around a point of the world.
+    void turnParticles(math::Vec2 around, float turn, bool whole) noexcept;
+
+    // Whether the particles look the same whichever way the emitter turns, since they leave a point or a round shape in all directions, and whether they turn with it as a whole, since nothing in the world acts on them.
+    [[nodiscard]] bool isSameTurned() const noexcept;
+    [[nodiscard]] bool turnsWhole() const noexcept;
 
     // Whether the emission goes on until the app stops it, and the seconds in which the particles take their whole room, with those of the sub-emitters.
     [[nodiscard]] bool isEndless() const noexcept {

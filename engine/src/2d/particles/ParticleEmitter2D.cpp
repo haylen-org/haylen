@@ -917,9 +917,62 @@ void ParticleEmitter2D::moveParticles(math::Vec2 offset) noexcept {
     }
 }
 
-void ParticleEmitter2D::carry() noexcept {
+void ParticleEmitter2D::turnParticles(math::Vec2 around, float turn, bool whole) noexcept {
+    if (whole) {
+        const math::Vec2 center = config.localSpace ? math::Vec2{} : around;
+        for (std::vector<math::Vec2>* points : {&particles.positions, &particles.trails}) {
+            for (math::Vec2& point : *points) {
+                point = center + (point - center).rotated(turn);
+            }
+        }
+
+        for (math::Vec2& motion : particles.velocities) {
+            motion = motion.rotated(turn);
+        }
+    }
+
+    // The motion of an aligned particle turns its picture already.
+    if (!config.alignToVelocity) {
+        for (float& angle : particles.rotations) {
+            angle += turn;
+        }
+    }
+
+    for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
+        child->turnParticles(around, turn, whole);
+    }
+}
+
+void ParticleEmitter2D::carry(float turn) noexcept {
+    if (turn != 0.0F) {
+        turnParticles(previousPosition, turn, turnsWhole());
+    }
+
     moveParticles(position - previousPosition);
     hold();
+}
+
+bool ParticleEmitter2D::isSameTurned() const noexcept {
+    using Shape = EmitterConfig2D::Shape;
+    const bool round = config.shape == Shape::Point || config.shape == Shape::Circle || config.shape == Shape::Ring || config.shape == Shape::Cone;
+    const bool everywhere = config.directionMode != EmitterConfig2D::DirectionMode::Fixed || config.spread >= kFullSpread;
+    const bool still = (!config.light || config.light->offset.isZero()) && config.modules.empty();
+
+    // clang-format off
+    return round && everywhere && still
+        && std::ranges::none_of(config.attractors, [](const EmitterConfig2D::Attractor& attractor) { return attractor.space == EmitterConfig2D::Attractor::Space::Emitter && !attractor.position.isZero(); })
+        && std::ranges::all_of(children, [](const std::unique_ptr<ParticleEmitter2D>& child) { return child->isSameTurned(); });
+    // clang-format on
+}
+
+bool ParticleEmitter2D::turnsWhole() const noexcept {
+    const bool still = config.gravity.isZero() && config.turbulence.strength == 0.0F && config.collision.type == EmitterConfig2D::Collision::Type::None && !config.bounds && config.tilt == 0.0F && config.modules.empty();
+
+    // clang-format off
+    return still
+        && std::ranges::none_of(config.attractors, [](const EmitterConfig2D::Attractor& attractor) { return attractor.space == EmitterConfig2D::Attractor::Space::World; })
+        && std::ranges::all_of(children, [](const std::unique_ptr<ParticleEmitter2D>& child) { return child->turnsWhole(); });
+    // clang-format on
 }
 
 float ParticleEmitter2D::getSettleSeconds() const noexcept {

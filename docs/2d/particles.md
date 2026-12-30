@@ -625,7 +625,9 @@ end
 
 An emitter of a node whose `cycle` is `'endless'` or `'loop'`, such as a torch, a waterfall or the smoke of a chimney, pauses while no view shows it, so a level with hundreds of torches costs only the ones on the screen. As it leaves every view, it first runs on until its particles took their whole room once, which takes its `delay`, its cycle and the longest life of its particles. The engine learns from that where the particles would show, so nobody sets an area by hand. As that room comes near a view again, the emitter goes on where it stopped, with all of its particles. A node that moved meanwhile has them around its new place.
 
-A change that moves where the particles show wakes a paused emitter, which runs until they took their new room and then pauses again. Such changes are a new effect, emitter or configuration, new shape points, attractors or collision, a restart, a `clear`, and a node that turns, scales or mirrors. So the particles of a node that turns without end never pause.
+A change that moves where the particles show wakes a paused emitter, which runs until they took their new room and then pauses again. Such changes are a new effect, emitter or configuration, new shape points, attractors or collision, a restart, a `clear`, and a node that scales or mirrors.
+
+A node that turns at an even speed keeps them at rest when they fly in all directions from a point or a round shape, such as the sparkles around a spinning coin, or when nothing in the world acts on them, such as a jet without gravity or collision. Every other turn wakes them, so a jet with gravity under a node that turns without end never pauses. Particles have one scale, so under a coin that spins by squashing its width they shrink and grow with it and never pause. Put its sparkles beside the coin and not under it, with both under one node that moves them.
 
 Some particles never pause:
 

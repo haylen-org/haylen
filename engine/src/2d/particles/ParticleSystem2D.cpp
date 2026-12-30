@@ -67,12 +67,21 @@ void ParticleSystem2D::hold() {
     }
 }
 
-void ParticleSystem2D::carry() noexcept {
+void ParticleSystem2D::carry(float turn) noexcept {
     place();
 
     for (const Part& part : parts) {
-        part.emitter->carry();
+        part.emitter->carry(turn);
     }
+}
+
+// An emitter beside the middle of the system goes around it.
+bool ParticleSystem2D::isSameTurned() const noexcept {
+    return std::ranges::all_of(parts, [](const Part& part) { return part.offset.isZero() && part.emitter->isSameTurned(); });
+}
+
+bool ParticleSystem2D::turnsWhole() const noexcept {
+    return std::ranges::all_of(parts, [](const Part& part) { return part.emitter->turnsWhole() || (part.offset.isZero() && part.emitter->isSameTurned()); });
 }
 
 bool ParticleSystem2D::isEndless() const noexcept {

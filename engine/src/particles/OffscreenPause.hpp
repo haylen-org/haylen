@@ -19,6 +19,15 @@ template <typename Area> class OffscreenPause final {
         room.reset();
         unseen = 0.0F;
         paused = false;
+        turned = false;
+    }
+
+    // The particles turn around their node with it, so their room holds at the same distance from it in every direction.
+    void turn() noexcept {
+        turned = true;
+    }
+    [[nodiscard]] bool hasTurned() const noexcept {
+        return turned;
     }
 
     // Starts an update of the seconds and tells whether the particles run in it, which they always do unless they `may` pause. They take their whole room in the seconds that they `settle` in, and a count of the changes that code asked for, such as a burst, keeps them running for as long once it grew.
@@ -65,6 +74,7 @@ template <typename Area> class OffscreenPause final {
     float unseen = 0.0F;
     bool seen = false;
     bool paused = false;
+    bool turned = false;
 };
 
 } // namespace haylen::particles
