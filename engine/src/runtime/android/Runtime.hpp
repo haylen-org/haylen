@@ -151,6 +151,7 @@ class Runtime final {
     void detachActivity(const MessageQueue::Detached& detached);
     void openWindow(const MessageQueue::Window& message);
     void closeWindow(const MessageQueue::WindowDestroyed& message);
+    void letGoOfWindow();
     void requestFrame();
     void voteFrameRate();
     [[nodiscard]] gpu::Surface::Pacing describePacing() const;

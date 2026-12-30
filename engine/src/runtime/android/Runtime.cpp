@@ -306,6 +306,7 @@ void Runtime::run() {
     end();
     activity = nullptr;
     handleMessages();
+    letGoOfWindow();
     graphics.release();
     window.setRunning(false);
     Process::getCurrent().setWindow(nullptr);
@@ -531,7 +532,13 @@ void Runtime::closeWindow(const MessageQueue::WindowDestroyed& message) {
         return;
     }
 
+    letGoOfWindow();
+}
+
+// The window may belong to an activity that outlives the frame thread, which stops when a newer activity goes before it brought its own window, and nothing tells a stopped thread that the older window goes. So a thread that stops lets go of its window too, and the next one starts without any.
+void Runtime::letGoOfWindow() {
     graphics.detachWindow(Player::getGpuDevice());
+    graphics.setPacing({});
     window.close();
     pacer.setWindow(false);
 }
