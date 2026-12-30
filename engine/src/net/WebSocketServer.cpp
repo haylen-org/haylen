@@ -10,6 +10,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/MessageFraming.hpp"
+#include "net/CertificateFiles.hpp"
 #include "net/PeerBacklog.hpp"
 #include "net/PeerEvents.hpp"
 #include "net/SessionGreeting.hpp"
@@ -58,6 +59,10 @@ WebSocketServer::~WebSocketServer() = default;
 Peer WebSocketServer::addPeer() {
     if (provider) {
         throw std::logic_error("A WebSocket server holds one peer at a time, which it already has.");
+    }
+
+    if (!options.certificateFile.empty()) {
+        CertificateFiles::check(options.certificateFile, options.keyFile);
     }
 
     listener = std::make_unique<WebSocketListener>(jobs, options, weak_from_this());

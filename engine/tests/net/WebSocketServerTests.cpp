@@ -31,6 +31,8 @@
 #include "support/LogListener.hpp"
 #include "support/LoopbackServer.hpp"
 #include "support/LoopbackWebSocket.hpp"
+#include "support/TemporaryDirectory.hpp"
+#include "support/TestFiles.hpp"
 #include "varn/socket/SocketTransport.h"
 
 namespace haylen::net {
@@ -287,6 +289,32 @@ TEST_F(WebSocketServerTest, ListensWhileItHoldsItsPeer) {
 
     // The loop hears the end of the first listener, and a job that fails there fails the harness.
     harness.step();
+}
+
+// A server names the file of its certificate that it cannot read before it listens, such as a key that is missing or empty.
+TEST_F(WebSocketServerTest, NamesTheFileOfItsCertificateThatItCannotRead) {
+    const test::TemporaryDirectory folder;
+    const std::string certificate = (folder.getPath() / "certificate.pem").string();
+    const std::string key = (folder.getPath() / "key.pem").string();
+    // clang-format off
+    const auto listen = [&] {
+        Harness secured({.host = "127.0.0.1", .certificateFile = certificate, .keyFile = key});
+        try {
+            static_cast<void>(secured.getServer().addPeer());
+        } catch (const std::runtime_error& error) {
+            return std::string(error.what());
+        }
+
+        return std::string();
+    };
+    // clang-format on
+
+    constexpr std::string_view kSentence = "The server cannot read the file \"{}\" of \"{}\". Check that it exists, that it is not empty and that the user who runs the server may read it.";
+    EXPECT_EQ(listen(), std::format(kSentence, certificate, "certificateFile"));
+    test::TestFiles::write(certificate, "A certificate.");
+    EXPECT_EQ(listen(), std::format(kSentence, key, "keyFile"));
+    test::TestFiles::write(key, "");
+    EXPECT_EQ(listen(), std::format(kSentence, key, "keyFile"));
 }
 
 TEST_F(WebSocketServerTest, DropsAClientThatBreaksTheForm) {

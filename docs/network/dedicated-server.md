@@ -255,7 +255,7 @@ end
 LobbyApp.start()
 ```
 
-Start it like any server and open both ports, `7400` of TCP and `7401` of UDP. A page that comes from an `https://` address connects only to a `wss://` address, so the WebSocket server takes the `certificateFile` and the `keyFile` of the host or stands behind a proxy that holds them. Behind a proxy every page has the address of the proxy, so give `maxAddressFailedJoinsPerMinute` of the [lobby server](../lua-api/net.md#netnewlobbyserveroptions) room for all of them.
+Start it like any server and open both ports, `7400` of TCP and `7401` of UDP. A page that comes from an `https://` address connects only to a `wss://` address, so a published server stands behind a proxy with [a certificate](#a-certificate-for-pages) or holds one itself. Behind a proxy every page has the address of the proxy, so give `maxAddressFailedJoinsPerMinute` of the [lobby server](../lua-api/net.md#netnewlobbyserveroptions) room for all of them.
 
 ```sh
 haylen-server lobbies --health-port 8081 -- --port 7400
@@ -296,6 +296,42 @@ The image starts from Debian, runs the server as a user without rights, keeps th
     }
 }
 ```
+
+### A certificate for pages
+
+A page from an `https://` address connects only to a `wss://` address, so a published server needs a certificate for its name. The easiest way is a proxy in front of the server that asks an authority for the certificate, renews it and passes each WebSocket on. The server then holds no key and never stops for a new certificate. This `compose.yaml` runs the server of a game behind [Caddy](https://caddyserver.com), which does all of that with one command:
+
+```yaml
+services:
+  match:
+    image: my-game-server:1.2.0
+    command: ["--", "--port", "7400"]
+    restart: unless-stopped
+    ports:
+      - "7401:7401/udp"
+    volumes:
+      - match:/data
+  proxy:
+    image: caddy:2
+    command: caddy reverse-proxy --from play.example.com --to match:7400
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+volumes:
+  match:
+  certificates:
+```
+
+1. Let the name, such as `play.example.com`, point to the address of the machine.
+2. Open the ports `80` and `443` of TCP and `7401` of UDP in its firewall. The authority checks the name through the port `80`.
+3. Run `docker compose up --detach`. The certificate arrives within a minute, and the proxy renews it by itself, so keep the volume `certificates`.
+
+Pages and apps then connect to `wss://play.example.com`, without a port. UDP goes straight to the server, since its sessions are [encrypted by themselves](architecture.md). The port of the health checks stays inside, where only the other containers reach it.
+
+A server without a proxy takes the PEM files in the `certificateFile` and the `keyFile` of [`net.newWebSocketServer`](../lua-api/net.md#netnewwebsocketserveroptions), and a WebTransport server always does, since such a proxy passes no WebTransport on. Two things need care then. The image runs the server as the user `server`, while the key of an authority usually belongs to `root` alone, so give the server a copy that this user may read. And the server reads the files once, as it starts, so start it again after a renewal, at a time without a match.
 
 ### The files of plugins
 

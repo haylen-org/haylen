@@ -1252,7 +1252,7 @@ docker tag my-game-server:1.0.0 registry.example.com/my-game-server:1.0.0
 docker push registry.example.com/my-game-server:1.0.0
 ```
 
-Pages that come from an `https://` address connect only to `wss://`, so the WebSocket server takes a certificate or stands behind a proxy that holds one. The [dedicated server guide](dedicated-server.md) explains the options, the tick rate, the health checks, the metrics, how a server stops without cutting a match and [how to publish it](dedicated-server.md#building-and-publishing-the-server).
+Pages that come from an `https://` address connect only to `wss://`, so a published server needs a certificate, which [a proxy in front of it](dedicated-server.md#a-certificate-for-pages) gets and renews by itself. The [dedicated server guide](dedicated-server.md) explains the options, the tick rate, the health checks, the metrics, how a server stops without cutting a match and [how to publish it](dedicated-server.md#building-and-publishing-the-server).
 
 ## Keep the match fair
 
