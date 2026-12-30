@@ -61,6 +61,17 @@ TEST_F(RichTextComponentTest, ReportsLinksAndTheirHover) {
     EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
 }
 
+// A finger that taps so quickly that it lands and lifts within one frame still enters the link before the link opens, and leaves it after, so an app that shows both ends with what it opened.
+TEST_F(RichTextComponentTest, EntersALinkBeforeAQuickTapOpensIt) {
+    auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]"}]})");
+    const math::Vec2 place = getBounds(*gui, "story").getCenter();
+    touch(platform::Event::Type::TouchBegan, 1, place);
+    touch(platform::Event::Type::TouchEnded, 1, place);
+    frames(3);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"story:linkHover", "story:link", "story:focus", "story:linkHover"}));
+    EXPECT_EQ(findLastEvent("linkHover").value, (core::Json{{"link", "go"}, {"hovered", false}}));
+}
+
 // A text that changes under the pointer takes its links along, so the app hears at once that the pointer left the one it was on, and of the link that comes to lie under the mouse at rest once it rests there.
 TEST_F(RichTextComponentTest, ReportsThatThePointerLeftALinkWhoseTextChanged) {
     auto gui = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "richText", "id": "story", "text": "[url=go]Go on now[/url]"}]})");

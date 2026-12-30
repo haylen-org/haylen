@@ -201,6 +201,7 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
     const bool takesFocus = leading != layout.links.end() && leading->firstCharacter < visible && takeFocusRequest();
     reachedLinks.assign(links.size(), false);
     std::optional<std::size_t> pointed;
+    std::optional<std::size_t> opened;
 
     for (std::size_t index = 0; index < layout.links.size(); ++index) {
         const text::Layout::Area& area = layout.links[index];
@@ -229,28 +230,38 @@ void RichText::interactWithLinks(Context& context, math::Vec2 origin) {
         }
 
         if (state.clicked) {
-            context.emit(*this, LinkOpened{.link = links[area.index]});
+            opened = area.index;
         }
     }
 
+    reportLinks(context, links, pointed, opened);
+}
+
+// A quick tap enters a link and lifts from it in one frame, so the app hears that the pointer entered the link before it opens and that it left the link after.
+void RichText::reportLinks(Context& context, const std::vector<std::string>& links, std::optional<std::size_t> pointed, std::optional<std::size_t> opened) {
     // The pointer leaves the link of a text that went before it enters one of the text that came.
     if (const std::optional<std::string> left = std::exchange(leftLink, std::nullopt)) {
         context.emit(*this, LinkHovered{.link = *left, .hovered = false});
     }
 
-    if (pointed == hoveredLink) {
-        return;
+    const std::optional<std::size_t> before = std::exchange(hoveredLink, pointed);
+    const bool changes = pointed != before;
+    const bool opensLeft = opened && opened == before && opened != pointed;
+    if (opensLeft) {
+        context.emit(*this, LinkOpened{.link = links[*opened]});
     }
 
-    if (hoveredLink) {
-        context.emit(*this, LinkHovered{.link = links[*hoveredLink], .hovered = false});
+    if (changes && before) {
+        context.emit(*this, LinkHovered{.link = links[*before], .hovered = false});
     }
 
-    if (pointed) {
+    if (changes && pointed) {
         context.emit(*this, LinkHovered{.link = links[*pointed], .hovered = true});
     }
 
-    hoveredLink = pointed;
+    if (opened && !opensLeft) {
+        context.emit(*this, LinkOpened{.link = links[*opened]});
+    }
 }
 
 // Reads the text and the text of each link the way a person sees them, without markup, where a new paragraph, a break or the next cell of a table stands between two words.

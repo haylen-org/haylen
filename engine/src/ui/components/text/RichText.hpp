@@ -91,6 +91,7 @@ class RichText final : public Component {
     // Whether the text still names the message of the catalog that shows, so other words of it are another language or a catalog that changed.
     [[nodiscard]] bool isSameMessage() const noexcept;
     void interactWithLinks(Context& context, math::Vec2 origin);
+    void reportLinks(Context& context, const std::vector<std::string>& links, std::optional<std::size_t> pointed, std::optional<std::size_t> opened);
     [[nodiscard]] static Labels readLabels(const text::RichTextDocument& document);
     static void appendParagraphs(const text::RichTextDocument& document, const std::vector<text::RichTextDocument::Paragraph>& paragraphs, char separator, Labels& labels);
     static void appendBreak(char separator, Labels& labels);
