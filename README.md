@@ -72,7 +72,7 @@ The test project shows every feature this way, with its scene, the Lua that make
 
 ## The same app in C++
 
-A C++ app reaches the same scenes, renderers and services through classes. It goes through the same commands and targets, and it holds no Lua unless it asks for it. The sample [Haylen Marble](samples/cpp/marble-isles/README.md) is a whole 3D game in C++, and this is the smallest app:
+A C++ app reaches the same scenes, renderers and services through classes. It goes through the same commands and targets, and it holds no Lua unless it asks for it. This is the smallest one:
 
 ```cpp
 #include <memory>
