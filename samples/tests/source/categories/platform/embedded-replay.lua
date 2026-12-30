@@ -55,7 +55,7 @@ function EmbeddedReplay:enter()
     self.results = Results(self.entry.code)
     storage.writeJson(EmbeddedReplay.folder .. '/haylen.json', EmbeddedReplay.manifest)
     storage.writeText(EmbeddedReplay.folder .. '/source/main.lua', EmbeddedReplay.main)
-    self.app = embedded.newRuntime(storage.root() .. '/' .. EmbeddedReplay.folder, {width = EmbeddedReplay.width, height = EmbeddedReplay.height, density = 2, owner = self})
+    self.app = embedded.newRuntime(storage.root() .. '/' .. EmbeddedReplay.folder, {width = EmbeddedReplay.width, height = EmbeddedReplay.height, pixelDensity = 2, owner = self})
     self.app:on('error', function(report) self.results:set('record', 'fail', 'The input of the app records', report.message) end, {owner = self})
 
     -- The app keeps its size inside the view, since the positions of a recording count in the pixels of one size.

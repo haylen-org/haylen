@@ -248,11 +248,11 @@ local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 
 local portrait = graphics.newRenderTarget(256, 256, {
-    colors = {'rgba16Float'},
+    colorFormats = {'rgba16Float'},
     filter = 'linear',
     depthFormat = 'depth32Float',
     depthTexture = true,
-    samples = 4,
+    sampleCount = 4,
 })
 local studio = graphics3d.newCamera({outputColorSpace = 'linear', post = {toneMapping = 'none'}})
 local frame = graphics3d.newMaterial({model = 'unlit', baseColorTexture = portrait.texture})
