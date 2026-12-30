@@ -1,4 +1,10 @@
 haylen.net function net.connectWebSocket option keepAlive default 20	A player learned of a dead WebSocket only after 40 seconds, so the socket asks after 10 seconds of silence and waits 5 for the answer.
+haylen.net function net.newDirectSession option stunServers	A direct session takes the same list of servers as every other session, so an app writes it once for WebRTC, a lobby and a direct session.
+haylen.net function net.newDirectSession option stunServers default {}	A direct session takes the same list of servers as every other session, so an app writes it once for WebRTC, a lobby and a direct session.
+haylen.net function net.newDirectSession option stunServers type table	A direct session takes the same list of servers as every other session, so an app writes it once for WebRTC, a lobby and a direct session.
+haylen.net.Sessions struct DirectOptions field stunServers list<string>	A direct session takes the same list of servers as every other session, so an app writes it once for WebRTC, a lobby and a direct session.
+haylen::net::DirectSession::Options::stunServers field std::vector<std::string>	A direct session takes the same list of servers as every other session, so an app writes it once for WebRTC, a lobby and a direct session.
+haylen::net::DirectSession::Options::stunServers field std::vector<std::string> default { }	A direct session takes the same list of servers as every other session, so an app writes it once for WebRTC, a lobby and a direct session.
 haylen::net::WebSocket::Options::keepAlive field float default 20.0F	A player learned of a dead WebSocket only after 40 seconds, so the socket asks after 10 seconds of silence and waits 5 for the answer.
 haylen::ui::Backend::getRefresh() -> double const	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.
 haylen::ui::Backend::setRefresh(double) -> void	The input of the engine places every finger at the time of the frame, so the UI places no drag of its own anymore.

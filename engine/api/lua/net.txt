@@ -291,6 +291,9 @@ haylen.net function net.newCommandHistory option steps default 128
 haylen.net function net.newCommandHistory option steps type integer
 haylen.net function net.newDirectSession
 haylen.net function net.newDirectSession argument 1 options
+haylen.net function net.newDirectSession option iceServers
+haylen.net function net.newDirectSession option iceServers default {}
+haylen.net function net.newDirectSession option iceServers type table
 haylen.net function net.newDirectSession option localAddresses
 haylen.net function net.newDirectSession option localAddresses default false
 haylen.net function net.newDirectSession option localAddresses type boolean
@@ -306,9 +309,6 @@ haylen.net function net.newDirectSession option owner type userdata
 haylen.net function net.newDirectSession option signalTimeout
 haylen.net function net.newDirectSession option signalTimeout default 15
 haylen.net function net.newDirectSession option signalTimeout type number
-haylen.net function net.newDirectSession option stunServers
-haylen.net function net.newDirectSession option stunServers default {}
-haylen.net function net.newDirectSession option stunServers type table
 haylen.net function net.newDirectSession option timeout
 haylen.net function net.newDirectSession option timeout default 5
 haylen.net function net.newDirectSession option timeout type number

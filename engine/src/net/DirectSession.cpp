@@ -65,13 +65,19 @@ std::shared_ptr<DirectSession> DirectSession::create(core::JobSystem& jobSystem,
     }
 
     std::vector<Server> stunServers;
-    for (const std::string& url : options.stunServers) {
-        std::optional<Server> server = readServer(url);
-        if (!server) {
-            throw std::invalid_argument(std::format("The address \"{}\" names no STUN server. Write it such as \"stun:lobby.example.com:3478\".", url));
-        }
+    for (const WebRtcSession::IceServer& iceServer : options.iceServers) {
+        for (const std::string& url : iceServer.urls) {
+            if (url.starts_with("turn:") || url.starts_with("turns:")) {
+                continue;
+            }
 
-        stunServers.push_back(*std::move(server));
+            std::optional<Server> server = readServer(url);
+            if (!server) {
+                throw std::invalid_argument(std::format("The address \"{}\" names no STUN server. Write it such as \"stun:lobby.example.com:3478\".", url));
+            }
+
+            stunServers.push_back(*std::move(server));
+        }
     }
 
     if (options.maxMessageSize == 0 || options.maxMessageSize > UdpConnection::kMaxMessageSize) {

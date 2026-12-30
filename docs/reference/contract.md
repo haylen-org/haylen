@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 635 of the contract.
+The engine follows version 636 of the contract.
 
 ## The context ai
 
@@ -11810,7 +11810,7 @@ A session over UDP whose players reach each other directly once the caller carri
 | --- | --- | --- |
 | `role` | `enum<Peer.Role>` | The role. |
 | `player` | `u32` | The ID of the local player, above 0 and unique in the session. |
-| `stunServers` | `list<string>` | The addresses of the STUN servers, such as `stun:lobby.example.com:4000`. |
+| `iceServers` | `list<struct<IceServer>>` | The servers of which the session asks those whose addresses start with `stun:`, such as `stun:lobby.example.com:4000`, for the address of the player outside its network. It leaves the TURN servers of the list out. |
 | `localAddresses` | `bool` | Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other. |
 | `maxMessageSize` | `u64` | The largest message in bytes of the reliable channels, 262144 for 0. |
 | `timeout` | `f64` | The seconds of silence after which a connection ends, 5 for 0. |

@@ -322,7 +322,7 @@ TEST_F(PeerTest, PlaysADirectSessionFromLua) {
         stunPeer = stun:addPeer()
         sessions, peers, heard = {}, {}, {}
         function open(player)
-            sessions[player] = net.newDirectSession({stunServers = {'stun:127.0.0.1:' .. stun.port}, maxMessageSize = 2048})
+            sessions[player] = net.newDirectSession({iceServers = {{urls = {'stun:127.0.0.1:' .. stun.port, 'turn:127.0.0.1:1'}, username = 'player', credential = 'secret'}}, maxMessageSize = 2048})
             peers[player] = sessions[player]:addPeer('member', player)
         end
         function play()
@@ -343,7 +343,7 @@ TEST_F(PeerTest, PlaysADirectSessionFromLua) {
     fixture.runLua("peers[1]:send(2, 'Move left.')");
     ASSERT_TRUE(playUntil(fixture, "play() == 3"));
     EXPECT_EQ(fixture.lua("return table.concat(heard, ' ') .. ' ' .. peers[1]:maxMessageSize('unreliable')"), "joined joined receivedMove left. 2048");
-    EXPECT_NE(fixture.lua("net.newDirectSession({stunServers = {'https://example.com'}})").find("The address \"https://example.com\" names no STUN server."), std::string::npos);
+    EXPECT_NE(fixture.lua("net.newDirectSession({iceServers = {{urls = {'https://example.com'}}}})").find("The address \"https://example.com\" names no STUN server."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

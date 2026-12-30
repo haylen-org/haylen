@@ -209,7 +209,7 @@ Makes a session of direct connections over UDP between the player of this native
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `stunServers` | table | `{}` | The addresses of the servers that tell the player its address outside its network, such as `'stun:play.example.com:7401'`, at most `4` of which the session asks. The port is `3478` when the address names none. The server of a [`net.newUdpSession`](#netnewudpsessionoptions) is one. |
+| `iceServers` | table | `{}` | The STUN servers that tell the player its address outside its network, each a table with `urls`, a list of addresses such as `'stun:play.example.com:7401'`, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). The session asks at most `4` addresses and leaves the TURN servers of the list out, so one list serves both sessions. The port is `3478` when the address names none. The server of a [`net.newUdpSession`](#netnewudpsessionoptions) is one. |
 | `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, so two players of one house reach each other. Whoever receives the signals learns them. |
 | `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `563200`. The largest unreliable message is this size or `4400` bytes, whichever is smaller. Every player of a session needs the same one. |
 | `timeout` | number | `5` | The seconds without a packet of the other player after which a connection ends, above `0`. |
@@ -222,7 +222,7 @@ The two waits cover the two halves of a connection. `signalTimeout` counts befor
 ```lua
 local net = require('haylen.net')
 
-local session = net.newDirectSession({stunServers = {'stun:play.example.com:7401'}})
+local session = net.newDirectSession({iceServers = {{urls = {'stun:play.example.com:7401'}}}})
 local peer = session:addPeer('member', 1)
 ```
 
@@ -2842,7 +2842,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A local network holds one server at most.` | The method `network:addPeer` adds a second server. |
 | `This platform has no WebRTC connections, so the WebRTC sessions of the engine cannot connect.` | The function `net.newWebRtcSession` ran in an app that removes the plugin `haylen.net.webrtc`, or on a port without WebRTC. |
 | `This platform gives an app no UDP socket, so its players reach each other directly over WebRTC alone, with a WebRTC session.` | The function `net.newDirectSession` ran in the browser build. |
-| `The address "<url>" names no STUN server. Write it such as "stun:lobby.example.com:3478".` | An item of the option `stunServers` of `net.newDirectSession` is no address of a STUN server. |
+| `The address "<url>" names no STUN server. Write it such as "stun:lobby.example.com:3478".` | An address in the option `iceServers` of `net.newDirectSession` is none of a STUN or a TURN server. |
 | `A direct session needs a largest message between 1 and 563200 bytes.` | The option `maxMessageSize` of `net.newDirectSession` is out of its range. |
 | `A direct session needs a timeout of more than 0 seconds.` | The option `timeout` of `net.newDirectSession` is not above `0` or not finite. |
 | `A direct session needs a rate of packets above 0 per second.` | The option `maxPacketsPerSecond` of `net.newDirectSession` is not above `0` or not finite. |

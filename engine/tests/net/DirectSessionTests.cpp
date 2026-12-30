@@ -95,7 +95,7 @@ class DirectSessionTest : public ::testing::Test {
                 startStun();
             }
 
-            const std::shared_ptr<DirectSession> session = DirectSession::create(jobs, {.stunServers = {"stun:127.0.0.1:" + std::to_string(stun->getPort())}});
+            const std::shared_ptr<DirectSession> session = DirectSession::create(jobs, {.iceServers = {{.urls = {"stun:127.0.0.1:" + std::to_string(stun->getPort())}}}});
             sessions.emplace(player, session);
             return session->addPeer(role, player);
         }

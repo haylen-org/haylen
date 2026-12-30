@@ -11531,13 +11531,13 @@ haylen.net.Sessions function openWebTransport on frame returns object<Session>
 haylen.net.Sessions function openWebTransport on frame returns object<Session> required
 haylen.net.Sessions service singleton
 haylen.net.Sessions struct DirectOptions
+haylen.net.Sessions struct DirectOptions field iceServers list<struct<IceServer>>
 haylen.net.Sessions struct DirectOptions field localAddresses bool
 haylen.net.Sessions struct DirectOptions field maxMessageSize u64
 haylen.net.Sessions struct DirectOptions field maxPacketsPerSecond f64
 haylen.net.Sessions struct DirectOptions field player u32
 haylen.net.Sessions struct DirectOptions field role enum<Peer.Role>
 haylen.net.Sessions struct DirectOptions field signalTimeout f64
-haylen.net.Sessions struct DirectOptions field stunServers list<string>
 haylen.net.Sessions struct DirectOptions field timeout f64
 haylen.net.Sessions struct IceServer
 haylen.net.Sessions struct IceServer field credential string

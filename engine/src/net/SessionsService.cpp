@@ -296,7 +296,7 @@ SessionClient SessionsService::openWebRtc(const SessionsClient::WebRtcOptions& o
 
 SessionClient SessionsService::openDirect(const SessionsClient::DirectOptions& options) {
     checkRole(options.role, true);
-    DirectSession::Options settings{.stunServers = ContractArguments::readTexts(options.stunServers), .localAddresses = options.localAddresses};
+    DirectSession::Options settings{.iceServers = ContractArguments::readIceServers(options.iceServers), .localAddresses = options.localAddresses};
     ContractArguments::set(settings.maxMessageSize, options.maxMessageSize);
     ContractArguments::set(settings.timeout, options.timeout);
     ContractArguments::set(settings.signalTimeout, options.signalTimeout);

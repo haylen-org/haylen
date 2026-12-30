@@ -190,11 +190,11 @@ haylen::net::WebRtcSession::IceServer PeerBinding::readIceServer(lua_State* L, i
     return server;
 }
 
-// Makes a session of direct connections over UDP with `newDirectSession({stunServers = {...}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, signalTimeout = seconds, maxPacketsPerSecond = count, owner = owner})`.
+// Makes a session of direct connections over UDP with `newDirectSession({iceServers = {{urls = {...}}}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, signalTimeout = seconds, maxPacketsPerSecond = count, owner = owner})`.
 int PeerBinding::newDirectSession(lua_State* L) {
     haylen::net::DirectSession::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kDirectOptions})) {
-        fields->read("stunServers", options.stunServers);
+        options.iceServers = readIceServers(L, *fields);
         fields->read("localAddresses", options.localAddresses);
         fields->read("maxMessageSize", options.maxMessageSize);
         fields->read("timeout", options.timeout);

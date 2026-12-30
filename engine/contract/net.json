@@ -1634,7 +1634,7 @@
           "fields": [
             {"name": "role", "type": "enum<Peer.Role>", "documentation": "The role."},
             {"name": "player", "type": "u32", "documentation": "The ID of the local player, above 0 and unique in the session."},
-            {"name": "stunServers", "type": "list<string>", "documentation": "The addresses of the STUN servers, such as `stun:lobby.example.com:4000`."},
+            {"name": "iceServers", "type": "list<struct<IceServer>>", "documentation": "The servers of which the session asks those whose addresses start with `stun:`, such as `stun:lobby.example.com:4000`, for the address of the player outside its network. It leaves the TURN servers of the list out."},
             {"name": "localAddresses", "type": "bool", "documentation": "Whether the signals name the addresses of the player inside its own network, so two players of one network reach each other."},
             {"name": "maxMessageSize", "type": "u64", "documentation": "The largest message in bytes of the reliable channels, 262144 for 0."},
             {"name": "timeout", "type": "f64", "documentation": "The seconds of silence after which a connection ends, 5 for 0."},

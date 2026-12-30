@@ -258,7 +258,7 @@ A direct session connects the player of a native app to other players over UDP, 
 ```lua
 local net = require('haylen.net')
 
-local session = net.newDirectSession({stunServers = {'stun:play.example.com:7401'}})
+local session = net.newDirectSession({iceServers = {{urls = {'stun:play.example.com:7401'}}}})
 local peer = session:addPeer('member', 1)
 session:connect(2)
 ```
@@ -269,7 +269,7 @@ session:connect(2)
 #include "haylen/net/NetPlugin.hpp"
 
 haylen::net::NetPlugin& plugin = engine.getService<haylen::net::NetPlugin>();
-const std::shared_ptr<haylen::net::DirectSession> session = plugin.createDirectSession({.stunServers = {"stun:play.example.com:7401"}});
+const std::shared_ptr<haylen::net::DirectSession> session = plugin.createDirectSession({.iceServers = {{.urls = {"stun:play.example.com:7401"}}}});
 haylen::net::Peer peer = session->addPeer(haylen::net::Peer::Role::Member, 1);
 session->connect(2);
 ```

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `31aa92d56129ac8fb9d69261b36123aaf7e252a0110ee9edb496acb63bbb9dea`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1ca1542c250d1565c289e8dbc97ff38560fe953cb34568dc560cad5a904f3417`.
 #pragma once
 
 #include <cstddef>
@@ -214,7 +214,7 @@ class SessionsClient final {
 
         PeerClient::Role role{};
         std::uint32_t player{};
-        std::span<const HaylenString> stunServers{};
+        std::span<const HaylenNetSessionsIceServer> iceServers{};
         bool localAddresses{};
         std::uint64_t maxMessageSize{};
         double timeout{};
@@ -228,8 +228,8 @@ class SessionsClient final {
             result.header.next = value.next;
             result.role = static_cast<std::uint32_t>(value.role);
             result.player = value.player;
-            result.stunServers = value.stunServers.data();
-            result.stunServersCount = value.stunServers.size();
+            result.iceServers = value.iceServers.data();
+            result.iceServersCount = value.iceServers.size();
             result.localAddresses = value.localAddresses;
             result.maxMessageSize = value.maxMessageSize;
             result.timeout = value.timeout;
@@ -241,7 +241,7 @@ class SessionsClient final {
             DirectOptions result;
             result.role = static_cast<PeerClient::Role>(value.role);
             result.player = value.player;
-            result.stunServers = value.stunServersCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.stunServers, value.stunServersCount);
+            result.iceServers = value.iceServersCount == 0 ? std::span<const HaylenNetSessionsIceServer>() : std::span<const HaylenNetSessionsIceServer>(value.iceServers, value.iceServersCount);
             result.localAddresses = value.localAddresses;
             result.maxMessageSize = value.maxMessageSize;
             result.timeout = value.timeout;

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2433fb19346c4aa0968a1c9ffa5102a9e401abc6ba1f3ed93b35f836527dfe6a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fd08f9164881dd4a94a6182bef23d203f6a2aabdca8330a6b3aea35281f5f291`.
 #pragma once
 
 #include <cstddef>
@@ -130,8 +130,8 @@ class ScriptedSessionsProvider final : public haylen::net::SessionsProvider, pub
         lua_setfield(L, -2, "role");
         haylen::lua::Stack::push(L, value.player);
         lua_setfield(L, -2, "player");
-        pushStringList(L, value.stunServers);
-        lua_setfield(L, -2, "stunServers");
+        pushNetSessionsIceServerList(L, value.iceServers);
+        lua_setfield(L, -2, "iceServers");
         haylen::lua::Stack::push(L, value.localAddresses);
         lua_setfield(L, -2, "localAddresses");
         haylen::lua::Stack::push(L, value.maxMessageSize);

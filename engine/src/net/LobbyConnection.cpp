@@ -431,10 +431,11 @@ PeerClient LobbyConnection::openPeer(Peer::Role role, const core::Variant& trans
 std::shared_ptr<DirectSession> LobbyConnection::makeDirectSession() const {
     DirectSession::Options settings{.localAddresses = options.localAddresses};
     for (const WebRtcSession::IceServer& iceServer : options.iceServers) {
-        std::ranges::copy_if(iceServer.urls, std::back_inserter(settings.stunServers), &DirectSession::isStunServer);
+        WebRtcSession::IceServer& kept = settings.iceServers.emplace_back();
+        std::ranges::copy_if(iceServer.urls, std::back_inserter(kept.urls), &DirectSession::isStunServer);
     }
 
-    const bool reachable = options.localAddresses || !settings.stunServers.empty();
+    const bool reachable = options.localAddresses || std::ranges::any_of(settings.iceServers, [](const WebRtcSession::IceServer& server) { return !server.urls.empty(); });
     return options.direct && reachable && options.makeDirectSession ? options.makeDirectSession(std::move(settings)) : nullptr;
 }
 

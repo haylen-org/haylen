@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b01526e42abbb0f394f68845e1284bdff31852f108594f10fa98c14321531176`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d1224720147de2bdec65112b01f7fc078d3ee17ec42a47e4cac42cb2dceb0dc3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -428,8 +428,8 @@ typedef struct HaylenNetSessionsDirectOptions {
     HaylenStruct header;
     uint32_t role;
     uint32_t player;
-    const HaylenString* stunServers;
-    size_t stunServersCount;
+    const HaylenNetSessionsIceServer* iceServers;
+    size_t iceServersCount;
     bool localAddresses;
     uint64_t maxMessageSize;
     double timeout;

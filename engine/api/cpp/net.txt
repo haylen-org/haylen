@@ -69,6 +69,8 @@ haylen::net::DirectSession class extends std::enable_shared_from_this<DirectSess
 haylen::net::DirectSession::Options class
 haylen::net::DirectSession::Options::failureHint field std::string
 haylen::net::DirectSession::Options::failureHint field std::string default { }
+haylen::net::DirectSession::Options::iceServers field std::vector<WebRtcSession::IceServer>
+haylen::net::DirectSession::Options::iceServers field std::vector<WebRtcSession::IceServer> default { }
 haylen::net::DirectSession::Options::localAddresses field bool
 haylen::net::DirectSession::Options::localAddresses field bool default false
 haylen::net::DirectSession::Options::maxMessageSize field std::uint64_t
@@ -77,8 +79,6 @@ haylen::net::DirectSession::Options::maxPacketsPerSecond field double
 haylen::net::DirectSession::Options::maxPacketsPerSecond field double default 2000.0
 haylen::net::DirectSession::Options::signalTimeout field double
 haylen::net::DirectSession::Options::signalTimeout field double default 15.0
-haylen::net::DirectSession::Options::stunServers field std::vector<std::string>
-haylen::net::DirectSession::Options::stunServers field std::vector<std::string> default { }
 haylen::net::DirectSession::Options::timeout field double
 haylen::net::DirectSession::Options::timeout field double default 5.0
 haylen::net::DirectSession::addPeer(Peer::Role, std::uint32_t) -> Peer

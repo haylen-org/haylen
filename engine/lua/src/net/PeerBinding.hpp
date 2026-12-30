@@ -140,7 +140,7 @@ class PeerBinding final {
     static constexpr const char* kSessionOwners = "haylen.sessionOwners";
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
     static constexpr std::array<std::string_view, 4> kSessionOptions{"iceServers", "localAddresses", "signalTimeout", "owner"};
-    static constexpr std::array<std::string_view, 7> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "signalTimeout", "maxPacketsPerSecond", "owner"};
+    static constexpr std::array<std::string_view, 7> kDirectOptions{"iceServers", "localAddresses", "maxMessageSize", "timeout", "signalTimeout", "maxPacketsPerSecond", "owner"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
     static constexpr std::array<std::string_view, 6> kTransportOptions{"url", "serverCertificateHashes", "fallbackUrl", "keepAlive", "reconnect", "owner"};
     static constexpr std::array<std::string_view, 9> kServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificateFile", "keyFile", "keepAlive", "resumeWindow", "owner"};
