@@ -1,0 +1,13 @@
+Moves the mouse to the place that the message of a button tells before the button, since Windows makes the message of a move only once no other message waits, so a click that a slow app reads late, or that an assistive tool or a remote desktop makes, lands where the person clicked and not where the mouse was before.
+
+--- a/src/video/windows/SDL_windowsevents.c
++++ b/src/video/windows/SDL_windowsevents.c
+@@ -1504,6 +1504,8 @@
+         if (!data->videodata->raw_mouse_enabled) {
+             if (GetMouseMessageSource((ULONG)GetMessageExtraInfo()) == SDL_MOUSE_EVENT_SOURCE_MOUSE &&
+                 lParam != data->last_pointer_update) {
++                // Windows makes the message of a move only once no other message waits, so a click that the app has not read yet comes before the move to its place, which the message of the button tells itself.
++                SDL_SendMouseMotion(WIN_GetEventTimestamp(), data->window, SDL_GLOBAL_MOUSE_ID, false, (float)GET_X_LPARAM(lParam), (float)GET_Y_LPARAM(lParam));
+                 WIN_CheckWParamMouseButtons(WIN_GetEventTimestamp(), wParam, data, SDL_GLOBAL_MOUSE_ID);
+             }
+         }
