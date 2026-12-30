@@ -25,6 +25,8 @@ if haylen.platform == 'headless' or navigation.launchedRunAll() then
     return
 end
 
+haylen.autoload('harness.opened-links')
+
 if haylen.launchReason() ~= 'window' then
     haylen.autoload('harness.windowless')
 end
