@@ -8,6 +8,7 @@ from haylen.core.staged_files import StagedFiles
 from haylen.core.tooling_context import ToolingContext
 from haylen.extensions.tool_extension import ToolExtension
 from haylen.extensions.tool_tasks import ToolTasks
+from haylen.model.build_product import BuildProduct
 from haylen.model.core_contributions import CoreContributions
 from haylen.model.package_request import PackageRequest
 from haylen.model.resolved_product import ResolvedProduct
@@ -35,9 +36,13 @@ class ToolSteps:
             self.run(extension, "preparationStep", {"project": str(project)})
         return bool(steps)
 
-    def build(self, product: Path) -> None:
+    def build(self, product: BuildProduct) -> None:
+        request = {"product": str(product.path)}
+        for component in product.components:
+            if component.kind == "executable":
+                request["executable"] = str(component.path)
         for extension in self.extensions("buildStep"):
-            self.run(extension, "buildStep", {"product": str(product)})
+            self.run(extension, "buildStep", request)
 
     def symbols(self, folder: Path) -> None:
         for extension in self.extensions("symbolProcessor"):
