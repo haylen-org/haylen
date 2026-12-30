@@ -14,6 +14,7 @@
 #include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Layout.hpp"
+#include "haylen/text/SystemFonts.hpp"
 
 namespace haylen::graphics2d {
 
@@ -98,7 +99,7 @@ void TextComponent2D::Pool::apply(std::size_t index) {
     style.lineSpacing = settings.lineSpacing;
     style.lineHeight = settings.lineHeight;
     style.anchor = settings.anchor;
-    measure(entry);
+    layOut(entry);
 }
 
 std::shared_ptr<text::FontFamily> TextComponent2D::Pool::load(const std::string& path) {
@@ -113,23 +114,30 @@ std::shared_ptr<text::FontFamily> TextComponent2D::Pool::load(const std::string&
     return family;
 }
 
-void TextComponent2D::Pool::measure(Entry& entry) {
+std::uint64_t TextComponent2D::Pool::getSystemRevision(const text::FontFamily& family) {
+    const std::shared_ptr<text::SystemFonts>& fonts = family.getFaces().systemFonts;
+    return fonts ? fonts->getRevision() : 0;
+}
+
+// The entry keeps its layout, since a family keeps only the layouts used last, which a scene of many texts would lay out again in every frame.
+void TextComponent2D::Pool::layOut(Entry& entry) {
     entry.familyRevision = entry.family->getRevision();
-    const std::shared_ptr<const text::Layout> laid = entry.family->layout(entry.settings.text, entry.style);
-    entry.waiting = laid->waitingForFonts;
-    const math::Vec2 block = laid->size;
+    entry.systemRevision = getSystemRevision(*entry.family);
+    entry.layout = entry.family->layout(entry.settings.text, entry.style);
+    const math::Vec2 block = entry.layout->size;
     const math::Vec2 anchor = entry.style.anchor;
     entry.bounds = {-anchor.x * block.x, -anchor.y * block.y, block.x, block.y};
 }
 
 void TextComponent2D::Pool::refresh(Entry& entry) {
     std::shared_ptr<text::FontFamily> current = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFamily() : entry.family;
-    if (current == entry.family && !entry.waiting && current->getRevision() == entry.familyRevision) {
+    const bool arrived = entry.layout->waitingForFonts && getSystemRevision(*current) != entry.systemRevision;
+    if (current == entry.family && !arrived && current->getRevision() == entry.familyRevision) {
         return;
     }
 
     entry.family = std::move(current);
-    measure(entry);
+    layOut(entry);
 }
 
 void TextComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
@@ -145,7 +153,7 @@ void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::Fon
     entry.followsDefault = false;
     entry.fontPath.clear();
     entry.settings.font.clear();
-    measure(entry);
+    layOut(entry);
 }
 
 // The outline and the blur of the shadow scale with the text, while the shadow keeps its offset on the canvas as its node turns and scales. So the offset counts on every side, divided by the scale of the node.
@@ -182,7 +190,7 @@ void TextComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const 
     style.color = style.color * world.color;
     style.outlineColor = style.outlineColor.withAlpha(style.outlineColor.a * world.color.a);
     style.shadowColor = style.shadowColor.withAlpha(style.shadowColor.a * world.color.a);
-    renderer.drawText(*entry.family, entry.settings.text, placement.position, style, {.layer = entry.settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset});
+    renderer.drawText(*entry.layout, placement.position, style, {}, {.layer = entry.settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset});
 }
 
 } // namespace haylen::graphics2d

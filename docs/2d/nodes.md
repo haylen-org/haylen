@@ -64,7 +64,7 @@ A node shows what its component of the group `drawable2d` draws. The engine regi
 | Type | What it draws |
 | --- | --- |
 | `sprite2d` | A sprite of a texture, with its `source`, `size`, `pivot`, `color`, `flash` and flips. |
-| `text2d` | A block of text in a font, with its size, colors, outline, shadow, wrapping and anchor. |
+| `text2d` | A block of text in a font, with its size, colors, outline, shadow, wrapping and anchor. It keeps the layout of its text, so a frame lays out only the texts that changed. |
 | `frame2d` | A nine-slice frame of a texture, cut by its `borders`, at a `size` around its `pivot`. |
 | `skeleton2d` | The pose of a skeleton that the `animator2d` component of the node plays, in the space of the node. |
 | `particles2d` | The particles of a `.particles2d` effect file, or of an emitter that code gives it. |

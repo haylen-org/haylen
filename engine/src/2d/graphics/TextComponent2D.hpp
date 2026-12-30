@@ -29,7 +29,8 @@ class Engine;
 
 namespace haylen::text {
 class FontFamily;
-}
+struct Layout;
+} // namespace haylen::text
 
 namespace haylen::graphics2d {
 
@@ -60,15 +61,16 @@ class TextComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One block of text: its settings, the family that draws it, the path that its font loaded from, empty for the family `default` and for a family made in code, whether it follows the family `default` of the font library, the revision of the family that measured it, whether a font of the system was still to come then, its style and the area that the block covers around its node.
+    // One block of text: its settings, the family that draws it, the path that its font loaded from, empty for the family `default` and for a family made in code, whether it follows the family `default` of the font library, the revision of the family that laid it out and the one of the fonts of the system then, its style, its layout, which it draws until its settings or a font change, and the area that the block covers around its node.
     struct Entry {
         Settings settings{};
         std::shared_ptr<text::FontFamily> family{};
         std::string fontPath{};
         bool followsDefault = false;
         std::uint64_t familyRevision = 0;
-        bool waiting = false;
+        std::uint64_t systemRevision = 0;
         text::Style style{};
+        std::shared_ptr<const text::Layout> layout{};
         math::Rect2D bounds{};
     };
 
@@ -88,7 +90,7 @@ class TextComponent2D final : public nodes::ComponentType {
             return &entries[index].settings;
         }
 
-        // Loads the font that the settings name, which throws as the assets of the engine do for a font that does not load, and measures the text.
+        // Loads the font that the settings name, which throws as the assets of the engine do for a font that does not load, and lays the text out.
         void apply(std::size_t index) override;
         void copy(std::size_t index, const nodes::Node& node) override;
         void run(nodes::Phase phase, const Batch& batch) override;
@@ -100,10 +102,12 @@ class TextComponent2D final : public nodes::ComponentType {
         void setFont(std::size_t index, std::shared_ptr<text::FontFamily> value);
 
       private:
-        void measure(Entry& entry);
+        void layOut(Entry& entry);
 
-        // Takes the default family that another one replaced, and measures again a text whose family changed or waits for a font of the system.
+        // Takes the default family that another one replaced, and lays out again a text whose family changed or a font of the system that it waited for arrived.
         void refresh(Entry& entry);
+
+        [[nodiscard]] static std::uint64_t getSystemRevision(const text::FontFamily& family);
 
         // Returns the family of a font of the package, which the blocks of the pool that name the font share with the layouts it keeps.
         [[nodiscard]] std::shared_ptr<text::FontFamily> load(const std::string& path);

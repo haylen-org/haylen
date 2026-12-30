@@ -37,6 +37,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/MeshFringe2DTests.cpp
   2d/graphics/NineSlice2DTests.cpp
   2d/graphics/NodeDrawer2DTests.cpp
+  2d/graphics/TextComponent2DTests.cpp
   2d/graphics/PartMaskTests.cpp
   2d/graphics/Path2DTests.cpp
   2d/graphics/Paths2DServiceTests.cpp
