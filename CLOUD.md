@@ -4,7 +4,7 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None | About US$306 with tax (Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25) | US$310 | 🟡 |
+| ⚪ | 🔶 AWS EC2 | None | US$323.04 with tax (Cost Explorer of 2026-12-30), over the limit by about US$13 | US$310 | 🔴 |
 | ⚪ | 🔷 Azure | None, the prepared Windows machine is off since 16:44 of 2026-12-29 | About US$20.20 (estimate) | US$25, with the US$15 that the owner released on 2026-12-28 | 🟡 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds and the checks of the lines, and the Windows laptop, with the engine and its tests under MSVC | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
@@ -63,13 +63,13 @@ Monthly limit: US$310 for 2026-12, which the owner set as the last word on 2026-
 
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$306 with tax | Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25 | About US$4 | No batch until January | About US$308 with the disks that stay |
+| 🔴 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | US$323.04 with tax | Cost Explorer of 2026-12-30 | None, about US$13 over | No batch until January | About US$323 with the disks that stay |
 | 🟡 | 🔷 Azure | US$25, with the US$15 that the owner released on 2026-12-28 | About US$20.20 (estimate) | The disk, the 529 minutes of the batch of 2026-12-24 and the US$14.41 of the batch of 2026-12-28, at list prices | About US$4.80, of which US$0.59 of the US$15 | No batch until January | About US$20 with the disk |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
 | 🟡 | 🟣 Scaleway | The runners that the owner approved to the end of January | €333.62 before tax | The consumption of Scaleway of 2026-12-30 at 12:05 | | €5.30 | About €342 with haylen-batch-mac3 to the end of the month |
-| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | About US$306 on AWS and €333.62 on Scaleway | | About US$4 on AWS | | About US$308 on AWS and €342 on Scaleway |
+| 🟡 | **Total** | US$310 on AWS, with the Mac of Scaleway beside it | US$323.04 on AWS and €333.62 on Scaleway | | None on AWS | | About US$323 on AWS and €342 on Scaleway |
 
 ## 🗓️ Planned
 
