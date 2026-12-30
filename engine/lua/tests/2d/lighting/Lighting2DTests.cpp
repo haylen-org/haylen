@@ -36,6 +36,8 @@ TEST(Lighting2DTest, CreatesLightsAndAsksWhereTheyReach) {
     fixture.runLua("lamp = lighting2d.newLight({x = 0, y = 0, radius = 100, castsShadows = true})");
     EXPECT_EQ(fixture.lua("return lamp:strengthAt(0, 0) .. ' ' .. lamp:strengthAt(200, 0)"), "1.0 0.0");
     EXPECT_EQ(fixture.lua("local c = lamp:apply('#FF202020', 0, 0) return string.format('%.3f', c.r)"), "1.125");
+    EXPECT_EQ(fixture.lua("local c = lamp:apply('#FF000000', 0, 0, {shadowed = true}) return c.r .. ' ' .. lamp:apply('#FF000000', 0, 0, {shadowed = false}).r"), "0.0 1.0");
+    EXPECT_NE(fixture.lua("lamp:apply('#FF000000', 0, 0, {shadow = true})").find("Unknown option \"shadow\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("local c = lighting2d.illuminate('#FF000000', {lamp, {x = 0, y = 0, radius = 100, intensity = 0.5, blend = 'subtract'}}, 0, 0) return c.g"), "0.5");
     EXPECT_EQ(fixture.lua("local c = lighting2d.illuminate('#FF000000', {lamp}, 0, 0, {lightMask = 2}) return c.b"), "0.0");
     fixture.runLua("wall = lighting2d.newOccluder({points = {50, -20, 50, 20}, closed = false})");

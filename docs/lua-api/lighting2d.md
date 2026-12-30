@@ -206,15 +206,16 @@ local spot = lighting2d.newLight({type = 'spot', x = 0, y = 0, radius = 300, rot
 print(spot:strengthAt(100, 0), spot:strengthAt(0, 100))
 ```
 
-### light:apply(color, x, y, shadowed)
+### light:apply(color, x, y, options)
 
-Returns the light map value after the light draws over `color` at a point, with its blend mode and its falloff, without normal maps. With `shadowed` set to `true`, which is `false` by default, the point lies in a shadow of the light and gets its `shadowColor` instead, by the alpha of that color, while a light with the blend `'mix'` mixes in that much less and gives no `shadowColor`.
+Returns the light map value after the light draws over `color` at a point, with its blend mode and its falloff, without normal maps. The optional table `options` takes `shadowed`, which is `false` by default. With `true` the point lies in a shadow of the light and gets its `shadowColor` instead, by the alpha of that color, while a light with the blend `'mix'` mixes in that much less and gives no `shadowColor`.
 
 ```lua
 local lighting2d = require('haylen.lighting2d')
 
 local sun = lighting2d.newLight({type = 'directional', intensity = 0.5})
 print(sun:apply('#FF404040', 0, 0))
+print(sun:apply('#FF404040', 0, 0, {shadowed = true})) -- the light in the shadow of a wall
 ```
 
 ### light:shadowedAt(x, y, occluders)

@@ -43,6 +43,7 @@ class Light2DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 24> kFields{"type", "x", "y", "radius", "color", "intensity", "rotation", "scaleX", "scaleY", "texture", "innerConeAngle", "outerConeAngle", "height", "visible", "blend", "itemMask", "layerMin", "layerMax", "castsShadows", "shadowFilter", "shadowColor", "shadowSmoothness", "shadowMask", "position"};
+    static constexpr std::array<std::string_view, 1> kApplyFields{"shadowed"};
     static constexpr std::array<std::string_view, 3> kIlluminateFields{"lightMask", "layer", "occluders"};
     static constexpr std::array<std::string_view, 3> kIlluminateNodesFields{"lightMask", "layer", "shadows"};
 

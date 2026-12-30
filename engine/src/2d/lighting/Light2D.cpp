@@ -89,13 +89,13 @@ float Light2D::getStrengthAt(math::Vec2 point) const noexcept {
     return strength;
 }
 
-math::Color Light2D::apply(math::Color below, math::Vec2 point, bool shadowed) const noexcept {
+math::Color Light2D::apply(math::Color below, math::Vec2 point, const ApplyOptions& options) const noexcept {
     if (!visible) {
         return below;
     }
 
     // The light pass mixes a mixed light by what its shadow leaves of it, and every other light toward its shadow color.
-    const float shade = shadowed ? shadowColor.a : 0.0F;
+    const float shade = options.shadowed ? shadowColor.a : 0.0F;
     const float strength = getStrengthAt(point);
     const float energy = intensity * color.a;
     math::Color light{color.r * energy, color.g * energy, color.b * energy, below.a};

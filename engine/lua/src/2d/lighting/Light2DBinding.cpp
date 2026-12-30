@@ -143,12 +143,16 @@ int Light2DBinding::strengthAt(lua_State* L) {
     return 1;
 }
 
-// Returns the light map value after the light draws over a color with `light:apply(color, x, y, shadowed)`.
+// Returns the light map value after the light draws over a color with `light:apply(color, x, y[, {shadowed = false}])`.
 int Light2DBinding::apply(lua_State* L) {
     const haylen::lighting2d::Light2D& light = lua::Userdata::check<haylen::lighting2d::Light2D>(L, 1);
     light.validate();
-    const bool shadowed = !lua_isnoneornil(L, 5) && lua::Stack::read<bool>(L, 5);
-    lua::Stack::push(L, light.apply(lua::Stack::read<haylen::math::Color>(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, shadowed));
+    haylen::lighting2d::Light2D::ApplyOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 5, {kApplyFields})) {
+        fields->read("shadowed", options.shadowed);
+    }
+
+    lua::Stack::push(L, light.apply(lua::Stack::read<haylen::math::Color>(L, 2), {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, options));
     return 1;
 }
 

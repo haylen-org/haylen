@@ -100,7 +100,7 @@ math::Color ShadowMap2D::illuminate(math::Color ambient, std::span<const Light2D
     math::Color value = ambient;
     for (const Light2D& light : lights) {
         if (light.affects(lightMask, layer)) {
-            value = light.apply(value, point, light.castsShadows && blocks(light, segments, point));
+            value = light.apply(value, point, {.shadowed = light.castsShadows && blocks(light, segments, point)});
         }
     }
 
