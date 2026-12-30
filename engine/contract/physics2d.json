@@ -8271,6 +8271,28 @@
             "type": "object<core.SnapshotPart>",
             "documentation": "The part."
           }
+        },
+        {
+          "name": "addContactFilter",
+          "optional": {"fails": "The physics of the app take no contact filter of a plugin."},
+          "documentation": "Adds a filter that takes part in the contacts of a world until it is removed, its owner ends or the world ends, such as the one of a wall that bodies pass from one side. The world asks its filters on the threads of its step, many at once and in the order they were added, after the rules of its groups. Two bodies touch only when every filter takes them, and each filter receives the material that the one before it left. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. A filter calls nothing of the physics and answers by the bodies of the contact and by data of its own that stays the same during a step, so a step gives the same result however many threads run it and on every machine of a match.",
+          "registration": "object",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [
+            {"name": "world", "type": "handle<World>", "documentation": "The world."},
+            {"name": "filter", "type": "object<ContactFilter2D>", "documentation": "The filter, which stays valid until it is removed."},
+            {"name": "owner", "type": "owner", "documentation": "The owner, whose end removes the filter, or 0 for a filter that stays until it is removed. An owner ends no filter while the bodies move."}
+          ],
+          "returns": {"type": "handle<ContactFilter>", "documentation": "The handle that removes the filter."}
+        },
+        {
+          "name": "removeContactFilter",
+          "optional": {"fails": "The physics of the app take no contact filter of a plugin."},
+          "documentation": "Removes a contact filter, which the world never asks again. It fails with `invalid` while the bodies of the world move.",
+          "thread": "frame",
+          "errors": ["invalid", "stale", "unsupported"],
+          "parameters": [{"name": "filter", "type": "handle<ContactFilter>", "documentation": "The handle that `addContactFilter` returned."}]
         }
       ]
     }

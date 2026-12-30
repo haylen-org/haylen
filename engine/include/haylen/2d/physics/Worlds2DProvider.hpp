@@ -1,9 +1,10 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `942146d5145e32dfac97154d0ac3e9bdc2526cbb21e5b01fc1dcc86eda8a37ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `0357bea4e56754e43c4ac10d79d9473c54a3c120ae50c7ebbe26d1489b9acca3`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
+#include "haylen/2d/physics/ContactFilter2DClient.hpp"
 #include "haylen/2d/physics/Simulation2DClient.hpp"
 #include "haylen/2d/physics/StepHook2DClient.hpp"
 #include "haylen/2d/physics/WorldHelper2DClient.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
@@ -80,6 +82,19 @@ class Worlds2DProvider {
     virtual HaylenHandle addHelper(HaylenHandle world, WorldHelper2DClient helper, HaylenOwner owner) = 0;
     virtual void removeHelper(HaylenHandle helper) = 0;
     [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) = 0;
+    virtual HaylenHandle addContactFilter(HaylenHandle world, ContactFilter2DClient filter, HaylenOwner owner) {
+        if (inner.table != nullptr) {
+            return getInner().addContactFilter(world, filter, owner);
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The physics of the app take no contact filter of a plugin.");
+    }
+    virtual void removeContactFilter(HaylenHandle filter) {
+        if (inner.table != nullptr) {
+            getInner().removeContactFilter(filter);
+            return;
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The physics of the app take no contact filter of a plugin.");
+    }
 
   protected:
     Worlds2DProvider() = default;
@@ -263,8 +278,21 @@ class Worlds2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "makeSnapshotPart", {}}, [&] { *result = static_cast<Worlds2DProvider*>(self)->makeSnapshotPart(world, owner).getObject(); });
     }
 
+    static HaylenResult addContactFilterEntry(void* self, HaylenHandle world, HaylenObject filter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "addContactFilter", {}}, [&] {
+            haylen::core::ContractArguments::requireWhole<ContactFilter2DClient>(filter, Worlds2DClient::kName, "addContactFilter", "filter");
+            *result = static_cast<Worlds2DProvider*>(self)->addContactFilter(world, ContactFilter2DClient(filter), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeContactFilterEntry(void* self, HaylenHandle filter, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds2DClient::kName, "removeContactFilter", {}}, [&] { static_cast<Worlds2DProvider*>(self)->removeContactFilter(filter); });
+    }
+
     [[nodiscard]] static const HaylenPhysics2DWorlds2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DWorlds2DTable table{.listWorlds = &Worlds2DProvider::listWorldsEntry, .getOfTree = &Worlds2DProvider::getOfTreeEntry, .getGravity = &Worlds2DProvider::getGravityEntry, .setGravity = &Worlds2DProvider::setGravityEntry, .step = &Worlds2DProvider::stepEntry, .raycast = &Worlds2DProvider::raycastEntry, .raycastAny = &Worlds2DProvider::raycastAnyEntry, .raycastAll = &Worlds2DProvider::raycastAllEntry, .raycastBatch = &Worlds2DProvider::raycastBatchEntry, .castShape = &Worlds2DProvider::castShapeEntry, .castShapeAny = &Worlds2DProvider::castShapeAnyEntry, .castShapeAll = &Worlds2DProvider::castShapeAllEntry, .overlapShape = &Worlds2DProvider::overlapShapeEntry, .queryPoint = &Worlds2DProvider::queryPointEntry, .queryCircle = &Worlds2DProvider::queryCircleEntry, .queryRect = &Worlds2DProvider::queryRectEntry, .pick = &Worlds2DProvider::pickEntry, .listen = &Worlds2DProvider::listenEntry, .addStepHook = &Worlds2DProvider::addStepHookEntry, .removeStepHook = &Worlds2DProvider::removeStepHookEntry, .addHelper = &Worlds2DProvider::addHelperEntry, .removeHelper = &Worlds2DProvider::removeHelperEntry, .makeSnapshotPart = &Worlds2DProvider::makeSnapshotPartEntry};
+        static constexpr HaylenPhysics2DWorlds2DTable table{.listWorlds = &Worlds2DProvider::listWorldsEntry, .getOfTree = &Worlds2DProvider::getOfTreeEntry, .getGravity = &Worlds2DProvider::getGravityEntry, .setGravity = &Worlds2DProvider::setGravityEntry, .step = &Worlds2DProvider::stepEntry, .raycast = &Worlds2DProvider::raycastEntry, .raycastAny = &Worlds2DProvider::raycastAnyEntry, .raycastAll = &Worlds2DProvider::raycastAllEntry, .raycastBatch = &Worlds2DProvider::raycastBatchEntry, .castShape = &Worlds2DProvider::castShapeEntry, .castShapeAny = &Worlds2DProvider::castShapeAnyEntry, .castShapeAll = &Worlds2DProvider::castShapeAllEntry, .overlapShape = &Worlds2DProvider::overlapShapeEntry, .queryPoint = &Worlds2DProvider::queryPointEntry, .queryCircle = &Worlds2DProvider::queryCircleEntry, .queryRect = &Worlds2DProvider::queryRectEntry, .pick = &Worlds2DProvider::pickEntry, .listen = &Worlds2DProvider::listenEntry, .addStepHook = &Worlds2DProvider::addStepHookEntry, .removeStepHook = &Worlds2DProvider::removeStepHookEntry, .addHelper = &Worlds2DProvider::addHelperEntry, .removeHelper = &Worlds2DProvider::removeHelperEntry, .makeSnapshotPart = &Worlds2DProvider::makeSnapshotPartEntry, .addContactFilter = &Worlds2DProvider::addContactFilterEntry, .removeContactFilter = &Worlds2DProvider::removeContactFilterEntry};
         return table;
     }
 };

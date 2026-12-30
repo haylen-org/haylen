@@ -1240,7 +1240,7 @@ The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
 ### Contact listeners
 
-A C++ plugin that must act inside a step, such as one that lets bodies pass through each other by a rule of its own or makes some surfaces slippery for some bodies, adds a `physics2d::ContactListener2D` to the world with `PhysicsWorld2D::addContactListener` and takes it out with `removeContactListener`. Its `validate` decides whether two bodies whose filters collide may touch, and its `adjust` changes the friction and the restitution of a contact that begins or continues, which comes with its normal, its points and the speed at which the bodies close in. The world calls its listeners on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own that no step changes, and never calls the bodies or the world. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. Lua never runs on the threads of a step, so the listeners are C++ alone, and scripts use filters, [rules for contacts](#rules-for-contacts), one-way platforms and the events of the world. The rules of a world decide before its listeners, which never hear a pair that the rules keep apart.
+A C++ plugin that must act inside a step, such as one that lets bodies pass through each other by a rule of its own or makes some surfaces slippery for some bodies, adds a `physics2d::ContactListener2D` to the world with `PhysicsWorld2D::addContactListener` and takes it out with `removeContactListener`. Its `validate` decides whether two bodies whose filters collide may touch, and its `adjust` changes the friction and the restitution of a contact that begins or continues, which comes with its normal, its points and the speed at which the bodies close in. The world calls its listeners on the threads of the step while the bodies move, so a listener only compares the bodies it receives with data of its own that no step changes, and never calls the bodies or the world. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. Lua never runs on the threads of a step, so scripts add no listener and use filters, [rules for contacts](#rules-for-contacts), one-way platforms and the events of the world. The rules of a world decide before its listeners, which never hear a pair that the rules keep apart.
 
 ```cpp
 #include "haylen/2d/physics/ContactListener2D.hpp"
@@ -1258,6 +1258,27 @@ class Ghosts final : public haylen::physics2d::ContactListener2D {
     haylen::physics2d::Body2D ghost;
     haylen::physics2d::Body2D ice;
 };
+```
+
+A plugin of any language that calls C takes part in the contacts with a `haylen.physics2d.ContactFilter2D`, which `addContactFilter` of `haylen.physics2d.Worlds2D` adds to a world under an owner and `removeContactFilter` takes out. Its `validate` and its `adjust` receive the handles of the bodies and the same contact, on the same threads and under the same rule: a filter reads only what stays the same during a step. A filter that keeps a counter, draws random numbers or reads the clock in there gives another result on another machine, so a match with rollback parts. What a filter reads belongs to the plugin, so a plugin that changes it in a match saves it with the [snapshots](../network/architecture.md#the-snapshots-of-a-closed-model) of the app. This filter opens a door for the players of one team:
+
+```c
+static bool doorValidate(void* self, HaylenHandle first, HaylenHandle second) {
+    const Door* door = (const Door*)self;
+    return (first != door->body || !doorTakes(door, second)) && (second != door->body || !doorTakes(door, first));
+}
+
+static HaylenResult doorAdjust(void* self, const HaylenPhysics2DContactFilter2DContact* contact, const HaylenPhysics2DContactFilter2DContactMaterial* material, HaylenPhysics2DContactFilter2DContactMaterial* result, HaylenError* error) {
+    *result = *material;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult doorHang(Door* door, HaylenHandle world, HaylenError* error) {
+    static const HaylenPhysics2DContactFilter2DTable table = {doorValidate, doorAdjust};
+    const HaylenPhysics2DWorlds2DTable* worlds = (const HaylenPhysics2DWorlds2DTable*)door->worlds.table;
+    const HaylenObject filter = {&table, door};
+    return worlds->addContactFilter(door->worlds.self, world, filter, door->owner, &door->filter, error);
+}
 ```
 
 ### Backends
@@ -1382,6 +1403,7 @@ The function `getOfTree` returns the physics world that the 2D nodes of a scene 
 | Find what an area holds | `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` |
 | Hear the contacts, hits, sensors and broken joints | `listen`, which hands over every event of a step in one list |
 | Act before or after each step | `addStepHook` with an object of the interface `haylen.physics2d.StepHook2D` |
+| Take part in the contacts | `addContactFilter` with an object of the interface `haylen.physics2d.ContactFilter2D` |
 | Move and push a body | `setTransform`, `moveTo`, `setLinearVelocity`, `setAngularVelocity`, `applyForce`, `applyImpulse`, `applyTorque` and `applyAngularImpulse` of `Bodies2D` |
 | Reach every other property of a body | `Bodies2D.getInstance`, whose object `haylen.core.Types` reads and writes by the names of [`Body2D`](../lua-api/physics2d.md#body2d) |
 

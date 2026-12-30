@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <variant>
 
@@ -14,6 +16,7 @@
 #include "haylen/3d/physics/CollisionShape3D.hpp"
 #include "haylen/3d/physics/ContactEvent3D.hpp"
 #include "haylen/3d/physics/ContactFilter3DClient.hpp"
+#include "haylen/3d/physics/ContactListener3D.hpp"
 #include "haylen/3d/physics/ContactPoint3D.hpp"
 #include "haylen/3d/physics/Joint3D.hpp"
 #include "haylen/3d/physics/Joints3DClient.hpp"
@@ -64,6 +67,9 @@ struct ServiceTypes3D {
     using QueryFilter = Simulation3DClient::QueryFilter;
     using BodyEntry = Simulation3DClient::BodyEntry;
     using StepHook = StepHook3DClient;
+    using ContactListener = ContactListener3D;
+    using ContactFilter = ContactFilter3DClient;
+    using ContactEvent = ContactEvent3D;
     using EventOfC = HaylenPhysics3DWorlds3DEvent;
     using PointOfC = HaylenPhysics3DContactFilter3DContactPoint;
 
@@ -79,6 +85,11 @@ struct ServiceTypes3D {
 
     [[nodiscard]] static PointOfC toPoint(const ContactPoint3D& point) noexcept {
         return ContactFilter3DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse});
+    }
+
+    [[nodiscard]] static ContactFilter3DClient::Contact toContact(const ContactEvent3D& contact, Convert::ContactPoints& points) noexcept {
+        std::ranges::transform(contact.getPoints(), points.begin(), &toPoint);
+        return {.first = contact.first.getId(), .second = contact.second.getId(), .normal = contact.normal, .speed = contact.speed, .tangentImpulse = contact.tangentImpulse, .points = std::span(points.data(), contact.pointCount)};
     }
 
     [[nodiscard]] static Worlds3DClient::Event toEvent(const ContactEvent3D& contact) noexcept {

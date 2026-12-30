@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c4bb461aa5d20cdde4f1e15f3574087b1b70ca4dd149362e4bc8be4b3ac340e9`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `71bc3789e7dd7e868cedab487a0f387deae6a90da9f62be06af044f5421f9ef7`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,7 @@
 #include "haylen/2d/physics/WorldHelper2DClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPhysics2D.h"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
@@ -381,6 +382,26 @@ class Worlds2DClient final {
         failure.check(code, kName, "makeSnapshotPart");
         failure.requireWhole<haylen::core::SnapshotPartClient>(result, kName, "makeSnapshotPart");
         return haylen::core::SnapshotPartClient(result);
+    }
+
+    HaylenHandle addContactFilter(HaylenHandle world, ContactFilter2DClient filter, HaylenOwner owner) const {
+        if (table->addContactFilter == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The physics of the app take no contact filter of a plugin.");
+        }
+        HaylenHandle result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->addContactFilter(self, world, filter.getObject(), owner, &result, failure.getError());
+        failure.check(code, kName, "addContactFilter");
+        return result;
+    }
+
+    void removeContactFilter(HaylenHandle filter) const {
+        if (table->removeContactFilter == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The physics of the app take no contact filter of a plugin.");
+        }
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeContactFilter(self, filter, failure.getError());
+        failure.check(code, kName, "removeContactFilter");
     }
 
   private:

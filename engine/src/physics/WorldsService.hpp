@@ -27,12 +27,13 @@
 #include "haylen/core/SlotMap.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
 #include "haylen/core/StateParts.hpp"
+#include "physics/ContactFilterListener.hpp"
 #include "physics/StepLog.hpp"
 #include "physics/WorldCalls.hpp"
 
 namespace haylen::physics {
 
-// What the providers of the worlds of both dimensions do alike: they hand plugins the worlds that the plugin of physics makes as handles, answer rays and shapes, tell the events of each step in one list and run the step hooks of plugins. The types of the dimension are its `Provider` and `Client`, the classes of its worlds and bodies, the structs that they cross the contract as, and the conversions between both. The provider of the dimension finds the world of a tree and the shapes, and answers the queries of areas, whose shapes only it has.
+// What the providers of the worlds of both dimensions do alike: they hand plugins the worlds that the plugin of physics makes as handles, answer rays and shapes, tell the events of each step in one list, run the step hooks of plugins and ask their contact filters. The types of the dimension are its `Provider` and `Client`, the classes of its worlds and bodies, the structs that they cross the contract as, and the conversions between both. The provider of the dimension finds the world of a tree and the shapes, and answers the queries of areas, whose shapes only it has.
 template <typename Types> class WorldsService : public Types::Provider {
   public:
     using Client = typename Types::Client;
@@ -54,9 +55,10 @@ template <typename Types> class WorldsService : public Types::Provider {
         engine = &owner;
     }
 
-    // Removes every hook and forgets the worlds once the plugin stops.
+    // Removes every hook and filter and forgets the worlds once the plugin stops.
     void stop() noexcept {
         hooks.clear();
+        filters.clear();
         parts.clear();
         worlds.clear();
         engine = nullptr;
@@ -238,6 +240,26 @@ template <typename Types> class WorldsService : public Types::Provider {
         hooks.remove(hook, std::format("The step hook {}", hook));
     }
 
+    // The filter joins the contact listeners of the world, which ask it on the threads of the step.
+    HaylenHandle addContactFilter(HaylenHandle world, typename Types::ContactFilter filter, HaylenOwner owner) override {
+        const std::shared_ptr<World> found = require(world);
+        const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
+        auto listener = std::make_shared<ContactFilterListener<Types>>(filter);
+        WorldCalls::run([&] { found->addContactListener(*listener); });
+        return filters.add({.world = found, .listener = std::move(listener)}, lifetime);
+    }
+
+    // The threads of a step may be inside the filter, so it stays until the bodies moved.
+    void removeContactFilter(HaylenHandle filter) override {
+        const Filter* leaving = filters.find(filter);
+        const std::shared_ptr<World> world = leaving == nullptr ? nullptr : leaving->world.lock();
+        if (world != nullptr && world->isAdvancing()) {
+            throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The contact filter {} cannot leave while its world moves the bodies. Remove it from a step hook, or after the step.", filter));
+        }
+
+        filters.remove(filter, std::format("The contact filter {}", filter));
+    }
+
     [[nodiscard]] core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) override {
         return parts.watch(require(world), core::Owners(engine->getKernel()).toLifetime(owner));
     }
@@ -280,6 +302,12 @@ template <typename Types> class WorldsService : public Types::Provider {
     }
 
   private:
+    // A contact filter of a plugin with the world that asks it.
+    struct Filter {
+        std::weak_ptr<World> world;
+        std::shared_ptr<ContactFilterListener<Types>> listener;
+    };
+
     template <typename Found> [[nodiscard]] static Hit toHit(const std::optional<Found>& found) {
         return found ? toHit(*found) : Hit{};
     }
@@ -315,9 +343,16 @@ template <typename Types> class WorldsService : public Types::Provider {
         leaving.disconnect();
     }
 
+    static void leaveContacts(const Filter& filter) {
+        if (const std::shared_ptr<World> world = filter.world.lock()) {
+            world->removeContactListener(*filter.listener);
+        }
+    }
+
     core::Engine* engine = nullptr;
     core::SlotMap<std::weak_ptr<World>> worlds;
     core::OwnedEntries<core::Connection> hooks{&leaveSteps};
+    core::OwnedEntries<Filter> filters{&leaveContacts};
     core::StateParts<World> parts{"physics world"};
 
     // The lists of a query, which the next one reuses, so a query of many bodies allocates nothing once they grew.

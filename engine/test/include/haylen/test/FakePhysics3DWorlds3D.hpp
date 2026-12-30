@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `f160e5bb742876d400a1472bf42b2097d4b3a7dbda57d95c6114811337830636`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `6e6472d293231560d106fae6b9be6d993c5660f38583010f804e6548cc7e4298`.
 #pragma once
 
 #include <functional>
@@ -35,6 +35,8 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
         std::function<HaylenHandle(HaylenHandle world, haylen::physics3d::Worlds3DClient::StepPhase phase, haylen::physics3d::StepHook3DClient hook, HaylenOwner owner)> addStepHook;
         std::function<void(HaylenHandle hook)> removeStepHook;
         std::function<haylen::core::SnapshotPartClient(HaylenHandle world, HaylenOwner owner)> makeSnapshotPart;
+        std::function<HaylenHandle(HaylenHandle world, haylen::physics3d::ContactFilter3DClient filter, HaylenOwner owner)> addContactFilter;
+        std::function<void(HaylenHandle filter)> removeContactFilter;
     };
 
     Answers answers;
@@ -195,6 +197,23 @@ class FakePhysics3DWorlds3D final : public haylen::physics3d::Worlds3DProvider {
             return answers.makeSnapshotPart(world, owner);
         }
         return {};
+    }
+
+    HaylenHandle addContactFilter(HaylenHandle world, haylen::physics3d::ContactFilter3DClient filter, HaylenOwner owner) override {
+        calls.emplace_back("addContactFilter");
+        if (answers.addContactFilter) {
+            return answers.addContactFilter(world, filter, owner);
+        }
+        return haylen::physics3d::Worlds3DProvider::addContactFilter(world, filter, owner);
+    }
+
+    void removeContactFilter(HaylenHandle filter) override {
+        calls.emplace_back("removeContactFilter");
+        if (answers.removeContactFilter) {
+            answers.removeContactFilter(filter);
+            return;
+        }
+        haylen::physics3d::Worlds3DProvider::removeContactFilter(filter);
     }
 };
 

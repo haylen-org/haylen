@@ -1,10 +1,11 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d9ccc0bb2ae0c4f28a3c267abd482635e36e80395a7f3194e14637c7f0180d3f`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8b21414ef9c2453ad48db3de9f0f2fac4ffb1865dcb9f923923097a56d8fe376`.
 #pragma once
 
 #include <cstdint>
 #include <span>
 
 #include "haylen/3d/physics/BodyTransform3D.hpp"
+#include "haylen/3d/physics/ContactFilter3DClient.hpp"
 #include "haylen/3d/physics/Simulation3DClient.hpp"
 #include "haylen/3d/physics/StepHook3DClient.hpp"
 #include "haylen/3d/physics/Worlds3DClient.hpp"
@@ -12,6 +13,7 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/SnapshotPartClient.hpp"
@@ -78,6 +80,19 @@ class Worlds3DProvider {
     virtual HaylenHandle addStepHook(HaylenHandle world, Worlds3DClient::StepPhase phase, StepHook3DClient hook, HaylenOwner owner) = 0;
     virtual void removeStepHook(HaylenHandle hook) = 0;
     [[nodiscard]] virtual haylen::core::SnapshotPartClient makeSnapshotPart(HaylenHandle world, HaylenOwner owner) = 0;
+    virtual HaylenHandle addContactFilter(HaylenHandle world, ContactFilter3DClient filter, HaylenOwner owner) {
+        if (inner.table != nullptr) {
+            return getInner().addContactFilter(world, filter, owner);
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The physics of the app take no contact filter of a plugin.");
+    }
+    virtual void removeContactFilter(HaylenHandle filter) {
+        if (inner.table != nullptr) {
+            getInner().removeContactFilter(filter);
+            return;
+        }
+        throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The physics of the app take no contact filter of a plugin.");
+    }
 
   protected:
     Worlds3DProvider() = default;
@@ -249,8 +264,21 @@ class Worlds3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "makeSnapshotPart", {}}, [&] { *result = static_cast<Worlds3DProvider*>(self)->makeSnapshotPart(world, owner).getObject(); });
     }
 
+    static HaylenResult addContactFilterEntry(void* self, HaylenHandle world, HaylenObject filter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "addContactFilter", {}}, [&] {
+            haylen::core::ContractArguments::requireWhole<ContactFilter3DClient>(filter, Worlds3DClient::kName, "addContactFilter", "filter");
+            *result = static_cast<Worlds3DProvider*>(self)->addContactFilter(world, ContactFilter3DClient(filter), owner);
+        });
+        // clang-format on
+    }
+
+    static HaylenResult removeContactFilterEntry(void* self, HaylenHandle filter, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Worlds3DClient::kName, "removeContactFilter", {}}, [&] { static_cast<Worlds3DProvider*>(self)->removeContactFilter(filter); });
+    }
+
     [[nodiscard]] static const HaylenPhysics3DWorlds3DTable& getTable() noexcept {
-        static constexpr HaylenPhysics3DWorlds3DTable table{.listWorlds = &Worlds3DProvider::listWorldsEntry, .getOfTree = &Worlds3DProvider::getOfTreeEntry, .getGravity = &Worlds3DProvider::getGravityEntry, .setGravity = &Worlds3DProvider::setGravityEntry, .step = &Worlds3DProvider::stepEntry, .raycast = &Worlds3DProvider::raycastEntry, .raycastAny = &Worlds3DProvider::raycastAnyEntry, .raycastAll = &Worlds3DProvider::raycastAllEntry, .raycastBatch = &Worlds3DProvider::raycastBatchEntry, .castShape = &Worlds3DProvider::castShapeEntry, .castShapeAny = &Worlds3DProvider::castShapeAnyEntry, .castShapeAll = &Worlds3DProvider::castShapeAllEntry, .collideShape = &Worlds3DProvider::collideShapeEntry, .overlapShape = &Worlds3DProvider::overlapShapeEntry, .queryPoint = &Worlds3DProvider::queryPointEntry, .querySphere = &Worlds3DProvider::querySphereEntry, .queryBox = &Worlds3DProvider::queryBoxEntry, .listen = &Worlds3DProvider::listenEntry, .addStepHook = &Worlds3DProvider::addStepHookEntry, .removeStepHook = &Worlds3DProvider::removeStepHookEntry, .makeSnapshotPart = &Worlds3DProvider::makeSnapshotPartEntry};
+        static constexpr HaylenPhysics3DWorlds3DTable table{.listWorlds = &Worlds3DProvider::listWorldsEntry, .getOfTree = &Worlds3DProvider::getOfTreeEntry, .getGravity = &Worlds3DProvider::getGravityEntry, .setGravity = &Worlds3DProvider::setGravityEntry, .step = &Worlds3DProvider::stepEntry, .raycast = &Worlds3DProvider::raycastEntry, .raycastAny = &Worlds3DProvider::raycastAnyEntry, .raycastAll = &Worlds3DProvider::raycastAllEntry, .raycastBatch = &Worlds3DProvider::raycastBatchEntry, .castShape = &Worlds3DProvider::castShapeEntry, .castShapeAny = &Worlds3DProvider::castShapeAnyEntry, .castShapeAll = &Worlds3DProvider::castShapeAllEntry, .collideShape = &Worlds3DProvider::collideShapeEntry, .overlapShape = &Worlds3DProvider::overlapShapeEntry, .queryPoint = &Worlds3DProvider::queryPointEntry, .querySphere = &Worlds3DProvider::querySphereEntry, .queryBox = &Worlds3DProvider::queryBoxEntry, .listen = &Worlds3DProvider::listenEntry, .addStepHook = &Worlds3DProvider::addStepHookEntry, .removeStepHook = &Worlds3DProvider::removeStepHookEntry, .makeSnapshotPart = &Worlds3DProvider::makeSnapshotPartEntry, .addContactFilter = &Worlds3DProvider::addContactFilterEntry, .removeContactFilter = &Worlds3DProvider::removeContactFilterEntry};
         return table;
     }
 };

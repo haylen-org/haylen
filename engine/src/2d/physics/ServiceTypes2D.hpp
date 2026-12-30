@@ -1,7 +1,9 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <variant>
 
@@ -13,6 +15,7 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/ContactEvent2D.hpp"
 #include "haylen/2d/physics/ContactFilter2DClient.hpp"
+#include "haylen/2d/physics/ContactListener2D.hpp"
 #include "haylen/2d/physics/ContactPoint2D.hpp"
 #include "haylen/2d/physics/Joint2D.hpp"
 #include "haylen/2d/physics/Joints2DClient.hpp"
@@ -63,6 +66,9 @@ struct ServiceTypes2D {
     using QueryFilter = Simulation2DClient::QueryFilter;
     using BodyEntry = Simulation2DClient::BodyEntry;
     using StepHook = StepHook2DClient;
+    using ContactListener = ContactListener2D;
+    using ContactFilter = ContactFilter2DClient;
+    using ContactEvent = ContactEvent2D;
     using EventOfC = HaylenPhysics2DWorlds2DEvent;
     using PointOfC = HaylenPhysics2DContactFilter2DContactPoint;
 
@@ -78,6 +84,11 @@ struct ServiceTypes2D {
 
     [[nodiscard]] static PointOfC toPoint(const ContactPoint2D& point) noexcept {
         return ContactFilter2DClient::ContactPoint::toC({.point = point.point, .separation = point.separation, .normalImpulse = point.normalImpulse, .tangentImpulse = point.tangentImpulse});
+    }
+
+    [[nodiscard]] static ContactFilter2DClient::Contact toContact(const ContactEvent2D& contact, Convert::ContactPoints& points) noexcept {
+        std::ranges::transform(contact.getPoints(), points.begin(), &toPoint);
+        return {.first = contact.first.getId(), .second = contact.second.getId(), .hasFirstChild = contact.firstShape.has_value(), .firstChild = contact.firstShape.value_or(0), .hasSecondChild = contact.secondShape.has_value(), .secondChild = contact.secondShape.value_or(0), .normal = contact.normal, .speed = contact.speed, .points = std::span(points.data(), contact.pointCount)};
     }
 
     [[nodiscard]] static Worlds2DClient::Event toEvent(const ContactEvent2D& contact) noexcept {

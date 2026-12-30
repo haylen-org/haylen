@@ -14787,6 +14787,18 @@ haylen.physics2d.Worlds2D enum EventKind value sensorEnd
 haylen.physics2d.Worlds2D enum StepPhase
 haylen.physics2d.Worlds2D enum StepPhase value after
 haylen.physics2d.Worlds2D enum StepPhase value before
+haylen.physics2d.Worlds2D function addContactFilter on frame
+haylen.physics2d.Worlds2D function addContactFilter on frame error invalid
+haylen.physics2d.Worlds2D function addContactFilter on frame error stale
+haylen.physics2d.Worlds2D function addContactFilter on frame error unsupported
+haylen.physics2d.Worlds2D function addContactFilter on frame parameter 1 world handle<World>
+haylen.physics2d.Worlds2D function addContactFilter on frame parameter 1 world handle<World> required
+haylen.physics2d.Worlds2D function addContactFilter on frame parameter 2 filter object<ContactFilter2D>
+haylen.physics2d.Worlds2D function addContactFilter on frame parameter 2 filter object<ContactFilter2D> required
+haylen.physics2d.Worlds2D function addContactFilter on frame parameter 3 owner owner
+haylen.physics2d.Worlds2D function addContactFilter on frame parameter 3 owner owner required
+haylen.physics2d.Worlds2D function addContactFilter on frame returns handle<ContactFilter>
+haylen.physics2d.Worlds2D function addContactFilter on frame returns handle<ContactFilter> required
 haylen.physics2d.Worlds2D function addHelper on frame
 haylen.physics2d.Worlds2D function addHelper on frame error invalid
 haylen.physics2d.Worlds2D function addHelper on frame error stale
@@ -15030,6 +15042,12 @@ haylen.physics2d.Worlds2D function raycastBatch on frame parameter 4 hits view r
 haylen.physics2d.Worlds2D function raycastBatch on frame parameter 5 bodies view
 haylen.physics2d.Worlds2D function raycastBatch on frame parameter 5 bodies view required
 haylen.physics2d.Worlds2D function raycastBatch on frame required
+haylen.physics2d.Worlds2D function removeContactFilter on frame
+haylen.physics2d.Worlds2D function removeContactFilter on frame error invalid
+haylen.physics2d.Worlds2D function removeContactFilter on frame error stale
+haylen.physics2d.Worlds2D function removeContactFilter on frame error unsupported
+haylen.physics2d.Worlds2D function removeContactFilter on frame parameter 1 filter handle<ContactFilter>
+haylen.physics2d.Worlds2D function removeContactFilter on frame parameter 1 filter handle<ContactFilter> required
 haylen.physics2d.Worlds2D function removeHelper on frame
 haylen.physics2d.Worlds2D function removeHelper on frame error stale
 haylen.physics2d.Worlds2D function removeHelper on frame parameter 1 helper handle<Helper>

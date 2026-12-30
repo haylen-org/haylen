@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 630 of the contract.
+The engine follows version 632 of the contract.
 
 ## The context ai
 
@@ -14115,6 +14115,8 @@ In Lua: Scripts reach the worlds through `physics2d.world`, add their hooks with
 | `addHelper(world: handle<World>, helper: object<WorldHelper2D>, owner: owner)` | `handle<Helper>` | `frame` | `invalid`, `stale` | Adds a helper whose state joins the saved states, the layout and the state hash of a world until it is removed, its owner ends or the world ends. |
 | `removeHelper(helper: handle<Helper>)` | Nothing | `frame` | `stale` | Removes a helper. |
 | `makeSnapshotPart(world: handle<World>, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `invalid`, `stale` | Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
+| `addContactFilter(world: handle<World>, filter: object<ContactFilter2D>, owner: owner)` | `handle<ContactFilter>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a filter that takes part in the contacts of a world until it is removed, its owner ends or the world ends, such as the one of a wall that bodies pass from one side. The world asks its filters on the threads of its step, many at once and in the order they were added, after the rules of its groups. Two bodies touch only when every filter takes them, and each filter receives the material that the one before it left. The world asks again whenever the bodies of a contact move against each other, and a contact between bodies that rest against each other keeps the answer and the material it had. A filter calls nothing of the physics and answers by the bodies of the contact and by data of its own that stays the same during a step, so a step gives the same result however many threads run it and on every machine of a match. **Optional.** Without it, a call fails with `unsupported`: "The physics of the app take no contact filter of a plugin." |
+| `removeContactFilter(filter: handle<ContactFilter>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Removes a contact filter, which the world never asks again. It fails with `invalid` while the bodies of the world move. **Optional.** Without it, a call fails with `unsupported`: "The physics of the app take no contact filter of a plugin." |
 
 #### The enum `Worlds2D.StepPhase` of physics2d
 
@@ -16205,6 +16207,8 @@ In Lua: Scripts reach the worlds through `physics3d.world` and add their hooks w
 | `addStepHook(world: handle<World>, phase: enum<StepPhase>, hook: object<StepHook3D>, owner: owner)` | `handle<StepHook>` | `frame` | `invalid`, `stale` | Adds a hook that runs at a phase of every step of a world until it is removed, its owner ends or the world ends. |
 | `removeStepHook(hook: handle<StepHook>)` | Nothing | `frame` | `stale` | Removes a hook. |
 | `makeSnapshotPart(world: handle<World>, owner: owner)` | `object<core.SnapshotPart>` | `frame` | `invalid`, `stale` | Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner. |
+| `addContactFilter(world: handle<World>, filter: object<ContactFilter3D>, owner: owner)` | `handle<ContactFilter>` | `frame` | `invalid`, `stale`, `unsupported` | Adds a filter that takes part in the contacts of a world until it is removed, its owner ends or the world ends, such as the one of a wall that bodies pass from one side. The world asks its filters on the threads of its step, many at once and in the order they were added, after the rules of its groups. Two bodies touch only when every filter takes them, and each filter receives the material that the one before it left. The world asks again in each step in which the bounds of two bodies overlap, and bodies that sleep are not asked. The kind of the contact is `contactBegin` for one that begins and for one that continues alike. A filter calls nothing of the physics and answers by the bodies of the contact and by data of its own that stays the same during a step, so a step gives the same result however many threads run it and on every machine of a match. **Optional.** Without it, a call fails with `unsupported`: "The physics of the app take no contact filter of a plugin." |
+| `removeContactFilter(filter: handle<ContactFilter>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Removes a contact filter, which the world never asks again. It fails with `invalid` while the bodies of the world move. **Optional.** Without it, a call fails with `unsupported`: "The physics of the app take no contact filter of a plugin." |
 
 #### The enum `Worlds3D.StepPhase` of physics3d
 

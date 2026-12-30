@@ -964,6 +964,27 @@ class OneWayPlatforms final : public haylen::physics3d::ContactListener3D {
 };
 ```
 
+A plugin of any language that calls C takes part in the contacts with a `haylen.physics3d.ContactFilter3D`, which `addContactFilter` of `haylen.physics3d.Worlds3D` adds to a world under an owner and `removeContactFilter` takes out. Its `validate` and its `adjust` receive the handles of the bodies and the same contact, on the same threads and under the same rule: a filter reads only what stays the same during a step. A filter that keeps a counter, draws random numbers or reads the clock in there gives another result on another machine, so a match with rollback parts. What a filter reads belongs to the plugin, so a plugin that changes it in a match saves it with the [snapshots](../network/architecture.md#the-snapshots-of-a-closed-model) of the app. This filter opens a door for the players of one team:
+
+```c
+static bool doorValidate(void* self, HaylenHandle first, HaylenHandle second) {
+    const Door* door = (const Door*)self;
+    return (first != door->body || !doorTakes(door, second)) && (second != door->body || !doorTakes(door, first));
+}
+
+static HaylenResult doorAdjust(void* self, const HaylenPhysics3DContactFilter3DContact* contact, const HaylenPhysics3DContactFilter3DContactMaterial* material, HaylenPhysics3DContactFilter3DContactMaterial* result, HaylenError* error) {
+    *result = *material;
+    return HAYLEN_RESULT_OK;
+}
+
+static HaylenResult doorHang(Door* door, HaylenHandle world, HaylenError* error) {
+    static const HaylenPhysics3DContactFilter3DTable table = {doorValidate, doorAdjust};
+    const HaylenPhysics3DWorlds3DTable* worlds = (const HaylenPhysics3DWorlds3DTable*)door->worlds.table;
+    const HaylenObject filter = {&table, door};
+    return worlds->addContactFilter(door->worlds.self, world, filter, door->owner, &door->filter, error);
+}
+```
+
 ## Finding bodies
 
 Besides moving bodies, a world tells the app what lies where. A query reads the world and changes nothing, so a game asks as many as it needs between steps. The [reference](../lua-api/physics3d.md#queries) lists every query with its options.
@@ -1395,6 +1416,7 @@ The function `getOfTree` returns the physics world that the 3D nodes of a scene 
 | Find what an area holds | `overlapShape`, `collideShape`, which also tells how deep the shape reaches, `queryPoint`, `querySphere` and `queryBox` |
 | Hear the contacts, hits, sensors, sleep and broken joints | `listen`, which hands over every event of a step in one list |
 | Act before or after each step | `addStepHook` with an object of the interface `haylen.physics3d.StepHook3D` |
+| Take part in the contacts | `addContactFilter` with an object of the interface `haylen.physics3d.ContactFilter3D` |
 | Move and push a body | `setTransform`, `moveTo`, `setLinearVelocity`, `setAngularVelocity`, `applyForce`, `applyImpulse`, `applyTorque` and `applyAngularImpulse` of `Bodies3D` |
 | Reach every other property of a body | `Bodies3D.getInstance`, whose object `haylen.core.Types` reads and writes by the names of [`Body3D`](../lua-api/physics3d.md#body3d) |
 

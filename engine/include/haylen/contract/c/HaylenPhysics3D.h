@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ad8abd7bde74265240af35efccbdb2eba8c0226c4216a389e3dae798a96ef4ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `fca3fba28963fa4212b338fc0d0d7968b9f40ae0c6150bc4a1ac9d83567907e6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -2268,6 +2268,12 @@ typedef struct HaylenPhysics3DWorlds3DTable {
     HaylenResult (*removeStepHook)(void* self, HaylenHandle hook, HaylenError* error);
     // Makes the part that saves the state of a world, every body with its contacts, joints and helpers, exact to the bit, for `haylen.core.Snapshots` or a store of `haylen.core.SnapshotStores`. The part stays until its owner ends, so add it to the snapshots under the same owner.
     HaylenResult (*makeSnapshotPart)(void* self, HaylenHandle world, HaylenOwner owner, HaylenObject* result, HaylenError* error);
+    // Adds a filter that takes part in the contacts of a world until it is removed, its owner ends or the world ends, such as the one of a wall that bodies pass from one side. The world asks its filters on the threads of its step, many at once and in the order they were added, after the rules of its groups. Two bodies touch only when every filter takes them, and each filter receives the material that the one before it left. The world asks again in each step in which the bounds of two bodies overlap, and bodies that sleep are not asked. The kind of the contact is `contactBegin` for one that begins and for one that continues alike. A filter calls nothing of the physics and answers by the bodies of the contact and by data of its own that stays the same during a step, so a step gives the same result however many threads run it and on every machine of a match.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The physics of the app take no contact filter of a plugin."
+    HaylenResult (*addContactFilter)(void* self, HaylenHandle world, HaylenObject filter, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes a contact filter, which the world never asks again. It fails with `invalid` while the bodies of the world move.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The physics of the app take no contact filter of a plugin."
+    HaylenResult (*removeContactFilter)(void* self, HaylenHandle filter, HaylenError* error);
 } HaylenPhysics3DWorlds3DTable;
 
 #ifdef __cplusplus

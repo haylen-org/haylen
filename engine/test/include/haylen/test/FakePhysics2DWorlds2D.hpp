@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `27e80e14072a1f4fd008181a60518790199d4535f0beedab021daf59759ac897`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `87b424f5a99d6f40b4ad15a89c499aa5c15c295ddd3f731d0b031d8f916dc3f0`.
 #pragma once
 
 #include <functional>
@@ -37,6 +37,8 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
         std::function<HaylenHandle(HaylenHandle world, haylen::physics2d::WorldHelper2DClient helper, HaylenOwner owner)> addHelper;
         std::function<void(HaylenHandle helper)> removeHelper;
         std::function<haylen::core::SnapshotPartClient(HaylenHandle world, HaylenOwner owner)> makeSnapshotPart;
+        std::function<HaylenHandle(HaylenHandle world, haylen::physics2d::ContactFilter2DClient filter, HaylenOwner owner)> addContactFilter;
+        std::function<void(HaylenHandle filter)> removeContactFilter;
     };
 
     Answers answers;
@@ -212,6 +214,23 @@ class FakePhysics2DWorlds2D final : public haylen::physics2d::Worlds2DProvider {
             return answers.makeSnapshotPart(world, owner);
         }
         return {};
+    }
+
+    HaylenHandle addContactFilter(HaylenHandle world, haylen::physics2d::ContactFilter2DClient filter, HaylenOwner owner) override {
+        calls.emplace_back("addContactFilter");
+        if (answers.addContactFilter) {
+            return answers.addContactFilter(world, filter, owner);
+        }
+        return haylen::physics2d::Worlds2DProvider::addContactFilter(world, filter, owner);
+    }
+
+    void removeContactFilter(HaylenHandle filter) override {
+        calls.emplace_back("removeContactFilter");
+        if (answers.removeContactFilter) {
+            answers.removeContactFilter(filter);
+            return;
+        }
+        haylen::physics2d::Worlds2DProvider::removeContactFilter(filter);
     }
 };
 
