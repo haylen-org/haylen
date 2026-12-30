@@ -350,6 +350,7 @@ The Android SDK keeps the list `HAYLEN_ANDROID_LIBRARIES` of the same file. The 
 | `Network` | Every Apple platform | The state of the network. |
 | `IOKit` | macOS, Mac Catalyst | The battery and the devices of HID that SDL reads. |
 | `UniformTypeIdentifiers` | Every Apple platform | The type of a video file that AVFoundation opens. |
+| `Security` | Every Apple platform | The answer of the system whether it trusts the certificate of a server, for `wss://` addresses and WebTransport. |
 | `ARKit`, `CompositorServices` | visionOS | The immersive spaces of XR: the compositor layer that their frames draw into, and world tracking, which places the head and keeps the anchors, and which asks the person for nothing. |
 | `shell32`, `shcore`, `shlwapi`, `ole32`, `oleaut32`, `advapi32`, `uuid` | Windows | The shell, the DPI awareness, COM and the registry that the runtime uses. |
 | `dwrite` | Windows | The fonts of the system. |
@@ -1225,6 +1226,8 @@ The library ngtcp2 clears the secrets of a connection on Windows with `SecureZer
 #### ngtcp2-openssl-layer.patch
 
 The library ngtcp2 builds a crypto layer for each TLS library that it finds, and QuicTLS and LibreSSL carry the names of OpenSSL. So its configure warns that the layers of both are missing even where it found OpenSSL and builds the layer of OpenSSL, the one that the engine links. The patch keeps those two warnings for a build that has no layer of OpenSSL either.
+
+The layer of OpenSSL also ends a connection whose handshake OpenSSL paused so its owner can check the certificate of the server first. Apple systems and Android answer that question too slowly for the thread of the frames, so the engine asks on a worker. The patch lets the handshake wait, as it already waits for the next packet.
 
 #### miniaudio-surround-vorbis.patch
 

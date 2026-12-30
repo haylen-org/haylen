@@ -232,6 +232,21 @@ void QuicWebTransports::Connection::receive(std::span<const std::uint8_t> datagr
     }
 
     http->getQuic().receive(*sender, port, std::as_bytes(datagram));
+    checkTrust();
+}
+
+// The system answers whether it trusts the certificate of the server on the I/O pool, while the handshake waits and the frames go on.
+void QuicWebTransports::Connection::checkTrust() {
+    std::function<void()> work = http->getQuic().takeTrustWork();
+    if (!work) {
+        return;
+    }
+
+    // clang-format off
+    std::ignore = transports.jobs->run(std::move(work), [this](const core::Result<void>&) {
+        http->getQuic().resumeHandshake();
+    }, {.owner = lifetime.getLifetime(), .pool = core::JobSystem::Pool::Io});
+    // clang-format on
 }
 
 void QuicWebTransports::Connection::send(std::string_view host, int port, std::span<const std::byte> packet) {

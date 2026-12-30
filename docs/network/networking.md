@@ -790,6 +790,22 @@ A handler or a route runs as a task, so it may `:await()`. A handler that fails 
 
 The test project checks each row. The tests `NET-001` to `NET-006` run against public services. The tests `NET-008` to `NET-010` and `VRN-004` to `VRN-007` run against servers inside the app, so they need no internet, `NET-012` runs raw WebTransport against a server inside the app, and `NET-015` connects two players inside the app over WebRTC.
 
+### Which servers a connection trusts
+
+A `wss://` address, a WebTransport session and a request over HTTPS check the certificate of their server before a byte of the app leaves. The connection opens only while the certificate is valid, names the host of the address and comes from an authority that the system trusts. Each platform holds that list itself, so an app ships none and follows the updates of the system.
+
+| Platform | What a connection trusts |
+| --- | --- |
+| Android | The authorities of the system, without the ones that the person turned off in the settings. An authority that the person added does not count, as for every Android app that does not ask for it. |
+| iOS, iPadOS, tvOS, visionOS, macOS and Mac Catalyst | What the system answers for the certificate. An authority that the person or a company installed and trusted in full counts too. The system also refuses a certificate that breaks its own rules, such as one that is valid for too long, even from such an authority. |
+| Linux | The bundle of authorities of the distribution, such as `/etc/ssl/certs/ca-certificates.crt`. |
+| Web | What the browser trusts. |
+| Windows | The root certificates in the store of the system. |
+
+On Android and Apple platforms a worker of the engine finds the answer for sockets and sessions, so a connection holds up no frame.
+
+An app may bring authorities of its own for its sockets, such as the one of a company or of a test. The environment variable `SSL_CERT_FILE` names a file or a folder of PEM certificates on every platform but Windows and the web, and on Apple platforms a file `cacert.pem` among the resources of the app does the same. The connections then trust those certificates alone and skip the ones of the system, and with them the rules that Apple adds. The HTTP client of iOS, iPadOS, tvOS, visionOS, Mac Catalyst and Android is the one of the system and reads neither. A WebTransport session with `serverCertificateHashes` trusts exactly the certificates that it names, on every platform.
+
 ### The browser
 
 A web page lives inside the rules of the browser. They keep a page from acting as a server and from talking to any machine it likes.

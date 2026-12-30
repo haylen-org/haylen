@@ -12,6 +12,8 @@
 #include <ngtcp2/ngtcp2_crypto_ossl.h>
 #include <openssl/ssl.h>
 
+#include "varn/tls/SystemTrust.h"
+
 namespace haylen::net {
 
 // The TLS of the QUIC connections of the engine, on the OpenSSL that Varn builds, whose connections speak TLS 1.3 and HTTP/3 through the protocol `h3`. A client trusts the certificate authorities of the system, or only the certificates whose SHA-256 hashes it was given, such as the one of a server for development. A server shows its certificate and key, or a certificate for development that it makes itself when the app asks for one, which a client trusts through its hash.
@@ -41,8 +43,8 @@ class QuicTls final {
         return certificateHash;
     }
 
-    // Makes the TLS of one connection, which finds its connection through the reference, with the name that a client checks the certificate of the server against. Throws `std::runtime_error` when OpenSSL fails.
-    [[nodiscard]] Session newSession(ngtcp2_crypto_conn_ref& reference, std::string_view serverName) const;
+    // Makes the TLS of one connection, which finds its connection through the reference, with the name that a client checks the certificate of the server against. The handshake of a client that trusts the authorities of the system pauses for the work of the check, which outlives the session. Throws `std::runtime_error` when OpenSSL fails.
+    [[nodiscard]] Session newSession(ngtcp2_crypto_conn_ref& reference, std::string_view serverName, varn::tls::TrustCheck& check) const;
 
   private:
     using Hash = std::array<std::uint8_t, 32>;

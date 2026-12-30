@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <span>
@@ -96,6 +97,10 @@ class QuicConnection final {
 
     // Reads a datagram that the other side sent from the address and the port.
     void receive(const NetworkAddress& address, int port, std::span<const std::byte> datagram);
+
+    // The work that the handshake of a client waits for to know whether the system trusts the certificate of the server, for a worker to run once, or none. The owner calls `resumeHandshake` after it, unless the connection is gone by then.
+    [[nodiscard]] std::function<void()> takeTrustWork();
+    void resumeHandshake();
 
     // Asks the other side for a sign of life after the seconds without a packet, so a connection in which nobody has anything to say lasts past its idle time, or never with 0.
     void setKeepAlive(float seconds) noexcept;
@@ -219,6 +224,8 @@ class QuicConnection final {
     bool addressConfirmed = false;
     std::unique_ptr<ngtcp2_conn, decltype(&ngtcp2_conn_del)> connection{nullptr, &ngtcp2_conn_del};
     ngtcp2_crypto_conn_ref reference{};
+    // Outlives the session, which asks it.
+    varn::tls::TrustCheck trust;
     QuicTls::Session session{nullptr, nullptr};
     ngtcp2_path_storage path{};
     ngtcp2_ccerr closing{};

@@ -140,6 +140,7 @@ class QuicWebTransports final : public platform::WebTransportsProvider {
         void connect();
         void receive(std::span<const std::uint8_t> bytes, std::string_view host, int port);
         void send(std::string_view host, int port, std::span<const std::byte> packet);
+        void checkTrust();
         void measure();
 
         // Whether the session is open. Throws `std::logic_error` for one that has not opened yet, while the calls of one that ended do nothing, since its close already waits for its listener.

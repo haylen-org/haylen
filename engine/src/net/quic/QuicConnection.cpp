@@ -206,7 +206,7 @@ void QuicConnection::setPath(const NetworkAddress& address, int port) {
 
 void QuicConnection::start(const QuicTls& tls, std::string_view serverName, ngtcp2_conn* value) {
     connection.reset(value);
-    session = tls.newSession(reference, serverName);
+    session = tls.newSession(reference, serverName, trust);
     ngtcp2_conn_set_tls_native_handle(value, session.get());
 }
 
@@ -230,6 +230,22 @@ void QuicConnection::receive(const NetworkAddress& address, int port, std::span<
     writeAddress(address, port, arrival.remote_addrbuf, arrival.path.remote);
     ngtcp2_pkt_info info{};
     const int result = ngtcp2_conn_read_pkt(connection.get(), &arrival.path, &info, reinterpret_cast<const std::uint8_t*>(datagram.data()), datagram.size(), now());
+    if (result != 0) {
+        fail(result);
+    }
+}
+
+std::function<void()> QuicConnection::takeTrustWork() {
+    return trust.takeWork();
+}
+
+// The handshake goes on with what already arrived. A client has acknowledged the certificate by then, since it flushes after each packet that it reads, and ngtcp2 goes on at the level of the handshake only after that.
+void QuicConnection::resumeHandshake() {
+    if (state != State::Handshaking) {
+        return;
+    }
+
+    const int result = ngtcp2_conn_continue_handshake(connection.get(), now());
     if (result != 0) {
         fail(result);
     }

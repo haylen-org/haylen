@@ -14,7 +14,6 @@
 #include "haylen/core/Hex.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "net/NetworkAddress.hpp"
-#include "varn/tls/SystemTrust.h"
 
 namespace haylen::net {
 
@@ -162,7 +161,7 @@ QuicTls::Hash QuicTls::hashCertificate(X509* certificate) {
     return hash;
 }
 
-QuicTls::Session QuicTls::newSession(ngtcp2_crypto_conn_ref& reference, std::string_view serverName) const {
+QuicTls::Session QuicTls::newSession(ngtcp2_crypto_conn_ref& reference, std::string_view serverName, varn::tls::TrustCheck& check) const {
     ngtcp2_crypto_ossl_ctx* raw = nullptr;
     if (ngtcp2_crypto_ossl_ctx_new(&raw, nullptr) != 0) {
         throw std::runtime_error("The TLS of QUIC could not make the state of a connection.");
@@ -194,6 +193,10 @@ QuicTls::Session QuicTls::newSession(ngtcp2_crypto_conn_ref& reference, std::str
     const bool checked = numeric ? X509_VERIFY_PARAM_set1_ip_asc(SSL_get0_param(ssl), name.c_str()) == 1 : SSL_set1_host(ssl, name.c_str()) == 1;
     if (SSL_set_alpn_protos(ssl, kProtocols.data(), static_cast<unsigned int>(kProtocols.size())) != 0 || !named || !checked) {
         throw std::runtime_error(describeFailure(std::format("prepare a connection to \"{}\"", name)));
+    }
+
+    if (hashes.empty()) {
+        check.attach(ssl);
     }
 
     return session;

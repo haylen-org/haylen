@@ -1,4 +1,4 @@
-Warns about the crypto layers of the other libraries with the API of OpenSSL only where the layer of OpenSSL itself does not build.
+Warns about the crypto layers of the other libraries with the API of OpenSSL only where the layer of OpenSSL itself does not build, and lets a handshake wait while its owner checks the certificate of the other side.
 
 --- a/crypto/CMakeLists.txt
 +++ b/crypto/CMakeLists.txt
@@ -18,3 +18,13 @@ Warns about the crypto layers of the other libraries with the API of OpenSSL onl
    message(WARNING "libngtcp2_crypto_libressl library is disabled due to lack of good LibreSSL")
  endif()
  
+--- a/crypto/ossl/ossl.c
++++ b/crypto/ossl/ossl.c
+@@ -993,6 +993,7 @@
+       switch (err) {
+       case SSL_ERROR_WANT_READ:
+       case SSL_ERROR_WANT_WRITE:
++      case SSL_ERROR_WANT_RETRY_VERIFY:
+         return 0;
+       case SSL_ERROR_WANT_CLIENT_HELLO_CB:
+         return NGTCP2_CRYPTO_OSSL_ERR_TLS_WANT_CLIENT_HELLO_CB;

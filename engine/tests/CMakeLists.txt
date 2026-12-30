@@ -1077,6 +1077,10 @@ target_link_libraries(haylen-tests PRIVATE Jolt)
 if(HAYLEN_QUIC)
   target_sources(haylen-tests PRIVATE net/quic/Http3ConnectionTests.cpp net/quic/WebTransportServerTests.cpp)
   target_link_libraries(haylen-tests PRIVATE ngtcp2_crypto_ossl_static ngtcp2_static OpenSSL::SSL OpenSSL::Crypto)
+  # Windows trusts the root certificates in its store, which a test does not change.
+  if(NOT WIN32)
+    target_sources(haylen-tests PRIVATE net/quic/WebTransportTrustTests.cpp)
+  endif()
 endif()
 # The tests of the data channels of WebRTC run where the engine builds them, and its private headers name the library that carries them.
 if(HAYLEN_DATA_CHANNELS)
