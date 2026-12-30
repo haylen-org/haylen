@@ -164,6 +164,50 @@ TEST_F(InspectorTest, KeepsTheValueOfChangesThatMakeNoValue) {
     EXPECT_EQ(value, 2.0);
 }
 
+// Every text on the way to a value stays in its field with the sentence about it, while the values hold the last one that a style takes, so an app that hands each edit to a style never fails.
+TEST_F(InspectorTest, KeepsTheLastValueWhileAPersonTypesTheNextOne) {
+    // clang-format off
+    auto gui = mountInspector(R"({"kind": "inspector", "id": "inspector", "width": 1200, "height": 900, "properties": [
+        {"name": "background", "type": "paint"}, {"name": "radius", "type": "corners"}, {"name": "padding", "type": "edges"},
+        {"name": "border", "type": "border"}, {"name": "shadow", "type": "shadow"}, {"name": "extra", "type": "table"}
+    ], "values": {"background": "raised", "radius": 12, "padding": [16, 24], "border": {"width": 2, "color": "accent"}, "shadow": {"y": 4, "color": "shadow"}, "extra": {"a": 1}}})");
+    auto card = mount(R"({"kind": "card", "id": "card"})");
+    const auto type = [&](std::size_t row, std::string_view field, std::string_view text) {
+        for (std::size_t length = 1; length <= text.size(); ++length) {
+            change(*gui, row, field, text.substr(0, length));
+            const core::Json values = getValues(*gui);
+            card->setStyle("card", {{"background", values.at("background")}, {"radius", values.at("radius")}, {"padding", values.at("padding")}, {"border", values.at("border")}, {"shadows", core::Json::array({values.at("shadow")})}});
+            frames(1);
+            ASSERT_EQ(getFixture().engine().getError(), nullptr) << text.substr(0, length);
+            core::Json shown;
+            gui->getCollection("inspector").getSource()->readValue(row, field, shown);
+            EXPECT_EQ(shown, text.substr(0, length));
+        }
+    };
+    // clang-format on
+    type(0, "text", "accentStrong");
+    type(0, "text", "palette.missing");
+    type(0, "text", R"({"gradient":"linear","stops":["accent","accentStrong"]})");
+    EXPECT_EQ(getValues(*gui).at("background").at("gradient"), "linear");
+    type(1, "topStart", "radius.medium");
+    type(1, "topEnd", "8 16");
+    EXPECT_EQ(getValues(*gui).at("radius").at("topStart"), "radius.medium");
+    type(2, "top", "space.small");
+    type(3, "color", "danger");
+    type(4, "color", "#80112233");
+    type(5, "value", R"({"b":2})");
+
+    // The field of a text that is no value says what it takes, until the text is one.
+    const std::string_view sentence = "Write a length such as \"12\", a share of the side such as \"50%\", or a radius of the theme such as \"radius.medium\".";
+    change(*gui, 1, "topStart", "-4");
+    frames(1);
+    EXPECT_EQ(findDrawnText(getUi(), sentence).content, sentence);
+    EXPECT_EQ(getValues(*gui).at("radius").at("topStart"), "radius.medium");
+    change(*gui, 1, "topStart", "4");
+    frames(1);
+    EXPECT_TRUE(getNames({sentence}).empty());
+}
+
 // The editor that a plugin adds for a property shows it instead of the editor of its type, and leaves with its owner.
 TEST_F(InspectorTest, ShowsAPropertyWithTheEditorOfAPlugin) {
     std::optional<core::LifetimeSource> owner(std::in_place);

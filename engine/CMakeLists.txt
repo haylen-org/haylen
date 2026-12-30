@@ -1512,6 +1512,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/tools/FuzzyMatch.cpp
   src/ui/tools/GuiInspector.cpp
   src/ui/tools/PropertyEditors.cpp
+  src/ui/tools/StyleValues.cpp
   src/ui/tools/UndoStack.cpp
   src/ui/Typography.cpp
   src/ui/Ui.cpp

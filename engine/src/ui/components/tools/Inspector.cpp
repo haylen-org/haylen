@@ -16,6 +16,8 @@
 #include "haylen/ui/PropertyReader.hpp"
 #include "haylen/ui/PropertyWriter.hpp"
 #include "ui/tools/EditorValue.hpp"
+#include "ui/tools/StyleValues.hpp"
+#include "ui/tools/UnfinishedValue.hpp"
 
 namespace haylen::ui {
 
@@ -264,6 +266,7 @@ void Inspector::completeProperties(const PropertyReader& reader) {
     }
 
     rowsStale = true;
+    drafts.clear();
     for (const Property& property : *properties) {
         const auto found = values.find(property.name);
         if (found != values.end() && !EditorValue::read(*found, property.type)) {
@@ -342,6 +345,7 @@ void Inspector::refreshRows() {
         const PropertyEditors::Found found = editors->find(field, value);
         core::Json fields = core::Json::object();
         found.editor->show(field, value, fields);
+        showDrafts(property, fields);
         fields["label"] = PropertyWriter::toJson(property.label);
         fields["hint"] = PropertyWriter::toJson(property.hint);
         fields["unit"] = property.unit;
@@ -387,7 +391,7 @@ std::string_view Inspector::getCellLabel(Context& context, std::string_view item
 void Inspector::render(Context& context, const math::Rect2D& bounds) {
     now = context.getTime();
     Collection::render(context, bounds);
-    applyChanges();
+    applyChanges(context.getTheme());
 
     for (Pending& event : std::exchange(pending, {})) {
         context.emit(*this, Edited{.property = std::move(event.property), .action = std::move(event.action), .canUndo = history.canUndo(), .canRedo = history.canRedo()});
@@ -398,8 +402,8 @@ void Inspector::render(Context& context, const math::Rect2D& bounds) {
     }
 }
 
-// The editor of a property reads the change into a value, and a change that makes no value, such as text that is no number, shows the value as it was again.
-void Inspector::applyChanges() {
+// The editor of a property reads the change into a value. A text that is no value yet, such as a color that the person still types, stays in its field with the reason, and any other change that makes no value shows the value as it was again. So the app only ever hears of values that it can use.
+void Inspector::applyChanges(const Theme& theme) {
     for (Change& change : std::exchange(changes, {})) {
         const std::shared_ptr<const std::vector<Property>> listed = properties;
         const Property* property = findProperty(*listed, change.item);
@@ -411,8 +415,14 @@ void Inspector::applyChanges() {
         const core::Variant current = getValue(*property);
         const PropertyEditors::Found found = editors->find(field, current);
         std::optional<core::Variant> next;
+        rowsStale = std::erase_if(drafts, [&change](const Draft& draft) { return draft.property == change.item && draft.field == change.field; }) > 0 || rowsStale;
         try {
             next = found.editor->read(field, current, change.field, change.value);
+            StyleValues::require(field, *next, theme);
+        } catch (const UnfinishedValue& unfinished) {
+            drafts.push_back({.property = std::move(change.item), .field = std::move(change.field), .text = std::move(change.value), .problem = unfinished.what()});
+            rowsStale = true;
+            continue;
         } catch (const std::invalid_argument&) {
             rowsStale = true;
             continue;
@@ -427,8 +437,24 @@ void Inspector::applyChanges() {
     }
 }
 
+void Inspector::showDrafts(const Property& property, core::Json& fields) const {
+    for (const Draft& draft : drafts) {
+        if (draft.property == property.name) {
+            const std::string problem = UnfinishedValue::getProblemField(draft.field);
+            fields[draft.field] = draft.text;
+            fields[problem] = draft.problem;
+            fields[problem + "Shown"] = true;
+        }
+    }
+}
+
+void Inspector::dropDrafts(std::string_view property) noexcept {
+    std::erase_if(drafts, [property](const Draft& draft) { return draft.property == property; });
+}
+
 // A value that a tool or the person gives a property becomes its value in `values` and shows in its row from the next frame.
 void Inspector::store(const std::string& property, const core::Variant& value) {
+    dropDrafts(property);
     values[property] = core::VariantJson::toJson(value);
     lastStored = property;
     rowsStale = true;

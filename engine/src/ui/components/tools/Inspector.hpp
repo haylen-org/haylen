@@ -16,6 +16,7 @@
 #include "haylen/ui/Collection.hpp"
 #include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/KindBuilder.hpp"
+#include "haylen/ui/Theme.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/tools/PropertyEditors.hpp"
 #include "ui/tools/UndoStack.hpp"
@@ -89,6 +90,14 @@ class Inspector final : public Collection {
         core::Json value;
     };
 
+    // A text that the person wrote in the editor of a property and that is no value yet, which its field keeps with the sentence that says what it takes.
+    struct Draft {
+        std::string property;
+        std::string field;
+        core::Json text;
+        std::string problem;
+    };
+
     // An event that waits for the next frame of the inspector, since edits apply while nothing can emit.
     struct Pending {
         std::string property;
@@ -118,7 +127,11 @@ class Inspector final : public Collection {
     void refreshRows();
 
     void noteChange(std::size_t index, std::string_view field, const core::Json& value);
-    void applyChanges();
+    void applyChanges(const Theme& theme);
+
+    // Shows the drafts of a property over the fields of its value.
+    void showDrafts(const Property& property, core::Json& fields) const;
+    void dropDrafts(std::string_view property) noexcept;
     void store(const std::string& property, const core::Variant& value);
     void travel(bool undo);
 
@@ -135,6 +148,7 @@ class Inspector final : public Collection {
     std::shared_ptr<Rows> shownRows;
     UndoStack history;
     std::vector<Change> changes;
+    std::vector<Draft> drafts;
     std::vector<Pending> pending;
     double now = 0.0;
 

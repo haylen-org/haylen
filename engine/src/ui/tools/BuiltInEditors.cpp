@@ -20,6 +20,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "ui/tools/UnfinishedValue.hpp"
 
 namespace haylen::ui {
 
@@ -51,23 +52,23 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
         editors.add({.type = std::string(core::EnumNames<core::Variant::Kind>::name(kind)), .property = {}}, {.cell = makeRow(std::move(fields)), .show = &showVector, .read = &readVector, .accepts = &acceptsVector}, {});
     }
 
-    editors.add({.type = std::string(PropertyEditors::kText), .property = {}}, {.cell = makeTextField("value", ""), .show = &showText, .read = &readText, .accepts = {}}, {});
+    editors.add({.type = std::string(PropertyEditors::kText), .property = {}}, {.cell = makeCheckedField("value", ""), .show = &showText, .read = &readText, .accepts = {}}, {});
 }
 
 void BuiltInEditors::addStyles(PropertyEditors& editors) {
     const core::Json swatch{{"kind", "haylen.colorField"}, {"bind", {{"value", "color"}, {"visible", "isColor"}}}};
-    editors.add({.type = std::string(PropertyEditors::kPaint), .property = {}}, {.cell = makeRow({swatch, makeTextField("text", "Color, role or gradient")}), .show = &showPaint, .read = &readPaint, .accepts = &acceptsPaint}, {});
+    editors.add({.type = std::string(PropertyEditors::kPaint), .property = {}}, {.cell = makeRow({swatch, makeCheckedField("text", "Color, role or gradient")}), .show = &showPaint, .read = &readPaint, .accepts = &acceptsPaint}, {});
 
     core::Json sides = core::Json::array();
     for (const auto& [side, placeholder] : {std::pair{kSides[0], "Top"}, std::pair{kSides[1], "End"}, std::pair{kSides[2], "Bottom"}, std::pair{kSides[3], "Start"}}) {
-        sides.push_back(makeTextField(side, placeholder));
+        sides.push_back(makeCheckedField(side, placeholder));
     }
 
     editors.add({.type = std::string(PropertyEditors::kEdges), .property = {}}, {.cell = makeRow(std::move(sides)), .show = &showEdges, .read = &readEdges, .accepts = &acceptsEdges}, {});
 
     core::Json corners = core::Json::array();
     for (const auto& [corner, placeholder] : {std::pair{kCorners[0], "Top start"}, std::pair{kCorners[1], "Top end"}, std::pair{kCorners[2], "Bottom end"}, std::pair{kCorners[3], "Bottom start"}}) {
-        corners.push_back(makeTextField(corner, placeholder));
+        corners.push_back(makeCheckedField(corner, placeholder));
     }
 
     editors.add({.type = std::string(PropertyEditors::kCorners), .property = {}}, {.cell = makeRow(std::move(corners)), .show = &showCorners, .read = &readCorners, .accepts = &acceptsCorners}, {});
@@ -82,7 +83,7 @@ void BuiltInEditors::addStyles(PropertyEditors& editors) {
         shadow.push_back(makeNamed(std::move(field), number));
     }
 
-    shadow.push_back(makeTextField("color", "Color"));
+    shadow.push_back(makeCheckedField("color", "Color"));
     shadow.push_back({{"kind", "haylen.checkbox"}, {"text", "Inset"}, {"bind", {{"checked", "inset"}}}});
     editors.add({.type = std::string(PropertyEditors::kShadow), .property = {}}, {.cell = makeRow(std::move(shadow)), .show = &showShadow, .read = &readShadow, .accepts = &acceptsShadow}, {});
 
@@ -95,7 +96,7 @@ void BuiltInEditors::addStyles(PropertyEditors& editors) {
     }
 
     const core::Json style = makeNamed({{"kind", "haylen.combo"}, {"items", std::move(styles)}, {"bind", {{"selected", "style"}}}}, "style");
-    editors.add({.type = std::string(PropertyEditors::kBorder), .property = {}}, {.cell = makeRow({std::move(width), makeTextField("color", "Color"), style}), .show = &showBorder, .read = &readBorder, .accepts = &acceptsBorder}, {});
+    editors.add({.type = std::string(PropertyEditors::kBorder), .property = {}}, {.cell = makeRow({std::move(width), makeCheckedField("color", "Color"), style}), .show = &showBorder, .read = &readBorder, .accepts = &acceptsBorder}, {});
 }
 
 core::Json BuiltInEditors::makeNamed(core::Json node, std::string_view field) {
@@ -122,6 +123,14 @@ core::Json BuiltInEditors::makeTextField(std::string_view field, std::string_vie
     }
 
     return node;
+}
+
+core::Json BuiltInEditors::makeCheckedField(std::string_view field, std::string_view placeholder) {
+    core::Json entry = makeTextField(field, placeholder);
+    entry.erase("grow");
+    const std::string problem = UnfinishedValue::getProblemField(field);
+    const core::Json note{{"kind", "haylen.label"}, {"text", ""}, {"visible", false}, {"font", "caption"}, {"color", "dangerText"}, {"bind", {{"text", problem}, {"visible", problem + "Shown"}}}};
+    return {{"kind", "haylen.column"}, {"grow", 1}, {"minWidth", 0}, {"gap", 4}, {"alignItems", "stretch"}, {"children", {std::move(entry), note}}};
 }
 
 std::size_t BuiltInEditors::getAxisCount(Kind kind) noexcept {
@@ -595,7 +604,7 @@ void BuiltInEditors::showText(const Field&, const core::Variant& value, core::Js
 core::Variant BuiltInEditors::readText(const Field&, const core::Variant&, std::string_view, const core::Json& value) {
     const core::Json parsed = core::Json::parse(requireText(value), nullptr, false);
     if (parsed.is_discarded()) {
-        throw std::invalid_argument("The text is not a value in JSON, such as 12, \"text\", [1, 2] or {\"x\": 1}.");
+        throw UnfinishedValue("Write a value in JSON, such as 12, \"text\", [1, 2] or {\"x\": 1}.");
     }
 
     return core::VariantJson::fromJson(parsed);

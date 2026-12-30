@@ -49,6 +49,9 @@ class BuiltInEditors final {
     [[nodiscard]] static core::Json makeNumberField(std::string_view field, int decimals);
     [[nodiscard]] static core::Json makeTextField(std::string_view field, std::string_view placeholder);
 
+    // A text field for a text that may be no value yet, over the sentence that says what it takes.
+    [[nodiscard]] static core::Json makeCheckedField(std::string_view field, std::string_view placeholder);
+
     [[nodiscard]] static std::size_t getAxisCount(Kind kind) noexcept;
     [[nodiscard]] static bool isNumber(const core::Variant& value) noexcept;
     [[nodiscard]] static bool isLength(const core::Variant& value) noexcept;
