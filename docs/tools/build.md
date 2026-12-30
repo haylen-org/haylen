@@ -625,6 +625,14 @@ haylen engine consumers --mode package --sdk build/sdk/desktop-release
 
 Builds `engine/tests/consumer`, a CMake project of its own with a small C++ app and a small Lua app, which adds the engine the way another repository does, as [checking the three ways](embedding.md#checking-the-three-ways) explains.
 
+### engine deliverables
+
+```sh
+haylen engine deliverables
+```
+
+Builds everything that ships or serves as an example and that the tests of the engine never compile, in one command, and lists every part with its result and its time. [Before a landing](testing.md#before-a-landing) says when to run it, and [the reference](../reference/commands.md#engine-deliverables) names the parts.
+
 ### engine clean
 
 ```sh

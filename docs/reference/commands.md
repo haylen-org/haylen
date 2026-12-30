@@ -15,7 +15,7 @@ haylen app bake boolean|collision|fracture|impostors|lightmaps|navmesh|vertex-an
 haylen app import|export
 haylen serve [folder]
 haylen content build|verify|inspect|diff|publish|compact|keys
-haylen engine configure|build|test|bench|fuzz|coverage|format|tidy|contract|commits|clean|tools|consumers
+haylen engine configure|build|test|bench|fuzz|coverage|format|tidy|contract|api|commits|clean|tools|consumers|deliverables
 ```
 
 Every command also takes `--verbose`, `--json` and `--jobs`, and `haylen` alone takes `--version`. With `--json`, a command prints `{"ok": true, "result": {...}}` when it succeeds and `{"ok": false, "error": {...}}` when it fails, as [options of every command](../tools/build.md#options-of-every-command) describes. The sections below list the `result` of each command.
@@ -957,3 +957,13 @@ haylen engine consumers [--mode subdirectory|cpm|package] [--config Debug|Releas
 Builds the consumer project of `engine/tests/consumer`, which adds the engine the way another repository does, through `add_subdirectory`, through CPM, or through `find_package` with an installed SDK, and builds a C++ app without Lua, whose build fails when a program of it holds a symbol of Lua. The ways that add the engine from its sources also run the app on the headless platform, with the application of its sources, until it quits after its first frame. Every way runs a Lua app as a dedicated server, which works with the optional plugins that its project names and fails when its program holds another one. The way `package` also compiles the 2D physics and the 2D navigation of the engine against the headers of the SDK alone and runs them in a dedicated server, which also loads a plugin from a shared library that other compiler options built, with GCC on Linux, as [checking the three ways](../tools/embedding.md#checking-the-three-ways) explains. The option `--mode` repeats, and every way runs without it. The configuration is `Release` by default, and `--sdk` names the SDK folder of `package`. By default it is the installed desktop SDK of this machine in that configuration, which `haylen sdk build --target player` builds, and never the SDK of a device platform that holds a slice of this system too, such as the Apple SDK on a Mac.
 
 Result: `consumers`, the ways that built, and `sdk`.
+
+### engine deliverables
+
+```sh
+haylen engine deliverables [--config Debug|Release]
+```
+
+Builds everything that ships or serves as an example and that `haylen engine test` does not compile, in this order: every target of the engine tree in `Debug`, with the benchmarks and the starter C++ apps, the SDKs of this machine, of the player and of the web, the consumer project against the SDK, and every sample that holds C++. A C++ sample builds for this machine and for the web, and a Lua sample whose plugin has an engine part builds for the player. The option `--config` names the configuration of the SDKs, `Release` by default, and the consumer project and the samples take the SDK that the command just built. A build goes on after a file that does not compile, and the command goes on after a part that fails, leaves out only the parts that need it, lists every part with its result and its time and then fails with the names of the parts that did not build. [Before a landing](../tools/testing.md#before-a-landing) says when to run it.
+
+Result: `parts`, each with its `name` and its `seconds`.

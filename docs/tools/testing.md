@@ -343,6 +343,22 @@ if (fontconfig == nullptr) {
 
 The option `--require-packages` fails a run in which a test skipped for a missing package. The job `linux-tests` of continuous integration takes it, since it installs [every package of its tests](hardware-testing.md#what-a-linux-machine-needs).
 
+## Before a landing
+
+```sh
+haylen engine test
+haylen engine deliverables
+```
+
+The tests compile the engine and the programs of the tests. They compile neither the C++ samples nor the consumer project, the plugins of the samples and the web player, so a name that changed can break those while every test passes. The command [`engine deliverables`](../reference/commands.md#engine-deliverables) builds all of them, so it runs after the tests before a change reaches `main`. It takes the tree that the tests just built, so its benchmarks compile little that is new, and it builds the SDKs of the same sources before the apps that take them.
+
+A build goes on after a file that does not compile, and the command goes on after a part that fails. One run therefore names every file that a change broke, and the list at its end shows each part:
+
+- `Failed` marks a part whose own build failed. Its errors stand above the list, and the log of the command in `build/logs` holds the whole output.
+- `Left out` marks a part that needs a part that failed, such as a sample without its SDK.
+
+On Linux the consumer project also wants GCC, which compiles the library of a plugin with other options than the SDK, and the web SDK downloads the pinned Emscripten the first time.
+
 ## The GPU tests
 
 The executable `haylen-gpu-tests` runs on the real GPU devices of the build, while `haylen-tests` runs on the null device. It links `haylen::gpu`, and the tests take each graphics API that the build compiled as a parameter, so each test runs once per device and takes the name of its API, such as `GpuBlendTest.BlendsWithEveryFactor/vulkan`.
