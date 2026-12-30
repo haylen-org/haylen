@@ -434,8 +434,9 @@ TEST_F(AssetsManagerTest, SpreadsUploadsOverFramesWithinTheBudget) {
     // clang-format on
     EXPECT_EQ(most, 1);
 
-    // An app in the background creates no GPU resources, and the uploads wait until it comes back.
+    // An app in the background that does not play there creates no GPU resources, and the uploads wait until it comes back.
     assets.setUploadBudget(1.0);
+    fixture.engine().setBackgroundAudio(false);
     fixture.engine().handleEvent({.type = platform::Event::Type::Suspended});
     bool uploaded = false;
     const Handle<graphics::Texture> sharpLoad = assets.loadAsync<graphics::Texture>("texture", "images/red.png", {.options = graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest})});
