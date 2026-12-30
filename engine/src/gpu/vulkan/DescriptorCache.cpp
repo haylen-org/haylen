@@ -4,7 +4,6 @@
 #include <array>
 
 #include "gpu/vulkan/Context.hpp"
-#include "haylen/core/Fnv1a.hpp"
 
 namespace haylen::gpu::vulkan {
 
@@ -14,50 +13,21 @@ DescriptorCache::~DescriptorCache() {
     }
 }
 
-std::size_t DescriptorCache::KeyHash::operator()(const ResourceKey& key) const noexcept {
-    core::Fnv1a<std::uint64_t> hash;
-    hash.mix(Context::toHandle(key.layout));
-    for (std::uint64_t buffer : key.buffers) {
-        hash.mix(buffer);
-    }
-
-    for (std::uint64_t image : key.images) {
-        hash.mix(image);
-    }
-
-    for (std::size_t slot = 0; slot < key.storageImages.size(); ++slot) {
-        hash.mix(key.storageImages[slot]);
-        hash.mix(static_cast<std::uint64_t>(key.storageLevels[slot]));
-    }
-
-    for (std::uint64_t sampler : key.samplers) {
-        hash.mix(sampler);
-    }
-
-    const std::uint64_t value = hash.getValue();
-    return static_cast<std::size_t>(value ^ (value >> 32));
-}
-
 VkDescriptorSet DescriptorCache::findResourceSet(const ResourceKey& key, std::uint64_t serial) {
-    const auto found = resourceSets.find(key);
-    if (found == resourceSets.end()) {
-        return VK_NULL_HANDLE;
-    }
-
-    found->second.used = serial;
-    return found->second.set;
+    const Set* found = resourceSets.find(key, serial);
+    return found != nullptr ? found->set : VK_NULL_HANDLE;
 }
 
-VkDescriptorSet DescriptorCache::addResourceSet(const ResourceKey& key, std::span<VkWriteDescriptorSet> writes, std::uint64_t serial) {
+VkDescriptorSet DescriptorCache::addResourceSet(VkDescriptorSetLayout layout, const ResourceKey& key, std::span<VkWriteDescriptorSet> writes, std::uint64_t serial) {
     Retired::Queue::Hold room = releaseQueue.hold();
-    const auto [pool, set] = allocate(key.layout);
+    const auto [pool, set] = allocate(layout);
     for (VkWriteDescriptorSet& write : writes) {
         write.dstSet = set;
     }
 
     context.getFunctions().vkUpdateDescriptorSets(context.getDevice(), static_cast<std::uint32_t>(writes.size()), writes.data(), 0, nullptr);
     try {
-        resourceSets.emplace(key, Entry{.pool = pool, .set = set, .used = serial});
+        resourceSets.add(key, {.pool = pool, .set = set}, serial);
         room.keep();
         return set;
     } catch (...) {
@@ -88,7 +58,7 @@ VkDescriptorSet DescriptorCache::getUniformSet(VkDescriptorSetLayout layout, std
 
     context.getFunctions().vkUpdateDescriptorSets(context.getDevice(), static_cast<std::uint32_t>(blocks.size()), writes.data(), 0, nullptr);
     try {
-        uniformSets.emplace(key, Entry{.pool = pool, .set = set});
+        uniformSets.emplace(key, Set{.pool = pool, .set = set});
         room.keep();
         return set;
     } catch (...) {
@@ -97,28 +67,20 @@ VkDescriptorSet DescriptorCache::getUniformSet(VkDescriptorSetLayout layout, std
     }
 }
 
-template <typename Predicate> void DescriptorCache::forget(Predicate&& holds, std::uint64_t serial) {
-    for (auto entry = resourceSets.begin(); entry != resourceSets.end();) {
-        if (!holds(entry->first)) {
-            ++entry;
-            continue;
-        }
-
-        releaseQueue.retire(Retired::DescriptorSet{.pool = entry->second.pool, .set = entry->second.set}, serial);
-        entry = resourceSets.erase(entry);
-    }
+void DescriptorCache::forgetStorageBuffer(std::uint64_t id) noexcept {
+    resourceSets.forget(ResourceSets<Set>::Kind::Buffer, id);
 }
 
-void DescriptorCache::forgetStorageBuffer(std::uint64_t id, std::uint64_t serial) {
-    forget([id](const ResourceKey& key) { return std::ranges::find(key.buffers, id) != key.buffers.end(); }, serial);
+void DescriptorCache::forgetImage(std::uint64_t id) noexcept {
+    resourceSets.forget(ResourceSets<Set>::Kind::Image, id);
 }
 
-void DescriptorCache::forgetImage(std::uint64_t id, std::uint64_t serial) {
-    forget([id](const ResourceKey& key) { return std::ranges::find(key.images, id) != key.images.end() || std::ranges::find(key.storageImages, id) != key.storageImages.end(); }, serial);
+void DescriptorCache::forgetSampler(std::uint64_t id) noexcept {
+    resourceSets.forget(ResourceSets<Set>::Kind::Sampler, id);
 }
 
-void DescriptorCache::forgetSampler(std::uint64_t id, std::uint64_t serial) {
-    forget([id](const ResourceKey& key) { return std::ranges::find(key.samplers, id) != key.samplers.end(); }, serial);
+void DescriptorCache::collect(std::uint64_t serial) {
+    resourceSets.collect([this, serial](const Set& set) { releaseQueue.retire(Retired::DescriptorSet{.pool = set.pool, .set = set.set}, serial); });
 }
 
 void DescriptorCache::forgetUniformBuffer(VkBuffer buffer, std::uint64_t serial) noexcept {
@@ -139,16 +101,12 @@ void DescriptorCache::trim(std::uint64_t completed) {
         return;
     }
 
-    for (auto entry = resourceSets.begin(); entry != resourceSets.end();) {
-        if (entry->second.used > completed) {
-            ++entry;
-            continue;
-        }
-
-        context.getFunctions().vkFreeDescriptorSets(context.getDevice(), entry->second.pool, 1, &entry->second.set);
+    // clang-format off
+    resourceSets.releaseUnused([completed](std::uint64_t used) { return used <= completed; }, [this](const Set& set) {
+        context.getFunctions().vkFreeDescriptorSets(context.getDevice(), set.pool, 1, &set.set);
         releaseQueue.forgo();
-        entry = resourceSets.erase(entry);
-    }
+    });
+    // clang-format on
 }
 
 // Freed sets go back to their pools, so every pool is tried before a new one is made.

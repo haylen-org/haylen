@@ -862,6 +862,7 @@ void Device::commit() {
         chain->acquired = false;
     }
 
+    descriptors.collect(nextSerial);
     ++nextSerial;
     frameIndex = (frameIndex + 1) % frames.size();
     pollFrames();
@@ -1057,6 +1058,7 @@ void Device::trim() {
 
     pollFrames();
     const bool idle = !frameOpen && std::ranges::none_of(frames, [](const Frame& frame) { return frame.submitted; }) && !readbacks.isCopying();
+    descriptors.collect(nextSerial);
     releaseRetired(idle ? nextSerial : completedSerial);
 
     for (std::size_t index = 0; index < frames.size(); ++index) {
@@ -2271,7 +2273,7 @@ void Device::destroy(Buffer buffer) noexcept {
     }
 
     if (record->description.usage.storage) {
-        descriptors.forgetStorageBuffer(buffer.id, nextSerial);
+        descriptors.forgetStorageBuffer(buffer.id);
     }
 
     releases.retire(Retired::Buffer{.buffer = record->buffer, .allocation = record->allocation}, nextSerial);
@@ -2290,11 +2292,11 @@ void Device::destroy(Image image) noexcept {
 
     for (const std::uint64_t view : record->views) {
         std::optional<ImageRecord> viewRecord = images.remove(view);
-        descriptors.forgetImage(view, nextSerial);
+        descriptors.forgetImage(view);
         releaseImage(*viewRecord, nextSerial);
     }
 
-    descriptors.forgetImage(image.id, nextSerial);
+    descriptors.forgetImage(image.id);
     releaseImage(*record, nextSerial);
 }
 
@@ -2330,7 +2332,7 @@ void Device::destroy(Sampler sampler) noexcept {
         return;
     }
 
-    descriptors.forgetSampler(sampler.id, nextSerial);
+    descriptors.forgetSampler(sampler.id);
     releases.retire(Retired::Sampler{.sampler = record->sampler}, nextSerial);
 }
 
@@ -3516,7 +3518,7 @@ void Device::bindResources() {
 
 // A set of storage buffers, storage images, textures and samplers is written once for its choice of them, and later draws and dispatches find it in the cache. A storage buffer is never a stream, so it holds one copy, which the set reads whole, a storage image slot writes the view of its mip level, and a texture reads its image in the layout that the image rests in.
 VkDescriptorSet Device::getResourceSet(const ProgramRecord& program, VkDescriptorSetLayout layout, const std::array<Buffer, kMaxStorageBuffers>& boundBuffers, const std::array<Image, kMaxTextures>& boundTextures, const std::array<Sampler, kMaxSamplers>& boundSamplers, std::span<const StorageImage> boundImages) {
-    DescriptorCache::ResourceKey key{.layout = layout};
+    DescriptorCache::ResourceKey key{.layout = Context::toHandle(layout)};
     for (const StorageBinding& storage : program.storageBuffers) {
         key.buffers[static_cast<std::size_t>(storage.slot)] = boundBuffers[static_cast<std::size_t>(storage.slot)].id;
     }
@@ -3570,7 +3572,7 @@ VkDescriptorSet Device::getResourceSet(const ProgramRecord& program, VkDescripto
         descriptorWrites.push_back({.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .pNext = nullptr, .dstSet = VK_NULL_HANDLE, .dstBinding = storage.binding, .dstArrayElement = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .pImageInfo = &descriptorImages[next++], .pBufferInfo = nullptr, .pTexelBufferView = nullptr});
     }
 
-    return descriptors.addResourceSet(key, descriptorWrites, nextSerial);
+    return descriptors.addResourceSet(layout, key, descriptorWrites, nextSerial);
 }
 
 // Blocks that no draw of the frame applied read zeros rather than another frame's data.

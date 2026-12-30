@@ -542,6 +542,7 @@ set(HAYLEN_TEST_SOURCES
   gpu/PipelineFileTests.cpp
   gpu/PipelineKeyTests.cpp
   gpu/PixelConverterTests.cpp
+  gpu/ResourceSetsTests.cpp
   gpu/RetireQueueTests.cpp
   gpu/SurfaceTurnTests.cpp
   gpu/WindowBuffersTests.cpp
