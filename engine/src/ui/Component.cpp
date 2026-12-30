@@ -1279,8 +1279,10 @@ void Component::draw(Context& context) {
         Widgets::showFocusRing(context, bounds, drawId, getStyle().getNode().radius.resolve({bounds.width, bounds.height}, context.isRightToLeft()).front().x);
     }
 
-    if (isListeningToClipboard() && (focusesItself || (isDragNode() && !isFocusable()))) {
-        focusOnPress(context, bounds);
+    // The keys of the clipboard go to the focus, so a press on a node that hears them gives it the focus, while a node that hears only pointers leaves the focus where it is, such as on a play area.
+    const std::optional<PointerState::Press>& press = pointerState.getPress();
+    if (press && !context.isDisabled() && isListeningToClipboard() && (focusesItself || (isDragNode() && !isFocusable()))) {
+        context.focusPress(*press, drawId, bounds);
     }
 
     context.setDrawingNode(outer);
@@ -1961,19 +1963,6 @@ std::optional<math::Rect2D> Component::findHeldControl(const Context& context) c
 bool Component::focusesForItsEvents(const FocusNavigator& focus, std::size_t firstTarget) const {
     const bool passive = !isFocusable() && !isDragNode() && !getGestureInterest({}).claim;
     return passive && (isListening(Notice::LongPress) || isListeningToClipboard()) && focus.getTargetCount() == firstTarget;
-}
-
-void Component::focusOnPress(Context& context, const math::Rect2D& bounds) {
-    const std::optional<PointerState::Press>& press = pointerState.getPress();
-    if (!press || context.isDisabled()) {
-        return;
-    }
-
-    if (!press->fingerLike || !press->inScroll) {
-        context.focusPress(*press, drawId, bounds);
-    } else if (press->tapped && context.getFocus().isFocusable()) {
-        context.getFocus().focusPressed(drawId, bounds);
-    }
 }
 
 std::string_view Component::getButtonName(int button) {

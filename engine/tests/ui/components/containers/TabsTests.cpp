@@ -66,6 +66,8 @@ TEST_F(TabsTest, ScrollsAStripWiderThanItsNode) {
     frames(kSettleFrames);
     EXPECT_TRUE(isShown(*gui, "Tab 6"));
 
+    // The finger that scrolled the strip gave the tabs no focus, which Tab does.
+    key(input::Key::Tab);
     for (int press = 0; press < 12; ++press) {
         key(input::Key::Right);
     }

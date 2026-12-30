@@ -685,7 +685,7 @@ class Context final {
     // Adds a part of the node being drawn that a press presses on its own, such as the arrow of a stepper or a row of a list, to the display list of its GUI, inside the node, with the id that names it in the pointer state of the node and whether a press on it claims the pointer at once, such as the knob of a slider that follows the pointer wherever it moves.
     void addPointerPart(const math::Rect2D& area, std::uint32_t part, bool claims = false);
 
-    // Gives the focus to the item that a press of its node pressed as the press goes down, or, for a finger that the UI holds since a field edits, once that finger taps. An item that cannot take the focus leaves it where it is.
+    // Gives the focus to the item that a press of its node pressed as the press goes down. A finger inside an area that scrolls, which may still take it, and one that the UI holds since a field edits give it once they tap, or once the finger rested on the item for the time of a long press, so a finger that scrolls leaves the focus where it was. An item that cannot take the focus leaves it there too.
     void focusPress(const PointerState::Press& press, ItemStack::Id item, const math::Rect2D& bounds);
 
     // The layout of the GUIs depends on what every node reads from around it, the theme, the fonts, the text scale, the direction of the UI and the images, so a change of any of them changes the revision, and every measure that the GUIs kept from an earlier revision is measured again.
