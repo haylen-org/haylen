@@ -113,7 +113,7 @@ void StoragePlugin::start(core::Engine& engine) {
     cloudSaves = std::make_unique<CloudSaves>(engine.getJobs(), engine.getStorage(), *saveSlots, *saveBackends);
     cloudService->start(*cloudSaves, *saveSlots, core::Owners(engine.getKernel()));
     preferences = std::make_unique<Preferences>(engine.getStorage());
-    sections->start(core::LifetimesClient(lifetimesObject), *preferences);
+    sections->start(core::LifetimesClient(lifetimesObject), engine);
     preferencesService->start(*preferences);
     resume->start(engine.getStorage());
     available = engine.getStorage().isAvailable();
