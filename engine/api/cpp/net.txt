@@ -1094,7 +1094,7 @@ haylen::net::WebSocket::Options::connectTimeout field float default 10.0F
 haylen::net::WebSocket::Options::failureHint field std::string
 haylen::net::WebSocket::Options::failureHint field std::string default { }
 haylen::net::WebSocket::Options::keepAlive field float
-haylen::net::WebSocket::Options::keepAlive field float default 20.0F
+haylen::net::WebSocket::Options::keepAlive field float default 10.0F
 haylen::net::WebSocket::Options::maxMessageSize field std::size_t
 haylen::net::WebSocket::Options::maxMessageSize field std::size_t default 16U * 1024U * 1024U
 haylen::net::WebSocket::Options::platformWebSockets field platform::WebSocketsClient

@@ -356,14 +356,15 @@ void WebSocket::checkSilence(bool heard, core::FailureList& failures) {
         return;
     }
 
-    if (!pinged || silence < static_cast<double>(keepAlive)) {
+    const float answerTime = std::min(keepAlive, kAnswerTime);
+    if (!pinged || silence < static_cast<double>(answerTime)) {
         return;
     }
 
     // The abandoned transport may still deliver into the inbox it was given, which a fresh inbox leaves behind.
     inbox = std::make_shared<Inbox>();
     transport.reset();
-    const std::string sentence = FailureHint::append(std::format("The server of the WebSocket \"{}\" did not answer for {:g} seconds, so the connection counts as lost.", url, keepAlive * 2.0F), failureHint);
+    const std::string sentence = FailureHint::append(std::format("The server of the WebSocket \"{}\" did not answer for {:g} seconds, so the connection counts as lost.", url, keepAlive + answerTime), failureHint);
     failures.add(failed.emitCollecting(Failure{.code = Failure::Code::Timeout, .message = sentence}));
     static_cast<void>(finishConnection(kAbnormalClosure, {}, failures));
 }

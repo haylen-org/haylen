@@ -156,7 +156,7 @@ The steps of a match do not follow the frames of the app. A phone draws 120 fram
 local net = require('haylen.net')
 
 -- Keeps every player of a match at the step of its authority.
-local MatchTime = {lastStep = 0x7fffffff}
+local MatchTime = {lastStep = 0x7fffffff, returnWindow = 60}
 MatchTime.__index = MatchTime
 
 function MatchTime.new(peer, authority, options)
@@ -231,7 +231,7 @@ RollbackMatch.__index = RollbackMatch
 
 -- Takes a peer that reaches every other player and the IDs of all of them, in the same order on every machine.
 function RollbackMatch.new(peer, players)
-    local self = setmetatable({peer = peer, step = 0, nextInput = 0, slots = {}, expected = {}, acknowledged = {}}, RollbackMatch)
+    local self = setmetatable({peer = peer, step = 0, nextInput = 0, slots = {}, expected = {}, acknowledged = {}, away = {}, waited = 0}, RollbackMatch)
     self.time = MatchTime.new(peer, players[1])
     self.check = DesyncCheck.new(peer)
     self.commands = net.newCommandHistory({players = #players, steps = 120, commandSize = 1})
@@ -246,15 +246,22 @@ function RollbackMatch.new(peer, players)
     return self
 end
 
--- Plays one frame with the buttons that the player holds now.
+-- Plays one frame with the buttons that the player holds now. The match stands still while a player is away.
 function RollbackMatch:update(dt, buttons)
     self:receive()
-    if self.ended then
+    self.waiting = next(self.away) ~= nil
+    self.waited = self.waiting and self.waited + dt or 0
+    self.ended = self.ended or self.waited > MatchTime.returnWindow
+    if self.ended or self.waiting then
         return
     end
 
     self:correct()
-    self.time:advance(dt)
+    -- The first player keeps the time, so its clock waits with the match when the commands of the others are late.
+    if self.slot ~= 1 or self.step < self.commands.unconfirmedStep + self.maxPrediction then
+        self.time:advance(dt)
+    end
+
     if self.time:isReady() then
         local last = math.min(self.time.clock.step, self.commands.unconfirmedStep + self.maxPrediction)
         while self.step < last do
@@ -327,8 +334,10 @@ end
 function RollbackMatch:receive()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'left' then
-            self.slots[event.player] = nil
-            self.ended = true
+            self.away[event.player] = true
+            self.ended = not event.mayReturn
+        elseif event.kind == 'joined' then
+            self.away[event.player] = nil
         elseif event.kind == 'received' and not self.time:hear(event.player, event.data) and not self.check:hear(event.player, event.data) then
             self:take(event.player, event.data)
         end
@@ -364,6 +373,7 @@ return RollbackMatch
 
 - **`inputDelay`** makes the own buttons wait two steps, 33 milliseconds, before they count. Most commands then arrive in time and need no correction. People do not notice two steps, and they start to at about four.
 - **`maxPrediction`** bounds how far a player runs ahead of the commands of the others. When the network stops, the match waits after eight steps instead of drifting apart. A rollback therefore plays at most about eight steps in one frame, so measure that eight steps of your simulation fit in a frame of your slowest device.
+- **`away`** holds the match while the connection of a player is lost. Both players then stand still, and nothing of the match is lost: every packet repeats the commands that the other one has not confirmed, so the match goes on from the same step.
 - **`close`** ends the match, and the [scene of the match](#meet-the-players) calls it in its `exit` hook, whether the match ended or the player left. The snapshots belong to the app, so a match that stays in them keeps the next one from starting.
 - **Sounds and bursts of particles** hold while the steps play again, since `snapshots.setResimulating` tells the engine, so a hit sounds once.
 
@@ -507,7 +517,7 @@ end
 
 function ReplicatedMatch:update(dt, buttons)
     self:receive()
-    if not self.time or self.ended then
+    if not self.time or self.ended or self.waiting then
         return
     end
 
@@ -530,6 +540,8 @@ function ReplicatedMatch:receive()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
             self:join(event.player)
+        elseif event.kind == 'left' and event.mayReturn then
+            self:wait(event.player)
         elseif event.kind == 'left' then
             self:leave(event.player)
         elseif self.others[event.player] and not self.time:hear(event.player, event.data) then
@@ -546,31 +558,59 @@ function ReplicatedMatch:read(player, data)
     end
 end
 
+-- A player that hears its server begins with the state that arrives, the first time and after a lost connection alike. The server gives a player that comes back the object that it had.
 function ReplicatedMatch:join(player)
-    if not self.state then
+    if self.peer.role ~= 'server' then
+        self.players, self.step, self.waiting = {}, 0, false
         self:begin(player)
     end
 
     self.others[player] = true
     self.state:addPlayer(player, {bytesPerStep = 400})
-    if self.state.authority then
+    if self.state.authority and not self:giveBack(player) then
         self:addPlayer(player)
+    end
+end
+
+function ReplicatedMatch:giveBack(player)
+    for object, record in pairs(self.players) do
+        if record.owner == player then
+            self.state:setOwner(object, player)
+            record.awayUntil = nil
+            return true
+        end
+    end
+    return false
+end
+
+-- Keeps the object of a player whose connection was lost, which stands still. A player that lost its server waits for it.
+function ReplicatedMatch:wait(player)
+    self.others[player] = nil
+    if not self.state.authority then
+        self.waiting = true
+        return
+    end
+
+    self.state:removePlayer(player)
+    for _, record in pairs(self.players) do
+        if record.owner == player then
+            record.buttons, record.awayUntil = 0, self.step + 60 * MatchTime.returnWindow
+        end
     end
 end
 
 -- Without its server a match is over, and a server goes on without the player.
 function ReplicatedMatch:leave(player)
-    if not self.others[player] then
-        return
-    end
-
-    self.others[player] = nil
     if not self.state.authority then
         self.ended = true
         return
     end
 
-    self.state:removePlayer(player)
+    if self.others[player] then
+        self.others[player] = nil
+        self.state:removePlayer(player)
+    end
+
     for object, record in pairs(self.players) do
         if record.owner == player then
             self.state:removeObject(object)
@@ -592,6 +632,8 @@ function ReplicatedMatch:run(buttons)
     for _, record in pairs(self.players) do
         if record.owner == self.peer.localPlayer then
             record.buttons = buttons
+        elseif record.awayUntil and self.step > record.awayUntil then
+            self:leave(record.owner)
         end
     end
 
@@ -685,6 +727,8 @@ function PredictionServer:receive()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
             self:join(event.player)
+        elseif event.kind == 'left' and event.mayReturn then
+            self:wait(event.player)
         elseif event.kind == 'left' then
             self:leave(event.player)
         elseif self.players[event.player] and not self.time:hear(event.player, event.data) and not self:read(event.player, event.data) then
@@ -694,19 +738,39 @@ function PredictionServer:receive()
     end
 end
 
+-- Gives a new player an object, and one that comes back after a lost connection the object that it had.
 function PredictionServer:join(player)
     self.state:addPlayer(player, {bytesPerStep = 400})
+    local held = self.players[player]
+    if held then
+        self.state:setOwner(held.object, player)
+        held.awayUntil, held.heard, held.commands = nil, nil, {}
+        return
+    end
+
     local record = Arena.newPlayer(1 + player % 3)
     record.object, record.step, record.buttons, record.commands = self.state:addObject('player', {owner = player}), 0, 0, {}
     self.players[player] = record
     self.state:bind(record.object, record)
 end
 
-function PredictionServer:leave(player)
-    if self.players[player] then
-        self.state:removeObject(self.players[player].object)
+-- Keeps the object of a player whose connection was lost, which stands still until the player is back or its time ran out.
+function PredictionServer:wait(player)
+    local record = self.players[player]
+    if record then
         self.state:removePlayer(player)
+        record.buttons, record.commands, record.awayUntil = 0, {}, self.step + 60 * MatchTime.returnWindow
+    end
+end
+
+function PredictionServer:leave(player)
+    local record = self.players[player]
+    if record then
+        self.state:removeObject(record.object)
         self.players[player] = nil
+        if not record.awayUntil then
+            self.state:removePlayer(player)
+        end
     end
 end
 
@@ -743,7 +807,11 @@ end
 
 -- Runs one step. A player whose command did not arrive in time goes on with its last one.
 function PredictionServer:run()
-    for _, record in pairs(self.players) do
+    for player, record in pairs(self.players) do
+        if record.awayUntil and self.step > record.awayUntil then
+            self:leave(player)
+        end
+
         record.buttons = record.commands[self.step] or record.buttons
         record.commands[self.step] = nil
         record.step = self.step
@@ -751,8 +819,8 @@ function PredictionServer:run()
     end
 
     self.state:capture(self.step)
-    for player in pairs(self.players) do
-        local packet = self.state:write(player)
+    for player, record in pairs(self.players) do
+        local packet = not record.awayUntil and self.state:write(player)
         while packet do
             self.peer:send(player, 'S' .. packet, {channel = 'unreliable'})
             packet = self.state:write(player)
@@ -776,12 +844,21 @@ local PredictionClient = {margin = 2}
 PredictionClient.__index = PredictionClient
 
 function PredictionClient.new(peer)
-    return setmetatable({peer = peer, players = {}, commands = {}, step = 0, confirmed = 0, sent = 0}, PredictionClient)
+    return setmetatable({peer = peer, players = {}}, PredictionClient)
+end
+
+-- Begins with the state that the server sends, the first time and after a lost connection alike.
+function PredictionClient:begin(server)
+    self.server, self.waiting, self.own = server, false, nil
+    self.players, self.commands, self.step, self.confirmed, self.sent = {}, {}, 0, 0, 0
+    self.time = MatchTime.new(self.peer, server, {minInputDelay = 2, maxInputDelay = 30})
+    self.state = net.newStateReplicator({types = PredictionServer.types, localPlayer = self.peer.localPlayer})
+    self.state:addPlayer(server)
 end
 
 function PredictionClient:update(dt, buttons)
     self:receive()
-    if not self.time or self.ended then
+    if not self.time or self.ended or self.waiting then
         return
     end
 
@@ -809,12 +886,9 @@ end
 function PredictionClient:receive()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
-            self.server = event.player
-            self.time = MatchTime.new(self.peer, event.player, {minInputDelay = 2, maxInputDelay = 30})
-            self.state = net.newStateReplicator({types = PredictionServer.types, localPlayer = self.peer.localPlayer})
-            self.state:addPlayer(event.player)
+            self:begin(event.player)
         elseif event.kind == 'left' then
-            self.server, self.ended = nil, true
+            self.server, self.waiting, self.ended = nil, event.mayReturn, not event.mayReturn
         elseif not self.time:hear(event.player, event.data) then
             self.state:read(event.player, event.data:sub(2))
         end
@@ -980,8 +1054,8 @@ function MatchScene:ui()
         graphics2d.drawCircle(player.x, player.y, 24, '#FFFFD040')
     end
 
-    if self.match.ended then
-        graphics2d.drawText(nil, 'The other player left.', 40, 40, {size = 32})
+    if self.match.ended or self.match.waiting then
+        graphics2d.drawText(nil, self.match.ended and 'The other player left.' or 'The connection is lost. The match waits for it.', 40, 40, {size = 32})
     end
 end
 
@@ -1101,7 +1175,9 @@ A phone in a lift loses its connection for some seconds, and so does a WebSocket
 | A member that did not come back in time | The lobby reports `left`. | It gives the place away or ends the match. |
 | This player, for too long | The `state` of its connection and of the lobby is `'closed'`, with the reason in `failure`. | It goes back to the menu. |
 
-The match itself hears the same through its peer. Two players with a direct way play on and notice nothing. A player that only the relay reaches leaves the peer at once and joins it again with the same ID. So a `left` of the peer means that the player is out of reach now, and a `left` of the lobby means that it is gone. A match that waits for its players pauses at the first one and ends at the second one, while the matches of this guide end at the first one.
+The match itself hears the same through its peer. Two players with a direct way play on and notice nothing. A player that only the relay reaches leaves the peer at once and joins it again with the same ID. So a `left` of the peer means that the player is out of reach now, and a `left` of the lobby means that it is gone. A match that waits for its players pauses at the first one and ends at the second one, and so do the matches of this guide: they stand still for up to a minute and go on when the player is back, with everything where it was.
+
+The game hears of a lost connection only once nothing arrives for a while: after about 10 seconds over UDP and 15 over a WebSocket. The `timeout` of a [UDP session](../lua-api/net.md#netnewudpsessionoptions) and the `keepAlive` of a [WebSocket](../lua-api/net.md#netconnectwebsocketurl-options) make that shorter, which also drops players whose network only stutters. A page cannot ask for a sign of life, so there the browser decides.
 
 This function returns the line that the screen shows above the match, or nothing while everybody is there. Keep the connection that `net.connectLobbies` returns in `self.connection`:
 
