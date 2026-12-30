@@ -4,7 +4,7 @@
 
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
-| ⚪ | 🔶 AWS EC2 | None, and nothing until January | About US$306 with tax (Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25) | US$310 | 🟡 |
+| 🟢 | 🔶 AWS EC2 | The small server haylen-net for the network matches, by the word of the owner to rent what the checks need | About US$306 with tax (Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25) | US$310 | 🟡 |
 | ⚪ | 🔷 Azure | None, the prepared Windows machine is off since 16:44 of 2026-12-29 | About US$20.20 (estimate) | US$25, with the US$15 that the owner released on 2026-12-28 | 🟡 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds and the checks of the lines, and the Windows laptop, with the engine and its tests under MSVC | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
@@ -19,7 +19,7 @@ Last updated: 2026-12-29 23:56, with three Linux machines kept until 08:00 for t
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | haylen-net | 🐧 Linux | t3.small with a disk of 16 GB | On demand | sa-east-1 | 2026-12-30 02:47 | 09:30 of 2026-12-30, by a script that deletes it and a shutdown timer on the machine that terminates it at 09:41 | The server of the network matches of KB-950, reached over the internet | About US$0.034 | Under US$0.30 at its end |
 
 ### 🟣 Scaleway
 
@@ -27,7 +27,7 @@ Last updated: 2026-12-29 23:56, with three Linux machines kept until 08:00 for t
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day. Once the lines stop it runs a queue of about 110 jobs alone until 2026-12-28, each with a log of its own, by the word of the owner of 2026-12-24 | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
 | 🟢 | haylen-batch-linux | 🐧 Linux | POP2-HC-32C-64G with a volume of 300 GB | Hourly | fr-par-2 | 2026-12-28 15:35 | 08:00 of 2026-12-30, by a script that deletes it and a shutdown timer on the machine | The builds and the whole engine tests of the lines, the matches of Haylen Aces and the GPU tests of Linux | About €0.90 with its volume and address | About €32 at its end |
-| 🟢 | haylen-batch-linux3 | 🐧 Linux | POP2-HM-32C-256G with a volume of 300 GB | Hourly | pl-waw-2 | 2026-12-29 01:20 | 04:00 of 2026-12-30, by a script that deletes it and a shutdown timer on the machine | The checks and builds that waited on the two others, for the test round of the morning | About €1.70 with its volume and address | About €46 at its end |
+| 🟢 | haylen-batch-linux3 | 🐧 Linux | POP2-HM-32C-256G with a volume of 300 GB | Hourly | pl-waw-2 | 2026-12-29 01:20 | 10:00 of 2026-12-30, by a script that deletes it and a shutdown timer on the machine | The checks and builds that waited on the two others, for the test round of the morning | About €1.70 with its volume and address | About €46 at its end |
 | 🟢 | haylen-batch-linux4 | 🐧 Linux | POP2-32C-128G with a volume of 300 GB | Hourly | pl-waw-2 | 2026-12-29 08:50 | 08:00 of 2026-12-30, by a script that deletes it and a shutdown timer on the machine | The builds of the repairs that waited behind the sanitizers of the round | About €1.23 with its volume and address | About €29 at its end |
 | 🟢 | haylen-batch-linux5 | 🐧 Linux | POP2-HC-32C-64G with a volume of 300 GB | Hourly | pl-waw-2 | 2026-12-29 09:46 | 08:00 of 2026-12-30, by a script that deletes it and a shutdown timer on the machine | The builds of the lines that waited hours on the four others | About €0.90 with its volume and address | About €20 at its end |
 | 🟢 | haylen-batch-mac5 | 🍎 macOS | M4-M Mac mini with 32 GB | Hourly, with a lease of 24 hours | fr-par-1 | 2026-12-28 16:09 | Wednesday 2026-12-30, by the word of the owner, once the Apple tests ended | The Apple slices, the GPU tests on Metal, the simulators and the UI tests of the test phase | About €0.29 (estimate from the earlier M4-M) | €10 to €14 at its end |
