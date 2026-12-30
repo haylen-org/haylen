@@ -2,6 +2,9 @@
 cmake_minimum_required(VERSION 3.28...4.4)
 project(Server LANGUAGES C CXX)
 
+# MSVC writes the debug information into each object instead of one PDB that every compile of a target shares, as the engine does, so parallel compiles never fail on that file and a compiler cache can keep the objects.
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+
 include(app.cmake)
 
 set_target_properties(main PROPERTIES OUTPUT_NAME "${HAYLEN_APP_EXECUTABLE}")
