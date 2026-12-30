@@ -2,6 +2,7 @@
 @feature plain HAYLEN_TEXT_PLAIN
 @feature gradient HAYLEN_TEXT_GRADIENT
 @include haylen/material.glsl
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs text_vs
 @include_block haylen_vertex
@@ -75,5 +76,5 @@ void main() {
 @end
 
 @program text text_vs text_fs
-@variants text text [plain|gradient] [lit]
+@variants text text [plain|gradient] [lit|litcolors]
 @variants text text (plain) (direct)

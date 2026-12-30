@@ -2,6 +2,7 @@
 
 @feature filtered HAYLEN_BLEND_FILTERED
 @feature lit HAYLEN_LIT
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs blend_vs
 layout(binding=0) uniform blend_vs_params {
@@ -222,4 +223,4 @@ void main() {
 @end
 
 @program blend blend_vs blend_fs
-@variants blend [filtered] [lit]
+@variants blend [filtered] [lit|litcolors]

@@ -7,6 +7,7 @@
 @feature gradient HAYLEN_BOX_GRADIENT
 @feature shadow HAYLEN_BOX_SHADOW
 @feature lit HAYLEN_LIT
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs box_vs
 layout(binding=0) uniform haylen_vs_params {
@@ -468,5 +469,5 @@ void main() {
 @end
 
 @program box box_vs box_fs
-@variants box [shape] [sides] [dashed] [gradient] [lit]
-@variants box (shadow) [shape] [lit]
+@variants box [shape] [sides] [dashed] [gradient] [lit|litcolors]
+@variants box (shadow) [shape] [lit|litcolors]

@@ -506,8 +506,8 @@ struct RendererState2D {
     // Returns the pipeline of a program, blend mode and pass target, creating it on first use. The light program takes the blend of the light instead.
     [[nodiscard]] gpu::Device::Pipeline getPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0);
 
-    // Returns the name in its package of the program, its version for lit canvases and its variant of the features.
-    [[nodiscard]] static std::string_view getProgramName(Program2D program, bool lit, std::uint8_t features);
+    // Returns the name in its package of the program, in the version that writes exactly the images of the pass and in its variant of the features.
+    [[nodiscard]] static std::string_view getProgramName(Program2D program, PassTarget2D target, std::uint8_t features);
 
     // Returns the features of the variant of the batch program that reads the fewest textures and still holds a count of them.
     [[nodiscard]] static std::uint8_t getBatchFeatures(std::size_t textures) noexcept;
@@ -523,11 +523,12 @@ struct RendererState2D {
     void loadPrograms();
 
   private:
-    // A program of the renderer: its package, its program in the package, and the name of its version for lit canvases where it draws into them.
+    // A program of the renderer: its package, its program in the package, and where it draws into lit canvases the names of its versions that write all of their images and the scene and the emission alone.
     struct ProgramSource {
         std::size_t package = 0;
         std::string_view program;
         std::string_view lit;
+        std::string_view litColors;
     };
 
     // A vertex input of a program, which a pipeline reads from one of its buffers at an offset.
@@ -578,18 +579,19 @@ struct RendererState2D {
     static const std::array<Input, 3> kBoxGradientInputs;
     static const std::array<Input, 7> kBoxShadowInputs;
 
-    // The variants of the box program by their features, the second half lit, and those of the shadow program by whether their corners take a shape, the second half lit.
-    static const std::array<std::string_view, 32> kBoxVariants;
-    static const std::array<std::string_view, 4> kBoxShadowVariants;
+    // The variants of the box program by their features and those of the shadow program by whether their corners take a shape, each first unlit, then for the four images of a lit pass and then for its scene and emission alone.
+    static const std::array<std::string_view, 48> kBoxVariants;
+    static const std::array<std::string_view, 6> kBoxShadowVariants;
 
-    // The variants of the batch program by the features that `getBatchFeatures` returns, from the one of the most textures, the second half lit.
-    static const std::array<std::string_view, 6> kBatchVariants;
+    // The variants of the batch program by the features that `getBatchFeatures` returns, from the one of the most textures, and those of the filtered image blend, in the same three groups.
+    static const std::array<std::string_view, 9> kBatchVariants;
+    static const std::array<std::string_view, 3> kFilteredBlendVariants;
     static const std::array<std::array<std::string_view, 2>, 3> kFastVariants;
 
     // The variants of the composites, each without the lighting and with it, which the finish never reads.
     static const std::array<CompositeVariant, 9> kCompositeVariants;
 
-    [[nodiscard]] const graphics::Shader::Program& getProgram(Program2D program, bool lit, std::uint8_t features);
+    [[nodiscard]] const graphics::Shader::Program& getProgram(Program2D program, PassTarget2D target, std::uint8_t features);
     gpu::Device::Pipeline addPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features);
     [[nodiscard]] static std::uint64_t pipelineKey(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0) noexcept;
     [[nodiscard]] static gpu::Device::Blend lightBlend(std::uint8_t blend) noexcept;

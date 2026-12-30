@@ -1,5 +1,6 @@
 // Draws a sprite that dissolves into noise with a colored edge, with an outline and a glow around its visible pixels. The record after the sprite in the instance stream holds its effect, and the quad grows by the reach of the outline and the glow so they can spill past the sprite.
 @include haylen/material.glsl
+@feature litcolors HAYLEN_LIT HAYLEN_LIT_COLORS
 
 @vs effect_vs
 @include_block haylen_vertex
@@ -157,4 +158,4 @@ void main() {
 @end
 
 @program effect effect_vs effect_fs
-@variants effect [lit]
+@variants effect [lit|litcolors]

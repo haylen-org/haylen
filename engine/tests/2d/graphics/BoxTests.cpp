@@ -174,16 +174,18 @@ TEST_F(Box2DTest, PicksTheVariantOfEveryFeature) {
     everything.border.gradient = seeded(3);
     EXPECT_EQ(drawAlone({0.0F, 0.0F, 100.0F, 40.0F}, everything).features, all & ~BoxInstance2D::kSidesFeature);
 
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, 0), "box");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kShapeFeature), "box_shape");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kSidesFeature), "box_sides");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kDashedFeature), "box_dashed");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, BoxInstance2D::kGradientFeature), "box_gradient");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, false, all), "box_shape_sides_dashed_gradient");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, true, all), "box_shape_sides_dashed_gradient_lit");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, false, 0), "box_shadow");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, false, BoxInstance2D::kShapeFeature), "box_shape_shadow");
-    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, true, BoxInstance2D::kShapeFeature), "box_shape_shadow_lit");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::Offscreen, 0), "box");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::Offscreen, BoxInstance2D::kShapeFeature), "box_shape");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::Offscreen, BoxInstance2D::kSidesFeature), "box_sides");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::Offscreen, BoxInstance2D::kDashedFeature), "box_dashed");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::Offscreen, BoxInstance2D::kGradientFeature), "box_gradient");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::Offscreen, all), "box_shape_sides_dashed_gradient");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::LitScene, all), "box_shape_sides_dashed_gradient_lit");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, PassTarget2D::Offscreen, 0), "box_shadow");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, PassTarget2D::Offscreen, BoxInstance2D::kShapeFeature), "box_shape_shadow");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, PassTarget2D::LitScene, BoxInstance2D::kShapeFeature), "box_shape_shadow_lit");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::Box, PassTarget2D::LitColors, all), "box_shape_sides_dashed_gradient_litcolors");
+    EXPECT_EQ(RendererState2D::getProgramName(Program2D::BoxShadow, PassTarget2D::LitColors, BoxInstance2D::kShapeFeature), "box_shape_shadow_litcolors");
 }
 
 // Outer shadows draw below the body from the last to the first, inner shadows over the background inside the border, and the outline last, every part standing where the body stands.
