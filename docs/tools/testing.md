@@ -350,7 +350,7 @@ haylen engine test
 haylen engine deliverables
 ```
 
-The tests compile the engine and the programs of the tests. They compile neither the C++ samples nor the consumer project, the plugins of the samples and the web player, so a name that changed can break those while every test passes. The command [`engine deliverables`](../reference/commands.md#engine-deliverables) builds all of them, so it runs after the tests before a change reaches `main`. It takes the tree that the tests just built, so its benchmarks compile little that is new, and it builds the SDKs of the same sources before the apps that take them.
+The tests compile the engine and the programs of the tests. They compile neither the C++ samples nor the consumer project, the plugins of the samples and the web player, so a name that changed can break those while every test passes. The command [`engine deliverables`](../reference/commands.md#engine-deliverables) builds all of them, so it runs after the tests before a change reaches `main`. It takes the tree that the tests just built, so its benchmarks compile little that is new, and it builds the SDKs of the same sources before the apps that take them. On a Linux machine with 32 processors it takes about five minutes when little changed since the last run, and about an hour from an empty build folder, most of it for the SDKs. A part that does not build names its files, and the other parts go on, so one run shows everything that a changed name broke.
 
 A build goes on after a file that does not compile, and the command goes on after a part that fails. One run therefore names every file that a change broke, and the list at its end shows each part:
 
