@@ -37,6 +37,15 @@ class ToolchainIdentityTest:
         self.answers["xcodebuild -version"] = f"Xcode {version}\nBuild version {build}\n"
         self.answers["xcode-select --print-path"] = f"{developer}\n"
 
+    def test_a_tree_of_one_language_keeps_its_compiler_and_starts_again_for_another(self, tmp_path):
+        recorded = RecordedCommands(tmp_path)
+        tree = CMakeTree(recorded.context, tmp_path / "build")
+        tree.folder.mkdir()
+        clang, gcc = (Path("/usr/bin/clang"), Path("/usr/bin/clang++")), (Path("/usr/bin/gcc"), Path("/usr/bin/g++"))
+        for cache in ("CMAKE_CXX_COMPILER:FILEPATH=/usr/bin/clang++\n", "CMAKE_C_COMPILER:FILEPATH=/usr/bin/clang\n"):
+            (tree.folder / "CMakeCache.txt").write_text(cache, encoding="utf-8")
+            assert tree.holds_compiler(clang) and not tree.holds_compiler(gcc), cache
+
     def test_another_xcode_behind_the_same_compilers_configures_the_tree_again_from_nothing(self, tmp_path):
         self.xcode("27.0", "27A5218g", ToolchainIdentityTest.XCODE)
         tree, recorded = self.configured_tree(tmp_path)

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,5 +20,11 @@ class LinuxBuild:
 
     @property
     def options(self) -> list[str]:
-        sysroot = [] if self.toolchain is None else [f"-DCMAKE_TOOLCHAIN_FILE={self.toolchain.as_posix()}"]
-        return [*sysroot, *LinuxToolchain.cmake_options(self.compilers)]
+        return [] if self.toolchain is None else [f"-DCMAKE_TOOLCHAIN_FILE={self.toolchain.as_posix()}"]
+
+    def environment(self, context: ToolingContext) -> Mapping[str, str] | None:
+        """The environment of the configure, which names the compilers in `CC` and `CXX`, since CMake reads there only the languages of the project and warns about a compiler that an option names for a language that the project lacks."""
+        if self.compilers is None:
+            return None
+        c, cxx = self.compilers
+        return {**context.environment, "CC": c.as_posix(), "CXX": cxx.as_posix()}

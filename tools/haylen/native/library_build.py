@@ -32,6 +32,6 @@ class LibraryBuild:
         if web:
             tree.configure_for_web(command)
         else:
-            tree.configure(command)
+            tree.configure(command, linux.environment(context))
         tree.build([target], "Release")
         return output

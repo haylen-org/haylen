@@ -180,7 +180,8 @@ class ServerBackend(PlatformBackend):
                     f"-DCMAKE_BUILD_TYPE={configuration}",
                     CMakeTree.WITHOUT_MODULE_SCAN,
                     *linux.options,
-                ]
+                ],
+                linux.environment(self.context),
             )
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])
         Folders.remove(folders.products)

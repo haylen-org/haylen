@@ -90,6 +90,6 @@ class Consumers:
         command += linux.options
 
         tree.clear_for(linux.compilers, linux.toolchain)
-        tree.configure(command)
+        tree.configure(command, linux.environment(self.context))
         tree.build((), configuration)
         return tree

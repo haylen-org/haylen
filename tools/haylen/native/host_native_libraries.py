@@ -68,7 +68,7 @@ class HostNativeLibraries:
         tree = CMakeTree(self.context, folder / "build")
         tree.clear_for(linux.compilers, linux.toolchain)
         self.context.terminal.step(f"Building {title} in `{Repository.shown(folder)}`")
-        tree.configure(command)
+        tree.configure(command, linux.environment(self.context))
         tree.build([target], "Release")
 
         name = HostNativeLibraries.SHARED_LIBRARIES[platform].format(name=target)

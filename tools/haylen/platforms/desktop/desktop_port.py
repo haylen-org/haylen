@@ -133,4 +133,4 @@ class DesktopPort(EnginePort):
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
         self.context.terminal.step(f"Configuring the engine of this machine in `{Repository.shown(tree.folder)}`")
-        tree.tree.configure(tree.command(configuration, *options))
+        tree.tree.configure(tree.command(configuration, *options), linux.environment(self.context))

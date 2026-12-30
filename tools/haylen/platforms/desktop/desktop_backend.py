@@ -159,7 +159,8 @@ class DesktopBackend(PlatformBackend):
                     f"-DCMAKE_BUILD_TYPE={configuration}",
                     CMakeTree.WITHOUT_MODULE_SCAN,
                     *linux.options,
-                ]
+                ],
+                linux.environment(self.context),
             )
         ToolchainRequirements.check(prepared.product.primary, DesktopContributions.toolchain(prepared.product.platform, tree.folder))
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])

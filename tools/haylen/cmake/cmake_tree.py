@@ -96,11 +96,12 @@ class CMakeTree:
         return {**(env if env is not None else self.context.environment), **CMakeTree.MICROSOFT_LANGUAGE}
 
     def holds_compiler(self, compilers: tuple[Path, Path] | None) -> bool:
-        """Tells whether CMake configured the tree with these C and C++ compilers, or with any for nothing, which a tree keeps for good, since CMake cannot switch the compilers of a tree."""
+        """Tells whether CMake configured the tree with these C and C++ compilers, or with any for nothing, which a tree keeps for good, since CMake cannot switch the compilers of a tree. The cache names the compiler of each language of the project alone."""
         if compilers is None:
             return True
-        c, cxx = compilers
-        return self.cache_value("CMAKE_C_COMPILER") == c.as_posix() and self.cache_value("CMAKE_CXX_COMPILER") == cxx.as_posix()
+        held = [(self.cache_value(name), compiler.as_posix()) for name, compiler in zip(CMakeTree.COMPILERS, compilers, strict=True)]
+        named = [(value, compiler) for value, compiler in held if value is not None]
+        return bool(named) and all(value == compiler for value, compiler in named)
 
     def clear_for(self, compilers: tuple[Path, Path] | None, toolchain: Path | None = None) -> None:
         """Removes a tree that the next configure starts again from nothing, with the sentence that says why: a tree of other compilers than these, since CMake cannot switch the compilers of a tree, a tree of another toolchain file than the one given, such as the one of another NDK, a tree whose toolchain changed since it was configured, such as another Xcode behind the same compilers, and a tree that keeps no record of its toolchain."""

@@ -48,6 +48,8 @@ class ConsumersTest:
         Consumers(recorded.context, registry).run(["subdirectory"], "Release", None)
 
         tree = tmp_path / "engine" / "consumers" / "subdirectory-release"
-        assert recorded.commands[0][-2:] == ["-DCMAKE_C_COMPILER=/usr/bin/clang", "-DCMAKE_CXX_COMPILER=/usr/bin/clang++"]
+        environment = recorded.options[0]["env"]
+        assert (environment["CC"], environment["CXX"]) == ("/usr/bin/clang", "/usr/bin/clang++")
+        assert not any("_COMPILER=" in part for part in recorded.commands[0]), "CMake warns about the option of a language that a project lacks."
         assert recorded.commands[1] == ["cmake", "--build", str(tree), "--config", "Release", "--parallel", "4"]
         assert recorded.commands[2] == [str(tree / "bin" / Host.executable(Consumers.HEADLESS)), str(tree / "package"), "--frames", "600", "--", "--quit"]
