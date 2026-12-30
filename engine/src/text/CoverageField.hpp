@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -38,16 +37,13 @@ class CoverageField final {
     // How many pixels of a row the search for the nearest edge pixel takes together.
     static constexpr std::size_t kBlock = 16;
 
-    // The columns around the nearest edge pixel that a pixel measures its way to.
-    static constexpr std::size_t kSides = 3;
-
-    // More than the half of a field that the farthest distance takes, for a pixel out of the reach of every edge.
-    static constexpr float kFarAway = 1.0F;
+    // The distance 1 of a field, a half float.
+    static constexpr std::uint16_t kInside = 0x3C00;
 
     [[nodiscard]] std::size_t getIndex(int x, int y) const noexcept {
         return (static_cast<std::size_t>(y) * static_cast<std::size_t>(width)) + static_cast<std::size_t>(x);
     }
-    // Keeps the square roots of the squared distances up to the reach in pixels, past which a pixel lies out of the spread, and one longer way for every distance past it.
+    // Keeps the square roots of the squared distances up to the reach in pixels, past which a pixel lies out of the spread.
     void measureWays(int pixels);
     void cover(const FontFile& font, std::uint32_t glyph, float scale, const DistanceField& box);
     void findEdges();
@@ -57,9 +53,6 @@ class CoverageField final {
     void sweepColumns();
     // Finds the column of the nearest edge pixel of each pixel of a row, and returns whether any lies within the spread.
     void findNearest(int row);
-    // Reads the ways of the pixels of a row to the three columns around their nearest edge pixel, and the way of each from its middle to the edge.
-    void gatherWays(int row);
-    void writeRow(int row, float spread, std::span<std::uint16_t> image) const;
 
     std::unique_ptr<hb_raster_draw_t, decltype(&hb_raster_draw_destroy)> raster;
     int width = 0;
@@ -80,11 +73,6 @@ class CoverageField final {
     std::vector<int> rises;
     std::vector<int> squares;
     std::vector<int> nearestColumns;
-
-    // The way from the middle of the edge pixel of each column of the row to the edge, with one empty column on both sides, and what `gatherWays` reads for each pixel.
-    std::vector<float> borders;
-    std::array<std::vector<float>, kSides> sideWays;
-    std::array<std::vector<float>, kSides> sideBorders;
 };
 
 } // namespace haylen::text
