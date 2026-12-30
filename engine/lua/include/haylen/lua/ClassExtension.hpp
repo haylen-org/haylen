@@ -20,9 +20,13 @@ template <Bound T> class ClassExtension final {
             throw std::logic_error(std::format("The type \"{}\" is not bound yet. Add the module that binds it before the module that adds methods to it.", Type<T>::kName));
         }
 
+        // The function under `__index` holds the methods and then the getters of the properties.
         lua_getfield(L, -1, "__index");
-        lua_getupvalue(L, -1, 1);
+        const int index = lua_gettop(L);
+        lua_getupvalue(L, index, 1);
         methods = lua_gettop(L);
+        lua_getupvalue(L, index, 2);
+        getters = lua_gettop(L);
     }
 
     ~ClassExtension() {
@@ -32,13 +36,13 @@ template <Bound T> class ClassExtension final {
     ClassExtension(const ClassExtension&) = delete;
     ClassExtension& operator=(const ClassExtension&) = delete;
 
-    // Throws `std::logic_error` for a name that a method of the type already has, which two modules would otherwise take from each other.
+    // Throws `std::logic_error` for a name that a method or a property of the type already has, which two modules would otherwise take from each other.
     ClassExtension& function(const char* name, lua_CFunction callable) {
-        if (lua_getfield(state, methods, name) != LUA_TNIL) {
-            throw std::logic_error(std::format("The type \"{}\" already has a method \"{}\". Give the method that you add another name.", Type<T>::kName, name));
+        if (lua_getfield(state, methods, name) != LUA_TNIL || lua_getfield(state, getters, name) != LUA_TNIL) {
+            throw std::logic_error(std::format("The type \"{}\" already has a member \"{}\". Give the method that you add another name.", Type<T>::kName, name));
         }
 
-        lua_pop(state, 1);
+        lua_pop(state, 2);
         lua_pushcfunction(state, callable);
         lua_setfield(state, methods, name);
         return *this;
@@ -48,6 +52,7 @@ template <Bound T> class ClassExtension final {
     lua_State* state;
     int top = 0;
     int methods = 0;
+    int getters = 0;
 };
 
 } // namespace haylen::lua

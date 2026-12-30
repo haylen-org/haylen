@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -19,6 +20,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/ClassExtension.hpp"
 #include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/NativeProperty.hpp"
@@ -979,6 +981,33 @@ TEST(BindingTest, RefusesAModuleNameThatIsTaken) {
     }
 
     EXPECT_EQ(fixture.lua("return type(require('json').encode)"), "function");
+}
+
+// A name that a type has already stops the module that binds the type, since the second member would hide the first without a word.
+TEST(ClassBuilderTest, RefusesANameThatTheTypeHasAlready) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    const int top = lua_gettop(L);
+    const lua_CFunction nothing = [](lua_State*) { return 0; };
+    // clang-format off
+    const auto expectRefusal = [&](const std::function<void()>& bind, std::string_view message) {
+        try {
+            bind();
+            ADD_FAILURE() << "A repeated name should stop the binding.";
+        } catch (const std::logic_error& error) {
+            EXPECT_EQ(std::string_view(error.what()), message);
+        }
+
+        EXPECT_EQ(lua_gettop(L), top);
+    };
+    // clang-format on
+    expectRefusal([&] { ClassBuilder<Probe>(L).function("play", nothing).function("stop", nothing).function("play", nothing).install(); }, "The type \"haylen.test.Probe\" has two members with the name \"play\". Give each member a name of its own.");
+    expectRefusal([&] { ClassBuilder<Probe>(L).field<&Probe::speed>("speed").function("speed", nothing).install(); }, "The type \"haylen.test.Probe\" has two members with the name \"speed\". Give each member a name of its own.");
+
+    ProbeLua::install(L);
+    ClassExtension<Probe>(L).function("play", nothing);
+    expectRefusal([&] { ClassExtension<Probe>(L).function("play", nothing); }, "The type \"haylen.test.Probe\" already has a member \"play\". Give the method that you add another name.");
+    expectRefusal([&] { ClassExtension<Probe>(L).function("speed", nothing); }, "The type \"haylen.test.Probe\" already has a member \"speed\". Give the method that you add another name.");
 }
 
 // Fields, nested fields and accessors of numbers, `Vec2` and `Color` values are native properties, which tweens animate in C++ and which reach nothing once the object is released.

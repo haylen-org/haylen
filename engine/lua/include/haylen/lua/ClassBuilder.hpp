@@ -17,7 +17,7 @@
 
 namespace haylen::lua {
 
-// Builds the metatable of a bound type with methods, read-write properties and metamethods. Unknown keys raise errors. Number, `Vec2`, `Vec3`, `Quat` and `Color` fields and accessors are also recorded as native properties, which tweens animate without running Lua. The metatable keeps the getters of the properties under `__properties` and their setters under `__writable`, which the inspector of the debug tools reads to list and edit the properties of any bound object.
+// Builds the metatable of a bound type with methods, read-write properties and metamethods. Unknown keys raise errors. A name that the type already has throws `std::logic_error`, since the second member would hide the first. Number, `Vec2`, `Vec3`, `Quat` and `Color` fields and accessors are also recorded as native properties, which tweens animate without running Lua. The metatable keeps the getters of the properties under `__properties` and their setters under `__writable`, which the inspector of the debug tools reads to list and edit the properties of any bound object.
 template <Bound T> class ClassBuilder final {
   public:
     explicit ClassBuilder(lua_State* L) : state(L) {
@@ -36,6 +36,7 @@ template <Bound T> class ClassBuilder final {
     ClassBuilder& operator=(const ClassBuilder&) = delete;
 
     ClassBuilder& function(const char* name, lua_CFunction callable) {
+        requireNewName(name);
         lua_pushcfunction(state, callable);
         lua_setfield(state, methods, name);
         return *this;
@@ -46,6 +47,7 @@ template <Bound T> class ClassBuilder final {
     }
 
     ClassBuilder& property(const char* name, lua_CFunction getter, lua_CFunction setter = nullptr) {
+        requireNewName(name);
         lua_pushcfunction(state, getter);
         lua_setfield(state, getters, name);
 
@@ -167,6 +169,16 @@ template <Bound T> class ClassBuilder final {
     }
 
   private:
+    void requireNewName(const char* name) {
+        const int top = lua_gettop(state);
+        const bool taken = lua_getfield(state, methods, name) != LUA_TNIL || lua_getfield(state, getters, name) != LUA_TNIL;
+        lua_settop(state, top);
+        if (taken) {
+            lua_settop(state, metatable - 1);
+            throw std::logic_error(std::format("The type \"{}\" has two members with the name \"{}\". Give each member a name of its own.", Type<T>::kName, name));
+        }
+    }
+
     // Returns the object a userdata block of the type holds, or null when a shared object was released or the owner of a weak one destroyed it.
     [[nodiscard]] static T* objectOf(void* storage) noexcept {
         auto* stored = static_cast<typename Type<T>::Storage*>(storage);

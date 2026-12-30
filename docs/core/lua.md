@@ -1013,7 +1013,7 @@ The template `Binding::native<&f>` wraps a function that takes the Lua state. A 
 
 ### A type of your own
 
-A C++ type becomes a Lua type with two things. A specialization of `Type<T>` names its metatable in its constant `kName` and says whether Lua holds the value itself or a `std::shared_ptr` to it. A value that scripts make by the thousands, such as a vector, also says `static constexpr bool kPlain = true`, whose userdata take a third less memory and keep no field of `Userdata::setField`. A `ClassBuilder` fills the metatable in the `install` of a module.
+A C++ type becomes a Lua type with two things. A specialization of `Type<T>` names its metatable in its constant `kName` and says whether Lua holds the value itself or a `std::shared_ptr` to it. A value that scripts make by the thousands, such as a vector, also says `static constexpr bool kPlain = true`, whose userdata take a third less memory and keep no field of `Userdata::setField`. A `ClassBuilder` fills the metatable in the `install` of a module. Two members of one type with the same name stop the app as it starts, with an error that names the type and the name, so no member hides another.
 
 The metatable is protected like the ones of the engine, so `getmetatable` returns the type name and Lua code never reaches the finalizer. It also keeps the getters and setters of the properties, so the [inspector](../lua-api/debug.md#inspector) lists and edits the properties of every bound type, those of plugins too. A binding that creates a userdata metatable of its own does it with `Userdata::newMetatable`, which protects it the same way.
 
