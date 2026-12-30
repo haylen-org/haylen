@@ -68,8 +68,16 @@ class DesktopProjectTest:
         project = self.prepare(fixture, fixture.app({"name": "Sky ]] Garden"}, "garden"), "windows")
         values = (project / "app.cmake").read_text(encoding="utf-8")
         assert "set(HAYLEN_APP_NAME [=[Sky ]] Garden]=])" in values
-        assert "set(HAYLEN_MSVC_RUNTIME [[MultiThreadedDLL]])" in values
         assert 'haylen_add_app(main LUA CONTENT "${HAYLEN_APP_CONTENT}")' in values
+
+    def test_the_plugins_compile_for_the_c_runtime_of_the_engine_as_the_app_does(self, fixture: DesktopFixture):
+        app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
+        fixture.plugin(app, "camera-kit", ["windows"], [], {"engine/CMakeLists.txt": ""}, None, {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}})
+
+        # A target takes the runtime that stands when CMake makes it, so the value comes before the app and its plugins.
+        values = (self.prepare(fixture, app, "windows") / "app.cmake").read_text(encoding="utf-8")
+        runtime = values.index("set(CMAKE_MSVC_RUNTIME_LIBRARY [[MultiThreadedDLL]])")
+        assert runtime < values.index("haylen_add_app(main") < values.index("add_subdirectory(")
 
     def test_the_install_folder_and_the_shortcuts_of_windows_take_a_name_that_a_file_holds(self, fixture: DesktopFixture):
         project = self.prepare(fixture, fixture.app({"name": "Island: Day/Night?"}, "island"), "windows")

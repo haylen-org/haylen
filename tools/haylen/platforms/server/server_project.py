@@ -92,7 +92,7 @@ class ServerProject:
             "HAYLEN_APP_FILES": self.plugin_files.as_posix(),
         }
         if product.platform == "windows":
-            values["HAYLEN_MSVC_RUNTIME"] = CMakeApp.msvc_runtime(product.request.engine_configuration)
+            values["CMAKE_MSVC_RUNTIME_LIBRARY"] = CMakeApp.msvc_runtime(product.request.engine_configuration)
         lines = [
             "# The values of haylen.json and the build of the executable of the server with the installed desktop SDK, which the tooling writes.",
             *(f"set({name} {CMakeApp.text(value)})" for name, value in values.items()),

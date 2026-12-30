@@ -25,7 +25,7 @@ class CMakeApp:
 
     @staticmethod
     def msvc_runtime(engine_configuration: Configuration) -> str:
-        """The C runtime of MSVC that an app links, the one of the configuration of its engine SDK, whatever the configuration of the app, since a program holds one."""
+        """The C runtime of MSVC that every target of the project of an app compiles for, the app and the engine parts of its plugins alike: the one of the configuration of its engine SDK, whatever the configuration of the app, since a program holds one."""
         return "MultiThreadedDebugDLL" if engine_configuration is Configuration.DEBUG else "MultiThreadedDLL"
 
     @staticmethod
