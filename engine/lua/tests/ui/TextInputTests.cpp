@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -436,6 +437,27 @@ TEST_F(TextInputTest, ScrollsOverAFieldBeingEditedAndKeepsEditing) {
     fixture.frames(2);
     EXPECT_LT(test::LuaUiFixture::getComponent(*gui, "content").getBounds().y, top - 40.0F);
     EXPECT_TRUE(getInput().isEditing());
+}
+
+// A finger that lands on the field being edited and travels far within one frame, as on a frame that came late, scrolls the area around the field in the frame of its press, and the field keeps editing.
+TEST_F(TextInputTest, KeepsEditingWhenAFingerLandsAndTravelsInOneFrame) {
+    for (const std::string_view kind : {"textField", "textArea", "textEditor"}) {
+        SCOPED_TRACE(kind);
+        auto gui = mount(std::format(R"({{"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{{"kind": "column", "id": "content", "children": [{{"kind": "spacer", "height": 200}}, {{"kind": "{}", "id": "notes", "height": 60}}, {{"kind": "spacer", "height": 4000}}]}}]}})", kind));
+        focus(*gui, "notes");
+        fixture.frames(2);
+        ASSERT_TRUE(getInput().isEditing());
+        const haylen::math::Vec2 field = test::LuaUiFixture::getComponent(*gui, "notes").getBounds().getCenter();
+        const float top = test::LuaUiFixture::getComponent(*gui, "content").getBounds().y;
+        touch(haylen::platform::Event::Type::TouchBegan, field);
+        touch(haylen::platform::Event::Type::TouchMoved, field - haylen::math::Vec2{0.0F, 90.0F});
+        touch(haylen::platform::Event::Type::TouchMoved, field - haylen::math::Vec2{0.0F, 180.0F});
+        fixture.frames(1);
+        touch(haylen::platform::Event::Type::TouchEnded, field - haylen::math::Vec2{0.0F, 180.0F});
+        fixture.frames(3);
+        EXPECT_LT(test::LuaUiFixture::getComponent(*gui, "content").getBounds().y, top - 100.0F);
+        EXPECT_TRUE(getInput().isEditing());
+    }
 }
 
 // A finger that presses outside the field being edited and drags scrolls the form, and the field keeps editing with the keyboard, its focus and its text.

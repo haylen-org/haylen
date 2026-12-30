@@ -712,7 +712,8 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     // A press outside the field, a direction or an accept of a gamepad or a remote that leaves it, a focus that moves to another target, such as with Tab, and a field that the app disables end the editing.
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
-    const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began);
+    // A finger that lands and travels in one frame scrolls the area around the field in the same frame, so the press counts where the last frame showed the field.
+    const bool pressedOutside = began && !bounds.contains(*began) && !session.getFieldBounds().contains(*began) && !session.isOnEditingControl(*began);
     // The keys and the text that came before it in the frame still reach the text.
     bool submitted = false;
     bool cancelled = false;

@@ -835,7 +835,8 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
     const std::optional<math::Vec2> menuPoint = pointed && position && pointer.hasBegun(input::MouseButton::Right) && bounds.contains(*position) ? position : std::nullopt;
     const std::optional<math::Vec2> began = pointer.hasAnyBegun() ? position : std::nullopt;
     const TargetId target = context.getFocus().getFocusedTarget();
-    const bool pressedOutside = began && !bounds.contains(*began) && !session.isOnEditingControl(*began) && !holdsPoint(*began);
+    // A finger that lands and travels in one frame scrolls the area around the editor in the same frame, so the press counts where the last frame showed the editor.
+    const bool pressedOutside = began && !bounds.contains(*began) && !session.getFieldBounds().contains(*began) && !session.isOnEditingControl(*began) && !holdsPoint(*began);
     if (editingNow && (!enabled || pressedOutside || (target != 0 && target != editorId))) {
         // The keys and the text that came before it in the frame still reach the document.
         applySteps(context);
