@@ -200,6 +200,9 @@ struct Device::Native {
         id<MTLComputePipelineState> computeState = nil;
         std::string label;
         std::string error{};
+
+        // Why Metal refused the attempts before the one that this holds, or empty for a first attempt.
+        std::string refusal{};
     };
 
     // The pipelines that the threads of Metal finished, which the frame thread lands at the start of a pass and at the end of a frame, and which outlive a device whose compilations still run.
@@ -303,6 +306,8 @@ struct Device::Native {
     void releaseLibraries(const ProgramEntry& entry);
     void loadStages(ProgramEntry& entry, const ProgramDesc& desc);
     [[nodiscard]] id<MTLRenderPipelineState> makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label);
+    [[nodiscard]] id<MTLComputePipelineState> makeComputeState(id<MTLFunction> function, std::string_view label);
+    static void reportRefusal(std::string_view label, std::string_view refusal);
     void compilePipeline(MTLRenderPipelineDescriptor* described, std::shared_ptr<ProgramFunctions> functions, std::uint64_t pipeline, std::string_view label);
     void compileComputePipeline(std::shared_ptr<ProgramFunctions> functions, MTLSize threads, std::uint64_t pipeline, std::string_view label);
     void landPipelines();
@@ -975,27 +980,62 @@ void Device::Native::loadStages(ProgramEntry& entry, const ProgramDesc& desc) {
 // The reason of a failure leaves the pool of autoreleased objects before the throw, so no exception crosses the pool.
 id<MTLRenderPipelineState> Device::Native::makePipelineState(MTLRenderPipelineDescriptor* described, std::string_view label) {
     id<MTLRenderPipelineState> state = nil;
-    std::string failure;
-    @autoreleasepool {
-        NSError* error = nil;
-        state = [device newRenderPipelineStateWithDescriptor:described error:&error];
-        if (state == nil) {
-            failure = describeFailure(error);
+    std::string refusal;
+    for (int attempt = 1; state == nil && attempt <= BackgroundCompiles::kMostAttempts; ++attempt) {
+        @autoreleasepool {
+            NSError* error = nil;
+            state = [device newRenderPipelineStateWithDescriptor:described error:&error];
+            if (state == nil) {
+                refusal = describeFailure(error);
+            }
         }
     }
 
     if (state == nil) {
-        throw std::runtime_error(std::format("Metal could not make the pipeline \"{}\". {}", label, failure));
+        throw std::runtime_error(std::format("Metal could not make the pipeline \"{}\". {}", label, refusal));
+    }
+
+    if (!refusal.empty()) {
+        reportRefusal(label, refusal);
     }
 
     return state;
 }
 
+id<MTLComputePipelineState> Device::Native::makeComputeState(id<MTLFunction> function, std::string_view label) {
+    id<MTLComputePipelineState> state = nil;
+    std::string refusal;
+    for (int attempt = 1; state == nil && attempt <= BackgroundCompiles::kMostAttempts; ++attempt) {
+        @autoreleasepool {
+            NSError* error = nil;
+            state = [device newComputePipelineStateWithFunction:function error:&error];
+            if (state == nil) {
+                refusal = describeFailure(error);
+            }
+        }
+    }
+
+    if (state == nil) {
+        throw std::runtime_error(std::format("Metal could not make the compute pipeline \"{}\". {}", label, refusal));
+    }
+
+    if (!refusal.empty()) {
+        reportRefusal(label, refusal);
+    }
+
+    return state;
+}
+
+// The service of the system that compiles for Metal failed and made the pipeline when it was asked again, which the log tells, since a system that does so often runs short of memory.
+void Device::Native::reportRefusal(std::string_view label, std::string_view refusal) {
+    core::Log::info("Metal made the pipeline \"{}\" only when it was asked again. The first answer was: {}", label, refusal);
+}
+
 // Metal sets the constants of the functions and compiles the pipeline on threads of its own and calls the handlers there, which hand the state to the compilations that the frame thread lands, even once the device went.
 void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std::shared_ptr<ProgramFunctions> functions, std::uint64_t pipeline, std::string_view label) {
     // clang-format off
-    compiles->start(pipeline, [metal = device, held = compilations, described, functions = std::move(functions), compiled = CompiledPipeline{.pipeline = pipeline, .label = std::string(label)}](std::function<void()> ended) {
-        functions->prepare([metal, held, described, functions, compiled, ended = std::move(ended)] {
+    compiles->start(pipeline, [metal = device, held = compilations, described, functions = std::move(functions), refusal = std::make_shared<std::string>(), compiled = CompiledPipeline{.pipeline = pipeline, .label = std::string(label)}](int attempt, std::function<void(BackgroundCompiles::Outcome)> ended) {
+        functions->prepare([metal, held, described, functions, refusal, compiled, attempt, ended = std::move(ended)] {
             CompiledPipeline refused = compiled;
             try {
                 described.vertexFunction = functions->get(kVertexFunction);
@@ -1003,16 +1043,23 @@ void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std
             } catch (const std::exception& error) {
                 refused.error = error.what();
                 receivePipeline(*held, std::move(refused), nil);
-                ended();
+                ended(BackgroundCompiles::Outcome::Done);
                 return;
             }
 
             [metal newRenderPipelineStateWithDescriptor:described completionHandler:^(id<MTLRenderPipelineState> state, NSError* error) {
                 platform::BoundaryGuard::run("newRenderPipelineStateWithDescriptor", [&] {
+                    if (state == nil && attempt < BackgroundCompiles::kMostAttempts) {
+                        *refusal = describeFailure(error);
+                        ended(BackgroundCompiles::Outcome::Again);
+                        return;
+                    }
+
                     CompiledPipeline finished = compiled;
                     finished.state = state;
+                    finished.refusal = *refusal;
                     receivePipeline(*held, std::move(finished), error);
-                    ended();
+                    ended(BackgroundCompiles::Outcome::Done);
                 });
             }];
         });
@@ -1022,8 +1069,8 @@ void Device::Native::compilePipeline(MTLRenderPipelineDescriptor* described, std
 
 void Device::Native::compileComputePipeline(std::shared_ptr<ProgramFunctions> functions, MTLSize threads, std::uint64_t pipeline, std::string_view label) {
     // clang-format off
-    compiles->start(pipeline, [metal = device, held = compilations, functions = std::move(functions), threads, compiled = CompiledPipeline{.pipeline = pipeline, .label = std::string(label)}](std::function<void()> ended) {
-        functions->prepare([metal, held, functions, threads, compiled, ended = std::move(ended)] {
+    compiles->start(pipeline, [metal = device, held = compilations, functions = std::move(functions), threads, refusal = std::make_shared<std::string>(), compiled = CompiledPipeline{.pipeline = pipeline, .label = std::string(label)}](int attempt, std::function<void(BackgroundCompiles::Outcome)> ended) {
+        functions->prepare([metal, held, functions, threads, refusal, compiled, attempt, ended = std::move(ended)] {
             CompiledPipeline refused = compiled;
             id<MTLFunction> function = nil;
             try {
@@ -1031,20 +1078,27 @@ void Device::Native::compileComputePipeline(std::shared_ptr<ProgramFunctions> fu
             } catch (const std::exception& error) {
                 refused.error = error.what();
                 receivePipeline(*held, std::move(refused), nil);
-                ended();
+                ended(BackgroundCompiles::Outcome::Done);
                 return;
             }
 
             [metal newComputePipelineStateWithFunction:function completionHandler:^(id<MTLComputePipelineState> state, NSError* error) {
                 platform::BoundaryGuard::run("newComputePipelineStateWithFunction", [&] {
+                    if (state == nil && attempt < BackgroundCompiles::kMostAttempts) {
+                        *refusal = describeFailure(error);
+                        ended(BackgroundCompiles::Outcome::Again);
+                        return;
+                    }
+
                     CompiledPipeline finished = compiled;
+                    finished.refusal = *refusal;
                     if (state != nil) {
                         finished.error = checkWorkgroup(state, threads, finished.label);
                         finished.computeState = finished.error.empty() ? state : nil;
                     }
 
                     receivePipeline(*held, std::move(finished), error);
-                    ended();
+                    ended(BackgroundCompiles::Outcome::Done);
                 });
             }];
         });
@@ -1094,6 +1148,9 @@ void Device::Native::landPipelines() {
             core::Log::error("{}", compiled.error);
         } else {
             tally.record(false);
+            if (!compiled.refusal.empty()) {
+                reportRefusal(compiled.label, compiled.refusal);
+            }
         }
     }
 
@@ -1780,19 +1837,7 @@ gpu::Device::Pipeline Device::makeComputePipeline(const ComputePipelineDesc& des
         return pipeline;
     }
 
-    std::string failure;
-    @autoreleasepool {
-        NSError* error = nil;
-        entry.computeState = [native->device newComputePipelineStateWithFunction:program.functions->get(Native::kComputeFunction) error:&error];
-        if (entry.computeState == nil) {
-            failure = Native::describeFailure(error);
-        }
-    }
-
-    if (entry.computeState == nil) {
-        throw std::runtime_error(std::format("Metal could not make the compute pipeline \"{}\". {}", desc.label, failure));
-    }
-
+    entry.computeState = native->makeComputeState(program.functions->get(Native::kComputeFunction), desc.label);
     native->tally.record(false);
     const std::string refusal = Native::checkWorkgroup(entry.computeState, program.bindings->workgroup, desc.label);
     if (!refusal.empty()) {

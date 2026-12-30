@@ -18,22 +18,24 @@ class BackgroundCompilesTest : public testing::Test {
 
     // The numbers of the compiles that started, in their order, and what ends each one that runs.
     std::vector<int> started;
-    std::map<int, std::function<void()>> running;
+    std::vector<int> attempts;
+    std::map<int, std::function<void(BackgroundCompiles::Outcome)>> running;
     std::shared_ptr<BackgroundCompiles> compiles = std::make_shared<BackgroundCompiles>(kAtOnce);
 
     void start(int number) {
         // clang-format off
-        compiles->start(static_cast<std::uint64_t>(number), [this, number](std::function<void()> ended) {
+        compiles->start(static_cast<std::uint64_t>(number), [this, number](int attempt, std::function<void(BackgroundCompiles::Outcome)> ended) {
             started.push_back(number);
+            attempts.push_back(attempt);
             running.emplace(number, std::move(ended));
         });
         // clang-format on
     }
 
-    void end(int number) {
-        const std::function<void()> ended = running.at(number);
+    void end(int number, BackgroundCompiles::Outcome outcome = BackgroundCompiles::Outcome::Done) {
+        const std::function<void(BackgroundCompiles::Outcome)> ended = running.at(number);
         running.erase(number);
-        ended();
+        ended(outcome);
     }
 };
 
@@ -76,8 +78,32 @@ TEST_F(BackgroundCompilesTest, NeverStartsWhatWasDroppedOrStillWaitedAtTheClose)
     EXPECT_EQ(started.back(), first + 1);
 
     compiles->close();
-    end(first + 1);
+    end(first + 1, BackgroundCompiles::Outcome::Again);
     EXPECT_EQ(started.back(), first + 1);
+    EXPECT_EQ(attempts.back(), 1);
+}
+
+// The service of the system that fails once makes the pipeline when it is asked again, behind the others that wait, and one that fails every time is asked no more than a few times.
+TEST_F(BackgroundCompilesTest, RunsACompileThatFailedAgainBehindTheOthersAFewTimes) {
+    using Outcome = BackgroundCompiles::Outcome;
+    const int last = static_cast<int>(kAtOnce) + 1;
+    for (int number = 1; number <= last; ++number) {
+        start(number);
+    }
+
+    end(1, Outcome::Again);
+    EXPECT_EQ(started.back(), last);
+    end(2);
+    EXPECT_EQ(started.back(), 1);
+    EXPECT_EQ(attempts.back(), 2);
+    end(1, Outcome::Again);
+    EXPECT_EQ(attempts.back(), BackgroundCompiles::kMostAttempts);
+
+    const std::size_t count = started.size();
+    end(1, Outcome::Again);
+    end(last);
+    EXPECT_EQ(started.size(), count);
+    EXPECT_TRUE(running.empty());
 }
 
 } // namespace haylen::gpu::metal
