@@ -13,20 +13,10 @@
 namespace haylen::core {
 
 PluginScope::PluginScope(PluginSet& plugins, ServiceRegistry& services, PluginScope* process) : set(plugins), registry(services), kernel(services.getInterface()) {
-    if (process != nullptr) {
-        for (const Member& inherited : process->members) {
-            if (inherited.started) {
-                Member member;
-                member.entry = inherited.entry;
-                member.inherited = true;
-                members.push_back(member);
-            }
-        }
-    }
-
-    for (PluginSet::Entry* entry : set.sortByRequirements()) {
+    for (PluginSet::Entry* entry : set.sortByRequirements(process)) {
         Member member;
         member.entry = entry;
+        member.inherited = process != nullptr && PluginSet::isProcess(*entry);
         members.push_back(member);
     }
 
@@ -92,15 +82,15 @@ void PluginScope::addServices() {
     }
 }
 
-std::vector<StageRunner::Participant> PluginScope::getParticipants() const {
-    std::vector<StageRunner::Participant> started;
+std::vector<PluginSet::Entry*> PluginScope::getStartedEntries() const {
+    std::vector<PluginSet::Entry*> entries;
     for (const Member& member : members) {
         if (member.started) {
-            started.push_back({.id = member.getId(), .definition = &member.entry->definition});
+            entries.push_back(member.entry);
         }
     }
 
-    return started;
+    return entries;
 }
 
 PluginsClient::Info PluginScope::describe(const Member& member) const noexcept {
@@ -109,19 +99,31 @@ PluginsClient::Info PluginScope::describe(const Member& member) const noexcept {
     return {.id = member.getId(), .name = PluginSet::getText(definition.name), .version = PluginSet::getText(definition.version), .scope = scope, .started = member.started};
 }
 
+// A plugin of the process receives the services of the process once, as the process starts it, and those that it marks as services of the engine from each engine, so the latter stay empty until an engine starts its part.
 void PluginScope::resolve(const Member& member) const {
     const HaylenPluginDefinition& definition = member.entry->definition;
     for (const HaylenServiceRequirement& requirement : std::span(definition.requirements, definition.requirementCount)) {
-        *requirement.resolved = registry.find(PluginSet::getText(requirement.service)).value_or(HaylenObject{});
+        const bool waits = PluginSet::isProcess(*member.entry) && PluginSet::isOfEngine(requirement);
+        if (member.inherited == waits) {
+            *requirement.resolved = registry.find(PluginSet::getText(requirement.service)).value_or(HaylenObject{});
+        } else if (waits) {
+            *requirement.resolved = {};
+        }
+    }
+}
+
+void PluginScope::clearEngineServices(const Member& member) {
+    const HaylenPluginDefinition& definition = member.entry->definition;
+    for (const HaylenServiceRequirement& requirement : std::span(definition.requirements, definition.requirementCount)) {
+        if (PluginSet::isOfEngine(requirement)) {
+            *requirement.resolved = {};
+        }
     }
 }
 
 void PluginScope::start(Member& member) {
+    resolve(member);
     const HaylenPluginDefinition& definition = member.entry->definition;
-    if (definition.scope == HAYLEN_PLUGIN_SCOPE_ENGINE) {
-        resolve(member);
-    }
-
     if (definition.start != nullptr) {
         ContractGuard::Collector collector;
         check(member, definition.start(definition.self, &kernel, collector.getError()), collector, "start");
@@ -135,6 +137,10 @@ void PluginScope::stop(Member& member) {
     const HaylenPluginDefinition& definition = member.entry->definition;
     if (definition.stop != nullptr) {
         definition.stop(definition.self);
+    }
+
+    if (member.inherited) {
+        clearEngineServices(member);
     }
 
     if (Plugin* face = member.getFace()) {

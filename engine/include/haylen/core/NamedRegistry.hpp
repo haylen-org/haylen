@@ -103,7 +103,7 @@ template <typename Provider, typename Client> class NamedRegistry final : public
 
     void requireStarted() const {
         if (!entries) {
-            throw std::logic_error(std::format("The service \"{}\" has not started.", serviceName));
+            throw std::logic_error(std::format("The service \"{}\" has not started yet. A plugin that uses it in its \"start\" requires it, so it starts after the plugin that provides it.", serviceName));
         }
     }
 

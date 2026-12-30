@@ -110,7 +110,7 @@ class Kernel final {
     // The owners of the process, which the services of the kernel and of every engine turn into the lifetimes of their registrations.
     [[nodiscard]] LifetimesService& getLifetimes() noexcept;
 
-    // The plugins of the process that started, whose parts of the engine every engine starts first.
+    // The plugins of the process that started, whose parts of the engine every engine starts with its own plugins.
     [[nodiscard]] PluginScope* getScope() noexcept;
 
   private:

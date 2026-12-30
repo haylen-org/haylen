@@ -783,6 +783,8 @@ The runtime of each platform provides the services of the platform, such as `hay
 
 Everything that a plugin registers through the contract, a listener, a sink, a hold or a job, names an owner of `haylen.core.Lifetimes`, whose end removes it and releases its callback once, on the frame thread. A plugin of C++ passes `getOwner()`, the owner that ends with the plugin, and a plugin of any language makes its own with `create`, as below. What a plugin adds to a service, such as a listener or an asset type, always needs one, since the owner 0 fails it with `invalid`, while a listener of one object, such as a player of clips, takes 0 for the life of that object. An object that the plugin makes and releases itself takes 0 to stay until its `release`. An owner that ended fails a new registration with `stale`. A callback that the engine calls where no caller hears its failure, such as a sink of the log on the thread that writes a line, hands the failure to the frame thread, where it becomes an error of the engine.
 
+A registry refuses what it cannot take, such as a name that another entry holds or an entry that comes before the plugin of the registry started. The client of C++ throws the refusal. In C, `add` answers its result and writes the sentence into the `HaylenError` of the caller, so a plugin reads both and returns the result from its `start`, which stops the app with the sentence. A plugin that passes no `HaylenError` gets the result alone, and the engine writes the sentence to the log as an error.
+
 ```cpp
 // The plugin requires both services in its definition.
 definition.require(haylen::core::LifetimesClient::kName, lifetimesObject);
@@ -961,7 +963,7 @@ class StudioThreads final : public haylen::core::Plugin, public haylen::core::Ex
 };
 ```
 
-The kernel of the process, `core::Kernel`, holds the services of the kernel and the services of the plugins of the process, and each engine makes a registry of its own on top of it, which finds the services of the process. So a plugin of an engine requires a service of the process like any other, while a plugin of the process never requires a service of an engine, since none may run. A plugin of the process also has a part of the engine: its `start` and `stop` run for every engine of the window, before the plugins of the engine, where it hooks stages, registers types and listens to the events of that engine. What a plugin of C++ registers with `getOwner()` in `startProcess`, such as a provider of content keys, stays until the process stops it, and what it registers with it from `start` on ends with that engine. An [embedded app](../platform/embedded-apps.md) runs without the parts of the engine of the plugins of the process, and its registry withholds the services of the process that belong to the window, so it finds only the services that every app shares. A service that it withholds counts as missing: a plugin that requires or wraps one stops the embedded app, and one that requires it as optional gets an empty object and runs without it.
+The kernel of the process, `core::Kernel`, holds the services of the kernel and the services of the plugins of the process, and each engine makes a registry of its own on top of it, which finds the services of the process. So a plugin of an engine requires a service of the process like any other, while the part of the process of a plugin never reaches a service of an engine, since none may run. A plugin of the process also has a part of the engine: its `start` and `stop` run for every engine of the window, where it hooks stages, registers types and listens to the events of that engine. That part requires the [services of the engine](#services-of-the-engine-in-a-plugin-of-the-process) that its `start` uses, and it starts before the plugins of the engine unless one of them provides such a service. What a plugin of C++ registers with `getOwner()` in `startProcess`, such as a provider of content keys, stays until the process stops it, and what it registers with it from `start` on ends with that engine. An [embedded app](../platform/embedded-apps.md) runs without the parts of the engine of the plugins of the process, and its registry withholds the services of the process that belong to the window, so it finds only the services that every app shares. A service that it withholds counts as missing: a plugin that requires or wraps one stops the embedded app, and one that requires it as optional gets an empty object and runs without it.
 
 A plugin of the process publishes events for the engine of the window with `Kernel::publish`, from any thread. The engine delivers them on its frame thread at the start of the next frame, and events published while no engine runs, such as from `startProcess`, wait for the next engine. The type of the event is registered by the part of the engine of the plugin in its `start`.
 
@@ -975,6 +977,26 @@ void CrashReporter::start(haylen::core::Engine& engine) {
     engine.getTypes().add<CrashFound>();
 }
 ```
+
+### Services of the engine in a plugin of the process
+
+The client of a store starts once in the process, while the network that its lobbies join belongs to each engine. The plugin requires such a service with `requireOfEngine`, or in C with the flag `HAYLEN_REQUIREMENT_ENGINE`:
+
+```cpp
+void StoreClient::define(haylen::core::PluginDefinition& definition) {
+    definition.setId("my-store");
+    definition.setScope(haylen::core::PluginDefinition::Scope::Process);
+    definition.requireOfEngine(haylen::net::MatchmakersClient::kName, matchmakers, haylen::core::PluginDefinition::Need::Optional);
+}
+
+void StoreClient::start(haylen::core::Engine&) {
+    if (matchmakers.table != nullptr) {
+        haylen::net::MatchmakersClient(matchmakers).add("my-store.Lobbies", lobbies.getClient(), getOwner());
+    }
+}
+```
+
+Every engine writes its own object before it runs the `start` of the plugin, which runs after the plugin of the engine that provides the service started. The object is empty in `startProcess`, in `stopProcess` and between two engines. A service without a provider stops the app with a sentence that names both, unless the requirement is optional, as for any other plugin. An embedded app runs no part of the plugin, so it checks none of these requirements.
 
 ## Launch phases
 

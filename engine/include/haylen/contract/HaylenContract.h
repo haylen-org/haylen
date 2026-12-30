@@ -198,8 +198,8 @@ enum HaylenPluginScope { HAYLEN_PLUGIN_SCOPE_ENGINE = 0, HAYLEN_PLUGIN_SCOPE_PRO
 // The flags of a provision. A provision that wraps the provider it stands in front of receives that provider before it starts, so it changes a detail and forwards the rest. A provision of a source-only service hands a C++ object of the build of the engine without a table, which only plugins that the engine builds from source reach, such as the Lua layer.
 enum HaylenProvisionFlags { HAYLEN_PROVISION_WRAPS = 1, HAYLEN_PROVISION_SOURCE_ONLY = 2 };
 
-// A requirement that the plugin set may leave without a provider, which leaves its object empty.
-enum HaylenRequirementFlags { HAYLEN_REQUIREMENT_OPTIONAL = 1 };
+// The flags of a requirement. The plugin set may leave an optional one without a provider, which leaves its object empty. A plugin of the process marks the services that its part of each engine uses, such as `haylen.net.Transports`, as those of the engine: each engine writes its own before the `start` of that part, which then runs after the start of their providers, and the object is empty while no engine runs.
+enum HaylenRequirementFlags { HAYLEN_REQUIREMENT_OPTIONAL = 1, HAYLEN_REQUIREMENT_ENGINE = 2 };
 
 // A list of names, such as the plugin ids of `before` and `after`.
 typedef struct HaylenNames {
@@ -217,7 +217,7 @@ typedef struct HaylenServiceProvision {
     HaylenNames after;
 } HaylenServiceProvision;
 
-// A service that a plugin uses: its qualified name, whether it may stay without a provider, and where the host writes the provider before the plugin starts.
+// A service that a plugin uses: its qualified name, its flags, and where the host writes the provider before the plugin starts.
 typedef struct HaylenServiceRequirement {
     HaylenString service;
     uint32_t flags;

@@ -916,7 +916,7 @@ TEST(MapsEngineTest, WritesToTheLogInTheFirstFrame) {
 
 The second argument of `run` is the length of the frame in seconds, a sixtieth of a second without it, which the hooks read as `delta`. As in an engine, `step` holds the seconds of the fixed step in `haylen.stage.fixedUpdate`, where the harness gives it the same length, and 0 in the other stages.
 
-A plugin of the process scope runs hooks in the [launch phases](../core/plugins.md#launch-phases), before the first engine. The function `launch` of the harness starts the part of the process and runs every phase up to the one it names, each once, as a process does. A `start` after it starts only the part of the engine:
+A plugin of the process scope runs hooks in the [launch phases](../core/plugins.md#launch-phases), before the first engine. The function `launch` of the harness starts the part of the process and runs every phase up to the one it names, each once, as a process does. The harness hands the plugin the services that it [requires of the engine](../core/plugins.md#services-of-the-engine-in-a-plugin-of-the-process) only from its `start` until its `stop`. A `start` after `launch` starts only the part of the engine:
 
 ```cpp
 TEST(MapsProcessTest, TellsTheLogBeforeTheFirstEngine) {

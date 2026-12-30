@@ -79,6 +79,9 @@ class PluginDefinition final {
     // Uses a service, whose provider the host writes into `resolved` before the plugin starts.
     void require(std::string_view service, HaylenObject& resolved, Need need = Need::Required);
 
+    // Uses a service of each engine in the part of the engine of a plugin of the process, such as a registry that its `start` adds to. Every engine writes its provider into `resolved` before that `start`, which runs after the start of the provider, and the object is empty while no engine runs.
+    void requireOfEngine(std::string_view service, HaylenObject& resolved, Need need = Need::Required);
+
     // Reads a section of `haylen.json` of a part of the engine that the plugin is or takes the place of, such as `physics2d`, which the engine then keeps for it instead of refusing it. What a plugin of the app takes for itself are the settings of its entry in `plugins`.
     void readSection(std::string_view section);
 

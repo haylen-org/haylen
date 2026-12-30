@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "DepotPlugin.h"
+
 #include <chrono>
 #include <condition_variable>
 #include <memory>
@@ -24,6 +26,9 @@
 #include "haylen/core/PluginSet.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/net/AuthenticatorsClient.hpp"
+#include "haylen/net/MatchmakersClient.hpp"
+#include "haylen/net/TransportsClient.hpp"
 #include "support/DefinedPlugin.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/ProcessServices.hpp"
@@ -87,6 +92,42 @@ class ProcessTest : public ::testing::Test {
 
       private:
         static constexpr int kTable = 0;
+    };
+
+    // A plugin of the process that writes down whether it holds the types of an engine as each of its parts starts and stops.
+    class Renter final : public Plugin {
+      public:
+        Renter(HaylenObject& object, std::vector<bool>& values) : types(object), present(values) {}
+
+        void define(PluginDefinition& definition) override {
+            definition.setId("test.renter");
+            definition.setScope(PluginDefinition::Scope::Process);
+            definition.requireOfEngine("haylen.core.Types", types);
+        }
+
+        void startProcess(Kernel&) override {
+            note();
+        }
+
+        void start(Engine&) override {
+            note();
+        }
+
+        void stop(Engine&) override {
+            note();
+        }
+
+        void stopProcess(Kernel&) override {
+            note();
+        }
+
+      private:
+        void note() {
+            present.push_back(types.table != nullptr);
+        }
+
+        HaylenObject& types;
+        std::vector<bool>& present;
     };
 
     // The options of a fixture whose process runs the clock, which the test then reaches through `clock`.
@@ -176,6 +217,37 @@ TEST_F(ProcessTest, GivesAPluginOfTheEngineTheServiceOfAPluginOfTheProcess) {
     test::EngineFixture fixture({}, std::move(application), withClock());
 
     EXPECT_EQ(resolved.self, clock);
+}
+
+// The client of a store lasts for the process, while its transport, its matchmaker and its sign-in join the network of each engine, which starts before the part of the plugin that requires it.
+TEST_F(ProcessTest, StartsThePartOfAnEngineAfterTheServicesOfTheEngineThatItRequires) {
+    test::EngineFixture fixture({}, nullptr, {.appPlugins = {{.id = "c-depot", .entry = &haylen_plugin_c_depot_process, .scope = PluginDefinition::Scope::Process}}});
+    // clang-format off
+    const auto expectOnline = [&fixture] {
+        EXPECT_NO_THROW(static_cast<void>(fixture.engine().getClient<net::TransportsClient>().find(TEST_DEPOT_NAME)));
+        EXPECT_NO_THROW(static_cast<void>(fixture.engine().getClient<net::MatchmakersClient>().find(TEST_DEPOT_NAME)));
+        EXPECT_NO_THROW(static_cast<void>(fixture.engine().getClient<net::AuthenticatorsClient>().find(TEST_DEPOT_NAME)));
+    };
+    // clang-format on
+
+    expectOnline();
+    fixture.restart();
+    expectOnline();
+}
+
+// A plugin that reads the service in the start of the process would call an engine that is not there, and one that keeps it after an engine would call an engine that is gone.
+TEST_F(ProcessTest, HoldsAServiceOfTheEngineOnlyWhileItsPartOfTheEngineRuns) {
+    HaylenObject types{};
+    std::vector<bool> present;
+    // clang-format off
+    const auto define = [&types, &present](PluginSet& set) {
+        set.add(std::make_unique<Renter>(types, present));
+    };
+    // clang-format on
+
+    { test::EngineFixture fixture({}, nullptr, {.processPlugins = define}); }
+
+    EXPECT_EQ(present, (std::vector<bool>{false, true, true, false}));
 }
 
 TEST_F(ProcessTest, RunsTheJobsOfTheEngineOnTheExecutorOfAPluginOfTheProcess) {

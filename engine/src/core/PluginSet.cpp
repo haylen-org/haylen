@@ -185,7 +185,7 @@ std::vector<std::string_view> PluginSet::getConfigSections() const {
 void PluginSet::check(PluginDefinition::Scope scope) const {
     checkChoices();
     checkProviders();
-    checkRequirements();
+    checkRequirements(scope);
     checkScope(scope);
     checkHooks(scope);
     checkWrappers();
@@ -223,18 +223,30 @@ PluginSet::Entry* PluginSet::resolve(std::string_view service) const {
     return find(chosen->second);
 }
 
-std::vector<PluginSet::Entry*> PluginSet::sortByRequirements() const {
+// Only the set of an embedded app keeps services of the process from its plugins.
+const PluginScope* PluginSet::findProcess(PluginDefinition::Scope scope) const {
+    const PluginScope* process = kernel->getScope();
+    return scope == PluginDefinition::Scope::Engine && withheld.empty() ? process : nullptr;
+}
+
+std::vector<PluginSet::Entry*> PluginSet::sortByRequirements(const PluginScope* process) const {
     std::vector<Entry*> sorted;
     std::vector<Entry*> waiting;
+    if (process != nullptr) {
+        for (Entry* entry : process->getStartedEntries()) {
+            placeAfterProviders(entry, process, waiting, sorted);
+        }
+    }
+
     for (const std::unique_ptr<Entry>& entry : entries) {
-        placeAfterProviders(entry.get(), waiting, sorted);
+        placeAfterProviders(entry.get(), process, waiting, sorted);
     }
 
     return sorted;
 }
 
 // A provider that stands later in the set comes right before the first plugin that requires it, so no other plugin leaves its place. The plugins that wait for their providers lead from one to the next, so one that comes again closes a circle.
-void PluginSet::placeAfterProviders(Entry* entry, std::vector<Entry*>& waiting, std::vector<Entry*>& sorted) const {
+void PluginSet::placeAfterProviders(Entry* entry, const PluginScope* process, std::vector<Entry*>& waiting, std::vector<Entry*>& sorted) const {
     if (std::ranges::find(sorted, entry) != sorted.end()) {
         return;
     }
@@ -245,14 +257,29 @@ void PluginSet::placeAfterProviders(Entry* entry, std::vector<Entry*>& waiting, 
 
     waiting.push_back(entry);
     for (const HaylenServiceRequirement& requirement : std::span(entry->definition.requirements, entry->definition.requirementCount)) {
-        Entry* provider = resolve(getText(requirement.service));
+        Entry* provider = findProvider(*entry, requirement, process);
         if (provider != nullptr && provider != entry) {
-            placeAfterProviders(provider, waiting, sorted);
+            placeAfterProviders(provider, process, waiting, sorted);
         }
     }
 
     waiting.pop_back();
     sorted.push_back(entry);
+}
+
+// A plugin of the process received the services of the process before any engine, so only the services that it marks as those of the engine come from the plugins of an engine.
+PluginSet::Entry* PluginSet::findProvider(const Entry& entry, const HaylenServiceRequirement& requirement, const PluginScope* process) const {
+    const std::string_view service = getText(requirement.service);
+    if (isProcess(entry) && process == nullptr) {
+        return isOfEngine(requirement) ? nullptr : resolve(service);
+    }
+
+    if (isProcess(entry) && !isOfEngine(requirement)) {
+        return process->getSet().resolve(service);
+    }
+
+    Entry* provider = resolve(service);
+    return provider == nullptr && process != nullptr ? process->getSet().resolve(service) : provider;
 }
 
 std::vector<PluginSet::Entry*> PluginSet::sortWrappers(std::string_view service) const {
@@ -321,37 +348,56 @@ void PluginSet::checkProviders() const {
     }
 }
 
-// A plugin of the process starts before any engine exists, so it never requires a service that only a plugin of an engine provides.
-void PluginSet::checkRequirements() const {
+// A plugin of the process starts before any engine exists, so it requires a service of an engine only for its part of the engine, which each engine checks with its own plugins.
+void PluginSet::checkRequirements(PluginDefinition::Scope scope) const {
+    if (const PluginScope* process = findProcess(scope)) {
+        for (const Entry* entry : process->getStartedEntries()) {
+            for (const HaylenServiceRequirement& requirement : std::span(entry->definition.requirements, entry->definition.requirementCount)) {
+                if (isOfEngine(requirement)) {
+                    checkProvided(*entry, requirement);
+                }
+            }
+        }
+    }
+
     for (const std::unique_ptr<Entry>& entry : entries) {
         for (const HaylenServiceRequirement& requirement : std::span(entry->definition.requirements, entry->definition.requirementCount)) {
-            const std::string_view service = getText(requirement.service);
-            const Entry* provider = resolve(service);
-            if (provider != nullptr && isProcess(*entry) && !isProcess(*provider)) {
-                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which only the plugin \"{}\" of the engine provides. A plugin of the process requires only services of the process, since it starts before any engine.", entry->id, service, provider->id));
-            }
-
-            if (provider == nullptr && isProcess(*entry) && Engine::provides(service)) {
-                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which each engine provides. A plugin of the process requires only services of the process, since it starts before any engine.", entry->id, service));
-            }
-
-            const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
-            if (provider != nullptr || optional || reaches(service) || Engine::provides(service)) {
+            if (isProcess(*entry) && isOfEngine(requirement)) {
                 continue;
             }
 
-            const auto removed = std::ranges::find(removedProvisions, service, &std::pair<std::string, std::string>::first);
-            if (removed != removedProvisions.end()) {
-                throw Error(Error::Problem::Missing, std::format("The plugin \"{0}\" requires the service \"{1}\", which the plugin \"{2}\" provides, and the app removes \"{2}\". Keep \"{2}\", or add a plugin that provides the service.", entry->id, service, removed->second));
+            const std::string_view service = getText(requirement.service);
+            const Entry* provider = resolve(service);
+            if (provider != nullptr && isProcess(*entry) && !isProcess(*provider)) {
+                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which only the plugin \"{}\" of the engine provides. A plugin of the process starts before any engine, so it marks the requirement as one of the engine and uses the service from its \"start\" on.", entry->id, service, provider->id));
             }
 
-            if (std::ranges::find(withheld, service) != withheld.end()) {
-                throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which an embedded app does not reach. A plugin that runs in an embedded app marks the service as optional and works without it.", entry->id, service));
+            if (provider == nullptr && isProcess(*entry) && Engine::provides(service)) {
+                throw Error(Error::Problem::EngineService, std::format("The plugin \"{}\" of the process requires the service \"{}\", which each engine provides. A plugin of the process starts before any engine, so it marks the requirement as one of the engine and uses the service from its \"start\" on.", entry->id, service));
             }
 
-            throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry->id, service));
+            checkProvided(*entry, requirement);
         }
     }
+}
+
+void PluginSet::checkProvided(const Entry& entry, const HaylenServiceRequirement& requirement) const {
+    const std::string_view service = getText(requirement.service);
+    const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
+    if (resolve(service) != nullptr || optional || reaches(service) || Engine::provides(service)) {
+        return;
+    }
+
+    const auto removed = std::ranges::find(removedProvisions, service, &std::pair<std::string, std::string>::first);
+    if (removed != removedProvisions.end()) {
+        throw Error(Error::Problem::Missing, std::format("The plugin \"{0}\" requires the service \"{1}\", which the plugin \"{2}\" provides, and the app removes \"{2}\". Keep \"{2}\", or add a plugin that provides the service.", entry.id, service, removed->second));
+    }
+
+    if (std::ranges::find(withheld, service) != withheld.end()) {
+        throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which an embedded app does not reach. A plugin that runs in an embedded app marks the service as optional and works without it.", entry.id, service));
+    }
+
+    throw Error(Error::Problem::Missing, std::format("The plugin \"{}\" requires the service \"{}\", which no plugin provides. Add a plugin that provides it.", entry.id, service));
 }
 
 void PluginSet::checkScope(PluginDefinition::Scope scope) const {
@@ -385,11 +431,7 @@ void PluginSet::checkHooks(PluginDefinition::Scope scope) const {
     }
 
     std::vector<StageRunner::Participant> participants;
-    if (PluginScope* process = kernel->getScope(); process != nullptr && scope == PluginDefinition::Scope::Engine) {
-        participants = process->getParticipants();
-    }
-
-    for (const Entry* entry : sortByRequirements()) {
+    for (const Entry* entry : sortByRequirements(findProcess(scope))) {
         participants.push_back({.id = entry->id, .definition = &entry->definition});
     }
 
@@ -429,6 +471,10 @@ std::string_view PluginSet::getText(HaylenString text) noexcept {
 
 bool PluginSet::isProcess(const Entry& entry) noexcept {
     return entry.definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS;
+}
+
+bool PluginSet::isOfEngine(const HaylenServiceRequirement& requirement) noexcept {
+    return (requirement.flags & HAYLEN_REQUIREMENT_ENGINE) != 0;
 }
 
 bool PluginSet::names(HaylenNames list, std::string_view id) noexcept {

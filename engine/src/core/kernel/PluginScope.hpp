@@ -19,7 +19,7 @@ namespace haylen::core {
 class Frames;
 class ServiceRegistry;
 
-// Runs the plugins of one scope, the process or an engine: it registers their services with the wrappers stacked, starts each plugin after the providers of what it requires with those providers written into its requirements, runs the hooks of the started plugins, and stops them in reverse order. The scope of an engine also runs the parts of the engine of the plugins of the process, first.
+// Runs the plugins of one scope, the process or an engine: it registers their services with the wrappers stacked, starts each plugin after the providers of what it requires with those providers written into its requirements, runs the hooks of the started plugins, and stops them in reverse order. The scope of an engine also runs the parts of the engine of the plugins of the process, each one after the plugins of the engine that provide what the part requires and otherwise before them.
 class PluginScope final {
   public:
     using Stage = StageRunner::Stage;
@@ -58,8 +58,12 @@ class PluginScope final {
     }
     [[nodiscard]] PluginsClient::Info describe(const Member& member) const noexcept;
 
-    // The plugins of the scope that started, as the order of the hooks of a scope that stands on this one counts them.
-    [[nodiscard]] std::vector<StageRunner::Participant> getParticipants() const;
+    [[nodiscard]] const PluginSet& getSet() const noexcept {
+        return set;
+    }
+
+    // The plugins of the scope that started, whose parts of the engine an engine starts.
+    [[nodiscard]] std::vector<PluginSet::Entry*> getStartedEntries() const;
     [[nodiscard]] std::vector<std::string_view> getConfigSections() const;
 
     // Starts the part of the engine of a plugin, whose hooks run from then on. Throws the failure of the plugin.
@@ -91,6 +95,7 @@ class PluginScope final {
     void runAdded(HaylenHandle handle, const HaylenStageContext& context) const;
     void addServices();
     void resolve(const Member& member) const;
+    static void clearEngineServices(const Member& member);
     static void check(const Member& member, HaylenResult result, ContractGuard::Collector& collector, std::string_view step);
 
     PluginSet& set;

@@ -42,6 +42,11 @@ void PluginDefinition::require(std::string_view service, HaylenObject& resolved,
     requirements.push_back({.service = std::string(service), .flags = flags, .resolved = &resolved});
 }
 
+void PluginDefinition::requireOfEngine(std::string_view service, HaylenObject& resolved, Need need) {
+    require(service, resolved, need);
+    requirements.back().flags |= HAYLEN_REQUIREMENT_ENGINE;
+}
+
 void PluginDefinition::readSection(std::string_view section) {
     sections.push_back(keep(section));
 }

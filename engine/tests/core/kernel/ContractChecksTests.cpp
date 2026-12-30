@@ -13,6 +13,7 @@
 
 #include "core/kernel/ServiceRegistry.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/contract/c/HaylenContent.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractError.hpp"
@@ -151,6 +152,31 @@ TEST_F(ContractChecksTest, RefusesAStructOfAnotherTypeInEveryBuild) {
 
     EXPECT_EQ(written.refusal, "The function \"write\" of the service \"haylen.core.Log\" takes the struct \"haylen.core.Log.Record\", and a plugin passed another one.");
     EXPECT_FALSE(holds(written.lines, kMessage));
+}
+
+// A plugin of C that reads neither the result nor the reason goes on without what it added, so the reason reaches the log.
+TEST_F(ContractChecksTest, TellsTheLogOfARefusedEntryWhosePluginGaveNoError) {
+    std::mutex mutex;
+    std::vector<std::string> errors;
+    // clang-format off
+    test::LogListener listener([&mutex, &errors](Log::Level level, std::string_view line) {
+        if (level == Log::Level::Error) {
+            const std::scoped_lock lock(mutex);
+            errors.emplace_back(line);
+        }
+    });
+    // clang-format on
+    const HaylenObject providers = findService(HAYLEN_CONTENT_KEY_PROVIDERS_SERVICE);
+    const auto* table = static_cast<const HaylenContentKeyProvidersTable*>(providers.table);
+    HaylenHandle handle = 0;
+    ContractGuard::Collector collector;
+
+    EXPECT_NE(table->add(providers.self, {}, kernel.getOwner(), &handle, collector.getError()), HAYLEN_RESULT_OK);
+    EXPECT_NE(table->add(providers.self, {}, kernel.getOwner(), &handle, nullptr), HAYLEN_RESULT_OK);
+    listener.stop();
+
+    ASSERT_EQ(errors.size(), 1U);
+    EXPECT_NE(errors.front().find("The service \"haylen.content.KeyProviders\" refused what a plugin added, and the plugin did not read the reason. " + collector.getMessage()), std::string::npos) << errors.front();
 }
 
 } // namespace haylen::core

@@ -138,22 +138,30 @@ class PluginSet final {
     // The plugin of the set whose provider of a service the set uses, or null when the set holds none and the kernel may provide it.
     [[nodiscard]] Entry* resolve(std::string_view service) const;
 
-    // The plugins in the order they start, each one after the plugins of the set that provide what it requires and otherwise in the order of the set.
-    [[nodiscard]] std::vector<Entry*> sortByRequirements() const;
-    void placeAfterProviders(Entry* entry, std::vector<Entry*>& waiting, std::vector<Entry*>& sorted) const;
+    // The scope of the process, whose plugins run a part in the engine of this set, or null for the set of the process and for the set of an embedded app, which runs none of those parts.
+    [[nodiscard]] const PluginScope* findProcess(PluginDefinition::Scope scope) const;
+
+    // The plugins in the order they start, each one after the plugins that provide what it requires and otherwise in the order of the set, with the plugins of the process, whose parts of the engine start with the set, before its own.
+    [[nodiscard]] std::vector<Entry*> sortByRequirements(const PluginScope* process) const;
+    void placeAfterProviders(Entry* entry, const PluginScope* process, std::vector<Entry*>& waiting, std::vector<Entry*>& sorted) const;
+
+    // The plugin that starts before another one for a service that the other requires, or null when no plugin has to.
+    [[nodiscard]] Entry* findProvider(const Entry& entry, const HaylenServiceRequirement& requirement, const PluginScope* process) const;
 
     // The wrappers of a service from the innermost, which stack in the order of the set, the latest outermost, unless their `before` and `after` say otherwise.
     [[nodiscard]] std::vector<Entry*> sortWrappers(std::string_view service) const;
 
     void checkChoices() const;
     void checkProviders() const;
-    void checkRequirements() const;
+    void checkRequirements(PluginDefinition::Scope scope) const;
+    void checkProvided(const Entry& entry, const HaylenServiceRequirement& requirement) const;
     void releasePlugins() noexcept;
     void checkScope(PluginDefinition::Scope scope) const;
     void checkHooks(PluginDefinition::Scope scope) const;
     void checkWrappers() const;
     [[nodiscard]] static std::string_view getText(HaylenString text) noexcept;
     [[nodiscard]] static bool isProcess(const Entry& entry) noexcept;
+    [[nodiscard]] static bool isOfEngine(const HaylenServiceRequirement& requirement) noexcept;
     [[nodiscard]] static bool names(HaylenNames list, std::string_view id) noexcept;
     [[nodiscard]] static std::string quote(const std::vector<Entry*>& plugins);
 

@@ -73,6 +73,10 @@ class PluginHarness final {
             prepare();
         }
 
+        if (definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS) {
+            resolveRequirements(true);
+        }
+
         if (definition.start != nullptr) {
             Failure failure;
             check(definition.start(definition.self, &kernel, &failure.error), failure, "start");
@@ -120,6 +124,7 @@ class PluginHarness final {
             definition.stop(definition.self);
         }
 
+        clearEngineServices();
         if (processStarted && definition.stopProcess != nullptr) {
             definition.stopProcess(definition.self);
         }
@@ -258,11 +263,13 @@ class PluginHarness final {
 
     // Hands the plugin its services and starts the part of the process of a plugin of that scope.
     void prepare() {
-        resolveRequirements();
+        resolveRequirements(false);
         resolveWrappers();
         if (definition.scope != HAYLEN_PLUGIN_SCOPE_PROCESS) {
             return;
         }
+
+        clearEngineServices();
 
         if (definition.startProcess != nullptr) {
             Failure failure;
@@ -272,9 +279,14 @@ class PluginHarness final {
         processStarted = true;
     }
 
-    void resolveRequirements() {
+    // Hands the plugin the services of its scope, or those that a plugin of the process marks as services of the engine for its part of the engine.
+    void resolveRequirements(bool ofEngine) {
         for (std::size_t index = 0; index < definition.requirementCount; ++index) {
             const HaylenServiceRequirement& requirement = definition.requirements[index];
+            if (isOfEngine(requirement) != ofEngine) {
+                continue;
+            }
+
             const Service* provided = find(view(requirement.service));
             const bool optional = (requirement.flags & HAYLEN_REQUIREMENT_OPTIONAL) != 0;
             if (provided == nullptr && !optional) {
@@ -283,6 +295,19 @@ class PluginHarness final {
 
             *requirement.resolved = provided != nullptr ? provided->object : HaylenObject{};
         }
+    }
+
+    // The services of the engine are empty while no part of the engine runs.
+    void clearEngineServices() noexcept {
+        for (std::size_t index = 0; index < definition.requirementCount; ++index) {
+            if (isOfEngine(definition.requirements[index])) {
+                *definition.requirements[index].resolved = {};
+            }
+        }
+    }
+
+    [[nodiscard]] bool isOfEngine(const HaylenServiceRequirement& requirement) const noexcept {
+        return definition.scope == HAYLEN_PLUGIN_SCOPE_PROCESS && (requirement.flags & HAYLEN_REQUIREMENT_ENGINE) != 0;
     }
 
     void resolveWrappers() {

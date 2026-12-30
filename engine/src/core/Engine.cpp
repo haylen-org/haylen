@@ -178,7 +178,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
 
     current.platform->readWindow();
 
-    // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine first.
+    // The engine, its plugin set and the services of the contract that belong to one engine are services of the engine, and the plugins of the process start their parts of the engine with its own plugins.
     LifetimesService& lifetimes = current.kernel.getLifetimes();
     current.appService = std::make_unique<AppService>(*this);
     current.appConfigService = std::make_unique<AppConfigService>(current.config);

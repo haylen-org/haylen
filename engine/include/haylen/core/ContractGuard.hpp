@@ -128,8 +128,18 @@ class ContractGuard final {
         }
     }
 
-    // Runs the body of a function with errors once its call passed the checks of the contract, whose failure becomes the result of the call.
+    // Runs the body of a function with errors once its call passed the checks of the contract, whose failure becomes the result of the call. A registry that refuses an entry of a plugin that gave no error writes the sentence to the reporter, since the plugin would go on without what it added and nobody would learn why.
     template <std::invocable Body> static HaylenResult run(HaylenError* error, const ContractChecks::Call& checked, Body&& body) noexcept {
+        if (error == nullptr && checked.function == kRegistration) {
+            Collector refusal;
+            const HaylenResult result = run(refusal.getError(), checked, std::forward<Body>(body));
+            if (result != HAYLEN_RESULT_OK) {
+                ContractChecks::report([&] { return "The service \"" + std::string(checked.service) + "\" refused what a plugin added, and the plugin did not read the reason. " + refusal.getMessage(); });
+            }
+
+            return result;
+        }
+
         if (const HaylenResult refused = ContractChecks::refuse(error, checked); refused != HAYLEN_RESULT_OK) {
             return refused;
         }
@@ -179,6 +189,8 @@ class ContractGuard final {
     }
 
   private:
+    // The function that adds an entry to a registry, by the grammar of the names of the contract.
+    static constexpr std::string_view kRegistration = "add";
     static constexpr std::string_view kUnknownFailure = "It failed with a value that is not a C++ exception.";
 };
 

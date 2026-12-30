@@ -1754,6 +1754,8 @@ haylen::core::PluginDefinition::provide(std::string_view, HaylenObject) -> void
 haylen::core::PluginDefinition::readSection(std::string_view) -> void
 haylen::core::PluginDefinition::require(std::string_view, HaylenObject &, Need) -> void
 haylen::core::PluginDefinition::require(std::string_view, HaylenObject &, Need) -> void default 3 Need :: Required
+haylen::core::PluginDefinition::requireOfEngine(std::string_view, HaylenObject &, Need) -> void
+haylen::core::PluginDefinition::requireOfEngine(std::string_view, HaylenObject &, Need) -> void default 3 Need :: Required
 haylen::core::PluginDefinition::setEntries(const Entries &) -> void
 haylen::core::PluginDefinition::setId(std::string_view) -> void
 haylen::core::PluginDefinition::setName(std::string_view) -> void
