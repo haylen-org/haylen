@@ -103,7 +103,7 @@ ma_result VoiceResampler::init(void*, const ma_resampler_config* config, void*, 
 }
 
 void VoiceResampler::uninit(void*, ma_resampling_backend* backend, const ma_allocation_callbacks*) {
-    platform::BoundaryGuard::run(__func__, [&] { delete static_cast<VoiceResampler*>(backend); });
+    platform::BoundaryGuard::run(__func__, [&] { std::unique_ptr<VoiceResampler>(static_cast<VoiceResampler*>(backend)).reset(); });
 }
 
 ma_result VoiceResampler::setRate(void*, ma_resampling_backend* backend, ma_uint32 rateIn, ma_uint32 rateOut) {
