@@ -116,9 +116,13 @@ struct RendererState2D {
     static constexpr std::uint8_t kPlainFeature = 16;
     static constexpr std::uint8_t kTonesFeature = 32;
 
-    // The variants of the filter program, which copies an image without them.
+    // The variants of the filter program, which copies an image without them, by the reads of `BlurKernel2D` for a blur, and the shrink of an image of exactly twice the size.
     static constexpr std::uint8_t kShrinkFeature = 1;
     static constexpr std::uint8_t kBlurFeature = 2;
+    static constexpr std::uint8_t kNearBlurFeature = 3;
+    static constexpr std::uint8_t kWideBlurFeature = 4;
+    static constexpr std::uint8_t kHalfFeature = 5;
+    static constexpr std::array<std::string_view, 6> kFilterVariants{"filter", "filter_shrink", "filter_blur", "filter_blur_near", "filter_blur_wide", "filter_shrink_half"};
 
     // The bind slots of the programs of the renderer, which their sources declare with `layout(binding = ...)` and `getProgram` checks against the reflection of their packages. Every program reads its view projection from the vertex block slot, its fade and the form of its texture from the draw block slot and the lighting of lit passes from the lit block slot, which the shader library reserves.
     static constexpr int kVertexBlock = 0;

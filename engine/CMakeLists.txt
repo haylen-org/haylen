@@ -115,6 +115,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/AtlasRegion2D.cpp
   src/2d/graphics/Box2D.cpp
   src/2d/graphics/BlurMap2D.cpp
+  src/2d/graphics/BlurKernel2D.cpp
   src/2d/graphics/BlurPyramid2D.cpp
   src/2d/graphics/Filter2D.cpp
   src/2d/graphics/BoxInstance2D.cpp

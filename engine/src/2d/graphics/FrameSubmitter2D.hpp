@@ -144,6 +144,7 @@ class FrameSubmitter2D final {
     // The step between the taps of a blur or half a texel of the image that shrinks, and the threshold of a shrink, which is negative when it keeps every color.
     struct FilterParams {
         Vector taps{};
+        Vector weights{};
     };
 
     struct TurnParams {
@@ -452,7 +453,7 @@ class FrameSubmitter2D final {
     void addCopy(const GraphImage2D& source, GraphImage2D& destination, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
     void addFilterPass(std::string_view name, FilterDraw draw, GraphImage2D& destination, gpu::Device::Load load);
     void drawFilter(const FilterDraw& draw);
-    [[nodiscard]] static FilterDraw makeFilter(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept;
+    [[nodiscard]] static FilterDraw makeFilter(const GraphImage2D& source, math::Vec2 target, float threshold, math::Vec2 step) noexcept;
 
     // Blurs the image over the radius in its pixels and returns the result, at half its size, through the smaller sizes the radius needs, keeping to what the regions of the image need when it has any, with each size loading as `load` says around them.
     [[nodiscard]] GraphImage2D addBlur(const GraphImage2D& image, float threshold, float radius, std::span<const math::Rect2D> regions = {}, gpu::Device::Load load = gpu::Device::Load::DontCare);

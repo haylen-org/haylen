@@ -1606,7 +1606,7 @@ std::string_view RendererState2D::getProgramName(Program2D program, PassTarget2D
     }
 
     if (features != 0 && program == Program2D::Filter) {
-        return features == kShrinkFeature ? "filter_shrink" : "filter_blur";
+        return kFilterVariants.at(features);
     }
 
     if (isSmall(program, features)) {

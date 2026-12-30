@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "2d/graphics/BlurKernel2D.hpp"
 #include "2d/graphics/BoxInstance2D.hpp"
 #include "2d/graphics/FrameStorage2D.hpp"
 #include "2d/graphics/MaterialResource2D.hpp"
@@ -27,7 +28,7 @@ namespace haylen::graphics2d {
 const PostProcess2D FrameSubmitter2D::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter2D::applyBlock(int slot, const Block& block) {
-    static_assert(sizeof(VertexParams) == RendererState2D::kVertexBlockSize && sizeof(DrawParams) == RendererState2D::kDrawBlockSize && sizeof(LitParams) == RendererState2D::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 16 && sizeof(TurnParams) == 16);
+    static_assert(sizeof(VertexParams) == RendererState2D::kVertexBlockSize && sizeof(DrawParams) == RendererState2D::kDrawBlockSize && sizeof(LitParams) == RendererState2D::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
     static_assert(sizeof(BlendVertexParams) == 144 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 128 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
@@ -1389,7 +1390,7 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
 }
 
 void FrameSubmitter2D::addFilter(const GraphImage2D& source, GraphImage2D& destination, float threshold, math::Vec2 step, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
-    FilterDraw draw = makeFilter(source, threshold, step);
+    FilterDraw draw = makeFilter(source, destination.getSize(), threshold, step);
     draw.region = region;
     addFilterPass("haylen-blur2d", draw, destination, load);
 }
@@ -1406,14 +1407,21 @@ void FrameSubmitter2D::addFilterPass(std::string_view name, FilterDraw draw, Gra
     FrameStorage2D::append(filterDraws, draw);
 }
 
-// A step blurs along it, and no step shrinks the image to half its size.
-FrameSubmitter2D::FilterDraw FrameSubmitter2D::makeFilter(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept {
+// A step blurs along it, and no step takes the image to the size, half its own or twice as large. A pixel of exactly half the size lies between four texels, which one read averages.
+FrameSubmitter2D::FilterDraw FrameSubmitter2D::makeFilter(const GraphImage2D& source, math::Vec2 target, float threshold, math::Vec2 step) noexcept {
     const math::Vec2 size = source.getSize();
     if (step.isZero()) {
-        return {.source = source, .features = RendererState2D::kShrinkFeature, .params = {.taps = {0.5F / size.x, 0.5F / size.y, threshold, 0.0F}}};
+        const std::uint8_t features = size == target * 2.0F ? RendererState2D::kHalfFeature : RendererState2D::kShrinkFeature;
+        return {.source = source, .features = features, .params = {.taps = {0.5F / size.x, 0.5F / size.y, threshold, 0.0F}}};
     }
 
-    return {.source = source, .features = RendererState2D::kBlurFeature, .params = {.taps = {step.x / size.x, step.y / size.y, 0.0F, 0.0F}}};
+    const BlurKernel2D kernel = BlurKernel2D::make(step, size);
+    std::uint8_t features = RendererState2D::kWideBlurFeature;
+    if (kernel.reads != BlurKernel2D::Reads::Nine) {
+        features = kernel.reads == BlurKernel2D::Reads::Three ? RendererState2D::kNearBlurFeature : RendererState2D::kBlurFeature;
+    }
+
+    return {.source = source, .features = features, .params = {.taps = kernel.taps, .weights = kernel.weights}};
 }
 
 void FrameSubmitter2D::drawFilter(const FilterDraw& draw) {
@@ -1610,7 +1618,7 @@ Filter2D::ColorMatrix FrameSubmitter2D::getGlassGrade(const Glass2D& glass) noex
     return saturation.then(brightness).then(glass.colors);
 }
 
-// Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart and leave no gap for rings, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
+// Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart, leave no gap for rings and take the few reads of `BlurKernel2D`, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
 GraphImage2D FrameSubmitter2D::addBlur(const GraphImage2D& image, float threshold, float radius, std::span<const math::Rect2D> regions, gpu::Device::Load load) {
     const std::size_t level = getBlurLevel(image.width, image.height, radius);
     BlurChain chain = createChain(image, level + 1);
@@ -1706,7 +1714,7 @@ GraphImage2D FrameSubmitter2D::addBlurAtlas(const GraphImage2D& image, const Blu
         const math::Rect2D slot = BlurPyramid2D::getSlot(image.width, image.height, index);
         const std::optional<math::Rect2D> part = getChainRegion(around, chain, index);
         const math::Rect2D covered = part ? math::Rect2D{slot.x + part->x, slot.y + part->y, part->width, part->height} : slot;
-        FilterDraw draw = makeFilter(blurred, -1.0F, {0.0F, BlurPyramid2D::kSpacing});
+        FilterDraw draw = makeFilter(blurred, slot.getSize(), -1.0F, {0.0F, BlurPyramid2D::kSpacing});
         draw.region = covered;
         draw.viewport = slot;
         addFilterPass("haylen-blur-atlas2d", draw, atlas, index == 0 ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep);

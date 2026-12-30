@@ -25,7 +25,7 @@ A glass goes through these steps when the frame is submitted:
 
 1. It ends the pass of its destination, so the pixels behind it can be read. The glass draws after it share that end of the pass while nothing drawn since then reaches the pixels they read and they read no pixel that a glass before them reads, such as a bar at the top of a screen and a bar at the bottom, so one end of the pass serves them all. The ones with the same blur radius share the images of the next step too, so a row of cards of glass takes the passes of one card.
 2. It shrinks the region it needs to half its size, then to smaller sizes, each half the one before, until the blur spans at most four texels.
-3. At the smallest size, it blurs the region across and then down with nine taps of a Gaussian curve.
+3. At the smallest size, it blurs the region across and then down with nine taps of a Gaussian curve. The taps lie at most a texel apart, so three to five reads between two texels each give the same pixels as the nine.
 4. It grows the blurred region back size by size into an image with the size of its destination.
 5. It goes on drawing in a new pass that keeps what the destination holds. Its shape reads that image at its own pixels, moved outward near the edge by the refraction, then grades, tints and lights it.
 

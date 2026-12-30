@@ -20,6 +20,7 @@ set(HAYLEN_TEST_SOURCES
   2d/graphics/AnimatedBatches2DServiceTests.cpp
   2d/graphics/AtlasRegion2DTests.cpp
   2d/graphics/BlurMap2DTests.cpp
+  2d/graphics/BlurKernel2DTests.cpp
   2d/graphics/BlurPyramid2DTests.cpp
   2d/graphics/BoxTests.cpp
   2d/graphics/CameraRig2DTests.cpp
