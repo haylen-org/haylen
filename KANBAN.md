@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (84 tasks) | DOING (29 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (28 tasks) | DONE (821 tasks, 30 days) |
+| TODO (85 tasks) | DOING (29 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (28 tasks) | DONE (821 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-1072 · Um valor escrito pela metade no inspetor não para o app](#kb-1072)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-975 · Os níveis de detalhe que a montagem cria não aparecem para o app como peças do modelo](#kb-975)**<br>🔴 critical · `bug` · 3/10 | **[KB-818 · Os jogos rodam lisos na Apple TV 4K de primeira geração](#kb-818)**<br>🔴 critical · `bug` · 9/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | **[KB-1071 · O menu por baixo de uma página guarda o seu foco quando a página pede o foco num botão desligado](#kb-1071)**<br>🟠 high · `bug` · 3/10 |
@@ -88,7 +88,7 @@
 | **[KB-1051 · Textos 3D com a mesma fonte dividem uma família só](#kb-1051)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-920 · Um leitor de tela rola as listas e lê os editores de texto](#kb-920)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-1055 · A compilação da OpenSSL para o Mac de processador Intel não solta mais avisos](#kb-1055)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-919 · Uma partida segue numa conexão ruim e quando o servidor da sala cai](#kb-919)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-1060 · Uma superfície não some da imagem quando o Metal falha uma vez ao compilar](#kb-1060)**<br>🟢 low · `bug` · 2/10 | — | — | — | — | **[KB-916 · Cavar um mapa 2D não trava, e mapas grandes abrem sem congelar](#kb-916)**<br>🟠 high · `performance` · 5/10 |
-| — | — | — | — | — | **[KB-913 · No Windows e no Linux, uma superfície de vídeo perdida volta em vez de deixar a janela preta](#kb-913)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-1077 · A captura das sondas de luz 3D gasta menos passadas](#kb-1077)**<br>🟢 low · `performance` · 2/10 | — | — | — | — | **[KB-913 · No Windows e no Linux, uma superfície de vídeo perdida volta em vez de deixar a janela preta](#kb-913)**<br>🟠 high · `bug` · 3/10 |
 | — | — | — | — | — | **[KB-912 · As placas de vídeo recebem menos trabalho à toa a cada quadro](#kb-912)**<br>🟠 high · `performance` · 5/10 |
 | — | — | — | — | — | **[KB-909 · O sistema oferece a escolha da língua do app no iOS e no Android](#kb-909)**<br>🟢 low · `feature` · 3/10 |
 | — | — | — | — | — | **[KB-908 · Um componente que o Lua muda não passa por JSON nem perde a cor forte](#kb-908)**<br>🟡 medium · `bug` · 3/10 |
@@ -28034,6 +28034,24 @@ O nome do pacote da GLib mudou nas versões novas do Debian e do Ubuntu. Um `.de
 - [ ] O `.deb` aceita o nome novo ou o antigo de cada pacote que mudou de nome, com teste do arquivo de controle.
 - [ ] Um `.deb` feito no Ubuntu 26.04 instala e abre no Ubuntu 22.04 e no Debian 12.
 
+### KB-1077
+
+- **Title:** A captura das sondas de luz 3D gasta menos passadas
+- **Status:** todo
+- **Type:** performance
+- **Priority:** low
+- **Complexity:** 2
+- **Parent:** [KB-031](#kb-031)
+
+#### Description
+
+A página G3D-068 captura duas sondas de luz por quadro, doze faces, e cada face faz três passadas pequenas: desenhar, resolver e copiar para a imagem dela. São 36 das cerca de 53 passadas da página. Uma face que desenha direto na sua imagem deixa a cópia de fora, doze passadas a menos em cada quadro de captura.
+
+#### Acceptance criteria
+
+- [ ] Uma face desenha direto na imagem dela onde a placa permite, com a mesma luz, comparada em imagem.
+- [ ] O limite de passadas da G3D-068 desce junto.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -28058,7 +28076,7 @@ O nome do pacote da GLib mudou nas versões novas do Debian e do Ubuntu. Um `.de
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1077. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1078. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
