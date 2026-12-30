@@ -157,7 +157,7 @@ Returns the cutouts of the screen over the window, as a list of `Rect2D` in desi
 
 | Platform | Cutouts |
 | --- | --- |
-| iOS and iPadOS | The regions that the screen occludes, which UIKit reports from iOS 27.1, such as the dynamic island and the camera of the foldable iPhone, in an engine built with the SDK of iOS 27.1 or later. Earlier releases and engines built with an older SDK report none. |
+| iOS and iPadOS | The regions that the screen occludes, which UIKit reports from iOS 27.1, such as the dynamic island and the camera of the foldable iPhone, in an engine built with the SDK of iOS 27.1 or later. For a notch and for the dynamic island UIKit reports the whole strip of the screen that holds it, from one edge to the other, so the rectangle is longer than the cutout itself. Earlier releases and engines built with an older SDK report none. |
 | Android | The bounding rectangles of the cutouts of the display. |
 | macOS | The housing of the camera of a notched display, while the window reaches the top of that screen, such as in fullscreen. |
 | Web | None, since browsers report the insets that cutouts take through `env(safe-area-inset-*)` but never their shapes. |

@@ -30,7 +30,7 @@ using haylen::platform::Window;
 
 #if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
 
-// UIKit observes the regions of the view that this method reads and calls it again once one of them moves, also when an iPhone turns from one landscape to the other, which keeps the size of the view and its safe area while the cutout changes its side.
+// The regions of the view follow its layout, and the scene delegate asks for one more layout when an iPhone turns from one landscape to the other, which keeps the size of the view and its safe area while the cutout changes its side.
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
     // clang-format off

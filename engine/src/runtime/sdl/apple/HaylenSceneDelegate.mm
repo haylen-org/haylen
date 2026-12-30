@@ -272,6 +272,22 @@ using haylen::platform::Process;
 }
 #endif
 
+#if TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+// An iPhone that turns from one landscape to the other keeps the size of its window and its safe area, so UIKit lays nothing out again, while the cutout of the screen changes its side. The view controller of the window reads the regions of its view in the layout that this turn asks for.
+- (void)windowScene:(UIWindowScene*)windowScene didUpdateEffectiveGeometry:(UIWindowSceneGeometry*)previousEffectiveGeometry API_AVAILABLE(ios(26.0)) {
+    if (!holdsApp) {
+        return;
+    }
+
+    [super windowScene:windowScene didUpdateEffectiveGeometry:previousEffectiveGeometry];
+
+    if (windowScene.effectiveGeometry.interfaceOrientation != previousEffectiveGeometry.interfaceOrientation) {
+        UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
+        [window.rootViewController.view setNeedsLayout];
+    }
+}
+#endif
+
 - (void)sceneDidBecomeActive:(UIScene*)scene {
     if (!holdsApp) {
         return;
