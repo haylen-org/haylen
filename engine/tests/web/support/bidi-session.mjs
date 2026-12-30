@@ -1,3 +1,5 @@
+import { DriverReport } from "./driver-report.mjs";
+
 // A session of WebDriver BiDi, the protocol through which the checks of the web drive a headless Firefox: it sends the commands of the protocol, each within a bound, follows the console of the page, records the steps of a check and prints its report as JSON in the shape of the reports of the debugging protocol of Chrome.
 export class BidiSession {
     // The browser answers every command within this time, while a browser that stops answering ends the check.
@@ -147,7 +149,6 @@ export class BidiSession {
     }
 
     static print(report) {
-        console.log(JSON.stringify(report));
-        process.exit(0);
+        DriverReport.print(report);
     }
 }

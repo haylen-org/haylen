@@ -1,3 +1,5 @@
+import { DriverReport } from "./driver-report.mjs";
+
 // A session of the debugging protocol of a headless browser, which every browser check of the web drives: it sends the commands of the protocol, each within a bound, follows the console and the uncaught exceptions of the page and of its workers, waits for lines of the log within a bound, records the steps of a check and prints its report as JSON.
 export class DevtoolsSession {
     // The pause between the press and the release of a key, and after the release, so the page handles each event before the next one.
@@ -249,8 +251,7 @@ export class DevtoolsSession {
     }
 
     static print(report) {
-        console.log(JSON.stringify(report));
-        process.exit(0);
+        DriverReport.print(report);
     }
 
     // Closes the page that `open` made and the connection to it.
