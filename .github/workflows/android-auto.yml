@@ -98,7 +98,7 @@ jobs:
   android-auto-ui:
     name: Android Auto UI Tests
     needs: [linux-sdk, android-sdk]
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.jobs != 'independent' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

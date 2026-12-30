@@ -488,7 +488,7 @@ jobs:
   # The checks of the pages of the web runtime in two shards, in the headless Chrome of the runner, on WebGPU and WebGL2.
   # A run that holds the SDKs already skips their jobs, which the checks then wait for no longer.
   web-tests:
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.jobs != 'independent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all') }}
     name: Web Tests
     needs: [linux-sdk, web-sdk]
     strategy:
@@ -691,7 +691,7 @@ jobs:
 
   # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin.
   port:
-    if: ${{ !cancelled() && !failure() && inputs.without != 'checks' && inputs.jobs != 'independent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.without != 'checks' && inputs.jobs != 'independent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     needs: linux-sdk
     name: Port
     runs-on: ubuntu-latest

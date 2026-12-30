@@ -155,7 +155,7 @@ jobs:
   android-gpu:
     name: Android GPU Tests on ${{ matrix.name }} (${{ matrix.shard }})
     needs: android-gpu-program
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'dependent' }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.jobs != 'dependent' }}
     strategy:
       fail-fast: false
       matrix:
@@ -210,7 +210,7 @@ jobs:
   android-libraries:
     name: Android Library Tests
     needs: android-gpu-program
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'dependent' }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.jobs != 'dependent' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -256,7 +256,7 @@ jobs:
   android-ui:
     name: Android UI Tests
     needs: [linux-sdk, android-sdk]
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.jobs != 'independent' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -331,7 +331,7 @@ jobs:
   android-apps:
     name: Android Apps
     needs: [linux-sdk, android-sdk]
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' }}
+    if: ${{ !cancelled() && !failure() && !contains(needs.*.result, 'cancelled') && inputs.jobs != 'independent' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
