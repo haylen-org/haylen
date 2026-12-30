@@ -45,6 +45,23 @@ class GpuSurfaceTest : public test::GpuFixture {
         second.reset();
     }
 
+    // Adds the surface and draws into it, since a device may make the swapchain of a surface as late as its first pass. Windows makes none for a process without a desktop, such as one that a service or a remote shell starts, so the frame ends and the sentence that says so comes back.
+    [[nodiscard]] std::optional<std::string> addSurface(const Surface& output, int& number) {
+        try {
+            number = device().addSurface(output);
+            drawInto(number, math::Color::black());
+        } catch (const std::runtime_error& error) {
+            if (std::string(error.what()).find("no desktop") == std::string::npos) {
+                throw;
+            }
+
+            device().commit();
+            return error.what();
+        }
+
+        return std::nullopt;
+    }
+
     // Clears the swapchain of the surface and draws over it in a pass that keeps what the first one drew.
     void drawInto(int number, math::Color color) {
         device().beginPass({.clear = color, .label = "haylen-test-surface", .surface = number});
@@ -71,15 +88,8 @@ class GpuSurfaceTest : public test::GpuFixture {
 // The device draws into surfaces beyond the window through the pipelines of the swapchain, between passes into render targets, and follows each surface as it resizes and goes away, with the validation of its API watching.
 TEST_P(GpuSurfaceTest, DrawsIntoSurfacesBeyondTheWindow) {
     int board = 0;
-    try {
-        board = device().addSurface(first->getSurface());
-    } catch (const std::runtime_error& error) {
-        // Windows makes no swapchain for a process without a desktop, such as one that a service or a remote shell starts.
-        if (std::string(error.what()).find("no desktop") == std::string::npos) {
-            throw;
-        }
-
-        GTEST_SKIP() << error.what();
+    if (const std::optional<std::string> refusal = addSurface(first->getSurface(), board)) {
+        GTEST_SKIP() << *refusal;
     }
 
     EXPECT_GE(board, 1);
@@ -136,15 +146,8 @@ TEST_P(GpuSurfaceTest, AddsASurfaceBetweenThePassesOfAFrame) {
     device().endPass();
 
     int board = 0;
-    try {
-        board = device().addSurface(first->getSurface());
-    } catch (const std::runtime_error& error) {
-        if (std::string(error.what()).find("no desktop") == std::string::npos) {
-            throw;
-        }
-
-        device().commit();
-        GTEST_SKIP() << error.what();
+    if (const std::optional<std::string> refusal = addSurface(first->getSurface(), board)) {
+        GTEST_SKIP() << *refusal;
     }
 
     drawInto(board, {0.1F, 0.2F, 0.3F, 1.0F});
@@ -157,14 +160,8 @@ TEST_P(GpuSurfaceTest, AddsASurfaceBetweenThePassesOfAFrame) {
 // A surface that resizes between the passes of a frame keeps the size of the frame until the next one, so the later passes of the frame draw and cut their scissors within the drawable they started with.
 TEST_P(GpuSurfaceTest, KeepsTheSizeOfAFrameWhileItsSurfaceResizes) {
     int board = 0;
-    try {
-        board = device().addSurface(first->getSurface());
-    } catch (const std::runtime_error& error) {
-        if (std::string(error.what()).find("no desktop") == std::string::npos) {
-            throw;
-        }
-
-        GTEST_SKIP() << error.what();
+    if (const std::optional<std::string> refusal = addSurface(first->getSurface(), board)) {
+        GTEST_SKIP() << *refusal;
     }
 
     drawInto(board, {0.1F, 0.2F, 0.3F, 1.0F});
@@ -195,14 +192,8 @@ TEST_P(GpuSurfaceTest, StretchesADrawableSmallerThanItsWindow) {
     Surface scaled = first->getSurface();
     scaled.size = {.width = 32, .height = 24, .windowWidth = 64, .windowHeight = 48};
     int board = 0;
-    try {
-        board = device().addSurface(scaled);
-    } catch (const std::runtime_error& error) {
-        if (std::string(error.what()).find("no desktop") == std::string::npos) {
-            throw;
-        }
-
-        GTEST_SKIP() << error.what();
+    if (const std::optional<std::string> refusal = addSurface(scaled, board)) {
+        GTEST_SKIP() << *refusal;
     }
 
     for (int frame = 0; frame < 3; ++frame) {
@@ -239,14 +230,8 @@ TEST_P(GpuSurfaceTest, ReadsTheInputOfAFrameBehindOneFrameAtMost) {
     }
 
     int board = 0;
-    try {
-        board = device().addSurface(first->getSurface());
-    } catch (const std::runtime_error& error) {
-        if (std::string(error.what()).find("no desktop") == std::string::npos) {
-            throw;
-        }
-
-        GTEST_SKIP() << error.what();
+    if (const std::optional<std::string> refusal = addSurface(first->getSurface(), board)) {
+        GTEST_SKIP() << *refusal;
     }
 
     const Device::Image target = makeTarget(kHeavySide, kHeavySide);

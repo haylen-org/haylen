@@ -305,7 +305,9 @@ bool Swapchain::configure(const Settings& settings) {
         .oldSwapchain = old,
     };
     const VolkDeviceTable& vk = context->getFunctions();
-    const VkResult result = watchSurface(vk.vkCreateSwapchainKHR(context->getDevice(), &info, nullptr, &handle));
+    VkSwapchainKHR created = VK_NULL_HANDLE;
+    VkResult result = watchSurface(vk.vkCreateSwapchainKHR(context->getDevice(), &info, nullptr, &created));
+    handle = created;
     queuedPresent = 0;
     pendingPresent = 0;
 
@@ -318,6 +320,11 @@ bool Swapchain::configure(const Settings& settings) {
         extent = {};
         presentedExtent = {};
         return false;
+    }
+
+    // The driver of Intel for Windows reports a success and gives no swapchain to a process without a desktop, and asking it for the images of that swapchain ends the process.
+    if (result == VK_SUCCESS && handle == VK_NULL_HANDLE) {
+        result = VK_ERROR_INITIALIZATION_FAILED;
     }
 
     // A process without a desktop gets a surface that takes no swapchain, which Vulkan reports as an error of the formats, so the device names the desktop that is missing.
