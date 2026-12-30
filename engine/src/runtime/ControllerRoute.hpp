@@ -13,9 +13,6 @@ class ControllerRoute final {
     // Moves to the side once no button is down.
     void follow(Side wanted, bool buttonDown) noexcept;
 
-    // Whether the app itself takes a press that goes down now, from the driver of the controllers instead of the system: on its own side, and on every side while the keyboard of the system leaves the screen, since the system gives each press to that keyboard until it is gone. A press of the button that goes back stays with the system where the system takes it.
-    [[nodiscard]] bool takesPress(bool goesBack, bool keyboardLeaving, bool backToSystem) const noexcept;
-
     [[nodiscard]] Side getSide() const noexcept {
         return side;
     }

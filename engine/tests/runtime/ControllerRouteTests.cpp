@@ -21,17 +21,4 @@ TEST(ControllerRouteTest, ChangesTheSideOnlyOnceEveryButtonIsUp) {
     EXPECT_EQ(route.getSide(), ControllerRoute::Side::Keyboard);
 }
 
-// The keyboard of the Apple TV takes about half a second to leave, and UIKit gives it every press until then, so the app takes them itself at the root of an app too, besides the one that goes to the Home screen.
-TEST(ControllerRouteTest, TakesThePressesWhileTheKeyboardLeaves) {
-    ControllerRoute route;
-    EXPECT_TRUE(route.takesPress(true, false, false));
-    for (const ControllerRoute::Side side : {ControllerRoute::Side::System, ControllerRoute::Side::Keyboard}) {
-        route.follow(side, false);
-        EXPECT_FALSE(route.takesPress(false, false, true));
-        EXPECT_TRUE(route.takesPress(false, true, true));
-        EXPECT_FALSE(route.takesPress(true, true, true));
-        EXPECT_TRUE(route.takesPress(true, true, false));
-    }
-}
-
 } // namespace haylen::platform

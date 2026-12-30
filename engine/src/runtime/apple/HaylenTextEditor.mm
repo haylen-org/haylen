@@ -418,10 +418,6 @@ using haylen::platform::TextInput;
     return editing && (waiting || (presented.presentingViewController != nil && !presented.isBeingDismissed));
 }
 
-- (BOOL)keyboardLeaving {
-    return presented != nil && presented.isBeingDismissed;
-}
-
 - (void)followKeyboard {
     if (editing && !self.keyboardUp) {
         [self dismiss];

@@ -255,7 +255,6 @@ void Application::finishLaunching(Runtime& runtime) {
     [HaylenSceneDelegate placeWindow:window];
 #if TARGET_OS_TV
     runtime.filterBack();
-    controllerInput.watch(runtime);
 #endif
 }
 

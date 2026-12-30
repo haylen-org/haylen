@@ -26,11 +26,8 @@
 @property(nonatomic, readonly) BOOL choosing;
 
 #if TARGET_OS_TV
-// Whether the keyboard of the Apple TV stands over the app for the field that edits, or comes as soon as the one of another field has left. It ends as the keyboard starts to leave, so the app hears a press that follows at once.
+// Whether the keyboard of the Apple TV stands over the app for the field that edits, or comes as soon as the one of another field has left. It ends as the keyboard starts to leave, so the app hears a gamepad at once.
 @property(nonatomic, readonly) BOOL keyboardUp;
-
-// Whether the keyboard of the Apple TV is on its way out, while UIKit still gives it every press.
-@property(nonatomic, readonly) BOOL keyboardLeaving;
 
 // Ends the edit as dismissed once its keyboard left or none came, whatever the reason was, so no field edits without a keyboard. The runtime calls it after every frame.
 - (void)followKeyboard;
