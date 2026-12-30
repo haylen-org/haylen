@@ -259,11 +259,11 @@ class LightProbeGrids3D final {
         WorldChanges3D changes{};
     };
 
-    // The light of a probe that the frame gathers from its faces into its texels.
+    // The light of a probe that the frame gathers from its faces, which it keeps until then, into its texels.
     struct Gather {
         Block block{};
         std::size_t probe = 0;
-        std::array<gpu::Device::Image, kFaces> faces{};
+        std::array<graphics::Texture, kFaces> faces{};
         int resolution = 0;
         math::Quat rotation = math::Quat::identity();
     };

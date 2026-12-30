@@ -265,7 +265,7 @@ void LightProbeGrids3D::settle() {
     const Studio& studio = getStudio(job->subject.resolution, job->batch);
     for (std::size_t probe = 0; probe < job->batch; ++probe) {
         Gather& gather = gathers.emplace_back(Gather{.block = *job->block, .probe = job->next + probe, .resolution = studio.resolution, .rotation = job->subject.rotation.getInverse()});
-        std::ranges::transform(std::span(studio.faces).subspan(probe * kFaces, kFaces), gather.faces.begin(), [](const graphics::RenderTarget& face) { return face.getTexture().getResource()->getImage(); });
+        std::ranges::transform(std::span(studio.faces).subspan(probe * kFaces, kFaces), gather.faces.begin(), [](const graphics::RenderTarget& face) { return face.getTexture(); });
     }
 
     const std::array<int, 3>& counts = job->subject.counts;
@@ -780,12 +780,15 @@ template <typename OpenPage> void LightProbeGrids3D::drawRays(LiveProbes3D& prob
     rays->drawSight(composer, probes.getState(), {.x = sight.x, .y = sight.y, .width = sight.width, .height = sight.height, .rows = perRow, .counts = block.counts, .first = probes.getFirst(level), .start = probes.getStart(level)}, firstRow, (changed.end + perRow - 1) / perRow - firstRow);
 }
 
+// A frame may plan the last light of a capture and draw no view, so the light waits for the next one, and a grid that left meanwhile gave its block back.
 void LightProbeGrids3D::render() {
     if (rays) {
         rays->trace(composer);
     }
 
     // clang-format off
+    std::erase_if(copies, [this](const Copy& copy) { return !tiles.use(copy.tile); });
+    std::erase_if(gathers, [this](const Gather& gather) { return !tiles.use(gather.block.tile); });
     const auto showsRays = [this](const Entry& entry) { return isFollowing(entry) && hasPlaces(entry) && entry.following->probes->shows(); };
     // clang-format on
     const bool drawsRays = std::ranges::any_of(entries, [&showsRays](const Entry& entry) { return showsRays(entry) && entry.following->probes->hasChanged(); });
@@ -864,7 +867,7 @@ void LightProbeGrids3D::draw(const Gather& gather) {
     gpu::Device& gpu = device.getGpu();
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, *shader, kGatherProgram, LightLayers3D::kFormat, gpu::Device::ColorMask::All);
     gpu::Device::Bindings bindings;
-    std::ranges::copy(gather.faces, bindings.textures.begin());
+    std::ranges::transform(gather.faces, bindings.textures.begin(), [](const graphics::Texture& face) { return face.getResource()->getImage(); });
     bindings.samplers[0] = device.getSampler({.filter = graphics::Texture::Filter::Linear});
     const auto [x, y] = getTexel(gather.block, gather.probe);
     for (int texel = 0; texel < kTexels; ++texel) {

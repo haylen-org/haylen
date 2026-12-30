@@ -455,7 +455,9 @@ class Renderer3DTest : public ::testing::Test {
     void renderWorldEachFrame() {
         // clang-format off
         drawEachFrame([this](core::Engine& engine) {
-            engine.getService<graphics3d::Renderer3D>().render(world, camera);
+            if (shown) {
+                engine.getService<graphics3d::Renderer3D>().render(world, camera);
+            }
         });
         // clang-format on
     }
@@ -484,6 +486,9 @@ class Renderer3DTest : public ::testing::Test {
     Mesh3D mesh;
     Camera3D camera;
     std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+
+    // Whether the frames of `renderWorldEachFrame` draw the world.
+    bool shown = true;
 };
 
 TEST_F(Renderer3DTest, DrawsAViewIntoItsImageAndThenOntoTheScreen) {
@@ -2187,6 +2192,31 @@ TEST_F(Renderer3DTest, CapturesAGridOfLightProbesWhenItsUpdateModeSays) {
     world->setLightProbeGrid(grid, options);
     EXPECT_EQ(countFaces(20), 3 * kPass);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A screen may leave at any moment of the capture of its grid, also once a frame without a view planned the last light of it, and its world may go then or much later. The world of the next screen draws as if the one before had never been there.
+TEST_F(Renderer3DTest, DrawsTheNextWorldWheneverTheOneBeforeLeavesItsCapture) {
+    constexpr int kMostFrames = 16;
+    renderWorldEachFrame();
+    for (int frames = 0; frames < kMostFrames; ++frames) {
+        for (const int hidden : {0, 2, 200}) {
+            SCOPED_TRACE(std::format("The world leaves after {} frames, hidden for {} more.", frames, hidden));
+            world = std::make_shared<RenderWorld3D>();
+            static_cast<void>(addAt({}, Material3D::create()));
+            static_cast<void>(world->addLightProbeGrid({.size = {3.0F, 3.0F, 3.0F}, .counts = {2, 2, 2}, .resolution = 8, .probesPerFrame = 4, .bounces = 2}));
+            fixture.frames(frames);
+
+            shown = false;
+            fixture.frames(hidden);
+            world = std::make_shared<RenderWorld3D>();
+            static_cast<void>(addAt({}, Material3D::create()));
+            fixture.frames(1);
+            shown = true;
+            fixture.frames(2);
+            ASSERT_EQ(fixture.engine().getError(), nullptr);
+            EXPECT_GT(getRenderer().getStats().drawCalls, 0U);
+        }
+    }
 }
 
 // A grid of light probes that follows its world lights before the app shows, sends no more rays in a frame than the quality gives, and comes to rest while the world holds still, when a frame sends no ray, asks for no other frame and allocates nothing. A change of the world, of its lights or of the grid sends the rays again.
