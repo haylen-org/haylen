@@ -25372,7 +25372,7 @@ Achado pela leitura do código, ainda sem uma medida: um gráfico de área com v
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Já está no main: uma partida direta segue quando o servidor da sala cai e quando ele não volta (ff1c576eba), e a conexão não descarta mensagem nenhuma por conta própria com 1, 2 e 5% de perda e 100 a 250 ms de ida e volta (fc4e45d3f0), o que ficou vermelho sem o conserto. Tudo isso foi medido na rede simulada dos testes. Falta jogar uma partida de verdade com o servidor derrubado no meio e com uma linha que perde pacotes.
+- **Progress:** Jogado de verdade no Linux, com cada jogador e o servidor em programas separados. O servidor da sala foi morto no meio do duelo, sem aviso: 4 de 4 partidas foram até o fim com o mesmo estado dos dois lados. Uma linha que perde pacotes, com um retransmissor nosso no meio: ele derrubou 5,09% e 4,99% dos pacotes, e sumiram 5,08% e 5,03% das mensagens, então a conexão não perde nada além da linha. Os testes acharam dois defeitos nossos, já consertados. Quando um app ficava parado 0,3 s, o outro lado achava que a linha estava cheia e jogava fora 128 de 3600 mensagens, e agora não perde nenhuma. No Haylen Aces, quem virava o avião para o lado exatamente oposto ia para a esquerda no servidor e para a direita na própria tela, com um pulo de 35 unidades, e agora os dois viram para o mesmo lado. Falta jogar a arena mais uma vez com perda de 2% e 5%, com a máquina calma.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -25381,7 +25381,7 @@ Achado pela leitura do código, ainda sem uma medida: numa rede de celular com p
 
 #### Acceptance criteria
 
-- [ ] Um teste com 1 a 5 por cento de perda e 100 a 250 ms mostra que a conexão não descarta mais do que a rede perdeu.
+- [x] Um teste com 1 a 5 por cento de perda e 100 a 250 ms mostra que a conexão não descarta mais do que a rede perdeu.
 - [ ] Uma partida direta continua quando a sala cai, e a conexão com a sala volta.
 
 ### KB-920
