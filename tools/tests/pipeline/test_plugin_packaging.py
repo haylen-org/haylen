@@ -7,6 +7,7 @@ import pytest
 
 from haylen.contract.contract_description import ContractDescription
 from haylen.core.clock import Clock
+from haylen.core.engine_revision import EngineRevision
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.errors.missing_operation_error import MissingOperationError
@@ -54,7 +55,7 @@ class PluginPackagingTest:
 
     @staticmethod
     def packaging(fixture: ToolingFixture, backend: type, monkeypatch: pytest.MonkeyPatch) -> PluginPackaging:
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.sdk()
         environment = {SdkCatalog.VARIABLE: str(fixture.sdks[0].folder)}
         context = ToolingContext(fixture.context.terminal, fixture.context.process, Clock(), 1, environment)

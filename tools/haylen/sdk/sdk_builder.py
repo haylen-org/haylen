@@ -49,7 +49,7 @@ class SdkBuilder:
                 lines = "\n".join(f"  {problem}" for problem in report.missing)
                 raise MissingToolchainError(f'This machine lacks what the engine port "{port.description.name}" needs to build "{name}":\n{lines}')
         folder = output or Repository.SDKS / f"{port.description.name}-{configuration.value.lower()}"
-        request = SdkRequest(port_targets, configuration, architectures, Repository.engine_revision(), folder, dynamic_runtime, slices_only)
+        request = SdkRequest(port_targets, configuration, architectures, self.context.engine_revision.read(), folder, dynamic_runtime, slices_only)
 
         names = ", ".join(f'"{name}"' for name in port_targets)
         self.context.terminal.step(f'Building the engine SDK of {names} with the engine port "{port.description.name}" in the "{configuration.value}" configuration')

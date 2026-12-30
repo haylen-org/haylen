@@ -10,6 +10,7 @@ from haylen.core.repository import Repository
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from tests.support.extension_environment import ExtensionEnvironment
 from tests.support.sdk_licenses import SdkLicenses
+from tests.support.tooling_fixture import ToolingFixture
 
 
 @pytest.mark.port
@@ -124,7 +125,7 @@ class ExternalPortTest:
             "port": "test-port",
             "portVersion": Repository.engine_version(),
             "engineVersion": Repository.engine_version(),
-            "revision": Repository.engine_revision(),
+            "revision": ToolingFixture(tmp_path).context.engine_revision.read(),
             "configuration": "Release",
             "slices": [
                 {

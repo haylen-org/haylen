@@ -1,5 +1,3 @@
-import hashlib
-import os
 import shlex
 from pathlib import Path
 
@@ -20,27 +18,10 @@ class Repository:
     ENGINE_BUILDS = BUILD / "engine"
     PLUGIN_CHECKOUTS = BUILD / "plugin-repositories"
     PLUGIN_ARCHIVES = BUILD / "plugin-archives"
-    # Engine files that never reach an SDK, so editing them keeps the SDKs current.
-    REVISION_SKIPPED = frozenset({"tests", "bench", "build", ".cxx", ".gradle", ".kotlin", ".DS_Store"})
 
     @staticmethod
     def engine_version() -> str:
         return (Repository.ENGINE / "VERSION").read_text(encoding="utf-8").strip()
-
-    @staticmethod
-    def engine_revision() -> str:
-        """Hashes every engine file that reaches an SDK, which names the sources an SDK was built from."""
-        digest = hashlib.sha256()
-        for folder, subfolders, files in os.walk(Repository.ENGINE):
-            subfolders[:] = sorted(name for name in subfolders if name not in Repository.REVISION_SKIPPED)
-            for name in sorted(files):
-                if name in Repository.REVISION_SKIPPED:
-                    continue
-                path = Path(folder) / name
-                digest.update(path.relative_to(Repository.ENGINE).as_posix().encode())
-                digest.update(b"\0")
-                digest.update(path.read_bytes())
-        return digest.hexdigest()
 
     @staticmethod
     def typed(path: Path) -> str:

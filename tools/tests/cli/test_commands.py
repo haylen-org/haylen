@@ -21,6 +21,7 @@ from haylen.cli.commands.doctor import DoctorCommand
 from haylen.cli.content_arguments import ContentArguments
 from haylen.content.content_tool import ContentTool
 from haylen.content.model_tool import ModelTool
+from haylen.core.engine_revision import EngineRevision
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
@@ -526,7 +527,7 @@ class CommandsTest:
 
     def test_the_doctor_sums_up_the_targets_in_a_table_and_lists_every_problem_once(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["doctor"])
         lines = fixture.output.getvalue().splitlines()
 
@@ -542,7 +543,7 @@ class CommandsTest:
 
     def test_the_doctor_shows_what_the_engine_port_of_a_target_needs_beside_the_tools_of_its_backend(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.sdk()
         session = CommandSession(fixture.context, False)
         session.registry = BackendRegistry(fixture.context, [("FakeBackend", lambda: FakeBackend)], [("LackingPort", lambda: CommandsTest.LackingPort)])
@@ -556,7 +557,7 @@ class CommandsTest:
 
     def test_the_doctor_lists_blender_as_an_optional_tool_with_how_to_install_it(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         CommandsTest.run(CommandsTest.session(fixture, monkeypatch), ["doctor"])
         lines = fixture.output.getvalue().splitlines()
         start = lines.index("Optional tools  1")
@@ -566,7 +567,7 @@ class CommandsTest:
 
     def test_the_json_of_the_doctor_keeps_its_fields(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.sdk()
         described = CommandsTest.run(CommandsTest.session(fixture, monkeypatch, structured=True), ["doctor", "--target", "fake"])
 
@@ -648,7 +649,7 @@ class CommandsTest:
 
     def test_the_release_of_the_content_build_carries_the_shader_packages_of_3d_of_its_target(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.sdk()
         tool = CommandsTest.shader_tool(fixture, monkeypatch)
         session = CommandSession(fixture.context, False)
@@ -666,7 +667,7 @@ class CommandsTest:
         (app / "src").mkdir()
         (app / "source").mkdir()
 
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         CommandsTest.shader_tool(fixture, monkeypatch)
         session = CommandSession(fixture.context, False)
         session.registry = fixture.registry()
@@ -687,7 +688,7 @@ class CommandsTest:
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
         HostToolsFixture.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.sdk(revision="b" * 64)
         requests: list[SdkRequest] = []
         session = CommandsTest.building_session(fixture, requests)
@@ -720,7 +721,7 @@ class CommandsTest:
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
         HostToolsFixture.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.unusable_sdk("other-older", system="otheros")
         fixture.unusable_sdk("other-damaged", system="otheros", damaged=True)
         fixture.sdk()
@@ -737,7 +738,7 @@ class CommandsTest:
         fixture = ToolingFixture(tmp_path)
         # Every build writes its shader packages of 3D with the content tool of an installed SDK of this machine.
         HostToolsFixture.sdk(tmp_path / "sdk" / "host", revision=ToolingFixture.REVISION)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.unusable_sdk("fake-release")
         requests: list[SdkRequest] = []
         session = CommandsTest.building_session(fixture, requests)
@@ -765,7 +766,7 @@ class CommandsTest:
 
     def test_the_doctor_and_the_sdk_list_show_an_sdk_that_an_older_haylen_built_and_a_damaged_one_in_plain_words(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         older = fixture.unusable_sdk("fake-release")
         damaged = fixture.unusable_sdk("web-release", damaged=True)
         rebuild = f'The SDK of "fake" in {older.as_posix()} was built by an older version of Haylen. Build it again with "haylen sdk build --target fake".'
@@ -795,7 +796,7 @@ class CommandsTest:
 
     def test_a_build_builds_the_sdk_of_this_machine_that_carries_the_host_tools_when_none_holds_them(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         fixture.sdk()
         HostToolsFixture.sdk(tmp_path / "sdk" / "stale", revision="b" * 64)
         requests: list[SdkRequest] = []

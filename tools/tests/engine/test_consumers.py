@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from haylen.core.engine_revision import EngineRevision
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
@@ -24,7 +25,7 @@ class ConsumersTest:
     def test_the_package_mode_takes_the_desktop_sdk_of_this_mac_and_never_the_apple_sdk(self, tmp_path, monkeypatch):
         monkeypatch.setattr(Host, "system", staticmethod(lambda: "macos"))
         monkeypatch.setattr(Host, "architecture", staticmethod(lambda: "arm64"))
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         apple = AppleFixture(tmp_path / "apple", monkeypatch)
         desktop = DesktopFixture(tmp_path / "desktop", monkeypatch)
         registry = BackendRegistry(apple.context, [("apple", lambda: AppleBackend), ("player", lambda: PlayerBackend)], [])

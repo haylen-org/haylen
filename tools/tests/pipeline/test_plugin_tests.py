@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 
 from haylen.core.clock import Clock
+from haylen.core.engine_revision import EngineRevision
 from haylen.core.errors.build_error import BuildError
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.host import Host
-from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.sdk_manifest import SdkManifest
 from haylen.native.library_build import LibraryBuild
@@ -42,7 +42,7 @@ class PluginTestsTest:
     @staticmethod
     def runner(fixture: ToolingFixture, monkeypatch: pytest.MonkeyPatch, status: int) -> tuple[PluginTests, PluginTestsTest.Recorder]:
         """The tests of the plugins of the fixture on its fake target, with the build and the run of a recorder."""
-        monkeypatch.setattr(Repository, "engine_revision", staticmethod(lambda: ToolingFixture.REVISION))
+        monkeypatch.setattr(EngineRevision, "read", lambda revision: ToolingFixture.REVISION)
         monkeypatch.setattr(PluginTests, "TARGET", "fake")
         monkeypatch.setattr(Host, "architecture", staticmethod(lambda: "arm64"))
         sdk = fixture.sdk()

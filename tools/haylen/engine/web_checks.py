@@ -483,7 +483,7 @@ class WebChecks:
         """The web player of the installed web SDK of the current engine sources, which the checks of the web serve with the packages they play."""
         described = self.pipeline.registry.target(WebChecks.TARGET)
         target = described.target.of_architecture(described.default_architectures[0])
-        selector = SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), Repository.engine_revision())
+        selector = SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), self.context.engine_revision.read())
         return selector.select(target, Configuration.RELEASE, None, ()).file("player")
 
     def site(self, app: Path) -> Path:

@@ -44,7 +44,7 @@ class Consumers:
         if architecture not in target.architectures:
             raise UnsupportedTargetError(f'The target "{target.name}" of this machine builds for {SchemaValidator.choices(list(target.architectures))}, not for "{architecture}".')
         manifests = (SdkManifest.load(Path(named).expanduser().resolve()),) if named else tuple(SdkCatalog(self.context.environment).manifests())
-        selected = SdkSelector(manifests, Repository.engine_revision()).select(target.of_architecture(architecture), configuration, None, ())
+        selected = SdkSelector(manifests, self.context.engine_revision.read()).select(target.of_architecture(architecture), configuration, None, ())
         return selected.file("cmake")
 
     def run(self, modes: list[str], configuration: str, named_sdk: str | None) -> dict[str, object]:

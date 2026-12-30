@@ -79,7 +79,7 @@ class DoctorCommand(Command):
         registry = session.registry
         targets = [registry.target(arguments.target)] if arguments.target else registry.targets()
         survey = session.sdks.survey()
-        revision = Repository.engine_revision()
+        revision = session.context.engine_revision.read()
         # Each check waits for the tools of the system, such as Xcode, to answer, so several targets wait at once.
         with ThreadPoolExecutor(DoctorCommand.CHECKS_AT_ONCE) as checks:
             examinations = list(checks.map(lambda target: DoctorCommand.examine(registry.entry(target.name), target, registry, survey, revision), targets))

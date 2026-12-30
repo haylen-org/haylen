@@ -89,7 +89,7 @@ class PluginLibraryCheck:
 
     def player(self) -> Path:
         """The player of the dynamic runtime in the web SDK of the current engine sources, which only `haylen sdk build` with `--dynamic-runtime` builds."""
-        revision = Repository.engine_revision()
+        revision = self.context.engine_revision.read()
         for manifest in SdkCatalog(self.context.environment).manifests():
             if manifest.configuration is not Configuration.RELEASE or manifest.revision != revision:
                 continue

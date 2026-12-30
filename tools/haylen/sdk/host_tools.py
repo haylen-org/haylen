@@ -35,7 +35,7 @@ class HostTools:
         else:
             build = "Install the engine port that builds the SDK of this machine, which carries it, and build that SDK."
         manifests = SdkCatalog(context.environment).manifests()
-        return HostTools.find(manifests, tool, Repository.engine_revision(), build)
+        return HostTools.find(manifests, tool, context.engine_revision.read(), build)
 
     @staticmethod
     def host_targets(registry: BackendRegistry, name: str) -> tuple[str, ...]:

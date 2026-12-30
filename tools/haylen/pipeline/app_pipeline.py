@@ -99,7 +99,7 @@ class AppPipeline:
 
     def resolver(self, app: AppManifest) -> ProjectResolver:
         source = PluginSource(app.folder, PluginLock.load(app.folder), self.context.process, self.context.terminal)
-        selector = SdkSelector(self.installed_sdks(), Repository.engine_revision())
+        selector = SdkSelector(self.installed_sdks(), self.context.engine_revision.read())
         return ProjectResolver(self.registry, PluginResolver(app, source), selector, self.context.environment)
 
     def installed_sdks(self) -> tuple[SdkManifest, ...]:
@@ -109,7 +109,7 @@ class AppPipeline:
     def missing_architectures(self, request: ProductRequest) -> tuple[str, ...]:
         """Returns the architectures of the request that no installed SDK of the current engine sources holds in the configuration of the engine, which only a build of the SDK makes."""
         description = self.registry.target(request.target)
-        selector = SdkSelector(self.installed_sdks(), Repository.engine_revision())
+        selector = SdkSelector(self.installed_sdks(), self.context.engine_revision.read())
         app = AppManifest.load(request.app_folder, request.profile, self.context.environment)
         return tuple(target.architecture for target in ProjectResolver.targets(description, request, app) if selector.lacks(target, request.engine_configuration))
 

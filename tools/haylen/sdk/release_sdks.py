@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from haylen.core.errors.invalid_option_error import InvalidOptionError
-from haylen.core.repository import Repository
 from haylen.core.schema_validator import SchemaValidator
 from haylen.core.tooling_context import ToolingContext
 from haylen.core.version import Version
@@ -46,4 +45,4 @@ class ReleaseSdks:
         return tuple(selected)
 
     def selector(self) -> SdkSelector:
-        return SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), Repository.engine_revision())
+        return SdkSelector(tuple(SdkCatalog(self.context.environment).manifests()), self.context.engine_revision.read())

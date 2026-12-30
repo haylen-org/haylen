@@ -36,7 +36,7 @@ class SdkListCommand(Command):
         return
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
-        revision = Repository.engine_revision()
+        revision = session.context.engine_revision.read()
         survey = session.sdks.survey()
         sentences = {unusable.folder: unusable.sentence(session.registry.targets_named_by(unusable.slices)) for unusable in survey.unusable}
         if not session.structured:
