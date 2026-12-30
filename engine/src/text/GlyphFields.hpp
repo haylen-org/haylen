@@ -38,6 +38,9 @@ class GlyphFields final : public graphics::FrameSource {
     // Lets go of the pages that drew longest ago until so many bytes more fit the budget. The pages that this frame or the one before it drew stay, so a screen that needs more than the budget takes it.
     void makeRoom(std::size_t bytes) noexcept;
 
+    // Lets go of every page that neither this frame nor the one before it drew, and of the buffers that drew glyphs, as a low memory warning of the system asks.
+    void releaseUnshown() noexcept;
+
     // The frames that began, which tell the pages when they last drew.
     [[nodiscard]] std::uint64_t getFrame() const noexcept {
         return frame;
@@ -82,6 +85,8 @@ class GlyphFields final : public graphics::FrameSource {
         bool exact = false;
     };
 
+    // Lets go of the pages that drew longest ago, those of the last frames never, until the rest holds no more bytes than the limit.
+    void shrink(std::size_t limit) noexcept;
     void make(std::span<GlyphAtlas* const> from, bool urgentOnly);
     [[nodiscard]] bool takeExact(const GlyphAtlas& atlas, const GlyphAtlas::Waiting& glyph);
     void draw(std::span<const Work> works);

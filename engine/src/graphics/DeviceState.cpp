@@ -1,9 +1,12 @@
 #include "graphics/DeviceState.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <string_view>
@@ -12,10 +15,37 @@
 #include "gpu/ImageInfo.hpp"
 #include "graphics/BufferResource.hpp"
 #include "graphics/RenderTargetResource.hpp"
+#include "graphics/ShaderResource.hpp"
 #include "haylen/graphics/ContentCopy.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
+
+void DeviceState::boundPipelines() {
+    std::array<std::size_t, std::numeric_limits<std::uint8_t>::max() + 1> waiting{};
+    std::size_t kept = 0;
+    // clang-format off
+    shaders.forEach([&](ShaderResource& shader) {
+        shader.agePipelines();
+        for (const auto& [key, pipeline] : shader.pipelines) {
+            ++waiting[pipeline.idleRounds];
+            ++kept;
+        }
+    });
+    // clang-format on
+    if (kept <= pipelineLimit) {
+        return;
+    }
+
+    std::size_t rounds = waiting.size();
+    while (kept > pipelineLimit && rounds > ShaderResource::kIdleRounds) {
+        kept -= waiting[--rounds];
+    }
+
+    if (rounds < waiting.size()) {
+        shaders.forEach([rounds](ShaderResource& shader) { shader.releaseIdlePipelines(static_cast<std::uint8_t>(rounds)); });
+    }
+}
 
 // Mipmaps an image brings from its decoding are taken as they are, and the others are made here.
 GpuObject<gpu::Device::Image> DeviceState::createTextureImage(const Image& image, const Texture::Options& options, std::size_t& bytes, int& mipLevels) {

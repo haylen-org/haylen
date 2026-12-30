@@ -1004,12 +1004,12 @@ void ShaderResource::restore(gpu::Device& device, core::SerialQueue& preparation
 
 void ShaderResource::agePipelines() noexcept {
     for (auto& [key, kept] : pipelines) {
-        kept.idleRounds = static_cast<std::uint8_t>(std::min(kept.idleRounds + 1, static_cast<int>(kIdleRounds)));
+        kept.idleRounds = static_cast<std::uint8_t>(std::min(kept.idleRounds + 1, static_cast<int>(std::numeric_limits<std::uint8_t>::max())));
     }
 }
 
-void ShaderResource::releaseIdlePipelines() noexcept {
-    std::erase_if(pipelines, [](const auto& entry) { return entry.second.idleRounds >= kIdleRounds; });
+void ShaderResource::releaseIdlePipelines(std::uint8_t rounds) noexcept {
+    std::erase_if(pipelines, [rounds](const auto& entry) { return entry.second.idleRounds >= rounds; });
 }
 
 // The pipelines go before the programs they were made from, and the graveyard destroys them in that order too.

@@ -172,7 +172,7 @@ The class `gpu::PipelineFile` treats every file as untrusted. A record beside th
 
 The engine decides when to write. The method `graphics::Device::followPipelines` runs in every frame and calls `keepPipelines` of the device once no pipeline compiled for a few seconds, or after a longer bound while others keep compiling. The app also writes when it goes to the background and when it stops. Every write runs on the I/O pool, and a frame that compiled nothing writes nothing.
 
-A pipeline that a renderer keeps with its shader stays for as long as the shader, so an app that shows a material again never waits for it twice. Each one takes memory of the driver, about half a megabyte on an iPad of the sixth generation, which an app with hundreds of materials notices. So on a [warning of low memory](../core/lifecycle.md) `graphics::Device::releaseIdlePipelines` lets go of those that no draw asked for in a whole minute. Their programs stay, and a later draw makes the pipeline again from them.
+A pipeline that a renderer keeps with its shader stays for as long as the shader, so an app that shows a material again never waits for it twice. Each one takes memory of the driver, about half a megabyte on an iPad of the sixth generation, which an app with hundreds of materials notices. So on a [warning of low memory](../core/lifecycle.md) `graphics::Device::releaseIdlePipelines` lets go of those that no draw asked for in a whole minute. Their programs stay, and a later draw makes the pipeline again from them. The same happens without a warning once more of them stay than the memory of the device carries: the engine keeps one for each 10 MB of memory, 204 on a device with 2 GB and 409 with 4 GB, and past that the ones that waited longest for a draw leave first, never one that drew in the last minute. `graphics::Device::getPipelineLimit` returns the limit.
 
 The method `getPipelineCounts` tells how many pipelines the driver compiled and how many the device took from an earlier run:
 
@@ -764,6 +764,24 @@ A trim runs outside a pass and never waits for the GPU. What the GPU finished wi
 | WebGPU | The chunks of the uniform ring that the last frame did not reach, with their bind groups, and those of the ring that carries the writes into dynamic buffers. The browser holds every other upload. |
 
 The engine trims in two moments. `graphics::Device::followSpareMemory`, which runs at the end of every frame, trims once the device held more spare bytes than the last trim left it in every frame of `graphics::Device::kTrimDelay`, two seconds. So what a burst left behind goes back, also while a video goes on uploading its frames, and a frame that draws what the frame before drew trims nothing and allocates nothing. Memory that comes back right after a trim is what the frames take in turns, so each trim in a row waits twice as long as the one before, up to `graphics::Device::kLongestTrimDelay`. On Vulkan the spare bytes also count the free room of the memory blocks that hold objects, which only the objects themselves give back. A low memory warning of the system trims at once, after `assets.releaseUnused` and the listeners of `appLowMemory` released what they could. An app trims on its own with [`graphics.trim`](../lua-api/graphics.md#graphicstrim), such as after it left a level, and [`debug.stats`](../lua-api/debug.md#debugstats) reports the spare bytes as `memory.gpuSpare`.
+
+## What stays after a screen
+
+An app that went through hundreds of screens holds what its last screens use, and what the engine keeps of the others has a limit:
+
+| What | Limit | When it leaves |
+| --- | --- | --- |
+| The pages of the glyphs of every font | A sixty-fourth of the memory of the device, from 32 MB to 256 MB | The page used longest ago gives its room to the new glyphs. |
+| The buffers that drew new glyphs | The largest glyph drawn | After 120 frames without a new glyph. |
+| The layouts of plain text of a font | 512 texts and 131,072 glyphs | The text used longest ago gives its place to the new one. |
+| The rasters of vector images | 8 pages of 1024 by 1024 pixels | The page drawn longest ago starts over for the new raster. A page beyond them, or of a raster larger than a page, leaves after 600 frames without a draw. |
+| The pictures of the UI that nothing shows | 64 MB | The ones shown longest ago leave, once a second. |
+| The images that the passes of a frame shared | 32 MB | After 120 frames without a pass that needs their size and format. |
+| The pipelines of the shaders of materials | A sixteenth of the memory of the device, at 640 KB for each | Once a minute, those that no draw asked for in the last one. |
+| The levels of streamed textures and meshes | 256 MB, or the budget of the app | The ones that the frames ask for least. |
+| The memory of the GPU device for later | What the steady frames take | 2 seconds after the frames stopped taking it. |
+
+An asset is in none of these rows, since the engine keeps only weak references and frees it with its last holder. On a [warning of low memory](../core/lifecycle.md) the pages of glyphs and of vector images, the pictures of the UI, the images of passes, the levels of the textures that stream and the memory for later leave at once where the last frames did not use them, and the pipelines where no draw asked for them in the last minute.
 
 ## Surfaces
 

@@ -311,11 +311,21 @@ class Device final {
     static constexpr double kPipelineWriteDelay = 3.0;
     static constexpr double kPipelineWriteLimit = 30.0;
 
-    // Follows the rounds of `releaseIdlePipelines` and the pipelines that the GPU device compiles through the seconds of a frame, and writes them into the cache folder of the app once `kPipelineWriteDelay` passed without a new one or `kPipelineWriteLimit` passed since the first, so the next start takes them from there while a frame that compiled nothing writes nothing.
+    // Follows the rounds of `releaseIdlePipelines`, at the end of which the pipelines of the shaders beyond `getPipelineLimit` that no draw asked for in a whole round leave, the longest idle first, and the pipelines that the GPU device compiles through the seconds of a frame, and writes them into the cache folder of the app once `kPipelineWriteDelay` passed without a new one or `kPipelineWriteLimit` passed since the first, so the next start takes them from there while a frame that compiled nothing writes nothing.
     void followPipelines(double seconds);
 
     // The seconds of frames of a round, in which each pipeline of a shader notes whether a draw asked for it.
     static constexpr double kPipelineRound = 60.0;
+
+    // The share of the memory of the device that the pipelines of the shaders may take, and the bytes that the driver takes for one, as a tile GPU of a tablet shows.
+    static constexpr std::uint64_t kPipelineShare = 16;
+    static constexpr std::uint64_t kPipelineBytes = std::uint64_t{640} * 1024U;
+
+    // The memory of a device that tells none, as a browser does.
+    static constexpr std::uint64_t kUsualMemory = std::uint64_t{2} * 1024U * 1024U * 1024U;
+
+    // How many pipelines of the shaders stay while no draw asks for them, by the memory of the device. The pipelines that draw stay beyond it.
+    [[nodiscard]] std::size_t getPipelineLimit() const noexcept;
 
     // Gives back the pipelines of the shaders that no draw asked for in a whole round, so for one to two minutes of frames, as a low memory warning of the system asks. A draw that needs one again makes it from its program, which stays, as fast as the driver finds what it compiled before.
     void releaseIdlePipelines();
@@ -534,7 +544,7 @@ class Device final {
     // The plugin tells the memory of the device, which the system knows only once the platform runs.
     friend class GraphicsPlugin;
 
-    // Compiles as many pipelines side by side in the background as the workers and the memory of the device in bytes carry.
+    // Compiles as many pipelines side by side in the background as the workers and the memory of the device in bytes carry, and keeps as many idle ones as that memory carries.
     void setPipelineMemory(std::uint64_t memory);
 
     // Keeps a compute program until its compile in the background ended, once however many frames ask for it.

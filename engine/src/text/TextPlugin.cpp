@@ -20,6 +20,7 @@
 #include "core/EmbeddedFiles.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JsonNumber.hpp"
 #include "haylen/core/Kernel.hpp"
@@ -137,6 +138,7 @@ void TextPlugin::start(core::Engine& engine) {
     glyphFields = std::make_shared<GlyphFields>(engine.getJobs(), GlyphFields::chooseBudget(engine.getSystem().getInfo().memoryBytes));
     engine.getFrameComposer().addSource(*glyphFields);
     library.getTypesetter()->setGlyphFields(glyphFields);
+    engine.getEvents().on<core::Engine::AppLowMemory>([this](const core::Engine::AppLowMemory&, core::EventBus::Event&) { glyphFields->releaseUnshown(); }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
     // clang-format off
     library.setBuiltInFonts([&device](FontLibrary::BuiltIn font, std::shared_ptr<Typesetter> typesetter) -> std::shared_ptr<Font> {
         const std::span<const std::uint8_t> file = font == FontLibrary::BuiltIn::Regular ? core::EmbeddedFiles::getDefaultFont() : core::EmbeddedFiles::getMonospaceFont();

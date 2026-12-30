@@ -1315,6 +1315,7 @@ haylen::graphics2d::Renderer2D::pushMask(const MaskOptions &) -> void
 haylen::graphics2d::Renderer2D::pushTint(math::Color) -> void
 haylen::graphics2d::Renderer2D::pushTransform(const math::Transform2D &) -> void
 haylen::graphics2d::Renderer2D::readsScreen() -> bool const
+haylen::graphics2d::Renderer2D::releaseUnshown() -> void
 haylen::graphics2d::Renderer2D::reportStats(debug::Counters &) -> void const
 haylen::graphics2d::Renderer2D::setDebugView(DebugView2D) -> void
 haylen::graphics2d::Renderer2D::setPicking(debug::Picking *) -> void

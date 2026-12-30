@@ -281,6 +281,9 @@ class Renderer2D final : public graphics::FrameSource {
     void stop() noexcept;
     [[nodiscard]] bool isRunning() const noexcept;
 
+    // Lets go of the rasters of vector images that the last frames did not draw, as a low memory warning of the system asks. A later draw makes them again.
+    void releaseUnshown();
+
     // World canvases draw through the camera into its viewport, or across the visible area when it has none. Screen canvases use design coordinates of the visible area. Render target canvases draw through the camera into the target, where a camera viewport is in target pixels. World and render target canvases take lighting and post-processing. A camera whose position, offset, shake or rotation is not finite, or whose viewport or zoom shows no area, throws `std::invalid_argument`.
     void beginWorld(const Camera2D& camera, const CanvasOptions& options = kDefaultCanvas);
     void beginScreen(const CanvasOptions& options = kDefaultCanvas);

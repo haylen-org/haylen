@@ -330,6 +330,7 @@ haylen::graphics::Device::getOffscreenFormat() -> gpu::Device::PixelFormat const
 haylen::graphics::Device::getPassTimes() -> std::span<const gpu::Device::PassTime> const
 haylen::graphics::Device::getPendingCompressionCount() -> std::size_t const
 haylen::graphics::Device::getPendingReadCount() -> std::size_t const
+haylen::graphics::Device::getPipelineLimit() -> std::size_t const
 haylen::graphics::Device::getPipelineQueue() -> core::SerialQueue &
 haylen::graphics::Device::getPreparations() -> core::SerialQueue &
 haylen::graphics::Device::getRegionBytes(const Texture &, Region) -> std::size_t static
@@ -350,8 +351,12 @@ haylen::graphics::Device::kEveryLevel field const float
 haylen::graphics::Device::kEveryLevel field const float default std :: numeric_limits < float > :: infinity ( )
 haylen::graphics::Device::kLongestTrimDelay field const double
 haylen::graphics::Device::kLongestTrimDelay field const double default 64.0
+haylen::graphics::Device::kPipelineBytes field const std::uint64_t
+haylen::graphics::Device::kPipelineBytes field const std::uint64_t default std :: uint64_t { 640 } * 1024U
 haylen::graphics::Device::kPipelineRound field const double
 haylen::graphics::Device::kPipelineRound field const double default 60.0
+haylen::graphics::Device::kPipelineShare field const std::uint64_t
+haylen::graphics::Device::kPipelineShare field const std::uint64_t default 16
 haylen::graphics::Device::kPipelineWriteDelay field const double
 haylen::graphics::Device::kPipelineWriteDelay field const double default 3.0
 haylen::graphics::Device::kPipelineWriteLimit field const double
@@ -360,6 +365,8 @@ haylen::graphics::Device::kStreamingBudget field const std::size_t
 haylen::graphics::Device::kStreamingBudget field const std::size_t default std :: size_t { 256 } * 1024 * 1024
 haylen::graphics::Device::kTrimDelay field const double
 haylen::graphics::Device::kTrimDelay field const double default 2.0
+haylen::graphics::Device::kUsualMemory field const std::uint64_t
+haylen::graphics::Device::kUsualMemory field const std::uint64_t default std :: uint64_t { 2 } * 1024U * 1024U * 1024U
 haylen::graphics::Device::keepPipelines() -> void
 haylen::graphics::Device::leaveOut(std::string_view) -> void
 haylen::graphics::Device::leavesOut(std::string_view) -> bool const
@@ -597,6 +604,7 @@ haylen::graphics::FrameComposer::queueImageWrite(const gpu::Device::ImageWrite &
 haylen::graphics::FrameComposer::reachesScreen() -> bool const
 haylen::graphics::FrameComposer::readScreen(Device::ReadCallback, core::Lifetime) -> void
 haylen::graphics::FrameComposer::readScreen(Device::ReadCallback, core::Lifetime) -> void default 2 { }
+haylen::graphics::FrameComposer::releaseSpareImages() -> void
 haylen::graphics::FrameComposer::removeSource(FrameSource &) -> void
 haylen::graphics::FrameComposer::renderFrame() -> void
 haylen::graphics::FrameComposer::reportStats(debug::Counters &) -> void const
@@ -1331,6 +1339,7 @@ haylen::graphics::RenderGraph::operator=(const RenderGraph &) -> RenderGraph &
 haylen::graphics::RenderGraph::popGroup() -> void
 haylen::graphics::RenderGraph::pushGroup(std::string_view) -> void
 haylen::graphics::RenderGraph::read(Pass, Resource) -> void
+haylen::graphics::RenderGraph::releaseSpareImages() -> void
 haylen::graphics::RenderGraph::writeColor(Pass, Resource) -> Resource
 haylen::graphics::RenderGraph::writeColor(Pass, Resource, const Attachment &) -> Resource
 haylen::graphics::RenderGraph::writeDepth(Pass, Resource) -> Resource

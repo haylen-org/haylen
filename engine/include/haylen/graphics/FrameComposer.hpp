@@ -105,6 +105,9 @@ class FrameComposer final : public debug::StatsSource {
     void addSource(FrameSource& source);
     void removeSource(FrameSource& source) noexcept;
 
+    // Lets go of the images that the passes of the last frame left unused, which wait for a later frame, as a low memory warning of the system asks between frames.
+    void releaseSpareImages();
+
     // The canvas that the parts of the engine without a dimension draw on, such as the error screen, which a renderer gives the composer. Throws `std::logic_error` while none is given.
     void setScreenCanvas(ScreenCanvas* value) noexcept;
     [[nodiscard]] ScreenCanvas& getScreenCanvas() const;

@@ -240,6 +240,14 @@ TEST_F(RenderGraphTest, KeepsTheImagesOfAFrameForLaterFramesAndDropsTheOnesThatW
     }
 
     EXPECT_EQ(draw(false), without);
+    EXPECT_EQ(draw(true), without + 1);
+    EXPECT_EQ(draw(false), without + 1);
+
+    // A device short of memory waits for none of them.
+    composer.releaseSpareImages();
+    fixture.engine().getGraphics().collectGarbage();
+    EXPECT_EQ(getGpu().getImageCount(), without);
+    EXPECT_EQ(draw(true), without + 1);
 }
 
 // Once the frames warmed up, building, compiling and running a graph that repeats the one before it allocates nothing.

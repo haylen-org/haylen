@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +21,7 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Shader.hpp"
@@ -40,6 +42,12 @@ class Material2DTest : public ::testing::Test {
         float value = 0.0F;
         std::memcpy(&value, bytes.data() + offset, sizeof(value));
         return value;
+    }
+
+    [[nodiscard]] static int countPipelines(const graphics::Device& device) {
+        std::vector<gpu::Device::Pool> pools;
+        device.readPools(pools);
+        return std::ranges::find(pools, "pipelines", &gpu::Device::Pool::name)->used;
     }
 };
 
@@ -179,6 +187,51 @@ TEST_F(Material2DTest, DrawsEveryKindOfDrawAndPostProcessesCanvases) {
     EXPECT_THROW(renderer.drawImageBlend({.from = texture, .to = texture}, {.material = material}), std::invalid_argument);
     EXPECT_THROW(renderer.drawMetaballs(std::vector<math::Vec2>{{}}, 4.0F, {}, {.material = material}), std::invalid_argument);
     fixture.frames(1);
+}
+
+// The pipelines of the materials of a hundred screens stay while the memory of the device carries them, and past that the ones that waited longest for a draw leave, while the one that draws stays and the others come back with their next draw.
+TEST_F(Material2DTest, LetsGoOfThePipelinesThatNothingDrawsPastTheLimitOfTheDevice) {
+    const std::string compiled(test::MaterialShaders::tint().begin(), test::MaterialShaders::tint().end());
+    constexpr std::uint64_t kOnePipeline = graphics::Device::kPipelineBytes * graphics::Device::kPipelineShare;
+    for (const bool tight : {true, false}) {
+        SCOPED_TRACE(tight);
+        test::EngineFixture fixture({{"content/shaders/tint.shader", compiled}});
+        fixture.device().setSystemInfo({.memoryBytes = tight ? kOnePipeline : kOnePipeline * 1000U});
+        fixture.restart();
+        graphics::Device& device = fixture.engine().getGraphics();
+        ASSERT_EQ(device.getPipelineLimit(), tight ? 1U : 1000U);
+
+        const graphics2d::Material2D material(fixture.engine().getAssets().load<graphics::Shader>("shader", "shaders/tint.shader"));
+        const graphics::Texture texture = device.createTexture(graphics::Image(8, 8, math::Color::white()));
+        bool everyKind = true;
+        // clang-format off
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&](core::Engine& engine) {
+            graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginScreen();
+            renderer.draw({.texture = texture, .order = {.material = material}});
+            if (everyKind) {
+                renderer.drawRect({0.0F, 0.0F, 4.0F, 4.0F}, math::Color::white(), {.material = material});
+                renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Hi", {}, {}, {.material = material});
+            }
+        }));
+        // clang-format on
+        fixture.frames(3);
+        const int every = countPipelines(device);
+        ASSERT_GT(every, 1);
+        everyKind = false;
+        for (int round = 0; round < 4; ++round) {
+            device.followPipelines(graphics::Device::kPipelineRound);
+            fixture.frames(1);
+        }
+
+        fixture.frames(3);
+        EXPECT_EQ(countPipelines(device), tight ? 1 : every);
+
+        everyKind = true;
+        fixture.frames(3);
+        EXPECT_EQ(countPipelines(device), every);
+        EXPECT_EQ(fixture.engine().getError(), nullptr);
+    }
 }
 
 // An app sets a value before every draw, and only a value that differs from the last one starts another draw call.

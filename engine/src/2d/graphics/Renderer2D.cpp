@@ -255,6 +255,11 @@ bool Renderer2D::isRunning() const noexcept {
     return state != nullptr;
 }
 
+void Renderer2D::releaseUnshown() {
+    requireRunning();
+    state->vectors.releaseUnshown(state->frame);
+}
+
 void Renderer2D::requireRunning() const {
     if (!state) {
         throw std::logic_error("The 2D renderer draws only while its plugin runs.");

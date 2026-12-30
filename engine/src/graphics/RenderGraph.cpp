@@ -480,6 +480,25 @@ void RenderGraph::trimDeviceImages() {
     }
 }
 
+// The images of the last graph name the images of the device by their places, which move up as the others leave.
+void RenderGraph::releaseSpareImages() {
+    std::vector<std::uint32_t> places;
+    places.reserve(deviceImages.size());
+    std::uint32_t next = 0;
+    for (const DeviceImage& kept : deviceImages) {
+        places.push_back(next);
+        next += kept.used ? 1U : 0U;
+    }
+
+    for (GraphImage& image : images) {
+        if (image.deviceImage != kNone) {
+            image.deviceImage = places[image.deviceImage];
+        }
+    }
+
+    std::erase_if(deviceImages, [](const DeviceImage& kept) { return !kept.used; });
+}
+
 // The images that the graph makes take the images of the device in the order of their first use, each one an image of its size and format that no image uses past that point, so images whose lives do not overlap share one.
 void RenderGraph::placeImages() {
     trimDeviceImages();

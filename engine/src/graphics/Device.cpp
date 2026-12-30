@@ -439,6 +439,7 @@ core::SerialQueue& Device::getPreparations() noexcept {
 
 void Device::setPipelineMemory(std::uint64_t memory) {
     state->pipelineCompiles.setCount(PipelineQueues::countAtOnce(memory, state->jobs.getWorkerCount()));
+    state->pipelineLimit = static_cast<std::size_t>((memory == 0 ? kUsualMemory : memory) / kPipelineShare / kPipelineBytes);
 }
 
 core::SerialQueue& Device::getPipelineQueue() noexcept {
@@ -1867,11 +1868,15 @@ void Device::releaseIdlePipelines() {
     state->shaders.forEach([](ShaderResource& shader) { shader.releaseIdlePipelines(); });
 }
 
+std::size_t Device::getPipelineLimit() const noexcept {
+    return state->pipelineLimit;
+}
+
 void Device::followPipelines(double seconds) {
     state->sincePipelineRound += seconds;
     if (state->sincePipelineRound >= kPipelineRound) {
         state->sincePipelineRound = 0.0;
-        state->shaders.forEach([](ShaderResource& shader) { shader.agePipelines(); });
+        state->boundPipelines();
     }
 
     const std::uint64_t compiled = state->gpu->getPipelineCounts().compiled;

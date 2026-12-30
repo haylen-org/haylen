@@ -22,6 +22,7 @@
 #include "haylen/gpu/Language.hpp"
 #include "haylen/graphics/ColorLut.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/FrameSourcesClient.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/ImageDecodersClient.hpp"
@@ -107,9 +108,10 @@ void GraphicsPlugin::start(core::Engine& engine) {
         device.keepPipelines();
     }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
 
-    engine.getEvents().on<core::Engine::AppLowMemory>([&device](const core::Engine::AppLowMemory& warning, core::EventBus::Event&) {
+    engine.getEvents().on<core::Engine::AppLowMemory>([&device, &composer = engine.getFrameComposer()](const core::Engine::AppLowMemory& warning, core::EventBus::Event&) {
         device.releaseLevels(warning.level == platform::Event::MemoryLevel::Critical);
         device.releaseIdlePipelines();
+        composer.releaseSpareImages();
     }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
     // clang-format on
 }

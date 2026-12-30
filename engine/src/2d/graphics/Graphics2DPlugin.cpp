@@ -29,6 +29,7 @@
 #include "haylen/2d/graphics/SceneTransition2D.hpp"
 #include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
@@ -87,6 +88,7 @@ void Graphics2DPlugin::start(core::Engine& engine) {
     composer.setScreenCanvas(screenCanvas.get());
 
     offerEffects(engine);
+    engine.getEvents().on<core::Engine::AppLowMemory>([this](const core::Engine::AppLowMemory&, core::EventBus::Event&) { renderer.releaseUnshown(); }, {.priority = core::EventBus::kAfterApp, .owner = getLifetime()});
 
     // An app that leaves out the nodes has no trees, so the types join no registry of component types, and an app without the fonts has no component of text.
     sprites = std::make_shared<SpriteComponent2D>(engine.getTypes(), engine.getAssets(), engine.getGraphics());

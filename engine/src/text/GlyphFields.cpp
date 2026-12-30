@@ -21,12 +21,22 @@ std::size_t GlyphFields::chooseBudget(std::uint64_t memory) noexcept {
 }
 
 void GlyphFields::makeRoom(std::size_t bytes) noexcept {
+    shrink(budget - std::min(bytes, budget));
+}
+
+void GlyphFields::releaseUnshown() noexcept {
+    shrink(0);
+    const std::scoped_lock lock(mutex);
+    painters.clear();
+}
+
+void GlyphFields::shrink(std::size_t limit) noexcept {
     std::size_t held = 0;
     for (const GlyphAtlas* atlas : atlases) {
         held += atlas->getBytes();
     }
 
-    while (held + bytes > budget) {
+    while (held > limit) {
         GlyphAtlas* oldest = nullptr;
         std::uint64_t last = 0;
         for (GlyphAtlas* atlas : atlases) {

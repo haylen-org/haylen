@@ -77,7 +77,7 @@ void FrameSubmitter2D::prepare() {
     prepareTargets();
     castShadows();
     buildCommands();
-    state.vectors.stage();
+    state.vectors.stage(state.frame);
     state.ramps.stage();
     if (shadowWrite) {
         composer.addImageWrite(*shadowWrite);

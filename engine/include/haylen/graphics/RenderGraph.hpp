@@ -126,6 +126,9 @@ class RenderGraph final {
     // The pass samples the version of the image. Throws `std::invalid_argument` for a pass or a version that the graph does not hold.
     void read(Pass pass, Resource resource);
 
+    // Lets go of the images of the device that the last graph left unused, as a low memory warning of the system asks, instead of keeping them for a later one.
+    void releaseSpareImages();
+
     // The pass draws into the next free color attachment, or into its depth, over the version of the image, and returns the version that it draws. Without an attachment it clears the image to transparent and the depth to 1. Throws `std::invalid_argument` for a version that another pass already draws over, for a color format on the depth or a depth format on a color, for more colors than `kMaxColors`, for a second depth, for attachments of different sizes, for a swapchain with any other attachment and for a step.
     [[nodiscard]] Resource writeColor(Pass pass, Resource resource);
     [[nodiscard]] Resource writeColor(Pass pass, Resource resource, const Attachment& attachment);

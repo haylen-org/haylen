@@ -188,19 +188,27 @@ void VectorAtlas2D::refill() {
         }
     }
 
-    stage();
+    stage(currentFrame);
 }
 
 // Each page sends only the region of the rasters that it took since the last upload.
-void VectorAtlas2D::stage() {
+void VectorAtlas2D::stage(std::uint64_t frame) {
     for (std::size_t index = 0; index < pages.size(); ++index) {
         Page& page = pages[index];
-        const bool large = page.width > kPageSize || page.height > kPageSize;
-        if (large && page.frame + kIdleFrames < currentFrame) {
+        const bool extra = index >= kMaxPages || page.width > kPageSize || page.height > kPageSize;
+        if (extra && page.width > 0 && page.frame + kIdleFrames < frame) {
             clearPage(index);
         } else if (page.changed) {
             device.updateTexture(page.texture, page.pixels, *page.changed);
             page.changed.reset();
+        }
+    }
+}
+
+void VectorAtlas2D::releaseUnshown(std::uint64_t frame) {
+    for (std::size_t index = 0; index < pages.size(); ++index) {
+        if (pages[index].width > 0 && pages[index].frame + 1 < frame) {
+            clearPage(index);
         }
     }
 }

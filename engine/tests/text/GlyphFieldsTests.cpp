@@ -271,6 +271,27 @@ TEST_F(GlyphFieldsTest, LetsGoOfItsBuffersOnceNoGlyphComes) {
     EXPECT_TRUE(draw(*font, *font->layout(write(40, 40), {.size = 24.0F})));
 }
 
+// A device short of memory keeps only the pages of the screen that shows, and a screen that comes back draws whole.
+TEST_F(GlyphFieldsTest, LetsGoOfThePagesThatNothingShowsWhenMemoryRunsShort) {
+    const std::unique_ptr<TrueTypeFont> font = makeLargeFont();
+    const std::shared_ptr<const Layout> first = font->layout(write(0, 100), {.size = 24.0F});
+    const std::shared_ptr<const Layout> second = font->layout(write(200, 100), {.size = 24.0F});
+    ASSERT_TRUE(draw(*font, *first));
+    for (int frame = 0; frame < kRestingFrames; ++frame) {
+        ASSERT_TRUE(draw(*font, *second));
+    }
+
+    const std::size_t both = countBytes(*font);
+    fields->releaseUnshown();
+    const std::size_t shown = countBytes(*font);
+    EXPECT_LT(shown, both);
+    EXPECT_GT(shown, 0U);
+    EXPECT_FALSE(fields->keepsPainters());
+    EXPECT_TRUE(draw(*font, *second));
+    EXPECT_EQ(countBytes(*font), shown);
+    EXPECT_TRUE(draw(*font, *first));
+}
+
 // The bound follows the memory of the device within its limits, and a device that does not tell its memory takes the usual one.
 TEST_F(GlyphFieldsTest, BoundsThePagesByTheMemoryOfTheDevice) {
     constexpr std::uint64_t kGigabyte = std::uint64_t{1024} * 1024U * 1024U;

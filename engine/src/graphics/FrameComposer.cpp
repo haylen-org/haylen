@@ -228,6 +228,10 @@ void FrameComposer::addSource(FrameSource& source) {
 }
 
 // The place of a removed source stays empty until no call of the composer goes through the sources, its entries keep their places without a source and its passes in the render graph run no function of it.
+void FrameComposer::releaseSpareImages() {
+    state->graph.releaseSpareImages();
+}
+
 void FrameComposer::removeSource(FrameSource& source) noexcept {
     std::ranges::replace(state->sources, &source, nullptr);
     for (State::Entry& entry : state->entries) {

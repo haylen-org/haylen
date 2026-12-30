@@ -41,7 +41,7 @@ class VectorAtlas2D final {
     static constexpr int kMaxPageSize = 4096;
     static constexpr std::size_t kMaxPages = 8;
 
-    // The frames that a page of one raster stays after the last draw of it, and that a raster that failed for the first time waits before a draw asks for it again.
+    // The frames that a page of one raster or a page beyond `kMaxPages` stays after the last draw of it, and that a raster that failed for the first time waits before a draw asks for it again.
     static constexpr std::uint64_t kIdleFrames = 600;
 
     VectorAtlas2D(graphics::Device& graphicsDevice, core::JobSystem& jobSystem);
@@ -52,8 +52,11 @@ class VectorAtlas2D final {
     // Returns the raster of an image for a scale in pixels per unit of the image, marking its page as drawn in the frame.
     [[nodiscard]] Raster find(const graphics::VectorImage& image, float scale, std::uint64_t frame);
 
-    // Hands the pages whose pixels changed to the device, which sends them with the next upload, and lets the large pages go that no frame drew for a while.
-    void stage();
+    // Hands the pages whose pixels changed to the device, which sends them with the next upload, and lets the large pages go, and those beyond `kMaxPages`, that no frame drew for a while until this one.
+    void stage(std::uint64_t frame);
+
+    // Lets every page go that neither this frame nor the one before it drew, as a low memory warning of the system asks. A later draw makes its raster again.
+    void releaseUnshown(std::uint64_t frame);
 
     // Returns the step whose scale covers a scale, and the scale of a step.
     [[nodiscard]] static int stepOf(float scale) noexcept;

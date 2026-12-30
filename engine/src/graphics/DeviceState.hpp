@@ -148,6 +148,12 @@ struct DeviceState {
     // The seconds of frames since the last round that aged the pipelines of the shaders.
     double sincePipelineRound = 0.0;
 
+    // How many pipelines of the shaders stay while no draw asks for them.
+    std::size_t pipelineLimit = static_cast<std::size_t>(Device::kUsualMemory / Device::kPipelineShare / Device::kPipelineBytes);
+
+    // Counts a round for the pipelines of the shaders, and lets go of the ones that waited longest for a draw while more of them than the limit exist. Pipelines that drew in the last round stay beyond the limit.
+    void boundPipelines();
+
     // Creates the image of a texture, with its mipmaps when asked for, and counts the bytes and the mip levels they hold.
     [[nodiscard]] GpuObject<gpu::Device::Image> createTextureImage(const Image& image, const Texture::Options& options, std::size_t& bytes, int& mipLevels);
 

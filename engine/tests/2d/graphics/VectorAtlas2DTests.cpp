@@ -67,14 +67,14 @@ TEST_F(VectorAtlas2DTest, UploadsOnlyTheRegionOfTheRastersAPageTook) {
     VectorAtlas2D atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
     const graphics::VectorImage first = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="red"/></svg>)");
     static_cast<void>(atlas.find(first, 1.0F, 1));
-    atlas.stage();
+    atlas.stage(1);
     fixture.frames(1);
     const std::size_t pageBytes = std::size_t{VectorAtlas2D::kPageSize} * VectorAtlas2D::kPageSize * 4U;
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWriteBytes, pageBytes);
 
     const graphics::VectorImage second = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="20" height="12"><rect width="20" height="12" fill="blue"/></svg>)");
     const VectorAtlas2D::Raster raster = atlas.find(second, 1.0F, 2);
-    atlas.stage();
+    atlas.stage(1);
     fixture.frames(1);
     const auto rasterBytes = static_cast<std::size_t>(raster.source.width * raster.source.height) * 4U;
     EXPECT_EQ(fixture.device().getGpu().getLastFrame().imageWrites, 1);
@@ -203,12 +203,19 @@ TEST_F(VectorAtlas2DTest, GivesAWideImageAPageOfItsSizeUntilNothingDrawsIt) {
     EXPECT_EQ(wide.texture.getSize(), math::Vec2(3602.0F, 62.0F));
     EXPECT_EQ(wide.source, math::Rect2D(1.0F, 1.0F, 3600.0F, 60.0F));
     static_cast<void>(atlas.find(icon, 4.0F, 1));
-    atlas.stage();
+    atlas.stage(1);
     EXPECT_EQ(atlas.getPageCount(), 2U);
 
     static_cast<void>(atlas.find(icon, 4.0F, VectorAtlas2D::kIdleFrames + 2));
-    atlas.stage();
+    atlas.stage(VectorAtlas2D::kIdleFrames + 2);
     EXPECT_EQ(atlas.getPageCount(), 1U);
+
+    // A device short of memory lets go of the icon too once no frame draws it.
+    atlas.releaseUnshown(VectorAtlas2D::kIdleFrames + 3);
+    EXPECT_EQ(atlas.getPageCount(), 1U);
+    atlas.releaseUnshown(VectorAtlas2D::kIdleFrames + 4);
+    EXPECT_EQ(atlas.getPageCount(), 0U);
+    EXPECT_TRUE(atlas.find(icon, 4.0F, VectorAtlas2D::kIdleFrames + 4).texture.isValid());
 
     // The divider that shows again makes its raster again, in the place that its page left.
     EXPECT_EQ(atlas.find(divider, 1.0F, VectorAtlas2D::kIdleFrames + 3).texture.getSize(), wide.texture.getSize());

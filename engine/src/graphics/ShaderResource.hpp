@@ -351,9 +351,9 @@ struct ShaderResource {
     // Makes every GPU program again on the device that replaces a lost one, under the handle it had, from code that decodes again, and adds the ids of their handles to the restored ones.
     void restore(gpu::Device& device, core::SerialQueue& preparations, std::unordered_set<std::uint64_t>& restored);
 
-    // Counts one more round without a draw for every pipeline, and hands those that no draw asked for since the round before the last one to the graveyard. A draw that asks for one later makes it again from its program, which stays.
+    // Counts one more round without a draw for every pipeline, and hands those that no draw asked for in as many rounds to the graveyard, by default those that no draw asked for since the round before the last one. A draw that asks for one later makes it again from its program, which stays.
     void agePipelines() noexcept;
-    void releaseIdlePipelines() noexcept;
+    void releaseIdlePipelines(std::uint8_t rounds = kIdleRounds) noexcept;
 
     // Hands the GPU programs and pipelines to the graveyard, so the next draws create them again from code that decodes again.
     void release() noexcept;
