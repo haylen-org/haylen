@@ -170,14 +170,34 @@ void PlayScene::moveFall(float seconds) {
     const float before = *falling;
     falling = before + seconds;
     if (before < kFallTime && *falling >= kFallTime) {
-        world->bringBack();
-        camera->cut(world->getMarble().getPosition());
+        bringBack();
     }
 
     hud->cover(*falling < kFallTime ? *falling / kFallTime * 1.3F : 1.0F - (*falling - kFallTime) / 0.35F);
     if (*falling > kFallTime + 0.35F) {
         falling.reset();
     }
+}
+
+void PlayScene::bringBack() {
+    world->bringBack();
+    camera->cut(world->getMarble().getPosition());
+}
+
+// The pause shows the course behind it, so a fall ends at once, with the marble over the last checkpoint and no cloud before it.
+void PlayScene::endFall() {
+    if (!falling) {
+        return;
+    }
+
+    if (*falling < kFallTime) {
+        bringBack();
+        world->update(0.0F, 1.0F);
+        camera->update(world->getMarble().getShownPosition(), 0.0F, Lens::getAspect(getEngine()), 0.0F);
+    }
+
+    falling.reset();
+    hud->cover(0.0F);
 }
 
 void PlayScene::moveResult(float seconds) {
@@ -202,6 +222,7 @@ void PlayScene::soundRolling() {
 
 void PlayScene::pauseRun() {
     if (!isWaiting() && !finished) {
+        endFall();
         open(std::make_shared<PausePage>(getEngine()), true);
     }
 }

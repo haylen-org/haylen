@@ -45,6 +45,8 @@ class PlayScene final : public haylen::core::Scene, public std::enable_shared_fr
     void hear(const CourseEvent& event);
     void takeCoin();
     void moveFall(float seconds);
+    void bringBack();
+    void endFall();
     void moveResult(float seconds);
     void soundRolling();
     void keepScreenOn(bool value);

@@ -40,7 +40,7 @@ The camera turns to where the way leads by itself, so one stick is enough. The c
 | --- | --- |
 | Stars | A finished course earns one star, every coin of it a second one and a run under its time a third one. Stars stay, so they may come from different runs. |
 | Courses | A course opens once the one before it was finished. |
-| Checkpoints | A flag rises as the marble passes. A marble that falls comes back there while the clock runs on. |
+| Checkpoints | A flag rises as the marble passes. A marble that falls comes back there while the clock runs on, and a pause during the fall brings it back at once, so the pause always shows the course. |
 | Decks | They wait at each island long enough to roll on and off. |
 | Mushrooms | They throw the marble back, whatever its speed. |
 | Fans | They blow in gusts of 2.4 seconds with a calm of 1.8 seconds between them. |
