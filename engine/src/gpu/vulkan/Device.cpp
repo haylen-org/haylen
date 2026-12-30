@@ -1900,14 +1900,11 @@ gpu::Device::Program Device::makeProgram(const ProgramDesc& desc) {
 
     std::ranges::sort(resourceBindings);
 
-    // The constants that the program leaves out keep the false that the code gives them.
-    for (std::uint32_t id = 0; id < std::numeric_limits<std::uint64_t>::digits; ++id) {
-        if (((desc.constants >> id) & 1U) != 0) {
-            record.constants.push_back({.constantID = id, .offset = static_cast<std::uint32_t>(record.constants.size() * sizeof(VkBool32)), .size = sizeof(VkBool32)});
-        }
+    // Every constant up to the last one that the program sets takes its value, also the false that its code already gives it, since a driver of Adreno tells two pipelines of one code apart by the values alone and not by the constants they belong to.
+    for (std::uint32_t id = 0; id < static_cast<std::uint32_t>(std::bit_width(desc.constants)); ++id) {
+        record.constants.push_back({.constantID = id, .offset = static_cast<std::uint32_t>(id * sizeof(VkBool32)), .size = sizeof(VkBool32)});
+        record.constantValues.push_back(((desc.constants >> id) & 1U) != 0 ? VK_TRUE : VK_FALSE);
     }
-
-    record.constantValues.assign(record.constants.size(), VK_TRUE);
 
     if (record.uniformSet != kNoSet) {
         record.uniformLayout = layouts.getSetLayout(uniformBindings);
