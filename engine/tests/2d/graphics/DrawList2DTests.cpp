@@ -161,6 +161,43 @@ TEST_F(DrawList2DTest, ReplaysTheRangesBetweenItsMarks) {
     EXPECT_EQ(parts.stats.drawCalls, whole.stats.drawCalls);
 }
 
+// A polygon and a line work out their triangles in the first frame that draws them and again once their points change, and a copy of the list keeps triangles of its own.
+TEST_F(DrawList2DTest, KeepsTheTrianglesOfAPolygonAndALineWhileTheirPointsStay) {
+    DrawList2D list;
+    const std::array<math::Vec2, 3> wide{math::Vec2{12.0F, 12.0F}, math::Vec2{90.0F, 20.0F}, math::Vec2{30.0F, 50.0F}};
+    // clang-format off
+    const auto fill = [&list](std::span<const math::Vec2> points) {
+        list.clear();
+        DrawList2D::Polygon& polygon = list.add<DrawList2D::Polygon>();
+        polygon.points.assign(points.begin(), points.end());
+        polygon.color = math::Color::white();
+        DrawList2D::Polyline& line = list.add<DrawList2D::Polyline>();
+        line.points.assign(points.begin(), points.end());
+        line.width = 4.0F;
+        line.color = math::Color::white();
+    };
+    const auto countBuilds = [this](const DrawList2D& drawn) {
+        return record(test::FrameRenderer::renderOnce(fixture, [&drawn](core::Engine& engine) {
+            Renderer2D& renderer = engine.getService<Renderer2D>();
+            renderer.beginScreen();
+            renderer.drawList(drawn);
+        })).stats.pathBuilds;
+    };
+    // clang-format on
+
+    fill(triangle);
+    EXPECT_EQ(countBuilds(list), 2U);
+    EXPECT_EQ(countBuilds(list), 0U);
+    fill(triangle);
+    EXPECT_EQ(countBuilds(list), 0U);
+
+    const DrawList2D copy = list;
+    fill(wide);
+    EXPECT_EQ(countBuilds(list), 2U);
+    EXPECT_EQ(countBuilds(copy), 2U);
+    EXPECT_EQ(countBuilds(list), 0U);
+}
+
 // The bounds of a list hold its paths where their transforms place them, a stroke by half its width around the path, and leave out a path without an outline.
 TEST_F(DrawList2DTest, MeasuresThePathsWhereTheyDraw) {
     const auto path = std::make_shared<Path2D>();

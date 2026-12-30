@@ -1,10 +1,41 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 #include "haylen/text/RichText.hpp"
 
 namespace haylen::graphics2d {
+
+const Path2D& DrawList2D::KeptPath::follow(std::span<const math::Vec2> value, bool isClosed) const {
+    if (path && closed == isClosed && std::ranges::equal(points, value)) {
+        return *path;
+    }
+
+    if (!path) {
+        path.emplace();
+    }
+
+    points.assign(value.begin(), value.end());
+    closed = isClosed;
+    path->clear();
+    const bool finite = std::ranges::all_of(points, [](math::Vec2 point) { return std::isfinite(point.x) && std::isfinite(point.y); });
+    if (points.size() < 2 || !finite) {
+        return *path;
+    }
+
+    path->moveTo(points.front());
+    for (const math::Vec2 point : std::span(points).subspan(1)) {
+        path->lineTo(point);
+    }
+
+    if (closed) {
+        path->close();
+    }
+
+    return *path;
+}
 
 math::Rect2D DrawList2D::getBounds() const {
     math::Rect2D bounds;

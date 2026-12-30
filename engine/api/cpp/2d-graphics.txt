@@ -359,6 +359,8 @@ haylen::graphics2d::DrawList2D::Image::source field math::Rect2D
 haylen::graphics2d::DrawList2D::Image::texture field graphics::Texture
 haylen::graphics2d::DrawList2D::Image::tint field math::Color
 haylen::graphics2d::DrawList2D::Image::tint field math::Color default math :: Color :: white ( )
+haylen::graphics2d::DrawList2D::KeptPath class
+haylen::graphics2d::DrawList2D::KeptPath::follow(std::span<const math::Vec2>, bool) -> const Path2D & const
 haylen::graphics2d::DrawList2D::Mark class
 haylen::graphics2d::DrawList2D::Mark::value field std::uint32_t
 haylen::graphics2d::DrawList2D::Mark::value field std::uint32_t default 0
@@ -405,6 +407,8 @@ haylen::graphics2d::DrawList2D::PathStroke::transform field math::Transform2D
 haylen::graphics2d::DrawList2D::PathStroke::transform field math::Transform2D default { }
 haylen::graphics2d::DrawList2D::Polygon class
 haylen::graphics2d::DrawList2D::Polygon::color field math::Color
+haylen::graphics2d::DrawList2D::Polygon::kept field KeptPath
+haylen::graphics2d::DrawList2D::Polygon::kept field KeptPath default { }
 haylen::graphics2d::DrawList2D::Polygon::points field std::vector<math::Vec2>
 haylen::graphics2d::DrawList2D::Polyline class
 haylen::graphics2d::DrawList2D::Polyline::cap field Stroke2D::Cap
@@ -414,6 +418,8 @@ haylen::graphics2d::DrawList2D::Polyline::closed field bool default false
 haylen::graphics2d::DrawList2D::Polyline::color field math::Color
 haylen::graphics2d::DrawList2D::Polyline::join field Stroke2D::Join
 haylen::graphics2d::DrawList2D::Polyline::join field Stroke2D::Join default Stroke2D :: Join :: Round
+haylen::graphics2d::DrawList2D::Polyline::kept field KeptPath
+haylen::graphics2d::DrawList2D::Polyline::kept field KeptPath default { }
 haylen::graphics2d::DrawList2D::Polyline::points field std::vector<math::Vec2>
 haylen::graphics2d::DrawList2D::Polyline::width field float
 haylen::graphics2d::DrawList2D::Polyline::width field float default 1.0F
