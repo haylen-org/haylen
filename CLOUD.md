@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs the whole test programs for the lines and, between them, the jobs of its queue that wait since 2026-12-25 | €333.62 before tax by the consumption of Scaleway of 2026-12-30: €191 of Linux machines with their volumes and addresses and €142 of Macs | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web at every push to main, and the GPU tests of the web and of Linux and the browsers by hand on a branch | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-30 12:54, with every rented Linux machine and the second Mac deleted, while Scaleway still refuses every new machine, address and security group with a quota of 0, although its console shows the usual quotas and no open invoice, so only its support can lift that
+Last updated: 2026-12-30 13:14, with every rented Linux machine and the second Mac deleted, while Scaleway still refuses every new machine, address and security group with a quota of 0, although its console shows the usual quotas and no open invoice, so only its support can lift that
 
 ## 🏃 Running Now
 
@@ -19,7 +19,7 @@ Last updated: 2026-12-30 12:54, with every rented Linux machine and the second M
 
 | Status | Session | Platform | Machine type | Market | Zone | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ⚪ | None | | | | | | | | | |
+| 🟢 | haylen-batch-plugins30 | 🐧 Linux | c7a.8xlarge | Spot | us-east-1b | 2026-12-30 13:12 | 19:12 at the latest, by its own timer | The tests of the lines of the plugins and of the repairs of the day, by the word of the owner over the limit of the month | US$0.64 | |
 
 ### 🟣 Scaleway
 
