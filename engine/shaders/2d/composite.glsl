@@ -1,10 +1,16 @@
-// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles once for each set of steps that a canvas needs, since a modest GPU pays for the steps that a branch guards even where the branch does not run. The feature `lighting` reads the light map and the emission, `effects` the distortion map and splits the colors, and `lookup` grades through a lookup texture. Bloom and blur split the composite into two passes: `first` writes the lit image before them and nothing after it, and `finish` starts from the image that they left. The feature `plain` leaves out what grades the image, its tones, the grain and the pixelation, so it only lights, tints, shades the corners and fades.
+// Composites the image of a canvas with lighting or post-processing into its destination. The program compiles once for each set of steps that a canvas needs, since a modest GPU pays for the steps that a branch guards even where the branch does not run. The feature `lighting` reads the light map and the emission, `effects` the distortion map and splits the colors, and `lookup` grades through a lookup texture. Bloom and blur split the composite into two passes: `first` writes the lit image before them and nothing after it, and `finish` starts from the image that they left. The feature `tones` maps the tones, by the curve that the block names, and each curve that a feature names of its own takes only the steps of that curve, for the pass that finishes a canvas with bloom or blur. The feature `plain` leaves out what grades the image, its tones, the grain and the pixelation, so it only lights, tints, shades the corners and fades.
 @feature lighting HAYLEN_COMPOSITE_LIGHTING
 @feature effects HAYLEN_COMPOSITE_EFFECTS
 @feature first HAYLEN_COMPOSITE_FIRST
 @feature finish HAYLEN_COMPOSITE_FINISH
 @feature lookup HAYLEN_COMPOSITE_LOOKUP
 @feature plain HAYLEN_COMPOSITE_PLAIN
+@feature tones HAYLEN_COMPOSITE_TONES
+@feature agx HAYLEN_COMPOSITE_AGX
+@feature aces HAYLEN_COMPOSITE_ACES
+@feature reinhard HAYLEN_COMPOSITE_REINHARD
+@feature cineon HAYLEN_COMPOSITE_CINEON
+@feature neutral HAYLEN_COMPOSITE_NEUTRAL
 @include haylen/screen.glsl
 @include haylen/tone.glsl
 
@@ -93,6 +99,7 @@ void main() {
     frag_color = first_stage();
 }
 #else
+#ifdef HAYLEN_COMPOSITE_TONES
 @include_block haylen_srgb
 @include_block haylen_encode
 @include_block haylen_tone
@@ -104,6 +111,17 @@ vec3 mapped_tones(vec3 color, float alpha) {
     }
 
     vec3 light = haylen_decode_srgb(max(color / alpha, vec3(0.0))) * tone.y;
+#if defined(HAYLEN_COMPOSITE_AGX)
+    light = haylen_agx(light, vec4(1.0), vec4(1.0, 1.0, 1.0, 0.0), 1.0);
+#elif defined(HAYLEN_COMPOSITE_ACES)
+    light = haylen_aces(light, 1.0);
+#elif defined(HAYLEN_COMPOSITE_REINHARD)
+    light = haylen_reinhard(light, tone.z, 1.0);
+#elif defined(HAYLEN_COMPOSITE_CINEON)
+    light = haylen_cineon(light, 1.0);
+#elif defined(HAYLEN_COMPOSITE_NEUTRAL)
+    light = haylen_neutral(light, 1.0);
+#elif !defined(HAYLEN_COMPOSITE_FINISH)
     int curve = int(tone.x + 0.5);
     if (curve == 1) {
         light = haylen_agx(light, vec4(1.0), vec4(1.0, 1.0, 1.0, 0.0), 1.0);
@@ -116,8 +134,10 @@ vec3 mapped_tones(vec3 color, float alpha) {
     } else if (curve == 5) {
         light = haylen_neutral(light, 1.0);
     }
+#endif
     return haylen_encode_srgb(max(light, vec3(0.0))) * alpha;
 }
+#endif
 
 // Interleaved gradient noise from 0 to 1, which neighboring pixels spread evenly.
 float pixel_noise(vec2 pixel) {
@@ -126,9 +146,9 @@ float pixel_noise(vec2 pixel) {
 
 // Ends the pass: the tones map where the pass maps them, the grain and the dither follow, and the colors stay within their coverage, unless the image keeps light above 1 for the materials that read it.
 vec4 finished(vec3 color, float alpha) {
-    if (tone.x > 0.5 || tone.y != 1.0) {
-        color = mapped_tones(color, alpha);
-    }
+#ifdef HAYLEN_COMPOSITE_TONES
+    color = mapped_tones(color, alpha);
+#endif
 
     // Grain: x is the strength of the grain, which `grain.z` moves every frame, and y turns on the dither of one step of 8 bits.
     if (grain.x > 0.0) {
@@ -163,11 +183,13 @@ void main() {
 #ifdef HAYLEN_COMPOSITE_FINISH
     vec4 image = texture(sampler2D(scene_texture, composite_sampler), uv);
 #else
+#ifdef HAYLEN_COMPOSITE_TONES
     if (tone.w > 0.5) {
         vec4 drawn = texture(sampler2D(scene_texture, composite_sampler), uv);
         frag_color = finished(drawn.rgb, drawn.a);
         return;
     }
+#endif
 
     vec4 image = first_stage();
 #endif
@@ -214,7 +236,7 @@ void main() {
 @end
 
 @program composite screen_vs composite_fs
-@variants composite [lighting] [effects] [lookup]
+@variants composite [lighting] [effects] [lookup] [tones]
 @variants composite [lighting] [effects] (first)
-@variants composite [lookup] (finish)
+@variants composite [lookup] (finish) [tones|tones agx|tones aces|tones reinhard|tones cineon|tones neutral]
 @variants composite [lighting] (plain)

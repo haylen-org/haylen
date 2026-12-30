@@ -72,15 +72,31 @@ const std::array<std::string_view, 3> RendererState2D::kFilteredBlendVariants{"b
 
 const std::array<std::array<std::string_view, 2>, 3> RendererState2D::kFastVariants{{{"sprite_direct", "sprite_solid"}, {"mesh_direct", "mesh_solid"}, {"shape_direct", "shape_solid"}}};
 
-const std::array<RendererState2D::CompositeVariant, 9> RendererState2D::kCompositeVariants{{
+const std::array<RendererState2D::CompositeVariant, 25> RendererState2D::kCompositeVariants{{
     {0, "composite", "composite_lighting"},
     {kEffectsFeature, "composite_effects", "composite_lighting_effects"},
     {kLookupFeature, "composite_lookup", "composite_lighting_lookup"},
     {kEffectsFeature | kLookupFeature, "composite_effects_lookup", "composite_lighting_effects_lookup"},
+    {kTonesFeature, "composite_tones", "composite_lighting_tones"},
+    {kEffectsFeature | kTonesFeature, "composite_effects_tones", "composite_lighting_effects_tones"},
+    {kLookupFeature | kTonesFeature, "composite_lookup_tones", "composite_lighting_lookup_tones"},
+    {kEffectsFeature | kLookupFeature | kTonesFeature, "composite_effects_lookup_tones", "composite_lighting_effects_lookup_tones"},
     {kFirstFeature, "composite_first", "composite_lighting_first"},
     {kFirstFeature | kEffectsFeature, "composite_effects_first", "composite_lighting_effects_first"},
     {kFinishFeature, "composite_finish", ""},
     {kFinishFeature | kLookupFeature, "composite_finish_lookup", ""},
+    {kFinishFeature | kTonesFeature, "composite_finish_tones", ""},
+    {kFinishFeature | kLookupFeature | kTonesFeature, "composite_finish_lookup_tones", ""},
+    {kFinishFeature | kTonesFeature * 2, "composite_finish_tones_agx", ""},
+    {kFinishFeature | kLookupFeature | kTonesFeature * 2, "composite_finish_lookup_tones_agx", ""},
+    {kFinishFeature | kTonesFeature * 3, "composite_finish_tones_aces", ""},
+    {kFinishFeature | kLookupFeature | kTonesFeature * 3, "composite_finish_lookup_tones_aces", ""},
+    {kFinishFeature | kTonesFeature * 4, "composite_finish_tones_reinhard", ""},
+    {kFinishFeature | kLookupFeature | kTonesFeature * 4, "composite_finish_lookup_tones_reinhard", ""},
+    {kFinishFeature | kTonesFeature * 5, "composite_finish_tones_cineon", ""},
+    {kFinishFeature | kLookupFeature | kTonesFeature * 5, "composite_finish_lookup_tones_cineon", ""},
+    {kFinishFeature | kTonesFeature * 6, "composite_finish_tones_neutral", ""},
+    {kFinishFeature | kLookupFeature | kTonesFeature * 6, "composite_finish_lookup_tones_neutral", ""},
     {kPlainFeature, "composite_plain", "composite_lighting_plain"},
 }};
 // clang-format on

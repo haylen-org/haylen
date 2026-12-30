@@ -1312,17 +1312,17 @@ FrameSubmitter2D::CompositeImages FrameSubmitter2D::getCompositeImages(const Can
     return images;
 }
 
-// The steps that read textures and that a canvas skips stay out of its program: the distortion and the split of the colors belong to the image before bloom and blur, and the lookup texture to what follows them.
-std::uint8_t FrameSubmitter2D::getCompositeFeatures(Stage stage, bool effects, bool lookup, bool finishes) noexcept {
+// The steps that read textures and that a canvas skips stay out of its program: the distortion and the split of the colors belong to the image before bloom and blur, and the lookup texture to what follows them. The tones are 0 where the pass leaves them as they are, 1 for the exposure alone and one more for each curve, which the pass after bloom or blur takes a program of its own for.
+std::uint8_t FrameSubmitter2D::getCompositeFeatures(Stage stage, bool effects, bool lookup, bool finishes, std::uint8_t tones) noexcept {
     const std::uint8_t before = effects ? RendererState2D::kEffectsFeature : 0U;
     const std::uint8_t after = lookup ? RendererState2D::kLookupFeature : 0U;
     switch (stage) {
     case Stage::First:
         return static_cast<std::uint8_t>(RendererState2D::kFirstFeature | before);
     case Stage::Finish:
-        return static_cast<std::uint8_t>(RendererState2D::kFinishFeature | after);
+        return static_cast<std::uint8_t>(RendererState2D::kFinishFeature | after | (tones * RendererState2D::kTonesFeature));
     case Stage::Tones:
-        return 0;
+        return RendererState2D::kTonesFeature;
     case Stage::Whole:
         break;
     }
@@ -1331,7 +1331,7 @@ std::uint8_t FrameSubmitter2D::getCompositeFeatures(Stage stage, bool effects, b
         return RendererState2D::kPlainFeature;
     }
 
-    return static_cast<std::uint8_t>(before | after);
+    return static_cast<std::uint8_t>(before | after | (tones > 0 ? RendererState2D::kTonesFeature : 0U));
 }
 
 // The textures a stage leaves out bind the image it draws, which the shader never reads there.
@@ -1363,7 +1363,8 @@ void FrameSubmitter2D::composite(const Canvas2D& canvas, PassTarget2D pass, Stag
     // An image that nothing grades and whose tones, grain and pixels stay as they are takes the program without those steps.
     const bool graded = post.saturation != 1.0F || post.brightness != 1.0F || post.contrast != 1.0F || post.colorVision != graphics::ColorVision::Kind::Normal;
     const bool finishes = graded || post.pixelate > 0.0F || (grains && (post.grain > 0.0F || post.dither)) || (tones && options.mapsTones()) || keepsRange || stage == Stage::Tones;
-    const std::uint8_t features = getCompositeFeatures(stage, distorts || post.chromaticAberration > 0.0F, grades, finishes);
+    const auto curve = static_cast<std::uint8_t>(tones && options.mapsTones() ? 1U + static_cast<unsigned>(options.toneMapping) : 0U);
+    const std::uint8_t features = getCompositeFeatures(stage, distorts || post.chromaticAberration > 0.0F, grades, finishes, curve);
     state.getGpu().applyPipeline(state.getPipeline(lit ? Program2D::LitComposite : Program2D::Composite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout, features));
     state.getGpu().applyBindings(bindings);
 

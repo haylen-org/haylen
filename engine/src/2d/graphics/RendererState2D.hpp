@@ -108,12 +108,13 @@ struct RendererState2D {
     static constexpr std::uint8_t kDirectFeature = 1;
     static constexpr std::uint8_t kSolidFeature = 2;
 
-    // The variants of the composites by the steps they take: the distortion and the split of the colors, the image before bloom and blur alone, the rest after them, a lookup texture, and an image that nothing grades and whose tones and grain stay as they are.
+    // The variants of the composites by the steps they take: the distortion and the split of the colors, the image before bloom and blur alone, the rest after them, a lookup texture, an image that nothing grades and whose tones and grain stay as they are, and the tones. The bits from `kTonesFeature` on count the variants of the tones: 1 maps them by the curve of the uniforms, or by the exposure alone after bloom or blur, and the numbers past it each by one curve of `Renderer2D::ToneMapping`.
     static constexpr std::uint8_t kEffectsFeature = 1;
     static constexpr std::uint8_t kFirstFeature = 2;
     static constexpr std::uint8_t kFinishFeature = 4;
     static constexpr std::uint8_t kLookupFeature = 8;
     static constexpr std::uint8_t kPlainFeature = 16;
+    static constexpr std::uint8_t kTonesFeature = 32;
 
     // The variants of the filter program, which copies an image without them.
     static constexpr std::uint8_t kShrinkFeature = 1;
@@ -592,7 +593,7 @@ struct RendererState2D {
     static const std::array<std::array<std::string_view, 2>, 3> kFastVariants;
 
     // The variants of the composites, each without the lighting and with it, which the finish never reads.
-    static const std::array<CompositeVariant, 9> kCompositeVariants;
+    static const std::array<CompositeVariant, 25> kCompositeVariants;
 
     [[nodiscard]] const graphics::Shader::Program& getProgram(Program2D program, PassTarget2D target, std::uint8_t features);
     gpu::Device::Pipeline addPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features);

@@ -1231,6 +1231,35 @@ TEST_P(GpuRenderer2DTest, CompositesTheSameWithoutGrading) {
     EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
+// Each curve of the tones has a program of its own for the pass after bloom, which draws the pixels of the program that picks the curve while it runs. A bloom that nothing is bright enough for adds nothing.
+TEST_P(GpuRenderer2DTest, MapsTheTonesTheSameAfterABloomAsInOnePass) {
+    using ToneMapping = graphics2d::Renderer2D::ToneMapping;
+    if (!fixture->engine().getService<graphics2d::Renderer2D>().isHdrLighting()) {
+        GTEST_SKIP() << "This device draws no canvas in half floats.";
+    }
+
+    for (const auto& [name, curve] : core::EnumNames<ToneMapping>::kNames) {
+        SCOPED_TRACE(name);
+        std::array<std::optional<graphics::Image>, 2> images;
+        for (std::size_t index = 0; index < images.size(); ++index) {
+            const float strength = index == 0 ? 0.0F : 1.0F;
+            // clang-format off
+            readScene(name, [strength, curve](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+                renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{1.0F, 0.9F, 0.8F, 1.0F}, .postProcess = graphics2d::PostProcess2D{.contrast = 1.1F, .bloomStrength = strength, .bloomThreshold = 1000.0F, .bloomRadius = 4.0F}, .clear = math::Color::fromHex(0xFF1B2A41U), .highDynamicRange = true, .toneMapping = curve, .exposure = 1.4F, .whitePoint = 5.0F});
+                for (int column = 0; column < 8; ++column) {
+                    const float light = 0.25F * std::exp2(static_cast<float>(column) * 0.75F);
+                    renderer.drawRect({static_cast<float>(column) * 16.0F, 8.0F, 16.0F, 50.0F}, math::Color::fromHex(0xFFE4572EU), {.emission = light});
+                    renderer.drawRect({static_cast<float>(column) * 16.0F, 66.0F, 16.0F, 50.0F}, math::Color::fromHex(0xFFBFE0FFU), {.emission = light});
+                }
+            }, images[index]);
+            // clang-format on
+            ASSERT_TRUE(images[index].has_value());
+        }
+
+        EXPECT_EQ(countDifferences(*images[1], *images[0]), 0);
+    }
+}
+
 // The image of a group and the content of a clip with rounded corners, which composite premultiplied colors, fade toward the edge of a fade as a plain draw does, instead of keeping their colors while their alpha drops, which would add them up toward white.
 TEST_P(GpuRenderer2DTest, FadesGroupsAndRoundedClipsAsPlainDraws) {
     const math::Color grey{0.5F, 0.5F, 0.5F, 1.0F};

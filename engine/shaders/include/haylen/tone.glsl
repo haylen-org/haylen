@@ -30,12 +30,13 @@ vec3 haylen_agx_contrast(vec3 x) {
 vec3 haylen_agx(vec3 light, vec4 look_slope, vec4 look_power, float peak) {
     const mat3 to_rec2020 = mat3(vec3(0.6274039, 0.0690973, 0.0163914), vec3(0.3292830, 0.9195404, 0.0880133), vec3(0.0433131, 0.0113623, 0.8955953));
     const mat3 inset = mat3(vec3(0.856627153315983, 0.137318972929847, 0.11189821299995), vec3(0.0951212405381588, 0.761241990602591, 0.0767994186031903), vec3(0.0482516061458583, 0.101439036467562, 0.811302368396859));
+    const mat3 working = inset * to_rec2020;
     const mat3 outset = mat3(vec3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826), vec3(-0.11060664309660323, 1.157823702216272, -0.11060664309660294), vec3(-0.016493938717834573, -0.016493938717834257, 1.2519364065950405));
     const mat3 to_srgb = mat3(vec3(1.6604910, -0.1245505, -0.0181508), vec3(-0.5876411, 1.1328999, -0.1005789), vec3(-0.0728499, -0.0083494, 1.1187297));
     const float min_stops = -12.47393;
     const float max_stops = 4.026069;
 
-    vec3 color = inset * (to_rec2020 * (light / peak));
+    vec3 color = working * (light / peak);
     color = clamp((log2(max(color, vec3(1e-10))) - min_stops) / (max_stops - min_stops), 0.0, 1.0);
     color = haylen_agx_contrast(color);
     if (look_power.a > 0.5) {
