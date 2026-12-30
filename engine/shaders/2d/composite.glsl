@@ -145,7 +145,7 @@ vec4 finished(vec3 color, float alpha) {
 }
 
 #ifdef HAYLEN_COMPOSITE_LOOKUP
-// Looks the color up in a lookup texture of `shape.y` square cells side by side, one cell for each step of blue, with red across a cell and green down it.
+// Looks the color up in a lookup texture of `shape.y` square cells side by side, one cell for each step of blue, with red across a cell and green down it. It reads the full size of the texture, since neighboring pixels of two colors read far apart, which would pick a small copy of a texture with mipmaps.
 vec3 graded(vec3 color) {
     float cells = shape.y;
     vec3 clamped = clamp(color, vec3(0.0), vec3(1.0));
@@ -153,8 +153,8 @@ vec3 graded(vec3 color) {
     float lower = floor(slice);
     float upper = min(lower + 1.0, cells - 1.0);
     vec2 inside = vec2((clamped.r * (cells - 1.0) + 0.5) / (cells * cells), (clamped.g * (cells - 1.0) + 0.5) / cells);
-    vec3 first = texture(sampler2D(lut_texture, composite_sampler), inside + vec2(lower / cells, 0.0)).rgb;
-    vec3 second = texture(sampler2D(lut_texture, composite_sampler), inside + vec2(upper / cells, 0.0)).rgb;
+    vec3 first = textureLod(sampler2D(lut_texture, composite_sampler), inside + vec2(lower / cells, 0.0), 0.0).rgb;
+    vec3 second = textureLod(sampler2D(lut_texture, composite_sampler), inside + vec2(upper / cells, 0.0), 0.0).rgb;
     return mix(first, second, slice - lower);
 }
 #endif
