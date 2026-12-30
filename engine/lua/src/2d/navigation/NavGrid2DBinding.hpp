@@ -21,7 +21,7 @@ class Reference;
 
 namespace haylen::lua::navigation2d {
 
-// Installs the `NavGrid`, `DijkstraMap`, `FlowField` and `HierarchicalPathfinder` classes of `haylen.navigation2d`. Cells cross into Lua as `{x = column, y = row}` tables, and maps, fields and hierarchies keep their grid alive in their user value.
+// Installs the `NavGrid2D`, `DijkstraMap2D`, `FlowField2D` and `HierarchicalPathfinder2D` classes of `haylen.navigation2d`. Cells cross into Lua as `{x = column, y = row}` tables, and maps, fields and hierarchies keep their grid alive in their user value.
 class NavGrid2DBinding final {
   public:
     static void install(lua_State* L);

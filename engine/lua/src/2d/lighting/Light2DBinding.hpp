@@ -21,12 +21,12 @@ template <> struct Type<haylen::lighting2d::Light2D> {
 
 namespace haylen::lua::lighting2d {
 
-// Installs the `Light` class of `haylen.lighting2d`, whose properties write straight into the light that `graphics2d.drawLight` draws.
+// Installs the `Light2D` class of `haylen.lighting2d`, whose properties write straight into the light that `graphics2d.drawLight` draws.
 class Light2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Reads a `Light`, or a table with its properties over the defaults, at index.
+    // Reads a `Light2D`, or a table with its properties over the defaults, at index.
     [[nodiscard]] static haylen::lighting2d::Light2D read(lua_State* L, int index);
 
     // Creates a light with `newLight({type = 'spot', x = 10, y = 20, radius = 200, ...})`.

@@ -21,7 +21,7 @@ namespace haylen::lua::graphics2d {
 
 using haylen::graphics2d::TextPath2D;
 
-// The source is a `Path` with one outline, a `Spline2D`, or a list of points that `closed` closes.
+// The source is a `Path2D` with one outline, a `Spline2D`, or a list of points that `closed` closes.
 int TextPath2DBinding::create(lua_State* L) {
     const haylen::graphics2d::Path2D* path = lua::Userdata::test<haylen::graphics2d::Path2D>(L, 1);
     const haylen::math::Spline2D* spline = lua::Userdata::test<haylen::math::Spline2D>(L, 1);

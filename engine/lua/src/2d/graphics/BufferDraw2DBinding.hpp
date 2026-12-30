@@ -17,7 +17,7 @@ class BufferDraw2DBinding final {
     // Draws with `drawMeshBuffer(texture, {vertices, indices, arguments, offset, standingY}, order)`, where the texture may be `nil` for plain colors.
     static int drawMeshBuffer(lua_State* L);
 
-    // Draws with `drawLightBuffer({light, lights, arguments, offset})`, where `light` is a `Light` or a table with the properties of one.
+    // Draws with `drawLightBuffer({light, lights, arguments, offset})`, where `light` is a `Light2D` or a table with the properties of one.
     static int drawLightBuffer(lua_State* L);
 
     // Return the bytes of one record as a string, with `packSprite(texture, sprite)`, `packMeshVertex(vertex)` and `packLight(light)`.

@@ -29,7 +29,7 @@ class Procedural2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Reads a `Region`, a `Rect2D` or rectangle table, `{center, radius, innerRadius}`, `{polygon = shape}` or a Tiled object table.
+    // Reads a `Region2D`, a `Rect2D` or rectangle table, `{center, radius, innerRadius}`, `{polygon = shape}` or a Tiled object table.
     [[nodiscard]] static haylen::procedural2d::Region2D readRegion(lua_State* L, int index);
 
   private:

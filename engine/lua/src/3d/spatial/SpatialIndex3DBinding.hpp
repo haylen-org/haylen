@@ -14,7 +14,7 @@
 
 namespace haylen::lua::spatial3d {
 
-// Installs the `HashGrid3D`, `Octree`, `AabbTree3D`, `Bvh` and `KdTree3D` classes of `haylen.spatial3d`. Each stores any Lua value, keyed by identity like table keys, and all share their query methods. The user value of a structure holds `ids`, which maps each stored value to its id, and `values`, which maps ids back.
+// Installs the `HashGrid3D`, `Octree3D`, `AabbTree3D`, `Bvh3D` and `KdTree3D` classes of `haylen.spatial3d`. Each stores any Lua value, keyed by identity like table keys, and all share their query methods. The user value of a structure holds `ids`, which maps each stored value to its id, and `values`, which maps ids back.
 class SpatialIndex3DBinding final {
   public:
     static void install(lua_State* L);

@@ -21,7 +21,7 @@ struct lua_State;
 
 namespace haylen::lua::physics2d {
 
-// Installs the `World2D` class of `haylen.physics2d`. The user value of a world object is its state table, which holds the listeners of its events, the data of its bodies and its step hooks of Lua.
+// Installs the `PhysicsWorld2D` class of `haylen.physics2d`. The user value of a world object is its state table, which holds the listeners of its events, the data of its bodies and its step hooks of Lua.
 class PhysicsWorld2DBinding final {
   public:
     // The events of a world, which `world:on` connects to and `world:step` reports in this order once the world advanced.

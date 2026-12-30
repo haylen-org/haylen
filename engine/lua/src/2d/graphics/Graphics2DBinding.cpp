@@ -732,13 +732,13 @@ int Graphics2DBinding::drawNineSlice(lua_State* L) {
     return 0;
 }
 
-// Draws a `Light`, or a table with the properties of one, with `drawLight(light)`.
+// Draws a `Light2D`, or a table with the properties of one, with `drawLight(light)`.
 int Graphics2DBinding::drawLight(lua_State* L) {
     getRenderer(L).drawLight(lua::lighting2d::Light2DBinding::read(L, 1));
     return 0;
 }
 
-// Draws an `Occluder`, or a table with the properties of one, with `drawOccluder(occluder)`.
+// Draws an `Occluder2D`, or a table with the properties of one, with `drawOccluder(occluder)`.
 int Graphics2DBinding::drawOccluder(lua_State* L) {
     if (const haylen::lighting2d::Occluder2D* occluder = lua::Userdata::test<haylen::lighting2d::Occluder2D>(L, 1)) {
         getRenderer(L).drawOccluder(*occluder);

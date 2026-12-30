@@ -20,7 +20,7 @@ template <> struct Type<haylen::animation2d::Chain2D> {
 
 namespace haylen::lua::animation2d {
 
-// Installs the `Chain` class of `haylen.animation2d`.
+// Installs the `Chain2D` class of `haylen.animation2d`.
 class Chain2DBinding final {
   public:
     static void install(lua_State* L);

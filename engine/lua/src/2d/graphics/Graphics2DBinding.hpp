@@ -33,7 +33,7 @@ struct Rect2D;
 
 namespace haylen::lua::graphics2d {
 
-// Installs `haylen.graphics2d` with the canvases, captures and draw functions of the 2D renderer, and the `Sprite`, `SpriteBatch`, `StaticSpriteBatch`, `Camera`, `Parallax`, `NineSlice`, `Material` and `RichText` classes.
+// Installs `haylen.graphics2d` with the canvases, captures and draw functions of the 2D renderer, and the `Sprite2D`, `SpriteBatch2D`, `StaticSpriteBatch2D`, `Camera2D`, `Parallax2D`, `NineSlice2D`, `Material2D` and `RichText` classes.
 class Graphics2DBinding final {
   public:
     static void install(lua_State* L);

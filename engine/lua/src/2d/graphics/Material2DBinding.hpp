@@ -7,7 +7,7 @@ class Material2D;
 }
 
 namespace haylen::lua::graphics2d {
-// Installs the `Material` class of `haylen.graphics2d`, whose uniforms and textures Lua sets by name.
+// Installs the `Material2D` class of `haylen.graphics2d`, whose uniforms and textures Lua sets by name.
 class Material2DBinding final {
   public:
     static void install(lua_State* L);

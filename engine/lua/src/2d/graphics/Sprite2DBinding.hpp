@@ -12,7 +12,7 @@ struct Sprite2D;
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `Sprite` class of `haylen.graphics2d`, whose properties write straight into the sprite that `draw` submits.
+// Installs the `Sprite2D` class of `haylen.graphics2d`, whose properties write straight into the sprite that `draw` submits.
 class Sprite2DBinding final {
   public:
     static void install(lua_State* L);

@@ -4,7 +4,7 @@ struct lua_State;
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `NineSlice` class of `haylen.graphics2d`.
+// Installs the `NineSlice2D` class of `haylen.graphics2d`.
 class NineSlice2DBinding final {
   public:
     static void install(lua_State* L);

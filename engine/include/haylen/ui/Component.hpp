@@ -669,7 +669,7 @@ class Component {
         friend bool operator==(const SelectionChanged&, const SelectionChanged&) = default;
     };
 
-    // The person copies, cuts or pastes with the keys of the system while the node or a node inside it has the focus and no text edits, where a paste carries the text on the clipboard. The node puts what it copies on the clipboard itself, through `platform::System::setClipboard`.
+    // The person copies, cuts or pastes with the keys of the system while the node or a node inside it has the focus and no text edits, where a paste carries the text on the clipboard. The node puts what it copies on the clipboard itself, through `platform::System::writeClipboard`.
     struct Copied {
         static constexpr std::string_view kName = "copy";
 

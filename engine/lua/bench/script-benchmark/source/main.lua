@@ -3,7 +3,7 @@
 --   `calls`   The same tables, each drawn with its own `graphics2d.draw(texture, x, y, options)` call.
 --   `buffer`  Positions in a `FloatBuffer` written one value at a time, drawn with `graphics2d.drawBatch(texture, buffer, layout)`.
 --   `bulk`    Positions in a plain Lua array copied into the `FloatBuffer` with one `buffer:set` call, drawn the same way.
---   `batch`   The bulk update feeding a persistent `SpriteBatch` through `batch:writeFields`.
+--   `batch`   The bulk update feeding a persistent `SpriteBatch2D` through `batch:writeFields`.
 -- Once the sprites are done, the hit benchmark of `contact-events.lua`, the node benchmark of `node-transforms.lua` and the component benchmark of `component-scripts.lua` run.
 local benchmark = require('benchmark')
 local haylen = require('haylen')

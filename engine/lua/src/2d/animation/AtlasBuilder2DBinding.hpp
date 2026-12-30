@@ -21,7 +21,7 @@ template <> struct Type<haylen::animation2d::AtlasBuilder2D> {
 
 namespace haylen::lua::animation2d {
 
-// Installs the `AtlasBuilder` class of `haylen.animation2d`.
+// Installs the `AtlasBuilder2D` class of `haylen.animation2d`.
 class AtlasBuilder2DBinding final {
   public:
     static void install(lua_State* L);

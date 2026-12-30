@@ -22,7 +22,7 @@ template <> struct Type<lua::spatial3d::ScriptedMeshBvh3D> {
 
 namespace haylen::lua::spatial3d {
 
-// Installs the `MeshBvh` class of `haylen.spatial3d`, whose triangles and vertices count from one like a Lua array.
+// Installs the `MeshBvh3D` class of `haylen.spatial3d`, whose triangles and vertices count from one like a Lua array.
 class MeshBvh3DBinding final {
   public:
     static void install(lua_State* L);

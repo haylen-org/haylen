@@ -39,7 +39,7 @@ template <> struct Type<haylen::particles2d::ParticleSystem2D> {
 
 namespace haylen::lua::particles2d {
 
-// Installs `haylen.particles2d` with the `ParticleEmitter`, `ParticleEffect`, `ParticleSystem`, `Trail` and `ImageShape` classes. Emitter options and effect files share the same fields.
+// Installs `haylen.particles2d` with the `ParticleEmitter2D`, `ParticleEffect2D`, `ParticleSystem2D`, `Trail2D` and `ImageShape2D` classes. Emitter options and effect files share the same fields.
 class Particles2DBinding final {
   public:
     static void install(lua_State* L);

@@ -355,7 +355,7 @@ void Particles2DBinding::readModules(lua_State* L, std::vector<haylen::particles
     haylen::lua::particles::ModuleNames::read(L, lua::Runtime::getEngine(L).getService<haylen::particles2d::Particles2DPlugin>(), modules);
 }
 
-// Each sub-emitter takes a `ParticleEffect` or an options table as its effect, with overrides on top of an effect.
+// Each sub-emitter takes a `ParticleEffect2D` or an options table as its effect, with overrides on top of an effect.
 void Particles2DBinding::readSubEmitters(lua_State* L, std::vector<haylen::particles2d::EmitterConfig2D::SubEmitter>& subEmitters, const lua::OpenTable& open) {
     lua::Table::requireType(L, "subEmitters", LUA_TTABLE);
     const int list = lua_gettop(L);

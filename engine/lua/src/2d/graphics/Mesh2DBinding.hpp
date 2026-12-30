@@ -22,7 +22,7 @@ template <> struct Type<haylen::graphics2d::Mesh2D> {
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `Mesh` class of `haylen.graphics2d`, whose vertices and indices count from one, and reads the vertex and index lists that `graphics2d.drawMesh` takes too.
+// Installs the `Mesh2D` class of `haylen.graphics2d`, whose vertices and indices count from one, and reads the vertex and index lists that `graphics2d.drawMesh` takes too.
 class Mesh2DBinding final {
   public:
     static constexpr std::array<std::string_view, 5> kVertexFields{"x", "y", "u", "v", "color"};

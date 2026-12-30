@@ -20,7 +20,7 @@ template <> struct Type<lua::spatial2d::ScriptedOverlapWorld2D> {
 
 namespace haylen::lua::spatial2d {
 
-// Installs the `OverlapWorld` class of `haylen.spatial2d` and `spatial2d.newOverlapWorld`, whose bulk methods read placements from a float buffer and write contacts into one, so a step of any number of entities takes two calls.
+// Installs the `OverlapWorld2D` class of `haylen.spatial2d` and `spatial2d.newOverlapWorld`, whose bulk methods read placements from a float buffer and write contacts into one, so a step of any number of entities takes two calls.
 class OverlapWorld2DBinding final {
   public:
     static void install(lua_State* L);

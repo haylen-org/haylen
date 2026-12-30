@@ -15,7 +15,7 @@ class Camera2D;
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `Camera` class of `haylen.graphics2d`. Its methods measure the view with the visible design area as the screen, as world canvases do, and take screen points in design coordinates.
+// Installs the `Camera2D` class of `haylen.graphics2d`. Its methods measure the view with the visible design area as the screen, as world canvases do, and take screen points in design coordinates.
 class Camera2DBinding final {
   public:
     static void install(lua_State* L);

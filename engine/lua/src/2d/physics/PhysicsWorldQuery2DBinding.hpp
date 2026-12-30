@@ -20,7 +20,7 @@
 
 namespace haylen::lua::physics2d {
 
-// Binds the queries and casts of `physics2d::PhysicsWorld2D` as methods of `World2D`, the bounces and fans of rays over them, the prediction of a throw, the `RayBatch2D` class and the ray debug drawing. Hits cross into Lua as `{point, normal, distance, fraction, body, shape}` tables, whose `shape` is the index of the child of a compound that was hit, or nil.
+// Binds the queries and casts of `physics2d::PhysicsWorld2D` as methods of `PhysicsWorld2D`, the bounces and fans of rays over them, the prediction of a throw, the `RayBatch2D` class and the ray debug drawing. Hits cross into Lua as `{point, normal, distance, fraction, body, shape}` tables, whose `shape` is the index of the child of a compound that was hit, or nil.
 class PhysicsWorldQuery2DBinding final {
   public:
     static void install(lua_State* L);

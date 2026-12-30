@@ -41,7 +41,7 @@ class DebugShapes3D final {
         std::shared_ptr<const animation3d::Skeleton3D> skeleton{};
     };
 
-    // The boxes of a tree: the matrix that takes them into the world, such as that of the mesh of a `MeshBvh`, and the deepest level that draws.
+    // The boxes of a tree: the matrix that takes them into the world, such as that of the mesh of a `MeshBvh3D`, and the deepest level that draws.
     struct TreeOptions {
         math::Mat4 transform = math::Mat4::identity();
         int maxDepth = std::numeric_limits<int>::max();

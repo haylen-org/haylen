@@ -156,7 +156,7 @@ int Light2DBinding::apply(lua_State* L) {
     return 1;
 }
 
-// Tells whether occluders shadow a point with `light:shadowedAt(x, y, occluders)`, where `occluders` is a list of `Occluder` objects or tables.
+// Tells whether occluders shadow a point with `light:shadowedAt(x, y, occluders)`, where `occluders` is a list of `Occluder2D` objects or tables.
 int Light2DBinding::shadowedAt(lua_State* L) {
     const haylen::lighting2d::Light2D& light = lua::Userdata::check<haylen::lighting2d::Light2D>(L, 1);
     light.validate();

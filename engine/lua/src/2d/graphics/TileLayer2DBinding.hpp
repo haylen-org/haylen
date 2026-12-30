@@ -20,7 +20,7 @@ template <> struct Type<haylen::graphics2d::TileLayer2D> {
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `TileLayer` class of `haylen.graphics2d`, whose textures count from one.
+// Installs the `TileLayer2D` class of `haylen.graphics2d`, whose textures count from one.
 class TileLayer2DBinding final {
   public:
     static void install(lua_State* L);

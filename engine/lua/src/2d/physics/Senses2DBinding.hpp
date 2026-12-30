@@ -48,7 +48,7 @@ class Senses2DBinding final {
     static int addSight(lua_State* L);
     static int addHearing(lua_State* L);
 
-    // The method `world:reportNoise(position, options)` of `World2D`.
+    // The method `world:reportNoise(position, options)` of `PhysicsWorld2D`.
     static int reportNoise(lua_State* L);
 
     // Calls the listeners of the events of every perception that the senses of the world at the index updated in its last step.

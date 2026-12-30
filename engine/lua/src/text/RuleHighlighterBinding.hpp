@@ -19,7 +19,7 @@ template <> struct Type<haylen::text::RuleHighlighter> {
 
 namespace haylen::lua::text {
 
-// Installs the `Highlighter` class of `haylen.text`, which highlights the text of a buffer by the rules of its language and follows its edits.
+// Installs the `RuleHighlighter` class of `haylen.text`, which highlights the text of a buffer by the rules of its language and follows its edits.
 class RuleHighlighterBinding final {
   public:
     static void install(lua_State* L);

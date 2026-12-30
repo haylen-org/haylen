@@ -24,7 +24,7 @@ template <> struct Type<haylen::graphics2d::Path2D> {
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `Path` class of `haylen.graphics2d`, whose commands return the path so they chain, and which fills and strokes itself at a place with a rotation and a scale.
+// Installs the `Path2D` class of `haylen.graphics2d`, whose commands return the path so they chain, and which fills and strokes itself at a place with a rotation and a scale.
 class Path2DBinding final {
   public:
     static void install(lua_State* L);

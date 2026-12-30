@@ -1,4 +1,4 @@
--- Sprite batches: a field of gems kept in one `SpriteBatch` whose sprites the test adds, changes and removes, drawn as one batch or one draw at a time for comparison. A wave runs down the field and turns each gem it passes once around.
+-- Sprite batches: a field of gems kept in one `SpriteBatch2D` whose sprites the test adds, changes and removes, drawn as one batch or one draw at a time for comparison. A wave runs down the field and turns each gem it passes once around.
 local debugging = require('haylen.debug')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')

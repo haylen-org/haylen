@@ -1,4 +1,4 @@
--- Effect files: every `.particles2d` file in `content/particles-2d/effects` is a JSON emitter that `assets.load` reads as a `ParticleEffect`, the template of new emitters, shown by its name with the file it comes from.
+-- Effect files: every `.particles2d` file in `content/particles-2d/effects` is a JSON emitter that `assets.load` reads as a `ParticleEffect2D`, the template of new emitters, shown by its name with the file it comes from.
 local assets = require('haylen.assets')
 local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')

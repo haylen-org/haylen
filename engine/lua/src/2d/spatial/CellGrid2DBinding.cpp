@@ -286,7 +286,7 @@ int CellGrid2DBinding::floodFill(lua_State* L) {
     return 1;
 }
 
-// Labels the regions of a grid with `components(grid[, {diagonal = false, background = n}])` and returns a `CellGrid` of region numbers and the region count.
+// Labels the regions of a grid with `components(grid[, {diagonal = false, background = n}])` and returns a `CellGrid2D` of region numbers and the region count.
 int CellGrid2DBinding::components(lua_State* L) {
     const haylen::spatial2d::CellGrid2D& grid = lua::Userdata::check<haylen::spatial2d::CellGrid2D>(L, 1);
     haylen::spatial2d::ConnectedComponents2D::Options options;

@@ -26,7 +26,7 @@ class StaticSpriteBatch2D;
 }
 
 namespace haylen::lua::graphics2d {
-// Installs the `SpriteBatch` and `StaticSpriteBatch` classes of `haylen.graphics2d`. Sprites of a batch are numbered from one.
+// Installs the `SpriteBatch2D` and `StaticSpriteBatch2D` classes of `haylen.graphics2d`. Sprites of a batch are numbered from one.
 class SpriteBatch2DBinding final {
   public:
     // The key of a sprite table that lists the fields a float buffer holds, as `drawBatch` reads it.

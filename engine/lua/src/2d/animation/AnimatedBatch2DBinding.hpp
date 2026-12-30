@@ -30,7 +30,7 @@ template <> struct Type<haylen::graphics2d::AnimatedBatch2D> {
 
 namespace haylen::lua::animation2d {
 
-// Installs the `AnimatedBatch` class of `haylen.animation2d`, whose sprites are numbered from one.
+// Installs the `AnimatedBatch2D` class of `haylen.animation2d`, whose sprites are numbered from one.
 class AnimatedBatch2DBinding final {
   public:
     // What `batch:on` listens to.

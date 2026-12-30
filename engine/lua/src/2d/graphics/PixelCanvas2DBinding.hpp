@@ -20,7 +20,7 @@ template <> struct Type<haylen::graphics2d::PixelCanvas2D> {
 
 namespace haylen::lua::graphics2d {
 
-// Installs the `PixelCanvas` class of `haylen.graphics2d`.
+// Installs the `PixelCanvas2D` class of `haylen.graphics2d`.
 class PixelCanvas2DBinding final {
   public:
     static void install(lua_State* L);
