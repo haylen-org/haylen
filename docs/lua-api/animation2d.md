@@ -1428,7 +1428,7 @@ print(blink.duration)
 
 ## Chain2D
 
-A `Chain2D` is a row of points joined by segments of fixed lengths, which procedural animation bends, as the [guide](../2d/animation.md#procedural-animation-with-chains) explains. It comes from [`animation2d.newChain`](#animation2dnewchainoptions). Points are numbered from 1 at the root to `chain.count` at the end, and segments from 1 to `chain.count - 1`, where a segment runs from its point to the next one.
+A `Chain2D` is a row of points joined by segments of fixed lengths, which procedural animation bends, as the [guide](../2d/animation.md#procedural-animation-with-chains) explains. It comes from [`animation2d.newChain`](#animation2dnewchainoptions). Points are numbered from 1 at the root to `chain.size` at the end, and segments from 1 to `chain.size - 1`, where a segment runs from its point to the next one.
 
 ### animation2d.newChain(options)
 
@@ -1504,7 +1504,7 @@ local scene = require('haylen.scene')
 
 local leg = animation2d.newChain({x = 400, y = 200, lengths = {90, 90}})
 local snake = animation2d.newChain({x = 200, y = 300, segments = 24, length = 14, angle = math.pi, maxBend = 0.5})
-local points = collections.newFloatBuffer(snake.count * 2)
+local points = collections.newFloatBuffer(snake.size * 2)
 local pole = {400, 0}
 
 scene.push({
@@ -1513,7 +1513,7 @@ scene.push({
         local reached = leg:reach(x, y, {pole = pole, iterations = 12, tolerance = 0.5})
         snake:follow(x, y)
         if y > 600 then
-            snake:setPoint(snake.count, x, 600)
+            snake:setPoint(snake.size, x, 600)
         end
         snake:writePoints(points)
         if not reached then
@@ -1523,7 +1523,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginScreen()
-        for index = 1, snake.count - 1 do
+        for index = 1, snake.size - 1 do
             local x1, y1 = snake:point(index)
             local x2, y2 = snake:point(index + 1)
             graphics2d.drawLine(x1, y1, x2, y2, 18 - index * 0.5, '#FF35B37E')

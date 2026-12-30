@@ -86,11 +86,11 @@ function Centipede:buildBody()
     local crawler = self.crawler
     local tx, ty = crawler:tangent()
     self.body = animation2d.newChain({x = crawler.x, y = crawler.y, segments = self.segments, length = Centipede.segmentLength, angle = math.atan(-ty, -tx), maxBend = 0.45})
-    for index = 2, self.body.count do
+    for index = 2, self.body.size do
         self.body:setPoint(index, self.cave:walk(crawler.x, crawler.y, -(index - 1) * Centipede.segmentLength * crawler.dir, Centipede.height))
     end
     self.legs = {}
-    local last = self.body.count - 1
+    local last = self.body.size - 1
     for index = 2, last do
         local scale = 1.3 * (1 + (index / last) * 0.3)
         for _, side in ipairs({'near', 'far'}) do
@@ -122,7 +122,7 @@ function Centipede:placeBody(dt)
     local cave, body, height = self.cave, self.body, Centipede.height
     body:follow(self:headPoint())
     local settle = self.turn and 0 or m.dampFactor(8, dt)
-    for index = 2, body.count do
+    for index = 2, body.size do
         local x, y = body:point(index)
         local distance = cave:distance(x, y)
         if distance < height then
@@ -258,13 +258,13 @@ function Centipede:draw(area)
 
     -- The beads draw from the tail to the head, so each one overlaps the one behind it.
     local body, cutout = self.body, self.cutout
-    for index = body.count, 1, -1 do
+    for index = body.size, 1, -1 do
         local x, y = body:point(index)
         local angle, mirrored = self:pose(index)
-        local name = index == 1 and 'centipede-head' or index == body.count and 'centipede-tail' or 'centipede-segment'
-        local width = index == 1 and Centipede.head or Centipede.bead * (1 - index / body.count * Centipede.taper)
+        local name = index == 1 and 'centipede-head' or index == body.size and 'centipede-tail' or 'centipede-segment'
+        local width = index == 1 and Centipede.head or Centipede.bead * (1 - index / body.size * Centipede.taper)
         local options = {flipVertical = mirrored, layer = index == 1 and 7 or 5}
-        if index == body.count then
+        if index == body.size then
             -- The bead of the tail fills the right part of its picture, whose prongs trail to the left.
             width, options.pivotX = width * 1.3, 0.62
         end
