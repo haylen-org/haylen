@@ -88,8 +88,9 @@ bool WindowService::canQuit() noexcept {
     return true;
 }
 
-// The headless window shows no splash of its own.
-void WindowService::endSplashScreen(float) noexcept {}
+void WindowService::endSplashScreen(float) noexcept {
+    device.endSplashScreen();
+}
 
 bool WindowService::pumpHaltedEvents() noexcept {
     return device.pumpHaltedEvents();

@@ -285,6 +285,9 @@ class Player final {
     // Whether the app that plays played its first frame, which decides whether it takes back, since the scenes it pushed as it started enter only then.
     bool played = false;
 
+    // Whether the app that plays drew a complete frame, which ends the launch screen.
+    bool shown = false;
+
     // When the player started, which the duration of the splash counts from, and whether the launch screen ended.
     std::chrono::steady_clock::time_point launched = std::chrono::steady_clock::now();
     bool splashEnded = false;

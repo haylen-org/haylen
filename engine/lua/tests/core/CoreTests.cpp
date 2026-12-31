@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <lua.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -218,6 +219,45 @@ TEST(CoreTest, RunsTheBackgroundScriptForATaskAndTheAppOnceTheWindowComes) {
     fixture.lua("require('haylen.bridge').on('push.opened', function(place) opened = (opened or '') .. place end)");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return opened"), "reef") << "The app never heard the event that came while the background script ran.";
+}
+
+// An app whose start waits for its content may get its window before it starts, and the person who looks at it then sees the app and never the background script, which draws nothing. The launch screen stays until that app drew.
+TEST(CoreTest, StartsAsTheAppWhenTheWindowComesBeforeTheBackgroundScript) {
+    // clang-format off
+    test::LuaFixture fixture({
+        {"haylen.json", R"({"name": "Refresh", "localization": {"folder": "locale"}, "content": {"delivery": [{"match": "locale/**", "mode": "onDemand"}]}})"},
+        {"content/locale/en.json", R"({"menu": {"play": "Play"}})"},
+        {"source/main.lua", "script = 'main'"},
+        {"source/background.lua", "script = 'background'"},
+    });
+    // clang-format on
+
+    haylen::core::LifetimeSource plugin;
+    haylen::platform::Process::getCurrent().getKernel().getBackgroundTasks().start({.name = "refresh", .seconds = 30.0F, .finish = [](bool) {}}, plugin.getLifetime());
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
+    fixture.restart();
+    ASSERT_EQ(fixture.engine().getLaunchReason(), "backgroundTask");
+    ASSERT_TRUE(fixture.engine().getStartHolds().isHeld());
+
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowAttached});
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getLaunchReason() == "window"; }, std::chrono::seconds(10))) << "The app that the person looks at played the background script.";
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.device().isSplashScreenEnded(); }, std::chrono::seconds(10)));
+    EXPECT_EQ(fixture.lua("return script"), "main");
+}
+
+// The frames of an app without a window are complete and draw nothing, so the launch screen waits for the first frame that the window shows.
+TEST(CoreTest, KeepsTheLaunchScreenUntilTheWindowShowsAFrame) {
+    test::LuaFixture fixture;
+    haylen::core::LifetimeSource display;
+    haylen::platform::Player::getKernel().getEngineHolds().hold("car", display.getLifetime());
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowDetached});
+    fixture.restart();
+    ASSERT_EQ(fixture.engine().getLaunchReason(), "car");
+    fixture.frames(5);
+    EXPECT_FALSE(fixture.device().isSplashScreenEnded());
+
+    haylen::platform::Player::handleEvent({.type = haylen::platform::Event::Type::WindowAttached});
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.device().isSplashScreenEnded(); }, std::chrono::seconds(10)));
 }
 
 // A covered app draws the one frame that stays on screen under the cover, and draws again once the cover ends.

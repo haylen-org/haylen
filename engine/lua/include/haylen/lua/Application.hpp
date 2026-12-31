@@ -15,6 +15,10 @@ class Application final : public haylen::core::Application {
 
     // Stops the autoloads, the last one first, while every other system still runs.
     void stop(haylen::core::Engine& engine) override;
+
+  private:
+    // Whether the person sees the app already as it starts, which came to the foreground while something held its start.
+    [[nodiscard]] static bool isInForeground(const haylen::core::Engine& engine) noexcept;
 };
 
 } // namespace haylen::lua

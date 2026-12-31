@@ -693,6 +693,7 @@ void Player::play(double seconds, std::uint64_t refreshTime) {
     engine->frame(seconds);
     played = true;
     if (engine->isDrawing()) {
+        shown = shown || engine->isFrameComplete();
         graphics->recordFrame(std::chrono::steady_clock::now());
     }
 }
@@ -734,9 +735,9 @@ void Player::waitBeforeInput() {
     }
 }
 
-// The launch screen of the platform stays until the app drew its first complete frame and the splash of haylen.json lasted its duration since the launch. It ends as the next frame starts, which leaves the GPU a whole frame to present the complete one, so a window that shows at that moment never shows the frame before it.
+// The launch screen of the platform stays until the app drew its first complete frame and the splash of haylen.json lasted its duration since the launch. It ends as the next frame starts, which leaves the GPU a whole frame to present the complete one, so a window that shows at that moment never shows the frame before it. The frames of an app without a window are complete and draw nothing, so the launch screen stays for the window that joins the app later.
 void Player::endSplashScreenWhenDue() {
-    if (splashEnded || !engine->isFrameComplete()) {
+    if (splashEnded || !shown || !engine->isFrameComplete()) {
         return;
     }
 
@@ -837,6 +838,7 @@ void Player::launch() {
 
         engine = std::make_unique<core::Engine>(getEngineSetup(), std::move(openedDevice), std::move(mounted), std::move(app.config), std::move(app.application), std::move(*app.plugins));
         played = false;
+        shown = false;
         frameHeld = false;
         heldSeconds = 0.0;
     } catch (const std::exception& error) {

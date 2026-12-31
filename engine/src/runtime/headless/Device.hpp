@@ -204,6 +204,14 @@ class Device : public NativeWindow {
     void close() noexcept {
         closed = true;
     }
+    void endSplashScreen() noexcept {
+        splashEnded = true;
+    }
+
+    // Whether the player ended the launch screen, which the device draws none of.
+    [[nodiscard]] bool isSplashScreenEnded() const noexcept {
+        return splashEnded;
+    }
     [[nodiscard]] bool pumpHaltedEvents() noexcept;
     void setFocusable(bool value) noexcept {
         focusable = value;
@@ -310,6 +318,7 @@ class Device : public NativeWindow {
     Window::Cursor cursor = Window::Cursor::Default;
     bool quitRequested = false;
     bool closed = false;
+    bool splashEnded = false;
     bool screenKeptOn = false;
     int frameRate = 0;
     std::chrono::nanoseconds refreshTime{0};
