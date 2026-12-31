@@ -5,6 +5,7 @@
 include("${CMAKE_CURRENT_LIST_DIR}/haylen-prefix-maps.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/haylen-plugin-lists.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/haylen-thin-lto.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/haylen-web-main-module.cmake")
 
 # The system frameworks that the engine needs on each Apple platform. The runtime links them, and the Apple SDK publishes them in haylen-apple.json, from which the Xcode projects of apps link them.
 # Every Apple platform plays its frames from a display link of QuartzCore, and on macOS miniaudio links CoreAudio and AudioToolbox instead of opening them while it runs.
@@ -44,8 +45,7 @@ function(haylen_link_runtime_platform target scope)
     # The runtime exports the functions that its scripts call, which `platform/web/haylen-exports.txt` lists. The dynamic runtime of the web SDK is the main module of the side modules of plugins, which reach the engine through the tables of the plugin contract alone, so it also exports the functions of the C and C++ libraries that the engine links, which the list that the engine port writes into its tree names, as `docs/tools/build.md` describes.
     set(exports "${HAYLEN_ENGINE_DIR}/platform/web/haylen-exports.txt")
     if(HAYLEN_WEB_DYNAMIC_RUNTIME)
-      target_link_options(${target} INTERFACE -sMAIN_MODULE=2 "@${HAYLEN_WEB_DYNAMIC_EXPORTS}")
-      set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_DEPENDS "${HAYLEN_WEB_DYNAMIC_EXPORTS}")
+      haylen_link_main_module(${target} INTERFACE "${HAYLEN_WEB_DYNAMIC_EXPORTS}")
     endif()
 
     target_link_options(${target} INTERFACE

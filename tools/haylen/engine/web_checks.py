@@ -17,6 +17,7 @@ from haylen.engine.caching_handler import CachingHandler
 from haylen.engine.headless_browser import HeadlessBrowser
 from haylen.engine.headless_firefox import HeadlessFirefox
 from haylen.engine.served_site import ServedSite
+from haylen.engine.side_module_check import SideModuleCheck
 from haylen.engine.suite_shard import SuiteShard
 from haylen.engine.web_start_report import WebStartReport
 from haylen.model.configuration import Configuration
@@ -477,6 +478,7 @@ class WebChecks:
             "audioRoute": self.audio_route,
             "calendar": self.calendar,
             "xr": self.xr,
+            "sideModule": self.side_module,
         }
 
     def web_player(self) -> Path:
@@ -884,6 +886,10 @@ class WebChecks:
             if api != web_gpu
             else "The page told the app why it runs no immersive session."
         )
+
+    def side_module(self, api: str | None) -> None:
+        """Loads a side module into a main module, which no page and no graphics API takes part in."""
+        SideModuleCheck(self.context).run()
 
     def fullscreen(self, api: str | None) -> None:
         site = self.site(WebChecks.DATA / "web-fullscreen")

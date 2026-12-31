@@ -16,7 +16,7 @@ from haylen.model.sdk_manifest import SdkManifest
 from haylen.model.sdk_request import SdkRequest
 from haylen.model.sdk_slice import SdkSlice
 from haylen.native.engine_part_symbols import EnginePartSymbols
-from haylen.platforms.web.web_exports import WebExports
+from haylen.native.web_exports import WebExports
 from haylen.platforms.web.web_platform import WebPlatform
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.shaders.page_shaders import PageShaders
@@ -78,14 +78,15 @@ class WebPort(EnginePort):
         return folder.save(added, ())
 
     def build_dynamic_runtime(self, request: SdkRequest, folder: SdkFolder, configuration: str) -> SdkManifest:
-        """Builds the slice of the dynamic runtime in a tree of its own, which compiles the engine as position-independent code: the libraries of the tree first, whose symbols name what the runtime exports to side modules, then the player that exports them. The slice holds the player and the list of the exports, where the packaging of plugins checks the imports of their side modules."""
+        """Builds the slice of the dynamic runtime in a tree of its own, which compiles the engine as position-independent code: the libraries of the tree first, whose symbols name what the runtime exports to side modules, then the player that exports them. The slice holds the player and the list of what the player offers to side modules, where the packaging of plugins checks the imports of their side modules."""
         tree = EngineSdkTree(self.context, f"web-dynamic-{configuration.lower()}")
         self.configure(tree, configuration, "-DHAYLEN_WEB_DYNAMIC_RUNTIME=ON")
         tree.tree.build(["haylen-sdk"], configuration)
 
         libraries = sorted((tree.folder / "haylen-sdk" / configuration).glob("*.a"))
         symbols = [symbol for library in libraries for symbol in EnginePartSymbols.parse(self.context.process.capture([Emscripten.tool("llvm-nm"), "-P", "-g", library]))]
-        WebExports.write(tree.folder / WebExports.FILE, WebExports.of(symbols))
+        needed = WebExports.of(symbols)
+        WebExports.write(tree.folder / WebExports.FILE, needed)
         tree.tree.build(["haylen"], configuration)
 
         folder.begin()
@@ -93,7 +94,7 @@ class WebPort(EnginePort):
         tree.tree.install("haylen-sdk", installed, configuration)
         player = WebPort.copy_player(tree, installed, WebPlatform.PLAYER_FILES)
         exports = installed / "share" / "haylen" / WebExports.FILE
-        shutil.copy2(tree.folder / WebExports.FILE, exports)
+        WebExports.write(exports, WebExports.offered(needed, player / "haylen.wasm"))
         files = {**WebPort.slice_files(request, installed), "player": player.relative_to(request.folder).as_posix(), "exports": exports.relative_to(request.folder).as_posix()}
 
         built = dataclasses.replace(WebPlatform.ENGINE, graphics_apis=tree.graphics_apis(), capabilities=frozenset({Capability.DYNAMIC_LIBRARIES}))

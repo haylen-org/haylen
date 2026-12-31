@@ -4,7 +4,7 @@ import pytest
 
 from haylen.core.errors.build_error import BuildError
 from haylen.native.engine_part_symbols import EnginePartSymbols
-from haylen.platforms.web.web_exports import WebExports
+from haylen.native.web_exports import WebExports
 
 
 class WebExportsTest:
@@ -15,7 +15,7 @@ class WebExportsTest:
 
         names = WebExports.of(EnginePartSymbols.parse(output))
 
-        assert names == ("malloc", "memcpy")
+        assert names == ("__c_longjmp", "__cpp_exception", "malloc", "memcpy")
 
     def test_writes_an_option_of_the_linker_for_each_name_and_reads_the_names_back(self, tmp_path: Path):
         path = tmp_path / WebExports.FILE
